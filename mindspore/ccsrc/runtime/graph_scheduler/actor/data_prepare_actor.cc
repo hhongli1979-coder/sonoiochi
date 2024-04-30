@@ -21,6 +21,7 @@
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
 #include "runtime/graph_scheduler/actor/loop_count_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
+#include "runtime/graph_scheduler/actor/profiler_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/auto_mem_offload.h"
 #include "runtime/device/device_address_utils.h"
@@ -362,6 +363,14 @@ void DataPrepareActor::Init() {
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
 
+  size_t host_data_size = 0;
+  if (host_data_source_actor_ != nullptr) {
+    host_data_size = host_data_source_actor_->data_nodes().size();
+  }
+  has_parameter_input_ = graph_compiler_info_->inputs_num_ > host_data_size;
+  MS_LOG(INFO) << graph_compiler_info_->name_
+               << " has the parameter input num: " << graph_compiler_info_->inputs_num_ - host_data_size;
+
   for (auto &iter : continuous_memory_nodes_) {
     size_t total_size = 0;
     std::vector<size_t> size_list;
@@ -519,7 +528,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   }
   try {
     auto mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
-    if (first_step_ || mode == kPynativeMode || !tensors_need_reprepare_.empty()) {
+    if (first_step_ || mode == kPynativeMode || !tensors_need_reprepare_.empty() || has_parameter_input_) {
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
     PrepareDataForHostTensorQueue(input_tensors, args, context);
@@ -543,6 +552,12 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     SendDebugReq(context);
     return;
   }
+
+  if (profiler_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
+    SendProfilerReq(context);
+    return;
+  }
+
   PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch, GetAID().Name(),
                false);
 
@@ -557,6 +572,14 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
 void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugOnStepBegin, graph_compiler_info_->graphs_,
+                            graph_compiler_info_->origin_parameters_order_, graph_compiler_info_->device_contexts_,
+                            context, &GetAID());
+  OnDebugFinish(context);
+}
+
+void DataPrepareActor::SendProfilerReq(OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(graph_compiler_info_);
+  ActorDispatcher::SendSync(*profiler_aid_, &ProfilerActor::ProfilerOnStepBegin, graph_compiler_info_->graphs_,
                             graph_compiler_info_->origin_parameters_order_, graph_compiler_info_->device_contexts_,
                             context, &GetAID());
   OnDebugFinish(context);

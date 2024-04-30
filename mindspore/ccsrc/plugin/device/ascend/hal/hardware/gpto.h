@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 #include <memory>
 #include <unordered_map>
 #include <string>
+#include <set>
 
 #include "mindspore/core/ir/anf.h"
 #include "mindspore/core/ir/manager.h"
@@ -30,7 +31,7 @@
 
 namespace mindspore {
 namespace opt {
-// DynamicBitSet data structure definition: copied from somas - only used for optional memory lower bound calculation
+// SOMAS-like DynamicBitSet data structure definition -- used for optional memory lower bound calculation
 constexpr auto kHalfByteSize = 4;
 class DynamicBitSet {
   const size_t bit_width_ = 64;
@@ -63,7 +64,7 @@ class DynamicBitSet {
 
   void SetBitFalse(size_t index) { bit_[GetIndex(index)] &= (~GetBitMask(index)); }
   bool IsBitTrue(size_t index) const { return (bit_[GetIndex(index)] & GetBitMask(index)) != 0x0; }
-	bool IsBitFalse(size_t index) const { return !IsBitTrue(index); }
+  bool IsBitFalse(size_t index) const { return !IsBitTrue(index); }
 
   size_t CountOnesNum() const {
     size_t ret = 0;
@@ -99,12 +100,15 @@ class DynamicBitSet {
 };
 
 // Preliminary definitions
-using Time = uint64_t;	// size_t;
-using Memory = int64_t;	// maintain memory as signed integer, since memory impact of some operators may be negative
+using Time = uint64_t;   // size_t;
+using Memory = int64_t;  // maintain memory as signed integer, since memory impact of some operators may be negative
 using TaskId = size_t;
 using PeId = size_t;
 enum TaskType { kNone = 0, kComp, kComm, kCube };
-enum TensorType { kOutput = 0, kWorkspace };	// kOutput: from one task to another, kWorkspace: workspace or to other subgraphs
+enum TensorType {
+  kOutput = 0,
+  kWorkspace
+};  // kOutput: from one task to another, kWorkspace: workspace or to other subgraphs
 
 struct ProcessingElement {
   PeId id;
@@ -146,61 +150,61 @@ class Task;
 
 // GPTO Tensor definitions
 class Tensor {
-	private:
-		size_t id_;
-		Memory weight_;
-		std::shared_ptr<Task> source_;
-		TensorType type_;
-		std::set<std::shared_ptr<Task>> consumers_;
-		
-	public:
-		Tensor(const size_t id, const Memory weight, const std::shared_ptr<Task> source, const TensorType type){
-			id_ = id;
-			weight_ = weight;
-			source_ = source;
-			type_ = type;
-		}
-		
-		Tensor(const Tensor &t){
-			id_ = t.id_;
-			weight_ = t.weight_;
-			source_ = t.source_;
-			type_ = t.type_;
-			consumers_ = t.consumers_;
-		}
-		
-		~Tensor() { consumers_.clear(); };
-		
-		const size_t& id() const { return id_; }
-		const Memory& weight() const { return weight_; }
-		const std::shared_ptr<Task>& source() { return source_; }
-		const TensorType& type() const { return type_; }
-		std::set<std::shared_ptr<Task>>& consumers() { return consumers_; }	
+ private:
+  size_t id_;
+  Memory weight_;
+  std::shared_ptr<Task> source_;
+  TensorType type_;
+  std::set<std::shared_ptr<Task>> consumers_;
 
-    void set_type(TensorType type) { type_ = type; }
+ public:
+  Tensor(const size_t id, const Memory weight, const std::shared_ptr<Task> source, const TensorType type) {
+    id_ = id;
+    weight_ = weight;
+    source_ = source;
+    type_ = type;
+  }
+
+  Tensor(const Tensor &t) {
+    id_ = t.id_;
+    weight_ = t.weight_;
+    source_ = t.source_;
+    type_ = t.type_;
+    consumers_ = t.consumers_;
+  }
+
+  ~Tensor() { consumers_.clear(); }
+
+  const size_t &id() const { return id_; }
+  const Memory &weight() const { return weight_; }
+  const std::shared_ptr<Task> &source() { return source_; }
+  const TensorType &type() const { return type_; }
+  std::set<std::shared_ptr<Task>> &consumers() { return consumers_; }
+
+  void set_type(TensorType type) { type_ = type; }
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 
 // GPTO Task definitions
 class Task {
  public:
-	struct SortByIdWeak {
-		bool operator()(const std::weak_ptr<Task> &task1, const std::weak_ptr<Task> &task2) const {
-			return task1.lock()->id() < task2.lock()->id();
-		}
-	};
+  struct SortByIdWeak {
+    bool operator()(const std::weak_ptr<Task> &task1, const std::weak_ptr<Task> &task2) const {
+      return task1.lock()->id() < task2.lock()->id();
+    }
+  };
 
-	struct SortByIdShared {
-		bool operator()(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) const {
-			return task1->id() < task2->id();
-		}
-	}; 
- 
+  struct SortByIdShared {
+    bool operator()(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) const {
+      return task1->id() < task2->id();
+    }
+  };
+
   Task(const TaskId &id, const TaskType &real_type, const TaskType &gpto_type, const std::string &name) {
     id_ = id;
     real_type_ = real_type;
     gpto_type_ = gpto_type;
-		cnode_ = nullptr;
+    cnode_ = nullptr;
     weight_ = 1;
     bottom_level_ = 0;
     top_level_ = 0;
@@ -213,18 +217,18 @@ class Task {
     pred_cube_ = 0;
     name_ = name;
     mem_impact_ = 0;
-		workspace_memory_ = 0;
-		lower_bound_ = 0;
-		subgraph_id_ = SIZE_MAX;
-		condition_switch_ = false;
-		condition_gather_ = false;
+    workspace_memory_ = 0;
+    lower_bound_ = 0;
+    subgraph_id_ = SIZE_MAX;
+    condition_switch_ = false;
+    condition_gather_ = false;
   }
-	
-	Task(const Task &t){
-		id_ = t.id_;
+
+  Task(const Task &t) {
+    id_ = t.id_;
     real_type_ = t.real_type_;
     gpto_type_ = t.gpto_type_;
-		cnode_ = t.cnode_;
+    cnode_ = t.cnode_;
     weight_ = t.weight_;
     bottom_level_ = t.bottom_level_;
     top_level_ = t.top_level_;
@@ -237,18 +241,18 @@ class Task {
     pred_cube_ = t.pred_cube_;
     name_ = t.name_;
     mem_impact_ = t.mem_impact_;
-		workspace_memory_ = t.workspace_memory_;
-		lower_bound_ = t.lower_bound_;
-		subgraph_id_ = t.subgraph_id_;
-		condition_switch_ = t.condition_switch_;
-		condition_gather_ = t.condition_gather_;
-		
-		parents_ = t.parents_;
-		children_ = t.children_;
-		in_tensors_ = t.in_tensors_;
-		out_tensors_ = t.out_tensors_;
-		workspace_tensors_ = t.workspace_tensors_;
-	}
+    workspace_memory_ = t.workspace_memory_;
+    lower_bound_ = t.lower_bound_;
+    subgraph_id_ = t.subgraph_id_;
+    condition_switch_ = t.condition_switch_;
+    condition_gather_ = t.condition_gather_;
+
+    parents_ = t.parents_;
+    children_ = t.children_;
+    in_tensors_ = t.in_tensors_;
+    out_tensors_ = t.out_tensors_;
+    workspace_tensors_ = t.workspace_tensors_;
+  }
 
   TaskId id() const { return id_; }
   TaskType real_type() const { return real_type_; }
@@ -266,18 +270,18 @@ class Task {
   size_t pred_cube() const { return pred_cube_; }
   std::string name() const { return name_; }
   Memory mem_impact() const { return mem_impact_; }
-	Memory workspace_memory() const { return workspace_memory_; }
-	Time lower_bound() const { return lower_bound_; }
-	size_t subgraph_id() const { return subgraph_id_; }
-	bool condition_switch() const { return condition_switch_; }
-	bool condition_gather() const { return condition_gather_; }
-	size_t original_order() const { return original_order_; }
+  Memory workspace_memory() const { return workspace_memory_; }
+  Time lower_bound() const { return lower_bound_; }
+  size_t subgraph_id() const { return subgraph_id_; }
+  bool condition_switch() const { return condition_switch_; }
+  bool condition_gather() const { return condition_gather_; }
+  size_t original_order() const { return original_order_; }
 
-  std::set<std::weak_ptr<Task>,SortByIdWeak>& parents() { return parents_; }
-  std::set<std::shared_ptr<Task>,SortByIdShared>& children() { return children_; }
-  std::vector<TensorPtr>& in_tensors() { return in_tensors_; }
-  std::vector<TensorPtr>& out_tensors() { return out_tensors_; }
-	std::vector<TensorPtr>& workspace_tensors() { return workspace_tensors_; }
+  std::set<std::weak_ptr<Task>, SortByIdWeak> &parents() { return parents_; }
+  std::set<std::shared_ptr<Task>, SortByIdShared> &children() { return children_; }
+  std::vector<TensorPtr> &in_tensors() { return in_tensors_; }
+  std::vector<TensorPtr> &out_tensors() { return out_tensors_; }
+  std::vector<TensorPtr> &workspace_tensors() { return workspace_tensors_; }
 
   void set_id(TaskId id) { id_ = id; }
   void set_real_type(TaskType real_type) { real_type_ = real_type; }
@@ -295,37 +299,21 @@ class Task {
   void set_pred_cube(size_t pred_cube) { pred_cube_ = pred_cube; }
   void set_name(std::string name) { name_ = name; }
   void set_mem_impact(Memory mem_add) { mem_impact_ = mem_add; }
-	void set_workspace_memory(Memory workspace_memory) { workspace_memory_ = workspace_memory; }
+  void set_workspace_memory(Memory workspace_memory) { workspace_memory_ = workspace_memory; }
   void set_lower_bound(Time lb) { lower_bound_ = lb; }
-	void set_subgraph_id(size_t id) { subgraph_id_ = id; }
-	void set_condition_switch(bool cond) { condition_switch_ = cond; }
-	void set_condition_gather(bool cond) { condition_gather_ = cond; }
-	void set_original_order(size_t order) { original_order_ = order; }
+  void set_subgraph_id(size_t id) { subgraph_id_ = id; }
+  void set_condition_switch(bool cond) { condition_switch_ = cond; }
+  void set_condition_gather(bool cond) { condition_gather_ = cond; }
+  void set_original_order(size_t order) { original_order_ = order; }
 
-  void AddParent(std::weak_ptr<Task> parent) {
-    parents_.insert(parent);
-  }
-  void RemoveParent(std::weak_ptr<Task> parent) {
-    parents_.erase(parent);
-  }
-  void ClearParents() { 
-		parents_.clear(); 
-	}
-	
-  void AddChild(std::shared_ptr<Task> child) {
-    children_.insert(child);
-  }
-	 
-  void RemoveChild(std::shared_ptr<Task> child){
-      children_.erase(child);
-  }
-  void ClearChildren() { 
-		children_.clear(); 
-	}
+  void AddParent(std::weak_ptr<Task> parent) { parents_.insert(parent); }
+  void RemoveParent(std::weak_ptr<Task> parent) { parents_.erase(parent); }
+  void ClearParents() { parents_.clear(); }
 
-  bool HasChild(std::shared_ptr<Task> child) {
-    return std::find(children_.begin(), children_.end(), child) != children_.end();
-  }
+  void AddChild(std::shared_ptr<Task> child) { children_.insert(child); }
+
+  void RemoveChild(std::shared_ptr<Task> child) { children_.erase(child); }
+  void ClearChildren() { children_.clear(); }
 
   void AssignWeight(Time weight) {
     if (weight == 0) {
@@ -333,6 +321,8 @@ class Task {
     } else {
       weight_ = weight;
     }
+    bottom_level_ = weight_;
+    weighted_length_ = weight_;
   }
 
   void ResetStartEnd() {
@@ -357,23 +347,30 @@ class Task {
   size_t pred_comm_;
   size_t pred_cube_;
   std::string name_;
-	Memory mem_impact_;
-	Memory workspace_memory_;
-	Time lower_bound_;
-	
-	size_t subgraph_id_;
-	bool condition_switch_;
-	bool condition_gather_;
-	size_t original_order_;
+  Memory mem_impact_;
+  Memory workspace_memory_;
+  Time lower_bound_;
 
-  std::set<std::weak_ptr<Task>,SortByIdWeak> parents_;
+  size_t subgraph_id_;
+  bool condition_switch_;
+  bool condition_gather_;
+  size_t original_order_;
+
+  std::set<std::weak_ptr<Task>, SortByIdWeak> parents_;
   std::set<std::shared_ptr<Task>, SortByIdShared> children_;
   std::vector<std::shared_ptr<Tensor>> in_tensors_;
   std::vector<std::shared_ptr<Tensor>> out_tensors_;
-	std::vector<std::shared_ptr<Tensor>> workspace_tensors_;
+  std::vector<std::shared_ptr<Tensor>> workspace_tensors_;
 };
 using TaskPtr = std::shared_ptr<Task>;
 using TaskSortFunction = bool (*)(std::shared_ptr<Task> const &, std::shared_ptr<Task> const &);
+
+// Sorting by load for processing elements
+struct SortByLoad {
+  bool operator()(const ProcessingElement &pe1, const ProcessingElement &pe2) const {
+    return pe1.load < pe2.load || (pe1.load == pe2.load && pe1.id < pe2.id);
+  }
+};
 
 // GPTO Scheduling definitions
 struct SchedulingInput {
@@ -383,13 +380,19 @@ struct SchedulingInput {
 struct SchedulingOutput {
   std::vector<Interval> task_times;
   Time makespan;
-	Memory memory_peak;
+  Memory memory_peak;
 };
 
-namespace gpto {	// Graph Parallel Topology Optimizer
+namespace gpto {  // Graph Parallel Topology Optimizer
 // Main functionality
-SchedulingInput ExtractSchedulingInput(const std::vector<CNodePtr> &, std::unordered_map<CNodePtr, TaskPtr> *, std::set<std::shared_ptr<Tensor>> &);
-SchedulingOutput Process(SchedulingInput &, const size_t, const FuncGraphPtr &, const std::set<TensorPtr> &);
+SchedulingInput ExtractSchedulingInput(const std::vector<CNodePtr> &, std::unordered_map<CNodePtr, TaskPtr> *,
+                                       std::set<std::shared_ptr<Tensor>> *);
+SchedulingOutput Process(SchedulingInput &, const std::set<TensorPtr> &);
+void InitializeTasks(std::vector<std::shared_ptr<Task>> &, std::unordered_map<TaskId, Time> &,
+                     std::unordered_map<TaskId, size_t> &, std::set<std::shared_ptr<Task>, TaskSortFunction> &);
+void InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &, size_t &,
+                                 std::unordered_map<TaskType, std::set<ProcessingElement, SortByLoad>> &,
+                                 std::unordered_map<TaskType, std::vector<ProcessingElement>> &, bool);
 SchedulingOutput ProcessCore(std::vector<std::shared_ptr<Task>> &, std::unordered_map<TaskType, int32_t> &,
                              const TaskSortFunction &, bool);
 
@@ -399,32 +402,34 @@ void ComputeDepthAndTopLevel(std::vector<std::shared_ptr<Task>> &);
 void ComputePredComm(std::vector<std::shared_ptr<Task>> &);
 void ComputePredCube(std::vector<std::shared_ptr<Task>> &);
 
-// Functions for memory-aware scheduling
+// Memory-aware scheduling
 void InitializeMemoryImpact(std::vector<std::shared_ptr<Task>> &);
-void ComputeAncestorsDescendants(const std::vector<std::shared_ptr<Task>>&, std::vector<DynamicBitSet>&);	// only needed for memory lower bound (optional)
+void ComputeAncestorsDescendants(const std::vector<std::shared_ptr<Task>> &,
+                                 std::vector<DynamicBitSet> &);  // only needed for memory lower bound
+Memory MemoryLowerBound(std::vector<std::shared_ptr<Task>> &, std::vector<DynamicBitSet> &,
+                        std::set<std::shared_ptr<Tensor>> &);
 
 // Makespan lower bounds
 Time LowerBoundBottomLevel(std::vector<std::shared_ptr<Task>> &);
 Time LowerBoundPEs(std::vector<std::shared_ptr<Task>> &, std::unordered_map<TaskType, int32_t> &);
 
-// Dependency generation
-std::vector<std::pair<TaskId, TaskId>> ScheduleToDependencies(const SchedulingOutput &);								// guide for real dependency generation
-void AddRealDependencies(const FuncGraphManagerPtr &, const std::vector<CNodePtr> &, const std::vector<std::pair<TaskId, TaskId>> &, std::unordered_map<CNodePtr, TaskPtr> *);
-std::vector<std::pair<TaskId, TaskId>> ScheduleToDependenciesDifferentTypes(const SchedulingOutput &);	// kbk event generation
+// Event generation
+std::vector<std::pair<TaskId, TaskId>> ScheduleToEvents(const SchedulingOutput &);
 
-// Verification functions
+// Verification
 bool VerifyDAG(std::vector<std::shared_ptr<Task>> &);
 bool VerifyScheduling(std::vector<std::shared_ptr<Task>> &);
-bool VerifyDependencies(std::vector<std::shared_ptr<Task>> &, std::vector<std::pair<TaskId, TaskId>> &);
 
 // Printing log files
-void PrintLog(const SchedulingOutput &, const std::vector<std::pair<TaskId, TaskId>> &, const FuncGraphPtr &, size_t, std::set<std::shared_ptr<Tensor>> &tensors);
-void PrintLogBaseline(const SchedulingInput &, const std::vector<std::shared_ptr<CNode>> &, std::unordered_map<std::shared_ptr<CNode>, std::shared_ptr<Task> >*, const FuncGraphPtr &, size_t);
-void PrintLogForILP(const SchedulingInput &, const SchedulingOutput &, size_t, const FuncGraphPtr &, const Time, const std::set<TensorPtr> &);
-} // namespace GPTO
+void PrintLog(const SchedulingOutput &, const std::vector<std::pair<TaskId, TaskId>> &, const KernelGraphPtr &,
+              const std::set<std::shared_ptr<Tensor>> &tensors);
+void PrintLogBaseline(const SchedulingInput &, std::unordered_map<std::shared_ptr<CNode>, std::shared_ptr<Task>> *,
+                      const KernelGraphPtr &);
+void PrintLogForILP(const SchedulingInput &, const SchedulingOutput &, const KernelGraphPtr &, const Time,
+                    const std::set<TensorPtr> &);
+}  // namespace gpto
 // Integration function
-std::vector<std::pair<CNodePtr,CNodePtr>> GPTO(const FuncGraphPtr &);
+void GPTO(const KernelGraphPtr &, std::vector<std::pair<CNodePtr, CNodePtr>> *);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_GPTO_H_
-

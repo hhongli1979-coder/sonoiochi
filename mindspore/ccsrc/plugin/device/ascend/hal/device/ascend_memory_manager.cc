@@ -16,6 +16,7 @@
 #include <string>
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "utils/ms_context.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
@@ -49,14 +50,7 @@ uint64_t AscendMemoryManager::GetMsUsedHbmSize() const { return AscendMemAdapter
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle,
                                                 uint32_t stream_id) {
   auto align_size = GetCommonAlignSize(size);
-  const auto device_addr =
-    AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem, need_recycle, stream_id);
-  return device_addr;
-}
-
-void *AscendMemoryManager::MallocOverflowMemFromMemFromMemPool(size_t size, bool from_persistent_mem) const {
-  const auto device_addr = AscendMemoryPool::GetInstance().AllocOverflowTensorMem(size, from_persistent_mem);
-  return device_addr;
+  return AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem, need_recycle, stream_id);
 }
 
 void AscendMemoryManager::FreeMemFromMemPool(void *device_ptr) {
@@ -108,19 +102,6 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   MS_EXCEPTION_IF_NULL(alloc_address);
   // create protect area [kMemAlignSize -- data -- kMemAlignSize] for communication node memory
   return communication_mem ? alloc_address + kMemAlignSize : alloc_address;
-}
-
-// communication memory: [512align_size + data + 512align_size]
-// return the pointer to the start of data address.
-uint8_t *AscendMemoryManager::MallocCommunicationMemFromMemPool(size_t size, uint32_t stream_id) {
-  auto align_size = GetCommunicationAlignSize(size);
-  uint8_t *base_ptr =
-    reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size, false, false, stream_id));
-  if (base_ptr != nullptr) {
-    return base_ptr + kMemAlignSize;
-  }
-  MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Fail to alloc memory, size: " << align_size
-                    << "B, memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
 }
 
 bool AscendMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t /* total_size */,

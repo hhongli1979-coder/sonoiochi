@@ -18,6 +18,7 @@
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
+#include "mindapi/base/types.h"
 #include "ops/op_utils.h"
 #include "ops/auto_generate/gen_ops_name.h"
 #include "ops/renorm.h"
@@ -237,6 +238,386 @@ REG_FALLBACK_BUILDER("SoftmaxBackward").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_FALLBACK_BUILDER("LayerNormGradExt").SetBody(BODYFUNC(ib) {
+  auto dy = ib->GetInput(kIndex0);
+  auto x = ib->GetInput(kIndex1);
+  auto mean = ib->GetInput(kIndex3);
+  auto rstd = ib->GetInput(kIndex4);
+  auto gamma = ib->GetInput(kIndex5);
+  return {ib->Emit("LayerNormGradV3", {dy, x, rstd, mean, gamma})};
+});
+
+class UpsampleNearest1DShapeCalc : public ShapeCalcFunctor {
+ public:
+  UpsampleNearest1DShapeCalc() : ShapeCalcFunctor("ShapeCalc_UpsampleNearest1D") {}
+  ~UpsampleNearest1DShapeCalc() override = default;
+  MS_DECLARE_PARENT(UpsampleNearest1DShapeCalc, ShapeCalcFunctor)
+
+  ValuePtr ToValue() const override { return nullptr; }
+  void FromValue(const ValuePtr &value) override {}
+  ShapeArray Calc(const ShapeArray &inputs) const override {
+    // inputs: {output_size}
+    auto output_size = inputs.at(0);
+    std::vector<int64_t> size{output_size.at(0), 1};
+    return {size};
+  }
+  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override { return {2}; }
+};
+REG_FUNCTOR("ShapeCalc_UpsampleNearest1D", UpsampleNearest1DShapeCalc);
+
+REG_FALLBACK_BUILDER("UpsampleNearest1D").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto output_size = ib->GetInput(kIndex1);
+  auto scales = ib->GetInput(kIndex2);
+
+  NodePtr size_node;
+  if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
+    auto value_ptr = scales->BuildValue();
+    auto x_shape = x->shape();
+    if (!IsDynamicShape(x_shape) && ops::IsValueKnown(value_ptr)) {
+      auto scales = GetValue<std::vector<pyfloat>>(value_ptr);
+      std::vector<int64_t> size{static_cast<int64_t>(x_shape[2] * scales[0]), 1};
+      size_node = ib->Value(size);
+    } else {
+      MS_LOG(ERROR) << "For UpsampleNearest1D, x should not be dynamic shape and scales should be const.";
+      size_node = ib->Value(std::vector<int64_t>{1, 1});
+    }
+  } else {
+    auto value_ptr = output_size->BuildValue();
+    if (ops::IsValueKnown(value_ptr)) {
+      auto output_size_val = GetValue<std::vector<int64_t>>(value_ptr);
+      std::vector<int64_t> size{output_size_val.at(0), 1};
+      size_node = ib->Value(size);
+    } else {
+      size_node = ib->ShapeCalc(std::make_shared<UpsampleNearest1DShapeCalc>(), {output_size}, {0})[0];
+    }
+  }
+
+  auto new_x = ib->ExpandDims(x, -1);
+  auto out = ib->Emit("ResizeNearestNeighborV2", {new_x, size_node, ib->Value(false), ib->Value(false)});
+
+  auto real_out = ib->Squeeze(out, MakeValue(std::vector<int64_t>{-1}));
+
+  return {real_out};
+});
+
+class UpsampleNearest2DShapeCalc : public ShapeCalcFunctor {
+ public:
+  UpsampleNearest2DShapeCalc() : ShapeCalcFunctor("ShapeCalc_UpsampleNearest2D") {}
+  ~UpsampleNearest2DShapeCalc() override = default;
+  MS_DECLARE_PARENT(UpsampleNearest2DShapeCalc, ShapeCalcFunctor)
+
+  ValuePtr ToValue() const override { return nullptr; }
+  void FromValue(const ValuePtr &value) override {}
+  ShapeArray Calc(const ShapeArray &inputs) const override {
+    // inputs: {output_size}
+    auto output_size = inputs.at(0);
+    std::vector<int64_t> size(2, 1);
+    std::transform(output_size.begin(), std::min(output_size.begin() + kIndex2, output_size.end()), size.begin(),
+                   [](int64_t v) { return v; });
+    return {size};
+  }
+  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override { return {2}; }
+};
+REG_FUNCTOR("ShapeCalc_UpsampleNearest2D", UpsampleNearest2DShapeCalc);
+
+REG_FALLBACK_BUILDER("UpsampleNearest2D").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto output_size = ib->GetInput(kIndex1);
+  auto scales = ib->GetInput(kIndex2);
+
+  NodePtr size_node;
+  auto x_shape = x->shape();
+  if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
+    auto value_ptr = scales->BuildValue();
+    if (!IsDynamicShape(x_shape) && ops::IsValueKnown(value_ptr)) {
+      auto scales = GetValue<std::vector<pyfloat>>(value_ptr);
+      std::vector<int64_t> size{static_cast<int64_t>(x_shape[2] * scales[0]),
+                                static_cast<int64_t>(x_shape[3] * scales[1])};
+      size_node = ib->Value(size);
+    } else {
+      MS_LOG(ERROR) << "For UpsampleNearest2D, x should not be dynamic and scales should be const.";
+      size_node = ib->Value(std::vector<int64_t>{1, 1});
+    }
+  } else {
+    if (IsDynamicRank(x_shape)) {
+      auto value_ptr = output_size->BuildValue();
+      if (ops::IsValueKnown(value_ptr)) {
+        auto output_size_val = GetValue<std::vector<int64_t>>(value_ptr);
+        std::vector<int64_t> size(2, 1);
+        std::transform(output_size_val.begin(), std::min(output_size_val.begin() + kIndex2, output_size_val.end()),
+                       size.begin(), [](int64_t v) { return v; });
+        size_node = ib->Value(size);
+      } else {
+        size_node = ib->ShapeCalc(std::make_shared<UpsampleNearest2DShapeCalc>(), {output_size}, {0})[0];
+      }
+    } else {
+      size_node = output_size;
+    }
+  }
+
+  auto out = ib->Emit("ResizeNearestNeighborV2", {x, size_node, ib->Value(false), ib->Value(false)});
+
+  return {out};
+});
+
+class UpsampleNearest1DGradShapeCalc : public ShapeCalcFunctor {
+ public:
+  UpsampleNearest1DGradShapeCalc() : ShapeCalcFunctor("ShapeCalc_UpsampleNearest1DGrad") {}
+  ~UpsampleNearest1DGradShapeCalc() override = default;
+  MS_DECLARE_PARENT(UpsampleNearest1DGradShapeCalc, ShapeCalcFunctor)
+
+  ValuePtr ToValue() const override { return nullptr; }
+  void FromValue(const ValuePtr &value) override {}
+  ShapeArray Calc(const ShapeArray &inputs) const override {
+    // inputs: {input_size}
+    auto input_size = inputs.at(0);
+    std::vector<int64_t> size{input_size[input_size.size() - 1], 1};
+    return {size};
+  }
+  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override { return {2}; }
+};
+REG_FUNCTOR("ShapeCalc_UpsampleNearest1DGrad", UpsampleNearest1DGradShapeCalc);
+
+REG_FALLBACK_BUILDER("UpsampleNearest1DGrad").SetBody(BODYFUNC(ib) {
+  auto grad = ib->GetInput(kIndex0);
+  auto input_size = ib->GetInput(kIndex1);
+  auto output_size = ib->GetInput(kIndex2);
+  auto scales = ib->GetInput(kIndex3);
+
+  auto value_ptr = input_size->BuildValue();
+  NodePtr size_node;
+  if (ops::IsValueKnown(value_ptr)) {
+    auto input_size_val = GetValue<std::vector<int64_t>>(value_ptr);
+    std::vector<int64_t> size{input_size_val[input_size_val.size() - 1], 1};
+    size_node = ib->Value(size);
+  } else {
+    size_node = ib->ShapeCalc(std::make_shared<UpsampleNearest1DGradShapeCalc>(), {input_size}, {0})[0];
+  }
+
+  auto new_grad = ib->ExpandDims(grad, -1);
+  auto out = ib->Emit("ResizeNearestNeighborV2Grad", {new_grad, size_node, ib->Value(false), ib->Value(false)});
+
+  auto dx = ib->Squeeze(out, MakeValue(std::vector<int64_t>{-1}));
+
+  return {dx};
+});
+
+class UpsampleNearest2DGradShapeCalc : public ShapeCalcFunctor {
+ public:
+  UpsampleNearest2DGradShapeCalc() : ShapeCalcFunctor("ShapeCalc_UpsampleNearest2DGrad") {}
+  ~UpsampleNearest2DGradShapeCalc() override = default;
+  MS_DECLARE_PARENT(UpsampleNearest2DGradShapeCalc, ShapeCalcFunctor)
+
+  ValuePtr ToValue() const override { return nullptr; }
+  void FromValue(const ValuePtr &value) override {}
+  ShapeArray Calc(const ShapeArray &inputs) const override {
+    // inputs: {input_size}
+    auto input_size = inputs.at(0);
+    std::vector<int64_t> size{input_size.begin() + (input_size.size() - kIndex2), input_size.end()};
+    return {size};
+  }
+  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override { return {2}; }
+};
+REG_FUNCTOR("ShapeCalc_UpsampleNearest2DGrad", UpsampleNearest2DGradShapeCalc);
+
+REG_FALLBACK_BUILDER("UpsampleNearest2DGrad").SetBody(BODYFUNC(ib) {
+  auto grad = ib->GetInput(kIndex0);
+  auto input_size = ib->GetInput(kIndex1);
+  auto output_size = ib->GetInput(kIndex2);
+  auto scales = ib->GetInput(kIndex3);
+
+  auto value_ptr = input_size->BuildValue();
+  NodePtr size_node;
+  if (ops::IsValueKnown(value_ptr)) {
+    auto input_size_val = GetValue<std::vector<int64_t>>(value_ptr);
+    std::vector<int64_t> size{input_size_val.begin() + (input_size_val.size() - kIndex2), input_size_val.end()};
+    size_node = ib->Value(size);
+  } else {
+    size_node = ib->ShapeCalc(std::make_shared<UpsampleNearest2DGradShapeCalc>(), {input_size}, {0})[0];
+  }
+
+  auto dx = ib->Emit("ResizeNearestNeighborV2Grad", {grad, size_node, ib->Value(false), ib->Value(false)});
+
+  return {dx};
+});
+
+REG_FALLBACK_BUILDER("UpsampleBilinear2D").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto output_size = ib->GetInput(kIndex1);
+  auto align_corners = ib->GetInput(kIndex3);
+  if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
+    MS_LOG(EXCEPTION)
+      << "For UpsampleBilinear2D, only output_size is supported in GE backend and it should not be None.";
+  }
+  auto out = ib->Emit("ResizeBilinearV2", {x, output_size, align_corners, ib->BoolNot(align_corners)});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("UpsampleBilinear2DGrad").SetBody(BODYFUNC(ib) {
+  auto dout = ib->GetInput(kIndex0);
+  auto input_size = ib->GetInput(kIndex1);
+  auto output_size = ib->GetInput(kIndex2);
+  auto align_corners = ib->GetInput(kIndex4);
+  if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
+    MS_LOG(EXCEPTION)
+      << "For UpsampleBilinear2DGrad, only output_size is supported in GE backend and it should not be None.";
+  }
+  // create original_image tensor
+  auto value_ptr = input_size->BuildValue();
+  if (!ops::IsValueKnown(value_ptr)) {
+    MS_LOG(EXCEPTION) << "For UpsampleBilinear2DGrad, input_size should be const.";
+  }
+  auto x_type = dout->dtype()->type_id();
+  auto x_shape = GetValue<std::vector<int64_t>>(value_ptr);
+  auto x = ib->Fill(static_cast<double>(0.), x_shape, x_type);
+
+  auto out = ib->Emit("ResizeBilinearGrad", {dout, x, align_corners, ib->BoolNot(align_corners)});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("UpsampleLinear1D").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto output_size = ib->GetInput(kIndex1);
+  auto scales = ib->GetInput(kIndex2);
+  auto align_corners = ib->GetInput(kIndex3);
+
+  NodePtr sizes_node{nullptr};
+  NodePtr scales_node{nullptr};
+  auto x_shape = x->shape();
+  if (output_size->abstract()->isa<abstract::AbstractNone>()) {
+    scales_node = scales;
+    // fetch sizes
+    auto scales_value_ptr = scales->BuildValue();
+    MS_EXCEPTION_IF_NULL(scales_value_ptr);
+    if (ops::IsValueKnown(scales_value_ptr)) {
+      auto scales_value = GetValue<std::vector<pyfloat>>(scales_value_ptr);
+      std::vector<int64_t> sizes_vec{static_cast<int64_t>(x_shape.at(kIndex2) * scales_value.at(kIndex0))};
+      sizes_node = ib->Value(sizes_vec);
+    } else {
+      MS_LOG(EXCEPTION) << "For UpsampleLinear1D, scales should be const.";
+    }
+  } else {
+    sizes_node = output_size;
+    // fetch scales
+    auto output_size_value_ptr = output_size->BuildValue();
+    MS_EXCEPTION_IF_NULL(output_size_value_ptr);
+    if (ops::IsValueKnown(output_size_value_ptr)) {
+      auto output_size_value = GetValue<std::vector<int64_t>>(output_size_value_ptr);
+      std::vector<float> scales_vec{static_cast<float>(output_size_value.at(kIndex0)) /
+                                    static_cast<float>(x_shape.at(kIndex2))};
+      scales_node = ib->Value(scales_vec);
+    } else {
+      MS_LOG(EXCEPTION) << "For UpsampleLinear1D, output_size should be const.";
+    }
+  }
+
+  NodePtr coordinate_transformation_mode_node{nullptr};
+  auto align_corners_ptr = align_corners->BuildValue();
+  MS_EXCEPTION_IF_NULL(align_corners_ptr);
+  if (ops::IsValueKnown(align_corners_ptr)) {
+    auto align_corners_val = GetValue<bool>(align_corners_ptr);
+    coordinate_transformation_mode_node = align_corners_val
+                                            ? ib->Value(static_cast<int64_t>(CoordinateTransformMode::ALIGN_CORNERS))
+                                            : ib->Value(static_cast<int64_t>(CoordinateTransformMode::HALF_PIXEL));
+  } else {
+    MS_LOG(EXCEPTION) << "For UpsampleLinear1D, align_corners should be const.";
+  }
+
+  auto new_x = ib->ExpandDims(x, -2);
+  auto out = ib->Emit("ResizeD", {new_x, sizes_node, scales_node, coordinate_transformation_mode_node},
+                      {{"mode", MakeValue("linear")}});
+  auto real_out = ib->Squeeze(out, MakeValue(std::vector<int64_t>{-2}));
+
+  return {real_out};
+});
+
+REG_FALLBACK_BUILDER("UpsampleLinear1DGrad").SetBody(BODYFUNC(ib) {
+  auto dout = ib->GetInput(kIndex0);
+  auto input_size = ib->GetInput(kIndex1);
+  auto output_size = ib->GetInput(kIndex2);
+  auto scale_factor = ib->GetInput(kIndex3);
+  auto align_corners = ib->GetInput(kIndex4);
+
+  auto align_corners_ptr = align_corners->BuildValue();
+  MS_EXCEPTION_IF_NULL(align_corners_ptr);
+  if (ops::IsValueKnown(align_corners_ptr)) {
+    auto align_corners_val = GetValue<bool>(align_corners_ptr);
+    if (!align_corners_val && !scale_factor->abstract()->BuildType()->isa<TypeNone>()) {
+      MS_LOG(EXCEPTION) << "For UpsampleLinear1DGrad with align_corners false, scales was not supported.";
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "For UpsampleLinear1DGrad, align_corners should be const.";
+  }
+
+  auto dout_type = dout->dtype()->type_id();
+  NodePtr origin_image{nullptr};
+  auto value_ptr = input_size->BuildValue();
+  if (ops::IsValueKnown(value_ptr)) {
+    auto input_size_val = GetValue<std::vector<int64_t>>(value_ptr);
+    input_size_val.insert(input_size_val.begin() + kIndex2, 1);
+    origin_image = ib->Fill(static_cast<double>(0.), input_size_val, dout_type);
+  } else {
+    MS_LOG(EXCEPTION) << "For UpsampleLinear1DGrad, input_size should be const.";
+  }
+
+  auto new_dout = ib->ExpandDims(ib->Cast(dout, TypeId::kNumberTypeFloat32), -2);
+  auto dx = ib->Emit("ResizeBilinearGrad", {new_dout, origin_image, align_corners, ib->BoolNot(align_corners)});
+
+  auto real_dx = ib->Squeeze(ib->Cast(dx, dout_type), MakeValue(std::vector<int64_t>{-2}));
+
+  return {real_dx};
+});
+
+REG_FALLBACK_BUILDER("ResizeLinear1D").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto size = ib->GetInput(kIndex1);
+  auto coordinate_transformation_mode = ib->GetInput(kIndex2);
+
+  // fetch scales
+  NodePtr scales_node{nullptr};
+  auto x_shape = x->shape();
+  auto size_value_ptr = size->BuildValue();
+  MS_EXCEPTION_IF_NULL(size_value_ptr);
+  if (ops::IsValueKnown(size_value_ptr)) {
+    auto size_value = GetValue<std::vector<int64_t>>(size_value_ptr);
+    std::vector<float> scales_vec{static_cast<float>(size_value.at(kIndex0)) / static_cast<float>(x_shape.at(kIndex2))};
+    scales_node = ib->Value(scales_vec);
+  } else {
+    MS_LOG(EXCEPTION) << "For ResizeLinear1D, size should be const.";
+  }
+
+  auto new_x = ib->ExpandDims(x, -2);
+  auto out =
+    ib->Emit("ResizeD", {new_x, size, scales_node, coordinate_transformation_mode}, {{"mode", MakeValue("linear")}});
+  auto real_out = ib->Squeeze(out, MakeValue(std::vector<int64_t>{-2}));
+
+  return {real_out};
+});
+
+REG_FALLBACK_BUILDER("ResizeLinear1DGrad").SetBody(BODYFUNC(ib) {
+  auto dout = ib->GetInput(kIndex0);
+  auto x = ib->GetInput(kIndex1);
+  auto coordinate_transformation_mode = ib->GetInput(kIndex2);
+
+  auto new_dout = ib->ExpandDims(ib->Cast(dout, TypeId::kNumberTypeFloat32), -2);
+  NodePtr align_corners{nullptr};
+  auto value_ptr = coordinate_transformation_mode->BuildValue();
+  if (ops::IsValueKnown(value_ptr)) {
+    auto mode = static_cast<CoordinateTransformMode>(GetValue<int64_t>(value_ptr));
+    align_corners = mode == CoordinateTransformMode ::ALIGN_CORNERS ? ib->Value(true) : ib->Value(false);
+  } else {
+    MS_LOG(EXCEPTION) << "For ResizeLinear1DGrad, coordinate_transformation_mode should be const.";
+  }
+
+  auto dx = ib->Emit("ResizeBilinearGrad", {new_dout, x, align_corners, ib->BoolNot(align_corners)});
+
+  auto dout_type = dout->dtype()->type_id();
+  auto real_dx = ib->Squeeze(ib->Cast(dx, dout_type), MakeValue(std::vector<int64_t>{-2}));
+
+  return {real_dx};
+});
+
 // It is just a temporary modification. If the attributes of the `TensorScatterElements`
 // operator are changed to input, the `Scatter` operator can be directly replaced with `TensorScatterElements`.
 REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
@@ -259,62 +640,6 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   auto reduce_string = iter->second;
   auto out = ib->Emit("TensorScatterElements", {input, index, src},
                       {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim_val}});
-  return {out};
-});
-
-REG_FALLBACK_BUILDER("Ones").SetBody(BODYFUNC(ib) {
-  auto size = ib->GetInput(kIndex0);
-  auto dtype = ib->GetInput(kIndex1);
-  auto dtype_ptr = dtype->BuildValue();
-  auto dtype_val = ops::GetValueWithCheck<int64_t>(dtype_ptr);
-  auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
-  auto value = ib->Tensor(1, out_type);
-  auto out = ib->Emit("FillV2", {size, value});
-  return {out};
-});
-
-REG_FALLBACK_BUILDER("Zeros").SetBody(BODYFUNC(ib) {
-  auto size = ib->GetInput(kIndex0);
-  auto dtype = ib->GetInput(kIndex1);
-  auto dtype_ptr = dtype->BuildValue();
-  auto dtype_val = ops::GetValueWithCheck<int64_t>(dtype_ptr);
-  auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
-  auto value = ib->Tensor(0, out_type);
-  auto out = ib->Emit("FillV2", {size, value});
-  return {out};
-});
-
-NodePtr PaddingTupleToTensor(NodePtr paddings, FallbackIRBuilder *ib) {
-  auto padding_value = paddings->BuildValue();
-  auto padding_vec = CheckAndConvertUtils::CheckIntOrTupleInt("padding", padding_value, "pad");
-  auto padding_tensor = ib->Tensor(padding_vec);
-  return padding_tensor;
-}
-
-bool IsInputNeedExpand(NodePtr paddingsTensor, NodePtr inputTensor) {
-  auto padding_shape = paddingsTensor->shape();
-  auto input_x_shape = inputTensor->shape();
-  return ((padding_shape[0] / 2) + 1) == SizeToInt(input_x_shape.size());
-}
-
-REG_FALLBACK_BUILDER("ConstantPadNd").SetBody(BODYFUNC(ib) {
-  auto input_x = ib->GetInput(kIndex0);
-  auto padding = ib->GetInput(kIndex1);
-  auto value = ib->GetInput(kIndex2);
-  auto value_tensor = ib->ScalarToTensor(value);
-  if (value->dtype() != input_x->dtype()) {
-    value_tensor = ib->Cast(value_tensor, input_x->dtype());
-  }
-  auto padding_tensor = PaddingTupleToTensor(padding, ib);
-  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
-  if (is_expand) {
-    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
-  }
-  auto out = ib->Emit("PadV3", {input_x, padding_tensor, value_tensor},
-                      {{"mode", MakeValue<string>("constant")}, {"paddings_contiguous", MakeValue(true)}});
-  if (is_expand) {
-    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
-  }
   return {out};
 });
 
@@ -374,7 +699,246 @@ REG_FALLBACK_BUILDER("ClampScalar").SetBody(BODYFUNC(ib) {
   return {output};
 });
 
+NodePtr PaddingTupleToTensor(NodePtr paddings, FallbackIRBuilder *ib) {
+  auto padding_value = paddings->BuildValue();
+  auto padding_vec = CheckAndConvertUtils::CheckIntOrTupleInt("padding", padding_value, "pad");
+  auto padding_tensor = ib->Tensor(padding_vec);
+  return padding_tensor;
+}
+
+bool IsInputNeedExpand(NodePtr paddingsTensor, NodePtr inputTensor) {
+  auto padding_shape = paddingsTensor->shape();
+  auto input_x_shape = inputTensor->shape();
+  return ((padding_shape[0] / 2) + 1) == SizeToLong(input_x_shape.size());
+}
+
+REG_FALLBACK_BUILDER("ConstantPadND").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+  auto value = ib->GetInput(kIndex2);
+  auto value_tensor = ib->ScalarToTensor(value);
+  if (value->dtype() != input_x->dtype()) {
+    value_tensor = ib->Cast(value_tensor, input_x->dtype());
+  }
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, value_tensor},
+                      {{"mode", MakeValue<string>("constant")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad1D").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad2D").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad3D").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad1D").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad2D").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad3D").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad1DGrad").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad2DGrad").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad3DGrad").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad1DGrad").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad2DGrad").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad3DGrad").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
 REG_FALLBACK_BUILDER("Embedding").SetBody(BODYFUNC(ib) {
+  MS_LOG(ERROR) << "ABCCC";
   auto input = ib->GetInput(kIndex0);
   auto weight = ib->GetInput(kIndex1);
   auto padding_idx = ib->GetInput(kIndex2);
@@ -391,6 +955,11 @@ REG_FALLBACK_BUILDER("Embedding").SetBody(BODYFUNC(ib) {
 
     auto max_norm_double = static_cast<double>(GetValue<float>(max_norm_value));
     auto norm_type_double = static_cast<double>(GetValue<float>(norm_type_value));
+
+    if (max_norm_double < 0) {
+      MS_EXCEPTION(ValueError) << "For Embedding, the max_norm must be greater equal than 0, but got: "
+                               << max_norm_double << ".";
+    }
 
     // do EmbeddingRenorm
     auto new_input = ib->Emit(ops::kNameReshape, {input, ib->Value(std::vector<int64_t>{-1})});
@@ -417,6 +986,115 @@ REG_FALLBACK_BUILDER("Embedding").SetBody(BODYFUNC(ib) {
 
   auto out = ib->Emit(ops::kNameGather, {weight, input, ib->Value((int64_t)0), ib->Value((int64_t)0)});
   return {out};
+});
+
+REG_FALLBACK_BUILDER("GroupNorm").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto x = ib->Cast(input, kFloat32);
+  auto groups = ib->GetInput(kIndex1);
+  auto weight = ib->Cast(ib->GetInput(kIndex2), kFloat32);
+  auto bias = ib->Cast(ib->GetInput(kIndex3), kFloat32);
+  auto eps = ib->GetInput(kIndex4);
+  if (!ops::IsValueKnown(eps->BuildValue()) || !ops::IsValueKnown(groups->BuildValue())) {
+    MS_EXCEPTION(ValueError) << "For `GroupNorm` op, the  `num_groups` and `eps` must be a constant!";
+  }
+  auto eps_value = ib->Tensor(GetValue<float>(eps->BuildValue()));
+  auto num_groups = GetValue<int64_t>(groups->BuildValue());
+
+  if (IsDynamic(input->shape())) {
+    MS_INTERNAL_EXCEPTION(ValueError)
+      << "For `GroupNorm` op, dynamic_shape is not support on Fallback path, but got input shape: " << input->shape()
+      << ".";
+  }
+
+  auto x_shape = x->shape();
+  const int64_t batch = x_shape[0];
+  const int64_t channel = x_shape[1];
+  const int64_t HxW =
+    (x_shape.size() == 2) ? 1 : std::accumulate(x_shape.begin() + 2, x_shape.end(), 1, std::multiplies<int64_t>());
+  const int64_t g = channel / num_groups;
+
+  auto x_reshape = ib->Reshape(x, ShapeVector{batch, num_groups, g * HxW});
+  ShapeVector weight_and_bias_reshape(x_shape.size() - 1, 1);
+  weight_and_bias_reshape[0] = channel;
+  auto weight_reshape = ib->Reshape(weight, weight_and_bias_reshape);
+  auto bias_reshape = ib->Reshape(bias, weight_and_bias_reshape);
+  auto factor = ib->Tensor(HxW * g, kFloat32);
+
+  auto mean = ib->Emit("ReduceMean", {x_reshape, ib->Value<std::vector<int64_t>>({2}), ib->Value(true)});
+  auto variance = ib->Div(ib->ReduceSum(ib->Square(ib->Sub(x_reshape, mean)), ShapeVector{2}, true), factor);
+  auto rstd = ib->Reciprocal(ib->Sqrt(ib->Add(variance, eps_value)));
+  auto tmp1 = ib->Reshape(ib->Mul(ib->Sub(x_reshape, mean), rstd), x_shape);
+  auto output = ib->Cast(ib->Add(ib->Mul(tmp1, weight_reshape), bias_reshape), input->dtype());
+  auto mean_out = ib->Cast(ib->Reshape(mean, ShapeVector{batch, num_groups}), input->dtype());
+  auto rstd_out = ib->Cast(ib->Reshape(rstd, ShapeVector{batch, num_groups}), input->dtype());
+  return {ib->MakeTuple({output, mean_out, rstd_out})};
+});
+
+REG_FALLBACK_BUILDER("GroupNormGrad").SetBody(BODYFUNC(ib) {
+  auto dy = ib->Cast(ib->GetInput(kIndex0), kFloat32);
+  auto input = ib->GetInput(kIndex1);
+  auto x = ib->Cast(input, kFloat32);
+  auto mean = ib->Cast(ib->GetInput(kIndex2), kFloat32);
+  auto rstd = ib->Cast(ib->GetInput(kIndex3), kFloat32);
+  auto gamma = ib->Cast(ib->GetInput(kIndex4), kFloat32);
+  auto groups = ib->GetInput(kIndex5);
+
+  if (!ops::IsValueKnown(groups->BuildValue())) {
+    MS_EXCEPTION(ValueError) << "For `GroupNormGrad` op, the  `num_groups` must be a constant!";
+  }
+  auto x_shape = x->shape();
+
+  if (IsDynamic(x_shape)) {
+    MS_INTERNAL_EXCEPTION(ValueError)
+      << "For `GroupNormGrad` op, dynamic_shape is not support on Fallback path, but got input shape: "
+      << input->shape() << ".";
+  }
+
+  auto num_groups = GetValue<int64_t>(groups->BuildValue());
+  const int64_t batch = x_shape[0];
+  const int64_t channel = x_shape[1];
+  const int64_t HxW =
+    (x_shape.size() == 2) ? 1 : std::accumulate(x_shape.begin() + 2, x_shape.end(), 1, std::multiplies<int64_t>());
+  const int64_t g = channel / num_groups;
+  auto ds = ib->ReduceSum(ib->Reshape(ib->Mul(dy, x), ShapeVector{batch, channel, HxW}), ShapeVector{2});
+  auto db = ib->ReduceSum(ib->Reshape(dy, ShapeVector{batch, channel, HxW}), ShapeVector{2});
+
+  auto ds_reshape = ib->Reshape(ds, ShapeVector{batch, num_groups, g});
+  auto db_reshape = ib->Reshape(db, ShapeVector{batch, num_groups, g});
+  auto mean_reshape = ib->Reshape(mean, ShapeVector{batch, num_groups, 1});
+  auto rstd_reshape = ib->Reshape(rstd, ShapeVector{batch, num_groups, 1});
+  auto dy_reshape = ib->Reshape(dy, ShapeVector{batch, num_groups, g, HxW});
+  auto x_reshape = ib->Reshape(x, ShapeVector{batch, num_groups, g, HxW});
+
+  auto three = ib->Tensor(3.0, kFloat32);
+  auto factor = ib->Tensor(HxW * g, kFloat32);
+
+  auto ds_val = ib->ReduceSum(
+    ib->Reshape(ib->Mul(ds, ib->Reshape(gamma, ShapeVector{1, channel})), ShapeVector{batch, num_groups, g}),
+    ShapeVector{2});
+  auto db_val = ib->ReduceSum(
+    ib->Reshape(ib->Mul(db, ib->Reshape(gamma, ShapeVector{1, channel})), ShapeVector{batch, num_groups, g}),
+    ShapeVector{2});
+
+  auto tmp1 = ib->Mul(rstd_reshape, ib->Reshape(gamma, ShapeVector{1, num_groups, g}));
+  auto tmp2 = ib->Div(ib->Mul(ib->Sub(ib->Mul(db_val, mean), ds_val), ib->Pow(rstd, three)), factor);
+  auto tmp3 = ib->Neg(ib->Add(ib->Mul(tmp2, mean), ib->Div(ib->Mul(db_val, rstd), factor)));
+  auto tmp1_reshape = ib->Reshape(tmp1, ShapeVector{batch, num_groups, g, 1});
+  auto tmp2_reshape = ib->Reshape(tmp2, ShapeVector{batch, num_groups, 1, 1});
+  auto tmp3_reshape = ib->Reshape(tmp3, ShapeVector{batch, num_groups, 1, 1});
+
+  auto dx = ib->Cast(
+    ib->Reshape(ib->Add(ib->Add(ib->Mul(dy_reshape, tmp1_reshape), ib->Mul(x_reshape, tmp2_reshape)), tmp3_reshape),
+                x_shape),
+    input->dtype());
+  auto dgamma = ib->Cast(
+    ib->Reshape(
+      ib->ReduceSum(ib->Mul(ib->Sub(ds_reshape, ib->Mul(db_reshape, mean_reshape)), rstd_reshape), ShapeVector{0}),
+      ShapeVector{channel}),
+    input->dtype());
+  auto dbeta = ib->Cast(ib->ReduceSum(db, ShapeVector{0}), input->dtype());
+  return {ib->MakeTuple({dx, dgamma, dbeta})};
 });
 }  // namespace expander
 }  // namespace mindspore

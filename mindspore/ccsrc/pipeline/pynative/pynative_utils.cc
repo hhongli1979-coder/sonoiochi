@@ -23,6 +23,7 @@
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "pybind_api/ir/hook_py.h"
 #include "utils/ms_context.h"
 #include "ir/cell.h"
 #include "include/common/utils/utils.h"
@@ -667,6 +668,7 @@ void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
       op_run_info->op_grad_info->input_value[i] =
         ConvertToContiguousValue(op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
     }
+    runtime::DeviceAddressUtils::CreateKernelTensor(op_run_info->op_grad_info->input_value[i]);
   }
 }
 
@@ -858,15 +860,23 @@ InputType Common::SetValueGradInfo(const ValuePtr &value, const TopCellInfoPtr &
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::BaseTensor>()) {
     const auto &tensor_value = value->cast<tensor::BaseTensorPtr>();
-    if (tensor_value->auto_grad_meta_data() != nullptr) {
-      return tensor_value->auto_grad_meta_data()->input_type();
+    auto auto_grad_meta_data = tensor_value->auto_grad_meta_data();
+    if (auto_grad_meta_data != nullptr) {
+      if (auto_grad_meta_data->input_type() != InputType::kUnkown) {
+        return auto_grad_meta_data->input_type();
+      }
+      MS_LOG(DEBUG) << "Set input type for tensor " << tensor_value->id();
+    } else {
+      MS_LOG(DEBUG) << "Create new auto grad meta for tensor " << tensor_value->id();
+      auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
+      tensor::RegisterHook::UpdateTensorBackwardHook(auto_grad_meta_data, tensor_value->id());
+      tensor_value->set_auto_grad_meta_data(auto_grad_meta_data);
     }
-    const auto &auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
+
     if (tensor_value->is_parameter() && grad_type != InputType::kInput) {
       grad_type = InputType::kParameter;
     }
     auto_grad_meta_data->set_input_type(grad_type);
-    tensor_value->set_auto_grad_meta_data(auto_grad_meta_data);
     if (top_cell != nullptr && IsParam(grad_type)) {
       top_cell->AddParamGradInfo(tensor_value, auto_grad_meta_data);
     }
@@ -900,12 +910,18 @@ InputType Common::SetValueGradInfo(const ValuePtr &value, const TopCellInfoPtr &
 
 InputType Common::SetTensorGradInfo(const tensor::BaseTensorPtr &tensor, const TopCellInfoPtr &top_cell) {
   MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->auto_grad_meta_data() != nullptr) {
-    const auto &auto_grad_meta_data = tensor->auto_grad_meta_data();
-    return auto_grad_meta_data->input_type();
+  auto auto_grad_meta_data = tensor->auto_grad_meta_data();
+  if (auto_grad_meta_data != nullptr) {
+    if (auto_grad_meta_data->input_type() != InputType::kUnkown) {
+      return auto_grad_meta_data->input_type();
+    }
+    MS_LOG(DEBUG) << "Set input type for tensor " << tensor->id();
+  } else {
+    MS_LOG(DEBUG) << "Create new auto grad meta for tensor " << tensor->id();
+    auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
+    tensor::RegisterHook::UpdateTensorBackwardHook(auto_grad_meta_data, tensor->id());
+    tensor->set_auto_grad_meta_data(auto_grad_meta_data);
   }
-  tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
-  const auto &auto_grad_meta_data = tensor->auto_grad_meta_data();
   // Set weight tensor grad type
   if (tensor->is_parameter()) {
     auto_grad_meta_data->set_input_type(InputType::kParameter);
@@ -915,6 +931,7 @@ InputType Common::SetTensorGradInfo(const tensor::BaseTensorPtr &tensor, const T
     return InputType::kParameter;
   }
   // Is a constant input tensor, but not constant scalar value
+  auto_grad_meta_data->set_input_type(InputType::kConstant);
   return InputType::kConstant;
 }
 
@@ -1648,10 +1665,17 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&
     // If execution mode is Graph Mode in MsContext, the tensor will be the input of graph which will execute in Graph
     // Mode, if the graph contain no CNode after optimization, the tensor need sync to host.
     for (const auto &output : op->outputs()) {
+      auto device_address = std::static_pointer_cast<device::DeviceAddress>(output->device_address());
+      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, output);
       output->data_sync(true);
       output->set_abstract(std::weak_ptr<abstract::AbstractBase>());
     }
     for (const auto &input : op_inputs) {
+      if (input->isa<tensor::BaseTensor>()) {
+        auto tensor = input->cast<tensor::BaseTensorPtr>();
+        auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+        runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+      }
       UnsetValueAbstractCache(input);
     }
   }
@@ -1926,10 +1950,15 @@ void ReplaceReduceAxis(const FrontendOpRunInfoPtr &op_run_info) {
     return;
   }
 
-  auto seq = inputs[1]->cast<ValueSequencePtr>();
-  MS_EXCEPTION_IF_NULL(seq);
-  // 2nd input tensor is {}, means reduce all axis.
-  if (seq->size() == 0) {
+  // 2nd input tensor is {} or nulltpr, means reduce all axis.
+  bool reduce_all_axis = false;
+  if (inputs[kIndex1]->isa<ValueSequence>()) {
+    auto seq_size = inputs[1]->cast<ValueSequencePtr>()->size();
+    reduce_all_axis = seq_size == 0;
+  } else if (inputs[kIndex1]->isa<None>()) {
+    reduce_all_axis = true;
+  }
+  if (reduce_all_axis) {
     auto size = inputs[0]->cast<tensor::BaseTensorPtr>()->shape().size();
     // For example, input 0 is Tensor(shape=[], value=1), the axis to reduce is 0.
     std::vector<ValuePtr> axis = {std::make_shared<Int64Imm>(0)};
@@ -2339,7 +2368,7 @@ CallBackFn AutoGrad::CreateGraphCallBack(const FuncGraphPtr &call_graph, const s
   return fn;
 }
 
-PrimitivePyPtr AutoGrad::BuildBpropCutPrim(const PrimitivePtr &prim) {
+PrimitivePyPtr AutoGrad::BuildBpropCutPrim(const PrimitivePtr &prim, bool is_need_recompute) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_py = prim->cast<PrimitivePyPtr>();
   MS_EXCEPTION_IF_NULL(prim_py);
@@ -2358,6 +2387,9 @@ PrimitivePyPtr AutoGrad::BuildBpropCutPrim(const PrimitivePtr &prim) {
     (void)bprop_cut->AddAttr("custom_op_bprop", MakeValue(true));
   }
   (void)bprop_cut->AddAttr("custom_op_name", MakeValue(prim->name()));
+  if (is_need_recompute) {
+    (void)bprop_cut->AddAttr("is_recompute", MakeValue(true));
+  }
   return bprop_cut;
 }
 

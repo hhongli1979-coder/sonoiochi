@@ -72,7 +72,7 @@ from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, cl
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
                      "Float16": mstype.float16, "Float32": mstype.float32, "Float64": mstype.float64,
-                     "Bool": mstype.bool_, "str": mstype.string, "BFloat16": mstype.bfloat16}
+                     "Bool": mstype.bool_, "str": mstype.string, "BFloat16": mstype.bfloat16, "Int4": mstype.qint4x2}
 
 tensor_to_np_type = {"Int8": np.int8, "UInt8": np.uint8, "Int16": np.int16, "UInt16": np.uint16,
                      "Int32": np.int32, "UInt32": np.uint32, "Int64": np.int64, "UInt64": np.uint64,
@@ -543,7 +543,7 @@ def _convert_list_to_param_list(save_obj, choice_func):
                 each_param = {"name": param["name"], "data": param["data"]}
                 param_list.append(each_param)
             else:
-                raise TypeError(f"For save_checkpoint, save_obj should be a list of dict items, and the dict should"
+                raise TypeError(f"For save_checkpoint, save_obj should be a list of dict items, and the dict should "
                                 f"have key values 'name' and 'value', but got {type(param)} and {param}.")
     else:
         for param in save_obj:

@@ -370,6 +370,14 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr 
   return device_address;
 }
 
+DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
+                                                          const Format &format, TypeId type_id,
+                                                          const std::string &device_name, uint32_t device_id,
+                                                          uint32_t stream_id) const {
+  return std::make_shared<GPUDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
+                                            stream_id);
+}
+
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
@@ -982,6 +990,17 @@ uint32_t GPUKernelExecutor::GetRankID() const {
     }
   }
   return rank_id;
+}
+
+// cudaEventRecordDefault 0x0 | cudaEventRecordExternal 0x1 | cudaEventWaitExternal 0x1, no need to set again.
+DeviceEventPtr GPUDeviceResManager::CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) {
+  if (!enable_blocking && !enable_record_wait) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Bad parameters, enable_blocking is false and enable_record_wait is false.";
+  }
+  uint32_t flag = cudaEventDefault;
+  flag |= cudaEventDisableTiming;
+  flag |= cudaEventBlockingSync;
+  return std::make_shared<GpuEvent>(flag);
 }
 
 DeviceEventPtr GPUDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {

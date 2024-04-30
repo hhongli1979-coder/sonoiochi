@@ -14,5 +14,7 @@ constant_pad_nd:
       dtype: tensor
   function:
     disable: True
+  class:
+    name: ConstantPadND
   dispatch:
     enable: True

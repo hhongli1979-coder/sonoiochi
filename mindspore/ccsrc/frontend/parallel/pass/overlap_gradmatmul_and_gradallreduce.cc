@@ -213,8 +213,11 @@ void ExtractBackwardNodes(const std::vector<CNodePtr> &origin_nodes_topological,
       continue;
     }
     auto pre_cnode = RealInputNode(matmul_cnode, 1)->cast<CNodePtr>();
-    auto pre_cnode_forward_comm_unique_id =
-      GetValue<std::string>(pre_cnode->GetPrimalAttr(kPrimalAttrForwardCommNodeUniqueId));
+    std::string pre_cnode_forward_comm_unique_id = "";
+    if (pre_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
+      pre_cnode_forward_comm_unique_id =
+        GetValue<std::string>(pre_cnode->GetPrimalAttr(kPrimalAttrForwardCommNodeUniqueId));
+    }
     if (std::find(forward_comm_node_unique_id_list.begin(), forward_comm_node_unique_id_list.end(),
                   pre_cnode_forward_comm_unique_id) != forward_comm_node_unique_id_list.end()) {
       (*backward_comm_node_list).push_back(pre_cnode);
@@ -308,26 +311,22 @@ void OverlapGradMatmulAndGradAllreduce(const FuncGraphPtr &graph) {
   }
   auto manager = graph->manager();
 
-  FuncGraphPtr forward_graph = graph;
-  FuncGraphPtr backward_graph = graph;
   for (const auto &each_graph : manager->func_graphs()) {
     if (IsCellReuseForwardGraph(each_graph)) {
-      forward_graph = each_graph;
-      backward_graph = GetCellReuseBackwardGraph(forward_graph);
+      auto forward_graph = each_graph;
+      auto backward_graph = GetCellReuseBackwardGraph(forward_graph);
       if (backward_graph == nullptr) {
         MS_LOG(WARNING)
           << "Failed to find backward cell reuse graph, skip pass 'overlap_gradmatmul_and_gradallreduce'.";
-        return;
+        continue;
       }
-      break;
+      if (!parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved()) {
+        DoOverLap(manager, forward_graph, backward_graph);
+        continue;
+      }
+      DoOverLapWay2(manager, forward_graph, backward_graph);
     }
   }
-  if (!parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved() &&
-      ms_context->CellReuseLevel() != CellReuseLevel::kNoCellReuse) {
-    DoOverLap(manager, forward_graph, backward_graph);
-    return;
-  }
-  DoOverLapWay2(manager, forward_graph, backward_graph);
 }
 }  // namespace parallel
 }  // namespace mindspore
