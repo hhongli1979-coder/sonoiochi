@@ -190,49 +190,85 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
     std::any_of(input_2_shape.begin(), input_2_shape.end(), [kNumDynShape](int y) { return kNumDynShape == y; });
 
   if (shape_vector.size() == DIMENSION_2D) {
-    dst_prim = std::make_shared<acl::MatMulV2>();
-    value_node->set_value(dst_prim);
-  } else if (cnode->size() == kInputSizeWithoutBias) {
-    if (input_1_shape.size() == DIMENSION_3D && input_2_shape.size() == DIMENSION_2D && !is_dyn_input_1 &&
-        !is_dyn_input_2) {
-      dst_prim = BMMToMM(cnode, shape_vector);
-    } else {
-      ops::BatchMatMul mat_mul;
-      dst_prim = mat_mul.GetPrim();
+    if (cnode->size() == kInputSizeWithoutBias) {
+      dst_prim = std::make_shared<acl::MatMulV2>();
       value_node->set_value(dst_prim);
+    } else {
+      auto func_graph = cnode->func_graph();
+      if (func_graph == nullptr) {
+        MS_LOG(ERROR) << "Failed to get func graph from cnode " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      auto graph_manager = func_graph->manager();
+      if (graph_manager == nullptr) {
+        MS_LOG(ERROR) << "Failed to get func graph manager from cnode " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      auto x1_input = cnode->input(kInputX1Idx);
+      auto x2_input = cnode->input(kInputX2Idx);
+      auto bias_input = cnode->input(kInputBiasIdx);
+      dst_prim = std::make_shared<acl::MatMulV2>();
+      auto matmul = NewCNode(cnode, dst_prim, {x1_input, x2_input}, cnode->abstract()->Clone(),
+                             cnode->fullname_with_scope() + "_matmul");
+      if (matmul == nullptr) {
+        MS_LOG(ERROR) << "Failed to create MatMulV2 node for node " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      auto add_node = NewCNode(cnode, prim::kPrimAdd, {matmul, bias_input}, cnode->abstract()->Clone(),
+                               cnode->fullname_with_scope() + "_add_bias");
+      if (add_node == nullptr) {
+        MS_LOG(ERROR) << "Failed to create Add bias node for node " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      if (!graph_manager->Replace(cnode, add_node)) {
+        MS_LOG(ERROR) << "Failed to replace MatMulV2 with MatMul, cnode " << cnode->fullname_with_scope()
+                      << ", input size " << cnode->size();
+        return RET_ERROR;
+      }
     }
   } else {
-    auto func_graph = cnode->func_graph();
-    if (func_graph == nullptr) {
-      MS_LOG(ERROR) << "Failed to get func graph from cnode " << cnode->fullname_with_scope();
-      return RET_ERROR;
-    }
-    auto graph_manager = func_graph->manager();
-    if (graph_manager == nullptr) {
-      MS_LOG(ERROR) << "Failed to get func graph manager from cnode " << cnode->fullname_with_scope();
-      return RET_ERROR;
-    }
-    auto x1_input = cnode->input(kInputX1Idx);
-    auto x2_input = cnode->input(kInputX2Idx);
-    auto bias_input = cnode->input(kInputBiasIdx);
-    ops::BatchMatMul batch_mat_mul;
-    dst_prim = batch_mat_mul.GetPrim();
-    auto batch_matmul = NewCNode(cnode, dst_prim, {x1_input, x2_input}, cnode->abstract()->Clone(),
-                                 cnode->fullname_with_scope() + "_batch_matmul");
-    if (batch_matmul == nullptr) {
-      MS_LOG(ERROR) << "Failed to create BatchMatMul node for node " << cnode->fullname_with_scope();
-      return RET_ERROR;
-    }
-    auto add_node = NewCNode(cnode, prim::kPrimAdd, {batch_matmul, bias_input}, cnode->abstract()->Clone(),
-                             cnode->fullname_with_scope() + "_add_bias");
-    if (add_node == nullptr) {
-      MS_LOG(ERROR) << "Failed to create Add bias node for node " << cnode->fullname_with_scope();
-      return RET_ERROR;
-    }
-    if (!graph_manager->Replace(cnode, add_node)) {
-      MS_LOG(ERROR) << "Failed to replace MatMul with BatchMatMul, cnode " << cnode->fullname_with_scope()
-                    << ", input size " << cnode->size();
-      return RET_ERROR;
+    if (cnode->size() == kInputSizeWithoutBias) {
+      if (input_1_shape.size() == DIMENSION_3D && input_2_shape.size() == DIMENSION_2D && !is_dyn_input_1 &&
+          !is_dyn_input_2) {
+        dst_prim = BMMToMM(cnode, shape_vector);
+      } else {
+        ops::BatchMatMul mat_mul;
+        dst_prim = mat_mul.GetPrim();
+        value_node->set_value(dst_prim);
+      }
+    } else {
+      auto func_graph = cnode->func_graph();
+      if (func_graph == nullptr) {
+        MS_LOG(ERROR) << "Failed to get func graph from cnode " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      auto graph_manager = func_graph->manager();
+      if (graph_manager == nullptr) {
+        MS_LOG(ERROR) << "Failed to get func graph manager from cnode " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      auto x1_input = cnode->input(kInputX1Idx);
+      auto x2_input = cnode->input(kInputX2Idx);
+      auto bias_input = cnode->input(kInputBiasIdx);
+      ops::BatchMatMul batch_mat_mul;
+      dst_prim = batch_mat_mul.GetPrim();
+      auto batch_matmul = NewCNode(cnode, dst_prim, {x1_input, x2_input}, cnode->abstract()->Clone(),
+                                   cnode->fullname_with_scope() + "_batch_matmul");
+      if (batch_matmul == nullptr) {
+        MS_LOG(ERROR) << "Failed to create BatchMatMul node for node " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      auto add_node = NewCNode(cnode, prim::kPrimAdd, {batch_matmul, bias_input}, cnode->abstract()->Clone(),
+                               cnode->fullname_with_scope() + "_add_bias");
+      if (add_node == nullptr) {
+        MS_LOG(ERROR) << "Failed to create Add bias node for node " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      if (!graph_manager->Replace(cnode, add_node)) {
+        MS_LOG(ERROR) << "Failed to replace MatMul with BatchMatMul, cnode " << cnode->fullname_with_scope()
+                      << ", input size " << cnode->size();
+        return RET_ERROR;
+      }
     }
   }
   if (dst_prim == nullptr) {
