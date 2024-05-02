@@ -450,15 +450,14 @@ bool VerifyDAG(std::vector<std::shared_ptr<Task>> &);
 bool VerifyScheduling(std::vector<std::shared_ptr<Task>> &);
 
 // Printing log files
-[[maybe_unused]] void PrintLog(
-  const SchedulingOutput &, const std::vector<std::pair<TaskId, TaskId>> &, const FuncGraphPtr &, size_t,
-  const std::set<std::shared_ptr<Tensor>> &tensors);  // TODO(someone) : print task, edge, tensor info
+[[maybe_unused]] void PrintLog(const SchedulingOutput &, const std::vector<std::pair<TaskId, TaskId>> &,
+                               const KernelGraphPtr &,
+                               const std::set<TensorPtr> &);  // TODO(someone) : print task, edge, tensor info
 [[maybe_unused]] void PrintLogBaseline(
-  const SchedulingInput &, const std::vector<std::shared_ptr<CNode>> &,
-  std::unordered_map<std::shared_ptr<CNode>, std::shared_ptr<Task>> *, const FuncGraphPtr &,
-  size_t);  // TODO(someone) : estimate baseline makespan (done) and memory, compare to gpto
-            // solution and only accept gpto solution if better than baseline
-[[maybe_unused]] void PrintLogForILP(const SchedulingInput &, const SchedulingOutput &, size_t, const FuncGraphPtr &,
+  const SchedulingInput &, std::unordered_map<CNodePtr, TaskPtr> *,
+  const KernelGraphPtr &);  // TODO(someone) : estimate baseline makespan (done) and memory, compare to gpto
+                            // solution and only accept gpto solution if better than baseline
+[[maybe_unused]] void PrintLogForILP(const SchedulingInput &, const SchedulingOutput &, const KernelGraphPtr &,
                                      const Time, const std::set<TensorPtr> &);
 }  // namespace gpto
 // Integration function

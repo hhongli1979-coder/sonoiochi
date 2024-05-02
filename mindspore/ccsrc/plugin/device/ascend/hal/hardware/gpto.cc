@@ -678,7 +678,8 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
           solution.memory_peak + parameter_size <=
             HARD_MEMORY_LIMIT) {  // TODO(someone) : ok for inline; for proper non-inline, we need to modify logic,
                                   // check if the sum of all subgraphs memory_peak values, plus the parameter size of
-                                  // root graph, respects the hard memory limit        output = solution;
+                                  // root graph, respects the hard memory limit
+        output = solution;
         best_solution = TASK_SORT_NAMES[task_sort];
         for (const auto &task : *tasks) {
           best_start[task] = task->start();
@@ -760,12 +761,13 @@ void gpto::InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &ty
   }
 }
 
-TaskPtr SelectTaskToSchedule(Memory cur_mem_peak, std::set<TaskPtr, TaskSortFunction> *candidate_tasks) {
+TaskPtr SelectTaskToSchedule(Memory cur_mem_peak, std::set<TaskPtr, TaskSortFunction> *candidate_tasks,
+                             std::unordered_map<TaskType, Memory> *last_workspace_memory) {
   bool flag = false;
   TaskPtr selected_task;
   for (auto it = (*candidate_tasks).begin(); it != (*candidate_tasks).end(); ++it) {
     selected_task = *it;
-    if ((cur_mem_peak + selected_task->mem_impact() - last_workspace_memory[selected_task->gpto_type()] <=
+    if ((cur_mem_peak + selected_task->mem_impact() - (*last_workspace_memory)[selected_task->gpto_type()] <=
          SOFT_MEMORY_LIMIT) ||
         (selected_task->subgraph_id() < SIZE_MAX)) {  // ignore for conditional
       flag = true;
@@ -821,7 +823,7 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
   Time last_comm_end = 0;
   while (!candidate_tasks.empty()) {
     // Select task and schedule it (memory-aware), save info for output
-    TaskPtr selected_task = SelectTaskToSchedule(cur_mem_peak, &candidate_tasks);
+    TaskPtr selected_task = SelectTaskToSchedule(cur_mem_peak, &candidate_tasks, &last_workspace_memory);
     const auto &selected_id = selected_task->id();
 
     // Maintain memory peak information
@@ -1290,9 +1292,9 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
           }
           size_t input_size = 0;
           if (i >= input_size_list.size()) {
-            MS_LOG(INFO) << "Node: " << kernel->fullname_with_scope() << " input idx: " << i
-                         << " greater than the size of input_size_list: " << input_size_list.size()
-                         << ", so use 0 as parameter size.";
+            MS_LOG(DEBUG) << "Node: " << kernel->fullname_with_scope() << " input idx: " << i
+                          << " greater than the size of input_size_list: " << input_size_list.size()
+                          << ", so use 0 as parameter size.";
           } else {
             input_size = input_size_list.at(i);
           }
@@ -1845,7 +1847,7 @@ void gpto::GraphOutputProcess(const KernelGraphPtr &graph,
         auto &tensor = node->out_tensors()[output_index];
         tensor->set_type(kGraphOutput);  // if need_reuse_graph_output (default is true), then treat as semilifelong
                                          // end, otherwise set to 0
-        MS_LOG(INFO) << "GPTO Tensor " << tensor->id() << " with size " << tensor->weight() << " is kGraphOutput";
+        MS_LOG(DEBUG) << "GPTO Tensor " << tensor->id() << " with size " << tensor->weight() << " is kGraphOutput";
         count++;
       } else {
         MS_LOG(INTERNAL_EXCEPTION) << "Graph's output node " << output_kernel->fullname_with_scope()
@@ -1920,8 +1922,8 @@ void gpto::RefNodeProcess(const KernelGraphPtr &graph, std::unordered_map<CNodeP
         MS_EXCEPTION_IF_NULL(input_tensor);
         output_tensor->set_ref_out(true);
         if (output_tensor->source()->id() == 755) {
-          MS_LOG(INFO) << "REFOUT " << output_tensor->id() << " " << output_tensor->type() << " "
-                       << output_tensor->source()->id();
+          MS_LOG(DEBUG) << "REFOUT " << output_tensor->id() << " " << output_tensor->type() << " "
+                        << output_tensor->source()->id();
         }
         input_tensor->set_ref_in(true);
         output_tensor->set_ref_in_tensor(input_tensor);
@@ -1930,7 +1932,7 @@ void gpto::RefNodeProcess(const KernelGraphPtr &graph, std::unordered_map<CNodeP
         in_out_vector.push_back(std::make_pair(input_tensor, output_tensor));
         total_input_size += input_tensor->weight();
 
-        MS_LOG(INFO) << "RefNode: input " << input_tensor->id() << " output " << output_tensor->id();
+        MS_LOG(DEBUG) << "RefNode: input " << input_tensor->id() << " output " << output_tensor->id();
       }
     }
   }
@@ -1961,7 +1963,7 @@ void gpto::RefNodeProcess(const KernelGraphPtr &graph, std::unordered_map<CNodeP
                         output_tensor);
     output_tensor->source()->out_tensors().erase(it);
   }
-  MS_LOG(INFO) << "Special Tensor total size: RefNode: input " << total_input_size << " output " << total_output_size;
+  MS_LOG(DEBUG) << "Special Tensor total size: RefNode: input " << total_input_size << " output " << total_output_size;
 }
 
 void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CNodePtr>> *events) {
@@ -2021,7 +2023,7 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
                                                                                                    // withe base
                                                                                                    // scheduling and
                                                                                                    // event generation
-    return events;
+    return;
   }
 
 #if GPTO_DEBUG == 1
