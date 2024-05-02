@@ -15,27 +15,29 @@
  */
 
 #include <algorithm>
-#include <unordered_map>
-#include <unordered_set>
-#include <set>
-#include <map>
-#include <deque>
-#include <queue>
-#include <iostream>
-#include <string>
 #include <cmath>
-#include <iomanip>
+#include <deque>
+#include <fstream>
 #include <functional>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <queue>
+#include <set>
 #include <sstream>
+#include <string_view>
+#include <unordered_set>
 
-#include "mindspore/core/ops/math_op_name.h"
-#include "mindspore/core/ops/conv_pool_op_name.h"
-#include "mindspore/core/ops/ascend_op_name.h"
-#include "mindspore/core/utils/anf_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
-#include "mindspore/ccsrc/frontend/parallel/step_parallel.h"
-#include "mindspore/core/utils/misc.h"
+#include "ccsrc/include/common/utils/utils.h"
+#include "core/ops/math_op_name.h"
+#include "core/ops/conv_pool_op_name.h"
+#include "core/ops/ascend_op_name.h"
+#include "core/utils/anf_utils.h"
+#include "core/utils/convert_utils_base.h"
+#include "core/utils/misc.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
+#include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/hal/hardware/gpto.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 
@@ -44,8 +46,6 @@
 static mindspore::opt::Memory SOFT_MEMORY_LIMIT;
 static mindspore::opt::Memory HARD_MEMORY_LIMIT;  // preset value to capture max device size
 static mindspore::opt::Memory parameter_size = 0;
-constexpr size_t kGBToByte = 1073741824;
-constexpr size_t kKilo = 1024;
 
 namespace mindspore {
 namespace opt {
@@ -712,10 +712,10 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
                    100)
                << "%";
   MS_LOG(INFO) << "Tensor peak memory estimate of best solution " << output.memory_peak << " ("
-               << output.memory_peak / (kKilo * kKilo) << " MB)";
-  MS_LOG(INFO) << "Parameter memory estimate " << parameter_size << " (" << parameter_size / (kKilo * kKilo) << " MB)";
+               << output.memory_peak / kMBToByte << " MB)";
+  MS_LOG(INFO) << "Parameter memory estimate " << parameter_size << " (" << parameter_size / kMBToByte << " MB)";
   MS_LOG(INFO) << "Total memory estimate " << output.memory_peak + parameter_size << " ("
-               << (output.memory_peak + parameter_size) / (kKilo * kKilo) << " MB)";
+               << (output.memory_peak + parameter_size) / kMBToByte << " MB)";
   // Save best solution start/end values
   for (const auto &task : *tasks) {
     task->set_start(best_start[task]);
@@ -1810,7 +1810,7 @@ Memory gpto::MemoryLowerBound(std::vector<std::shared_ptr<Task>> &tasks, std::ve
     task->set_lower_bound(task_lb);
     max_lb = std::max(max_lb, task_lb);
   }
-  MS_LOG(INFO) << "Memory Lower bound for tensors " << max_lb << " (" << max_lb / (kKilo * kKilo) << " MB)";
+  MS_LOG(INFO) << "Memory Lower bound for tensors " << max_lb << " (" << max_lb / kMBToByte << " MB)";
   return max_lb;
 }
 
