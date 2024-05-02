@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
-#include <fstream>
 #include <functional>
 #include <iomanip>
 #include <iostream>
@@ -25,16 +24,18 @@
 #include <queue>
 #include <set>
 #include <sstream>
-#include <string_view>
+#include <string>
+#include <unordered_map>
 #include <unordered_set>
 
-#include "core/ops/math_op_name.h"
-#include "core/ops/conv_pool_op_name.h"
-#include "core/ops/ascend_op_name.h"
-#include "core/utils/anf_utils.h"
-#include "core/utils/convert_utils_base.h"
-#include "core/utils/misc.h"
+#include "ops/math_op_name.h"
+#include "ops/conv_pool_op_name.h"
+#include "ops/ascend_op_name.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/misc.h"
 #include "include/backend/anf_runtime_algorithm.h"
+#include "include/backend/kernel_graph.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
