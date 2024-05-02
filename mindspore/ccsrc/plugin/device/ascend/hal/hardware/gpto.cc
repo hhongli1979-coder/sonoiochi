@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <fstream>
 #include <functional>
 #include <iomanip>
 #include <iostream>
@@ -28,7 +29,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "ops/math_op_name.h"
+#include "ops/math_ops.h"
 #include "ops/conv_pool_op_name.h"
 #include "ops/ascend_op_name.h"
 #include "utils/anf_utils.h"

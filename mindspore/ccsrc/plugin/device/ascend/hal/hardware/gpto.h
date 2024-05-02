@@ -389,6 +389,7 @@ class Task {
 };
 using TaskPtr = std::shared_ptr<Task>;
 using TaskSortFunction = bool (*)(std::shared_ptr<Task> const &, std::shared_ptr<Task> const &);
+using KernelWithIndex = session::KernelWithIndex;
 
 // Sorting by load for processing elements
 struct SortByLoad {
