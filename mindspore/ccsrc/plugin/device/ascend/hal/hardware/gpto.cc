@@ -28,7 +28,6 @@
 #include <string_view>
 #include <unordered_set>
 
-#include "ccsrc/include/common/utils/utils.h"
 #include "core/ops/math_op_name.h"
 #include "core/ops/conv_pool_op_name.h"
 #include "core/ops/ascend_op_name.h"
@@ -38,6 +37,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
 #include "plugin/device/ascend/hal/hardware/gpto.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 
