@@ -520,6 +520,7 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   if ((profiler != nullptr && profiler->IsInitialized())) {
     profiler_actor_need = true;
   }
+  profiler_actor_need = false;
   if (profiler_actor_need) {
     auto profiler_actor = std::make_shared<ProfilerActor>();
     MS_EXCEPTION_IF_NULL(profiler_actor);
