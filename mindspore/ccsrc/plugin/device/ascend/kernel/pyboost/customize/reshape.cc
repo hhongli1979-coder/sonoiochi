@@ -22,6 +22,8 @@
 #include "kernel/pyboost/auto_generate/copy.h"
 #include "kernel/pyboost/auto_generate/view.h"
 
+#include "utils/profile.h"
+
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
@@ -30,6 +32,12 @@ tensor::BaseTensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op
   MS_LOG(DEBUG) << "Call start";
   MS_EXCEPTION_IF_NULL(input_tensor);
 
+  auto input_abs = input_tensor->ToAbstract();
+  auto start = GetTime();
+  auto shape_abs = shape->ToAbstract();
+  auto end = GetTime();
+  MsProfile::StatTime("to_abs", (end-start));
+
   auto view_op = CREATE_PYBOOST_OP(View, kAscendDevice);
   auto old_storage_info = input_tensor->storage_info();
   if (old_storage_info == nullptr || old_storage_info->is_contiguous) {
@@ -37,6 +45,7 @@ tensor::BaseTensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op
     auto output_tensor = view_op->Call(input_tensor, shape);
     op->set_output_abs(view_op->output_abs());
     op->set_outputs(view_op->outputs());
+    op->set_input_abs({input_abs, shape_abs});
     return output_tensor;
   }
 
@@ -47,6 +56,7 @@ tensor::BaseTensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op
   auto output_tensor = view_op->Call(copy_tensor, shape);
   op->set_output_abs(view_op->output_abs());
   op->set_outputs(view_op->outputs());
+  op->set_input_abs({input_abs, shape_abs});
   return output_tensor;
 }
 }  // namespace pyboost

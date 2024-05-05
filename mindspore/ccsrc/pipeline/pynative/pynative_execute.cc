@@ -219,6 +219,9 @@ void PyNativeExecutor::Sync() const {
   forward_executor()->Sync();
   runtime::ProfilerAnalyzer::GetInstance().EndStep();
   runtime::ProfilerAnalyzer::GetInstance().StartStep();
+
+  MsProfile::Print();
+  MsProfile::Reset();
 }
 
 void PyNativeExecutor::SetHookChanged(const py::object &cell) const {
