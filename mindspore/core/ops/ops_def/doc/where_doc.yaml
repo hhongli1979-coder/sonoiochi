@@ -1,0 +1,39 @@
+select:
+    description: |
+        The conditional tensor determines whether the corresponding element in the output must be
+        selected from `input` (if True) or `other` (if False) based on the value of each
+        element.
+
+        It can be defined as:
+
+        .. math::
+            out_i = \begin{cases}
+            input_i, & \text{if } condition_i \\
+            other_i, & \text{otherwise}
+            \end{cases}
+
+        Args:
+            condition (Tensor[bool]): If true, select elements in `input`, otherwise select element in `other`.
+            input (Tensor): The selected Tensor where condition is `True`.
+            other (Tensor): The selected Tensor where condition is `False`.
+
+        Returns:
+            Tensor, has the same shape as `condition`.
+
+        Raises:
+            TypeError: If input or other is not a Tensor.
+            ValueError: The shape of inputs cannot be broadcast.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+        
+        Examples:
+            >>> import mindspore
+            >>> from mindspore import Tensor, ops
+            >>> # Both inputs are Tensor
+            >>> cond = Tensor([True, False])
+            >>> x = Tensor([2,3], mindspore.float32)
+            >>> y = Tensor([1,2], mindspore.float32)
+            >>> output = ops.select(cond, x, y)
+            >>> print(output)
+            [2. 2.]

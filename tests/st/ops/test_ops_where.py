@@ -20,7 +20,7 @@ import pytest
 import os
 import mindspore.common.dtype as mstype
 
-from mindspore.ops import where
+from mindspore.ops import where_ext
 from mindspore import ops, Tensor, jit, JitConfig, context
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
@@ -41,7 +41,7 @@ def generate_expect_backward_output(condition):
 
 @test_utils.run_with_cell
 def where_forward_func(condition, x, y):
-    return where(condition, x, y)
+    return where_ext(condition, x, y)
 
 
 @test_utils.run_with_cell
@@ -55,17 +55,14 @@ def where_vmap_func(condition, x, y, in_axes=0):
 
 
 @pytest.mark.level2
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_ops_where(mode):
+def test_ops_where_ext(mode):
     """
-    Feature: ops.where
-    Description: Verify the result of ops.where
+    Feature: ops.where_ext
+    Description: Verify the result of ops.where_ext
     Expectation: success
     """
     context.set_context(mode=mode)
@@ -78,14 +75,11 @@ def test_ops_where(mode):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_where_float32(mode):
+def test_where_ext_float32(mode):
     """
     Feature: Test functional where operator. Support x or y is a float32 Tensor.
     Description: Operator where's inputs `x` and `y` are Tensor with float32 type.
@@ -105,14 +99,11 @@ def test_where_float32(mode):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_where_float16(mode):
+def test_where_ext_float16(mode):
     """
     Feature: Test functional where operator. Support x or y is a float16 Tensor.
     Description: Operator where's inputs `x` and `y` are Tensor with float16 type.
@@ -132,14 +123,11 @@ def test_where_float16(mode):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_where_int32(mode):
+def test_where_ext_int32(mode):
     """
     Feature: Test functional where operator. Support x or y is a int32 Tensor.
     Description: Operator where's inputs `x` and `y` are Tensor with int32 type.
@@ -163,7 +151,7 @@ def test_where_int32(mode):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_functional_where_scalar(mode):
+def test_functional_where_ext_scalar(mode):
     """
     Feature: Test functional where operator. Support x or y is a int/float.
     Description: Operator where's input `x` is a Tensor with int32 type, input `y` is a int.
@@ -183,14 +171,11 @@ def test_functional_where_scalar(mode):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_functional_where_broadcast(mode):
+def test_functional_where_ext_broadcast(mode):
     """
     Feature: Test functional where operator support broadcast input.
     Description: Operator where's support broadcast input.
@@ -208,13 +193,11 @@ def test_functional_where_broadcast(mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_cpu_training
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
 def test_where_ext_static_shape(mode):
     """
     Feature: Test where with static shape in graph and pynative mode.
-    Description: call ops.where with valid input and index.
+    Description: call ops.where_ext with valid input and index.
     Expectation: return the correct value.
     """
     x = generate_random_input((2, 3, 4, 5), np.float32)
@@ -237,12 +220,10 @@ def test_where_ext_static_shape(mode):
 @pytest.mark.parametrize('jit_level', ["O0", "O2"])
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_cpu_training
-@pytest.mark.platform_x86_gpu_training
 def test_where_ext_dynamic_shape(jit_level):
     """
     Feature: Test where with dynamic shape in graph mode.
-    Description: call ops.where with valid input and index.
+    Description: call ops.where_ext with valid input and index.
     Expectation: return the correct value.
     """
     x1 = generate_random_input((2, 3, 4, 5), np.float32)
@@ -259,13 +240,11 @@ def test_where_ext_dynamic_shape(jit_level):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_cpu_training
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize('graph_level', ["0", "1"])
-def test_where_vmap(graph_level):
+def test_where_ext_vmap(graph_level):
     """
     Feature: Test where with vmap.
-    Description: call ops.where with valid input and index.
+    Description: call ops.where_ext with valid input and index.
     Expectation: return the correct value.
     """
     def _foreach_run(condition, x, y, batch):
@@ -305,13 +284,11 @@ def test_where_vmap(graph_level):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_cpu_training
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize("mode", ['pynative', 'GE', 'KBK'])
 def test_where_ext_grad(mode):
     """
     Feature: Test where with backward.
-    Description: call ops.where with valid input and index.
+    Description: call ops.where_ext with valid input and index.
     Expectation: return the correct value.
     """
     x = generate_random_input((2, 3, 4, 5), np.float32)

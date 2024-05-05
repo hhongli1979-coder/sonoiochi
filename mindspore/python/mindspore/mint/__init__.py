@@ -18,7 +18,7 @@ from mindspore.ops.extend import *
 from mindspore.ops.extend import array_func, math_func, nn_func
 from mindspore.mint.nn.functional import *
 from mindspore.mint.nn import functional
-from mindspore.ops import erf, where, tril, triu
+from mindspore.ops import erf, tril, triu
 from mindspore.ops.function.math_func import linspace_ext as linspace
 from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
@@ -161,7 +161,7 @@ from mindspore.ops.functional import logical_not
 # 67
 from mindspore.ops.functional import logical_or
 # 68
-
+from mindspore.ops import where_ext as where
 # 69
 from mindspore.ops.functional import less_equal, le
 # 70
@@ -239,7 +239,6 @@ __all__ = [
     'zeros_like',
     'abs',
     'erf',
-    'where',
     'linspace',
     # 1
     'div',
@@ -379,7 +378,7 @@ __all__ = [
     # 67
     'logical_or',
     # 68
-
+    'where',
     # 69
     'less_equal',
     'le',

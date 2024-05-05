@@ -301,5 +301,53 @@ REG_FALLBACK_BUILDER("Chunk").SetBody(BODYFUNC(ib) {
     return SplitTensorFallbackFunc(ib, in_tensor, ib->Value(split_size), dims);
   }
 });
+
+ShapeVector CalcBroadcastShape(const NodePtr &cond, const NodePtr &x, const NodePtr &y) {
+  auto cond_shape = cond->shape();
+  auto x_shape = x->shape();
+  auto y_shape = y->shape();
+  auto cond_size = cond_shape.size();
+  auto x_size = x_shape.size();
+  auto y_size = y_shape.size();
+  ShapeVector broadcast_shape =
+    cond_size > x_size ? cond_size > y_size ? cond_shape : y_shape : x_size > y_size ? x_shape : y_shape;
+  auto n = broadcast_shape.size();
+  for (size_t i = n; i > 0; --i) {
+    auto cond_i = cond_size < i ? 1 : cond_shape[cond_size - i];
+    auto x_i = x_size < i ? 1 : x_shape[x_size - i];
+    auto y_i = y_size < i ? 1 : y_shape[y_size - i];
+    auto broadcost_i = std::max(cond_i, std::max(x_i, y_i));
+    if (cond_i != broadcost_i && cond_i != 1) {
+      MS_EXCEPTION(ValueError) << "For select, condition input can not broadcast at index " << i;
+    }
+    if (x_i != broadcost_i && x_i != 1) {
+      MS_EXCEPTION(ValueError) << "For select, x input can not broadcast at index " << i;
+    }
+    if (y_i != broadcost_i && y_i != 1) {
+      MS_EXCEPTION(ValueError) << "For select, y input can not broadcast at index " << i;
+    }
+    broadcast_shape[n - i] = broadcost_i;
+  }
+  return broadcast_shape;
+}
+
+NodePtr AddBroadCastTo(FallbackIRBuilder *ib, const NodePtr &input, ShapeVector broadcast_shape) {
+  if (input->shape() == broadcast_shape) {
+    return input;
+  }
+  return ib->Emit("BroadcastTo", {input, ib->Value(broadcast_shape)});
+}
+
+REG_FALLBACK_BUILDER("WhereExt").SetBody(BODYFUNC(ib) {
+  auto cond = ib->GetInput(kIndex0);
+  auto x = ib->GetInput(kIndex1);
+  auto y = ib->GetInput(kIndex2);
+  auto output_shape = CalcBroadcastShape(cond, x, y);
+  auto new_cond = AddBroadCastTo(ib, cond, output_shape);
+  auto new_x = AddBroadCastTo(ib, x, output_shape);
+  auto new_y = AddBroadCastTo(ib, y, output_shape);
+  auto out = ib->Select(new_cond, new_x, new_y);
+  return {out};
+});
 }  // namespace expander
 }  // namespace mindspore

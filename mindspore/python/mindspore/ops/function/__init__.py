@@ -123,6 +123,7 @@ from .array_func import (
     diagflat,
     masked_select,
     where,
+    where_ext,
     meshgrid,
     affine_grid,
     fills,

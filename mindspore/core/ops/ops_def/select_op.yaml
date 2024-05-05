@@ -1,16 +1,14 @@
-#operator select/where
+#operator select
 select:
     args:
-        condition:
+        cond:
             dtype: tensor
-        input:
+        x:
             dtype: tensor
-            type_cast: number
-        other:
+        y:
             dtype: tensor
-            type_cast: number
     returns:
         output:
             dtype: tensor
-    dispatch:
-        enable: True
+    function:
+        disable: True
