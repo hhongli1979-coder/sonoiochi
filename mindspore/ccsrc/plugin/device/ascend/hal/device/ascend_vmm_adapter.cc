@@ -16,6 +16,8 @@
 #include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
 #include <tuple>
 #include "utils/convert_utils_base.h"
+#include "transform/symbol/symbol_utils.h"
+#include "transform/symbol/acl_rt_symbol.h"
 
 namespace mindspore {
 namespace device {
@@ -37,11 +39,11 @@ size_t GetHandleSize(size_t input_size) {
 
 void UmapAndReleaseHandles(const DeviceMemPtr addr, const std::vector<aclrtDrvMemHandle> &handles) {
   for (size_t i = 0; i < handles.size(); i++) {
-    auto ret = aclrtUnmapMem(AddressOffset(addr, i * kVmmAlignSize));
+    auto ret = CALL_ASCEND_API(aclrtUnmapMem, AddressOffset(addr, i * kVmmAlignSize));
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Unmap memory failed.";
     }
-    ret = aclrtFreePhysical(handles[i]);
+    ret = CALL_ASCEND_API(aclrtFreePhysical, handles[i]);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Free physical memory failed.";
     }
@@ -66,7 +68,7 @@ void AscendVmmAdapter::ClearAllMemory() {
     UmapAndReleaseHandles(kv.first, kv.second.handles);
   }
   for (auto &addr : all_reserve_mems_) {
-    aclrtReleaseMemAddress(addr);
+    CALL_ASCEND_API(aclrtReleaseMemAddress, addr);
   }
   all_reserve_mems_.clear();
 }
@@ -93,13 +95,13 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
     prop.location.type = ACL_MEM_LOCATION_TYPE_DEVICE;
     prop.location.id = device_id;
     prop.reserve = 0;
-    auto ret = aclrtMallocPhysical(&handle, kVmmAlignSize, &prop, 0);
+    auto ret = CALL_ASCEND_API(aclrtMallocPhysical, &handle, kVmmAlignSize, &prop, 0);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Malloc physical memory failed.";
       UmapAndReleaseHandles(addr, handles);
       return 0;
     }
-    ret = aclrtMapMem(AddressOffset(addr, i * kVmmAlignSize), kVmmAlignSize, 0, handle, 0);
+    ret = CALL_ASCEND_API(aclrtMapMem, AddressOffset(addr, i * kVmmAlignSize), kVmmAlignSize, 0, handle, 0);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Map memory failed.";
       UmapAndReleaseHandles(addr, handles);
@@ -150,7 +152,7 @@ size_t AscendVmmAdapter::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
   MS_EXCEPTION_IF_NULL(addr);
   size_t align_size = GetRoundUpAlignSize(size);
   // aclrtReserveMemAddress
-  auto ret = aclrtReserveMemAddress(addr, align_size, 0, NULL, 1);
+  auto ret = CALL_ASCEND_API(aclrtReserveMemAddress, addr, align_size, 0, nullptr, 1);
   all_reserve_mems_.push_back(*addr);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Reserve memory address failed.";
