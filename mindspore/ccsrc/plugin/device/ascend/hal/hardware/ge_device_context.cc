@@ -192,15 +192,17 @@ void GeDeviceContext::Destroy() {
 
 void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
   MS_EXCEPTION_IF_NULL(inst_context);
-
+  MS_LOG(WARNING) << "ge device context::InitGe step1.";
   if (inst_context->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
     return;
   }
+  MS_LOG(WARNING) << "ge device context::InitGe step2.";
 
   if (static_cast<bool>(inst_context->get_param<uint32_t>(MS_CTX_GE_REF))) {
     inst_context->increase_param<uint32_t>(MS_CTX_GE_REF);
     return;
   }
+  MS_LOG(WARNING) << "ge device context::InitGe step3.";
 
   std::map<std::string, std::string> ge_options;
   GetGeOptions(inst_context, &ge_options);
@@ -366,12 +368,12 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     (*ge_options)["ge.aicpuFlag"] = env_aicpu_flag;
     MS_LOG(INFO) << "Use AICPU, make sure aicpu lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
   }
-
+  MS_LOG(WARNING) << "get ge option-------------------------";
   if (CompileCacheEnable()) {
     auto ge_cache_path = Common::GetCompilerCachePath() + kGeCache;
     (void)FileUtils::CreateNotExistDirs(ge_cache_path, true);
     (*ge_options)[kGeGraphCompilerCacheDir] = ge_cache_path;
-    MS_LOG(INFO) << "Use GE graph compile cache, GE graph compile cache dir:" << ge_cache_path;
+    MS_LOG(WARNING) << "Use GE graph compile cache, GE graph compile cache dir:" << ge_cache_path;
   }
 
   auto proto_lib_path = common::GetEnv("OPTION_PROTO_LIB_PATH");

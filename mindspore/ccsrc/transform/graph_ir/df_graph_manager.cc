@@ -92,15 +92,18 @@ int DfGraphManager::GenerateId() {
 
 Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph_ptr, const OptionMap &options) {
   std::lock_guard<std::mutex> lg(lock_);
+  MS_LOG(WARNING) << "add graph step1 ----------------------------: " << name;
   if (name.empty()) {
     MS_LOG(ERROR) << "The graph name is null, add graph failed";
     return Status::INVALID_ARGUMENT;
   }
+  MS_LOG(WARNING) << "add graph step2 ----------------------------: " << name;
 
   if (graph_ptr == nullptr) {
     MS_LOG(INFO) << "The new graph {" << name << "}'s pointer is null, add graph failed";
     return Status::INVALID_ARGUMENT;
   }
+  MS_LOG(WARNING) << "add graph step3 ----------------------------: " << name;
 
   int id = GenerateId();
   OptionMap new_options = options;
@@ -134,6 +137,7 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
   if (CompileCacheEnable() && init_compile_cache) {
     auto ge_graph_key = IsEnableRefMode() ? name : std::to_string(id);
     ge_graph_key = NormalizeString(ge_graph_key);
+    MS_LOG(WARNING) << "add ge graph key----------------------------: " << ge_graph_key;
     new_options.insert_or_assign(kGeGraphKey, ge_graph_key);
   }
 
