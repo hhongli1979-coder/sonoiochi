@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import nn, Tensor, Parameter, ops
+from mindspore import nn, Tensor, Parameter, ops, JitConfig
 from .util import Capture, capture, WrapNet, GradNetWrtX
 
 @pytest.mark.level0
@@ -208,6 +208,8 @@ def test_adam_weightdecay():
     cap = Capture('adam_weight_decay_unify_mindir', 'AdamApplyOneWithDecay')
     with capture(cap):
         net = WrapNet(Net())
+        jit_config = JitConfig(jit_level="O0")
+        net.set_jit_config(jit_config)
         gradient = Tensor(np.ones([2, 2]).astype(np.float32))
         net(Tensor(0.001), Tensor(0.9), Tensor(0.999), Tensor(1e-8), Tensor(0.0), gradient)
 
