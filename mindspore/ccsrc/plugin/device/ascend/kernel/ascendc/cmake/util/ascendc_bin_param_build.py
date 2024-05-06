@@ -20,16 +20,12 @@ class BinParamBuilder(opdesc_parser.OpDesc):
         super().__init__(op_type)
         self.soc = ''
         self.out_path = ''
-        self.opc = ''
 
     def set_soc_version(self: any, soc: str):
         self.soc = soc
 
     def set_out_path(self: any, out_path: str):
         self.out_path = out_path
-
-    def set_opc(self: any, opc_path: str):
-        self.opc = opc_path
 
     def gen_input_json(self: any):
         key_map = {}
@@ -44,7 +40,7 @@ class BinParamBuilder(opdesc_parser.OpDesc):
                 ifmts = self.input_fmt[idx].split(',')
                 itype = self.input_type[idx]
                 para = {}
-                para['name'] = self.input_name[idx][:-5]
+                para['name'] = self.input_name[idx]
                 para['index'] = idx
                 para['dtype'] = idtypes[i]
                 para['format'] = ifmts[i]
@@ -59,7 +55,7 @@ class BinParamBuilder(opdesc_parser.OpDesc):
                 ofmts = self.output_fmt[idx].split(',')
                 otype = self.output_type[idx]
                 para = {}
-                para['name'] = self.output_name[idx][:-5]
+                para['name'] = self.output_name[idx]
                 para['index'] = idx
                 para['dtype'] = odtypes[i]
                 para['format'] = ofmts[i]
@@ -73,6 +69,7 @@ class BinParamBuilder(opdesc_parser.OpDesc):
                 att = {}
                 att['name'] = attr
                 atype = self.attr_val.get(attr).get('type').lower()
+                atype = atype.replace('list', 'list_')
                 att['dtype'] = atype
                 att['value'] = const_var.ATTR_DEF_VAL.get(atype)
                 attrs.append(att)
@@ -98,17 +95,18 @@ class BinParamBuilder(opdesc_parser.OpDesc):
                 json.dump(param, fd, indent='  ')
             self._write_buld_cmd(param_file, bin_file, i)
 
+
     def _write_buld_cmd(self: any, param_file: str, bin_file: str, index: int):
         hard_soc = const_var.SOC_MAP_EXT.get(self.soc)
         if not hard_soc:
-            hard_soc = self.soc.capitalize()
+            hard_soc = soc.capitalize()
         name_com = [self.op_type, self.op_file, str(index)]
         compile_file = os.path.join(self.out_path, '-'.join(name_com) + '.sh')
         compile_file = os.path.realpath(compile_file)
         with os.fdopen(os.open(compile_file, const_var.WFLAGS, const_var.WMODES), 'w') as fd:
             fd.write('#!/bin/bash\n')
             fd.write('echo "[{}] Generating {} ..."\n'.format(hard_soc, bin_file))
-            cmd = const_var.BIN_CMD.format(opc=self.opc, fun=self.op_intf, soc=hard_soc, param=param_file, impl='""')
+            cmd = const_var.BIN_CMD.format(fun=self.op_intf, soc=hard_soc, param=param_file, impl='""')
             fd.write(cmd)
             chk = const_var.CHK_CMD.format(res_file=bin_file + '.json')
             fd.write(chk)
@@ -117,16 +115,15 @@ class BinParamBuilder(opdesc_parser.OpDesc):
             fd.write('echo "[{}] Generating {} Done"\n'.format(hard_soc, bin_file))
 
 
-def gen_bin_param_file(cfgfile: str, out_dir: str, soc: str, opc_path: str):
+def gen_bin_param_file(cfgfile: str, out_dir: str, soc: str):
     op_descs = opdesc_parser.get_op_desc(cfgfile, [], [], BinParamBuilder, None)
     for op_desc in op_descs:
         op_desc.set_soc_version(soc)
         op_desc.set_out_path(out_dir)
-        op_desc.set_opc(opc_path)
         op_desc.gen_input_json()
 
 
 if __name__ == '__main__':
     if len(sys.argv) <= 3:
         raise RuntimeError('arguments must greater than 3')
-    gen_bin_param_file(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4])
+    gen_bin_param_file(sys.argv[1], sys.argv[2], sys.argv[3])
