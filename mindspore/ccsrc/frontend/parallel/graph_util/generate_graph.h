@@ -54,6 +54,7 @@ AnfNodePtr CreatInt64Imm(int64_t value);
 AnfNodePtr CreateFP32Imm(float value);
 AnfNodePtr CreateBoolImm(bool value);
 AnfNodePtr CreateInt32Tensor(int64_t value);
+AnfNodePtr CreateInt64Tensor(int64_t value);
 AnfNodePtr CreateFP32Tensor(float value);
 AnfNodePtr CreateStringImm(std::string value);
 AnfNodePtr ValuePtrToAnfNodePtr(const ValuePtr &value_ptr);

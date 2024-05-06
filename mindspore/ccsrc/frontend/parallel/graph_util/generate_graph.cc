@@ -270,6 +270,19 @@ AnfNodePtr CreateInt32Tensor(int64_t value) {
   return anf_node_ptr;
 }
 
+static mindspore::HashMap<int64_t, AnfNodePtr> int64_tensor_map = {};
+AnfNodePtr CreateInt64Tensor(int64_t value) {
+  auto it = int64_tensor_map.find(value);
+  if (it != int64_tensor_map.end()) {
+    return it->second;
+  }
+  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<tensor::Tensor>(value, kInt64);
+  ValuePtr value_ptr = MakeValue(tensor_ptr);
+  auto anf_node_ptr = ValuePtrToAnfNodePtr(value_ptr);
+  int64_tensor_map[value] = anf_node_ptr;
+  return anf_node_ptr;
+}
+
 static mindspore::HashMap<float, AnfNodePtr> float_tensor_map = {};
 AnfNodePtr CreateFP32Tensor(float value) {
   auto it = float_tensor_map.find(value);
