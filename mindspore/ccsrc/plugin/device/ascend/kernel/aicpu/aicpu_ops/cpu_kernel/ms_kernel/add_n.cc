@@ -39,15 +39,18 @@ namespace detail {
 template <typename T>
 inline std::uint32_t ParallelForAddN(CpuKernelContext &ctx, std::int64_t total, std::int64_t per_unit_size,
                                      const std::function<void(std::int64_t, std::int64_t)> &work) {
+  CUST_KERNEL_LOG_ERROR(ctx, "ParallelForAddN start");
   if (total > kAddNParallelNum)
     return aicpu::CpuKernelUtils::ParallelFor(ctx, total, per_unit_size, work);
   else
     work(0, total);
+  CUST_KERNEL_LOG_ERROR(ctx, "ParallelForAddN end");
   return KERNEL_STATUS_OK;
 }
 
 template <typename T>
 inline std::uint32_t ComputeAddNKernel(CpuKernelContext &ctx) {
+  CUST_KERNEL_LOG_ERROR(ctx, "ComputeAddNKernel start");
   AttrValue *n_ptr{ctx.GetAttr("N")};
   CUST_KERNEL_CHECK_NULLPTR(ctx, n_ptr, KERNEL_STATUS_PARAM_INVALID, "Get attr N failed.");
   std::int64_t per_batch_elements{n_ptr->GetInt()};
@@ -55,7 +58,7 @@ inline std::uint32_t ComputeAddNKernel(CpuKernelContext &ctx) {
   std::int64_t total{ctx.Output(0)->NumElements()};
   auto cores{aicpu::CpuKernelUtils::GetCPUNum(ctx)};
   std::int64_t per_unit_size{total / std::min(std::max(1L, cores - 2L), total)};
-  return ParallelForAddN<T>(ctx, total, per_unit_size, [&](std::int64_t begin, std::int64_t end) {
+  auto out = ParallelForAddN<T>(ctx, total, per_unit_size, [&](std::int64_t begin, std::int64_t end) {
     for (std::int64_t i{begin}; i < end; i++) {
       output[i] = static_cast<T>(0);
       for (std::int64_t j{0}; j < per_batch_elements; j++) {
@@ -63,22 +66,28 @@ inline std::uint32_t ComputeAddNKernel(CpuKernelContext &ctx) {
       }
     }
   });
+  CUST_KERNEL_LOG_ERROR(ctx, "ComputeAddNKernel end");
+  return out;
 }
 
 template <typename T>
 inline std::uint32_t ComputeAddN(CpuKernelContext &ctx) {
+  CUST_KERNEL_LOG_ERROR(ctx, "ComputeAddN start");
   std::uint32_t result{ComputeAddNKernel<T>(ctx)};
   if (result != KERNEL_STATUS_OK) {
     CUST_KERNEL_LOG_ERROR(ctx, "AddN compute failed.");
   }
+  CUST_KERNEL_LOG_ERROR(ctx, "ComputeAddN end");
   return result;
 }
 
 inline std::uint32_t ExtraCheckAddN(CpuKernelContext &ctx) {
+  CUST_KERNEL_LOG_ERROR(ctx, "ExtraCheckAddN start");
   if (ctx.Input(0)->GetDataType() != ctx.Output(0)->GetDataType()) {
     CUST_KERNEL_LOG_ERROR(ctx, "The data type of the input [%s] need be the same as the output [%s].",
                           DTypeStr(ctx.Input(0)->GetDataType()).c_str(),
                           DTypeStr(ctx.Output(0)->GetDataType()).c_str());
+    CUST_KERNEL_LOG_ERROR(ctx, "ExtraCheckAddN end1");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   AttrValue *n_ptr = ctx.GetAttr("N");
@@ -88,18 +97,26 @@ inline std::uint32_t ExtraCheckAddN(CpuKernelContext &ctx) {
                           "The data size of the input [%llu] need be the same as the output "
                           "[%llu].",
                           ctx.Input(0)->GetDataSize(), ctx.Output(0)->GetDataSize());
+    CUST_KERNEL_LOG_ERROR(ctx, "ExtraCheckAddN end2");
     return KERNEL_STATUS_PARAM_INVALID;
   }
+  CUST_KERNEL_LOG_ERROR(ctx, "ExtraCheckAddN end3");
   return KERNEL_STATUS_OK;
 }
 
 inline std::uint32_t CheckAddN(CpuKernelContext &ctx, std::uint32_t inputs_num, std::uint32_t outputs_num) {
-  return NormalCheck(const_cast<CpuKernelContext &>(ctx), kAddNInputNum, kAddNOutputNum) ? KERNEL_STATUS_PARAM_INVALID
-                                                                                         : ExtraCheckAddN(ctx);
+  CUST_KERNEL_LOG_ERROR(ctx, "CheckAddN start");
+  auto out =
+    NormalCheck(const_cast<CpuKernelContext &>(ctx), kAddNInputNum, kAddNOutputNum) ? KERNEL_STATUS_PARAM_INVALID
+                                                                                    : ExtraCheckAddN(ctx);
+  CUST_KERNEL_LOG_ERROR(ctx, "CheckAddN end");
+  return out;
 }
 
 inline std::uint32_t ComputeAddN(CpuKernelContext &ctx) {
+  CUST_KERNEL_LOG_ERROR(ctx, "ComputeAddN start");
   DataType input_type{ctx.Input(0)->GetDataType()};
+  CUST_KERNEL_LOG_ERROR(ctx, "input_type:[%llu]", input_type);
   switch (input_type) {
     case DT_INT8:
       return ComputeAddN<std::int8_t>(ctx);
@@ -135,7 +152,11 @@ inline std::uint32_t ComputeAddN(CpuKernelContext &ctx) {
 }  // namespace detail
 
 std::uint32_t AddNCpuKernel::Compute(CpuKernelContext &ctx) {
-  return detail::CheckAddN(ctx, kAddNInputNum, kAddNOutputNum) ? KERNEL_STATUS_PARAM_INVALID : detail::ComputeAddN(ctx);
+  CUST_KERNEL_LOG_ERROR(ctx, "ComputeAddN start");
+  auto out = detail::CheckAddN(ctx, kAddNInputNum, kAddNOutputNum) ? KERNEL_STATUS_PARAM_INVALID :
+                                                                   detail::ComputeAddN(ctx);
+  CUST_KERNEL_LOG_ERROR(ctx, "ComputeAddN end");
+  return out;
 }
 
 REGISTER_MS_CPU_KERNEL(kAddN, AddNCpuKernel);
