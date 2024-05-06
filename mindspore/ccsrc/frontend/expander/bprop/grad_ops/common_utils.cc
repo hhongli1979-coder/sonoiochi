@@ -107,6 +107,7 @@ NodePtrList DynBinopGradCommon(BpropBuilder *ib, const NodePtr &x, const NodePtr
       if (!reduce_axis[i].empty()) {
         reduce[i] = ib->Emit("SumExt", {reduce[i], ib->Value<ShapeVector>(reduce_axis[i]),
                                         ib->Value<bool>(dout_shape.size() == shape[i].size()), ib->EmitValue(kNone)});
+        reduce[i] = ib->Cast(reduce[i], kInt32);
       }
       if (ib->GetRank(reduce[i]) != shape[i].size()) {
         reduce[i] = ib->Reshape(reduce[i], ib->Shape(inputs[i]));
@@ -285,6 +286,7 @@ NodePtr StaticBinopGradCommon(BpropBuilder *ib, const NodePtr &dx, const ShapeAr
   } else {
     *is_dynamic_shape = true;
   }
+  reduce_dx = ib->Cast(reduce_dx, kInt32);
   return reduce_dx;
 }
 
