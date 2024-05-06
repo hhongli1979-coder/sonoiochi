@@ -160,9 +160,9 @@ struct InputArgsInfo {
   bool is_grad_topest_cell;
   bool is_high_order_top_cell;
   bool grad_is_running;
-  bool is_need_recompute;
   size_t obj_order;
 
+  bool is_need_recompute;
   bool has_custom_bprop{false};
   SensType sens_type{SensType::kNormal};
   PrimitivePyPtr custom_bprop_prim{nullptr};

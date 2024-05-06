@@ -24,6 +24,7 @@
 #include <set>
 #include <vector>
 #include <map>
+#include <tuple>
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/grad/jit/jit_grad.h"
@@ -77,10 +78,6 @@ class GradExecutor {
   inline JitPtr jit() const {
     MS_EXCEPTION_IF_NULL(jit_);
     return jit_;
-  }
-  inline InputArgsInfoPtr top_input_args_info() const {
-    MS_EXCEPTION_IF_NULL(top_input_args_info_);
-    return top_input_args_info_;
   }
 
   inline bool TopCellHasNotBeenCreate() const { return top_cell_ == nullptr; }
@@ -150,7 +147,6 @@ class GradExecutor {
     return dynamic_inputs_cells_.count(obj_id) > 0;
   }
   std::string GetAlreadyRunCellId(const std::string &obj_id) const;
-  void DispatchAssistQueueTask(std::function<void(void)> task) const;
 
   inline bool is_high_order_top_cell() const { return top_cell_ != nullptr && top_cell_->is_high_order_top_cell(); }
   void ChildAfterFork();
@@ -191,13 +187,14 @@ class GradExecutor {
   TopCellInfoPtr PopHighOrderGraphStack();
   void PushInputArgsInfoStack(const InputArgsInfoPtr &input_args_info);
   void PopInputArgsInfoStack();
+  void PopBpropGradStack();
   void HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_info, bool is_bprop_top);
   bool IsNewCellId();
   void InitResourceAndDfBuilder(const InputArgsInfoPtr &cell_info);
   void MakeNewTopGraph(const InputArgsInfoPtr &input_args_info);
 
   // Manage resource when run grad process.
-  bool IsBpropGraph(const std::string &cell_id) const;
+  auto IsBpropGraph(bool grad_is_running, const std::string &cell_id) const;
   void NewGraphInner(const py::object &obj, const py::args &args);
   InputArgsInfoPtr GetInputArgsInfo(const py::object &obj, const py::args &args);
   void EndGraphInner(const py::object &obj, const py::object &out, const py::args &args);
@@ -245,18 +242,20 @@ class GradExecutor {
   InputArgsInfoPtr top_input_args_info_{nullptr};
   // Records every cell info for share, regardless of whether need construct grad graph
   std::stack<InputArgsInfoPtr> input_args_info_stack_;
-  // For high grad of bprop
-  std::stack<std::pair<std::string, bool>> bprop_grad_stack_;
+
+  // First elem is the current top cell, and second elem is cell id, third elem indicates for high grad in bprop
+  std::stack<std::tuple<TopCellInfoPtr, std::string, bool>> bprop_grad_stack_;
+  // Identify whether the current running cell is based on bprop
   std::vector<std::string> bprop_cell_list_;
+
   // For high grad order
   std::stack<TopCellInfoPtr> high_order_stack_;
-  // Record all top cell which has been ran
+  // Record all top cells that have been run
   mindspore::OrderedMap<std::string, TopCellInfoPtr> already_run_top_cell_;
   std::set<std::string> dynamic_inputs_cells_;
   std::vector<TopCellInfoPtr> need_gc_top_cell_list_;
 
   // parent top cell for custom nested grad.
-  TopCellInfoPtr parent_top_cell_;
   ForwardExecutorWeakPtr forward_executor_;
   JitPtr jit_;
   DynamicShapePtr dynamic_shape_{nullptr};

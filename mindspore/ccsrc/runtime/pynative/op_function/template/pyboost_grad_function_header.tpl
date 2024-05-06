@@ -51,6 +51,9 @@ bool PyBoostOpExecute::IsPyBoostOpRegistered(const std::string &op_name) {
 }
 
 void PyBoostOpExecute::Execute(OpRunnerInfo *op_runner_info, VectorRef *op_outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyNativeRunFuncGradOp,
+                                     runtime::ProfilerRecorder::kNoName, true);
  #ifndef ENABLE_TEST
   GilReleaseWithCheck release_gil;
   MS_EXCEPTION_IF_NULL(op_runner_info);
@@ -78,6 +81,9 @@ void PyBoostOpExecute::RunPyBoostCall(OpRunnerInfo *op_runner_info, VectorRef *o
 }
 
 void PyBoostOpExecute::RunOpDeprecated(OpRunnerInfo *op_runner_info, VectorRef *op_outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyNativeRunFuncGradAclOp,
+                                     runtime::ProfilerRecorder::kNoName, true);
   // For call runop
   const auto &backend_op_run_info = GetBackendOpRunInfo(op_runner_info);
   // Do infer and refresh output abstract

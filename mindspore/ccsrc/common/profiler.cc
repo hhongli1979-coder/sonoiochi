@@ -104,6 +104,10 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kPyNativeGradUpdateSens, "UpdateSens"},
   {ProfilerEvent::kPyNativeGradClearTopCell, "ClearTopCell"},
   {ProfilerEvent::kPyNativeGradClearAutoGradCell, "ClearAutoGradCell"},
+  {ProfilerEvent::kPyNativeRunFuncGrad, "RunFuncGrad"},
+  {ProfilerEvent::kPyNativeRunFuncGradOp, "RunFuncGradOp"},
+  {ProfilerEvent::kPyNativeRunFuncGradAclOp, "RunFuncGradAclOp"},
+  {ProfilerEvent::kPyNativeRunIrGrad, "kPyNativeRunIrGrad"},
   // PyBoost events
   {ProfilerEvent::kPyBoostInferOutput, "InferOutput"},
   {ProfilerEvent::kPyBoostInferByOpDef, "InferByOpDef"},

@@ -70,7 +70,7 @@ VectorRef GeneratePythonArgs(const ValuePtrList &inputs, const ValuePtr &output,
   for (const auto &value : inputs) {
     (void)args.emplace_back(value);
   }
-  // If we not need recompute, we save output.
+  // If we not need recomputing, we save output.
   if (!is_need_recompute) {
     (void)args.emplace_back(output);
   }
@@ -226,7 +226,7 @@ ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
   MS_LOG(DEBUG) << "Begin HookBackwardNode CallBackward ";
   auto gradient = ValueListToValue(grads, out_abstract_);
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  // Python grad func can not process None, we need to convert None to zero tensor.
+  // Python grad func cannot process None, we need to convert None to zero tensor.
   auto func_builder = FuncBuilder(name_, device_target, nullptr);
   auto filled_zeros_grad = func_builder.FillZeros(gradient, out_abstract_);
   (void)args_.emplace_back(filled_zeros_grad);
@@ -767,8 +767,8 @@ void FuncGrad::PruningInput(const GradAttr &grad_attr, const std::vector<size_t>
 
   // Pruning all inputs not grad
   if (!grad_attr.grad_all_inputs && grad_attr.grad_weights) {
-    for (size_t i = 0; i < cell_inputs_.size(); ++i) {
-      cell_inputs_[i].second->set_is_need_grad(false);
+    for (auto &cell_input : cell_inputs_) {
+      cell_input.second->set_is_need_grad(false);
     }
   }
 }
