@@ -1363,8 +1363,10 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
 
     // Stream recv node need task id on stream from send node. Here pass stream send actor to stream recv actor.
     mindspore::HashMap<uint32_t, std::pair<KernelActorPtr, KernelActorPtr>> send_recv_nodes;
+    std::stringstream str_buf;
     for (auto &kernel : execution_order) {
       MS_EXCEPTION_IF_NULL(kernel);
+      str_buf << kernel->DebugString() << "\t\t";
       if (IsKernelActor(kernel, graph_compiler_info.strategy_) && (!IsSkippedKernelActor(kernel))) {
         auto ref_input_indexes = FetchModifiableRefInputIndex(kernel);
         auto ref_output_indexes = FetchModifiableRefOutputIndex(kernel, graph);
@@ -1405,6 +1407,7 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
                     << ", recv_actor : " << recv_actor << ".";
       recv_actor->set_stream_send_actor(send_actor.get());
     }
+    MS_LOG(ERROR) << "Kernel graph : " << graph->ToString() << ", execution order : " << str_buf.str();
   }
   return kernel_actors;
 }
