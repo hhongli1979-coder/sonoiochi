@@ -11,10 +11,12 @@ scatter:
             dtype: tensor
         reduce:
             dtype: int
+            default: 0
     returns:
         out:
             dtype: tensor
     dispatch:
         enable: True
+        Ascend: ScatterAscend
     function:
         disable: True
