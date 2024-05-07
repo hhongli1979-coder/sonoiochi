@@ -20,13 +20,12 @@
 #include <unistd.h>
 #include <sys/time.h>
 #endif
+#include <signal.h>
 #include <map>
 #include <iomanip>
 #include <regex>
 #include <thread>
 #include <vector>
-#include <regex>
-#include <signal.h>
 #include <mutex>
 #include <shared_mutex>
 #include "utils/convert_utils_base.h"

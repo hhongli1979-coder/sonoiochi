@@ -63,6 +63,11 @@ def test_log_setlevel():
     _clear_logger(logger)
 
 def test_vlog_setlevel():
+    """
+    Feature: Set VLOG level
+    Description: Set the environmental variable 'VLOG_v' to '101' and check if the VLOG level is correctly set
+    Expectation: VLOG level should be set to '101', as specified by the environmental variable
+    """
     _rm_env_config()
     os.environ['VLOG_v'] = '101'
     from mindspore import log as logger
@@ -79,7 +84,9 @@ def test_vlog_setlevel():
 
 def test_vlog_file():
     """
-    test the vlog content written in vlog file
+    Feature: Write VLOG content to a file
+    Description: Ensure that VLOG messages are correctly written to the specified log file when 'VLOG_v' is set
+    Expectation: A log file is created in the specified directory with a 'VLOG101' message
     """
     _rm_env_config()
     file_path = '/tmp/log/mindspore_test'
@@ -191,7 +198,12 @@ def test_log_backup_count():
 
 def test_vlog_backup_count():
     """
-    test backup count
+    Feature: Verify logger backup mechanism
+    Description: Set environment variables to control log size and backup count. This test generates 
+    100 log entries and checks if the logger correctly creates backup files according to the specified 
+    maxBytes and backupCount. The 'GLOG_log_dir' directs where to save the log files, 'logger_maxBytes' 
+    limits the size of each log file, and 'logger_backupCount' controls the number of backup files to keep.
+    Expectation: There should be 11 log files in total (1 current log plus 10 backups), matching the environment configuration.
     """
     _rm_env_config()
     file_path = '/tmp/log/mindspore_test'
