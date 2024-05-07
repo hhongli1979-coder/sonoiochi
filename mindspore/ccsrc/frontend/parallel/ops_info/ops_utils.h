@@ -638,6 +638,7 @@ constexpr char IRFFT[] = "IRFFT";
 constexpr char DCT[] = "DCT";
 constexpr char IDCT[] = "IDCT";
 constexpr char SOLVE_TRIANGULAR[] = "SolveTriangular";
+constexpr char GROUPED_MATMUL[] = "GroupedMatmul";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
