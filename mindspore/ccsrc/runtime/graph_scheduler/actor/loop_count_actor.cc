@@ -60,6 +60,10 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
     MS_LOG(INFO) << "Run graph failed and please check error log.";
   }
 
+  // Dump dynamic memory pool state info.
+  auto device_context = device_contexts_[0];
+  device_context->device_res_manager_->mem_manager()->memory_pool()->DumpDynamicMemPoolStateInfo();
+
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr) {
     SendDebugReq(context);
