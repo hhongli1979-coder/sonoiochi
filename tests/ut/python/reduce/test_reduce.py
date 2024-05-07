@@ -1005,4 +1005,3 @@ def test_sub_dicts_6():
     a = {tensor1: tensor2, tensor3: tensor4}
     result = op_init_jit(sub_jit, a, ms.Tensor([1.11], ms.float64))
     assert result.asnumpy() == pytest.approx(1.11 - 1.11 - 3.13)
-
