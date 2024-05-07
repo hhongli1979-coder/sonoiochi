@@ -163,7 +163,8 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   }
   if ((device_address->GetPtr() == nullptr) &&
       (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
-    MS_LOG(EXCEPTION) << "Allocate memory failed";
+    MS_LOG(EXCEPTION) << "Allocate memory failed, try allocate size: " << device_address->GetSize() << " for Tensor "
+                      << tensor->ToString();
   }
   // Copy data from host tensor to device.
   auto tensor_size = LongToSize(tensor->data().nbytes());
@@ -285,7 +286,8 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
                                                      input_address->GetSize(), input_address->kernel_tensor().get());
       if (!device_context->device_res_manager_->AllocateMemory(input_address.get())) {
-        return false;
+        MS_LOG(EXCEPTION) << "Allocate memory failed, try allocate size: " << input_address->GetSize() << " for "
+                          << node->fullname_with_scope() << " input " << i;
       }
     }
   }
@@ -329,8 +331,8 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
                                                      device_address->GetSize(), device_address->kernel_tensor().get());
       if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-        MS_LOG(ERROR) << "Allocate output memory failed, node:" << node->fullname_with_scope();
-        return false;
+        MS_LOG(EXCEPTION) << "Allocate output memory failed, size: " << device_address->GetSize() << " for "
+                          << node->fullname_with_scope() << " output " << i;
       }
     }
   }
@@ -375,7 +377,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
+      MS_LOG(EXCEPTION) << "Allocate workspace memory failed, size:" << device_address->GetSize();
     }
     (void)workspaces.emplace_back(device_address->kernel_tensor().get());
     MS_EXCEPTION_IF_NULL(workspaces.back());
@@ -429,7 +431,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
+      MS_LOG(EXCEPTION) << "Allocate workspace memory failed, size:" << device_address->GetSize();
     }
     (void)workspaces.emplace_back(device_address->kernel_tensor().get());
     MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->device_ptr()
@@ -457,7 +459,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensorsDynamic(
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
+      MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed, size:" << device_address->GetSize();
     }
     MS_EXCEPTION_IF_NULL(workspace_device_address);
     (void)workspace_device_address->emplace_back(device_address);
@@ -637,7 +639,8 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
   MS_LOG(DEBUG) << "End";
 }
 
-void AllocateOutputMemory(const std::vector<EdgePtr> &output_edges, const device::DeviceContext *device_context) {
+void AllocateOutputMemory(const std::string &op_name, const std::vector<EdgePtr> &output_edges,
+                          const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
   for (const auto &edge : output_edges) {
     MS_EXCEPTION_IF_NULL(edge);
@@ -649,7 +652,8 @@ void AllocateOutputMemory(const std::vector<EdgePtr> &output_edges, const device
       }
       MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
       if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-        MS_LOG(EXCEPTION) << "Allocate device memory failed!";
+        MS_LOG(EXCEPTION) << "Allocate device memory failed, size: " << device_address->GetSize() << " for " << op_name
+                          << " output";
       }
     }
   }
@@ -909,7 +913,7 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     UpdateOutputDeviceInfo(output_edges, kernel);
 
     // Malloc output tensor memory
-    AllocateOutputMemory(output_edges, device_context);
+    AllocateOutputMemory(op_run_info->base_op_run_info.op_name, output_edges, device_context);
 
     // Launch kernel
     MS_EXCEPTION_IF_NULL(device_context);
