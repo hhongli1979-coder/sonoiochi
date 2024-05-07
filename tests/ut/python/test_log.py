@@ -199,11 +199,12 @@ def test_log_backup_count():
 def test_vlog_backup_count():
     """
     Feature: Verify logger backup mechanism
-    Description: Set environment variables to control log size and backup count. This test generates 
-    100 log entries and checks if the logger correctly creates backup files according to the specified 
-    maxBytes and backupCount. The 'GLOG_log_dir' directs where to save the log files, 'logger_maxBytes' 
+    Description: Set environment variables to control log size and backup count. This test generates
+    100 log entries and checks if the logger correctly creates backup files according to the specified
+    maxBytes and backupCount. The 'GLOG_log_dir' directs where to save the log files, 'logger_maxBytes'
     limits the size of each log file, and 'logger_backupCount' controls the number of backup files to keep.
-    Expectation: There should be 11 log files in total (1 current log plus 10 backups), matching the environment configuration.
+    Expectation: There should be 11 log files in total (1 current log plus 10 backups),
+    matching the environment configuration.
     """
     _rm_env_config()
     file_path = '/tmp/log/mindspore_test'
@@ -429,4 +430,3 @@ def _rm_env_config():
     for env in envlist:
         if os.environ.get(env):
             del os.environ[env]
-

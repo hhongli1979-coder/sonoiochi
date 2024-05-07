@@ -923,12 +923,12 @@ def _is_vlog_valid(vlog_level):
     if vlog_level is None:
         return False
     # When the length of vlog_level is 3, it means that the user wants to enable range vlog levels, such as 101.
-    elif len(vlog_level) == 3 and vlog_level.isdigit()\
+    if len(vlog_level) == 3 and vlog_level.isdigit()\
          and int(VLOGGER_LEVEL_MIN) <= int(vlog_level) <= int(VLOGGER_LEVEL_MAX):
         return True
     # When the length of vlog_level is more than 3, it means that the user wants to enable a specific vlog levels,
     # such as #101#102.
-    elif len(vlog_level) > 3 and (not vlog_level.isdigit()):
+    if len(vlog_level) > 3 and (not vlog_level.isdigit()):
         # Use regular expression to match the vlog level.
         pattern = r'^[#\d]+$'
         if re.match(pattern, vlog_level):
@@ -944,9 +944,9 @@ def _is_vlog_valid(vlog_level):
                 warning(f"Invalid VLOG_v: {vlog_level}")
                 return False
         return True
-    else:
-        warning(f"Invalid VLOG_v: {vlog_level}")
-        return False
+    # If none of the above conditions are met, then the vlog level is invalid.
+    warning(f"Invalid VLOG_v: {vlog_level}")
+    return False
 
 
 class _NonBlockingServer:
@@ -1128,7 +1128,7 @@ def init_dynamic_vlog(script_name=None):
     Args:
         script_name (str, optional): A specific name to use for creating a unique directory and socket file.
                                      Defaults to None, using process ID for unique naming.
-    
+
     Returns:
         _NonBlockingServer: The instance of the initialized server.
     """
@@ -1151,7 +1151,7 @@ def init_dynamic_vlog(script_name=None):
 
 class Client:
     """
-    This class represents a client connecting to a server via Unix Domain Socket. 
+    This class represents a client connecting to a server via Unix Domain Socket.
     """
     def __init__(self, socket_file):
         """
@@ -1167,7 +1167,7 @@ class Client:
     def connect_to_server(self):
         """
         Establishes a connection to the server via a Unix Domain Socket.
-        
+
         Returns:
             socket.socket: A socket object connected to the server or None if the connection failed.
         """
@@ -1256,11 +1256,10 @@ def set_vlog_level(model, vlog_level, script_name=None):
                 print(f"Set MS_SUBMODULE_VLOG_v OK! PID: {pid}")
             else:
                 raise ValueError("Invalid environment variable, should be either 'VLOG_v' or 'MS_SUBMODULE_VLOG_v'")
-        except Exception as e:
+        except ConnectionError:
             # If ConnectionError, the socket is not available, remove the socket file and continue with the next one
             os.remove(socket_file)
         finally:
             # Close the connection
             if 'client' in vars():
                 client.close_connection()
-
