@@ -1,0 +1,90 @@
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+import argparse
+import json
+import os
+import subprocess
+import shutil
+from mindspore import log as logger
+
+
+def get_config():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--op_host_path", type=str, default="")
+    parser.add_argument("--op_kernel_path", type=str, default="")
+    parser.add_argument("--soc_version", type=str, default="")
+    return parser.parse_args()
+
+
+def check_args(args):
+    if not os.path.isdir(args.op_host_path):
+        logger.error("op host path [{}] is not exist".format(args.op_host_path))
+        raise
+
+    if not os.path.isdir(args.op_kernel_path):
+        logger.error("op host path [{}] is not exist".format(args.op_kernel_path))
+        raise
+
+
+def compile_config(args):
+    with open('CMakePresets.json', 'r', encoding='utf-8') as f:
+        data = json.load(f)
+
+    # TODO: get env and set cann path
+    data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"][
+        "value"] = "/home/jiaorui/cann/20240408/latest"
+
+    with open('CMakePresets.json', 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=4)
+
+
+def compile_custom(args):
+    if not os.path.isdir(args.op_host_path):
+        logger.error("op host path [{}] is not exist".format(args.op_host_path))
+        raise
+    if not os.path.isdir(args.op_kernel_path):
+        logger.error("op host path [{}] is not exist".format(args.op_kernel_path))
+        raise
+
+    script_path = os.path.abspath(__file__)
+    project_path = os.path.dirname(script_path)
+
+    # 遍历源目录并拷贝每个文件到目标目录
+    for item in os.listdir(args.op_host_path):
+        item_path = os.path.join(args.op_host_path, item)
+        target_path = os.path.join(project_path, "op_host", item)
+        if os.path.isfile(item_path):
+            shutil.copy(item_path, target_path)
+    for item in os.listdir(args.op_kernel_path):
+        item_path = os.path.join(args.op_kernel_path, item)
+        target_path = os.path.join(project_path, "op_kernel", item)
+        if os.path.isfile(item_path):
+            shutil.copy(item_path, target_path)
+
+    command = ['bash', 'build.sh']
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode == 0:
+        logger.info("Compile custom op successfully!")
+    else:
+        logger.error("Compile custom op failed with return code", result.returncode)
+        logger.error("Error output:\n", result.stderr)
+        raise
+
+
+if __name__ == "__main__":
+    args = get_config()
+    check_args(args)
+    compile_config(args)
+    compile_custom(args)
