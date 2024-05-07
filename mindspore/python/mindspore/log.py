@@ -28,10 +28,8 @@ import threading
 import platform
 import socket
 import select
-import errno
 import signal
 import glob
-import atexit
 
 if platform.system() != "Windows":
     import fcntl
@@ -90,7 +88,7 @@ _gloglevel_to_name = {
 }
 
 # The mapping of logger configurations to glog configurations
-_confmap_dict = {'vlog_level':'VLOG_v', 'level': 'GLOG_v', 'console': 'GLOG_logtostderr', 'filepath': 'GLOG_log_dir',
+_confmap_dict = {'vlog_level': 'VLOG_v', 'level': 'GLOG_v', 'console': 'GLOG_logtostderr', 'filepath': 'GLOG_log_dir',
                  'maxBytes': 'logger_maxBytes', 'backupCount': 'logger_backupCount',
                  'stderr_level': 'GLOG_stderrthreshold'}
 
@@ -260,11 +258,11 @@ def vlog(vlog_level_in, msg, *args, **vlog_kwargs):
     if vlog_level_in < int(VLOGGER_LEVEL_MIN) or vlog_level_in > int(VLOGGER_LEVEL_MAX):
         warning(f'Incorrect vlog(vlog_level,msg), please check the configuration of vlog(vlog_level,msg), '
                 f'desired vlog(101,msg)-vlog(999,msg) But got vlog({vlog_level_in},msg).')
-    # Get the kwargs in envrionment variables.
+    # Get the kwargs in environment variables.
     kwargs = _get_env_config()
     global STATIC_VERIFY_NUM
     # Ensure that environment variables are validated only once.
-    if STATIC_VERIFY_NUM is 0:
+    if STATIC_VERIFY_NUM == 0:
         _verify_config(kwargs)
         STATIC_VERIFY_NUM = STATIC_VERIFY_NUM + 1
     # If the vlog_level is None, not to print vlog.
@@ -370,8 +368,7 @@ def get_vlog_level():
     _verify_config(kwargs)
     if kwargs.get('vlog_level') is None:
         return None
-    else:
-        return kwargs['vlog_level']
+    return kwargs['vlog_level']
 
 
 
@@ -953,7 +950,17 @@ def _is_vlog_valid(vlog_level):
 
 
 class _NonBlockingServer:
+    """
+    This class represents a simple non-blocking server implementation.
+    It is designed to handle incoming data in a non-blocking manner.
+    """
     def __init__(self, socket_file):
+        """
+        Initializes the server with a specified socket file and setups the server socket and epoll instance.
+
+        Args:
+            socket_file (str): The file path for the Unix Domain Socket to be used by the server.
+        """
         self.socket_file = socket_file
         self.server_socket = self.setup_server_socket()
         self.epoll = select.epoll()
@@ -965,6 +972,12 @@ class _NonBlockingServer:
 
 
     def setup_server_socket(self):
+        """
+        Sets up the server socket for accepting connections.
+
+        Returns:
+            socket.socket: A setup and bound Unix Domain Stream Socket.
+        """
         if os.path.exists(self.socket_file):
             os.remove(self.socket_file)
         server_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -976,6 +989,16 @@ class _NonBlockingServer:
 
 
     def recv_all(self, sock, length):
+        """
+        Receives all expected data from a socket non-blockingly up to a certain length.
+
+        Args:
+            sock (socket.socket): The socket from which data is to be received.
+            length (int): The expected length of the data in bytes.
+
+        Returns:
+            str: The received data decoded from bytes to string.
+        """
         data = b''
         while len(data) < length:
             more = sock.recv(length - len(data))
@@ -987,6 +1010,12 @@ class _NonBlockingServer:
 
 
     def process_data(self, data):
+        """
+        Processes the data received from clients. Takes specific actions based on the content of the data.
+
+        Args:
+            data (str): The data received from the client.
+        """
         # Python verify the VLOG_v.
         if data[0] == '0':
             if _is_vlog_valid(data[1:]):
@@ -1008,6 +1037,9 @@ class _NonBlockingServer:
 
 
     def run(self):
+        """
+        Runs the server loop, handling new connections, incoming data, and connection hang-ups.init_dynamic_vlog
+        """
         try:
             while True:
                 events = self.epoll.poll(1)
@@ -1023,6 +1055,9 @@ class _NonBlockingServer:
 
 
     def handle_new_connection(self):
+        """
+        Handles a new incoming connection by accepting it and registering it with epoll for monitoring.
+        """
         connection, address = self.server_socket.accept()
         connection.setblocking(False)
         self.epoll.register(connection.fileno(), select.EPOLLIN)
@@ -1031,6 +1066,12 @@ class _NonBlockingServer:
 
 
     def handle_incoming_data(self, fileno):
+        """
+        Handles incoming data for a given connection identified by its file descriptor.
+
+        Args:
+            fileno (int): File descriptor of the connection.
+        """
         connection = self.connections[fileno]
         try:
             header = connection.recv(4)
@@ -1049,10 +1090,22 @@ class _NonBlockingServer:
 
 
     def handle_connection_hangup(self, fileno):
+        """
+        Cleans up a connection that has been hung up or closed by the client.
+
+        Args:
+            fileno (int): File descriptor of the connection.
+        """
         self.cleanup_connection(fileno)
 
     # Shut down and remove the connection.
     def cleanup_connection(self, fileno):
+        """
+        Cleans up resources and references associated with a specific connection.
+
+        Args:
+            fileno (int): File descriptor of the connection to be cleaned.
+        """
         self.epoll.unregister(fileno)
         self.connections[fileno].close()
         del self.connections[fileno], self.addresses[fileno]
@@ -1060,17 +1113,31 @@ class _NonBlockingServer:
             del self.data_recv[fileno]
 
     def cleanup(self):
+        """
+        Cleans up server resources and shuts down gracefully.
+        """
         self.epoll.unregister(self.server_socket.fileno())
         self.epoll.close()
         self.server_socket.close()
 
+
 def init_dynamic_vlog(script_name=None):
+    """
+    Initializes the dynamic vlog server and starts it in a new thread.
+
+    Args:
+        script_name (str, optional): A specific name to use for creating a unique directory and socket file.
+                                     Defaults to None, using process ID for unique naming.
+    
+    Returns:
+        _NonBlockingServer: The instance of the initialized server.
+    """
     socket_file = None
     directory = f'/tmp/{script_name}'
     if script_name is not None and not os.path.exists(directory):
         os.makedirs(directory)
     pid = os.getpid()
-    if script_name == None:
+    if script_name is None:
         socket_file = f'/tmp/mindspore_vlog_uds_socket_{pid}'
     else:
         socket_file = f'/tmp/{script_name}/mindspore_vlog_uds_socket_{pid}'
@@ -1083,12 +1150,27 @@ def init_dynamic_vlog(script_name=None):
 
 
 class Client:
+    """
+    This class represents a client connecting to a server via Unix Domain Socket. 
+    """
     def __init__(self, socket_file):
+        """
+        Initializes the client with a specific socket file.
+
+        Args:
+            socket_file (str): The file path of the Unix Domain Socket to connect to.
+        """
         self.socket_file = socket_file
         self.socket = self.connect_to_server()
 
 
     def connect_to_server(self):
+        """
+        Establishes a connection to the server via a Unix Domain Socket.
+        
+        Returns:
+            socket.socket: A socket object connected to the server or None if the connection failed.
+        """
         # Create a socket
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         # Set the timeout to 1 second
@@ -1102,6 +1184,15 @@ class Client:
 
 
     def send_data(self, model, message):
+        """
+        Sends data to the server if the socket is connected.
+
+        The data is composed of a character indicating the model and the message to be sent, encoded in UTF-8.
+
+        Args:
+            model (int): Indicates the Model number. 0 for 'VLOG_v' or 1 for 'MS_SUBMODULE_VLOG_v'.
+            message (str): The message string that needs to be sent.
+        """
         if self.socket is None:
             warning("Failed to connect to the server: Socket is None")
             return
@@ -1116,6 +1207,9 @@ class Client:
 
 
     def close_connection(self):
+        """
+        Closes the socket connection to the server.
+        """
         if self.socket is None:
             return
         # Close the socket
