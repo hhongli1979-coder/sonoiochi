@@ -67,6 +67,7 @@ static const std::unordered_map<std::string, bool (GraphJitConfig::*)(PyObject *
   {"kEnableEliminateUnusedOperation", &GraphJitConfig::SetBool<GraphJitConfig::kEnableEliminateUnusedOperation>},
   {"kEnableGeneratorExpressionToTuple", &GraphJitConfig::SetBool<GraphJitConfig::kEnableGeneratorExpressionToTuple>},
   // kEnableOptimizeForAttrItem
+  {"graph_num", &GraphJitConfig::SetInt<GraphJitConfig::kGraphNum>},
   {"MAX_INLINE_DEPTH", &GraphJitConfig::SetInt<GraphJitConfig::kMaxInlineDepth>},
   {"MAX_TRACE_DEPTH", &GraphJitConfig::SetInt<GraphJitConfig::kMaxTraceDepth>},
   {"MAX_PRUNE_CASE", &GraphJitConfig::SetInt<GraphJitConfig::kMaxPruneCase>},
@@ -126,6 +127,7 @@ GraphJitConfig::GraphJitConfig() {
   bool_conf[kEnableEliminateUnusedOperation - kBoolConf] = false;
   bool_conf[kFeatureBreakAtInlinedFunction - kBoolConf] = true;
 
+  int_conf[kGraphNum - kIntConf] = -1;
   int_conf[kMaxInlineDepth - kIntConf] = 8;
   int_conf[kMaxTraceDepth - kIntConf] = kDefaultMaxTraceDepth;
   int_conf[kMaxPruneCase - kIntConf] = -1;

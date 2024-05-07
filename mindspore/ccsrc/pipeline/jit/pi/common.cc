@@ -1306,6 +1306,8 @@ py::object test_graph_ir_code_gen(PyFrameObject *frame) {
   return res;
 }
 
+static int cur_num = 0;
+
 static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, PyFrameObject *frame) {
   if (c->conf->GetBoolConfig(GraphJitConfig::kTestGraphIR)) {
     return test_graph_ir_code_gen(frame);
@@ -1334,6 +1336,13 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, PyFrameO
     /* fallthrough */
     case JitCompileResults::GRAPH_CALLABLE: {
       if (CheckGuard(c, frame)) {
+        int max_graph = c->conf->getIntConfig(GraphJitConfig::kGraphNum);
+        if (max_graph != -1) {
+          cur_num = cur_num + 1;
+          if (cur_num >= max_graph) {
+            break;
+          }
+        }
         c->origin_frame_ = nullptr;
         return CallCompiledResults(tstate, frame, c);
       }
