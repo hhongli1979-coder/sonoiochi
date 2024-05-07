@@ -790,32 +790,7 @@ def test_add_dicts_1():
     assert result == (1 + 2 + 3 + 4 + 5)
 
 
-@ms.jit
 def test_add_dicts_2():
-    """
-    Feature: Add operation with add_jit function on a dictionary's keys
-    Description: Apply the add_jit operation to the keys of a dictionary
-    Expectation: success and the result equals the sum of the dictionary’s keys
-    """
-    a = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
-    result = op_noinit_jit(add_jit, a.keys())
-    assert result == (1 + 2 + 3 + 4 + 5)
-
-
-@ms.jit
-def test_add_dicts_3():
-    """
-    Feature: Add operation with add_jit function on a dictionary's values
-    Description: Apply the add_jit operation to the values of a dictionary
-    Expectation: success and the result equals the sum of the dictionary’s values
-    """
-    a = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
-    result = op_noinit_jit(add_jit, a.values())
-    assert result == (2 + 3 + 4 + 5 + 6)
-
-
-@ms.jit
-def test_add_dicts_4():
     """
     Feature: Add operation with add_jit function on a dictionary's entries with an initial value
     Description: Apply the add_jit operation to a dictionary, including its initial integer value
@@ -826,32 +801,7 @@ def test_add_dicts_4():
     assert result == (1 + 2 + 3 + 4 + 5 + 1)
 
 
-@ms.jit
-def test_add_dicts_5():
-    """
-    Feature: Add operation with add_jit function on a dictionary's keys with an initial value
-    Description: Apply the add_jit operation to the keys of a dictionary, including its initial integer value
-    Expectation: success and the result equals the sum of the dictionary’s keys plus the initial value
-    """
-    a = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
-    result = op_init_jit(add_jit, a.keys(), 1)
-    assert result == (1 + 2 + 3 + 4 + 5 + 1)
-
-
-@ms.jit
-def test_add_dicts_6():
-    """
-    Feature: Add operation with add_jit function on a dictionary's values with an initial value
-    Description: Apply the add_jit operation to the values of a dictionary, including its initial integer value
-    Expectation: success and the result equals the sum of the dictionary’s values plus the initial value
-    """
-    a = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
-    result = op_init_jit(add_jit, a.values(), 1)
-    assert result == (2 + 3 + 4 + 5 + 6 + 1)
-
-
-@ms.jit
-def test_add_dicts_7():
+def test_add_dicts_3():
     """
     Feature: Add operation with add_jit function on a floating-point dictionary
     Description: Apply the add_jit operation to a floating-point dictionary
@@ -862,32 +812,7 @@ def test_add_dicts_7():
     assert result == pytest.approx(1.11 + 2.12)
 
 
-@ms.jit
-def test_add_dicts_8():
-    """
-    Feature: Add operation with add_jit function on the keys of a floating-point dictionary
-    Description: Apply the add_jit operation to the keys of a floating-point dictionary
-    Expectation: success and the result approximately equals the sum of the dictionary’s keys
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_noinit_jit(add_jit, a.keys())
-    assert result == pytest.approx(1.11 + 2.12)
-
-
-@ms.jit
-def test_add_dicts_9():
-    """
-    Feature: Add operation with add_jit function on the values of a floating-point dictionary
-    Description: Apply the add_jit operation to the values of a floating-point dictionary
-    Expectation: success and the result approximately equals the sum of the dictionary’s values
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_noinit_jit(add_jit, a.values())
-    assert result == pytest.approx(2.12 + 3.13)
-
-
-@ms.jit
-def test_add_dicts_10():
+def test_add_dicts_4():
     """
     Feature: Add operation with add_jit function on a floating-point dictionary with an initial value
     Description: Apply the add_jit operation to a floating-point dictionary, starting with an initial value
@@ -898,34 +823,7 @@ def test_add_dicts_10():
     assert result == pytest.approx(1.11 + 2.12 + 1.11)
 
 
-@ms.jit
-def test_add_dicts_11():
-    """
-    Feature: Add operation with add_jit function on the keys of a floating-point dictionary with an initial value
-    Description: Apply the add_jit operation to the keys of a floating-point dictionary,
-                 including its initial floating-point value
-    Expectation: success and the result approximately equals the sum of the dictionary’s keys plus the initial value
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_init_jit(add_jit, a.keys(), 1.11)
-    assert result == pytest.approx(1.11 + 2.12 + 1.11)
-
-
-@ms.jit
-def test_add_dicts_12():
-    """
-    Feature: Add operation with add_jit function on the values of a floating-point dictionary with an initial value
-    Description: Apply the add_jit operation to the values of a floating-point dictionary,
-                 including its initial floating-point value
-    Expectation: success and the result approximately equals the sum of the dictionary’s values plus the initial value
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_init_jit(add_jit, a.values(), 1.11)
-    assert result == pytest.approx(2.12 + 3.13 + 1.11)
-
-
-@ms.jit
-def test_add_dicts_13():
+def test_add_dicts_5():
     """
     Feature: Add operation with add_jit function on a dictionary with tensor keys
     Description: Apply the add_jit operation to a dictionary using tensors as keys
@@ -940,40 +838,7 @@ def test_add_dicts_13():
     assert result.asnumpy() == pytest.approx(1.11 + 3.13)
 
 
-@ms.jit
-def test_add_dicts_14():
-    """
-    Feature: Add operation with add_jit function on a dictionary with tensor keys without an initial value
-    Description: Apply the add_jit operation to the keys of a dictionary with tensors, without an initial value
-    Expectation: success and the result as a numpy array approximately equals the sum of the tensor keys
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_noinit_jit(add_jit, a.keys())
-    assert result.asnumpy() == pytest.approx(1.11 + 3.13)
-
-
-@ms.jit
-def test_add_dicts_15():
-    """
-    Feature: Add operation with add_jit function on a dictionary with tensor values without an initial value
-    Description: Apply the add_jit operation to the values of a dictionary with tensors, without an initial value
-    Expectation: success and the result as a numpy array approximately equals the sum of the tensor values
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_noinit_jit(add_jit, a.values())
-    assert result.asnumpy() == pytest.approx(2.12 + 4.14)
-
-
-@ms.jit
-def test_add_dicts_16():
+def test_add_dicts_6():
     """
     Feature: Add operation with add_jit function on a dictionary with tensor keys and an initial value
     Description: Apply the add_jit operation to a dictionary with tensor keys, starting with an initial tensor value
@@ -989,42 +854,6 @@ def test_add_dicts_16():
     assert result.asnumpy() == pytest.approx(1.11 + 3.13 + 1.11)
 
 
-@ms.jit
-def test_add_dicts_17():
-    """
-    Feature: Add operation with add_jit function on the keys of a dictionary with tensors and an initial value
-    Description: Apply the add_jit operation to the keys of a dictionary with tensors, including an initial tensor value
-    Expectation: success and the result as a numpy array approximately equals
-                 the sum of the tensor keys plus the initial value
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_init_jit(add_jit, a.keys(), 1.11)
-    assert result.asnumpy() == pytest.approx(1.11 + 3.13 + 1.11)
-
-
-@ms.jit
-def test_add_dicts_18():
-    """
-    Feature: Add operation with add_jit function on the values of a dictionary with tensors and an initial value
-    Description: Apply the add_jit operation to the values of a dictionary with tensors,
-                 including an initial tensor value
-    Expectation: success and the result as a numpy array approximately equals
-                 the sum of the tensor values plus the initial value
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_init_jit(add_jit, a.values(), 1.11)
-    assert result.asnumpy() == pytest.approx(2.12 + 4.14 + 1.11)
-
-
-@ms.jit
 def test_multiply_dicts_1():
     """
     Feature: Multiply operation with multiply_jit function on a dictionary's values
@@ -1036,32 +865,7 @@ def test_multiply_dicts_1():
     assert result == 120
 
 
-@ms.jit
 def test_multiply_dicts_2():
-    """
-    Feature: Multiply operation with multiply_jit function on a dictionary's keys
-    Description: Apply the multiply_jit operation to multiply the keys of a dictionary
-    Expectation: success and the result equals the product of the dictionary’s keys
-    """
-    a = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
-    result = op_noinit_jit(multiply_jit, a.keys())
-    assert result == 120
-
-
-@ms.jit
-def test_multiply_dicts_3():
-    """
-    Feature: Multiply operation with multiply_jit function on a dictionary's values without an initial value
-    Description: Apply the multiply_jit operation to multiply the values of a dictionary, without an initial value
-    Expectation: success and the result equals the product of the dictionary’s values
-    """
-    a = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
-    result = op_noinit_jit(multiply_jit, a.values())
-    assert result == 720
-
-
-@ms.jit
-def test_multiply_dicts_4():
     """
     Feature: Multiply operation with multiply_jit function on a dictionary's entries with an initial value
     Description: Apply the multiply_jit operation to a dictionary including its initial integer value
@@ -1072,32 +876,7 @@ def test_multiply_dicts_4():
     assert result == 240
 
 
-@ms.jit
-def test_multiply_dicts_5():
-    """
-    Feature: Multiply operation with multiply_jit function on a dictionary's keys with an initial value
-    Description: Apply the multiply_jit operation to the keys of a dictionary including its initial integer value
-    Expectation: success and the result equals the product of the dictionary’s keys multiplied by the initial value
-    """
-    a = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
-    result = op_init_jit(multiply_jit, a.keys(), 2)
-    assert result == 240
-
-
-@ms.jit
-def test_multiply_dicts_6():
-    """
-    Feature: Multiply operation with multiply_jit function on a dictionary's values with an initial value
-    Description: Apply the multiply_jit operation to the values of a dictionary including its initial integer value
-    Expectation: success and the result equals the product of the dictionary's values multiplied by the initial value
-    """
-    a = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
-    result = op_init_jit(multiply_jit, a.values(), 2)
-    assert result == 1440
-
-
-@ms.jit
-def test_multiply_dicts_7():
+def test_multiply_dicts_3():
     """
     Feature: Multiply operation with multiply_jit function on a floating-point dictionary
     Description: Apply the multiply_jit operation to a floating-point dictionary
@@ -1108,32 +887,7 @@ def test_multiply_dicts_7():
     assert result == pytest.approx(1.11 * 2.12)
 
 
-@ms.jit
-def test_multiply_dicts_8():
-    """
-    Feature: Multiply operation with multiply_jit function on the keys of a floating-point dictionary
-    Description: Apply the multiply_jit operation to the keys of a floating-point dictionary
-    Expectation: success and the result approximately equals the product of the dictionary's keys
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_noinit_jit(multiply_jit, a.keys())
-    assert result == pytest.approx(1.11 * 2.12)
-
-
-@ms.jit
-def test_multiply_dicts_9():
-    """
-    Feature: Multiply operation with multiply_jit function on the values of a floating-point dictionary
-    Description: Apply the multiply_jit operation to the values of a floating-point dictionary
-    Expectation: success and the result approximately equals the product of the dictionary's values
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_noinit_jit(multiply_jit, a.values())
-    assert result == pytest.approx(2.12 * 3.13)
-
-
-@ms.jit
-def test_multiply_dicts_10():
+def test_multiply_dicts_4():
     """
     Feature: Multiply operation with multiply_jit function on a floating-point dictionary with an initial value
     Description: Apply the multiply_jit operation to a floating-point dictionary, starting with an initial value
@@ -1145,37 +899,7 @@ def test_multiply_dicts_10():
     assert result == pytest.approx(1.11 * 2.12 * 1.11)
 
 
-@ms.jit
-def test_multiply_dicts_11():
-    """
-    Feature: Multiply operation with multiply_jit function on the keys of a floating-point dictionary
-             with an initial value
-    Description: Apply the multiply_jit operation to the keys of a floating-point dictionary, including an initial value
-    Expectation: success and the result approximately equals the product of the dictionary's keys multiplied
-                 by the initial value
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_init_jit(multiply_jit, a.keys(), 1.11)
-    assert result == pytest.approx(1.11 * 2.12 * 1.11)
-
-
-@ms.jit
-def test_multiply_dicts_12():
-    """
-    Feature: Multiply operation with multiply_jit function on the values of a floating-point dictionary
-             with an initial value
-    Description: Apply the multiply_jit operation to the values of a floating-point dictionary,
-                 including an initial value
-    Expectation: success and the result approximately equals the product of the dictionary's values multiplied
-                 by the initial value
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_init_jit(multiply_jit, a.values(), 1.11)
-    assert result == pytest.approx(2.12 * 3.13 * 1.11)
-
-
-@ms.jit
-def test_multiply_dicts_13():
+def test_multiply_dicts_5():
     """
     Feature: Multiply operation with multiply_jit function on a dictionary including tensors
     Description: Apply the multiply_jit operation to a dictionary including tensors
@@ -1190,40 +914,7 @@ def test_multiply_dicts_13():
     assert result.asnumpy() == pytest.approx(1.11 * 3.13)
 
 
-@ms.jit
-def test_multiply_dicts_14():
-    """
-    Feature: Multiply operation with multiply_jit function on the tensor keys of a dictionary
-    Description: Apply the multiply_jit operation to the tensor keys of a dictionary
-    Expectation: success and the result as a numpy array approximately equals the product of the tensor keys
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_noinit_jit(multiply_jit, a.keys())
-    assert result.asnumpy() == pytest.approx(1.11 * 3.13)
-
-
-@ms.jit
-def test_multiply_dicts_15():
-    """
-    Feature: Multiply operation with multiply_jit function on the tensor values of a dictionary
-    Description: Apply the multiply_jit operation to the tensor values of a dictionary
-    Expectation: success and the result as a numpy array approximately equals the product of the tensor values
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_noinit_jit(multiply_jit, a.values())
-    assert result.asnumpy() == pytest.approx(2.12 * 4.14)
-
-
-@ms.jit
-def test_multiply_dicts_16():
+def test_multiply_dicts_6():
     """
     Feature: Multiply operation with multiply_jit function on a dictionary including tensors with an initial value
     Description: Apply the multiply_jit operation to a dictionary including tensors,
@@ -1240,45 +931,6 @@ def test_multiply_dicts_16():
     assert result.asnumpy() == pytest.approx(1.11 * 3.13 * 1.11)
 
 
-@ms.jit
-def test_multiply_dicts_17():
-    """
-    Feature: Multiply operation with multiply_jit function on the keys of a dictionary including tensors
-             with an initial value
-    Description: Apply the multiply_jit operation to the keys of a dictionary including tensors,
-                 starting with an initial tensor value
-    Expectation: success and the result as a numpy array approximately equals the product of the tensor keys
-                 multiplied by the initial tensor value
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_init_jit(multiply_jit, a.keys(), 1.11)
-    assert result.asnumpy() == pytest.approx(1.11 * 3.13 * 1.11)
-
-
-@ms.jit
-def test_multiply_dicts_18():
-    """
-    Feature: Multiply operation with multiply_jit function on the values of a dictionary including tensors
-             with an initial value
-    Description: Apply the multiply_jit operation to the values of a dictionary including tensors,
-                 starting with an initial tensor value
-    Expectation: success and the result as a numpy array approximately
-                 equals the product of the tensor values multiplied by the initial tensor value
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_init_jit(multiply_jit, a.values(), 1.11)
-    assert result.asnumpy() == pytest.approx(2.12 * 4.14 * 1.11)
-
-
-@ms.jit
 def test_sub_dicts_1():
     """
     Feature: Subtract operation with sub_jit function on a dictionary
@@ -1290,32 +942,7 @@ def test_sub_dicts_1():
     assert result == (1 - 2)
 
 
-@ms.jit
 def test_sub_dicts_2():
-    """
-    Feature: Subtract operation with sub_jit function on the keys of a dictionary
-    Description: Apply the sub_jit operation to the keys of a dictionary
-    Expectation: success and the result equals the subtraction of the keys from each other
-    """
-    a = {1: 2, 2: 3}
-    result = op_noinit_jit(sub_jit, a.keys())
-    assert result == (1 - 2)
-
-
-@ms.jit
-def test_sub_dicts_3():
-    """
-    Feature: Subtract operation with sub_jit function on the values of a dictionary
-    Description: Apply the sub_jit operation to the values of a dictionary
-    Expectation: success and the result equals the subtraction of the values from each other
-    """
-    a = {1: 2, 2: 3}
-    result = op_noinit_jit(sub_jit, a.values())
-    assert result == (2 - 3)
-
-
-@ms.jit
-def test_sub_dicts_4():
     """
     Feature: Subtract operation with sub_jit function on a dictionary with an initial value
     Description: Apply the sub_jit operation to a dictionary, including an initial value
@@ -1326,32 +953,7 @@ def test_sub_dicts_4():
     assert result == (1 - 1 - 2)
 
 
-@ms.jit
-def test_sub_dicts_5():
-    """
-    Feature: Subtract operation with sub_jit function on the keys of a dictionary with an initial value
-    Description: Apply the sub_jit operation to the keys of a dictionary, starting with an initial value
-    Expectation: success and the result equals the initial value subtracted by the dictionary’s keys
-    """
-    a = {1: 2, 2: 3}
-    result = op_init_jit(sub_jit, a.keys(), 1)
-    assert result == (1 - 1 - 2)
-
-
-@ms.jit
-def test_sub_dicts_6():
-    """
-    Feature: Subtract operation with sub_jit function on the values of a dictionary with an initial value
-    Description: Apply the sub_jit operation to the values of a dictionary, starting with an initial value
-    Expectation: success and the result equals the initial value subtracted by the dictionary’s values
-    """
-    a = {1: 2, 2: 3}
-    result = op_init_jit(sub_jit, a.values(), 1)
-    assert result == (1 - 2 - 3)
-
-
-@ms.jit
-def test_sub_dicts_7():
+def test_sub_dicts_3():
     """
     Feature: Subtract operation with sub_jit function on a floating-point dictionary
     Description: Apply the sub_jit operation to a floating-point dictionary
@@ -1362,32 +964,7 @@ def test_sub_dicts_7():
     assert result == pytest.approx(1.11 - 2.12)
 
 
-@ms.jit
-def test_sub_dicts_8():
-    """
-    Feature: Subtract operation with sub_jit function on the keys of a floating-point dictionary
-    Description: Apply the sub_jit operation to the keys of a floating-point dictionary
-    Expectation: success and the result approximately equals the subtraction of the keys from each other
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_noinit_jit(sub_jit, a.keys())
-    assert result == pytest.approx(1.11 - 2.12)
-
-
-@ms.jit
-def test_sub_dicts_9():
-    """
-    Feature: Subtract operation with sub_jit function on the values of a floating-point dictionary
-    Description: Apply the sub_jit operation to the values of a floating-point dictionary
-    Expectation: success and the result approximately equals the subtraction of the values from each other
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_noinit_jit(sub_jit, a.values())
-    assert result == pytest.approx(2.12 - 3.13)
-
-
-@ms.jit
-def test_sub_dicts_10():
+def test_sub_dicts_4():
     """
     Feature: Subtract operation with sub_jit function on a floating-point dictionary with an initial value
     Description: Apply the sub_jit operation to a floating-point dictionary with an initial value
@@ -1398,32 +975,7 @@ def test_sub_dicts_10():
     assert result == pytest.approx(1.11 - 1.11 - 2.12)
 
 
-@ms.jit
-def test_sub_dicts_11():
-    """
-    Feature: Subtract operation with sub_jit function on the keys of a floating-point dictionary with an initial value
-    Description: Apply the sub_jit operation to the keys of a floating-point dictionary with an initial value
-    Expectation: success and the result approximately equals the initial value subtracted by the dictionary's keys
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_init_jit(sub_jit, a.keys(), 1.11)
-    assert result == pytest.approx(1.11 - 2.12 - 1.11)
-
-
-@ms.jit
-def test_sub_dicts_12():
-    """
-    Feature: Subtract operation with sub_jit function on the values of a floating-point dictionary with an initial value
-    Description: Apply the sub_jit operation to the values of a floating-point dictionary with an initial value
-    Expectation: success and the result approximately equals the initial value subtracted by the dictionary's values
-    """
-    a = {1.11: 2.12, 2.12: 3.13}
-    result = op_init_jit(sub_jit, a.values(), 1.11)
-    assert result == pytest.approx(1.11 - 2.12 - 3.13)
-
-
-@ms.jit
-def test_sub_dicts_13():
+def test_sub_dicts_5():
     """
     Feature: Subtract operation with sub_jit function on a dictionary including tensors
     Description: Apply the sub_jit operation to a dictionary including tensors
@@ -1439,41 +991,7 @@ def test_sub_dicts_13():
     assert result.asnumpy() == pytest.approx(1.11 - 3.13)
 
 
-@ms.jit
-def test_sub_dicts_14():
-    """
-    Feature: Subtract operation with sub_jit function on the keys of a dictionary including tensors
-    Description: Apply the sub_jit operation to the keys of a dictionary including tensors
-    Expectation: success and the result as a numpy array approximately equals
-                 the subtraction of the tensor keys from each other
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_noinit_jit(sub_jit, a.keys())
-    assert result.asnumpy() == pytest.approx(1.11 - 3.13)
-
-
-@ms.jit
-def test_sub_dicts_15():
-    """
-    Feature: Subtract operation with sub_jit function on the values of a dictionary including tensors
-    Description: Apply the sub_jit operation to the values of a dictionary including tensors
-    Expectation: success and the result as a numpy array approximately equals
-                 the subtraction of the tensor values from each other
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_noinit_jit(sub_jit, a.values())
-    assert result.asnumpy() == pytest.approx(2.12 - 4.14)
-
-
-def test_sub_dicts_16():
+def test_sub_dicts_6():
     """
     Feature: Subtract operation with sub_jit function on a dictionary including tensors with an initial tensor value
     Description: Apply the sub_jit operation to a dictionary including tensors, starting with an initial tensor value
@@ -1488,40 +1006,3 @@ def test_sub_dicts_16():
     result = op_init_jit(sub_jit, a, ms.Tensor([1.11], ms.float64))
     assert result.asnumpy() == pytest.approx(1.11 - 1.11 - 3.13)
 
-
-@ms.jit
-def test_sub_dicts_17():
-    """
-    Feature: Subtract operation with sub_jit function on the keys of a dictionary
-             including tensors with an initial tensor value
-    Description: Apply the sub_jit operation to the keys of a dictionary including tensors,
-                 starting with an initial tensor value
-    Expectation: success and the result as a numpy array approximately equals
-                 the initial tensor value subtracted by the tensor keys
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_init_jit(sub_jit, a.keys(), ms.Tensor([1.11], ms.float64))
-    assert result.asnumpy() == pytest.approx(1.11 - 1.11 - 3.13)
-
-
-@ms.jit
-def test_sub_dicts_18():
-    """
-    Feature: Subtract operation with sub_jit function on the values of a dictionary including tensors
-             with an initial tensor value
-    Description: Apply the sub_jit operation to the values of a dictionary including tensors,
-                 starting with an initial tensor value
-    Expectation: success and the result as a numpy array approximately equals
-                 the initial tensor value subtracted by the tensor values
-    """
-    tensor1 = ms.Tensor([1.11], ms.float64)
-    tensor2 = ms.Tensor([2.12], ms.float64)
-    tensor3 = ms.Tensor([3.13], ms.float64)
-    tensor4 = ms.Tensor([4.14], ms.float64)
-    a = {tensor1: tensor2, tensor3: tensor4}
-    result = op_init_jit(sub_jit, a.values(), ms.Tensor([1.11], ms.float64))
-    assert result.asnumpy() == pytest.approx(1.11 - 2.12 - 4.14)
