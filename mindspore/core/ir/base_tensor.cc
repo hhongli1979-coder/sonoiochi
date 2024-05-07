@@ -388,7 +388,7 @@ std::string BaseTensor::ToStringInternal(size_t limit_size) const {
 }
 
 std::string BaseTensor::ToString() const {
-  constexpr size_t small_tensor_size = 30;
+  constexpr size_t small_tensor_size = 600;
   return ToStringInternal(small_tensor_size);
 }
 
