@@ -377,6 +377,27 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
     return py::object();
   }
 
+  if (callable_value->isa<Primitive>()) {
+    PrimitivePtr prim = callable_value->cast<PrimitivePtr>();
+    auto op_def = mindspore::ops::GetOpDef(prim->name());
+    abstract::EvalResultPtr eval_res;
+    if (op_def != nullptr) {
+      // 在yaml中能找到这个算子的定义，说明是炳坚之前整改过的新算子
+      // 在这个方法里会做：1.添加defalut参数的节点；2.__init__参数转换为函数入参；3.多次参数类型自动转换
+      // 第一个参数 graph_ 就是pijit的graph，这个方法会直接在graph里添加1个或多个CNode
+      eval_res = abstract::DoTransPrimitiveFunctionEvaluator::EvalPrim(graph_, prim, input_node_list, input_abs_list);
+    } else {
+      // 说明是没有被整改的老算子
+      // 在这个方法里会做：1.添加default参数的节点；2.参数类型自动转换
+      // 第一个参数 graph_ 就是pijit的graph，这个方法会直接在graph里添加1个或多个CNode
+      eval_res = abstract::DoSignatureEvaluator::EvalPrim(graph_, prim, input_node_list, input_abs_list);
+    }
+    if (eval_res == nullptr || eval_res->abstract() == nullptr) {
+      // 推导失败，直接裂图
+      return py::object();
+    }
+  }
+
   // Do infer and check callable.
   auto abs = DoInferAndCheck(callable_value, input_abs_list);
   if (abs == nullptr) {
