@@ -21,7 +21,7 @@ import os
 import numpy as np
 
 from mindspore.common import Tensor
-from mindspore.common._stub_tensor import StubTensor
+from mindspore.common._stub_tensor import StubTensor, _convert_stub
 from mindspore.ops import composite as C
 from mindspore.ops.operations.array_ops import Cast
 from mindspore.ops.operations._scalar_ops import bit_or, bit_and
@@ -29,7 +29,8 @@ from mindspore.ops.operations.comm_ops import ReduceOp
 from mindspore.ops import signature as sig
 from mindspore.ops.operations.math_ops import _infer_shape_reduce
 from mindspore.ops.primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive, \
-    _run_op, _check_contains_variable
+    _run_op, _check_contains_variable, prim_arg_register
+from mindspore.ops.auto_generate.gen_arg_handler import str_to_enum
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import typing
 from mindspore import _checkparam as validator
@@ -39,6 +40,7 @@ from mindspore.communication.management import GlobalComm, get_rank, _get_group,
 from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore import ops
+from mindspore._c_expression import pyboost_ffn
 from ..auto_generate import TensorCopySlices, SiLU, Cummin, ExtractImagePatches, DecoderKVCache, PromptKVCache, \
     ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
 
@@ -2655,27 +2657,49 @@ class FFN(Primitive):
         >>> h = 1024
         >>> h_f = 4 * h
         >>> e = 16
-        >>> x = Tensor(np.random.randn(b * s, h).astype(np.float16))
+        >>> x = Tensor(np.random.randn(s, h).astype(np.float16))
         >>> w1 = Tensor(np.random.randn(e, h, h_f).astype(np.float16))
         >>> w2 = Tensor(np.random.randn(e, h_f, h).astype(np.float16))
-        >>> expert_tokens = Tensor(np.random.randn(e).astype(np.int64))
+        >>> expert_tokens = Tensor(np.full(e, 8))
         >>> bias1 = Tensor(np.random.randn(e, h_f).astype(np.float16))
         >>> bias2 = Tensor(np.random.randn(e, h).astype(np.float16))
         >>> ffn = _inner_ops.FFN("fastgelu", 1)
         >>> output = ffn(x, w1, w2, expert_tokens, bias1, bias2)
         >>> print(output)
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x'),
+        sig.make_sig('weight1'),
+        sig.make_sig('weight2'),
+        sig.make_sig('experTokens', default=None),
+        sig.make_sig('bias1', default=None),
+        sig.make_sig('bias2', default=None),
+        sig.make_sig('scale', default=None),
+        sig.make_sig('offset', default=None),
+        sig.make_sig('deqScale1', default=None),
+        sig.make_sig('deqScale2', default=None),
+        sig.make_sig('antiquant_scale1', default=None),
+        sig.make_sig('antiquant_scale2', default=None),
+        sig.make_sig('antiquant_offset1', default=None),
+        sig.make_sig('antiquant_offset2', default=None),
+    )
 
-    @prim_attr_register
-    def __init__(self, activation, inner_precise):
+    @prim_arg_register
+    def __init__(self, activation='fastgelu', innerPrecise=0):
         """Initialize FFN."""
-        self.init_prim_io_names(inputs=["x", "weight1", "weight2", "expert_tokens", "bias1",
-                                        "bias2", "scale", "offset", "deq_scale1", "deq_scale2"],
-                                outputs=["y"])
-        cls_name = self.name
-        validator.check_value_type("activation", activation, [str], cls_name)
-        validator.check_value_type("inner_precise", inner_precise, [int], cls_name)
-
+        self._set_prim_arg_with_handler("activation", activation, str_to_enum)
+        self._set_prim_arg("innerPrecise", innerPrecise)
+    def __call__(self, x, weight1, weight2, expertTokens=None, bias1=None, bias2=None,
+                 scale=None, offset=None, deqScale1=None, deqScale2=None,
+                 antiquant_scale1=None, antiquant_scale2=None, antiquant_offset1=None,
+                 antiquant_offset2=None):
+        return _convert_stub(pyboost_ffn(self, [x, weight1, weight2,
+                                                    expertTokens, bias1,
+                                                    bias2, scale, offset,
+                                                    deqScale1, deqScale2,
+                                                    antiquant_scale1, antiquant_scale2,
+                                                    antiquant_offset1, antiquant_offset2,
+                                                    self.activation, self.innerPrecise]))
 
 class CollectiveScatter(Primitive):
     """
