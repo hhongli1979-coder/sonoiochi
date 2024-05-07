@@ -2516,6 +2516,10 @@ bool ValidateAndConvertArgsType(const std::string &op_name, const std::vector<op
   for (size_t i = 0; i < op_args.size(); i++) {
     auto op_arg = op_args[i];
     auto abs_arg = abs_list[i];
+    // TODO: Check abs_arg is nullptr;
+    if (abs_arg == nullptr) {
+      continue;
+    }
     if (abs_arg->isa<abstract::AbstractKeywordArg>()) {
       MS_EXCEPTION(TypeError) << "For Primitive[" << op_name
                               << "], only positional arguments as inputs are supported, but got "

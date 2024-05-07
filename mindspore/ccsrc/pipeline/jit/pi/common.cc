@@ -453,7 +453,7 @@ static void ValidateCompiledResults(const JitCompileResults *c) {
   if (c->code->GetNativeFunc()) {
     valid_res = true;
   } else {
-    valid_res = c->code->GetPythonCode() != nullptr;
+    valid_res = c->code->GetPythonCode() != nullptr && !c->conf->GetBoolConfig(GraphJitConfig::kTraceFlag);
   }
   MS_EXCEPTION_IF_CHECK_FAIL(valid_res, "check compiled result");
 }

@@ -221,7 +221,7 @@ _func_map = {
     function_id(str.format_map): FUNC_KEY_BUILTIN_FUNC,
     function_id(str.__format__): FUNC_KEY_BUILTIN_FUNC,
     function_id(list.append): FUNC_KEY_LIST_APPEND,
-    function_id(dict.pop): FUNC_KEY_DICT_POP,
+    #function_id(dict.pop): FUNC_KEY_DICT_POP,
 
     # instancemethod
     function_id(Tensor_._flatten_tensors): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access

@@ -234,6 +234,8 @@ zeta_ = P.Zeta()
 #####################################
 
 
+# TODO: Add functional argmax.
+
 def addn(x):
     """
     Computes addition of all input tensors element-wise.
