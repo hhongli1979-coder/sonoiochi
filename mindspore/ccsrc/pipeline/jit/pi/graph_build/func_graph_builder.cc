@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <utility>
 #include <set>
+#include "frontend/operator/composite/do_signature.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "pipeline/jit/ps/action.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
@@ -377,6 +378,9 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
     return py::object();
   }
 
+  // Ex. param1 is fp16, param2 is fp32, then maybe cast param1 to fp32
+  DoParamDtypeAutoCast(callable_value, input_node_list, input_abs_list);
+
   // Do infer and check callable.
   auto abs = DoInferAndCheck(callable_value, input_abs_list);
   if (abs == nullptr) {
@@ -410,6 +414,78 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
   (void)py_obj_to_node_.emplace(output_py_obj.ptr(), new_node);
   new_node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(output_py_obj));
   return output_py_obj;
+}
+
+void FuncGraphBuilder::DoParamDtypeAutoCast(const ValuePtr &callable_value, std::vector<AnfNodePtr> &input_node_list,
+                                            std::vector<AbstractBasePtr> &input_abs_list) {
+  // do auto cast based on the dtype info in the Primitive signatures.
+  if (!callable_value->isa<Primitive>() || !callable_value->cast<PrimitivePtr>()->has_signature()
+      || input_node_list.size() <= 1 || input_abs_list.empty()) {
+    return;
+  }
+  const std::string &prim_name = callable_value->cast<PrimitivePtr>()->name();
+  std::vector<AnfNodePtr> params_list(input_node_list.cbegin() + 1, input_node_list.cend());
+
+  // maybe add CNode(s) to graph. The added CNode(s) will do auto-cast
+  std::vector<AnfNodePtr> new_node_list =
+    prim::GetNewInputsBySignatures(graph_, prim_name, callable_value, input_abs_list, params_list);
+
+  if (new_node_list.size() < (input_node_list.size() - 1)) {
+    MS_LOG(INFO) << "After auto cast, new nodes num should >= old nodes num";
+    return;
+  }
+  for (size_t i = 0; i < input_node_list.size() - 1; i++) {
+    AnfNodePtr &old_node = input_node_list[i + 1];
+    AnfNodePtr &new_node = new_node_list[i];
+    if (new_node == nullptr || new_node == old_node) {
+      continue;
+    }
+    if (!new_node->isa<CNode>()) {
+      MS_LOG(INFO) << "Auto cast should only add CNode, but this new node is " << new_node->ToString();
+    } else {
+      if (!new_node->abstract()) {
+        new_node->set_abstract(GetAbstractOfAutoCast(new_node->cast<CNodePtr>()));
+        if (!new_node->abstract()) {
+          MS_LOG(INFO) << "Get abstract of auto cast CNode failed, skip it: " << new_node->ToString();
+          continue;
+        }
+      }
+      input_abs_list[i] = new_node->abstract();
+      input_node_list[i + 1] = new_node;
+      MS_LOG(INFO) << "Replace old node to auto cast node. old node=" << old_node->ToString()
+                   << ", new node=" << new_node->ToString() << ", new abs=" << input_abs_list[i]->ToString(true);
+    }
+  }
+}
+
+AbstractBasePtr FuncGraphBuilder::GetAbstractOfAutoCast(const CNodePtr &cnode) {
+  // the first input of auto cast cnode should be a Primitive
+  if (cnode == nullptr || cnode->inputs().empty() || !cnode->input(0)->isa<ValueNode>()) {
+    return nullptr;
+  }
+  auto prim = cnode->input(0)->cast<ValueNodePtr>()->value();
+  if (prim == nullptr || !prim->isa<Primitive>()) {
+    return nullptr;
+  }
+  if (cnode->abstract()) {
+    return cnode->abstract();
+  }
+  std::vector<AbstractBasePtr> abs_list;
+  std::transform(cnode->inputs().begin() + 1, cnode->inputs().end(), std::back_inserter(abs_list),
+                 [this](const AnfNodePtr &node) {
+                   if (!node->abstract()) {
+                     if (node->isa<ValueNode>()) {
+                       node->set_abstract(node->cast<ValueNodePtr>()->value()->ToAbstract());
+                     } else if (node->isa<CNode>()){
+                       node->set_abstract(GetAbstractOfAutoCast(node->cast<CNodePtr>()));
+                     } else {
+                       MS_LOG(INFO) << "Auto cast CNode's input should be a ValueNode or a CNode, but actual is: "
+                                    << node->ToString();
+                     }
+                   }
+                   return node->abstract();
+                 });
+  return EvalValue(prim, abs_list);
 }
 
 py::object FuncGraphBuilder::AddNode(const ValuePtr &callable_value, const std::vector<py::object> &inputs_obj) {
