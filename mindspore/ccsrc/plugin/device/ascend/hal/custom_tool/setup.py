@@ -25,6 +25,7 @@ def get_config():
     parser.add_argument("--op_host_path", type=str, default="")
     parser.add_argument("--op_kernel_path", type=str, default="")
     parser.add_argument("--soc_version", type=str, default="")
+    parser.add_argument("--ascend_cann_package_path", type=str, default="")
     return parser.parse_args()
 
 
@@ -42,9 +43,16 @@ def compile_config(args):
     with open('CMakePresets.json', 'r', encoding='utf-8') as f:
         data = json.load(f)
 
-    # TODO: get env and set cann path
-    data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"][
-        "value"] = "/home/jiaorui/cann/20240408/latest"
+    cann_package_path = os.environ.get('ASCEND_AICPU_PATH')
+    if cann_package_path is None:
+        logger.error(
+            "CANN package environment is not set, please check your environment variable by 'env | grep ASCEND'. ")
+    else:
+        if not os.path.isdir(cann_package_path):
+            logger.error(f"The path '{path}' is not a valid path.")
+        logger.info("ASCEND_CANN_PACKAGE_PATH is {}".format(cann_package_path))
+        data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"][
+            "value"] = cann_package_path
 
     with open('CMakePresets.json', 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
@@ -79,6 +87,15 @@ def compile_custom(args):
         logger.info("Compile custom op successfully!")
     else:
         logger.error("Compile custom op failed with return code", result.returncode)
+        logger.error("Error output:\n", result.stderr)
+        raise
+
+    command = ['bash', 'build_out/*.run']
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode == 0:
+        logger.info("Install custom opp successfully!")
+    else:
+        logger.error("Install custom opp failed with return code", result.returncode)
         logger.error("Error output:\n", result.stderr)
         raise
 
