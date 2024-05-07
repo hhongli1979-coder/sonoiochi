@@ -4642,6 +4642,7 @@ def _split_sub_tensors(x, split_size_or_sections, axis):
         sub_tensors.append(sliced_tensor)
     return sub_tensors
 
+
 def split(tensor, split_size_or_sections, axis=0):
     """
     Splits the Tensor into chunks along the given axis.
@@ -4708,6 +4709,7 @@ def split(tensor, split_size_or_sections, axis=0):
         raise TypeError(f"Type of Argument `split_size_or_sections` should be integer, tuple(int) or list(int), " \
                         f"but got {type(split_size_or_sections)}")
     return tuple(res)
+
 
 def split_ext(tensor, split_size_or_sections, axis=0):
     """
