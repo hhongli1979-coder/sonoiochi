@@ -216,8 +216,8 @@ class Parameter(Tensor_):
     def __new__(cls, default_input, *args, **kwargs):
         init_data_flag = bool(isinstance(default_input, Tensor) and default_input.has_init)
         rc = sys.getrefcount(default_input)
-        input_class, *class_init_args = Parameter._get_parameter_new_args(default_input, rc)
-        new_type = Parameter._get_base_class(input_class)
+        input_class, *class_init_args = cls._get_parameter_new_args(default_input, rc)
+        new_type = cls._get_base_class(input_class)
         obj = input_class.__new__(new_type)
         input_class.__init__(obj, *class_init_args)
         # it's better to make the Initializer a kind of tensor.
@@ -294,7 +294,7 @@ class Parameter(Tensor_):
         self.load = other_ops.Load()
 
     def __deepcopy__(self, memodict):
-        new_obj = Parameter(self)
+        new_obj = type(self)(self)
         new_obj.name = self.name
         new_obj._inited_param = self._inited_param
         return new_obj
@@ -309,14 +309,14 @@ class Parameter(Tensor_):
     def __parameter__(self):
         """For parse check."""
 
-    @staticmethod
-    def _get_base_class(input_class):
-        input_class_name = Parameter.__name__
-        if input_class_name in Parameter._base_type:
-            new_type = Parameter._base_type.get(input_class_name)
+    @classmethod
+    def _get_base_class(cls, input_class):
+        input_class_name = cls.__name__
+        if input_class_name in cls._base_type:
+            new_type = cls._base_type.get(input_class_name)
         else:
-            new_type = type(input_class_name, (Parameter, input_class), {})
-            Parameter._base_type[input_class_name] = new_type
+            new_type = type(input_class_name, (cls, input_class), {})
+            cls._base_type[input_class_name] = new_type
         return new_type
 
     @staticmethod
@@ -784,7 +784,7 @@ class Parameter(Tensor_):
             self.init_flag = False
             self.init = None
             return self.assign_value(data)
-        new_param = Parameter(data, self.name, self.requires_grad)
+        new_param = type(self)(data, self.name, self.requires_grad)
         new_param.param_info = self.param_info
         return new_param
 
