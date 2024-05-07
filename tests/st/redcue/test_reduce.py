@@ -25,7 +25,7 @@ class ReduceNetWithInit(nn.Cell):
         super(ReduceNetWithInit, self).__init__()
         self.reduce = C.reduce
         self.fg = fg
-    
+
     def construct(self, nest_tensor_list, init_value):
         output = self.reduce(self.fg, nest_tensor_list, init_value)
         return output
@@ -158,7 +158,7 @@ def test_reduce_without_iterative_input():
     """
     x = 'a'
     common_reduce_without_init = ReduceNetWithoutInit(add)
-    with pytest.raises(Exception, match=".*reduce\(\) arg 2 must support iteration.*"):
+    with pytest.raises(Exception, match=r".*reduce\(\) arg 2 must support iteration.*"):
         common_reduce_without_init(x)
 
 @pytest.mark.level1
@@ -172,7 +172,7 @@ def test_reduce_with_empty_input_without_init_value():
     """
     y = ()
     common_reduce_without_init = ReduceNetWithoutInit(add)
-    with pytest.raises(Exception, match=".*reduce\(\) of empty sequence with no initial value.*"):
+    with pytest.raises(Exception, match=r".*reduce\(\) of empty sequence with no initial value.*"):
         common_reduce_without_init(y)
 
 @pytest.mark.level1
@@ -195,7 +195,6 @@ def test_reduce_with_args_less_than_two():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_reduce_with_args_more_than_three():
-
     """
     Feature: Reduce
     Description: When the inputs to reduce have no iterative input, the reduce function should raise an error.
