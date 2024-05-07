@@ -20,7 +20,6 @@ from mindspore import Tensor, nn, ops
 
 ms.set_context(mode=ms.PYNATIVE_MODE, device_target="Ascend")
 
-
 # get dynamic shape tensor for input tensor
 def dyn_shape(arg):
     return Tensor(shape=[None for _ in arg.shape], dtype=arg.dtype) \
