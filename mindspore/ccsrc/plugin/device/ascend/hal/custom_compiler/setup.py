@@ -81,7 +81,13 @@ def compile_custom(args):
         if os.path.isfile(item_path):
             shutil.copy(item_path, target_path)
 
-    command = ['bash', 'build.sh']
+    for root, dirs, files in os.walk(os.path.join(project_path, "cmake")):
+        for d in dirs:
+            os.chmod(os.path.join(root, d), 0o700)
+        for f in files:
+            os.chmod(os.path.join(root, f), 0o700)
+
+    command = ['bash', 'build.sh', '&>', 'build.log']
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode == 0:
         logger.info("Compile custom op successfully!")
