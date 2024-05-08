@@ -3,7 +3,7 @@ mindspore.ops.where
 
 .. py:function:: mindspore.ops.where(condition, input, other)
 
-    返回一个Tensor，Tensor的元素从 `input` 或 `other` 中根据 `condition` 选择。
+    返回一个Tensor，Tensor的元素从 `x` 或 `y` 中根据 `condition` 选择。
 
     .. math::
 
@@ -15,9 +15,9 @@ mindspore.ops.where
         - **other** (Union[Tensor, Scalar]) - 当 `condition` 为 ``False`` 的索引处选择的值。
 
     返回：
-        Tensor，其中的元素从 `input` 和 `other` 中选取。
+        Tensor，其中的元素从 `x` 和 `y` 中选取。
 
     异常：
         - **TypeError** - 如果 `condition` 不是Tensor。
-        - **TypeError** - 如果 `input` 和 `other` 都是常量。
-        - **ValueError** - `condition` 、 `input` 和 `other` 不能互相广播。
+        - **TypeError** - 如果 `x` 和 `y` 都是常量。
+        - **ValueError** - `condition` 、 `x` 和 `y` 不能互相广播。

@@ -15,17 +15,17 @@
  */
 #include <memory>
 #include "common/common_test.h"
-#include "ops/ops_func_impl/select.h"
+#include "ops/ops_func_impl/where_ext.h"
 #include "ops/test_ops.h"
 #include "ops/test_ops_cmp_utils.h"
 #include "ops/test_value_utils.h"
 
 namespace mindspore {
 namespace ops {
-OP_FUNC_IMPL_TEST_DECLARE(Select, MultiInputOpParams);
+OP_FUNC_IMPL_TEST_DECLARE(WhereExt, MultiInputOpParams);
 
 OP_FUNC_IMPL_TEST_CASES(
-  Select,
+  WhereExt,
   testing::Values(
     MultiInputOpParams{{{2, 3}, {2, 3}, {2, 3}}, {kBool, kFloat32, kFloat32}, {{2, 3}}, {kFloat32}, {}},
     MultiInputOpParams{{{2, 3}, {2, 3}, {2, 3}}, {kBool, kFloat32, kInt32}, {{2, 3}}, {kFloat32}, {}},

@@ -1,34 +1,34 @@
 select:
     description: |
         The conditional tensor determines whether the corresponding element in the output must be
-        selected from `input` (if True) or `other` (if False) based on the value of each
+        selected from `x` (if True) or `y` (if False) based on the value of each
         element.
 
         It can be defined as:
 
         .. math::
             out_i = \begin{cases}
-            input_i, & \text{if } condition_i \\
-            other_i, & \text{otherwise}
+            x_i, & \text{if } cond_i \\
+            y_i, & \text{otherwise}
             \end{cases}
 
         Args:
-            condition (Tensor[bool]): The condition tensor, decides which element is chosen.
+            cond (Tensor[bool]): The condition tensor, decides which element is chosen.
                 The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
-            input (Tensor): The first Tensor to be selected.
-                If input is a Tensor, its shape should be or be braodcast to :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
-                If input is int or float, it will be casted to int32 or float32, and broadcast to the same shape as y.
+            x (Union[Tensor, int, float]): The first Tensor to be selected.
+                If x is a Tensor, its shape should be or be braodcast to :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+                If x is int or float, it will be casted to int32 or float32, and broadcast to the same shape as y.
                 There must be at least one Tensor between x and y.
-            other (Tensor): The second Tensor to be selected.
-                If input is a Tensor, its shape should be or be braodcast to :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
-                If input is int or float, it will be casted to int32 or float32, and broadcast to the same shape as y.
+            y (Union[Tensor, int, float]): The second Tensor to be selected.
+                If y is a Tensor, its shape should be or be braodcast to :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+                If y is int or float, it will be casted to int32 or float32, and broadcast to the same shape as y.
                 There must be at least one Tensor between x and y.
 
         Returns:
-            Tensor, has the same shape as `condition`.
+            Tensor, has the same shape as `cond`.
 
         Raises:
-            TypeError: If input or other is not a Tensor.
+            TypeError: If x or y is not a Tensor.
             ValueError: The shape of inputs cannot be broadcast.
 
         Supported Platforms:
