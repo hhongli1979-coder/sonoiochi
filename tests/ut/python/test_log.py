@@ -464,24 +464,25 @@ def test_dynamic_vlog_setlevel():
 
     def print_vlog():
         logger.init_dynamic_vlog()
-        for _ in range(10):
+        for _ in range(50):
             logger.vlog(102, "test vlog102 message")
-            sleep(1)
+            sleep(0.1)
 
     def change_vlog_level():
-        for i in range(4):
-            logger.set_vlog_level('VLOG_v', str(104-i))
-            sleep(1)
+        for i in range(10):
+            logger.set_vlog_level('VLOG_v', '101')
+            sleep(0.1)
 
     process_print_vlog = multiprocessing.Process(target=print_vlog)
     process_set_vlog_level = multiprocessing.Process(target=change_vlog_level)
     process_print_vlog.start()
-    sleep(1)
+    sleep(0.1)
     process_set_vlog_level.start()
     process_print_vlog.join()
     process_set_vlog_level.join()
 
     # print f_list
+    filename = ''
     f_list = os.listdir(file_path)
     for file_name in f_list:
         if file_name.startswith('mindspore.vlog'):
