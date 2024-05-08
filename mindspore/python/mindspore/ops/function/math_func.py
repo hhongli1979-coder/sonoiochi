@@ -43,8 +43,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
-                                         log, log1p, neg, not_equal, pow, round, isfinite, argmax, mean, sum_ext_op,
-                                         prod_ext_op, all)
+                                         log, log1p, neg, not_equal, pow, round, isfinite, sum_ext_op, prod_ext_op, all)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -510,6 +509,51 @@ def exp2(input):
     if input.dtype == mstype.float16:
         tensor_2 = Tensor(np.array(2.0).astype(np.float16))
     return exp2_(tensor_2, input)
+
+
+def argmax(input, dim=None, keepdim=False):
+    """
+    Return the indices of the maximum values of a tensor across a dimension.
+
+    Args:
+        input (Tensor): Input tensor.
+        dim (Union[int, None], optional): The dimension to reduce. If `dim` is ``None`` , the indices of the maximum
+            value within the flattened input will be returned. Default: ``None`` .
+        keepdim (bool, optional): Whether the output tensor retains the specified
+            dimension. Ignored if `dim` is None. Default: ``False`` .
+
+    Returns:
+        Tensor, indices of the maximum values across a dimension.
+
+    Raises:
+        TypeError: If `keepdim` is not bool.
+        ValueError: If `dim` is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([[1, 20, 5], [67, 8, 9], [130, 24, 15]]).astype(np.float32))
+        >>> output = ops.argmax(x, dim=-1)
+        >>> print(output)
+        [1 0 0]
+    """
+    _check_attr_dtype("keepdim", keepdim, [bool], "argmax")
+    if not input.shape:
+        return Tensor(0)
+    if input.dtype == mstype.bool_:
+        input = input.astype(mstype.int32)
+    is_dim_none = False
+    if dim is None:
+        input = reshape_(input, (-1,))
+        dim = 0
+        is_dim_none = True
+    out = _get_cache_prim(Argmax)(dim, mstype.int64)(input)
+    if keepdim and not is_dim_none:
+        out = expand_dims(out, dim)
+    return out
 
 
 def argmin(input, axis=None, keepdims=False):
@@ -6644,6 +6688,94 @@ def amax(input, axis=None, keepdims=False, *, initial=None, where=None):
     return _get_cache_prim(P.ReduceMax)(keepdims)(input, axis)
 
 
+def mean(x, axis=None, keep_dims=False):
+    r"""
+    Reduces all dimension of a tensor by averaging all elements in the dimension, by default.
+    And reduce a dimension of `input` along the specified `axis`. `keep_dims`
+    determines whether the dimensions of the output and input are the same.
+
+    Note:
+        The `axis` with tensor type is only used for compatibility with older versions and is not recommended.
+
+    Args:
+        x (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
+            :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
+        axis (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce. Default: ``None`` ,
+            reduce all dimensions. Only constant value is allowed. Assume the rank of `input` is r,
+            and the value range is [-r,r).
+        keep_dims (bool): If ``True`` , keep these reduced dimensions and the length is 1.
+            If ``False`` , don't keep these dimensions. Default: ``False`` .
+
+    Returns:
+        Tensor, has the same data type as input tensor.
+
+        - If `axis` is ``None`` , and `keep_dims` is ``False`` ,
+            the output is a 0-D tensor representing the product of all elements in the input tensor.
+        - If `axis` is int, set as 1, and `keep_dims` is ``False`` ,
+            the shape of output is :math:`(x_0, x_2, ..., x_R)`.
+        - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is ``False`` ,
+            the shape of output is :math:`(x_0, x_3, ..., x_R)`.
+        - If `axis` is 1-D Tensor, set as [1, 2], and `keep_dims` is ``False`` ,
+            the shape of output is :math:`(x_0, x_3, ..., x_R)`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `axis` is not one of the following: int, tuple, list or Tensor.
+        TypeError: If `keep_dims` is not a bool.
+        ValueError: If `axis` is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> output = ops.mean(x, 1, keep_dims=True)
+        >>> result = output.shape
+        >>> print(result)
+        (3, 1, 5, 6)
+        >>> # case 1: Reduces a dimension by averaging all elements in the dimension.
+        >>> x = Tensor(np.array([[[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2]],
+        ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
+        ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
+        ... mindspore.float32)
+        >>> output = ops.mean(x)
+        >>> print(output)
+        5.0
+        >>> print(output.shape)
+        ()
+        >>> # case 2: Reduces a dimension along the axis 0
+        >>> output = ops.mean(x, 0, True)
+        >>> print(output)
+        [[[4. 4. 4. 4. 4. 4.]
+        [5. 5. 5. 5. 5. 5.]
+        [6. 6. 6. 6. 6. 6.]]]
+        >>> # case 3: Reduces a dimension along the axis 1
+        >>> output = ops.mean(x, 1, True)
+        >>> print(output)
+        [[[2. 2. 2. 2. 2. 2.]]
+        [[5. 5. 5. 5. 5. 5.]]
+        [[8. 8. 8. 8. 8. 8.]]]
+        >>> # case 4: Reduces a dimension along the axis 2
+        >>> output = ops.mean(x, 2, True)
+        >>> print(output)
+        [[[ 2.]
+        [ 2.]
+        [ 2.]]
+        [[ 4.]
+        [ 5.]
+        [ 6.]]
+        [[ 6.]
+        [ 8.]
+        [10.]]]
+    """
+    if axis is None:
+        axis = ()
+    return _get_cache_prim(P.ReduceMean)(keep_dims)(x, axis)
+
+
 def prod(input, axis=None, keep_dims=False, dtype=None):
     r"""
     Reduces a dimension of a tensor by multiplying all elements in the dimension, by default. And also can
@@ -7918,7 +8050,42 @@ def matmul(input, other):
         >>> print(output.shape)
         (1,)
     """
-    return auto_generate.matmul_ext(input, other)
+    if not (isinstance(input, Tensor) and isinstance(other, Tensor)):
+        raise TypeError("For matmul op, inputs must be all tensors.")
+
+    input_rank, other_rank = rank_(input), rank_(other)
+    if input_rank == 2 and other_rank == 2:
+        _matmul = _get_cache_prim(P.MatMul)(False, False)
+        return _matmul(input, other)
+
+    ndim1_orig, ndim2_orig = rank_(input), rank_(other)
+    shape1_orig, shape2_orig = shape_(input), shape_(other)
+    transpose_b = ndim2_orig == 1
+    shape_backbone = _check_matmul_shapes(shape1_orig, shape2_orig, 'matmul')
+    # infers the shape of the output
+    shape_out = shape_backbone + _infer_shape_rem(shape1_orig, shape2_orig,
+                                                  ndim1_orig, ndim2_orig, transpose_b)
+
+    _matmul = _get_cache_prim(P.MatMul)(False, transpose_b)
+    _batch_matmul = _get_cache_prim(P.BatchMatMul)(False, transpose_b)
+
+    input = _expand(input, 2)
+    other = _expand(other, 2)
+    if rank_(other) == 2:
+        if rank_(input) > 2:
+            input = reshape_(input, (-1, shape1_orig[-1]))
+        res = _matmul(input, other)
+    else:
+        # broadcasts input.shape[:-2] with other.shape[:-2]
+        ndim_aligned = _max(ndim1_orig, ndim2_orig)
+        input = _expand(input, ndim_aligned)
+        other = _expand(other, ndim_aligned)
+        shape1_aligned, shape2_aligned = shape_(input), shape_(other)
+        input = _broadcast_to(input, shape1_aligned[:-2], shape_backbone, ndim_aligned)
+        other = _broadcast_to(other, shape2_aligned[:-2], shape_backbone, ndim_aligned)
+        res = _batch_matmul(input, other)
+
+    return reshape_(res, shape_out)
 
 
 def inner(input, other):
@@ -9956,7 +10123,23 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
          [48.]
          [54.]]]
     """
-    return sum_ext_op(input, dim, keepdim, dtype)
+    if not isinstance(input, Tensor):
+        raise TypeError(f"For 'sum', 'input' must be Tensor, but got{type(input)}")
+    if dim is not None and not isinstance(dim, (int, tuple, list)):
+        raise TypeError(f"For 'sum', 'dim' must be int, tuple(int), list(int) or None, but got {type(dim)}")
+    if not isinstance(keepdim, bool):
+        raise TypeError(f"For 'sum', 'keepdim' must be bool, but got {type(keepdim)}")
+
+    if input.dtype == mstype.bool_:
+        input = input.astype(mstype.int64)
+    if dtype is not None:
+        input = input.astype(dtype)
+    reduce_sum = _get_cache_prim(P.ReduceSum)(keep_dims=keepdim)
+    if dim is not None:
+        out = reduce_sum(input, dim)
+    else:
+        out = reduce_sum(input)
+    return out
 
 
 def tanhshrink(input):
