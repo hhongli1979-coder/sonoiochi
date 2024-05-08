@@ -95,20 +95,22 @@ def compile_custom(args):
         logger.info("Compile custom op successfully!")
     else:
         logger.error("Compile custom op failed with return code: {}".format(result.returncode))
-        logger.error("Error output: {}".format(result.stderr))
+        logger.error("Error output:\n{}".format(result.stderr))
         logger.error("Please view detailed information in the [build.log]")
         raise
 
     command = ['bash', 'build_out/*.run']
-    result = subprocess.run(command, capture_output=True, text=True)
+    result = subprocess.run(command, stdout=open("install.log", 'w'),
+                            stderr=subprocess.STDOUT)
     if result.returncode == 0:
         logger.info("Install custom opp successfully!")
     else:
-        logger.error("Install custom opp failed with return code", result.returncode)
-        logger.error("Error output:\n", result.stderr)
+        logger.error("Install custom opp failed with return code: ".format(result.returncode))
+        logger.error("Error output:\n{}".format(result.stderr))
+        logger.error("Please view detailed information in the [install.log]")
         raise
 
-    # TODO(jiaorui) delete build out
+    # TODO(jiaorui) delete build out, install.log  build.log
 
 
 if __name__ == "__main__":
