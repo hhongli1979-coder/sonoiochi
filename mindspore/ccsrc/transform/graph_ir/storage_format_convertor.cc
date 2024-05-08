@@ -35,50 +35,6 @@
 
 namespace mindspore::transform {
 namespace {
-AnfNodePtr GetUsedOperator(const AnfNodePtr &node, const NodeUsersMap &node_users, const PrimitivePtr &prim) {
-  auto iter = node_users.find(node);
-  if (iter != node_users.end()) {
-    for (const auto &node_user : iter->second) {
-      if (common::AnfAlgo::GetCNodeName(node_user.first) == prim->name()) {
-        return node_user.first;
-      }
-    }
-  }
-  return nullptr;
-}
-
-bool IsUsedByConv2D(const AnfNodePtr &node, const NodeUsersMap &node_users) {
-  auto load = GetUsedOperator(node, node_users, prim::kPrimLoad);
-  if (load == nullptr) {
-    return false;
-  }
-  if (GetUsedOperator(load, node_users, prim::kPrimConv2D) != nullptr) {
-    return true;
-  }
-  auto cast = GetUsedOperator(load, node_users, prim::kPrimCast);
-  if (cast == nullptr) {
-    return false;
-  }
-  return GetUsedOperator(cast, node_users, prim::kPrimConv2D) != nullptr;
-}
-
-bool IsUsedBySwitch(const AnfNodePtr &node, const NodeUsersMap &node_users) {
-  if (common::AnfAlgo::GetCNodeName(node) != prim::kPrimPartial->name()) {
-    return false;
-  }
-
-  if (GetUsedOperator(node, node_users, prim::kPrimSwitch) != nullptr) {
-    return true;
-  }
-
-  auto make_tuple = GetUsedOperator(node, node_users, prim::kPrimMakeTuple);
-  if (make_tuple != nullptr && GetUsedOperator(make_tuple, node_users, prim::kPrimSwitchLayer) != nullptr) {
-    return true;
-  }
-
-  return false;
-}
-
 std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesSkipVirtualNode(const FuncGraphManagerPtr &manager,
                                                                       const AnfNodePtr &node) {
   std::vector<std::pair<AnfNodePtr, int>> res;
@@ -93,12 +49,6 @@ std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesSkipVirtualNode(const Func
   while (!anf_queue.empty()) {
     auto queue_front = anf_queue.front();
     anf_queue.pop();
-    // NOTE fix: do not support trans from NC1HWC0 to ND between parameter and Switch-op/switch_layer-op
-    auto momentum_var = GetMomentumVarByAccum(node, node_users_map);
-    if (IsUsedBySwitch(queue_front.first, node_users_map) && (momentum_var != nullptr) &&
-        !IsUsedByConv2D(momentum_var, node_users_map)) {
-      return {};
-    }
     std::string op_name = common::AnfAlgo::GetCNodeName(queue_front.first);
     if (AnfUtils::IsRealKernel(queue_front.first) && op_name != kCastOpName && op_name != kTensorMoveOpName) {
       res.push_back(queue_front);
@@ -230,6 +180,13 @@ void StorageFormatConvertor::SetStorageFormatFromConfig(const AnfGraphPtr &anf_g
 
 void StorageFormatConvertor::UpdateTensorDesc(const std::shared_ptr<GeTensorDesc> &desc, int32_t format) {
   MS_EXCEPTION_IF_NULL(desc);
+  // NOTE: extend dims to solve `do not support trans from NC1HWC0 to ND between parameter and
+  // Switch-op/switch_layer-op`
+  if (format == ge::FORMAT_NC1HWC0 && desc->GetOriginShape().GetDimNum() == 1) {
+    auto dim_c = desc->GetOriginShape().GetDims()[0];
+    desc->SetOriginShape(ge::Shape({1, dim_c, 1, 1}));
+    desc->SetOriginFormat(ge::FORMAT_NCHW);
+  }
   desc->SetFormat(static_cast<ge::Format>(format));
   desc->SetShape({});
   desc->SetPlacement(ge::kPlacementDevice);
