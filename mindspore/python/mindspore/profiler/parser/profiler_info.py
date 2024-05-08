@@ -116,6 +116,16 @@ class ProfilerInfo:
         ProfilerInfo._profiler_info_dict["graph_ids"] = graph_ids
 
     @staticmethod
+    def set_system_time(sys_time):
+        """Set system time."""
+        ProfilerInfo._profiler_info_dict["system_time"] = sys_time
+
+    @staticmethod
+    def set_system_cnt(sys_cnt):
+        """Set system cnt."""
+        ProfilerInfo._profiler_info_dict["system_cnt"] = sys_cnt
+
+    @staticmethod
     def set_rank_size(rank_size):
         """Set the rank size."""
         ProfilerInfo._profiler_info_dict["rank_size"] = rank_size

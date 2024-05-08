@@ -74,11 +74,13 @@ class ProfilerInfoParser:
                 cls._freq = float(cpu_info.get("Frequency", cls._freq))
             except ValueError:
                 pass
+
             profiler_info_path = os.path.join(cls._source_prof_path, os.path.pardir,
                                               f"profiler_info_{cls._rank_id}.json")
             if not os.path.isfile(profiler_info_path):
                 raise RuntimeError(f"Can`t find the file {profiler_info_path}, please check!")
             with os.fdopen(os.open(profiler_info_path, os.O_RDONLY, 0o600), 'r') as fr:
+
                 profiler_info_data = json.load(fr)
             cls._start_cnt = profiler_info_data.get('system_cnt')
             cls._time_offset = profiler_info_data.get('system_time')
