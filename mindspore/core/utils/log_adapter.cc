@@ -782,7 +782,7 @@ void InitSubModulesLogLevel() {
   }
 }
 
-#if defined(_WIN32) || defined(_WIN64)
+#if !(defined(_WIN32) || defined(_WIN64))
 void ParseVLogLevelsAndSet(const std::string &str_vlog_level_permodule, bool *vlog_level_permodule) {
   // When str_vlog_level_permodule.size() == 3, it means that the user wants to enable range vlog levels, such as 101.
   if (str_vlog_level_permodule.size() == 3) {
@@ -1026,7 +1026,7 @@ MS_CORE_API void common_log_init(void) {
 
 #endif
   mindspore::InitSubModulesLogLevel();
-#if defined(_WIN32) || defined(_WIN64)
+#if !(defined(_WIN32) || defined(_WIN64))
   mindspore::InitSubModulesVLogLevel();
   mindspore::ChangeSubModulesVLogLevel();
 #endif
