@@ -31,16 +31,21 @@ namespace mindspore {
 namespace pynative {
 using TensorIdWithOpInfo = mindspore::HashMap<std::string, std::pair<std::string, size_t>>;
 using OpInfoWithTensorObject = std::map<std::string, std::vector<std::pair<size_t, tensor::BaseTensorPtr>>>;
+using OpInfoWithForwardOutput = std::map<std::string, ValuePtr>;
 
 struct TensorReplaceInfo {
   TensorIdWithOpInfo id_with_op_info{};
   OpInfoWithTensorObject op_info_with_tensor_object{};
+  std::map<std::string, OpInfoWithForwardOutput> op_info_with_forward_output{};
 };
 
 void SetIdWithOpInfo(const ValuePtr &v, const std::string &op_info, size_t out_index,
                      TensorIdWithOpInfo *id_with_op_info);
-void UpdateForwardOutputTensorInfo(const std::string &op_info, const ValuePtr &v, const TensorReplaceInfo &replace_info,
-                                   const size_t &stream_id);
+void UpdateForwardOutputTensorInfo(const std::string &op_info, const ValuePtr &v,
+                                   const TensorReplaceInfo &replace_info);
+void StoreForwardOutputTensorInfo(const OpInfoWithTensorObject &op_info_with_tensor_object,
+                                  const std::string &input_args_id, const std::string &op_info, const ValuePtr &v,
+                                  TensorReplaceInfo *replace_info);
 void SaveForwardOutputTensorInfo(const FuncGraphPtr &func_graph, bool need_save_tensor_info,
                                  TensorReplaceInfo *replace_info);
 }  // namespace pynative

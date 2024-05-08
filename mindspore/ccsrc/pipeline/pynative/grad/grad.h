@@ -41,6 +41,8 @@ using ForwardExecutorPtr = std::shared_ptr<ForwardExecutor>;
 using ForwardExecutorWeakPtr = std::weak_ptr<ForwardExecutor>;
 
 class GradExecutor {
+  using InputArgsIdWithTopCell = std::pair<std::string, TopCellInfoPtr>;
+
  public:
   GradExecutor() = default;
   ~GradExecutor() = default;
@@ -91,7 +93,9 @@ class GradExecutor {
   // Construct grad graph for jit
   inline size_t custom_bprop_cell_count() const { return custom_bprop_cell_count_; }
   inline runtime::AsyncHqueuePtr bprop_queue() const { return bprop_queue_; }
-  mindspore::OrderedMap<std::string, TopCellInfoPtr> &already_run_top_cell() { return already_run_top_cell_; }
+  mindspore::HashMap<std::string, std::vector<InputArgsIdWithTopCell>> &already_run_top_cell() {
+    return already_run_top_cell_;
+  }
   void SetHookChanged(const py::object &cell) const;
   py::object RunGrad(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                      const py::object &grad_position, const py::args &args);
@@ -111,7 +115,6 @@ class GradExecutor {
   void ResumeParamGradInfo(const TopCellInfoPtr &top_cell) const;
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                              const py::object &grad_hash_id, const py::args &args);
-  TopCellInfoPtr GetAlreadyRunTopCell(const std::string &already_run_cell_id) const;
   void GetPreRunTopCell(const prim::GradOperationPtr &grad, const py::object &obj, const py::args &args);
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   AnfNodePtr GetInput(const ValuePtr &v, const string &obj_id) const;
@@ -166,13 +169,17 @@ class GradExecutor {
 
   // Higher derivative
   inline bool IsNestedGrad() const { return grad_order_ > 1; }
-  inline void IncreaseGradOrder() { ++grad_order_; }
+  inline void IncreaseGradOrder() {
+    ++grad_order_;
+    MS_LOG(DEBUG) << "Increase grad order, current grad_order is " << grad_order_;
+  }
   inline void DecreaseGradOrder() {
     if (grad_order_ > 0) {
       --grad_order_;
     }
+    MS_LOG(DEBUG) << "Decrease grad order, current grad_order is " << grad_order_;
   }
-  inline bool GetIsHighOrderTopCellFlag() const {
+  inline bool IsHighOrderTopCell() const {
     return !input_args_info_stack_.empty() && IsNestedGrad() && top_cell()->grad_order() != grad_order_;
   }
   uint32_t kernel_graph_id_for_control_flow() { return --kernel_graph_id_for_control_flow_; }
@@ -189,7 +196,7 @@ class GradExecutor {
   void PopInputArgsInfoStack();
   void PopBpropGradStack();
   void HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_info, bool is_bprop_top);
-  bool IsNewCellId();
+  bool IsCreateIrGrad();
   void InitResourceAndDfBuilder(const InputArgsInfoPtr &cell_info);
   void MakeNewTopGraph(const InputArgsInfoPtr &input_args_info);
 
@@ -231,7 +238,6 @@ class GradExecutor {
   size_t grad_is_running_{0};
   uint32_t kernel_graph_id_for_control_flow_{UINT32_MAX};
   size_t custom_bprop_cell_count_{0};
-  size_t obj_order_{0};
   // If grad_order=1, indicate first derivative; grad_order=2, indicate second derivative; ...
   size_t grad_order_{0};
   // Used for auto grad map reserve
@@ -250,8 +256,11 @@ class GradExecutor {
 
   // For high grad order
   std::stack<TopCellInfoPtr> high_order_stack_;
+
   // Record all top cells that have been run
-  mindspore::OrderedMap<std::string, TopCellInfoPtr> already_run_top_cell_;
+  // Top cell input args id with topcell
+  mindspore::HashMap<std::string, std::vector<InputArgsIdWithTopCell>> already_run_top_cell_;
+
   std::set<std::string> dynamic_inputs_cells_;
   std::vector<TopCellInfoPtr> need_gc_top_cell_list_;
 
