@@ -274,6 +274,17 @@ class GEReduction {
   }
 };
 
+class GEReduce {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> reduce = {"none", "add", "mul"};
+    if (id < 0 || id >= static_cast<int64_t>(reduce.size())) {
+      MS_LOG(EXCEPTION) << "Invalid reduce mode: " << id;
+    }
+    return reduce[id];
+  }
+};
+
 class GECoordinateTransformMode {
  public:
   static std::string ConvertEnumToString(int64_t id) {

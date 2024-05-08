@@ -16,6 +16,7 @@
 
 #include "transform/graph_ir/op_declare/selection_ops_declare.h"
 #include <vector>
+#include <string>
 #include "ops/array_ops.h"
 #include "ops/ascend_op_name.h"
 #include "ops/framework_ops.h"
@@ -117,6 +118,14 @@ ATTR_MAP(ScatterNd) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ScatterNd) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ScatterNd, kNameScatterNd, ADPT_DESC(ScatterNd))
 REG_ADPT_DESC(ScatterNdD, kNameScatterNdD, ADPT_DESC(ScatterNd))
+
+// Scatter
+INPUT_MAP(Scatter) = {{kIndex1, INPUT_DESC(var)}, {kIndex3, INPUT_DESC(indices)}, {kIndex4, INPUT_DESC(updates)}};
+INPUT_ATTR_MAP(Scatter) = {{kIndex2, ATTR_DESC(axis, AnyTraits<int64_t>())},
+                           {kIndex5, ATTR_DESC(reduce, AnyTraits<GEReduce>())}};
+ATTR_MAP(Scatter) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Scatter) = {{0, OUTPUT_DESC(var)}};
+REG_ADPT_DESC(Scatter, kNameScatter, ADPT_DESC(Scatter))
 
 // ScatterNonAliasingAdd
 INPUT_MAP(ScatterNonAliasingAdd) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
