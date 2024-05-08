@@ -1733,12 +1733,16 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(auto_monad_actors);
   MS_EXCEPTION_IF_NULL(communication_nodes);
-
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto is_mem_opt_level_O0 = (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0);
   // Collect all the depend updatestate nodes of the kernels for linking control arrow.
   mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> cnode_to_monad_inputs;
-  MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " start.";
-  GetAllCNodeUInputByGraph(graph, &cnode_to_monad_inputs);
-  MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " end.";
+  if (is_mem_opt_level_O0) {
+    MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " start.";
+    GetAllCNodeUInputByGraph(graph, &cnode_to_monad_inputs);
+    MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " end.";
+  }
 
   auto &execution_order = graph->execution_order();
   // Foreach the execution order to link the actors.
@@ -1759,7 +1763,7 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
     for (size_t i = 0; i < common::AnfAlgo::GetInputNum(kernel); ++i) {
       auto input_node = common::AnfAlgo::GetInputNode(kernel, i);
       // Link the control arrows of kernel actor by the auto monad, the inputs include monad node.
-      if (SchedulerHelper::HasMonadControl(input_node, graph)) {
+      if (is_mem_opt_level_O0 && SchedulerHelper::HasMonadControl(input_node, graph)) {
         std::set<AnfNodePtr> checked_nodes;
         LinkControlArrowByAutoMonad(kernel_actor, input_node, graph, graph_compiler_info.control_node_parser_,
                                     cnode_to_monad_inputs, &checked_nodes);
