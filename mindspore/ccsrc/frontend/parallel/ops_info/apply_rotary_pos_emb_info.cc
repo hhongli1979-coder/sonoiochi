@@ -81,12 +81,6 @@ Status ApplyRotaryPosEmbInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  if ((strategy_query.at(kInputQueryHiddenSizeIndex) != strategy_key.at(kInputKeyHiddenSizeIndex))) {
-    MS_LOG(ERROR) << name_ << ": Invalid strategy: The hidden_size must be shard at the same time, but got"
-                  << " query's strategy: " << strategy_query << ", key's strategy: " << strategy_key;
-    return FAILED;
-  }
-
   if ((strategy_query.at(kInputQueryBatchIndex) != strategy_key.at(kInputKeyBatchIndex)) ||
       (strategy_query.at(kInputQueryBatchIndex) != strategy_position_ids.at(kInputPositionIdsBatchIndex))) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy: The batch must be shard at the same time, but got"
@@ -101,24 +95,39 @@ Status ApplyRotaryPosEmbInfo::CheckStrategy(const StrategyPtr &strategy) {
 Status ApplyRotaryPosEmbInfo::InferDevMatrixShape() {
   auto input_strategies = strategy()->GetInputDim();
   auto query = input_strategies.at(0);  // (batch , seq_len (inc is 1), q_hidden_size)
-  // mp   dp
+  // dp   mp
   // 1    0
-  dev_matrix_shape_ = {query.at(kInputQueryHiddenSizeIndex), query.at(kInputQueryBatchIndex)};
+  dev_matrix_shape_ = {query.at(kInputQueryBatchIndex), query.at(kInputQueryHiddenSizeIndex)};
 
   return SUCCESS;
 }
 
 Status ApplyRotaryPosEmbInfo::InferTensorMap() {
-  Shape query_tensor_map{0, -1, 1};
-  Shape key_tensor_map{0, -1, 1};
+  Shape query_tensor_map{1, -1, 0};
+  Shape key_tensor_map{1, -1, 0};
   Shape cos_tensor_map{-1, -1};
   Shape sin_tensor_map{-1, -1};
+  Shape position_ids_tensor_map;
+  Shape output_query_tensor_map{1, -1, 0};
+  Shape output_key_tensor_map{1, -1, 0};
+
+  auto input_key_shape = inputs_shape_.at(kApplyRotaryPosEmbKeyIndex);
+  auto key_hidden_size = input_key_shape.at(kInputKeyHiddenSizeIndex);
+  auto input_cos_shape = inputs_shape_.at(kApplyRotaryPosEmbCosIndex);
+  auto head_dim = input_cos_shape.at(1);
+  auto key_head_num = key_hidden_size / head_dim;
+  int64_t device_num = stage_device_size_;
+  MS_EXCEPTION_IF_ZERO("device_num", device_num);
+  if (key_head_num % device_num != 0) {
+    key_tensor_map = {1, -1, -1};
+    output_key_tensor_map = {1, -1, -1};
+  } 
+  
   auto input_position_ids_shape = inputs_shape_.at(kApplyRotaryPosEmbPositionIdsIndex);
   auto input_position_ids_shape_value = input_position_ids_shape.at(0);
-  Shape position_ids_tensor_map;
   if (input_position_ids_shape_value == kIncInferSeqLen) {
     // INC infer
-    position_ids_tensor_map.push_back(0);
+    position_ids_tensor_map.push_back(1);
   } else {
     position_ids_tensor_map.push_back(-1);
   }
@@ -129,8 +138,6 @@ Status ApplyRotaryPosEmbInfo::InferTensorMap() {
   inputs_tensor_map_.emplace_back(sin_tensor_map);
   inputs_tensor_map_.emplace_back(position_ids_tensor_map);
 
-  Shape output_query_tensor_map{0, -1, 1};
-  Shape output_key_tensor_map{0, -1, 1};
   outputs_tensor_map_.emplace_back(output_query_tensor_map);
   outputs_tensor_map_.emplace_back(output_key_tensor_map);
 

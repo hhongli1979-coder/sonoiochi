@@ -70,14 +70,14 @@ Status PagedAttentionInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  if ((strategy_key_cache.at(2) != strategy_value_cache.at(2)) || (strategy_query.at(2) != strategy_key_cache.at(2))) {
-    MS_LOG(ERROR)
-      << name_
-      << ": Invalid strategy: The cache num_head and update hidden_size must be shard at the same time, but got"
-      << " query's strategy: " << strategy_query << ", key_cache's strategy: " << strategy_key_cache
-      << ", value_cache's strategy: " << strategy_value_cache;
-    return FAILED;
-  }
+  // if ((strategy_key_cache.at(2) != strategy_value_cache.at(2)) || (strategy_query.at(2) != strategy_key_cache.at(2))) {
+  //   MS_LOG(ERROR)
+  //     << name_
+  //     << ": Invalid strategy: The cache num_head and update hidden_size must be shard at the same time, but got"
+  //     << " query's strategy: " << strategy_query << ", key_cache's strategy: " << strategy_key_cache
+  //     << ", value_cache's strategy: " << strategy_value_cache;
+  //   return FAILED;
+  // }
 
   if ((strategy_key_cache.at(3) != strategy_value_cache.at(3)) || (strategy_key_cache.at(3) != 1)) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy: The head_dim can't be shard, but got"
@@ -105,9 +105,19 @@ Status PagedAttentionInfo::InferDevMatrixShape() {
 
 Status PagedAttentionInfo::InferTensorMap() {
   Shape query_tensor_map{4, 1, 0};
-  Shape cache_tensor_map{-1, -1, 0, -1};
+  Shape cache_tensor_map;
   Shape block_tensor_map{4, -1};
   Shape context_tensor_map{-1};
+
+  auto input_cache_shape = inputs_shape_.at(1);
+  auto head_num = input_cache_shape.at(2);
+  int64_t device_num = stage_device_size_;
+  MS_EXCEPTION_IF_ZERO("device_num", device_num);
+  if (head_num % device_num == 0) {
+    cache_tensor_map = {-1, -1, 0, -1};
+  } else {
+    cache_tensor_map = {-1, -1, -1, -1};
+  }
   inputs_tensor_map_.emplace_back(query_tensor_map);
   inputs_tensor_map_.emplace_back(cache_tensor_map);
   inputs_tensor_map_.emplace_back(cache_tensor_map);
