@@ -214,6 +214,7 @@ class DataQueueOp : public PipelineOp {
   int32_t total_batch_;
   bool create_data_info_queue_;
   std::unique_ptr<DATA_INFO_QUEUE> data_info_queue_ptr_;
+  int32_t data_info_queue_count_;
   std::atomic<bool> first_fetch_flag_;
   std::mutex data_info_mutex_;
   bool first_push_flag_;  // default: false, when first push, it will be true

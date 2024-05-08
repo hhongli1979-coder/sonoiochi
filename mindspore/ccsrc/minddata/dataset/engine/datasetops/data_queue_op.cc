@@ -112,9 +112,11 @@ DataQueueOp::DataQueueOp(const std::string channel_name, DeviceType device_type,
       total_batch_(total_batch),
       create_data_info_queue_(create_data_info_queue),
       data_info_queue_ptr_(nullptr),
+      data_info_queue_count_(0),
       first_fetch_flag_(false),
       first_push_flag_(false),
       send_summary_({}) {
+  MS_LOG(ERROR) << "***lyq DataQueueOp create_data_info_queue: " << create_data_info_queue_;
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   dynamic_shape_ = cfg->dynamic_shape();
 
@@ -742,7 +744,10 @@ Status DataQueueOp::GetDataInfo(DATA_INFO *data_info) {
       RETURN_IF_NOT_OK(data_info_queue_ptr_->Register(tree_->AllTasks()));
     }
   }
+  MS_LOG(ERROR) << "***lyq GetDataInfo begin data_info_queue_count_: " << data_info_queue_count_;
   RETURN_IF_NOT_OK(data_info_queue_ptr_->PopFront(data_info));
+  data_info_queue_count_++;
+  MS_LOG(ERROR) << "***lyq GetDataInfo end data_info_queue_count_: " << data_info_queue_count_;
 #endif
   return Status::OK();
 }

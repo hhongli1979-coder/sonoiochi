@@ -244,8 +244,13 @@ def connect_network_with_dataset(network, dataset_helper):
             "The dataset has been connected to other network, please check the code.")
     is_dynamic = bool(network.get_inputs())
     queue_name = dataset.__transfer_dataset__.queue_name
-    if _dynamic_sink_scenario(dataset, dataset_iter, is_dynamic):
+
+    dataset_types = None
+    dataset_shapes = None
+    if hasattr(dataset, '__create_data_info_queue__') and not hasattr(dataset, '__no_send__'):
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
+
+    if _dynamic_sink_scenario(dataset, dataset_iter, is_dynamic):
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
         if not is_dynamic:
             dataset_shapes = _auto_dynamic_shape.auto_dynamic_generate_compile_args(dataset_shapes, True)
@@ -278,8 +283,6 @@ def connect_network_with_dataset(network, dataset_helper):
                 network, dataset_helper, queue_name)
             aux.__sink_network__ = network
 
-    if _dynamic_sink_data(dataset, dataset_iter) and _dynamic_sink_exception_scenario(dataset_iter, is_dynamic):
-        dataset_helper.get_data_info()
     network.add_flags(sink_mode=True)
     return network
 
@@ -524,21 +527,25 @@ class _DatasetIter:
                            .format(dataset.get_init_step(), init_epoch, init_step))
             dataset.set_init_step(init_step)
 
+        create_data_info_queue = (
+            sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1)
         if not hasattr(dataset, '__transfer_dataset__'):
             if hasattr(dataset, '__loop_size__'):
                 self.sink_size = dataset.__loop_size__
-            create_data_info_queue = (
-                sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1)
             dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size,
                                                            create_data_info_queue=create_data_info_queue)
 
             if not hasattr(dataset, '__no_send__'):
+                if create_data_info_queue:
+                    dataset.__create_data_info_queue__ = True
                 _send_data(dataset, epoch_num)
         else:
             # if using an existed __transfer_dataset__, set the queue_name directly
             if not dataset.__transfer_dataset__.queue_name:
                 _cell_graph_executor.set_queue_name(
                     dataset.__transfer_dataset__.queue_name)
+            if create_data_info_queue:
+                dataset.__create_data_info_queue__ = True
             _send_data_no_flag(dataset, epoch_num)
 
         self.stop_send = dataset.__transfer_dataset__.stop_send
