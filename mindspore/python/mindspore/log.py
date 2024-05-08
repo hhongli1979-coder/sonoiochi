@@ -345,9 +345,9 @@ def get_level():
         '0'
     """
     # level and glog level mapping dictionary
-    level_to_glog_level = dict(zip(_name_to_level.values(), _gloglevel_to_name.keys()))# 10映射到1
+    level_to_glog_level = dict(zip(_name_to_level.values(), _gloglevel_to_name.keys()))
 
-    return level_to_glog_level.get(_get_logger().getEffectiveLevel())#返回对应的logger日志级别，logger里面是10，就返回1
+    return level_to_glog_level.get(_get_logger().getEffectiveLevel())
 
 def get_vlog_level():
     """
@@ -540,6 +540,7 @@ def _verify_vlog_level_static(vlog_level):
         warning(f'Incorrect vlog level, please check the configuration of VLOG_v, '
                 f'desired vlog level: 101-999,#101-#999. But got {vlog_level}.')
 
+
 def _verify_level(level):
     """
     Verify log level.
@@ -704,7 +705,7 @@ def _create_vlogfile_dir(kwargs):
     """
     vlog_dir = os.path.realpath(kwargs.get('filepath'))
     rank_id = _get_rank_id()
-    vlog_dir += '/rank_' + rank_id + '/vlogs'
+    vlog_dir += '/rank_' + rank_id + '/logs'
     if not os.path.exists(vlog_dir):
         os.makedirs(vlog_dir, exist_ok=True)
     return vlog_dir
@@ -828,7 +829,7 @@ def _setup_vlogger(kwargs):
             return VERBOSE_LOGGER
 
         # The vlog_name is static, resiger a new logger.
-        logger = logging.getLogger(name=f'{sub_module}.{vlog_name}')
+        logger = logging.getLogger(name=f'vlog.{sub_module}.{vlog_name}')
         # Override findCaller on the logger, Support for getting log record
         logger.findCaller = _find_caller
         console = kwargs.get('console', True)
@@ -883,6 +884,8 @@ class _LogActionOnce:
     Args:
         logger (logging): The logger object.
 
+    Returns:
+        None.
     """
     is_logged = dict()
 
@@ -1133,20 +1136,16 @@ def init_dynamic_vlog(script_name=None):
         _NonBlockingServer: The instance of the initialized server.
     """
     socket_file = None
-    directory = f'/tmp/{script_name}'
-    if script_name is not None and not os.path.exists(directory):
-        os.makedirs(directory)
     pid = os.getpid()
     if script_name is None:
-        socket_file = f'/tmp/mindspore_vlog_uds_socket_{pid}'
+        socket_file = f'/tmp/all_mindspore_vlog_uds_socket_{pid}'
     else:
-        socket_file = f'/tmp/{script_name}/mindspore_vlog_uds_socket_{pid}'
+        socket_file = f'/tmp/{script_name}_mindspore_vlog_uds_socket_{pid}'
 
     server = _NonBlockingServer(socket_file)
     # Create a thread to run the server.
     server_thread = threading.Thread(target=server.run, daemon=True)
     server_thread.start()
-    return server
 
 
 class Client:
@@ -1197,7 +1196,7 @@ class Client:
             warning("Failed to connect to the server: Socket is None")
             return
         data = str(model) + message
-        data_encoded = data.encode('utf-8')  # 显式指定使用UTF-8编码字符串为字节序列
+        data_encoded = data.encode('utf-8')
         data_size = len(data_encoded)
         # Convert the data size to bytes and send it.
         data_size_encoded = data_size.to_bytes(4, byteorder='big')
@@ -1235,10 +1234,10 @@ def set_vlog_level(model, vlog_level, script_name=None):
     pattern = None
     # If script_name is None, search for all sockets in /tmp/mindspore_vlog_uds_socket_*
     if script_name is None:
-        pattern = '/tmp/mindspore_vlog_uds_socket_*'
+        pattern = '/tmp/*_mindspore_vlog_uds_socket_*'
     # Else, search for sockets in /tmp/{script_name}/mindspore_vlog_uds_socket_*
     else:
-        pattern = f'/tmp/{script_name}/mindspore_vlog_uds_socket_*'
+        pattern = f'/tmp/{script_name}_mindspore_vlog_uds_socket_*'
     matching_files = glob.glob(pattern)
 
     for socket_file in matching_files:

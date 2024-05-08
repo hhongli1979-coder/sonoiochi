@@ -291,7 +291,7 @@ class MS_CORE_API LogWriter {
         exception_type_(excp_type),
         is_internal_exception_(is_internal_exception) {}
 
-  // Overloaded constructors.
+  // Overloaded constructors for vlog.
   LogWriter(const LocationInfo &location, int vlog_level, SubModuleId submodule,
             ExceptionType excp_type = NoExceptionType, bool is_internal_exception = false)
       : location_(location),
@@ -306,6 +306,9 @@ class MS_CORE_API LogWriter {
   /// \param[in] stream The input log stream.
   void operator<(const LogStream &stream) const noexcept;
 
+  /// \brief Output vlog message from the input vlog stream.
+  ///
+  /// \param[in] stream The input vlog stream.
   void operator<(const VLogStream &stream) const noexcept;
 
   /// \brief Output log message from the input log stream and then throw exception.
@@ -425,9 +428,13 @@ inline bool MS_VLOG_IS_ON(int verbose_level) {
   return false;
 }
 
+#ifndef _MSC_VER
 #define MS_VLOG(verboselevel)                                                                 \
   MS_VLOG_IF((static_cast<int>(verboselevel)), MS_VLOG_IS_ON(static_cast<int>(verboselevel)), \
              mindspore::NoExceptionType)
+#else
+#define MS_VLOG(verboselevel) void(0)
+#endif
 
 inline bool IS_OUTPUT_ON(enum MsLogLevel level) noexcept(true) {
   return (static_cast<int>(level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID] &&

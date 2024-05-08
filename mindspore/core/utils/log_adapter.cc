@@ -19,8 +19,8 @@
 #ifndef _MSC_VER
 #include <unistd.h>
 #include <sys/time.h>
-#endif
 #include <signal.h>
+#endif
 #include <map>
 #include <iomanip>
 #include <regex>
@@ -362,7 +362,7 @@ void LogWriter::OutputVLog(const std::ostringstream &msg) const {
 #ifdef USE_GLOG
 #define google mindspore_private
   auto submodule_name = GetSubModuleName(submodule_);
-  google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
+  google::LogMessage("", 0, GetGlogLevel(MsLogLevel::kInfo)).stream()
 #ifdef _MSC_VER
     << "["
     << "VLOG" << this->vlog_level_ << "] " << submodule_name << "("
@@ -782,6 +782,7 @@ void InitSubModulesLogLevel() {
   }
 }
 
+#ifndef _MSC_VER
 void ParseVLogLevelsAndSet(const std::string &str_vlog_level_permodule, bool *vlog_level_permodule) {
   // When str_vlog_level_permodule.size() == 3, it means that the user wants to enable range vlog levels, such as 101.
   if (str_vlog_level_permodule.size() == 3) {
@@ -893,6 +894,7 @@ void ChangeSubModulesVLogLevel() {
   signal(SIGUSR1, ChangeSubModulesVLogLevelSignalHandler);
   signal(SIGUSR2, ChangeSubModulesVLogLevelSignalHandler);
 }
+#endif
 
 const std::string GetSubModuleName(SubModuleId module_id) {
   static const char sub_module_names[NUM_SUBMODUES][kNameMaxLength] = {
@@ -1024,8 +1026,10 @@ MS_CORE_API void common_log_init(void) {
 
 #endif
   mindspore::InitSubModulesLogLevel();
+#ifndef _MSC_VER
   mindspore::InitSubModulesVLogLevel();
   mindspore::ChangeSubModulesVLogLevel();
+#endif
 }
 
 // shared lib init hook
