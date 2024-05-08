@@ -27,6 +27,7 @@
 #include "mindapi/base/macros.h"
 #include "ir/scope.h"
 #include "utils/trace_info.h"
+
 namespace mindspore {
 enum SourceLineTip {
   kSourceLineTipDiscard = 0,
@@ -83,6 +84,7 @@ class Location {
   std::string expr_src_;
   std::vector<std::string> comments_;
 };
+using LocationPtr = std::shared_ptr<Location>;
 
 class TraceContext {
  public:
@@ -267,6 +269,7 @@ class MS_CORE_API DebugInfo {
   std::string name_;
   bool inlined_{false};
 };
+using DebugInfoPtr = std::shared_ptr<DebugInfo>;
 
 /// \brief NodeDebugInfo defines debug information for a node.
 class MS_CORE_API NodeDebugInfo : public DebugInfo {
@@ -292,12 +295,12 @@ class MS_CORE_API NodeDebugInfo : public DebugInfo {
   /// \brief Set the node.
   ///
   /// \param[in] node The node to be set.
-  void set_node(const AnfNodePtr &node) { node_ = AnfNodeWeakPtr(node); }
+  void set_node(const AnfNodePtr &node);
 
   /// \brief Get the node.
   ///
   /// \return The node.
-  AnfNodePtr get_node() const { return node_.lock(); }
+  AnfNodePtr node() const { return node_.lock(); }
 
   DebugInfoPtr Copy() const override;
 
@@ -330,35 +333,6 @@ class MS_CORE_API GraphDebugInfo : public DebugInfo {
 };
 
 using GraphDebugInfoPtr = std::shared_ptr<GraphDebugInfo>;
-
-inline TraceContext::TraceContext(const LocationPtr &loc) : location_(loc) {
-  auto top = TraceManager::CurrentContextInfo();
-  if (top != nullptr) {
-    trace_info_ = top->trace_info();
-  }
-  if (location_ != nullptr) {
-    MS_LOG(DEBUG) << "location_: " << location_->DebugString();
-  } else {
-    MS_LOG(DEBUG) << "location_ is null";
-  }
-}
-
-inline TraceContext::TraceContext(const TraceInfoPtr &trace_info) : trace_info_(trace_info) {
-  if (trace_info->debug_info() != nullptr && trace_info->debug_info()->location() != nullptr &&
-      !trace_info->debug_info()->location()->invalid()) {
-    location_ = trace_info->debug_info()->location();
-  } else {
-    auto top = TraceManager::CurrentContextInfo();
-    if (top != nullptr) {
-      location_ = top->location();
-    }
-  }
-  if (location_ != nullptr) {
-    MS_LOG(DEBUG) << "location_: " << location_->DebugString();
-  } else {
-    MS_LOG(DEBUG) << "location_ is null";
-  }
-}
 
 struct MS_CORE_API DebugInfoCompare {
   bool operator()(const DebugInfoPtr &left, const DebugInfoPtr &right) const;

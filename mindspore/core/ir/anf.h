@@ -174,6 +174,9 @@ class MS_CORE_API AnfNode : public Base {
   /// \param[in] abs New abstract value.
   void set_abstract(const AbstractBasePtr &abs);
 
+  /// \brief Guarantee the debugging information of this AnfNode.
+  void CheckDebugInfo();
+
   /// \brief Obtain the debugging information of this AnfNode.
   ///
   /// \return The debugging information of this AnfNode.

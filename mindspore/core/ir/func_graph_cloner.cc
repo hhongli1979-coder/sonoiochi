@@ -128,8 +128,7 @@ void Cloner::CloneCNodeWithoutInputs(const AnfNodePtr &node, const FuncGraphPtr 
   }
   auto cloned_debug_info = CloneNodeDebugInfo(debug_info, relation_);
   CNodePtr new_node = std::make_shared<CNode>(std::move(inputs), target, std::move(cloned_debug_info));
-  MS_EXCEPTION_IF_NULL(new_node->debug_info());
-  new_node->debug_info()->set_node(new_node);
+  new_node->CheckDebugInfo();
   auto node_debug_info = std::dynamic_pointer_cast<NodeDebugInfo>(debug_info);
   if (node_debug_info != nullptr) {
     node_debug_info->set_node(new_node);
@@ -146,6 +145,9 @@ void Cloner::CloneCNodeWithoutInputs(const AnfNodePtr &node, const FuncGraphPtr 
     scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   }
   new_node->set_scope(scope);
+  // if (new_node->DebugString().find("BpropMetaFuncGraphSoftmaxCrossEntropyWithLogits") != std::string::npos) {
+  MS_LOG(ERROR) << "new_node: " << new_node << ", " << new_node->debug_info() << ", " << new_node->debug_info()->node();
+  // }
   replicated_node_[node] = std::move(new_node);
 }
 

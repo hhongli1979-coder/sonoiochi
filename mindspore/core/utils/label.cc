@@ -22,6 +22,7 @@
 
 namespace {
 using mindspore::DebugInfoPtr;
+using mindspore::NodeDebugInfo;
 using mindspore::TraceInfoPtr;
 using mindspore::trace::TraceLabelType;
 
@@ -82,6 +83,7 @@ NameWithTrace CollectTraceInfos(const DebugInfoPtr &debug_info, TraceLabelType t
   // Find debug info after Resolve/ExpandJ/GenMetaFuncGraph/GenerateVarArg/GenerateKwArg, it is a new node.
   MS_EXCEPTION_IF_NULL(debug_info);
   auto root_info = debug_info;
+  auto bound_root_info = root_info;
   while (root_info != nullptr) {
     if (root_info->trace_info() == nullptr) {
       break;
@@ -96,12 +98,21 @@ NameWithTrace CollectTraceInfos(const DebugInfoPtr &debug_info, TraceLabelType t
     }
     name_and_traces.trace_labels.push_back(GetTraceName(root_info->trace_info(), trace_label));
     root_info = root_info->trace_info()->debug_info();
+    // Record the last bound node debug info.
+    auto node_root_info = std::dynamic_pointer_cast<NodeDebugInfo>(root_info);
+    if (node_root_info != nullptr) {
+      if (node_root_info->node() != nullptr || !node_root_info->name().empty()) {
+        bound_root_info = node_root_info;
+      }
+    } else {
+      bound_root_info = root_info;
+    }
   }
 
-  if (!root_info->name().empty()) {
-    name_and_traces.root_name = root_info->name();
+  if (!bound_root_info->name().empty()) {
+    name_and_traces.root_name = bound_root_info->name();
   } else {
-    name_and_traces.root_name = root_info->debug_name();
+    name_and_traces.root_name = bound_root_info->debug_name();
   }
   return name_and_traces;
 }

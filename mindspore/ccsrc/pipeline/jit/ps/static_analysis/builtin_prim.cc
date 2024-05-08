@@ -90,6 +90,7 @@ EvalResultPtr InnerAbsEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
   }
   // Convert abs ops.
   auto new_cnode = std::make_shared<CNode>(*cnode);
+  new_cnode->CheckDebugInfo();
   new_cnode->set_input(0, NewValueNode(prim::kPrimAbs));
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   return engine->ForwardConfig(out_conf, fn_conf);
@@ -185,6 +186,7 @@ EvalResultPtr InnerRoundEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
   }
   // Convert round ops.
   auto new_cnode = std::make_shared<CNode>(*cnode);
+  new_cnode->CheckDebugInfo();
   new_cnode->set_input(0, NewValueNode(prim::kPrimRound));
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   return engine->ForwardConfig(out_conf, fn_conf);

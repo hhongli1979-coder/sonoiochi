@@ -1916,6 +1916,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
 
   FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
   auto app_init = std::make_shared<CNode>(AnfNodeWeakPtrList({NewValueNode(p_init)}), func_graph);
+  app_init->CheckDebugInfo();
   func_graph->set_output(app_init);
   auto manager = MakeManager();
   manager->AddFuncGraph(func_graph);
