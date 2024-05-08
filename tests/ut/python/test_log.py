@@ -317,7 +317,9 @@ def test_log_ms_import():
 
 def test_vlog_file():
     """
-    test the vlog content written in vlog file
+    Feature: test the vlog content written in vlog file
+    Description: test the vlog content written in vlog file
+    Expectation: success
     """
     if sys.platform.startswith('win'):
         assert True
@@ -358,7 +360,9 @@ def test_vlog_file():
 
 def test_vlog_backup_count():
     """
-    test backup count
+    Feature: test backup count
+    Description: test backup count
+    Expectation: success
     """
     if sys.platform.startswith('win'):
         assert True
@@ -395,7 +399,9 @@ def test_vlog_backup_count():
 
 def test_static_vlog_default():
     """
-    test static vlog default
+    Feature: test static vlog default
+    Description: test static vlog default from environment
+    Expectation: success
     """
     if sys.platform.startswith('win'):
         assert True
@@ -410,7 +416,9 @@ def test_static_vlog_default():
 
 def test_static_vlog_setlevel():
     """
-    test static vlog set level
+    Feature: test static vlog set level
+    Description: test static vlog set level
+    Expectation: success
     """
     if sys.platform.startswith('win'):
         assert True
@@ -431,7 +439,9 @@ def test_static_vlog_setlevel():
 
 def test_dynamic_vlog_setlevel():
     """
-    test dynamic vlog set level
+    Feature: test dynamic vlog set level
+    Description: test dynamic vlog set level
+    Expectation: success
     """
     if sys.platform.startswith('win'):
         assert True
