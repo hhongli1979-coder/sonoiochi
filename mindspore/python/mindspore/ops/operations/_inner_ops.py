@@ -40,7 +40,7 @@ from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore import ops
 from ..auto_generate import TensorCopySlices, SiLU, Cummin, ExtractImagePatches, DecoderKVCache, PromptKVCache, \
-    ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
+    ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4, FFN
 
 # Bit operation
 bit_and = bit_and()
@@ -2610,72 +2610,6 @@ class CopyWithSlice(Primitive):
     def __init__(self):
         self.add_prim_attr('side_effect_mem', True)
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['x'])
-
-
-class FFN(Primitive):
-    r"""
-    The FFN computation is similar to Feed-Forward Network, it contains matmul + gelu + matmul.
-
-    Args:
-        activation (string): The activation type, set to 'fastgelu' or 'gelu'.
-            Only support 'fastgelu' for now. Default: "fastgelu".
-        inner_precise (int): The precise mode, set to 0 for high precision or 1 for high performance.
-            Only support 1 for now. Default: 0.
-
-    Inputs:
-        - **x** (Tensor) - The input tensor with data type of int8, float16.
-          Input tensor of shape :math:`(batch\_size * seq\_length, hidden\_size)`.
-        - **weight1** (Tensor) - The weight1 tensor with data type of float16.
-          Weight1 tensor of shape :math:`(expert\_num, hidden\_size, ffn\_hidden\_size)`.
-        - **weight2** (Tensor) - The weight2 tensor with data type of float16.
-          Weight2 tensor of shape :math:`(expert\_num, ffn\_hidden\_size, hidden\_size)`.
-        - **expert_tokens** (Tensor]) - The expert tokens tensor with data type of int64.
-          Expert tokens tensor of shape :math:`(16,)`. For example, `(2, 1, 0, .., 9)`
-          indicate that the 0th expert deals with 2 tokens, the 1th expert deals with 1 tokens,
-          the 2th expert do noting and so on.
-        - **bias1** (Tensor) - The bias1 tensor with data type of float16.
-          Bias1 tensor of shape :math:`(expert\_num, ffn\_hidden\_size)`.
-        - **bias2** (Tensor) - The bias2 tensor with data type of float16.
-          Bias2 tensor of shape :math:`(expert\_num, hidden\_size)`.
-        - **scale** (Tensor) - The scale tensor with data type of float16. Not enable now.
-        - **offset** (Tensor) - The offset tensor with data type of float16. Not enable now.
-        - **deq_scale1** (Tensor) - The deq_scale1 tensor with data type of float16. Not enable now.
-        - **deq_scale2** (Tensor) - The deq_scale2 tensor with data type of float16. Not enable now.
-
-    Outputs:
-        Tensor of shape :math:`(batch\_size * seq\_length, hidden\_size)`. With data type of float16.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> from mindspore.ops.operations import _inner_ops
-        >>> b = 4
-        >>> s = 128
-        >>> h = 1024
-        >>> h_f = 4 * h
-        >>> e = 16
-        >>> x = Tensor(np.random.randn(s, h).astype(np.float16))
-        >>> w1 = Tensor(np.random.randn(e, h, h_f).astype(np.float16))
-        >>> w2 = Tensor(np.random.randn(e, h_f, h).astype(np.float16))
-        >>> expert_tokens = Tensor(np.full(e, 8))
-        >>> bias1 = Tensor(np.random.randn(e, h_f).astype(np.float16))
-        >>> bias2 = Tensor(np.random.randn(e, h).astype(np.float16))
-        >>> ffn = _inner_ops.FFN("fastgelu", 1)
-        >>> output = ffn(x, w1, w2, expert_tokens, bias1, bias2)
-        >>> print(output)
-    """
-
-    @prim_attr_register
-    def __init__(self, activation, inner_precise):
-        """Initialize FFN."""
-        self.init_prim_io_names(inputs=["x", "weight1", "weight2", "expert_tokens", "bias1",
-                                        "bias2", "scale", "offset", "deq_scale1", "deq_scale2"],
-                                outputs=["y"])
-        cls_name = self.name
-        validator.check_value_type("activation", activation, [str], cls_name)
-        validator.check_value_type("inner_precise", inner_precise, [int], cls_name)
-
 
 class CollectiveScatter(Primitive):
     """
