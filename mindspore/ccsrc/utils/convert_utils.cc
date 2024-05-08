@@ -850,15 +850,15 @@ TypeId GetConversionType(const TypeId &current, bool current_arg_is_tensor, bool
       // If Parameter exists, its type_id should be equal to the saved_type_id,
       // otherwise it means that the wrong type cast will be performed on Parameter.
       if (saved_type_id == ref_type_id) {
-        MS_LOG(WARNING) << "There is an implicit type conversion from " << TypeIdToString(current) << " to "
-                        << TypeIdToString(saved_type_id)
-                        << ", which may result in loss of precision. It is recommended to use Float32.";
+        MS_LOG(INFO) << "There is an implicit type conversion from " << TypeIdToString(current) << " to "
+                     << TypeIdToString(saved_type_id)
+                     << ", which may result in loss of precision. It is recommended to use Float32.";
         return saved_type_id;
       }
       if (is_parameter) {
-        MS_LOG(WARNING) << "There is an implicit type conversion from " << TypeIdToString(saved_type_id) << " to "
-                        << TypeIdToString(current)
-                        << ", which may result in loss of precision. It is recommended to use Float32.";
+        MS_LOG(INFO) << "There is an implicit type conversion from " << TypeIdToString(saved_type_id) << " to "
+                     << TypeIdToString(current)
+                     << ", which may result in loss of precision. It is recommended to use Float32.";
         return current;
       }
       return kNumberTypeFloat32;
