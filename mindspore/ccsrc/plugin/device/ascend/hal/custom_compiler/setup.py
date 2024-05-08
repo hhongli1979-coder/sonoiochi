@@ -87,13 +87,16 @@ def compile_custom(args):
         for f in files:
             os.chmod(os.path.join(root, f), 0o700)
 
-    command = ['bash', 'build.sh', '&>', 'build.log']
-    result = subprocess.run(command, capture_output=True, text=True)
+    command = ['bash', 'build.sh']
+    result = subprocess.run(command,
+                            stdout=open("build.log", 'w'),
+                            stderr=subprocess.STDOUT)
     if result.returncode == 0:
         logger.info("Compile custom op successfully!")
     else:
-        logger.error("Compile custom op failed with return code", result.returncode)
-        logger.error("Error output:\n", result.stderr)
+        logger.error("Compile custom op failed with return code: {}".format(result.returncode))
+        logger.error("Error output: {}".format(result.stderr))
+        logger.error("Please view detailed information in the [build.log]")
         raise
 
     command = ['bash', 'build_out/*.run']
@@ -104,6 +107,8 @@ def compile_custom(args):
         logger.error("Install custom opp failed with return code", result.returncode)
         logger.error("Error output:\n", result.stderr)
         raise
+
+    # TODO(jiaorui) delete build out
 
 
 if __name__ == "__main__":
