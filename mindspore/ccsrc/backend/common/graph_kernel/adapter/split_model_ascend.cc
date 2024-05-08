@@ -215,7 +215,7 @@ void SplitModelAscend::InitFusePatterns() {
 AreaMode SplitModelAscend::GetDefaultAreaMode(const PrimOpPtr &node) const {
   if (node != nullptr) {
     auto node_name = node->op();
-    if (node_name == kReshapeOpName || node_name == kAssignOpName) {
+    if (node_name == kReshapeOpName || node_name == kAssignOpName || node_name == kCastOpName) {
       return AreaMode::BASIC;
     }
     if (node_name == kTransposeOpName && is_dvm_) {
