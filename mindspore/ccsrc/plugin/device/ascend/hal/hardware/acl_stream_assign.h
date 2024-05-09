@@ -102,6 +102,12 @@ class AclStreamAssign {
   void AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &kernel_graph, uint32_t record_stream_id,
                                  uint32_t wait_stream_id, std::vector<CNodePtr> *exec_order,
                                  CNodePtr pre_cnode = nullptr, CNodePtr next_cnode = nullptr);
+  CNodePtr GetTargetRecvKernel(const std::vector<CNodePtr> &recv_ops, int64_t target_micro, int64_t target_chunk,
+                               bool target_phase);
+  void InsertEventsForSendOp(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
+                             const std::vector<CNodePtr> &recv_ops, int64_t chunk_num, int64_t micro_size,
+                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
+                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv);
   std::atomic<uint32_t> event_generate_id_ = 0;
 };
 }  // namespace ascend
