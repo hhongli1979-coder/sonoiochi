@@ -18,6 +18,8 @@ from mindspore.ops_generate.gen_ops_inner_prim import DtypeToEnum, StringToEnum
 # Enum Class:
 from mindspore._c_expression import FormatEnum as Format
 from mindspore._c_expression import ReductionEnum as Reduction
+from mindspore.common import Tensor
+from mindspore.common import dtype as mstype
 
 
 def arg_invalid_info(op_name, arg_name, arg_val):
@@ -173,6 +175,20 @@ def to_3d_paddings(op_name, arg_name, pad):
     if isinstance(pad, (tuple, list)):
         return pad
     raise ValueError(arg_invalid_info(op_name, arg_name, pad))
+
+
+def generator_handler(op_name, arg_name, inputs):
+    """
+    convert constant value in tuple to tensor
+    """
+    if len(inputs) == 2:
+        input0, input1 = inputs
+        if isinstance(input0, int):
+            input0 = Tensor(input0, mstype.int64)
+        if isinstance(input1, int):
+            input1 = Tensor(input1, mstype.int64)
+        return (input0, input1)
+    return inputs
 
 dtype_to_type_id = DtypeToEnum()
 
