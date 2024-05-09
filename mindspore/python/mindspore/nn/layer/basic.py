@@ -38,7 +38,7 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 from mindspore.common._decorator import deprecated
 from mindspore.ops.auto_generate import dropout_ext_op, fold_ext
-from mindspore.nn.generator import default_generator
+from mindspore.common.generator import default_generator
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
            'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout1d',
@@ -174,8 +174,10 @@ class Dropout(Cell):
             logger.warning(
                 "This parameter `dtype` will be deleted or invisible in the future. Please don't use it.")
         if p is None:
-            logger.warning("For Dropout, this parameter `keep_prob` will be deprecated, please use `p` instead.")
-            Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
+            logger.warning(
+                "For Dropout, this parameter `keep_prob` will be deprecated, please use `p` instead.")
+            Validator.check_value_type('keep_prob', keep_prob, [
+                                       float], self.cls_name)
             if keep_prob <= 0 or keep_prob > 1:
                 raise ValueError(f"For '{self.cls_name}', the 'keep_prob' must be a number in range (0, 1], "
                                  f"but got {keep_prob}.")
@@ -200,7 +202,8 @@ class Dropout(Cell):
 
     def extend_repr(self):
         if self.p is None:
-            logger.warning("For Dropout, this parameter `keep_prob` will be deprecated, please use `p` instead.")
+            logger.warning(
+                "For Dropout, this parameter `keep_prob` will be deprecated, please use `p` instead.")
             return f'keep_prob={self.keep_prob}'
         return f'p={self.p}'
 
@@ -256,7 +259,6 @@ class DropoutExt(Cell):
     def __init__(self, p=0.5):
         """Initialize DropoutExt."""
         super(DropoutExt, self).__init__()
-        self.generator = default_generator()
         self.dropout = dropout_ext_op
         self.p = p
 
@@ -264,7 +266,8 @@ class DropoutExt(Cell):
         if not self.training or self.p == 0:
             return x
 
-        seed, offset = self.generator(1)
+        seed, offset = default_generator._step(
+            1)  # pylint: disable=protected-access
         out, _ = self.dropout(x, self.p, seed, offset)
         return out
 
@@ -1111,7 +1114,8 @@ class Unfold(Cell):
             if len(arg_val) != 4 or arg_val[0] != 1 or arg_val[3] != 1:
                 raise ValueError(f"For '{prim_name}' the format of '{arg_name}s' must be [1, {arg_name}_row, "
                                  f"{arg_name}_col, 1], but got {arg_val}.")
-            is_int = isinstance(arg_val[1], int) and isinstance(arg_val[2], int)
+            is_int = isinstance(
+                arg_val[1], int) and isinstance(arg_val[2], int)
             if not is_int or arg_val[1] < 1 or arg_val[2] < 1:
                 raise ValueError(f"For '{prim_name}' the {arg_name}_row and {arg_name}_col in '{arg_name}s' must be "
                                  f"an positive integer number, but got {arg_name}_row is {arg_val[1]}, "
@@ -1148,6 +1152,7 @@ class UnfoldExt(Cell):
         >>> print(output.shape)
         (4, 36, 900)
     """
+
     def __init__(self, kernel_size, dilation=1, padding=0, stride=1):
         super(UnfoldExt, self).__init__()
         self.kernel_size = kernel_size
@@ -1176,6 +1181,7 @@ class Fold(Cell):
         >>> print(output.shape)
         (16, 16, 8, 8)
     """
+
     def __init__(self, output_size, kernel_size, dilation=1, padding=0, stride=1):
         super(Fold, self).__init__()
         self.output_size = output_size
@@ -1250,7 +1256,8 @@ class Triu(Cell):
 @_primexpr
 def _get_matrix_diag_assist(x_shape, x_dtype):
     """Get matrix diag assist"""
-    Validator.check_int(len(x_shape), 1, Validator.GE, "x rank", "_get_matrix_diag_assist")
+    Validator.check_int(len(x_shape), 1, Validator.GE,
+                        "x rank", "_get_matrix_diag_assist")
     base_eye = F.reshape(
         F.eye(x_shape[-1], x_shape[-1], x_dtype), (x_shape[-1] * x_shape[-1],))
     if len(x_shape) == 1:
@@ -1265,7 +1272,8 @@ def _get_matrix_diag_assist(x_shape, x_dtype):
 @constexpr
 def _get_matrix_diag_part_assist(x_shape, x_dtype):
     """Get matrix diag part assist"""
-    Validator.check_int(len(x_shape), 2, Validator.GE, "x rank", "_get_matrix_diag_part_assist")
+    Validator.check_int(len(x_shape), 2, Validator.GE,
+                        "x rank", "_get_matrix_diag_part_assist")
     base_eye = F.reshape(
         F.eye(x_shape[-2], x_shape[-1], x_dtype), (x_shape[-2] * x_shape[-1],))
     if len(x_shape) <= 2:
@@ -1381,7 +1389,8 @@ class MatrixSetDiag(Cell):
 
 @constexpr
 def _check_input_dim(axis, dim, cls_name):
-    Validator.check_int_range(axis, -dim, dim, Validator.INC_LEFT, 'axis', cls_name)
+    Validator.check_int_range(
+        axis, -dim, dim, Validator.INC_LEFT, 'axis', cls_name)
 
 
 class Roll(Cell):
@@ -1409,8 +1418,10 @@ class Roll(Cell):
         if not isinstance(self.shift, (list, tuple)):
             self.shift = [self.shift]
         if context.get_context("device_target") == "GPU":
-            Validator.check_int(len(self.shift), 1, Validator.GE, "shift", "Roll")
-            Validator.check_int(len(self.axis), 1, Validator.GE, "axis", "Roll")
+            Validator.check_int(len(self.shift), 1,
+                                Validator.GE, "shift", "Roll")
+            Validator.check_int(len(self.axis), 1,
+                                Validator.GE, "axis", "Roll")
             for s_axis in self.axis:
                 Validator.check_is_int(s_axis, "axis", "Roll")
             for s_shift in self.shift:
