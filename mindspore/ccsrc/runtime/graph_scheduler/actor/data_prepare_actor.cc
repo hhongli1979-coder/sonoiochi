@@ -66,22 +66,25 @@ bool IsDataTakenOverByMemOffload(const DeviceContext *device_context) {
   return ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
 }
 
-device::StorageInfo GetStorageInfo(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor,
-                                   const DeviceContext *device_context) {
+device::StorageInfoPtr GetStorageInfo(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor,
+                                      const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(host_tensor);
   MS_EXCEPTION_IF_NULL(device_tensor);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   auto swap_manager = device_context->device_res_manager_->swap_manager();
   MS_EXCEPTION_IF_NULL(swap_manager);
+  auto storage_info = std::make_shared<device::StorageInfo>();
   if (host_tensor->data_type() == device_tensor->type_id()) {
     const auto &offload_file = host_tensor->GetOffloadFilePath();
     if (!offload_file.empty()) {
-      return {nullptr, offload_file};
+      storage_info->file_name_ = offload_file;
+      return storage_info;
     } else if (host_tensor->Size() > kPinMemThreshold) {
       host_tensor->PinMemory(swap_manager->GetPinMemPool());
     }
-    return {host_tensor->data_c(), ""};
+    storage_info->host_ptr_ = host_tensor->data_c();
+    return storage_info;
   }
   const auto shape_size = abstract::ShapeSize(host_tensor->shape());
   const auto data_size = host_tensor->Size();
@@ -95,7 +98,8 @@ device::StorageInfo GetStorageInfo(const TensorPtr &host_tensor, const DeviceTen
                       << TypeIdToString(host_tensor->data_type())
                       << ", dst type: " << TypeIdToString(device_tensor->type_id());
   }
-  return {offload_ptr, ""};
+  storage_info->host_ptr_ = offload_ptr;
+  return storage_info;
 }
 
 void UpdateTracker(const std::string &task_name, const AnfNodePtr &node, const std::string &graph_str,
