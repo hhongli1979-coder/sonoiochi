@@ -23,7 +23,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops.composite import GradOperation
 from mindspore.common._register_for_recompute import recompute_registry
 from mindspore.common.api import _pynative_executor
-from mindspore.nn.generator import get_rng_state, set_rng_state
+from mindspore.common.generator import get_rng_state, set_rng_state
 
 
 class _WrapCell(Cell):
