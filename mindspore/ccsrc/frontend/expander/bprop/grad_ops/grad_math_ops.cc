@@ -127,6 +127,18 @@ NodePtrList MinimumMaximumGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr
   return BinopGradCommon(ib, x, y, grad_x, grad_y);
 }
 
+NodePtrList CumMaxMinGrad(BpropBuilder *ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto indices = ib->TupleGetItem(out, kIndex1);
+
+  auto dout = ib->GetInput(kIndex3);
+  auto dout0 = ib->TupleGetItem(dout, kIndex0);
+  auto zero_cum = ib->ZerosLike(x);
+  return {ib->Emit("ScatterAddExt", {zero_cum, axis, indices, dout0}), ib->OutZeros(axis)};
+}
+
 ShapeArray MatrixDeterminantShapeFunc(const ShapeArray &inputs) {
   auto new_shape = inputs.at(0);
   new_shape.push_back(1);
@@ -139,7 +151,7 @@ ShapeVector MatrixDeterminantInferFunc(const ShapeArray &inputs, const HashSet<s
   return {IsDynamicRank(new_shape) ? -1 : SizeToLong(new_shape.size()) + 2};
 }
 
-NodePtrList BpropAddcCommon(BpropBuilder *ib, const std::string &op_name, const std::unordered_set<TypeId> &type_list) {
+NodePtrList BpropAddcCommon(BpropBuilder *ib, const std::string &op_name) {
   auto input_data = ib->GetInput(kIndex0);
   auto x1 = ib->GetInput(kIndex1);
   auto x2 = ib->GetInput(kIndex2);
@@ -147,27 +159,26 @@ NodePtrList BpropAddcCommon(BpropBuilder *ib, const std::string &op_name, const 
   auto dout = ib->GetInput(kIndex5);
   auto dinput_data = dout;
   auto dout_typeptr = ib->GetDtype(dout);
-  bool need_cast = type_list.count(dout_typeptr->type_id()) > 0;
-  if (need_cast) {
-    input_data = ib->Cast(input_data, kFloat32);
-    x1 = ib->Cast(x1, kFloat32);
-    x2 = ib->Cast(x2, kFloat32);
-    value = ib->Cast(value, kFloat32);
-    if (op_name == "Addcdiv") {
-      dinput_data = ib->Cast(dinput_data, kFloat32);
-    }
+
+  input_data = ib->Cast(input_data, kFloat32);
+  x1 = ib->Cast(x1, kFloat32);
+  x2 = ib->Cast(x2, kFloat32);
+  value = ib->Cast(value, kFloat32);
+  if (op_name == "Addcdiv") {
+    dinput_data = ib->Cast(dinput_data, kFloat32);
   }
+
   NodePtr inner_out = nullptr;
   NodePtr dx1 = nullptr;
   NodePtr dx2 = nullptr;
   NodePtr dvalue = nullptr;
   if (op_name == "Addcdiv") {
     constexpr int64_t const_val = -2;
-    inner_out = ib->Add((ib->Mul(value, ib->Cast(ib->Div(x1, x2), ib->GetDtype(x1)))), input_data);
+    inner_out = ib->Add((ib->Mul(value, ib->Div(x1, x2))), input_data);
     dx2 =
       ib->Neg(ib->Mul(ib->Mul(ib->Mul(x1, value), ib->Pow(x2, ib->Tensor(const_val, ib->GetDtype(x2)))), dinput_data));
-    dx1 = ib->Mul(dinput_data, ib->Cast(ib->Div(value, x2), ib->GetDtype(value)));
-    dvalue = ib->Mul(dinput_data, ib->Cast(ib->Div(x1, x2), ib->GetDtype(x1)));
+    dx1 = ib->Mul(dinput_data, ib->Div(value, x2));
+    dvalue = ib->Mul(dinput_data, ib->Div(x1, x2));
   } else {
     dx1 = ib->Mul(dout, ib->Mul(value, x2));
     dx2 = ib->Mul(dout, ib->Mul(value, x1));
@@ -182,12 +193,12 @@ NodePtrList BpropAddcCommon(BpropBuilder *ib, const std::string &op_name, const 
   dx2 = tmp_dx2[1];
   auto tmp_dvalue = BinopGradCommon(ib, inner_out, value, dout, dvalue);
   dvalue = tmp_dvalue[1];
-  if (need_cast) {
-    dinput_data = ib->Cast(dinput_data, dout_typeptr);
-    dx1 = ib->Cast(dx1, dout_typeptr);
-    dx2 = ib->Cast(dx2, dout_typeptr);
-    dvalue = ib->Cast(dvalue, dout_typeptr);
-  }
+
+  dinput_data = ib->Cast(dinput_data, ib->GetDtype(ib->GetInput(kIndex0)));
+  dx1 = ib->Cast(dx1, ib->GetDtype(ib->GetInput(kIndex1)));
+  dx2 = ib->Cast(dx2, ib->GetDtype(ib->GetInput(kIndex2)));
+  dvalue = ib->Cast(dvalue, ib->GetDtype(ib->GetInput(kIndex3)));
+
   return {dinput_data, dx1, dx2, dvalue};
 }
 
@@ -318,34 +329,62 @@ NodePtrList FminFmaxGrad(BpropBuilder *ib, bool if_fmin) {
   return {brrx1, brrx2};
 }
 
-DEF_PURE_SHAPE_CALC(g_fft_shape)
+DEF_PURE_SHAPE_CALC(g_fft_shape_dim)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
     constexpr int64_t input_num = 1;
     if (inputs.size() != input_num) {
-      MS_LOG_EXCEPTION << "ShapeCalc[g_fft_shape] expect 1 inputs, but got " << inputs.size() << "inputs";
+      MS_LOG_EXCEPTION << "ShapeCalc[g_fft_shape_dim] expect 1 inputs, but got " << inputs.size() << "inputs";
     }
     auto x_shape = inputs.at(kIndex0);
 
     std::vector<int64_t> input_shape;
-    for (int64_t i = 0; i < SizeToLong(x_shape.size()); i++) {
+    std::vector<int64_t> input_size;
+    for (size_t i = 0; i < x_shape.size(); i++) {
       input_shape.push_back(x_shape[i]);
+      input_size.emplace_back(i);
     }
-
-    return {input_shape};
+    return {input_shape, input_size};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
     auto x_shape = inputs.at(0);
-    return {IsDynamicRank(x_shape) ? -1 : SizeToLong(x_shape.size())};
+    auto rank = IsDynamicRank(x_shape) ? -1 : SizeToLong(x_shape.size());
+    return {rank, rank};
   });
 
-NodePtrList FFTGradCommon(BpropBuilder *ib, const std::string &op_name) {
-  auto x = ib->GetInput(kIndex0);
-  auto n = ib->GetInput(kIndex1);
-  auto dim = ib->GetInput(kIndex2);
-  auto norm = ib->GetInput(kIndex3);
-  auto out = ib->GetInput(kIndex4);
-  auto dout = ib->GetInput(kIndex5);
+DEF_PURE_SHAPE_CALC(g_fft_axes_shape)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shp = inputs.at(kIndex0);
+    auto axes_v = inputs.at(kIndex1);
 
+    int64_t axis;
+    std::vector<int64_t> res;
+
+    for (size_t i = 0; i < axes_v.size(); i++) {
+      axis = NormalizeAxis(axes_v[i], x_shp.size());
+      res.emplace_back(x_shp[LongToSize(axis)]);
+    }
+    return {res};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    auto axes_shape = inputs.at(kIndex1);
+    return {IsDynamicRank(axes_shape) ? -1 : SizeToLong(axes_shape.size())};
+  });
+
+DEF_PURE_SHAPE_CALC(g_fft_cmpt_double_n_dim)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto dout_shp = inputs.at(kIndex0);
+    auto axes_v = inputs.at(kIndex1);
+
+    std::vector<int64_t> res;
+
+    auto last_dim = NormalizeAxis(axes_v.back(), dout_shp.size());
+    res.push_back(dout_shp[last_dim]);
+    res.push_back(last_dim);
+    return {res};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> { return {2}; });
+
+NodePtr FFTNormReverse(BpropBuilder *ib, NodePtr norm) {
   constexpr int64_t kNormBackward = 0;
   constexpr int64_t kNormForward = 1;
   constexpr int64_t kNormOrtho = 2;
@@ -369,18 +408,34 @@ NodePtrList FFTGradCommon(BpropBuilder *ib, const std::string &op_name) {
         break;
     }
   }
+  return ib->Value(grad_norm_value);
+}
+
+NodePtrList FFTGradCommon(BpropBuilder *ib, const std::string &op_name) {
+  auto x = ib->GetInput(kIndex0);
+  auto n = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
 
   // step2：Get the gradient.
-  auto grad_dout = ib->Emit(op_name, {dout, n, dim, ib->Value(grad_norm_value)});
+  auto grad_dout = ib->Emit(op_name, {dout, n, dim, norm});
 
   // step3：If given, the gradient will be zero-padded or trimmed to this length.
   auto n_type = n->abstract()->BuildType();
   if (!n_type->isa<TypeNone>()) {
-    auto res = ib->ShapeCalc(g_fft_shape, {x});
-    grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, res[0]});
+    auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+    grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
   }
 
   // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
   return {grad_dout, ib->OutZeros(n), ib->OutZeros(dim), ib->OutZeros(norm)};
 }
 
@@ -1146,6 +1201,36 @@ REG_BPROP_BUILDER("CumSum").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
           ib->OutZeros(axis), ib->OutZeros(exclusive), ib->OutZeros(reverse)};
 });
 
+REG_BPROP_BUILDER("CumsumExt").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->GetShape(x);
+  auto num_elements =
+    std::accumulate(x_shape.begin(), x_shape.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
+  auto dim = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dim_value_ptr = dim->BuildValue();
+  auto dim_opt = mindspore::ops::GetScalarValue<int64_t>(dim_value_ptr);
+  int64_t dim_value;
+  if (dim_opt.has_value()) {
+    dim_value = dim_opt.value();
+  } else {
+    MS_LOG_EXCEPTION << "For Cumsum, got an invalid 'dim'.";
+  }
+  if (!IsDynamic(x_shape) && (num_elements <= 1 || x_shape[dim_value] == 1)) {
+    return {dout, ib->OutZeros(dim), ib->OutZeros(dtype)};
+  }
+
+  auto flip = ib->Emit("ReverseV2", {dout, ib->Value<ShapeVector>(ShapeVector{dim_value})});
+  auto cumsum = ib->Emit("CumsumExt", {flip, dim, dtype});
+  auto ret = ib->Emit("ReverseV2", {cumsum, ib->Value<ShapeVector>(ShapeVector{dim_value})});
+  return {ret, ib->OutZeros(dim), ib->OutZeros(dtype)};
+});
+
+REG_BPROP_BUILDER("Cummax").SetBody(BODYFUNC(ib) { return CumMaxMinGrad(ib); });
+
+REG_BPROP_BUILDER("Cummin").SetBody(BODYFUNC(ib) { return CumMaxMinGrad(ib); });
+
 REG_BPROP_BUILDER("MulNoNan").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
@@ -1324,6 +1409,16 @@ REG_BPROP_BUILDER("IndexAdd").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib)
   auto axis = ib->EmitValue(ib->GetAttr(kAttrAxis));
   auto dy = ib->Gather(dout, indices, axis);
   return {dout, ib->OutZeros(indices), dy};
+});
+
+REG_BPROP_BUILDER("IndexSelect").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto zeros = ib->Emit("ZerosLikeExt", {input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout)))});
+  auto dx = ib->Emit("IndexAddExt", {zeros, index, dout, axis, ib->Value<int64_t>(1LL)});
+  return {dx, ib->OutZeros(axis), ib->OutZeros(index)};
 });
 
 REG_BPROP_BUILDER("Logit").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -1758,6 +1853,18 @@ REG_BPROP_BUILDER("Trace").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("TraceV2").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto offset = ib->GetInput(kIndex1);
+  auto axis1 = ib->GetInput(kIndex2);
+  auto axis2 = ib->GetInput(kIndex3);
+  auto dtype = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  auto shape = ib->Shape(input, true);
+  auto dx = ib->Emit("TraceV2Grad", {dout, shape, offset, axis1, axis2});
+  return {dx, ib->OutZeros(offset), ib->OutZeros(axis1), ib->OutZeros(axis2), ib->OutZeros(dtype)};
+});
+
 REG_BPROP_BUILDER("Erfinv").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
@@ -2185,6 +2292,18 @@ REG_BPROP_BUILDER("NextAfter").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {ib->Cast(dx1, dout_type), ib->Cast(dx2, dout_type)};
 });
 
+REG_BPROP_BUILDER("Norm").SetUnusedInputs({i1, i2, i3, i4}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto ord = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto keepdim = ib->GetInput(kIndex3);
+  auto dtype = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+  auto scale_v = ib->RealDiv(dout, out);
+  return {ib->Mul(input, scale_v), ib->OutZeros(ord), ib->OutZeros(dim), ib->OutZeros(keepdim), ib->OutZeros(dtype)};
+});
+
 REG_BPROP_BUILDER("Lerp").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto start = ib->GetInput(kIndex0);
   auto end = ib->GetInput(kIndex1);
@@ -2331,18 +2450,9 @@ REG_BPROP_BUILDER("AddV2").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
 });
 
-REG_BPROP_BUILDER("Addcdiv").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
-  std::unordered_set<TypeId> type_list{TypeId::kNumberTypeInt64, TypeId::kNumberTypeFloat16,
-                                       TypeId::kNumberTypeFloat64};
-  return BpropAddcCommon(ib, "Addcdiv", type_list);
-});
+REG_BPROP_BUILDER("Addcdiv").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcdiv"); });
 
-REG_BPROP_BUILDER("Addcmul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
-  std::unordered_set<TypeId> type_list{TypeId::kNumberTypeInt8,    TypeId::kNumberTypeInt16,
-                                       TypeId::kNumberTypeInt64,   TypeId::kNumberTypeUInt8,
-                                       TypeId::kNumberTypeFloat16, TypeId::kNumberTypeFloat64};
-  return BpropAddcCommon(ib, "Addcmul", type_list);
-});
+REG_BPROP_BUILDER("Addcmul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcmul"); });
 
 REG_BPROP_BUILDER("LpNorm").SetBody(BODYFUNC(ib) {
   auto p = GetValue<int64_t>(ib->GetAttr("p"));
@@ -2931,6 +3041,359 @@ REG_BPROP_BUILDER("IFFT2").SetBody(BODYFUNC(ib) { return FFTGradCommon(ib, "FFT2
 REG_BPROP_BUILDER("FFTN").SetBody(BODYFUNC(ib) { return FFTGradCommon(ib, "IFFTN"); });
 REG_BPROP_BUILDER("IFFTN").SetBody(BODYFUNC(ib) { return FFTGradCommon(ib, "FFTN"); });
 
+REG_BPROP_BUILDER("HFFT").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto n = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
+  auto n_type = n->abstract()->BuildType();
+  if (n_type->isa<TypeNone>()) {
+    n = ib->ShapeCalc(g_fft_axes_shape, {dout, dim}, {1})[0];
+    n = ib->TupleGetItem(n, 0);
+  }
+
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("IHFFT", {dout, n, dim, norm});
+  grad_dout = ib->Emit("IRFFTDouble", {grad_dout, n, dim});
+  // step3：If given, the gradient will be zero-padded or trimmed to this length.
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(n), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("HFFT2").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto s = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("IHFFT2", {dout, s, dim, norm});
+
+  auto dim_n_res = ib->ShapeCalc(g_fft_cmpt_double_n_dim, {dout, dim}, {1})[0];
+  auto n = ib->TupleGetItem(dim_n_res, 0);
+  auto last_dim = ib->TupleGetItem(dim_n_res, 1);
+  grad_dout = ib->Emit("IRFFTDouble", {grad_dout, n, last_dim});
+
+  // step3：If given, the gradient will be zero-padded or trimmed to this length.
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(s), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("HFFTN").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto s = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
+  // step1：Get the optional input.
+  auto s_type = s->abstract()->BuildType();
+  auto dim_type = dim->abstract()->BuildType();
+  if (s_type->isa<TypeNone>() && dim_type->isa<TypeNone>()) {
+    dim = ib->ShapeCalc(g_fft_shape_dim, {x})[1];
+  }
+
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("IHFFTN", {dout, s, dim, norm});
+
+  auto dim_n_res = ib->ShapeCalc(g_fft_cmpt_double_n_dim, {dout, dim}, {1})[0];
+  auto n = ib->TupleGetItem(dim_n_res, 0);
+  auto last_dim = ib->TupleGetItem(dim_n_res, 1);
+  grad_dout = ib->Emit("IRFFTDouble", {grad_dout, n, last_dim});
+
+  // step3：If given, the gradient will be zero-padded or trimmed to this length.
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(s), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("IHFFT").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto n = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto n_type = n->abstract()->BuildType();
+  if (n_type->isa<TypeNone>()) {
+    n = ib->ShapeCalc(g_fft_axes_shape, {x, dim}, {1})[0];
+    n = ib->TupleGetItem(n, 0);
+  }
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("IFFT", {dout, n, dim, norm});
+
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(n), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("IHFFT2").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto s = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto s_type = s->abstract()->BuildType();
+  if (s_type->isa<TypeNone>()) {
+    s = ib->ShapeCalc(g_fft_axes_shape, {x, dim}, {1})[0];
+  }
+
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("IFFT2", {dout, s, dim, norm});
+
+  // step3：If given, the gradient will be zero-padded or trimmed to this length.
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(s), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("IHFFTN").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto s = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto s_type = s->abstract()->BuildType();
+  auto dim_type = dim->abstract()->BuildType();
+  if (s_type->isa<TypeNone>()) {
+    if (dim_type->isa<TypeNone>()) {
+      dim = ib->ShapeCalc(g_fft_shape_dim, {x})[1];
+    }
+    s = ib->ShapeCalc(g_fft_axes_shape, {x, dim}, {1})[0];
+  }
+
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("IFFTN", {dout, s, dim, norm});
+
+  // step3：If given, the gradient will be zero-padded or trimmed to this length.
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(s), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("RFFT").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto n = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
+
+  auto n_type = n->abstract()->BuildType();
+  if (n_type->isa<TypeNone>()) {
+    n = ib->ShapeCalc(g_fft_axes_shape, {x, dim}, {1})[0];
+    n = ib->TupleGetItem(n, 0);
+  }
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("IFFT", {dout, n, dim, norm});
+
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(n), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("RFFT2").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto s = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
+
+  auto s_type = s->abstract()->BuildType();
+  if (s_type->isa<TypeNone>()) {
+    s = ib->ShapeCalc(g_fft_axes_shape, {x, dim}, {1})[0];
+  }
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("IFFT2", {dout, s, dim, norm});
+
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(s), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("RFFTN").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto s = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
+
+  auto s_type = s->abstract()->BuildType();
+  auto dim_type = dim->abstract()->BuildType();
+  if (s_type->isa<TypeNone>()) {
+    if (dim_type->isa<TypeNone>()) {
+      dim = ib->ShapeCalc(g_fft_shape_dim, {x})[1];
+    }
+    s = ib->ShapeCalc(g_fft_axes_shape, {x, dim}, {1})[0];
+  }
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("IFFTN", {dout, s, dim, norm});
+
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  // step4：Return gradient results.
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(s), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("IRFFT").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto n = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
+  auto n_type = n->abstract()->BuildType();
+  if (n_type->isa<TypeNone>()) {
+    n = ib->ShapeCalc(g_fft_axes_shape, {dout, dim}, {1})[0];
+    n = ib->TupleGetItem(n, 0);
+  }
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("RFFT", {dout, n, dim, norm});
+  grad_dout = ib->Emit("IRFFTDouble", {grad_dout, n, dim});
+
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(n), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("IRFFT2").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto s = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
+  auto s_type = s->abstract()->BuildType();
+  if (s_type->isa<TypeNone>()) {
+    s = ib->ShapeCalc(g_fft_axes_shape, {dout, dim}, {1})[0];
+  }
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("RFFT2", {dout, s, dim, norm});
+
+  auto dim_n_res = ib->ShapeCalc(g_fft_cmpt_double_n_dim, {dout, dim}, {1})[0];
+  auto n = ib->TupleGetItem(dim_n_res, 0);
+  auto last_dim = ib->TupleGetItem(dim_n_res, 1);
+  grad_dout = ib->Emit("IRFFTDouble", {grad_dout, n, last_dim});
+
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(s), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
+REG_BPROP_BUILDER("IRFFTN").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto s = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto norm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  norm = FFTNormReverse(ib, norm);
+  auto s_type = s->abstract()->BuildType();
+  auto dim_type = dim->abstract()->BuildType();
+  if (s_type->isa<TypeNone>()) {
+    if (dim_type->isa<TypeNone>()) {
+      dim = ib->ShapeCalc(g_fft_shape_dim, {x})[1];
+    }
+    s = ib->ShapeCalc(g_fft_axes_shape, {dout, dim}, {1})[0];
+  }
+  // step2：Get the gradient.
+  auto grad_dout = ib->Emit("RFFTN", {dout, s, dim, norm});
+
+  auto dim_n_res = ib->ShapeCalc(g_fft_cmpt_double_n_dim, {dout, dim}, {1})[0];
+  auto n = ib->TupleGetItem(dim_n_res, 0);
+  auto last_dim = ib->TupleGetItem(dim_n_res, 1);
+  grad_dout = ib->Emit("IRFFTDouble", {grad_dout, n, last_dim});
+
+  auto x_shape = ib->ShapeCalc(g_fft_shape_dim, {x})[0];
+  grad_dout = ib->Emit("FFTShapeCopy", {grad_dout, x_shape});
+
+  if (ib->GetDtypeId(x) != kNumberTypeBFloat16) {
+    auto x_dtype = ib->GetDtype(x);
+    grad_dout = ib->Cast(grad_dout, x_dtype);
+  }
+  return {grad_dout, ib->OutZeros(s), ib->OutZeros(dim), ib->OutZeros(norm)};
+});
+
 REG_BPROP_BUILDER("FFTShift").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto dim = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
@@ -3033,7 +3496,6 @@ REG_BPROP_BUILDER("DCT").SetBody(BODYFUNC(ib) {
   auto axis = ib->GetInput(kIndex3);
   auto axis_value = GetValue<int64_t>(axis->BuildValue());
   auto norm = ib->GetInput(kIndex4);
-  auto norm_value = GetValue<int64_t>(norm->BuildValue());
   auto forward = ib->GetInput(kIndex5);
   auto forward_value = GetValue<bool>(forward->BuildValue());
   auto grad = ib->GetInput(kIndex6);
@@ -3042,16 +3504,11 @@ REG_BPROP_BUILDER("DCT").SetBody(BODYFUNC(ib) {
 
   auto input_shape_vec = ib->GetShape(x);
 
-  int64_t grad_norm_value = 2;
-  if (norm_value == 0) {
-    grad_norm_value = 1;
-  } else if (norm_value == 1) {
-    grad_norm_value = 0;
-  }
+  norm = FFTNormReverse(ib, norm);
   bool grad_forward_value = !forward_value;
 
-  auto temp_dout = ib->Emit("DCT", {dout, ib->Value(type_value), n, axis, ib->Value(grad_norm_value),
-                                    ib->Value(grad_forward_value), ib->Value(true)});
+  auto temp_dout =
+    ib->Emit("DCT", {dout, ib->Value(type_value), n, axis, norm, ib->Value(grad_forward_value), ib->Value(true)});
   auto grad_dout = temp_dout;
 
   auto output_shape_vec = ib->GetShape(out);
@@ -3095,32 +3552,6 @@ REG_BPROP_BUILDER("DCT").SetBody(BODYFUNC(ib) {
 
   return {grad_dout,          ib->OutZeros(type),    ib->OutZeros(n),   ib->OutZeros(axis),
           ib->OutZeros(norm), ib->OutZeros(forward), ib->OutZeros(grad)};
-});
-
-REG_BPROP_BUILDER("RFFT").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto n = ib->GetInput(kIndex1);
-  auto dim = ib->GetInput(kIndex2);
-  auto norm = ib->GetInput(kIndex3);
-  auto out = ib->GetInput(kIndex4);
-  auto dout = ib->GetInput(kIndex5);
-
-  auto grad_dout = ib->Emit("RFFTGrad", {dout, x, n, dim, norm});
-
-  return {grad_dout, ib->OutZeros(n), ib->OutZeros(dim), ib->OutZeros(norm)};
-});
-
-REG_BPROP_BUILDER("IRFFT").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto n = ib->GetInput(kIndex1);
-  auto dim = ib->GetInput(kIndex2);
-  auto norm = ib->GetInput(kIndex3);
-  auto out = ib->GetInput(kIndex4);
-  auto dout = ib->GetInput(kIndex5);
-
-  auto grad_dout = ib->Emit("IRFFTGrad", {dout, x, n, dim, norm});
-
-  return {grad_dout, ib->OutZeros(n), ib->OutZeros(dim), ib->OutZeros(norm)};
 });
 
 REG_BPROP_BUILDER("MeanExt").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
@@ -3232,6 +3663,7 @@ REG_BPROP_BUILDER("ProdExt").SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex4);
   auto out_dtype = ib->GetDtype(out);
   auto dout = ib->GetInput(kIndex5);
+  auto dout_dtype = ib->GetDtype(dout);
   auto dx = input;
   if (ib->GetRank(input) == 0) {
     return {dout, ib->OutZeros(axis), ib->OutZeros(keep_dims), ib->OutZeros(dtype)};
@@ -3247,7 +3679,7 @@ REG_BPROP_BUILDER("ProdExt").SetBody(BODYFUNC(ib) {
 
     auto all_false_branch = [&dx](const Emitter *e) -> NodePtrList { return {dx}; };
     auto no_zero_true_branch = [&](Emitter *e) -> NodePtrList {
-      return {e->Cast(e->Mul(dout, e->Div(out, e->Cast(input, out_dtype))), input_dtype)};
+      return {e->Cast(e->Mul(dout, e->Cast(e->Div(out, e->Cast(input, out_dtype)), dout_dtype)), input_dtype)};
     };
     dx = ib->Conditional(has_no_zero, no_zero_true_branch, all_false_branch);
 
@@ -3286,12 +3718,12 @@ REG_BPROP_BUILDER("ProdExt").SetBody(BODYFUNC(ib) {
     }
 
     auto zero_input = ib->ZerosLike(input);
-    auto zero_mask = ib->Cast(ib->Equal(input, zero_input), kInt64);
+    auto zero_mask = ib->Equal(input, zero_input);
     auto zero_num = ib->Emit("SumExt", {zero_mask, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone)});
     auto has_no_zero = ib->Equal(zero_num, ib->Tensor(static_cast<int64_t>(0)));
 
     auto no_zero_true_branch = [&](Emitter *e) -> NodePtrList {
-      return {e->Cast(e->Mul(dout, e->Div(out, e->Cast(input, out_dtype))), input_dtype)};
+      return {e->Cast(e->Mul(dout, e->Cast(e->Div(out, e->Cast(input, out_dtype)), dout_dtype)), input_dtype)};
     };
     auto no_zero_false_branch = [&](Emitter *e) -> NodePtrList {
       auto grad = e->Tile(dout, res[kIndex1]);

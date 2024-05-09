@@ -19,7 +19,9 @@
 
 #include <memory>
 #include <utility>
+#include <string>
 #include <vector>
+#include <unordered_set>
 
 #include "pybind11/pybind11.h"
 #include "utils/convert_utils_base.h"
@@ -33,6 +35,23 @@
 namespace py = pybind11;
 
 namespace mindspore {
+// Detect recursion for python object sych as a = [..., 1].
+class PyRecursionScope {
+ public:
+  explicit PyRecursionScope(const py::object &obj) {
+    address_ = obj.ptr();
+    if (!recursion_set_.insert(address_).second) {
+      MS_LOG(EXCEPTION) << "Detect recursion when converting python object.";
+    }
+  }
+
+  ~PyRecursionScope() { recursion_set_.erase(address_); }
+
+ private:
+  PyObject *address_;
+  static inline std::unordered_set<PyObject *> recursion_set_;
+};
+
 py::object AnyToPyData(const Any &value);
 COMMON_EXPORT py::object BaseRefToPyData(const BaseRef &value, const AbstractBasePtr &abs = nullptr);
 COMMON_EXPORT py::object ValueToPyData(const ValuePtr &value, const AbstractBasePtr &abs = nullptr);
@@ -44,6 +63,8 @@ COMMON_EXPORT bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, c
                                                      const std::shared_ptr<py::object> &ret_val);
 COMMON_EXPORT ValuePtr ShallowCopyTensorValue(const ValuePtr &value);
 COMMON_EXPORT void ConvertPyObjectToTensor(const py::object &input_object, std::vector<ValuePtr> *tensors);
+COMMON_EXPORT void ConvertCTensorToPyTensor(const py::tuple &input_args, py::tuple *convert_args);
+COMMON_EXPORT std::string ConvertPyObjToString(const py::object &obj);
 bool IsStubTensor(const py::handle &obj);
 tensor::TensorPtr ConvertStubTensor(const py::handle &obj);
 }  // namespace mindspore

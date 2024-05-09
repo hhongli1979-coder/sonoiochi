@@ -31,17 +31,17 @@ namespace pyboost {
 namespace {
 ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
   const auto &shape = weight_tensor->shape();
-  int64_t size = shape.size();
+  size_t size = shape.size();
   std::vector<ValuePtr> perm(size);
-  if (size < 2) {
+  if (size < kDim2) {
     auto zero = std::make_shared<Int64Imm>(0);
     perm[0] = MakeValue(zero);
     return std::make_shared<ValueTuple>(perm);
   }
-  perm[size - 1] = MakeValue(size - 2);
-  perm[size - 2] = MakeValue(size - 1);
-  for (int64_t i = 0; i < size - 2; ++i) {
-    perm[i] = MakeValue(i);
+  perm[size - kDim1] = MakeValue(static_cast<int64_t>(size - kDim2));
+  perm[size - kDim2] = MakeValue(static_cast<int64_t>(size - kDim1));
+  for (size_t i = 0; i < size - kDim2; ++i) {
+    perm[i] = MakeValue(static_cast<int64_t>(i));
   }
   return std::make_shared<ValueTuple>(perm);
 }
@@ -57,8 +57,8 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorP
   auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
   auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_name);
 
-  auto bias_abstract = bias_tensor.has_value() ? bias_tensor.value()->ToAbstract() : kNone->ToAbstract();
-  op->set_input_abs({input_tensor->ToAbstract(), weight_tensor->ToAbstract(), bias_abstract});
+  auto bias_abstract = bias_tensor.has_value() ? ToAbstractNoValue(bias_tensor.value()) : kNone->ToAbstract();
+  op->set_input_abs({ToAbstractNoValue(input_tensor), ToAbstractNoValue(weight_tensor), bias_abstract});
   auto perm = GetTransposePerm(weight_tensor);
 
   tensor::BaseTensorPtr output;

@@ -2655,10 +2655,10 @@ class FFN(Primitive):
         >>> h = 1024
         >>> h_f = 4 * h
         >>> e = 16
-        >>> x = Tensor(np.random.randn(b * s, h).astype(np.float16))
+        >>> x = Tensor(np.random.randn(s, h).astype(np.float16))
         >>> w1 = Tensor(np.random.randn(e, h, h_f).astype(np.float16))
         >>> w2 = Tensor(np.random.randn(e, h_f, h).astype(np.float16))
-        >>> expert_tokens = Tensor(np.random.randn(e).astype(np.int64))
+        >>> expert_tokens = Tensor(np.full(e, 8))
         >>> bias1 = Tensor(np.random.randn(e, h_f).astype(np.float16))
         >>> bias2 = Tensor(np.random.randn(e, h).astype(np.float16))
         >>> ffn = _inner_ops.FFN("fastgelu", 1)
@@ -2670,7 +2670,9 @@ class FFN(Primitive):
     def __init__(self, activation, inner_precise):
         """Initialize FFN."""
         self.init_prim_io_names(inputs=["x", "weight1", "weight2", "expert_tokens", "bias1",
-                                        "bias2", "scale", "offset", "deq_scale1", "deq_scale2"],
+                                        "bias2", "scale", "offset", "deq_scale1", "deq_scale2",
+                                        "antiquant_scale1", "antiquant_scale2",
+                                        "antiquant_offset1", "antiquant_offset2"],
                                 outputs=["y"])
         cls_name = self.name
         validator.check_value_type("activation", activation, [str], cls_name)

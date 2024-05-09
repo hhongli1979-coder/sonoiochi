@@ -40,7 +40,7 @@ from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, Reduc
                              LinSpace, MatrixDeterminant, LogMatrixDeterminant, Erfinv, Conj,
                              Real, Complex, Angle, MatrixExp, CholeskyInverse, Trace, Cholesky,
                              FFTWithSize, NextAfter, NanToNum, Eig, Qr, Roll, Maximum, Div, DivMod, CumProd,
-                             CumSum, Less, LessEqual, AssignAdd, IsFinite)
+                             CumSum, Less, LessEqual, AssignAdd, IsFinite, TanhGrad)
 
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -2212,7 +2212,7 @@ class NPUGetFloatStatus(Primitive):
         >>> import mindspore.nn as nn
         >>> from mindspore import ops
         >>> from mindspore import dtype as mstype
-        >>> from mindspore.common.tensor import Tensor
+        >>> from mindspore import Tensor
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
@@ -2277,7 +2277,7 @@ class NPUClearFloatStatus(Primitive):
         >>> import mindspore.nn as nn
         >>> from mindspore import ops
         >>> from mindspore import dtype as mstype
-        >>> from mindspore.common.tensor import Tensor
+        >>> from mindspore import Tensor
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()

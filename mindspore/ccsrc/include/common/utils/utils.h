@@ -166,6 +166,7 @@ constexpr auto kAttrNeedRecordEvent = "need_record_event";
 constexpr auto kAttrStreamId = "stream_id";
 constexpr auto kAttrRecomputeId = "recompute_id";
 constexpr auto kAttrRecordEvent = "record_event";
+constexpr auto kAttrAccumulatedAttention = "AccumulatedAttention";
 constexpr auto kAttrWaitEvent = "wait_event";
 constexpr auto kAttrRecordEventStream = "record_event_stream";
 constexpr auto kAttrWaitEventStream = "wait_event_stream";
@@ -395,6 +396,9 @@ constexpr char kAttrGatherIndex[] = "gather_index";
 constexpr char kAttrBranchOutputNum[] = "branch_output_num";
 constexpr char kAttrBranchGraphName[] = "branch_graph_name";
 constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
+constexpr char kAttrBpropAutoMonadLevel[] = "bprop_auto_monad_level";
+constexpr char kAttrSideEffectBpropAppPropagate[] = "side_effect_bprop_app_propagate";
+constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -695,6 +699,8 @@ enum class InputType {
   kInput,
   // Other op output tensor
   kOpOutput,
+  // Default
+  kUnkown,
 };
 
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);

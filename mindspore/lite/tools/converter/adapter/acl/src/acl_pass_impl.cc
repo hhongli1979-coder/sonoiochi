@@ -49,7 +49,7 @@
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
 #include "tools/optimizer/fusion/conv_bn_fusion.h"
 #include "tools/optimizer/fusion/conv_scale_fusion.h"
-#include "tools/optimizer/common/pass_manager_extends.h"
+#include "tools/optimizer/common/lite_pass_manager.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "tools/optimizer/graph/remove_load_pass.h"
 #include "tools/optimizer/fusion/transpose_fusion.h"
@@ -578,23 +578,54 @@ STATUS AclPassImpl::MakeListToMakeTuple(const FuncGraphPtr &func_graph) {
 }
 
 STATUS FlashAttentionFusion(const FuncGraphPtr &func_graph) {
-  MS_LOG(INFO) << "using FlashAttention";
+  MS_LOG(INFO) << "Using FlashAttention";
   auto soc_version = AclModelOptions::GetSocName();
   MS_LOG(INFO) << "soc_version: " << soc_version;
-  MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusion;
+  MS_LOG(INFO) << "Run " << kCustomOpFlashAttentionFusion;
   if (kSocVersionForAscendCFA.find(soc_version) != kSocVersionForAscendCFA.end()) {
     if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusion})) {
-      MS_LOG(ERROR) << kCustomOpFlashAttentionFusion << " op pass failed.";
+      MS_LOG(ERROR) << kCustomOpFlashAttentionFusion << " op pass failed!";
       return lite::RET_ERROR;
     }
   } else {
-    MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusionForCustom;
+    MS_LOG(INFO) << "Run " << kCustomOpFlashAttentionFusionForCustom;
     if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusionForCustom})) {
-      MS_LOG(ERROR) << kCustomOpFlashAttentionFusionForCustom << " op pass failed.";
+      MS_LOG(ERROR) << kCustomOpFlashAttentionFusionForCustom << " op pass failed!";
       return lite::RET_ERROR;
     }
   }
   return lite::RET_OK;
+}
+
+void AclPassImpl::AdjustDuplicateNodeName(const FuncGraphPtr &func_graph) {
+  std::set<std::string> nodes_name;
+  auto nodes_list = TopoSort(func_graph->get_return());
+  int index = 0;
+  for (auto &node : nodes_list) {
+    if (node == nullptr) {
+      continue;
+    }
+    auto name = node->fullname_with_scope();
+    if (nodes_name.find(name) == nodes_name.end()) {
+      (void)nodes_name.insert(name);
+      continue;
+    }
+    auto sole_name = name + "_" + std::to_string(index);
+    while (nodes_name.find(sole_name) != nodes_name.end()) {
+      ++index;
+      sole_name = name + "_" + std::to_string(index);
+    }
+    ++index;
+    if (utils::isa<CNode>(node)) {
+      node->cast<CNodePtr>()->set_fullname_with_scope(sole_name);
+      (void)nodes_name.insert(sole_name);
+      continue;
+    }
+    if (utils::isa<Parameter>(node)) {
+      node->cast<ParameterPtr>()->set_name(sole_name);
+      (void)nodes_name.insert(sole_name);
+    }
+  }
 }
 
 STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
@@ -628,36 +659,37 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
       }
     }
     if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFN") != plugin_custom_ops.end()) {
-      MS_LOG(INFO) << "using FFN";
+      MS_LOG(INFO) << "Using FFN";
       if (!lite::RunOptimizerPass(func_graph, {kCustomOpFFNFusion})) {
-        MS_LOG(ERROR) << kCustomOpFFNFusion << " op pass failed.";
+        MS_LOG(ERROR) << kCustomOpFFNFusion << " op pass failed!";
         return lite::RET_ERROR;
       }
     }
     if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "AddLayerNorm") != plugin_custom_ops.end()) {
-      MS_LOG(INFO) << "run " << kAddLayerNormFusion << " and " << kFuseAddAndLayernorm;
+      MS_LOG(INFO) << "Run " << kAddLayerNormFusion << " and " << kFuseAddAndLayernorm;
       if (!lite::RunOptimizerPass(func_graph, {kAddLayerNormFusion, kFuseAddAndLayernorm})) {
-        MS_LOG(ERROR) << "AddLayerNorm op pass failed.";
+        MS_LOG(ERROR) << "AddLayerNorm op pass failed!";
         return lite::RET_ERROR;
       }
     }
     if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
         find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GeGluV2") != plugin_custom_ops.end()) {
-      MS_LOG(INFO) << "using GeGluV2";
+      MS_LOG(INFO) << "Using GeGluV2";
       if (!lite::RunOptimizerPass(func_graph, {kCustomOpGeGluV2Fusion})) {
-        MS_LOG(ERROR) << "GeGluV2 op pass failed.";
+        MS_LOG(ERROR) << "GeGluV2 op pass failed!";
         return lite::RET_ERROR;
       }
     }
     if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
         find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
-      MS_LOG(INFO) << "using GroupNormSilu";
+      MS_LOG(INFO) << "Using GroupNormSilu";
       if (!lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion})) {
-        MS_LOG(ERROR) << "GroupNormSilu op pass failed.";
+        MS_LOG(ERROR) << "GroupNormSilu op pass failed!";
         return lite::RET_ERROR;
       }
     }
   }
+  AdjustDuplicateNodeName(func_graph);
   MS_LOG(DEBUG) << "Pre proc graph success.";
   return lite::RET_OK;
 }

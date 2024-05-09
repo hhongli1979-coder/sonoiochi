@@ -41,6 +41,10 @@
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_auto_parallel.h"
+#include "frontend/parallel/graph_util/pipeline_split_utils.h"
+#include "frontend/parallel/pipeline_transformer/pipeline_scheduler.h"
+#include "frontend/parallel/pipeline_transformer/pipeline_interleave.h"
+#include "frontend/parallel/pipeline_transformer/gpipe_interleave_scheduler.h"
 #include "frontend/parallel/pass/merge_comm.h"
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
 #include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
@@ -52,6 +56,7 @@
 #include "frontend/parallel/pass/micro_interleaved_order_control.h"
 #include "frontend/parallel/pass/full_micro_interleaved_order_control.h"
 #include "frontend/parallel/pass/assign_add_opt.h"
+#include "frontend/parallel/pass/float32_redistribution.h"
 #include "frontend/parallel/pass/merge_cast_opt.h"
 #include "frontend/parallel/pass/remove_cast_before_assign_add.h"
 #include "frontend/parallel/pass/comp_comm_scheduling.h"
@@ -74,6 +79,7 @@
 #include "frontend/optimizer/environ_conversion.h"
 #include "frontend/optimizer/comm_op_reuse_tag.h"
 #include "frontend/optimizer/py_interpret_to_execute.h"
+#include "frontend/optimizer/flash_sp.h"
 #include "utils/log_adapter.h"
 #include "utils/compile_config.h"
 #include "pipeline/jit/ps/pipeline_split.h"
@@ -88,6 +94,7 @@
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
 #include "frontend/optimizer/irpass/symbol_engine_optimizer.h"
+#include "frontend/optimizer/irpass/add_forward_monad_depend.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -398,6 +405,15 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
   });
 }
 
+bool FlashSPFrontPass(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer) {
+  if (func_graph->has_flag(parallel::FLASH_SP_RUN_ONCE_ONLY)) {
+    return false;
+  }
+  auto result = parallel::SetFlashSP(func_graph);
+  func_graph->set_flag(parallel::FLASH_SP_RUN_ONCE_ONLY, true);
+  return result;
+}
+
 OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig a_1 = GetOptPassA1(irpass);
   opt::OptPassConfig a_2 = opt::OptPassConfig(
@@ -475,6 +491,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"pynative_shard", opt::OptPassConfig(parallel::PynativeShard)},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
+                         {"flash_sp", opt::OptPassConfig(FlashSPFrontPass)},
                          {"merge_comm", opt::OptPassConfig(parallel::MergeComm)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"virtual_dataset", virtual_dataset},
@@ -489,6 +506,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"a_after_grad", a_after_grad},
                          {"renormalize", opt::OptPassConfig::Renormalize()},
                          {"real_op_eliminate", opt::OptPassConfig({irpass.real_op_eliminate_})},
+                         {"add_forward_monad_depend", opt::OptPassConfig(opt::irpass::AddForwardMonadDepend)},
                          {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
                          {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
                          {"cse", opt::OptPassConfig(opt::CSEPass(false))},
@@ -769,13 +787,29 @@ bool LabelFineGrainedInterleavedIndexPass(const ResourcePtr &resource) {
 
 bool AssignAddOpt(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  parallel::AssignAddOpt(resource->func_graph());
+  FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  parallel::AssignAddOpt(func_graph);
+  auto ms_context = MsContext::GetInstance();
+  auto enable_concat_eliminate = ms_context->get_param<bool>(MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT);
+  if (!enable_concat_eliminate) {
+    return true;
+  }
+  OptPassGroupMap map({{"renormalize", opt::OptPassConfig({opt::OptPassConfig::Renormalize()})}});
+  auto renormalize = opt::Optimizer::MakeOptimizer("renormalize", resource, map);
+  (void)renormalize->step(func_graph, false);
   return true;
 }
 
 bool MergeCastOpt(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::MergeCastOpt(resource->func_graph());
+  return true;
+}
+
+bool ForceFp32Comm(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::Float32Redistribution(resource->func_graph());
   return true;
 }
 
@@ -958,6 +992,37 @@ bool CconvPass(const ResourcePtr &resource) {
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
 
 bool ParallelVirtualDatasetPass(const ResourcePtr &resource) { return ParallelVirtualDataset(resource); }
+
+bool PipelineParallelScheduler(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  auto root = resource->func_graph();
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  if (parallel_mode != parallel::kSemiAutoParallel && parallel_mode != parallel::kAutoParallel) {
+    MS_LOG(INFO) << "Only auto_parallel and semi_auto_parallel support pipeline split.";
+    return true;
+  }
+  auto is_pp_interleave = parallel_context->pipeline_interleave();
+  auto stage_num = parallel_context->pipeline_stage_split_num();
+  if (is_pp_interleave && stage_num > 1) {
+    auto manager = resource->manager();
+    auto stage = parallel::InferStage();
+    auto pp_scheduler = parallel_context->pipeline_scheduler();
+    std::shared_ptr<parallel::PipelineScheduler> scheduler = nullptr;
+    if (pp_scheduler == parallel::kPipeline1F1B) {
+      scheduler = std::make_shared<parallel::InterleavedScheduler>(manager, root, stage, stage_num);
+    } else if (pp_scheduler == parallel::kPipelineGpipe) {
+      scheduler = std::make_shared<parallel::GpipeInterleavedScheduler>(manager, root, stage, stage_num);
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported pipeline parallel scheduler: " << pp_scheduler;
+    }
+    scheduler->GetBorderNode();
+    scheduler->Reorder();
+  }
+  opt::ProcessSendRecvForGE(root);
+  return true;
+}
 
 bool AutoParallelPass(const ResourcePtr &resource) {
   auto func_graph = resource->func_graph();
@@ -1147,6 +1212,7 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"slice_recompute_activation", SliceRecomputeActivationPass},
                                    {"micro_interleaved_order_control", MicroInterLeavedOrderControlPass},
                                    {"assign_add_opt", AssignAddOpt},
+                                   {"ForceFp32Comm", ForceFp32Comm},
                                    {"remove_cast_before_assign_add", RemoveCastBeforeAssignAdd},
                                    {"full_micro_interleaved_order_control", FullMicroInterLeavedOrderControlPass},
                                    {"comp_comm_scheduling", CompCommSchedulingPass},
@@ -1161,7 +1227,6 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"overlap_grad_comm", OverlapGradCommPass},
                                    {"split_matmul_comm_elemetwise", SplitMatmulCommElementwiseOpFpPass},
                                    {"split_layernorm_comm", SplitLayerNormCommFpPass},
-                                   {"process_send_recv_for_ge", ProcessSendRecvForGE},
                                    // The pass cache hccl group, so the hccl group should be created before the pass
                                    {"handle_group_info", HandleGroupInfoPass},
                                    {"symbol_engine_optimizer", SymEngOptGroup}};

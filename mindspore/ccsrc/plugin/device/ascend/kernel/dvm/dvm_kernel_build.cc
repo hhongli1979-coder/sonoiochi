@@ -280,12 +280,6 @@ class OpBuilder {
 
  private:
   void HandlerReduceOp(const CNodePtr &node, const PrimitivePtr &prim, int op_type) {
-    auto shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(node->input(1)->Shape())[kShape];
-    if (shape.empty()) {
-      auto op = kernel_->Copy(GetInput(node->input(1)));
-      EmitOp(node, op);
-      return;
-    }
     auto keep_dims_attr = prim->GetAttr(kAttrKeepDims);
     MS_EXCEPTION_IF_NULL(keep_dims_attr);
     auto keep_dims = GetValue<bool>(keep_dims_attr);
@@ -392,12 +386,13 @@ class OpBuilder {
       // for it, because it's value is only needed in infer shape
       auto param = node->input(input_idx);
       MS_EXCEPTION_IF_NULL(param);
-      if (!param->isa<Parameter>()) {
-        MS_LOG(EXCEPTION) << "For " << node->fullname_with_scope() << ", input[" << (input_idx - 1)
-                          << "] must be a Parameter, but got: " << param->ToString();
+      if (param->isa<Parameter>()) {
+        (*shapes_ref_)[param] = std::make_shared<dvm::ShapeRef>();
+        return (*shapes_ref_)[param].get();
       }
-      (*shapes_ref_)[param] = std::make_shared<dvm::ShapeRef>();
-      return (*shapes_ref_)[param].get();
+      // else, the shape input is a const input, but has -1 value and the real value of -1 can be
+      //   inferred from the first input's shape at runtime.
+      // e.g. Reshape(x, (1, -1)) or BroadcastTo(x, (-1, 3))
     }
     shapes_ref_source_->push_back(shape);
     (*shapes_ref_)[node] = std::make_shared<dvm::ShapeRef>(shapes_ref_source_->back());
@@ -569,7 +564,8 @@ class SingleDvmKernelBuilder : public DvmKernelBuilder {
                    const std::vector<AnfNodePtr> &outputs) override {
     // Create kernel mod
     auto kernel_type = is_dynamic_ ? dvm::KernelType::kDynShape : dvm::KernelType::kStaticShape;
-    kernel_mod_ = std::make_shared<SingleDvmKernelMod>(kernel_type);
+    kernel_mod_ = std::make_shared<SingleDvmKernelMod>(kernel_type, common::AnfAlgo::GetCNodeName(node_),
+                                                       node_->fullname_with_scope());
     auto inputs_type = AnfAlgo::GetAllInputDeviceTypes(node_);
     auto outputs_type = AnfAlgo::GetAllOutputDeviceTypes(node_);
     kernel_mod_->Initialize(inputs_type, outputs_type);
@@ -616,7 +612,9 @@ class ParallelDvmKernelBuilder : public DvmKernelBuilder {
   void BuildKernel(const FuncGraphPtr &graph, const CNodePtr &out_node,
                    const std::vector<AnfNodePtr> &outputs) override {
     // Create kernel mod
-    kernel_mod_ = std::make_shared<ParallelDvmKernelMod>(dvm::KernelType::kStaticParallel, sub_graph_count_);
+    kernel_mod_ =
+      std::make_shared<ParallelDvmKernelMod>(dvm::KernelType::kStaticParallel, common::AnfAlgo::GetCNodeName(node_),
+                                             node_->fullname_with_scope(), sub_graph_count_);
     auto inputs_type = AnfAlgo::GetAllInputDeviceTypes(node_);
     auto outputs_type = AnfAlgo::GetAllOutputDeviceTypes(node_);
     kernel_mod_->Initialize(inputs_type, outputs_type);

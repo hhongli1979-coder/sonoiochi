@@ -185,7 +185,8 @@ void IrFunctionNode::ReplaceEdges() {
 }
 
 IrGrad::IrGrad(const std::vector<ValuePtr> &input_param_values, const AbstractBasePtrList &abs_list,
-               size_t op_num_in_bprop_graph, const runtime::AsyncHqueuePtr &assist_queue, bool grad_by_value)
+               size_t op_num_in_bprop_graph, const runtime::AsyncHqueuePtr &assist_queue, bool grad_by_value,
+               bool is_run_recompute)
     : ad_param_(std::make_shared<AdParam>()) {
   ad_param()->tape_->debug_info()->set_name("grad_top");
   MS_LOG(DEBUG) << "Start IrGrad, input size: " << input_param_values.size();
@@ -219,7 +220,7 @@ IrGrad::IrGrad(const std::vector<ValuePtr> &input_param_values, const AbstractBa
   assist_queue_ = assist_queue;
   grad_by_value_ = grad_by_value;
   device_target_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  ir_bprop_ = std::make_unique<IrBprop>(ad_param_, device_target_, grad_by_value_);
+  ir_bprop_ = std::make_unique<IrBprop>(ad_param_, device_target_, grad_by_value_, is_run_recompute);
 }
 
 bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
@@ -267,7 +268,7 @@ bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
       ir_bprop_->BuildCustomBpropCNode(input_node, prim, &outputs);
     }
   } else {
-    ir_bprop_->BuildBPropCutCNode(input_node, prim, &outputs);
+    ir_bprop_->BuildBPropCutCNode(input_node, prim, &outputs, grad_param->op_grad_info->is_need_recompute);
   }
   // cppcheck-suppress unreadVariable
   if (MS_UNLIKELY(outputs.empty())) {
@@ -436,6 +437,18 @@ CNodePtr IrGrad::ConstructBpropGraphInput(const GradParamPtr &grad_param, const 
       // Node abstract obj may free, so v node abstract will be not correct
       (void)node_list.emplace_back(PyNativeAlgo::Common::CreateValueNodeByValue(
         grad_param->op_grad_info->input_value[i], grad_param->op_grad_info->input_abs[i]->Clone()));
+    }
+    // Hook run by single op
+    if (!ir_bprop_->bprop_graph_run_by_single_op()) {
+      ir_bprop()->set_bprop_graph_run_by_single_op([&grad_param]() {
+        auto tensor = grad_param->op_grad_info->out_value->template cast<tensor::BaseTensorPtr>();
+        if (tensor == nullptr) {
+          return false;
+        }
+        auto auto_grad_meta = tensor->auto_grad_meta_data();
+        MS_EXCEPTION_IF_NULL(auto_grad_meta);
+        return auto_grad_meta->is_register_hook();
+      }());
     }
     // Set out
     (void)node_list.emplace_back(PyNativeAlgo::Common::CreateValueNodeByValue(grad_param->op_grad_info->out_value,
@@ -670,7 +683,7 @@ AnfNodePtr IrGrad::GetInputGrad(bool grad_all_inputs, bool get_by_position, cons
       if (index >= cell_inputs_.size()) {
         MS_LOG(EXCEPTION) << "Position index " << index << " is exceed input size.";
       }
-      // Tuple, List, scalar will be ignore
+      // Tuple, List, scalar will be ignored
       if (!IsValidTensorInput(cell_inputs_[index].first->abstract())) {
         MS_LOG(DEBUG) << "Get input node is not tensor "
                       << ", abs " << cell_inputs_[index].first->abstract()->ToString();

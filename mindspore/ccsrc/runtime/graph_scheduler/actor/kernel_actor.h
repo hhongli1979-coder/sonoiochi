@@ -65,7 +65,7 @@ class KernelActor : public DebugAwareActor {
               GraphExecutionStrategy strategy, const std::set<size_t> &modifiable_ref_input_indexes,
               const std::set<size_t> &modifiable_ref_output_indexes,
               const KernelTransformType &type = KernelTransformType::kKernelActor)
-      : DebugAwareActor(name, type, recorder_aid, memory_manager_aid, debug_aid),
+      : DebugAwareActor(name, type, recorder_aid, memory_manager_aid, debug_aid, nullptr),
         kernel_(kernel),
         is_dynamic_value_(false),
         is_dynamic_type_(false),
@@ -123,8 +123,10 @@ class KernelActor : public DebugAwareActor {
 
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
   virtual bool LaunchKernel(OpContext<DeviceTensor> *const context);
-  // Execute kernel actor multi stream produre to make sure safety of memory.
-  virtual void ProcessMultiStream(OpContext<DeviceTensor> *const context);
+  // Execute kernel actor multi stream produre to make sure safety of memory before kernel launch.
+  virtual void ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *const context);
+  // Execute kernel actor multi stream produre to make sure safety of memory after kernel launch.
+  virtual void ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *const context);
 
   // Execute infer shape, resize and launch kernel by runtime pipeline which executes by KernelAsyncInferActor,
   // KernelAsyncResizeActor and KernelAsyncLaunchActor.
@@ -155,8 +157,6 @@ class KernelActor : public DebugAwareActor {
   bool is_dynamic_value_;
   bool is_dynamic_type_;
   bool has_dynamic_;
-  // whether the kernel has input node which is a computed depend kernel.
-  bool has_computed_depend_input_{false};
   // Whether enable asynchronously infer shape and resize kernel mod by KernelInferActor and KernelResizeActor.
   bool enable_async_infer_;
   AID kernel_async_infer_aid_;
@@ -261,6 +261,9 @@ class KernelActor : public DebugAwareActor {
 
   // The stream resource of the KernelActor to launch kernel.
   void *stream_{nullptr};
+
+  bool is_multi_stream_process_skipped_{false};
+  std::vector<std::pair<uint32_t, void *>> cross_stream_addresses_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

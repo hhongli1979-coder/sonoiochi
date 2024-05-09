@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -102,10 +102,10 @@ OUTPUT_MAP(ScatterNdSub) = {{0, OUTPUT_DESC(var)}};
 REG_ADPT_DESC(ScatterNdSub, kNameScatterNdSub, ADPT_DESC(ScatterNdSub))
 
 // MatMulV2
-INPUT_MAP(MatMulV2) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(bias)}};
+INPUT_MAP(MatMulV2) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {5, INPUT_DESC(bias)}};
 ATTR_MAP(MatMulV2) = EMPTY_ATTR_MAP;
-INPUT_ATTR_MAP(MatMulV2) = {{kIndex4, ATTR_DESC(transpose_x1, AnyTraits<bool>())},
-                            {kIndex5, ATTR_DESC(transpose_x2, AnyTraits<bool>())}};
+INPUT_ATTR_MAP(MatMulV2) = {{kIndex3, ATTR_DESC(transpose_x1, AnyTraits<bool>())},
+                            {kIndex4, ATTR_DESC(transpose_x2, AnyTraits<bool>())}};
 OUTPUT_MAP(MatMulV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatMulV2, prim::kPrimMatMul->name(), ADPT_DESC(MatMulV2))
 REG_ADPT_DESC(MatMulV2Duplicate, prim::kPrimMatMulV2->name(), ADPT_DESC(MatMulV2))
@@ -185,7 +185,8 @@ REG_ADPT_DESC(L2Loss, kNameL2Loss, ADPT_DESC(L2Loss))
 
 // ScatterElements
 INPUT_MAP(ScatterElements) = {{1, INPUT_DESC(data)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
-ATTR_MAP(ScatterElements) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
+ATTR_MAP(ScatterElements) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())},
+                             {"reduction", ATTR_DESC(reduction, AnyTraits<std::string>())}};
 OUTPUT_MAP(ScatterElements) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(TensorScatterElements, kNameTensorScatterElements, ADPT_DESC(ScatterElements))
 REG_ADPT_DESC(ScatterElements, kNameScatterElements, ADPT_DESC(ScatterElements))
@@ -231,8 +232,9 @@ OUTPUT_MAP(TensorScatterMax) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(TensorScatterMax, kNameTensorScatterMax, ADPT_DESC(TensorScatterMax))
 
 // Triu
-INPUT_MAP(Triu) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Triu) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
+INPUT_MAP(Triu) = {{kIndex1, INPUT_DESC(x)}};
+ATTR_MAP(Triu) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Triu) = {{kIndex2, ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Triu) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Triu, kNameTriu, ADPT_DESC(Triu))
 
@@ -246,8 +248,9 @@ OUTPUT_MAP(MatrixDiagV3) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatrixDiagV3, kNameMatrixDiagV3, ADPT_DESC(MatrixDiagV3))
 
 // Tril
-INPUT_MAP(Tril) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Tril) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
+INPUT_MAP(Tril) = {{kIndex1, INPUT_DESC(x)}};
+ATTR_MAP(Tril) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Tril) = {{kIndex2, ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Tril) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Tril, kNameTril, ADPT_DESC(Tril))
 
@@ -278,6 +281,24 @@ CUST_INPUT_MAP(TraceGrad) = {{1, INPUT_DESC(y_grad)}, {2, INPUT_DESC(x_shape)}};
 CUST_ATTR_MAP(TraceGrad) = EMPTY_ATTR_MAP;
 CUST_OUTPUT_MAP(TraceGrad) = {{0, OUTPUT_DESC(x_grad)}};
 REG_ADPT_DESC(TraceGrad, prim::kPrimTraceGrad->name(), CUST_ADPT_DESC(TraceGrad));
+
+// TraceV2
+CUST_INPUT_MAP(TraceV2) = {
+  {1, INPUT_DESC(input)}, {2, INPUT_DESC(offset)}, {3, INPUT_DESC(axis1)}, {4, INPUT_DESC(axis2)}};
+CUST_ATTR_MAP(TraceV2) = EMPTY_ATTR_MAP;
+CUST_INPUT_ATTR_MAP(TraceV2) = {{5, ATTR_DESC(dtype, AnyTraits<GEType>())}};
+CUST_OUTPUT_MAP(TraceV2) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(TraceV2, prim::kPrimTraceV2->name(), CUST_ADPT_DESC(TraceV2));
+
+// TraceV2Grad
+CUST_INPUT_MAP(TraceV2Grad) = {{1, INPUT_DESC(dout)},
+                               {2, INPUT_DESC(shape)},
+                               {3, INPUT_DESC(offset)},
+                               {4, INPUT_DESC(axis1)},
+                               {5, INPUT_DESC(axis2)}};
+CUST_ATTR_MAP(TraceV2Grad) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(TraceV2Grad) = {{0, OUTPUT_DESC(din)}};
+REG_ADPT_DESC(TraceV2Grad, prim::kPrimTraceV2Grad->name(), CUST_ADPT_DESC(TraceV2Grad));
 
 // SwinAttentionFFN
 INPUT_MAP(SwinAttentionFFN) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(bias)}, {4, INPUT_DESC(x3)}};

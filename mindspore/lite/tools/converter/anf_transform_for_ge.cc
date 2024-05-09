@@ -26,7 +26,7 @@
 #include "src/common/log_adapter.h"
 #include "tools/converter/optimizer_manager.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "tools/optimizer/common/pass_manager_extends.h"
+#include "tools/optimizer/common/lite_pass_manager.h"
 #include "ir/primitive.h"
 #include "include/registry/pass_registry.h"
 #include "src/common/log_util.h"
@@ -50,6 +50,8 @@
 #include "tools/optimizer/graph/concat_op_pass.h"
 #include "tools/optimizer/graph/quant_fusion_x_offset_to_bias_pass.h"
 #include "tools/optimizer/graph/padv3_ge_pass.h"
+#include "tools/optimizer/graph/send_op_add_control_depend.h"
+#include "tools/optimizer/graph/broadcast_for_select.h"
 
 namespace mindspore::lite {
 void EnableKVCacheFusion(std::vector<opt::PassPtr> *fusions, const std::shared_ptr<ConverterPara> &param) {
@@ -84,7 +86,8 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
   CHECK_NULL_RETURN(fusion_pm);
 
   std::vector<opt::PassPtr> fusions{std::make_shared<opt::MakeListPass>(), std::make_shared<opt::ScalarOpPass>(),
-                                    std::make_shared<opt::PadV3GePass>()};
+                                    std::make_shared<opt::PadV3GePass>(), std::make_shared<opt::BroadCastForSelect>(),
+                                    std::make_shared<opt::SendOpAddControlDepend>()};
   std::map<std::string, std::function<void(std::vector<opt::PassPtr> *, const std::shared_ptr<ConverterPara> &)>>
     fusion_mappings = {
       {kFusionNameMatMulAllReduce,

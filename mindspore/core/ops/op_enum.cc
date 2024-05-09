@@ -80,6 +80,10 @@ StrToEnumMap StrToPadModeMap = {
   {"PAD", PadMode::PAD}, {"SAME", PadMode::SAME}, {"VALID", PadMode::VALID}, {"FULL", PadMode::FULL}};
 REG_STRING_TO_ENUM(pad_mode, StrToPadModeMap)
 
+// Reduce
+StrToEnumMap StrToReduceMap = {{"none", Reduce::REDUCE_NONE}, {"add", Reduce::ADD}, {"multiple", Reduce::MULTIPLY}};
+REG_STRING_TO_ENUM(reduce, StrToReduceMap)
+
 // Reduction
 StrToEnumMap StrToReductionMap = {
   {"SUM", Reduction::REDUCTION_SUM}, {"MEAN", Reduction::MEAN}, {"NONE", Reduction::NONE}};
@@ -107,7 +111,12 @@ StrToEnumMap StrToActivationMap = {{"NO_ACTIVATION", ActivationType::NO_ACTIVATI
                                    {"SWISH", ActivationType::SWISH},
                                    {"GELU", ActivationType::GELU},
                                    {"GLU", ActivationType::GLU},
-                                   {"UNKNOWN", ActivationType::UNKNOWN}};
+                                   {"UNKNOWN", ActivationType::UNKNOWN},
+                                   {"FASTGELU", ActivationType::FASTGELU},
+                                   {"SILU", ActivationType::SILU},
+                                   {"GEGLU", ActivationType::GEGLU},
+                                   {"SWIGLU", ActivationType::SWIGLU},
+                                   {"REGLU", ActivationType::REGLU}};
 REG_STRING_TO_ENUM(activation, StrToActivationMap)
 
 // GateOrder
@@ -160,6 +169,12 @@ REG_STRING_TO_ENUM(fas_input_layout_mode, StrToEnumMap{{"BSH", FASInputLayoutMod
                                                        {"SBH", FASInputLayoutMode::SBH},
                                                        {"BSND", FASInputLayoutMode::BSND},
                                                        {"TND", FASInputLayoutMode::TND}})
+
+// DriverName
+REG_STRING_TO_ENUM(driver_name, StrToEnumMap{{"GELS", DriverName::GELS},
+                                             {"GELSY", DriverName::GELSY},
+                                             {"GELSD", DriverName::GELSD},
+                                             {"GELSS", DriverName::GELSS}})
 }  // namespace
 
 int64_t StringToEnumImpl(const std::string &op_name, const std::string &arg_name, const std::string &enum_string) {

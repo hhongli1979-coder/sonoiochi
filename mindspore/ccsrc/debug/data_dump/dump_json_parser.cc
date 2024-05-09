@@ -289,8 +289,19 @@ bool DumpJsonParser::DumpEnabledForIter() const {
  */
 bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, size_t len, const ShapeVector &shape,
                                 TypeId type) {
-  if (filename.empty() || data == nullptr || len == 0) {
-    MS_LOG(WARNING) << "Incorrect parameter.";
+  if (filename.empty() && (data == nullptr || len == 0)) {
+    MS_LOG(ERROR) << "Filename and data are empty or null.";
+    return false;
+  } else if (filename.empty()) {
+    MS_LOG(ERROR) << "Filename is empty.";
+    return false;
+  } else if (data == nullptr || len == 0) {
+    MS_LOG(WARNING) << "Data is empty or null for file: " << filename;
+    return false;
+  }
+  std::string npy_header = GenerateNpyHeader(shape, type);
+  if (npy_header.empty()) {
+    MS_LOG(WARNING) << "Failed to generate npy_header for file: " << filename;
     return false;
   }
   std::string npy_suffix = ".npy";
@@ -338,19 +349,16 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
   if (!fd.is_open()) {
     MS_LOG(EXCEPTION) << "Open file " << file_path_str << " failed." << ErrnoToString(errno);
   }
-  std::string npy_header = GenerateNpyHeader(shape, type);
-  if (!npy_header.empty()) {
-    fd << npy_header;
-    (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
-    if (fd.bad()) {
-      fd.close();
-      MS_LOG(EXCEPTION)
-        << "Write mem to file " << file_path_str
-        << " failed. This error may be caused by insufficient disk space. Please check the available disk space.";
-    }
+  fd << npy_header;
+  (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
+  if (fd.bad()) {
     fd.close();
-    ChangeFileMode(file_path_str, S_IRUSR);
+    MS_LOG(EXCEPTION)
+      << "Write mem to file " << file_path_str
+      << " failed. This error may be caused by insufficient disk space. Please check the available disk space.";
   }
+  fd.close();
+  ChangeFileMode(file_path_str, S_IRUSR);
   return true;
 }
 
@@ -504,13 +512,9 @@ void DumpJsonParser::ParseSavedData(const nlohmann::json &content) {
                          "set saved_data to tensor or use a GPU or Ascend device";
   }
   if (IsStatisticDump() && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    if (!IsNpyFormat()) {
+    if (!IsNpyFormat() && !e2e_dump_enabled_) {
       MS_LOG(EXCEPTION) << "Dump Json parse failed, storing statistic dump is only supported on Ascend when "
                            "file_format is set to 'npy'.";
-    }
-    if (e2e_dump_enabled_) {
-      MS_LOG(EXCEPTION)
-        << "Dump Json parse failed, storing statistic dump is only supported on Ascend asynchronous mode.";
     }
   }
 }
