@@ -469,7 +469,7 @@ def test_dynamic_vlog_setlevel():
             sleep(0.1)
 
     def change_vlog_level():
-        for i in range(10):
+        for _ in range(10):
             logger.set_vlog_level('VLOG_v', '101')
             sleep(0.1)
 
