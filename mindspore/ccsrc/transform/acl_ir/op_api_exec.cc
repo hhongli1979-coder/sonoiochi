@@ -92,6 +92,7 @@ void LoadOpApiLib() {
   auto cust_paths = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
   std::vector<std::string> cust_path_vec;
   if (!cust_paths.empty()) {
+    MS_LOG(ERROR) << "debug info, ASCEND_CUSTOM_OPP_PATH: " << cust_paths;
     std::regex re{":"};
     std::vector<std::string> split_path_vec(std::sregex_token_iterator(cust_paths.begin(), cust_paths.end(), re, -1),
                                             std::sregex_token_iterator());
@@ -110,7 +111,7 @@ void LoadOpApiLib() {
   for (const auto &cust_lib_path : cust_path_vec) {
     auto cust_handler = GetOpApiLibHandler(cust_lib_path);
     if (cust_handler != nullptr) {
-      MS_LOG(DEBUG) << "Load cust open api lib " << cust_lib_path << " success";
+      MS_LOG(ERROR) << "debug info, Load cust open api lib " << cust_lib_path << " success";
       (void)opapi_lib_handle.emplace_back(std::make_pair(cust_handler, cust_lib_path));
     }
   }
@@ -124,7 +125,7 @@ void LoadOpApiLib() {
   auto lib_path = ascend_path + GetOpApiLibName();
   auto handle = GetOpApiLibHandler(lib_path);
   if (handle != nullptr) {
-    MS_LOG(DEBUG) << "Load open api lib " << lib_path << " success";
+    MS_LOG(ERROR) << "debug info, Load open api lib " << lib_path << " success";
     (void)opapi_lib_handle.emplace_back(std::make_pair(handle, lib_path));
   }
   MS_LOG(DEBUG) << "Load all open api lib success";

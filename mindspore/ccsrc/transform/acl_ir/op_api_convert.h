@@ -93,6 +93,7 @@ inline void *GetOpApiFunc(const char *api_name) {
   for (const auto &handle : opapi_lib_handle) {
     const auto api_func = GetOpApiFuncFromLib(handle.first, handle.second.c_str(), api_name);
     if (api_func != nullptr) {
+      MS_LOG(ERROR) << "debug info, Get OpApiFunc [" << api_name << "] from " << handle.second;
       return api_func;
     }
   }
