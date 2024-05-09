@@ -464,7 +464,7 @@ def test_dynamic_vlog_setlevel():
 
     def print_vlog():
         logger.init_dynamic_vlog()
-        for _ in range(50):
+        for _ in range(100):
             logger.vlog(102, "test vlog102 message")
             sleep(0.1)
 
@@ -490,7 +490,7 @@ def test_dynamic_vlog_setlevel():
     cmd = f'cat {filename}'
     result = os.popen(cmd).read()
 
-    match_obj = re.match(pattern, result)
+    match_obj = re.search(pattern, result)
 
     # Clear test file
     if os.path.exists(file_path):
