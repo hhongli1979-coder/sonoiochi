@@ -392,7 +392,7 @@ class Custom(ops.PrimitiveWithInfer):
         super().__init__("Custom")
 
         self.supported_targets = [ASCEND, GPU, CPU]
-        self.supported_func_type = ["hybrid", "akg", "tbe", "aicpu", "aot", "pyfunc", "julia", "aclnn"]
+        self.supported_func_type = ["hybrid", "akg", "tbe", "aicpu", "aot", "pyfunc", "julia", "aclnn", "aclop"]
         self.log_prefix = "For '{}', 'func_type': {}, 'func': {}".format(self.name, func_type, func)
         self.func = func
         self.func_type = func_type
@@ -418,7 +418,7 @@ class Custom(ops.PrimitiveWithInfer):
             self.add_prim_attr("fn_id", func_id)
 
         self.out_shape = out_shape
-        if self.out_shape is None and self.func_type in ["aot", "aclnn"]:
+        if self.out_shape is None and self.func_type in ["aot", "aclnn", "aclop"]:
             self.add_prim_attr("cpp_infer_shape", True)
         self.out_dtype = out_dtype
         self.bprop = bprop
@@ -480,7 +480,7 @@ class Custom(ops.PrimitiveWithInfer):
                 logger.warning("{}, 'out_dtype' is an empty tuple. Add a placeholder instead. "
                                "Not recommend to use it as it could be any uninitialized data.".format(self.log_prefix))
                 infer_dtype = mstype.int32
-        if self.func_type in ["aot", "aclnn"]:
+        if self.func_type in ["aot", "aclnn", "aclop"]:
             if infer_shape is None:
                 logger.warning("{}, 'out_shape' is None. Add a placeholder instead. "
                                "A CPP version of infer shape function is required "
@@ -567,6 +567,15 @@ class Custom(ops.PrimitiveWithInfer):
                     "{}, the path to ASCEND_CUSTOM_OPP_PATH does not exist".format(
                         self.log_prefix))
 
+    def _check_aclop_func(self):
+        """Check whether ASCEND_CUSTOM_OPP_PATH is set for aclnn type custom op"""
+        self.add_prim_attr("acl_op_kernel", True)
+        if os.environ.get('ASCEND_CUSTOM_OPP_PATH') is None:
+            if Custom.custom_aot_warning:
+                raise ValueError(
+                    "{}, the path to ASCEND_CUSTOM_OPP_PATH does not exist".format(
+                        self.log_prefix))
+
     def _check_platform(self):
         """Check the platform"""
         if platform.system() != 'Linux':
@@ -582,6 +591,8 @@ class Custom(ops.PrimitiveWithInfer):
         elif self.func_type == "aclnn":
             # self._check_aot_func()
             self._check_aclnn_func()
+        elif self.func_type == "aclop":
+            self._check_aclop_func()
         elif self.func_type == "julia":
             self._check_julia_func()
         elif self.func_type == HYBRID_TYPE:
@@ -731,7 +742,7 @@ class Custom(ops.PrimitiveWithInfer):
             self.uniq_name = reg_info[OP_NAME]
             self.add_prim_attr("uniq_name", self.uniq_name)
 
-        if self.func_type in ["aot", "aicpu", "aclnn"]:
+        if self.func_type in ["aot", "aicpu", "aclnn", "aclop"]:
             if reg_info.get(KEY_ATTR) is not None and isinstance(reg_info[KEY_ATTR], list):
                 for item in reg_info[KEY_ATTR]:
                     if isinstance(item, dict) and item.get("value") is not None:
@@ -879,7 +890,8 @@ class Custom(ops.PrimitiveWithInfer):
             return reg_info[IMPLY_TYPE]
         # Infer imply_type from func_type
         func_type_to_imply_type = {"hybrid": AKG, "akg": AKG, "tbe": TBE, "aicpu": "AiCPU", "pyfunc": target,
-                                   "julia": target, "aot": "BiSheng" if target == ASCEND else target, "aclnn": "AclNN"}
+                                   "julia": target, "aot": "BiSheng" if target == ASCEND else target, "aclnn": "AclNN",
+                                   "aclop": "AclOp"}
         return func_type_to_imply_type.get(self.func_type, AKG)
 
     def _save_attr(self, reg_info):
