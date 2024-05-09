@@ -580,7 +580,7 @@ class Custom(ops.PrimitiveWithInfer):
         if self.func_type == "aot":
             self._check_aot_func()
         elif self.func_type == "aclnn":
-            self._check_aot_func()
+            # self._check_aot_func()
             self._check_aclnn_func()
         elif self.func_type == "julia":
             self._check_julia_func()
@@ -895,7 +895,7 @@ class Custom(ops.PrimitiveWithInfer):
 
         tensor_inputs = _get_value_list("inputs")
         tensor_outputs = _get_value_list("outputs")
-        self.add_prim_attr("arg_num", len(tensor_inputs)+len(tensor_outputs))
+        self.add_prim_attr("arg_num", len(tensor_inputs) + len(tensor_outputs))
         attr = _get_value_list(KEY_ATTR)
         input_names = []  # include tensor input names and attr input names
         attr_names = []
