@@ -55,19 +55,19 @@ def test_lambda_location():
     """
 
     class Net(nn.Cell):
-        def __init__(self, combine_fn=lambda x: x + 1):
+        def __init__(self, combine_fn=lambda x: x + 1, square_fn=lambda x: x * x):
             super(Net, self).__init__()
             self.combine_fn = combine_fn
+            self.square_fn = square_fn
 
         def construct(self, x):
-            out = self.combine_fn(x)
-            return out
+            out1 = self.combine_fn(x)
+            out2 = self.square_fn(x)
+            return out1, out2
 
-    with pytest.raises(ValueError) as info:
-        net = Net()
-        out = net(4)
-        assert out == 5
-    assert "An error occurred while parsing the positional information of the lambda expression." in str(info.value)
+    net = Net()
+    out1, out2 = net(4)
+    assert out1 == 5 and out2 == 16
 
 
 @pytest.mark.level0
@@ -89,12 +89,9 @@ def test_lambda_location_2():
             out = self.func(x)
             return out
 
-    with pytest.raises(TypeError) as info:
-        net = Net(2)
-        out = net(4)
-        print("out:", out)
-        assert out == 5
-    assert "Parse Lambda Function Fail." in str(info.value)
+    net = Net(2)
+    out = net(4)
+    assert out == 5
 
 
 @pytest.mark.level0

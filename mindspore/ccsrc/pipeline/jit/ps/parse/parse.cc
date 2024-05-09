@@ -1781,7 +1781,11 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
         constexpr auto adapter_convert_function = "get_adapter_convert_function";
         py::object generate_func = ast_->CallParserObjMethod(adapter_convert_function, *class_tensor_object);
         if (!py::isinstance<py::none>(generate_func)) {
-          new_call_function_node = NewValueNode(ParsePythonCode(generate_func));
+          auto generate_func_graph = ParsePythonCode(generate_func);
+          // Set python object for this func graph
+          PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(generate_func, "graph python obj");
+          generate_func_graph->set_python_obj(python_obj);
+          new_call_function_node = NewValueNode(generate_func_graph);
         }
       }
       if (new_call_function_node != nullptr) {

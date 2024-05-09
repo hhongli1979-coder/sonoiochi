@@ -510,3 +510,22 @@ def test_vmap_with_celllist_nested_grad():
         assert np.allclose(output_grad.asnumpy(), expect_res.asnumpy())
     else:
         pass
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_lambda_fn():
+    """
+    Feature: vmap
+    Description: The first argument of `vmap` is a lambda function.
+    Expectation: success
+    """
+    x_hat = Tensor([[1, 2, 3], [4, 5, 6]], mstype.float32)
+    y_hat = Tensor([[1, 2, 3], [4, 5, 6]], mstype.float32)
+    z_hat = 1
+    result = vmap(lambda x, y, z: x + y + z, in_axes=(1, 1, None), out_axes=0)(x_hat, y_hat, z_hat)
+    assert (result == Tensor([[3, 9], [5, 11], [7, 13]], mstype.float32)).all()

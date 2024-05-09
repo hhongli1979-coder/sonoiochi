@@ -1164,14 +1164,52 @@ class Parser:
                 return SYNTAX_UNSUPPORTED_EXTERNAL_TYPE
         return SYNTAX_SUPPORTED
 
-    def check_lambda(self, src):
-        obj_type = get_obj_type(self.fn)
-        if (obj_type != RESOLVE_TYPE_FUNCTION or src[:4] == "def ") and is_lambda_function(self.fn):
-            logger.debug("fn is lambda: %r", self.fn)
-            raise ValueError("An error occurred while parsing the positional information of the lambda expression. "
-                             "Please write the lambda expression on a separate line.\nFor example, "
-                             "the code 'def __init__(self, combine_fn=lambda x: x + 1):' rewritten as\n"
-                             "'def __init__(self, combine_fn=\nlambda x: x + 1\n):' will solve the problem.")
+    def compare_lambda_func_code(self, lambda_func):
+        """Compare lambda func with self.fn"""
+        if not isinstance(lambda_func, types.FunctionType):
+            return False
+        code1 = self.fn.__code__
+        code2 = lambda_func.__code__
+        # Compare func code attribute:
+        #  1. 'co_code': representing function execution instructions
+        #  2. 'co_consts': representing function used consts
+        #  3. 'co_varnames': representing function variable's name
+        attrs_to_compare = ['co_code', 'co_consts', 'co_varnames']
+        for attr in attrs_to_compare:
+            if getattr(code1, attr) != getattr(code2, attr):
+                return False
+        # Compare default parameters value
+        return self.fn.__defaults__ == lambda_func.__defaults__
+
+    def get_lambda_function_str(self, lambda_ast_node):
+        """Parse lambda function str from original ast node"""
+        for node in ast.walk(lambda_ast_node):
+            if not isinstance(node, ast.Lambda):
+                continue
+            # Unparse lambda function string and then compare with self.fn
+            lambda_func_str = astunparse.unparse(node)
+            try:
+                lambda_obj = eval(lambda_func_str)
+            except:
+                logger.debug("Cannot convert str: %s to python object.", lambda_func_str)
+                continue
+            if self.compare_lambda_func_code(lambda_obj):
+                logger.debug("Find lambda function str: %s", lambda_func_str)
+                self.col_offset = node.col_offset
+                return lambda_func_str
+        logger.debug("Cannot find lambda function as default parameter, fn: %r", self.fn)
+        raise OSError(f"Mindspore can not parse this functuion object.")
+
+    def check_lambda_expr(self, original_src):
+        """Check if original_src is an irregular lambda function expression"""
+        if not is_lambda_function(self.fn):
+            return None
+        parse_node = ast.parse(dedent(original_src)).body[0]
+        # If original_src is a standard lambda function or a simple assign expr, parse it directly
+        if isinstance(parse_node, (ast.Expr, ast.Assign)) and isinstance(parse_node.value, ast.Lambda):
+            return None
+        logger.debug("fn is a lambda expression requires manual parsing: %r", self.fn)
+        return parse_node
 
     def parse(self):
         """Parse the function or method."""
@@ -1201,14 +1239,16 @@ class Parser:
                     raise e
             self.lines, self.line_offset = source_lines
             original_src = ''.join(self.lines)
+            lambda_ast_tree = self.check_lambda_expr(original_src)
+            if lambda_ast_tree is not None:
+                original_src = self.get_lambda_function_str(lambda_ast_tree)
             hexstr = hashlib.sha256(original_src.encode()).hexdigest()
             ast_tokens_cache = Parser.ast_cache.get(hexstr)
             if not ast_tokens_cache:
                 src = dedent(original_src)
-                self.col_offset = \
-                    len(original_src.split('\n')[0]) - len(src.split('\n')[0])
+                if lambda_ast_tree is None:
+                    self.col_offset = len(original_src.split('\n')[0]) - len(src.split('\n')[0])
                 logger.debug("Get source: %s", src)
-                self.check_lambda(src)
                 try:
                     ast_tokens = asttokens.ASTTokens(src, parse=True)
                 except IndentationError as idt_err:
