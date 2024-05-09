@@ -301,6 +301,11 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
       // execution order.
       Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, kernel_actor.get());
     } else {
+      if (kernel_actor->is_dynamic_value_ && !kernel_actor->is_dynamic_shape_) {
+        kernel_actor->ResizeKernelMod();
+        kernel_actor->FetchOutputDeviceTensor(context);
+        kernel_actor->FetchWorkspaceDeviceTensor();
+      }
       Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
     }
   }
