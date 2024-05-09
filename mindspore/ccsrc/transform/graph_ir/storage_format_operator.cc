@@ -106,8 +106,8 @@ REGISTER_STORAGE_FORMAT_CONFIG(ApplyMomentum).set_index_format(1, GetApplyMoment
 
 REGISTER_STORAGE_FORMAT_CONFIG(BNTrainingUpdate)
   .set_index_format(3, GetBNTrainingUpdateFormat, "")
-  .set_index_format(4, GetBNTrainingUpdateFormat, "")
-  .set_index_format(5, GetBNTrainingUpdateFormat, "")
-  .set_index_format(6, GetBNTrainingUpdateFormat, "");
+  .set_index_format(4, GetBNTrainingUpdateFormat, "NHW")
+  .set_index_format(5, GetBNTrainingUpdateFormat, "NHW")
+  .set_index_format(6, GetBNTrainingUpdateFormat, "NHW");
 
 }  // namespace mindspore::transform

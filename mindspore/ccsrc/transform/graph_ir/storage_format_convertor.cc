@@ -223,6 +223,11 @@ void StorageFormatConvertor::SetStorageFormatFromConfig(const AnfGraphPtr &anf_g
     if (!storage_format_info.expand_dims_.empty()) {
       MS_LOG(INFO) << "Set expand dims rule stub.";
       // desc->SetExpandDimsRule(storage_format_info.expand_dims_);
+      if (format == ge::FORMAT_NC1HWC0 && desc->GetOriginShape().GetDimNum() == 1) {
+        auto dim_c = desc->GetOriginShape().GetDims()[0];
+        desc->SetOriginShape(ge::Shape({1, dim_c, 1, 1}));
+        desc->SetOriginFormat(ge::FORMAT_NCHW);
+      }
     }
     UpdateParameterKernelInfo(param, store_fmt);
   }
