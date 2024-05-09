@@ -71,7 +71,7 @@ const AnfNodePtr AddLayernormFusion::Process(const FuncGraphPtr &graph, const An
     return nullptr;
   }
 
-  if (common::GetEnv("DISABLE_ADDLAYERNORM_FUSION") == "True") {
+  if (!CheckInEnvList("AddLayerNorm", "MS_ENABLE_INTERNAL_FUSION_LIST")) {
     return nullptr;
   }
 

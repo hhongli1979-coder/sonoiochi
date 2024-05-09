@@ -75,6 +75,22 @@ static inline std::string GetEnv(const std::string &envvar) {
   return std::string(value);
 }
 
+static inline bool CheckInEnvList(const std::string &name, const std::string &env_str) {
+  std::string env = common::GetEnv(env_str);
+  std::stringstream ss(env);
+  std::string item;
+  std::vector<std::string> env_vec;
+  while (std::getline(ss, item, ',')) {
+    if (!item.empty()) {
+      env_vec.emplace_back(item);
+    }
+  }
+  if (std::any_of(env_vec.begin(), env_vec.end(), [&name](const std::string &env_elem) { return env_elem == name; })) {
+    return true;
+  }
+  return false;
+}
+
 static inline int SetEnv(const char *envname, const char *envvar, int overwrite = 1) {
 #if defined(_WIN32)
   return 0;

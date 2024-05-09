@@ -20,13 +20,13 @@
 namespace mindspore {
 namespace opt {
 bool MultiMatmulsFusion::Run(const FuncGraphPtr &graph) {
-  bool changed = false;
-
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->IsEnableInferBoost() || common::GetEnv("ENABLE_MATMUL_FUSION") != "on") {
-    return changed;
+  if (!ms_context->IsEnableInferBoost() || !CheckInEnvList("MultiMatmul", "MS_ENABLE_INTERNAL_FUSION_LIST")) {
+    return false;
   }
+
+  bool changed = false;
 
   auto mng = graph->manager();
   MS_EXCEPTION_IF_NULL(mng);

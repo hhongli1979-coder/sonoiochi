@@ -103,8 +103,8 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
   }
 
   auto phase = PhaseManager::GetInstance().phase();
-  if (common::GetEnv("DISABLE_MATMULALLREDUCE_FUSION") == "True" || common::GetEnv("MS_ENABLE_LCCL").empty() ||
-      phase.rfind(kPhaseNamePrefill) == std::string::npos) {
+  if (!CheckInEnvList("MatMulAllReduce", "MS_ENABLE_INTERNAL_FUSION_LIST") ||
+      common::GetEnv("MS_ENABLE_LCCL").empty() || phase.rfind(kPhaseNamePrefill) == std::string::npos) {
     return nullptr;
   }
 
