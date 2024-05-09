@@ -34,7 +34,6 @@ std::vector<PrimitivePtr> ClusterCceLibOps::GetClusterableOpList() {
     {kAllTarget, OpLevel_0, prim::kPrimPagedAttention},
     {kAllTarget, OpLevel_0, prim::kPrimPagedAttentionMask},
     {kAllTarget, OpLevel_0, prim::kPrimReshapeAndCache},
-    {kAllTarget, OpLevel_0, prim::kPrimMatMul},
   };
   const auto &flags = GraphKernelFlags::GetInstance();
   return GkUtils::GetValidOps(cce_lib_ops_with_level, flags.fusion_ops_level, flags.enable_cce_lib_ops,
