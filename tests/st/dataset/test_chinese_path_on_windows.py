@@ -25,6 +25,9 @@ import mindspore.dataset as ds
 import mindspore.dataset.vision as vision
 from mindspore.mindrecord import FileWriter
 
+from tests.mark_utils import arg_mark
+
+
 def add_and_remove_cv_file(mindrecord):
     """add/remove cv file"""
     try:
@@ -34,6 +37,7 @@ def add_and_remove_cv_file(mindrecord):
             os.remove("{}.db".format(mindrecord))
     except Exception as error:
         raise error
+
 
 def write_read_mindrecord(mindrecord):
     writer = FileWriter(file_name=mindrecord, shard_num=1)
@@ -49,7 +53,7 @@ def write_read_mindrecord(mindrecord):
 
         sample = {}
         white_io = BytesIO()
-        Image.new('RGB', (i*10, i*10), (255, 255, 255)).save(white_io, 'JPEG')
+        Image.new('RGB', (i * 10, i * 10), (255, 255, 255)).save(white_io, 'JPEG')
         sample['file_name'] = str(i) + ".jpg"
         sample['label'] = i
         sample['data'] = white_io.getvalue()
@@ -77,10 +81,13 @@ def write_read_mindrecord(mindrecord):
         count += 1
     assert count == 100
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_chinese_path_on_windows():
+
+# @pytest.mark.level1
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['cpu_linux', 'cpu_linux', 'cpu_windows'], level_mark='level0', card_mark='onecard',
+          essential_mark='unessential')
+def test_all_cpu_level0_onecard_unessential():
     """
     Feature: test chinese path on windows platform
     Description: None
@@ -149,10 +156,11 @@ def test_chinese_path_on_windows():
     os.chdir(current_pwd)
     add_and_remove_cv_file(dir_path + mindrecord_path)
 
-@pytest.mark.level1
+
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_backslash_path_on_windows():
+def test_old_mark():
     """
     Feature: test path on windows platform which contains both slash and backslash
     Description: None

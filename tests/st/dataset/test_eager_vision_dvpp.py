@@ -29,16 +29,17 @@ import mindspore.dataset.transforms as transforms
 
 # pylint: disable=W0212
 # W0212: protected-access
-
+from tests.mark_utils import arg_mark
 
 input_apple_jpg = "/home/workspace/mindspore_dataset/910B_dvpp/apple.jpg"
 result_data_dir = "/home/workspace/mindspore_dataset/910B_dvpp/testAscend910BDvpp"
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
-def test_eager_decode_dvpp():
+# @pytest.mark.level0
+# @pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_extra_mark():
     """
     Feature: Decode op when Ascend910B
     Description: Test eager support for Decode with Dvpp
@@ -74,10 +75,11 @@ def test_eager_decode_dvpp():
     assert (img_resize == check_img).all()
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
-def test_eager_decode_dvpp_exception():
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_wrong_level_key_name():
     """
     Feature: Decode op when Ascend910B with exception
     Description: Test eager support for Decode with Dvpp
@@ -122,10 +124,11 @@ def test_eager_decode_dvpp_exception():
     assert "Argument device_target with value 123 is not of type [<class 'str'>]," in str(error_info.value)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
-def test_eager_resize_dvpp():
+# @pytest.mark.level0
+# @pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], card_mark='onecard', level_mark='level0', essential_mark='essential')
+def test_change_key_location():
     """
     Feature: Resize op when Ascend910B
     Description: Test eager support for Resize with Dvpp
@@ -212,10 +215,11 @@ def test_eager_resize_dvpp():
     assert img_resize_float_hw3.dtype == np.float32
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
-def test_eager_resize_dvpp_exception():
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_null_essential_value():
     """
     Feature: Resize op when Ascend910B
     Description: Test eager support for Resize with Dvpp when invalid input
@@ -308,10 +312,11 @@ def test_eager_resize_dvpp_exception():
     assert "Input device_target is not within the valid set of ['CPU', 'Ascend']" in str(error_info.value)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
-def test_eager_resize_dvpp_exception_with_910A():
+# @pytest.mark.level0
+# @pytest.mark.platform_arm_ascend_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_null_card_value():
     """
     Feature: Resize op when Ascend910A
     Description: Will prompt exception not supported
@@ -335,10 +340,11 @@ def test_eager_resize_dvpp_exception_with_910A():
         _ = vision.Resize(size=(64, 32)).device("Ascend")(img)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
-def test_eager_normalize_dvpp():
+# @pytest.mark.level0
+# @pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_wrong_type_card():
     """
     Feature: Normalize op when Ascend910B
     Description: Test eager support for Normalize with Dvpp
@@ -482,10 +488,11 @@ def test_eager_normalize_dvpp():
     assert (check_result == img_normalize).all()
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
-def test_eager_normalize_dvpp_exception():
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_wrong_card_value():
     """
     Feature: Normalize op when Ascend910B with exception
     Description: Test eager support for Normalize with Dvpp

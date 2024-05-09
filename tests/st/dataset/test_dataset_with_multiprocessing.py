@@ -32,6 +32,7 @@ from mindspore.train.callback import Callback, LossMonitor
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.train.metrics import Accuracy
 
+from tests.mark_utils import arg_mark
 
 ms.set_seed(1)
 
@@ -159,10 +160,12 @@ def set_parameter(config):
     ms.set_context(mode=ms.PYNATIVE_MODE, device_target=config.device_target, save_graphs=False)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
-def test_network_dataset_with_multiprocessing_without_fd_leak():
+@pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark="unessential")
+def test_less_essential_mark():
     """
     Feature: Network with dataset which use multiprocessing to process data
     Description: Run eval in callback will create multi dataset iterator

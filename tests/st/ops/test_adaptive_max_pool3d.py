@@ -13,18 +13,20 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-import pytest
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import ops
+from tests.mark_utils import arg_mark
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_nn_adaptivemaxpool3d_with_int_oputput_size():
+# @pytest.mark.level0
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.platform_arm_cpu
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
+          essential_mark='unessential')
+def test_wrong_windows_value():
     """
     Feature: test nn.AdaptiveMaxPool3d
     Description: verify the result of AdaptiveMaxPool3d
@@ -38,12 +40,14 @@ def test_nn_adaptivemaxpool3d_with_int_oputput_size():
     assert np.allclose(output.asnumpy(), expected_result)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_f_adaptivemaxpool3d_with_int_oputput_size():
+# @pytest.mark.level0
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.platform_arm_cpu
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
+          essential_mark='unessential')
+def test_wrong_macos_value():
     """
     Feature: test ops.adaptive_max_pool3d
     Description: verify the result of adaptive_max_pool3d
