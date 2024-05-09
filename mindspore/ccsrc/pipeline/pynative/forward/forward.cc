@@ -20,8 +20,6 @@
 #include <unordered_set>
 #include <vector>
 #include "ops/structure_op_name.h"
-#include "ops/conv_pool_op_name.h"
-#include "ops/nn_op_name.h"
 #include "ops/array_ops.h"
 #include "ops/framework_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
@@ -37,7 +35,6 @@
 #include "include/backend/debug/profiler/profiling.h"
 using mindspore::profiler::ProfilerManager;
 #endif
-#include "include/common/utils/tensor_future.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/device/device_address_utils.h"
@@ -215,8 +212,7 @@ void EmplaceSliceInputs(const FrontendOpRunInfoPtr &op_run_info, const std::vect
     (void)op_run_info->op_grad_info->input_value.emplace_back(input_values[idx]);
   }
 
-  for (size_t i = 0; i < slice_op_info->slice_index_inputs.size(); i++) {
-    auto slice_index = slice_op_info->slice_index_inputs[i];
+  for (const auto &slice_index : slice_op_info->slice_index_inputs) {
     ValuePtr v = nullptr;
     if (slice_index->is_int()) {
       v = MakeValue(slice_index->int_value());
@@ -315,7 +311,6 @@ void ForwardExecutor::RefreshForwardCallback() {
   });
 #endif
   // ForwardCallback has been set in ForwardExecutor::Init, no need to refresh anymore.
-  return;
 }
 
 bool ForwardExecutor::enable_async() const {
@@ -337,13 +332,14 @@ void ForwardExecutor::DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_in
   runtime::Pipeline::Get().frontend_stage()->Push(forward_task);
 }
 
-void ForwardExecutor::ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info) {
+void ForwardExecutor::ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info) const {
   if (!op_run_info->requires_grad) {
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
   // 4. Do op grad and record op info
-  // If ms function is compile, op info will not be find in second training step
+  // If ms function is compiled, op info will not be find in second training step
+  MS_LOG(DEBUG) << "Current custom bprop cell count " << op_run_info->async_status.custom_bprop_cell_count;
   if (!op_run_info->async_status.is_jit_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
     grad()->ProcessOpGradInfo(op_run_info);
   }
@@ -480,7 +476,7 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
   auto last_tensor = input_values[0];
 
   for (size_t i = 0; i < slice_op_infos.size(); i++) {
-    auto slice_op_info = slice_op_infos[i];
+    const auto &slice_op_info = slice_op_infos[i];
     MS_EXCEPTION_IF_NULL(slice_op_info);
     MS_LOG(DEBUG) << "Run slice op name:" << slice_op_info->slice_op_name;
     MS_EXCEPTION_IF_CHECK_FAIL(!slice_op_info->data_indexs.empty(), "data_indexs can not be empty");
@@ -859,6 +855,8 @@ void ForwardExecutor::ProcessBeforeNewGraph(const py::object &obj, const py::arg
         ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
 #endif
       }
+    } else {
+      PrintPyObjInfo(obj, kBegin, is_cell);
     }
   }
 }
