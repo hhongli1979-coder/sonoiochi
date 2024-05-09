@@ -16,7 +16,7 @@ import pytest
 import numpy as np
 
 import mindspore as ms
-from mindspore.nn import Generator, default_generator, get_rng_state, set_rng_state
+from mindspore.common import Generator, default_generator, get_rng_state, set_rng_state
 
 
 def run(generator):
@@ -105,6 +105,7 @@ def test_default_generator(mode):
     Description: Verify the function of default_generator
     Expectation: success
     """
+    ms.set_context(mode=mode)
     default_gen = default_generator()
 
     origin_seed, origin_offset = default_gen.get_state()
@@ -118,3 +119,45 @@ def test_default_generator(mode):
     assert np.allclose(offset2.asnumpy(), 12)
 
     set_rng_state(origin_seed, origin_offset)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_save_generator_into_ckpt(mode):
+    """
+    Feature: save generator into ckpt
+    Description: Verify save and load generator state
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    gen = Generator()
+    gen_state = gen.get_state().asnumpy()
+    ms.save_checkpoint([{"gen_obj": gen.get_state()}], "gen.ckpt", append_dict=[{"gen_append": gen}])
+    param_dict = ms.load_checkpoint("gen.ckpt")
+    gen_obj = param_dict["gen_obj"].asnumpy()
+    gen_append = param_dict["gen_append"].asnumpy()
+    assert np.allclose(gen_state, gen_obj)
+    assert np.allclose(gen_state, gen_append)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_model_train_save_generator(mode):
+    """
+    Feature: save generator into ckpt
+    Description: Verify save and load generator state
+    Expectation: success
+    """
+    ms.set_context(mode=mode)

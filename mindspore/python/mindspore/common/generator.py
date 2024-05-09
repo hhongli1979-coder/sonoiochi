@@ -19,11 +19,19 @@ import numpy as np
 
 from mindspore import context
 from mindspore.common.parameter import Parameter
-from mindspore.nn.cell import Cell
 from mindspore.ops.operations import Assign, AssignAdd, Depend
 
+def jit_class(cls):
+    setattr(cls, '__ms_class__', True)
+    return cls
 
-class Generator(Cell):
+from mindspore.ops.primitive import _primexpr
+@_primexpr
+def graph_mode_condition():
+    return context.get_context("mode") == context.GRAPH_MODE
+
+@jit_class
+class Generator:
     """
     A generator that manages the state of random numbers and provides seed and offset for random functions.
     When the seed and offset are fixed, the random function generates the same random sequence.
@@ -102,7 +110,7 @@ class Generator(Cell):
         """
         seed_ = np.random.randint(np.iinfo(np.int32).min, np.iinfo(np.int32).max)
         self.set_state(seed_)
-        return self._seed.value()
+        return self._seed_val
 
     def manual_seed(self, seed):  # pylint: disable=redefined-outer-name
         """
@@ -126,7 +134,7 @@ class Generator(Cell):
         """
         return self._seed.value()
 
-    def construct(self, step):
+    def _graph_step(self, step):
         """
         Update the value of offset, and return the seed and the previous offset.
 
@@ -141,46 +149,17 @@ class Generator(Cell):
         self._assign_add(self._offset, step)
         return self._seed.value(), offset
 
-    def __call__(self, step):
-        if os.getenv("MS_JIT") != '0' and context.get_context("mode") == context.GRAPH_MODE:
-            return super().__call__(step)
-
+    def _step(self, step):
+        if graph_mode_condition():
+            return self._graph_step(step)
         offset_val = self._offset_val
         self._offset_val += step
         self._offset.set_data(self._offset_val)
         return self._seed_val, offset_val
 
 
-default_generator_ = None
-
-
-def _init_default_generator():
-    global default_generator_
-    default_generator_ = Generator()
-    default_generator_.seed()
-
-
-def default_generator():
-    """
-    Return the default generator object.
-
-    When the user does not specify generator, the random operator invokes default generator to generate random numbers.
-
-    Returns:
-        The default generator.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> from mindspore.nn import default_generator
-        >>> default_gen = default_generator()
-        >>> print(type(default_gen))
-        <class 'mindspore.nn.generator.Generator'>
-    """
-    if default_generator_ is None:
-        _init_default_generator()
-    return default_generator_
+default_generator = Generator()
+default_generator.seed()
 
 
 def seed():  # pylint: disable=redefined-outer-name
@@ -200,9 +179,8 @@ def seed():  # pylint: disable=redefined-outer-name
         >>> print(seed())
         1663920602
     """
-    if default_generator_ is None:
-        _init_default_generator()
-    return default_generator_.seed()
+    global default_generator
+    return default_generator.seed()
 
 
 def manual_seed(seed):  # pylint: disable=redefined-outer-name
@@ -224,9 +202,8 @@ def manual_seed(seed):  # pylint: disable=redefined-outer-name
         >>> print(initial_seed())
         13
     """
-    if default_generator_ is None:
-        _init_default_generator()
-    default_generator_.manual_seed(seed)
+    global default_generator
+    default_generator.manual_seed(seed)
 
 
 def initial_seed():
@@ -245,9 +222,8 @@ def initial_seed():
         >>> print(initial_seed())
         14
     """
-    if default_generator_ is None:
-        _init_default_generator()
-    return default_generator_.initial_seed()
+    global default_generator
+    return default_generator.initial_seed()
 
 
 def get_rng_state():
@@ -267,9 +243,8 @@ def get_rng_state():
         >>> print(get_rng_state())
         (Tensor(shape=[], dtype=Int32, value= 378518883), Tensor(shape=[], dtype=Int32, value= 0))
     """
-    if default_generator_ is None:
-        _init_default_generator()
-    return default_generator_.get_state()
+    global default_generator
+    return default_generator.get_state()
 
 
 def set_rng_state(seed, offset=None):  # pylint: disable=redefined-outer-name
@@ -289,9 +264,8 @@ def set_rng_state(seed, offset=None):  # pylint: disable=redefined-outer-name
         >>> print(get_rng_state())
         (Tensor(shape=[], dtype=Int32, value= 10), Tensor(shape=[], dtype=Int32, value= 0))
     """
-    if default_generator_ is None:
-        _init_default_generator()
-    default_generator_.set_state(seed, offset)
+    global default_generator
+    default_generator.set_state(seed, offset)
 
 
 __all__ = ["Generator", "default_generator", "seed", "manual_seed", "initial_seed", "set_rng_state", "get_rng_state"]
