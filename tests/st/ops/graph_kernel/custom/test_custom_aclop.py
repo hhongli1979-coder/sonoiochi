@@ -1,0 +1,66 @@
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
+import pytest
+import os
+import numpy as np
+from mindspore import context, Tensor
+from mindspore.nn import Cell
+import mindspore.ops as ops
+from mindspore.ops import DataType, CustomRegOp, custom_info_register
+
+
+class CustomNet(Cell):
+    def __init__(self):
+        super(CustomNet, self).__init__()
+        aclop_ref_info = CustomRegOp("AddCustom") \
+            .input(0, "x", "required") \
+            .input(1, "y", "required") \
+            .output(0, "output", "required") \
+            .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
+            .target("Ascend") \
+            .get_op_info()
+
+        self.custom_add = ops.Custom("AddCustom", lambda x, _: x, lambda x, _: x, func_type="aclop",
+                                     reg_info=aclop_ref_info)
+
+    def construct(self, x, y):
+        return self.custom_add(x, y)
+
+
+# TODO(jiaorui)
+# @pytest.mark.level0
+# @pytest.mark.env_onecard
+def test_custom_add_aclop():
+    """
+    Feature: test case for Custom op with func_type="aclop"
+    Description: test AddCustom op.
+    Expectation: the result match with numpy result
+    """
+    os.putenv('GRAPH_OP_RUN', '1')
+    os.putenv('MS_ENABLE_ACLNN', '1')
+
+    # TODO(jiaorui) delete save graph
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, save_graphs_path="./graphs")
+    x = np.ones([8, 2048]).astype(np.float16)
+    y = np.ones([8, 2048]).astype(np.float16)
+    net = CustomNet()
+    expect_out = x + y
+    out = net(Tensor(x), Tensor(y))
+    assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
+
+
+if __name__ == "__main__":
+    test_custom_add_aclop()
