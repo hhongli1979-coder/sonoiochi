@@ -244,8 +244,11 @@ def connect_network_with_dataset(network, dataset_helper):
             "The dataset has been connected to other network, please check the code.")
     is_dynamic = bool(network.get_inputs())
     queue_name = dataset.__transfer_dataset__.queue_name
+    logger.error("------- gzj in connect_network_with_dataset queue_name: ".format(queue_name))
     if _dynamic_sink_scenario(dataset, dataset_iter, is_dynamic):
+        logger.error("------- gzj begin get_data_info() 0000")
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
+        logger.error("------- gzj end get_data_info() 0000 shapes: {}, types: {}".format(dataset_shapes, dataset_types))
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
         if not is_dynamic:
             dataset_shapes = _auto_dynamic_shape.auto_dynamic_generate_compile_args(dataset_shapes, True)
@@ -279,7 +282,10 @@ def connect_network_with_dataset(network, dataset_helper):
             aux.__sink_network__ = network
 
     if _dynamic_sink_data(dataset, dataset_iter) and _dynamic_sink_exception_scenario(dataset_iter, is_dynamic):
+        logger.error("------- gzj begin get_data_info() 1111")
         dataset_helper.get_data_info()
+        logger.error("------- gzj end get_data_info() 1111")
+    logger.error("------- gzj end connect_network_with_dataset queue_name: ".format(queue_name))
     network.add_flags(sink_mode=True)
     return network
 
@@ -529,6 +535,7 @@ class _DatasetIter:
                 self.sink_size = dataset.__loop_size__
             create_data_info_queue = (
                 sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1)
+            logger.error("------- gzj create_data_info_queue: {}, sink_size: {}, sink_count: {}, dataset_size: {}".format(create_data_info_queue, sink_size, self.sink_count, dataset.get_dataset_size()))
             dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size,
                                                            create_data_info_queue=create_data_info_queue)
 
