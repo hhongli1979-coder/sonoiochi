@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -471,66 +471,6 @@ static bool IsAccuGradObj(const py::object &py_obj) {
   return false;
 }
 
-void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor_layout) {
-  auto param_info = parameter->param_info();
-  if (param_info == nullptr) {
-    MS_LOG(WARNING) << "parameter: " << parameter->DebugString() << " doesn't have param_info.";
-    return;
-  }
-  auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
-  MS_EXCEPTION_IF_NULL(graph_executor);
-  auto phase = graph_executor->phase();
-  auto py_obj = GetPyParameterObj(param_info, OBJ);
-  if (py::isinstance<py::none>(py_obj)) {
-    MS_LOG(WARNING) << "Parameter: " << parameter->DebugString() << " can't find python obj.";
-    return;
-  }
-  if (tensor_layout == nullptr) {
-    (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, py_obj, py::str(phase),
-                                   py::none());
-    return;
-  }
-  // create python layout obj
-  const auto &device_arrangement = tensor_layout->device_arrangement().array();
-  const auto &tensor_map = tensor_layout->tensor_map().array();
-  auto slice_shape = tensor_layout->base_slice_shape().array();
-  int64_t field_size = tensor_layout->get_field_size();
-  bool uniform_split = tensor_layout->uniform_split();
-  std::string opt_shard_group = tensor_layout->opt_shard_group();
-  if (!opt_shard_group.empty()) {
-    slice_shape = tensor_layout->opt_shard_slice_shape();
-  }
-  auto full_shape = tensor_layout->tensor_shape().array();
-  py::tuple layout =
-    py::make_tuple(device_arrangement, tensor_map, slice_shape, field_size, uniform_split, opt_shard_group, full_shape);
-
-  // Call Python _slice_parameter Fn to slice python parameter obj
-  (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, py_obj, py::str(phase), layout);
-
-  // handle cloned parameter, like accu_grad and optimizer param
-  auto grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
-  auto cloned_py_obj = GetPyParameterObj(param_info, CLONED_OBJ);
-  if (!py::isinstance<py::none>(cloned_py_obj)) {
-    if (!py::isinstance<py::list>(cloned_py_obj)) {
-      MS_LOG(EXCEPTION) << "parameter: " << parameter->DebugString() << " doesn't have correct cloned obj";
-    }
-    auto obj_list = py::cast<py::list>(cloned_py_obj);
-    for (size_t i = 0; i < obj_list.size(); ++i) {
-      py::object each_cloned_obj = obj_list[i];
-      auto cloned_param_slice_shape = tensor_layout->slice_shape().array();
-      if (!opt_shard_group.empty()) {
-        if (!IsAccuGradObj(each_cloned_obj) || grad_accumulation_shard) {
-          cloned_param_slice_shape = tensor_layout->opt_shard_slice_shape();
-        }
-      }
-      py::tuple cloned_param_layout = py::make_tuple(device_arrangement, tensor_map, cloned_param_slice_shape,
-                                                     field_size, uniform_split, opt_shard_group, full_shape);
-      (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, each_cloned_obj, py::str(phase),
-                                     cloned_param_layout);
-    }
-  }
-}
-
 void SliceTensorObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor_layout, size_t rank_id) {
   auto param = parameter->default_param();
   MS_EXCEPTION_IF_NULL(param);
@@ -572,60 +512,79 @@ void SliceTensorObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor
   parameter->set_default_param(new_tensor);
 }
 
-static void SliceCacheParameterObj(const ParameterPtr &parameter, const py::dict &layout_dict) {
-  auto param_info = parameter->param_info();
-  if (param_info == nullptr) {
-    MS_LOG(WARNING) << "parameter: " << parameter->DebugString() << " doesn't have param_info.";
-    return;
-  }
+static void SliceCacheParameterObjs(const std::vector<ParameterPtr> &params, const py::dict &layout_dict) {
+  py::list param_objs;
+  py::list param_layouts;
+  py::list optimizer_state_objs;
+
   auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
   MS_EXCEPTION_IF_NULL(graph_executor);
   auto phase = graph_executor->phase();
-  auto py_obj = GetPyParameterObj(param_info, OBJ);
-  if (py::isinstance<py::none>(py_obj)) {
-    MS_LOG(WARNING) << "Parameter: " << parameter->DebugString() << " can't find python obj.";
-    return;
-  }
-  auto name = parameter->name();
-  if (!layout_dict.contains(name)) {
-    (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, INIT_OPTIMIZER_STATE_FN, py_obj, py::str(phase));
-    return;
-  }
-  auto layout = layout_dict[py::str(name)];
-  // Call Python _slice_parameter Fn to slice python parameter obj
-  (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, py_obj, py::str(phase), layout);
+  for (size_t index = 0; index < params.size(); ++index) {
+    auto parameter = params[index];
+    auto param_info = parameter->param_info();
+    if (param_info == nullptr) {
+      MS_LOG(WARNING) << "Parameter: " << parameter->DebugString() << " doesn't have param_info.";
+      continue;
+    }
 
-  // handle cloned parameter, like accu_grad and optimizer param
-  auto cloned_py_obj = GetPyParameterObj(param_info, CLONED_OBJ);
-  if (!py::isinstance<py::none>(cloned_py_obj)) {
-    if (!py::isinstance<py::list>(cloned_py_obj)) {
-      MS_LOG(EXCEPTION) << "parameter: " << parameter->DebugString() << " doesn't have correct cloned obj";
+    auto py_obj = GetPyParameterObj(param_info, OBJ);
+    if (py::isinstance<py::none>(py_obj)) {
+      MS_LOG(WARNING) << "Parameter: " << parameter->DebugString() << " can't find python obj.";
+      continue;
     }
-    auto obj_list = py::cast<py::list>(cloned_py_obj);
-    for (size_t i = 0; i < obj_list.size(); ++i) {
-      py::object each_cloned_obj = obj_list[i];
-      (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, each_cloned_obj, py::str(phase),
-                                     layout);
+    auto name = parameter->name();
+    if (!layout_dict.contains(name)) {
+      optimizer_state_objs.append(py_obj);
+      continue;
+    }
+    auto layout = layout_dict[py::str(name)];
+    param_objs.append(py_obj);
+    param_layouts.append(layout);
+
+    // handle cloned parameter, like accu_grad and optimizer param
+    auto cloned_py_obj = GetPyParameterObj(param_info, CLONED_OBJ);
+    if (!py::isinstance<py::none>(cloned_py_obj)) {
+      if (!py::isinstance<py::list>(cloned_py_obj)) {
+        MS_LOG(EXCEPTION) << "parameter: " << parameter->DebugString() << " doesn't have correct cloned obj";
+      }
+      auto obj_list = py::cast<py::list>(cloned_py_obj);
+      for (size_t i = 0; i < obj_list.size(); ++i) {
+        py::object each_cloned_obj = obj_list[i];
+        param_objs.append(each_cloned_obj);
+        param_layouts.append(layout);
+      }
     }
   }
+  // Call Python _slice_parameter Fn to slice python parameter obj
+  (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, py::str(phase), param_objs,
+                                 param_layouts);
+  (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, INIT_OPTIMIZER_STATE_FN, py::str(phase),
+                                 optimizer_state_objs);
 }
 
 void InitCompileCacheParams(const pipeline::ResourcePtr &resource) {
   auto layout_dict = GetParameterLayoutFromResource(resource);
   auto graph = resource->func_graph();
   auto params = graph->parameters();
+  std::vector<ParameterPtr> need_slice_params;
   for (auto &param : params) {
     auto param_ptr = param->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_ptr);
     if (!param_ptr->has_default()) {
       continue;
     }
-    SliceCacheParameterObj(param_ptr, layout_dict);
+    need_slice_params.push_back(param_ptr);
   }
+  SliceCacheParameterObjs(need_slice_params, layout_dict);
 }
 
 void InitPynativeNoShardParams(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
+  py::list optimizer_state_objs;
+  auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
+  MS_EXCEPTION_IF_NULL(graph_executor);
+  auto phase = graph_executor->phase();
   for (auto &parameter : parameters) {
     auto param_ptr = parameter->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_ptr);
@@ -634,20 +593,103 @@ void InitPynativeNoShardParams(const FuncGraphPtr &root) {
       MS_LOG(DEBUG) << "Parameter:" << parameter->DebugString() << " doesn't have param_info.";
       continue;
     }
-    auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
-    MS_EXCEPTION_IF_NULL(graph_executor);
-    auto phase = graph_executor->phase();
     auto py_obj = GetPyParameterObj(param_info, OBJ);
     if (py::isinstance<py::none>(py_obj)) {
       MS_LOG(WARNING) << "Parameter: " << parameter->DebugString() << " can't find python obj.";
       continue;
     }
-    (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, INIT_OPTIMIZER_STATE_FN, py_obj, py::str(phase));
+    optimizer_state_objs.append(py_obj);
   }
+  (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, INIT_OPTIMIZER_STATE_FN, py::str(phase),
+                                 optimizer_state_objs);
+}
+
+std::pair<py::list, py::list> GetParamObjAndLayout(const std::vector<ParameterPtr> &params,
+                                                   const std::vector<TensorLayoutPtr> &tensor_layouts) {
+  size_t param_size = params.size();
+  size_t tensor_layouts_size = tensor_layouts.size();
+  if (param_size != tensor_layouts_size) {
+    MS_LOG(EXCEPTION) << "The size of the parameter should be the same as the size of the layout, "
+                         "but the size of the parameter is "
+                      << param_size << ", the size of layout is " << tensor_layouts_size;
+  }
+  py::list param_objs;
+  py::list param_layouts;
+  for (size_t index = 0; index < param_size; ++index) {
+    auto parameter = params[index];
+    auto param_info = parameter->param_info();
+    if (param_info == nullptr) {
+      MS_LOG(WARNING) << "Parameter: " << parameter->DebugString() << " doesn't have param_info.";
+      continue;
+    }
+    py::object param_obj = GetPyParameterObj(param_info, OBJ);
+    if (py::isinstance<py::none>(param_obj)) {
+      MS_LOG(WARNING) << "Parameter: " << parameter->DebugString() << " can't find python obj.";
+      continue;
+    }
+    auto tensor_layout = tensor_layouts[index];
+    if (tensor_layout == nullptr) {
+      param_objs.append(param_obj);
+      param_layouts.append(py::none());
+    } else {
+      // create python layout obj
+      const auto &device_arrangement = tensor_layout->device_arrangement().array();
+      const auto &tensor_map = tensor_layout->tensor_map().array();
+      auto slice_shape = tensor_layout->base_slice_shape().array();
+      int64_t field_size = tensor_layout->get_field_size();
+      bool uniform_split = tensor_layout->uniform_split();
+      std::string opt_shard_group = tensor_layout->opt_shard_group();
+      if (!opt_shard_group.empty()) {
+        slice_shape = tensor_layout->opt_shard_slice_shape();
+      }
+      auto full_shape = tensor_layout->tensor_shape().array();
+      py::tuple layout = py::make_tuple(device_arrangement, tensor_map, slice_shape, field_size, uniform_split,
+                                        opt_shard_group, full_shape);
+      param_objs.append(param_obj);
+      param_layouts.append(layout);
+
+      // handle cloned parameter, like accu_grad and optimizer param
+      auto cloned_py_obj = GetPyParameterObj(param_info, CLONED_OBJ);
+      if (!py::isinstance<py::none>(cloned_py_obj)) {
+        if (!py::isinstance<py::list>(cloned_py_obj)) {
+          MS_LOG(EXCEPTION) << "parameter: " << parameter->DebugString() << " doesn't have correct cloned obj";
+        }
+        auto obj_list = py::cast<py::list>(cloned_py_obj);
+        for (size_t i = 0; i < obj_list.size(); ++i) {
+          py::object each_cloned_obj = obj_list[i];
+          auto cloned_param_slice_shape = tensor_layout->slice_shape().array();
+          if (!opt_shard_group.empty()) {
+            auto grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
+            if (!IsAccuGradObj(each_cloned_obj) || grad_accumulation_shard) {
+              cloned_param_slice_shape = tensor_layout->opt_shard_slice_shape();
+            }
+          }
+          py::tuple cloned_param_layout = py::make_tuple(device_arrangement, tensor_map, cloned_param_slice_shape,
+                                                         field_size, uniform_split, opt_shard_group, full_shape);
+          param_objs.append(each_cloned_obj);
+          param_layouts.append(cloned_param_layout);
+        }
+      }
+    }
+  }
+  return {param_objs, param_layouts};
+}
+
+void SliceParameterObjs(const std::vector<ParameterPtr> &params, const std::vector<TensorLayoutPtr> &layouts) {
+  auto objs_and_layouts = GetParamObjAndLayout(params, layouts);
+  auto param_objs = objs_and_layouts.first;
+  auto param_layouts = objs_and_layouts.second;
+  auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
+  MS_EXCEPTION_IF_NULL(graph_executor);
+  auto phase = graph_executor->phase();
+  (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, py::str(phase), param_objs,
+                                 param_layouts);
 }
 
 void AutoParallelPostProcess(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
+  std::vector<ParameterPtr> need_slice_params;
+  std::vector<TensorLayoutPtr> layouts;
   for (auto &param : parameters) {
     if (ParameterIsCloned(param)) {
       continue;
@@ -658,8 +700,10 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
     if (!param_ptr->has_default()) {
       continue;
     }
-    SliceParameterObj(param_ptr, layout);
+    need_slice_params.push_back(param_ptr);
+    layouts.push_back(layout);
   }
+  SliceParameterObjs(need_slice_params, layouts);
 }
 
 void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {

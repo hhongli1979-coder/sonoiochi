@@ -90,19 +90,30 @@ def _need_to_full():
     return not _get_full_batch()
 
 
-def _slice_parameter(parameter, phase, layout):
+def _slice_parameter(phase, params, layouts):
     """Slice python parameter obj according to the layout."""
     graph_executor = GraphExecutor_.get_instance()
-    new_param = parameter.init_data(layout, set_sliced=True)
-    parameter = new_param
-    graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
-    if layout is None:
-        parameter.sliced = True
-        return
-    if not parameter.sliced:
-        rank = get_rank()
-        new_tensor = _load_tensor_by_layout(parameter, layout, rank)
-        parameter.set_data(new_tensor, True)
+    index = 0
+    while index < len(params):
+        parameter = params[index]
+        layout = layouts[index]
+        index = index + 1
+        if layout is not None:
+            layout_shape = layout[2]
+            parameter.shape = tuple(layout_shape)
+            continue
+
+        new_param = parameter.init_data(layout, set_sliced=True)
+        parameter = new_param
+        graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
+
+        if layout is None:
+            parameter.sliced = True
+            continue
+        if not parameter.sliced:
+            rank = get_rank()
+            new_tensor = _load_tensor_by_layout(parameter, layout, rank)
+            parameter.set_data(new_tensor, True)
 
 
 def _slice_tensor(tensor, layout, rank_id):
@@ -111,14 +122,17 @@ def _slice_tensor(tensor, layout, rank_id):
     return new_tensor
 
 
-def _init_optimizer_state(parameter, phase):
+def _init_optimizer_state(phase, params):
     """init optimizer state"""
-    if not parameter.has_init:
-        return
+    index = 0
     graph_executor = GraphExecutor_.get_instance()
-    new_param = parameter.init_data()
-    parameter = new_param
-    graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
+    while index < len(params):
+        parameter = params[index]
+        if not parameter.has_init:
+            return
+        new_param = parameter.init_data()
+        parameter = new_param
+        graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
 
 
 def _to_full_shapes(shapes, device_num):
