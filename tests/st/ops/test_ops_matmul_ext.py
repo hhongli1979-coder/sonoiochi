@@ -106,7 +106,7 @@ def test_mix_dynamic_shape():
     Description: mix dynamic shape
     Expectation: success
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     shape1, shape2 = [1, 10, 20, 64], [1, 10, 64, 77]
     ms.set_context(mode=ms.GRAPH_MODE)
 
@@ -123,7 +123,7 @@ def test_mix_dynamic_shape():
         ms.tensor(shape=[1, 10, None, 77], dtype=ms.float32),
     )
     _, _ = grad_matmul_cell(ms.tensor(x), ms.tensor(y))
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 def random_input(shape, dtype=np.float32):

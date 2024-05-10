@@ -112,10 +112,10 @@ def run_test_with_On(test_func):
             return
 
         try:
-            # set environment var GRAPH_OP_RUN='1' to run graph in kernel mode
-            os.environ['GRAPH_OP_RUN'] = '1'
+            # set environment var MS_DEV_JIT_LEVEL='O0' to run graph in kernel mode
+            os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
             test_func(*args, **kwargs)
         finally:
-            del os.environ['GRAPH_OP_RUN']
+            del os.environ['MS_DEV_JIT_LEVEL']
 
     return wrapper

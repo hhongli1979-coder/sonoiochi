@@ -87,8 +87,8 @@ def test_reduce_arithmetic_simplify(shape, axis):
     Description: reduce sum with Arithmetic Simplify
     Expectation: the result match with numpy result
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
                         enable_graph_kernel=True)
     run_reduce_with_axis(shape, axis)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

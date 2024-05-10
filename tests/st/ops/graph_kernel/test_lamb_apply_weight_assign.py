@@ -62,8 +62,8 @@ def test_lamb_apply_weight_assign_ascend():
     Description: LambApplyWeightAssign expander
     Expectation: the result match with the expected result
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     np.random.seed(1)
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     lamb_apply_weight_assign()
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

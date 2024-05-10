@@ -161,7 +161,7 @@ def test_ascend_lenet():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_ascend_lenet1():
-    os.environ['GRAPH_OP_RUN'] = str(1)
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     loss_output = test_ascend_lenet()
     assert loss_output.asnumpy() < 0.004
@@ -172,7 +172,7 @@ def test_ascend_lenet1():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_ascend_lenet2():
-    os.environ['GRAPH_OP_RUN'] = str(1)
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
     loss_output = test_ascend_lenet()
     assert loss_output.asnumpy() < 0.004
@@ -189,7 +189,7 @@ def test_ascend_lenet3():
     Description: LeNet with Somas Ascend kernel by kernel.
     Expectation: No exception.
     """
-    os.environ['GRAPH_OP_RUN'] = str(1)
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", memory_optimize_level='O1')
     loss_output = test_ascend_lenet()
     assert loss_output.asnumpy() < 0.004
@@ -255,7 +255,7 @@ def test_ascend_lenet_grad_by_list_tuple1():
     Description: Grad with Parameters as input type and fv. list or tuple as fv of grad.
     Expectation: No exception.
     """
-    os.environ['GRAPH_OP_RUN'] = str(1)
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     loss_output = test_ascend_lenet_grad_by_list_tuple()
     assert loss_output.asnumpy() < 0.004
@@ -272,7 +272,7 @@ def test_ascend_lenet_grad_by_list_tuple2():
     Description: Grad with Parameters as input type and fv. list or tuple as fv of grad.
     Expectation: No exception.
     """
-    os.environ['GRAPH_OP_RUN'] = str(1)
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", memory_optimize_level='O1')
     loss_output = test_ascend_lenet_grad_by_list_tuple()
     assert loss_output.asnumpy() < 0.004

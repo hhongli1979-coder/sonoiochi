@@ -69,7 +69,7 @@ def test_clip_by_norm_no_div_sum_ascend():
     Description: run test case on Ascend
     Expectation: the result match with expect
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_clip_by_norm_no_div_sum((1, 1), (1,), (1, 1), (1,), np.float32)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

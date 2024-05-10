@@ -22,9 +22,9 @@ from mindspore import Tensor
 from mindspore.ops.operations import _inner_ops as inner_p
 from mindspore.communication.management import init, get_rank
 
-# 'Reduce' operator only supports KernelByKernel mode by now. So we set 'GRAPH_OP_RUN' to 1.
+# 'Reduce' operator only supports KernelByKernel mode by now. So we set 'MS_DEV_JIT_LEVEL' to O0.
 np.random.seed(1)
-os.environ['GRAPH_OP_RUN'] = str(1)
+os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
 init()
 this_rank = get_rank()
 

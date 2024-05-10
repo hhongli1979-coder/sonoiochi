@@ -151,7 +151,7 @@ def test_gather_ext_dynamic_shape(jit_level):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.parametrize('graph_level', ["0", "1"])
+@pytest.mark.parametrize('graph_level', ["O2", "O0"])
 def test_gather_ext_vmap(graph_level):
     """
     Feature: Test gather with vmap.
@@ -171,7 +171,7 @@ def test_gather_ext_vmap(graph_level):
         out = ops.Stack()(out)
         return out
 
-    os.environ['GRAPH_OP_RUN'] = graph_level
+    os.environ['MS_DEV_JIT_LEVEL'] = graph_level
     ms_data = GenInputData(np.float32, (4, 5, 6))
     ms_indices = Tensor(np.random.randint(4, size=(4, 5, 6)))
     dim = GenDim()
@@ -187,7 +187,7 @@ def test_gather_ext_vmap(graph_level):
     expect = _foreach_run(ms_data, dim, ms_indices, batch_axis)
     assert np.allclose(ms_out.asnumpy(), expect.asnumpy(), rtol=1e-4)
 
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 # @pytest.mark.parametrize('batch', [8, 16, 32, 64, 128])

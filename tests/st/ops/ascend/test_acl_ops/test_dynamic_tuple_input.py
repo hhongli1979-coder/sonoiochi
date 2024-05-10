@@ -46,9 +46,9 @@ def test_dynamic_tuple_input():
     Expectation: output equal with 11.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ['MS_DEV_JIT_LEVEL'] = "O0"
     y = Tensor([5])
     net = Net()
     output = net(y)
-    os.environ.pop('GRAPH_OP_RUN')
+    os.environ.pop('MS_DEV_JIT_LEVEL')
     assert output == 11

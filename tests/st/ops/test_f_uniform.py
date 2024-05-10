@@ -46,7 +46,7 @@ def test_basic(context_mode):
     Description: extend.uniform
     Expectation: Success
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     mindspore.set_context(mode=context_mode)
 
     uniform_cell = UniformExtCell()
@@ -87,7 +87,7 @@ def test_basic(context_mode):
 
     assert not np.allclose(output1, output2, rtol=rtol)
     assert not np.allclose(expect1, expect2, rtol=rtol)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 def random_input(shape):

@@ -56,7 +56,7 @@ def test_func_index_select_normal(context_mode):
     """
     ms.context.set_context(mode=context_mode)
     if context_mode == ms.GRAPH_MODE:
-        os.environ['GRAPH_OP_RUN'] = "1"
+        os.environ['MS_DEV_JIT_LEVEL'] = "O0"
 
     input_np = generate_random_input((2, 3, 3, 4), np.float32)
     axis = -1
@@ -73,7 +73,7 @@ def test_func_index_select_normal(context_mode):
     np.testing.assert_allclose(grad.asnumpy(), expect1, rtol=1e-3)
 
     if context_mode == ms.GRAPH_MODE:
-        del os.environ['GRAPH_OP_RUN']
+        del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level0

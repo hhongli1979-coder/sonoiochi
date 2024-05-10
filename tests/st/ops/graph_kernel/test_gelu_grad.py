@@ -72,7 +72,7 @@ def test_ascend():
     Description: Verify GeLUGrad expander in Ascend
     Expectation: No exception
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     relu_grad_test((4, 3), (4, 3), np.float32)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

@@ -78,7 +78,7 @@ def test_assign_add_ascend():
     Description: run test case on Ascend
     Expectation: the result match with expect
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     assign_add()
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

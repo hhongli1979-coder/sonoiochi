@@ -56,7 +56,7 @@ def test_cumsum_forward(mode):
     Description: test op cumsum.
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     ms.set_context(mode=mode)
     test_shape = (2, 3, 4, 5)
     dim1 = 2
@@ -68,7 +68,7 @@ def test_cumsum_forward(mode):
     x, expect2 = generate_random_input(test_shape, dim2)
     output2 = cumsum_forward_func(ms.Tensor(x), dim2)
     np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=1e-4)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level1
@@ -81,7 +81,7 @@ def test_cumsum_bfloat16(mode):
     Description: testcase for ne functional API.
     Expectation: the result match with expected result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     ms.set_context(mode=mode)
     test_shape = (2, 3, 4)
     dim1 = 1
@@ -93,7 +93,7 @@ def test_cumsum_bfloat16(mode):
     x, expect2 = generate_random_input(test_shape, dim2)
     output2 = cumsum_forward_func(ms.Tensor(x), dim2)
     np.testing.assert_allclose(output2.float().asnumpy(), expect2, rtol=5e-3, atol=5e-3)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level0
@@ -107,7 +107,7 @@ def test_cumsum_backward(mode):
     Description: test op cumsum.
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     ms.set_context(mode=mode)
     test_shape = (2, 3, 4, 5)
     dim1 = 0
@@ -121,7 +121,7 @@ def test_cumsum_backward(mode):
     output2 = cumsum_backward_func(ms.Tensor(x), dim2)
     expect2 = np.flip(np.cumsum(np.flip(np.ones(test_shape), dim2), dim2), dim2)
     np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=1e-4)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level0
@@ -135,11 +135,11 @@ def test_cumsum_dynamic_shape(mode):
     Description: test function div dynamic feature.
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     dim1 = 0
     ms_data1, _ = generate_random_input((2, 3, 4), dim1)
     dim2 = 1
     ms_data2, _ = generate_random_input((3, 4, 5, 6), dim2)
     TEST_OP(cumsum_forward_func, [[ms.Tensor(ms_data1), dim1], [ms.Tensor(ms_data2), dim2]],
             nontensor_dynamic_type='None', grad=True, mode=mode)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
