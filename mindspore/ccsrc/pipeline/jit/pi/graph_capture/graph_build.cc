@@ -2572,6 +2572,10 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
     return py::object();
   }
 
+  if (call_node->input(0)->GetVobj()->GetType() == AObject::kTypeCell) {
+    callable_info = call_node->input(0)->GetVobj()->GetAttr(ID_construct)->GetPyObject();
+  }
+
   if (WhiteListFuncCheckAndInfer(call_node, callable_info)) {
     if (call_node->GetInlineReason() == InlineReason::kInlineFunc_Type_Unsupported) {
       *stop_reason = StopTraceReason::kStopTraceFunc_Type_Unsupported;

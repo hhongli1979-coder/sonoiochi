@@ -20,6 +20,7 @@ import collections
 import types
 import math
 import numpy
+import os
 from mindspore.nn import GraphCell, Cell
 from mindspore.ops.primitive import Primitive, constexpr, _primexpr
 from mindspore.ops.composite.base import GradOperation, _Grad
@@ -143,6 +144,7 @@ FUNC_KEY_GRAD_OPERATIONS_CODE = 14 # "mindspore.ops.composite.base._Grad.__call_
 FUNC_KEY_PSJIT_CONVERTMAP = 15 # "mindspore._extends.parse.resources.convert_object_map"
 FUNC_KEY_GRAPH_CELL = 16  # "mindspore.nn.cell.GraphCell"
 FUNC_KEY_MS_API = 17  # mindspore common api
+FUNC_KEY_MAPPING_GET = 18 # collections.abc.Mapping.get
 
 # Initialized only once. This map will initialize by c++ when start pijit.
 # key is customer if fuzzy match. (Primitive, constexpr, primexpr, MetaFuncGraph)
@@ -243,13 +245,14 @@ _func_map = {
     function_id(Tensor_.asnumpy): FUNC_KEY_BUILTIN_FUNC,
 
     # other builtin function
-    function_id(collections.abc.Mapping.get): FUNC_KEY_BUILTIN_FUNC,
+    function_id(collections.abc.Mapping.get): FUNC_KEY_MAPPING_GET,
     function_id(math.log): FUNC_KEY_BUILTIN_FUNC,
 
     function_id(numpy.isinf): FUNC_KEY_BUILTIN_FUNC,
     function_id(numpy.isnan): FUNC_KEY_BUILTIN_FUNC,
     function_id(numpy.abs): FUNC_KEY_BUILTIN_FUNC,
     function_id(numpy.log): FUNC_KEY_BUILTIN_FUNC,
+    function_id(os.getenv): FUNC_KEY_PIJIT_CONSTEXPR,
 }
 
 for after_grad in _get_after_grad_code():
