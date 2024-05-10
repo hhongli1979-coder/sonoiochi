@@ -970,6 +970,10 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
       MS_LOG(DEBUG) << "Stream_send_actor_ is nullptr.";
       return;
     }
+    if (stream_send_actor_->task_id_on_stream_ == nullptr) {
+      MS_LOG(DEBUG) << "stream_send_actor_ task id on stream is nullptr.";
+      return;
+    }
     MS_LOG(DEBUG) << "Process wait stream start, memory_stream_id : " << memory_stream_id
                   << ", send task id on stream : " << *(stream_send_actor_->task_id_on_stream_) << ".";
     // Here, need get task id on stream from send node.
