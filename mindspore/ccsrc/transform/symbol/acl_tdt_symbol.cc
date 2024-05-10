@@ -17,6 +17,7 @@
 #include <vector>
 #include "transform/symbol/symbol_utils.h"
 #include "transform/symbol/acl_tdt_symbol.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace transform {
@@ -43,6 +44,30 @@ acltdtQueryChannelSizeFunObj acltdtQueryChannelSize_ = nullptr;
 acltdtReceiveTensorFunObj acltdtReceiveTensor_ = nullptr;
 acltdtSendTensorFunObj acltdtSendTensor_ = nullptr;
 acltdtStopChannelFunObj acltdtStopChannel_ = nullptr;
+
+void LoadSimulationTdtApi() {
+  SimuAssignXacltdtAddDataItem();
+  SimuAssignXacltdtCreateChannel();
+  SimuAssignXacltdtCreateChannelWithCapacity();
+  SimuAssignXacltdtCreateDataItem();
+  SimuAssignXacltdtCreateDataset();
+  SimuAssignXacltdtDestroyChannel();
+  SimuAssignXacltdtDestroyDataItem();
+  SimuAssignXacltdtDestroyDataset();
+  SimuAssignXacltdtGetDataAddrFromItem();
+  SimuAssignXacltdtGetDataItem();
+  SimuAssignXacltdtGetDatasetName();
+  SimuAssignXacltdtGetDatasetSize();
+  SimuAssignXacltdtGetDataSizeFromItem();
+  SimuAssignXacltdtGetDataTypeFromItem();
+  SimuAssignXacltdtGetDimNumFromItem();
+  SimuAssignXacltdtGetDimsFromItem();
+  SimuAssignXacltdtGetTensorTypeFromItem();
+  SimuAssignXacltdtQueryChannelSize();
+  SimuAssignXacltdtReceiveTensor();
+  SimuAssignXacltdtSendTensor();
+  SimuAssignXacltdtStopChannel();
+}
 
 void LoadAcltdtApiSymbol(const std::string &ascend_path) {
   const std::vector<std::string> depend_libs = {"libacl_tdt_queue.so"};
