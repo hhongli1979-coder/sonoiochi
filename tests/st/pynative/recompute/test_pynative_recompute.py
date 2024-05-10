@@ -34,6 +34,8 @@ from mindspore.nn.optim.momentum import Momentum
 from mindspore.nn.wrap.cell_wrapper import WithLossCell
 from mindspore import ops
 from mindspore import recompute
+from mindspore.nn.generator import get_rng_state, set_rng_state
+from mindspore.mint.nn import Dropout
 random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)
@@ -613,3 +615,40 @@ def test_net_recompute_not_tensor_input():
     net = Net()
     grad_net = ops.GradOperation()(net)
     grad_net(x, None, (y, z))
+
+
+class RandomNet(nn.Cell):
+    def __init__(self):
+        super(RandomNet, self).__init__()
+        self.dropout = Dropout(p=0.5)
+        self.dropout.recompute()
+
+    def construct(self, x, y):
+        z = x + y
+        return self.dropout(z)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_net_recompute_with_random():
+    """
+    Feature: Recompute function with random.
+    Description: Each block is set recompute by the cell recompute api.
+    Expectation: Run successfully.
+    """
+    x = Tensor(np.ones([2, 2, 3]), mstype.float32)
+    y = Tensor(np.ones([2, 2, 3]), mstype.float32)
+    net = RandomNet()
+    set_rng_state(1, 1)
+    grad_net = ops.GradOperation()(net)
+    grad_net(x, y)
+    set_rng_state(2, 2)
+    grad_net = ops.GradOperation()(net)
+    grads1 = grad_net(x, y)
+    set_rng_state(1, 1)
+    grad_net = ops.GradOperation()(net)
+    grads2 = grad_net(x, y)
+    print("grads1", grads1)
+    print("grads2", grads2)
+
