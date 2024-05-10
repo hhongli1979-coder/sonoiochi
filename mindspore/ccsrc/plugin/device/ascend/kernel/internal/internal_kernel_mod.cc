@@ -35,6 +35,16 @@ InternalKernelMod::~InternalKernelMod() {
 
 int InternalKernelMod::Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   auto param = CreateOpParam(inputs, outputs);
+
+  param->in_size_ = inputs.size();
+  for (size_t i = 0; i < param->in_size_; i++) {
+    param->in_dtypes_[i] = InternalKernelUtils::ToInternalDType(inputs[i]->dtype_id());
+  }
+  param->out_size_ = outputs.size();
+  for (size_t i = 0; i < param->out_size_; i++) {
+    param->out_dtypes_[i] = InternalKernelUtils::ToInternalDType(outputs[i]->dtype_id());
+  }
+
   impl_ = internal::CreateInternalKernelImpl(param);
   if (impl_ == nullptr) {
     return 1;
