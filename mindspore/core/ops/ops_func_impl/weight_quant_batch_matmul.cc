@@ -68,6 +68,7 @@ BaseShapePtr WeightQuantBatchMatmulFuncImpl::InferShape(const PrimitivePtr &prim
 
   auto x_shp = x_shape_map[kShape];
   auto weight_shp = weight_shape_map[kShape];
+  MS_LOG(ERROR) << "WeightQuantBatchMatmulFuncImpl InferShape is " << x_shp << " " << weight_shp;
   if (IsDynamicRank(x_shp) || IsDynamicRank(weight_shp)) {
     return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
   }
