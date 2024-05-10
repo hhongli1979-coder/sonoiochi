@@ -37,6 +37,7 @@ constexpr size_t kPerHugePageMemorySize = 2097152;  // 2mb
 constexpr size_t kExtraReservedMemory = 10485760;   // 10mb
 constexpr double kHalfRatio = 0.5;
 constexpr uint64_t kOverflowAddrSize = 512;
+constexpr size_t kDefaultHBMTotalMemGB = 64;
 constexpr char kGlobalOverflowWorkspace[] = "GLOBAL_OVERFLOW_WORKSPACE";
 
 size_t AscendMemAdapter::GetRoundDownAlignSize(size_t input_size) {
@@ -47,8 +48,43 @@ size_t AscendMemAdapter::GetRoundUpAlignSize(size_t input_size) {
   return ((input_size + kAscendMemAlignSize - 1) / kAscendMemAlignSize) * kAscendMemAlignSize;
 }
 
+void AscendMemAdapter::SimulationInitialize() {
+  device_hbm_total_size_ = 64 * kGBToByte;
+  device_hbm_free_size_ = device_hbm_total_size_;
+  size_t reserved_mem_size_for_others;
+  auto user_define_ms_size = GetDeviceMemSizeFromContext();
+  if (user_define_ms_size == 0) {
+    ms_used_hbm_size_ = DoubleToLong(device_hbm_free_size_ * kMSMemoryRatio);
+    ms_used_hbm_size_ = (ms_used_hbm_size_ / kPerHugePageMemorySize) * kPerHugePageMemorySize - kExtraReservedMemory;
+    reserved_mem_size_for_others = device_hbm_free_size_ - SizeToLong(ms_used_hbm_size_);
+  } else {
+    ms_used_hbm_size_ = SizeToLong(user_define_ms_size);
+    reserved_mem_size_for_others = device_hbm_total_size_ - LongToSize(ms_used_hbm_size_);
+  }
+
+  MS_LOG(INFO) << "Simulation Device HBM Size:" << device_hbm_total_size_ / kMBToByte
+               << "M, Device free HBM Size:" << device_hbm_free_size_ / kMBToByte
+               << "M, Reserved HBM size for Other Components(HCCL/rts/etc.):"
+               << reserved_mem_size_for_others / kMBToByte
+               << "M, User define MindSpore HBM Size:" << user_define_ms_size / kGBToByte
+               << "G, MindSpore Used HBM Size:" << ms_used_hbm_size_ / kMBToByte << "M.";
+
+  static_mem_offset_ = ms_used_hbm_size_;
+  max_available_ms_hbm_size_ = ms_used_hbm_size_;
+  cur_dynamic_mem_offset_ = 0;
+  max_dynamic_mem_offset_ = 0;
+  history_max_dynamic_mem_offset_ = 0;
+  uint8_t simulation_addr = 0;
+  device_mem_base_addr_ = &simulation_addr;
+}
+
 bool AscendMemAdapter::Initialize() {
   if (initialized_) {
+    return true;
+  }
+
+  if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
+    SimulationInitialize();
     return true;
   }
 

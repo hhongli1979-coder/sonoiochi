@@ -91,7 +91,13 @@ std::shared_ptr<ResourceManager> ResourceManager::GetInstance() {
     ResourceManager *temp = new ResourceManager();
     ptr_.reset(temp);
   }
-  mindspore::transform::LoadAscendApiSymbols();
+
+  if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
+    mindspore::transform::LoadSimulationApiSymbols();
+  } else {
+    mindspore::transform::LoadAscendApiSymbols();
+  }
+
   return ptr_;
 }
 
