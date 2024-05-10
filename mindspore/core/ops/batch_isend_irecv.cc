@@ -1,0 +1,102 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "ops/batch_isend_irecv.h"
+
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "abstract/abstract_value.h"
+#include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "ops/op_utils.h"
+#include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
+#include "utils/anf_utils.h"
+
+namespace mindspore {
+namespace ops {
+MIND_API_OPERATOR_IMPL(BatchIsendIrecv, BaseOperator);
+class BatchIsendIrecvInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    auto prim_name = primitive->name();
+    auto shape_v = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("receive_shapes"));
+    std::vector<BaseShapePtr> out_shape;
+    for (size_t i = 0; i < shape_v.size(); i++) {
+      auto ptr_ = std::make_shared<abstract::TensorShape>(ShapeVector(shape_v[i]));
+      out_shape.push_back(ptr_);
+    }
+    return std::make_shared<abstract::TupleShape>(std::move(out_shape));
+  }
+
+  TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(prim);
+    auto prim_name = prim->name();
+
+    const std::set<TypePtr> default_target_dtypes = {kInt8, kInt32, kFloat16, kFloat32, kBFloat16, kComplex64};
+    const std::set<TypePtr> target_dtypes = common_valid_types_with_bool;
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+
+    std::vector<TypePtr> out_types;
+    auto recv_dtype_attr = prim->GetAttr("receive_dtypes");
+    MS_EXCEPTION_IF_NULL(recv_dtype_attr);
+
+    const std::vector<ValuePtr> &recv_dtypes = recv_dtype_attr->cast<ValueSequencePtr>()->value();
+
+    for (size_t i = 0; i < recv_dtypes.size(); i++) {
+      auto type_ptr = recv_dtypes[i]->cast<TypePtr>();
+      MS_EXCEPTION_IF_NULL(type_ptr);
+      if (!is_ascend) {
+        (void)CheckAndConvertUtils::CheckTypeValid("x", type_ptr, target_dtypes, prim_name);
+      } else {
+        (void)CheckAndConvertUtils::CheckTypeValid("x", type_ptr, default_target_dtypes, prim_name);
+      }
+      out_types.push_back(type_ptr);
+    }
+    return std::make_shared<Tuple>(std::move(out_types));
+  }
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    auto prim_name = primitive->name();
+    (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, 1,
+                                             prim_name);
+
+    auto type = InferType(primitive, input_args);
+    auto shape = InferShape(primitive, input_args);
+    return abstract::MakeAbstract(shape, type);
+  }
+};
+REGISTER_PRIMITIVE_OP_INFER_IMPL(BatchIsendIrecv, prim::kPrimBatchIsendIrecv, BatchIsendIrecvInfer, false);
+}  // namespace ops
+}  // namespace mindspore

@@ -1240,7 +1240,7 @@ bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   static const std::set<std::string> kCommunicationOpNames = {
     kAllReduceOpName, kAllGatherOpName,         kBroadcastOpName,       kReduceScatterOpName, kSendOpName,
     kReceiveOpName,   kAllToAllvOpName,         kMuxReceiveOpName,      kMuxSendOpName,       kReduceOpName,
-    kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName};
+    kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,kBatchIsendIrecvOpName};
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;

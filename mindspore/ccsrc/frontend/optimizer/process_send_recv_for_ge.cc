@@ -52,7 +52,8 @@ bool IsCommOps(const AnfNodePtr &node) {
                                                      prim::kPrimNeighborExchangeV2Grad,
                                                      prim::kPrimBarrier,
                                                      prim::kPrimCollectiveScatter,
-                                                     prim::kPrimCollectiveGather};
+                                                     prim::kPrimCollectiveGather,
+                                                     prim::kPrimBatchIsendIrecv};
   return IsOneOfPrimitiveCNode(node, kCommunicationOpsPrim);
 }
 

@@ -20,11 +20,12 @@ from __future__ import division
 
 from mindspore.common import Tensor
 from mindspore import _checkparam as validator
-from mindspore.communication.management import get_rank, get_group_size, GlobalComm, _get_group, _host_distribute
+from mindspore.communication.management import get_rank, get_group_size, GlobalComm, _get_group, _host_distribute, \
+    get_group_rank_from_world_rank
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import PrimitiveWithInfer, PrimitiveWithCheck, Primitive, prim_attr_register
 from mindspore.common.api import context
-
+from mindspore.ops._primitive_cache import _get_cache_prim
 
 class ReduceOp:
     """
@@ -1303,3 +1304,176 @@ class _GetTensorSlice(PrimitiveWithInfer):
         if tensor_slice.shape != slice_shape:
             tensor_slice = tensor_slice.reshape(slice_shape)
         return Tensor(tensor_slice, x.dtype)
+
+'''
+class P2POp:
+    def __init__(self, op, tensor, peer, group=None, tag=0, *, tensor_shape=None):
+        self.op = op
+        self.tensor = tensor
+        self.peer = peer
+        self.group = group
+        self.tag = tag
+        self.tensor_shape = tensor_shape
+
+    def __new__(cls, op, tensor, peer, group=None, tag=0):
+        if op not in [isend, irecv]:
+            raise RuntimeError(
+                "Invalid ``op``. Expected ``op`` "
+                "to be of type ``isend`` or "
+                "`irecv``."
+            )
+        if not isinstance(tensor, (Tensor, tuple)):
+            raise RuntimeError(
+                "Invalid function argument. Expected parameter `{}` "
+                "to be of type torch.Tensor.".format(tensor)
+            )
+        return object.__new__(cls)
+
+def batch_isend_irecv(p2p_op_list):
+    send_tensors = []
+    op_types = []
+    remotes_ranks = []
+    # not support tag yet
+    # tag = []
+    receive_shapes = []
+    receive_dtypes = []
+    tags = []
+    group = p2p_op_list[0].group
+    for p2p_op in p2p_op_list:
+        if not isinstance(p2p_op, p2p_op):
+            raise TypeError("must be type of P2POp")
+        if isinstance(p2p_op.op, str):
+            op_types.append(p2p_op.op)
+        else:
+            op_types.append(p2p_op.op.__name__)
+        op_types.append(type)
+        _rank = p2p_op.peer if p2p_op.group is None else \
+            get_group_rank_from_world_rank(p2p_op.peer, p2p_op.group)
+        remotes_ranks.append(_rank)
+        tags.append(p2p_op.op.tag)
+        if type == "isend":
+            send_tensors.append(p2p_op.tensor)
+        elif type == "irecv":
+            if isinstance(p2p_op.tensor, Tensor):
+                receive_shapes.append(p2p_op.tensor.shape)
+                receive_dtypes.append(p2p_op.tensor.dtype)
+            elif isinstance(p2p_op.tensor, tuple):
+                receive_shapes.append(p2p_op.tensor)
+                receive_shapes.append(p2p_op.tensor_shape)
+            else:
+                raise TypeError("p2p_op.tensor must be tensor or shape")
+        else:
+            raise TypeError("p2p_op.op must be isend or irecv")
+
+    _op = _get_cache_prim(BatchIsendIrecv)(op_types,
+                                            remotes_ranks,
+                                            tags,
+                                            receive_shapes,
+                                            receive_dtypes,
+                                            group)
+    output = _op(send_tensors)
+    final_output = []
+    recv_index = 0
+    for p2p_op in p2p_op_list:
+        type = p2p_op.op.__name__
+        if type == "isend":
+            final_output.append(None)
+        else:
+            final_output.append(output[recv_index])
+            recv_index += 1
+    return final_output
+'''
+class BatchIsendIrecv(PrimitiveWithInfer):
+    """
+    Batch send and recv tensors asynchronously.
+
+    Note:
+        - The order of the isend/irecv should match the order of isend/irecv in remotes rank. 
+        - The group of batch send/recv should be the same.
+
+    Args:
+        op_types(str): "isend" or "irecv" to indicate the order and number of communication.
+        remote_ranks(Union[tuple[int], list[int]]): src or dst rank that matches the op_types.
+        receive_shapes(Union[tuple[int], list[int]]): receive tensor shapes that matches "irecv" in op_types.
+        receive_types(Union[tuple[mindspore.dtype], list[mindspore.dtype]]): receive tensor dtype that matches "irecv" in op_types.
+        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` , which
+            means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
+
+    Inputs:
+        - **input_x** (Union[tuple[Tensor], list[Tensor], tuple(None), None]) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        tuple(Tensor). Output tensors match op_types order.
+        If op_type is "isend", output tensor is a fake tensor, no meaning.
+        If op_type is "irecv", output tensor is a receive tensor from remote end.
+
+
+    Raises:
+        TypeError: If `group` is not a str.
+        ValueError: If the local rank id of the calling process in the group
+                    is larger than the group's rank size.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `rank table Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
+
+            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
+            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
+
+            This example should be run with 2 devices.
+
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> import mindspore.nn as nn
+        >>> from mindspore.communication import init
+        >>> from mindspore import Tensor
+        >>>
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
+        >>> init()
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.allgather = ops.AllGather()
+        ...
+        ...     def construct(self, x):
+        ...         return self.allgather(x)
+        ...
+        >>> input_x = Tensor(np.ones([2, 8]).astype(np.float32))
+        >>> net = Net()
+        >>> output = net(input_x)
+        >>> print(output)
+        [[1. 1. 1. 1. 1. 1. 1. 1.]
+         [1. 1. 1. 1. 1. 1. 1. 1.]
+         [1. 1. 1. 1. 1. 1. 1. 1.]
+         [1. 1. 1. 1. 1. 1. 1. 1.]]
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - AllGather
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#allgather>`_
+
+    """
+    @prim_attr_register
+    def __init__(self, op_types, remote_ranks, receive_shapes=None,
+                receive_dtypes=None, group=GlobalComm.WORLD_COMM_GROUP):
+        if receive_shapes is None:
+            receive_shapes = ()
+        if receive_dtypes is None:
+            receive_dtypes = ()
+        self.group = group
+        self.add_prim_attr('op_types', op_types)
+        self.add_prim_attr('remote_ranks', remote_ranks)
+        self.add_prim_attr('receive_shapes', receive_shapes)
+        self.add_prim_attr('receive_dtypes', receive_dtypes)
+        self.add_prim_attr('no_eliminate', True)
