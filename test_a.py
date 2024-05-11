@@ -149,9 +149,6 @@ def np_quant_int4_pergroup_data_gen(channel_in, channel_out, group_num):
     return np_quant_fp16_data, np_quant_int4_data, antiquant_scale, antiquant_offset
 
 
-MODE = ms.PYNATIVE_MODE
-
-
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
