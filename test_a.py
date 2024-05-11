@@ -162,7 +162,6 @@ def test_ms_int4_weight_quant_1p(mode):
     Description: test antiquant using weight quant bmm cell
     Expectation: accuracy in tolerance
     """
-    ms.set_context(device_target='Ascend', mode=MODE)
     scale = 0.1
     offset = 4
     np_x, np_int8_data, np_int4_weight = np_gen_int4_data(scale, offset)
@@ -201,7 +200,6 @@ def test_ms_int4_weight_quant_perchannel_1p(mode):
     Description: test antiquant using weight quant bmm cell
     Expectation: accuracy in tolerance
     """
-    ms.set_context(device_target='Ascend', mode=MODE)
     np_x, np_int8_data, np_int4_weight, scale, offset = np_gen_int4_data_perchannel()
 
     np_anti_weight = np_antiquant(np_int8_data, scale, offset)
@@ -238,7 +236,6 @@ def test_ms_int4_ckpt_save_and_load(mode):
     Description: test int4 ckpt save and load procedure
     Expectation: save and load successful with the same inference results
     """
-    ms.set_context(device_target='Ascend', mode=MODE)
     scale = 0.1
     np_x, _, np_int4_weight = np_gen_int4_data(scale)
 
@@ -286,7 +283,6 @@ def test_ms_int4_mindir_save_and_load(mode):
     Description: test int4 mindir save and load procedure
     Expectation: save and load successful with the same inference results
     """
-    ms.set_context(device_target='Ascend', mode=MODE)
     scale = 0.1
     offset = 4.0
     np_x, _, np_int4_weight = np_gen_int4_data(scale, offset)
@@ -333,7 +329,6 @@ def test_ms_int4_weight_quant_pergroup_1p(mode):
     Description: test antiquant using weight quant bmm cell
     Expectation: accuracy in tolerance
     """
-    ms.set_context(device_target='Ascend', mode=MODE)
     ms.set_seed(666)
     group_num = 4
     batch_seq = 4
