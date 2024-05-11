@@ -70,7 +70,14 @@ tensor::TensorPtr WeightQuantBatchMatmulV2AscendCustomize(
   auto transpose_weight_imm = GetValue<bool>(transpose_weight);
   auto antiquant_group_size_imm = GetValue<int64_t>(antiquant_group_size);
 
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor, weight_tensor, antiquant_scale_tensor,
+  ShapeVector weight_shape = weight_tensor->shape();
+  weight_shape.back() *= 2;
+
+  const ShapeVector &new_weight_shape = weight_shape;
+  TensorPtr new_weight_tensor =
+    std::make_shared<tensor::Tensor>(weight_tensor->data_type(), new_weight_shape, weight_tensor->data_ptr());
+
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor, new_weight_tensor, antiquant_scale_tensor,
                                 antiquant_offset_tensor, quant_scale_tensor, quant_offset_tensor, bias_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
@@ -81,13 +88,7 @@ tensor::TensorPtr WeightQuantBatchMatmulV2AscendCustomize(
     auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
     x_tensor_trans = transpose_op->Call(x_tensor_trans, GetTransposePerm(x_tensor_trans));
   }
-
-  ShapeVector weight_shape = weight_tensor->shape();
-  weight_shape.back() *= 2;
-
-  const ShapeVector &new_weight_shape = weight_shape;
-  TensorPtr weight_tensor_trans =
-    std::make_shared<tensor::Tensor>(weight_tensor->data_type(), new_weight_shape, weight_tensor->data_ptr());
+  TensorPtr weight_tensor_trans = new_weight_tensor;
   if (transpose_weight_imm) {
     const auto &device_name = device_context->device_context_key_.device_name_;
     auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
