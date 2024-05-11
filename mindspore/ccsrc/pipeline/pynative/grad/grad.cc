@@ -42,6 +42,8 @@
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
 #include "runtime/pynative/op_executor.h"
 
+#include "backend/graph_compiler/bprop_backend.h"
+
 namespace mindspore {
 namespace pynative {
 namespace {
@@ -1073,6 +1075,24 @@ void GradExecutor::GetPreRunTopCell(const prim::GradOperationPtr &grad, const py
   top_input_args_info_ = top_cell_->input_args_info();
 }
 
+compile::BackendPtr CreateBackend() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string name = context_ptr->backend_policy();
+  MS_LOG(INFO) << "CreateBackend is: " << name;
+  context_ptr->Refresh();
+
+  std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  // Create MindRTBackend or MsBackend according to whether mindrt is used.
+  compile::BackendPtr backend = std::make_shared<compile::BpropBackend>(name, target, device_id);
+
+  if (target == kAscendDevice) {
+    backend->set_is_multi_graph_sink(false);
+  }
+  return backend;
+}
+
 void GradExecutor::GetGradGraph(const autograd::GradAttr &grad_attr, const std::vector<tensor::BaseTensorPtr> &w_args,
                                 const std::vector<size_t> &p_args) {
   // Get bprop graph of top cell
@@ -1099,7 +1119,7 @@ void GradExecutor::GetGradGraph(const autograd::GradAttr &grad_attr, const std::
   }
   top_cell()->SaveForwardOutputTensorInfoInBpropGraph(resource->func_graph());
   PyNativeAlgo::Common::DumpGraphIR("launch_bprop_graph.ir", bprop_graph);
-  resource->SetBackendAsync([]() { return compile::CreateBackend(); });
+  resource->SetBackendAsync([]() { return CreateBackend(); });
   MS_LOG(DEBUG) << "Start task emit action";
   (void)TaskEmitAction(resource);
   MS_LOG(DEBUG) << "Start execute action";
