@@ -42,9 +42,9 @@ def run_trans_flag(test_name):
         os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
         if os.path.isdir(dump_path):
             shutil.rmtree(dump_path)
-        if test_name == "test_e2e_dump_trans_true_op_debug_mode"
+        if test_name == "test_e2e_dump_trans_true_op_debug_mode":
             tensor = Tensor(np.full((1, 3, 3, 3), 65504, dtype=np.float16), mindspore.float16)
-            weight = Tensor(np.full((1, 3, 3, 3), 65504, dtype=np.float16), mindspore.float16)
+            weight = Tensor(np.full((3, 3, 1, 1), 65504, dtype=np.float16), mindspore.float16)
         net = ConvNet()
         expect = net(tensor, weight)
         if test_name == "test_e2e_dump_trans_true_op_debug_mode":
