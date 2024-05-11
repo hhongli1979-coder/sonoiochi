@@ -640,6 +640,7 @@ void IrGrad::SetSensAndWeights(const tensor::BaseTensorPtrList &weights, bool ha
   for (auto &weight : ad_param_->weights_used_in_graph_) {
     auto tensor = PyNativeAlgo::Common::GetTensorFromParam(weight);
     MS_EXCEPTION_IF_NULL(tensor);
+    // The weight used in network, but no need grad
     if (need_grad_weights_.find(tensor->id()) == need_grad_weights_.end()) {
       UpdateTapeParameter(tensor);
     }
@@ -859,6 +860,8 @@ void IrGrad::ReplacePrimalParameter(bool has_sens_arg) {
 void IrGrad::UpdateTapeParameter(const tensor::BaseTensorPtr &tensor) {
   auto p = ad_param()->tape_->add_parameter();
   auto param = ExtractParameter(tensor);
+  // Call by SetSensAndWeights, and the weight not used in network, param will be nullptr, but must have a palceholder
+  // in tape graph
   if (param == nullptr) {
     param =
       ir_bprop_->CreateTapeParameter(tensor, PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract()));

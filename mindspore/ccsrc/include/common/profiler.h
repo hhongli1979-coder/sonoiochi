@@ -98,6 +98,10 @@ enum class ProfilerEvent {
   kPyNativeGradUpdateSens,
   kPyNativeGradClearTopCell,
   kPyNativeGradClearAutoGradCell,
+  kPyNativeRunFuncGrad,
+  kPyNativeRunFuncGradOp,
+  kPyNativeRunFuncGradAclOp,
+  kPyNativeRunIrGrad,
   // PyBoost
   kPyBoostInferOutput,
   kPyBoostInferByOpDef,

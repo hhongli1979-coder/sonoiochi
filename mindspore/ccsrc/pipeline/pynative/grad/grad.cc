@@ -87,8 +87,9 @@ void ParsePyArgsToInputArgsInfo(const InputArgsInfoPtr &input_args_info, const p
     }
     input_args_info->cell_id = PyNativeAlgo::Common::GetCellId(
       input_args_info->obj_id, input_args_info->input_arg_id_vec, input_args_info->input_arg_value_vec);
-    input_args_info->obj_order_id = input_args_info->cell_id + '_' + std::to_string(input_args_info->obj_order);
-    MS_LOG(DEBUG) << "Cell_id is " << input_args_info->cell_id << ", is grad top cell " << is_top_cell;
+    MS_LOG(DEBUG) << "Cell_id is " << input_args_info->cell_id << ", is grad topest cell "
+                  << input_args_info->is_grad_topest_cell << ", is high order top cell "
+                  << input_args_info->is_high_order_top_cell << ", grad is running " << input_args_info->grad_is_running;
   }
 }
 
@@ -219,7 +220,7 @@ void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::R
 
 void RestoreBpropGraphParameter(const FuncGraphPtr &graph, size_t graph_param_size) {
   auto parameters = graph->parameters();
-  // Is ascend, kernel graph maybe adjust and insert some control parameters
+  // Is ascend, kernel graph maybe adjusts and inserts some control parameters
   if (parameters.size() > graph_param_size) {
     (void)parameters.erase(parameters.begin() + graph_param_size, parameters.end());
     graph->set_parameters(std::move(parameters));
@@ -495,12 +496,23 @@ void GradExecutor::PopInputArgsInfoStack() {
   input_args_info_stack_.pop();
 }
 
-bool GradExecutor::IsBpropGraph(const std::string &cell_id) const {
-  if (top_cell_ == nullptr) {
-    return false;
+void GradExecutor::PopBpropGradStack() {
+  if (bprop_grad_stack_.empty()) {
+    return;
   }
-  return std::any_of(bprop_cell_list_.begin(), bprop_cell_list_.end(),
-                     [&cell_id](const std::string &value) { return cell_id.find(value) != std::string::npos; });
+  // For custom nested grad, we need to resume grad info when finish custom grad.
+  top_cell_ = std::get<kIndex0>(bprop_grad_stack_.top());
+  MS_EXCEPTION_IF_NULL(top_cell_);
+  ResumeParamGradInfo(top_cell_);
+  bprop_grad_stack_.pop();
+}
+
+auto GradExecutor::IsBpropGraph(bool grad_is_running, const std::string &cell_id) const {
+  if (top_cell_ == nullptr || !grad_is_running) {
+    return bprop_cell_list_.end();
+  }
+  return std::find_if(bprop_cell_list_.begin(), bprop_cell_list_.end(),
+                      [&cell_id](const auto &item) { return cell_id.find(item) != std::string::npos; });
 }
 
 void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_info, bool is_bprop_top) {
@@ -534,7 +546,7 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
     RecordForwardGraphForInput(v, input_args_info->input_arg_id_vec[i], param_i_abs);
   }
   // If New cellid come up, bprop graph use cnode for reusing
-  if (IsNewCellId()) {
+  if (IsCreateIrGrad()) {
     top_cell_->set_is_ir_grad(true);
   }
   if (top_cell()->is_ir_grad()) {
@@ -548,25 +560,13 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
   }
 }
 
-bool GradExecutor::IsNewCellId() {
-  const auto &already_top_cell_id = top_cell_->already_run_cell_id();
-  // Update top cell by current cell op info
-  auto pre_top_cell = GetAlreadyRunTopCell(already_top_cell_id);
-  if (pre_top_cell == nullptr) {
-    bool is_dynamic_cell_already_run = false;
-    if (top_cell()->use_dynamic_shape_process()) {
-      // The dynamic cell of set_inputs needs to be saved for the first run.
-      is_dynamic_cell_already_run =
-        std::any_of(already_run_top_cell_.begin(), already_run_top_cell_.end(), [this](const auto &item) {
-          MS_EXCEPTION_IF_NULL(item.second);
-          return item.second->obj_id_with_grad_order() == top_cell()->obj_id_with_grad_order();
-        });
-    }
-    // Get new cell id
-    if (!top_cell()->use_dynamic_shape_process() || !is_dynamic_cell_already_run) {
-      top_cell()->set_need_compile_graph(true);
-      return true;
-    }
+bool GradExecutor::IsCreateIrGrad() {
+  if (top_cell()->use_dynamic_shape_process()) {
+    return false;
+  }
+  if (already_run_top_cell_.find(top_cell_->already_run_cell_id()) == already_run_top_cell_.end()) {
+    top_cell()->set_need_compile_graph(true);
+    return true;
   }
   return false;
 }
@@ -574,26 +574,27 @@ bool GradExecutor::IsNewCellId() {
 void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_info) {
   MS_EXCEPTION_IF_NULL(input_args_info);
   forward()->WaitForwardTask();
-  // We need wait construct bprop task of outer top cell finish, if main thread run quickly, when it execute gradnet
-  // and clear bprop_queue queue, bprop task of outer top cell may not finish, it will cause not found cnode
+  // We need wait construct bprop task of outer top cell finish, if the main thread runs quickly when it executes
+  // gradnet and clear bprop_queue queue, bprop task of outer top cell may not finish, it will cause not found cnode
   // error.
   WaitBpropTask();
   if (input_args_info->is_grad_topest_cell && !input_args_info->grad_is_running) {
     MS_LOG(DEBUG) << "Make new topest graph";
     MakeNewTopGraph(input_args_info);
-  } else if (input_args_info->grad_is_running && IsBpropGraph(input_args_info->cell_id)) {
+  } else if (auto it = IsBpropGraph(input_args_info->grad_is_running, input_args_info->cell_id);
+             it != bprop_cell_list_.end()) {
     MS_LOG(DEBUG) << "Run custom bprop cell";
     auto fg = std::make_shared<FuncGraph>();
     top_cell()->set_fg(fg);
     auto graph_info_cg = std::make_shared<PyNGraphInfo>();
     top_cell()->SetGraphInfoMap(fg, graph_info_cg);
     HandleInputArgsForTopCell(input_args_info, true);
-    bprop_grad_stack_.push(std::make_pair(input_args_info->cell_id, false));
-  } else if (input_args_info->grad_is_running && top_cell()->grad_order() != input_args_info->grad_order) {
+    bprop_grad_stack_.emplace(top_cell_, input_args_info->cell_id, false);
+    bprop_cell_list_.erase(it);
+  } else if (input_args_info->grad_is_running && top_cell()->grad_order() != grad_order_) {
     MS_LOG(DEBUG) << "Nested grad graph existed in custom bprop";
-    parent_top_cell_ = top_cell();
+    bprop_grad_stack_.emplace(top_cell_, input_args_info->cell_id, true);
     MakeNewTopGraph(input_args_info);
-    bprop_grad_stack_.push(std::make_pair(input_args_info->cell_id, true));
   } else if (input_args_info->is_high_order_top_cell) {
     MS_LOG(DEBUG) << "Nested grad graph existed in construct";
     SaveInputTensorGradInfo(input_args_info);
@@ -603,7 +604,6 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
 
   // Init kPynativeCellPtr with input parameters of top cell
   if (!top_cell()->is_init_kpynative()) {
-    forward()->WaitForwardTask();
     auto graph_info_cg = std::make_shared<PyNGraphInfo>();
     top_cell()->SetGraphInfoMap(curr_g(), graph_info_cg);
     HandleInputArgsForTopCell(input_args_info, false);
@@ -612,20 +612,20 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
 }
 
 void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
-  MS_LOG(DEBUG) << "Get input obj " << ConvertPyObjToString(obj);
   const auto input_args_info = GetInputArgsInfo(obj, args);
   PushInputArgsInfoStack(input_args_info);
-  MS_LOG(DEBUG) << "NewGraphInner start " << args.size() << ", cell_id " << PyNativeAlgo::PyParser::GetIdByPyObj(obj)
-                << ", input args info ptr " << input_args_info.get();
+  MS_LOG(DEBUG) << "NewGraphInner start " << args.size() << ", input obj " << ConvertPyObjToString(obj) << ", cell_id "
+                << PyNativeAlgo::PyParser::GetIdByPyObj(obj) << ", input args info ptr " << input_args_info.get();
   // Make top graph and init resource
-  if (input_args_info->is_grad_topest_cell || input_args_info->grad_order > 1) {
+  if (input_args_info->is_grad_topest_cell || input_args_info->is_high_order_top_cell ||
+      input_args_info->grad_is_running) {
     InitResourceAndDfBuilder(input_args_info);
   }
 }
 
 InputArgsInfoPtr GradExecutor::GetInputArgsInfo(const py::object &obj, const py::args &args) {
-  const auto &input_args_info = std::make_shared<InputArgsInfo>(
-    input_args_info_stack_.empty(), GetIsHighOrderTopCellFlag(), grad_is_running_, obj_order_++);
+  const auto &input_args_info =
+    std::make_shared<InputArgsInfo>(input_args_info_stack_.empty(), IsHighOrderTopCell(), grad_is_running_ > 0);
   ParsePyArgsToInputArgsInfo(input_args_info, obj, args);
 
   if (input_args_info->has_custom_bprop) {
@@ -641,33 +641,29 @@ InputArgsInfoPtr GradExecutor::GetInputArgsInfo(const py::object &obj, const py:
     // top_input_args_info_ indicate current running cell info
     top_input_args_info_ = input_args_info;
   }
-  input_args_info->grad_order = grad_order_;
   return input_args_info;
 }
 
 bool GradExecutor::GetTopCellDynamicFlag(const InputArgsInfoPtr &input_args_info,
                                          const std::string &obj_id_with_grad_order) {
   MS_EXCEPTION_IF_NULL(input_args_info);
+  // Just has a forward process, and forward is dynamic(by set_inputs)
   if (forward_use_dynamic_shape_process_) {
+    MS_LOG(DEBUG) << "Get forward is dynamic shape process";
+    return true;
+  }
+  // Grad is running by set_inputs
+  if (dynamic_inputs_cells_.find(input_args_info->obj_id) != dynamic_inputs_cells_.end()) {
+    MS_LOG(DEBUG) << "Find set inputs dynamic top cell";
     return true;
   }
 
-  if (dynamic_inputs_cells_.count(input_args_info->obj_id) > 0) {
-    return true;
+  const auto it = already_run_top_cell_.find(top_cell_->already_run_cell_id());
+  if (it != already_run_top_cell_.end()) {
+    return std::any_of(it->second.begin(), it->second.end(),
+                       [](const InputArgsIdWithTopCell &tc) { return tc.second->use_dynamic_shape_process(); });
   }
-
-  auto pre_top_cell = GetAlreadyRunTopCell(input_args_info->already_run_cell_id);
-  if (pre_top_cell != nullptr) {
-    return pre_top_cell->use_dynamic_shape_process();
-  }
-
-  return std::any_of(already_run_top_cell_.begin(), already_run_top_cell_.end(),
-                     [obj_id_with_grad_order](const auto &item) {
-                       if (item.second != nullptr && item.second->obj_id_with_grad_order() == obj_id_with_grad_order) {
-                         return item.second->use_dynamic_shape_process();
-                       }
-                       return false;
-                     });
+  return false;
 }
 
 void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
@@ -677,7 +673,7 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   MS_EXCEPTION_IF_NULL(input_args_info);
   const auto &obj_id_with_grad_order = GetAlreadyRunCellId(input_args_info->obj_id);
   // To fix the scene that user calls twice forward network with grad flag, and then call grad() interface.
-  // We need to clear last top cell's parameters grad info to avoid influencing construct bprop graph of current top
+  // We need to clear last top cell's parameters grad info to avoid influencing construct bprop graph of the current top
   // cell.
   ClearParamGradInfo(top_cell_);
   // To fix the scene like 1. net(x1) 2. x2 = deepcopy(x1), 3. net(x2) 3. grad_net(x2). 4. grad_net(x1)
@@ -686,13 +682,13 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   // When execute grad_net(x1), x1's variable will not found, so we need clear input's auto_grad_meta_data before
   // execute.
   ClearInputsGradInfo(input_args_info);
-  top_cell_ = std::make_shared<TopCellInfo>(input_args_info->is_high_order_top_cell, input_args_info->grad_order,
-                                            obj_id_with_grad_order, input_args_info->cell_id,
-                                            input_args_info->already_run_cell_id, resource, fg,
-                                            op_num_in_bprop_graph_ * kContainerRatio);
+  top_cell_ = std::make_shared<TopCellInfo>(
+    input_args_info->is_high_order_top_cell, grad_order_, obj_id_with_grad_order, input_args_info->cell_id,
+    input_args_info->already_run_cell_id, resource, fg, op_num_in_bprop_graph_ * kContainerRatio);
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
   auto use_dynamic_shape_process = GetTopCellDynamicFlag(input_args_info, obj_id_with_grad_order);
+  MS_LOG(DEBUG) << "Set top cell is dynamic " << use_dynamic_shape_process;
   top_cell_->set_use_dynamic_shape_process(use_dynamic_shape_process);
   top_cell_->set_need_save_dynamic_detect_nodes(
     dynamic_shape()->IsNeedSaveDynamicDetectNodes(top_cell_, use_dynamic_shape_process));
@@ -734,12 +730,10 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
   }
   const auto input_args_info = input_args_info_stack_.top();
   MS_EXCEPTION_IF_NULL(input_args_info);
-  MS_LOG(DEBUG) << "Get input obj " << ConvertPyObjToString(obj);
-  MS_LOG(DEBUG) << "EndGraphInner start " << args.size() << ", cell_id " << PyNativeAlgo::PyParser::GetIdByPyObj(obj)
-                << ", input args info ptr " << input_args_info.get();
+  MS_LOG(DEBUG) << "EndGraphInner start " << args.size() << ", input obj " << ConvertPyObjToString(obj) << ", cell_id "
+                << PyNativeAlgo::PyParser::GetIdByPyObj(obj) << ", input args info ptr " << input_args_info.get();
   if (input_args_info->is_grad_topest_cell) {
     grad_flag_ = false;
-    obj_order_ = 0;
   }
   GetCustomBpropPrim(obj, args, input_args_info);
   bool is_top_cell = (input_args_info->cell_id == top_cell()->cell_id());
@@ -770,7 +764,7 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   DoGradForCustomBprop(input_args_info, out_id);
   // Update bprop grad stack
   if (input_args_info->grad_is_running && !bprop_grad_stack_.empty()) {
-    if (!bprop_grad_stack_.top().second) {
+    if (!std::get<kIndex2>(bprop_grad_stack_.top())) {
       ValuePtrList inputs{input_args_info->out_value};
       AbstractBasePtrList abs{
         PyNativeAlgo::Common::SetAbstractValueToAnyValue(input_args_info->out_value->ToAbstract())};
@@ -780,7 +774,7 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
       curr_g()->set_output(output_node);
       bprop_grad_stack_.pop();
       return;
-    } else if (bprop_grad_stack_.top().first == input_args_info->cell_id) {
+    } else if (std::get<kIndex1>(bprop_grad_stack_.top()) == input_args_info->cell_id) {
       bprop_grad_stack_.pop();
     }
   }
@@ -905,13 +899,19 @@ void GradExecutor::GetCustomBpropPrim(const py::object &obj, const py::args &arg
 void GradExecutor::ClearPreTopCell(const TopCellInfoPtr &new_top_cell, bool is_need_clear_device_mem) {
   MS_EXCEPTION_IF_NULL(new_top_cell);
   // Clear already run top cell and device mem
+  bool need_erase = false;
   for (auto iter = already_run_top_cell_.begin(); iter != already_run_top_cell_.end();) {
-    MS_EXCEPTION_IF_NULL(iter->second);
-    if (iter->second->obj_id_with_grad_order() == new_top_cell->obj_id_with_grad_order()) {
-      if (is_need_clear_device_mem) {
-        iter->second->ClearDeviceMemory();
-        (void)need_gc_top_cell_list_.emplace_back(iter->second);
+    need_erase = false;
+    for (const auto &elem : iter->second) {
+      if (elem.second->obj_id_with_grad_order() == new_top_cell->obj_id_with_grad_order()) {
+        if (is_need_clear_device_mem) {
+          elem.second->ClearDeviceMemory();
+          (void)need_gc_top_cell_list_.emplace_back(elem.second);
+          need_erase = true;
+        }
       }
+    }
+    if (need_erase) {
       iter = already_run_top_cell_.erase(iter);
     } else {
       (void)iter++;
@@ -922,46 +922,61 @@ void GradExecutor::ClearPreTopCell(const TopCellInfoPtr &new_top_cell, bool is_n
 void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info) {
   const auto &already_top_cell_id = top_cell()->already_run_cell_id();
   // Get new cell id
-  if (top_cell()->need_compile_graph()) {
+  const auto it = already_run_top_cell_.find(top_cell_->already_run_cell_id());
+  if (it == already_run_top_cell_.end()) {
+    // loss = net(x); grad(net)(x)
     MS_LOG(DEBUG) << "Cell " << already_top_cell_id << " has never been ran, need compile graph";
-    already_run_top_cell_[already_top_cell_id] = top_cell();
+    already_run_top_cell_[already_top_cell_id].emplace_back(top_cell_->input_args_id(), top_cell_);
     return;
+  } else {
+    // Pipeline, loss = net(x); loss = net(y); loss = net(z);
+    bool all_not_finish_backward =
+      std::all_of(it->second.begin(), it->second.end(),
+                  [](const InputArgsIdWithTopCell &tc) { return !tc.second->is_finish_backward(); });
+    if (all_not_finish_backward) {
+      // Pipeline first step
+      already_run_top_cell_[already_top_cell_id].emplace_back(top_cell_->input_args_id(), top_cell_);
+      return;
+    }
   }
 
   // Older top cell id or dynamic shape
   MS_EXCEPTION_IF_NULL(input_args_info);
-  // In high order situations, the internal top cell has changed, but outer top cell remains unchanged. Then outer
-  // bprop graph need compile again
+  // In high-order situations, the internal top cell has changed, but the outer top cell remains unchanged. Then outer
+  // bprop graph needs to compile again
   if (top_cell()->use_dynamic_shape_process() || top_cell()->force_top_cell_compile()) {
-    // Function need compile every time.
+    // Function need compiler every time.
     top_cell()->use_dynamic_shape_process() ? MS_LOG(DEBUG) << "The graph is dynamic, need to compile graph again"
                                             : MS_LOG(DEBUG) << "Force outer graph compile graph";
-    auto has_higher_order = std::any_of(already_run_top_cell_.begin(), already_run_top_cell_.end(),
-                                        [](const auto &elem) { return elem.second->is_high_order_top_cell(); });
+    bool has_higher_order =
+      std::any_of(already_run_top_cell_.begin(), already_run_top_cell_.end(), [](const auto &elem) {
+        for (const auto &tc : elem.second) {
+          return tc.second->is_high_order_top_cell();
+        }
+        return false;
+      });
     ClearPreTopCell(top_cell(), input_args_info->is_grad_topest_cell && !has_higher_order);
-    already_run_top_cell_[already_top_cell_id] = top_cell();
+    already_run_top_cell_[already_top_cell_id].emplace_back(top_cell_->input_args_id(), top_cell_);
     top_cell()->set_need_compile_graph(true);
     top_cell()->set_force_top_cell_compile(false);
   } else {
     MS_LOG(DEBUG) << "Cell " << already_top_cell_id << " no need to compile graph again";
-    auto pre_top_cell = GetAlreadyRunTopCell(already_top_cell_id);
-    MS_EXCEPTION_IF_NULL(pre_top_cell);
-    pre_top_cell->set_input_args_id(top_cell()->input_args_id());
-    // In high order situations, the internal top cell remains unchanged, but the external top cell has changed. Then
-    // the graph info of the internal top cell needs to be updated so that the external top cell can perceive it.
-    if (!input_args_info->is_grad_topest_cell) {
-      pre_top_cell->SetGraphInfoMap(pre_top_cell->fg(), top_cell()->graph_info_map().at(top_cell()->fg()));
+    if (it->second.size() == 1) {
+      auto pre_top_cell = it->second.front().second;
+      MS_EXCEPTION_IF_NULL(pre_top_cell);
+      top_cell_->set_input_args_id(pre_top_cell->input_args_id());
+      // In high-order situations, the internal top cell remains unchanged, but the external top cell has changed. Then
+      // the graph info of the internal top cell needs to be updated so that the external top cell can perceive it.
+      if (!input_args_info->is_grad_topest_cell) {
+        pre_top_cell->SetGraphInfoMap(pre_top_cell->fg(), top_cell()->graph_info_map().at(top_cell()->fg()));
+      }
+      pre_top_cell->set_forward_already_run(true);
+    } else {
+      // Pipeline, not first step
+      MS_LOG(DEBUG) << "Get pipeline top cell " << already_top_cell_id << " with input args id "
+                    << top_cell_->input_args_id();
     }
-    pre_top_cell->set_forward_already_run(true);
   }
-}
-
-TopCellInfoPtr GradExecutor::GetAlreadyRunTopCell(const std::string &already_run_cell_id) const {
-  const auto it = already_run_top_cell_.find(already_run_cell_id);
-  if (it != already_run_top_cell_.end()) {
-    return it->second;
-  }
-  return nullptr;
 }
 
 py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
@@ -971,11 +986,21 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   GetPreRunTopCell(grad, obj, args);
   SetSensValue(grad, top_input_args_info_, args, !top_cell()->jit_out_has_dict());
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
-  MS_LOG(DEBUG) << "RunGrad start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
-                << ", input args info ptr " << top_input_args_info_.get();
+  MS_LOG(DEBUG) << "RunGrad start " << args.size() << ", input obj " << ConvertPyObjToString(obj) << ", cell_id "
+                << top_input_args_info_->cell_id << ", input args info ptr " << top_input_args_info_.get();
 
-  // For async, top can not be change when run SetForwardLastNodeInfo; Change top cell after sync
-  auto already_run_top_cell = already_run_top_cell_.at(top_cell()->already_run_cell_id());
+  // For async, top cannot be change when run SetForwardLastNodeInfo; Change top cell after sync
+  const auto it = already_run_top_cell_.find(top_cell()->already_run_cell_id());
+  if (it == already_run_top_cell_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find top cell id " << top_cell_->already_run_cell_id() << " in already run top cell";
+  }
+  const auto iter = std::find_if(it->second.begin(), it->second.end(), [this](const InputArgsIdWithTopCell &tc) {
+    return tc.first == top_cell_->input_args_id();
+  });
+  if (iter == it->second.end()) {
+    MS_LOG(EXCEPTION) << "Can not find top cell input args id " << top_cell_->input_args_id() << " top cell list";
+  }
+  auto already_run_top_cell = iter->second;
   if (!already_run_top_cell->need_compile_graph()) {
     MS_LOG(DEBUG) << "No need compile graph, graph is ir_grad " << top_cell()->is_ir_grad();
     // If no need compile, we can clear construct bprop queue.
@@ -985,6 +1010,9 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
     AsyncClearTopCell();
     set_top_cell(already_run_top_cell);
     top_cell()->UpdateTopCellInfo(false, false, false);
+    if (it->second.size() != 1) {
+      RepalceTensorByOpInfo();
+    }
     return RunGradGraph();
   }
   MS_LOG(DEBUG) << "Need compile graph, graph is ir_grad " << top_cell()->is_ir_grad();
@@ -995,7 +1023,8 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   top_cell()->set_grad_operation(grad_operation_);
   SetBpropGraphJitLevel(obj);
   bool weight_param_is_tuple = true;
-  // If current cell's parameter info has been cleared, we need resume its parameter grad info to construct bprop graph.
+  // If the current cell's parameter info has been cleared, we need to resume its parameter grad info to construct bprop
+  // graph.
   ResumeParamGradInfo(top_cell());
   auto w_args = GetWeightsArgs(weights, &weight_param_is_tuple);
   auto p_args = GetGradPositionArgs(grad_position, grad->get_by_position_);
@@ -1010,12 +1039,7 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
     top_cell()->ClearParamGradInfo();
     AsyncClearAutoGradCell(top_cell());
     ClearGradRes();
-    // For custom nested grad, we need resume grad info when finish custom grad.
-    if (parent_top_cell_ != nullptr) {
-      ResumeParamGradInfo(parent_top_cell_);
-      top_cell_ = parent_top_cell_;
-      parent_top_cell_ = nullptr;
-    }
+    PopBpropGradStack();
     return grads;
   }
 }
@@ -1293,7 +1317,7 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const autograd::GradAttr &grad_attr,
 void GradExecutor::SetGradOrder(const std::string &obj_id) {
   // top_cell_ == nullptr means call by grad first
   // top_cell_->obj_id_with_grad_order() include obj_id and grad_order
-  // If top_cell_->obj_id_with_grad_order().find(obj_id) == std::string::npos and have cell info stack, means current
+  // If top_cell_->obj_id_with_grad_order().find(obj_id) == std::string::npos, means current
   // cell is not top cell, grad high order come in
   if (top_cell_ == nullptr || top_cell_->obj_id_with_grad_order().find(obj_id + "_") == std::string::npos) {
     IncreaseGradOrder();
@@ -1308,9 +1332,9 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
                                          const py::object &weights, const py::object &grad_hash_id,
                                          const py::args &args) {
   const auto &obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
-
   // Check current cell grad order and erase it if in current top cell list
   SetGradOrder(obj_id);
+
   // Include weight param size and required grad flag
   std::string grad_hash_id_str;
   if (!py::isinstance<py::none>(grad_hash_id)) {
@@ -1353,6 +1377,8 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
 py::object GradExecutor::RunBackward(const autograd::GradAttr &grad_attr,
                                      const std::vector<tensor::BaseTensorPtr> &w_args,
                                      const std::vector<size_t> &p_args) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeRunFuncGrad,
+                                     runtime::ProfilerRecorder::kNoName, true);
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   ValuePtr sens = nullptr;
   if (grad_attr.has_sens) {
@@ -1372,6 +1398,8 @@ py::object GradExecutor::RunBackward(const autograd::GradAttr &grad_attr,
 }
 
 py::object GradExecutor::RunGradGraph() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeRunIrGrad,
+                                     runtime::ProfilerRecorder::kNoName, true);
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   const auto &resource = top_cell()->resource();
   MS_EXCEPTION_IF_NULL(resource);
@@ -1397,12 +1425,7 @@ py::object GradExecutor::RunGradGraph() {
   MakeNestedCnode(top_input_args_info_->has_custom_bprop, top_input_args_info_->input_arg_value_vec,
                   resource->optimize_graph(), out_value);
   top_input_args_info_ = nullptr;
-  // For custom nested grad, we need resume grad info when finish custom grad.
-  if (parent_top_cell_ != nullptr) {
-    ResumeParamGradInfo(parent_top_cell_);
-    top_cell_ = parent_top_cell_;
-    parent_top_cell_ = nullptr;
-  }
+  PopBpropGradStack();
   return BaseRefToPyData(out_value);
 }
 
@@ -1551,8 +1574,12 @@ void GradExecutor::ClearGlobalRes() const {
 }
 
 void GradExecutor::ClearGradRes() {
-  auto has_higher_order = std::any_of(already_run_top_cell_.begin(), already_run_top_cell_.end(),
-                                      [](const auto &elem) { return elem.second->is_high_order_top_cell(); });
+  bool has_higher_order = std::any_of(already_run_top_cell_.begin(), already_run_top_cell_.end(), [](const auto &elem) {
+    for (const auto &tc : elem.second) {
+      return tc.second->is_high_order_top_cell();
+    }
+    return false;
+  });
   // Custom bprop nested, top cell reset by first time, second time no need clean
   if (top_cell_ != nullptr) {
     top_cell_->input_args_info()->Reset();
@@ -1560,10 +1587,7 @@ void GradExecutor::ClearGradRes() {
     if (!has_higher_order) {
       top_cell_->ClearDeviceMemory();
     }
-    const auto &pre_top_cell = GetAlreadyRunTopCell(top_cell()->already_run_cell_id());
-    if (top_cell_->use_dynamic_shape_process() || pre_top_cell != nullptr) {
-      top_cell_ = nullptr;
-    }
+    top_cell_ = nullptr;
   }
   top_input_args_info_ = nullptr;
   DecreaseGradOrder();
@@ -1584,7 +1608,6 @@ void GradExecutor::ClearRes() {
   grad_is_running_ = 0;
   kernel_graph_id_for_control_flow_ = UINT32_MAX;
   custom_bprop_cell_count_ = 0;
-  obj_order_ = 0;
   grad_order_ = 0;
   op_num_in_bprop_graph_ = kDefaultContainerSize;
   grad_operation_.clear();
@@ -1596,7 +1619,7 @@ void GradExecutor::ClearRes() {
   dynamic_inputs_cells_.clear();
   need_gc_top_cell_list_.clear();
   std::stack<InputArgsInfoPtr>().swap(input_args_info_stack_);
-  std::stack<std::pair<std::string, bool>>().swap(bprop_grad_stack_);
+  std::stack<std::tuple<TopCellInfoPtr, std::string, bool>>().swap(bprop_grad_stack_);
   std::stack<TopCellInfoPtr>().swap(high_order_stack_);
   dynamic_shape()->Clear();
 }
@@ -1774,23 +1797,30 @@ AnfNodePtr GradExecutor::CreateTupleGetItemNode(const std::string &obj_id,
 
 TopCellInfoPtr GradExecutor::GetTopCell(const std::string &already_run_cell_id) {
   TopCellInfoPtr find_top_cell = nullptr;
-  for (const auto &[cell_id, top_cell] : already_run_top_cell_) {
-    MS_EXCEPTION_IF_NULL(top_cell);
+  for (const auto &[cell_id, top_cell_list] : already_run_top_cell_) {
     MS_LOG(DEBUG) << "Get top cell id " << cell_id;
     // Complete match, means run grad operation first
-    if (top_cell->already_run_cell_id() == already_run_cell_id) {
-      return top_cell;
+    bool is_find_top_cell = false;
+    for (const auto &tc : top_cell_list) {
+      if (tc.second->already_run_cell_id() == already_run_cell_id) {
+        return tc.second;
+      }
+      // Partial match, means run forward first
+      if (already_run_cell_id.find(tc.second->already_run_cell_id()) != std::string::npos &&
+          tc.second->already_run_cell_id().back() == '_') {
+        find_top_cell = tc.second;
+        is_find_top_cell = true;
+        break;
+      }
+      // Partial match, means run grad first, but follow a other net grad
+      if (tc.second->already_run_cell_id().find(already_run_cell_id) != std::string::npos &&
+          already_run_cell_id.back() == '_') {
+        find_top_cell = tc.second;
+        is_find_top_cell = true;
+        break;
+      }
     }
-    // Partial match, means run forward first
-    if (already_run_cell_id.find(top_cell->already_run_cell_id()) != std::string::npos &&
-        top_cell->already_run_cell_id().back() == '_') {
-      find_top_cell = top_cell;
-      break;
-    }
-    // Partial match, means run grad first, but follow a other net grad
-    if (top_cell->already_run_cell_id().find(already_run_cell_id) != std::string::npos &&
-        already_run_cell_id.back() == '_') {
-      find_top_cell = top_cell;
+    if (is_find_top_cell) {
       break;
     }
   }
@@ -1860,7 +1890,7 @@ void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const FrontendOp
 // Run ad grad for curr op and connect grad graph with previous op
 void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  if (grad_is_running_ && !bprop_grad_stack_.top().second) {
+  if (grad_is_running_ && !std::get<kIndex2>(bprop_grad_stack_.top())) {
     MS_LOG(DEBUG) << "Custom bprop, no need do op grad";
     return;
   }
@@ -1876,24 +1906,50 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info) const {
 
 void GradExecutor::UpdateTopCellForwardTensorInfoInBpropGraph(const std::string &op_info, const ValuePtr &v,
                                                               const size_t &stream_id) const {
-  const auto &pre_top_cell = GetAlreadyRunTopCell(top_cell()->already_run_cell_id());
-  // The shape of the last two steps is the same, and the pre_top_cell is not empty.
-  // But if dynamic shape is enabled at this point, you still need to execute SaveTensorIdWithOpInfo.
-  if (pre_top_cell == nullptr || use_dynamic_shape_process()) {
-    // First run top cell, save op output info for replace
+  // In dynamic process, no need replaces
+  if (top_cell_->use_dynamic_shape_process()) {
+    return;
+  }
+
+  // New ir grad
+  const auto it = already_run_top_cell_.find(top_cell_->already_run_cell_id());
+  if (it == already_run_top_cell_.end()) {
+    // First run top cell, save op output info for replacement
     top_cell()->SaveTensorIdWithOpInfo(op_info, v);
     MS_LOG(DEBUG) << "Top cell " << top_cell_->already_run_cell_id() << " run firstly, op info " << op_info;
     return;
   }
 
-  // In dynamic process, no need replace
-  if (top_cell()->use_dynamic_shape_process()) {
+  // Not first run top cell, do update
+  // net = Net(); net.set_grad()
+  if (it->second.size() == kSizeOne && it->second.front().second->is_finish_backward()) {
+    // loss = net(x); grad(net)(x)
+    MS_LOG(DEBUG) << "Update top cell forward output tensor info " << op_info;
+    UpdateForwardOutputTensorInfo(op_info, v, it->second.front().second->replace_info());
     return;
   }
 
-  // Not first run top cell, do update
-  MS_LOG(DEBUG) << "Update top cell forward output tensor info " << op_info;
-  UpdateForwardOutputTensorInfo(op_info, v, pre_top_cell->replace_info(), stream_id);
+  // Pipeline, loss = net(x); loss = net(y); loss = net(z);
+  bool all_not_finish_backward =
+    std::all_of(it->second.begin(), it->second.end(),
+                [](const InputArgsIdWithTopCell &tc) { return !tc.second->is_finish_backward(); });
+  if (all_not_finish_backward) {
+    // Pipeline first step
+    MS_LOG(DEBUG) << "Top cell " << top_cell_->already_run_cell_id() << " need run by func grad";
+    return;
+  }
+
+  // Pipeline not first step
+  const auto ir_grad = std::find_if(it->second.begin(), it->second.end(),
+                                    [](const InputArgsIdWithTopCell &tc) { return tc.second->is_ir_grad(); });
+  if (ir_grad == it->second.end()) {
+    MS_LOG(EXCEPTION) << "Get no ir grad, no need do forward output replace";
+  }
+  // Save op_info -> tensor
+  MS_LOG(DEBUG) << "Store pipeline top cell " << top_cell_->already_run_cell_id() << " with input args id "
+                << top_cell_->input_args_id();
+  StoreForwardOutputTensorInfo((*ir_grad).second->replace_info().op_info_with_tensor_object, top_cell_->input_args_id(),
+                               op_info, v, &top_cell_->replace_info());
 }
 
 AnfNodePtr GradExecutor::GetRealInputNodeBySkipHook(const AnfNodePtr &input_node) const {
@@ -2033,7 +2089,7 @@ void GradExecutor::BackupInputTensorGradInfo(const ValuePtr &value) {
     }
   } else if (value->isa<ValueSequence>()) {
     const auto &value_seq = value->cast<ValueSequencePtr>();
-    for (auto elem : value_seq->value()) {
+    for (const auto &elem : value_seq->value()) {
       BackupInputTensorGradInfo(elem);
     }
   } else if (value->isa<stub::StubNode>()) {
@@ -2120,13 +2176,6 @@ void GradExecutor::WaitBpropTask() const {
     bprop_queue_->Wait();
     assist_queue_->Wait();
     bprop_queue_->CheckException();
-  }
-}
-
-void GradExecutor::DispatchAssistQueueTask(std::function<void(void)> task) const {
-  bool success = assist_queue_->Push(new (std::nothrow) BpropTask(std::move(task)));
-  if (!success) {
-    assist_queue_->CheckException();
   }
 }
 

@@ -101,11 +101,11 @@ class TopCellInfo {
   }
   inline const bool &has_call_graph() const { return has_call_graph_; }
   inline void set_has_call_graph(bool has_call_graph) { has_call_graph_ = has_call_graph; }
-  inline const bool has_control_flow() const { return has_control_flow_; }
+  inline bool has_control_flow() const { return has_control_flow_; }
   inline void set_has_control_flow(bool has_control_flow) { has_control_flow_ = has_control_flow; }
-  inline const bool jit_out_has_dict() const { return jit_out_has_dict_; }
+  inline bool jit_out_has_dict() const { return jit_out_has_dict_; }
   inline void set_jit_out_has_dict(bool jit_out_has_dict) { jit_out_has_dict_ = jit_out_has_dict; }
-  inline const bool is_unknown_shape() const { return is_unknown_shape_; }
+  inline bool is_unknown_shape() const { return is_unknown_shape_; }
   inline void set_is_unknown_shape(bool is_unknown_shape) { is_unknown_shape_ = is_unknown_shape; }
   inline void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
   inline const std::string &cell_id() const { return cell_id_; }
@@ -133,7 +133,7 @@ class TopCellInfo {
   inline size_t op_index() const { return op_index_; }
   inline void IncreaseOpIndex() { ++op_index_; }
   inline size_t initial_graph_param_size() const { return initial_graph_param_size_; }
-  const TensorReplaceInfo &replace_info() { return replace_info_; }
+  TensorReplaceInfo &replace_info() { return replace_info_; }
   inline InputArgsInfoPtr input_args_info() { return input_args_info_; }
   inline void set_input_args_info(const InputArgsInfoPtr &input_args_info) { input_args_info_ = input_args_info; }
   void DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id) const;
@@ -158,6 +158,8 @@ class TopCellInfo {
   bool resume_flag() const { return resume_flag_; }
   inline void set_is_ir_grad(bool is_ir_grad) { is_ir_grad_ = is_ir_grad; }
   bool is_ir_grad() const { return is_ir_grad_; }
+  inline void set_is_finish_backward(bool is_finish_backward) { is_finish_backward_ = is_finish_backward; }
+  bool is_finish_backward() const { return is_finish_backward_; }
   void SaveTensorIdWithOpInfo(const std::string &op_info, const ValuePtr &v) {
     SetIdWithOpInfo(v, op_info, kIndex0, &(replace_info_.id_with_op_info));
   }
@@ -175,7 +177,6 @@ class TopCellInfo {
                                              const std::vector<int64_t> &index_sequence) const;
   void SetUnpackOutputToGraphInfoMap(const std::string &id, const AnfNodePtr &node,
                                      const std::vector<int64_t> &index) const;
-
   bool hook_changed_{false};
   bool is_init_kpynative_{false};
   bool forward_already_run_{false};
@@ -189,34 +190,64 @@ class TopCellInfo {
   bool has_control_flow_{false};
   bool jit_out_has_dict_{false};
   bool is_unknown_shape_{false};
+  bool use_dynamic_shape_process_{false};
+  bool has_bprop_cut_op_{false};
+
+  // Judge whether need to resume param grad info.
+  // If net just has run forward by set_grad, which does not do gradient calculation, weight auto grad meta should be
+  // save
+  bool resume_flag_{false};
+  mindspore::OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr> param_grad_info_;
+
+  // Running by actor or by func grad
+  bool is_ir_grad_{false};
+
+  // Whether gradient calculation has been completed
+  bool is_finish_backward_{false};
+
   size_t grad_order_{0};
   size_t op_index_{0};
-  // Use kernel graph will change parameter size
+
+  // If the bprop graph has control flow, bprop graph parameters size may be chagne(change to large size)
   size_t initial_graph_param_size_{0};
+
+  // id without cell shape and type, add grad order
   std::string obj_id_with_grad_order_;
+
+  // id with cell shape and type
   std::string cell_id_;
+
+  // cell_id_ add grad_operation_ and grad_order_
   std::string already_run_cell_id_;
+
+  // cell inputs args id
   std::string input_args_id_;
+
+  // GradOperation(get_all_, or get_by_list_, or get_all) and grad->sens_param and weights(All) id
   std::string grad_operation_;
+
+  // Forward output tensors id, used for tensor free
   std::vector<std::string> output_ids_;
+
   pipeline::ResourcePtr resource_{nullptr};
   FuncGraphPtr fg_{nullptr};
+
+  // Automatic differentiation
   autograd::AutoGradPtr auto_grad_cell_ptr_{nullptr};
+
   OrderedMap<FuncGraphPtr, GraphInfoPtr> graph_info_map_;
+
   // Record `register hook` or `remove hook` function has been called by sub cell
   // The record range between the begin and end of top cell.
   mindspore::HashSet<std::string> sub_cell_hook_changed_;
   // Record backward hook ops for each cell object.
   // Each cell object has two backward hook ops.
   CellIdWithBackwardHookOp cell_backward_hook_op_;
+
+  // For forward output replace
   TensorReplaceInfo replace_info_;
-  mindspore::OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr> param_grad_info_;
+
   InputArgsInfoPtr input_args_info_{nullptr};
-  bool use_dynamic_shape_process_{false};
-  bool has_bprop_cut_op_{false};
-  // Judge whether need resume param grad info.
-  bool resume_flag_{false};
-  bool is_ir_grad_{false};
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative
