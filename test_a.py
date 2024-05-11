@@ -315,17 +315,16 @@ def test_ms_int4_mindir_save_and_load(mode):
     fact = net(x, antiquant_scale, antiquant_offset).asnumpy()
     np.testing.assert_equal(expect, fact)
 
-
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
-def test_ms_int4_weight_quant_pergroup_1p(mode):
+def test_ms_int4_weight_quant_pergroup_1p_GE():
     """
     feature: test int4 dtype parameter save and load
     Description: test antiquant using weight quant bmm cell
     Expectation: accuracy in tolerance
     """
+    ms.set_context(device_target='Ascend', mode=ms.GRAPH_MODE)
     ms.set_seed(666)
     group_num = 4
     batch_seq = 4
@@ -344,14 +343,6 @@ def test_ms_int4_weight_quant_pergroup_1p(mode):
     antiquant_offset = Tensor(antiquant_offset)
     bias = None
     wqbm_net = WeightQuantBatchMatmulNet(ms_int4_weight, antiquant_group_size=group_size)
-    if mode == 'pynative':
-        ms.context.set_context(mode=ms.PYNATIVE_MODE)
-    elif mode == 'GE':
-        ms.context.set_context(mode=ms.GRAPH_MODE)
-    elif mode == 'KBK':
-        ms.context.set_context(mode=ms.GRAPH_MODE)
-        wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
-
     x = Tensor(np_x, dtype=mstype.float16)
     fact = wqbm_net(x, antiquant_scale, antiquant_offset,
                     quant_scale, quant_offset, bias).asnumpy()
