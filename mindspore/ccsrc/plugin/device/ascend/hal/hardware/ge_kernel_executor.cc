@@ -44,6 +44,9 @@
 #include "kernel/graph_kernel/kernel_packet/kernel_packet_infer_functor.h"
 #include "plugin/device/ascend/kernel/graph_kernel/kernel_packet_ascend_kernel_mod.h"
 #include "utils/log_adapter.h"
+
+#include <regex>
+
 #ifdef ENABLE_DVM
 #include "plugin/device/ascend/kernel/dvm/dvm_kernel_build.h"
 #endif
@@ -1250,6 +1253,23 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   }
 }
 
+int WriteToBin(const std::string &file_path, const void *data, const size_t size) {
+  std::ofstream out_file;
+  out_file.open(file_path.c_str(), std::ios::binary);
+  out_file.write(reinterpret_cast<const char *>(data), size);
+  out_file.close();
+  return 0;
+}
+
+std::vector<std::string> StringSplit(const std::string &str, char delim) {
+  std::string s;
+  s.append(1, delim);
+  std::regex reg(s);
+  std::vector<std::string> elems(std::sregex_token_iterator(str.begin(), str.end(), reg, -1),
+                                 std::sregex_token_iterator());
+  return elems;
+}
+
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     KernelMod *kernel_mod, void *stream) const {
@@ -1270,6 +1290,54 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch silent check for " << kernel->fullname_with_scope();
       silentcheck::ascend::SilentChecker::GetInstance().ExecuteCheck(kernel_mod, inputs[0], stream);
     }
+
+    static int index = 0;
+    bool find_op = false;
+    std::string kernel_name;
+    // 关注的算子加到环境变量中，','分隔
+    std::string dump_op_list = common::GetEnv("MS_DUMP_OP_LIST");
+    auto dump_op_name_list = StringSplit(dump_op_list, ',');
+    auto kernel_prim_name = common::AnfAlgo::GetCNodePrimitive(kernel)->name();
+    if (std::any_of(
+          dump_op_name_list.begin(), dump_op_name_list.end(),
+          [&kernel_prim_name](const std::string &dump_op_name) { return dump_op_name == kernel_prim_name; })) {
+      index++;
+      find_op = true;
+
+      MS_LOG(INFO) << " ================   " << index << "   ===========================";
+      kernel_name = kernel->fullname_with_scope();
+      // for (auto &input : inputs) {
+      //   kernel_name = kernel->fullname_with_scope();
+      //   MS_LOG(ERROR) << "kernel  [" << index << "]  " << kernel_name << "_"
+      //                 << TypeIdToType(input->dtype_id())->ToString() << "_to_"
+      //                 << TypeIdToType(outputs[0]->dtype_id())->ToString();
+      //   MS_LOG(ERROR) << "[" << index << "]kernel calculate size  [" << input->size() << "]  [" << outputs[0]->size()
+      //                 << "]  ";
+      // }
+    }
+
+    if (find_op) {
+      for (size_t i = 0; i < inputs.size(); i++) {
+        auto input_data_size = inputs[i]->size();
+        void *host_ptr = malloc(input_data_size);
+        aclrtSynchronizeStream(stream);
+        aclrtMemcpyAsync(host_ptr, input_data_size, inputs[i]->device_ptr(), input_data_size, ACL_MEMCPY_DEVICE_TO_HOST,
+                         stream);
+        aclrtSynchronizeStream(stream);
+        // 本地要先创建MS_DUMP_OP_PATH目录
+        auto kernel_name_input = kernel_name;
+        std::replace(kernel_name_input.begin(), kernel_name_input.end(), '/', '-');
+        kernel_name_input += "_" + TypeIdToType(inputs[i]->dtype_id())->ToString();
+        std::string dump_op_path = common::GetEnv("MS_DUMP_OP_PATH");
+        if (dump_op_path == "") {
+          dump_op_path = "./self_dump_data/";
+        }
+        std::string path_name = dump_op_path + kernel_name_input + "_in_" + std::to_string(i) + ".bin";
+        WriteToBin(path_name, host_ptr, input_data_size);
+        free(host_ptr);
+      }
+    }
+
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
@@ -1287,6 +1355,24 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
         }
       }
       return false;
+    }
+
+    if (find_op) {
+      for (size_t i = 0; i < outputs.size(); i++) {
+        auto input_data_size = outputs[i]->size();
+        void *host_ptr = malloc(input_data_size);
+        aclrtSynchronizeStream(stream);
+        aclrtMemcpyAsync(host_ptr, input_data_size, outputs[i]->device_ptr(), input_data_size, ACL_MEMCPY_DEVICE_TO_HOST,
+                         stream);
+        aclrtSynchronizeStream(stream);
+        // 本地先创建 gelu_data 目录
+        auto kernel_name_output = kernel_name;
+        std::replace(kernel_name_output.begin(), kernel_name_output.end(), '/', '-');
+        kernel_name_output += "_" + TypeIdToType(outputs[i]->dtype_id())->ToString();
+        std::string path_name = "./add_data/" + kernel_name_output + "_out_" + std::to_string(i) + ".bin";
+        WriteToBin(path_name, host_ptr, input_data_size);
+        free(host_ptr);
+      }
     }
   }
   // for PyNative and KBK Sync Run mode
