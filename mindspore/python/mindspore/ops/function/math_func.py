@@ -8536,9 +8536,9 @@ def kron(input, other):
         maxdim = other.ndim
     pad_x = maxdim - input.ndim
     pad_y = maxdim - other.ndim
-    x_reshape = [0 for _ in range(2 * maxdim)]
-    y_reshape = [0 for _ in range(2 * maxdim)]
-    result_shape = [0 for _ in range(maxdim)]
+    x_reshape = [0] * 2 * maxdim
+    y_reshape = [0] * 2 * maxdim
+    result_shape = [0] * maxdim
 
     for i in range(maxdim):
         if i >= pad_x:
@@ -8798,9 +8798,9 @@ def dotrapezoid(y, dx, dim):
 
 
 def dotrapezoid_tensor(y, dx, dim):
-    y_start_dim_left = [0 for _ in range(dim)]
+    y_start_dim_left = [0] * dim
     y_start_dim_left = tuple(y_start_dim_left)
-    y_start_dim_right = [0 for _ in range(y.ndim - dim - 1)]
+    y_start_dim_right = [0] * (y.ndim - dim - 1)
     y_start_dim_right = tuple(y_start_dim_right)
     y_slice_size = _tuple_setitem(shape_(y), dim, shape_(y)[dim] - 1)
     y_slice_left = slice_(y, y_start_dim_left + (0,) + y_start_dim_right, y_slice_size)
@@ -10963,7 +10963,6 @@ def tensor_dot(x1, x2, axes):
     axes = _check_axes(axes, 'tensor_dot')
     # input compatibility check & axes format update
     axes = _axes_int_check(x1_shape, x2_shape, axes, 'tensor_dot')
-    _validate_axes(x1_shape, x2_shape, axes, 'tensor_dot')
     x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape(x1_shape, axes, 0)
     x2_reshape_fwd, x2_transpose_fwd, x2_ret = _calc_new_shape(x2_shape, axes, 1)
     output_shape = x1_ret + x2_ret  # combine free axes from both inputs

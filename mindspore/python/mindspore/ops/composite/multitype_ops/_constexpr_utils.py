@@ -162,8 +162,6 @@ def check_range(x, dim_size):
     if dim_size is None:
         return x
     if isinstance(x, int) and not isinstance(x, bool):
-        if x >= dim_size or x < -dim_size:
-            raise IndexError(f'index {x} is out of bounds for dimension with size {dim_size}')
         x = x % dim_size
     return x
 

@@ -6586,18 +6586,15 @@ def pixel_shuffle(input, upscale_factor):
     """
     _check_positive_int(upscale_factor, "upscale_factor")
     _check_is_tensor("input", input, "pixel_shuffle")
-    _check_pixel_shuffle_unshuffle_input_shape(input, "pixel_shuffle")
     idx = shape_(input)
     length = input.ndim
     pre = idx[:-3]
     c, h, w = idx[-3:]
-    _check_pxiel_shuffle_valid(c, upscale_factor)
     c = c // upscale_factor ** 2
     input_perm = (pre + (c, upscale_factor, upscale_factor, h, w))
     input = reshape_(input, input_perm)
-    input_perm = [i for i in range(length - 2)]
-    input_perm = input_perm + [length, length - 2, length + 1, length - 1]
-    input_perm = tuple(input_perm)
+    input_perm = tuple(range(length - 2))
+    input_perm = input_perm + (length, length - 2, length + 1, length - 1)
     input = transpose_(input, input_perm)
     input = reshape_(input, (pre + (c, upscale_factor * h, upscale_factor * w)))
     return input
@@ -6649,19 +6646,16 @@ def pixel_unshuffle(input, downscale_factor):
     """
     _check_positive_int(downscale_factor, "downscale_factor")
     _check_is_tensor("input", input, "pixel_unshuffle")
-    _check_pixel_shuffle_unshuffle_input_shape(input, "pixel_unshuffle")
     idx = shape_(input)
     length = input.ndim
     pre = idx[:-3]
     c, h, w = idx[-3:]
-    _check_pxiel_unshuffle_valid(h, w, downscale_factor)
     h = h // downscale_factor
     w = w // downscale_factor
     input_perm = (pre + (c, h, downscale_factor, w, downscale_factor))
     input = reshape_(input, input_perm)
-    input_perm = [i for i in range(length - 2)]
-    input_perm = input_perm + [length - 1, length + 1, length - 2, length]
-    input_perm = tuple(input_perm)
+    input_perm = tuple(range(length - 2))
+    input_perm = input_perm + (length - 1, length + 1, length - 2, length)
     input = transpose_(input, input_perm)
     input = reshape_(input, (pre + (c * downscale_factor * downscale_factor, h, w)))
     return input
