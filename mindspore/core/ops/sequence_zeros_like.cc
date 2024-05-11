@@ -42,19 +42,22 @@ ValuePtr MakeScalarZero(const AbstractBasePtr &abs) {
   switch (type_id) {
     case TypeId::kNumberTypeFloat:
     case TypeId::kNumberTypeFloat32:
-      value = MakeValue<float>(0);
+      value = MakeValue<float>(0.);
       break;
     case TypeId::kNumberTypeFloat64:
     case TypeId::kNumberTypeDouble:
-      value = MakeValue<double>(0);
+      value = MakeValue<double>(0.);
       break;
     case TypeId::kNumberTypeInt64:
       value = MakeValue<int64_t>(0);
       break;
+    case TypeId::kNumberTypeBool:
+      value = MakeValue<bool>(false);
+      break;
     default:
-      MS_LOG(EXCEPTION)
-        << "For SequenceZerosLike with sequence[scalar], only support float, double and int64_t, but got "
-        << abs->ToString();
+      MS_LOG(EXCEPTION) << "For SequenceZerosLike with sequence[scalar], "
+                        << "only support bool, float, double and int64_t, "
+                        << "but got " << abs->ToString();
       break;
   }
   return value;

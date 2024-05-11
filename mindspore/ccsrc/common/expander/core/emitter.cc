@@ -311,17 +311,50 @@ NodePtr Emitter::ScalarToTensor(const NodePtr &node) {
   return EmitValue(tensor);
 }
 
-NodePtr Emitter::ScalarToTensor(const NodePtr &node, const TypePtr &dtype) {
+NodePtr Emitter::ScalarToTensor(const NodePtr &node, const TypePtr &type) {
   MS_EXCEPTION_IF_NULL(node);
-  auto value = node->BuildValue();
-  MS_EXCEPTION_IF_NULL(value);
-  auto scalar = value->cast<ScalarPtr>();
-  if (scalar == nullptr) {
-    return Emit("ScalarToTensor", {node, Value(static_cast<int64_t>(dtype->type_id()))});
+  MS_EXCEPTION_IF_NULL(type);
+
+  auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractTensor>()) {
+    return node;
   }
-  MS_EXCEPTION_IF_NULL(scalar);
-  auto tensor = mindspore::ScalarToTensor(scalar);
-  return EmitValue(tensor);
+
+  NodePtr tensor_node{nullptr};
+  if (abs->isa<abstract::AbstractScalar>()) {
+    auto value_ptr = node->BuildValue();
+    MS_EXCEPTION_IF_NULL(value_ptr);
+    if (value_ptr->isa<ValueAny>()) {
+      tensor_node = Emit("ScalarToTensor", {node, Value(static_cast<int64_t>(type->type_id()))});
+    } else {
+      auto ori_type = abs->BuildType()->type_id();
+      switch (ori_type) {
+        case TypeId::kNumberTypeFloat32:
+          tensor_node = Tensor<float>(GetValue<float>(value_ptr), type);
+          break;
+        case TypeId::kNumberTypeFloat64:
+          tensor_node = Tensor<double>(GetValue<double>(value_ptr), type);
+          break;
+        case TypeId::kNumberTypeInt32:
+          tensor_node = Tensor<int32_t>(GetValue<int32_t>(value_ptr), type);
+          break;
+        case TypeId::kNumberTypeInt64:
+          tensor_node = Tensor<int64_t>(GetValue<int64_t>(value_ptr), type);
+          break;
+        case TypeId::kNumberTypeBool:
+          tensor_node = Tensor<bool>(GetValue<bool>(value_ptr), type);
+          break;
+        default:
+          tensor_node = ScalarToTensor(node);
+          break;
+      }
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Currently, only Scalar supports conversion to Tensor, but got: " << abs->ToString();
+  }
+
+  return tensor_node;
 }
 
 NodePtr Emitter::BoolNot(const NodePtr &node) {
