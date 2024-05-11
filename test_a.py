@@ -208,8 +208,8 @@ def test_ms_int4_weight_quant_perchannel_1p(mode):
     expect = np.matmul(np_x, np_anti_weight)
     ms_int4_weight = Parameter(Tensor(np_int4_weight, dtype=mstype.qint4x2))
 
-    antiquant_scale = Tensor([scale], dtype=mstype.float16)
-    antiquant_offset = Tensor([offset * -1.0], dtype=mstype.float16)
+    antiquant_scale = Tensor(scale, dtype=mstype.float16)
+    antiquant_offset = Tensor(offset * -1.0, dtype=mstype.float16)
     quant_scale = None
     quant_offset = None
     bias = None
