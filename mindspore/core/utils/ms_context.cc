@@ -531,6 +531,14 @@ bool MsContext::IsKByKExecutorMode() const {
   }
 
   auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (jit_level == kAttrJitLevelO2) {
+    auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    if (mode == kGraphMode && device_target == kAscendDevice) {
+      MS_LOG(INFO) << "The graph mode enable ge executor mode since jit_level is O2.";
+      return false;
+    }
+  }
+
   if (jit_level.empty()) {
     auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
     if (mode == kGraphMode && device_target == kAscendDevice) {
