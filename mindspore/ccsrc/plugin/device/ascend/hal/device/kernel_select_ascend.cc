@@ -739,13 +739,16 @@ bool IsCustomOp(const AnfNodePtr &anf_node) {
 }
 
 bool IsEnableInternalNode(const AnfNodePtr &node) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+
   MS_EXCEPTION_IF_NULL(node);
   std::string op_name = common::AnfAlgo::GetCNodeName(node);
   if (op_name == "ReshapeExt") {
     return true;
   }
 
-  if (common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") != "on") {
+  if (!context_ptr->IsEnableInferBoost()) {
     return false;
   }
 
