@@ -15,17 +15,19 @@
 
 import numpy as np
 import pytest
-import mindspore as ms
-from mindspore import Parameter, Tensor, export, JitConfig
 from mindspore.common import dtype as mstype
 from mindspore.nn import Cell, GraphCell
 from mindspore.ops.auto_generate import WeightQuantBatchMatmul
+
+import mindspore as ms
+from mindspore import Parameter, Tensor, export, JitConfig
 
 
 class WeightQuantBatchMatmulNet(Cell):
     """
     WeightQuantBatchMatmulNet.
     """
+
     def __init__(self, weight=None, transpose_x=False, transpose_weight=False, antiquant_group_size=0):
         super().__init__()
         self.wqbmm = WeightQuantBatchMatmul(transpose_x, transpose_weight, antiquant_group_size)
@@ -34,6 +36,7 @@ class WeightQuantBatchMatmulNet(Cell):
     def construct(self, x, antiquant_scale, antiquant_offset, quant_scale, quant_offset, bias):
         out = self.wqbmm(x, self.weight, antiquant_scale, antiquant_offset, quant_scale, quant_offset, bias)
         return out
+
 
 def np_antiquant(np_data, scale=1.0, offset=0.):
     """mindspore implemented antiquant"""
@@ -54,8 +57,8 @@ def np_antiquant_pergroup(np_data, scale, offset, group_num):
 
     np_antiquant_data = np_data.astype(np.float16)
     for i in range(group_num):
-        np_antiquant_data[i * group_size : (i+1) * group_size, :] = \
-            (np_antiquant_data[i * group_size : (i+1) * group_size, :] +
+        np_antiquant_data[i * group_size: (i + 1) * group_size, :] = \
+            (np_antiquant_data[i * group_size: (i + 1) * group_size, :] +
              offset[i, :].astype(np.float16)) * scale[i, :].astype(np.float16)
     return np_antiquant_data
 
@@ -145,12 +148,15 @@ def np_quant_int4_pergroup_data_gen(channel_in, channel_out, group_num):
     np_quant_fp16_data = np_antiquant_pergroup(np_quant_int8_data, antiquant_scale, antiquant_offset, group_num)
     return np_quant_fp16_data, np_quant_int4_data, antiquant_scale, antiquant_offset
 
+
 MODE = ms.PYNATIVE_MODE
+
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-def test_ms_int4_weight_quant_1p():
+@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
+def test_ms_int4_weight_quant_1p(mode):
     """
     feature: test int4 dtype parameter save and load
     Description: test antiquant using weight quant bmm cell
@@ -171,7 +177,14 @@ def test_ms_int4_weight_quant_1p():
     quant_offset = None
     bias = None
     wqbm_net = WeightQuantBatchMatmulNet(ms_int4_weight)
-    wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+    if mode == 'pynative':
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    elif mode == 'GE':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+    elif mode == 'KBK':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+
     x = Tensor(np_x, dtype=mstype.float16)
     fact = wqbm_net(x, antiquant_scale, antiquant_offset,
                     quant_scale, quant_offset, bias).asnumpy()
@@ -181,7 +194,8 @@ def test_ms_int4_weight_quant_1p():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-def test_ms_int4_weight_quant_perchannel_1p():
+@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
+def test_ms_int4_weight_quant_perchannel_1p(mode):
     """
     feature: test int4 dtype parameter save and load
     Description: test antiquant using weight quant bmm cell
@@ -200,7 +214,14 @@ def test_ms_int4_weight_quant_perchannel_1p():
     quant_offset = None
     bias = None
     wqbm_net = WeightQuantBatchMatmulNet(ms_int4_weight)
-    wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+    if mode == 'pynative':
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    elif mode == 'GE':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+    elif mode == 'KBK':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+
     x = Tensor(np_x, dtype=mstype.float16)
     fact = wqbm_net(x, antiquant_scale, antiquant_offset,
                     quant_scale, quant_offset, bias).asnumpy()
@@ -210,7 +231,8 @@ def test_ms_int4_weight_quant_perchannel_1p():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-def test_ms_int4_ckpt_save_and_load():
+@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
+def test_ms_int4_ckpt_save_and_load(mode):
     """
     feature: test weight quant int4 net save ckpt and load
     Description: test int4 ckpt save and load procedure
@@ -228,7 +250,14 @@ def test_ms_int4_ckpt_save_and_load():
     quant_offset = None
     bias = None
     wqbm_net = WeightQuantBatchMatmulNet(ms_int4_weight)
-    wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+    if mode == 'pynative':
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    elif mode == 'GE':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+    elif mode == 'KBK':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+
     x = Tensor(np_x, dtype=mstype.float16)
     expect = wqbm_net(x, antiquant_scale, antiquant_offset,
                       quant_scale, quant_offset, bias).asnumpy()
@@ -250,7 +279,8 @@ def test_ms_int4_ckpt_save_and_load():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-def test_ms_int4_mindir_save_and_load():
+@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
+def test_ms_int4_mindir_save_and_load(mode):
     """
     feature: test weight quant int4 net save as mindir and load
     Description: test int4 mindir save and load procedure
@@ -269,7 +299,14 @@ def test_ms_int4_mindir_save_and_load():
     quant_offset = None
     bias = None
     wqbm_net = WeightQuantBatchMatmulNet(ms_int4_weight)
-    wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+    if mode == 'pynative':
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    elif mode == 'GE':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+    elif mode == 'KBK':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+
     x = Tensor(np_x, dtype=mstype.float16)
     expect = wqbm_net(x, antiquant_scale, antiquant_offset,
                       quant_scale, quant_offset, bias).asnumpy()
@@ -289,7 +326,8 @@ def test_ms_int4_mindir_save_and_load():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-def test_ms_int4_weight_quant_pergroup_1p():
+@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
+def test_ms_int4_weight_quant_pergroup_1p(mode):
     """
     feature: test int4 dtype parameter save and load
     Description: test antiquant using weight quant bmm cell
@@ -314,7 +352,14 @@ def test_ms_int4_weight_quant_pergroup_1p():
     antiquant_offset = Tensor(antiquant_offset)
     bias = None
     wqbm_net = WeightQuantBatchMatmulNet(ms_int4_weight, antiquant_group_size=group_size)
-    wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+    if mode == 'pynative':
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    elif mode == 'GE':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+    elif mode == 'KBK':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        wqbm_net.set_jit_config(JitConfig(jit_level='O0'))
+
     x = Tensor(np_x, dtype=mstype.float16)
     fact = wqbm_net(x, antiquant_scale, antiquant_offset,
                     quant_scale, quant_offset, bias).asnumpy()

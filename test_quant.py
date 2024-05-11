@@ -32,11 +32,11 @@ def test_dynamic_quant(mode):
     quant = DynamicQuantCell()
 
     if mode == 'pynative':
-        mindspore.context.set_context(mode=mindspore.context.PYNATIVE_MODE)
+        mindspore.context.set_context(mode=mindspore.PYNATIVE_MODE)
     elif mode == 'GE':
-        mindspore.context.set_context(mode=mindspore.context.GRAPH_MODE)
+        mindspore.context.set_context(mode=mindspore.GRAPH_MODE)
     elif mode == 'KBK':
-        mindspore.context.set_context(mode=mindspore.context.GRAPH_MODE)
+        mindspore.context.set_context(mode=mindspore.GRAPH_MODE)
         quant.set_jit_config(JitConfig(jit_level='O0'))
 
     x_np = np.array([[1.0, 2.0], [3.0, 4.0]]).astype(np.float16)
