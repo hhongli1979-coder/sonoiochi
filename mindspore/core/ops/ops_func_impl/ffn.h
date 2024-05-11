@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FFN_EXT_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FFN_EXT_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FFN_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FFN_H_
 
 #include <vector>
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API FFNExtFuncImpl : public OpFuncImpl {
+class MIND_API FFNFuncImpl : public OpFuncImpl {
  public:
-  FFNExtFuncImpl() = default;
-  ~FFNExtFuncImpl() = default;
+  FFNFuncImpl() = default;
+  ~FFNFuncImpl() = default;
 
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
@@ -33,4 +33,4 @@ class MIND_API FFNExtFuncImpl : public OpFuncImpl {
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FFN_EXT_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FFN_H_
