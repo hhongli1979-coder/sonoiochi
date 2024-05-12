@@ -1079,6 +1079,9 @@ void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer &analyzer)
   graph_inputs_info_.vargs = info.graph_inputs_.vargs;
   graph_inputs_info_.kwargs = info.graph_inputs_.kwargs;
   graph_inputs_info_.globals = info.graph_inputs_.globals;
+
+  // side effects inputs duplicate bugs:
+  // check this: stack_count + alive_locals_count + side_effect_inputs_count == interpret_.outputs.size()
 }
 
 const CFG *CodeBreakGenerator::GetCFG() const { return cfg_; }

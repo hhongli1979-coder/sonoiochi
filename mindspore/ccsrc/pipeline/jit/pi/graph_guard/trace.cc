@@ -2270,7 +2270,8 @@ void OpTrace::JudgeSubScrRandPass() {
   auto call_op = CastOpTrace(params_[kParamIndexOne], CALL_FUNCTION);
   ConstTracePtr prim;
   if (call_op != nullptr && call_op->params_.size() > kParamCountOne) {
-    if ((prim = CastConstTrace(call_op->params_[kParamIndexOne])) != nullptr) {
+    if ((prim = CastConstTrace(call_op->params_[kParamIndexOne])) != nullptr &&
+        py::isinstance<mindspore::PrimitivePyAdapterPtr>(prim->GetObject())) {
       std::string prim_name = py::cast<mindspore::PrimitivePyAdapterPtr>(prim->GetObject())->name();
       if (prim_name == kRankPrimName) {
         EnableRelax();
