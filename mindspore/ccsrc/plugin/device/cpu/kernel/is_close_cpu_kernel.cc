@@ -18,7 +18,7 @@
 #include <functional>
 #include <algorithm>
 #include <memory>
-#include "mindspore/core/ops/is_close.h"
+#include "mindspore/core/ops/ops_func_impl/isclose.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
