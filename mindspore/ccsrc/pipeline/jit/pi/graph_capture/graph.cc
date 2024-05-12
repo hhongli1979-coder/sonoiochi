@@ -198,12 +198,18 @@ static TracePtr CacheTrace(ValueNode *node, TracePtr ret, bool strict, TraceVect
   }
 }
 
-TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth) {
-  TracePtr ret = nullptr;
-  if (!CheckDepthForTrace(&ret, node, depth, max_depth)) {
-    return ret;
+static TracePtr MakeConstantTrace(ValueNode *node) {
+  if (node->IsConstantValue()) {
+    return std::make_shared<ConstTrace>(node->GetConstantInfo()->value().ptr(), -1);
   }
-  if (node->GetType() == AbstractNode::Type::Call) {
+  return nullptr;
+}
+
+TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth) {
+  TracePtr ret = MakeConstantTrace(node);
+  if (ret != nullptr || !CheckDepthForTrace(&ret, node, depth, max_depth)) {
+    return ret;
+  } else if (node->GetType() == AbstractNode::Type::Call) {
     Graph *sub_graph = static_cast<CallNode *>(node)->GetSubGraph();
     if (sub_graph && sub_graph->GetRetVal() != nullptr) {
       return GetTrace(sub_graph->GetRetVal(), strict, print, depth, max_depth);

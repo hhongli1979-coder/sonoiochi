@@ -943,17 +943,16 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     c->code->SetGuard(guard);
   }
 
-  CollectTraceBack(c, c->code->GetPythonCode(), c->code->GetNativeFunc() != nullptr);
+  if (c->stat != JitCompileResults::GRAPH_CALLABLE) {
+    return false;
+  }
 
+  CollectTraceBack(c, c->code->GetPythonCode(), c->code->GetNativeFunc() != nullptr);
   if (c->conf->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
     GRAPH_JIT_LOG_F("%s\n", c->tbs->Dump().c_str());
 
     GRAPH_JIT_LOG_F("generated guard at %s\n", code_str.c_str());
     GRAPH_JIT_LOG_F("%s\n", c->code->GetGuard()->ToString().c_str());
-  }
-  if (c->stat != JitCompileResults::GRAPH_CALLABLE) {
-    c->stat = JitCompileResults::NEVER_COMPILE;
-    return false;
   }
   return true;
 }

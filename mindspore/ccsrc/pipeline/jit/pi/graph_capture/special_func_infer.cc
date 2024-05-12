@@ -91,6 +91,7 @@ static bool CallNodeReturnConst(CallNode *call_node, Graph *sub_graph, AObject *
 
   sub_graph->SetRetVal(ret_node);
   call_node->SetInlineReason(InlineReason::kInline);
+  call_node->SetConstantValue(true);
   return true;
 }
 
@@ -113,6 +114,10 @@ bool GuardConstCallNodeParam(CallNode *call_node, Graph *sub_graph, int max_guar
     }
     GuardLevel level = GuardLevel::GEqual;
     if (type == AObject::kTypeTensor) {
+      const auto &cnst = i->GetConstantInfo();
+      if (cnst != nullptr && cnst->HasAttr("shape") && cnst->HasAttr("dtype")) {
+        continue;
+      }
       if (i->GetOpcode() == LOAD_GLOBAL) {
         level = GuardLevel::GId;  // only guard global tensor
       } else {

@@ -32,6 +32,8 @@ class ConstantInfo {
  public:
   ConstantInfo() : type_(), value_(), len_(-1), attrs_() {}
 
+  virtual bool IsSpecialTuple() const { return false; }
+
   void set_value(const py::object &op);
   void set_value(PyObject *op) { set_value(py::reinterpret_borrow<py::object>(op)); }
   void set_type(PyTypeObject *tp) { type_ = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(tp)); }
@@ -41,11 +43,13 @@ class ConstantInfo {
   const py::object &value() const { return value_; }
   Py_ssize_t len() const { return len_; }
 
-  const py::object &GetAttr(const std::string &key) { return attrs_[key]; }
+  const auto &attrs() const { return attrs_; }
   bool HasAttr(const std::string &key) const { return attrs_.find(key) != attrs_.end(); }
-  void SetAttr(const std::string &key, const py::object &value) { attrs_[key] = value; }
+  void SetAttr(const std::string &key, const py::object &value);
 
-  std::string ToString() const;
+  // merge without override
+  void Merge(ConstantInfo *other);
+  virtual std::string ToString() const;
 
   static void CollectConstantInfo(ValueNode *);
   static void CollectPrimitiveConstantInfo(CallNode *);

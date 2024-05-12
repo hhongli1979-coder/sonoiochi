@@ -130,6 +130,7 @@ class ValueNode : public InstrNode {
   void SetConstantValue(bool constant);
   const std::unique_ptr<ConstantInfo> &MakeConstantInfo();
   const std::unique_ptr<ConstantInfo> &GetConstantInfo() const { return constant_info_; }
+  void SetConstantInfo(std::unique_ptr<ConstantInfo> info) { constant_info_ = std::move(info); }
 
   TracePtr GetTrace() { return trace_; }
   void SetTrace(TracePtr t) { trace_ = t; }

@@ -233,6 +233,48 @@ Graph *GraphBuilder::NewGraph(PyCodeObject *co, PyObject *globals) {
   return graphs.back();
 }
 
+static void GuardTensorOrScalar(Graph *graph, ValueNode *node) {
+  AObject::Type res_type = node->GetVobj() ? node->GetVobj()->GetType() : AObject::kTypeAnyValue;
+  auto CheckNumber = [](AObject::Type type) { return type == AObject::kTypeInt || type == AObject::kTypeFloat; };
+  auto CheckVector = [](AObject::Type type) { return type == AObject::kTypeTuple || type == AObject::kTypeList; };
+  bool is_scale = CheckNumber(res_type);
+  bool is_tuple = CheckVector(res_type) && CheckNumber(static_cast<AbstractTuple *>(node->GetVobj())->GetElementType());
+  if (is_scale || is_tuple || res_type == AObject::kTypePrimitive) {
+    graph->GuardValueNode(node, GuardLevel::GEqual);
+  } else if (res_type == AObject::kTypeTensor) {
+    const auto &cnst = node->GetConstantInfo();
+    if (cnst == nullptr || !cnst->HasAttr(kAttrShape) || !cnst->HasAttr(kAttrDType)) {
+      graph->GuardValueNode(node, GuardLevel::GDeduce);
+      py::object res = node->GetVobj()->GetPyObject();
+      node->MakeConstantInfo()->set_type(Py_TYPE(res.ptr()));
+      node->MakeConstantInfo()->SetAttr(kAttrShape, res.attr(kAttrShape));
+      node->MakeConstantInfo()->SetAttr(kAttrDType, res.attr(kAttrDType));
+    }
+  }
+}
+
+static void GuardCellAttr(Graph *graph, ValueNode *node) {
+  if (node->IsConstantValue() || node->GetOpcode() != LOAD_ATTR) {
+    return;
+  }
+  AObject::Type src_type = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+  if (src_type != AObject::kTypeCell) {
+    return;
+  }
+  GuardTensorOrScalar(graph, node);
+}
+
+static void GuardTupleTensor(Graph *graph, ValueNode *node) {
+  if (node->IsConstantValue() || node->GetOpcode() != BINARY_SUBSCR) {
+    return;
+  }
+  AObject::Type src_type = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+  if (src_type != AObject::kTypeTuple && src_type != AObject::kTypeList) {
+    return;
+  }
+  GuardTensorOrScalar(graph, node);
+}
+
 static bool CheckValueValid(AObject *obj) {
   if (obj->GetType() == AObject::kTypeTensor) {
     AbstractTensor *tensor = static_cast<AbstractTensor *>(obj);
@@ -636,6 +678,7 @@ bool GraphBuilder::DoGlobalAccess(const Instr &instr) {
       py::object pyobj = py::reinterpret_steal<py::object>(obj);
       auto n = NewValueNode(AObject::Convert(pyobj), instr, {});
       n->SetName(PyUnicode_AsUTF8(key));
+      graph_->GuardValueNode(n, GuardLevel::GId);
       push(n);
     }
   } else if (opcode == STORE_GLOBAL) {
@@ -772,6 +815,7 @@ bool GraphBuilder::DoAttrAccess(const Instr &instr) {
       return true;
     }
     push(HandleGetattr(o, instr));
+    GuardCellAttr(graph_, seek(0));
     auto attr = DoMixedPrecisionAttrAccess(instr, o, seek(0));
     if (attr) {
       seek(0) = attr;
@@ -855,6 +899,7 @@ bool GraphBuilder::DoGetItem(const Instr &instr) {
     AObject *vo = l->binary_subscr(r);
     v = NewValueNode(vo, instr, {l, r});
     push(v);
+    GuardTupleTensor(graph_, v);
     return true;
   }
 
@@ -1089,7 +1134,11 @@ bool GraphBuilder::DoBinary(const Instr &instr) {
 }
 
 static bool CheckTupleListMul(ValueNode *left, ValueNode *right) {
-  bool special = left->GetOpcode() == BUILD_LIST || left->GetOpcode() == BUILD_TUPLE || left->IsConstantValue();
+  bool special = left->GetOpcode() == BUILD_LIST || left->GetOpcode() == BUILD_TUPLE;
+  if (!special && left->IsConstantValue()) {
+    AObject::Type l_type = left->GetVobj()->GetType();
+    special = l_type == AObject::kTypeTuple || l_type == AObject::kTypeList;
+  }
   if (special && right->IsConstantValue()) {
     PyObject *mul = right->GetVobj()->GetPyObject().ptr();
     const int max = 2;
@@ -1415,6 +1464,13 @@ GraphBuilder::GraphBuilder(const PyFrameObject *f)
     ParamNode *n = graph_->allocator().NewNode<ParamNode>(vo, i);
     n->SetName(PyUnicode_AsUTF8(PyTuple_GET_ITEM(co->co_varnames, i)));
     frame_.SetLocal(i, n);
+    if (n->GetVobj()->GetType() == AObject::kTypeTensor) {
+      graph_->GuardValueNode(n, GuardLevel::GDeduce);
+      py::object handler = py::reinterpret_borrow<py::object>(f->f_localsplus[i]);
+      n->MakeConstantInfo()->set_type(Py_TYPE(handler.ptr()));
+      n->MakeConstantInfo()->SetAttr(kAttrShape, handler.attr(kAttrShape));
+      n->MakeConstantInfo()->SetAttr(kAttrDType, handler.attr(kAttrDType));
+    }
   }
   for (int i = 0; i < ncells + nfrees; i++) {
     PyObject *cell = f->f_localsplus[co->co_nlocals + i];
@@ -1436,6 +1492,14 @@ GraphBuilder::GraphBuilder(const PyFrameObject *f)
       param->SetGraph(graph_);
       n->AddCellOper(param);
       n->SetValue(param);
+
+      if (param->GetVobj()->GetType() == AObject::kTypeTensor) {
+        graph_->GuardValueNode(param, GuardLevel::GDeduce);
+        py::object handler = py::reinterpret_borrow<py::object>(cell_contents);
+        param->MakeConstantInfo()->set_type(Py_TYPE(handler.ptr()));
+        param->MakeConstantInfo()->SetAttr(kAttrShape, handler.attr(kAttrShape));
+        param->MakeConstantInfo()->SetAttr(kAttrDType, handler.attr(kAttrDType));
+      }
     }
   }
 }

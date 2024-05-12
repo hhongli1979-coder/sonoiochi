@@ -29,8 +29,6 @@
 namespace mindspore {
 namespace pijit {
 
-extern TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
-
 const int kMsFlagSet = AObject::kMsFlagGradFunc | AObject::kMsFlagStandardFunc | AObject::kMsFlagShardFunc |
                        AObject::kMsFlagVmapFunc | AObject::kMsFlagJitFunc;
 static bool IsRepeatWithoutSideEffect(ValueNode *v, bool repeat_attr_item_access);
@@ -248,8 +246,6 @@ void GraphAnalyzer::AddToEscaped(ValueNode *v) {
   GetCaptureInfo().interpret_.values.insert(v);
   GetCaptureInfo().interpret_.operations.push_back(v);
 }
-
-extern TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
 
 bool GraphAnalyzer::TryToCapture(AbstractNode *n) {
   ValueNode *v = static_cast<ValueNode *>(n);
