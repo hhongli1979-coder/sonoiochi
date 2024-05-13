@@ -21,6 +21,7 @@ from mindspore import context
 from mindspore.common.parameter import Parameter
 from mindspore.nn.cell import Cell
 from mindspore.ops.operations import Assign, AssignAdd, Depend
+from mindspore.ops.operations._sequence_ops import TensorToScalar
 
 
 class Generator(Cell):
@@ -68,6 +69,7 @@ class Generator(Cell):
         self._offset = Parameter(0, name="offset", requires_grad=False)
         self._seed_val = 0
         self._offset_val = 0
+        self.tensor_to_scalar = TensorToScalar().set_device("CPU")
 
     def set_state(self, seed, offset=None):  # pylint: disable=redefined-outer-name
         """
@@ -77,11 +79,21 @@ class Generator(Cell):
             seed (int): Seed of the generator.
             offset (int, optional): Offset of the generator, default: ``None`` , means ``0``.
         """
-        self._seed_val = int(seed)
+        if isinstance(seed, int):
+            self._seed_val = seed
+        elif isinstance(seed, float):
+            self._seed_val = int(float)
+        else:
+            self._seed_val = self.tensor_to_scalar(seed)
         self._assign(self._seed, self._seed_val)
         if offset is None:
             offset = 0
-        self._offset_val = int(offset)
+        if isinstance(offset, int):
+            self._offset_val = offset
+        elif isinstance(offset, float):
+            self._offset_val = int(offset)
+        else:
+            self._offset_val = self.tensor_to_scalar(offset)
         self._assign(self._offset, self._offset_val)
 
     def get_state(self):
