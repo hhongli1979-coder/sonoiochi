@@ -421,8 +421,7 @@ GraphId CompileAnyTypeInputGraph(const KernelGraphPtr &graph, const AnfNodePtrLi
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                                    const DeviceContext *device_context, device::RunMode run_mode,
-                                    bool run_in_pynative) {
+                                    const DeviceContext *device_context, device::RunMode run_mode) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(INFO) << "Status record: start compile graph.";
@@ -431,16 +430,15 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
   auto kernel_graph =
-    session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, IsEnableZeroCopy(run_in_pynative));
+    session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, IsEnableZeroCopy(false));
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 1);
   SetGraphDependency(kernel_graph, segment);
-  return CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
+  return CompileGraph(kernel_graph, io_nodes, device_context, run_mode);
 }
 
 GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
                                     const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                                    const DeviceContext *device_context, device::RunMode run_mode,
-                                    bool run_in_pynative) {
+                                    const DeviceContext *device_context, device::RunMode run_mode) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -487,28 +485,19 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   }
 
   GraphId graph_id = 0;
-  if (run_in_pynative) {
-    MS_EXCEPTION_IF_NULL(session_);
-    // kernel_graph kernel does not support pynative mode now, print a warning here.
-    graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
-    graph_id = kernel_graph->graph_id();
-  } else {
-    graph_id = CompileGraphImpl(kernel_graph, device_context, run_in_pynative);
-  }
+
+  graph_id = CompileGraphImpl(kernel_graph, device_context);
 
   kernel_graph->set_front_outputs(outputs);
 
   kernel_graph->set_root_graph_id(graph_id);
   session_->DumpGraphs({kernel_graph});
 
-  // The kernel_graph is not compiled yet in PyNative Mode.
-  // Need to cache output latter when the kernel_graph is compiled.
-  if (!run_in_pynative) {
-    // Cache the backend kernel_graph output nodes to front nodes with output index.
-    auto backend_node = kernel_graph->output();
-    MS_EXCEPTION_IF_NULL(backend_node);
-    kernel_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, outputs);
-  }
+  // Cache the backend kernel_graph output nodes to front nodes with output index.
+  auto backend_node = kernel_graph->output();
+  MS_EXCEPTION_IF_NULL(backend_node);
+  kernel_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, outputs);
+
   AnfAlgo::UpdateGraphValidRefPair(kernel_graph);
 
   MS_LOG(INFO) << "Status record: end compile graph. graph id: " << graph_id;
@@ -517,50 +506,6 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
 
 GraphCompilerInfo::~GraphCompilerInfo() {
   GraphScheduler::GetInstance().Clear(name_, graphs_, origin_parameters_order_, control_node_parser_);
-}
-
-GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
-                                           const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(segment);
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_LOG(INFO) << "Status record: start compile graph.";
-
-  auto nodes = segment->nodes_;
-  auto device_target = device_context->GetDeviceType();
-  // Generate kernel graph.
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
-  const auto &kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, true, false);
-  return CompileDynamicGraph(kernel_graph, device_context);
-}
-
-GraphId GraphCompiler::CompileDynamicGraph(const KernelGraphPtr &kernel_graph, const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_EXCEPTION_IF_NULL(device_context);
-  // Dynamic shape or dynamic graph structure flag.
-  kernel_graph->set_flag(kAttrMutableKernel, true);
-  MS_LOG(INFO) << "Set kFlagEnableRunGraphBySingleOp: Dynamic shape or dynamic graph structure flag";
-  kernel_graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
-
-  kernel_graph->UpdateGraphAquireGilAttr();
-  kernel_graph->SetInputNodes();
-  auto manager = Manage(kernel_graph);
-  if (manager) {
-    manager->AddFuncGraph(kernel_graph);
-    kernel_graph->set_manager(manager);
-  }
-  session_->SetInputNodeUsage(kernel_graph, manager);
-  kernel_graph->SetOptimizerFlag();
-  kernel_graph->set_run_mode(device::RunMode::kKernelMode);
-
-  // kernel_graph kernel does not support pynative mode now, print a warning here.
-  graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
-
-  GraphId graph_id = kernel_graph->graph_id();
-  kernel_graph->set_root_graph_id(graph_id);
-  session_->DumpGraphs({kernel_graph});
-
-  MS_LOG(INFO) << "Status record: end compile kernel_graph. kernel_graph id: " << graph_id;
-  return graph_id;
 }
 
 KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGraphPtr &func_graph,
@@ -685,8 +630,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   return graph_id;
 }
 
-GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,
-                                        bool run_in_pynative) const {
+GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(session_);
@@ -733,14 +677,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     AnfAlgo::AddOutInRefToGraph(graph);
 
     // Optimize the nop node.
-    if (!run_in_pynative) {
-      OptimizeNopNode(graph.get());
+    OptimizeNopNode(graph.get());
 #ifdef ENABLE_DUMP_IR
-      if (context->CanDump(kIntroductory)) {
-        DumpIR("hwopt_comm_after_eliminate_nopnode_" + graph->ToString() + ".ir", graph, true);
-      }
-#endif
+    if (context->CanDump(kIntroductory)) {
+      DumpIR("hwopt_comm_after_eliminate_nopnode_" + graph->ToString() + ".ir", graph, true);
     }
+#endif
 
 #ifndef ENABLE_SECURITY
     session_->RecurseSetSummaryNodesForAllGraphs(graph.get());
@@ -865,14 +807,13 @@ void GraphCompiler::CalculateRefCount(const KernelGraphPtr &graph, std::map<Kern
   session_->GetRefCount(graph.get(), ref_count);
 }
 
-void GraphCompiler::CalculateForwardOpOutputCount(const KernelGraphPtr &graph,
-                                                  const std::vector<tensor::TensorPtr> &inputs,
-                                                  std::map<std::string, size_t> *forward_op_output_tensor_id,
-                                                  const std::map<AnfNodePtr, size_t> &parameter_index) const {
+std::map<std::string, size_t> GraphCompiler::CalculateForwardOpOutputCount(
+  const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
+  const std::map<AnfNodePtr, size_t> &parameter_index) const {
   MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
-  forward_op_output_tensor_id->clear();
-  session_->GetForwardOpOutputRefCount(graph.get(), inputs, forward_op_output_tensor_id, parameter_index);
+  std::map<std::string, size_t> forward_op_output_tensor_id;
+  session_->GetForwardOpOutputRefCount(graph.get(), inputs, &forward_op_output_tensor_id, parameter_index);
+  return forward_op_output_tensor_id;
 }
 
 void GraphCompiler::UpdateRefCount(const std::set<KernelWithIndex> &input_kernels_with_index,

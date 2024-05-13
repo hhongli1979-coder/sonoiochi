@@ -39,9 +39,12 @@
 #include "frontend/optimizer/fallback_rewriter.h"
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
 #include "runtime/pynative/op_executor.h"
+#include "backend/graph_compiler/pynative/bprop_actor_backend.h"
+#include "backend/graph_compiler/pynative/bprop_op_backend.h"
 
 namespace mindspore {
 namespace pynative {
+using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 namespace {
 const mindspore::HashSet<std::string> kHookOp = {"HookBackward", "CellBackwardHook"};
 constexpr char kGrad[] = "grad";
@@ -432,6 +435,28 @@ std::string GetInputArgsId(const py::args &args) {
     input_args_id += PyNativeAlgo::PyParser::GetIdByPyObj(args[i]) + "_";
   }
   return input_args_id;
+}
+
+MindRTBackendPtr CreateBackend(const FuncGraphPtr &func_graph) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string name = context_ptr->backend_policy();
+  MS_LOG(INFO) << "CreateBackend is: " << name;
+  context_ptr->Refresh();
+
+  std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  MindRTBackendPtr backend;
+  if (func_graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
+    backend = std::make_shared<compile::BpropOpBackend>(name, target, device_id);
+  } else {
+    backend = std::make_shared<compile::BpropActorBackend>(name, target, device_id);
+  }
+
+  if (target == kAscendDevice) {
+    backend->set_is_multi_graph_sink(false);
+  }
+  return backend;
 }
 }  // namespace
 
@@ -1279,7 +1304,7 @@ void GradExecutor::GetGradGraph(const autograd::GradAttr &grad_attr, const std::
   }
   top_cell()->SaveForwardOutputTensorInfoInBpropGraph(resource->func_graph());
   PyNativeAlgo::Common::DumpGraphIR("launch_bprop_graph.ir", bprop_graph);
-  resource->SetBackendAsync([]() { return compile::CreateBackend(); });
+  resource->SetBackendAsync([bprop_graph]() { return CreateBackend(bprop_graph); });
   MS_LOG(DEBUG) << "Start task emit action";
   (void)TaskEmitAction(resource);
   MS_LOG(DEBUG) << "Start execute action";
