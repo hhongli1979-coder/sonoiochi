@@ -74,7 +74,7 @@ ValuePtr GradExecutor::RunGraph(const FuncGraphPtr &func_graph, const VectorRef 
   auto context_ptr = MsContext::GetInstance();
   auto backend = compile::CreateBackend();
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-    compile::MindRTBackendBase *rtbc_ptr = std::dynamic_pointer_cast<compile::MindRTBackendBase>(backend).get();
+    compile::MindRTBackend *rtbc_ptr = std::dynamic_pointer_cast<compile::MindRTBackend>(backend).get();
     auto actor_info = rtbc_ptr->CompileGraphs(func_graph);
     rtbc_ptr->RunGraph(actor_info, inputs, &outputs);
   } else {

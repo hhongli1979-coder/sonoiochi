@@ -78,17 +78,17 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
                                                               const VectorRef &args);
 runtime::KernelMapPosition FetchOriginOutputOrder(const AnfNodePtr &root_output);
 
-class BACKEND_EXPORT MindRTBackendBase : public Backend {
+class BACKEND_EXPORT MindRTBackend : public Backend {
  public:
-  MindRTBackendBase(const std::string &backend_name, const std::string &device_name, uint32_t device_id);
-  ~MindRTBackendBase() override = default;
+  MindRTBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id);
+  ~MindRTBackend() override = default;
 
   // The parameter root_graph is a root graph, and the root graph maybe contain multiple sub graphs, It will traverse
   // all sub graphs to call CompileGraph.
-  const ActorInfo &CompileGraphs(const FuncGraphPtr &func_graph);
+  virtual const ActorInfo &CompileGraphs(const FuncGraphPtr &func_graph);
 
   // Run Graph in the graph mode.
-  void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
+  virtual void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
 
 #ifdef ENABLE_DEBUGGER
   void SetDebuggerInit() const;
@@ -100,9 +100,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   // Get the device target.
   std::string GetDeviceTarget() { return device_name_; }
 
-  virtual void WaitTaskFinish() const {}
-  virtual void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-                                   const VectorRef &args, VectorRef *outputs) {}
+  KernelGraphPtr GetGraphById(GraphId graph_id);
 
  protected:
   // Convert the nodes which are not supported in the backend.
@@ -110,14 +108,10 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
 
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
   // The result of graph compiler is stored in graph_id_to_device_context_ and control_nodes_.
-  void CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode);
+  virtual void CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode);
 
   // Compile the kernel graph by the segment which is from the function graph partition.
   void CompileGraphFromSegment(const GraphSegmentPtr &segment, device::RunMode run_mode);
-
-  // Compile the kernel graph which generated directly from front end(PyNative), and no need do graph partition.
-  void CompileKernelGraph(const KernelGraphPtr &kernel_graph, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                          DeviceContext *device_context, device::RunMode run_mode);
 
   void CacheFuncGraphWithKernelGraphId(const FuncGraphPtr &func_graph, const GraphId &graph_id,
                                        DeviceContext *device_context);
@@ -141,10 +135,12 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
 
   void UpdateGraphCompilerInfo(const ActorInfo &actor_info);
 
-  void ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info);
+  void ConvertGraphArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info);
 
   // Wait multi stream finish.
   void WaitMultiStream(const GraphCompilerInfo &graph_compiler_info);
+
+  bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const VectorRef &args, VectorRef *outputs);
 
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to

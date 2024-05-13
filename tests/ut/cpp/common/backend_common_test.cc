@@ -135,7 +135,7 @@ std::shared_ptr<session::KernelGraph> BackendCommon::Compile(const FuncGraphPtr 
 
   auto compiler = std::make_shared<compile::GraphCompiler>();
   auto graph_id = compiler->CompileGraph(segment, std::make_pair(inputs, outputs), device_context.get(),
-                                         device::RunMode::kKernelMode, false);
+                                         device::RunMode::kKernelMode);
   return compiler->Fetch(graph_id);
 }
 }  // namespace mindspore
