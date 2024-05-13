@@ -2185,11 +2185,15 @@ class TripletMarginLoss(LossBase):
             - ``'mean'``: compute and return the mean of elements in the output.
             - ``'sum'``: the output elements will be summed.
 
-        margin (Union[Tensor, float]): Make a margin between the positive pair and the negative pair.
+        margin (Union[Tensor, float]): Make a margin between the positive pair and the negative pair. The length of
+            shape of `margin` must be 0.
             Default: ``1.0`` .
 
     Inputs:
         - **x** (Tensor) - A sample randomly selected from the training set. Data type must be BasicType.
+          The dimensions of input `x`, `positive` and `negative` cannot be less than or equal to 1 at the same time,
+          and cannot be greater than or equal to 8 at the same time. The shapes of `x`, `positive`, and `negative`
+          should be able to broadcast.
           :math:`a` in the above formula.
         - **positive** (Tensor) - A sample belonging to the same category as `x`, with the same type and
           shape as `x`. :math:`p` in the above formula.

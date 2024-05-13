@@ -1014,7 +1014,7 @@ class Cell(Cell_):
         logger.warning("'auto_parallel_compile_and_run' function is deprecated.")
 
     def exec_checkpoint_graph(self):
-        """Executes GE saving checkpoint graph operation."""
+        """Executes GE saving checkpoint graph."""
         self.add_flags(ge_sync_data=True)
         _cell_graph_executor(self, phase='save')
 

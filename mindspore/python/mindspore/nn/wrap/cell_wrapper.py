@@ -82,8 +82,8 @@ class WithLossCell(Cell):
         loss_fn (Cell): The loss function used to compute loss.
 
     Inputs:
-        - **data** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
-        - **label** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
+        - **data** (Tensor) - Tensor of shape :math:`(N, \ldots)`. The dtype of `data` must be float16 or float32.
+        - **label** (Tensor) - Tensor of shape :math:`(N, \ldots)`. The dtype of `label` must be float16 or float32.
 
     Outputs:
         Tensor, a tensor means the loss value, the shape of which is usually :math:`()`.
