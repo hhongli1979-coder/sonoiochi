@@ -36,9 +36,107 @@
 #include "utils/file_utils.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "ops/nn_op_name.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace runtime {
+
+void StatisticKernel::AllocOutputTensor(const uint32_t stream_id, size_t size, const TensorShapePtr shape,
+                                        const TensorTypePtr type) {
+  auto iter = stream_id2out_address_.find(stream_id);
+  if (iter != stream_id2out_address_.end()) {
+    return;
+  }
+  MS_LOG(INFO) << "kernel name is " << kernel_name_ << ", shape vector is  " << shape->GetShapeVector() << ", size is "
+               << size;
+  auto addr = device_context_->device_res_manager_->AllocateMemory(size, stream_id);
+  MS_EXCEPTION_IF_NULL(addr);
+
+  auto out_tensor = std::make_shared<kernel::KernelTensor>(
+    addr, size, Format::DEFAULT_FORMAT, type->type_id(), shape->GetShapeVector(),
+    device_context_->device_context_key().device_name_, device_context_->device_context_key().device_id_);
+  out_tensor->set_stream_id(stream_id);
+  out_tensor->SetType(type);
+  out_tensor->SetShape(shape);
+
+  auto device_address = device_context_->device_res_manager_->CreateDeviceAddress(out_tensor);
+  MS_EXCEPTION_IF_NULL(device_address);
+  stream_id2out_address_[stream_id] = device_address;
+
+  auto kernel_tensor = device_address->kernel_tensor();
+  MS_LOG(INFO) << "STREAM ID IS " << stream_id << "output tensor type is " << TypeIdToString(kernel_tensor->type_id())
+               << ", dtype is " << TypeIdToString(kernel_tensor->dtype_id()) << ", shape is "
+               << kernel_tensor->GetShapeVector() << ", output addr is " << kernel_tensor->device_ptr() << ", size is "
+               << kernel_tensor->size();
+}
+
+void StatisticKernel::SyncExecKernel(const uint32_t stream_id, KernelTensor *input, float *value) {
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(stream_id2out_address_[stream_id].get());
+  auto output = stream_id2out_address_[stream_id]->kernel_tensor();
+
+  MS_LOG(INFO) << "inputs type is " << TypeIdToString(input->type_id()) << ", dtype is "
+               << TypeIdToString(input->dtype_id()) << ", shape is ," << input->GetShapeVector() << ", addr is "
+               << input->device_ptr() << ", size is " << input->size();
+
+  MS_LOG(INFO) << "output type is " << TypeIdToString(output->type_id()) << ", dtype is "
+               << TypeIdToString(output->dtype_id()) << ", shape is ," << output->GetShapeVector()
+               << ", output addr is " << output->device_ptr() << ", size is " << output->size();
+  auto ret = kernel_mod_->Resize({input}, {output.get()});
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_mod_->GetWorkspaceSizeList();
+  MS_LOG(INFO) << "WorkSapce size is " << work_space[0];
+  auto workspace_output_addr = device_context_->device_res_manager_->AllocateMemory(work_space[0], stream_id);
+  ShapeVector shape_vec = {1};
+  MS_LOG(INFO) << "kernel name is " << kernel_name_ << ", workspace size is " << work_space[0] << ", input dtype is "
+               << TypeIdToString(input->dtype_id());
+  auto workspace_tensor = std::make_shared<kernel::KernelTensor>(
+    workspace_output_addr, work_space[0], Format::DEFAULT_FORMAT, input->dtype_id(), shape_vec,
+    device_context_->device_context_key().device_name_, device_context_->device_context_key().device_id_);
+
+  void *stream_ptr = device_context_->device_res_manager_->GetStream(stream_id);
+  MS_LOG(INFO) << "start Launch";
+  // SetOutputType(stream_id, std::make_shared<TensorType>(kFloat));
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(workspace_tensor.get());
+  MS_EXCEPTION_IF_NULL(output.get());
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+  ret = kernel_mod_->Launch({input}, {workspace_tensor.get()}, {output.get()}, stream_ptr);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error";
+  }
+  *value = output->GetValueWithCheck<float>();
+  device_context_->device_res_manager_->FreeMemory(workspace_output_addr);
+}
+
+void StatisticKernel::SetOutputShape(const uint32_t stream_id, const TensorShapePtr shape) {
+  auto iter = stream_id2out_address_.find(stream_id);
+  if (iter == stream_id2out_address_.end()) {
+    MS_LOG(EXCEPTION) << "The memory of tensor not alloc";
+  }
+  auto tensor = iter->second->kernel_tensor();
+  tensor->SetShape(shape);
+}
+
+void StatisticKernel::SetOutputType(const uint32_t stream_id, const TensorTypePtr type) {
+  auto iter = stream_id2out_address_.find(stream_id);
+  if (iter == stream_id2out_address_.end()) {
+    MS_LOG(EXCEPTION) << "The memory of tensor not alloc";
+  }
+  auto tensor = iter->second->kernel_tensor();
+  tensor->SetType(type);
+}
+
+void StatisticKernel::ReleaseAllStream() {
+  for (auto &iter : stream_id2out_address_) {
+    auto addr = iter.second;
+    MS_EXCEPTION_IF_NULL(addr.get());
+    device_context_->device_res_manager_->FreeMemory(addr->GetMutablePtr());
+  }
+}
+
 void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
   std::string env_enable_str = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
   std::string dump_enable_str = common::GetEnv("MINDSPORE_DUMP_CONFIG");
@@ -97,6 +195,7 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_in
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(DEBUG) << "kernel by kernel debug for node: " << cnode->fullname_with_scope() << ".";
   if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
+    ComputeStatistic(device_context, op_output_kernel_tensors, cnode->fullname_with_scope());
 #ifdef ENABLE_DEBUGGER
     auto debugger = Debugger::GetInstance();
     if (debugger != nullptr) {
@@ -265,6 +364,36 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
   MS_LOG(INFO) << "UpdateDumpIter: " << step_count;
 #endif
 #endif
+}
+
+void DebugActor::ComputeStatistic(const DeviceContext *device_context, const std::vector<KernelTensor *> &inputs,
+                                  const string &full_name) {
+  static string max_op_name{ops::kNameMax};
+  static string min_op_name{ops::kNameMin};
+  static string mean_op_name{ops::kNameMeanExt};
+
+  if (statistic_kernel_manager_.find(max_op_name) == statistic_kernel_manager_.end()) {
+    statistic_kernel_manager_[max_op_name] = std::make_shared<StatisticKernel>(device_context, max_op_name);
+  }
+  if (statistic_kernel_manager_.find(min_op_name) == statistic_kernel_manager_.end()) {
+    statistic_kernel_manager_[min_op_name] = std::make_shared<StatisticKernel>(device_context, min_op_name);
+  }
+  // if (statistic_kernel_manager_.find(mean_op_name) == statistic_kernel_manager_.end()) {
+  //   statistic_kernel_manager_[mean_op_name] = std::make_shared<StatisticKernel>(device_context, mean_op_name);
+  // }
+  for (auto input : inputs) {
+    auto stream_id = input->stream_id();
+    for (auto &iter : statistic_kernel_manager_) {
+      auto name = iter.first;
+      auto kernel = iter.second;
+      ShapeVector shape_vec = {1};
+      kernel->AllocOutputTensor(stream_id, 4, std::make_shared<abstract::TensorShape>(shape_vec),
+                                std::make_shared<TensorType>(kFloat));
+      float res = 0.;
+      kernel->SyncExecKernel(stream_id, input, &res);
+      MS_LOG(WARNING) << "kernel by kernel debug for node: " << full_name << ", " << name << " res is " << res;
+    }
+  }
 }
 
 bool DebugActor::CheckFinite(const DeviceContext *device_context, const std::vector<KernelTensor *> &inputs) {
