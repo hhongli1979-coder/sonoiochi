@@ -1904,7 +1904,7 @@ def kl_div(logits, labels, reduction='mean'):
     return _get_cache_prim(P.KLDivLoss)(reduction=reduction)(logits, labels)
 
 
-def hardshrink(x, lambd=0.5):
+def hardshrink(input, lambd=0.5):
     r"""
     Hard Shrink activation function. Calculates the output according to the input elements.
 
@@ -1924,7 +1924,7 @@ def hardshrink(x, lambd=0.5):
         :align: center
 
     Args:
-        x (Tensor): The input of Hard Shrink with data type of float16 or float32.
+        input (Tensor): The input of Hard Shrink with data type of float16 or float32.
         lambd (float, optional): The threshold :math:`\lambda` defined by the Hard Shrink formula.
             Default: ``0.5`` .
 
@@ -1933,8 +1933,8 @@ def hardshrink(x, lambd=0.5):
 
     Raises:
         TypeError: If `lambd` is not a float.
-        TypeError: If `x` is not a tensor.
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If `input` is not a tensor.
+        TypeError: If dtype of `input` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1943,14 +1943,14 @@ def hardshrink(x, lambd=0.5):
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[ 0.5,  1,  2.0], [0.0533,0.0776,-2.1233]]), mindspore.float32)
-        >>> output = ops.hardshrink(x)
+        >>> input = Tensor(np.array([[ 0.5,  1,  2.0], [0.0533,0.0776,-2.1233]]), mindspore.float32)
+        >>> output = ops.hardshrink(input)
         >>> print(output)
         [[ 0.      1.      2.    ]
         [ 0.      0.     -2.1233]]
     """
     hshrink_op = _get_cache_prim(P.HShrink)(lambd)
-    return hshrink_op(x)
+    return hshrink_op(input)
 
 
 def _check_axis_in_range(axis, ndim):
@@ -2138,7 +2138,7 @@ def is_floating_point(input):
     return input.dtype in [mstype.float32, mstype.bfloat16, mstype.float16, mstype.float64]
 
 
-def hardswish(x):
+def hardswish(input):
     r"""
     Applies hswish-type activation element-wise. The input is a Tensor with any valid shape.
 
@@ -2172,12 +2172,12 @@ def hardswish(x):
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
-        >>> output = ops.hardswish(x)
+        >>> input = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
+        >>> output = ops.hardswish(input)
         >>> print(output)
         [-0.3333  -0.3333  0  1.666  0.6665]
     """
-    return hardswish_(x)
+    return hardswish_(input)
 
 
 def _is_dim_unknown(shape):

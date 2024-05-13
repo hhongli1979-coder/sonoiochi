@@ -10,3 +10,5 @@ hswish:
         name: HSwish
     function:
         disable: True
+    dispatch:
+        enable: True
