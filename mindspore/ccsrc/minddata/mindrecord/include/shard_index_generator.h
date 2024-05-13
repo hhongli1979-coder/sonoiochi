@@ -77,6 +77,8 @@ class MINDRECORD_API ShardIndexGenerator {
 
   Status CheckDatabase(const std::string &shard_address, sqlite3 **db);
 
+  static int SelectCallback(void *p_data, int num_fields, char **p_fields, char **p_col_names);
+
   ///
   /// \param shard_no
   /// \param blob_id_to_page_id

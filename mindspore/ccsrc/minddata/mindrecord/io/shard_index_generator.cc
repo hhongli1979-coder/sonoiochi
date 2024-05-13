@@ -155,6 +155,8 @@ Status ShardIndexGenerator::GenerateFieldName(const std::pair<uint64_t, std::str
   return Status::OK();
 }
 
+int ShardIndexGenerator::SelectCallback(void *p_data, int num_fields, char **p_fields, char **p_col_names) { return 0; }
+
 Status ShardIndexGenerator::CheckDatabase(const std::string &shard_address, sqlite3 **db) {
   std::optional<std::string> dir = "";
   std::optional<std::string> local_file_name = "";
@@ -193,6 +195,19 @@ Status ShardIndexGenerator::CheckDatabase(const std::string &shard_address, sqli
                                 sqlite3_errmsg(*db));
   }
   MS_LOG(DEBUG) << "Open meta file successfully";
+  string journal_mode = "PRAGMA journal_mode=memory;";
+  std::vector<std::vector<std::string>> journal_mode_result;
+  char *journal_mode_errmsg = nullptr;
+  if (sqlite3_exec(*db, common::SafeCStr(journal_mode), SelectCallback, &journal_mode_result, &journal_mode_errmsg) !=
+      SQLITE_OK) {
+    std::ostringstream oss;
+    oss << "Failed to execute the sql [ " << journal_mode.c_str() << " ] while verifying meta file, "
+        << journal_mode_errmsg << ".\nPlease check the meta file: " << whole_path.value() << ".db";
+    sqlite3_free(journal_mode_errmsg);
+    sqlite3_close(*db);
+    RETURN_STATUS_UNEXPECTED_MR(oss.str());
+  }
+
   return Status::OK();
 }
 
