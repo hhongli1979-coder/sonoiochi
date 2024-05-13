@@ -436,6 +436,7 @@ from .math_func import (
     polar,
     polygamma,
     quantile,
+    quant_v2,
     tril_indices,
     triu_indices,
     nextafter,

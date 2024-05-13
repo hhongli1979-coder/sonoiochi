@@ -1,0 +1,38 @@
+quant_v2:
+    description: |
+        Returns the quantized value of input_x.
+
+        If `sqrt_mode` is False:
+
+        .. math::
+            y = round(scale * x + offset)
+        
+        If `sqrt_mode` is True:
+        
+        .. math::
+            y = round(scale * x * scale + offset)
+
+        Args:
+            scale (float) : Specifies the scaling ratio.
+            offset (float): Specifies the offset.
+            sqrt_mode (bool) : Specifies whether to perform square root on `scale`. Default: ``False``.
+            round_mode (str): Specifies the way to round. Must be one of ["Round", "Floor", "Ceil", "Trunc"].
+                Default: "Round".
+        
+        Inputs:
+            x (Tensor) : Input tensor. Its data type must be mindspore.float16 or mindspore.float32.
+
+        Returns:
+            Tensor, the quantized output tensor of type mindspore.int8.
+
+        Raises:
+            TypeError: If input or other is not a Tensor.
+            ValueError: The shape of inputs cannot be broadcast.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+        
+        Examples:
+            >>> input_x = Tensor([100.0, 150.0], mstype.float32)
+            >>> quant = ops.Quant(80.0, 0.0, False, "Round")
+            >>> y = quant(input_x)
