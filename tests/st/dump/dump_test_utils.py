@@ -155,6 +155,11 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
     elif test_key == "test_acl_dump":
         data = async_dump_dict_acl
         data["common_dump_settings"]["path"] = dump_path
+    elif test_key == "test_exception_dump":
+        data = e2e_dump_dict
+        data["common_dump_settings"]["path"] = dump_path
+        data["common_dump_settings"]["op_debug_mode"] = 4
+        data["e2e_dump_settings"]["trans_flag"] = True
     else:
         raise ValueError(
             "Failed to generate dump json file. The test name value " + test_key + " is invalid.")
@@ -226,7 +231,7 @@ def generate_cell_dump_json(dump_path, json_file_name, test_key, dump_mode):
 
 
 def check_dump_structure(dump_path, json_file_path, num_card, num_graph, num_iteration, root_graph_id=None,
-                         test_iteration_id=None):
+                         test_iteration_id=None, exception_dump=False):
     """
     Util to check if the dump structure is correct.
     """
@@ -261,7 +266,8 @@ def check_dump_structure(dump_path, json_file_path, num_card, num_graph, num_ite
             if graph_id in root_graph_id:
                 execution_history_file = os.path.join(execution_order_path,
                                                       "ms_global_execution_order_graph_" + str(graph_id) + ".csv")
-                assert os.path.exists(execution_history_file)
+                if not exception_dump:
+                    assert os.path.exists(execution_history_file)
                 graph_id_path = os.path.join(net_name_path, str(graph_id))
                 assert os.path.exists(graph_id_path)
                 for iteration_id in test_iteration_id:

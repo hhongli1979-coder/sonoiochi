@@ -51,6 +51,9 @@ class DebugActor : public ActorBase {
              const std::vector<KernelTensor *> &op_output_kernel_tensors, const DeviceContext *device_context,
              OpContext<DeviceTensor> *const op_context, const AID *from_aid);
 
+  void AscendKbkDump(const CNodePtr &cnode, const KernelLaunchAddr *launch_info,
+                     const std::vector<KernelTensor *> &op_output_kernel_tensors, const DeviceContext *device_context);
+
   void AscendStepStart(const std::vector<KernelGraphPtr> &graphs, std::vector<DeviceContext *> device_contexts);
 
   void AscendStepEnd();

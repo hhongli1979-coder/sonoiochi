@@ -66,7 +66,7 @@ std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &
  * Description: Get kernel inputs from launch_info and load the inputs from device to host.
  */
 void LoadInputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint32_t exec_order, uint32_t root_graph_id,
-                const DeviceContext *device_context, const bool trans_flag) {
+                const DeviceContext *device_context, const bool trans_flag, const bool async_copy) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(launch_info);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -108,10 +108,9 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint
     ShapeVector int_shapes;
     GetDumpIntShape(input_kernel, kParameterOutputIndex, NOT_NULL(&int_shapes), trans_flag);
     auto ret = device_addr->LoadMemToHost(input_tensor_name, UintToInt(exec_order), host_format, int_shapes, type, 0,
-                                          true, root_graph_id, false, trans_flag);
+                                          true, root_graph_id, false, trans_flag, async_copy);
     if (!ret) {
-      MS_LOG(WARNING) << "LoadMemToHost failed:"
-                      << ", tensor_name:" << input_tensor_name << ", host_format:" << host_format
+      MS_LOG(WARNING) << "LoadMemToHost failed: tensor_name:" << input_tensor_name << ", host_format:" << host_format
                       << ", device_format:" << device_format << ".";
     }
   }
@@ -155,8 +154,7 @@ void LoadOutputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uin
     auto ret = device_addr->LoadMemToHost(tensor_name, UintToInt(exec_order), host_format, int_shapes, type, j, false,
                                           root_graph_id, false, trans_flag);
     if (!ret) {
-      MS_LOG(WARNING) << "LoadMemToHost failed:"
-                      << ", tensor_name:" << tensor_name << ", host_format:" << host_format
+      MS_LOG(WARNING) << "LoadMemToHost failed: tensor_name:" << tensor_name << ", host_format:" << host_format
                       << ", device_format:" << device_format << ".!";
     }
   }
@@ -213,7 +211,53 @@ bool GetTransFlag() {
  * PostExecuteNode function on the given node for GPU.
  */
 void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint32_t exec_order,
-                     const DeviceContext *device_context) {
+                     const DeviceContext *device_context, const bool abnormal_dump) {
+  auto debugger = Debugger::GetInstance();
+  if (!debugger) {
+    return;
+  }
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  bool dump_enabled = dump_json_parser.DumpEnabledForIter();
+  MS_LOG(DEBUG) << "dump_enabled: " << dump_enabled;
+  auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(cnode->func_graph());
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto root_graph_id = kernel_graph->root_graph_id();
+  bool trans_flag = GetTransFlag();
+  if (debugger->debugger_enabled() || dump_json_parser.InputNeedDump() || abnormal_dump) {
+    if (abnormal_dump) {
+      LoadInputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag, false);
+    } else {
+      LoadInputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag);
+    }
+  }
+  if (!abnormal_dump && (debugger->debugger_enabled() || dump_json_parser.OutputNeedDump())) {
+    LoadOutputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag);
+  }
+  // Dump kernel
+  if (dump_enabled) {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    auto graph_id = kernel_graph->graph_id();
+    // for GPU, nodes are dumped in graph_id directory.
+    if (IsDeviceTargetGPU()) {
+      debugger->DumpSingleNode(cnode, graph_id);
+    } else {
+      // for Ascend, node are dumped in root_graph_id directory.
+      debugger->DumpSingleNode(cnode, root_graph_id);
+    }
+    // Clear Dumped data when online debugger is not enabled
+    if (!debugger->debugger_enabled()) {
+      debugger->ClearCurrentData();
+    }
+  }
+  if (IsDeviceTargetGPU()) {
+    // check if the node is last kernel
+    bool last_kernel = !common::AnfAlgo::IsInplaceNode(cnode, "skip");
+    debugger->PostExecuteNode(cnode, last_kernel);
+  }
+}
+
+void DumpNodeInput(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint32_t exec_order,
+                   const DeviceContext *device_context) {
   auto debugger = Debugger::GetInstance();
   if (!debugger) {
     return;
@@ -227,9 +271,6 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchAddr *launch_info,
   bool trans_flag = GetTransFlag();
   if (debugger->debugger_enabled() || dump_json_parser.InputNeedDump()) {
     LoadInputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag);
-  }
-  if (debugger->debugger_enabled() || dump_json_parser.OutputNeedDump()) {
-    LoadOutputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag);
   }
   // Dump kernel
   if (dump_enabled) {
