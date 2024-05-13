@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -356,7 +356,7 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
   }
   MS_LOG(DEBUG) << "Start, task_type:" << task_type;
 
-  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
+  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target, false);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
   cur_mind_rt_backend->RunViewKernelTask(op_run_info->base_op_run_info, task_type, enable_async);
 
@@ -703,14 +703,11 @@ VectorRef ForwardExecutor::RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
 
   VectorRef outputs;
-  const auto &cur_mind_rt_backend = GetMindRtBackend(backend_op_run_info->base_op_run_info.device_target);
-  MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
+
   bool use_dynamic_shape_process = backend_op_run_info->base_op_run_info.use_dynamic_shape_process;
-  if (use_dynamic_shape_process) {
-    cur_mind_rt_backend->RunOpDynamic(backend_op_run_info, &outputs);
-  } else {
-    cur_mind_rt_backend->RunOp(backend_op_run_info, &outputs);
-  }
+  const auto &backend =
+    GetMindRtBackend(backend_op_run_info->base_op_run_info.device_target, use_dynamic_shape_process);
+  backend->RunOp(backend_op_run_info, &outputs);
 
   if (op_run_info->base_op_run_info.has_dynamic_output ||
       OpCompiler::GetInstance().IsInvalidInferResultOp(op_run_info->base_op_run_info.op_name)) {
@@ -733,17 +730,21 @@ void ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
   }
 }
 
-compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const string &cur_device_target) {
-  const auto iter = mindrt_backends_.find(cur_device_target);
-  if (iter != mindrt_backends_.end()) {
+compile::OpBackendPtr ForwardExecutor::GetMindRtBackend(const string &cur_device_target, bool dynamic) {
+  const auto iter = op_backends_.find(cur_device_target);
+  if (iter != op_backends_.end()) {
     return iter->second;
   } else {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto backend = std::make_shared<compile::MindRTBackend>("ms", cur_device_target, device_id);
-    MS_EXCEPTION_IF_NULL(backend);
-    mindrt_backends_[cur_device_target] = backend;
+    compile::OpBackendPtr backend;
+    if (dynamic) {
+      backend = std::make_shared<compile::OpDynamicBackend>("ms", cur_device_target, device_id);
+    } else {
+      backend = std::make_shared<compile::OpBackend>("ms", cur_device_target, device_id);
+    }
+    op_backends_[cur_device_target] = backend;
     return backend;
   }
 }
@@ -960,7 +961,7 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::BaseTensorPtr &i
   device_address->set_is_view(true);
   input_tensor->set_device_address(device_address);
 
-  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
+  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target, false);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
 
   cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, EnablePipeline(""));
@@ -1053,7 +1054,7 @@ void ForwardExecutor::ClearRes() {
     GilReleaseWithCheck gil_release;
     runtime::Pipeline::Get().frontend_stage()->Clear();
   }
-  for (const auto &item : mindrt_backends_) {
+  for (const auto &item : op_backends_) {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->ClearOpExecutorResource();
   }
@@ -1066,7 +1067,7 @@ void ForwardExecutor::ClearRes() {
   infer_operation()->ClearPrimAbsList();
   infer_operation()->ClearConstFlagPrimCache();
   std::stack<CellPtr>().swap(forward_cell_stack_);
-  mindrt_backends_.clear();
+  op_backends_.clear();
   slice_prim_cache_.clear();
 }
 

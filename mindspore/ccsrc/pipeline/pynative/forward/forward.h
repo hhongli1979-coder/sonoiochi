@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@
 #include "pipeline/pynative/forward/do_pyboost_cast.h"
 #include "pipeline/pynative/forward/do_infer.h"
 #include "backend/graph_compiler/backend.h"
+#include "backend/graph_compiler/pynative/op_backend.h"
 #include "ir/cell.h"
 #include "runtime/pipeline/async_hqueue.h"
 #include "ops/view/view_strides_calculator.h"
@@ -38,7 +39,7 @@ class GradExecutor;
 using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
 
-using MindrtBackendMap = std::map<std::string, std::shared_ptr<compile::MindRTBackend>>;
+using OpBackendMap = std::map<std::string, std::shared_ptr<compile::OpBackend>>;
 
 class ForwardExecutor {
  public:
@@ -74,7 +75,7 @@ class ForwardExecutor {
   bool EnablePipeline(const std::string &op_name) const;
   bool enable_async() const;
   inline const std::string &device_target() const { return device_target_; }
-  const MindrtBackendMap &mindrt_backend() const { return mindrt_backends_; }
+  const OpBackendMap &mindrt_backend() const { return op_backends_; }
   inline bool IsFirstCell() const { return forward_cell_stack_.empty(); }
   void PushForwardCell(const CellPtr &cell) { forward_cell_stack_.push(cell); }
   void PopForwardCell() { forward_cell_stack_.pop(); }
@@ -110,7 +111,7 @@ class ForwardExecutor {
   void ChildAfterFork();
 
  private:
-  compile::MindRTBackendPtr GetMindRtBackend(const string &cur_device_target);
+  compile::OpBackendPtr GetMindRtBackend(const string &cur_device_target, bool dynamic);
   inline CastOperationPtr cast_operation() const {
     MS_EXCEPTION_IF_NULL(cast_operation_);
     return cast_operation_;
@@ -131,7 +132,6 @@ class ForwardExecutor {
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
   void OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info) const;
   void CreateInputAddressForViewOp(const tensor::BaseTensorPtr &input_tensor, const FrontendOpRunInfoPtr &op_run_info);
-  void DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const runtime::KernelTaskType &task_type);
   void ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const runtime::KernelTaskType &task_type,
                                 bool enable_async);
 
@@ -142,9 +142,6 @@ class ForwardExecutor {
 
   void CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::BaseTensorPtr &input_tensor,
                               const TensorStorageInfoPtr &storage_info, runtime::KernelTaskType task_type);
-
-  void DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                               const size_t &input_idx, bool need_wait = false);
   PrimitivePtr GetSlicePrimFromCache(const std::string &op_name);
   FrontendOpRunInfoPtr GenerateSliceOpRunInfo(const std::string &op_name, bool requires_grad,
                                               const stub::StubNodePtr &stub_output);
@@ -163,7 +160,7 @@ class ForwardExecutor {
   CastOperationPtr cast_operation_;
   PyBoostCastOperationPtr pyboost_cast_operation_;
   InferOperationPtr infer_operation_;
-  MindrtBackendMap mindrt_backends_;
+  OpBackendMap op_backends_;
   mindspore::HashMap<std::string, PrimitivePtr> slice_prim_cache_;
 };
 }  // namespace pynative

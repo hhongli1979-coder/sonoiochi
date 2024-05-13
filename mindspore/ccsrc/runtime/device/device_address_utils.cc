@@ -1216,6 +1216,7 @@ void DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::BaseTensorPtr
   const auto &new_device_address = ConvertContiguousDeviceAddress(
     nullptr, std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()), true);
   MS_EXCEPTION_IF_NULL(new_device_address);
+  CreateKernelTensor(new_device_address, tensor);
   tensor->set_device_address(new_device_address);
 }
 

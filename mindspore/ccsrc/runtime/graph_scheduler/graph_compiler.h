@@ -122,20 +122,19 @@ struct BACKEND_EXPORT GraphCompilerInfo {
 class GraphCompiler {
  public:
   GraphCompiler() { session_ = session::SessionFactory::Get().Create(kSessionBasic); }
-  ~GraphCompiler() = default;
+  virtual ~GraphCompiler() = default;
 
   // Construct kernel graph from anf nodes list and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
   GraphId CompileGraph(const GraphSegmentPtr &segment, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                       const DeviceContext *device_context, device::RunMode run_mode, bool run_in_pynative = false);
+                       const DeviceContext *device_context, device::RunMode run_mode);
 
   GraphId CompileGraph(const KernelGraphPtr &kernel_graph, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                       const DeviceContext *device_context, device::RunMode run_mode, bool run_in_pynative);
+                       const DeviceContext *device_context, device::RunMode run_mode);
 
-  // For Pyantive dynamic shape or dynamic structure
-  GraphId CompileDynamicGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
-                              const DeviceContext *device_context);
-  GraphId CompileDynamicGraph(const KernelGraphPtr &kernel_graph, const DeviceContext *device_context);
+  virtual GraphId CompileGraph(const KernelGraphPtr &kernel_graph, const DeviceContext *device_context) {
+    MS_LOG(EXCEPTION) << "Not implement";
+  }
 
   // Construct kernel graph from function graph and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
@@ -176,9 +175,9 @@ class GraphCompiler {
   void CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const;
 
   // Calculate forward op output ref count of PyNative back graph.
-  void CalculateForwardOpOutputCount(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
-                                     std::map<std::string, size_t> *forward_op_output_tensor_id,
-                                     const std::map<AnfNodePtr, size_t> &parameter_index) const;
+  std::map<std::string, size_t> CalculateForwardOpOutputCount(
+    const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
+    const std::map<AnfNodePtr, size_t> &parameter_index) const;
 
   // Update ref count of PyNative back propagation operators.
   void UpdateRefCount(const std::set<KernelWithIndex> &input_kernels_with_index,
@@ -202,11 +201,10 @@ class GraphCompiler {
 
   // The implementation of compiling graph in Graph Mode, including optimizing graph,
   // setting operator info, creating kernel and transforming kernel graph to ActorSet.
-  GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,
-                           bool run_in_pynative = true) const;
+  GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
   const session::SessionPtr &session_ptr() const { return session_; }
 
- private:
+ protected:
   DISABLE_COPY_AND_ASSIGN(GraphCompiler);
 
   // Create device address for all anf nodes of graph.

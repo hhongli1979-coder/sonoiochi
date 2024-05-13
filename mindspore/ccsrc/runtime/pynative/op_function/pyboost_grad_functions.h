@@ -24,6 +24,7 @@
 #include "runtime/pynative/op_runner.h"
 #include "runtime/pynative/op_function/func_object.h"
 #include "backend/graph_compiler/backend.h"
+#include "backend/graph_compiler/pynative/op_backend.h"
 
 namespace mindspore::runtime {
 using Func = std::function<void(OpRunnerInfo *, VectorRef *)>;
@@ -57,7 +58,7 @@ class PyBoostOpExecute {
   // Get backend
   void GetMindRtBackend(const string &cur_device_target);
 
-  compile::MindRTBackendPtr backend_;
+  compile::OpDynamicBackendPtr backend_;
   std::map<std::string, FuncObject> grad_op_func_map_;
 };
 

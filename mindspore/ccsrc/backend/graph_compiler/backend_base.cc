@@ -347,69 +347,6 @@ void CheckNodeValid(const AnfNodePtr &node) {
   }
 }
 
-bool AddKernelGraphCompileInfo(const KernelGraphPtr &kernel_graph, const session::SessionPtr &session_ptr) {
-  const auto &parameters = kernel_graph->parameters();
-  // Just have a return node or empty graph
-  if ((kernel_graph->nodes().size() - parameters.size()) < kIndex2) {
-    return false;
-  }
-  // Update parameters info
-  const auto &manager = kernel_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  const auto &users = manager->node_users();
-  for (const auto &p : parameters) {
-    // Exclude parameter not used in graph, such as constant input
-    if (users.find(p) != users.end()) {
-      (void)session_ptr->CreateNewParameterFromParameter(p, kernel_graph.get());
-      kernel_graph->SetKernelInfoForNode(p);
-    }
-  }
-
-  // Run by single op will create kernel info in single op graph, so no need do this here;
-  // But, run by Actor need kernel info, so do this here
-  bool run_by_single_op = kernel_graph->has_flag(kFlagEnableRunGraphBySingleOp);
-  if (!run_by_single_op) {
-    const auto &nodes = TopoSort(kernel_graph->get_return());
-    for (const auto &node : nodes) {
-      if (node->isa<CNode>()) {
-        const auto &cnode = node->cast<CNodePtr>();
-        // Bprop cut use prim_py, no need change
-        if (auto prim = GetValueNode<PrimitivePtr>(cnode->input(kIndex0));
-            !IsPrimitiveEquals(prim, prim::kPrimBpropCut)) {
-          auto new_prim = std::make_shared<Primitive>(*prim);
-          cnode->set_input(kIndex0, NewValueNode(new_prim));
-        }
-        kernel_graph->PostNewCNode(cnode);
-      } else {
-        if (node->isa<ValueNode>()) {
-          session_ptr->CreateNewValueNode(node, kernel_graph.get());
-        }
-        // Kernel graph new value node will create kernel info
-        if (node->kernel_info() == nullptr) {
-          kernel_graph->SetKernelInfoForNode(node);
-        }
-      }
-    }
-  }
-  auto output_node = kernel_graph->NewCNode({NewValueNode(prim::kPrimMakeTuple), kernel_graph->output()});
-  AbstractBasePtrList output_abs_list{kernel_graph->output()->abstract()};
-  auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(output_abs_list);
-  output_node->set_abstract(abstract_tuple);
-  kernel_graph->set_output(output_node);
-  MS_LOG(INFO) << "Insert make tuple for output";
-  return true;
-}
-
-bool NeedCheckMultiTarget(const FuncGraphPtr &func_graph, int ms_execution_mode) {
-  if (ms_execution_mode == kGraphMode) {
-    return true;
-  }
-  bool run_in_dynamic = ms_execution_mode == kPynativeMode && func_graph->has_flag(kFlagEnableRunGraphBySingleOp);
-  bool is_call_graph = func_graph->has_flag(kFlagJitCallGraph);
-  bool is_control_flow = !func_graph->func_graphs_used_total().empty();
-  return (run_in_dynamic && is_call_graph) || is_control_flow;
-}
-
 void UnifyIR(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   static const std::map<std::string, std::string> kOpListToTupleNames = {
@@ -461,15 +398,8 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
-  bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
-  if (!pynative_with_jit_call_graph) {
-    UnifyMindIR(root_graph);
-  }
+  UnifyMindIR(root_graph);
   root_graph_ = root_graph;
-  // Use kernel graph, which output maybe change by backed pass, so backup output
-  if (root_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
-    output_node_ = root_graph_->output();
-  }
 
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
@@ -494,25 +424,21 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   bool all_support = device_context->PartitionGraph(func_graph);
   if (all_support) {
     auto run_mode = device_context->GetRunMode(func_graph);
-    if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
+    if (run_mode == device::RunMode::kGraphMode) {
       auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
       graph_id_to_device_context_[graph_id] = device_context;
     } else {
       CompileSubGraph(func_graph, device::RunMode::kKernelMode);
     }
   } else {
-    if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
-      ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
-    }
+    ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     CompileSubGraph(func_graph);
   }
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
-  if ((ms_execution_mode_ == kGraphMode ||
-       (ms_execution_mode_ == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
-      ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
+  if ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1) {
     MS_LOG(DEBUG) << "Start transform";
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
@@ -696,36 +622,16 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
 
 void MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageGraphPartition, 1, 0, 0);
-    // Split graph to segments.
-    MS_EXCEPTION_IF_NULL(graph_partition_);
-    const auto &segments = graph_partition_->Partition(func_graph);
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageGraphPartition, 1, 0, 1);
-    MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size: " << segments.size();
+  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageGraphPartition, 1, 0, 0);
+  // Split graph to segments.
+  MS_EXCEPTION_IF_NULL(graph_partition_);
+  const auto &segments = graph_partition_->Partition(func_graph);
+  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageGraphPartition, 1, 0, 1);
+  MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size: " << segments.size();
 
-    // Foreach the segments to compile graph.
-    for (const auto &segment : segments) {
-      CompileGraphFromSegment(segment, run_mode);
-    }
-  } else {
-    auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-    MS_EXCEPTION_IF_NULL(kernel_graph);
-    const auto &session = graph_compiler_->session_ptr();
-    MS_EXCEPTION_IF_NULL(session);
-    session->SetKernelGraphId(kernel_graph);
-    MS_LOG(INFO) << "Compile graph: " << kernel_graph->ToString() << ", kernel graph";
-    if (AddKernelGraphCompileInfo(kernel_graph, session)) {
-      kernel_graph->SetExecOrderByDefault();
-      auto context_ptr = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context_ptr);
-      auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), device_id_});
-      MS_EXCEPTION_IF_NULL(device_context);
-      device_context->Initialize();
-      CompileKernelGraph(kernel_graph, std::make_pair(kernel_graph->inputs(), kernel_graph->outputs()), device_context,
-                         run_mode);
-    }
+  // Foreach the segments to compile graph.
+  for (const auto &segment : segments) {
+    CompileGraphFromSegment(segment, run_mode);
   }
 }
 
@@ -763,18 +669,8 @@ void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, 
       }
     }
 
-    GraphId graph_id;
-    if (root_graph_->has_flag(kFlagEnableRunGraphBySingleOp)) {
-      graph_id = graph_compiler_->CompileDynamicGraph(segment, outputs, device_context);
-    } else {
-      graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context, seg_run_mode,
-                                               ms_execution_mode_ == kPynativeMode);
-      if (graph_compiler_->Fetch(graph_id)->has_flag(kFlagEnableRunGraphBySingleOp)) {
-        MS_LOG(INFO)
-          << "Set kFlagEnableRunGraphBySingleOp: require the root_graph and subgraph to have the same markings ";
-        root_graph_->set_flag(kFlagEnableRunGraphBySingleOp, true);
-      }
-    }
+    GraphId graph_id =
+      graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context, seg_run_mode);
     CacheFuncGraphWithKernelGraphId(segment->nodes_[0]->func_graph(), graph_id, device_context);
   } else {
     // Compile the cut node.
@@ -789,24 +685,6 @@ void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, 
       (void)func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>());
     }
   }
-}
-
-void MindRTBackendBase::CompileKernelGraph(const KernelGraphPtr &kernel_graph,
-                                           const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                                           DeviceContext *device_context, device::RunMode run_mode) {
-  GraphId graph_id;
-  if (root_graph_->has_flag(kFlagEnableRunGraphBySingleOp)) {
-    graph_id = graph_compiler_->CompileDynamicGraph(kernel_graph, device_context);
-  } else {
-    graph_id = graph_compiler_->CompileGraph(kernel_graph, io_nodes, device_context, run_mode,
-                                             ms_execution_mode_ == kPynativeMode);
-    if (graph_compiler_->Fetch(graph_id)->has_flag(kFlagEnableRunGraphBySingleOp)) {
-      MS_LOG(INFO)
-        << "Set kFlagEnableRunGraphBySingleOp: require the root_graph and subgraph to have the same markings ";
-      root_graph_->set_flag(kFlagEnableRunGraphBySingleOp, true);
-    }
-  }
-  CacheFuncGraphWithKernelGraphId(kernel_graph, graph_id, device_context);
 }
 
 void MindRTBackendBase::CacheFuncGraphWithKernelGraphId(const FuncGraphPtr &func_graph, const GraphId &graph_id,
@@ -853,8 +731,10 @@ void TensorValueToVector(const ValuePtr &value, VectorRef *outputs) {
     outputs->emplace_back(ScalarToTensor(scalar));
   }
 }
+}  // namespace
 
-bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const VectorRef &args, VectorRef *outputs) {
+bool MindRTBackendBase::IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const VectorRef &args,
+                                                          VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(graph_output);
   MS_EXCEPTION_IF_NULL(outputs);
   if (graph_output->isa<ValueNode>()) {
@@ -898,7 +778,6 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
   }
   return false;
 }
-}  // namespace
 
 void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs,
                                          const FuncGraphPtr &root_graph) {
@@ -997,16 +876,10 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   // For pynative and graph mix execution.
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
-
-  // Run in the pynative mode.
-  MS_EXCEPTION_IF_NULL(outputs);
-  // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
-  if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
+  if (ms_execution_mode_ == kPynativeMode) {
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
     ContiguousArgs(args, graph_compiler_info);
-    RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
-    return;
   }
 
   MS_LOG(INFO) << "Status record: start run actor: " << actor_info;
@@ -1024,6 +897,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
   // Release python gil.
   mindspore::ScopedLongRunning long_running;
+
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -1413,7 +1287,7 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   auto compile_func = [graph_compiler = this->graph_compiler_](
                         const GraphSegmentPtr &segment, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
                         const DeviceContext *device_context, device::RunMode run_mode) -> KernelGraphPtr {
-    auto graph_id = graph_compiler->CompileGraph(segment, io_nodes, device_context, run_mode, false);
+    auto graph_id = graph_compiler->CompileGraph(segment, io_nodes, device_context, run_mode);
     return graph_compiler->Fetch(graph_id);
   };
 
