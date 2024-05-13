@@ -259,3 +259,144 @@ mindspore.communication
 .. py:data:: mindspore.communication.MCCL_WORLD_COMM_GROUP
 
     ``"mccl_world_group"`` 字符串，指的是由MCCL创建的默认通信组。在CPU硬件平台下，初始化通信服务后该字符串与 ``GlobalComm.WORLD_COMM_GROUP`` 等价，推荐使用 ``GlobalComm.WORLD_COMM_GROUP`` 获取当前全局通信组。
+
+.. py:function:: mindspore.communication.comm_func.scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP)
+
+    对输入数据的数据进行均匀散射。
+
+    .. note::
+        该接口和`pytoch.distributed.scatter`存在行为差异。该接口只支持Tensor输入，且只支持均匀切分。
+        只有源为src的进程(全局的进程编号)才会将输入张量作为散射源。
+        当前支持pynative模式，不支持graph模式。
+
+    输入：
+        - **tensor** (Tensor) - Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+        - **src** (int，可选) - 表示发送源的进程编号。除发送数据的进程外，存在于所有进程中。
+        - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
+
+    输出：
+        Tensor，Tensor第0维等于输入数据第0维除以`src`，其他shape相同
+            即 :math:`(x_1/src, x_2, ..., x_R)` 。内容取决于 `src` device的数据。
+
+    异常：
+        - **TypeError** - 首个输入的数据类型不为Tensor，`op` 或 `group` 不是str。
+        - **RuntimeError** - 如果目标设备无效，或者后端无效，或者分布式初始化失败。
+    
+    样例：
+
+    .. note::
+        .. include:: ops/mindspore.ops.comm_note.rst
+
+        该样例需要在多卡环境下运行。
+
+
+.. py:function:: mindspore.communication.comm_func.gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP)
+
+    对通信组的输入张量进行聚合。操作会将每张卡的输入Tensor的第0维度上进行聚合，发送到对应卡上。
+
+    .. note::
+        只有目标为dst的进程(全局的进程编号)才会收到聚合操作后的输出。
+        当前支持pynative模式，不支持graph模式。
+        其他进程只得到一个形状为[1]的张量，且该张量没有数学意义。
+
+    输入：
+        - **tensor** (Tensor) - Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+        - **dst** (int，可选) - 表示发送源的进程编号。除发送数据的进程外，存在于所有进程中。
+        - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
+
+    输出：
+        Tensor，Tensor第0维等于输入数据第0维除以`src`，其他shape相同
+            即 :math:`(x_1/src, x_2, ..., x_R)` 。内容取决于 `rank` device的数据。
+
+    异常：
+        - **TypeError** - 首个输入的数据类型不为Tensor，`op` 或 `group` 不是str。
+        - **RuntimeError** - 如果目标设备无效，或者后端无效，或者分布式初始化失败。
+
+    样例：
+
+    .. note::
+        .. include:: mindspore.ops.comm_note.rst
+
+        该样例需要在多卡环境下运行。
+
+
+.. py:function:: mindspore.communication.comm_func.broadcast(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP)
+
+    对输入数据整组广播。
+
+    .. note::
+        集合中的所有进程的Tensor的shape和数据格式必须相同。
+        当前支持pynative模式，不支持graph模式。
+
+    输入：
+        - **tensor** (Tensor) - Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+        - **src** (int，可选) - 表示发送源的进程编号。除发送数据的进程外，存在于所有进程中。
+        - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
+
+    输出：
+        Tensor，Tensor的shape与输入相同，即 :math:`(x_1, x_2, ..., x_R)` 。内容取决于 `src` device的数据。
+
+    异常：
+        - **TypeError** - root_rank不是int或group不是str。
+
+    样例：
+
+    .. note::
+        .. include:: mindspore.ops.comm_note.rst
+
+        该样例需要在多卡环境下运行。
+
+
+.. py:function:: mindspore.communication.comm_func.barrier(group=GlobalComm.WORLD_COMM_GROUP)
+
+    同步通信域内的多个进程。进程调用到该算子后进入阻塞状态，直到通信域内所有进程调用到该算子，
+    进程被唤醒并继续执行。
+
+    参数：
+        - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
+
+        异常：
+        - **TypeError** - 首个输入的数据类型不为Tensor，`op` 或 `group` 不是str。
+        - **RuntimeError** - 如果目标设备无效，或者后端无效，或者分布式初始化失败。
+
+    样例：
+
+    .. note::
+        .. include:: mindspore.ops.comm_note.rst
+
+        该样例需要在多卡环境下运行。
+
+
+.. py:function:: mindspore.communication.comm_func.all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, group=GlobalComm.WORLD_COMM_GROUP)
+
+    在通信域内，切分张量并散射到
+
+    将输入数据在特定的维度切分成特定的块数（blocks），并按顺序发送给其他rank。一般有三个阶段：
+    - 准备阶段：入参 `input_split_sizes`, `output_split_sizes`的校验，并计算切分块数(`split_count`)
+    - 散射阶段：在每个进程上，操作数沿着第0维拆分为 `split_count` 个块（blocks），且散射到指定的rank上，例如，第i块被发送到第i个rank上。
+    - 聚合阶段：每个rank沿着第0维拼接接收到的数据。
+
+    该算子暂不支持不均匀切分并分发，`input_split_sizes` 和 `output_split_sizes` 中元素必须相同。
+    .. note::
+        聚合阶段，所有进程中的Tensor必须具有相同的shape和格式。
+        当前支持pynative模式，不支持graph模式。
+
+    参数：
+        - **tensor** (tuple[Tensor]) - Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+        - **output_split_sizes** (Tuple[int], 可选) - 输出数据的第0维切分大小。该算子暂不支持不均匀切分并分发，`output_split_sizes` 中元素必须相同。
+        - **input_split_sizes** (Tuple[int], 可选) - 输入数据的第0维切分大小。该算子暂不支持不均匀切分并分发，`output_split_sizes` 中元素必须相同。
+        - **group** (str, 可选) - AlltoAll的通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
+
+    输出：
+        Tensor，设输入的shape是 :math:`(x_1, x_2, ..., x_R)`，则输出的shape为 :math:`(y_1, x_2, ..., x_R)`。
+
+    异常：
+        - **TypeError** - 如果 `group` 不是字符串。
+        - **RuntimeError** - 如果目标设备无效，或者后端无效，或者分布式初始化失败。
+
+    样例：
+
+    .. note::
+        .. include:: mindspore.ops.comm_note.rst
+
+        该样例需要在多卡环境下运行。
