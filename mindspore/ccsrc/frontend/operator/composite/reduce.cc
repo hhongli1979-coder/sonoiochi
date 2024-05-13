@@ -60,7 +60,7 @@ inline PrimitivePtr Reduce::GetPrimSequenceGetItem(const TypePtr &type) {
     MS_LOG(DEBUG) << "GetPrimSquenceGetItem called";
     return prim::kPrimTupleGetItem;
   }
-  MS_LOG(EXCEPTION) << "Expect a tuple, list or dictionary, but got " << type->ToString();
+  MS_LOG(EXCEPTION) << "For reduce, expect a tuple, list or dictionary, but got " << type->ToString();
 }
 
 // Verify arguments and get the sequence size or dictionary size.
