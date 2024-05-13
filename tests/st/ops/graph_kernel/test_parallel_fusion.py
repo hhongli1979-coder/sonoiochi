@@ -18,6 +18,7 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor, Parameter, ops
+import os
 
 class Net(nn.Cell):
     def __init__(self, var1, m1, v1, var2, m2, v2, var3, m3, v3, var4,
@@ -86,6 +87,7 @@ def test_parallel_fusion_ascend():
     Description: run test case on Ascend
     Expectation: the result matches the expected result
     """
+    os.environ["GRAPH_OP_RUN"] = "1"
     var1 = np.random.random([2, 2]).astype(np.float32)
     var2 = np.random.random([2, 2]).astype(np.float32)
     var3 = np.random.random([2, 2]).astype(np.float32)
@@ -117,3 +119,4 @@ def test_parallel_fusion_ascend():
             expect_np = expect[i][j].asnumpy().copy()
             output_np = output[i][j].asnumpy().copy()
             assert np.allclose(expect_np, output_np)
+    del os.environ["GRAPH_OP_RUN"]
