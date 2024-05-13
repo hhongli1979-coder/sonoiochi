@@ -65,7 +65,7 @@ const AnfNodePtr AddRmsNormFusion::Process(const FuncGraphPtr &graph, const AnfN
                                            const EquivPtr &equiv) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->IsEnableInferBoost()|| common::GetEnv("DISABLE_ADDRMSNORM_FUSION") == "True") {
+  if (!ms_context->IsEnableInferBoost() || !CheckInEnvList("AddLayerNorm", "MS_ENABLE_INTERNAL_FUSION_LIST")) {
     return nullptr;
   }
 
