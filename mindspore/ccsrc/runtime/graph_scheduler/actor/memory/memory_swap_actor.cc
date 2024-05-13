@@ -19,6 +19,7 @@
 #include <map>
 
 #include "runtime/graph_scheduler/device_tensor_store.h"
+#include "runtime/device/loadable_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -84,7 +85,7 @@ void MemorySwapActor::AllocDeviceContinuousMem(const std::vector<DeviceTensor *>
   for (size_t i = 0; i < device_tensors.size(); ++i) {
     MS_EXCEPTION_IF_NULL(device_tensors[i]);
     // If data already exists in device, copy it to continuous memory and release the original data.
-    if (device_tensors[i]->status() == device::DeviceAddressStatus::kInDevice &&
+    if (device_tensors[i]->loadable_device_address()->status() == device::DeviceAddressStatus::kInDevice &&
         device_tensors[i]->GetPtr() != nullptr) {
       const auto original_ptr = device_tensors[i]->GetMutablePtr();
       device_tensors[i]->set_ptr(device_ptrs[i]);
@@ -161,13 +162,17 @@ void MemorySwapInActor::Run(OpContext<DeviceTensor> *context) {
   }
   for (const auto &device_tensor : device_tensors_to_swap_) {
     MS_EXCEPTION_IF_NULL(device_tensor);
-    if (device_tensor->mem_offloaded() && !device_tensor->Load(stream_id_)) {
+    MS_EXCEPTION_IF_NULL(device_tensor->loadable_device_address());
+    if (device_tensor->loadable_device_address()->mem_offloaded() &&
+        !device::LoadableUtils::Load(device_tensor, stream_id_)) {
       MS_LOG(EXCEPTION) << "Load device tensor from host to device failed.";
     }
   }
   for (const auto &real_parameter : real_parameters_) {
     MS_EXCEPTION_IF_NULL(real_parameter);
-    if (real_parameter->mem_offloaded() && !real_parameter->Load(stream_id_)) {
+    MS_EXCEPTION_IF_NULL(real_parameter->loadable_device_address());
+    if (real_parameter->loadable_device_address()->mem_offloaded() &&
+        !device::LoadableUtils::Load(real_parameter, stream_id_)) {
       MS_LOG(EXCEPTION) << "Load device tensor from host to device failed.";
     }
   }
@@ -180,7 +185,8 @@ void MemorySwapOutActor::Run(OpContext<DeviceTensor> *context) {
   FetchRealParameters(context);
   for (const auto &device_tensor : device_tensors_to_swap_) {
     MS_EXCEPTION_IF_NULL(device_tensor);
-    if (device_tensor->mem_offloaded() || device_tensor->GetPtr() == nullptr) {
+    MS_EXCEPTION_IF_NULL(device_tensor->loadable_device_address());
+    if (device_tensor->loadable_device_address()->mem_offloaded() || device_tensor->GetPtr() == nullptr) {
       continue;
     }
     if (!device_tensor->Offload(stream_id_)) {
@@ -189,9 +195,10 @@ void MemorySwapOutActor::Run(OpContext<DeviceTensor> *context) {
   }
   for (const auto &device_tensor : device_tensors_to_free_) {
     MS_EXCEPTION_IF_NULL(device_tensor);
+    MS_EXCEPTION_IF_NULL(device_tensor->loadable_device_address());
     // Offload DeviceTensor with max original_ref_count which will not be used anymore in current sub graph.
     // DeviceTensor without max original_ref_count will be free in MemoryManagerActor::FreeMemoryByRefCount.
-    if (device_tensor->mem_offloaded() || device_tensor->GetPtr() == nullptr ||
+    if (device_tensor->loadable_device_address()->mem_offloaded() || device_tensor->GetPtr() == nullptr ||
         device_tensor->original_ref_count() != SIZE_MAX) {
       continue;
     }
@@ -203,7 +210,8 @@ void MemorySwapOutActor::Run(OpContext<DeviceTensor> *context) {
   for (size_t i = 0; i < real_parameters_.size(); ++i) {
     const auto &real_parameter = real_parameters_[i];
     MS_EXCEPTION_IF_NULL(real_parameter);
-    if (real_parameter->mem_offloaded() || real_parameter->GetPtr() == nullptr) {
+    MS_EXCEPTION_IF_NULL(real_parameter->loadable_device_address());
+    if (real_parameter->loadable_device_address()->mem_offloaded() || real_parameter->GetPtr() == nullptr) {
       continue;
     }
     if (swap_out_real_parameter_[i] || real_parameter->original_ref_count() == SIZE_MAX) {

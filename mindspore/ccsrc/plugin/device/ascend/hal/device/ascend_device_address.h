@@ -37,33 +37,33 @@ class Debugger;
 namespace device {
 class LaunchKernel;
 namespace ascend {
-class AscendDeviceAddress : public LoadableDeviceAddress {
+class AscendDeviceAddress : public DeviceAddress {
  public:
-  explicit AscendDeviceAddress(const KernelTensorPtr &kernel_tensor) : LoadableDeviceAddress(kernel_tensor) {
+  explicit AscendDeviceAddress(const KernelTensorPtr &kernel_tensor) : DeviceAddress(kernel_tensor) {
     SetDevicePtrDeleter();
   }
-  explicit AscendDeviceAddress(void *ptr, size_t size) : LoadableDeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
+  explicit AscendDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id)
-      : LoadableDeviceAddress(ptr, size, device_name, device_id) {
+      : DeviceAddress(ptr, size, device_name, device_id) {
     SetDevicePtrDeleter();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                                const std::string &device_name, uint32_t device_id)
-      : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
+      : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {
     SetDevicePtrDeleter();
   }
   AscendDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
                       const std::string &device_name, uint32_t device_id, uint32_t stream_id)
-      : LoadableDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
+      : DeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
     SetDevicePtrDeleter();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                                const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
-      : LoadableDeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {
+      : DeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {
     SetDevicePtrDeleter();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id)
-      : LoadableDeviceAddress(ptr, size, format, type_id) {
+      : DeviceAddress(ptr, size, format, type_id) {
     SetDevicePtrDeleter();
   }
   ~AscendDeviceAddress() override;
@@ -112,6 +112,9 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
     // deleter.
     SetDevicePtrDeleter();
   }
+  void *GetValidPtr(size_t) override;
+  bool MoveTo(mindspore::device::StorageType dst, bool async, size_t stream_id) override;
+  bool Offload(size_t stream_id) override;
 
  protected:
   bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;

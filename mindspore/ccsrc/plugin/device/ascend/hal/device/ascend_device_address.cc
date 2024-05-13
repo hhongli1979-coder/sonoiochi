@@ -26,6 +26,7 @@
 #include "runtime/device/convert_tensor_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "runtime/device/loadable_utils.h"
 #include "ir/dtype/type.h"
 #include "ir/tensor.h"
 #include "abstract/utils.h"
@@ -110,7 +111,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithCopySrc(void *dst, const voi
     // Clear buffer automatically.
     MS_LOG(DEBUG) << "callback_func exec, buffer cnt:" << buffer.use_count();
   };
-  auto device_context = GetDeviceContext();
+  auto device_context = LoadableUtils::GetDeviceContext(this);
   MS_EXCEPTION_IF_NULL(device_context);
   auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
@@ -156,7 +157,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
     // Clear tensor_data automatically.
     MS_LOG(DEBUG) << "callback_func exec, tensor_data cnt:" << tensor_data.use_count();
   };
-  auto device_context = GetDeviceContext();
+  auto device_context = LoadableUtils::GetDeviceContext(this);
   MS_EXCEPTION_IF_NULL(device_context);
   auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
@@ -262,7 +263,7 @@ void AscendDeviceAddress::BindDevice() const {
 
   // Bind device by device name and device id on the current thread.
   if (!device_name().empty()) {
-    auto ascend_device_context = GetDeviceContext();
+    auto ascend_device_context = LoadableUtils::GetDeviceContext(this);
     MS_EXCEPTION_IF_NULL(ascend_device_context);
     if (!ascend_device_context->device_res_manager_->BindDeviceToCurrentThread(false)) {
       MS_LOG(WARNING) << "Bind device to current thread failed.";
@@ -379,10 +380,9 @@ void AscendDeviceAddress::DeviceToDevice(void *dst, void *src, size_t size, size
 
 bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
-  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
   SyncStream();
-  if (!MoveToDevice(false)) {
+  if (!LoadableUtils::MoveToDevice(this, false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
   CopyDeviceToHost(host_ptr, size);
@@ -391,9 +391,8 @@ bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) co
 
 bool AscendDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
-  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
-  if (!MoveToDevice(false)) {
+  if (!LoadableUtils::MoveToDevice(this, false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
   CopyHostToDevice(host_ptr, size, nullptr);
@@ -409,7 +408,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   }
   BindDevice();
   SyncStream();
-  if (!MoveToDevice(false)) {
+  if (!LoadableUtils::MoveToDevice(this, false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
   bool sync_ok = false;
@@ -417,14 +416,13 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   if (host_shape.empty()) {
     (void)host_shape.emplace_back(1);
   }
-  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (basic_format.find(format()) != basic_format.end()) {
     if (type_id() == type) {
       CopyDeviceToHost(host_ptr, size);
       sync_ok = true;
     } else if (type_id() == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
-      if (mem_offloaded()) {
-        FloatToDouble(host_ptr, offload_ptr_, GetSize() / sizeof(float));
+      if (loadable_device_address_ != nullptr && loadable_device_address_->mem_offloaded()) {
+        FloatToDouble(host_ptr, GetOffloadPtr(), GetSize() / sizeof(float));
         sync_ok = true;
       } else {
         sync_ok = SyncDeviceToHostAndFloatToFloat64(host_ptr, size, GetDevicePtr(), GetSize());
@@ -494,7 +492,6 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
     launch_transdata_ = CreateLaunchTransData(host_shape, format(), dst_format);
     MS_EXCEPTION_IF_NULL(launch_transdata_);
   }
-  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   // launch transdata
   GilReleaseWithCheck release_gil;
   launch_transdata_->SetInputAddr(GetMutablePtr());
@@ -549,14 +546,14 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-      type_id_name_map.find(type_id()) != type_id_name_map.end() && !mem_offloaded()) {
+      type_id_name_map.find(type_id()) != type_id_name_map.end() &&
+      (loadable_device_address_ == nullptr || !loadable_device_address_->mem_offloaded())) {
     std::pair<std::string, std::string> type_format = std::make_pair(type_id_name_map.at(type_id()), format());
     if (IsUseTransDataTypeFormat(type_format)) {
       sync_ok = SyncDeviceToHostAndConvertFormatBasedOnTransData(host_shape, size, type, host_ptr);
       return sync_ok;
     }
   }
-  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   auto host_tmp = std::vector<uint8_t>(GetSize());
   CopyDeviceToHost(host_tmp.data(), GetSize());
   auto node_index = GetNodeIndex();
@@ -598,7 +595,7 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
     return true;
   }
   BindDevice();
-  if (!MoveToDevice(false)) {
+  if (!LoadableUtils::MoveToDevice(this, false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
   bool sync_ok = false;
@@ -606,7 +603,6 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
   if (host_shape.empty()) {
     (void)host_shape.emplace_back(1);
   }
-  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (basic_format.find(DeviceAddress::format()) != basic_format.end() || DeviceAddress::format() == format) {
     if (type_id() == type) {
       CopyHostToDevice(host_ptr, size, tensor_data);
@@ -686,12 +682,13 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) 
   MS_EXCEPTION_IF_NULL(src_device_addr);
   auto src_device_address = dynamic_cast<const AscendDeviceAddress *>(src_device_addr);
   MS_EXCEPTION_IF_NULL(src_device_address);
-  if (!src_device_address->MoveToDevice(false)) {
+  if (!LoadableUtils::MoveToDevice(this, false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
   if (format() == src_device_address->format() && type_id() == src_device_address->type_id()) {
-    if (src_device_address->mem_offloaded()) {
-      auto device_context = GetDeviceContext();
+    if (src_device_address->loadable_device_address_ != nullptr &&
+        src_device_address->loadable_device_address_->mem_offloaded()) {
+      auto device_context = LoadableUtils::GetDeviceContext(this);
       MS_EXCEPTION_IF_NULL(device_context);
       void *temp_device_ptr = device_context->device_res_manager_->AllocateMemory(src_device_address->GetSize());
       MS_EXCEPTION_IF_NULL(temp_device_ptr);
@@ -746,18 +743,17 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
   }
 
   BindDevice();
-  if (!MoveToDevice(false)) {
+  if (!LoadableUtils::MoveToDevice(this, false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
-  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   bool ret;
-  if (mem_offloaded()) {
-    ret = runtime_instance->MemcpyAsync(offload_ptr_, src_ptr, size, static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_HOST),
+  if (loadable_device_address_ != nullptr && loadable_device_address_->mem_offloaded()) {
+    ret = runtime_instance->MemcpyAsync(GetOffloadPtr(), src_ptr, size, static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_HOST),
                                         runtime_instance->compute_stream());
   } else {
     ret =
@@ -778,7 +774,7 @@ bool AscendDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
   }
   BindDevice();
   MS_EXCEPTION_IF_NULL(GetDevicePtr());
-  auto device_context = GetDeviceContext();
+  auto device_context = LoadableUtils::GetDeviceContext(this);
   MS_EXCEPTION_IF_NULL(device_context);
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
   auto stream = device_context->device_res_manager_->GetStream(stream_id);
@@ -801,7 +797,7 @@ bool AscendDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr) c
     return true;
   }
   BindDevice();
-  auto device_context = GetDeviceContext();
+  auto device_context = LoadableUtils::GetDeviceContext(this);
   MS_EXCEPTION_IF_NULL(device_context);
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
   auto stream = device_context->device_res_manager_->GetStream(stream_id);
@@ -827,7 +823,7 @@ bool AscendDeviceAddress::AsyncHostToDevice(const ShapeVector & /* shape */, siz
                                             const void *host_ptr, size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
   BindDevice();
-  if (!MoveToDevice(false)) {
+  if (!LoadableUtils::MoveToDevice(this, false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
   MS_ERROR_IF_NULL(GetDevicePtr());
@@ -849,7 +845,7 @@ bool AscendDeviceAddress::AsyncDeviceToHost(const ShapeVector & /* shape */, siz
                                             void *host_ptr, size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
   BindDevice();
-  if (!MoveToDevice(false)) {
+  if (!LoadableUtils::MoveToDevice(this, false)) {
     MS_LOG(ERROR) << "Move data to device failed, check previous log for details.";
     return false;
   }
@@ -888,7 +884,6 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
     (void)host_shape.emplace_back(1);
   }
   auto node_index = GetNodeIndex();
-  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   (void)GetGroupsWithCache();
   std::vector<int64_t> device_shape;
   if (format() == kOpFormat_FRAC_NZ) {
@@ -930,13 +925,12 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
 }
 
 void AscendDeviceAddress::ClearDeviceMemory() {
-  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-  (void)Wait();
-  if (offload_ptr_ != nullptr) {
-    auto device_context = GetDeviceContext();
+  (void)LoadableUtils::Wait(this);
+  if (GetOffloadPtr() != nullptr) {
+    auto device_context = LoadableUtils::GetDeviceContext(this);
     MS_EXCEPTION_IF_NULL(device_context);
-    device_context->device_res_manager_->FreeOffloadMemory(offload_ptr_);
-    offload_ptr_ = nullptr;
+    device_context->device_res_manager_->FreeOffloadMemory(GetOffloadPtr());
+    LoadableUtils::SetOffloadPtr(this, nullptr);
   }
   if (GetDevicePtr() != nullptr && from_mem_pool()) {
     if (communication_ptr_ != nullptr) {
@@ -951,9 +945,9 @@ void AscendDeviceAddress::ClearDeviceMemory() {
 
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
   MS_EXCEPTION_IF_NULL(dst);
-  if (mem_offloaded()) {
-    MS_EXCEPTION_IF_NULL(offload_ptr_);
-    SyncMemory(dst, offload_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
+  if (loadable_device_address_ != nullptr && loadable_device_address_->mem_offloaded()) {
+    MS_EXCEPTION_IF_NULL(GetOffloadPtr());
+    SyncMemory(dst, GetOffloadPtr(), size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
@@ -963,10 +957,9 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
 void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
                                            const tensor::TensorDataPtr &tensor_data) const {
   MS_EXCEPTION_IF_NULL(src);
-
-  if (mem_offloaded()) {
-    MS_EXCEPTION_IF_NULL(offload_ptr_);
-    SyncMemory(offload_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
+  if (loadable_device_address_ != nullptr && loadable_device_address_->mem_offloaded()) {
+    MS_EXCEPTION_IF_NULL(GetOffloadPtr());
+    SyncMemory(GetOffloadPtr(), src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     if (type_id() == kObjectTypeString) {
@@ -1005,7 +998,7 @@ bool AscendDeviceAddress::CopyBetweenHostDevice(void *dst, const void *src, size
     auto record_event = std::make_shared<AscendEvent>();
     record_event->set_record_stream(stream);
     record_event->RecordEvent();
-    swap_event_.device_event_ = record_event;
+    LoadableUtils::SetDeviceEvent(loadable_device_address_, record_event);
   } else {
     if (!AscendStreamMng::GetInstance().SyncStream(stream)) {
       MS_LOG(ERROR) << "Sync default stream failed.";
@@ -1019,15 +1012,14 @@ AscendDeviceAddress::~AscendDeviceAddress() {
   try {
     // Only release offload memory, release device memory when `kernel_tensor_` in base class destroyed, because maybe
     // multi GPUDeviceAddress objects use same device pointer in ref case.
-    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    (void)Wait();
-    if (offload_ptr_ != nullptr) {
-      auto device_context = GetDeviceContext();
+    (void)LoadableUtils::Wait(this);
+    if (GetOffloadPtr() != nullptr) {
+      auto device_context = LoadableUtils::GetDeviceContext(this);
       MS_EXCEPTION_IF_NULL(device_context);
-      device_context->device_res_manager_->FreeOffloadMemory(offload_ptr_);
-      offload_ptr_ = nullptr;
+      device_context->device_res_manager_->FreeOffloadMemory(GetOffloadPtr());
+      LoadableUtils::SetOffloadPtr(this, nullptr);
     }
-    LoadableDeviceAddress::ReleaseResource();
+    LoadableUtils::ReleaseResource(this);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "AscendDeviceAddress destructor failed: " << e.what();
   } catch (...) {
@@ -1158,6 +1150,45 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   return ret;
 }
 #endif
+void *AscendDeviceAddress::GetValidPtr(size_t stream_id) {
+  if (loadable_device_address_ != nullptr) {
+    if (loadable_device_address_->mem_offloaded() && !LoadableUtils::Load(this, stream_id)) {
+      MS_LOG(EXCEPTION) << "Load offloaded memory failed";
+    }
+    if (!LoadableUtils::MoveToDevice(this, false)) {
+      MS_LOG(ERROR) << "Move data to device failed.";
+      return nullptr;
+    }
+  }
+  return DeviceAddress::GetValidPtr(stream_id);
+}
+bool AscendDeviceAddress::MoveTo(mindspore::device::StorageType dst, bool async, size_t stream_id) {
+  return LoadableUtils::MoveTo(this, dst, async, stream_id);
+}
+bool AscendDeviceAddress::Offload(size_t stream_id) {
+  if (loadable_device_address_ == nullptr) {
+    return true;
+  }
+  std::lock_guard<std::recursive_mutex> lock(loadable_device_address_->ptr_mutex_);
+  if (loadable_device_address_->mem_offloaded()) {
+    MS_LOG(WARNING) << "Trying to offload an offloaded AscendDeviceAddress.";
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(GetMutablePtr());
+  auto device_context = LoadableUtils::GetDeviceContext(this);
+  MS_EXCEPTION_IF_NULL(device_context);
+  loadable_device_address_->set_offload_ptr(device_context->device_res_manager_->AllocateOffloadMemory(GetSize()));
+  if (loadable_device_address_->offload_ptr() == nullptr) {
+    MS_LOG(EXCEPTION) << "Alloc host memory for offloading failed, size: " << GetSize() << ".";
+  }
+  if (!AsyncDeviceToHost({}, GetSize(), kTypeUnknown, loadable_device_address_->offload_ptr(), stream_id)) {
+    return false;
+  }
+  device_context->device_res_manager_->FreeMemory(GetMutablePtr());
+  SetDevicePtr(nullptr);
+  loadable_device_address_->set_mem_offloaded(true);
+  return true;
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

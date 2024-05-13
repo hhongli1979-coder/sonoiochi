@@ -23,6 +23,7 @@
 #include "include/common/utils/offload_context.h"
 #include "utils/file_utils.h"
 #include "utils/temp_file_manager.h"
+#include "runtime/device/loadable_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -171,7 +172,7 @@ bool SwapManager::TryAllocate(std::queue<const DeviceAddress *> queue, const Inp
   while (!queue.empty()) {
     const auto &front = queue.front();
     MS_EXCEPTION_IF_NULL(front);
-    if (front->Wait()) {
+    if (device::LoadableUtils::Wait(const_cast<DeviceAddress *>(front))) {
       (*output) = (this->*allocate_func)(input, stream_id);
       if (success(*output)) {
         return true;
@@ -192,10 +193,12 @@ bool SwapManager::SwapOutTemp(const std::pair<DeviceAddressStatus, StorageType> 
   const auto target_device_address_status = swap_type.first;
   const auto swap_out_to = swap_type.second;
   const auto swap_temp_func = [&](const DeviceAddressPtr &candidate) -> bool {
-    if (!candidate->swappable() || candidate->status() != target_device_address_status) {
+    if (!device::LoadableUtils::swappable(candidate.get()) ||
+        candidate->loadable_device_address()->status() != target_device_address_status) {
       return false;
     }
-    if (candidate->status() == DeviceAddressStatus::kInDevice && candidate->GetPtr() == nullptr) {
+    if (candidate->loadable_device_address()->status() == DeviceAddressStatus::kInDevice &&
+        candidate->GetPtr() == nullptr) {
       return false;
     }
     if (!candidate->MoveTo(swap_out_to, false, stream_id)) {
@@ -354,10 +357,10 @@ void SwapManager::AddSwappingTensor(const mindspore::device::DeviceAddress *devi
   if (device_address == nullptr) {
     return;
   }
-  if (device_address->status() == DeviceAddressStatus::kInFileToHost) {
+  if (device_address->loadable_device_address()->status() == DeviceAddressStatus::kInFileToHost) {
     std::lock_guard<std::mutex> lock(swapping_tensors_file_mutex_);
     (void)swapping_tensors_file_.push(device_address);
-  } else if (device_address->status() == DeviceAddressStatus::kInDeviceToHost) {
+  } else if (device_address->loadable_device_address()->status() == DeviceAddressStatus::kInDeviceToHost) {
     std::lock_guard<std::mutex> lock(swapping_tensors_device_mutex_);
     (void)swapping_tensors_device_.push(device_address);
   } else {

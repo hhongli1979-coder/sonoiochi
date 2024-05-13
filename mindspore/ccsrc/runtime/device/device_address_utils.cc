@@ -31,6 +31,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/pynative/op_runner.h"
+#include "runtime/device/loadable_utils.h"
 #include "runtime/pynative/op_executor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -496,7 +497,7 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
       if (kernel_info->kernel_mod() != nullptr && kernel_info->kernel_mod()->need_user_data()) {
         user_data = std::make_shared<UserData>();
         user_data->set(kSyncUserDataHandler,
-                       std::make_shared<device::DeviceAddress::SyncUserDataHandler>(pyexecute::UserDataToRawMemory));
+                       std::make_shared<device::SyncUserDataHandler>(pyexecute::UserDataToRawMemory));
         graph->set_has_kernel_need_user_data(true);
       }
       const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(

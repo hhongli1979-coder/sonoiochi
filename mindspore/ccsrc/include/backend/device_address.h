@@ -32,9 +32,11 @@
 #include "include/common/utils/utils.h"
 #include "include/backend/device_type.h"
 #include "kernel/kernel.h"
+#include "runtime/device/loadable_device_address.h"
 
 namespace mindspore {
 namespace device {
+struct LoadableDeviceAddress;
 namespace cpu {
 class CPUSimpleMemPlan;
 class CPUMemoryManager;
@@ -70,25 +72,7 @@ using kernel::AddressCommon;
 using kernel::AddressCommonPtr;
 using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
-
-struct StorageInfo {
-  void *host_ptr_{nullptr};
-  std::string file_name_{""};
-  bool host_ptr_mutable_{true};
-  bool file_name_mutable_{true};
-};
-
-enum class StorageType { kDevice, kHost, kFile };
-
-enum class DeviceAddressStatus {
-  kInDevice,
-  kInHost,
-  kInFile,
-  kInDeviceToHost,
-  kInHostToDevice,
-  kInHostToFile,
-  kInFileToHost
-};
+using LoadableDeviceAddressPtr = std::shared_ptr<LoadableDeviceAddress>;
 
 // The flag of device address.
 constexpr size_t kDeviceAddressFlagInit = 0;
@@ -98,8 +82,9 @@ constexpr size_t kDeviceAddressFlagRefNode = 1;
 constexpr size_t kDeviceAddressFlagNotUsed = 2;
 // Indicates that it is the device address of node has init arg and do not need device address.
 constexpr size_t kDeviceAddressFlagIgnoreDevicePtr = 4;
-
-class DeviceAddress : public mindspore::DeviceSync {
+class DeviceAddress;
+using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
+class BACKEND_EXPORT DeviceAddress : public mindspore::DeviceSync {
  public:
   explicit DeviceAddress(const KernelTensorPtr &kernel_tensor)
       : kernel_tensor_(kernel_tensor), address_common_(kernel_tensor_->address_common()) {}
@@ -187,10 +172,21 @@ class DeviceAddress : public mindspore::DeviceSync {
   virtual bool SyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
     return true;
   }
+  // Asynchronously copy host memory to device side.
+  virtual bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const {
+    return true;
+  }
+  virtual bool CopyHostToDevice(void *dst, const void *src, size_t size, bool async, size_t stream_id) const {
+    return true;
+  }
   // Asynchronously copy device memory to device side.
   virtual bool AsyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
     return true;
   }
+  virtual bool FileToDeviceDirectly(void *ptr, size_t size, const std::string &file_name, size_t stream_id) const {
+    return true;
+  }
+
   virtual void DeviceSynchronizerInit() { MS_LOG(EXCEPTION) << "Not implemented."; }
 
   // Get kernel tensor pointer.
@@ -205,17 +201,13 @@ class DeviceAddress : public mindspore::DeviceSync {
     kernel_tensor_->set_device_synchronizer(device_synchronizer);
   }
 
-  const void *GetPtr() const {
-    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    return GetDevicePtr();
-  }
+  const void *GetPtr() const { return GetDevicePtr(); }
   void set_ptr(void *ptr) {
-    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
     address_common_->pointer_ref_count_->set_ptr(ptr);
-    if (ptr != nullptr) {
-      const auto &storage_info = GetStorageInfo();
+    if (ptr != nullptr && loadable_device_address_ != nullptr) {
+      const auto &storage_info = loadable_device_address_->loadable_storage_info();
       if (storage_info.host_ptr_ == nullptr && storage_info.file_name_.empty()) {
-        status_ = DeviceAddressStatus::kInDevice;
+        loadable_device_address_->set_status(DeviceAddressStatus::kInDevice);
       }
     }
   }
@@ -243,14 +235,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
   bool need_recycle() const { return need_recycle_; }
   void set_need_recycle(bool need_recycle) { need_recycle_ = need_recycle; }
-  virtual bool mem_offloaded() const { return false; }
-  void set_status(DeviceAddressStatus status) { status_ = status; }
-  DeviceAddressStatus status() const { return status_; }
   virtual DeviceType GetDeviceType() const { return DeviceType::kUnknown; }
-  void *GetMutablePtr() const override {
-    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    return GetDevicePtr();
-  }
+  void *GetMutablePtr() const override { return GetDevicePtr(); }
   // Get the shape vector for Tensor/Sequence/Scalar.
   const ShapeVector &GetShapeVector() const { return address_common_->shape_vector_; }
 
@@ -331,22 +317,16 @@ class DeviceAddress : public mindspore::DeviceSync {
 #endif
 
   // Return whether DeviceAddress has a valid ptr.
-  virtual bool IsPtrValid() const {
-    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    return GetDevicePtr() != nullptr;
-  }
-
-  virtual bool IsNotNeedAlloc() const { return IsPtrValid() || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed); }
-
-  using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
-  // Return the valid device ptr.
+  virtual bool IsPtrValid() const { return GetDevicePtr() != nullptr; }
   virtual void *GetValidPtr(size_t) {
     if (user_data() == nullptr || (!need_sync_user_data_)) {
       return GetDevicePtr();
     }
-    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    if (!need_sync_user_data_) {
-      return GetDevicePtr();
+    if (loadable_device_address_ != nullptr) {
+      std::lock_guard<std::recursive_mutex> lock(loadable_device_address_->ptr_mutex_);
+      if (!need_sync_user_data_) {
+        return GetDevicePtr();
+      }
     }
     auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
     if (sync_handler == nullptr) {
@@ -358,44 +338,10 @@ class DeviceAddress : public mindspore::DeviceSync {
     return GetDevicePtr();
   }
 
-  // Offload data from device to host and free device memory
-  virtual bool Offload(size_t) { MS_LOG(EXCEPTION) << "Not implemented."; }
-
-  // Load data from host to device and free host memory
-  virtual bool Load(size_t) { MS_LOG(EXCEPTION) << "Not implemented."; }
-
-  // Move data to destination hardware and free resource on source hardware
-  virtual bool MoveTo(StorageType, bool, size_t) { MS_LOG(EXCEPTION) << "Not implemented."; }
-
-  virtual bool Wait() const { MS_LOG(EXCEPTION) << "Not implemented."; }
-
-  // Set host ptr data offloaded to
-  virtual void SetOffloadPtr(void *) {}
-
-  // Get offloaded host ptr
-  virtual void *GetOffloadPtr() const { return nullptr; }
-
-  virtual void SetStorageInfo(const StorageInfo &) {}
-  virtual StorageInfo GetStorageInfo() const { return StorageInfo(); }
-
-  virtual void Swap(DeviceAddress *other) {
-    MS_EXCEPTION_IF_NULL(other);
-    if (other == this) {
-      return;
-    }
-    other->SetDevicePtr(GetDevicePtr());
-
-    other->set_from_mem_pool(this->from_mem_pool());
-    other->set_deleter(deleter());
-    other->set_need_sync_user_data(need_sync_user_data_);
-    SetDevicePtr(nullptr);
-    this->set_from_mem_pool(false);
-    deleter_ = nullptr;
-    kernel_tensor()->set_task_id_on_stream(other->kernel_tensor()->task_id_on_stream());
+  virtual bool IsNotNeedAlloc() const { return IsPtrValid() || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed); }
+  virtual bool DeviceToFileDirectly(void *ptr, size_t size, const std::string &file_name, size_t stream_id) const {
+    return true;
   }
-
-  virtual void set_swappable(bool) {}
-  virtual bool swappable() { return false; }
 
   // Get user data maintained by the DeviceAddress.
   const UserDataPtr &user_data() const override { return kernel_tensor_->user_data(); }
@@ -430,6 +376,30 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_is_view(bool is_view) { is_view_ = is_view; }
   bool is_view() const { return is_view_; }
   AddressCommonPtr address_common() const { return address_common_; }
+  LoadableDeviceAddressPtr loadable_device_address() const { return loadable_device_address_; }
+  void set_loadable_device_address(const LoadableDeviceAddressPtr &loadable_device_address) const {
+    loadable_device_address_ = loadable_device_address;
+  }
+  void set_swappable(bool swappable) {
+    if (loadable_device_address_ == nullptr) {
+      if (!swappable) {
+        return;
+      }
+      loadable_device_address_ = std::make_shared<LoadableDeviceAddress>();
+    }
+    loadable_device_address_->set_swappable(swappable);
+  }
+  void *GetOffloadPtr() const {
+    if (loadable_device_address_ == nullptr) {
+      return nullptr;
+    }
+    std::lock_guard<std::recursive_mutex> lock(loadable_device_address_->ptr_mutex_);
+    return loadable_device_address_->offload_ptr();
+  }
+  void SetDevicePtr(void *ptr) const { address_common_->pointer_ref_count_->set_ptr(ptr); }
+  virtual bool MoveTo(mindspore::device::StorageType dst, bool async, size_t stream_id) { return true; }
+  // Offload data from device to host and free device memory
+  virtual bool Offload(size_t stream_id) { MS_LOG(EXCEPTION) << "Not implemented."; }
 
  protected:
   KernelTensorPtr kernel_tensor_{nullptr};
@@ -438,9 +408,10 @@ class DeviceAddress : public mindspore::DeviceSync {
   size_t size() const { return address_common_->size_; }
 
   void *GetDevicePtr() const { return address_common_->pointer_ref_count_->ptr(); }
-  void SetDevicePtr(void *ptr) const { address_common_->pointer_ref_count_->set_ptr(ptr); }
 
   void SetTypeId(TypeId type) const { address_common_->dtype_id_ = type; }
+
+  mutable LoadableDeviceAddressPtr loadable_device_address_{nullptr};
 
   ShapeVector device_shape_{};
   // {node, out_index}
@@ -452,8 +423,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
   // execution.
   bool is_ptr_persisted_{false};
-  // Thread lock for ptr_.
-  mutable std::recursive_mutex ptr_mutex_;
 
   bool from_persistent_mem_{false};
   bool need_recycle_{false};
@@ -468,8 +437,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   // If yes, the device address cannot be reused with the host address in CPU.
   bool is_view_{false};
 
-  // The flag identify where data is stored
-  mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
   // Handler for sync data from user data.
   bool need_sync_user_data_{false};
   // The specified deleter to release memory
