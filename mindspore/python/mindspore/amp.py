@@ -59,6 +59,15 @@ def _gpu_target():
     return context.get_context("device_target") == "GPU"
 
 
+@constexpr
+def _kbk_mode():
+    global_jit_config = context.get_jit_config()
+    if global_jit_config:
+        global_jit_level = global_jit_config['jit_level']
+        return global_jit_level == "O0" or global_jit_level == "O1"
+    return False
+
+
 def _grad_unscale(scale, grad):
     return grad * ops.Reciprocal()(scale).astype(grad.dtype)
 
@@ -141,8 +150,7 @@ def all_finite(inputs):
     """
     inputs = mutable(inputs)
     _check_overflow_mode = os.environ.get('MS_ASCEND_CHECK_OVERFLOW_MODE')
-    _kernel_mode = os.environ.get('GRAPH_OP_RUN') == "1"
-    return _all_finite(inputs, _check_overflow_mode, _kernel_mode)
+    return _all_finite(inputs, _check_overflow_mode, _kbk_mode())
 
 
 @jit_class
