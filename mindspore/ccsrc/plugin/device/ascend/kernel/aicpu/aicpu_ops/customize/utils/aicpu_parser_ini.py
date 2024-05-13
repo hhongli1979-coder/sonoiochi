@@ -260,6 +260,7 @@ cust_op_lists = [
     "tracev2",
     "tracev2grad",
     "tril",
+    "topkrouter",
     "truncatednormal",
     "unravelindex",
     "unsortedsegmentsum",
