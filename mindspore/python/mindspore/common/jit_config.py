@@ -14,6 +14,7 @@
 # ============================================================================
 """JitConfig for compile."""
 
+from mindspore import context
 
 class JitConfig:
     """
@@ -80,6 +81,13 @@ class JitConfig:
             raise ValueError("For 'jit_syntax_level' must be one of '['STRICT', 'LAX']'.")
         if debug_level not in ['RELEASE', 'DEBUG']:
             raise ValueError("For 'debug_level' must be one of '['RELEASE', 'DEBUG']'.")
+        # jit_level can be set globally by Context
+        global_jit_level = context.get_jit_level()
+        if jit_level == "" and global_jit_level != "":
+            if global_jit_level in ["O0", "O1", "O2"]:
+                jit_level = global_jit_level
+            else:
+                raise ValueError("'jit_level' must be one of ['O0', 'O1', 'O2'].")
         self.jit_config_dict = kwargs
         self.jit_config_dict["jit_level"] = jit_level
         self.jit_config_dict["exc_mode"] = exc_mode
