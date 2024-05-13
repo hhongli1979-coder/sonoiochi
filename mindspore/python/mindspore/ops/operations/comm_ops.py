@@ -115,25 +115,7 @@ class AllReduce(Primitive):
     """
     Reduces the tensor data across all devices in such a way that all devices will get the same final result.
 
-    Note:
-        The tensors must have the same shape and format in all processes of the collection.
-
-    Args:
-        op (str): Specifies an operation used for element-wise reductions, like sum, prod, max, and min.
-                  On the CPU, only 'sum' is supported. Default: ``ReduceOp.SUM`` .
-        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` , which
-                  means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-
-    Outputs:
-        Tensor, has the same shape of the input, i.e., :math:`(x_1, x_2, ..., x_R)`.
-        The contents depend on the specified operation.
-
-    Raises:
-        TypeError: If any of `op` and `group` is not a str,
-                   or fusion is not an integer, or the input's dtype is bool.
+    Refer to :func: `mindspore.communication.all_reduce` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -200,29 +182,64 @@ class AllReduce(Primitive):
         self.add_prim_attr('no_eliminate', True)
 
 
+class Reduce(PrimitiveWithInfer):
+    """
+    Reduces tensor across the processes in the specified communication group.
+
+    Refer to :func: `mindspore.communication.reduce` for more details.
+
+    Supported Platforms:
+    ``Ascend`` ``GPU``
+
+    Examples:
+        >>> import mindspore.ops as ops
+        >>> import mindspore.nn as nn
+        >>> from mindspore.communication import init
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> # Launch 4 processes.
+        >>> init()
+        >>> class ReduceNet(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(Net, self).__init__()
+        >>>         self.reduce = ops.Reduce(dest_rank=1)
+        >>>
+        >>>     def construct(self, x):
+        >>>         out = self.reduce(x)
+        >>>         return out
+        >>> input = Tensor(np.ones([2, 8]).astype(np.float32))
+        >>> net = ReduceNet()
+        >>> output = net(input)
+        >>> print(output)
+        Process with rank 1: [[4. 4. 4. 4. 4. 4. 4. 4.]
+                             [4. 4. 4. 4. 4. 4. 4. 4.]],
+        Other proesses: [0.].
+    """
+
+    @prim_attr_register
+    def __init__(self, dest_rank, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
+        validator.check_value_type('group', _get_group(group), (str,), self.name)
+        validator.check_value_type('op', op, (type(ReduceOp.SUM),), self.name)
+        self.dest_rank = dest_rank
+        self.op = op
+        self.group = group
+
+    def infer_shape(self, x_shape):
+        # The process with dest_rank returns the reduced output.
+        # Other processes only gets a tensor with shape [1], which has no mathematical meaning.
+        if self.dest_rank == get_rank():
+            return x_shape
+        return [1]
+
+    def infer_dtype(self, x_dtype):
+        return x_dtype
+
+
 class AllGather(PrimitiveWithInfer):
     """
     Gathers tensors from the specified communication group.
 
-    Note:
-        - The tensors must have the same shape and format in all processes of the collection.
-        - Currently only supports GRAPH_MODE and it should be called in Cell.
-
-    Args:
-        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` , which
-            means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-
-    Outputs:
-        Tensor. If the number of devices in the group is N,
-        then the shape of output is :math:`(N, x_1, x_2, ..., x_R)`.
-
-    Raises:
-        TypeError: If `group` is not a str.
-        ValueError: If the local rank id of the calling process in the group
-                    is larger than the group's rank size.
+    Refer to :func: `mindspore.communication.all_gather_into_tensor` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -429,25 +446,7 @@ class ReduceScatter(Primitive):
     r"""
     Reduces and scatters tensors from the specified communication group.
 
-    Note:
-        The tensors must have the same shape and format in all processes of the collection.
-
-    Args:
-        op (str, optional): Specifies an operation used for element-wise reductions,
-                  like SUM and MAX. Default: ``ReduceOp.SUM`` .
-        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` .
-
-    Inputs:
-        - **input_x** (Tensor) - Input Tensor, suppose it has a shape :math:`(N, *)`, where `*`
-          means any number of additional dimensions. N must be divisible by rank_size.
-          rank_size refers to the number of cards in the communication group.
-
-    Outputs:
-        Tensor, it has the same dtype as `input_x` with a shape of :math:`(N/rank\_size, *)`.
-
-    Raises:
-        TypeError: If any of operation and group is not a string.
-        ValueError: If the first dimension of the input cannot be divided by the rank_size.
+    Refer to :func: `mindspore.communication.reduce_scatter_tensor` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
