@@ -932,6 +932,35 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+
+    if (device::tracker::MemTrackerEnabled()) {
+      std::vector<device::tracker::AddressInfoPtr> inputs;
+      std::transform(input_kernel_tensors_.begin(), input_kernel_tensors_.end(), std::back_inserter(inputs),
+                     [](KernelTensor *kernel_tensor) {
+                       int64_t task_id_on_stream = 0;
+                       if (kernel_tensor->task_id_on_stream() != nullptr) {
+                         task_id_on_stream = *kernel_tensor->task_id_on_stream();
+                       }
+                       return std::make_shared<device::tracker::AddressInfo>(
+                         kernel_tensor->device_ptr(), kernel_tensor->stream_id(), kernel_tensor->size(),
+                         task_id_on_stream, kernel_tensor->pointer_ref_count()->ref_count(),
+                         kernel_tensor->pointer_ref_count()->dynamic_ref_count());
+                     });
+      std::vector<device::tracker::AddressInfoPtr> outputs;
+      std::transform(output_kernel_tensors_.begin(), output_kernel_tensors_.end(), std::back_inserter(outputs),
+                     [](KernelTensor *kernel_tensor) {
+                       int64_t task_id_on_stream = 0;
+                       if (kernel_tensor->task_id_on_stream() != nullptr) {
+                         task_id_on_stream = *kernel_tensor->task_id_on_stream();
+                       }
+                       return std::make_shared<device::tracker::AddressInfo>(
+                         kernel_tensor->device_ptr(), kernel_tensor->stream_id(), kernel_tensor->size(),
+                         task_id_on_stream, kernel_tensor->pointer_ref_count()->ref_count(),
+                         kernel_tensor->pointer_ref_count()->dynamic_ref_count());
+                     });
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddLaunchInfo, GetAID().Name(), kernel_info_->stream_id(),
+                                                     *task_id_on_stream_, &inputs, &outputs);
+    }
   }
   ProcessMultiStreamAfterKernelLaunch(context);
   return ret;
