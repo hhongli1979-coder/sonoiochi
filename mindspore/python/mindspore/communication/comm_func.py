@@ -24,6 +24,14 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._c_expression import CollectiveManager
 
 
+__all__ = [
+    'get_process_group_ranks',
+    'all_reduce',
+    'all_gather_into_tensor',
+    'reduce_scatter_tensor',
+    'reduce',
+]
+
 def comm_example():
     """
     Reduces the tensor data across all devices in such a way that all devices will get the same final result.
