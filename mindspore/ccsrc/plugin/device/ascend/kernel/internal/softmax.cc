@@ -56,7 +56,5 @@ void InternalSoftmax::SetInOutIdx() {
   inputsIdxMap_[kIndex0] = kIndex0;
   outputsIdxMap_[kIndex0] = kIndex0;
 }
-
-MS_INTERNAL_KERNEL_FACTORY_REG(Softmax, InternalSoftmax);
 }  // namespace kernel
 }  // namespace mindspore

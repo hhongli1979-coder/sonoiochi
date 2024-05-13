@@ -163,7 +163,6 @@ MS_INTERNAL_KERNEL_FACTORY_REG(Add, InternalAdd);
 MS_INTERNAL_KERNEL_FACTORY_REG(Sub, InternalSub);
 MS_INTERNAL_KERNEL_FACTORY_REG(Equal, InternalEqual);
 MS_INTERNAL_KERNEL_FACTORY_REG(Less, InternalLess);
-MS_INTERNAL_KERNEL_FACTORY_REG(Mul, InternalMul);
 MS_INTERNAL_KERNEL_FACTORY_REG(RealDiv, InternalRealDiv);
 }  // namespace kernel
 }  // namespace mindspore
