@@ -31,7 +31,7 @@ BaseShapePtr HShrinkFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto in_shape = input_args[kInputIndex0]->GetShape();
   MS_EXCEPTION_IF_NULL(in_shape);
 
-  return in_shape->Clone();
+  return in_shape;
 }
 
 TypePtr HShrinkFuncImpl::InferType(const PrimitivePtr &primitive,
@@ -39,9 +39,9 @@ TypePtr HShrinkFuncImpl::InferType(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto x_type = input_args[kInputIndex0]->GetType();
   MS_EXCEPTION_IF_NULL(x_type);
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kBFloat16};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_types, primitive->name());
-  return x_type->Clone();
+  return x_type;
 }
 
 }  // namespace ops

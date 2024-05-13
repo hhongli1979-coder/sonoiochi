@@ -6,6 +6,7 @@ hshrink:
         lambd:
             dtype: float
             default: 0.5
+            type_cast: int, bool
             prim_init: True
     returns:
         output: 
@@ -14,3 +15,8 @@ hshrink:
         name: HShrink
     function:
         disable: True
+    dispatch:
+        enable: True
+        Ascend: HShrinkAscend
+
+    

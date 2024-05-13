@@ -10,3 +10,5 @@ hsigmoid:
         name: HSigmoid
     function:
         disable: True
+    dispatch:
+        enable: True
