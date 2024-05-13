@@ -81,6 +81,9 @@ class BACKEND_EXPORT DumpJsonParser {
   void GetCellDumpFlag(const session::KernelGraph &kernel_graph);
   void UpdateNeedDumpKernels(const session::KernelGraph &kernel_graph);
   bool IsDumpEnabled();
+  bool IsDeviceStatsUsed() const { return use_device_stats_flag_; }
+  bool IsOnlyStatisticDump() const;
+  bool IsUseDeviceComputeStats() const;
   void PyNativeModeCheck();
   void CheckGEBackend();
   bool IsHCCLKernelInput(const std::string &kernel_name) const;
@@ -130,6 +133,7 @@ class BACKEND_EXPORT DumpJsonParser {
   uint32_t op_debug_mode_{0};
   JsonFileFormat file_format_{FORMAT_BIN};
   bool trans_flag_{false};
+  bool use_device_stats_flag_{false};
   uint32_t cur_dump_iter_{0};
   bool already_parsed_{false};
   std::string dump_layer_{""};

@@ -31,6 +31,7 @@ if(ENABLE_DEBUGGER)
         "${CMAKE_CURRENT_SOURCE_DIR}/debug_services.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/ascend_tensor_statistic.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
         )
 else()
@@ -48,6 +49,7 @@ if(NOT ENABLE_SECURITY)
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/data_dumper.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_graph_boundary.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/npy_header.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/ascend_tensor_statistic.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/common/csv_writer.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
