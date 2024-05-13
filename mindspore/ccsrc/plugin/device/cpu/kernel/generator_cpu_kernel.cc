@@ -20,6 +20,7 @@
 #include <cmath>
 #include <unordered_map>
 #include <securec.h>
+#include "mindspore/core/ops/generator.h"
 #include "plugin/device/cpu/kernel/generator_cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -32,8 +33,6 @@ using state_type = uint8_t;
 const auto ParamType = kNumberTypeInt64;
 const auto StateType = kNumberTypeUInt8;
 const auto CmdType = kNumberTypeInt64;
-
-enum GeneratorCmd { STEP, SEED, GET_STATE, SET_STATE, UNPACK_STATE };
 
 using ComputeFunc =
   std::function<bool(const std::vector<kernel::KernelTensor *> &, const std::vector<kernel::KernelTensor *> &)>;
@@ -52,24 +51,30 @@ void GeneratorCheck(const std::vector<kernel::KernelTensor *> &inputs,
 }
 
 /*
-  Input: cmd, offset, step_size
-  Output: offset
+  Input: cmd, seed_param, offset_param, step_size
+  Output: seed, offset
   Update offset parameter and return the old offset value.
 */
 bool StepCompute(const std::vector<kernel::KernelTensor *> &inputs,
                  const std::vector<kernel::KernelTensor *> &outputs) {
-  constexpr size_t kInputNum = 3;
-  constexpr size_t kOutputNum = 1;
-  constexpr size_t kOffsetIdx = 1;
-  constexpr size_t kStepSizeIdx = 2;
+  constexpr size_t kInputNum = 4;
+  constexpr size_t kOutputNum = 2;
+  constexpr size_t kSeedParamIdx = 1;
+  constexpr size_t kOffsetParamIdx = 2;
+  constexpr size_t kStepSizeIdx = 3;
+  constexpr size_t kOutputSeedIdx = 0;
+  constexpr size_t kOutputOffsetIdx = 1;
   GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "step");
 
-  auto offset = reinterpret_cast<param_type *>(inputs[kOffsetIdx]->device_ptr());
+  auto seed_param = reinterpret_cast<param_type *>(inputs[kSeedParamIdx]->device_ptr());
+  auto offset_param = reinterpret_cast<param_type *>(inputs[kOffsetParamIdx]->device_ptr());
   auto step_size = *reinterpret_cast<param_type *>(inputs[kStepSizeIdx]->device_ptr());
-  auto output = reinterpret_cast<param_type *>(outputs.front()->device_ptr());
-  auto old_offset = *offset;
-  *output = old_offset;
-  *offset = old_offset + step_size;
+  auto seed_output = reinterpret_cast<param_type *>(outputs[kOutputSeedIdx]->device_ptr());
+  auto offset_output = reinterpret_cast<param_type *>(outputs[kOutputOffsetIdx]->device_ptr());
+  *seed_output = *seed_param;
+  auto old_offset = *offset_param;
+  *offset_output = old_offset;
+  *offset_param = old_offset + step_size;
   return true;
 }
 
@@ -177,17 +182,38 @@ bool SetStateCompute(const std::vector<kernel::KernelTensor *> &inputs,
   *offset_param = *offset;
   return true;
 }
+
+/*
+  Input: cmd, seed_param
+  Output: None
+  Return current seed
+*/
+bool InitialSeedCompute(const std::vector<kernel::KernelTensor *> &inputs,
+                        const std::vector<kernel::KernelTensor *> &outputs) {
+  constexpr size_t kInputNum = 2;
+  constexpr size_t kOutputNum = 1;
+  constexpr size_t kSeedParamIdx = 1;
+  GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "initial_seed");
+
+  auto seed_param = reinterpret_cast<param_type *>(inputs[kSeedParamIdx]->device_ptr());
+  auto output = reinterpret_cast<param_type *>(outputs.front()->device_ptr());
+  *output = *seed_param;
+  return true;
+}
 }  // namespace
 
+using namespace mindspore::ops::generator;
 bool GeneratorCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
                                    const std::vector<kernel::KernelTensor *> &,
                                    const std::vector<kernel::KernelTensor *> &outputs) {
   auto cmd = *reinterpret_cast<int64_t *>(inputs.front()->device_ptr());
+  MS_LOG(ERROR) << "Enter generator kernel. cmd: " << cmd;
   const static std::unordered_map<int64_t, ComputeFunc> compute_map{{STEP, StepCompute},
                                                                     {SEED, SeedCompute},
                                                                     {GET_STATE, GetStateCompute},
                                                                     {SET_STATE, SetStateCompute},
-                                                                    {UNPACK_STATE, UnpackStateCompute}};
+                                                                    {UNPACK_STATE, UnpackStateCompute},
+                                                                    {INITIAL_SEED, InitialSeedCompute}};
   auto iter = compute_map.find(cmd);
   if (iter == compute_map.end()) {
     MS_LOG(ERROR) << "Unknown cmd: " << cmd;

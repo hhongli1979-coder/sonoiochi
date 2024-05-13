@@ -17,8 +17,10 @@ import numpy as np
 
 import mindspore as ms
 from mindspore.common.generator import Generator, default_generator, get_rng_state, set_rng_state
+from tests.st.utils import test_utils
 
 
+@test_utils.run_with_cell
 def run(generator):
     seed, offset = generator._step(1)
     return seed, offset
@@ -38,6 +40,31 @@ def assert_state(seed0, offset0, expected_seed, expected_offset):
 def assert_state_same(seed1, offset1, seed2, offset2):
     assert int(seed1) == int(seed2)
     assert int(offset1) == int(offset2)
+
+
+@test_utils.run_with_cell
+def run_manual_seed(generator, seed):
+    return generator.manual_seed(seed).initial_seed()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+def test_manual_seed(mode):
+    """
+    Feature: nn.Generator
+    Description: Verify the offset inc
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    generator = Generator()
+    seed = run_manual_seed(generator, 1)
+    assert int(seed) == 1
 
 
 @pytest.mark.level0

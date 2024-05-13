@@ -23,22 +23,14 @@ from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops.operations._inner_ops import Generator as GeneratorOp
 from mindspore.ops.operations._sequence_ops import TensorToScalar
-from mindspore.ops.primitive import _primexpr
-from enum import IntEnum
 
 
-class GeneratorCmd(IntEnum):
-    STEP = 0,
-    SEED = 1,
-    GET_STATE = 2,
-    SET_STATE = 3,
-    UNPACK_STATE = 4
-
-
-@_primexpr
-def graph_mode_condition():
-    """Check if in graph mode"""
-    return context.get_context("mode") == context.GRAPH_MODE
+STEP = 0
+SEED = 1
+GET_STATE = 2
+SET_STATE = 3
+UNPACK_STATE = 4
+INITIAL_SEED = 5
 
 
 def jit_class(cls):
@@ -105,13 +97,10 @@ class Generator:
         Args:
             state (tensor): target state of the generator.
         """
-        seed, offset = self._generator(GeneratorCmd.UNPACK_STATE, (state,))
-        if graph_mode_condition():
-            self._generator(GeneratorCmd.SET_STATE,
-                            (self._seed, self._offset, seed, offset))
-        else:
-            self._seed_val = self._to_scalar(seed)
-            self._offset_val = self._to_scalar(offset)
+        seed, offset = self._generator(
+            UNPACK_STATE, (state,), self)
+        self._generator(SET_STATE,
+                        (self._seed, self._offset, seed, offset), self)
 
     def get_state(self):
         """
@@ -120,9 +109,7 @@ class Generator:
         Returns:
             Tensor, generator state.
         """
-        if graph_mode_condition():
-            return self._generator(GeneratorCmd.GET_STATE, (self._seed, self._offset))[0]
-        return self._generator(GeneratorCmd.GET_STATE, (self._seed_val, self._offset_val))[0]
+        return self._generator(GET_STATE, (self._seed, self._offset), self)[0]
 
     def seed(self):  # pylint: disable=redefined-outer-name
         """
@@ -131,12 +118,8 @@ class Generator:
         Returns:
             Tensor, randomly generated seeds.
         """
-        seed = self._to_scalar(self._generator(
-            GeneratorCmd.SEED, (self._seed, self._offset))[0])
-        if not graph_mode_condition():
-            self._seed_val = seed
-            self._offset_val = 0
-        return seed
+        return self._generator(
+            SEED, (self._seed, self._offset), self)[0]
 
     def manual_seed(self, seed):  # pylint: disable=redefined-outer-name
         """
@@ -148,13 +131,8 @@ class Generator:
         Returns:
             The generator self.
         """
-        if graph_mode_condition():
-            self._seed.set_data(seed)
-            self._offset.set_data(0)
-        else:
-            self._seed_val = seed if isinstance(
-                seed, int) else self._to_scalar(seed)
-            self._offset_val = 0
+        self._generator(SET_STATE,
+                        (self._seed, self._offset, seed, 0), self)
         return self
 
     def initial_seed(self):
@@ -164,9 +142,8 @@ class Generator:
         Returns:
             The initial seed of generator.
         """
-        if graph_mode_condition():
-            return self._to_scalar(self._seed)
-        return self._seed_val
+        return self._generator(INITIAL_SEED, (self._seed, ), self)[0]
+
 
     def _step(self, step):
         """
@@ -178,17 +155,11 @@ class Generator:
         Returns:
             Current seed and offset.
         """
-        if graph_mode_condition():
-            return self._seed.value(), self._generator(GeneratorCmd.STEP, (self._offset, step,))[0]
-
-        step = step if isinstance(step, int) else self._to_scalar(step)
-        offset_val = self._offset_val
-        self._offset_val += step
-        return self._seed_val, offset_val
+        return self._generator(STEP, (self._seed, self._offset, step,), self)
 
 
 default_generator = Generator()
-default_generator.seed()
+# default_generator.seed()
 
 
 def seed():  # pylint: disable=redefined-outer-name

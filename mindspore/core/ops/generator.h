@@ -14,21 +14,27 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GENERATOR_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GENERATOR_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_GENERATOR_H_
+#define MINDSPORE_CORE_OPS_OPS_GENERATOR_H_
 
 #include <vector>
 #include "mindapi/base/macros.h"
-#include "ops/ops_func_impl/binary_op.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API GeneratorFuncImpl : public OpFuncImpl {
+constexpr auto kNameGenerator = "Generator";
+
+namespace generator {
+enum GeneratorCmd { _START = -1, STEP, SEED, GET_STATE, SET_STATE, UNPACK_STATE, INITIAL_SEED, _END };
+}
+
+class MIND_API Generator : public BaseOperator {
  public:
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  MIND_API_BASE_MEMBER(Generator);
+  Generator() : BaseOperator(kNameGenerator) { InitIOName({"cmd", "inputs"}, {"outputs"}); }
 };
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GENERATOR_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_GENERATOR_H_
