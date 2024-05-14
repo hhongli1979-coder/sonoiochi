@@ -248,12 +248,6 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), kernel_->fullname_with_scope(),
                                                    kernel_->func_graph()->ToString());
     FetchInputDeviceTensor(context);
-    for (auto &device_addr : input_device_tensors_) {
-      if (device_addr == nullptr || !device_addr->IsPtrValid()) {
-        continue;
-      }
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, GetAID().Name(), device_addr->GetPtr());
-    }
 
     if (ActorDispatcher::enable_runtime_multi_pipeline()) {
       RunWithMultiPipeline(context);
@@ -755,6 +749,14 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
   if (IsRunningFailed(context)) {
     MS_LOG(INFO) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
+  }
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    for (auto &device_addr : input_device_tensors_) {
+      if (device_addr == nullptr || !device_addr->IsPtrValid()) {
+        continue;
+      }
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, GetAID().Name(), device_addr->GetPtr());
+    }
   }
   // 1. Allocate memory.
   if (!memory_alloc_list_.empty()) {

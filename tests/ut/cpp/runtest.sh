@@ -49,6 +49,7 @@ if [ $# -gt 0 ]; then
   ./ut_OTHERS_tests --gtest_filter=$1
   ./ut_MINDDATA0_tests --gtest_filter=$1
   ./ut_MINDDATA1_tests --gtest_filter=$1
+  ./ut_CCSRC_tests --gtest_filter=$1
   exit 0
 fi
 
@@ -63,9 +64,10 @@ set +e
 #./ut_OTHERS_tests
 #./ut_MINDDATA0_tests
 #./ut_MINDDATA1_tests
+#./ut_CCSRC_tests
 
 pids=()
-tasks=(./ut_CORE_tests ./ut_API_tests ./ut_FRONTEND_tests ./ut_BACKEND_tests ./ut_PS_tests ./ut_OTHERS_tests ./ut_MINDDATA0_tests)
+tasks=(./ut_CORE_tests ./ut_CCSRC_tests ./ut_API_tests ./ut_FRONTEND_tests ./ut_BACKEND_tests ./ut_PS_tests ./ut_OTHERS_tests ./ut_MINDDATA0_tests)
 set +e
 for task in "${tasks[@]}"; do
   $task &
