@@ -30,28 +30,28 @@ class Debugger;
 #endif
 namespace device {
 namespace gpu {
-class GPUDeviceAddress : public LoadableDeviceAddress {
+class GPUDeviceAddress : public DeviceAddress {
  public:
-  explicit GPUDeviceAddress(const KernelTensorPtr &kernel_tensor) : LoadableDeviceAddress(kernel_tensor) {
+  explicit GPUDeviceAddress(const KernelTensorPtr &kernel_tensor) : DeviceAddress(kernel_tensor) {
     SetDevicePtrDeleter();
   }
-  GPUDeviceAddress(void *ptr, size_t size) : LoadableDeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
+  GPUDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
   GPUDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
-      : LoadableDeviceAddress(ptr, size, format, type_id) {
+      : DeviceAddress(ptr, size, format, type_id) {
     SetDevicePtrDeleter();
   }
   GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const KernelWithIndex &node_index)
-      : LoadableDeviceAddress(ptr, size, format, type_id, node_index) {
+      : DeviceAddress(ptr, size, format, type_id, node_index) {
     SetDevicePtrDeleter();
   }
   GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
                    uint32_t device_id)
-      : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
+      : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {
     SetDevicePtrDeleter();
   }
   GPUDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
                    const std::string &device_name, uint32_t device_id, uint32_t stream_id)
-      : LoadableDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
+      : DeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
     SetDevicePtrDeleter();
   }
   ~GPUDeviceAddress() override;
@@ -87,6 +87,9 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
   bool AsyncDeviceToHost(size_t size, void *host_ptr) const override;
 
   void ClearUserData() override;
+  void *GetValidPtr(size_t) override;
+  bool MoveTo(mindspore::device::StorageType dst, bool async, size_t stream_id) override;
+  bool Offload(size_t stream_id) override;
 
  protected:
   bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;

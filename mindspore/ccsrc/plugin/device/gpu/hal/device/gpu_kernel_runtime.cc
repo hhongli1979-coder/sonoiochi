@@ -707,7 +707,7 @@ void GPUKernelRuntime::ClearKernelOutputAddress(const session::KernelGraph *grap
       if (device_address->GetDevicePtr()) {
         mem_manager_->FreeMemFromMemPool(device_address);
       }
-      device_address->set_status(DeviceAddressStatus::kInDevice);
+      device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInDevice);
     }
   }
 }
@@ -984,12 +984,12 @@ bool GPUKernelRuntime::AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bo
         mem_swap_manager_->AddKernelHostAddrIsDirty(need_swap_kernel, mem_swap_info.output_idx_, false);
       } else {
         mem_manager_->FreeMemFromMemPool(device_address);
-        device_address->set_status(DeviceAddressStatus::kInHost);
+        device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInHost);
       }
     } else if (mem_swap_info.swap_kind_ == SwapKind::kHostToDevice) {
-      auto status = device_address->status();
+      auto status = device_address->loadable_device_address()->status();
       if (status == DeviceAddressStatus::kInDeviceToHost) {
-        device_address->set_status(DeviceAddressStatus::kInDevice);
+        device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInDevice);
       } else if (status == DeviceAddressStatus::kInHost) {
         if (!device_address->GetDevicePtr() && !AttemptMallocMem(device_address, device_address->GetSize(), mock)) {
           return false;
@@ -1033,21 +1033,21 @@ void GPUKernelRuntime::UpdateHostSwapInQueue(const DeviceAddressPtr device_addre
     return;
   }
   while (auto device_address_swap_in = mem_swap_manager_->UpdateSwapQueue(SwapKind::kHostToDevice, mock)) {
-    device_address_swap_in->set_status(DeviceAddressStatus::kInDevice);
+    device_address_swap_in->loadable_device_address()->set_status(DeviceAddressStatus::kInDevice);
   }
 
-  auto status = device_address->status();
+  auto status = device_address->loadable_device_address()->status();
   switch (status) {
     case DeviceAddressStatus::kInDevice:
       break;
     case DeviceAddressStatus::kInDeviceToHost: {
-      device_address->set_status(DeviceAddressStatus::kInDevice);
+      device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInDevice);
       break;
     }
     case DeviceAddressStatus::kInHostToDevice: {
-      while (device_address->status() != DeviceAddressStatus::kInDevice) {
+      while (device_address->loadable_device_address()->status() != DeviceAddressStatus::kInDevice) {
         while (auto device_address_swap_in = mem_swap_manager_->UpdateSwapQueue(SwapKind::kHostToDevice, mock)) {
-          device_address_swap_in->set_status(DeviceAddressStatus::kInDevice);
+          device_address_swap_in->loadable_device_address()->set_status(DeviceAddressStatus::kInDevice);
         }
       }
       break;
@@ -1067,9 +1067,9 @@ void GPUKernelRuntime::UpdateHostSwapOutQueue(bool mock) {
     return;
   }
   while (auto device_address_swap_out = mem_swap_manager_->UpdateSwapQueue(SwapKind::kDeviceToHost, mock)) {
-    if (device_address_swap_out->status() == DeviceAddressStatus::kInDeviceToHost &&
+    if (device_address_swap_out->loadable_device_address()->status() == DeviceAddressStatus::kInDeviceToHost &&
         device_address_swap_out->GetDevicePtr()) {
-      device_address_swap_out->set_status(DeviceAddressStatus::kInHost);
+      device_address_swap_out->loadable_device_address()->set_status(DeviceAddressStatus::kInHost);
       mem_manager_->FreeMemFromMemPool(device_address_swap_out);
     }
   }
@@ -1339,7 +1339,7 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
       }
       mem_manager_->FreeMemFromMemPool(device_address);
       MS_EXCEPTION_IF_NULL(device_address);
-      device_address->set_status(DeviceAddressStatus::kInDevice);
+      device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInDevice);
     }
   }
   // Free the output of kernel, if output has no reference.
@@ -1353,7 +1353,7 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
       auto device_address = GetMutableOutputAddr(kernel, i, false);
       MS_EXCEPTION_IF_NULL(device_address);
       mem_manager_->FreeMemFromMemPool(device_address);
-      device_address->set_status(DeviceAddressStatus::kInDevice);
+      device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInDevice);
     }
   }
   // Free the workspace of kernel.

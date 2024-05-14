@@ -37,7 +37,7 @@ void GPUMemCopyManager::AddMemSwapOutTask(const DeviceAddressPtr &device_address
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::ConstructEvent(&event, cudaEventDisableTiming), "Failed to create CUDA event.");
   DeviceMemPtr device_ptr = const_cast<DeviceMemPtr>(device_address->GetPtr());
   MS_EXCEPTION_IF_NULL(device_ptr);
-  device_address->set_status(DeviceAddressStatus::kInDeviceToHost);
+  device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInDeviceToHost);
 
   CHECK_OP_RET_WITH_EXCEPT(
     CudaDriver::CopyDeviceMemToHostAsync(host_addr.addr, device_ptr, host_addr.size, swap_out_stream_),
@@ -64,7 +64,7 @@ void GPUMemCopyManager::AddMemSwapInTask(const DeviceAddressPtr &device_address,
   }
   DeviceMemPtr device_ptr = const_cast<DeviceMemPtr>(device_address->GetPtr());
   MS_EXCEPTION_IF_NULL(device_ptr);
-  device_address->set_status(DeviceAddressStatus::kInHostToDevice);
+  device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInHostToDevice);
 
   CHECK_OP_RET_WITH_EXCEPT(
     CudaDriver::CopyHostMemToDeviceAsync(device_ptr, host_addr.addr, host_addr.size, swap_in_stream_),
@@ -82,13 +82,13 @@ void GPUMemCopyManager::AddMemSwapInTask(const DeviceAddressPtr &device_address,
 
 void GPUMemCopyManager::AddMemSwapOutTaskMock(const DeviceAddressPtr &device_address) {
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_status(DeviceAddressStatus::kInDeviceToHost);
+  device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInDeviceToHost);
   (void)swap_out_queue_mock_.emplace(device_address);
 }
 
 void GPUMemCopyManager::AddMemSwapInTaskMock(const DeviceAddressPtr &device_address) {
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_status(DeviceAddressStatus::kInHostToDevice);
+  device_address->loadable_device_address()->set_status(DeviceAddressStatus::kInHostToDevice);
   (void)swap_in_queue_mock_.emplace(device_address);
 }
 

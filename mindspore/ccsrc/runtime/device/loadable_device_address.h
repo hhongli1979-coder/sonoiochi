@@ -19,116 +19,69 @@
 
 #include <memory>
 #include <string>
-#include "include/backend/device_address.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
-
+#include <mutex>
+#include "ir/device_event.h"
 namespace mindspore {
 namespace device {
+enum class DeviceAddressStatus {
+  kInDevice,
+  kInHost,
+  kInFile,
+  kInDeviceToHost,
+  kInHostToDevice,
+  kInHostToFile,
+  kInFileToHost
+};
+struct LoadableStorageInfo {
+  void *host_ptr_{nullptr};
+  std::string file_name_{""};
+  bool host_ptr_mutable_{true};
+  bool file_name_mutable_{true};
+};
+using AsyncIOToken = size_t;
+constexpr AsyncIOToken kLoadableInvalidAsyncIOToken = 0;
+enum class StorageType { kDevice, kHost, kFile };
 struct SwapEvent {
   bool NeedWait() const {
-    return aio_token_ != kInvalidAsyncIOToken || (device_event_ != nullptr && device_event_->NeedWait());
+    return aio_token_ != kLoadableInvalidAsyncIOToken || (device_event_ != nullptr && device_event_->NeedWait());
   }
-  AsyncIOToken aio_token_{kInvalidAsyncIOToken};
+  AsyncIOToken aio_token_{kLoadableInvalidAsyncIOToken};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
 };
 using SwapEventPtr = std::shared_ptr<SwapEvent>;
 
 // LoadableDeviceAddress provide the ability to offload data on device to ddr or disk and load it back later.
-class BACKEND_EXPORT LoadableDeviceAddress : public DeviceAddress {
+struct LoadableDeviceAddress {
  public:
-  explicit LoadableDeviceAddress(const KernelTensorPtr &kernel_tensor) : DeviceAddress(kernel_tensor) {}
-  LoadableDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
-  LoadableDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
-      : DeviceAddress(ptr, size, format, type_id) {}
-  LoadableDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                        const KernelWithIndex &node_index)
-      : DeviceAddress(ptr, size, format, type_id, node_index) {}
-  LoadableDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                        const std::string &device_name, uint32_t device_id)
-      : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
-  LoadableDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
-                        const std::string &device_name, uint32_t device_id, uint32_t stream_id)
-      : DeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {}
-  LoadableDeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id)
-      : DeviceAddress(ptr, size, device_name, device_id) {}
-  LoadableDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                        const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
-      : DeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {}
-
-  bool mem_offloaded() const final { return mem_offloaded_; }
-
-  // Offload data from device to host and free device memory
-  bool Offload(size_t stream_id) final;
-
-  // Load data from host to device and free host memory
-  bool Load(size_t stream_id) final;
-
-  // Move data to destination hardware and free resource on source hardware
-  bool MoveTo(StorageType dest, bool async, size_t stream_id) override;
-
-  bool Wait() const override;
-
-  void SetStorageInfo(const StorageInfo &storage_info) final;
-  StorageInfo GetStorageInfo() const final;
-
-  // Set host ptr data offloaded to
-  void SetOffloadPtr(void *offload_ptr) final;
-  // Get offloaded host ptr
-  void *GetOffloadPtr() const final;
-
-  // Return whether DeviceAddress has a valid ptr.
-  bool IsPtrValid() const final;
-
-  // Load first if data is offloaded and return the device ptr.
-  void *GetValidPtr(size_t stream_id) final;
-
-  void Swap(DeviceAddress *other) override;
-
-  virtual bool DeviceToFileDirectly(void *ptr, size_t size, const std::string &file_name, size_t stream_id) const {
-    return false;
+  void set_status(DeviceAddressStatus status) { status_ = status; }
+  DeviceAddressStatus status() const { return status_; }
+  void set_swappable(bool swappable) { swappable_ = swappable; }
+  bool swappable() const { return swappable_; }
+  void set_offload_ptr(void *offload_ptr) { offload_ptr_ = offload_ptr; }
+  void *offload_ptr() const { return offload_ptr_; }
+  void set_loadable_storage_info(const LoadableStorageInfo &loadable_storage_info) {
+    loadable_storage_info_ = loadable_storage_info;
   }
+  LoadableStorageInfo &loadable_storage_info() const { return loadable_storage_info_; }
+  void set_swap_event(const SwapEvent &swap_event) { swap_event_ = swap_event; }
+  SwapEvent &swap_event() const { return swap_event_; }
 
-  virtual bool FileToDeviceDirectly(void *ptr, size_t size, const std::string &file_name, size_t stream_id) const {
-    return false;
-  }
+  bool mem_offloaded() const { return mem_offloaded_; }
+  void set_mem_offloaded(bool mem_offloaded) { mem_offloaded_ = mem_offloaded; }
 
-  virtual void set_swappable(bool swappable) { swappable_ = swappable; }
-  virtual bool swappable() {
-    return swappable_ && !(status_ == DeviceAddressStatus::kInDevice && GetDevicePtr() == nullptr);
-  }
+  // Thread lock for ptr_.
+  mutable std::recursive_mutex ptr_mutex_;
 
- protected:
-  DeviceContext *GetDeviceContext() const {
-    DeviceContext *device_context = nullptr;
-    device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name(), device_id()});
-    return device_context;
-  }
-
-  bool MoveToDevice(bool async, size_t stream_id = kDefaultStreamIndex) const;
-  bool MoveToHost(bool async, size_t stream_id = kDefaultStreamIndex) const;
-  bool MoveToFile(bool async, size_t stream_id = kDefaultStreamIndex) const;
-
-  virtual bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const {
-    return false;
-  }
-  virtual bool CopyHostToDevice(void *dst, const void *src, size_t size, bool async, size_t stream_id) const {
-    return false;
-  }
-  virtual bool CopyHostToFile(const std::string &dst, const void *src, size_t size, bool async) const;
-  virtual bool CopyFileToHost(void *dst, const std::string &src, size_t size, bool async) const;
-
-  void ReleaseResource();
-
-  std::string GetSwapFileName() const;
-  size_t GetFileAlignSize() const;
-
+ private:
+  bool swappable_{false};
   bool mem_offloaded_{false};
+  // The flag identify where data is stored
+  mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
   void *offload_ptr_{nullptr};
   mutable SwapEvent swap_event_;
-  mutable StorageInfo storage_info_;
-  bool swappable_{false};
+  mutable LoadableStorageInfo loadable_storage_info_;
 };
+using LoadableDeviceAddressPtr = std::shared_ptr<LoadableDeviceAddress>;
 }  // namespace device
 }  // namespace mindspore
 

@@ -17,6 +17,7 @@
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/log_adapter.h"
+#include "runtime/device/loadable_utils.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -434,7 +435,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
                     << " device type:" << device_tensor->GetDeviceType() << " to :" << tensor_device_address
                     << " device type:" << tensor_device_address->GetDeviceType();
       // Move the device ptr from device_tensor to tensor_device_address.
-      device_tensor->Swap(tensor_device_address.get());
+      device::LoadableUtils::Swap(device_tensor, tensor_device_address.get());
       tensor_device_address->set_user_data(device_tensor->user_data());
     }
   }

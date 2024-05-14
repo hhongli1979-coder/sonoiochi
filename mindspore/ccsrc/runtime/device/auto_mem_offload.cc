@@ -359,8 +359,9 @@ bool MindRTAutoOffloadAdapter::TryAllocMemory(
   {
     std::shared_lock<std::shared_mutex> shd_lock(all_mem_mutex_);
     for (const auto &mem : all_mem_) {
-      if (!MemoryOffloadConflict::GetInstance().CanBeOffloaded(mem) || mem->mem_offloaded() ||
-          mem->GetPtr() == nullptr || pinned_mem.count(mem) != 0) {
+      MS_EXCEPTION_IF_NULL(mem->loadable_device_address());
+      if (!MemoryOffloadConflict::GetInstance().CanBeOffloaded(mem) ||
+          mem->loadable_device_address()->mem_offloaded() || mem->GetPtr() == nullptr || pinned_mem.count(mem) != 0) {
         continue;
       }
       const auto device_mem_size = mem->GetSize();
@@ -389,7 +390,8 @@ bool MindRTAutoOffloadAdapter::TryAllocMemory(
 }
 
 void MindRTAutoOffloadAdapter::SwapOut(DeviceAddress *device_address) {
-  if (device_address->mem_offloaded()) {
+  MS_EXCEPTION_IF_NULL(device_address->loadable_device_address());
+  if (device_address->loadable_device_address()->mem_offloaded()) {
     return;
   }
   if (!device_address->Offload(stream_id_)) {

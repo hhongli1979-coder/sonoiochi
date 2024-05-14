@@ -19,6 +19,7 @@
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/device/loadable_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -372,7 +373,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
       }
     } else {
       // Move the device ptr from input_device_tensor to new_device_tensor.
-      input_device_tensor->Swap(new_device_tensor.get());
+      device::LoadableUtils::Swap(input_device_tensor, new_device_tensor.get());
       new_device_tensor->set_from_mem_pool(true);
     }
     MS_LOG(DEBUG) << GetAID().Name() << " creates the dynamic ref device address:" << new_device_tensor.get()
