@@ -28,6 +28,8 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 
           // Run op
           op->set_stream_id(op_run_info->base_op_run_info.stream_id);
+
+
           (void)op->Call(${cast_args});
           ${optional_to_value}
 

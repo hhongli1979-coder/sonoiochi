@@ -652,3 +652,44 @@ def test_net_recompute_with_random():
     print("grads1", grads1)
     print("grads2", grads2)
 
+
+class RandomNet(nn.Cell):
+    def __init__(self):
+        super(RandomNet, self).__init__()
+        self.dropout = Dropout(p=0.5)
+        self.dropout.recompute()
+
+    def construct(self, x, y):
+        z = x + y
+        return self.dropout(z)
+
+
+class NetWithKwargs(nn.Cell):
+    def __init__(self):
+        super(NetWithKwargs, self).__init__()
+        self.w = Parameter(Tensor([5.0], mstype.float32), name='w')
+        self.b = Parameter(Tensor([5.0], mstype.float32), name='b')
+
+    def construct(self, x, y=None):
+        h = self.w * x + self.b
+        m = h * self.w
+        z = m * h
+        return z
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_net_recompute_with_kwargs():
+    """
+    Feature: Recompute function with random.
+    Description: Each block is set recompute by the cell recompute api.
+    Expectation: Run successfully.
+    """
+    x = Tensor(np.ones([2, 2, 3]), mstype.float32)
+    y = Tensor(np.ones([2, 2, 3]), mstype.float32)
+    net = NetWithKwargs()
+    grad_net = ops.GradOperation()(net)
+    grad_net(x, y)
+
+
