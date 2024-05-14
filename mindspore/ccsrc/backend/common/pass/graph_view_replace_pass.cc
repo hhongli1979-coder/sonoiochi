@@ -1,0 +1,85 @@
+/**
+ * Copyright 2024 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "backend/common/pass/graph_view_replace_pass.h"
+
+#include "mindspore/core/ops/array_ops.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "include/backend/optimizer/helper.h"
+
+namespace mindspore {
+namespace opt {
+
+static const std::map<std::string, std::string> view_op = {{kStridedSliceOpName, kStridedSliceViewOpName}};
+
+bool IsNodeBoundary(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
+  if (func_graph->output() == nullptr) {
+    return false;
+  }
+  const auto &outputs = common::AnfAlgo::GetAllOutput(func_graph->output());
+  auto it = std::find(outputs.begin(), outputs.end(), node);
+  return (it != outputs.end());
+}
+
+bool IsOutAclnn(const AnfNodePtr &node) {
+  const auto &outputs = common::AnfAlgo::GetAllOutput(node);
+  for (auto out : outputs) {
+    if (AnfAlgo::GetKernelType(out) != OPAPI_KERNEL) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->cast<CNodePtr>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto kernel_name = AnfUtils::GetCNodeName(node);
+    auto ops = view_op.find(kernel_name);
+    if (ops == view_op.end() || IsNodeBoundary(func_graph, node) || !IsOutAclnn(node)) {
+      continue;
+    }
+    // Create view node
+    auto inputs = cnode->inputs();
+    inputs[0] = NewValueNode(std::make_shared<Primitive>(ops->second));
+    auto view_node = func_graph->NewCNode(inputs);
+    // Copy attributes
+    common::AnfAlgo::CopyNodeAttrs(node, view_node);
+    view_node->AddAttr("enable_view", MakeValue(true));
+    // Set output
+    std::vector<TypeId> outputs_type;
+    std::vector<BaseShapePtr> outputs_shape;
+    outputs_type.push_back(common::AnfAlgo::GetOutputInferDataType(node, 0));
+    outputs_shape.push_back(AnfAlgo::GetOutputDetailShape(node, 0));
+    common::AnfAlgo::SetOutputTypeAndDetailShape(outputs_type, outputs_shape, view_node.get());
+
+    // Replace node
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    (void)manager->Replace(cnode, view_node);
+  }
+  return True;
+}
+}  // namespace opt
+}  // namespace mindspore
