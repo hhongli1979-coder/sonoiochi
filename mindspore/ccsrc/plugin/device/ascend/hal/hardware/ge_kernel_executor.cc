@@ -448,11 +448,11 @@ CNodePtr ProcessSwitchNode(const KernelGraphPtr &graph, const CNodePtr &kernel_c
                 << " and condition switch actor:" << cond_switch_node->fullname_with_scope()
                 << " for graph:" << graph->ToString();
   graph->FrontBackendlMapUpdate(kernel_cnode, cond_switch_node);
-  MS_LOG(DEBUG) << "Update backend from:" << kernel_cnode->DebugString() << " to:" <<cond_switch_node->DebugString()
-              << " for front node:"
-              << (graph->GetFrontAnfByBackendAnf(cond_switch_node) == nullptr
-                    ? "null"
-                    : graph->GetFrontAnfByBackendAnf(cond_switch_node)->DebugString());
+  MS_LOG(DEBUG) << "Update backend from:" << kernel_cnode->DebugString() << " to:" << cond_switch_node->DebugString()
+                << " for front node:"
+                << (graph->GetFrontAnfByBackendAnf(cond_switch_node) == nullptr
+                      ? "null"
+                      : graph->GetFrontAnfByBackendAnf(cond_switch_node)->DebugString());
   return cond_gather_node;
 }
 
