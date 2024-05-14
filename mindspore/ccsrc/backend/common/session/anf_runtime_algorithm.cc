@@ -1531,6 +1531,20 @@ bool SkipDataSync(const CNodePtr &node, const std::map<uint32_t, tensor::TensorP
   }
   return true;
 }
+
+void UpdateRefForView(const mindspore::CNodePtr &cnode, device::KernelInfo *kernel_info) {
+  static const auto is_enable_graph_view = common::IsEnableRuntimeConfig(common::kRuntimeView);
+  const bool enable_view = is_enable_graph_view && cnode->HasAttr("enable_view");
+  if (!enable_view) {
+    return;
+  }
+  auto name = AnfUtils::GetCNodeName(cnode);
+  auto out_num = AnfAlgo::GetOutputTensorNum(cnode);
+  MS_LOG(DEBUG) << "Set ref for kernel " << name;
+  for (size_t i = 0; i < out_num; ++i) {
+    kernel_info->AddRefMap(i, 0);
+  }
+}
 }  // namespace
 
 void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors) {
@@ -1728,6 +1742,7 @@ void AnfRuntimeAlgorithm::AddOutInRefToGraph(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(cnode);
     auto kernel_info = dynamic_cast<device::KernelInfo *>(cnode->kernel_info());
     MS_EXCEPTION_IF_NULL(kernel_info);
+    UpdateRefForView(cnode, kernel_info);
     for (const auto &ref : kernel_info->out_in_ref_map()) {
       size_t output_index = ref.first;
       size_t input_index = ref.second;

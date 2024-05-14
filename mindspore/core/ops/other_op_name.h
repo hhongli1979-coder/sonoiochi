@@ -56,6 +56,10 @@ constexpr auto kBarrierOpName = "Barrier";
 constexpr auto kMatMulAllReduceOpName = "MatMulAllReduce";
 constexpr auto kBatchISendIRecvOpName = "BatchISendIRecv";
 constexpr auto kAlltoAllVOpName = "AlltoAllV";
+// View op
+constexpr auto kBroadcastToViewOpName = "BroadcastToView";
+constexpr auto kTransposeViewOpName = "TransposeView";
+constexpr auto kReshapeViewOpName = "ReshapeView";
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_BASE_OTHER_OP_NAME_H_
