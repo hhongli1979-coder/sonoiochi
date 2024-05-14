@@ -33,12 +33,12 @@ using TensorStorageInfoPtrList = std::vector<TensorStorageInfoPtr>;
 // unsupported will return {}
 using StridesCalcFunc = std::function<TensorStorageInfoPtrList(const PrimitivePtr &, const std::vector<ValuePtr> &)>;
 using StridesVecotr = std::vector<int64_t>;
-std::vector<int64_t> GetOriStrides(const std::vector<int64_t> &shape);
-bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides);
-int64_t DynamicDimWrap(int64_t dim, int64_t dim_post_expr);
-bool IsDynamic(const std::vector<int64_t> &shape);
-bool HasZero(const std::vector<int64_t> &value);
-bool CheckInputsNull(const std::vector<ValuePtr> &inputs, const size_t &input_num);
+MS_EXPORT std::vector<int64_t> GetOriStrides(const std::vector<int64_t> &shape);
+MS_EXPORT bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides);
+MS_EXPORT int64_t DynamicDimWrap(int64_t dim, int64_t dim_post_expr);
+MS_EXPORT bool IsDynamic(const std::vector<int64_t> &shape);
+MS_EXPORT bool HasZero(const std::vector<int64_t> &value);
+MS_EXPORT bool CheckInputsNull(const std::vector<ValuePtr> &inputs, const size_t &input_num);
 
 struct OldTensorInfo {
   OldTensorInfo(std::vector<int64_t> old_shape, std::vector<int64_t> old_strides, std::vector<int64_t> ori_shape,

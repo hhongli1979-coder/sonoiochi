@@ -33,6 +33,8 @@ class TransposeFuncImpl : public OpFuncImpl {
   std::set<int64_t> GetValueDependArgIndices() const override { return {1}; }
 };
 
+class TransposeViewFuncImpl : public TransposeFuncImpl {};
+
 using TransposeFuncImplPtr = std::shared_ptr<TransposeFuncImpl>;
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_FUNC_IMPL_TRANSPOSE_H

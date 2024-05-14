@@ -23,7 +23,8 @@ namespace mindspore {
 namespace ops {
 
 MS_CORE_API TensorStorageInfoPtrList ReshapeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
-
+MS_CORE_API TensorStorageInfoPtrList ReshapeCalcImpl(mindspore::ops::OldTensorInfoPtr &old_tensor_info,
+                                                     const std::vector<int64_t> &shape);
 }  // namespace ops
 }  // namespace mindspore
 

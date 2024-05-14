@@ -1051,6 +1051,7 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
   abstract::BaseShapePtr shape;
   TypePtr type;
   ValuePtr value;
+  TensorStorageInfoPtr info = nullptr;
   if (ExistOutputKernelTensor(node_with_index.first, node_with_index.second)) {
     const auto &kernel_tensor = GetOutputKernelTensor(node_with_index.first, node_with_index.second);
     MS_EXCEPTION_IF_NULL(kernel_tensor);
@@ -1059,6 +1060,7 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
     shape = kernel_tensor->GetShape()->Clone();
     type = kernel_tensor->GetType()->Clone();
     value = kernel_tensor->GetValueTrack();
+    info = kernel_tensor->tensor_storage_info();
   } else {
     std::tie(shape, type, value) = GetAbstractInfo(node_with_index.first, node_with_index.second);
   }
@@ -1070,8 +1072,12 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
                 << ", Type: " << type->ToString() << ", Value: " << (value ? value->ToString() : "nullptr")
                 << ", host shape: " << host_shape;
 
-  return std::make_shared<kernel::KernelTensor>(shape, type, value, device_ptr, size, format, dtype_id, host_shape,
-                                                device_name, device_id, user_data);
+  auto out_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value, device_ptr, size, format, dtype_id,
+                                                           host_shape, device_name, device_id, user_data);
+  if (info) {
+    out_tensor->set_tensor_storage_info(info);
+  }
+  return out_tensor;
 }
 
 std::vector<size_t> AnfRuntimeAlgorithm::GetNodeInputSizeList(const AnfNodePtr &node) {
@@ -1531,6 +1537,20 @@ bool SkipDataSync(const CNodePtr &node, const std::map<uint32_t, tensor::TensorP
   }
   return true;
 }
+
+void UpdateRefForView(const mindspore::CNodePtr &cnode, device::KernelInfo *kernel_info) {
+  static const auto is_enable_graph_view = common::IsEnableRuntimeConfig(common::kRuntimeView);
+  const bool enable_view = is_enable_graph_view && cnode->HasAttr("enable_view");
+  if (!enable_view) {
+    return;
+  }
+  auto name = AnfUtils::GetCNodeName(cnode);
+  MS_LOG(DEBUG) << "Set ref for kernel " << name;
+  auto out_num = AnfAlgo::GetOutputTensorNum(cnode);
+  for (size_t i = 0; i < out_num; ++i) {
+    kernel_info->AddRefMap(i, 0);
+  }
+}
 }  // namespace
 
 void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors) {
@@ -1728,6 +1748,7 @@ void AnfRuntimeAlgorithm::AddOutInRefToGraph(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(cnode);
     auto kernel_info = dynamic_cast<device::KernelInfo *>(cnode->kernel_info());
     MS_EXCEPTION_IF_NULL(kernel_info);
+    UpdateRefForView(cnode, kernel_info);
     for (const auto &ref : kernel_info->out_in_ref_map()) {
       size_t output_index = ref.first;
       size_t input_index = ref.second;
