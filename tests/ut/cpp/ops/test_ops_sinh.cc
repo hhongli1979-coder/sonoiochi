@@ -70,6 +70,8 @@ auto SinhOpShapeTestCases = testing::ValuesIn({
 auto SinhOpTypeTestCases = testing::ValuesIn({
   SinhType{kFloat16, kFloat16},
   SinhType{kFloat32, kFloat32},
+  SinhType{kInt32, kFloat32},
+  SinhType{kUInt16, kFloat32},
   SinhType{kComplex128, kComplex128}
 });
 
