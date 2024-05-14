@@ -70,6 +70,7 @@
 #include "frontend/optimizer/irpass/grad_partial_transform.h"
 #include "frontend/optimizer/irpass/symbol_engine_optimizer.h"
 #include "frontend/optimizer/irpass/const_output_eliminate.h"
+#include "frontend/optimizer/irpass/j_node_and_user_rematch.h"
 
 namespace mindspore {
 namespace opt {
@@ -177,7 +178,11 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // Ref eliminate
   replace_old_param_ = MakeSubstitution(std::make_shared<ReplaceOldParam>(), "replace_old_param", IsParam);
+
+  // Gradient
   minmaximum_grad_ = MakeSubstitution(std::make_shared<MinMaximumGrad>(), "minmaximum_grad", prim::kPrimTupleGetItem);
+  j_node_and_user_rematch_ =
+    MakeSubstitution(std::make_shared<JNodeAndUserRematch>(), "j_node_and_user_rematch", IsCNode);
 
   // branch culling
   switch_simplify_ = MakeSubstitution(std::make_shared<SwitchSimplify>(), "switch_simplify", prim::kPrimSwitch);
