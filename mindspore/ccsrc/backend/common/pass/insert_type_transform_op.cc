@@ -495,7 +495,7 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
   if (!node->isa<CNode>()) {
     return nullptr;
   }
-  if (IsPrimitiveCNode(node, prim::kPrimSwitch)) {
+  if (IsOneOfPrimitiveCNode(node, {prim::kPrimSwitch, prim::kPrimCallInline})) {
     return nullptr;
   }
   if ((node->kernel_info() == nullptr) ||
