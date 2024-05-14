@@ -219,6 +219,32 @@ CNodePtr CreateAllToAllvForGENode(const FuncGraphPtr &graph, const AnfNodePtr &i
   return atav_node;
 }
 
+CNodePtr CreateAllToAllForGENode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, const CNodePtr &origin_node,
+                                 const std::vector<ShapeVector> &origin_output_shapes) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(input_node);
+  MS_EXCEPTION_IF_NULL(origin_node);
+
+  AnfNodePtrList ata_inputs = {NewValueNode(std::make_shared<Primitive>(kAllToAllOpName)), input_node};
+  auto ata_node = NewCNode(ata_inputs, graph);
+  MS_EXCEPTION_IF_NULL(ata_node);
+  ata_node->set_scope(origin_node->scope());
+  ata_node->set_fullname_with_scope(origin_node->fullname_with_scope());
+  common::AnfAlgo::CopyNodeAttrs(origin_node, ata_node);
+  common::AnfAlgo::SetNodeAttr(kAttrModifiedForGE, MakeValue(true), ata_node);
+  auto data_type = common::AnfAlgo::GetOutputInferDataType(origin_node, kIndex0);
+  // ge do not support None data type
+  if (data_type == TypeId::kMetaTypeNone) {
+    data_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(origin_node, kIndex0);
+  }
+  int64_t flatten_size =
+    std::accumulate(origin_output_shapes.cbegin(), origin_output_shapes.cend(), 0,
+                    [](const int64_t &acc, const ShapeVector &shape) { return acc + SizeToLong(SizeOf(shape)); });
+  auto shape = ShapeVector{flatten_size};
+  common::AnfAlgo::SetOutputInferTypeAndShape({data_type}, {shape}, ata_node.get());
+  return ata_node;
+}
+
 CNodePtr CreateSplitNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node,
                          const std::vector<ShapeVector> &origin_output_shapes) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -296,6 +322,44 @@ const AnfNodePtr AllToAllvForGE::Process(const FuncGraphPtr &graph, const AnfNod
     return new_atav_node;
   }
   auto split_node = CreateSplitNode(graph, new_atav_node, origin_output_shapes);
+  split_node->set_scope(node->scope());
+  AnfNodePtrList split_outputs;
+  CreateMultipleOutputsOfAnfNode(graph, split_node, origin_output_shapes.size(), &split_outputs);
+  auto reshape_nodes = CreateReshapeNodes(graph, split_outputs, origin_output_shapes);
+  auto maketuple_node = CreateMakeTupleNode(graph, reshape_nodes);
+  maketuple_node->set_scope(node->scope());
+  return maketuple_node;
+}
+
+std::vector<std::string> AllToAllForGE::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(prim::kPrimAllToAll->name());
+  return ret;
+}
+
+const BaseRef AllToAllForGE::DefinePattern() const {
+  return VectorRef({prim::kPrimAllToAll, std::make_shared<SeqVar>()});
+}
+
+const AnfNodePtr AllToAllForGE::Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
+  auto all_to_all = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(all_to_all);
+  if (GetBoolAttr(kAttrModifiedForGE, all_to_all)) {
+    return nullptr;
+  }
+
+  auto all_to_all_inputs = all_to_all->inputs();
+  auto flatten_reshape_nodes =
+    CreateFlattenReshapeNodes(graph, {all_to_all_inputs.begin() + 1, all_to_all_inputs.end()});
+  auto concat_node = CreateConcatNode(graph, flatten_reshape_nodes);
+  concat_node->set_scope(node->scope());
+  // get the outputs shapes of origin node to restore outputs of new node
+  auto origin_output_shapes = GetAllToAllvOutputShapes(all_to_all);
+  auto new_ata_node = CreateAllToAllForGENode(graph, concat_node, all_to_all, origin_output_shapes);
+
+  auto split_node = CreateSplitNode(graph, new_ata_node, origin_output_shapes);
   split_node->set_scope(node->scope());
   AnfNodePtrList split_outputs;
   CreateMultipleOutputsOfAnfNode(graph, split_node, origin_output_shapes.size(), &split_outputs);

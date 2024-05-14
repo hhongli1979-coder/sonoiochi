@@ -20,17 +20,17 @@
 #include <vector>
 #include "include/backend/optimizer/optimizer.h"
 
-/* This pass adapts AllToAllv node to GE prototype
+/* This pass adapts AlltoAll/AllToAllv node to GE prototype
  * let rank size is 4:
  *                          I1 I2 I3 I4
  *                          |  |  |  |
  *                         [Reshape * 4]
  *  I1 I2 I3 I4              \  |  |  /
- *  |  |  |  |                [Concat]
+ *  |  |  |  |                [ConcatD]
  *  [AllToAllv]      ->          |
  *  |  |  |  |             [AllToAllv(for GE)]
  *  O1 O2 O3 O4                  |
- *                            [Split]
+ *                            [SplitVD]
  *                            / | | \
  *                         [Reshape * 4]
  *                          |  |  |  |
@@ -43,6 +43,17 @@ class AllToAllvForGE : public PatternProcessPass {
  public:
   explicit AllToAllvForGE(bool multigraph = true) : PatternProcessPass("all_to_all_v_for_ge", multigraph) {}
   ~AllToAllvForGE() override = default;
+  const BaseRef DefinePattern() const override;
+  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
+};
+
+class AllToAllForGE : public PatternProcessPass {
+ public:
+  explicit AllToAllForGE(bool multigraph = true) : PatternProcessPass("all_to_all_for_ge", multigraph) {}
+  ~AllToAllForGE() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
