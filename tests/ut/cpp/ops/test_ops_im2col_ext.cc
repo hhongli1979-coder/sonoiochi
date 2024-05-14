@@ -23,13 +23,13 @@
 #include "abstract/abstract_value.h"
 #include "include/backend/optimizer/helper.h"
 #include "ops/test_ops.h"
-#include "ops/ops_func_impl/im2col_ext.h"
+#include "ops/ops_func_impl/col2im_grad.h"
 #include "ops/test_value_utils.h"
 #include "ops/test_ops_cmp_utils.h"
 
 namespace mindspore {
 namespace ops {
-struct Im2ColExtParams {
+struct Col2ImGradParams {
   ShapeVector input_shape;
   TypePtr input_type;
   ValuePtr kernel_size;
@@ -39,9 +39,9 @@ struct Im2ColExtParams {
   ShapeVector out_shape;
 };
 
-class TestIm2ColExt : public TestOps, public testing::WithParamInterface<Im2ColExtParams> {};
+class TestCol2ImGrad : public TestOps, public testing::WithParamInterface<Col2ImGradParams> {};
 
-TEST_P(TestIm2ColExt, dyn_shape) {
+TEST_P(TestCol2ImGrad, dyn_shape) {
   // inputs
   const auto &param = GetParam();
   auto input = std::make_shared<abstract::AbstractTensor>(param.input_type, param.input_shape);
@@ -56,8 +56,8 @@ TEST_P(TestIm2ColExt, dyn_shape) {
   auto expect_type = std::make_shared<TensorType>(param.input_type);
 
   // run
-  auto infer_impl = std::make_shared<Im2ColExtFuncImpl>();
-  auto prim = std::make_shared<Primitive>("Im2ColExt");
+  auto infer_impl = std::make_shared<Col2ImGradFuncImpl>();
+  auto prim = std::make_shared<Primitive>("Col2ImGrad");
   (void)infer_impl->CheckValidation(prim, input_args);
   auto out_dtype = infer_impl->InferType(prim, input_args);
   TypeCompare(out_dtype, expect_type);
@@ -65,8 +65,8 @@ TEST_P(TestIm2ColExt, dyn_shape) {
   ShapeCompare(out_shape, expect_shape);
 }
 
-INSTANTIATE_TEST_CASE_P(TestIm2ColExt, TestIm2ColExt,
-                        testing::Values(Im2ColExtParams{{-2},
+INSTANTIATE_TEST_CASE_P(TestCol2ImGrad, TestCol2ImGrad,
+                        testing::Values(Col2ImGradParams{{-2},
                                                         kFloat32,
                                                         CreatePyIntTuple({4, 5}),
                                                         CreatePyIntTuple({1, 4}),
@@ -74,14 +74,14 @@ INSTANTIATE_TEST_CASE_P(TestIm2ColExt, TestIm2ColExt,
                                                         CreatePyIntTuple({5, 2}),
                                                         {-2}},
 
-                                        Im2ColExtParams{{2, 1, 10, 20},
+                                        Col2ImGradParams{{2, 1, 10, 20},
                                                         kFloat64,
                                                         CreatePyIntTuple({4, 5}),
                                                         CreatePyIntTuple({1, 4}),
                                                         CreatePyIntTuple({2, 0}),
                                                         CreatePyIntTuple({5, 2}),
                                                         {2, 20, 6}},
-                                        Im2ColExtParams{{-1, -1, -1},
+                                        Col2ImGradParams{{-1, -1, -1},
                                                         kFloat64,
                                                         CreatePyIntTuple({4, 5}),
                                                         CreatePyIntTuple({1, 4}),
@@ -89,21 +89,21 @@ INSTANTIATE_TEST_CASE_P(TestIm2ColExt, TestIm2ColExt,
                                                         CreatePyIntTuple({5, 2}),
                                                         {-1, -1}},
 
-                                        Im2ColExtParams{{1, 10, 20},
+                                        Col2ImGradParams{{1, 10, 20},
                                                         kFloat64,
                                                         CreatePyIntTuple({kValueAny, kValueAny}),
                                                         CreatePyIntTuple({1, 4}),
                                                         CreatePyIntTuple({2, 0}),
                                                         CreatePyIntTuple({5, 2}),
                                                         {-1, -1}},
-                                        Im2ColExtParams{{1, 10, 20},
+                                        Col2ImGradParams{{1, 10, 20},
                                                         kFloat32,
                                                         CreatePyIntTuple({kValueAny, 5}),
                                                         CreatePyIntTuple({1, 4}),
                                                         CreatePyIntTuple({2, 0}),
                                                         CreatePyIntTuple({5, 2}),
                                                         {-1, -1}},
-                                        Im2ColExtParams{{1, 10, 20},
+                                        Col2ImGradParams{{1, 10, 20},
                                                         kFloat64,
                                                         kValueAny,
                                                         CreatePyIntTuple({1, 4}),
@@ -111,42 +111,42 @@ INSTANTIATE_TEST_CASE_P(TestIm2ColExt, TestIm2ColExt,
                                                         CreatePyIntTuple({5, 2}),
                                                         {-1, -1}},
 
-                                        Im2ColExtParams{{2, 1, 10, 20},
+                                        Col2ImGradParams{{2, 1, 10, 20},
                                                         kFloat32,
                                                         CreatePyIntTuple({4, 5}),
                                                         CreatePyIntTuple({kValueAny, 4}),
                                                         CreatePyIntTuple({2, 0}),
                                                         CreatePyIntTuple({5, 2}),
                                                         {2, 20, -1}},
-                                        Im2ColExtParams{{2, 1, 10, 20},
+                                        Col2ImGradParams{{2, 1, 10, 20},
                                                         kFloat32,
                                                         CreatePyIntTuple({4, 5}),
                                                         CreatePyIntTuple({1, 4}),
                                                         CreatePyIntTuple({2, kValueAny}),
                                                         CreatePyIntTuple({5, 2}),
                                                         {2, 20, -1}},
-                                        Im2ColExtParams{{2, 1, 10, 20},
+                                        Col2ImGradParams{{2, 1, 10, 20},
                                                         kFloat64,
                                                         CreatePyIntTuple({4, 5}),
                                                         CreatePyIntTuple({1, 4}),
                                                         CreatePyIntTuple({2, 0}),
                                                         CreatePyIntTuple({5, kValueAny}),
                                                         {2, 20, -1}},
-                                        Im2ColExtParams{{2, 1, 10, 20},
+                                        Col2ImGradParams{{2, 1, 10, 20},
                                                         kFloat32,
                                                         CreatePyIntTuple({4, 5}),
                                                         kValueAny,
                                                         CreatePyIntTuple({2, 0}),
                                                         CreatePyIntTuple({5, 2}),
                                                         {2, 20, -1}},
-                                        Im2ColExtParams{{2, 1, 10, 20},
+                                        Col2ImGradParams{{2, 1, 10, 20},
                                                         kFloat64,
                                                         CreatePyIntTuple({4, 5}),
                                                         CreatePyIntTuple({1, 4}),
                                                         kValueAny,
                                                         CreatePyIntTuple({5, 2}),
                                                         {2, 20, -1}},
-                                        Im2ColExtParams{{2, 1, 10, 20},
+                                        Col2ImGradParams{{2, 1, 10, 20},
                                                         kFloat64,
                                                         CreatePyIntTuple({4, 5}),
                                                         CreatePyIntTuple({1, 4}),

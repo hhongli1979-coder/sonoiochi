@@ -31,7 +31,7 @@ from mindspore.ops.functional import pad_ext as pad
 # 6
 from mindspore.ops.function.array_func import unfold_ext as unfold
 # 7
-from mindspore.ops.auto_generate import fold_ext as fold
+from mindspore.ops.function.array_func import fold_ext as fold
 # 8
 from mindspore.ops.functional import layer_norm
 # 9
@@ -80,7 +80,7 @@ from mindspore.ops.extend import max_pool2d as max_pool2d_ex
 # 30
 
 # 31
-from mindspore.ops.functional import softmax as softmax_ex
+from mindspore.ops.functional import softmax_ext as softmax
 
 # 32
 
@@ -243,11 +243,6 @@ def max_pool2d(input, kernel_size, stride=None, padding=0, dilation=1, ceil_mode
 
 def one_hot(tensor, num_classes=-1):
     return one_hot_ext(tensor, num_classes)
-
-
-def softmax(input, dim=None, dtype=None):
-    dim = -1 if dim is None else dim
-    return softmax_ex(input, dim, dtype=dtype)
 
 
 __all__ = [

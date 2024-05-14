@@ -26,7 +26,7 @@ im2col_ext:
         output:
             dtype: tensor
     function:
-        disable: True
+        name: unfold_ext
     class:
         name: Im2ColExt
     dispatch:

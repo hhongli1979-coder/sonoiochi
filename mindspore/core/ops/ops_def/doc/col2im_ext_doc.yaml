@@ -45,8 +45,8 @@ col2im_ext:
         Raises:
             TypeError: If `kernel_size`, `dilation`, `padding`, `stride` data type is not int, tuple or list.
             ValueError: If `kernel_size`, `dilation`, `stride` value is not
-                greater than zero or elements number more than `2`.
-            ValueError: If `padding` value is less than zero or elements number more than `2`.
+                greater than zero or elements number invalid.
+            ValueError: If `padding` value is less than zero or elements number invalid.
             ValueError: If `input.shape[1] != kernel_size[0] * kernel_size[1]`
             ValueError: If `input.shape[2]` does not match the calculated number of sliding blocks.
 
@@ -59,6 +59,6 @@ col2im_ext:
             >>> from mindspore import dtype as mstype
             >>> x = Tensor(input_data=np.random.rand(16, 64, 25), dtype=mstype.float32)
             >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
-            >>> output = ops.auto_generate.Col2ImExt()(x, output_size, [2, 2], [2, 2], [2, 2], [2, 2])
+            >>> output = ops.fold_ext(x, output_size, [2, 2], [2, 2], [2, 2], [2, 2])
             >>> print(output.shape)
             (16, 16, 8, 8)

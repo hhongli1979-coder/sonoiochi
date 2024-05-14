@@ -2317,7 +2317,7 @@ REG_BPROP_BUILDER("Col2ImExt").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(ib
   auto padding = ib->GetInput(kIndex4);
   auto stride = ib->GetInput(kIndex5);
   auto dout = ib->GetInput(kIndex7);
-  auto dx = ib->Emit("Im2ColExt", {dout, kernel_size, dilation, padding, stride});
+  auto dx = ib->Emit("Col2ImGrad", {dout, kernel_size, dilation, padding, stride});
   return {dx,
           ib->OutZeros(output_size),
           ib->OutZeros(kernel_size),
@@ -2337,6 +2337,18 @@ DEF_PURE_SHAPE_CALC(g_im2col_ext)
   });
 
 REG_BPROP_BUILDER("Im2ColExt").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto kernel_size = ib->GetInput(kIndex1);
+  auto dilation = ib->GetInput(kIndex2);
+  auto padding = ib->GetInput(kIndex3);
+  auto stride = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  auto output_size = ib->ShapeCalc(g_im2col_ext, {input})[0];
+  auto dx = ib->Emit("Col2ImExt", {dout, output_size, kernel_size, dilation, padding, stride});
+  return {dx, ib->OutZeros(kernel_size), ib->OutZeros(dilation), ib->OutZeros(padding), ib->OutZeros(stride)};
+});
+
+REG_BPROP_BUILDER("Col2ImGrad").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto kernel_size = ib->GetInput(kIndex1);
   auto dilation = ib->GetInput(kIndex2);

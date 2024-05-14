@@ -20,6 +20,8 @@
 #include "utils/check_convert_utils.h"
 #include "ops/ops_func_impl/im2col_ext.h"
 #include "ops/ops_func_impl/col2im_ext.h"
+#include "ops/ops_func_impl/col2im_grad.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -44,18 +46,6 @@ std::pair<int64_t, int64_t> Im2ColComputeOutputHeightAndWeight(const std::pair<i
   int64_t output_width = (input_width + 2 * pad_width - (dilation_width * (kernel_width - 1) + 1)) / stride_width + 1;
 
   return std::make_pair(output_height, output_width);
-}
-
-std::pair<int64_t, int64_t> Im2ColComputeOutputHeightAndWeight(const std::pair<int64_t, int64_t> &input_hw,
-                                                               const ArrayValue<int64_t> &kernel_size_array,
-                                                               const ArrayValue<int64_t> &dilation_array,
-                                                               const ArrayValue<int64_t> &padding_array,
-                                                               const ArrayValue<int64_t> &stride_array) {
-  const auto &kernel_size = kernel_size_array.ToVector();
-  const auto &dilation = dilation_array.ToVector();
-  const auto &padding = padding_array.ToVector();
-  const auto &stride = stride_array.ToVector();
-  return Im2ColComputeOutputHeightAndWeight(input_hw, kernel_size, dilation, padding, stride);
 }
 
 std::vector<int64_t> Im2ColAndCol2ImCommonCheckArray(const PrimitivePtr &primitive, const ArrayValue<int64_t> &array,
@@ -94,14 +84,8 @@ std::pair<int32_t, std::vector<ArrayValue<int64_t>>> Im2ColAndCol2ImCommonCheckV
   return std::make_pair(OP_CHECK_SUCCESS, std::move(arrays));
 }
 
-int32_t Im2ColAndCol2ImCommonCheckShape(const PrimitivePtr &primitive, const AbstractBasePtr &input_arg,
-                                        size_t no_batch_rank, size_t batch_rank) {
-  MS_EXCEPTION_IF_NULL(input_arg);
-  const auto &input_shape = input_arg->GetShape()->GetShapeVector();
-  if (MS_UNLIKELY(IsDynamicRank(input_shape))) {
-    return OP_CHECK_RETRY;
-  }
-
+void Im2ColAndCol2ImCommonCheckShape(const PrimitivePtr &primitive, const std::vector<int64_t> &input_shape,
+                                     size_t no_batch_rank, size_t batch_rank) {
   auto input_rank = input_shape.size();
   MS_CHECK_VALUE(input_rank >= no_batch_rank && input_rank <= batch_rank,
                  CheckAndConvertUtils::FormatCheckInRangeMsg("input rank", input_rank, kIncludeBoth,
@@ -121,7 +105,16 @@ int32_t Im2ColAndCol2ImCommonCheckShape(const PrimitivePtr &primitive, const Abs
       << "D (batch mode) tensor with possibly 0 batch size and other non-zero dimensions for input, but got "
       << input_shape;
   }
+}
 
+int32_t Im2ColAndCol2ImCommonCheckShape(const PrimitivePtr &primitive, const AbstractBasePtr &input_arg,
+                                        size_t no_batch_rank, size_t batch_rank) {
+  MS_EXCEPTION_IF_NULL(input_arg);
+  const auto &input_shape = input_arg->GetShape()->GetShapeVector();
+  if (MS_UNLIKELY(IsDynamicRank(input_shape))) {
+    return OP_CHECK_RETRY;
+  }
+  Im2ColAndCol2ImCommonCheckShape(primitive, input_shape, no_batch_rank, batch_rank);
   return OP_CHECK_SUCCESS;
 }
 
@@ -132,7 +125,102 @@ bool ArrayOptHasUnknownValue(const std::optional<ArrayValue<int64_t>> &array_opt
   const auto &array = array_opt.value();
   return array.HasUnknownValue();
 }
+
+void Im2ColOutputLengthError(const PrimitivePtr &primitive, const std::vector<int64_t> &kernel_size,
+                             const std::vector<int64_t> &dilation, const std::vector<int64_t> &padding,
+                             const std::vector<int64_t> &stride, int64_t input_height, int64_t output_height,
+                             int64_t input_width, int64_t output_width) {
+  MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", given input with spatial size (" << input_height << ", "
+                           << input_width << "), kernel_size=(" << kernel_size[0] << ", " << kernel_size[1]
+                           << "), dilation=(" << dilation[0] << ", " << dilation[1] << "), padding=(" << padding[0]
+                           << ", " << padding[1] << "), calculated shape of the array of sliding blocks as ("
+                           << output_height << ", " << output_width << "), which is too small (non-positive).";
+}
+
+void Col2ImCheckNInputPlane(const PrimitivePtr &primitive, int64_t n_input_plane,
+                            const std::vector<int64_t> &kernel_size) {
+  if (MS_UNLIKELY(n_input_plane % (kernel_size[0] * kernel_size[1]) != 0)) {
+    MS_EXCEPTION(ValueError) << "For " << primitive->name()
+                             << ", expected size of input's dimension 1 to be divisible by the product of "
+                                "kernel_size, but got input.size(1)="
+                             << n_input_plane << " and kernel_size=(" << kernel_size[0] << ", " << kernel_size[1]
+                             << ").";
+  }
+}
+
+void Col2ImCheckInputLength(const PrimitivePtr &primitive, const std::vector<int64_t> &output_size,
+                            const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &dilation,
+                            const std::vector<int64_t> &padding, const std::vector<int64_t> &stride,
+                            int64_t input_length) {
+  auto [n_blocks_height, n_blocks_width] = Im2ColComputeOutputHeightAndWeight(
+    std::make_pair(output_size[0], output_size[1]), kernel_size, dilation, padding, stride);
+
+  if (MS_UNLIKELY(n_blocks_height < 1 || n_blocks_width < 1)) {
+    MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", given output_size=(" << output_size[0] << ", "
+                             << output_size[1] << "), kernel_size=(" << kernel_size[0] << ", " << kernel_size[1]
+                             << "), dilation=(" << dilation[0] << ", " << dilation[1] << "), padding=(" << padding[0]
+                             << ", " << padding[1] << "), stride=(" << stride[0] << ", " << stride[1]
+                             << "), calculated shape of the array of sliding blocks as (" << n_blocks_height << ", "
+                             << n_blocks_width << "), which is too small (non-positive)";
+  }
+
+  if (MS_UNLIKELY(input_length != (n_blocks_height * n_blocks_width))) {
+    MS_EXCEPTION(ValueError)
+      << "For " << primitive->name() << ", given output_size=(" << output_size[0] << ", " << output_size[1]
+      << "), kernel_size=(" << kernel_size[0] << ", " << kernel_size[1] << "), dilation=(" << dilation[0] << ", "
+      << dilation[1] << "), padding=(" << padding[0] << ", " << padding[1] << "), stride=(" << stride[0] << ", "
+      << stride[1] << "), expected size of the input's dimension 2 to match the calculated number of sliding blocks "
+      << n_blocks_height << " * " << n_blocks_width << " = " << (n_blocks_height * n_blocks_width)
+      << ", but got input.size(2)=" << input_length << ".";
+  }
+}
 }  // namespace
+
+ShapeArray Im2ColExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &input_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  const auto &input_shape = input_tensor->shape();
+  Im2ColAndCol2ImCommonCheckShape(primitive, input_shape, no_batch_rank_, batch_rank_);
+
+  const size_t ele_num = 2;
+  auto kernel_size_array = GetArrayValue<int64_t>(input_values[kIndex1]).value();
+  auto kernel_size = Im2ColAndCol2ImCommonCheckArray(primitive, kernel_size_array, "kernel_size", ele_num, 0);
+  auto dilation_array = GetArrayValue<int64_t>(input_values[kIndex2]).value();
+  auto dilation = Im2ColAndCol2ImCommonCheckArray(primitive, dilation_array, "dilation", ele_num, 0);
+  auto padding_array = GetArrayValue<int64_t>(input_values[kIndex3]).value();
+  auto padding = Im2ColAndCol2ImCommonCheckArray(primitive, padding_array, "padding", ele_num, -1);
+  auto stride_array = GetArrayValue<int64_t>(input_values[kIndex4]).value();
+  auto stride = Im2ColAndCol2ImCommonCheckArray(primitive, stride_array, "stride", ele_num, 0);
+
+  std::vector<int64_t> out_shape;
+  auto input_rank = input_shape.size();
+  if (input_rank == batch_rank_) {
+    out_shape.push_back(input_shape[kIndex0]);
+  }
+
+  auto n_output_plane = input_shape[input_rank - kIndex3] * kernel_size[0] * kernel_size[1];
+  out_shape.push_back(n_output_plane);
+
+  auto input_height = input_shape[input_rank - kIndex2];
+  auto input_width = input_shape[input_rank - kIndex1];
+  auto [output_height, output_width] = Im2ColComputeOutputHeightAndWeight(std::make_pair(input_height, input_width),
+                                                                          kernel_size, dilation, padding, stride);
+  if (MS_UNLIKELY(output_height < 1 || output_width < 1)) {
+    Im2ColOutputLengthError(primitive, kernel_size, dilation, padding, stride, input_height, output_height, input_width,
+                            output_width);
+  }
+  auto output_length = output_height * output_width;
+  out_shape.push_back(output_length);
+
+  return {std::move(out_shape)};
+}
+
+TypePtrList Im2ColExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &input_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  return {input_tensor->Dtype()};
+}
+
 BaseShapePtr Im2ColExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
   const auto &input_shape = input_args[0]->GetShape()->GetShapeVector();
@@ -178,15 +266,10 @@ BaseShapePtr Im2ColExtFuncImpl::InferShape(const PrimitivePtr &primitive,
     const auto &stride = stride_opt.value().ToVector();
     auto [output_height, output_width] = Im2ColComputeOutputHeightAndWeight(std::make_pair(input_height, input_width),
                                                                             kernel_size, dilation, padding, stride);
-
     if (MS_UNLIKELY(output_height < 1 || output_width < 1)) {
-      MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", given input with spatial size (" << input_height
-                               << ", " << input_width << "), kernel_size=(" << kernel_size[0] << ", " << kernel_size[1]
-                               << "), dilation=(" << dilation[0] << ", " << dilation[1] << "), padding=(" << padding[0]
-                               << ", " << padding[1] << "), calculated shape of the array of sliding blocks as ("
-                               << output_width << ", " << output_width << "), which is too small (non-positive).";
+      Im2ColOutputLengthError(primitive, kernel_size, dilation, padding, stride, input_height, output_height,
+                              input_width, output_width);
     }
-
     auto output_length = output_height * output_width;
     out_shape.push_back(output_length);
   }
@@ -217,6 +300,9 @@ int32_t Im2ColExtFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   }
   return OP_CHECK_SUCCESS;
 }
+
+REGISTER_SIMPLE_INFER(kNameIm2ColExt, Im2ColExtFuncImpl)
+REGISTER_SIMPLE_INFER(kNameCol2ImGrad, Col2ImGradFuncImpl)
 
 BaseShapePtr Col2ImExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
@@ -276,20 +362,13 @@ int32_t Col2ImExtFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   }
 
   const size_t ele_num = 2;
-  const auto &kernel_size = kernel_size_opt.value();
-  (void)Im2ColAndCol2ImCommonCheckArray(primitive, kernel_size, "kernel_size", ele_num, 0);
-
-  if (MS_UNLIKELY(kernel_size.HasUnknownValue())) {
+  const auto &kernel_size_array = kernel_size_opt.value();
+  auto kernel_size = Im2ColAndCol2ImCommonCheckArray(primitive, kernel_size_array, "kernel_size", ele_num, 0);
+  if (MS_UNLIKELY(kernel_size_array.HasUnknownValue())) {
     return OP_CHECK_RETRY;
   }
 
-  if (MS_UNLIKELY(n_input_plane % (kernel_size[0] * kernel_size[1]) != 0)) {
-    MS_EXCEPTION(ValueError) << "For " << primitive->name()
-                             << ", expected size of input's dimension 1 to be divisible by the product of "
-                                "kernel_size, but got input.size(1)="
-                             << n_input_plane << " and kernel_size=(" << kernel_size[0] << ", " << kernel_size[1]
-                             << ").";
-  }
+  Col2ImCheckNInputPlane(primitive, n_input_plane, kernel_size);
 
   auto input_length = input_shape[input_shape.size() - kIndex1];
   auto output_size_opt = GetArrayValue<int64_t>(input_args[kIndex1]);
@@ -297,8 +376,8 @@ int32_t Col2ImExtFuncImpl::CheckValidation(const PrimitivePtr &primitive,
     return OP_CHECK_RETRY;
   }
 
-  const auto &output_size = output_size_opt.value();
-  (void)Im2ColAndCol2ImCommonCheckArray(primitive, output_size, "output_size", ele_num, 0);
+  const auto &output_size_array = output_size_opt.value();
+  auto output_size = Im2ColAndCol2ImCommonCheckArray(primitive, output_size_array, "output_size", ele_num, 0);
 
   static std::vector<std::string> arg_names{"dilation", "padding", "stride"};
   static std::vector<int64_t> min_values{0, -1, 0};
@@ -310,32 +389,55 @@ int32_t Col2ImExtFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   }
 
   const auto &arrays = check_pair.second;
-  const auto &dilation = arrays[kIndex0];
-  const auto &padding = arrays[kIndex1];
-  const auto &stride = arrays[kIndex2];
-  auto [n_blocks_height, n_blocks_width] = Im2ColComputeOutputHeightAndWeight(
-    std::make_pair(output_size[0], output_size[1]), kernel_size, dilation, padding, stride);
-
-  if (MS_UNLIKELY(n_blocks_height < 1 || n_blocks_width < 1)) {
-    MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", given output_size=(" << output_size[0] << ", "
-                             << output_size[1] << "), kernel_size=(" << kernel_size[0] << ", " << kernel_size[1]
-                             << "), dilation=(" << dilation[0] << ", " << dilation[1] << "), padding=(" << padding[0]
-                             << ", " << padding[1] << "), stride=(" << stride[0] << ", " << stride[1]
-                             << "), calculated shape of the array of sliding blocks as (" << n_blocks_height << ", "
-                             << n_blocks_width << "), which is too small (non-positive)";
-  }
-
-  if (MS_UNLIKELY(input_length != (n_blocks_height * n_blocks_width))) {
-    MS_EXCEPTION(ValueError)
-      << "For " << primitive->name() << ", given output_size=(" << output_size[0] << ", " << output_size[1]
-      << "), kernel_size=(" << kernel_size[0] << ", " << kernel_size[1] << "), dilation=(" << dilation[0] << ", "
-      << dilation[1] << "), padding=(" << padding[0] << ", " << padding[1] << "), stride=(" << stride[0] << ", "
-      << stride[1] << "), expected size of the input's dimension 2 to match the calculated number of sliding blocks "
-      << n_blocks_height << " * " << n_blocks_width << " = " << (n_blocks_height * n_blocks_width)
-      << ", but got input.size(2)=" << input_length << ".";
-  }
+  const auto &dilation = arrays[kIndex0].ToVector();
+  const auto &padding = arrays[kIndex1].ToVector();
+  const auto &stride = arrays[kIndex2].ToVector();
+  Col2ImCheckInputLength(primitive, output_size, kernel_size, dilation, padding, stride, input_length);
 
   return OP_CHECK_SUCCESS;
 }
+
+ShapeArray Col2ImExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &input_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  const auto &input_shape = input_tensor->shape();
+  Im2ColAndCol2ImCommonCheckShape(primitive, input_shape, no_batch_rank_, batch_rank_);
+
+  auto input_rank = input_shape.size();
+  std::vector<int64_t> out_shape;
+  if (input_rank == batch_rank_) {
+    out_shape.push_back(input_shape[kIndex0]);
+  }
+
+  const size_t ele_num = 2;
+  auto output_size_array = GetArrayValue<int64_t>(input_values[kIndex1]).value();
+  auto output_size = Im2ColAndCol2ImCommonCheckArray(primitive, output_size_array, "output_size", ele_num, 0);
+  auto kernel_size_array = GetArrayValue<int64_t>(input_values[kIndex2]).value();
+  auto kernel_size = Im2ColAndCol2ImCommonCheckArray(primitive, kernel_size_array, "kernel_size", ele_num, 0);
+  auto dilation_array = GetArrayValue<int64_t>(input_values[kIndex3]).value();
+  auto dilation = Im2ColAndCol2ImCommonCheckArray(primitive, dilation_array, "dilation", ele_num, 0);
+  auto padding_array = GetArrayValue<int64_t>(input_values[kIndex4]).value();
+  auto padding = Im2ColAndCol2ImCommonCheckArray(primitive, padding_array, "padding", ele_num, -1);
+  auto stride_array = GetArrayValue<int64_t>(input_values[kIndex5]).value();
+  auto stride = Im2ColAndCol2ImCommonCheckArray(primitive, stride_array, "stride", ele_num, 0);
+
+  auto n_input_plane = input_shape[input_rank - kIndex2];
+  Col2ImCheckNInputPlane(primitive, n_input_plane, kernel_size);
+  out_shape.emplace_back(n_input_plane / (kernel_size[0] * kernel_size[1]));
+
+  auto input_length = input_shape[input_rank - kIndex1];
+  Col2ImCheckInputLength(primitive, output_size, kernel_size, dilation, padding, stride, input_length);
+  out_shape.insert(out_shape.end(), output_size.begin(), output_size.end());
+
+  return {std::move(out_shape)};
+}
+
+TypePtrList Col2ImExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &input_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  return {input_tensor->Dtype()};
+}
+
+REGISTER_SIMPLE_INFER(kNameCol2ImExt, Col2ImExtFuncImpl)
 }  // namespace ops
 }  // namespace mindspore
