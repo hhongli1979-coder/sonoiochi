@@ -423,6 +423,7 @@ void DeviceContextManager::BindDeviceCtx() const {
   }
 }
 
+#ifndef MSLITE_DISABLE_PYBIND11
 void DeviceContextManager::SetRegisterDeviceStatelessFuncCb(const std::string &backend,
                                                             const RegisterStatelessFuncCb &register_func_cb) {
   register_func_cbs_[backend] = register_func_cb;
@@ -436,6 +437,7 @@ void DeviceContextManager::RegisterDeviceStatelessFunc(py::module *m) {
     }
   }
 }
+#endif
 
 DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContextKey &device_context_key) {
   std::string device_context_key_str = device_context_key.ToString();

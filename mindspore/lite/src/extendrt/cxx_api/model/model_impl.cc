@@ -20,7 +20,9 @@
 #include <cstring>
 #include <memory>
 #include <unordered_map>
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pybind_api/ir/primitive_py.h"
+#endif
 #include "ops/primitive_c.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/utils.h"
@@ -131,6 +133,7 @@ std::unordered_map<std::string, mindspore::Format> kStr2FormatMap{{"DEFAULT_FORM
                                                                   {"NDHWC", mindspore::Format::NDHWC},
                                                                   {"NC8HW8", mindspore::Format::NC8HW8}};
 
+#ifndef MSLITE_DISABLE_PYBIND11
 Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
@@ -184,6 +187,7 @@ Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
   }
   return kSuccess;
 }
+#endif
 }  // namespace
 
 void ModelImpl::SetMsContext() {
@@ -448,12 +452,15 @@ Status ModelImpl::Build(const FuncGraphPtr &func_graph, const std::shared_ptr<Co
     MS_LOG(ERROR) << "Input func graph is nullptr";
     return kLiteError;
   }
+  Status ret;
+#ifndef MSLITE_DISABLE_PYBIND11
   // transfer primitivePy to primitiveC
-  auto ret = PrimitivePyToC(func_graph);
+  ret = PrimitivePyToC(func_graph);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "transfer primitivePy to primitiveCfailed!ret=" << ret;
     return ret;
   }
+#endif
   // convert and optimize func graph to infer
   ret = ConvertGraphOnline(func_graph, model_context);
   if (ret != kSuccess) {

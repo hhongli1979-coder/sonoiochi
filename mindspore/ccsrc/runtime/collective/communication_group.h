@@ -23,8 +23,10 @@
 #include <memory>
 #include <sstream>
 #include <algorithm>
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "utils/log_adapter.h"
 #include "pybind11/pybind11.h"
+#endif
 
 namespace mindspore {
 namespace device {

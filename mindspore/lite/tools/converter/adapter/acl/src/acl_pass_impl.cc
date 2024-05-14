@@ -66,7 +66,9 @@
 #include "tools/converter/adapter/acl/common/acl_types_utils.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "src/common/common.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pipeline/jit/ps/parse/resolve.h"
+#endif
 #include "tools/optimizer/graph/scalar_op_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
 #include "tools/optimizer/fusion/add_layernorm_fusion.h"
@@ -515,10 +517,12 @@ static void UpdateMakeListAbstracts(const FuncGraphPtr &func_graph) {
         MS_EXCEPTION_IF_NULL(type);
         auto value = element.second->BuildValue();
         MS_EXCEPTION_IF_NULL(value);
+#ifndef MSLITE_DISABLE_PYBIND11
         if (type->type_id() == kMetaTypeExternal && value->isa<parse::InterpretedObject>()) {
           is_interpret_dict = true;
           break;
         }
+#endif
       }
     }
     if (is_interpret_dict) {
