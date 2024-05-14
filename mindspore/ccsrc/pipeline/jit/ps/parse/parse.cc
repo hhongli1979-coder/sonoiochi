@@ -1841,12 +1841,80 @@ CNodePtr MakeUnpackCall(const FuncGraphPtr &func_graph, const AnfNodePtr &call_f
   return unpack_call;
 }
 
+template <typename T>
+bool Match(const ValuePtr &meta_fg_ptr) {
+  return meta_fg_ptr->isa<T>();
+}
+using MetaFgMatchFunc = std::function<bool(const ValuePtr &)>;
+
+bool MatchMetaFg(const ValuePtr &value) {
+  static const std::vector<MetaFgMatchFunc> meta_fg_ops{
+    Match<prim::GradOperation>,
+    Match<prim::VmapOperation>,
+    Match<prim::Shard>,
+  };
+  return std::any_of(meta_fg_ops.cbegin(), meta_fg_ops.cend(),
+                     [&value](const MetaFgMatchFunc &match_func) { return match_func(value); });
+}
+
+AnfNodePtr MakeUnpackGraph(const FuncGraphPtr &fg, const AnfNodePtr &call_function_node,
+                           const std::vector<AnfNodePtr> &args, bool need_unpack_args) {
+  static const bool boost_infer = common::GetEnv("MS_DEV_BOOST_INFER") == "1";
+  if (!boost_infer) {
+    return nullptr;
+  }
+  MS_EXCEPTION_IF_NULL(fg);
+  auto call_function_cnode = dyn_cast<CNode>(call_function_node);
+  if (call_function_cnode == nullptr) {
+    return nullptr;
+  }
+  if (call_function_cnode->size() < 2) {
+    return nullptr;
+  }
+  if (!IsPrimitiveCNode(call_function_cnode->input(0), prim::kPrimResolve)) {
+    return nullptr;
+  }
+  // Get the real python obj.
+  auto resolve_cnode = call_function_cnode->input(0)->cast<CNodePtr>();
+  auto name_space = GetValueNode<NameSpacePtr>(resolve_cnode->input(1));
+  auto symbol = GetValueNode<SymbolPtr>(resolve_cnode->input(2));
+  auto obj = GetSymbolObject(name_space, symbol, resolve_cnode);
+  ValuePtr convert_result = nullptr;
+  bool converted = ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve());
+  if (!converted) {
+    MS_LOG(ERROR) << "Convert data failed for obj: " << py::str(obj);
+    return nullptr;
+  }
+  MS_LOG(DEBUG) << "convert_result: " << convert_result->ToString();
+  auto value = GetValueWithoutDoSignature(convert_result);
+  // Should match the grad/vmap/shard
+  if (!MatchMetaFg(value)) {
+    return nullptr;
+  }
+  bool sens_param = false;
+  if (value->isa<prim::GradOperation>()) {
+    sens_param = value->cast<prim::GradOperationPtr>()->sens_param();
+  }
+  auto unpack_graph = std::make_shared<prim::UnpackGraphPrimitive>(sens_param, need_unpack_args);
+  std::vector<AnfNodePtr> unpack_graph_inputs{NewValueNode(unpack_graph), call_function_cnode->input(1)};
+  (void)std::transform(args.begin(), args.end(), std::back_inserter(unpack_graph_inputs),
+                       [](AnfNodePtr node) -> AnfNodePtr { return node; });
+  auto unpack_graph_node = fg->NewCNodeBefore(call_function_node, unpack_graph_inputs);
+  auto new_call_function_node_inputs = call_function_cnode->inputs();
+  new_call_function_node_inputs[0] = NewValueNode(convert_result);
+  fallback::SetPyObjectToNode(new_call_function_node_inputs[0], obj);
+  new_call_function_node_inputs[1] = unpack_graph_node;
+  return fg->NewCNodeBefore(call_function_node, new_call_function_node_inputs);
+}
+
 AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const AnfNodePtr &call_function_node,
                                           const ArgsContext &args_context) const {
   // If there is keyword arguments or starred, using an unpack_call op to unpack the argument
   MS_EXCEPTION_IF_NULL(block);
   if (args_context.need_unpack) {
-    return MakeUnpackCall(block->func_graph(), call_function_node, args_context.packed_arguments);
+    auto unpack_graph = MakeUnpackGraph(block->func_graph(), call_function_node, args_context.packed_arguments, true);
+    auto new_call_function_node = (unpack_graph == nullptr ? call_function_node : unpack_graph);
+    return MakeUnpackCall(block->func_graph(), new_call_function_node, args_context.packed_arguments);
   }
   // else there is no keyword arguments and starred, parsed as normal arguments without unpack
   const auto &group_arguments = args_context.group_arguments;
@@ -1856,8 +1924,11 @@ AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const A
     // %2 = %1()
     return call_function_node;
   }
+
+  auto unpack_graph = MakeUnpackGraph(block->func_graph(), call_function_node, group_arguments, false);
+  auto new_call_function_node = (unpack_graph == nullptr ? call_function_node : unpack_graph);
   std::vector<AnfNodePtr> func_call_nodes;
-  func_call_nodes.push_back(call_function_node);
+  func_call_nodes.push_back(new_call_function_node);
   (void)std::transform(group_arguments.begin(), group_arguments.end(), std::back_inserter(func_call_nodes),
                        [](AnfNodePtr node) -> AnfNodePtr { return node; });
   MS_EXCEPTION_IF_NULL(block->func_graph());
