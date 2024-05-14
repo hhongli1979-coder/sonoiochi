@@ -457,6 +457,9 @@ ValuePtr ConvertMetaFuncGraph(const py::object &obj, bool use_signature = false)
   auto multi = meta->cast<prim::MultitypeFuncGraphPtr>();
   if (multi != nullptr) {
     multi->set_meta_obj(obj);
+    if (py::hasattr(obj, "convert_to_interpret_node")) {
+      multi->set_need_convert();
+    }
   }
   if (use_signature) {
     return std::make_shared<prim::DoSignaturePrimitive>(meta->name(), meta);

@@ -283,16 +283,23 @@ bool CheckContainsAny(const TypePtrList &types) {
   return false;
 }
 
+bool CheckNeedConvert(const TypePtrList &types, const std::string &name, bool need_convert) {
+  if (name == "getitem" || name == "setitem") {
+    if (types.size() > 0 && types[0]->isa<MapTensorType>()) {
+      return false;
+    }
+    return CheckContainsAny(types) || need_convert;
+  } else {
+    return std::any_of(types.begin(), types.end(), [](const TypePtr &type) { return type->isa<AnyType>(); });
+  }
+}
+
 FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
   auto [py_fn, has_extra_u_monad, match_max_idx] = SignMatch(types);
   std::ostringstream buffer;
   buffer << types;
-  bool need_convert = false;
-  if (name_ == "getitem" || name_ == "setitem") {
-    need_convert = CheckContainsAny(types);
-  } else {
-    need_convert = std::any_of(types.begin(), types.end(), [](const TypePtr &type) { return type->isa<AnyType>(); });
-  }
+  bool need_convert = CheckNeedConvert(types, name_, need_convert_);
+
   if (!py_fn.is_none() && !need_convert) {
     FuncGraphPtr func_graph = parse::ParsePythonCode(py_fn);
     if (func_graph == nullptr) {
@@ -320,6 +327,10 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
     }
     auto ret_node =
       fallback::GeneratePyInterpretNodeFromMetaFuncGraph(func_graph, node_inputs, meta_obj_, types, name_);
+    if (need_convert_) {
+      func_graph->set_has_side_effect_node(true);
+      ret_node->cast<CNodePtr>()->set_has_side_effect_node(true);
+    }
     func_graph->set_output(ret_node);
     return func_graph;
   }

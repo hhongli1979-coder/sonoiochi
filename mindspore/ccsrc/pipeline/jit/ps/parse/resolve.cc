@@ -282,6 +282,9 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
       MS_LOG(INTERNAL_EXCEPTION) << "Convert error with Python object: " << std::string(py::str(obj));
     }
   } else {  // (resolve/getattr, namespace, symbol, optional[getattr])
+    if (origin_node->has_user_data(fallback::kConvertToInterpretNode)) {
+      obj.attr(fallback::kConvertToInterpretNode) = py::bool_(true);
+    }
     bool converted =
       ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve(), nullptr, has_recompute_scope);
     if (!converted) {

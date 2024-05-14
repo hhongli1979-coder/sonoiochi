@@ -195,9 +195,13 @@ class Parser {
   std::vector<AnfNodePtr> GetGetAttrVectotFromMap(const std::string &obj_name, const std::string &attr_name);
   // get setattr node from setattr map.
   AnfNodePtr GetSetAttrFromMap(const std::string &obj_name, const std::string &attr_name);
+  // Check whether need convert getattr node to interpret node
+  bool NeedGetAttrWithInterpret(const std::string &obj_name, const std::string &attr_name, const FuncGraphPtr &cur_fg,
+                                bool possible_convert_to_interpret);
   // make getattr node using interpret node as target
   AnfNodePtr MakeGetAttrWithInterpret(const std::string &obj_name, const std::string &attr_name,
-                                      const py::object &getattr_obj, const FuncGraphPtr &cur_fg);
+                                      const py::object &getattr_obj, const FuncGraphPtr &cur_fg,
+                                      bool possible_convert_to_interpret);
   // Process class type define.
   AnfNodePtr ParseAttribute(const FunctionBlockPtr &block, const py::object &node);
   // Process ms Tensor.
@@ -408,7 +412,7 @@ class Parser {
                         bool *bool_res) const;
   py::object GetValuePythonObject(const py::object &value_node);
   CNodePtr MakeSetitemNode(const FunctionBlockPtr &block, const py::object &value_obj, const py::object &slice_obj,
-                           const AnfNodePtr &assigned_node, const AnfNodePtr &value_node);
+                           const AnfNodePtr &assigned_node, const AnfNodePtr &value_node, bool need_get_interpret_obj);
 
   void ProcessPopOperation(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                            const py::object &target_object);
@@ -461,6 +465,8 @@ class Parser {
   std::map<std::string, std::map<std::string, AnfNodePtr>> setattr_nodes_map_;
   // Record all getattr node for specific object and attribute name.
   std::map<std::string, std::map<std::string, std::vector<AnfNodePtr>>> getattr_nodes_map_;
+  // Record all nested set subscript nodes' func graph and their target obj and attribute.
+  std::map<std::string, std::map<std::string, FuncGraphPtr>> convert_interpret_map_;
   // Store the values for input args of top graph.
   ValuePtrList args_value_list_;
 };

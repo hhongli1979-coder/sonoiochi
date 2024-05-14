@@ -36,6 +36,7 @@ constexpr auto kUnderLine = "_";
 constexpr auto kHexPrefix = "0x";
 constexpr auto kObjectAttrChange = "object_attr_change";
 constexpr auto kCheckListDictInplace = "check_list_dict_inplace";
+constexpr auto kConvertToInterpretNode = "convert_to_interpret_node";
 constexpr auto kLocalDictCheck = "local_dict_check";
 constexpr auto kIsAdapter = "is_adapter";
 constexpr auto kAdapterTensor = "adapter_tensor";
