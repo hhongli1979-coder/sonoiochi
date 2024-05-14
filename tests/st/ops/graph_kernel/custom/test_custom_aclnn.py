@@ -28,7 +28,7 @@ class CustomNet(Cell):
         aclnn_ref_info = CustomRegOp("aclnnAddCustom") \
             .input(0, "x", "required") \
             .input(1, "y", "required") \
-            .output(0, "output", "required") \
+            .output(0, "z", "required") \
             .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
             .target("Ascend") \
             .get_op_info()

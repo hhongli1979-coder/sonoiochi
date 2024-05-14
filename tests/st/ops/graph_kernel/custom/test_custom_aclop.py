@@ -20,6 +20,7 @@ from mindspore import context, Tensor
 from mindspore.nn import Cell
 import mindspore.ops as ops
 from mindspore.ops import DataType, CustomRegOp, custom_info_register
+from mindspore.ops import operations as P
 
 
 class CustomNet(Cell):
@@ -28,16 +29,21 @@ class CustomNet(Cell):
         aclop_ref_info = CustomRegOp("AddCustom") \
             .input(0, "x", "required") \
             .input(1, "y", "required") \
-            .output(0, "output", "required") \
+            .output(0, "z", "required") \
             .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
             .target("Ascend") \
             .get_op_info()
 
         self.custom_add = ops.Custom("AddCustom", lambda x, _: x, lambda x, _: x, func_type="aclop",
                                      reg_info=aclop_ref_info)
+        self.add = P.Add()
+        self.sub = P.Sub()
 
-    def construct(self, x, y):
-        return self.custom_add(x, y)
+    def construct(self, x, y, z):
+        res = self.add(x, y)
+        res = self.custom_add(res, y)
+        res = self.sub(res, z)
+        return res
 
 
 # TODO(jiaorui)
@@ -56,9 +62,10 @@ def test_custom_add_aclop():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, save_graphs_path="./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
+    z = np.random.rand(8, 2048)
     net = CustomNet()
-    expect_out = x + y
-    out = net(Tensor(x), Tensor(y))
+    expect_out = x + y + y - z
+    out = net(Tensor(x), Tensor(y), Tensor(z))
     assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
 
 
