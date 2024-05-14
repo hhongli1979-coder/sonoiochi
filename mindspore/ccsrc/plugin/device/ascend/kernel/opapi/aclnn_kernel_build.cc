@@ -42,7 +42,7 @@ KernelModPtr AclnnOpBuild(const AnfNodePtr &anf_node) {
     MS_LOG(INFO) << "Kernel " << anf_node->fullname_with_scope()
                  << " is a custom op.\nCheck the attr of aclnn kernel : " << aclnn_op_name
                  << " \nCheck the arg num : " << arg_nums_;
-    kernel_ptr = getCustomAclNNKernelMod(aclnn_op_name, arg_nums_);
+    kernel_ptr = GetCustomAclNNKernelMod(aclnn_op_name, arg_nums_);
   } else {
     kernel_ptr = Factory<AclnnKernelMod>::Instance().Create(opname);
   }

@@ -83,7 +83,7 @@ class AclnnCustomKernelMod : public AclnnKernelMod {
   }
 };
 
-inline std::shared_ptr<AclnnKernelMod> getCustomAclNNKernelMod(std::string op_type, int64_t arg_num) {
+inline std::shared_ptr<AclnnKernelMod> GetCustomAclNNKernelMod(std::string op_type, int64_t arg_num) {
   switch (arg_num) {
     case 1:
       return std::make_shared<AclnnCustomKernelMod<1>>(op_type);
