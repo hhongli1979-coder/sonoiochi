@@ -1559,11 +1559,20 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       end_info[dim] = slice_info.stop();
       step_info[dim] = slice_info.step();
       auto slice_op_info = std::make_shared<pynative::SliceOpInfo>();
-      slice_op_info->slice_op_name = prim::kPrimStridedSlice->name();
-      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(begin_info));
-      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(end_info));
-      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(step_info));
-      (void)slice_op_info->data_indexs.emplace_back(0);
+      if (slice_info.step() == 1 && slice_info.stop() != kIndexMax) {
+        slice_op_info->slice_op_name = prim::kPrimSliceExt->name();
+        (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(dim));
+        (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(slice_info.start()));
+        (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(slice_info.stop()));
+        (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(1));
+        (void)slice_op_info->data_indexs.emplace_back(0);
+      } else {
+        slice_op_info->slice_op_name = prim::kPrimStridedSlice->name();
+        (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(begin_info));
+        (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(end_info));
+        (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(step_info));
+        (void)slice_op_info->data_indexs.emplace_back(0);
+      }
       (void)slice_op_infos.emplace_back(slice_op_info);
       new_data_shape[dim] = (slice_info.stop() + slice_info.step() - 1 - slice_info.start()) / slice_info.step();
       dim++;
