@@ -524,13 +524,14 @@ class Model:
             _parameter_broadcast_check(self._parallel_mode, self._parameter_broadcast)
             if self._parameter_broadcast:
                 self._train_network.set_broadcast_flag()
-
+            logger.error("------- gzj in _init begin self._exec_preprocess")
             train_dataset.__no_send__ = True
             train_dataset_helper, train_network = self._exec_preprocess(is_train=True,
                                                                         dataset=train_dataset,
                                                                         dataset_sink_mode=True,
                                                                         sink_size=sink_size)
             self._warmup_dataset(epoch, train_dataset, sink_size)
+            logger.error("------- gzj in _init end self._warmup_dataset")
             # Since dataset pipeline has been triggered, delete flag
             delattr(train_dataset, "__no_send__")
             if train_dataset.get_init_step() > 0:
@@ -546,7 +547,9 @@ class Model:
             if context.get_auto_parallel_context("pipeline_stages") > 1 and valid_dataset:
                 train_network.add_flags_recursive(is_first_iteration=True)
             for inputs in train_dataset_helper:
+                logger.error("------- gzj in _init begin train_network.compile(*inputs)")
                 train_network.compile(*inputs)
+                logger.error("------- gzj in _init end train_network.compile(*inputs)")
                 break
 
         if valid_dataset:
@@ -695,17 +698,20 @@ class Model:
         # Check whether this process is embedding cache server.
         is_embedding_cache_server = _is_role_pserver() and _cache_enable()
 
+        logger.error("------- gzj begin while loop in train_dataset_sink_process")
         while self.epoch_iter < (epoch - initial_epoch):
             cb_params.cur_epoch_num = self.epoch_iter + 1 + initial_epoch
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
             list_callback.on_train_epoch_begin(run_context)
+            logger.error("------- gzj begin self._exec_preprocess in train_dataset_sink_process")
             dataset_helper, train_network = self._exec_preprocess(is_train=True,
                                                                   dataset=train_dataset,
                                                                   dataset_sink_mode=True,
                                                                   sink_size=sink_size,
                                                                   epoch_num=dataset_sink_num,
                                                                   dataset_helper=dataset_helper)
+            logger.error("------- gzj end self._exec_preprocess in train_dataset_sink_process")
 
             cb_params.train_network = train_network
             cb_params.dataset_helper = dataset_helper
@@ -725,7 +731,9 @@ class Model:
                 cb_params.train_dataset_element = inputs
                 list_callback.on_train_step_begin(run_context)
                 train_network = self._check_network_mode(train_network, True)
+                logger.error("------- gzj begin train_network in train_dataset_sink_process")
                 outputs = train_network(*inputs)
+                logger.error("------- gzj end train_network in train_dataset_sink_process, inputs: {}".format(*inputs))
                 cb_params.net_outputs = outputs
 
                 # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
