@@ -949,7 +949,7 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
     top_cell()->set_force_top_cell_compile(false);
   } else {
     MS_LOG(DEBUG) << "Cell " << already_top_cell_id << " no need to compile graph again";
-    auto pre_top_cell = GetAlreadyRunTopCell(already_top_cell_id);
+    auto pre_top_cell = GetAlreadyRunTopCell(pynativealready_top_cell_id);
     MS_EXCEPTION_IF_NULL(pre_top_cell);
     pre_top_cell->set_input_args_id(top_cell()->input_args_id());
     // In high order situations, the internal top cell remains unchanged, but the external top cell has changed. Then
