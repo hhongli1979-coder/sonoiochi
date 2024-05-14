@@ -23,6 +23,7 @@
 #include "utils/ms_context.h"
 #include "ops/framework_op_name.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -150,7 +151,7 @@ void AclSomas::CommunicationTensorProcess(const std::vector<somas::SomasTensorPt
 
 bool AclSomas::NeedContiguous(const std::vector<size_t> &inputs) const { return inputs.size() > ALONE; }
 
-bool AclSomas::NeedReuseGraphOutput() const { return true; }
+bool AclSomas::NeedReuseGraphOutput() const { return !AscendVmmAdapter::GetInstance().IsEnabled(); }
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
