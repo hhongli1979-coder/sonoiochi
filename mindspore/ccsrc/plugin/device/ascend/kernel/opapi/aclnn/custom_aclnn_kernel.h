@@ -83,7 +83,12 @@ class AclnnCustomKernelMod : public AclnnKernelMod {
   }
 };
 
-inline std::shared_ptr<AclnnKernelMod> GetCustomAclNNKernelMod(std::string op_type, int64_t arg_num) {
+inline std::shared_ptr<AclnnKernelMod> GetCustomAclNNKernelMod(const AnfNodePtr &anf_node) {
+  auto primitive = GetCNodePrimitive(anf_node);
+  auto op_type = GetValue<std::string>(primitive->GetAttr("reg_op_name"));
+  auto arg_num = AnfUtils::GetInputTensorNum(anf_node) + AnfUtils::GetOutputTensorNum(anf_node);
+  MS_LOG(INFO) << "Kernel " << anf_node->fullname_with_scope() << " is a custom op, op type : " << op_type
+               << ", arg num : " << arg_num;
   switch (arg_num) {
     case 1:
       return std::make_shared<AclnnCustomKernelMod<1>>(op_type);

@@ -691,11 +691,15 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
 
   if (IsPrimitiveCNode(node, prim::kPrimCustom)) {
-    auto primitive = GetCNodePrimitive(node);
-    auto is_acl_nn_custom_op = primitive->HasAttr("acl_nn_kernel");
-    MS_LOG(INFO) << "Kernel " << node->fullname_with_scope()
-                 << " is a custom op. Check the attr of aclnn kernel : " << is_acl_nn_custom_op;
-    return is_acl_nn_custom_op;
+    auto custom_aclnn = common::GetEnv("ENABLE_CUSTOM_ACLNN");
+    if (!custom_aclnn.empty()) {
+      return true;
+    }
+    //    auto primitive = GetCNodePrimitive(node);
+    //    auto is_acl_nn_custom_op = primitive->HasAttr("acl_nn_kernel");
+    //    MS_LOG(INFO) << "Kernel " << node->fullname_with_scope()
+    //                 << " is a custom op. Check the attr of aclnn kernel : " << is_acl_nn_custom_op;
+    //    return is_acl_nn_custom_op;
   }
 
   if (kernel_graph->is_from_single_op()) {

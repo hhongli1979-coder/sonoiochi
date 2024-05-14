@@ -105,21 +105,9 @@ constexpr auto kImplyCPUStr = "CPU";
 constexpr auto kImplyCUDAStr = "CUDA";
 constexpr auto kImplyGPUStr = "GPU";
 constexpr auto kImplyBISHENGStr = "BiSheng";
-constexpr auto kImplyAclNNStr = "AclNN";
-constexpr auto kImplyAclOpStr = "AclOp";
 const std::map<std::string, std::string> kProcessorMap = {
   {kCtxAscend, kImplyTBEStr}, {kCtxGPU, kImplyCUDAStr}, {kCtxCPU, kImplyCPUStr}};
-enum OpImplyType {
-  kImplyAKG = 0,
-  kImplyTBE,
-  kImplyAICPU,
-  kImplyCPU,
-  kImplyGPU,
-  kImplyBISHENG,
-  kImplyDynamicAKG,
-  kImplyAclNN,
-  kImplyAclOp
-};
+enum OpImplyType { kImplyAKG = 0, kImplyTBE, kImplyAICPU, kImplyCPU, kImplyGPU, kImplyBISHENG, kImplyDynamicAKG };
 enum OpPattern { kCommonPattern = 0, kFormatAgnosticPattern, kBroadcastPattern, kReducePattern, kDynamicFormatPattern };
 static const std::map<std::string, OpPattern> kPatternMap = {
   {kFormatAgnostic, kFormatAgnosticPattern},
@@ -127,12 +115,10 @@ static const std::map<std::string, OpPattern> kPatternMap = {
   {kReduce, kReducePattern},
 };
 const std::map<std::string, OpImplyType> kImplyTypeStrToEnumMap = {
-  {kImplyTBEStr, kImplyTBE},     {kImplyAKGStr, kImplyAKG},    {kImplyCPUStr, kImplyCPU},
-  {kImplyAICPUStr, kImplyAICPU}, {kImplyGPUStr, kImplyGPU},    {kImplyBISHENGStr, kImplyBISHENG},
-  {kImplyAclNNStr, kImplyAclNN}, {kImplyAclOpStr, kImplyAclOp}};
+  {kImplyTBEStr, kImplyTBE},     {kImplyAKGStr, kImplyAKG}, {kImplyCPUStr, kImplyCPU},
+  {kImplyAICPUStr, kImplyAICPU}, {kImplyGPUStr, kImplyGPU}, {kImplyBISHENGStr, kImplyBISHENG}};
 const std::map<OpImplyType, std::string> kImplyTypeEnumToStrMap = {
-  {kImplyTBE, kImplyTBEStr},     {kImplyAKG, kImplyAKGStr},    {kImplyCPU, kImplyCPUStr},
-  {kImplyAICPU, kImplyAICPUStr}, {kImplyGPU, kImplyGPUStr},    {kImplyBISHENG, kImplyBISHENGStr},
-  {kImplyAclNN, kImplyAclNNStr}, {kImplyAclOp, kImplyAclOpStr}};
+  {kImplyTBE, kImplyTBEStr},     {kImplyAKG, kImplyAKGStr}, {kImplyCPU, kImplyCPUStr},
+  {kImplyAICPU, kImplyAICPUStr}, {kImplyGPU, kImplyGPUStr}, {kImplyBISHENG, kImplyBISHENGStr}};
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OP_INFO_KEYS_H_
