@@ -91,8 +91,8 @@ class JitConfig:
             raise ValueError("For 'jit_syntax_level' must be one of '['STRICT', 'LAX']'.")
         if debug_level not in ["RELEASE", "DEBUG"]:
             raise ValueError("For 'debug_level' must be one of '['RELEASE', 'DEBUG']'.")
-        if infer_boost != "" and infer_boost not in ["on", "off"]:
-            raise ValueError("For 'infer_boost' must be one of '['on', 'off']'.")
+        if infer_boost != "" and infer_boost not in ["on", "off", "O0", "O1", "O2"]:
+            raise ValueError("For 'infer_boost' must be one of '['on', 'off', 'O0', 'O1', 'O2']'.")
         self.jit_config_dict = kwargs
         self.jit_config_dict["jit_level"] = jit_level
         self.jit_config_dict["exc_mode"] = exc_mode
