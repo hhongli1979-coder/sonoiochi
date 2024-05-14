@@ -59,13 +59,14 @@ class AscendCommManager : public CommManager {
     if (parallel_context->parallel_mode() != parallel::kStandalone) {
       // Check HCCL inited.
       if (!hccl::HcclAdapter::GetInstance().Inited()) {
-        MS_LOG(DEBUG) << "HCCL not inited, return rank_id = 0";
+        MS_LOG(ERROR) << "HCCL not inited, return rank_id = 0";
         return rank_id;
       }
       if (!GetRankID(kHcclWorldGroup, &rank_id)) {
         MS_LOG(EXCEPTION) << "Get rank id failed.";
       }
     }
+    MS_LOG(ERROR) << "zpc return rankid " << rank_id;
     return rank_id;
   }
 };

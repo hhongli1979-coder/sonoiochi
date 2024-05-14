@@ -93,6 +93,7 @@ inline std::string GetSaveGraphsPathName(const std::string &file_name, const std
   if (IsStandAlone()) {
     return save_graphs_path + "/" + file_name;
   }
+  MS_LOG(ERROR) << "zpc log get rank " << GetRank() << " " << save_graphs_path;
   return save_graphs_path + "/rank_" + std::to_string(GetRank()) + "/" + file_name;
 }
 
