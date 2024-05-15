@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <thread>
 #include "pipeline/pynative/forward/forward.h"
 #include "pipeline/pynative/grad/grad.h"
 
@@ -88,12 +89,20 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   py::object RunSliceOpStub(const std::vector<ValuePtr> &input_v,
                             const std::vector<SliceOpInfoPtr> &slice_op_infos) const;
 
+  void CheckThread() const {
+    if (std::this_thread::get_id() != main_thread_id_) {
+      MS_LOG(EXCEPTION) << "Current thread id " << std::this_thread::get_id() << " is not main thread "
+                        << main_thread_id_;
+    }
+  }
+
  private:
   PyNativeExecutor() = default;
   static std::shared_ptr<PyNativeExecutor> executor_;
   static std::mutex instance_lock_;
   static ForwardExecutorPtr forward_executor_;
   static GradExecutorPtr grad_executor_;
+  inline static std::thread::id main_thread_id_;
 };
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_PYNATIVE_EXECUTE_H_

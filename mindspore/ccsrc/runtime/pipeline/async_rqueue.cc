@@ -70,7 +70,9 @@ void AsyncRQueue::WorkerLoop() {
     std::shared_ptr<AsyncTask> task = tasks_queue_.Head();
 
     MS_LOG(DEBUG) << "Get task";
-    MS_EXCEPTION_IF_NULL(task);
+    if (task == nullptr) {
+      MS_LOG(ERROR) << "queue head " << tasks_queue_.head_ << " tail " << tasks_queue_.tail_;
+    }
     if (task->task_type() == kExitTask) {
       tasks_queue_.Dequeue();
       MS_LOG(DEBUG) << "Thread exit";
