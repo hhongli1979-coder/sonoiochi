@@ -80,8 +80,6 @@ class GraphBuilder {
   static py::object FindPyFunc(AObject *vobj);
   static py::object GetFuncInfo(ValueNode *func_node);
 
-  static bool IsByteCodeImplemented(int bytecode);
-
   // TryBlockStack operation
   TryBlock &PeekStack(int p);
   void PushStack(TryBlock tb) { tryBlockStacks_.push_back(tb); }
@@ -258,6 +256,7 @@ class GraphBuilder {
   bool DoCellAccess(const Instr &instr);
   bool DoGlobalAccess(const Instr &instr);
   bool DoAttrAccess(const Instr &instr);
+  virtual ValueNode *HandleGetattr(ValueNode *target_node, const Instr &instr);
   virtual bool DoGetItem(const Instr &instr);
   bool DoItemAccess(const Instr &instr);
   bool DoStackOp(const Instr &instr);
@@ -281,10 +280,15 @@ class GraphBuilder {
   bool DoYieldValue(const Instr &instr);
   bool DoException(const Instr &instr);
   bool DoWith(const Instr &instr);
+  bool DoOtherBytecode(const Instr &instr);
   bool NotImplementBytecode(const Instr &instr);
+
   static const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> bytecode_meth_map_;
 
   bool HandleSideEffectOfFuncInWhiteList(CallNode *call_node, InferFunc);
+  ValueNode *GetCallFunctionNode(ValueNode *node, PyObject *dst_dtype);
+  bool DoMixedPrecisionLocalAccess(const Instr &instr, ValueNode *node);
+  ValueNode *DoMixedPrecisionAttrAccess(const Instr &instr, ValueNode *node, ValueNode *attr);
 };
 
 class MindGraphBuilder : public GraphBuilder {
@@ -319,6 +323,7 @@ class MindGraphBuilder : public GraphBuilder {
   bool DoBinaryMul(const Instr &instr) override;
   bool DoCompare(const Instr &instr) override;
   bool DoBuildOp(const Instr &instr) override;
+  ValueNode *HandleGetattr(ValueNode *target_node, const Instr &instr) override;
 
  private:
   std::vector<py::object> GetNewArgs(CallNode *call_node, AObject *vobj = nullptr);

@@ -49,6 +49,10 @@ enum FFNInputIndex : size_t {
   kInputOffset,
   kInputDeqScale1,
   kInputDeqScale2,
+  kInputAntiquantScale1,
+  kInputAntiquantScale2,
+  kInputAntiquantOffset1,
+  kInputAntiquantOffset2,
   kMaxInputNumber,  // 10
 };
 
@@ -56,7 +60,7 @@ constexpr int64_t kWeightShapeRank = 2;
 constexpr int64_t kWeightShapeRankMoe = 3;
 constexpr int64_t kBiasShapeRank = 1;
 constexpr int64_t kBiasShapeRankMoe = 2;
-constexpr int64_t kExpertShapeRank = 1;
+constexpr int64_t kExpertShapeRank = 0;
 
 void CheckInputsNum(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual,
@@ -103,6 +107,11 @@ class FFNInfer : public abstract::OpInferBase {
     auto real_w1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(w1_shape)[kShape];
     auto w2_shape = input_args[kInputIndexW2]->BuildShape();
     auto real_w2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(w2_shape)[kShape];
+    auto input_type = input_args[kInputIndexW1]->GetType()->cast<TensorTypePtr>()->element();
+    if (input_type->type_id() == TypeId::kNumberTypeInt4) {
+      real_w1_shape[real_w1_shape.size() - 1] *= 2;
+      real_w2_shape[real_w2_shape.size() - 1] *= 2;
+    }
 
     constexpr int64_t x_mini_rank_size = 2;
     (void)CheckAndConvertUtils::CheckInteger("x shape rank", SizeToLong(real_shape.size()), kGreaterEqual,
@@ -146,8 +155,8 @@ class FFNInfer : public abstract::OpInferBase {
     if (input_args.size() > kInputIndexExpert && !input_args[kInputIndexExpert]->isa<abstract::AbstractNone>()) {
       auto expert_shape = input_args[kInputIndexExpert]->BuildShape();
       auto real_expert_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(expert_shape)[kShape];
-      (void)CheckAndConvertUtils::CheckInteger("expert_tokens shape rank", SizeToLong(real_expert_shape.size()), kEqual,
-                                               kExpertShapeRank, primitive->name());
+      (void)CheckAndConvertUtils::CheckInteger("expert_tokens shape rank", SizeToLong(real_expert_shape.size()),
+                                               kGreaterEqual, kExpertShapeRank, primitive->name());
     }
     // optional bias1
     if (input_args.size() > kInputIndexBias1 && !input_args[kInputIndexBias1]->isa<abstract::AbstractNone>()) {

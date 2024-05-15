@@ -24,6 +24,7 @@
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
+#include "runtime/graph_scheduler/actor/profiler_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
 #include "runtime/graph_scheduler/optimizer/optimizer.h"
 #include "runtime/graph_scheduler/optimizer/kernel_infer_resize_actor_insert.h"
@@ -442,7 +443,10 @@ void GraphScheduler::Initialize() {
   MS_LOG(INFO) << "The actor thread number: " << actor_thread_num
                << ", the kernel thread number: " << (actor_and_kernel_thread_num - actor_thread_num);
 
-  if (default_actor_thread_num_ <= kAsyncLaunchThreadNum) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (default_actor_thread_num_ <= kAsyncLaunchThreadNum && EnableRuntimePipeline() &&
+      context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS) == static_cast<uint32_t>(1)) {
     MS_LOG(WARNING)
       << "The number of actor threads is only: " << default_actor_thread_num_
       << ", and pipelined runtime optimization is not enabled, the performance may not reach the optimal level. Please "
@@ -491,6 +495,19 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
     recorder_aid_ = &(recorder_actor->GetAID());
     auto base_recorder_actor = static_cast<ActorReference>(recorder_actor);
     (void)actor_manager->Spawn(base_recorder_actor, true);
+  }
+
+  bool profiler_actor_need = false;
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  if ((profiler != nullptr && profiler->IsInitialized())) {
+    profiler_actor_need = true;
+  }
+  if (profiler_actor_need) {
+    auto profiler_actor = std::make_shared<ProfilerActor>();
+    MS_EXCEPTION_IF_NULL(profiler_actor);
+    profiler_aid_ = &(profiler_actor->GetAID());
+    auto base_profiler_actor = static_cast<ActorReference>(profiler_actor);
+    (void)actor_manager->Spawn(base_profiler_actor, true);
   }
 
   // Create and schedule debug actor.
@@ -564,7 +581,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   }
 
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimize, 1, 0, 0);
-  Optimize(actor_set);
+  Optimize(actor_set, graph_compiler_info);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimize, 1, 0, 1);
   DumpFinalActor(actor_set.get(), graph_compiler_info);
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
@@ -1142,7 +1159,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
                                              }) != group_name_to_communication_nodes.end());
 }
 
-void GraphScheduler::Optimize(const ActorSetPtr &actor_set) const {
+void GraphScheduler::Optimize(const ActorSetPtr &actor_set, const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(actor_set);
 
   auto optimizer = std::make_shared<ActorSetOptimizer>();
@@ -1163,6 +1180,7 @@ void GraphScheduler::Optimize(const ActorSetPtr &actor_set) const {
   }
   optimizer->AddPass(std::make_shared<BatchDataArrowFusion>());
   optimizer->Optimize(actor_set);
+  control_node_scheduler_.Optimize(actor_set, graph_compiler_info);
   any_type_graph_scheduler_.Optimize(actor_set, graph_output_to_actor_);
 }
 
@@ -1254,6 +1272,9 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
 
 std::vector<CustomActorPtr> GraphScheduler::BuildCustomActor(const GraphCompilerInfo &graph_compiler_info) {
   std::vector<CustomActorPtr> custom_actors;
+  if (!is_enable_custom_actor) {
+    return custom_actors;
+  }
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &device_context = graph_compiler_info.device_contexts_[i];
     const auto &graph = graph_compiler_info.graphs_[i];
@@ -1406,7 +1427,7 @@ LoopCountActorPtr GraphScheduler::BuildLoopCountActor(const GraphCompilerInfo &g
   auto actor_name = graph_compiler_info.name_ + kLoopCountActorNameSuffix;
   auto is_need_sync_stream = GetNeedSyncStream(graph_compiler_info);
   auto loop_count_actor = std::make_shared<LoopCountActor>(
-    actor_name, graph_compiler_info.name_, loop_count, memory_manager_aid_, debug_aid_, recorder_aid_,
+    actor_name, graph_compiler_info.name_, loop_count, memory_manager_aid_, debug_aid_, recorder_aid_, profiler_aid_,
     graph_compiler_info.strategy_, graph_compiler_info.device_contexts_, is_need_sync_stream);
   MS_LOG(INFO) << "Create loop count actor: " << actor_name;
   MS_EXCEPTION_IF_NULL(loop_count_actor);
@@ -1459,8 +1480,8 @@ DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInf
     host_queue_ds_actor = std::dynamic_pointer_cast<HostQueueDataSourceActor>(*iter);
   }
   auto actor_name = graph_compiler_info.name_ + kDataPrepareActorNameSuffix;
-  auto data_prepare_actor = std::make_shared<DataPrepareActor>(actor_name, memory_manager_aid_, debug_aid_,
-                                                               &graph_compiler_info, host_queue_ds_actor, host_queue);
+  auto data_prepare_actor = std::make_shared<DataPrepareActor>(
+    actor_name, memory_manager_aid_, debug_aid_, profiler_aid_, &graph_compiler_info, host_queue_ds_actor, host_queue);
   MS_LOG(INFO) << "Create data prepare actor: " << actor_name;
   MS_EXCEPTION_IF_NULL(data_prepare_actor);
 
@@ -1719,9 +1740,13 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
 
   // Collect all the depend updatestate nodes of the kernels for linking control arrow.
   mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> cnode_to_monad_inputs;
-  MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " start.";
-  GetAllCNodeUInputByGraph(graph, &cnode_to_monad_inputs);
-  MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " end.";
+  MS_LOG(INFO) << "Get all monad input of cnode in graph:" << graph->ToString() << " start.";
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) {
+    GetAllCNodeUInputByGraph(graph, &cnode_to_monad_inputs);
+  }
+  MS_LOG(INFO) << "Get all monad input of cnode in graph:" << graph->ToString() << " end.";
 
   auto &execution_order = graph->execution_order();
   // Foreach the execution order to link the actors.
@@ -2090,7 +2115,8 @@ void GraphScheduler::LinkControlArrowByAutoMonad(
   if (checked_nodes != nullptr) {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
-    if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+    if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0 &&
+        context_ptr->CellReuseLevel() == CellReuseLevel::kLazyInline && context_ptr->IsKByKExecutorMode()) {
       return;
     }
     if (checked_nodes->find(input_cnode) != checked_nodes->end()) {
@@ -2274,8 +2300,10 @@ void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set,
   LinkDeviceTensorStoreForAutoMonadActor(auto_monad_actors);
 
   // Link arrows for custom actor.
-  LinkDataArrowForCustomActor(actor_set, graph_compiler_info);
-  LinkControlArrowForCustomActor(actor_set, graph_compiler_info);
+  if (is_enable_custom_actor) {
+    LinkDataArrowForCustomActor(actor_set, graph_compiler_info);
+    LinkControlArrowForCustomActor(actor_set, graph_compiler_info);
+  }
 
   // BuildNoInputKernelActor depends on whether kernel actors have input, so must be behind the link of kernel actors.
   actor_set->no_input_kernel_actors_ = BuildNoInputKernelActor(actor_set, graph_compiler_info.strategy_);

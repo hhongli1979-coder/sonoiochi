@@ -70,7 +70,9 @@
 #include "plugin/device/gpu/hal/device/gpu_device_synchronizer.h"
 #include "include/common/profiler.h"
 #include "ops/ascend_op_name.h"
+#include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/task/kernel_task.h"
+#include "runtime/device/move_to.h"
 
 namespace mindspore {
 namespace device {
@@ -352,6 +354,11 @@ void SetUserData(DeviceAddress *device_address, const UserDataPtr &user_data) {
 }
 }  // namespace
 
+void GPUDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
+                                 const std::string &to, bool blocking, bool *return_self) {
+  device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
+}
+
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   if (kernel_tensor->device_name().empty()) {
@@ -367,6 +374,14 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr 
 
   device_address->set_device_synchronizer(std::make_shared<GPUDeviceSynchronizer>());
   return device_address;
+}
+
+DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
+                                                          const Format &format, TypeId type_id,
+                                                          const std::string &device_name, uint32_t device_id,
+                                                          uint32_t stream_id) const {
+  return std::make_shared<GPUDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
+                                            stream_id);
 }
 
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
@@ -983,6 +998,17 @@ uint32_t GPUKernelExecutor::GetRankID() const {
   return rank_id;
 }
 
+// cudaEventRecordDefault 0x0 | cudaEventRecordExternal 0x1 | cudaEventWaitExternal 0x1, no need to set again.
+DeviceEventPtr GPUDeviceResManager::CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) {
+  if (!enable_blocking && !enable_record_wait) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Bad parameters, enable_blocking is false and enable_record_wait is false.";
+  }
+  uint32_t flag = cudaEventDefault;
+  flag |= cudaEventDisableTiming;
+  flag |= cudaEventBlockingSync;
+  return std::make_shared<GpuEvent>(flag);
+}
+
 DeviceEventPtr GPUDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {
   uint32_t flag =
     (blocking ? cudaEventBlockingSync : cudaEventDefault) | (enable_timing ? cudaEventDefault : cudaEventDisableTiming);
@@ -1005,11 +1031,9 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
   auto task = GetTaskByTaskType(task_type, task_context);
   MS_EXCEPTION_IF_NULL(task);
 
-  // 需要补充PROFILER_END
-  // PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
-  // kernel->fullname_with_scope(), false);
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
   auto lock = LockLaunchKernel(stream);
-
   auto ret = task->RunWithRet();
   if (!ret) {
     MS_LOG(EXCEPTION) << "Exec task failed, task_type:" << task_type;
@@ -1022,6 +1046,11 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
       ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !res_manager_->SyncAllStreams()) {
     return false;
   }
+
+  runtime::DeviceAddressUtils::ProcessCrossStreamAddress("Contiguous", device_context_, stream_id, input_addr_list,
+                                                         output_addr_list);
+  PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch, "Contiguous",
+               false);
 
   return true;
 }

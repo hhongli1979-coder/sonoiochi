@@ -95,8 +95,14 @@ typedef enum DbgDataType : unsigned int {
   DT_REF = 42,         // type ref
 
   // bfloat type
-  DT_BFLOAT16 = 46,  // bfloat16
-  DT_BFLOATS16 = 47  // list of bfloat16
+  DT_BFLOAT16 = 46,   // bfloat16
+  DT_BFLOATS16 = 47,  // list of bfloat16
+
+  // quant type
+  DT_INT4 = 48,
+
+  // slice type
+  DT_SLICE = 49
 } DbgDataType;
 
 class TensorData {

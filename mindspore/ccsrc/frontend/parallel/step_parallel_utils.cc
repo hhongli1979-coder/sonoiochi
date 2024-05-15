@@ -170,10 +170,19 @@ TensorInfo GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info)
   return tensor_info;
 }
 
+static bool IsRealKernelNode(const AnfNodePtr &node) {
+  if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
+      IsPrimitiveCNode(node, prim::kPrimCast) || IsPrimitiveCNode(node, prim::kPrimVirtualDiv) ||
+      IsPrimitiveCNode(node, prim::kPrimReceive) || IsPrimitiveCNode(node, prim::kPrimMicroStepAllGather) ||
+      IsPrimitiveCNode(node, prim::kPrimSend)) {
+    return false;
+  }
+  return true;
+}
+
 std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t get_item_index, CNodePtr *call_node,
                                                  bool ignore_get_item) {
-  if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
-      IsPrimitiveCNode(node, prim::kPrimCast) || IsPrimitiveCNode(node, prim::kPrimVirtualDiv)) {
+  if (!IsRealKernelNode(node)) {
     return GetRealKernelNode(node->cast<CNodePtr>()->input(1), get_item_index, call_node, ignore_get_item);
   }
   if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem) && ignore_get_item) {
@@ -201,14 +210,20 @@ std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t
     auto output = GetRealKernelNode(graph->output(), get_item_index, call_node, ignore_get_item).first;
     MS_EXCEPTION_IF_NULL(output);
     if (output->isa<Parameter>()) {
-      auto parameters = graph->parameters();
-      auto pos_iter = std::find(parameters.begin(), parameters.end(), output);
-      // If can't find in parameters, the parameter is a fv.
-      if (pos_iter == parameters.end()) {
-        return std::make_pair(output, get_item_index);
+      auto param_graph = output->func_graph();
+      auto parameter_list = param_graph->parameters();
+      auto fg_used_map = param_graph->func_graph_cnodes_index();
+      for (auto &cur_fg_use : fg_used_map) {
+        if (cur_fg_use.first->second != 0) {
+          continue;
+        }
+        auto cur_fg = cur_fg_use.first->first->cast<CNodePtr>();
+        auto iter = std::find(parameter_list.begin(), parameter_list.end(), output);
+        auto pos = std::distance(parameter_list.begin(), iter);
+        auto argument = cur_fg->input(pos + 1);
+        return GetRealKernelNode(argument, get_item_index, call_node, ignore_get_item);
       }
-      auto pos = std::distance(parameters.begin(), pos_iter);
-      return GetRealKernelNode(cnode->input(LongToSize(pos + 1)), -1, call_node, ignore_get_item);
+      return std::make_pair(output, get_item_index);
     }
     return std::make_pair(output, get_item_index);
   }
@@ -260,6 +275,13 @@ AnfNodePtr CheckMakeTupleSplit(const AnfNodePtr &node, const FuncGraphManagerPtr
 
 bool IsParallelCareNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
+  // Not skip Send Receive in pp interleave
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto is_pp_interleave = parallel_context->pipeline_interleave();
+  if (is_pp_interleave && (IsPrimitiveCNode(cnode, prim::kPrimSend) || IsPrimitiveCNode(cnode, prim::kPrimReceive))) {
+    return false;
+  }
   ValueNodePtr prim_node = cnode->input(0)->cast<ValueNodePtr>();
   if (prim_node == nullptr) {
     return false;
@@ -377,7 +399,15 @@ std::vector<std::pair<AnfNodePtr, int>> FuncGraphNodeUsers(const std::pair<AnfNo
     auto param = fg_parameters[IntToSize(node_pair.second - 1)];
     auto manager = fg->manager();
     auto param_node_users = manager->node_users()[param];
-    (void)std::copy(param_node_users.begin(), param_node_users.end(), std::back_inserter(func_users_vector));
+    for (const auto &node_user : param_node_users) {
+      auto cnode = node_user.first->cast<CNodePtr>();
+      if (IsValueNode<FuncGraph>(cnode->input(0))) {
+        auto sub_graph_users = FuncGraphNodeUsers(node_user);
+        (void)std::copy(sub_graph_users.begin(), sub_graph_users.end(), std::back_inserter(func_users_vector));
+      } else {
+        func_users_vector.emplace_back(node_user);
+      }
+    }
   }
   return func_users_vector;
 }
@@ -517,6 +547,12 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
       }
       base_shape_ptr = cnode->input(1)->Shape();
     }
+  }
+  // If node is Depend, only first input should be used.
+  if (node->isa<CNode>() && IsPrimitiveCNode(node->cast<CNodePtr>(), prim::kPrimDepend)) {
+    auto depend_cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(depend_cnode->input(1));
+    return GetNodeShape(depend_cnode->input(1));
   }
   if (base_shape_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "GetNodeShape: " << node->ToString() << " shape_ptr is nullptr, full name is "
@@ -955,7 +991,8 @@ bool IsSplittableOperator(const std::string &op_name) {
      POPULATION_COUNT, IDENTITY, BESSELI0, BESSELI1, BESSELJ0, BESSELJ1, CUM_MAX, CUM_MIN, HYPOT, IGAMMA, IGAMMAC,
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
      AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER,
-     MIN_MAX_UPDATE_PER_CHANNEL, FFN, FLASH_ATTENTION_SCORE, ASCEND_QUANT, ASCEND_DEQUANT, GRID_SAMPLER_2D, ANTI_QUANT};
+     MIN_MAX_UPDATE_PER_CHANNEL, FFN, FLASH_ATTENTION_SCORE, ASCEND_QUANT, ASCEND_DEQUANT, GRID_SAMPLER_2D, ANTI_QUANT,
+     FFTSHIFT, IFFTSHIFT, FFT, IFFT, FFT2, IFFT2, FFTN, IFFTN, RFFT, IRFFT, DCT, IDCT, SOLVE_TRIANGULAR};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -1530,6 +1567,27 @@ void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const st
   }
 }
 
+void AddNodeMirrorInfo(const CNodePtr &cnode, const std::string &param_name) {
+  auto comm_id = MakeValue<std::string>(param_name);
+  if (IsParallelCareNode(cnode)) {
+    cnode->AddPrimalAttr(kPrimalAttrMirrorUserId, comm_id);
+    return;
+  }
+  auto next_nodes = GetOutputNodesWithFilter(cnode, [&](const AnfNodePtr &anode) {
+    return IsPrimitiveCNode(anode, prim::kPrimLoad) || IsPrimitiveCNode(anode, prim::kPrimCast) ||
+           IsPrimitiveCNode(anode, prim::kPrimAllGather) || IsPrimitiveCNode(anode, prim::kPrimMirror) ||
+           IsPrimitiveCNode(anode, prim::kPrimMicroStepAllGather) ||
+           IsPrimitiveCNode(anode, prim::kPrimMirrorMicroStep) || IsPrimitiveCNode(anode, prim::kPrimMakeTuple);
+  });
+  for (auto &pair : next_nodes) {
+    if (!IsPrimitiveCNode(pair.first)) {
+      continue;
+    }
+    auto next_node = pair.first->cast<CNodePtr>();
+    next_node->AddPrimalAttr(kPrimalAttrMirrorUserId, comm_id);
+  }
+}
+
 static ValuePtr GetMakeTupleValue(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   auto &inputs = cnode->inputs();
@@ -2100,8 +2158,9 @@ Status ExtractUserConfigLayout(const mindspore::HashMap<std::string, ValuePtr> &
 static bool IsCohesiveNode(const CNodePtr &cnode) {
   return IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
          IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimAllGather) ||
-         IsPrimitiveCNode(cnode, prim::kPrimMiniStepAllGather) ||
-         IsPrimitiveCNode(cnode, prim::kPrimMicroStepAllGather);
+         IsPrimitiveCNode(cnode, prim::kPrimMiniStepAllGather) || IsPrimitiveCNode(cnode, prim::kPrimMirrorMicroStep) ||
+         IsPrimitiveCNode(cnode, prim::kPrimMicroStepAllGather) || IsPrimitiveCNode(cnode, prim::kPrimMirror) ||
+         IsPrimitiveCNode(cnode, prim::kPrimMirrorMiniStep) || IsPrimitiveCNode(cnode, prim::kPrimVirtualDiv);
 }
 
 ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_depth) {

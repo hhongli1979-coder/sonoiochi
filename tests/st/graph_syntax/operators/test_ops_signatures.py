@@ -29,6 +29,8 @@ ms_data = {
     "float32": ms.Tensor(1, dtype=ms.float32),
     "float64": ms.Tensor(1, dtype=ms.float64),
     "bfloat16": ms.Tensor(1, dtype=ms.bfloat16),
+    "complex64": ms.Tensor(1, dtype=ms.complex64),
+    "complex128": ms.Tensor(1, dtype=ms.complex128)
 }
 
 
@@ -44,6 +46,8 @@ torch_data = {
     "float32": torch.tensor(1, dtype=torch.float32),
     "float64": torch.tensor(1, dtype=torch.float64),
     "bfloat16": torch.tensor(1, dtype=torch.bfloat16),
+    "complex64": torch.tensor(1, dtype=torch.complex64),
+    "complex128": torch.tensor(1, dtype=torch.complex128)
 }
 
 
@@ -56,9 +60,10 @@ def get_dtype(x):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_tensor_add_tensor_compare(mode):
     """
     Feature: Implicit type conversion.
@@ -82,9 +87,10 @@ def test_tensor_add_tensor_compare(mode):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_tensor_add_scalar_compare(mode):
     """
     Feature: Implicit type conversion.
@@ -107,3 +113,24 @@ def test_tensor_add_scalar_compare(mode):
             dtype_ms = get_dtype(out_ms)
             dtype_torch = get_dtype(out_torch)
             assert dtype_ms == dtype_torch, f"{key} + {num_dtype} = {dtype_ms}, expect {dtype_torch}"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+def test_assignadd_bfloat16_float16(mode):
+    """
+    Feature: Implicit type conversion.
+    Description: Test AssignAdd with bfloat16 and float16.
+    Expectation: No exception.
+    """
+    class Net(ms.nn.Cell):
+        def construct(self, x, y):
+            ms.ops.assign_add(x, y)
+            return x
+
+    ms.context.set_context(mode=mode)
+    out = Net()(ms.Parameter(ms_data["float16"], name="x"), ms_data["bfloat16"])
+    assert out.dtype == ms.float16

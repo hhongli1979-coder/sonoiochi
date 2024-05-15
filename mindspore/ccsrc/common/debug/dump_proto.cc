@@ -69,17 +69,27 @@ class ProtoExporter {
   irpb::ModelProto model_;
 };
 
-static std::map<TypeId, irpb::DataType> number_data_type_map = {
-  {kNumberTypeBool, irpb::DT_BOOL},           {kNumberTypeInt8, irpb::DT_INT8},
-  {kNumberTypeInt16, irpb::DT_INT16},         {kNumberTypeInt32, irpb::DT_INT32},
-  {kNumberTypeInt64, irpb::DT_INT64},         {kNumberTypeUInt8, irpb::DT_UINT8},
-  {kNumberTypeUInt16, irpb::DT_UINT16},       {kNumberTypeUInt32, irpb::DT_UINT32},
-  {kNumberTypeUInt64, irpb::DT_UINT64},       {kNumberTypeFloat16, irpb::DT_FLOAT16},
-  {kNumberTypeFloat32, irpb::DT_FLOAT32},     {kNumberTypeFloat64, irpb::DT_FLOAT64},
-  {kNumberTypeBFloat16, irpb::DT_BFLOAT16},   {kNumberTypeInt, irpb::DT_BASE_INT},
-  {kNumberTypeUInt, irpb::DT_BASE_UINT},      {kNumberTypeFloat, irpb::DT_BASE_FLOAT},
-  {kNumberTypeComplex64, irpb::DT_COMPLEX64}, {kNumberTypeComplex128, irpb::DT_COMPLEX128},
-  {kObjectTypeString, irpb::DT_STRING},       {kObjectTypeTuple, irpb::DT_TUPLE}};
+static std::map<TypeId, irpb::DataType> number_data_type_map = {{kNumberTypeBool, irpb::DT_BOOL},
+                                                                {kNumberTypeInt8, irpb::DT_INT8},
+                                                                {kNumberTypeInt16, irpb::DT_INT16},
+                                                                {kNumberTypeInt32, irpb::DT_INT32},
+                                                                {kNumberTypeInt64, irpb::DT_INT64},
+                                                                {kNumberTypeUInt8, irpb::DT_UINT8},
+                                                                {kNumberTypeUInt16, irpb::DT_UINT16},
+                                                                {kNumberTypeUInt32, irpb::DT_UINT32},
+                                                                {kNumberTypeUInt64, irpb::DT_UINT64},
+                                                                {kNumberTypeFloat16, irpb::DT_FLOAT16},
+                                                                {kNumberTypeFloat32, irpb::DT_FLOAT32},
+                                                                {kNumberTypeFloat64, irpb::DT_FLOAT64},
+                                                                {kNumberTypeBFloat16, irpb::DT_BFLOAT16},
+                                                                {kNumberTypeInt, irpb::DT_BASE_INT},
+                                                                {kNumberTypeUInt, irpb::DT_BASE_UINT},
+                                                                {kNumberTypeFloat, irpb::DT_BASE_FLOAT},
+                                                                {kNumberTypeComplex64, irpb::DT_COMPLEX64},
+                                                                {kNumberTypeComplex128, irpb::DT_COMPLEX128},
+                                                                {kObjectTypeString, irpb::DT_STRING},
+                                                                {kObjectTypeTuple, irpb::DT_TUPLE},
+                                                                {kNumberTypeInt4, irpb::DT_INT4}};
 
 static irpb::DataType GetNumberDataType(const TypePtr &type) {
   auto iter = number_data_type_map.find(type->type_id());
@@ -105,7 +115,8 @@ void CheckIfValidType(const TypePtr &type) {
   if (!(type->isa<Number>() || IsKindOfTensorType(type) || type->isa<Tuple>() || type->isa<TypeType>() ||
         type->isa<List>() || type->isa<TypeAny>() || type->isa<RefKeyType>() || type->isa<RefType>() ||
         type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() || type->isa<UndeterminedType>() ||
-        type->isa<SymbolicKeyType>() || type->isa<MonadType>() || type->isa<Dictionary>())) {
+        type->isa<SymbolicKeyType>() || type->isa<MonadType>() || type->isa<Dictionary>()) ||
+      type->isa<Slice>()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Unknown type: " << type->type_name();
   }
 }
@@ -164,6 +175,8 @@ void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &s
     type_proto->set_data_type(irpb::DT_NONE);
   } else if (type->isa<String>()) {
     type_proto->set_data_type(irpb::DT_STRING);
+  } else {
+    type_proto->set_data_type(irpb::DT_SLICE);
   }
 }
 

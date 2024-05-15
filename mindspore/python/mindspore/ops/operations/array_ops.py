@@ -36,11 +36,11 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import CSRTensor as CSRTensor_
 from mindspore._c_expression import COOTensor as COOTensor_
 from mindspore._c_expression import pyboost_zeros, pyboost_ones
-from ..auto_generate import (ExpandDims, Reshape, TensorShape, Transpose, Gather, OnesLike, ZerosLike, Argmax, ArgMaxExt,
+from ..auto_generate import (ExpandDims, Reshape, TensorShape, Transpose, Gather, OnesLike, ZerosLike, Argmax,
                              ReverseV2, Diag, Eye, ScatterNd, ResizeNearestNeighborV2, GatherNd, GatherD,
                              Range, MaskedFill, RightShift, NonZero, ResizeNearestNeighbor, Identity, Split,
                              CumSum, CumProd, Cummax, Cummin, Argmin, Concat, UnsortedSegmentSum, ScalarToTensor,
-                             BroadcastTo, StridedSlice, Select)
+                             ArgMaxExt, Tril, Triu, BroadcastTo, StridedSlice, Select, TopkExt, SearchSorted)
 from .manually_defined import Rank, Shape, Tile, Cast, Ones, Zeros
 from ..auto_generate import ArgMaxWithValue, ArgMinWithValue
 
@@ -2762,80 +2762,6 @@ class ScatterSub(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class Triu(Primitive):
-    """
-    Returns the upper triangular portion of the 2-D matrix or the set of matrices
-    in a batch. The remaining elements of the resulting Tensor are assigned a value of 0.
-    The upper triangular section of the matrix comprises of the
-    elements present on and above the main diagonal.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Args:
-        diagonal (int, optional): The index of diagonal. Default: ``0`` , indicating the main diagonal.
-
-    Inputs:
-        - **x** (Tensor) - The input tensor with shape :math:`(M, N, *)`
-          where :math:`*` means any number of additional dimensions.
-
-    Outputs:
-        - **y** (Tensor) - A tensor has the same shape and data type as input.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If `diagonal` is not an int.
-        ValueError: If the dimension of `input` is less than 2.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        ...                      [ 5,  6,  7,  8],
-        ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> triu = ops.Triu()
-        >>> result = triu(x)
-        >>> print(result)
-        [[ 1  2  3  4]
-         [ 0  6  7  8]
-         [ 0  0 12 13]
-         [ 0  0  0 17]]
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        ...                      [ 5,  6,  7,  8],
-        ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> triu = ops.Triu(diagonal=1)
-        >>> result = triu(x)
-        >>> print(result)
-        [[ 0  2  3  4]
-         [ 0  0  7  8]
-         [ 0  0  0 13]
-         [ 0  0  0  0]]
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        ...                      [ 5,  6,  7,  8],
-        ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> triu = ops.Triu(diagonal=-1)
-        >>> result = triu(x)
-        >>> print(result)
-        [[ 1  2  3  4]
-         [ 5  6  7  8]
-         [ 0 11 12 13]
-         [ 0  0 16 17]]
-    """
-
-    @prim_attr_register
-    def __init__(self, diagonal=0):
-        """Initialize Triu"""
-        validator.check_value_type("diagonal", diagonal, [int], self.name)
-        self.diagonal = diagonal
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-
 class ScatterMul(_ScatterOpDynamic):
     r"""
     Updates the value of the input tensor through the multiply operation.
@@ -4479,60 +4405,6 @@ class MaskedSelect(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid('x', x_dtype, (mstype.bool_,) + mstype.number_type, self.name)
 
 
-class SearchSorted(Primitive):
-    """
-    Returns the indices correspond to the positions where the given numbers in `values` should be inserted
-    into `sorted_sequence` so that the order of the sequence is maintained.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Refer to :func:`mindspore.ops.searchsorted` for more details.
-
-    Args:
-        dtype (:class:`mindspore.dtype`, optional): Output data type. An optional data type of
-            ``mstype.int32`` and ``mstype.int64``. Default: ``mstype.int64``.
-        right (bool, optional): Search Strategy. If ``True`` , return the last suitable index found;
-            if ``False`` , return the first such index. Default: ``False`` .
-
-    Inputs:
-        - **sorted_sequence** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_R)` or `(x_1)`.
-          It must contain a monotonically increasing sequence on the innermost dimension.
-        - **values** (Tensor) - The value that should be inserted.
-          The shape of tensor is :math:`(x_1, x_2, ..., x_R-1, x_S)`.
-
-    Outputs:
-        Tensor containing the indices from the innermost dimension of `sorted_sequence` such that,
-        if insert the corresponding value in the `values` tensor, the order of `sorted_sequence` would be preserved,
-        whose datatype is int32 if out_int32 is True, otherwise int64, and shape is the same as the shape of `values`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> sorted_sequence = Tensor(np.array([[0, 1, 3, 5, 7], [2, 4, 6, 8, 10]]), mindspore.float32)
-        >>> values = Tensor(np.array([[3, 6, 9], [3, 6, 9]]), mindspore.float32)
-        >>> output = ops.SearchSorted()(sorted_sequence, values)
-        >>> print(output)
-        [[2 4 5]
-         [1 2 4]]
-    """
-
-    @prim_attr_register
-    def __init__(self, dtype=mstype.int64, right=False):
-        """Initialize SearchSorted"""
-        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
-        valid_values = (mstype.int64, mstype.int32)
-        self.dtype = validator.check_type_name(
-            "dtype", dtype, valid_values, self.name)
-        validator.check_value_type('right', right, [bool], self.name)
-        self.init_prim_io_names(
-            inputs=['sorted_sequence', 'values'], outputs=['output'])
-
-
 class _TensorScatterOp(PrimitiveWithInfer):
     """
     Defines TensorScatter Base Operators
@@ -5116,8 +4988,6 @@ class TensorScatterElements(Primitive):
         - **indices** (Tensor) - The index of `input_x` to do scatter operation whose data type must be int32 or
           int64. It has the same rank as `data`. And accepted range is [-s, s) where s is the size along axis.
         - **updates** (Tensor) - The tensor doing the scatter operation with `data`,
-          it has the same shape and type as `data`.
-        - **update** (Tensor) - The tensor doing the scatter operation with `data`,
           it has the same type as `data` and the same shape as `indices`.
 
     Outputs:
@@ -5484,80 +5354,6 @@ class LogSpace(Primitive):
         valid_values = (mstype.float16, mstype.float32, mstype.float64)
         validator.check_type_name("dtype", dtype, valid_values, self.name)
         self.init_prim_io_names(inputs=['start', 'end'], outputs=['y'])
-
-
-class Tril(Primitive):
-    """
-    Returns the lower triangular portion of the 2-D matrix or the set of matrices
-    in a batch. The remaining elements of the resulting Tensor are assigned a value of 0.
-    The lower triangular section of the matrix comprises of the
-    elements present on and below the main diagonal.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Args:
-        diagonal (int, optional): An optional attribute indicates the diagonal to consider, default: ``0`` ,
-            indicating the main diagonal.
-
-    Inputs:
-        - **x** (Tensor) - The input tensor with shape :math:`(M, N, *)`
-          where :math:`*` means any number of additional dimensions.
-
-    Outputs:
-        Tensor, the same shape and data type as the input `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If `diagonal` is not an int.
-        ValueError: If the rank of `x` is less than 2.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        ...                      [ 5,  6,  7,  8],
-        ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> tril = ops.Tril()
-        >>> result = tril(x)
-        >>> print(result)
-        [[ 1  0  0  0]
-         [ 5  6  0  0]
-         [10 11 12  0]
-         [14 15 16 17]]
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        ...                      [ 5,  6,  7,  8],
-        ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> tril = ops.Tril(diagonal=1)
-        >>> result = tril(x)
-        >>> print(result)
-        [[ 1  2  0  0]
-         [ 5  6  7  0]
-         [10 11 12 13]
-         [14 15 16 17]]
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        ...                      [ 5,  6,  7,  8],
-        ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> tril = ops.Tril(diagonal=-1)
-        >>> result = tril(x)
-        >>> print(result)
-        [[ 0  0  0  0]
-         [ 5  0  0  0]
-         [10 11  0  0]
-         [14 15 16  0]]
-    """
-
-    @prim_attr_register
-    def __init__(self, diagonal=0):
-        """Initialize Tril."""
-        self.init_prim_io_names(inputs=["x"], outputs=["y"])
-        validator.check_value_type("diagonal", diagonal, [int], self.name)
 
 
 class IndexFill(Primitive):

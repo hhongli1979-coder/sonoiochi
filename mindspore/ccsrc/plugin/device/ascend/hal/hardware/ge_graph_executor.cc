@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,6 +52,7 @@
 #include "ops/array_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "debug/data_dump/dump_graph_boundary.h"
 using InputNameAndType = std::vector<std::pair<std::string, bool>>;
 using Data = ::ge::op::Data;
 using RefData = ::ge::op::RefData;
@@ -64,6 +65,8 @@ const std::set<std::string> kIgnoreGEShapeOps = {kSoftMarginLossOpName};
 mindspore::HashMap<std::string, size_t> feature_memorys;
 mindspore::HashMap<std::string, size_t> streams;
 constexpr size_t kNeedRecycleOutput = 5;
+constexpr int kCollectHostInfoStart = 0;
+constexpr int kCollectHostInfoEnd = 1;
 
 void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me_types) {
   MS_EXCEPTION_IF_NULL(cnode_data);
@@ -711,7 +714,9 @@ void GeGraphExecutor::BuildInputDataGeTensor(const KernelGraphPtr &kernel_graph)
   }
   if (input_names.empty()) {
     MS_LOG(INFO) << "Kernel graph: " << kernel_graph->graph_id() << " input data list is nullptr";
-    input_datas_[kernel_graph.get()] = {ge_inputs, need_update_input};
+    std::vector<DeviceAddress *> device_addr;
+    device_addr.resize(ge_inputs.size());
+    input_datas_[kernel_graph.get()] = {ge_inputs, device_addr, need_update_input};
     return;
   }
   auto parameters = FilterAllParameters(kernel_graph);
@@ -777,7 +782,9 @@ void GeGraphExecutor::BuildInputDataGeTensor(const KernelGraphPtr &kernel_graph)
     MS_LOG(WARNING) << "Not use all cur inputs, cur_inputs_index: " << cur_inputs_index
                     << ", cur_inputs.size(): " << cur_inputs.size() << ", kernel graph: " << kernel_graph->graph_id();
   }
-  input_datas_[kernel_graph.get()] = {ge_inputs, need_update_input};
+  std::vector<DeviceAddress *> device_addr;
+  device_addr.resize(ge_inputs.size());
+  input_datas_[kernel_graph.get()] = {ge_inputs, device_addr, need_update_input};
   MS_LOG(INFO) << "BuildInputDataGeTensor finish.";
 }
 
@@ -811,7 +818,9 @@ void GeGraphExecutor::BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph
   MS_EXCEPTION_IF_CHECK_FAIL(
     ge_outputs.size() == graph_outputs.size(),
     "The size of ge_outputs and graph_outputs check error, kernel graph: " + kernel_graph->ToString());
-  output_datas_[kernel_graph.get()] = {ge_outputs, graph_outputs};
+  std::vector<DeviceAddress *> device_addr;
+  device_addr.resize(ge_outputs.size());
+  output_datas_[kernel_graph.get()] = {ge_outputs, device_addr, graph_outputs};
   MS_LOG(INFO) << "BuildOutputDataGeTensor finish.";
 }
 
@@ -1088,12 +1097,18 @@ void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
 
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
   MS_EXCEPTION_IF_NULL(graph);
+
+  auto graph_name = GetGraphName(graph);
+  profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, 1, 0, kCollectHostInfoStart);
+
   // cppcheck-suppress unreadVariable
   ContextReset reset_context(device_context_);
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   MS_EXCEPTION_IF_NULL(kg);
   if (IsEnableRefMode()) {
-    return CompileGraph(kg, compile_options);
+    auto ret = CompileGraph(kg, compile_options);
+    profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
+    return ret;
   } else {
     // delete SetCPUMemManager when delete env MS_DISABLE_REF_MODE
     ResManager()->SetCPUMemManager();
@@ -1106,6 +1121,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
       std::set<KernelGraphPtr> memo;
       GEGraphOptimization::GetInstance().OptimizeGEGraph(kg, &memo);
       if (!BuildFakeGraph(kg)) {
+        profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
         return false;
       }
     } else {
@@ -1121,6 +1137,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     // copy init weight to device
     RunGEInitGraph(kg);
     RevertOriginShape(kg, origin_shape);
+    profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
     return true;
   }
 }
@@ -1308,6 +1325,11 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
     }
   }
 
+  auto iter_i = input_datas_.find(kg.get());
+  if (iter_i != input_datas_.end()) {
+    datadump::DumpGraphBoundary::GetInstance().HookDumpTask(
+      kg, iter_i->second.ms_input_addrs, iter_i->second.need_update_input, ResManager()->GetStream(), True);
+  }
   {
     // Release GIL before calling into (potentially long-running) C++ code
     GilReleaseWithCheck gil_release;
@@ -1317,6 +1339,12 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
     if (ret != transform::Status::SUCCESS) {
       MS_LOG(EXCEPTION) << "Exec graph failed";
     }
+  }
+
+  auto iter_o = output_datas_.find(kg.get());
+  if (iter_o != output_datas_.end()) {
+    datadump::DumpGraphBoundary::GetInstance().HookDumpTask(
+      kg, iter_o->second.ms_output_addrs, iter_o->second.graph_outputs, ResManager()->GetStream(), False);
   }
 
   if (is_dynamic_shape) {
@@ -1336,14 +1364,15 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                                const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
-  profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 0);
+  profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoStart);
   if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {
-      profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 1);
+      profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
       return false;
     }
   } else {
     MS_LOG(INFO) << "GE run graph start, graph: " << graph_name << ".";
+    (void)ResManager()->BindDeviceToCurrentThread(false);
     // copy input from device to host
     const auto &cur_inputs = graph->get_inputs();
     std::vector<tensor::TensorPtr> input_tensors;
@@ -1387,7 +1416,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
       MS_LOG(DEBUG) << "Run graph finish, outputs size is: " << ge_outputs.size();
       if (ret == transform::Status::NOT_FOUND) {
         MS_LOG(WARNING) << "The Graph[" << graph_name << "] is not found, skip run it.";
-        profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 1);
+        profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
         return true;
       } else if (ret != transform::Status::SUCCESS) {
         MS_LOG(EXCEPTION) << "Exec graph failed";
@@ -1410,7 +1439,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     ConfigManager::GetInstance().ResetConfig();
     ConfigManager::GetInstance().ResetIterNum();
   }
-  profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 1);
+  profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
   MS_LOG(INFO) << "GE run graph end.";
   return true;
 }
@@ -1451,7 +1480,7 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
   return anf_graph;
 }
 
-std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) const {
+std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::vector<GeTensor> ge_inputs;
   auto iter = input_datas_.find(kernel_graph.get());
@@ -1504,12 +1533,13 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
         output_addr->GetSize() != ge_inputs[kv.second].GetSize()) {
       (void)ge_inputs[kv.second].SetData(static_cast<uint8_t *>(output_addr->GetMutablePtr()), output_addr->GetSize(),
                                          [](void *) {});
+      iter->second.ms_input_addrs[kv.second] = output_addr.get();
     }
   }
   return ge_inputs;
 }
 
-std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph) const {
+std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::vector<GeTensor> ge_outputs;
   auto iter = output_datas_.find(kernel_graph.get());
@@ -1554,6 +1584,7 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
         output_device_addr->GetSize() != ge_outputs[idx].GetSize()) {
       ge_outputs[idx].SetData(reinterpret_cast<uint8_t *>(output_device_addr->GetMutablePtr()),
                               output_device_addr->GetSize(), [](void *) {});
+      iter->second.ms_output_addrs[idx] = output_device_addr.get();
     }
     idx++;
   }

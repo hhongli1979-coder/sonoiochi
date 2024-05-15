@@ -70,6 +70,8 @@ class BACKEND_EXPORT DumpJsonParser {
   uint32_t input_output() const { return input_output_; }
   void UpdateDumpIter() { ++cur_dump_iter_; }
   void UpdateDumpIter(int cur_step_count) { cur_dump_iter_ = cur_step_count; }
+  bool GetDatasetSink() { return is_dataset_sink_; }
+  void SetDatasetSink(bool is_dataset_sink) { is_dataset_sink_ = is_dataset_sink; }
   bool FileFormatIsNpy() const { return file_format_ == JsonFileFormat::FORMAT_NPY; }
   bool GetIterDumpFlag() const;
   bool DumpEnabledForIter() const;
@@ -82,6 +84,8 @@ class BACKEND_EXPORT DumpJsonParser {
   void PyNativeModeCheck();
   void CheckGEBackend();
   bool IsHCCLKernelInput(const std::string &kernel_name) const;
+  bool IsCallbackRegistered() { return dumpdatacallback_registered_; }
+  void SetCallbackRegistered() { dumpdatacallback_registered_ = true; }
 
   void ClearGraph() { graphs_.clear(); }
   void SaveGraph(session::KernelGraph *graph) { (void)graphs_.emplace_back(graph); }
@@ -98,6 +102,7 @@ class BACKEND_EXPORT DumpJsonParser {
   };
   static bool IsAclDump();
   nlohmann::json GetKernelsJson() { return kernels_json_; }
+  nlohmann::json GetModelJson() { return model_json_; }
 
  private:
   DumpJsonParser() = default;
@@ -109,6 +114,8 @@ class BACKEND_EXPORT DumpJsonParser {
   inline static std::mutex lock_;
   bool async_dump_enabled_{false};
   bool e2e_dump_enabled_{false};
+  bool dumpdatacallback_registered_{false};
+  bool is_dataset_sink_{false};
   uint32_t dump_mode_{0};
   std::string path_;
   std::string net_name_;
@@ -127,6 +134,7 @@ class BACKEND_EXPORT DumpJsonParser {
   bool already_parsed_{false};
   std::string dump_layer_{""};
   nlohmann::json kernels_json_ = nlohmann::json::array();
+  nlohmann::json model_json_ = nlohmann::json::array();
 
   // Save graphs for dump.
   std::vector<session::KernelGraph *> graphs_;
@@ -143,6 +151,7 @@ class BACKEND_EXPORT DumpJsonParser {
   void ParseIteration(const nlohmann::json &content);
   void ParseInputOutput(const nlohmann::json &content);
   void ParseKernels(const nlohmann::json &content);
+  void ParseModel(const nlohmann::json &content);
   void ParseSupportDevice(const nlohmann::json &content);
   bool ParseEnable(const nlohmann::json &content) const;
   void ParseOpDebugMode(const nlohmann::json &content);

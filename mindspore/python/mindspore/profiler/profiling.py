@@ -742,7 +742,6 @@ class Profiler:
         stage_num = get_auto_parallel_context("pipeline_stages")
 
         ProfilerInfo.set_parallel_info(parallel_mode, stage_num)
-        ProfilerInfo.set_rank_size(self._rank_size)
         ProfilerInfo.set_heterogeneous(self._is_heterogeneous)
         if offline_path:
             ProfilerInfo.set_analyse_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
@@ -842,6 +841,8 @@ class Profiler:
                 self._md_profiler.start()
             self._ascend_graph_start()
         ProfilerInfo.set_profiling_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
+        ProfilerInfo.set_system_time(int(c_expression.get_clock_time() * 1e3)) # cast us to ns
+        ProfilerInfo.set_system_cnt(c_expression.get_clock_syscnt())
 
     def stop(self):
         """
@@ -1134,6 +1135,7 @@ class Profiler:
             self._rank_size = get_group_size()
         else:
             self._rank_size = int(os.getenv('RANK_SIZE', '1'))
+        ProfilerInfo.set_rank_size(self._rank_size)
 
         if self._has_started:
             self.stop()
@@ -1142,15 +1144,11 @@ class Profiler:
         # export op data before analyse
         self._ascend_graph_analyse()
 
-    def _minddata_analyse(self, source_path):
+    def _minddata_analyse(self):
         """Analyse mindadata for ascend graph model."""
         if not self._data_process:
             return
         store_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
-        # Parsing minddata AICPU profiling
-        if self._device_target == DeviceTarget.ASCEND.value:
-            logger.info("Profiling: analyzing the minddata AICPU data.")
-            MinddataParser.execute(source_path, self._output_path, store_id)
 
         # parse minddata pipeline operator and queue
         try:
@@ -1169,6 +1167,16 @@ class Profiler:
             logger.warning(err.message)
         finally:
             pass
+
+    def _minddata_aicpu_analyse(self, source_path, job_id):
+        """Analyse minddata aicpu after ascend."""
+        if not self._data_process:
+            return
+        store_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
+        # Parsing minddata AICPU profiling
+        if self._device_target == DeviceTarget.ASCEND.value:
+            logger.info("Profiling: analyzing the minddata AICPU data.")
+            MinddataParser.execute(source_path, self._output_path, job_id, store_id)
 
     def _ascend_fpbp_analyse(self, op_summary, steptrace):
         """
@@ -1252,7 +1260,7 @@ class Profiler:
         try:
             logger.info("Profiling: analyzing the timeline data")
             timeline_analyser = AscendTimelineGenerator(self._output_path, source_path, mindstudio_profiler_output,
-                                                        self._rank_id, context.get_context('mode'))
+                                                        self._rank_id, self._rank_size, context.get_context('mode'))
             timeline_analyser.parse_cluster_data(op_summary, steptrace)
             timeline_analyser.parse_timeline_data(pretty=self._pretty_json)
             timeline_analyser.write_timeline_display()
@@ -1439,7 +1447,8 @@ class Profiler:
             key = name if name.startswith("hcom_") else (name, ts)
             launch_op = kernel_map.get(key)
             if not launch_op:
-                logger.warning(f"Failed to get launch operator for {name}!")
+                if context.get_context("mode") == context.GRAPH_MODE or not name.startswith("aclnn"):
+                    logger.warning(f"Failed to get launch operator for {name}!")
                 continue
             launch_ops[index] = launch_op.name
         return launch_ops
@@ -1456,7 +1465,7 @@ class Profiler:
 
         self._check_output_path(output_path=self._output_path)
         source_path = os.path.join(self._output_path, job_id)
-        self._minddata_analyse(source_path)
+        self._minddata_analyse()
         if self._op_time:
             mindstudio_profiler_output = os.path.abspath(os.path.join(source_path, os.path.pardir,
                                                                       'mindstudio_profiler_output'))
@@ -1467,6 +1476,9 @@ class Profiler:
             ProfilerInfo.set_export_flag(flag)
             op_summary, op_statistic, steptrace, steptrace_model \
                 = _ascend_graph_msprof_analyse(mindstudio_profiler_output)
+            if isinstance(op_statistic, np.ndarray) and op_statistic.shape[0] == 0 or \
+                    not isinstance(op_statistic, np.ndarray) and not op_statistic:
+                return
             kernels = self._ascend_timeline_analyse(op_summary, steptrace, source_path, mindstudio_profiler_output)
             launch_ops = self._get_kernel_op_map(op_summary, kernels)
             self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status, launch_ops)
@@ -1483,6 +1495,7 @@ class Profiler:
             self._ascend_ms_analyze(mindstudio_profiler_output)
             self._ascend_graph_hccl_analyse(mindstudio_profiler_output, steptrace)
             self._ascend_graph_msadvisor_analyse(job_id)
+            self._minddata_aicpu_analyse(self._output_path, job_id)
             ProfilerInfo.set_graph_ids(graph_ids)
 
     def _ascend_graph_start(self):
@@ -1505,12 +1518,14 @@ class Profiler:
         else:
             self._rank_size = int(os.getenv('RANK_SIZE', '1'))
 
+        ProfilerInfo.set_rank_size(self._rank_size)
+
         if self._has_started:
             self.stop()
         else:
             logger.info("No need to stop profiler because profiler has been stopped.")
 
-        self._minddata_analyse(self._output_path)
+        self._minddata_analyse()
 
         try:
             self._analyse_step_relation_info()

@@ -556,7 +556,7 @@ void DoUnifyMindIRPass(const FuncGraphPtr &graph, const std::shared_ptr<opt::Gra
 #endif
 }
 bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
-  static const auto is_disable_switch_inline = (common::GetEnv("MS_DISABLE_SWITCH_INLINE") != "0");
+  static const auto is_disable_switch_inline = (common::GetEnv("MS_DISABLE_SWITCH_INLINE") == "1");
   if (is_disable_switch_inline) {
     return false;
   }
@@ -1418,8 +1418,8 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   };
 
   return std::make_shared<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
-                                             root_graph->parameters(), parser, outputs_order, outputs_num, name, false,
-                                             strategy, compile_func);
+                                             root_graph->parameters(), parser, outputs_order, outputs_num,
+                                             root_graph->GetPositionalArgsCount(), name, false, strategy, compile_func);
 }
 
 void MindRTBackendBase::ParseControlNodes(const GraphCompilerInfo &graph_compile_info) {

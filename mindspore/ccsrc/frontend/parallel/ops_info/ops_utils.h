@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,8 @@
 namespace mindspore {
 namespace parallel {
 constexpr size_t MAX_RECURSIVE_DEPTH = 100000;
+constexpr int64_t MAX_MICRO_BATCH_NUM = 4096;
+constexpr int64_t MAX_INTERLEAVE_NUM = 128;
 constexpr size_t PRELU_INPUTS_SIZE = 2;
 constexpr size_t PRELU_OUTPUTS_SIZE = 1;
 constexpr size_t PRELU_SECOND_INPUT_SIZE = 1;
@@ -120,6 +122,7 @@ constexpr char AUTO_PARALLEL_RUN_ONCE_ONLY[] = "auto_parallel_run_once_only";
 constexpr char SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY[] = "semi_auto_parallel_run_once_only";
 constexpr char CHECK_SET_STRATEGY_VALID_ONCE_ONLY[] = "check_set_strategy_valid_once_only";
 constexpr char REPEATED_NUM_IN_DEV_MATRIX_RIGHT[] = "repeated_num_in_dev_matrix_right_";
+constexpr char FLASH_SP_RUN_ONCE_ONLY[] = "FLASH_SP_RUN_ONCE_ONLY";
 constexpr char IN_STRATEGY[] = "in_strategy";
 constexpr char OUT_STRATEGY[] = "out_strategy";
 constexpr char LAYOUT[] = "layout";
@@ -173,6 +176,7 @@ constexpr char TARGET[] = "primitive_target";
 constexpr char CPU[] = "CPU";
 constexpr char TRANSPOSE_A[] = "transpose_a";
 constexpr char TRANSPOSE_B[] = "transpose_b";
+constexpr char DIAGONAL[] = "diagonal";
 constexpr char SHAPE[] = "shape";
 constexpr char BEGIN_MASK[] = "begin_mask";
 constexpr char END_MASK[] = "end_mask";
@@ -241,6 +245,7 @@ constexpr char SRC[] = "src";
 constexpr char CLONE_INFO[] = "clone_info";
 constexpr char CLONED[] = "cloned";
 constexpr char BE_CLONED[] = "be_cloned";
+constexpr char INDEX[] = "index";
 constexpr char CLONED_INDEX[] = "cloned_index";
 constexpr char BE_CLONED_INDEX[] = "be_cloned_index";
 constexpr char GROUP_RANKS[] = "group_ranks";
@@ -328,6 +333,8 @@ constexpr char NEXT_TOKENS[] = "next_tokens";
 constexpr char INNER_PRECISE[] = "inner_precise";
 constexpr char INPUT_LAYOUT[] = "input_layout";
 constexpr char SPARSE_MODE[] = "sparse_mode";
+constexpr char ENABLE_RING_ATTENTION[] = "enable_ring_attention";
+constexpr char FLASH_INDEX[] = "FLASH_INDEX";
 
 // Operator
 constexpr char VIRTUAL_DIV[] = "_VirtualDiv";
@@ -437,6 +444,7 @@ constexpr char FUSE_BATCH_NORM_EX[] = "FusedBatchNormEx";
 constexpr char BATCH_NORM[] = "BatchNorm";
 constexpr char SYNC_BATCH_NORM[] = "SyncBatchNorm";
 constexpr char LAYER_NORM[] = "LayerNorm";
+constexpr char RMS_NORM[] = "RmsNorm";
 constexpr char POOLING[] = "Pooling";
 constexpr char CAST[] = "Cast";
 constexpr char MAX_POOL_WITH_ARGMAX[] = "MaxPoolWithArgmax";
@@ -617,12 +625,28 @@ constexpr char FFN[] = "FFN";
 constexpr char FLASH_ATTENTION_SCORE[] = "FlashAttentionScore";
 constexpr char KV_CACHE_MGR[] = "KVCacheMgr";
 constexpr char TUPLE_GETITEM_OP[] = "TupleGetItem";
+constexpr char FFTSHIFT[] = "FFTShift";
+constexpr char IFFTSHIFT[] = "IFFTShift";
+constexpr char FFT[] = "FFT";
+constexpr char IFFT[] = "IFFT";
+constexpr char FFT2[] = "FFT2";
+constexpr char IFFT2[] = "IFFT2";
+constexpr char FFTN[] = "FFTN";
+constexpr char IFFTN[] = "IFFTN";
+constexpr char RFFT[] = "RFFT";
+constexpr char IRFFT[] = "IRFFT";
+constexpr char DCT[] = "DCT";
+constexpr char IDCT[] = "IDCT";
+constexpr char SOLVE_TRIANGULAR[] = "SolveTriangular";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
 constexpr char MICRO[] = "micro";
 constexpr char NO_UPDATE[] = "no_update";
 constexpr char HAS_ATTACHED[] = "has_attached";
+constexpr char CHUNK[] = "chunk";
+constexpr char ORDER[] = "order";
+constexpr char STAGE[] = "stage";
 constexpr auto MICRO_INTERLEAVED_TAG = "micro_interleaved_tag";
 constexpr char DEST_RANK[] = "dest_rank";
 constexpr char SRC_RANK[] = "src_rank";

@@ -68,8 +68,8 @@ SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std:
 AnfNodePtr Substitution::operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) {
   AnfNodePtr result;
   if (optimizer != nullptr) {
-    MsProfileStatGuard stat_subs_guard("substitution." + name_);
-    MsProfileStatGuard stat_match_guard("match." + name_);
+    MsProfileStatGuard stat_subs_guard("substitution.", name_);
+    MsProfileStatGuard stat_match_guard("match.", name_);
     result = (*transform_)(optimizer, node);
     if (result == nullptr) {
       stat_match_guard.Interrupt();
@@ -105,13 +105,17 @@ static AnfNodePtr DoTransform(const OptimizerPtr &optimizer, const AnfNodePtr &n
                               const SubstitutionPtr &substitution) {
   auto manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  bool is_match = substitution->predicate_(node);
+  bool is_match;
+  {
+    MsProfileStatGuard stat_predicate_guard("predicate.", substitution->name_);
+    is_match = substitution->predicate_(node);
+  }
   if (is_match) {
     TraceGuard trace_guard(std::make_shared<TraceOpt>(node->debug_info()));
     ScopeGuard scope_guard(node->scope());
     auto res = (*substitution)(optimizer, node);
     if (res != nullptr && res != node) {
-      MsProfileStatGuard stat_guard("replace." + substitution->name_);
+      MsProfileStatGuard stat_guard("replace.", substitution->name_);
       MS_LOG(DEBUG) << "Replace " << node->DebugString() << " with " << res->DebugString() << ", by "
                     << substitution->name_;
       (void)manager->Replace(node, res);
@@ -183,7 +187,7 @@ static void UpdateTransformingListWithUserNodes(const FuncGraphManagerPtr &manag
 }
 
 bool SubstitutionList::ApplyIRToSubstitutions(const OptimizerPtr &optimizer, const FuncGraphPtr &func_graph) const {
-  MsProfileStatGuard stat_guard("opt.transform." + optimizer->name());
+  MsProfileStatGuard stat_guard("opt.transform.", optimizer->name());
   FuncGraphManagerPtr manager = optimizer->manager();
   auto seen = NewSeenGeneration();
   std::deque<AnfNodePtr> todo;
@@ -202,7 +206,7 @@ bool SubstitutionList::ApplyIRToSubstitutions(const OptimizerPtr &optimizer, con
     bool change = false;
     for (auto &substitution : list_) {
       auto res = DoTransform(optimizer, node, substitution);
-      if (res != nullptr) {
+      if (res != nullptr && res != node) {
         change = true;
         changes = true;
         node = res;
@@ -217,7 +221,7 @@ bool SubstitutionList::ApplyIRToSubstitutions(const OptimizerPtr &optimizer, con
 
 bool SubstitutionList::ApplySubstitutionToIR(const OptimizerPtr &optimizer, const FuncGraphPtr &func_graph,
                                              const SubstitutionPtr &substitution) const {
-  MsProfileStatGuard stat_guard("opt.transform." + optimizer->name());
+  MsProfileStatGuard stat_guard("opt.transform.", optimizer->name());
   FuncGraphManagerPtr manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto seen = NewSeenGeneration();
@@ -237,7 +241,7 @@ bool SubstitutionList::ApplySubstitutionToIR(const OptimizerPtr &optimizer, cons
 
     bool change = false;
     auto res = DoTransform(optimizer, node, substitution);
-    if (res != nullptr) {
+    if (res != nullptr && res != node) {
       change = true;
       changes = true;
       node = res;
@@ -342,11 +346,11 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
   if (traverse_mode == kOptTraverseFromIRToSubstitutions &&
       MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
       optimizer->traverse_nodes_first() && !is_once_ && !global_sensitive_) {
-    MS_LOG(INFO) << "IR >> SUB, *, " << optimizer->name() << "(r" << optimizer->current_pass_.counter << ")_"
+    MS_LOG(INFO) << "IR >> SUB, *, " << optimizer->name() << "_r" << optimizer->current_pass_.counter << "_"
                  << optimizer->current_pass_.name;
     changes = ApplyIRToSubstitutions(optimizer, func_graph);
   } else {
-    MS_LOG(INFO) << "SUB >> IR, " << optimizer->name() << "(r" << optimizer->current_pass_.counter << ")_"
+    MS_LOG(INFO) << "SUB >> IR, " << optimizer->name() << "_r" << optimizer->current_pass_.counter << "_"
                  << optimizer->current_pass_.name;
     changes = ApplySubstitutionsToIR(optimizer, func_graph);
   }

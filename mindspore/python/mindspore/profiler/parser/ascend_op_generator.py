@@ -67,7 +67,9 @@ class AscendOPGenerator:
         """
         Analyse op summary op statistic generate op data.
         """
-
+        if isinstance(self.op_summary, np.ndarray) and self.op_summary.shape[0] == 0 or \
+            not isinstance(self.op_summary, np.ndarray) and not self.op_summary:
+            return
         self._combine_op_and_kernel(self.op_summary, self.launch_ops)
         # aicore intermediation detail
         self.op_detail = self._parse_op_detail(self.op_summary)
@@ -97,7 +99,7 @@ class AscendOPGenerator:
             output_timeline_data_path : output_timeline_data.txt path
         """
         # aicore intermediation detail
-        if self.op_detail.shape[0] != 0:
+        if isinstance(self.op_detail, np.ndarray) and self.op_detail.shape[0] != 0:
             try:
                 with os.fdopen(os.open(aicore_intermediate_detail_path,
                                        os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IWUSR | stat.S_IRUSR),
@@ -112,7 +114,7 @@ class AscendOPGenerator:
                 os.chmod(aicore_intermediate_detail_path, stat.S_IREAD | stat.S_IWRITE)
 
         # aicore intermediation type
-        if self.op_type.shape[0] != 0:
+        if isinstance(self.op_type, np.ndarray) and self.op_type.shape[0] != 0:
             try:
                 with os.fdopen(os.open(aicore_intermediate_type_path,
                                        os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IWUSR | stat.S_IRUSR),
@@ -127,7 +129,7 @@ class AscendOPGenerator:
                 os.chmod(aicore_intermediate_type_path, stat.S_IREAD | stat.S_IWRITE)
 
         # aicpu_intermediation
-        if self.aicpu_detail.shape[0] != 0:
+        if isinstance(self.aicpu_detail, np.ndarray) and  self.aicpu_detail.shape[0] != 0:
             try:
                 with os.fdopen(os.open(aicpu_intermediate_detail_path,
                                        os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IWUSR | stat.S_IRUSR),
@@ -142,7 +144,7 @@ class AscendOPGenerator:
                 os.chmod(aicpu_intermediate_detail_path, stat.S_IREAD | stat.S_IWRITE)
 
         # framwork_raw
-        if self.framework_raw.shape[0] != 0:
+        if isinstance(self.framework_raw, np.ndarray) and self.framework_raw.shape[0] != 0:
             try:
                 with os.fdopen(os.open(framework_raw_path,
                                        os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IWUSR | stat.S_IRUSR),
@@ -157,7 +159,8 @@ class AscendOPGenerator:
                 os.chmod(framework_raw_path, stat.S_IREAD | stat.S_IWRITE)
 
         # output_timeline_data
-        if self.output_timeline_data.shape[0] != 0 and output_timeline_data_path:
+        if isinstance(self.output_timeline_data, np.ndarray) and self.output_timeline_data.size and \
+                self.output_timeline_data.shape[0] != 0 and output_timeline_data_path:
             try:
                 with os.fdopen(os.open(output_timeline_data_path,
                                        os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IWUSR | stat.S_IRUSR),
@@ -173,6 +176,9 @@ class AscendOPGenerator:
 
     def _combine_op_and_kernel(self, op_summary, launch_ops):
         """update op name, kernel name etc."""
+        if isinstance(op_summary, np.ndarray) and op_summary.shape[0] == 0 or not isinstance(op_summary, np.ndarray) \
+                and not op_summary:
+            return
         self._full_kernel_name = op_summary['Op Name'].copy()
         self._op_name = op_summary['Op Name'].copy()
         self._kernel_name = np.array(
@@ -199,6 +205,9 @@ class AscendOPGenerator:
         Args:
             op_summary(DataFrame): op summary data.
         """
+        if isinstance(op_summary, np.ndarray) and op_summary.shape[0] == 0 or \
+                not isinstance(op_summary, np.ndarray) and not op_summary:
+            return None
         if self.aclnn_status:
             op_detail = np.empty((len(op_summary),), dtype=self.op_detail_dt)
             op_detail['task_type'] = op_summary['Task Type']
@@ -226,7 +235,9 @@ class AscendOPGenerator:
         Args:
             op_statistic(DataFrame): op statistic data.
         """
-
+        if isinstance(op_statistic, np.ndarray) and op_statistic.shape[0] == 0 or \
+                not isinstance(op_statistic, np.ndarray) and not op_statistic:
+            return None
         groups, _, inverse, _ = np.unique(op_statistic['Op Type'], return_index=True, return_inverse=True,
                                           return_counts=True)
 
@@ -246,7 +257,9 @@ class AscendOPGenerator:
         Args:
             op_summary(DataFrame): op summary data.
         """
-
+        if isinstance(op_summary, np.ndarray) and op_summary.shape[0] == 0 or \
+                not isinstance(op_summary, np.ndarray) and not op_summary:
+            return None
         op_summary = op_summary[op_summary['Task Type'] == 'AI_CPU']
 
         aicpu_detail = np.empty((len(op_summary),), dtype=self.aicpu_detail_dt)
@@ -271,6 +284,8 @@ class AscendOPGenerator:
 
         def op_info_analyse(row):
             """generate op info data"""
+            if not row['Input Shapes']:
+                return ""
             input_shapes = row['Input Shapes'].replace('"', '').split(';')
             input_data_types = row['Input Data Types'].replace('_', '').split(';')
             input_formats = row['Input Formats'].replace('_', '').split(';')
@@ -295,7 +310,9 @@ class AscendOPGenerator:
                         'shape': output_shapes[i]
                     }
             return json.dumps(op_info)
-
+        if isinstance(op_summary, np.ndarray) and op_summary.shape[0] == 0 or \
+                not isinstance(op_summary, np.ndarray) and not op_summary:
+            return None
         if self.dynamic_status or self.aclnn_status:
             index = list(range(op_summary.shape[0]))
         else:

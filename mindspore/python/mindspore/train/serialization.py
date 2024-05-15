@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -72,7 +72,7 @@ from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, cl
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
                      "Float16": mstype.float16, "Float32": mstype.float32, "Float64": mstype.float64,
-                     "Bool": mstype.bool_, "str": mstype.string, "BFloat16": mstype.bfloat16}
+                     "Bool": mstype.bool_, "str": mstype.string, "BFloat16": mstype.bfloat16, "Int4": mstype.qint4x2}
 
 tensor_to_np_type = {"Int8": np.int8, "UInt8": np.uint8, "Int16": np.int16, "UInt16": np.uint16,
                      "Int32": np.int32, "UInt32": np.uint32, "Int64": np.int64, "UInt64": np.uint64,
@@ -543,7 +543,7 @@ def _convert_list_to_param_list(save_obj, choice_func):
                 each_param = {"name": param["name"], "data": param["data"]}
                 param_list.append(each_param)
             else:
-                raise TypeError(f"For save_checkpoint, save_obj should be a list of dict items, and the dict should"
+                raise TypeError(f"For save_checkpoint, save_obj should be a list of dict items, and the dict should "
                                 f"have key values 'name' and 'value', but got {type(param)} and {param}.")
     else:
         for param in save_obj:
@@ -1364,7 +1364,11 @@ def _whether_load_param(specify_prefix, filter_prefix, param_name):
 
 def _init_parameter_data_in_parallel_mode(net, parameter_dict):
     """In parallel mode, only init the paraemters in ckpt."""
+    is_train_phase = net.phase.startswith('train')
     for _, param in net.parameters_and_names():
+        if param.name in parameter_dict and param.from_ckpt and not is_train_phase:
+            param.shape = tuple(parameter_dict[param.name].shape)
+            continue
         if param.name in parameter_dict and param.has_init:
             logger.warning("{} is not init while load ckpt.".format(param.name))
             new_tensor = param.init_data()
@@ -1428,6 +1432,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
 
     strict_load = Validator.check_bool(strict_load)
     logger.info("Execute the process of loading parameters into net.")
+    for _, param in net.parameters_and_names():
+        param.from_ckpt = True
     if not _is_in_auto_parallel_mode():
         net.init_parameters_data()
     else:
@@ -1442,7 +1448,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
             # Add has attr protection when load server checkpoint file on worker.
             if not hasattr(parameter_dict[param.name], "data"):
                 continue
-            new_param = copy.deepcopy(parameter_dict[param.name])
+            new_param = parameter_dict[param.name]
             _update_param(param, new_param, strict_load)
             ckpt_not_load.remove(param.name)
         else:

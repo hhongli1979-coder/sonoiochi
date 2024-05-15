@@ -137,7 +137,8 @@ def data_update_by_ops(transfer_type, arg, data, new_index, origin_data, value=N
     elif transfer_type == ValueTransferType.kGatherND:
         if isinstance(new_index, list):
             new_index = handle_multi_dim_index_tensor(new_index, arg)
-        data = F.gather_nd(data, Tensor(new_index))
+        new_index = format_index_tensor(new_index, (None, F.shape(data)[:F.shape(new_index)[-1]]))
+        data = F.gather_nd(data, new_index)
     elif transfer_type == ValueTransferType.kTensorScatterUpdate:
         if isinstance(new_index, list):
             new_index = handle_multi_dim_index_tensor(new_index, arg)
@@ -1203,7 +1204,10 @@ def tensor_setitem_by_ellipsis_with_tensor(data, value):
     value = value.astype(data_dtype)
 
     value_shape = F.shape(value)
-    source_shape = const_utils.get_source_shape(data_shape, value_shape)
+
+    if len(value_shape) > len(data_shape):
+        source_shape = data_shape
+    source_shape = value_shape
     value = F.reshape(value, source_shape)
     data = F.broadcast_to(value, data_shape)
     return data
@@ -1228,7 +1232,9 @@ def tensor_setitem_by_bool(data, index, value):
 
     if index:
         value_shape = F.shape(value)
-        source_shape = const_utils.get_source_shape(data_shape, value_shape)
+        if len(value_shape) > len(data_shape):
+            source_shape = data_shape
+        source_shape = value_shape
         value = F.reshape(value, source_shape)
         data = F.broadcast_to(value, data_shape)
     return data

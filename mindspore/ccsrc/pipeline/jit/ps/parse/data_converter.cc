@@ -281,6 +281,7 @@ ValuePtr ConvertStubTuple(const py::object &obj, bool use_signature) {
 
 ValuePtr ConvertList(const py::object &obj, bool use_signature) {
   MS_LOG(DEBUG) << "Converting python list";
+  PyRecursionScope scope(obj);
 
   auto list = obj.cast<py::list>();
   std::vector<ValuePtr> value_list;
@@ -298,6 +299,7 @@ ValuePtr ConvertList(const py::object &obj, bool use_signature) {
 
 ValuePtr ConvertStubList(const py::object &obj, bool use_signature) {
   MS_LOG(DEBUG) << "Converting python list";
+  PyRecursionScope scope(obj);
 
   auto list = obj.cast<py::list>();
   std::vector<ValuePtr> value_list;
@@ -314,6 +316,8 @@ ValuePtr ConvertStubList(const py::object &obj, bool use_signature) {
 
 ValuePtr ConvertCellList(const py::object &obj, bool use_signature) {
   MS_LOG(DEBUG) << "Converting cell list";
+  PyRecursionScope scope(obj);
+
   py::sequence list = obj;
   std::vector<ValuePtr> value_list;
 
@@ -340,6 +344,8 @@ ValuePtr ConvertCellList(const py::object &obj, bool use_signature) {
 
 ValuePtr ConvertDict(const py::object &obj, bool use_signature) {
   MS_LOG(DEBUG) << "Converting python dict";
+  PyRecursionScope scope(obj);
+
   auto dict_values = obj.cast<py::dict>();
   std::vector<std::pair<ValuePtr, ValuePtr>> key_values;
   for (auto item : dict_values) {
@@ -856,6 +862,7 @@ FuncGraphPtr MakeCellFuncGraph(const py::object &obj, const std::string &obj_id,
   PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
   func_graph->set_python_obj(python_obj);
   func_graph->set_flag(FUNC_GRAPH_FLAG_PROXY_GRAPH, true);
+  func_graph->set_flag(FUNC_GRAPH_FLAG_NO_CHILD_GRAPH, true);
   std::vector<AnfNodePtr> new_node_inputs;
   new_node_inputs.push_back(NewValueNode(reusing_graph));
   for (const auto &origin_param : reusing_graph->parameters()) {
@@ -1175,7 +1182,15 @@ TensorPtr ConvertTensorValue(const py::object &obj) {
       return py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
     }
     auto value = stub->WaitValue();
-    return value->cast<tensor::TensorPtr>();
+    auto tensor = value->cast<TensorPtr>();
+    if (tensor == nullptr) {
+      // BaseTensor should convert to Tensor for Graph mode
+      auto base_tensor = value->cast<BaseTensorPtr>();
+      auto real_tensor = std::make_shared<Tensor>(*base_tensor);
+      stub->SetValue(real_tensor);
+      return real_tensor;
+    }
+    return tensor;
   }
   if (!py::isinstance<mindspore::tensor::Tensor>(obj)) {
     return nullptr;

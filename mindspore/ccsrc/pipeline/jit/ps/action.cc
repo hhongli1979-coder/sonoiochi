@@ -971,7 +971,7 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
 }
 }  // namespace
 
-bool AbstractSpecializeAction(const ResourcePtr &resource) {
+bool TypeInferenceAction(const ResourcePtr &resource) {
   EventMessage::PrintCompileStatusMessage("Start performing static analysis and type inference.");
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->func_graph() == nullptr) {
@@ -985,14 +985,21 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
   // Check isolated side-effect nodes.
   engine->set_check_side_effect(true);
   // Analyze
-  (void)profiler::CollectHostInfo(kCompiler, kAbstractSpecialize, kAbstractAnalyze, 0, 0, 0);
-  AnalysisResult result =
-    AbstractAnalyze(resource->engine(), resource->func_graph(), GetArgsAbs(resource), resource->is_load());
-  (void)profiler::CollectHostInfo(kCompiler, kAbstractSpecialize, kAbstractAnalyze, 0, 0, 1);
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kAbstractAnalyze, 0, 0, 0);
+  AnalysisResult result;
+  {
+    MsProfileStatGuard stat_guard("type_inference.infer");
+    result = AbstractAnalyze(resource->engine(), resource->func_graph(), GetArgsAbs(resource), resource->is_load());
+  }
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kAbstractAnalyze, 0, 0, 1);
   // Specialize
-  (void)profiler::CollectHostInfo(kCompiler, kAbstractSpecialize, kProgramSpecialize, 0, 0, 0);
-  FuncGraphPtr new_fg = ProgramSpecialize(resource->engine(), result.context->func_graph(), result.context);
-  (void)profiler::CollectHostInfo(kCompiler, kAbstractSpecialize, kProgramSpecialize, 0, 0, 1);
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kProgramSpecialize, 0, 0, 0);
+  FuncGraphPtr new_fg;
+  {
+    MsProfileStatGuard stat_guard("type_inference.specialize");
+    new_fg = ProgramSpecialize(resource->engine(), result.context->func_graph(), result.context);
+  }
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kProgramSpecialize, 0, 0, 1);
   // Update the top func graph with the specialized graph.
   parse::Parser::UpdateTopFuncGraph(new_fg);
   resource->set_func_graph(new_fg);
@@ -1609,6 +1616,7 @@ bool ParallelVirtualDatasetAction(const ResourcePtr &resource) { return Parallel
 bool AutoParallelSymbolWithReNormalizeAction(const ResourcePtr &resource) {
   return AutoParallelSymbolPassWithReNormalize(resource);
 }
+bool PipelineSchedulerAction(const ResourcePtr &resource) { return PipelineParallelScheduler(resource); }
 
 bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(resource); }
 
@@ -1732,7 +1740,7 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
     }
   }
   // Evaluate type and shape, and specialize.
-  (void)actions.emplace_back(std::make_pair(kAbstractSpecialize, AbstractSpecializeAction));
+  (void)actions.emplace_back(std::make_pair(kTypeInference, TypeInferenceAction));
   if (!enable_resolve_action) {
     (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
   }
@@ -1753,17 +1761,30 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   return actions;
 }
 
-std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag) {
+std::vector<ActionItem> EraseParseActions(const std::vector<ActionItem> &actions) {
+  std::vector<ActionItem> filtered_actions;
+  for (const auto &item : actions) {
+    if (item.first != "parse") {
+      (void)filtered_actions.emplace_back(item);
+    }
+  }
+  return filtered_actions;
+}
+
+std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag, bool erase_parse) {
   is_cluster_initialized = distributed::cluster::ClusterContext::instance()->initialized();
   std::vector<ActionItem> actions;
   // If enable compilation cache and the cache is read successfully, only do the backend actions.
-  if (IsPhaseLoadFromMindIR(PhaseManager::GetInstance().phase())) {
+  const std::string &phase = PhaseManager::GetInstance().phase();
+  if (IsPhaseLoadFromMindIR(phase)) {
     actions = MindIRPipeline();
   } else if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
     actions = CommonPipeline(trace_flag);
 
     // Optimize
     (void)actions.emplace_back(std::make_pair(kOptimize, VmOptimizeAction));
+
+    (void)actions.emplace_back(std::make_pair(kPipelineParallelScheduler, PipelineSchedulerAction));
 
     (void)actions.emplace_back(std::make_pair(kAutoMonadReorder, OrderEnforceAction));
 
@@ -1778,7 +1799,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag)
     (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
 
 #if defined(__linux__) && defined(WITH_BACKEND)
-    (void)actions.emplace_back(std::make_pair(kDistributedSplit, DistributedSplitAction));
+    if (!pipeline::IsPhaseExport(phase)) {
+      (void)actions.emplace_back(std::make_pair(kDistributedSplit, DistributedSplitAction));
+    }
     if (ps::PSContext::instance()->is_worker()) {
       if (distributed::cluster::ClusterContext::instance()->initialized()) {
         MS_LOG(INFO) << "This worker is initialized. No need to add worker action.";
@@ -1787,6 +1810,10 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag)
       }
     }
 #endif
+  }
+
+  if (erase_parse) {
+    actions = EraseParseActions(actions);
   }
 
   auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY);
@@ -1804,6 +1831,10 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag)
 #ifndef WITH_BACKEND
   if (ms_context->backend_policy() != "ge") {
 #endif
+    // Phase with "export" prefix need to skip backend compilation.
+    if (pipeline::IsPhaseExport(phase)) {
+      return actions;
+    }
     // Compile the ANF graph
     (void)actions.emplace_back(std::make_pair(kTaskEmit, TaskEmitAction));
 

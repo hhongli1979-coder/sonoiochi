@@ -149,6 +149,8 @@ class COMMON_EXPORT Emitter {
   NodePtr LogicalOr(const NodePtr &lhs, const NodePtr &rhs) { return Emit("LogicalOr", {lhs, rhs}); }
   NodePtr LogicalNot(const NodePtr &x) { return Emit("LogicalNot", {x}); }
 
+  NodePtr BoolNot(const NodePtr &node);
+
   NodePtr OnesLike(const NodePtr &x) { return Emit("OnesLike", {x}); }
   NodePtr UnsortedSegmentSum(const NodePtr &x, const NodePtr &segment_ids, const NodePtr &num_segments) {
     return Emit("UnsortedSegmentSum", {x, segment_ids, num_segments});
@@ -211,6 +213,7 @@ class COMMON_EXPORT Emitter {
   std::pair<bool, NodePtr> NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim, bool skip_mode = false);
   NodePtr ReduceSum(const NodePtr &x, const NodePtr &axis, bool keep_dims = false, bool skip_mode = false);
   NodePtr ReduceSum(const NodePtr &x, const ShapeVector &axis = {}, bool keep_dims = false);
+  NodePtr SumExt(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims);
   NodePtr BroadcastTo(const NodePtr &x, const NodePtr &y);
 
   NodePtr ZerosLike(const NodePtr &node);

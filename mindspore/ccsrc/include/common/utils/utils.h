@@ -166,6 +166,7 @@ constexpr auto kAttrNeedRecordEvent = "need_record_event";
 constexpr auto kAttrStreamId = "stream_id";
 constexpr auto kAttrRecomputeId = "recompute_id";
 constexpr auto kAttrRecordEvent = "record_event";
+constexpr auto kAttrAccumulatedAttention = "AccumulatedAttention";
 constexpr auto kAttrWaitEvent = "wait_event";
 constexpr auto kAttrRecordEventStream = "record_event_stream";
 constexpr auto kAttrWaitEventStream = "wait_event_stream";
@@ -395,6 +396,9 @@ constexpr char kAttrGatherIndex[] = "gather_index";
 constexpr char kAttrBranchOutputNum[] = "branch_output_num";
 constexpr char kAttrBranchGraphName[] = "branch_graph_name";
 constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
+constexpr char kAttrBpropAutoMonadLevel[] = "bprop_auto_monad_level";
+constexpr char kAttrSideEffectBpropAppPropagate[] = "side_effect_bprop_app_propagate";
+constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -544,6 +548,11 @@ constexpr size_t kIndex20 = 20;
 constexpr size_t kIndex21 = 21;
 constexpr size_t kIndex22 = 22;
 constexpr size_t kIndex23 = 23;
+constexpr size_t kIndex24 = 24;
+constexpr size_t kIndex25 = 25;
+constexpr size_t kIndex26 = 26;
+constexpr size_t kIndex27 = 27;
+constexpr size_t kIndex28 = 28;
 // dim of shape
 constexpr size_t kDim0 = 0;
 constexpr size_t kDim1 = 1;
@@ -695,6 +704,8 @@ enum class InputType {
   kInput,
   // Other op output tensor
   kOpOutput,
+  // Default
+  kUnkown,
 };
 
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);

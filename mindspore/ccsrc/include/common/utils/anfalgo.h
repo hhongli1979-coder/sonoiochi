@@ -55,7 +55,7 @@ class COMMON_EXPORT AnfAlgo {
   static KernelWithIndex VisitKernelWithReturnType(
     const AnfNodePtr &anf_node, size_t index, bool skip_nop_node = false,
     const std::vector<PrimitivePtr> &return_types = {prim::kPrimMakeTuple},
-    abstract::AbstractBasePtr *abstract = nullptr);
+    abstract::AbstractBasePtr *abstract = nullptr, bool is_index_valid = false);
 
   // Skip the monad node to get the real node.
   static KernelWithIndex FetchRealNodeSkipMonadControl(const KernelWithIndex &node_with_index);
@@ -146,6 +146,10 @@ class COMMON_EXPORT AnfAlgo {
   // set output shape ptr
   static void SetOutputTypeAndDetailShape(const std::vector<TypeId> &types,
                                           const std::vector<abstract::BaseShapePtr> &shapes, AnfNode *node);
+
+  static void SetSingleOutputTypeAndDetailShape(const std::vector<TypeId> &types,
+                                                const std::vector<abstract::BaseShapePtr> &shapes, AnfNode *node);
+
   static void CopyAbstract(const AnfNodePtr &from_node, AnfNode *to_node);
   // checkout whether the anf node is a graph kernel.
   static bool IsGraphKernel(const AnfNodePtr &node);

@@ -7,6 +7,19 @@
 "mindspore/tests/"                                                                                      "missing-docstring"
 "mindspore/tests/"                                                                                      "import-self"
 "mindspore/"                                                                                            "consider-using-in"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "trailing-whitespace"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "line-too-long"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "wildcard-import"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "empty-docstring"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "function-redefined"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "redefined-outer-name"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "unused-wildcard-import"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "super-init-not-called"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "useless-super-delegation"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "unused-import"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "wrong-import-order"
+"mindspore/mindspore/python/mindspore/ops/auto_generate/"                                                          "dangerous-default-value"
+
 
 # Mindspore
 "mindspore/mindspore/python/mindspore/_check_deps_version.py"                                                            "broad-except"
@@ -90,6 +103,7 @@
 "mindspore/mindspore/python/mindspore/ops/function/clip_func.py"                                                         "redefined-builtin"
 "mindspore/mindspore/python/mindspore/ops/function/math_func.py"                                                         "redefined-builtin"
 "mindspore/mindspore/python/mindspore/ops/function/math_func.py"                                                         "redefined-outer-name"
+"mindspore/mindspore/python/mindspore/ops/function/nn_func.py"                                                           "redefined-outer-name"
 "mindspore/mindspore/python/mindspore/ops/functional.py"                                                                 "redefined-builtin"
 "mindspore/mindspore/python/mindspore/ops/functional.py"                                                                 "wildcard-import"
 "mindspore/mindspore/python/mindspore/ops/functional.py"                                                                 "unused-wildcard-import"
@@ -253,6 +267,8 @@
 "mindspore/tests/st/dump/dump_test_utils.py"                                                            "too-many-nested-blocks"
 "mindspore/tests/ut/python/parallel/test_graph_utils.py"                                                "too-many-function-args"
 "mindspore/tests/st/ops/ascend/test_aclnn_ops/test_all_finite.py"                                       "singleton-comparison"
+"mindspore/tests/st/pynative/pyboost/test_pyboost_ops_abs.py"                                           "redefined-builtin"
+"mindspore/tests/st/mint/test_chunk.py"                                                                 "pointless-string-statement"
 
 #MindSpore Lite
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experimental/HPC-generator/generator.py"                                         "redefined-builtin"

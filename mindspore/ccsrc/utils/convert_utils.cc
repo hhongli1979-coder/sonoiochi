@@ -29,6 +29,7 @@
 #include "mindspore/core/ops/sparse_ops.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 bool ValueToBool(const ValuePtr &v, bool *value) {
@@ -692,137 +693,167 @@ ValuePtr UpdateValueByAttrDataType(const ValuePtr &value, const std::string &att
 }
 
 namespace {
-static const std::map<std::pair<TypeId, TypeId>, TypeId> tensor_tensor_convert_map = {
+size_t GetHashId(int a, int b) { return a < b ? hash_combine(a, b) : hash_combine(b, a); }
+
+static const std::map<size_t, TypeId> tensor_tensor_convert_map = {
   // Bool
-  {std::make_pair(kNumberTypeBool, kNumberTypeBool), kNumberTypeBool},
-  {std::make_pair(kNumberTypeBool, kNumberTypeInt8), kNumberTypeInt8},
-  {std::make_pair(kNumberTypeBool, kNumberTypeInt16), kNumberTypeInt16},
-  {std::make_pair(kNumberTypeBool, kNumberTypeInt32), kNumberTypeInt32},
-  {std::make_pair(kNumberTypeBool, kNumberTypeInt64), kNumberTypeInt64},
-  {std::make_pair(kNumberTypeBool, kNumberTypeUInt8), kNumberTypeUInt8},
-  {std::make_pair(kNumberTypeBool, kNumberTypeUInt16), kNumberTypeUInt16},
-  {std::make_pair(kNumberTypeBool, kNumberTypeUInt32), kNumberTypeUInt32},
-  {std::make_pair(kNumberTypeBool, kNumberTypeUInt64), kNumberTypeUInt64},
-  {std::make_pair(kNumberTypeBool, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeBool, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeBool, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeBool, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeBool, kNumberTypeBool), kNumberTypeBool},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt8), kNumberTypeInt8},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt8), kNumberTypeUInt8},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt16), kNumberTypeUInt16},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt32), kNumberTypeUInt32},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt64), kNumberTypeUInt64},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeBool, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeBool, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeBool, kNumberTypeComplex128), kNumberTypeComplex128},
   // Int8
-  {std::make_pair(kNumberTypeInt8, kNumberTypeInt8), kNumberTypeInt8},
-  {std::make_pair(kNumberTypeInt8, kNumberTypeInt16), kNumberTypeInt16},
-  {std::make_pair(kNumberTypeInt8, kNumberTypeInt32), kNumberTypeInt32},
-  {std::make_pair(kNumberTypeInt8, kNumberTypeInt64), kNumberTypeInt64},
-  {std::make_pair(kNumberTypeInt8, kNumberTypeUInt8), kNumberTypeInt16},
-  {std::make_pair(kNumberTypeInt8, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeInt8, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeInt8, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeInt8, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt8, kNumberTypeInt8), kNumberTypeInt8},
+  {GetHashId(kNumberTypeInt8, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt8, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt8, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt8, kNumberTypeUInt8), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt8, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt8, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt8, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt8, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt8, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt8, kNumberTypeComplex128), kNumberTypeComplex128},
   // Int16
-  {std::make_pair(kNumberTypeInt16, kNumberTypeInt16), kNumberTypeInt16},
-  {std::make_pair(kNumberTypeInt16, kNumberTypeInt32), kNumberTypeInt32},
-  {std::make_pair(kNumberTypeInt16, kNumberTypeInt64), kNumberTypeInt64},
-  {std::make_pair(kNumberTypeInt16, kNumberTypeUInt8), kNumberTypeInt16},
-  {std::make_pair(kNumberTypeInt16, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeInt16, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeInt16, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeInt16, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt16, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt16, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt16, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt16, kNumberTypeUInt8), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt16, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt16, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt16, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt16, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt16, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt16, kNumberTypeComplex128), kNumberTypeComplex128},
   // Int32
-  {std::make_pair(kNumberTypeInt32, kNumberTypeInt32), kNumberTypeInt32},
-  {std::make_pair(kNumberTypeInt32, kNumberTypeInt64), kNumberTypeInt64},
-  {std::make_pair(kNumberTypeInt32, kNumberTypeUInt8), kNumberTypeInt32},
-  {std::make_pair(kNumberTypeInt32, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeInt32, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeInt32, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeInt32, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt32, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt32, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt32, kNumberTypeUInt8), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt32, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt32, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt32, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt32, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt32, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt32, kNumberTypeComplex128), kNumberTypeComplex128},
   // Int64
-  {std::make_pair(kNumberTypeInt64, kNumberTypeInt64), kNumberTypeInt64},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeUInt8), kNumberTypeInt64},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeUInt8), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeComplex128), kNumberTypeComplex128},
   // UInt8
-  {std::make_pair(kNumberTypeUInt8, kNumberTypeUInt8), kNumberTypeUInt8},
-  {std::make_pair(kNumberTypeUInt8, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeUInt8, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeUInt8, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeUInt8, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeUInt8), kNumberTypeUInt8},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeComplex128), kNumberTypeComplex128},
   // UInt16
-  {std::make_pair(kNumberTypeUInt16, kNumberTypeUInt16), kNumberTypeUInt16},
+  {GetHashId(kNumberTypeUInt16, kNumberTypeUInt16), kNumberTypeUInt16},
   // UInt32
-  {std::make_pair(kNumberTypeUInt32, kNumberTypeUInt32), kNumberTypeUInt32},
+  {GetHashId(kNumberTypeUInt32, kNumberTypeUInt32), kNumberTypeUInt32},
   // UInt64
-  {std::make_pair(kNumberTypeUInt64, kNumberTypeUInt64), kNumberTypeUInt64},
+  {GetHashId(kNumberTypeUInt64, kNumberTypeUInt64), kNumberTypeUInt64},
   // Float16
-  {std::make_pair(kNumberTypeFloat16, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeFloat16, kNumberTypeBFloat16), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat16, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat16, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeBFloat16), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeComplex128), kNumberTypeComplex128},
   // BFloat16
-  {std::make_pair(kNumberTypeBFloat16, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeBFloat16, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeBFloat16, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeComplex128), kNumberTypeComplex128},
   // Float32
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeComplex128), kNumberTypeComplex128},
   // Float64
-  {std::make_pair(kNumberTypeFloat64, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat64, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat64, kNumberTypeComplex64), kNumberTypeComplex128},
+  {GetHashId(kNumberTypeFloat64, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Complex64
+  {GetHashId(kNumberTypeComplex64, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeComplex64, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Complex128
+  {GetHashId(kNumberTypeComplex128, kNumberTypeComplex128), kNumberTypeComplex128},
 };
 
-static const std::map<std::pair<TypeId, TypeId>, TypeId> scalar_tensor_convert_map = {
+static const std::map<size_t, TypeId> scalar_tensor_convert_map = {
   // Scalar is bool.
-  {std::make_pair(kNumberTypeBool, kNumberTypeBool), kNumberTypeBool},
-  {std::make_pair(kNumberTypeBool, kNumberTypeInt8), kNumberTypeInt8},
-  {std::make_pair(kNumberTypeBool, kNumberTypeInt16), kNumberTypeInt16},
-  {std::make_pair(kNumberTypeBool, kNumberTypeInt32), kNumberTypeInt32},
-  {std::make_pair(kNumberTypeBool, kNumberTypeInt64), kNumberTypeInt64},
-  {std::make_pair(kNumberTypeBool, kNumberTypeUInt8), kNumberTypeUInt8},
-  {std::make_pair(kNumberTypeBool, kNumberTypeUInt16), kNumberTypeUInt16},
-  {std::make_pair(kNumberTypeBool, kNumberTypeUInt32), kNumberTypeUInt32},
-  {std::make_pair(kNumberTypeBool, kNumberTypeUInt64), kNumberTypeUInt64},
-  {std::make_pair(kNumberTypeBool, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeBool, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeBool, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeBool, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeBool, kNumberTypeBool), kNumberTypeBool},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt8), kNumberTypeInt8},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt8), kNumberTypeUInt8},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt16), kNumberTypeUInt16},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt32), kNumberTypeUInt32},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt64), kNumberTypeUInt64},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeBool, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeBool, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeBool, kNumberTypeComplex128), kNumberTypeComplex128},
   // Scalar is int.
-  {std::make_pair(kNumberTypeInt64, kNumberTypeBool), kNumberTypeInt64},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeInt8), kNumberTypeInt8},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeInt16), kNumberTypeInt16},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeInt32), kNumberTypeInt32},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeInt64), kNumberTypeInt64},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeUInt8), kNumberTypeUInt8},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeBool), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt8), kNumberTypeInt8},
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeUInt8), kNumberTypeUInt8},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeComplex128), kNumberTypeComplex128},
   // Scalar is float.
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeBool), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeInt8), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeInt16), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeInt32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeInt64), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeUInt8), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat16), kNumberTypeFloat16},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeBFloat16), kNumberTypeBFloat16},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat32), kNumberTypeFloat32},
-  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeBool), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeInt8), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeInt16), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeInt32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeInt64), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeUInt8), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeComplex128), kNumberTypeComplex128},
 };
 
-TypeId ConvertTypeForTensorsOrScalars(const TypeId &current, const TypeId &other) {
-  auto iter = tensor_tensor_convert_map.find(std::make_pair(current, other));
+TypeId ConvertTypeForTensorsOrScalars(const TypeId &current, const TypeId &other, const size_t hash_id) {
+  auto iter = tensor_tensor_convert_map.find(hash_id);
   if (iter != tensor_tensor_convert_map.end()) {
     return iter->second;
-  }
-  auto iter_reverse = tensor_tensor_convert_map.find(std::make_pair(other, current));
-  if (iter_reverse != tensor_tensor_convert_map.end()) {
-    return iter_reverse->second;
   }
   MS_EXCEPTION(TypeError) << "Type implicit conversion between " << TypeIdToString(current) << " and "
                           << TypeIdToString(other) << " is not supported.";
 }
 
-TypeId ConvertTypeBetweenTensorAndScalar(const TypeId &tensor_type_id, const TypeId &scalar_type_id) {
-  auto iter = scalar_tensor_convert_map.find(std::make_pair(scalar_type_id, tensor_type_id));
+TypeId ConvertTypeBetweenTensorAndScalar(const TypeId &tensor_type_id, const TypeId &scalar_type_id,
+                                         const size_t hash_id) {
+  auto iter = scalar_tensor_convert_map.find(hash_id);
   if (iter != scalar_tensor_convert_map.end()) {
     return iter->second;
   }
@@ -830,43 +861,61 @@ TypeId ConvertTypeBetweenTensorAndScalar(const TypeId &tensor_type_id, const Typ
                           << TypeIdToString(scalar_type_id) << " is not supported.";
 }
 
-TypeId GetConversionType(const TypeId &current, const TypeId &saved_type_id, bool arg_is_tensor, bool has_tensor) {
+TypeId GetConversionType(const TypeId &current, bool current_arg_is_tensor, bool is_parameter,
+                         const std::pair<TypeId, bool> &sig_type, const TypeId &ref_type_id) {
+  TypeId saved_type_id = sig_type.first;
+  bool saved_has_tensor = sig_type.second;
   if (current == saved_type_id) {
     return current;
   }
-  if (current == kTypeUnknown || saved_type_id == kTypeUnknown || current == kNumberTypeComplex64 ||
-      current == kNumberTypeComplex128 || saved_type_id == kNumberTypeComplex64 ||
-      saved_type_id == kNumberTypeComplex128) {
-    return kTypeUnknown;
+
+  if (current != kTypeUnknown && saved_type_id != kTypeUnknown) {
+    auto hash_id = GetHashId(current, saved_type_id);
+    // Tensor + Scalar, Scalar + Tensor
+    if (MS_UNLIKELY(current_arg_is_tensor ^ saved_has_tensor)) {
+      return ConvertTypeBetweenTensorAndScalar(current, saved_type_id, hash_id);
+    }
+    // Tensor + Tensor, Scalar + Scalar
+    if ((is_parameter || saved_type_id == ref_type_id) &&
+        hash_id == GetHashId(kNumberTypeFloat16, kNumberTypeBFloat16)) {
+      // "saved_type_id == ref_type_id": if Parameter exists, its type_id should be equal to the saved_type_id,
+      // otherwise it means that the wrong type cast will be performed on the Parameter.
+      static bool already_printed = false;
+      if (!already_printed) {
+        already_printed = true;
+        MS_LOG(WARNING) << "For operators with side effects, there is an implicit type conversion between "
+                        << TypeIdToString(current) << " and " << TypeIdToString(saved_type_id)
+                        << ", which may result in loss of precision. It is recommended to use Float32.";
+      }
+      return is_parameter ? current : saved_type_id;
+    }
+    return ConvertTypeForTensorsOrScalars(current, saved_type_id, hash_id);
   }
-  // Tensor + Scalar
-  if (arg_is_tensor && !has_tensor) {
-    return ConvertTypeBetweenTensorAndScalar(current, saved_type_id);
-  }
-  // Scalar + Tensor
-  if (!arg_is_tensor && has_tensor) {
-    return ConvertTypeBetweenTensorAndScalar(saved_type_id, current);
-  }
-  // Tensor + Tensor, Scalar + Scalar
-  return ConvertTypeForTensorsOrScalars(current, saved_type_id);
+  return current != kTypeUnknown ? current : saved_type_id;
 }
 }  // namespace
 
 std::map<SignatureEnumDType, std::pair<TypeId, bool>> GetSignatureTypeMap(const std::vector<SignatureEnumDType> &dtypes,
                                                                           const std::vector<TypeId> &args_type_id,
-                                                                          const std::vector<bool> &args_is_tensor) {
+                                                                          const std::vector<bool> &args_is_tensor,
+                                                                          const std::set<size_t> &write_indices) {
   // {T0: (target_type_id=Int32, has_tensor=true), T1: (target_type_id=Float32, has_tensor=false), ...}
   std::map<SignatureEnumDType, std::pair<TypeId, bool>> sig_type_map;
+  std::map<SignatureEnumDType, TypeId> ref_type_map;
   size_t args_size = args_type_id.size();
   for (size_t i = 0; i < args_size; ++i) {
+    bool is_parameter = write_indices.find(i) != write_indices.end();
     const auto &it = sig_type_map.find(dtypes[i]);
     if (it == sig_type_map.end()) {
       (void)sig_type_map.insert(std::make_pair(dtypes[i], std::make_pair(args_type_id[i], args_is_tensor[i])));
+      (void)ref_type_map.insert(std::make_pair(dtypes[i], is_parameter ? args_type_id[i] : kTypeUnknown));
     } else {
-      TypeId saved_type_id = (it->second).first;
-      bool has_tensor = (it->second).second;
-      TypeId target_type_id = GetConversionType(args_type_id[i], saved_type_id, args_is_tensor[i], has_tensor);
-      it->second = std::make_pair(target_type_id, args_is_tensor[i] || has_tensor);
+      it->second.first =
+        GetConversionType(args_type_id[i], args_is_tensor[i], is_parameter, it->second, ref_type_map[dtypes[i]]);
+      it->second.second = args_is_tensor[i] || it->second.second;
+      if (is_parameter && ref_type_map[dtypes[i]] == kTypeUnknown) {
+        ref_type_map[dtypes[i]] = args_type_id[i];
+      }
     }
   }
   return sig_type_map;

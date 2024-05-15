@@ -271,7 +271,7 @@ void SymbolEngineImpl::PreBuildQueryDependStatus(const AnfNodePtrList &cnodes) {
     }
     auto prim = GetCNodePrimitive(cnode);
     auto set_prev_node_func = [this, &cnode, info](const PrimitivePtr &prim, bool depend_value) {
-      auto depends = info->GetDepends(prim, depend_value);
+      auto depends = info->GetDepends(prim, cnode->size() - 1, depend_value);
       for (size_t i = 0; i + 1 < cnode->size(); i++) {
         DependOn input_depend;
         if (depends.empty()) {
@@ -522,7 +522,9 @@ void SymbolEngineImpl::BuildCNodeSymbol(const CNodePtr &cnode) {
     }
   } else {
     prim = GetCNodePrimitive(cnode);
-    MS_EXCEPTION_IF_NULL(prim);
+    if (prim == nullptr) {
+      prim = std::make_shared<Primitive>("_UnsupportedCNode");
+    }
     inputs = ExtractInputsAbstract(cnode);
   }
   auto builder = OperationBuilderInfoRegistry::GetBuilder(prim->name(), emitter_.get());

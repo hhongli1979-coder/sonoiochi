@@ -38,6 +38,7 @@ constexpr size_t kInputFlashAttentionScoreQueryBNSDRank = 4;
 constexpr size_t kInputFlashAttentionScoreQueryBSNDRank = 4;
 constexpr size_t kFAGRealShiftCompressionDim = 1024;
 constexpr size_t kInputFlashAttentionScoreAttnMaskCompressionDim = 2048;
+constexpr auto kEnableRingAttention = "enable_ring_attention";
 
 // None indicates that the optional input is not passed
 bool IsFlashAttentionScoreOptionalInputNotPass(const AbstractBasePtr &input) {
@@ -184,7 +185,7 @@ std::vector<int64_t> GetFASInfoFromInputLayout(int64_t input_layout, int64_t q_h
     batch_size = query_shape[kIndex0];
     if (q_head_num != query_shape[kIndex2]) {
       MS_LOG(EXCEPTION) << op_name << ": query_shape[2] must be equal to attribute 'head_num', but got "
-                        << query_shape[2] << " and " << q_head_num;
+                        << query_shape[kIndex2] << " and " << q_head_num;
     }
     q_seq_len = query_shape[kIndex1];
     kv_seq_len = key_shape[kIndex1];
@@ -249,13 +250,13 @@ BaseShapePtr FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primiti
     }
   }
 
-  size_t seq_index = 1;
-  size_t batch_index = 0;
+  size_t seq_index = kIndex1;
+  size_t batch_index = kIndex0;
   if (input_layout == FASInputLayoutMode::SBH) {
-    seq_index = 0;
-    batch_index = 1;
+    seq_index = kIndex0;
+    batch_index = kIndex1;
   } else if (input_layout == FASInputLayoutMode::BNSD) {
-    seq_index = 2;
+    seq_index = kIndex2;
   }
   if (head_num_no_value) {
     return ConstructInferShape(ShapeVector{query_shape[batch_index], abstract::Shape::kShapeDimAny,
@@ -288,8 +289,15 @@ BaseShapePtr FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primiti
   auto sparse_mode_opt = GetScalarValue<int64_t>(input_args[kFlashAttentionScoreInputSparseModeIndex]->GetValue());
   if (sparse_mode_opt.has_value()) {
     auto sparse_mode = sparse_mode_opt.value();
-    CheckFlashAttentionScoreAttnMaskShape(input_args[kFlashAttentionScoreInputAttnMaskIndex], op_name, sparse_mode,
-                                          batch_size, q_head_num, q_seq_len, kv_seq_len);
+
+    bool enable_ring_attention = false;
+    if (primitive->HasAttr(kEnableRingAttention)) {
+      enable_ring_attention = GetValue<bool>(primitive->GetAttr(kEnableRingAttention));
+    }
+    if (!enable_ring_attention) {
+      CheckFlashAttentionScoreAttnMaskShape(input_args[kFlashAttentionScoreInputAttnMaskIndex], op_name, sparse_mode,
+                                            batch_size, q_head_num, q_seq_len, kv_seq_len);
+    }
     CheckFlashAttentionScorePrefix(input_args[kFlashAttentionScoreInputPrefixIndex], op_name, sparse_mode, batch_size);
   }
 

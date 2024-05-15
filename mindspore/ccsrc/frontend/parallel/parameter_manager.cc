@@ -354,6 +354,22 @@ void HandleSymbolicKeyInstance(const FuncGraphPtr &root, const std::vector<AnfNo
   }
 }
 
+bool IsStrategySaved(const AnfNodePtr &parameter_node) {
+  MS_EXCEPTION_IF_NULL(parameter_node);
+  auto cloned_parameter = parameter_node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(cloned_parameter);
+
+  // find the clone parameter
+  if (!cloned_parameter->has_default()) {
+    return false;
+  }
+  auto param_value = cloned_parameter->param_info();
+  if (param_value == nullptr) {
+    return false;
+  }
+  return param_value->strategy_ckpt_saved();
+}
+
 bool ParameterIsCloned(const AnfNodePtr &parameter_node) {
   MS_EXCEPTION_IF_NULL(parameter_node);
   auto cloned_parameter = parameter_node->cast<ParameterPtr>();
@@ -843,7 +859,10 @@ AnfNodePtr RefParameterToActualParameter(const AnfNodePtr &node) {
     auto new_cnode = GetInputNodeWithFilter(cnode_input, [&](const CNodePtr &cnode) {
       bool filter = IsPrimitiveCNode(cnode, prim::kPrimMicroStepAllGather) ||
                     IsPrimitiveCNode(cnode, prim::kPrimLoad) || IsPrimitiveCNode(cnode, prim::kPrimDepend) ||
-                    IsPrimitiveCNode(cnode, prim::kPrimCast);
+                    IsPrimitiveCNode(cnode, prim::kPrimCast) ||
+                    (IsPrimitiveCNode(cnode, prim::kPrimAllGather) &&
+                     GetCNodePrimitive(cnode)->instance_name().find(PARALLEL_OPTIMIZER) != std::string::npos);
+
       return std::make_pair(filter, 1);
     });
     return RefParameterToActualParameter(new_cnode);
@@ -882,18 +901,10 @@ static std::pair<AnfNodePtr, bool> FindParameterByFuncGraph(const AnfNodePtr &no
   MS_EXCEPTION_IF_NULL(cnode);
   auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(fg);
-  auto fg_parameters = fg->parameters();
 
   auto pre_node = GetRealKernelNode(fg->output(), -1, nullptr).first;
   auto pre_cnode = pre_node->cast<CNodePtr>();
-  for (size_t index = 1; index < pre_cnode->size(); ++index) {
-    auto res = FindParameter(pre_cnode->input(index), pre_cnode->func_graph());
-    if (!res.first) {
-      continue;
-    }
-    return res;
-  }
-  return std::make_pair(nullptr, false);
+  return FindParameter(pre_cnode, pre_cnode->func_graph());
 }
 
 // Only used for InsertMirrorOps
@@ -1397,6 +1408,16 @@ void HandleMirrorInAdaSum(
   }
 }
 
+void SetParamInfoSaveStrategy(ParameterPtr row_col_param) {
+  if (!row_col_param) {
+    return;
+  }
+  auto param_info = row_col_param->param_info();
+  if (param_info) {
+    param_info->set_strategy_ckpt_saved(true);
+  }
+}
+
 void HandleCameAndAdaFactorOpt(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
                                const FuncGraphManagerPtr &manager) {
   MS_LOG(INFO) << "Adafactor or Came optimizer process start";
@@ -1484,7 +1505,7 @@ void HandleCameAndAdaFactorOpt(const FuncGraphPtr &root, const std::vector<AnfNo
         new_tensor_layout.set_opt_shard_group(tensor_layout->opt_shard_group());
         new_tensor_layout.set_opt_shard_slice_shape(opt_shard_slice_shape);
       }
-
+      SetParamInfoSaveStrategy(row_col_param);
       auto cloned_abstract = row_col_node->abstract()->Clone();
       MS_EXCEPTION_IF_NULL(cloned_abstract);
       std::shared_ptr<abstract::BaseShape> parallel_shape = std::make_shared<abstract::Shape>(opt_shard_slice_shape);

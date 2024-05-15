@@ -972,13 +972,6 @@ void KernelGraphMgr::InitInternalOutputParameter(const AnfNodePtr &out_node, con
     builder.SetOutputsFormat({format});
     AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), parameter.get());
 
-    // If the flag is enable, it means the graph would run in subgraph sink mode, the internal parameter cannot share
-    // the same device address.
-    auto address = AnfAlgo::GetMutableOutputAddr(ref_real_node, ref_real_node_index, false);
-    if (!node_graph->has_flag(kFlagEnableZeroCopyInGraph)) {
-      AnfAlgo::SetOutputAddr(address, 0, parameter.get());
-    }
-
     abstract::AbstractBasePtr abstract;
     auto shape = parameter->Shape();
     MS_EXCEPTION_IF_NULL(shape);
@@ -1819,6 +1812,9 @@ bool KernelGraphMgr::CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGrap
     new_cnode->set_fullname_with_scope(fullname);
   }
   new_cnode->set_scope(cnode->scope());
+  if (!graph->is_dynamic_shape() && common::AnfAlgo::IsDynamicShape(new_cnode)) {
+    graph->SetGraphDynamicAttr(true);
+  }
   graph->FrontBackendMapAdd(node, new_cnode);
   SetReturnNode(new_cnode, graph);
   FlattenTuple(new_cnode);
@@ -1974,11 +1970,20 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
     new_cnode->set_abstract(cnode->abstract());
     new_cnode->set_scope(cnode->scope());
     new_cnode->set_attrs(cnode->attrs());
+
+    if (new_cnode->HasAttr(kAttrReplaceRealKernelInBackend)) {
+      MS_LOG(DEBUG) << "Erase flag for node: " << new_cnode->DebugString();
+      new_cnode->EraseAttr(kAttrReplaceRealKernelInBackend);
+    }
+
     if (cnode->user_data<pynative::JitCallGraph>()) {
       new_cnode->set_user_data(cnode->user_data<pynative::JitCallGraph>());
     }
     // record map relations between anf from ME and new anf node used in backend
     graph->FrontBackendMapAdd(node, new_cnode);
+    if (!graph->is_dynamic_shape() && common::AnfAlgo::IsDynamicShape(new_cnode)) {
+      graph->SetGraphDynamicAttr(true);
+    }
   }
   // add a make_tuple at the end of graph as output
   graph->set_child_graph_order(child_graph_order);

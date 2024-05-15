@@ -19,6 +19,7 @@ mindspore/mindspore/core/ir/base_tensor.h:mindspore::tensor::MakeTensorData
 mindspore/mindspore/core/ir/dtype_extends.cc:mindspore::UnitSizeInBytes
 mindspore/mindspore/ccsrc/frontend/optimizer/irpass.cc:mindspore::opt::irpass::OptimizeIRPassLib::OptimizeIRPassLib
 mindspore/mindspore/ccsrc/frontend/parallel/ops_info/gather_v2_p_info.cc:mindspore::parallel::GatherV2PInfo::CheckStrategy
+mindspore/mindspore/ccsrc/frontend/parallel/step_parallel.cc:mindspore::parallel::FindNextLayout
 mindspore/mindspore/ccsrc/plugin/device/gpu/hal/device/gpu_kernel_runtime.cc:mindspore::device::gpu::GPUKernelRuntime::LaunchKernelDynamic
 mindspore/mindspore/ccsrc/pipeline/jit/ps/init.cc:PYBIND11_MODULE
 mindspore/mindspore/ccsrc/pipeline/jit/ps/parse/resolve.cc:mindspore::parse::ResolveObjectToNode
@@ -54,6 +55,8 @@ mindspore/mindspore/python/mindspore/ops/function/math_func.py:matrix_norm
 mindspore/mindspore/python/mindspore/ops/function/math_func.py:einsum
 mindspore/mindspore/python/mindspore/ops/function/random_func.py:multinomial
 mindspore/mindspore/python/mindspore/ops_generate/arg_dtype_cast.py:type_it
+mindspore/mindspore/python/mindspore/ops/auto_generate/gen_ops_def.py:scatter_nd
+mindspore/mindspore/python/mindspore/ops/auto_generate/gen_ops_def.py:strided_slice
 mindspore/mindspore/python/mindspore/context.py:set_auto_parallel_context
 mindspore/mindspore/python/mindspore/common/tensor.py:__init__
 mindspore/mindspore/python/mindspore/common/parameter.py:set_data

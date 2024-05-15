@@ -111,6 +111,7 @@ const std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputD
   {kResizeNearestNeighborGradOpName, {{2, kNumberTypeInt32}}},
   {kResizeNearestNeighborOpName, {{2, kNumberTypeInt32}}},
   {kResizeNearestNeighborV2OpName, {{2, kNumberTypeInt32}}},
+  {kResizeNearestNeighborV2GradOpName, {{2, kNumberTypeInt32}}},
   {kResizeBicubicOpName, {{2, kNumberTypeInt32}}},
   {kConv2DBackpropFilterOpName, {{3, kNumberTypeInt32}}},
   {kConv2DBackpropInputOpName, {{3, kNumberTypeInt32}}},
@@ -425,9 +426,9 @@ DfGraphPtr GenExampleGraph(const std::string &name) {
   data.set_attr_index(0);
   data.update_input_desc_x(desc_data);
   data.update_output_desc_y(desc_data);
-  auto add = ge::op::Add("add").set_input_x1(data).set_input_x2(data);
+  auto abs = ge::op::Abs("abs").set_input_x(data);
   std::vector<Operator> inputs{data};
-  std::vector<Operator> outputs{add};
+  std::vector<Operator> outputs{abs};
   graph->SetInputs(inputs);
   graph->SetOutputs(outputs);
   return graph;

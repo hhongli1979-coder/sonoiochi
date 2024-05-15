@@ -52,6 +52,11 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
       : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
     SetDevicePtrDeleter();
   }
+  AscendDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
+                      const std::string &device_name, uint32_t device_id, uint32_t stream_id)
+      : LoadableDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
+    SetDevicePtrDeleter();
+  }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                                const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
       : LoadableDeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {
@@ -62,6 +67,7 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
     SetDevicePtrDeleter();
   }
   ~AscendDeviceAddress() override;
+  void DeviceSynchronizerInit() override;
   bool SyncDeviceToHost(size_t size, void *const host_ptr) const override;
   bool SyncHostToDevice(size_t size, const void *host_ptr) const override;
   bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const override;
@@ -69,6 +75,11 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
                         const std::string &format) const override;
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const std::string &format,
                         const tensor::TensorDataPtr &tensor_data) const override;
+
+  bool AsyncHostToDevice(size_t size, const void *host_ptr) const override;
+
+  bool AsyncDeviceToHost(size_t size, void *host_ptr) const override;
+
   bool AsyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                            const std::string &format) const override;
   bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
@@ -88,11 +99,13 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
 
   // Asynchronously copy host memory to device side.
   bool AsyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                         size_t stream_id) const;
+                         size_t stream_id) const override;
 
   // Asynchronously copy device memory to host side.
-  bool AsyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr, size_t stream_id) const;
+  bool AsyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
+                         size_t stream_id) const override;
 
+  bool AsyncDeviceToHost(void *host_ptr, size_t size, void *stream) const override;
   void set_communication_ptr(uint8_t *communication_ptr) override {
     communication_ptr_ = communication_ptr;
     // The communication_ptr_ should free to memory pool instead of GetDevicePtr(), so must update device pointer

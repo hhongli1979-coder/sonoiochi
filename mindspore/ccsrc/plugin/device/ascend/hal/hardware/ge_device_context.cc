@@ -131,6 +131,13 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
       return RunMode::kGraphMode;
     }
     MS_LOG(INFO) << "dynamic shape default RunMode::kKernelMode";
+    // Dynamic shape runs in kbk mode, not support ge graph sink mode.
+    auto set_ctx = [&context](bool task_sink, bool is_multi_graph_sink, bool enable_loop_sink) {
+      context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, task_sink);
+      context->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, is_multi_graph_sink);
+      context->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
+    };
+    set_ctx(false, false, false);
     return RunMode::kKernelMode;
   }
 
@@ -483,7 +490,12 @@ void GeDeviceContext::InitDump() const {
     return;
   }
   if (dump_parser.FileFormatIsNpy()) {
+    if (dump_parser.IsCallbackRegistered()) {
+      MS_LOG(INFO) << "DumpDataCallback already registered, no need to register again.";
+      return;
+    }
     (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
+    dump_parser.SetCallbackRegistered();
   }
 }
 
@@ -545,7 +557,7 @@ void SetContextSocVersion(MsContext *ctx) {
     {"Ascend910ProA", "ascend910"}, {"Ascend910ProB", "ascend910"}, {"Ascend910B1", "ascend910b"},
     {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
     {"Ascend910B4", "ascend910b"},  {"Ascend910C1", "ascend910c"},  {"Ascend910C2", "ascend910c"},
-    {"Ascend910C3", "ascend910c"}};
+    {"Ascend910C3", "ascend910c"},  {"Ascend310P", "ascend310p"},   {"Ascend310P3", "ascend310p"}};
   const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
   if (soc_name_c == nullptr) {
     MS_LOG(ERROR) << "Get soc name failed.";

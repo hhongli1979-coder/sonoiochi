@@ -17,10 +17,11 @@
 
 #include "tools/converter/parser/onnx/onnx_trilu_parser.h"
 #include <memory>
-#include "ops/tril.h"
-#include "ops/triu.h"
+#include "ops/ops_func_impl/tril.h"
+#include "ops/ops_func_impl/triu.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
+#include "ops/auto_generate/gen_lite_ops.h"
 
 namespace mindspore {
 namespace lite {
