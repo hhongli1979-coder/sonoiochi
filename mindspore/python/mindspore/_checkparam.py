@@ -1018,8 +1018,6 @@ def check_and_canonicalize_axes(axes, ndim):
     def _check(axes, ax, ndim):
         if not isinstance(ax, int):
             raise TypeError(f"Each axis should be integer, but got {type(ax)} in {axes}.")
-        if ax >= ndim or ax < -ndim:
-            raise ValueError(f"The 'axis' must be in the range of [-{ndim}, {ndim}), but got {ax}.")
 
     axes = axes if isinstance(axes, tuple) else (axes,)
     new_axes = ()
