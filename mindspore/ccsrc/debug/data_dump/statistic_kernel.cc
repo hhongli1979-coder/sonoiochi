@@ -13,41 +13,41 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/data_dump/ascend_tensor_statistic.h"
+#include "debug/data_dump/statistic_kernel.h"
 #include <memory>
 #include <string>
 #include <vector>
-#include "debug/debug_services.h"
-#include "include/backend/debug/common/csv_writer.h"
 #include "include/common/debug/common.h"
-#include "include/backend/debug/data_dump/dump_utils.h"
 #include "debug/debugger/debugger_utils.h"
 
 namespace mindspore {
 
 namespace {
-constexpr auto kInput = "input";
-constexpr auto kOutput = "output";
-constexpr auto kCsvHeader =
-  "Op Type,Op Name,Task ID,Stream ID,Timestamp,IO,Slot,Data Size,Data Type,Shape,Max Value,Min Value,Avg Value,"
-  "Count\n";
-constexpr auto kCsvFileName = "statistic.csv";
+using TensorPtr = tensor::TensorPtr;
+const std::set<TypeId> max_supported_dtype{
+  kNumberTypeBFloat16, kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeFloat,
+  kNumberTypeDouble,   kNumberTypeInt,     kNumberTypeInt8,    kNumberTypeUInt8,   kNumberTypeInt16,
+  kNumberTypeInt32,    kNumberTypeInt64,   kNumberTypeBool};
+const std::set<TypeId> &min_supported_dtype = max_supported_dtype;
+const std::set<TypeId> mean_supported_dtype = {
+  kNumberTypeBFloat16, kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeFloat, kNumberTypeDouble,
+  kNumberTypeInt,      kNumberTypeInt8,    kNumberTypeUInt8,   kNumberTypeInt16,   kNumberTypeInt32, kNumberTypeInt64};
+
+void WARNING_ONCE(const string &device_name, const string &type_name, const string &statistic_name) {
+  static std::set<string> warning_once;
+  string name = device_name + type_name + statistic_name;
+  if (warning_once.find(name) != warning_once.end()) {
+    return;
+  } else {
+    warning_once.insert(name);
+    MS_LOG(WARNING) << "In the '" << device_name << "' platform, '" << type_name << "' is not supported for '"
+                    << statistic_name << "' statistic dump.";
+  }
+}
 
 }  // namespace
 
-namespace runtime {
-
-string TensorToString(TensorPtr tensor) {
-  if (!tensor) {
-    return "0";
-  }
-  return tensor->data().ToString(tensor->data_type(), tensor->shape(), false);
-}
-
-double parseDouble(const std::string &str) {
-  MS_LOG(WARNING) << "STR IS " << str;
-  return std::stod(str);
-}
+namespace datadump {
 
 DeviceAddressPtr StatisticKernel::GenerateDeviceAddress(const uint32_t &stream_id, const size_t &mem_size,
                                                         const TypeId &dtype_id, const ShapeVector &shape,
@@ -115,10 +115,10 @@ void StatisticKernel::PrintTensorInfo(KernelTensor *kernel_tensor, const string 
   }
 }
 
-TensorPtr StatisticKernel::SyncExecKernel(const uint32_t stream_id, KernelTensor *input,
-                                          const DeviceContext *device_context) {
+TensorPtr StatisticKernel::LaunchKernel(KernelTensor *input) {
   MS_EXCEPTION_IF_NULL(input);
   vector<KernelTensor *> inputs{input};
+  const auto stream_id = input->stream_id();
   auto output_addr = GetOutputDeviceAddress(stream_id, input->dtype_id());
   MS_EXCEPTION_IF_NULL(output_addr);
   MS_EXCEPTION_IF_NULL(kernel_mod_);
@@ -134,7 +134,7 @@ TensorPtr StatisticKernel::SyncExecKernel(const uint32_t stream_id, KernelTensor
     ret = kernel_mod_->Launch(inputs, {}, {output_addr->kernel_tensor().get()}, stream_ptr);
   }
   if (!ret) {
-    MS_LOG(EXCEPTION) << "Call Resize error";
+    MS_LOG(EXCEPTION) << "Launch error";
   }
   return SyncDeviceToHostTensor(output_addr);
 }
@@ -160,9 +160,9 @@ DeviceAddressPtr MeanStatisticKernel::GetDtypeDeviceAddress(const uint32_t strea
   return GenerateDeviceAddress(stream_id, UnitSizeInBytes(dtype_id), dtype_id, dtype_shape_vec);
 }
 
-TensorPtr MeanStatisticKernel::SyncExecKernel(const uint32_t stream_id, KernelTensor *input,
-                                              const DeviceContext *device_context) {
+TensorPtr MeanStatisticKernel::LaunchKernel(KernelTensor *input) {
   MS_EXCEPTION_IF_NULL(input);
+  const auto stream_id = input->stream_id();
   if (supported_dtype_.find(input->dtype_id()) == supported_dtype_.end()) {
     MS_LOG(WARNING) << "INPUT DTYPE IS NOT SUPPORT " << input->dtype_id();
     return nullptr;
@@ -179,7 +179,6 @@ TensorPtr MeanStatisticKernel::SyncExecKernel(const uint32_t stream_id, KernelTe
   auto keepdims = GetKeepDimsDeviceAddress(stream_id);
   inputs.emplace_back(keepdims->kernel_tensor().get());
 
-  // dtype None, 7, , [], 0
   auto dtype = GetDtypeDeviceAddress(stream_id, input->dtype_id());
   inputs.emplace_back(dtype->kernel_tensor().get());
 
@@ -199,78 +198,52 @@ TensorPtr MeanStatisticKernel::SyncExecKernel(const uint32_t stream_id, KernelTe
   return SyncDeviceToHostTensor(output_addr);
 }
 
-}  // namespace runtime
-
-ascend_tensor_stat::TensorStat GetKernelTensorStats(const DeviceContext *device_context, runtime::KernelTensor *tensor,
-                                                    bool is_input, size_t slot, const string &full_name,
-                                                    const string &kernel_name) {
-  if (tensor == nullptr) {
-    MS_LOG(WARNING) << "Tensor is nullptr, returning empty tensor statistics.";
-    return ascend_tensor_stat::TensorStat();
+TensorPtr StatisticKernelManager::CalMax(const DeviceContext *device_context, KernelTensor *input) {
+  if (max_kernel.find(device_context) == max_kernel.end()) {
+    max_kernel.emplace(device_context,
+                       std::make_unique<StatisticKernel>(device_context, ops::kNameMax, max_supported_dtype));
   }
-  static string max_op_name{ops::kNameMax};
-  static string min_op_name{ops::kNameMin};
-  static string mean_op_name{ops::kNameMeanExt};
-  static runtime::StatisticKernel max_kernel(device_context, max_op_name);
-  static runtime::StatisticKernel min_kernel(device_context, min_op_name);
-  static runtime::MeanStatisticKernel mean_kernel(device_context);
-  auto stream_id = tensor->stream_id();
-  std::string max_value, min_value, avg_value;
-  if (max_kernel.isSupportedDType(tensor)) {
-    max_value = runtime::TensorToString(max_kernel.SyncExecKernel(stream_id, tensor, device_context));
-  }
-  if (min_kernel.isSupportedDType(tensor)) {
-    min_value = runtime::TensorToString(min_kernel.SyncExecKernel(stream_id, tensor, device_context));
-  }
-  if (mean_kernel.isSupportedDType(tensor)) {
-    avg_value = runtime::TensorToString(mean_kernel.SyncExecKernel(stream_id, tensor, device_context));
-  }
-  // MS_LOG(WARNING) << "fullname is " << full_name << (is_input ? ", input, " : ", output, ")
-  //                 << "shape = " << tensor->GetShapeVector() << "max_value is " << max_value << ", min_value is "
-  //                 << min_value << ", avg_value is " << avg_value;
-  auto vec = tensor->GetShapeVector();
-  std::ostringstream sshape;
-  sshape << "\"(";
-  for (size_t i = 0; i < vec.size(); i++) {
-    sshape << (i > 0 ? "," : "") << vec[i];
-  }
-  sshape << ")\"";
-  string shape{sshape.str()};
-  uint64_t timestamp = Common::GetTimeStamp();
-  ascend_tensor_stat::TensorStat stat(kernel_name, full_name, 0, stream_id, timestamp, (is_input ? "input" : "output"),
-                                      slot, 0, TypeIdToString(tensor->dtype_id()), shape, max_value, min_value,
-                                      avg_value, 0);
-  return stat;
-}
-
-void DumpKernelTensorStats(const DeviceContext *device_context, vector<runtime::KernelTensor *> tensors, bool is_input,
-                           const string &full_name, const string &kernel_name) {
-  for (size_t i = 0; i < tensors.size(); ++i) {
-    auto stat = GetKernelTensorStats(device_context, tensors[i], is_input, i, full_name, kernel_name);
-    uint32_t rank_id = GetRankId();
-    string filename = GenerateDumpPath(0, rank_id) + "/" + kCsvFileName;
-    CsvWriter csv;
-    if (!csv.OpenFile(filename, kCsvHeader)) {
-      MS_LOG(WARNING) << "filename is " << filename;
-      MS_LOG(WARNING) << "Open statistic dump file failed, skipping current statistics";
-      return;
-    }
-    csv.WriteToCsv(stat.type_);
-    csv.WriteToCsv(stat.name_);
-    csv.WriteToCsv(stat.task_id_);
-    csv.WriteToCsv(stat.stream_id_);
-    csv.WriteToCsv(stat.timestamp_);
-    csv.WriteToCsv(stat.io_);
-    csv.WriteToCsv(stat.slot_);
-    csv.WriteToCsv(stat.data_size_);
-    csv.WriteToCsv(stat.data_type_);
-    csv.WriteToCsv(stat.shape_);
-    csv.WriteToCsv(stat.max_value_);
-    csv.WriteToCsv(stat.min_value_);
-    csv.WriteToCsv(stat.avg_value_);
-    csv.WriteToCsv(stat.count_, true);
-    csv.CloseFile();
+  auto dtype = input->dtype_id();
+  if (max_kernel[device_context]->CheckDataType(dtype)) {
+    return max_kernel[device_context]->LaunchKernel(input);
+  } else {
+    const auto &device_name = device_context->device_context_key_.device_name_;
+    const auto &type_name = TypeIdToString(dtype);
+    WARNING_ONCE(device_name, type_name, "max");
+    return nullptr;
   }
 }
 
+TensorPtr StatisticKernelManager::CalMin(const DeviceContext *device_context, KernelTensor *input) {
+  if (min_kernel.find(device_context) == min_kernel.end()) {
+    min_kernel.emplace(device_context,
+                       std::make_unique<StatisticKernel>(device_context, ops::kNameMin, min_supported_dtype));
+  }
+  auto dtype = input->dtype_id();
+  if (min_kernel[device_context]->CheckDataType(dtype)) {
+    return min_kernel[device_context]->LaunchKernel(input);
+  } else {
+    const auto &device_name = device_context->device_context_key_.device_name_;
+    const auto &type_name = TypeIdToString(dtype);
+    WARNING_ONCE(device_name, type_name, "min");
+    return nullptr;
+  }
+}
+
+TensorPtr StatisticKernelManager::CalMean(const DeviceContext *device_context, KernelTensor *input) {
+  if (mean_kernel.find(device_context) == mean_kernel.end()) {
+    mean_kernel.emplace(device_context, std::make_unique<MeanStatisticKernel>(device_context, mean_supported_dtype));
+  }
+  auto dtype = input->dtype_id();
+  if (mean_kernel[device_context]->CheckDataType(dtype)) {
+    return mean_kernel[device_context]->LaunchKernel(input);
+  } else {
+    const auto &device_name = device_context->device_context_key_.device_name_;
+    const auto &type_name = TypeIdToString(dtype);
+    WARNING_ONCE(device_name, type_name, "mean");
+    return nullptr;
+  }
+}
+
+}  // namespace datadump
 }  // namespace mindspore

@@ -27,7 +27,7 @@
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "include/common/utils/config_manager.h"
 #include "backend/common/session/session_basic.h"
-#include "debug/data_dump/ascend_tensor_statistic.h"
+#include "debug/data_dump/tensor_statistic.h"
 
 constexpr int kFailure = 1;
 
@@ -231,7 +231,8 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchAddr *launch_info,
   if (debugger->debugger_enabled() || dump_json_parser.InputNeedDump()) {
     string kernel_name = common::AnfAlgo::GetCNodeName(cnode);
     if (DumpJsonParser::GetInstance().IsUseDeviceComputeStats() && dump_enabled) {
-      DumpKernelTensorStats(device_context, input_kernel_tensors, true, cnode->fullname_with_scope(), kernel_name);
+      datadump::DumpKernelTensorStats(device_context, input_kernel_tensors, true, cnode->fullname_with_scope(),
+                                      kernel_name);
     } else {
       LoadInputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag);
     }
@@ -239,7 +240,8 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchAddr *launch_info,
   if (debugger->debugger_enabled() || dump_json_parser.OutputNeedDump()) {
     if (DumpJsonParser::GetInstance().IsUseDeviceComputeStats() && dump_enabled) {
       string kernel_name = common::AnfAlgo::GetCNodeName(cnode);
-      DumpKernelTensorStats(device_context, output_kernel_tensors, false, cnode->fullname_with_scope(), kernel_name);
+      datadump::DumpKernelTensorStats(device_context, output_kernel_tensors, false, cnode->fullname_with_scope(),
+                                      kernel_name);
     } else {
       LoadOutputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag);
     }
