@@ -19,10 +19,11 @@ Defines communication operators with functional form.
 
 import mindspore.ops.operations as P
 from mindspore.communication import GlobalComm, get_group_rank_from_world_rank
+from mindspore.common.tensor import Tensor
+from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops import ReduceOp
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._c_expression import CollectiveManager
-
 
 __all__ = [
     'get_process_group_ranks',
@@ -31,6 +32,7 @@ __all__ = [
     'reduce_scatter_tensor',
     'reduce',
 ]
+
 
 def comm_example():
     """
@@ -41,13 +43,25 @@ def comm_example():
 
 def get_process_group_ranks(group=GlobalComm.WORLD_COMM_GROUP):
     """
-    The Helper to do get_group_ranks.
+    Get the ranks of the specific group.
 
     Args:
-        group (str): The communication group.
+        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` , which
+                  means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
+
+    Raises:
+        TypeError: If any of `op` and `group` is not a str,
+                   or fusion is not an integer, or the input's dtype is bool.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails,
+                      or the environment variables RANK_ID/MINDSPORE_HCCL_CONFIG_PATH
+                      have not been exported when backend is HCCL.
 
     Returns:
-        List. The ranks of specified group.
+        List (List[int]): The ranks of specified group.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     """
     if not GlobalComm.INITED:
         raise RuntimeError("Distributed Communication has not been inited")
@@ -81,6 +95,9 @@ def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
     Raises:
         TypeError: If any of `op` and `group` is not a str,
                    or fusion is not an integer, or the input's dtype is bool.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails,
+                      or the environment variables RANK_ID/MINDSPORE_HCCL_CONFIG_PATH
+                      have not been exported when backend is HCCL.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -116,7 +133,8 @@ def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
          [2. 2. 2. 2. 2. 2. 2. 2.]]
 
     """
-
+    if not isinstance(tensor, (Tensor, Tensor_)):
+        raise TypeError("For all_reduce, the input tensor must be tensor")
     all_reduce_op = _get_cache_prim(P.AllReduce)(op=op, group=group)
     return all_reduce_op(tensor)
 
@@ -142,6 +160,9 @@ def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP):
         TypeError: If `group` is not a str.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails,
+                      or the environment variables RANK_ID/MINDSPORE_HCCL_CONFIG_PATH
+                      have not been exported when backend is HCCL.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -181,6 +202,9 @@ def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP):
      [1. 1. 1. 1. 1. 1. 1. 1.]]
 
     """
+
+    if not isinstance(tensor, (Tensor, Tensor_)):
+        raise TypeError("For all_gather_into_tensor, the input tensor must be tensor")
     all_gather_op = _get_cache_prim(P.AllGather)(group=group)
     return all_gather_op(tensor)
 
@@ -206,6 +230,9 @@ def reduce_scatter_tensor(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_G
     Raises:
         TypeError: If any of operation and group is not a string.
         ValueError: If the first dimension of the input cannot be divided by the rank_size.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails,
+                      or the environment variables RANK_ID/MINDSPORE_HCCL_CONFIG_PATH
+                      have not been exported when backend is HCCL.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -246,6 +273,9 @@ def reduce_scatter_tensor(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_G
          [2. 2. 2. 2. 2. 2. 2. 2.]]
 
     """
+
+    if not isinstance(tensor, (Tensor, Tensor_)):
+        raise TypeError("For reduce_scatter_tensor, the input tensor must be tensor")
     reduce_scatter_op = _get_cache_prim(P.ReduceScatter)(op=op, group=group)
     return reduce_scatter_op(tensor)
 
@@ -271,8 +301,11 @@ def reduce(tensor, dst, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
         The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Raises:
-    TypeError: If any of operation and group is not a string.
+    TypeError: If the first input args is not a tensor or any of operation and group is not a string.
     ValueError: If the first dimension of the input cannot be divided by the rank_size.
+    RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails,
+                      or the environment variables RANK_ID/MINDSPORE_HCCL_CONFIG_PATH
+                      have not been exported when backend is HCCL.
 
     Supported Platforms:
     ``Ascend`` ``GPU``
@@ -295,6 +328,8 @@ def reduce(tensor, dst, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
         Other proesses: [0.].
     """
 
+    if not isinstance(tensor, (Tensor, Tensor_)):
+        raise TypeError("For reduce, the input tensor must be tensor")
     user_rand_id = get_group_rank_from_world_rank(dst, group)
     reduce_op = _get_cache_prim(P.Reduce)(dest_rank=user_rand_id, op=op, group=group)
     return reduce_op(tensor)
