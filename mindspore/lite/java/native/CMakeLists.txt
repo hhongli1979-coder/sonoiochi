@@ -123,6 +123,7 @@ link_directories(${PLATFORM_DIR})
 set(JAVA_HOME "$ENV{JAVA_HOME}")
 include_directories(${JAVA_HOME}/include/) ## jni
 include_directories(${JAVA_HOME}/include/linux) ## jni
+include_directories(${TOP_DIR}/mindspore/ccsrc) ## jni
 
 set(JNI_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/jni_utils.cpp
@@ -131,6 +132,7 @@ set(JNI_SRC
         ${NEW_NATIVE_DIR}/ms_context.cpp
         ${NEW_NATIVE_DIR}/ms_tensor.cpp
         ${NEW_NATIVE_DIR}/version.cpp
+        ${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/hal/profiler/cpu_profiling.cc
         )
 
 set(CCSRC
