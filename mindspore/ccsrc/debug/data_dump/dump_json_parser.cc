@@ -425,7 +425,7 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   }
   trans_flag_ = ParseEnable(*trans_flag);
   use_device_stats_flag_ = ParseEnable(*use_device_stats_flag);
-  MS_LOG(WARNING) << "use_device_stats is " << use_device_stats_flag_;
+  MS_LOG(INFO) << "use_device_stats is " << use_device_stats_flag_;
 }
 
 void CheckJsonUnsignedType(const nlohmann::json &content, const std::string &key) {

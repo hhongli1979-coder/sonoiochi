@@ -28,7 +28,6 @@
 #endif
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger_utils.h"
-#include "debug/data_dump/ascend_tensor_statistic.h"
 #include "include/backend/debug/debugger/debugger.h"
 #endif
 #include "debug/data_dump/data_dumper.h"

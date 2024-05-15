@@ -17,8 +17,8 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "include/common/debug/common.h"
 #include "debug/debugger/debugger_utils.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 
@@ -72,13 +72,12 @@ TensorPtr StatisticKernel::SyncDeviceToHostTensor(DeviceAddressPtr device_addr) 
   auto kernel_tensor = device_addr->kernel_tensor();
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   auto dtype_id = kernel_tensor->dtype_id();
-  auto shape_vec = kernel_tensor->GetShapeVector();
+  const auto &shape_vec = kernel_tensor->GetShapeVector();
 
   mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(dtype_id, shape_vec);
   auto ret_sync = device_addr->SyncDeviceToHost(UnitSizeInBytes(dtype_id), out_tensor->data_c());
   if (!ret_sync) {
     MS_LOG(EXCEPTION) << "Convert format or Copy device mem to host failed";
-    return nullptr;
   }
   return out_tensor;
 }
@@ -100,19 +99,6 @@ DeviceAddressPtr StatisticKernel::GetWorkSpaceDeviceAddress(const uint32_t strea
 DeviceAddressPtr StatisticKernel::GetOutputDeviceAddress(const uint32_t stream_id, TypeId dtype_id) {
   ShapeVector shape_vec = {};
   return GenerateDeviceAddress(stream_id, UnitSizeInBytes(dtype_id), dtype_id, shape_vec);
-}
-
-void StatisticKernel::PrintTensorInfo(KernelTensor *kernel_tensor, const string &info) {
-  MS_LOG(WARNING) << info;
-  MS_LOG(WARNING) << "type id is " << kernel_tensor->type_id();
-  MS_LOG(WARNING) << "type is " << TypeIdToString(kernel_tensor->type_id());
-  MS_LOG(WARNING) << "dtype id is " << kernel_tensor->dtype_id();
-  MS_LOG(WARNING) << "dtype is " << TypeIdToString(kernel_tensor->dtype_id());
-  MS_LOG(WARNING) << "shape is " << kernel_tensor->GetShapeVector();
-  MS_LOG(WARNING) << "size is " << kernel_tensor->size();
-  if (kernel_tensor->device_ptr()) {
-    MS_LOG(WARNING) << "device ptr" << kernel_tensor->device_ptr();
-  }
 }
 
 TensorPtr StatisticKernel::LaunchKernel(KernelTensor *input) {

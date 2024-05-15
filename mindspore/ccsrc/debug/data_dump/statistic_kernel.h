@@ -22,14 +22,14 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "include/common/debug/common.h"
+#include "ir/dtype/tensor_type.h"
+#include "mindrt/include/async/async.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
+#include "runtime/device/device_address_utils.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "runtime/hardware/device_context.h"
-#include "ir/dtype/tensor_type.h"
-#include "runtime/device/device_address_utils.h"
-#include "include/common/debug/common.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
-#include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -56,7 +56,6 @@ class StatisticKernel {
                                              const vector<KernelTensor *> &outputs);
   DeviceAddressPtr GetOutputDeviceAddress(const uint32_t stream_id, TypeId dtype_id);
   TensorPtr LaunchKernel(KernelTensor *input);
-  void PrintTensorInfo(KernelTensor *kernel_tensor, const string &info);
   TensorPtr SyncDeviceToHostTensor(DeviceAddressPtr device_addr);
   bool CheckDataType(const TypeId &dtype_id) { return supported_dtype_.find(dtype_id) != supported_dtype_.end(); }
 
