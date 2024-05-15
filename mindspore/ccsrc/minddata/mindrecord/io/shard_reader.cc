@@ -151,12 +151,32 @@ Status ShardReader::VerifyDataset(sqlite3 **db, const string &file) {
     path_utf8 = file + ".db";
   }
 
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
   // sqlite3_open create a database if not found, use sqlite3_open_v2 instead of it
+  CHECK_FAIL_RETURN_UNEXPECTED_MR(
+    sqlite3_open_v2(path_utf8.data(), db, SQLITE_OPEN_READONLY, "unix-none") == SQLITE_OK,
+    "Invalid file, failed to open mindrecord meta file. Please check whether the meta file: " + file +
+      ".db exists and do not rename the mindrecord file and meta file.");
+#else
   CHECK_FAIL_RETURN_UNEXPECTED_MR(
     sqlite3_open_v2(path_utf8.data(), db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK,
     "Invalid file, failed to open mindrecord meta file. Please check whether the meta file: " + file +
       ".db exists and do not rename the mindrecord file and meta file.");
+#endif
   MS_LOG(DEBUG) << "Succeed to open meta file, path: " << file << ".db.";
+
+  string journal_mode = "PRAGMA journal_mode=off;";
+  std::vector<std::vector<std::string>> journal_mode_name;
+  char *journal_mode_errmsg = nullptr;
+  if (sqlite3_exec(*db, common::SafeCStr(journal_mode), SelectCallback, &journal_mode_name, &journal_mode_errmsg) !=
+      SQLITE_OK) {
+    std::ostringstream oss;
+    oss << "Failed to execute the sql [ " << journal_mode << " ] while verifying meta file, " << journal_mode_errmsg
+        << ".\nPlease check the meta file: " << file << ".db";
+    sqlite3_free(journal_mode_errmsg);
+    sqlite3_close(*db);
+    RETURN_STATUS_UNEXPECTED_MR(oss.str());
+  }
 
   string sql = "SELECT NAME from SHARD_NAME;";
   std::vector<std::vector<std::string>> name;
@@ -1097,7 +1117,29 @@ int64_t ShardReader::GetNumClasses(const std::string &category_field) {
       path_utf8 = file_paths_[x] + ".db";
     }
 
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+    int rc = sqlite3_open_v2(path_utf8.data(), &db, SQLITE_OPEN_READONLY, "unix-none");
+#else
     int rc = sqlite3_open_v2(path_utf8.data(), &db, SQLITE_OPEN_READONLY, nullptr);
+#endif
+    if (SQLITE_OK != rc) {
+      MS_LOG(ERROR) << "[Internal ERROR] Failed to open meta file: " << file_paths_[x] + ".db, " << sqlite3_errmsg(db);
+      return -1;
+    }
+
+    string journal_mode = "PRAGMA journal_mode=off;";
+    std::vector<std::vector<std::string>> journal_mode_name;
+    char *journal_mode_errmsg = nullptr;
+    if (sqlite3_exec(db, common::SafeCStr(journal_mode), SelectCallback, &journal_mode_name, &journal_mode_errmsg) !=
+        SQLITE_OK) {
+      std::ostringstream oss;
+      oss << "Failed to execute the sql [ " << journal_mode << " ] while verifying meta file, " << journal_mode_errmsg
+          << ".\nPlease check the meta file: " << file_paths_[x] << ".db";
+      sqlite3_free(journal_mode_errmsg);
+      sqlite3_close(db);
+      MS_LOG(ERROR) << oss.str();
+      return -1;
+    }
     if (SQLITE_OK != rc) {
       MS_LOG(ERROR) << "[Internal ERROR] Failed to open meta file: " << file_paths_[x] + ".db, " << sqlite3_errmsg(db);
       return -1;
