@@ -13,16 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ELTWISE_ARITHMETIC_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ELTWISE_ARITHMETIC_H_
+
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FFN_EXT_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FFN_EXT_H_
 
 #include <vector>
-#include <memory>
-#include "ir/primitive.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-TypePtr EltwiseSpeicalIntegerInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
+class MIND_API FFNExtFuncImpl : public OpFuncImpl {
+ public:
+  FFNExtFuncImpl() = default;
+  ~FFNExtFuncImpl() = default;
+
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+};
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ELTWISE_ARITHMETIC_H_
+
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FFN_EXT_H_

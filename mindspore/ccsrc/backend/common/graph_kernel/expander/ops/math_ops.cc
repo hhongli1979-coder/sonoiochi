@@ -14,8 +14,40 @@
  * limitations under the License.
  */
 #include "backend/common/graph_kernel/expander/base/ir_builder.h"
+#include "backend/common/graph_kernel/expander/base/utils.h"
 
 namespace mindspore::graphkernel::expander {
+REG_EXPANDER_FUNC("AddN").SetBody(BODYFUNC(ib) {
+  if (!CheckAllFormatsSame(ib, FormatDefaultNchwSame)) {
+    return {};
+  }
+  // Check Inputs
+  constexpr size_t min_inputs = 2;
+  if (ib->inputs().size() < min_inputs) {
+    MS_LOG(INFO) << "For 'AddN', the inputs num should be greater than 1, but got " << ib->inputs().size();
+    return {};
+  }
+
+  auto result = ib->input(0);
+  for (size_t i = 1; i < ib->inputs().size(); ++i) {
+    result = ib->Add(result, ib->input(i));
+  }
+  return {result};
+});
+
+REG_EXPANDER_FUNC("AssignAdd").SetBody(BODYFUNC(ib) {
+  if (!CheckAllFormatsSame(ib)) {
+    return {};
+  }
+  auto param = ib->input(0);
+  auto x = ib->input(1);
+  if (x->GetDtype() != param->GetDtype()) {
+    return {};
+  }
+  auto result = ib->Assign(param, ib->Add(param, x));
+  return {result};
+});
+
 REG_EXPANDER_FUNC("Tanh").SetBody(BODYFUNC(ib) {
   auto result = ib->Tanh(ib->input(kIndex0));
   return {result};

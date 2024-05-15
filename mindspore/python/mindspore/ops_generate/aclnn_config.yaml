@@ -48,6 +48,7 @@ ReplicationPad3DGrad: 'aclnnReplicationPad3dBackward'
 ReduceAny: 'aclnnAny'
 QuantBatchMatmul: 'aclnnQuantMatmulV3'
 NormalExt: 'aclnnNormalTensorTensor'
+FFNExt: 'aclnnFFN'
 GroupNormGrad: 'aclnnGroupNormBackward'
 BatchNormExt: 'aclnnBatchNorm'
 BatchNormGradExt: 'aclnnBatchNormBackward'
@@ -66,6 +67,7 @@ SoftplusExt: 'aclnnSoftplus'
 SoftplusGradExt: 'aclnnSoftplusBackward'
 StackExt: 'aclnnStack'
 TopkExt: 'aclnnTopk'
+WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 # 1
 
 # 2
