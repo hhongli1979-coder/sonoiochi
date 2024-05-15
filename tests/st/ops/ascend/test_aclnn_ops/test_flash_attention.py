@@ -166,7 +166,7 @@ def test_nn_flash_attention_fwd(dtype):
     Expectation: success
     """
     context.set_context(mode=context.GRAPH_MODE)
-    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ['MS_DEV_JIT_LEVEL'] = "O0"
     B = 1
     S = 4096
     H = 128
@@ -190,4 +190,4 @@ def test_nn_flash_attention_fwd(dtype):
     grad_out = grad_net(qv_tensor, k_tensor, qv_tensor, attention_mask)
     print(grad_out[0].asnumpy())
 
-    os.environ.pop('GRAPH_OP_RUN')
+    os.environ.pop('MS_DEV_JIT_LEVEL')

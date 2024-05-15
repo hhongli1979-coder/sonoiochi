@@ -24,7 +24,7 @@ from mindspore.ops import operations as P
 from mindspore.communication.management import init
 
 np.random.seed(1)
-os.environ['GRAPH_OP_RUN'] = str(1)
+os.environ['MS_DEV_JIT_LEVEL'] = "O0"
 os.environ['HCCL_WHITELIST_DISABLE'] = str(1)
 init()
 

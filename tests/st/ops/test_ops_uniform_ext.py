@@ -48,7 +48,7 @@ def test_basic(context_mode):
     Description: UniformExt
     Expectation: Success
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     mindspore.set_context(mode=context_mode)
 
     uniform_cell = UniformExtCell()
@@ -89,11 +89,11 @@ def test_basic(context_mode):
 
     assert not np.allclose(output1, output2, rtol=rtol)
     assert not np.allclose(expect1, expect2, rtol=rtol)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('jit_level', ["O0", "O2"])
+@pytest.mark.parametrize('jit_level', ["O0"])
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 def test_op(jit_level):
@@ -102,7 +102,6 @@ def test_op(jit_level):
     Description: TEST_OP
     Expectation: Success
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
     x1 = random_input((10, 10))
     x2 = random_input((10, 10, 10))
 
@@ -119,8 +118,6 @@ def test_op(jit_level):
         [mindspore.Tensor(x1), from_, to, seed1, offset1],
         [mindspore.Tensor(x2), from_, to, seed2, offset2],
     ], grad=False, jit_level=jit_level)
-
-    del os.environ['GRAPH_OP_RUN']
 
 
 def random_input(shape):

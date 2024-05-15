@@ -563,9 +563,9 @@ bool MsContext::IsKByKExecutorMode() const {
   }
 
   if (mode == kGraphMode) {
-    if (common::GetEnv("GRAPH_OP_RUN") == "1" || jit_level == "O0" || jit_level == "O1") {
+    if (jit_level == "O0" || jit_level == "O1") {
       if (is_jit_level_changed) {
-        MS_LOG(INFO) << "The graph mode enable kbyk executor mode by GRAPH_OP_RUN or JitLevelO0.";
+        MS_LOG(INFO) << "The graph mode enable kbyk executor mode by MS_DEV_JIT_LEVEL or JitConfig.";
       }
       return true;
     }

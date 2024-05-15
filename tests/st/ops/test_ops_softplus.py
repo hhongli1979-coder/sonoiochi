@@ -57,7 +57,7 @@ def test_ops_softplus_forward(context_mode):
     Description: test function softplus forward.
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     ms.context.set_context(mode=context_mode)
     x = generate_random_input((2, 3, 4, 5), np.float32)
     output = softplus_forward_func(ms.Tensor(x))
@@ -67,7 +67,7 @@ def test_ops_softplus_forward(context_mode):
     output2 = softplus_forward_func(ms.Tensor(x), 2, 12)
     expect2 = generate_expect_forward_output(x, 2, 12)
     np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=1e-4)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level1
@@ -80,7 +80,7 @@ def test_ops_softplus_bf16(context_mode):
     Description: test function softplus forward(bf16).
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     ms.context.set_context(mode=context_mode)
     x_tensor = ms.Tensor([0.1, 0.2, 30, 25], dtype=ms.bfloat16)
     output = softplus_forward_func(x_tensor)
@@ -90,7 +90,7 @@ def test_ops_softplus_bf16(context_mode):
     output2 = softplus_forward_func(x_tensor, 0.3, 100)
     expect2 = np.array([2.3594, 2.4062, 30.0000, 25.0000])
     np.testing.assert_allclose(output2.float().asnumpy(), expect2, rtol=5e-3, atol=5e-3)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level1
@@ -103,7 +103,7 @@ def test_ops_softplus_backward(context_mode):
     Description: test function softplus backward.
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     ms.context.set_context(mode=context_mode)
     x = np.array([0.1, 0.2, 0.3, 1, 2]).astype(np.float32)
     output1 = softplus_backward_func(ms.Tensor(x))
@@ -113,7 +113,7 @@ def test_ops_softplus_backward(context_mode):
     output2 = softplus_backward_func(ms.Tensor(x), 0.2, 0.2)
     expect2 = np.array([0.50499983, 0.5099986, 0.5149955, 0.5498339, 1.00000]).astype(np.float32)
     np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=1e-4)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level0
@@ -126,7 +126,7 @@ def test_softplus_dynamic_shape(context_mode):
     Description: test function softplus  dynamic feature.
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     ms_data1 = generate_random_input((2, 3, 4, 5), np.float32)
     beta1 = 2
     threshold1 = 15
@@ -136,4 +136,4 @@ def test_softplus_dynamic_shape(context_mode):
     TEST_OP(softplus_forward_func
             , [[ms.Tensor(ms_data1), beta1, threshold1], [ms.Tensor(ms_data2), beta2, threshold2]]
             , grad=True, mode=context_mode)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']

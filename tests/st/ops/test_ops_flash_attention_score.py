@@ -140,7 +140,7 @@ def test_ops_flash_attention_score(mode, dtype):
     Description: Test function flash attention score forward and backward.
     Expectation: Correct result.
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     context.set_context(mode=mode)
     input_layout = "BNSD"
     N1 = 1
@@ -262,7 +262,7 @@ def test_ops_flash_attention_score(mode, dtype):
     np.testing.assert_allclose(dq_diff, expect_dq_diff, rtol=1e-4)
     np.testing.assert_allclose(dk_diff, expect_dk_diff, rtol=1e-4)
     np.testing.assert_allclose(dv_diff, expect_dv_diff, rtol=1e-4)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level0

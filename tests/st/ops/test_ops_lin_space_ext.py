@@ -47,7 +47,7 @@ def test_lin_space_ext_normal(mode, dtype):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=mode)
-    os.environ["GRAPH_OP_RUN"] = '1'
+    os.environ["MS_DEV_JIT_LEVEL"] = 'O0'
     ## forward
     start_scalar, end_scalar, steps_scalar = 5, 25, 5
     start_tensor, end_tensor, steps_tensor = ms.Tensor(start_scalar), ms.Tensor(end_scalar), ms.Tensor(steps_scalar)
@@ -85,7 +85,7 @@ def test_lin_space_ext_normal(mode, dtype):
     grads_ = [out.asnumpy() for out in grads]
     expect = [0, 0]
     assert np.allclose(grads_, expect)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level0
@@ -100,7 +100,7 @@ def test_lin_space_ext_bfloat16(mode, dtype):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=mode)
-    os.environ["GRAPH_OP_RUN"] = '1'
+    os.environ["MS_DEV_JIT_LEVEL"] = 'O0'
 
     start_scalar, end_scalar, steps_scalar = 5, 25, 5
     start_tensor, end_tensor, steps_tensor = ms.Tensor(start_scalar), ms.Tensor(end_scalar), ms.Tensor(steps_scalar)
@@ -130,7 +130,7 @@ def test_lin_space_ext_bfloat16(mode, dtype):
     output6 = lin_space_ext_forward_func(start_tensor, end_tensor, steps_tensor, dtype)
     expect6 = np.linspace(start_scalar, end_scalar, steps_scalar, axis=-1)
     assert np.allclose(output6.float().asnumpy(), expect6)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level1
@@ -143,7 +143,7 @@ def test_lin_space_ext_dynamic(mode):
     Description: test op concat.
     Expectation: expect tile result.
     """
-    os.environ["GRAPH_OP_RUN"] = '1'
+    os.environ["MS_DEV_JIT_LEVEL"] = 'O0'
     input_case1 = (Tensor([5]), Tensor([23]), Tensor([5]))
     input_case2 = (Tensor([-4]), Tensor([40]), Tensor([6]))
     TEST_OP(lin_space_ext_forward_func, [[*input_case1], [*input_case2]], nontensor_dynamic_type='None',
@@ -153,4 +153,4 @@ def test_lin_space_ext_dynamic(mode):
     input_case4 = (-5, 43.97, mutable(13), ms.float32)
     TEST_OP(lin_space_ext_forward_func, [[*input_case3], [*input_case4]], nontensor_dynamic_type='None',
             mode=mode, grad=True, test_resize=False)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

@@ -54,7 +54,7 @@ def test_ops_narrow_forward(context_mode):
     Description: test function narrow forward.
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     ms.context.set_context(mode=context_mode)
     x = generate_random_input((2, 3, 4, 5), np.float32)
     dim = 2
@@ -68,7 +68,7 @@ def test_ops_narrow_forward(context_mode):
     expect = np.zeros_like(x)
     expect[:, :, start:start+length, :] = 1
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level1
@@ -81,7 +81,7 @@ def test_ops_narrow_backward_dynamic_shape(context_mode):
     Description: test function narrow backward with dynamic shape.
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    os.environ['MS_DEV_JIT_LEVEL'] = 'O0'
     x1 = generate_random_input((2, 3, 4, 5), np.float32)
     dim1 = 1
     start1 = 0
@@ -93,4 +93,4 @@ def test_ops_narrow_backward_dynamic_shape(context_mode):
 
     TEST_OP(narrow_forward_func, [[ms.Tensor(x1), dim1, start1, length1], [ms.Tensor(x1), dim2, start2, length2]],
             grad=True, mode=context_mode)
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']

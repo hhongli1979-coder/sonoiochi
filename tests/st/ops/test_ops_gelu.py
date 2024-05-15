@@ -47,7 +47,7 @@ def test_ops_forward(context_mode, approximate):
     Description: test gelu forward
     Expectation: success
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     ms.context.set_context(mode=context_mode)
 
     gelu_cell = GeluCell()
@@ -124,7 +124,7 @@ def test_ops_forward(context_mode, approximate):
                             [0.5306, 0.6305]]])
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level1
@@ -140,7 +140,7 @@ def test_ops_backward(context_mode, approximate):
     Description: test gelu backward
     Expectation: success
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     ms.context.set_context(mode=context_mode)
 
     gelu_cell = GeluCell()
@@ -157,4 +157,4 @@ def test_ops_backward(context_mode, approximate):
                            [0.7323, 0.8027]])
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

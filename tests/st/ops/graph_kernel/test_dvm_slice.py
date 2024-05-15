@@ -71,7 +71,7 @@ def test_slice_dvm(dtype):
     Description: ascend test case, use graph_kernel execute ops.
     Expectation: the result match with close graph_kernel result
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     fuse(dtype)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

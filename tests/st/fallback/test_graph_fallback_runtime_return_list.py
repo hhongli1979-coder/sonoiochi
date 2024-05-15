@@ -176,14 +176,14 @@ def test_return_make_list_node():
     Description: Support return make list node.
     Expectation: No exception.
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     @jit
     def foo(x):
         return [x, x+1, x+2, 1]
 
     res = foo(mutable(1))
     assert res == [1, 2, 3, 1]
-    os.environ["GRAPH_OP_RUN"] = "0"
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level2

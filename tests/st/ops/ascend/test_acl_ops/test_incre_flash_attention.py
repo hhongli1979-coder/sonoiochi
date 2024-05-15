@@ -52,7 +52,7 @@ def test_incre_flash_attention_bsh_fwd():
     Expectation: Assert result compare with expect value.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ['MS_DEV_JIT_LEVEL'] = "O0"
     B, N, S, D = 1, 1, 32, 32
     H = N * D
 
@@ -71,5 +71,5 @@ def test_incre_flash_attention_bsh_fwd():
     net = IncreFlashAttentionFunc(N, input_layout, scale_value, num_key_value_heads)
 
     ifa_result = net(query, key, value, attn_mask, asl_tensor, padding_mask, None, None, None, None, None)
-    os.environ.pop('GRAPH_OP_RUN')
+    os.environ.pop('MS_DEV_JIT_LEVEL')
     assert ifa_result.shape == (B, 1, H)

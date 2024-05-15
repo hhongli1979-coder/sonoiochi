@@ -141,7 +141,8 @@ def all_finite(inputs):
     """
     inputs = mutable(inputs)
     _check_overflow_mode = os.environ.get('MS_ASCEND_CHECK_OVERFLOW_MODE')
-    _kernel_mode = os.environ.get('GRAPH_OP_RUN') == "1"
+    jit_level = os.environ.get('MS_DEV_JIT_LEVEL')
+    _kernel_mode = (jit_level == "O0" or jit_level == "O1")
     return _all_finite(inputs, _check_overflow_mode, _kernel_mode)
 
 

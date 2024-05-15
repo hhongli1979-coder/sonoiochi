@@ -183,7 +183,7 @@ def test_any_dynamic_shape_testop(jit_level):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.parametrize('graph_level', ["0", "1"])
+@pytest.mark.parametrize('graph_level', ["O2", "O0"])
 def test_any_vmap(graph_level):
     """
     Feature: Test any with vmap.
@@ -201,7 +201,7 @@ def test_any_vmap(graph_level):
         out = ops.Stack()(out)
         return out
 
-    os.environ['GRAPH_OP_RUN'] = graph_level
+    os.environ['MS_DEV_JIT_LEVEL'] = graph_level
     x = generate_random_input((4, 5, 6), np.float32)
 
     batch_axis = -1
@@ -214,5 +214,5 @@ def test_any_vmap(graph_level):
     expect = _foreach_run(ms.Tensor(x), batch_axis)
     assert np.allclose(output.asnumpy(), expect.asnumpy(), rtol=1e-4)
 
-    del os.environ['GRAPH_OP_RUN']
+    del os.environ['MS_DEV_JIT_LEVEL']
     

@@ -21,7 +21,7 @@ import mindspore as ms
 from mindspore import Tensor
 from mindspore import ops, context, mint
 
-os.environ["GRAPH_OP_RUN"] = "1"
+os.environ["MS_DEV_JIT_LEVEL"] = "O0"
 
 @test_utils.run_with_cell
 def avg_pool2d_forward_func(image, kernel_size, stride=None, padding=0,

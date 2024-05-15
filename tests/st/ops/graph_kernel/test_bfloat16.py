@@ -56,7 +56,7 @@ def test_convert_bfloat16():
     Description: input is bfloat16
     Expectation: the result match with the expected result
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     np.random.seed(1)
     shape = (4, 4)
@@ -68,4 +68,4 @@ def test_convert_bfloat16():
     outputs = get_output(x0_ms, x1_ms, shape, True)
     compare_result = [np.allclose(e, o, 1.5e-3, 1.5e-3) for e, o in zip(expects, outputs)]
     assert False not in compare_result
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

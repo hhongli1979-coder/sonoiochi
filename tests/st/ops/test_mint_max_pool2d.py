@@ -43,7 +43,7 @@ def test_ops_max_pool2d_forward_return_indices(mode):
     Description: Test function max_pool2d forward with return indices.
     Expectation: Correct result.
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     ms.context.set_context(mode=mode)
     x = np.array([[[[1, 2, 3], [1, 2, 3]]]]).astype(np.float32)
     kernel_size = 2
@@ -58,7 +58,7 @@ def test_ops_max_pool2d_forward_return_indices(mode):
     expect_out2 = np.array([[[[1]]]])
     np.testing.assert_allclose(output.asnumpy(), expect_out1, rtol=1e-6)
     np.testing.assert_allclose(indices.asnumpy(), expect_out2, rtol=1e-6)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level0
@@ -71,7 +71,7 @@ def test_ops_max_pool2d_forward_without_return_indices(mode):
     Description: Test function max_pool2d forward without return indices.
     Expectation: Correct result.
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     ms.context.set_context(mode=mode)
     x = np.array([[[[1, 2, 3], [1, 2, 3]]]]).astype(np.float32)
     kernel_size = 2
@@ -84,7 +84,7 @@ def test_ops_max_pool2d_forward_without_return_indices(mode):
                                      dilation, ceil_mode, return_indices)
     expect_out = np.array([[[[2.]]]])
     np.testing.assert_allclose(output.asnumpy(), expect_out, rtol=1e-6)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level1
@@ -97,7 +97,7 @@ def test_ops_max_pool2d_backward_return_indices(mode):
     Description: Test function max_pool2d backward with return indices.
     Expectation: Correct result.
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     ms.context.set_context(mode=mode)
     x = np.array([[[[1, 2, 3], [1, 2, 3]]]]).astype(np.float32)
     kernel_size = 2
@@ -110,7 +110,7 @@ def test_ops_max_pool2d_backward_return_indices(mode):
                                       ceil_mode, return_indices)
     expect = np.array([[[[0., 1., 0.], [0., 0., 0.]]]])
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-6)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level1
@@ -123,7 +123,7 @@ def test_ops_max_pool2d_backward_without_return_indices(mode):
     Description: Test function max_pool2d backward without return indices.
     Expectation: Correct result.
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     ms.context.set_context(mode=mode)
     x = np.array([[[[1, 2, 3], [1, 2, 3]]]]).astype(np.float32)
     kernel_size = 2
@@ -136,7 +136,7 @@ def test_ops_max_pool2d_backward_without_return_indices(mode):
                                       ceil_mode, return_indices)
     expect = np.array([[[[0., 1., 0.], [0., 0., 0.]]]])
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-6)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level0
@@ -149,7 +149,7 @@ def test_ops_max_pool2d_dynamic(mode):
     Description: Test function max_pool2d forward and backward with dynamic shape and rank.
     Expectation: Correct result.
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     x1 = ms.Tensor(np.arange(2 * 3 * 10 * 20).reshape((2, 3, 10, 20)), mstype.float32)
     kernel_size1 = 2
     stride1 = 2
@@ -168,4 +168,4 @@ def test_ops_max_pool2d_dynamic(mode):
             [[x1, kernel_size1, stride1, padding1, dilation1, ceil_mode1],
              [x2, kernel_size2, stride2, padding2, dilation2, ceil_mode2]],
             mode=mode, jit_level="O0")
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]

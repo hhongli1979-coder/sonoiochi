@@ -22,7 +22,7 @@ from mindspore.common import ParameterTuple
 
 def context_prepare():
     if mindspore.get_context("device_target") == "Ascend":
-        os.environ["GRAPH_OP_RUN"] = "1"
+        os.environ["MS_DEV_JIT_LEVEL"] = "O0"
 
 
 class _Grad(Cell):

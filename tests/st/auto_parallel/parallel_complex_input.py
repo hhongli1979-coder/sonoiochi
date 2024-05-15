@@ -65,8 +65,8 @@ def test_graph_mode():
     '''
     ms.set_context(mode=ms.GRAPH_MODE)
     ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL, dataset_strategy="full_batch")
-    # Parallel in the case of complex input only supports KernelByKernel mode by now. So we set 'GRAPH_OP_RUN' to 1.
-    os.environ['GRAPH_OP_RUN'] = str(1)
+    # Parallel in the case of complex input only supports KernelByKernel mode by now. So we set 'MS_DEV_JIT_LEVEL' to O0.
+    os.environ['MS_DEV_JIT_LEVEL'] = "O0"
 
     D.init()
     ms.set_seed(1)
@@ -87,3 +87,5 @@ def test_graph_mode():
 
     assert np.allclose(np.real(output_np), z_real) and np.allclose(np.imag(output_np), z_imag)
     ms.reset_auto_parallel_context()
+
+    del os.environ['MS_DEV_JIT_LEVEL']

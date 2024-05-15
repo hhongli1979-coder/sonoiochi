@@ -44,7 +44,7 @@ def test_scatter_add_ext_normal(mode):
     Expectation: expect correct result.
     """
     if mode == ms.GRAPH_MODE:
-        os.environ['GRAPH_OP_RUN'] = "1"
+        os.environ['MS_DEV_JIT_LEVEL'] = "O0"
     ms.context.set_context(mode=mode, device_target="Ascend")
     ## forward
     x = Tensor(np.array([[1, 2, 3, 4, 5]]), dtype=ms.float32)
@@ -88,7 +88,7 @@ def test_scatter_add_ext_normal(mode):
     assert np.allclose(out1[0].asnumpy(), expect_dx)
     assert np.allclose(out1[1].asnumpy(), expect_dsrc)
     if mode == ms.GRAPH_MODE:
-        del os.environ['GRAPH_OP_RUN']
+        del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level1
@@ -102,7 +102,7 @@ def test_scatter_add_ext_vmap(mode):
     Expectation: expect correct result.
     """
     if mode == ms.GRAPH_MODE:
-        os.environ['GRAPH_OP_RUN'] = "1"
+        os.environ['MS_DEV_JIT_LEVEL'] = "O0"
     ms.context.set_context(mode=mode)
     x = Tensor(np.array([[[1, 2, 3, 4, 5]]]), dtype=ms.float32)
     src = Tensor(np.array([[8, 8]]), dtype=ms.float32)
@@ -114,7 +114,7 @@ def test_scatter_add_ext_vmap(mode):
     expect = scatter_add_ext_forward_func(x[0], dim, index, src)
     assert np.allclose(out.asnumpy(), expect.asnumpy())
     if mode == ms.GRAPH_MODE:
-        del os.environ['GRAPH_OP_RUN']
+        del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level1
@@ -128,7 +128,7 @@ def test_scatter_add_ext_bfloat16(mode):
     Expectation: expect correct result.
     """
     if mode == ms.GRAPH_MODE:
-        os.environ['GRAPH_OP_RUN'] = "1"
+        os.environ['MS_DEV_JIT_LEVEL'] = "O0"
     ms.context.set_context(mode=mode, device_target="Ascend")
     ## forward
     x = Tensor(np.array([[1, 2, 3, 4, 5]]), dtype=ms.bfloat16)
@@ -172,7 +172,7 @@ def test_scatter_add_ext_bfloat16(mode):
     assert np.allclose(out1[0].float().asnumpy(), expect_dx, rtol=4e-3, atol=4e-3)
     assert np.allclose(out1[1].float().asnumpy(), expect_dsrc, rtol=4e-3, atol=4e-3)
     if mode == ms.GRAPH_MODE:
-        del os.environ['GRAPH_OP_RUN']
+        del os.environ['MS_DEV_JIT_LEVEL']
 
 
 @pytest.mark.level1
@@ -186,7 +186,7 @@ def test_scatter_add_ext_dynamic(mode):
     Expectation: expect correct result.
     """
     if mode == ms.GRAPH_MODE:
-        os.environ['GRAPH_OP_RUN'] = "1"
+        os.environ['MS_DEV_JIT_LEVEL'] = "O0"
     x1 = Tensor(np.array([[1, 2, 3, 4, 5]]), dtype=ms.float32)
     dim1 = 1
     index1 = Tensor(np.array([[2, 4]]), dtype=ms.int64)
@@ -198,4 +198,4 @@ def test_scatter_add_ext_dynamic(mode):
     src2 = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), dtype=ms.float32)
     TEST_OP(scatter_add_ext_forward_func, [[x1, dim1, index1, src1], [x2, dim2, index2, src2]], mode=mode, grad=True)
     if mode == ms.GRAPH_MODE:
-        del os.environ['GRAPH_OP_RUN']
+        del os.environ['MS_DEV_JIT_LEVEL']

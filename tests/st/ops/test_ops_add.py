@@ -42,7 +42,7 @@ class AddCell(Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_forward(context_mode):
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     ms.context.set_context(mode=context_mode)
 
     add_cell = AddCell()
@@ -96,7 +96,7 @@ def test_ops_forward(context_mode):
     expect = x + y * alpha
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level1
@@ -126,7 +126,7 @@ def test_ops_dynamic(context_mode):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_backward(context_mode):
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     ms.context.set_context(mode=context_mode)
 
     add_cell = AddCell()
@@ -140,7 +140,7 @@ def test_ops_backward(context_mode):
     expect = np.ones_like(y)
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level1
@@ -153,7 +153,7 @@ def test_ops_bf16(context_mode):
     Description: bf16
     Expectation: success
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    os.environ["MS_DEV_JIT_LEVEL"] = "O0"
     ms.context.set_context(mode=context_mode)
 
     add_cell = AddCell()
@@ -167,7 +167,7 @@ def test_ops_bf16(context_mode):
     expect = np.ones_like(y)
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
-    del os.environ["GRAPH_OP_RUN"]
+    del os.environ["MS_DEV_JIT_LEVEL"]
 
 
 @pytest.mark.level1
