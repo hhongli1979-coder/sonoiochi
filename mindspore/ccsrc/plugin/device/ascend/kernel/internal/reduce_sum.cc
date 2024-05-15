@@ -37,7 +37,5 @@ void InternalReduceSum::SetInOutIdx() {
   inputsIdxMap_[0] = 0;
   outputsIdxMap_[0] = 0;
 }
-
-MS_INTERNAL_KERNEL_FACTORY_REG(ReduceSum, InternalReduceSum);
 }  // namespace kernel
 }  // namespace mindspore

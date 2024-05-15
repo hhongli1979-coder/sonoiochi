@@ -61,7 +61,5 @@ class InternalSwiGLU : public InternalActivation {
     param_ptr->specificParam = op_param;
   }
 };
-
-MS_INTERNAL_KERNEL_FACTORY_REG(SiLU, InternalSwish);
 }  // namespace kernel
 }  // namespace mindspore
