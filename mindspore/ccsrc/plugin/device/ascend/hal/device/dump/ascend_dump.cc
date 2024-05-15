@@ -79,6 +79,23 @@ const std::map<ProtoDataType, mindspore::TypeId> kDataTypetoMSTypeMap = {
   {ProtoDataType::DT_STRING, mindspore::TypeId::kObjectTypeString},
   {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16}};
 
+const std::map<ProtoDataType, std::string> kDataTypetoStringMap = {
+  {ProtoDataType::DT_UNDEFINED, "UNDEFINED"},
+  {ProtoDataType::DT_FLOAT, "FLOAT32"},
+  {ProtoDataType::DT_FLOAT16, "FLOAT16"},
+  {ProtoDataType::DT_INT8, "INT8"},
+  {ProtoDataType::DT_UINT8, "UINT8"},
+  {ProtoDataType::DT_INT16, "INT16"},
+  {ProtoDataType::DT_UINT16, "UINT16"},
+  {ProtoDataType::DT_INT32, "INT32"},
+  {ProtoDataType::DT_INT64, "INT64"},
+  {ProtoDataType::DT_UINT32, "UINT32"},
+  {ProtoDataType::DT_UINT64, "UINT64"},
+  {ProtoDataType::DT_BOOL, "BOOL"},
+  {ProtoDataType::DT_DOUBLE, "DOUBLE"},
+  {ProtoDataType::DT_STRING, "STRING"},
+  {ProtoDataType::DT_BF16, "BF16"}};
+
 inline uint64_t UnpackUint64Value(const char *ptr) {
 #if defined(__APPLE__)
   return *reinterpret_cast<const uint64_t *>(ptr);
@@ -128,7 +145,9 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
   // get size and sub_format
   size_t data_size = static_cast<size_t>(tensor.size());
   int32_t sub_format = tensor.sub_format();
-  return dump_data_t{dump_path, data_ptr, data_type, device_format, shape_d, shape_to, data_size, sub_format, io, slot};
+  // get original data type string
+  std::string ori_data_type = kDataTypetoStringMap.find(tensor.data_type())->second;
+  return dump_data_t{dump_path, data_ptr, data_type, ori_data_type, device_format, shape_d, shape_to, data_size, sub_format, io, slot};
 }
 }  // namespace
 
@@ -303,7 +322,7 @@ bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info
   // dump_path: dump_dir/op_type.op_name.task_id.stream_id.timestamp
   std::ostringstream dump_path_ss;
   dump_path_ss << dump_tensor_info.dump_file_path << "." << dump_tensor_info.in_out_str << "." << dump_tensor_info.slot
-               << "." << dump_tensor_info.format;
+               << "." << dump_tensor_info.format << "." << dump_tensor_info.ori_data_type;
   std::string dump_path_slot = dump_path_ss.str();
   std::shared_ptr<tensor::Tensor> trans_buf = nullptr;
   if (dump_tensor_info.trans_buf) {
