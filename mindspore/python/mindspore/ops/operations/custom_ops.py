@@ -402,6 +402,7 @@ class Custom(ops.PrimitiveWithInfer):
         self.func_source_str = ""
         self._func_compile_attrs = {}
         self._is_ms_kernel = False
+        self.out_shape = out_shape
 
         self._check_platform()
         self._check_func()
@@ -417,7 +418,6 @@ class Custom(ops.PrimitiveWithInfer):
             add_pyfunc(func_id, self.func)
             self.add_prim_attr("fn_id", func_id)
 
-        self.out_shape = out_shape
         if self.out_shape is None and self.func_type == "aot":
             self.add_prim_attr("cpp_infer_shape", True)
         self.out_dtype = out_dtype
@@ -536,6 +536,8 @@ class Custom(ops.PrimitiveWithInfer):
         if not isinstance(self.func, str):
             raise TypeError("{}, 'func' must be of type str, but got {}".format(
                 self.log_prefix, type(self.func)))
+        if callable(self.out_shape):
+            return
         file_name_list = self.func.split(":")
         if len(file_name_list) != 2:
             raise TypeError(

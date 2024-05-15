@@ -691,6 +691,7 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
 
   if (IsPrimitiveCNode(node, prim::kPrimCustom)) {
+    // TODO(jiaorui) delete
     auto custom_aclnn = common::GetEnv("ENABLE_CUSTOM_ACLNN");
     if (!custom_aclnn.empty()) {
       return true;
