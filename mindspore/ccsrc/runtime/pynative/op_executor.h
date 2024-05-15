@@ -38,8 +38,6 @@ class BACKEND_EXPORT OpExecutor {
  public:
   static OpExecutor &GetInstance();
 
-  void RegisterForwardCallback(const std::function<void()> &callback);
-
   void PushOpRunTask(const std::shared_ptr<DeviceOpRunTask> &op_run_task);
 
   void PushOpRunTask(const std::shared_ptr<PyBoostDeviceTask> &op_run_task);
@@ -51,9 +49,6 @@ class BACKEND_EXPORT OpExecutor {
   // When an exception occurs, the state needs to be reset.
   // Because we may sometimes have to ignore the exception and continue to run other tasks
   void Reset();
-
-  // Wait for all OpRunTasks to finish executing.
-  void Wait();
 
   void WaitAll();
 
@@ -72,7 +67,6 @@ class BACKEND_EXPORT OpExecutor {
   ~OpExecutor();
   DISABLE_COPY_AND_ASSIGN(OpExecutor);
 
-  void WaitForRun();
   std::function<void()> forward_callback_{nullptr};
 };
 }  // namespace mindspore::runtime

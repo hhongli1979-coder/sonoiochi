@@ -303,16 +303,12 @@ void ForwardExecutor::Init() {
   MS_LOG(DEBUG) << "Init ForwardExecutor";
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
-  runtime::OpExecutor::GetInstance().RegisterForwardCallback(
-    []() { runtime::Pipeline::Get().frontend_stage()->Wait(); });
+  tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
 }
 
 void ForwardExecutor::RefreshForwardCallback() {
 #if defined(_WIN32) || defined(_WIN64)
-  runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() {
-    runtime::Pipeline::Get().frontend_stage()->Wait();
-    grad()->WaitBpropTask();
-  });
+  tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
 #endif
   // ForwardCallback has been set in ForwardExecutor::Init, no need to refresh anymore.
   return;

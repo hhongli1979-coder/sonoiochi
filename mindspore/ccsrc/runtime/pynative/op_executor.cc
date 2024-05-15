@@ -28,35 +28,12 @@ OpExecutor::OpExecutor() = default;
 
 OpExecutor::~OpExecutor() = default;
 
-void OpExecutor::RegisterForwardCallback(const std::function<void()> &callback) {
-  forward_callback_ = callback;
-  tensor::Tensor::RegisterLazyCallback([]() { OpExecutor::GetInstance().WaitAll(); });
-}
-
 void OpExecutor::Reset() {
   runtime::Pipeline::Get().backend_stage()->Reset();
   runtime::Pipeline::Get().launch_stage()->Reset();
 }
 
-void OpExecutor::WaitForRun() {
-  MS_LOG(DEBUG) << "Start";
-  runtime::Pipeline::Get().backend_stage()->Wait();
-  runtime::Pipeline::Get().launch_stage()->Wait();
-  MS_LOG(DEBUG) << "All task finish";
-}
-
-void OpExecutor::Wait() {
-  GilReleaseWithCheck gil_release;
-  WaitForRun();
-}
-
-void OpExecutor::WaitAll() {
-  GilReleaseWithCheck gil_release;
-  if (forward_callback_ != nullptr) {
-    forward_callback_();
-  }
-  WaitForRun();
-}
+void OpExecutor::WaitAll() { runtime::Pipeline::Get().WaitAll(); }
 
 void OpExecutor::PushOpRunTask(const std::shared_ptr<DeviceOpRunTask> &op_run_task) {
   MS_EXCEPTION_IF_NULL(op_run_task);
