@@ -15,6 +15,12 @@
  */
 
 #include "transform/acl_ir/op_api_exec.h"
+#include <iostream>
+#include <vector>
+#include <string>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace mindspore::transform {
 namespace {
@@ -88,9 +94,34 @@ ShapeVector UpdateOutputShape(const aclTensor *tensor) {
   return output_shape;
 }
 
+void GetAscendDefaultCustomPath(std::vector<std::string> &cust_paths) {
+  auto ascend_path = mindspore::transform::GetAscendPath();
+  std::string custom_path = ascend_path + "opp/vendors";
+  DIR *dir = opendir(custom_path.c_str());  // 打开目录
+  if (dir == nullptr) {
+    MS_LOG(INFO) << "There is no custom path [" << custom_path << "] in ascend path [" << ascend_path << "].";
+    return;
+  }
+
+  struct dirent *entry;
+  while ((entry = readdir(dir)) != nullptr) {
+    if (entry->d_type == DT_DIR) {
+      std::string file_name(entry->d_name);
+      if (file_name != "." && file_name != "..") {
+        std::string custom_opapi = custom_path + file_name + GetCustOpApiLibName();
+        cust_paths.emplace_back(custom_opapi);
+        MS_LOG(INFO) << "Add path [" << custom_opapi << " to custom opapi paths.";
+      }
+    }
+  }
+  closedir(dir);
+}
+
 void LoadOpApiLib() {
   auto cust_paths = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
   std::vector<std::string> cust_path_vec;
+  // TODO(jiaorui)
+  cust_paths = "";
   if (!cust_paths.empty()) {
     MS_LOG(ERROR) << "debug info, ASCEND_CUSTOM_OPP_PATH: " << cust_paths;
     std::regex re{":"};
@@ -107,6 +138,8 @@ void LoadOpApiLib() {
       }
     }
   }
+
+  GetAscendDefaultCustomPath(cust_path_vec);
 
   for (const auto &cust_lib_path : cust_path_vec) {
     auto cust_handler = GetOpApiLibHandler(cust_lib_path);
