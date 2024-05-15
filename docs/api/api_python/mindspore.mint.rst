@@ -14,6 +14,7 @@ Array操作
     mindspore.mint.index_select
     mindspore.mint.sort
     mindspore.mint.stack
+    mindspore.mint.topk
 
 Tensor创建
 ^^^^^^^^^^^^^^^
