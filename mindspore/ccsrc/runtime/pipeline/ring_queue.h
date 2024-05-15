@@ -21,6 +21,7 @@
 #include <array>
 #include <cstddef>
 #include <thread>
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 // A simple ring buffer (or circular queue) with atomic operations for
@@ -32,6 +33,7 @@ class RingQueue {
   RingQueue() : head_(0), tail_(0) {}
 
   void Enqueue(const T &value) {
+    MS_EXCEPTION_IF_NULL(value);
     std::size_t current_tail = tail_.load(std::memory_order_relaxed);
     std::size_t next_tail = (current_tail + 1) % Capacity;
 
