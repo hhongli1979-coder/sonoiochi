@@ -58,6 +58,7 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/hal/profiler/profiling_framework_data.h"
 #include "utils/anf_utils.h"
+#include "frontend/parallel/group_manager.h"
 #endif
 
 namespace mindspore::device::ascend {
@@ -844,6 +845,176 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
   MS_LOG(DEBUG) << "Status record: end do somas.";
 }
 
+namespace {
+void serializeGraphToFile(const FuncGraphPtr &graph, const std::string &filename) {
+  if (common::GetEnv("MS_DEV_DUMP_EXECUTION_ORDER") != "1") {
+    return;
+  }
+  auto dump_path = common::GetEnv("MS_DEV_DUMP_EXECUTION_ORDER_PATH");
+  if (dump_path.empty()) {
+    dump_path = "./";
+  }
+  auto dump_name = dump_path + "/rank_" + std::to_string(CommManager::GetInstance().GetRank()) + "/" + filename;
+  MS_LOG(INFO) << "Serialize graph to file: " << dump_name;
+  Common::CreatePrefixPath(dump_name);
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto execution_order = kernel_graph->execution_order();
+
+  static bool is_first_serialize = true;
+  std::ofstream outFile;
+  if (is_first_serialize) {
+    outFile.open(dump_name);
+    is_first_serialize = false;
+  } else {
+    outFile.open(dump_name, std::ios::app);
+  }
+
+  if (!outFile) {
+    MS_LOG(EXCEPTION) << "Error opening file: " << dump_name;
+    return;
+  }
+
+  outFile << "Graph:" << kernel_graph->graph_id() << "\n";
+  for (const auto &node : execution_order) {
+    outFile << "Node:" << node->fullname_with_scope() << "\n";
+  }
+  outFile.close();
+}
+
+std::map<std::string, std::map<std::string, int>> ReOrderMap;
+
+void deserializeGraphFromFile(const std::string &filename) {
+  static bool has_call = false;
+  if (has_call) {
+    return;
+  }
+  has_call = true;
+  if (common::GetEnv("MS_DEV_REORDER") != "1") {
+    return;
+  }
+  auto dump_path = common::GetEnv("MS_DEV_REORDER_PATH");
+  if (dump_path.empty()) {
+    dump_path = "./";
+  }
+  auto dump_name = dump_path + "/rank_" + std::to_string(CommManager::GetInstance().GetRank()) + "/" + filename;
+  MS_LOG(INFO) << "Deserialize graph from file: " << dump_name;
+  std::ifstream inFile(dump_name);
+  if (!inFile) {
+    MS_LOG(EXCEPTION) << "Error opening file: " << dump_name;
+    return;
+  }
+
+  std::string line;
+  std::string now_graph;
+  size_t now_order = 0;
+  while (std::getline(inFile, line)) {
+    std::istringstream iss(line);
+    std::string key;
+    if (std::getline(iss, key, ':')) {
+      std::string value;
+      std::getline(iss, value);
+
+      if (key == "Graph") {
+        MS_LOG(INFO) << "Graph id: " << value;
+        now_graph = value;
+      } else if (key == "Node") {
+        now_order++;
+        if (ReOrderMap.find(now_graph) == ReOrderMap.end()) {
+          ReOrderMap[now_graph] = std::map<std::string, int>();
+        }
+        if (ReOrderMap[now_graph].find(value) != ReOrderMap[now_graph].end()) {
+          MS_LOG(EXCEPTION) << "Node: " << value << ", Graph: " << now_graph << " has been added to ReOrderMap.";
+        }
+        ReOrderMap[now_graph][value] = now_order;
+      }
+    }
+  }
+  inFile.close();
+}
+
+struct CompareNode {
+  std::string graph_id;
+  CompareNode(const std::string &str) : graph_id(str) {}
+  bool operator()(const AnfNodePtr &lhs, const AnfNodePtr &rhs) {
+    auto lhs_name = lhs->fullname_with_scope();
+    auto rhs_name = rhs->fullname_with_scope();
+    // lhs and rhs in map
+    if (ReOrderMap.find(graph_id) != ReOrderMap.end() &&
+        ReOrderMap[graph_id].find(lhs_name) != ReOrderMap[graph_id].end() &&
+        ReOrderMap[graph_id].find(rhs_name) != ReOrderMap[graph_id].end()) {
+      return ReOrderMap[graph_id][lhs_name] < ReOrderMap[graph_id][rhs_name];
+    }
+    // lhs not in map, rhs in map
+    if (ReOrderMap.find(graph_id) != ReOrderMap.end() &&
+        ReOrderMap[graph_id].find(lhs_name) == ReOrderMap[graph_id].end() &&
+        ReOrderMap[graph_id].find(rhs_name) != ReOrderMap[graph_id].end()) {
+      return false;
+    }
+    // lhs in map, rhs not in map
+    if (ReOrderMap.find(graph_id) != ReOrderMap.end() &&
+        ReOrderMap[graph_id].find(lhs_name) != ReOrderMap[graph_id].end() &&
+        ReOrderMap[graph_id].find(rhs_name) == ReOrderMap[graph_id].end()) {
+      return true;
+    }
+    // lhs and rhs not in map
+    return lhs_name < rhs_name;
+  }
+};
+
+std::vector<CNodePtr> ReOrderByDump(const KernelGraphPtr &graph) {
+  std::vector<CNodePtr> ret_order;
+  std::map<AnfNodePtr, size_t> degree;
+  std::queue<AnfNodePtr> q;
+  std::priority_queue<AnfNodePtr, std::vector<AnfNodePtr>, CompareNode> pq(
+    CompareNode(std::to_string(graph->graph_id())));
+  std::set<AnfNodePtr> visited;
+
+  q.push(graph->output());
+  while (!q.empty()) {
+    auto front = q.front();
+    if (visited.find(front) != visited.end()) {
+      q.pop();
+      continue;
+    }
+    visited.insert(front);
+    q.pop();
+    if (front->isa<CNode>()) {
+      auto cnode = front->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto inputs = cnode->inputs();
+      (void)std::for_each(inputs.begin(), inputs.end(), [&q, &degree](AnfNodePtr &node) {
+        degree[node]++;
+        q.push(node);
+      });
+    }
+  }
+
+  pq.push(graph->output());
+  while (!pq.empty()) {
+    auto front = pq.top();
+    pq.pop();
+    if (front->isa<CNode>() && AnfUtils::IsRealKernel(front)) {
+      (void)ret_order.emplace_back(front->cast<CNodePtr>());
+    }
+    if (front->isa<CNode>()) {
+      auto cnode = front->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto inputs = cnode->inputs();
+      (void)std::for_each(inputs.begin(), inputs.end(), [&pq, &degree](AnfNodePtr &node) {
+        degree[node]--;
+        if (degree[node] == 0) {
+          pq.push(node);
+        }
+      });
+    }
+  }
+  std::reverse(ret_order.begin(), ret_order.end());
+  return ret_order;
+}
+}  // namespace
+
 void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
@@ -853,7 +1024,39 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   kernel_graph->EnableRuntimeCache();
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   kernel_graph->DisableRuntimeCache();
+
+  // deserialize
+  deserializeGraphFromFile("execution_order.txt");
+  if (common::GetEnv("MS_DEV_REORDER") == "1") {
+    size_t cnt = 0;
+    auto graph_id = std::to_string(kernel_graph->graph_id());
+    for (auto &node : execution_order) {
+      if (ReOrderMap.find(graph_id) != ReOrderMap.end() &&
+          ReOrderMap[graph_id].find(node->fullname_with_scope()) != ReOrderMap[graph_id].end()) {
+        cnt++;
+      }
+    }
+    MS_LOG(INFO) << "Reorder count: " << cnt << ", graph: " << graph_id << ", total: " << execution_order.size();
+
+    // Prevent communication operators from being out of order
+    int comm_id = -1 * 1e8;
+    for (auto &node : execution_order) {
+      if (common::AnfAlgo::IsCommunicationOp(node)) {
+        comm_id++;
+        ReOrderMap[graph_id][node->fullname_with_scope()] = comm_id;
+      }
+    }
+
+    auto new_order = ReOrderByDump(kernel_graph);
+    if (execution_order.size() != new_order.size()) {
+      MS_LOG(EXCEPTION) << "Failed to reorder execution kernel for graph:" << kernel_graph->ToString()
+                        << ", size: " << execution_order.size() << ", new size: " << new_order.size();
+    }
+    execution_order = new_order;
+  }
   kernel_graph->set_execution_order(execution_order);
+  // serialize
+  serializeGraphToFile(graph, "execution_order.txt");
   MS_LOG(DEBUG) << "Status record: end optimize execution order. graph id: " << kernel_graph->graph_id();
   FixExecutionOrderForInlineControlFlowGraph(kernel_graph);
 }
