@@ -525,6 +525,7 @@ void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &man
 }
 
 Shapes GetNodeShape(const AnfNodePtr &node) {
+  MS_LOG(ERROR) << "Input node is " << node->DebugString();
   MS_EXCEPTION_IF_NULL(node);
   Shapes shapes;
   if (IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
@@ -570,6 +571,7 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
       return shapes;
     }
     for (auto &shape : tuple_shape) {
+      MS_LOG(ERROR) << "shape in tuple_shape is " << shape->ToString();
       auto each_shape = dyn_cast<abstract::Shape>(shape);
       MS_EXCEPTION_IF_NULL(each_shape);
       shapes.push_back(each_shape->shape());
