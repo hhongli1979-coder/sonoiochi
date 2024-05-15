@@ -15,11 +15,11 @@
  */
 
 #include "runtime/graph_scheduler/actor/debug_actor.h"
-#include <vector>
 #include <memory>
 #include <string>
-#include "runtime/graph_scheduler/actor/debug_aware_actor.h"
+#include <vector>
 #include "mindrt/include/async/async.h"
+#include "runtime/graph_scheduler/actor/debug_aware_actor.h"
 #include "utils/log_adapter.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/cpu_e2e_dump.h"
@@ -27,15 +27,15 @@
 #include "utils/ms_context.h"
 #endif
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
 #include "debug/debugger/debugger_utils.h"
+#include "include/backend/debug/debugger/debugger.h"
 #endif
 #include "debug/data_dump/data_dumper.h"
 #include "debug/data_dump/dump_graph_boundary.h"
-#include "include/common/debug/common.h"
-#include "utils/file_utils.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "include/common/debug/common.h"
 #include "ops/nn_op_name.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -83,6 +83,7 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
  * memory after the dump (for GPU and ascend kernel-by-kernel).
  */
 void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_info,
+                       const std::vector<KernelTensor *> &op_input_kernel_tensors,
                        const std::vector<KernelTensor *> &op_output_kernel_tensors, const DeviceContext *device_context,
                        OpContext<DeviceTensor> *const op_context, const AID *) {
   MS_EXCEPTION_IF_NULL(node);
@@ -105,7 +106,8 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_in
       debugger->SetAscendKernelByKernelFlag(true);
       bool read_data = CheckReadData(cnode);
       if (read_data && DumpJsonParser::GetInstance().e2e_dump_enabled()) {
-        ReadDataAndDump(cnode, launch_info, exec_order_, device_context);
+        ReadDataAndDump(cnode, launch_info, op_input_kernel_tensors, op_output_kernel_tensors, exec_order_,
+                        device_context);
       }
     }
     exec_order_ += 1;
@@ -129,7 +131,8 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_in
       debugger->SetCurNode(kernel_name);
       bool read_data = CheckReadData(cnode);
       if (read_data) {
-        ReadDataAndDump(cnode, launch_info, exec_order_, device_context);
+        ReadDataAndDump(cnode, launch_info, op_input_kernel_tensors, op_output_kernel_tensors, exec_order_,
+                        device_context);
       }
     }
     exec_order_ += 1;
