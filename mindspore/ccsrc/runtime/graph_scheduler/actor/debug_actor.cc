@@ -100,10 +100,11 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_in
 #ifdef ENABLE_DEBUGGER
     auto debugger = Debugger::GetInstance();
     if (debugger != nullptr) {
-      if (DumpJsonParser::GetInstance().op_debug_mode() == 3) {
+      if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_BOTH_OVERFLOW) {
         auto is_overflow = CheckOverflow(device_context, op_output_kernel_tensors);
         if (is_overflow) {
           auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
+          MS_EXCEPTION_IF_NULL(kernel_graph);
           debugger->InsertExecutedGraph(kernel_graph);
           debugger->SetAscendKernelByKernelFlag(true);
           bool read_data = CheckReadData(cnode);
@@ -113,6 +114,7 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_in
         }
       } else {
         auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
+        MS_EXCEPTION_IF_NULL(kernel_graph);
         debugger->InsertExecutedGraph(kernel_graph);
         debugger->SetAscendKernelByKernelFlag(true);
         bool read_data = CheckReadData(cnode);
