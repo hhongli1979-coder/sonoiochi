@@ -33,7 +33,7 @@ class CustomNet(Cell):
             .target("Ascend") \
             .get_op_info()
 
-        self.custom_add = ops.Custom("aclnnAddCustom", lambda x, _: x, lambda x, _: x, func_type="aclnn",
+        self.custom_add = ops.Custom("aclnnAddCustom", lambda x, _: x, lambda x, _: x, func_type="aot",
                                      reg_info=aclnn_ref_info)
 
     def construct(self, x, y):
@@ -51,6 +51,8 @@ def test_custom_add_aclnn():
     """
     os.putenv('GRAPH_OP_RUN', '1')
     os.putenv('MS_ENABLE_ACLNN', '1')
+    # TODO(jiaorui) delete
+    os.putenv('ENABLE_CUSTOM_ACLNN', '1')
 
     # TODO(jiaorui) delete save graph
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, save_graphs_path="./graphs")

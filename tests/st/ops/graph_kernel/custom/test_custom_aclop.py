@@ -34,7 +34,7 @@ class CustomNet(Cell):
             .target("Ascend") \
             .get_op_info()
 
-        self.custom_add = ops.Custom("AddCustom", lambda x, _: x, lambda x, _: x, func_type="aclop",
+        self.custom_add = ops.Custom("AddCustom", lambda x, _: x, lambda x, _: x, func_type="aot",
                                      reg_info=aclop_ref_info)
         self.add = P.Add()
         self.sub = P.Sub()
