@@ -96,7 +96,7 @@ ShapeVector UpdateOutputShape(const aclTensor *tensor) {
 
 void GetAscendDefaultCustomPath(std::vector<std::string> &cust_paths) {
   auto ascend_path = mindspore::transform::GetAscendPath();
-  std::string custom_path = ascend_path + "opp/vendors";
+  std::string custom_path = ascend_path + "opp/vendors/";
   DIR *dir = opendir(custom_path.c_str());  // 打开目录
   if (dir == nullptr) {
     MS_LOG(INFO) << "There is no custom path [" << custom_path << "] in ascend path [" << ascend_path << "].";
@@ -109,6 +109,11 @@ void GetAscendDefaultCustomPath(std::vector<std::string> &cust_paths) {
       std::string file_name(entry->d_name);
       if (file_name != "." && file_name != "..") {
         std::string custom_opapi = custom_path + file_name + GetCustOpApiLibName();
+        std::ifstream file(custom_opapi);
+        if (!file.good()) {
+          MS_LOG(WARNING) << "Checking whether the so exists or if permission to access it is available: "
+                          << custom_opapi;
+        }
         cust_paths.emplace_back(custom_opapi);
         MS_LOG(INFO) << "Add path [" << custom_opapi << " to custom opapi paths.";
       }

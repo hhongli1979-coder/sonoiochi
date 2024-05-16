@@ -87,12 +87,19 @@ inline void *GetOpApiLibHandler(const std::string &lib_path) {
 }
 
 inline void *GetOpApiFunc(const char *api_name) {
+  static std::map<string, void *> opapi_cache;
+  if (opapi_cache.find(string(api_name)) != opapi_cache.end()) {
+    // TODO(jiaorui) error --> debug
+    MS_LOG(ERROR) << "OpApi " << api_name << " hit cache.";
+    return opapi_cache.at(string(api_name));
+  }
   if (opapi_lib_handle.size() == 0) {
     LoadOpApiLib();
   }
   for (const auto &handle : opapi_lib_handle) {
     const auto api_func = GetOpApiFuncFromLib(handle.first, handle.second.c_str(), api_name);
     if (api_func != nullptr) {
+      opapi_cache.insert(std::pair(string(api_name), api_func));
       MS_LOG(ERROR) << "debug info, Get OpApiFunc [" << api_name << "] from " << handle.second;
       return api_func;
     }
