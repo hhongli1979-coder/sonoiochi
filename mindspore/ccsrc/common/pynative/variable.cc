@@ -92,7 +92,10 @@ SavedNodePtr SavedNode::ConstructSavedNode(const ValuePtr &output, bool is_view_
 }
 
 BackwardNode::BackwardNode(string name, uint64_t seq_id, size_t output_size) noexcept
-    : name_(std::move(name)), seq_id_(seq_id), output_size_(output_size) {}
+    : name_(std::move(name)),
+      seq_id_(seq_id),
+      trace_id_(mindspore::tl_trace_info.trace_id()),
+      output_size_(output_size) {}
 
 BackwardNode::BackwardNode(string name, size_t output_size) noexcept
     : BackwardNode(std::move(name), AddId(), output_size) {}
@@ -121,7 +124,8 @@ std::string BackwardNode::ToString() const {
     }
     const auto &last_grad_node = next_edges()[i].grad_node;
     auto index = next_edges()[i].input_index;
-    buf << "Last edge: " << i << ", node name: " << last_grad_node->name() << ", output index: " << index << "\n";
+    buf << "Last edge: " << i << ", node name: " << last_grad_node->name() << ", trace id: [TID"
+        << last_grad_node->trace_id() << "], output index: " << index << "\n";
   }
   return buf.str();
 }

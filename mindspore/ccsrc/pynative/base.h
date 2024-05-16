@@ -107,7 +107,6 @@ struct GradParam {
   explicit GradParam(const OpGradInfoPtr &op_grad_info) : op_grad_info(op_grad_info) {
     input_size = op_grad_info->input_value.size();
   }
-
   OpGradInfoPtr op_grad_info;
 
   // For other used

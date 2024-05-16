@@ -214,7 +214,7 @@ void RunPyTensorHook(ValuePtrList *grad_in, const BackwardNodePtr &grad_node) {
     (*hook)(grad_in);
   }
   runtime::Pipeline::Get().WaitFrontend();
-  MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
+  MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
 }
 
 void CallBackwardNodePreHooks(const BackwardNodePtr &grad_node, ValuePtrList *grad_in) {
@@ -1459,6 +1459,7 @@ void AutoDiff::BackPropagate() {
   while (!queue.empty()) {
     auto fn = queue.top();
     queue.pop();
+    MS_PYNATIVE_SET_TRACE_ID(fn->trace_id());
     MS_LOG(DEBUG) << "Begin calculate op: " << fn->name() << " gradients!";
     auto ctx_iter = gradient_contexts_.find(fn.get());
     auto gradient_in_iter = input_buffer.find(fn.get());
@@ -1467,7 +1468,7 @@ void AutoDiff::BackPropagate() {
       continue;
     }
     auto &gradient_in = gradient_in_iter->second;
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
+    MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
     // If register hook by weight, and weight in recomputed cell.So, hook will execute, which is not expect.
     if (!is_run_recompute_ || !isa<LeafNode>(fn)) {
       // to do
@@ -1480,7 +1481,8 @@ void AutoDiff::BackPropagate() {
       continue;
     }
     auto gradient_out = fn->CallBackward(gradient_in);
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
+    MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(
+      gradient_out, "[TID" + std::to_string(fn->trace_id()) + "] Begin print gradient out: ");
     if (gradient_out.size() < fn->next_edges().size()) {
       MS_LOG(EXCEPTION) << "Fn gradient size should larger than next edges size, but got " << gradient_out.size()
                         << " vs " << fn->next_edges().size()

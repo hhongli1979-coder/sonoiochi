@@ -35,6 +35,7 @@
 #include <limits>
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "utils/ms_context.h"
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -47,10 +48,14 @@ int g_ms_submodule_log_levels[NUM_SUBMODUES] = {MsLogLevel::kWarning};
 // set default vlog level to 0
 int g_ms_vlog_level_from = 0;
 int g_ms_vlog_level_to = 0;
+bool g_ms_pynative_vlog_on = false;
+
 #if defined(_WIN32) || defined(_WIN64)
 enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
+TraceId tl_trace_info;
 #else
 thread_local enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
+thread_local TraceId tl_trace_info;
 #endif
 
 #ifdef USE_GLOG
@@ -376,7 +381,9 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
     << "(" << getpid() << "," << std::hex
 #endif
     << std::this_thread::get_id() << std::dec << "," << GetProcName() << "):" << GetTimeString() << " "
-    << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
+    << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] "
+    << (g_ms_pynative_vlog_on ? "[TID" + std::to_string(tl_trace_info.trace_id()) + "] " : "") << msg.str()
+    << std::endl;
 #undef google
 #else
   auto str_msg = msg.str();
@@ -671,6 +678,9 @@ void InitSubModulesLogLevel() {
     if (mod_idx < 0) {
       MS_LOG(WARNING) << "Undefined module name " << cfg.first << ", ignore it";
       continue;
+    }
+    if (mod_idx == static_cast<int>(SubModuleId::SM_PYNATIVE)) {
+      g_ms_pynative_vlog_on = true;
     }
     MsLogLevel submodule_log_level;
     if (!ParseLogLevel(cfg.second, &submodule_log_level)) {
