@@ -119,15 +119,16 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   CompileFunc compile_func_;
 };
 
-class GraphCompiler {
+class BACKEND_EXPORT GraphCompiler {
  public:
   GraphCompiler() { session_ = session::SessionFactory::Get().Create(kSessionBasic); }
   virtual ~GraphCompiler() = default;
 
   // Construct kernel graph from anf nodes list and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
-  GraphId CompileGraph(const GraphSegmentPtr &segment, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                       const DeviceContext *device_context, device::RunMode run_mode);
+  virtual GraphId CompileGraph(const GraphSegmentPtr &segment,
+                               const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
+                               const DeviceContext *device_context, device::RunMode run_mode);
 
   GraphId CompileGraph(const KernelGraphPtr &kernel_graph, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
                        const DeviceContext *device_context, device::RunMode run_mode);

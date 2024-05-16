@@ -20,8 +20,9 @@
 
 namespace mindspore {
 namespace runtime {
-GraphId BpropGraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
-                                         const DeviceContext *device_context) {
+GraphId BpropGraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
+                                         const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
+                                         const DeviceContext *device_context, device::RunMode run_mode) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(INFO) << "Status record: start compile graph.";
@@ -30,7 +31,7 @@ GraphId BpropGraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const A
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
-  const auto &kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, true, false);
+  const auto &kernel_graph = session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, false);
   return CompileGraph(kernel_graph, device_context);
 }
 

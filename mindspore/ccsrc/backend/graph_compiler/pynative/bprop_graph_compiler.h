@@ -26,8 +26,9 @@ class BACKEND_EXPORT BpropGraphCompiler : public GraphCompiler {
   BpropGraphCompiler() : GraphCompiler() {}
   ~BpropGraphCompiler() override = default;
 
-  GraphId CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
-                       const DeviceContext *device_context);
+  GraphId CompileGraph(const GraphSegmentPtr &segment,
+                       const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
+                       const DeviceContext *device_context, device::RunMode run_mode) override;
   GraphId CompileGraph(const KernelGraphPtr &kernel_graph, const DeviceContext *device_context) override;
 };
 }  // namespace runtime
