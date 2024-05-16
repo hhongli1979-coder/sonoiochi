@@ -24,9 +24,9 @@ from mindspore.ops import DataType, CustomRegOp, custom_info_register
 from mindspore.ops import operations as P
 
 
-class CustomNet(Cell):
-    def __init__(self):
-        super(CustomNet, self).__init__()
+class AddCustomNet(Cell):
+    def __init__(self, func, out_shape, bprop):
+        super(AddCustomNet, self).__init__()
         aclnn_ref_info = CustomRegOp("aclnnAddCustom") \
             .input(0, "x", "required") \
             .input(1, "y", "required") \
@@ -35,7 +35,7 @@ class CustomNet(Cell):
             .target("Ascend") \
             .get_op_info()
 
-        self.custom_add = ops.Custom("aclnnAddCustom", lambda x, _: x, lambda x, _: x, func_type="aot",
+        self.custom_add = ops.Custom(func, out_shape, lambda x, _: x, func_type="aot", bprop=bprop,
                                      reg_info=aclnn_ref_info)
         self.add = P.Add()
         self.sub = P.Sub()
@@ -47,26 +47,15 @@ class CustomNet(Cell):
         return res
 
 
-class CustomNetCppInfer(Cell):
+class BaseNet(Cell):
     def __init__(self):
-        super(CustomNetCppInfer, self).__init__()
-        aclnn_ref_info = CustomRegOp("aclnnAddCustom") \
-            .input(0, "x", "required") \
-            .input(1, "y", "required") \
-            .output(0, "z", "required") \
-            .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
-            .target("Ascend") \
-            .get_op_info()
-
-        self.custom_add = ops.Custom("./aot_test_files/add_custom_infer.cc:aclnnAddCustom", None, lambda x, _: x,
-                                     func_type="aot",
-                                     reg_info=aclnn_ref_info)
+        super(BaseNet, self).__init__()
         self.add = P.Add()
         self.sub = P.Sub()
 
     def construct(self, x, y, z):
         res = self.add(x, y)
-        res = self.custom_add(res, y)
+        res = self.add(res, y)
         res = self.sub(res, z)
         return res
 
@@ -89,7 +78,7 @@ def test_custom_add_aclnn(context_mode):
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
-    net = CustomNet()
+    net = AddCustomNet("aclnnAddCustom", lambda x, _: x, None)
     expect_out = x + y + y - z
     out = net(Tensor(x), Tensor(y), Tensor(z))
     assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
@@ -113,10 +102,38 @@ def test_custom_add_aclnn_cpp_infer(context_mode):
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
-    net = CustomNetCppInfer()
+    net = AddCustomNet("./aot_test_files/add_custom_infer.cc:aclnnAddCustom", None, None)
     expect_out = x + y + y - z
     out = net(Tensor(x), Tensor(y), Tensor(z))
     assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_custom_add_aclnn_bprop(context_mode):
+    """
+    Feature: Custom op testcase
+    Description: test case for aclnnAddCustom backpropagation.
+    Expectation: the result match with numpy result
+    """
+    # TODO(jiaorui) GRAPH_OP_RUN--> JIT_LEVEL
+    os.putenv('GRAPH_OP_RUN', '1')
+    os.putenv('MS_ENABLE_ACLNN', '1')
+
+    def bprop(x, y, out, dout):
+        return dout, dout
+
+    context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
+    x = np.ones([8, 2048]).astype(np.float16)
+    y = np.ones([8, 2048]).astype(np.float16)
+    z = np.random.rand(8, 2048).astype(np.float16)
+    net = AddCustomNet("aclnnAddCustom", lambda x, _: x, bprop)
+    base_net = BaseNet()
+    dx = ops.GradOperation()(net)(Tensor(x), Tensor(y), Tensor(z))
+    expect_dx = ops.GradOperation()(base_net)(Tensor(x), Tensor(y), Tensor(z))
+    assert np.allclose(dx.asnumpy(), expect_dx.asnumpy(), 0.001, 0.001)
 
 
 if __name__ == "__main__":
