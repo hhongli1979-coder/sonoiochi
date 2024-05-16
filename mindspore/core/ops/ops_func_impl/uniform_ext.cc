@@ -26,6 +26,44 @@ namespace ops {
 BaseShapePtr UniformExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
+
+  auto from_value = input_args[kInputIndex1]->GetValue();
+  auto from_value_dtype = input_args[kInputIndex1]->GetType();
+  std::optional<double> from_value_scalar = std::nullopt;
+
+  if (from_value_dtype == kFloat32) {
+    from_value_scalar = GetScalarValue<float>(from_value);
+  } else if (from_value_dtype == kFloat64) {
+    from_value_scalar = GetScalarValue<double>(from_value);
+  } else if (from_value_dtype == kInt64) {
+    from_value_scalar = GetScalarValue<int64_t>(from_value);
+  } else if (from_value_dtype == kBool) {
+    from_value_scalar = GetScalarValue<bool>(from_value);
+  }
+
+  auto to_value = input_args[kInputIndex2]->GetValue();
+  auto to_value_dtype = input_args[kInputIndex2]->GetType();
+  std::optional<double> to_value_scalar = std::nullopt;
+
+  if (to_value_dtype == kFloat32) {
+    to_value_scalar = GetScalarValue<float>(to_value);
+  } else if (to_value_dtype == kFloat64) {
+    to_value_scalar = GetScalarValue<double>(to_value);
+  } else if (to_value_dtype == kInt64) {
+    to_value_scalar = GetScalarValue<int64_t>(to_value);
+  } else if (to_value_dtype == kBool) {
+    to_value_scalar = GetScalarValue<bool>(to_value);
+  }
+
+  if (from_value_scalar.has_value() && to_value_scalar.has_value()) {
+    auto from = from_value_scalar.value();
+    auto to = to_value_scalar.value();
+    if (from > to) {
+      MS_EXCEPTION(RuntimeError) << "For 'UniformExt', 'from_' should be less than or equal to 'to', but got 'from_': "
+                                 << from << ", 'to': " << to << ".";
+    }
+  }
+
   return input_args[0]->GetShape();
 }
 
