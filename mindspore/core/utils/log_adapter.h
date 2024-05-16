@@ -52,6 +52,16 @@ namespace mindspore {
 #define FILE_NAME                                                                             \
   (sizeof(__FILE__) > GetRelPathPos() ? static_cast<const char *>(__FILE__) + GetRelPathPos() \
                                       : static_cast<const char *>(__FILE__))
+
+class TraceId {
+ public:
+  [[nodiscard]] uint64_t trace_id() const { return trace_id_; }
+  void set_trace_id(uint64_t trace_id) { trace_id_ = trace_id; }
+
+ private:
+  uint64_t trace_id_{0};
+};
+
 enum ExceptionType {
   NoExceptionType = 0,
   UnknownError,
@@ -277,6 +287,8 @@ MS_EXPORT extern int g_ms_submodule_log_levels[];
 /// \brief The variables for controlling output of vlog.
 MS_EXPORT extern int g_ms_vlog_level_from;
 MS_EXPORT extern int g_ms_vlog_level_to;
+/// \brief Trace id for Pynative mode multi thread trace.
+MS_EXPORT extern thread_local TraceId tl_trace_info;
 
 #if defined(_WIN32) || defined(_WIN64)
 /// \brief The max log level of current thread.

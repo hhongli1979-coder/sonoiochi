@@ -45,7 +45,7 @@ std::mutex PyNativeExecutor::instance_lock_;
 
 namespace {
 template <typename T, typename... Args>
-T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &... args) {
+T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &...args) {
   const auto &inst = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
@@ -94,6 +94,7 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
 }
 
 py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
+  PyNativeAlgo::Debug::UpdateLocalThreadTraceId(PyNativeAlgo::Debug::GenUniqueId());
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                      op_run_info->base_op_run_info.op_name, false, true);
@@ -125,6 +126,7 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
 py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_values,
                                             const std::vector<SliceOpInfoPtr> &slice_op_infos) const {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
+  PyNativeAlgo::Debug::UpdateLocalThreadTraceId(PyNativeAlgo::Debug::GenUniqueId());
   SetCallbackForInputTensor(input_values);
   auto requires_grad = grad_executor()->RequiresGrad();
   if (!forward_executor()->EnablePipeline("")) {
@@ -240,6 +242,7 @@ py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad,
 void PyNativeExecutor::NewGraph(const py::object &obj, const py::args &args) const {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeNewGraph,
                                      runtime::ProfilerRecorder::kNoName, false);
+  PyNativeAlgo::Debug::UpdateLocalThreadTraceId(0);
   forward_executor()->ProcessBeforeNewGraph(obj, args);
 
   if (!grad_executor()->RequiresGrad()) {
@@ -253,6 +256,7 @@ void PyNativeExecutor::NewGraph(const py::object &obj, const py::args &args) con
 void PyNativeExecutor::EndGraph(const py::object &obj, const py::object &out, const py::args &args) const {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeEndGraph,
                                      runtime::ProfilerRecorder::kNoName, false);
+  PyNativeAlgo::Debug::UpdateLocalThreadTraceId(0);
   bool is_cell = py::isinstance<Cell>(obj);
   forward_executor()->ProcessBeforeEndGraph(obj, is_cell);
 
@@ -268,10 +272,12 @@ py::object PyNativeExecutor::RunGrad(const prim::GradOperationPtr &grad, const p
                                      const py::object &weights, const py::object &grad_position,
                                      const py::args &args) const {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunGrad);
+  PyNativeAlgo::Debug::UpdateLocalThreadTraceId(0);
   return PyNativeExecutorTry(grad_executor()->Run, grad, cell, weights, grad_position, args);
 }
 
 py::object PyNativeExecutor::GradJit(const py::object &out, const py::args &args) const {
+  PyNativeAlgo::Debug::UpdateLocalThreadTraceId(PyNativeAlgo::Debug::GenUniqueId());
   const auto &ret = grad_executor()->jit()->GradJit(out, args);
   return ret;
 }

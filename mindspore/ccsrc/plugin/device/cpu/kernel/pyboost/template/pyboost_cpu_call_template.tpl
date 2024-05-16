@@ -39,7 +39,7 @@ if (kernel_attr_pair.first || op_name() == "Cast") {
 
     // Launch kernel
     PyBoostUtils::LaunchKernel(primitive(), op->device_context(), input_address_info, output_address_info);
-  }));
+  },  mindspore::tl_trace_info.trace_id()));
   MS_LOG(DEBUG) << op_name() << " call end";
   return ${return_values};
 } else {

@@ -32,30 +32,6 @@
 
 namespace mindspore::pynative::autograd {
 namespace {
-template <typename T>
-std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header = "") {
-  static constexpr size_t end_char_size = 2;
-  std::ostringstream buf;
-  buf << info_header;
-  for (size_t i = 0; i < items.size(); ++i) {
-    if (items[i] == nullptr) {
-      MS_LOG(DEBUG) << "The " << i << "'th item is nullptr!";
-      continue;
-    }
-    if (items[i]->template isa<tensor::BaseTensor>()) {
-      auto tensor = items[i]->template cast<tensor::BaseTensorPtr>();
-      auto grad = std::make_shared<tensor::Tensor>(*tensor);
-      grad->data_sync();
-      buf << i << "th: "
-          << "ptr " << items[i].get() << ", " << grad->ToStringRepr() << ", ";
-    } else {
-      buf << i << "th: "
-          << "ptr " << items[i].get() << ", " << items[i]->ToString() << ", ";
-    }
-  }
-  return buf.str().erase(buf.str().size() - end_char_size);
-}
-
 std::set<int64_t> GetValueDependArgIndices(const PrimitivePtr &primitive, const NodePtrList &inputs) {
   auto depend_list = ops::GetInputDependValueList(primitive);
   auto attr = primitive->GetAttr(kAttrDynInputSizes);
@@ -153,14 +129,14 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
     (void)input_mask.emplace_back(input->input_type());
   }
   MS_LOG(DEBUG) << "Get input value size " << op_inputs.size() << ", "
-                << PyNativeAlgo::Common::PrintDebugInfo(op_inputs);
-  MS_LOG(DEBUG) << "Get input abs size " << input_abs.size() << ", " << PyNativeAlgo::Common::PrintDebugInfo(input_abs);
+                << PyNativeAlgo::Debug::PrintDebugInfo(op_inputs);
+  MS_LOG(DEBUG) << "Get input abs size " << input_abs.size() << ", " << PyNativeAlgo::Debug::PrintDebugInfo(input_abs);
   VectorRef outputs;
   runtime::OpRunnerInfo op_runner_info{prim, device_target_, op_inputs, input_abs, input_mask, nullptr};
   runtime::PyBoostOpExecute::GetInstance().Execute(&op_runner_info, &outputs);
   auto real_outputs = common::AnfAlgo::TransformVectorRefToMultiValue(outputs);
   MS_LOG(DEBUG) << "Get output value size " << real_outputs.size() << ", "
-                << PyNativeAlgo::Common::PrintDebugInfo(real_outputs);
+                << PyNativeAlgo::Debug::PrintDebugInfo(real_outputs);
   if (op_runner_info.output_value_simple_info != nullptr) {
     // Get output abstract
     op_runner_info.output_abs = TransformValueSimpleInfoToAbstract(*op_runner_info.output_value_simple_info);

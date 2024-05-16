@@ -50,6 +50,8 @@ namespace mindspore {
 namespace pynative {
 namespace PyNativeAlgo {
 namespace {
+const static std::string kFilterStack = "package/mindspore";
+
 std::string GetObjIdFromPython(const py::handle &obj) {
   py::object out = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
   if (py::isinstance<py::none>(out)) {
@@ -1721,6 +1723,50 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&
       UnsetValueAbstractCache(input);
     }
   }
+}
+
+NodeDebugInfoPtr Debug::BuildCNodeDbugInfo(const CodeLocation &code_line) {
+  std::vector<std::string> comments;
+  auto location =
+    std::make_shared<Location>(code_line.file, code_line.line, 0, code_line.line, 0, "", std::move(comments));
+  auto node_debug_info = std::make_shared<NodeDebugInfo>();
+  node_debug_info->set_location(location);
+  return node_debug_info;
+}
+
+std::string Debug::GetFullPythonStack(const std::vector<CodeLocation> &python_stack) {
+  std::ostringstream oss;
+  oss << "Traceback: \n";
+  for (size_t i = 0; i < python_stack.size(); ++i) {
+    const auto &frame = python_stack[i];
+    oss << "  "
+        << "File \"" << frame.file << "\""
+        << ", line " << frame.line << ", in " << frame.func_name << "\n";
+    oss << "    " << frame.expr;
+    if (i != python_stack.size() - 1) {
+      oss << "\n";
+    }
+  }
+  return oss.str();
+}
+
+CodeLocation Debug::GetOperatorLocation(const std::vector<CodeLocation> &python_stack) {
+  if (MS_UNLIKELY(python_stack.empty())) {
+    MS_LOG(EXCEPTION) << "Fail to get python stack!";
+  }
+  for (auto iter = python_stack.rbegin(); iter != python_stack.rend(); ++iter) {
+    const auto &frame = *iter;
+    if (frame.file.find(kFilterStack) == string::npos) {
+      return frame;
+    }
+  }
+  return python_stack[kIndex0];
+}
+
+uint64_t Debug::GenUniqueId() {
+  static uint64_t unique_id = 0;
+  ++unique_id;
+  return unique_id;
 }
 
 PrimitivePtr PyBoost::ConvertPrimitive(const py::object &obj) {

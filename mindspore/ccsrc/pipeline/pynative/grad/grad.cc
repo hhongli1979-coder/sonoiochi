@@ -507,7 +507,7 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
     return;
   }
   // If New cellid come up, bprop graph use cnode for reusing
-  if (IsCreateIrGrad()) {
+  if (IsCreateIrGrad() && false) {
     top_cell_->set_is_ir_grad(true);
   }
   if (top_cell_->is_ir_grad()) {
@@ -692,7 +692,7 @@ void GradExecutor::MakeNewTopCell(const InputArgsInfoPtr &input_args_info) {
     input_args_info->already_run_cell_id, resource, fg, op_num_in_bprop_graph_ * kContainerRatio);
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
-  auto use_dynamic_shape_process = GetTopCellDynamicFlag(input_args_info);
+  auto use_dynamic_shape_process = true || GetTopCellDynamicFlag(input_args_info);
   top_cell_->set_use_dynamic_shape_process(use_dynamic_shape_process);
   top_cell_->set_need_save_dynamic_detect_nodes(
     dynamic_shape()->IsNeedSaveDynamicDetectNodes(top_cell_, use_dynamic_shape_process));
@@ -1133,7 +1133,6 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
                                  const py::object &grad_position, const py::args &args) {
   // Wait forward task finish.
   runtime::OpExecutor::GetInstance().WaitAll();
-
   GetTopCellWithInputArgsRespectTo(grad, obj, args);
   MS_EXCEPTION_IF_NULL(top_cell_);
   MS_LOG(DEBUG) << "Run top cell " << top_cell_;
@@ -1144,9 +1143,9 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   // Set sens
   SetSensValue(grad, top_input_args_info_, args, !top_cell_->jit_out_has_dict());
 
-  MS_LOG(DEBUG) << "RunGrad start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
-                << ", input args info ptr " << top_input_args_info_.get();
-
+  MS_LOG(DEBUG) << "RunGrad start "
+                << "args size: " << args.size();
+  MS_LOG(DEBUG) << "top input args info: " << top_input_args_info_->DebugString();
   if (!top_cell_->need_compile_graph()) {
     MS_LOG(DEBUG) << "No need compile graph, graph is ir_grad " << top_cell_->is_ir_grad();
     // If no need compile, we can clear construct bprop queue.
@@ -2259,6 +2258,11 @@ CNodePtr GradExecutor::ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_
   if (IsPrimitiveCNode(cnode, prim::kPrimCellBackwardHook)) {
     top_cell()->RecordCellBackwardHookOp(op_run_info->cell_obj_id, cnode);
   }
+  if (!forward()->enable_async()) {
+    auto debug_info =
+      PyNativeAlgo::Debug::BuildCNodeDbugInfo(PyNativeAlgo::Debug::GetOperatorLocation(GetPythonStack()));
+    cnode->set_debug_info(debug_info);
+  }
   MS_LOG(DEBUG) << "Make CNode for " << op_run_info->base_op_run_info.op_name << ", new cnode is "
                 << cnode->DebugString();
   return cnode;
@@ -2349,7 +2353,7 @@ void GradExecutor::SetTopCellDynamicAttr(const py::object &cell) {
 }
 
 void GradExecutor::DispatchGradQueueTask(std::function<void(void)> &&task) const {
-  if (!bprop_queue_->Push(new (std::nothrow) BpropTask(std::move(task)))) {
+  if (!bprop_queue_->Push(new (std::nothrow) BpropTask(std::move(task), mindspore::tl_trace_info.trace_id()))) {
     bprop_queue_->CheckException();
   }
 }

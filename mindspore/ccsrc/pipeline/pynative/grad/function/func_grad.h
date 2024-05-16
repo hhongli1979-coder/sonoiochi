@@ -37,8 +37,9 @@ class FuncBackwardNode : public BackwardNode {
   FuncBackwardNode(const string &name, expander::bprop::BpropBuilderFunc func,
                    mindspore::HashMap<std::string, ValuePtr> attrs, ValuePtrList op_inputs,
                    AbstractBasePtrList input_abstract, ValuePtr op_output, size_t output_size,
-                   AbstractBasePtr out_abstract, std::vector<InputType> grad_type)
-      : BackwardNode(name, output_size),
+                   AbstractBasePtr out_abstract, std::vector<InputType> grad_type,
+                   const DebugInfoPtr debug_info = nullptr)
+      : BackwardNode(name, output_size, debug_info),
         attrs_(std::move(attrs)),
         op_inputs_(std::move(op_inputs)),
         input_abstract_(std::move(input_abstract)),
@@ -62,12 +63,16 @@ class FuncBackwardNode : public BackwardNode {
   abstract::AbstractBasePtr out_abstract_;
   expander::bprop::BpropBuilderFunc func_;
 };
+using FuncBackwardNodePtr = std::shared_ptr<FuncBackwardNode>;
 
 class HookBackwardNode : public BackwardNode {
  public:
   HookBackwardNode(const string &name, PrimitivePyPtr prim, VectorRef &&args, size_t output_size,
-                   abstract::AbstractBasePtr out_abstract)
-      : BackwardNode(name, output_size), prim_(std::move(prim)), args_(args), out_abstract_(std::move(out_abstract)) {}
+                   abstract::AbstractBasePtr out_abstract, const DebugInfoPtr debug_info = nullptr)
+      : BackwardNode(name, output_size, debug_info),
+        prim_(std::move(prim)),
+        args_(args),
+        out_abstract_(std::move(out_abstract)) {}
   ValuePtrList CallBackward(const ValuePtrList &grads) override;
   void Release() override;
 
@@ -76,13 +81,15 @@ class HookBackwardNode : public BackwardNode {
   VectorRef args_;
   abstract::AbstractBasePtr out_abstract_;
 };
+using HookBackwardNodePtr = std::shared_ptr<FuncBackwardNode>;
 
 class GraphBackwardNode : public BackwardNode {
  public:
   explicit GraphBackwardNode(const string &name, FuncGraphPtr func_graph, const VectorRef &args,
                              const ValuePtr &op_output, size_t output_size, std::string cache_key, bool is_control_flow,
-                             bool is_jit_graph, bool is_dynamic_shape_process, bool jit_out_has_dict)
-      : BackwardNode(name, output_size),
+                             bool is_jit_graph, bool is_dynamic_shape_process, bool jit_out_has_dict,
+                             const DebugInfoPtr &debug_info = nullptr)
+      : BackwardNode(name, output_size, debug_info),
         func_graph_(std::move(func_graph)),
         args_(args),
         cache_key_(std::move(cache_key)),
@@ -90,6 +97,8 @@ class GraphBackwardNode : public BackwardNode {
     op_output_ = op_output;
   }
   ValuePtrList CallBackward(const ValuePtrList &grads) override;
+  const FuncGraphPtr &func_graph() { return func_graph_; }
+  const std::string &cache_key() const { return cache_key_; }
 
  private:
   FuncGraphPtr func_graph_;
@@ -97,6 +106,7 @@ class GraphBackwardNode : public BackwardNode {
   std::string cache_key_{false};
   GraphCallCondition graph_call_condition_;
 };
+using GraphBackwardNodePtr = std::shared_ptr<GraphBackwardNode>;
 
 class GraphRoot : public BackwardNode {
  public:
@@ -105,6 +115,7 @@ class GraphRoot : public BackwardNode {
   ValuePtrList CallBackward(const ValuePtrList &grads) override { return grads; }
   ValuePtrList BuildFlattenSensGradient(const ValuePtrList &sens_gradient) const;
 };
+using GraphRootPtr = std::shared_ptr<GraphRoot>;
 
 class FakeBackwardNode : public BackwardNode {
  public:
@@ -166,6 +177,7 @@ class FuncGrad : public AutoGrad {
   ValuePtr sens_value_{nullptr};
   FuncVariablePtr last_variable_{nullptr};
   ValuePtrList root_gradients_;
+  bool save_graphs_{true};
 };
 }  // namespace mindspore::pynative::autograd
 

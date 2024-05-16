@@ -720,6 +720,19 @@ enum class InputType {
   kUnkown,
 };
 
+struct CodeLocation {
+  CodeLocation(const std::string &file, size_t line, const std::string &func_name, const std::string &expr)
+      : file(file), line(line), func_name(func_name), expr(expr) {}
+  // File name
+  std::string file;
+  // Code line number
+  size_t line;
+  // Func name
+  std::string func_name;
+  // Code expression
+  std::string expr;
+};
+
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
 COMMON_EXPORT bool IsOneOfOperator(const std::string &name);
 COMMON_EXPORT bool IsOneOfNotSupportedTransFormat(const std::string &format);
@@ -747,8 +760,7 @@ COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);
 // only sync once flag
 COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
 
-// Return vec<filename, line number, function name>
-COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
+COMMON_EXPORT std::vector<CodeLocation> GetPythonStack();
 COMMON_EXPORT std::string GetPythonStackStr();
 
 // The map between kernel's output and input ref relationship.

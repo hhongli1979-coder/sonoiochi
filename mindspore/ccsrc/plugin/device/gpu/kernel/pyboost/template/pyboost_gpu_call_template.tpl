@@ -36,7 +36,7 @@ std::make_shared<runtime::PyBoostDeviceTask>([this, op, ${call_args_with_tensor}
   if (sync && !device_context->device_res_manager_->SyncAllStreams()) {
     MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
   }
-}
+}, mindspore::tl_trace_info.trace_id()
 )
 );
 MS_LOG(DEBUG) << op_name() << " call end";

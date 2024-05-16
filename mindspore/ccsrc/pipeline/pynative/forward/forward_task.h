@@ -29,8 +29,11 @@ namespace mindspore {
 namespace pynative {
 class FrontendTask : public runtime::AsyncTask {
  public:
-  FrontendTask(std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func, FrontendOpRunInfoPtr op_run_info)
-      : AsyncTask(runtime::kFrontendTask), run_func_(std::move(run_func)), op_run_info_(std::move(op_run_info)) {}
+  FrontendTask(std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func, FrontendOpRunInfoPtr op_run_info,
+               uint64_t trace_id = 0)
+      : AsyncTask(runtime::kFrontendTask, trace_id),
+        run_func_(std::move(run_func)),
+        op_run_info_(std::move(op_run_info)) {}
   ~FrontendTask() override = default;
   void Run() override;
   void SetException(const std::exception_ptr &e) override;
@@ -58,8 +61,8 @@ class SliceOpFrontendTask : public runtime::AsyncTask {
                        bool requires_grad, const stub::StubNodePtr &stub_output)>
       run_func,
     std::vector<ValuePtr> input_values, std::vector<SliceOpInfoPtr> slice_op_infos, bool requires_grad,
-    const stub::StubNodePtr &stub_output)
-      : AsyncTask(runtime::kFrontendTask),
+    const stub::StubNodePtr &stub_output, uint64_t trace_id = 0)
+      : AsyncTask(runtime::kFrontendTask, trace_id),
         run_func_(std::move(run_func)),
         input_values_(std::move(input_values)),
         slice_op_infos_(std::move(slice_op_infos)),

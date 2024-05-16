@@ -330,8 +330,9 @@ bool ForwardExecutor::EnablePipeline(const std::string &op_name) const {
 }
 
 void ForwardExecutor::DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_info) {
-  auto forward_task = std::make_shared<FrontendTask>(
-    [this](const FrontendOpRunInfoPtr &op_run_info) { RunOpFrontend(op_run_info); }, op_run_info);
+  auto forward_task =
+    std::make_shared<FrontendTask>([this](const FrontendOpRunInfoPtr &op_run_info) { RunOpFrontend(op_run_info); },
+                                   op_run_info, mindspore::tl_trace_info.trace_id());
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(forward_task->task_id());
   runtime::Pipeline::Get().frontend_stage()->Push(forward_task);
 }
@@ -460,7 +461,7 @@ void ForwardExecutor::DispatchSilceOpFrontendTask(const std::vector<ValuePtr> &i
            bool requires_grad, const stub::StubNodePtr &stub_output) {
       (void)RunSliceOpFrontend(input_values, slice_op_infos, requires_grad, stub_output);
     },
-    input_values, slice_op_infos, requires_grad, stub_output);
+    input_values, slice_op_infos, requires_grad, stub_output, mindspore::tl_trace_info.trace_id());
   runtime::Pipeline::Get().frontend_stage()->Push(forward_task);
 }
 

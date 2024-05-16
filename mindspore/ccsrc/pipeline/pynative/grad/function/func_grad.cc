@@ -25,6 +25,7 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include "ops/framework_ops.h"
 #include "ops/other_ops.h"
+#include "pipeline/pynative/grad/function/func_ir_dump.h"
 
 namespace mindspore::pynative::autograd {
 namespace {
@@ -171,9 +172,24 @@ ValuePtrList CallBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
     MS_EXCEPTION_IF_NULL(hook.second);
     (*grad_in)[kIndex0] = (*(hook.second))(grad_in->front());
   }
-  MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
+  MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
   auto_grad_meta->ClearBackwardHooks();
   return *grad_in;
+}
+
+DebugInfoPtr GenerateDebugInfo(const PrimitivePtr &prim, const std::string &node_name, const ValuePtrList &bprop_inputs,
+                               const abstract::AbstractBasePtrList &input_abs,
+                               const abstract::AbstractBasePtr &output_abs,
+                               const std::vector<CodeLocation> &python_stack) {
+  return std::make_shared<DebugInfo>(prim, node_name, bprop_inputs, input_abs, output_abs, GetPythonStack());
+}
+
+DebugInfoPtr GenerateDebugInfo(const OpGradInfoPtr &op_grad_info) {
+  ValuePtrList bprop_inputs(op_grad_info->input_value);
+  (void)bprop_inputs.emplace_back(op_grad_info->out_value);
+  std::string name = op_grad_info->op_prim != nullptr ? op_grad_info->op_prim->name() : "GraphNode";
+  return GenerateDebugInfo(op_grad_info->op_prim, name, bprop_inputs, op_grad_info->input_abs, op_grad_info->out_abs,
+                           GetPythonStack());
 }
 }  // namespace
 
@@ -252,7 +268,7 @@ void HookBackwardNode::Release() { args_.clear(); }
 
 ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
   MS_LOG(DEBUG) << "Begin GraphBackwardNode CallBackward ";
-  MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(grads, "bprop cut input grads: ");
+  MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(grads, "bprop cut input grads: ");
   auto graph_call_back = PyNativeAlgo::AutoGrad::CreateGraphCallBack(func_graph_, cache_key_, graph_call_condition_);
   // Add graph din
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -296,7 +312,7 @@ ValuePtrList GraphRoot::BuildFlattenSensGradient(const ValuePtrList &sens_gradie
 
 FuncGrad::FuncGrad(const ValuePtrList &input_param_values, size_t op_num_in_bprop_graph, bool grad_by_value,
                    bool is_run_recompute) {
-  MS_LOG(DEBUG) << "Start FuncGrad, input size: " << input_param_values.size();
+  MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(input_param_values, "Start FuncGrad, input value: ");
   for (size_t i = 0; i < input_param_values.size(); ++i) {
     const auto &input_param_value = input_param_values[i];
     auto func_node = std::make_shared<BackwardNode>("input" + std::to_string(i));
@@ -319,7 +335,9 @@ FuncGrad::FuncGrad(const ValuePtrList &input_param_values, size_t op_num_in_bpro
 
 bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
-
+  MS_LOG(DEBUG) << "KPynativeOp start";
+  PyNativeAlgo::AutoGrad::CheckAndSetAbstract(grad_param->op_grad_info);
+  MS_LOG(DEBUG) << "GradParam info: " << grad_param->DebugString();
   auto &prim = grad_param->op_grad_info->op_prim;
   if (!PyNativeAlgo::AutoGrad::IsPrimNeedGrad(prim) ||
       (grad_by_value_ && !PyNativeAlgo::AutoGrad::NeedGrad(grad_param->op_grad_info->input_value))) {
@@ -342,7 +360,7 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
     PyNativeAlgo::AutoGrad::CheckRecomputeInputs(grad_param);
     fn = BuildHookBackwardNode(prim, flatten_inputs, grad_param->op_grad_info);
   }
-  auto variable = std::make_shared<FuncVariable>(fn, false);
+  auto variable = std::make_shared<FuncVariable>(fn, false, mindspore::tl_trace_info.trace_id());
   if (isa<FakeBackwardNode>(fn)) {
     variable->set_is_fake_bprop(true);
     variable->set_fake_prim_name(prim->name());
@@ -352,11 +370,13 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
   SetFlattenTensorGradMetaData(PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value),
                                variable);
   MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
+  MS_LOG(DEBUG) << "KPynativeOp end";
   return true;
 }
 
 void FuncGrad::UpdateOutputNodeOfTopCell(const ValuePtr &sens_out) {
-  MS_LOG(DEBUG) << "Real output of top cell is " << PyNativeAlgo::Common::GetIdByValue(sens_out);
+  MS_LOG(DEBUG) << "Real output of top cell is " << PyNativeAlgo::Common::GetIdByValue(sens_out)
+                << ", value: " << sens_out->ToString();
   sens_value_ = sens_out;
   auto flatten_sens = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(sens_out);
   ConstructParameterNodes(flatten_sens);
@@ -383,15 +403,17 @@ void FuncGrad::BuildForwardLastNode(const ValuePtr &sens_gradient) {
 
 bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
-  MS_LOG(DEBUG) << "Do KPynativeWithFProp";
+  MS_LOG(DEBUG) << "Do KPynativeWithFProp start";
+  MS_LOG(DEBUG) << "GradParam info: " << grad_param->DebugString();
   if (!grad_by_value_) {
     MS_LOG(EXCEPTION) << "High grad not support pyboost call";
   }
   auto fn = BuildGraphBackwardNode(grad_param);
-  auto variable = std::make_shared<FuncVariable>(fn, false);
+  auto variable = std::make_shared<FuncVariable>(fn, false, mindspore::tl_trace_info.trace_id());
   (void)variable_set_.insert(variable);
   SetFlattenTensorGradMetaData(PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value),
                                variable);
+  MS_LOG(DEBUG) << "Do KPynativeWithFProp end";
   return true;
 }
 
@@ -412,10 +434,11 @@ BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param)
   (void)std::transform(grad_param->op_grad_info->input_value.begin(), grad_param->op_grad_info->input_value.end(),
                        std::back_inserter(input_args), [](const ValuePtr &v) { return v; });
   PyNativeAlgo::Common::DumpGraphIR("call_graph.ir", bprop_graph);
+  DebugInfoPtr debug_info = save_graphs_ ? GenerateDebugInfo(grad_param->op_grad_info) : nullptr;
   auto fn = std::make_shared<GraphBackwardNode>(
     bprop_graph->ToString(), bprop_graph, input_args, grad_param->op_grad_info->out_value,
     grad_param->op_grad_info->output_size, grad_param->graph_cache_key, grad_param->is_control_flow,
-    grad_param->is_jit_graph, grad_param->use_dynamic_shape_process, grad_param->jit_out_has_dict);
+    grad_param->is_jit_graph, grad_param->use_dynamic_shape_process, grad_param->jit_out_has_dict, debug_info);
   auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(grad_param->op_grad_info->input_value);
   ConstructParameterNodes(flatten_inputs);
   fn->UpdateNextEdges(flatten_inputs);
@@ -432,6 +455,7 @@ void FuncGrad::BackPropagate() {
   for (auto iter = last_node_reverse_iter; iter != variable_set_.rend(); ++iter) {
     const auto &variable = *iter;
     const auto &fn = variable->func_node();
+    PyNativeAlgo::Debug::UpdateLocalThreadTraceId(variable->trace_id());
     MS_LOG(DEBUG) << "Begin calculate op: " << fn->name() << " gradients!";
     if (!variable->is_need_propagate() || !variable->is_need_grad()) {
       MS_LOG(DEBUG) << "No need grad, variable is: " << variable->ToString();
@@ -443,52 +467,64 @@ void FuncGrad::BackPropagate() {
     if (input_buffer.find(fn.get()) == input_buffer.end()) {
       MS_LOG(EXCEPTION) << "Fn not has gradient";
     }
-    auto &gradient_in = input_buffer[fn.get()];
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
-    // If register hook by weight, and weight in recompute cell.So, hook will execute, which is not expect.
-    if (!is_run_recompute_) {
-      gradient_in = CallBackwardHooks(fn->op_output(), &gradient_in);
-    }
-    auto gradient_out = fn->CallBackward(gradient_in);
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
-    if (gradient_out.size() != fn->next_edges().size()) {
-      MS_LOG(EXCEPTION) << "Fn gradient size should be same as next edges size";
-    }
-    for (size_t i = 0; i < fn->next_edges().size(); ++i) {
-      const auto &next_edge = fn->next_edges()[i];
-      const auto &last_variable = next_edge.variable;
-      // If network not calculate inputs grad, some op will be pruning, we need skip this op.
-      if (!last_variable->is_need_grad()) {
-        MS_LOG(DEBUG) << "variable is not need grad, " << last_variable->ToString();
-        continue;
+    try {
+      auto &gradient_in = input_buffer[fn.get()];
+      MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
+      // If register hook by weight, and weight in recompute cell.So, hook will execute, which is not expect.
+      if (!is_run_recompute_) {
+        gradient_in = CallBackwardHooks(fn->op_output(), &gradient_in);
       }
-      const auto &last_fn = last_variable->func_node();
-      const auto &last_gradient = gradient_out[i];
-      // If last_gradient is None, It represents that this tensor grad is zeros.
-      if (last_gradient->isa<None>()) {
-        MS_LOG(DEBUG) << last_variable->ToString() << ", its gradient is kNone!";
-        continue;
+      auto gradient_out = fn->CallBackward(gradient_in);
+      MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
+      if (gradient_out.size() != fn->next_edges().size()) {
+        MS_LOG(EXCEPTION) << "Fn gradient size should be same as next edges size";
       }
-      if (input_buffer.find(last_fn.get()) != input_buffer.end()) {
-        Add(last_gradient, next_edge.input_index, func_impl_, &input_buffer[last_fn.get()]);
+      for (size_t i = 0; i < fn->next_edges().size(); ++i) {
+        const auto &next_edge = fn->next_edges()[i];
+        const auto &last_variable = next_edge.variable;
+        // If network not calculate inputs grad, some op will be pruning, we need skip this op.
+        if (!last_variable->is_need_grad()) {
+          MS_LOG(DEBUG) << "variable is not need grad, " << last_variable->ToString();
+          continue;
+        }
+        const auto &last_fn = last_variable->func_node();
+        const auto &last_gradient = gradient_out[i];
+        // If last_gradient is None, It represents that this tensor grad is zeros.
+        if (last_gradient->isa<None>()) {
+          MS_LOG(DEBUG) << last_variable->ToString() << ", its gradient is kNone!";
+          continue;
+        }
+        if (input_buffer.find(last_fn.get()) != input_buffer.end()) {
+          Add(last_gradient, next_edge.input_index, func_impl_, &input_buffer[last_fn.get()]);
+        } else {
+          input_buffer[last_fn.get()] =
+            PaddingGradientInput(last_gradient, last_fn->output_size(), next_edge.input_index);
+        }
+        last_variable->set_is_need_propagate(true);
+      }
+      if (variable->is_leaf()) {
+        MS_LOG(DEBUG) << "Get leaf node " << variable->ToString();
+        auto grads = input_buffer[fn.get()];
+        if (grads.empty() || grads[0]->isa<None>()) {
+          MS_LOG(EXCEPTION) << variable->ToString() << ", " << (grads.empty() ? "grad is empty" : "grad is kNone");
+        }
+        auto grad_tensor = grads[0]->cast<tensor::BaseTensorPtr>();
+        MS_EXCEPTION_IF_NULL(grad_tensor);
+        variable->set_grad(grad_tensor);
+      }
+      (void)input_buffer.erase(fn.get());
+      variable->Release();
+    } catch (const std::exception &e) {
+      if (fn->debug_info() == nullptr) {
+        std::rethrow_exception(std::current_exception());
       } else {
-        input_buffer[last_fn.get()] =
-          PaddingGradientInput(last_gradient, last_fn->output_size(), next_edge.input_index);
+        std::string exception_expr = "When calculate operator: (TraceId" + std::to_string(variable->trace_id()) + ")" +
+                                     fn->name() + " 's gradient, got exception: " + e.what() +
+                                     "Which forward python stack is :\n" +
+                                     PyNativeAlgo::Debug::GetFullPythonStack(fn->debug_info()->python_stack);
+        throw std::runtime_error(exception_expr);
       }
-      last_variable->set_is_need_propagate(true);
     }
-    if (variable->is_leaf()) {
-      MS_LOG(DEBUG) << "Get leaf node " << variable->ToString();
-      auto grads = input_buffer[fn.get()];
-      if (grads.empty() || grads[0]->isa<None>()) {
-        MS_LOG(EXCEPTION) << variable->ToString() << ", " << (grads.empty() ? "grad is empty" : "grad is kNone");
-      }
-      auto grad_tensor = grads[0]->cast<tensor::BaseTensorPtr>();
-      MS_EXCEPTION_IF_NULL(grad_tensor);
-      variable->set_grad(grad_tensor);
-    }
-    (void)input_buffer.erase(fn.get());
-    variable->Release();
   }
   MS_LOG(DEBUG) << "End BackPropagate";
 }
@@ -527,10 +563,10 @@ void FuncGrad::ConstructParameterNodes(const ValuePtrList &inputs) {
 
 BackwardNodePtr FuncGrad::BuildFuncBackwardNode(const PrimitivePtr &prim, const expander::bprop::BpropBuilderFunc &func,
                                                 const ValuePtrList &flatten_inputs, const OpGradInfoPtr &op_grad_info) {
-  PyNativeAlgo::AutoGrad::CheckAndSetAbstract(op_grad_info);
+  DebugInfoPtr debug_info = save_graphs_ ? GenerateDebugInfo(op_grad_info) : nullptr;
   auto fn = std::make_shared<FuncBackwardNode>(
     prim->name(), func, prim->attrs(), op_grad_info->input_value, op_grad_info->input_abs, op_grad_info->out_value,
-    op_grad_info->output_size, op_grad_info->out_abs, op_grad_info->input_value_grad_type);
+    op_grad_info->output_size, op_grad_info->out_abs, op_grad_info->input_value_grad_type, debug_info);
   fn->UpdateNextEdges(flatten_inputs);
   return fn;
 }
@@ -566,8 +602,9 @@ BackwardNodePtr FuncGrad::BuildHookBackwardNode(const PrimitivePtr &prim, const 
   auto bprop_cut = PyNativeAlgo::AutoGrad::BuildBpropCutPrim(prim, op_grad_info->is_need_recompute);
   VectorRef args =
     GeneratePythonArgs(op_grad_info->input_value, op_grad_info->out_value, op_grad_info->is_need_recompute);
+  DebugInfoPtr debug_info = save_graphs_ ? GenerateDebugInfo(op_grad_info) : nullptr;
   auto fn = std::make_shared<HookBackwardNode>(prim->name(), bprop_cut, std::move(args), op_grad_info->output_size,
-                                               op_grad_info->out_abs);
+                                               op_grad_info->out_abs, debug_info);
   fn->UpdateNextEdges(flatten_inputs);
   return fn;
 }
@@ -811,6 +848,9 @@ ValuePtr FuncGrad::Finish(const tensor::BaseTensorPtrList &weights, const std::v
   CheckSensShapeAndType(sens);
   BuildForwardLastNode(sens);
   PruningGradGraph(weights, grad_attr, grad_position);
+  DumpFuncIR(
+    FuncIRInfo(last_variable_, root_gradients_, variable_set_, cell_inputs_, weights, grad_position, grad_attr),
+    "launch_bprop_graph.ir");
   if (last_variable_->is_need_grad()) {
     GilReleaseWithCheck gil_release;
     BackPropagate();

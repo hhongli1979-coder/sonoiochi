@@ -964,7 +964,8 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
   }
 
   auto run_task = std::make_shared<runtime::DeviceOpRunTask>(
-    run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallback(ctx); });
+    run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallback(ctx); },
+    mindspore::tl_trace_info.trace_id());
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(run_task->task_id());
   op_executor.PushOpRunTask(run_task);
 }
