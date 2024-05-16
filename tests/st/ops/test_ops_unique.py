@@ -134,19 +134,18 @@ def test_ops_unique_forward_with_dim(mode):
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE])
-def test_ops_unique_dynamic_shape(context_mode):
+def test_ops_unique_dynamic_shape():
     """
     Feature: pyboost function.
     Description: test function unique forward with dynamic shape.
     Expectation: expect correct result.
     """
-    ms.context.set_context(mode=context_mode)
-    x1 = ms.Tensor(generate_random_input((7, 8, 9)))
+    x1 = ms.Tensor(generate_random_input((7, 8)))
     sorted1 = True
 
     x2 = ms.Tensor(generate_random_input((7, 8, 9)))
     sorted2 = False
 
     test_cell = test_utils.to_cell_obj(unique_forward_func_dynamic)
-    TEST_OP(test_cell, [[x1, sorted1], [x2, sorted2]], grad=False, jit_level="O0")
+    TEST_OP(test_cell, [[x1, sorted1], [x2, sorted2]], '', disable_yaml_check=True, disable_grad=True,
+            disable_mode=['GRAPH_MODE'])

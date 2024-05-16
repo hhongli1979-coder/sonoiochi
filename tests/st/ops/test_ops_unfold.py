@@ -90,6 +90,7 @@ def test_unfold_dynamic(mode):
             [input_case1, 10, (4, 3), 2, (7, 8)],
             [input_case2, 4, (2, 3), 3, (4, 5)],
         ],
-        mode=mode,
-        grad=True,
+        '',
+        disable_input_check=True,
+        disable_yaml_check=True
     )

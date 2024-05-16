@@ -97,8 +97,7 @@ def test_ops_searchsorted_vmap(context_mode):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_searchsorted_dynamic(context_mode):
+def test_ops_searchsorted_dynamic():
     """
     Feature: pyboost function.
     Description: test function searchsorted dynamic.
@@ -115,4 +114,5 @@ def test_ops_searchsorted_dynamic(context_mode):
     _, other2 = generate_random_input((2, 3, 4), np.float32)
 
     TEST_OP(searchsorted_forward_func, [[ms.Tensor(x1), ms.Tensor(other1), out_int32, right, sorter],
-                                        [ms.Tensor(x2), ms.Tensor(other2), out_int32, right, sorter]])
+                                        [ms.Tensor(x2), ms.Tensor(other2), out_int32, right, sorter]], 'searchsorted',
+            disable_input_check=True)

@@ -166,8 +166,7 @@ def test_scatter_scalar_value_backward(mode):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_f_scatter_dynamic(mode):
+def test_f_scatter_dynamic():
     """
     Feature: test dynamicscatter.
     Description: test auto grad of op Scatter.
@@ -185,17 +184,14 @@ def test_f_scatter_dynamic(mode):
     dim_2 = 0
     reduce_2 = 2 # "multiply"
     TEST_OP(scatter, [[input_1, dim_1, index_1, src_1, reduce_1],
-                      [input_2, dim_2, index_2, src_2, reduce_2]], mode=mode, grad=False)
-    TEST_OP(scatter, [[input_1, dim_1, index_1, src_1, reduce_1],
-                      [input_2, dim_2, index_2, src_2, reduce_2]], mode=mode, grad=True)
+                      [input_2, dim_2, index_2, src_2, reduce_2]], 'scatter')
 
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_f_scatter_scalar_value_dynamic(mode):
+def test_f_scatter_scalar_value_dynamic():
     """
     Feature: test dynamicscatter.
     Description: test auto grad of op Scatter.
@@ -213,4 +209,4 @@ def test_f_scatter_scalar_value_dynamic(mode):
     dim_2 = 0
     reduce_2 = 2 # "multiply"
     TEST_OP(scatter, [[input_1, dim_1, index_1, src_1, reduce_1],
-                      [input_2, dim_2, index_2, src_2, reduce_2]], mode=mode, grad=False)
+                      [input_2, dim_2, index_2, src_2, reduce_2]], 'scatter', disable_grad=True)

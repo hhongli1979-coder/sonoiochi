@@ -123,24 +123,22 @@ def test_ops_binary_cross_entropy_with_logits_backward(mode):
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE])
-def test_ops_binary_cross_entropy_with_logits_dynamic_shape(context_mode):
+def test_ops_binary_cross_entropy_with_logits_dynamic_shape():
     """
     Feature: pyboost function.
     Description: test function binary_cross_entropy_with_logits forward with dynamic shape.
     Expectation: expect correct result.
     """
-    ms.context.set_context(mode=context_mode)
     x1 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
     target1 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
     weight1 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
     pos_weight1 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
 
-    x2 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
-    target2 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
-    weight2 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
-    pos_weight2 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
+    x2 = ms.Tensor(generate_random_input((7, 8), np.float32))
+    target2 = ms.Tensor(generate_random_input((7, 8), np.float32))
+    weight2 = ms.Tensor(generate_random_input((7, 8), np.float32))
+    pos_weight2 = ms.Tensor(generate_random_input((7, 8), np.float32))
 
     test_cell = test_utils.to_cell_obj(binary_cross_entropy_with_logits_forward_func)
-    TEST_OP(test_cell, [[x1, target1, weight1, pos_weight1], [x2, target2, weight2, pos_weight2]], grad=True,
-            jit_level="O0")
+    TEST_OP(test_cell, [[x1, target1, weight1, pos_weight1], [x2, target2, weight2, pos_weight2]],
+            '', disable_yaml_check=True, disable_mode=['GRAPH_MODE'])

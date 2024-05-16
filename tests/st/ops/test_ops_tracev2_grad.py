@@ -96,8 +96,7 @@ def test_tracev2_grad_like_forward(mode):
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.parametrize('jit_level', ["O0", "O2"])
-def test_tracev2_grad_dynamic_shape(jit_level):
+def test_tracev2_grad_dynamic_shape():
     """
     Feature: Test Ops.TraceV2Grad with dynamic shape in graph mode.
     Description: call Ops.TraceV2Grad with valid input and index.
@@ -112,5 +111,5 @@ def test_tracev2_grad_dynamic_shape(jit_level):
     inputs1 = [ms.Tensor(Dout1), ms.Tensor(A1.shape)]
     inputs2 = [ms.Tensor(Dout2), ms.Tensor(A2.shape)]
 
-    TEST_OP(tracev2_grad_forward_func, [
-        inputs1, inputs2], grad=False, jit_level=jit_level)
+    TEST_OP(tracev2_grad_forward_func, [inputs1, inputs2], '', disable_input_check=True, disable_yaml_check=True,
+            disable_grad=True)

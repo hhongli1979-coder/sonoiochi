@@ -145,25 +145,23 @@ def test_ops_nonzero_backward(context_mode, as_tuple):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_nonzero_astuple_false_dy_shape(context_mode):
+def test_nonzero_astuple_false_dy_shape():
     """
     Feature: Test dynamic shape.
     Description: test function nonzero as_tuple=false dynamic feature.
     Expectation: expect correct result.
     """
-    ms_data1 = generate_random_input((2, 3, 4, 5), np.float32)
+    ms_data1 = generate_random_input((2, 3, 4), np.float32)
     ms_data2 = generate_random_input((3, 4, 5, 6), np.float32)
     TEST_OP(nonzero_astuple_false_forward_func
-            , [[ms.Tensor(ms_data1)], [ms.Tensor(ms_data2)]], grad=True, mode=context_mode)
+            , [[ms.Tensor(ms_data1)], [ms.Tensor(ms_data2)]], 'non_zero')
 
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('context_mode', [ms.PYNATIVE_MODE])
-def test_nonzero_astuple_true_dy_shape(context_mode):
+def test_nonzero_astuple_true_dy_shape():
     """
     Feature: Test dynamic shape.
     Description: test function nonzero as_tuple = true dynamic feature,
@@ -172,17 +170,16 @@ def test_nonzero_astuple_true_dy_shape(context_mode):
     """
     if ms.get_context(attr_key='device_target') != 'Ascend':
         pytest.skip("cpu and gpu not support as_tuple=True")
-    ms_data1 = generate_random_input((2, 3, 4, 5), np.float32)
+    ms_data1 = generate_random_input((2, 3, 4), np.float32)
     ms_data2 = generate_random_input((3, 4, 5, 6), np.float32)
     TEST_OP(nonzero_astuple_true_forward_func
-            , [[ms.Tensor(ms_data1)], [ms.Tensor(ms_data2)]], grad=True, mode=context_mode)
+            , [[ms.Tensor(ms_data1)], [ms.Tensor(ms_data2)]], 'non_zero', disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'])
 
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_nonzero_astuple_false_dy_shape_bf16(context_mode):
+def test_nonzero_astuple_false_dy_shape_bf16():
     """
     Feature: Test dynamic shape(bf16).
     Description: test function nonzero as_tuple=false dynamic feature and no grad.
@@ -191,17 +188,16 @@ def test_nonzero_astuple_false_dy_shape_bf16(context_mode):
     if ms.get_context(attr_key='device_target') != 'Ascend':
         pytest.skip("cpu and gpu not support bfloat16!")
     ms.context.set_context(mode=context_mode)
-    ms_data1 = ms.Tensor(np.random.randn(2, 3, 4, 5), dtype=ms.bfloat16)
+    ms_data1 = ms.Tensor(np.random.randn(2, 3, 4), dtype=ms.bfloat16)
     ms_data2 = ms.Tensor(np.random.randn(3, 4, 5, 6), dtype=ms.bfloat16)
     TEST_OP(nonzero_astuple_false_forward_func
-            , [[ms_data1], [ms_data2]], grad=False, mode=context_mode)
+            , [[ms_data1], [ms_data2]], 'non_zero', disable_grad=True)
 
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('context_mode', [ms.PYNATIVE_MODE])
-def test_nonzero_astuple_true_dy_shape_bf16(context_mode):
+def test_nonzero_astuple_true_dy_shape_bf16():
     """
     Feature: Test dynamic shape(bf16).
     Description: test function nonzero as_tuple=true dynamic feature,
@@ -211,7 +207,7 @@ def test_nonzero_astuple_true_dy_shape_bf16(context_mode):
     if ms.get_context(attr_key='device_target') != 'Ascend':
         pytest.skip("cpu and gpu not support bfloat16!")
     ms.context.set_context(mode=context_mode)
-    ms_data1 = ms.Tensor(np.random.randn(2, 3, 4, 5), dtype=ms.bfloat16)
+    ms_data1 = ms.Tensor(np.random.randn(2, 3, 4), dtype=ms.bfloat16)
     ms_data2 = ms.Tensor(np.random.randn(3, 4, 5, 6), dtype=ms.bfloat16)
     TEST_OP(nonzero_astuple_true_forward_func
-            , [[ms_data1], [ms_data2]], grad=False, mode=context_mode)
+            , [[ms_data1], [ms_data2]], 'non_zero', disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'], disable_grad=True)

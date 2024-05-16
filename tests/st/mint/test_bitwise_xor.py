@@ -100,8 +100,7 @@ def test_bitwise_xor_backward(mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.parametrize('jit_level', ["O0", "O2"])
-def test_bitwise_xor_dynamic_shape(jit_level):
+def test_bitwise_xor_dynamic_shape():
     """
     Feature: Test bitwise_xor op.
     Description: Test bitwise_xor dynamic shape.
@@ -113,4 +112,5 @@ def test_bitwise_xor_dynamic_shape(jit_level):
     x2, y2, _ = generate_random_input((3, 4), np.int64)
     x2 = Tensor(x2, dtype=ms.int64)
     y2 = Tensor(y2, dtype=ms.int64)
-    TEST_OP(bitwise_xor_forward_func, [[x, y], [x2, y2]], jit_level=jit_level, grad=False)
+    TEST_OP(bitwise_xor_forward_func, [[x, y], [x2, y2]], '', disable_input_check=True, disable_yaml_check=True,
+            disable_grad=True)
