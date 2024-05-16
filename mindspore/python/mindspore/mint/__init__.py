@@ -246,6 +246,9 @@ from mindspore.ops.function.array_func import scatter
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
+# 304
+from mindspore.ops.auto_generate import trunc
+
 
 def add(input, other, *, alpha=1):
     return add_ex(input, other, alpha)
@@ -516,6 +519,8 @@ __all__ = [
     'tril',
     # 305
     'triu',
+    # 306
+    'trunc',
 ]
 __all__.extend(array_func.__all__)
 __all__.extend(math_func.__all__)
