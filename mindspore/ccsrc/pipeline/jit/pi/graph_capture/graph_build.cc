@@ -205,13 +205,16 @@ ValueNode *GraphBuilder::NewValueNode(AObject *o, int op, int arg, const std::ve
   } else {
     v = graph_->NewValueNode(o, op, arg, p, name);
   }
+  v->set_bci(cur_bci_);
   return v;
 }
 
 ValueNode *GraphBuilder::NewValueNode(AObject *o, const Instr &i, const std::vector<ValueNode *> &p) {
   ValueNode *v = NewValueNode(o, i.op(), i.arg(), p, i.name());
   v->SetLineNo(i.line());
-  v->set_bci(i.bci());
+  if (i.bci() != v.bci()) {
+    v->set_bci(i.bci());
+  }
   if (o && o->GetType() == AObject::kTypeTensor) {
     current_block_->SetTrackResult(Block::kTrackHasTensor);
   }
@@ -3459,7 +3462,7 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
   if (std::any_of(const_type.begin(), const_type.end(),
                   [attr_type](const AObject::Type type) { return attr_type == type; })) {
     graph_->GuardValueNode(graph_attr_node, GuardLevel::GEqual);
-  } else {
+  } else if (attr_type == AObject::kTypeTensor) {
     graph_->GuardValueNode(graph_attr_node, GuardLevel::GDeduce);
   }
   return graph_attr_node;
