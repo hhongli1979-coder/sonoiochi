@@ -32,8 +32,49 @@ namespace mindspore {
 namespace kernel {
 void UniformExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  a_ = static_cast<double>(transform::ConvertKernelTensor<float>(inputs[kIndex1]));
-  b_ = static_cast<double>(transform::ConvertKernelTensor<float>(inputs[kIndex2]));
+  auto a_dtype_id = inputs[kIndex1]->dtype_id();
+  switch (a_dtype_id) {
+    case kNumberTypeBool: {
+      a_ = static_cast<double>(inputs[kIndex1]->GetValueWithCheck<bool>());
+      break;
+    }
+    case kNumberTypeFloat32: {
+      a_ = static_cast<double>(inputs[kIndex1]->GetValueWithCheck<float>());
+      break;
+    }
+    case kNumberTypeFloat64: {
+      a_ = static_cast<double>(inputs[kIndex1]->GetValueWithCheck<double>());
+      break;
+    }
+    case kNumberTypeInt64: {
+      a_ = static_cast<double>(inputs[kIndex1]->GetValueWithCheck<int64_t>());
+      break;
+    }
+    default:
+      MS_LOG(EXCEPTION) << "python scalar only support bool, float32, float64 and int64, but got " << a_dtype_id;
+  }
+
+  auto b_dtype_id = inputs[kIndex2]->dtype_id();
+  switch (b_dtype_id) {
+    case kNumberTypeBool: {
+      b_ = static_cast<double>(inputs[kIndex2]->GetValueWithCheck<bool>());
+      break;
+    }
+    case kNumberTypeFloat32: {
+      b_ = static_cast<double>(inputs[kIndex2]->GetValueWithCheck<float>());
+      break;
+    }
+    case kNumberTypeFloat64: {
+      b_ = static_cast<double>(inputs[kIndex2]->GetValueWithCheck<double>());
+      break;
+    }
+    case kNumberTypeInt64: {
+      b_ = static_cast<double>(inputs[kIndex2]->GetValueWithCheck<int64_t>());
+      break;
+    }
+    default:
+      MS_LOG(EXCEPTION) << "python scalar only support bool, float32, float64 and int64, but got " << b_dtype_id;
+  }
   seed_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]));
   offset_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]));
 
