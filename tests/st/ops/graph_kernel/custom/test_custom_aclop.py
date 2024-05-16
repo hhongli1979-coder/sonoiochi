@@ -83,7 +83,7 @@ def test_custom_add_aclop_graph():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
-    z = np.random.rand(8, 2048)
+    z = np.random.rand(8, 2048).astype(np.float16)
     net = CustomNet()
     expect_out = x + y + y - z
     out = net(Tensor(x), Tensor(y), Tensor(z))
