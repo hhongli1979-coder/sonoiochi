@@ -1197,11 +1197,11 @@ void AclConverter::ProcessRunnerSpecialInfo(const std::string &prim_name,
 }
 
 void AclConverter::SetRunnerSpecialInfo() {
-  if (is_dynamic_) {
-    runner_.SetDynamicMode();
-  } else {
-    runner_.SetStaticMode();
-  }
+//  if (is_dynamic_) {
+//    runner_.SetDynamicMode();
+//  } else {
+  runner_.SetStaticMode();
+//  }
   runner_.SetPrecisionMode(precision_mode_);
 }
 
