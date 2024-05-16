@@ -92,7 +92,7 @@ MindSpore提供跨多个后端的构建选项：
     pip install https://ms-release.obs.cn-north-4.myhuaweicloud.com/1.2.0-rc1/MindSpore/cpu/ubuntu_x86/mindspore-1.2.0rc1-cp37-cp37m-linux_x86_64.whl
     ```
 
-2. 执行以下命令，验证安装结果。
+2. 执行以下命令，验证安装结果.。
 
     ```python
     import numpy as np
