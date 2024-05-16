@@ -214,7 +214,7 @@ void RunPyTensorHook(const BackwardNodePtr &grad_node, ValuePtrList *grad_in) {
     (*hook)(grad_in);
   }
   runtime::Pipeline::Get().WaitFrontend();
-  MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
+  MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
 }
 
 void RunCppTensorHook(const BackwardNodePtr &grad_node, ValuePtrList *grad_in) {

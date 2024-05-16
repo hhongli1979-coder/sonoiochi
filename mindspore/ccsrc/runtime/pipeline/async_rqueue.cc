@@ -116,7 +116,7 @@ void AsyncRQueue::WorkerLoop() {
 
   while (true) {
     std::shared_ptr<AsyncTask> task = tasks_queue_->Head();
-
+    mindspore::tl_trace_info.set_trace_id(task->trace_id());
     MS_LOG(DEBUG) << "Get task";
     MS_EXCEPTION_IF_NULL(task);
     if (task->task_type() == kExitTask) {

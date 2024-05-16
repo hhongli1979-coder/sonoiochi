@@ -52,6 +52,16 @@ namespace mindspore {
 #define FILE_NAME                                                                             \
   (sizeof(__FILE__) > GetRelPathPos() ? static_cast<const char *>(__FILE__) + GetRelPathPos() \
                                       : static_cast<const char *>(__FILE__))
+
+class TraceId {
+ public:
+  [[nodiscard]] uint32_t trace_id() const { return trace_id_; }
+  void set_trace_id(uint32_t trace_id) { trace_id_ = trace_id; }
+
+ private:
+  uint32_t trace_id_{0};
+};
+
 enum ExceptionType {
   NoExceptionType = 0,
   UnknownError,
@@ -309,9 +319,13 @@ MS_EXPORT extern int g_ms_vlog_level_to;
 #if defined(_WIN32) || defined(_WIN64)
 /// \brief The max log level of current thread.
 MS_EXPORT extern enum MsLogLevel this_thread_max_log_level;
+/// \brief Trace id for Pynative mode multi thread trace.
+MS_EXPORT extern TraceId tl_trace_info;
 #else
 /// \brief The max log level of current thread.
 MS_EXPORT extern thread_local enum MsLogLevel this_thread_max_log_level;
+/// \brief Trace id for Pynative mode multi thread trace.
+MS_EXPORT extern thread_local TraceId tl_trace_info;
 #endif
 
 class TryCatchGuard {

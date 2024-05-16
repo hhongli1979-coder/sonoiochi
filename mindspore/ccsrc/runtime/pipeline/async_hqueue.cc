@@ -73,6 +73,7 @@ void AsyncHqueue::WorkerLoop() {
         // cppcheck-suppress unreadVariable
         if (LIKELY(!stop_)) {
           try {
+            mindspore::tl_trace_info.set_trace_id(task->trace_id());
             task->Run();
           } catch (const std::exception &e) {
             MS_LOG(INFO) << "Grad queue catch excption: " << e.what();
