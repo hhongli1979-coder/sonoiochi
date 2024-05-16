@@ -1113,7 +1113,6 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
                                  const py::object &grad_position, const py::args &args) {
   // Wait forward task finish.
   runtime::Pipeline::Get().WaitAll();
-
   GetTopCellWithInputArgsRespectTo(grad, obj, args);
   MS_EXCEPTION_IF_NULL(top_cell_);
   MS_LOG(DEBUG) << "Run top cell " << top_cell_;
@@ -1124,9 +1123,9 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   // Set sens
   SetSensValue(grad, top_input_args_info_, args, !top_cell_->jit_out_has_dict());
 
-  MS_LOG(DEBUG) << "RunGrad start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
-                << ", input args info ptr " << top_input_args_info_.get();
-
+  MS_LOG(DEBUG) << "RunGrad start "
+                << "args size: " << args.size();
+  MS_LOG(DEBUG) << "top input args info: " << top_input_args_info_->DebugString();
   if (!top_cell_->need_compile_graph()) {
     MS_LOG(DEBUG) << "No need compile graph, graph is ir_grad " << top_cell_->is_ir_grad();
     // If no need compile, we can clear construct bprop queue.
@@ -2203,6 +2202,11 @@ CNodePtr GradExecutor::ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_
     (void)inputs.emplace_back(GetInput(op_run_info->op_grad_info->input_value[i], op_run_info->input_value_id[i]));
   }
   const auto &cnode = curr_g()->NewCNodeInOrder(inputs);
+  if (!forward()->enable_async()) {
+    auto debug_info =
+      PyNativeAlgo::Debug::BuildCNodeDbugInfo(PyNativeAlgo::Debug::GetOperatorLocation(GetPythonStack()));
+    cnode->set_debug_info(debug_info);
+  }
   MS_LOG(DEBUG) << "Make CNode for " << op_run_info->base_op_run_info.op_name << ", new cnode is "
                 << cnode->DebugString();
   return cnode;
