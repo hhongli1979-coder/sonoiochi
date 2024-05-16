@@ -22,6 +22,7 @@
 #include "ops/math_ops.h"
 #include "utils/ms_context.h"
 #include "ops/op_utils.h"
+#include "ops/op_enum.h"
 
 namespace mindspore::expander::bprop {
 NodePtrList AddnGradFunc(BpropBuilder *ib) {
@@ -760,7 +761,7 @@ REG_BPROP_BUILDER("AddExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   }
 
   std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
-  ret.emplace_back(ib->Tensor(0, ib->GetDtype(alpha)));
+  ret.emplace_back(ib->OutZeros(alpha));
   return ret;
 });
 
@@ -794,7 +795,7 @@ REG_BPROP_BUILDER("SubExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   }
 
   std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
-  ret.emplace_back(ib->Tensor(0, ib->GetDtype(alpha)));
+  ret.emplace_back(ib->OutZeros(alpha));
   return ret;
 });
 
@@ -890,8 +891,14 @@ REG_BPROP_BUILDER("DivMod").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("BitwiseAnd").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("BitwiseAndScalar").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("BitwiseAndTensor").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 REG_BPROP_BUILDER("BitwiseOr").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("BitwiseOrScalar").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("BitwiseOrTensor").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 REG_BPROP_BUILDER("BitwiseXor").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("BitwiseXorScalar").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("BitwiseXorTensor").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 REG_BPROP_BUILDER("InplaceSub").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 REG_BPROP_BUILDER("InplaceAdd").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 REG_BPROP_BUILDER("InplaceUpdate").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
@@ -1623,6 +1630,19 @@ REG_BPROP_BUILDER("FloorMod").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
 });
 
+REG_BPROP_BUILDER("RemainderTensorTensor").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr d_input = dout;
+  NodePtr d_other = nullptr;
+  if (other->need_compute_grad_out()) {
+    d_other = (-dout) * (ib->Emit("DivMod", {input, other, ib->Value<int64_t>(ops::RoundingMode::FLOOR)}));
+    d_other = ib->Cast(d_other, ib->GetDtype(other));
+  }
+  return {BinopGradCommon(ib, input, other, d_input, d_other)};
+});
+
 REG_BPROP_BUILDER("TruncateDiv").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("TruncateMod").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -1671,6 +1691,41 @@ REG_BPROP_BUILDER("Xlogy").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
     bc_dy = ib->Xdivy(x, y) * dout;
   }
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
+});
+
+REG_BPROP_BUILDER("XLogYTensor").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  // input, other, out, dout
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto x_dtype = ib->GetDtype(x);
+  auto not_zero_x = ib->Cast(ib->NotEqual(x, ib->Tensor(0.0, x_dtype)), x_dtype);
+  NodePtr bc_dx = ib->Xlogy(not_zero_x, y) * dout;
+  NodePtr bc_dy = ib->Div(x, y) * dout;
+  return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
+});
+
+REG_BPROP_BUILDER("XLogYScalarSelf").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  // input, other, out, dout
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr bc_dx = ib->OutZeros(x);
+  x = ib->ScalarToTensor(x, ib->GetDtype(x));
+  NodePtr bc_dy = ib->Div(x, y) * dout;
+  return {bc_dx, bc_dy};
+});
+
+REG_BPROP_BUILDER("XLogYScalarOther").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  // input, other, out, dout
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto x_dtype = ib->GetDtype(x);
+  auto not_zero_x = ib->Cast(ib->NotEqual(x, ib->Tensor(0.0, x_dtype)), x_dtype);
+  NodePtr bc_dx = ib->Emit("XLogYScalarOther", {not_zero_x, y}) * dout;
+  NodePtr bc_dy = ib->OutZeros(y);
+  return {bc_dx, bc_dy};
 });
 
 REG_BPROP_BUILDER("Sqrt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
@@ -1830,6 +1885,16 @@ REG_BPROP_BUILDER("Cross").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto dinput2 = input2->need_compute_grad_out() ? ib->Emit("Cross", {dout, input1}, {{"dim", ib->GetAttr("dim")}})
                                                  : ib->OutZeros(input2);
   return {dinput1, dinput2};
+});
+
+REG_BPROP_BUILDER("CrossExt").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dinput = ib->Emit("CrossExt", {ib->Conj(other), dout, dim});
+  auto dother = ib->Emit("CrossExt", {dout, ib->Conj(input), dim});
+  return {dinput, dother, ib->OutZeros(dim)};
 });
 
 REG_BPROP_BUILDER("Median").SetBody(BODYFUNC(ib) {

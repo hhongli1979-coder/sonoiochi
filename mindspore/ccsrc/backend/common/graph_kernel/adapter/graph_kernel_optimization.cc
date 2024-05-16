@@ -59,7 +59,6 @@
 #include "backend/common/graph_kernel/tensor_inplace.h"
 #include "backend/common/graph_kernel/floatstatus_fusion.h"
 #include "backend/common/graph_kernel/floatstatus_addn_fusion.h"
-#include "backend/common/graph_kernel/parallel_optimizer.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/compact_tensor_liveness.h"
 #include "backend/common/graph_kernel/adapter/symbol_engine_builder.h"
@@ -101,6 +100,7 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   // convert input to attr adapter for dyn-shape
   pm->Add(std::make_shared<ConvertFrontEndToGraphKernel>(), OptLevel_1);
 
+  pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
   // Do DependElimination all passes of graphkernel
   pm->Add(std::make_shared<DependElimination>(), OptLevel_1);
 
@@ -115,9 +115,6 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
 
   // Spread the MakeTuple input of UpdateState
   pm->Add(std::make_shared<SpreadUpdateState>(), OptLevel_1);
-
-  // Parallel optimizer by UpdateState reorganization
-  pm->Add(std::make_shared<ParallelOptimizer>(PARALLEL_OPS_LIMIT), OptLevel_2);
 
   // Eliminate the common nodes that generated in SpreadUpdateState
   pm->Add(std::make_shared<GraphKernelCSE>(), OptLevel_1);
@@ -302,13 +299,8 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
   // Add the new tensors to the kernel_graph
   pm->Add(std::make_shared<BindValueToGraph>(), OptLevel_1);
 
-  // For gpu, default enable kernelpacket. For ascend, default disable kernelpacket.
-  bool enable_kernel_packet;
-  if (is_gpu) {
-    enable_kernel_packet = common::GetEnv("MS_DEV_ENABLE_KERNEL_PACKET") != "off";
-  } else {
-    enable_kernel_packet = common::GetEnv("MS_DEV_ENABLE_KERNEL_PACKET") == "on";
-  }
+  // Default enable kernelpacket.
+  bool enable_kernel_packet = common::GetEnv("MS_DEV_ENABLE_KERNEL_PACKET") != "off";
   auto kernel_packet_lv = GetPassLevelByFlag(enable_kernel_packet);
   pm->Add(std::make_shared<SymbolEngineBuilder>(true), kernel_packet_lv, is_gpu || is_dvm);
   pm->Add(std::make_shared<SymbolEngineExtender>(), kernel_packet_lv, is_gpu || is_dvm);

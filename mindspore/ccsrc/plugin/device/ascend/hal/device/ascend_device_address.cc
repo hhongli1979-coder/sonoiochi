@@ -424,7 +424,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
       sync_ok = true;
     } else if (type_id() == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
       if (mem_offloaded()) {
-        FloatToDouble(host_ptr, offload_ptr_, GetSize() / sizeof(float));
+        FloatToDouble(host_ptr, loadable_mem_->offload_ptr_, GetSize() / sizeof(float));
         sync_ok = true;
       } else {
         sync_ok = SyncDeviceToHostAndFloatToFloat64(host_ptr, size, GetDevicePtr(), GetSize());
@@ -757,7 +757,8 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
   MS_EXCEPTION_IF_NULL(runtime_instance);
   bool ret;
   if (mem_offloaded()) {
-    ret = runtime_instance->MemcpyAsync(offload_ptr_, src_ptr, size, static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_HOST),
+    ret = runtime_instance->MemcpyAsync(loadable_mem_->offload_ptr_, src_ptr, size,
+                                        static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_HOST),
                                         runtime_instance->compute_stream());
   } else {
     ret =
@@ -768,6 +769,59 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
     MS_LOG(ERROR) << "MemcpyAsync failed!";
   }
   return ret;
+}
+
+bool AscendDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
+  MS_EXCEPTION_IF_NULL(host_ptr);
+  if (GetDevicePtr() == host_ptr) {
+    MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
+    return true;
+  }
+  BindDevice();
+  MS_EXCEPTION_IF_NULL(GetDevicePtr());
+  auto device_context = GetDeviceContext();
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+  }
+  MS_ERROR_IF_NULL(stream);
+  auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, size, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to device failed, the error num[" << ret << "]";
+    return false;
+  }
+  return true;
+}
+
+bool AscendDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr) const {
+  MS_EXCEPTION_IF_NULL(host_ptr);
+  if (GetDevicePtr() == host_ptr) {
+    MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
+    return true;
+  }
+  BindDevice();
+  auto device_context = GetDeviceContext();
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+    stream_id = kDefaultStreamIndex;
+  }
+  MS_ERROR_IF_NULL(stream);
+  if (GetDevicePtr() == nullptr) {
+    auto ptr = device_context->device_res_manager_->AllocateMemory(size, stream_id);
+    MS_EXCEPTION_IF_NULL(ptr);
+    SetDevicePtr(ptr);
+  }
+  auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->SetContext();
+  SyncHostMemoryToDeviceWithCopySrc(GetDevicePtr(), host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, runtime_instance);
+  return true;
 }
 
 bool AscendDeviceAddress::AsyncHostToDevice(const ShapeVector & /* shape */, size_t size, TypeId /* type */,
@@ -879,11 +933,11 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
 void AscendDeviceAddress::ClearDeviceMemory() {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   (void)Wait();
-  if (offload_ptr_ != nullptr) {
+  if (loadable_mem_ != nullptr && loadable_mem_->offload_ptr_ != nullptr) {
     auto device_context = GetDeviceContext();
     MS_EXCEPTION_IF_NULL(device_context);
-    device_context->device_res_manager_->FreeOffloadMemory(offload_ptr_);
-    offload_ptr_ = nullptr;
+    device_context->device_res_manager_->FreeOffloadMemory(loadable_mem_->offload_ptr_);
+    loadable_mem_->offload_ptr_ = nullptr;
   }
   if (GetDevicePtr() != nullptr && from_mem_pool()) {
     if (communication_ptr_ != nullptr) {
@@ -899,8 +953,8 @@ void AscendDeviceAddress::ClearDeviceMemory() {
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
   MS_EXCEPTION_IF_NULL(dst);
   if (mem_offloaded()) {
-    MS_EXCEPTION_IF_NULL(offload_ptr_);
-    SyncMemory(dst, offload_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
+    MS_EXCEPTION_IF_NULL(loadable_mem_->offload_ptr_);
+    SyncMemory(dst, loadable_mem_->offload_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
@@ -912,8 +966,8 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
   MS_EXCEPTION_IF_NULL(src);
 
   if (mem_offloaded()) {
-    MS_EXCEPTION_IF_NULL(offload_ptr_);
-    SyncMemory(offload_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
+    MS_EXCEPTION_IF_NULL(loadable_mem_->offload_ptr_);
+    SyncMemory(loadable_mem_->offload_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     if (type_id() == kObjectTypeString) {
@@ -952,7 +1006,10 @@ bool AscendDeviceAddress::CopyBetweenHostDevice(void *dst, const void *src, size
     auto record_event = std::make_shared<AscendEvent>();
     record_event->set_record_stream(stream);
     record_event->RecordEvent();
-    swap_event_.device_event_ = record_event;
+    if (loadable_mem_ == nullptr) {
+      loadable_mem_ = std::make_unique<LoadableMember>();
+    }
+    loadable_mem_->swap_event_.device_event_ = record_event;
   } else {
     if (!AscendStreamMng::GetInstance().SyncStream(stream)) {
       MS_LOG(ERROR) << "Sync default stream failed.";
@@ -968,11 +1025,11 @@ AscendDeviceAddress::~AscendDeviceAddress() {
     // multi GPUDeviceAddress objects use same device pointer in ref case.
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
     (void)Wait();
-    if (offload_ptr_ != nullptr) {
+    if (loadable_mem_ != nullptr && loadable_mem_->offload_ptr_ != nullptr) {
       auto device_context = GetDeviceContext();
       MS_EXCEPTION_IF_NULL(device_context);
-      device_context->device_res_manager_->FreeOffloadMemory(offload_ptr_);
-      offload_ptr_ = nullptr;
+      device_context->device_res_manager_->FreeOffloadMemory(loadable_mem_->offload_ptr_);
+      loadable_mem_->offload_ptr_ = nullptr;
     }
     LoadableDeviceAddress::ReleaseResource();
   } catch (const std::exception &e) {

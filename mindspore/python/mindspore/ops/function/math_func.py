@@ -31,7 +31,7 @@ from mindspore.ops import composite as C
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.primitive import _primexpr
 from mindspore.ops.operations._inner_ops import TileSize
-from mindspore.ops.auto_generate import Cummin, BatchMatMul, LinSpaceExt, Norm
+from mindspore.ops.auto_generate import Cummin, BatchMatMul, LinSpaceExt, Norm, RemainderTensorTensor
 from mindspore.ops import auto_generate
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import LuUnpack
@@ -44,7 +44,8 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax, mean, sum_ext_op,
-                                         prod_ext_op, all)
+                                         prod_ext_op, cross_ext, all, xlogy_scalar_other_op, xlogy_scalar_self_op,
+                                         xlogy_tensor_op)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -227,11 +228,17 @@ truncate_mod_ = P.TruncateMod()
 xlogy_ = P.Xlogy()
 zeros_ = P.Zeros()
 zeta_ = P.Zeta()
-
+bitwise_and_scalar_ = auto_generate.BitwiseAndScalar()
+bitwise_and_tensor_ = auto_generate.BitwiseAndTensor()
+bitwise_or_scalar_ = auto_generate.BitwiseOrScalar()
+bitwise_or_tensor_ = auto_generate.BitwiseOrTensor()
+bitwise_xor_scalar_ = auto_generate.BitwiseXorScalar()
+bitwise_xor_tensor_ = auto_generate.BitwiseXorTensor()
 
 #####################################
 # Element-wise Operation Functions.
 #####################################
+remainder_tt_ = RemainderTensorTensor()
 
 
 def addn(x):
@@ -1685,6 +1692,60 @@ def xlogy(input, other):
     return xlogy_(input, other)
 
 
+def xlogy_ext(input, other):
+    r"""
+    Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
+    Returns zero when `input` is zero.
+
+    .. math::
+
+        out_i = input_{i}\ln{other_{i}}
+
+    Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar.
+    When the inputs are two tensors, the shapes of them could be broadcast.
+    When the inputs are one tensor and one scalar,
+    the scalar could only be a constant.
+
+    Args:
+        input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
+            a bool or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        other (Union[Tensor, number.Number, bool]): The second input is a number.Number or
+            a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
+            When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If `input` and `other` is not a number.Number or a bool or a Tensor.
+        TypeError: If dtype of `input` and `other` is not in [float16, float32, float64, complex64, complex128].
+        ValueError: If `input` could not be broadcast to a tensor with shape of `other`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([-5, 0, 4]), mindspore.float32)
+        >>> other = Tensor(np.array([2, 2, 2]), mindspore.float32)
+        >>> output = ops.xlogy_ext(input, other)
+        >>> print(output)
+        [-3.465736   0.        2.7725887]
+    """
+    if isinstance(input, Tensor) and isinstance(other, Tensor):
+        return xlogy_tensor_op(input, other)
+    if isinstance(input, Tensor) and isinstance(other, numbers.Number):
+        return xlogy_scalar_other_op(input, other)
+    if isinstance(input, numbers.Number) and isinstance(other, Tensor):
+        return xlogy_scalar_self_op(input, other)
+    raise TypeError(f"For 'xlogy', at least one of input and other should be Tensor.")
+
 def arccosh(input):
     r"""
     Alias for :func:`mindspore.ops.acosh`.
@@ -1869,6 +1930,50 @@ def bitwise_and(input, other):
     return bitwise_and_(input, other)
 
 
+def bitwise_and_ext(input, other):
+    r"""
+    Returns bitwise `and` of two tensors element-wise.
+
+    .. math::
+
+        out_i = input_{i} \wedge other_{i}
+
+    Args of `input` and `other` comply with the implicit type conversion rules to
+    make the data types consistent.
+    If they have different data types, the lower priority data type will be converted to
+    the relatively highest priority data type.
+
+    Args:
+        input (Tensor): The first input tensor with shape :math:`(N, *)` where :math:`*` means
+            any number of additional dimensions.
+        other (Tensor): The second input tensor with the same dtype as `input`.
+
+    Returns:
+        Tensor, has the same type as the `input`.
+
+    Raises:
+        TypeError: If `input` or `other` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
+        >>> other = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
+        >>> output = ops.bitwise_and(input, other)
+        >>> print(output)
+        [ 0  0  1 -1  1  0  1]
+    """
+    if not isinstance(input, Tensor):
+        return bitwise_and_scalar_(other, input)
+    if not isinstance(other, Tensor):
+        return bitwise_and_scalar_(input, other)
+    return bitwise_and_tensor_(input, other)
+
+
 def bitwise_or(input, other):
     r"""
     Returns bitwise `or` of two tensors element-wise.
@@ -1909,6 +2014,50 @@ def bitwise_or(input, other):
     return bitwise_or_(input, other)
 
 
+def bitwise_or_ext(input, other):
+    r"""
+    Returns bitwise `or` of two tensors element-wise.
+
+    .. math::
+
+        out_i = input_{i} \mid other_{i}
+
+    Args of `input` and `other` comply with the implicit type conversion rules to
+    make the data types consistent.
+    If they have different data types, the lower priority data type will be converted to
+    the relatively highest priority data type.
+
+    Args:
+        input (Tensor): The first input tensor with shape :math:`(N, *)` where :math:`*` means
+            any number of additional dimensions.
+        other (Tensor): The second input tensor with the same dtype as `input`.
+
+    Returns:
+        Tensor, has the same type as the `input`.
+
+    Raises:
+        TypeError: If `input` or `other` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
+        >>> other = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
+        >>> output = ops.bitwise_or(input, other)
+        >>> print(output)
+        [ 0  1  1 -1 -1  3  3]
+    """
+    if not isinstance(input, Tensor):
+        return bitwise_or_scalar_(other, input)
+    if not isinstance(other, Tensor):
+        return bitwise_or_scalar_(input, other)
+    return bitwise_or_tensor_(input, other)
+
+
 def bitwise_xor(input, other):
     r"""
     Returns bitwise `xor` of two tensors element-wise.
@@ -1947,6 +2096,50 @@ def bitwise_xor(input, other):
         [ 0  1  0  0 -2  3  2]
     """
     return bitwise_xor_(input, other)
+
+
+def bitwise_xor_ext(input, other):
+    r"""
+    Returns bitwise `xor` of two tensors element-wise.
+
+    .. math::
+
+        out_i = input_{i} \oplus other_{i}
+
+    Args of `input` and `other` comply with the implicit type conversion rules to
+    make the data types consistent.
+    If they have different data types, the lower priority data type will be converted to
+    the relatively highest priority data type.
+
+    Args:
+        input (Tensor): The first input tensor with shape :math:`(N, *)` where :math:`*` means
+            any number of additional dimensions.
+        other (Tensor): The second input tensor with the same dtype as `input`.
+
+    Returns:
+        Tensor, has the same type as the `input`.
+
+    Raises:
+        TypeError: If `input` or `other` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
+        >>> other = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
+        >>> output = ops.bitwise_xor(input, other)
+        >>> print(output)
+        [ 0  1  0  0 -2  3  2]
+    """
+    if not isinstance(input, Tensor):
+        return bitwise_xor_scalar_(other, input)
+    if not isinstance(other, Tensor):
+        return bitwise_xor_scalar_(input, other)
+    return bitwise_xor_tensor_(input, other)
 
 
 def bitwise_left_shift(input, other):
@@ -8647,6 +8840,53 @@ def remainder(input, other):
     return out
 
 
+def remainder_ext(input, other):
+    r"""
+    Computes the remainder of dividing the first input tensor by the second input tensor element-wise.
+
+    Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar. When the inputs are two tensors, the shapes of them
+    should be broadcastable. When the inputs are one tensor and one scalar, the scalar should be a constant.
+
+    .. math::
+
+        remainder(input, other) = input - input.div(other, rounding\_mode="floor") * other
+
+    .. warning::
+        - When the elements of input exceed 2048, there might be accuracy problems.
+        - The calculation results of this operator on Ascend and CPU might be inconsistent.
+        - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
+
+    Args:
+        input (Union[Tensor, numbers.Number]): The first input is a number
+            or a tensor whose data type is number.
+        other (Union[Tensor, numbers.Number]): When the first input is a tensor, The second input
+            could be a number, or a tensor whose data type is number and is broadcastable with the first input.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision.
+
+    Raises:
+        TypeError: If neither `input` nor `other` is one of the following: Tensor, number.
+        ValueError: If the shape of `input` and `other` cannot be broadcasted to each other.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> x = Tensor(np.array([-4.0, 5.0, 6.0]).astype(np.float16))
+        >>> y = Tensor(np.array([3.0, 2.0, 3.0]).astype(np.float16))
+        >>> output = mint.remainder(x, y)
+        >>> print(output)
+        [2.  1.  0.]
+    """
+
+    out = remainder_tt_(input, other)
+    return out
+
 def accumulate_n(x):
     r"""
     Computes accumulation of all input tensors element-wise.
@@ -11581,6 +11821,7 @@ __all__ = [
     'kron',
     'rot90',
     'remainder',
+    'remainder_ext',
     'sgn',
     'sign',
     'signbit',

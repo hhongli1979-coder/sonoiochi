@@ -65,6 +65,7 @@ SoftplusExt: 'aclnnSoftplus'
 SoftplusGradExt: 'aclnnSoftplusBackward'
 StackExt: 'aclnnStack'
 TopkExt: 'aclnnTopk'
+WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 # 1
 
 # 2
@@ -88,7 +89,7 @@ CumsumExt: 'aclnnCumsum'
 # 11
 
 # 12
-
+CrossExt: 'aclnnLinalgCross'
 # 13
 
 # 14
@@ -126,7 +127,8 @@ CumsumExt: 'aclnnCumsum'
 # 30
 
 # 31
-
+Im2ColExt: 'aclnnIm2col'
+Col2ImExt: 'aclnnIm2colBackward'
 # 32
 
 # 33
@@ -265,4 +267,3 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 # 99
 
 # 100
-
