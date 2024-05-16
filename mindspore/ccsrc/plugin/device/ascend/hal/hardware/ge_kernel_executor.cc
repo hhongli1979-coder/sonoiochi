@@ -67,6 +67,8 @@ constexpr size_t kSwitchCondIndex = 1;
 constexpr size_t kSwitchBranchTrueIndex = 2;
 constexpr size_t kSwitchBranchFalseIndex = 3;
 
+std::mutex g_launch_;
+
 std::string GetKernelTypeStr(const KernelType &kernel_type) {
   std::string type = "";
   if (kernel_type == KernelType::ACL_KERNEL) {
@@ -931,10 +933,34 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Kernel
   return true;
 }
 
+std::string KernelTensorToString(KernelTensor *kt) {
+  auto device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kt->device_name(), kt->device_id()});
+  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(std::make_shared<KernelTensor>(*kt));
+  auto tensor = std::make_shared<Tensor>(kt->dtype_id(), kt->host_shape());
+  device_address->set_from_mem_pool(false);
+  tensor->set_device_address(device_address);
+  tensor->data_sync();
+  return tensor->ToStringRepr();
+}
+
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     KernelMod *kernel_mod, void *stream) const {
   profiler::ascend::ProfilingFrameworkData::RecordLaunchGETaskBegin(kernel->fullname_with_scope());
+
+  std::unique_lock<std::mutex> lock(g_launch_);
+  //auto name = common::AnfAlgo::GetCNodeName(kernel);
+  //if (name == "Gather" || name == "GatherNd") {
+    for (auto input : inputs) {
+      if (input->dtype_id() == kMetaTypeNone) {
+        MS_LOG(ERROR) << "Kernel " << kernel->fullname_with_scope() << " input is NONE";
+        continue;
+      }
+      MS_LOG(ERROR) << "Kernel " << kernel->fullname_with_scope() << " input " << KernelTensorToString(input);
+    }
+  //}
+
   // launch kernel
   uint64_t start_time = 0;
   PROFILER_START(start_time);
@@ -954,6 +980,17 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     }
   }
   profiler::ascend::ProfilingFrameworkData::RecordGETask(kernel->fullname_with_scope());
+
+  //if (name == "Gather" || name == "GatherNd") {
+    for (auto output : outputs) {
+      if (output->dtype_id() == kMetaTypeNone) {
+        MS_LOG(ERROR) << "Kernel " << kernel->fullname_with_scope() << " output is NONE";
+        continue;
+      }
+      MS_LOG(ERROR) << "Kernel " << kernel->fullname_with_scope() << " output " << KernelTensorToString(output);
+    }
+  //}
+
   // for PyNative Sync Run mode
   auto ret = PySyncRuning(stream);
   if (!ret) {
