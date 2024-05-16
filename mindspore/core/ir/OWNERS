@@ -15,3 +15,22 @@ reviewers:
 
 options:
     no_parent_owners: true
+
+files:
+  "tensor.*":
+    approvers:
+    - chujinjin
+    - hwcaifubi
+    - zjun3021
+
+  "base_tensor.*":
+      approvers:
+      - chujinjin
+      - hwcaifubi
+      - zjun3021
+
+  "meta_tensor.*":
+      approvers:
+      - chujinjin
+      - hwcaifubi
+      - zjun3021
