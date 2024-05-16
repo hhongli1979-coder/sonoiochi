@@ -28,6 +28,7 @@
 #include "include/common/pynative/common_utils.h"
 #include "pyboost/functions/auto_grad_guard.h"
 #include "pyboost/functions/auto_generate/functions.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace pynative {
@@ -55,6 +56,33 @@ TensorPtr ViewAsSelfWithNoGrad(const TensorPtr &self) {
   kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
   kernel::pyboost::RequireGradGuard require_grad_guard(false);
   return kernel::pyboost::view(self, self->shape());
+}
+
+OpGradInfoPtr FunctionContext2GradInfo(const std::shared_ptr<FunctionContext> &context) {
+  auto grad_info = std::make_shared<OpGradInfo>();
+  grad_info->op_prim = prim::kPrimHookBackward;
+  grad_info->input_value = context->inputs;
+  grad_info->weight_size = 0;
+  grad_info->is_need_recompute = false;
+  grad_info->input_value_grad_type.resize(context->inputs.size());
+  grad_info->out_value = std::make_shared<ValueTuple>(context->flatten_outputs);
+  grad_info->out_abs = CommonUtils::SetAbstractValueToAnyValue(grad_info->out_value->ToAbstract());
+  for (size_t i = 0; i < context->inputs.size(); ++i) {
+    const auto &value = context->inputs[i];
+    (void)grad_info->input_abs.emplace_back(CommonUtils::SetAbstractValueToAnyValue(value->ToAbstract()));
+  }
+  grad_info->input_value_grad_type = context->input_value_grad_type;
+  return grad_info;
+}
+
+void RecordPyFunctionForwardGraph(const std::shared_ptr<FunctionContext> &context) {
+  static bool save_graphs = MsContext::GetInstance()->CanDump(kIntroductory);
+  if (!save_graphs) {
+    return;
+  }
+  auto grad_info = FunctionContext2GradInfo(context);
+  const auto &grad_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
+  grad_executor->RecordForwardGraph(grad_info);
 }
 }  // namespace
 
@@ -312,9 +340,8 @@ py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
       return outputs;
     }
   }
-
   runtime::Pipeline::Get().WaitFrontend();
-
+  MS_PYNATIVE_RECORD_TRACE_ID
   ConstructContextAfterForward(context, ctx, outputs);
   auto &flatten_outputs = context->flatten_outputs;
   const auto &non_diff_tensors = context->non_diff_tensors;
@@ -354,6 +381,8 @@ py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
   ctx->GenerateSavedNodes(context);
 
   const auto &forward_executor = pynative_executor->forward_executor();
+  runtime::Pipeline::Get().WaitFrontend();
+  RecordPyFunctionForwardGraph(context);
   if (forward_executor->enable_async()) {
     auto task = [new_context = std::move(context)]() mutable { (void)CallCustomPyFunction(new_context); };
     grad_executor->DispatchGradQueueTask(std::move(task));
