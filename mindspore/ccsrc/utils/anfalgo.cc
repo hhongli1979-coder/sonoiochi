@@ -292,7 +292,7 @@ KernelWithIndex VisitKernelWithReturnTypeForTupleGetItem(const AnfNodePtr &anf_n
   abstract::AbstractBasePtr abs = nullptr;
   auto item_with_index_tmp = common::AnfAlgo::VisitKernelWithReturnType(
     common::AnfAlgo::GetTupleGetItemRealInput(cnode), common::AnfAlgo::GetTupleGetItemOutIndex(cnode), skip_nop_node,
-    return_types, &abs);
+    return_types, &abs, true);
   if (IsOneOfPrimitiveCNode(item_with_index_tmp.first, expand_prims)) {
     MS_EXCEPTION_IF_NULL(item_with_index_tmp.first);
     auto make_tuple = item_with_index_tmp.first->cast<CNodePtr>();
