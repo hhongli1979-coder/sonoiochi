@@ -26,16 +26,40 @@ def get_config():
     parser.add_argument("--op_kernel_path", type=str, default="")
     parser.add_argument("--soc_version", type=str, default="")
     parser.add_argument("--ascend_cann_package_path", type=str, default="")
+    parser.add_argument("--vendor_name", type=str, default="")
     return parser.parse_args()
 
 
 def check_args(args):
     if not os.path.isdir(args.op_host_path):
-        logger.error("op host path [{}] is not exist".format(args.op_host_path))
+        logger.error("op host path [{}] is not exist, please check your set --op_host_path".format(args.op_host_path))
         raise
 
     if not os.path.isdir(args.op_kernel_path):
-        logger.error("op host path [{}] is not exist".format(args.op_kernel_path))
+        logger.error(
+            "op kernel path [{}] is not exist, please check your set --op_kernel_path".format(args.op_kernel_path))
+        raise
+
+    if args.soc_version != "":
+        support_soc_version = {"ascend310p", "ascend310b", "ascend910", "ascend910b"}
+        for item in args.soc_version.split(';'):
+            if item not in support_soc_version:
+                logger.error(
+                    "Unsupported soc version {}! Please check your set --soc_version and use ';' to separate "
+                    "multiple soc_versions, support soc version is {}".format(
+                        args.soc_version, support_soc_version))
+                raise
+
+    if args.ascend_cann_package_path != "":
+        if not os.path.isdir(args.ascend_cann_package_path):
+            logger.error(
+                "ascend cann package path [{}] is not valid path, please check your set --ascend_cann_package_path".format(
+                    args.op_host_path))
+        raise
+
+    opp_path = os.environ.get('ASCEND_OPP_PATH')
+    if opp_path is None:
+        logger.error("Environment variable 'ASCEND_OPP_PATH' is not set.")
         raise
 
 
@@ -43,16 +67,26 @@ def compile_config(args):
     with open('CMakePresets.json', 'r', encoding='utf-8') as f:
         data = json.load(f)
 
-    cann_package_path = os.environ.get('ASCEND_AICPU_PATH')
-    if cann_package_path is None:
-        logger.error(
-            "CANN package environment is not set, please check your environment variable by 'env | grep ASCEND'. ")
+    if args.ascend_cann_package_path != "":
+        cann_package_path = args.ascend_cann_package_path
     else:
-        if not os.path.isdir(cann_package_path):
-            logger.error(f"The path '{path}' is not a valid path.")
-        logger.info("ASCEND_CANN_PACKAGE_PATH is {}".format(cann_package_path))
-        data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"][
-            "value"] = cann_package_path
+        cann_package_path = os.environ.get('ASCEND_AICPU_PATH')
+        if cann_package_path is None:
+            logger.error(
+                "Can not find cann package path, please set cann package path by --ascend_cann_package_path.")
+            raise
+    if not os.path.isdir(cann_package_path):
+        logger.error(f"The path '{cann_package_path}' is not a valid path.")
+    logger.info("ASCEND_CANN_PACKAGE_PATH is {}".format(cann_package_path))
+    data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"][
+        "value"] = cann_package_path
+
+    if args.soc_version != "":
+        data['configurePresets'][0]["cacheVariables"]["ASCEND_COMPUTE_UNIT"][
+            "value"] = args.soc_version
+    if args.vendor_name != "":
+        data['configurePresets'][0]["cacheVariables"]["vendor_name"][
+            "value"] = args.vendor_name
 
     with open('CMakePresets.json', 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
@@ -98,9 +132,10 @@ def compile_custom(args):
         logger.error("Error output:\n{}".format(result.stderr))
         logger.error("Please view detailed information in the [build.log]")
         raise
-
-    command = ['bash', 'build_out/*.run']
-    result = subprocess.run(command, stdout=open("install.log", 'w'),
+    logger.info("Build Success.")
+    logger.info("Install custom run in {}".format(os.environ.get('ASCEND_OPP_PATH')))
+    command = ['bash build_out/*.run']
+    result = subprocess.run(command, shell=True, stdout=open("install.log", 'w'),
                             stderr=subprocess.STDOUT)
     if result.returncode == 0:
         logger.info("Install custom opp successfully!")
@@ -109,6 +144,7 @@ def compile_custom(args):
         logger.error("Error output:\n{}".format(result.stderr))
         logger.error("Please view detailed information in the [install.log]")
         raise
+    logger.info("Install Success.")
 
     # TODO(jiaorui) delete build out, install.log  build.log
 
