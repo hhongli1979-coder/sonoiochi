@@ -52,7 +52,7 @@ TypePtr DivFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<
     auto y_type_id = y_tensor_type->element()->type_id();
     if ((x_type_id == kNumberTypeFloat32 && integral_set.find(y_type_id) != integral_set.end()) ||
         (x_set.find(x_type_id) != x_set.end() && integral_set.find(y_type_id) != integral_set.end())) {
-      return kFloat32;
+      return std::make_shared<TensorType>(kFloat32);
     }
   }
 
