@@ -731,7 +731,7 @@ void ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
 }
 
 compile::OpBackendPtr ForwardExecutor::GetMindRtBackend(const string &cur_device_target, bool dynamic) {
-  const auto iter = op_backends_.find(cur_device_target);
+  const auto iter = op_backends_.find({cur_device_target, dynamic});
   if (iter != op_backends_.end()) {
     return iter->second;
   } else {
@@ -744,7 +744,7 @@ compile::OpBackendPtr ForwardExecutor::GetMindRtBackend(const string &cur_device
     } else {
       backend = std::make_shared<compile::OpBackend>("ms", cur_device_target, device_id);
     }
-    op_backends_[cur_device_target] = backend;
+    op_backends_[{cur_device_target, dynamic}] = backend;
     return backend;
   }
 }

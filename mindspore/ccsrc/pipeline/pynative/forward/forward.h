@@ -39,7 +39,7 @@ class GradExecutor;
 using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
 
-using OpBackendMap = std::map<std::string, std::shared_ptr<compile::OpBackend>>;
+using OpBackendMap = std::map<std::pair<std::string, bool>, std::shared_ptr<compile::OpBackend>>;
 
 class ForwardExecutor {
  public:
