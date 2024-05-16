@@ -47,7 +47,7 @@ void CreateKernelTensor(const std::vector<std::vector<tensor::TensorPtr>> &input
 }  // namespace
 
 const ActorInfo &BpropActorBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
-  const auto &actor_info = MindRTBackendBase::CompileGraphs(func_graph);
+  const auto &actor_info = MindRTBackend::CompileGraphs(func_graph);
 
   const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
   if (graph_iter == actor_to_graph_compiler_info_.end()) {
@@ -60,7 +60,8 @@ const ActorInfo &BpropActorBackend::CompileGraphs(const FuncGraphPtr &func_graph
   for (size_t i = 0; i < graphs.size(); ++i) {
     pynative::GraphAdapter::RemoveUnusedValueNodes(graphs[i]);
     pynative::GraphAdapter::SensTensorToDevice(graphs[i], graph_compiler_info.device_contexts_[i]);
-    pynative::GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(graphs[i], graph_compiler_info.device_contexts_[i]);
+    pynative::GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(graphs[i],
+                                                                     graph_compiler_info.device_contexts_[i]);
     pynative::GraphAdapter::GenerateRefCountForBpropValueNode(graphs[i]);
     graph_adapter_.GenerateBackoffValueNodeOwners(graphs[i]);
   }
@@ -69,8 +70,6 @@ const ActorInfo &BpropActorBackend::CompileGraphs(const FuncGraphPtr &func_graph
 }
 
 void BpropActorBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
-
-
   const auto &graph_iter = actor_to_graph_compiler_info_.find(actor_info);
   if (graph_iter == actor_to_graph_compiler_info_.end()) {
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find the graph compiler info.";
@@ -103,7 +102,7 @@ void BpropActorBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   CreateKernelTensor(input_tensors, device_contexts);
 
   // SAME with GRAPH_MODE
-  MindRTBackendBase::RunGraph(actor_info, args, outputs);
+  MindRTBackend::RunGraph(actor_info, args, outputs);
 }
 }  // namespace compile
 }  // namespace mindspore

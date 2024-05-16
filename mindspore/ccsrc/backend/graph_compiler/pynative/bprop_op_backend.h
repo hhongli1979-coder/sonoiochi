@@ -27,10 +27,10 @@
 
 namespace mindspore {
 namespace compile {
-class BACKEND_EXPORT BpropOpBackend : public MindRTBackendBase {
+class BACKEND_EXPORT BpropOpBackend : public MindRTBackend {
  public:
   BpropOpBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id)
-      : MindRTBackendBase(backend_name, device_name, device_id),
+      : MindRTBackend(backend_name, device_name, device_id),
         op_backend_(backend_name, device_name, device_id),
         op_dynamic_backend_(backend_name, device_name, device_id) {
     graph_compiler_ = std::make_shared<runtime::BpropGraphCompiler>();

@@ -66,18 +66,6 @@ class BACKEND_EXPORT MsBackend : public Backend {
   std::string other_device_;
   mindspore::HashMap<GraphId, LinConvertResult> graph_id_map_;
 };
-
-class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
- public:
-  MindRTBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id)
-      : MindRTBackendBase(backend_name, device_name, device_id) {}
-  ~MindRTBackend() override = default;
-
-  // Sync default stream in PyNative mode.
-  void SyncStream();
-
-  KernelGraphPtr GetGraphById(GraphId graph_id);
-};
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile
 using BackendOpRunInfoPtr = std::shared_ptr<session::BackendOpRunInfo>;

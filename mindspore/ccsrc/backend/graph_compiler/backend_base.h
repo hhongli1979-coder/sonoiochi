@@ -78,10 +78,10 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
                                                               const VectorRef &args);
 runtime::KernelMapPosition FetchOriginOutputOrder(const AnfNodePtr &root_output);
 
-class BACKEND_EXPORT MindRTBackendBase : public Backend {
+class BACKEND_EXPORT MindRTBackend : public Backend {
  public:
-  MindRTBackendBase(const std::string &backend_name, const std::string &device_name, uint32_t device_id);
-  ~MindRTBackendBase() override = default;
+  MindRTBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id);
+  ~MindRTBackend() override = default;
 
   // The parameter root_graph is a root graph, and the root graph maybe contain multiple sub graphs, It will traverse
   // all sub graphs to call CompileGraph.
@@ -99,6 +99,8 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
 
   // Get the device target.
   std::string GetDeviceTarget() { return device_name_; }
+
+  KernelGraphPtr GetGraphById(GraphId graph_id);
 
   virtual void WaitTaskFinish() const {}
   virtual void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,

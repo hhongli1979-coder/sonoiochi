@@ -23,10 +23,10 @@
 
 namespace mindspore {
 namespace compile {
-class BACKEND_EXPORT BpropActorBackend : public MindRTBackendBase {
+class BACKEND_EXPORT BpropActorBackend : public MindRTBackend {
  public:
   BpropActorBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id)
-      : MindRTBackendBase(backend_name, device_name, device_id) {}
+      : MindRTBackend(backend_name, device_name, device_id) {}
   const ActorInfo &CompileGraphs(const FuncGraphPtr &func_graph) override;
 
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) override;

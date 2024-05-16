@@ -218,7 +218,7 @@ void TaskEmitActionForMindRT(const ResourcePtr &resource) {
   // In pyexecute kernel, the input data would be stored in user data which is a python object, this converter
   // is used to convert user data to device ptr in device address.
   compile::set_pydata_converter([](const py::object &obj, ValuePtr *value) { return parse::ConvertData(obj, value); });
-  auto mindrt_bc_ptr = std::dynamic_pointer_cast<compile::MindRTBackendBase>(bc_ptr);
+  auto mindrt_bc_ptr = std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr);
   MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
   MS_EXCEPTION_IF_NULL(resource->func_graph());
   auto actor_info = mindrt_bc_ptr->CompileGraphs(resource->func_graph());
@@ -231,7 +231,7 @@ void ExecuteActionForMindRT(const ResourcePtr &resource) {
   const auto actor_info = resource->GetResult(kOutput).cast<compile::ActorInfo>();
   // Get the mindRT backend.
   auto bc_ptr = resource->GetBackend();
-  auto mindrt_bc_ptr = (std::dynamic_pointer_cast<compile::MindRTBackendBase>(bc_ptr)).get();
+  auto mindrt_bc_ptr = (std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr)).get();
   MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
 
   // Construct the graph run function ptr.

@@ -46,7 +46,7 @@
 
 namespace mindspore {
 namespace pynative {
-using MindRTBackendBasePtr = std::shared_ptr<compile::MindRTBackendBase>;
+using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 namespace {
 const mindspore::HashSet<std::string> kHookOp = {"HookBackward", "CellBackwardHook"};
 const char kGrad[] = "grad";
@@ -456,7 +456,7 @@ void ClearInputsGradInfo(const InputArgsInfoPtr &input_args_info) {
   }
 }
 
-MindRTBackendBasePtr CreateBackend(const FuncGraphPtr &func_graph) {
+MindRTBackendPtr CreateBackend(const FuncGraphPtr &func_graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   std::string name = context_ptr->backend_policy();
@@ -465,7 +465,7 @@ MindRTBackendBasePtr CreateBackend(const FuncGraphPtr &func_graph) {
 
   std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  MindRTBackendBasePtr backend;
+  MindRTBackendPtr backend;
   if (func_graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
     backend = std::make_shared<compile::BpropOpBackend>(name, target, device_id);
   } else {

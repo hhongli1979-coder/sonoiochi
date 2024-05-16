@@ -28,10 +28,10 @@
 
 namespace mindspore {
 namespace compile {
-class BACKEND_EXPORT OpBackend : public MindRTBackendBase {
+class BACKEND_EXPORT OpBackend : public MindRTBackend {
  public:
   OpBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id)
-      : MindRTBackendBase(backend_name, device_name, device_id) {}
+      : MindRTBackend(backend_name, device_name, device_id) {}
 
   ~OpBackend() override = default;
 
