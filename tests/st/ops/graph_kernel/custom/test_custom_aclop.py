@@ -16,6 +16,7 @@
 import pytest
 import os
 import numpy as np
+import mindspore as ms
 from mindspore import context, Tensor
 from mindspore.nn import Cell
 import mindspore.ops as ops
@@ -46,20 +47,40 @@ class CustomNet(Cell):
         return res
 
 
-# TODO(jiaorui)
-# @pytest.mark.level0
-# @pytest.mark.env_onecard
-def test_custom_add_aclop():
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_custom_add_aclop(context_mode):
     """
-    Feature: test case for Custom op with func_type="aclop"
-    Description: test AddCustom op.
+    Feature: Custom op testcase
+    Description: test case for AddCustom op with func_type="aclop"
     Expectation: the result match with numpy result
     """
     os.putenv('GRAPH_OP_RUN', '1')
     os.putenv('MS_ENABLE_ACLNN', '1')
 
-    # TODO(jiaorui) delete save graph
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, save_graphs_path="./graphs")
+    context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
+    x = np.ones([8, 2048]).astype(np.float16)
+    y = np.ones([8, 2048]).astype(np.float16)
+    z = np.random.rand(8, 2048)
+    net = CustomNet()
+    expect_out = x + y + y - z
+    out = net(Tensor(x), Tensor(y), Tensor(z))
+    assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+def test_custom_add_aclop_graph():
+    """
+    Feature: Custom op testcase
+    Description: test case for AddCustom op with func_type="aclop"  in graph mode
+    Expectation: the result match with numpy result
+    """
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048)
