@@ -294,7 +294,8 @@ class Variable {
 
   /// \param fn, Backward function.
   /// \param is_leaf, The variable is leaf or not.
-  Variable(BackwardNodePtr &&fn, bool is_leaf) : is_leaf_(is_leaf), func_node_(std::move(fn)) {}
+  Variable(BackwardNodePtr &&fn, bool is_leaf)
+      : is_leaf_(is_leaf), trace_id_(mindspore::tl_trace_info.trace_id()), func_node_(std::move(fn)) {}
 
   /// \brief Constructor.
   ///
@@ -365,10 +366,14 @@ class Variable {
   /// \return True if variable is leaf, false if not.
   bool is_leaf() const { return is_leaf_; }
 
+  /// \brief Trace id for debug.
+  ///
+  /// \return  trace id
+  uint32_t trace_id() const { return trace_id_; }
+
   /// \brief Get forward output value.
   ///
   /// \return valueptr.
-
   ValuePtr out_value() const { return out_value_; }
 
   /// \brief Debug info.
@@ -394,6 +399,8 @@ class Variable {
   // Flag the variable is a leaf in bprop.
   bool is_leaf_{false};
   ValuePtr out_value_{nullptr};
+  // Trace id
+  uint32_t trace_id_{0};
   // Abstract bprop function
   BackwardNodePtr func_node_{nullptr};
   // Abstract bprop function

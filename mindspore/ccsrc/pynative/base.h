@@ -113,7 +113,7 @@ struct GradParam {
       : op_grad_info(op_grad_info), use_dynamic_shape_process(use_dynamic_shape_process) {
     input_size = op_grad_info->input_value.size();
   }
-
+  std::string DebugString();
   OpGradInfoPtr op_grad_info;
 
   // Dynamic shape or dynamic structure
