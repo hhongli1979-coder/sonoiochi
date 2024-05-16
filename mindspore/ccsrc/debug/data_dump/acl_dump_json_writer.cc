@@ -88,9 +88,17 @@ bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id, bool i
   std::string dump_path = dump_base_path_ + "/" + std::to_string(step_id);
   nlohmann::json dump;
   if (dump_scene_ == "lite_exception") {
-    dump = {{"dump_scene", "lite_exception"}};
+    if (is_init == True) {
+      dump = {{"dump_scene", "lite_exception"}, {"dump_step", std::to_string(2147483647)}};
+    } else {
+      dump = {{"dump_scene", "lite_exception"}};
+    }
   } else if (dump_scene_ == "overflow") {
-    dump = {{"dump_path", dump_path}, {"dump_debug", "on"}};
+    if (is_init == True) {
+      dump = {{"dump_path", dump_path}, {"dump_debug", "on"}, {"dump_step", std::to_string(2147483647)}};
+    } else {
+      dump = {{"dump_path", dump_path}, {"dump_debug", "on"}};
+    }
   } else {
     if (is_init == True) {
       dump = {{"dump_path", dump_base_path_}, {"dump_mode", dump_mode_}, {"dump_step", std::to_string(2147483647)}};
