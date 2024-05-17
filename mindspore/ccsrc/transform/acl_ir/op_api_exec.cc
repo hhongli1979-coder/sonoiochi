@@ -94,6 +94,42 @@ ShapeVector UpdateOutputShape(const aclTensor *tensor) {
   return output_shape;
 }
 
+std::vector<std::string> ParseCustomPriority(std::string file_name) {
+  std::ifstream file(file_name);
+  std::string line;
+  std::vector<std::string> vendor_names;
+
+  if (!file.is_open()) {
+    MS_LOG(ERROR) << "Could not open the file " << file_name;
+    return vendor_names;
+  }
+
+  while (std::getline(file, line)) {
+    // 忽略空行和注释
+    if (line.empty() || line[0] == ';' || line[0] == '#') {
+      continue;
+    }
+    auto pos = line.find('=');
+    if (pos == std::string::npos) {
+      MS_LOG(ERROR) << "Can not parse file: " << file_name;
+      break;
+    }
+
+    pos = pos + 1;
+    while (pos < line.size()) {
+      auto new_pos = line.find(',', pos);
+      if (new_pos == std::string::npos) {
+        (void)vendor_names.emplace_back(line.substr(pos));
+        break;
+      }
+      (void)vendor_names.emplace_back(line.substr(pos, new_pos - pos));
+      pos = new_pos + 1;
+    }
+    break;
+  }
+  return vendor_names;
+}
+
 void GetAscendDefaultCustomPath(std::vector<std::string> &cust_paths) {
   auto ascend_path = mindspore::transform::GetAscendPath();
   std::string custom_path = ascend_path + "opp/vendors/";
@@ -102,22 +138,18 @@ void GetAscendDefaultCustomPath(std::vector<std::string> &cust_paths) {
     MS_LOG(INFO) << "There is no custom path [" << custom_path << "] in ascend path [" << ascend_path << "].";
     return;
   }
+  std::string config_file = custom_path + "config.ini";
+  auto custom_priority = ParseCustomPriority(config_file);
 
-  struct dirent *entry;
-  while ((entry = readdir(dir)) != nullptr) {
-    if (entry->d_type == DT_DIR) {
-      std::string file_name(entry->d_name);
-      if (file_name != "." && file_name != "..") {
-        std::string custom_opapi = custom_path + file_name + GetCustOpApiLibName();
-        std::ifstream file(custom_opapi);
-        if (!file.good()) {
-          MS_LOG(WARNING) << "Checking whether the so exists or if permission to access it is available: "
-                          << custom_opapi;
-        }
-        cust_paths.emplace_back(custom_opapi);
-        MS_LOG(INFO) << "Add path [" << custom_opapi << " to custom opapi paths.";
-      }
+  for (auto &item_custom : custom_priority) {
+    std::string custom_opapi = custom_path + item_custom + GetCustOpApiLibName();
+    std::ifstream file(custom_opapi);
+    if (!file.good()) {
+      MS_LOG(WARNING) << "Checking whether the so exists or if permission to access it is available: " << custom_opapi;
+      continue;
     }
+    cust_paths.emplace_back(custom_opapi);
+    MS_LOG(INFO) << "Add path [" << custom_opapi << " to custom opapi paths.";
   }
   closedir(dir);
 }
