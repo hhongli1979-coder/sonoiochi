@@ -21,6 +21,7 @@
 #include "ops/custom.h"
 #include "ops/auto_generate/gen_lite_ops.h"
 #include "nnacl/op_base.h"
+#include "ops/op_enum.h"
 
 namespace mindspore {
 namespace lite {
@@ -29,11 +30,12 @@ constexpr int64_t kNumNextTokens = 65536;
 }
 PrimitiveCPtr OnnxPromptFlashAttentionParser::Parse(const onnx::GraphProto &onnx_graph,
                                                     const onnx::NodeProto &onnx_node) {
+  MS_LOG(ERROR) << "============ onnnnx begin";
   auto prim = std::make_unique<ops::PromptFlashAttention>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
   int64_t num_heads = 0;
-  prim_c->AddAttr("input_layout", MakeValue<std::string>("BNSD"));
+  // prim_c->AddAttr("input_layout", MakeValue<std::string>("BNSD"));
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "num_heads") {
@@ -51,6 +53,13 @@ PrimitiveCPtr OnnxPromptFlashAttentionParser::Parse(const onnx::GraphProto &onnx
     } else if (attribute_name == "inner_precise") {
       int64_t inner_precise = onnx_node_attr.i();
       prim_c->AddAttr("inner_precise", MakeValue<int64_t>(inner_precise));
+    } else if (attribute_name == "input_layout") {
+      MS_LOG(ERROR) << "============ prim_c->GetAttr before: " << prim_c->GetAttr("input_layout")->ToString();
+      MS_LOG(ERROR) << "============ attribute_name: " << attribute_name;
+      int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", "BNSD");
+      MS_LOG(ERROR) << "============ layout enum: " << layout;
+      prim_c->AddAttr("input_layout", MakeValue<int64_t>(layout));
+      MS_LOG(ERROR) << "============ prim_c->GetAttr after: " << prim_c->GetAttr("input_layout")->ToString();
     }
   }
   auto next_token_res_ptr = prim_c->GetAttr("next_tokens");
@@ -67,7 +76,7 @@ PrimitiveCPtr OnnxPromptFlashAttentionParser::Parse(const onnx::GraphProto &onnx
   if (num_key_value_heads_ptr == nullptr) {
     prim_c->AddAttr("num_key_value_heads", MakeValue<int64_t>(num_heads));
   }
-
+  MS_LOG(ERROR) << "============ onnnnx end";
   return prim->GetPrim();
 }
 
