@@ -64,6 +64,9 @@ from mindspore.profiler.parser.ascend_cluster_generator import AscendClusterGene
 from mindspore.profiler.parser.ascend_hccl_generator import AscendHCCLGenerator
 from mindspore.profiler.parser.ascend_communicate_generator import AscendCommunicationGenerator
 
+from mindspore.python.mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
+from mindspore.python.mindspore.profiler.parser.ascend_memory_generator import AscendMemoryGenerator
+
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
 AICORE_METRICS_DICT = {
@@ -841,7 +844,7 @@ class Profiler:
                 self._md_profiler.start()
             self._ascend_graph_start()
         ProfilerInfo.set_profiling_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
-        ProfilerInfo.set_system_time(int(c_expression.get_clock_time() * 1e3)) # cast us to ns
+        ProfilerInfo.set_system_time(int(c_expression.get_clock_time() * 1e3))  # cast us to ns
         ProfilerInfo.set_system_cnt(c_expression.get_clock_syscnt())
 
     def stop(self):
@@ -1347,6 +1350,8 @@ class Profiler:
 
         self._ascend_graph_cluster_analyse(source_path, ascend_profiler_output_path)
         self._ascend_graph_communicate_analyse(source_path, ascend_profiler_output_path)
+        self._ascend_kernel_details_analyse(source_path, ascend_profiler_output_path)
+        AscendMemoryGenerator(self._output_path, self._rank_id, source_path, ascend_profiler_output_path).parse()
 
     def _ascend_graph_cluster_analyse(self, source_path, ascend_profiler_output_path):
         """Analyse step trace time info"""
@@ -1388,6 +1393,15 @@ class Profiler:
             logger.warning(err.message)
         finally:
             pass
+
+    @staticmethod
+    def _ascend_kernel_details_analyse(source_path, ascend_profiler_output_path):
+        header_map = {"Op Name": "Name", "OP Type": "Type", "Task Type": "Accelerator Core",
+                      "Task Start Time(us)": "Start Time(us)", "Task Duration(us)": "Duration(us)",
+                      "Task Wait Time(us)": "Wait Time(us)", }
+        op_summary_file_list = FileManager.get_csv_file_list_by_start_name(source_path, "op_summary")
+        kernel_details_file = os.path.join(ascend_profiler_output_path, "kernel_details.csv")
+        FileManager.combine_csv_file(op_summary_file_list, kernel_details_file, header_map)
 
     def _ascend_graph_hccl_analyse(self, mindstudio_profiler_output, steptrace):
         """Analyse hccl profiler info."""
