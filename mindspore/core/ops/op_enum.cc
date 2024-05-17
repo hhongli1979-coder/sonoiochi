@@ -81,9 +81,10 @@ StrToEnumMap StrToPadModeMap = {
 REG_STRING_TO_ENUM(pad_mode, StrToPadModeMap)
 
 // Reduction
-StrToEnumMap StrToReductionMap = {
-  {"SUM", Reduction::REDUCTION_SUM}, {"MEAN", Reduction::MEAN}, {"NONE", Reduction::NONE}};
-REG_STRING_TO_ENUM(reduction, StrToReductionMap)
+StrToEnumMap StrToReductionMap = {{"SUM", Reduction::REDUCTION_SUM},
+                                  {"MEAN", Reduction::MEAN},
+                                  {"NONE", Reduction::NONE},
+                                  {"UPDATE", Reduction::UPDATE}};
 
 // Activation
 StrToEnumMap StrToActivationMap = {{"NO_ACTIVATION", ActivationType::NO_ACTIVATION},
