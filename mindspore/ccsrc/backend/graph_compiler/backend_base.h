@@ -139,7 +139,7 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
 
   void UpdateGraphCompilerInfo(const ActorInfo &actor_info);
 
-  void ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info);
+  void ConvertGraphArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info);
 
   // Wait multi stream finish.
   void WaitMultiStream(const GraphCompilerInfo &graph_compiler_info);

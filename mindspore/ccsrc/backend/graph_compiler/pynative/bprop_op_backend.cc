@@ -325,7 +325,7 @@ void BpropOpBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args
   // For pynative and graph mix execution.
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
-  ContiguousArgs(args, graph_compiler_info);
+  ConvertGraphArgs(args, graph_compiler_info);
 
   RunGraphBySingleOp(graph_compiler_info, args, outputs);
 }

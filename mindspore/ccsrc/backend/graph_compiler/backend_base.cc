@@ -812,11 +812,15 @@ void MindRTBackend::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *ou
   }
 }
 
-void MindRTBackend::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info) {
+void MindRTBackend::ConvertGraphArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info) {
   for (const auto &arg : args) {
     if (utils::isa<tensor::TensorPtr>(arg)) {
       auto value = utils::cast<tensor::TensorPtr>(arg);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
+      if (value->device_address() != nullptr) {
+        runtime::DeviceAddressUtils::CreateKernelTensor(
+          std::static_pointer_cast<device::DeviceAddress>(value->device_address()), value);
+      }
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -832,6 +836,10 @@ void MindRTBackend::ContiguousArgs(const VectorRef &args, const GraphCompilerInf
         }
         auto t = v->cast<tensor::TensorPtr>();
         runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
+        if (t->device_address() != nullptr) {
+          runtime::DeviceAddressUtils::CreateKernelTensor(
+            std::static_pointer_cast<device::DeviceAddress>(t->device_address()), t);
+        }
       }
     }
   }
@@ -877,7 +885,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   if (ms_execution_mode_ == kPynativeMode) {
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
-    ContiguousArgs(args, graph_compiler_info);
+    ConvertGraphArgs(args, graph_compiler_info);
   }
 
   MS_LOG(INFO) << "Status record: start run actor: " << actor_info;
