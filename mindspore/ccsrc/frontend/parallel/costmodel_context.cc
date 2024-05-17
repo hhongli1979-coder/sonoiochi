@@ -58,6 +58,7 @@ void CostModelContext::ResetCostModel() {
     DEFAULT_COST_MODEL_ALLREDUCE_FUSION_COMPUTATION_TIME_PARAMETER;
   dp_algo_single_loop_ = DEFAULT_DP_ALGO_SINGLE_LOOP;
   rp_matmul_mem_coef_ = DEFAULT_RP_MATMUL_MEM_COEF;
+  rp_stage_change_ = DEFAULT_RP_STAGE_CHANGE;
 }
 
 void CostModelContext::ResetAlgoParameters() {
@@ -91,6 +92,7 @@ void CostModelContext::PrintCostModel() {
   MS_LOG(INFO) << "fully_use_device: " << fully_use_device_ << ".";
   MS_LOG(INFO) << "elementwise_stra_follow: " << elementwise_stra_follow_ << ".";
   MS_LOG(INFO) << "rp_matmul_mem_coef: " << rp_matmul_mem_coef_ << ".";
+  MS_LOG(INFO) << "rp_stage_change: " << rp_stage_change_ << ".";
 }
 
 void CostModelContext::set_costmodel_context_for_device(const std::string &device_target) {
@@ -111,6 +113,15 @@ void CostModelContext::set_rp_matmul_mem_coef(double coef) {
     MS_LOG(EXCEPTION) << "'coef' must be positive";
   }
   rp_matmul_mem_coef_ = coef;
+}
+
+void CostModelContext::set_rp_stage_change(bool change) {
+  if (change) {
+    MS_LOG(INFO) << "set_rp_stage_change: true.";
+  } else {
+    MS_LOG(INFO) << "set_rp_stage_change: false.";
+  }
+  rp_stage_change_ = change;
 }
 
 void CostModelContext::set_dp_algo_enable_approxi(bool approxi) {

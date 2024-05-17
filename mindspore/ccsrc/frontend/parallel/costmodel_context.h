@@ -45,6 +45,7 @@ constexpr size_t DEFAULT_TENSOR_SLICE_ALIGNMENT_SIZE = 16;
 #define DEFAULT_DP_ALGO_ENABLE_APPROX false
 constexpr float DEFAULT_DP_ALGO_APPROX_EPSILON = 0.1;
 constexpr float DEFAULT_RP_MATMUL_MEM_COEF = 0.1;
+#define DEFAULT_RP_STAGE_CHANGE false
 #define DEFAULT_DP_ALGO_SINGLE_LOOP false
 constexpr int64_t TRAINING_PHASE = 0;
 
@@ -150,6 +151,9 @@ class CostModelContext {
   void set_rp_matmul_mem_coef(double coef);
   double rp_matmul_mem_coef() const { return rp_matmul_mem_coef_; }
 
+  void set_rp_stage_change(bool change);
+  double rp_stage_change() const { return rp_stage_change_; }
+
   void set_dp_algo_enable_approxi(bool approxi);
   bool dp_algo_enable_approxi() const { return dp_algo_enable_approxi_; }
 
@@ -199,6 +203,9 @@ class CostModelContext {
 
   // In RP algorithm, the coef value can adjust the balance between data parallel and model parallel.
   double rp_matmul_mem_coef_;
+
+  // Whether to change pipeline stage number automatically.
+  bool rp_stage_change_;
 
   // Whether to generate a single suite of OperatorInfo for a loop.
   bool dp_algo_single_loop_;

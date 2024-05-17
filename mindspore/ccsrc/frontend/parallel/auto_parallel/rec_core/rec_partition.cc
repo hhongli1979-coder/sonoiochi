@@ -26,6 +26,7 @@
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/auto_parallel/stage_compute.h"
 #include "include/common/utils/parallel_context.h"
 
 namespace mindspore {
@@ -353,7 +354,7 @@ void PartitionPipelineStages(double device_memory, const std::shared_ptr<Graph> 
 
 // Partition graph into all devices.
 Status PartitionForAllDevices(size_t num_device, double device_memory, const std::shared_ptr<Graph> &graph,
-                              bool isTraining) {
+                              bool isTraining, const FuncGraphPtr &root) {
   if (num_device < 1) {
     MS_LOG(EXCEPTION) << "ERROR: Number of devices can't be " << num_device << ".";
   }
@@ -413,6 +414,12 @@ Status PartitionForAllDevices(size_t num_device, double device_memory, const std
       auto node_name_to_str = std::pair<std::string, StrategyRec>(graph->nodes[index].name, one_loop_strategyrec);
       node_name_to_strategy.push_back(node_name_to_str);
     }
+  }
+
+  const bool applySuggestion = CostModelContext::GetInstance()->rp_stage_change();
+  size_t new_stage_num = ParallelSuggestion(root, graph);
+  if (applySuggestion) {
+    ChangeStageNumber(root, new_stage_num);
   }
 
   // Partition stages

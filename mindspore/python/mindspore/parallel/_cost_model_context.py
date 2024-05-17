@@ -477,6 +477,31 @@ class _CostModelContext:
             raise ValueError("Context handle is none in context!!!")
         return self._context_handle.get_rp_matmul_mem_coef()
 
+    def set_rp_stage_change(self, change):
+        """
+        Set whether the pipeline stage number can be changed.
+
+        Args:
+            change (bool): Whether stage can change.
+
+        Raises:
+            ValueError: If context handle is none.
+        """
+        if self._context_handle is None:
+            raise ValueError("Context handle is none in context!!!")
+        self._context_handle.set_rp_stage_change(change)
+
+    def get_rp_stage_change(self):
+        """
+        Get whether the pipeline stage number can be changed.
+
+        Raises:
+            ValueError: If context handle is none.
+        """
+        if self._context_handle is None:
+            raise ValueError("Context handle is none in context!!!")
+        self._context_handle.get_rp_stage_change()
+
     def set_costmodel_allreduce_fusion_computation_time_parameter(self, computation_time_parameter):
         """
         Set costmodel allreduce fusion computation time parameter.
@@ -698,3 +723,20 @@ def _get_rp_matmul_mem_coef():
     Get the matmul memory coef which is used in the RP algorithm.
     """
     return cost_model_context().get_rp_matmul_mem_coef()
+
+
+def _set_rp_stage_change(change):
+    """
+    Set whether the pipeline stage number can be changed.
+
+    Args:
+        change (bool): Whether stage can change.
+    """
+    cost_model_context().set_rp_stage_change(change)
+
+
+def _get_rp_stage_change():
+    """
+    Get whether the pipeline stage number can be changed.
+    """
+    cost_model_context().get_rp_stage_change()

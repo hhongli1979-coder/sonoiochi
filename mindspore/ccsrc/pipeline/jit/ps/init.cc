@@ -501,6 +501,10 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set the matmul memory coef which is used in the RP algorithm.")
     .def("get_rp_matmul_mem_coef", &CostModelContext::rp_matmul_mem_coef,
          "Get the matmul memory coef which is used in the RP algorithm.")
+    .def("set_rp_stage_change", &CostModelContext::set_rp_stage_change,
+         "Set whether the pipeline stage number can be changed.")
+    .def("get_rp_stage_change", &CostModelContext::rp_stage_change,
+         "Get whether the pipeline stage number can be changed.")
     .def("set_dp_algo_single_loop", &CostModelContext::set_dp_algo_single_loop,
          "Set the flag of generating a single suite of OperatorInfos in for-loop.")
     .def("get_dp_algo_single_loop", &CostModelContext::dp_algo_single_loop,
