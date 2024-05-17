@@ -42,6 +42,6 @@ void InternalAddRmsNorm::SetInOutIdx() {
   outputsIdxMap_[kIndex2] = kIndex2;
 }
 
-MS_INTERNAL_KERNEL_FACTORY_REG(AddRmsNorm, InternalAddRmsNorm);
+//MS_INTERNAL_KERNEL_FACTORY_REG(AddRmsNorm, InternalAddRmsNorm);
 }  // namespace kernel
 }  // namespace mindspore

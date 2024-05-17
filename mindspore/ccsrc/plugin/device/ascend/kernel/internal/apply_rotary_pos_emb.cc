@@ -49,6 +49,6 @@ void ApplyRotaryPosEmb::SetInOutIdx() {
   outputsIdxMap_[kIndex1] = kIndex1;
 }
 
-MS_INTERNAL_KERNEL_FACTORY_REG(ApplyRotaryPosEmb, ApplyRotaryPosEmb);
+//MS_INTERNAL_KERNEL_FACTORY_REG(ApplyRotaryPosEmb, ApplyRotaryPosEmb);
 }  // namespace kernel
 }  // namespace mindspore

@@ -40,6 +40,6 @@ void ReshapeAndCache::SetInOutIdx() {
   inputsIdxMap_[kIndex4] = kIndex4;
 }
 
-MS_INTERNAL_KERNEL_FACTORY_REG(ReshapeAndCache, ReshapeAndCache);
+//MS_INTERNAL_KERNEL_FACTORY_REG(ReshapeAndCache, ReshapeAndCache);
 }  // namespace kernel
 }  // namespace mindspore

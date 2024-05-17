@@ -74,6 +74,6 @@ uint64_t InternalMatMul::GenTilingCacheKey(const std::vector<KernelTensor *> &in
                                                          inputs[kIndex1]->dtype_id());
 }
 
-MS_INTERNAL_KERNEL_FACTORY_REG(MatMul, InternalMatMul);
+//MS_INTERNAL_KERNEL_FACTORY_REG(MatMul, InternalMatMul);
 }  // namespace kernel
 }  // namespace mindspore

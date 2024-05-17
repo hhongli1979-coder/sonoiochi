@@ -115,7 +115,7 @@ class InternalNotEqual : public ElewiseBinary {
     return;
   }
 };
-MS_INTERNAL_KERNEL_FACTORY_REG(NotEqual, InternalNotEqual);
+//MS_INTERNAL_KERNEL_FACTORY_REG(NotEqual, InternalNotEqual);
 
 class InternalLess : public ElewiseBinary {
  public:
