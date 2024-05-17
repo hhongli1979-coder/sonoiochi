@@ -21,7 +21,7 @@ from mindspore import Tensor, nn, ops
 ms.set_context(mode=ms.PYNATIVE_MODE, device_target="Ascend")
 
 
-# get dynamic shape tensor for input tensor
+# get dynamic shape tensor for input tensor # test ge level1 st
 def dyn_shape(arg):
     return Tensor(shape=[None for _ in arg.shape], dtype=arg.dtype) \
         if isinstance(arg, Tensor) and arg.shape != () else arg
