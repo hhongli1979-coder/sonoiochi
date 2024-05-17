@@ -1288,14 +1288,17 @@ void InsertParallelOpt(const FuncGraphPtr &root, const AnfNodePtr &parameter, co
   // insert all gather
   FuncGraphManagerPtr manager = root->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  MS_LOG(INFO) << "Start insert parallel opt for " << parameter->DebugString();
   auto param_sub_set = manager->node_users()[parameter];
-  bool insert_flag = false;
+  std::set<FuncGraphPtr> graph_inserted;
   for (auto &param_pair : param_sub_set) {
     auto cnode = param_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
+    MS_LOG(INFO) << "user cnode: " << cnode->DebugString() << ", index: " << param_pair.second
+                 << ", IsForwardCNode: " << IsForwardCNode(cnode);
     if (IsForwardCNode(cnode) && !IsPrimitiveCNode(cnode, prim::kPrimReceive) &&
         !(IsPrimitiveCNode(cnode, prim::kPrimDepend) && param_pair.second == INDEX_TWO)) {
-      if (insert_flag) {
+      if (graph_inserted.count(cnode->func_graph()) != 0) {
         // if there are multiple node users, they share one same allgather
         auto next_cnode = FindCNode(parameter, op_name, cnode->func_graph(), 0);
         if (next_cnode.first) {
@@ -1314,7 +1317,7 @@ void InsertParallelOpt(const FuncGraphPtr &root, const AnfNodePtr &parameter, co
         MS_EXCEPTION_IF_NULL(param_ptr);
         bool is_shared_param = param_ptr->user_data<TensorLayout>()->is_shared_param();
         InsertAllGatherOp(root, opt_shard_group, param_pair, parameter, op_name, is_shared_param);
-        insert_flag = true;
+        graph_inserted.insert(param_pair.first->func_graph());
       }
     }
   }
@@ -2401,7 +2404,7 @@ static void SetForwardFlag(const std::vector<AnfNodePtr> &all_nodes) {
     }
 
     // CNode is globally unique.
-    MS_LOG(DEBUG) << "Set forward flag " << cnode->DebugString() << ".";
+    MS_LOG(INFO) << "Set forward flag " << cnode->DebugString() << ".";
     cnode->set_in_forward_flag(true);
   }
 }
@@ -2418,6 +2421,7 @@ static void SetForwardFlag(const AnfNodeSet &all_nodes) {
     }
 
     // CNode is globally unique.
+    MS_LOG(INFO) << "Set forward flag " << cnode->DebugString() << ".";
     cnode->set_in_forward_flag(true);
   }
 }
@@ -2551,12 +2555,14 @@ void MarkForwardCNode(const FuncGraphPtr &root) {
       auto return_node = (*func_graph)->get_return();
       MS_EXCEPTION_IF_NULL(return_node);
       auto all_dfs_nodes = DeepLinkedGraphSearch(return_node);
+      MS_LOG(INFO) << "SetForwardFlag for func graph: " << (*func_graph)->ToString();
       SetForwardFlag(all_dfs_nodes);
       auto root_forward_nodes = FindRootForwardCNode(*func_graph, all_nodes);
       if (root_forward_nodes.empty()) {
         continue;
       }
       // Mark forward flag for the nodes in root graph.
+      MS_LOG(INFO) << "SetForwardFlag for root cnode";
       SetForwardFlag(root_forward_nodes);
     }
   }
