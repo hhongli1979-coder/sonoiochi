@@ -181,7 +181,7 @@ class TimeRecorder {
     std::map<RecorderType, Data> data_;
   };
 
-  explicit TimeRecorder(const RecorderType &descr, bool record = true);
+  explicit TimeRecorder(const RecorderType &descr, bool record = true, bool display = false);
   ~TimeRecorder();
 
  private:
@@ -190,6 +190,7 @@ class TimeRecorder {
   RecorderType descr_;
   std::chrono::steady_clock::time_point start_;
   bool record_;
+  bool display_;
 };
 
 class RefTracker {
