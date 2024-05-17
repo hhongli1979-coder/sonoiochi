@@ -896,10 +896,7 @@ static std::pair<AnfNodePtr, bool> FindParameterByParameter(const AnfNodePtr &no
 }
 
 static std::pair<AnfNodePtr, bool> FindParameterByFuncGraph(const AnfNodePtr &node) {
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
-
+  auto fg = GetValueNode<FuncGraphPtr>(node);
   auto pre_node = GetRealKernelNode(fg->output(), -1, nullptr).first;
   if (pre_node) {
     return FindParameter(pre_node, pre_node->func_graph());
@@ -914,19 +911,50 @@ std::pair<AnfNodePtr, bool> FindParameter(const AnfNodePtr &node, const FuncGrap
   }
 
   if (node->isa<Parameter>()) {
+    MS_LOG(INFO) << "find parameter by parameter " << node->DebugString();
     return FindParameterByParameter(node);
   }
 
   if (node->isa<ValueNode>()) {
+    MS_LOG(INFO) << "find parameter by value node " << node->DebugString();
     return FindParameterByValueNode(node, func_graph);
   }
   CNodePtr cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (IsValueNode<FuncGraph>(cnode->input(0))) {
-    return FindParameterByFuncGraph(node);
+    MS_LOG(INFO) << "find parameter by FuncGraph " << node->DebugString();
+    return FindParameterByFuncGraph(cnode->input(0));
   }
   if (!IsValueNode<Primitive>(cnode->input(0))) {
+    if (cnode->input(0)->isa<CNode>()) {
+      const auto &input_zero_code = cnode->input(0)->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(input_zero_code);
+      if (IsValueNode<Primitive>(input_zero_code->input(0))) {
+        ValueNodePtr prim_anf_node = input_zero_code->input(0)->cast<ValueNodePtr>();
+        MS_EXCEPTION_IF_NULL(prim_anf_node);
+        PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
+        if (prim->name() == "Switch") {
+          MS_LOG(INFO) << "find parameter for switch " << cnode->DebugString()
+                       << ", input 0: " << cnode->input(0)->DebugString()
+                       << ", input 1: " << cnode->input(1)->DebugString()
+                       << ", input 2: " << cnode->input(2)->DebugString();
+          if (!AnfAlgo::NodeValueIsFuncGraph(input_zero_code->input(2))) {
+            MS_LOG(EXCEPTION) << "Switch input 2 is not a fuc graph.";
+          }
+          if (!AnfAlgo::NodeValueIsFuncGraph(input_zero_code->input(3))) {
+            MS_LOG(EXCEPTION) << "Switch input 3 is not a fuc graph.";
+          }
+          auto ret_1 = FindParameterByFuncGraph(input_zero_code->input(2));
+          auto ret_2 = FindParameterByFuncGraph(input_zero_code->input(3));
+          if (ret_1.second || ret_2.second) {
+            MS_LOG(EXCEPTION) << "Find parameter in switch sub graphs is not supported yet.";
+          }
+          return std::make_pair(nullptr, false);
+        }
+      }
+    }
     for (size_t index = 0; index < cnode->size(); ++index) {
+      MS_LOG(INFO) << "find parameter from input " << index << ": " << cnode->DebugString();
       auto res = FindParameter(cnode->input(index), func_graph);
       if (!res.first) {
         continue;
@@ -943,9 +971,9 @@ std::pair<AnfNodePtr, bool> FindParameter(const AnfNodePtr &node, const FuncGrap
   MS_LOG(ERROR) << "before cast prim_anf_node is " << cnode->DebugString();
   ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(prim_anf_node);
+  PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(prim);
   for (size_t index = 0; index < cnode->size(); ++index) {
-    PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
-    MS_EXCEPTION_IF_NULL(prim);
     if ((prim->name() == DEPEND || prim->name() == LOAD || IsInAllGatherNodeList(cnode)) && index != 1) {
       continue;
     }
