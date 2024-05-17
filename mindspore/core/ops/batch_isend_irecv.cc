@@ -46,18 +46,64 @@ class BatchIsendIrecvInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
+    // MS_EXCEPTION_IF_NULL(primitive);
+    // auto prim_name = primitive->name();
+    // auto shape_v = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("receive_shapes"));
+    // std::vector<BaseShapePtr> out_shape;
+    // for (size_t i = 0; i < shape_v.size(); i++) {
+    //   auto ptr_ = std::make_shared<abstract::TensorShape>(ShapeVector(shape_v[i]));
+    //   out_shape.push_back(ptr_);
+    // }
+    // return std::make_shared<abstract::TupleShape>(std::move(out_shape));
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
     auto shape_v = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr("receive_shapes"));
+    auto op_types_ = GetValue<std::vector<std::string>>(primitive->GetAttr("op_types"));
+    size_t recv_shape_index = 0;
     std::vector<BaseShapePtr> out_shape;
-    for (size_t i = 0; i < shape_v.size(); i++) {
-      auto ptr_ = std::make_shared<abstract::TensorShape>(ShapeVector(shape_v[i]));
-      out_shape.push_back(ptr_);
+    for (size_t i = 0; i < op_types_.size(); i++) {
+      if (op_types_[i] == "irecv") {
+        auto ptr_ = std::make_shared<abstract::TensorShape>(ShapeVector(shape_v[recv_shape_index]));
+        out_shape.push_back(ptr_);
+        recv_shape_index++;
+      } else if (op_types_[i] == "isend") {
+        auto ptr_ = std::make_shared<abstract::TensorShape>(ShapeVector({1}));
+        out_shape.push_back(ptr_);
+      } else {
+        MS_LOG(EXCEPTION) << "HcclBatchIsendIrecv only support 'isend' or 'irecv', but got " << op_types_[i];
+      }
     }
     return std::make_shared<abstract::TupleShape>(std::move(out_shape));
   }
 
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
+    // MS_EXCEPTION_IF_NULL(prim);
+    // auto prim_name = prim->name();
+
+    // const std::set<TypePtr> default_target_dtypes = {kInt8, kInt32, kFloat16, kFloat32, kBFloat16, kComplex64};
+    // const std::set<TypePtr> target_dtypes = common_valid_types_with_bool;
+    // auto context_ptr = MsContext::GetInstance();
+    // MS_EXCEPTION_IF_NULL(context_ptr);
+    // auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+
+    // std::vector<TypePtr> out_types;
+    // auto recv_dtype_attr = prim->GetAttr("receive_dtypes");
+    // MS_EXCEPTION_IF_NULL(recv_dtype_attr);
+
+    // const std::vector<ValuePtr> &recv_dtypes = recv_dtype_attr->cast<ValueSequencePtr>()->value();
+
+    // for (size_t i = 0; i < recv_dtypes.size(); i++) {
+    //   auto type_ptr = recv_dtypes[i]->cast<TypePtr>();
+    //   MS_EXCEPTION_IF_NULL(type_ptr);
+    //   if (!is_ascend) {
+    //     (void)CheckAndConvertUtils::CheckTypeValid("x", type_ptr, target_dtypes, prim_name);
+    //   } else {
+    //     (void)CheckAndConvertUtils::CheckTypeValid("x", type_ptr, default_target_dtypes, prim_name);
+    //   }
+    //   out_types.push_back(type_ptr);
+    // }
+    // return std::make_shared<Tuple>(std::move(out_types));
+
     MS_EXCEPTION_IF_NULL(prim);
     auto prim_name = prim->name();
 
@@ -70,12 +116,32 @@ class BatchIsendIrecvInfer : public abstract::OpInferBase {
     std::vector<TypePtr> out_types;
     auto recv_dtype_attr = prim->GetAttr("receive_dtypes");
     MS_EXCEPTION_IF_NULL(recv_dtype_attr);
-
     const std::vector<ValuePtr> &recv_dtypes = recv_dtype_attr->cast<ValueSequencePtr>()->value();
 
-    for (size_t i = 0; i < recv_dtypes.size(); i++) {
-      auto type_ptr = recv_dtypes[i]->cast<TypePtr>();
+    auto op_types_ = GetValue<std::vector<std::string>>(prim->GetAttr("op_types"));
+
+    MS_EXCEPTION_IF_NULL(input_args[0]);
+    auto elements = input_args[0]->cast<abstract::AbstractSequencePtr>()->elements();
+
+    size_t recv_type_index = 0;
+    size_t send_type_index = 0;
+
+    for (size_t i = 0; i < op_types_.size(); i++) {
+      TypePtr type_ptr=nullptr;
+      if (op_types_[i] == "irecv") {
+        type_ptr = std::make_shared<TensorType>(recv_dtypes[recv_type_index]->cast<TypePtr>());
+        recv_type_index++;
+      } else if (op_types_[i] == "isend") {
+        auto elemi = elemi_ptr->cast<abstract::AbstractTensorPtr>();
+        MS_EXCEPTION_IF_NULL(elemi);
+        type_ptr = elemi->GetType();
+        send_type_index++;
+      } else {
+        MS_LOG(EXCEPTION) << "HcclBatchIsendIrecv only support 'isend' or 'irecv', but got " << op_types_[i];
+      }
+
       MS_EXCEPTION_IF_NULL(type_ptr);
+
       if (!is_ascend) {
         (void)CheckAndConvertUtils::CheckTypeValid("x", type_ptr, target_dtypes, prim_name);
       } else {
@@ -84,6 +150,7 @@ class BatchIsendIrecvInfer : public abstract::OpInferBase {
       out_types.push_back(type_ptr);
     }
     return std::make_shared<Tuple>(std::move(out_types));
+
   }
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {

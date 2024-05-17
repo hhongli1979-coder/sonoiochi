@@ -31,14 +31,31 @@ bool HcomBatchIsendIrecvKernel::Init(const std::vector<KernelTensor *> &inputs, 
 
 int HcomBatchIsendIrecvKernel::Resize(const std::vector<KernelTensor *> &inputs,
                                       const std::vector<KernelTensor *> &outputs) {
-
+  // output_size_list_.clear();
+  // auto shape_v = GetValue<std::vector<std::vector<int64_t>>>(primitive_->GetAttr("receive_shapes"));
+  // for (size_t i = 0; i < shape_v.size(); ++i) {
+  //   size_t size;
+  // //   if (IsDynamic(shape_v[i])) {
+  // //     MS_EXCEPTION(ValueError) << "BatchIsendIrecv not support dynamic shape yet.";
+  // //   }
+  //   size = SizeOf(shape_v[i]);
+  //   output_size_list_.push_back(size);
+  // }
+  output_size_list_.clear();
   auto shape_v = GetValue<std::vector<std::vector<int64_t>>>(primitive_->GetAttr("receive_shapes"));
-  for (size_t i = 0; i < shape_v.size(); ++i) {
+  auto op_types = GetValue<std::vector<std::string>>(primitive_->GetAttr("op_types"));
+  uint32_t output_index = 0;
+  for (size_t i = 0; i < op_types.size(); ++i) {
     size_t size;
-  //   if (IsDynamic(shape_v[i])) {
-  //     MS_EXCEPTION(ValueError) << "BatchIsendIrecv not support dynamic shape yet.";
-  //   }
-    size = SizeOf(shape_v[i]);
+    auto type_ = op_types_[i];
+    if (type_ == "isend") {
+      size = Sizeof(outputs[i]->GetDeviceShapeVector());
+    } else if (type_ == "irecv") {
+      size = SizeOf(shape_v[output_index]);
+      output_index++;
+    } else {
+      MS_LOG(EXCEPTION) << "HcclBatchIsendIrecv only support 'isend' or 'irecv', but got " << type_;
+    }
     output_size_list_.push_back(size);
   }
   return KRET_OK;
@@ -59,7 +76,7 @@ bool HcomBatchIsendIrecvKernel::Launch(const std::vector<KernelTensor *> &inputs
   HcclSendRecvType HcclType;
   KernelTensor * tensor_to_hccl;
   uint32_t input_index = 0;
-  uint32_t output_index = 0;
+  // uint32_t output_index = 0;
   for (size_t i = 0; i < itemNum; i++) {
     auto type_ = op_types_[i];
     if (type_ == "isend") {
@@ -69,12 +86,13 @@ bool HcomBatchIsendIrecvKernel::Launch(const std::vector<KernelTensor *> &inputs
       input_index++;
     } else if (type_ == "irecv") {
       HcclType = HcclSendRecvType::HCCL_RECV;
-      MS_EXCEPTION_IF_NULL(outputs[output_index]);
-      tensor_to_hccl = outputs[output_index];
-      output_index++;
+      // MS_EXCEPTION_IF_NULL(outputs[output_index]);
+      // tensor_to_hccl = outputs[output_index];
+      // output_index++;
+      MS_EXCEPTION_IF_NULL(outputs[i]);
+      tensor_to_hccl = outputs[i];
     } else {
-      MS_LOG(ERROR) << "HcclBatchIsendIrecv only support isend irecv";
-      return false;
+      MS_LOG(EXCEPTION) << "HcclBatchIsendIrecv only support 'isend' or 'irecv', but got " << type_;
     }
 
     auto buf = tensor_to_hccl->device_ptr();
