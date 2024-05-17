@@ -1017,6 +1017,9 @@ class Tile(Primitive):
         return (False, None)
 
 
+tile_op = Tile()
+
+
 def tile(input, dims):
     r"""
     Creates a new tensor by replicating `input` `dims` times. The i'th dimension of
@@ -1080,7 +1083,6 @@ def tile(input, dims):
           [1. 2. 1. 2.]
           [3. 4. 3. 4.]]]
     """
-    tile_op = _get_cache_prim(Tile)()
     return tile_op(input, dims)
 
 
@@ -1327,6 +1329,7 @@ def infer_value_for_Cast(x, dst_type_enum=None):
 def infer_value_for_ReduceMax(input_x, axis, keep_dims):
     """Infer value for ReduceMax op."""
     return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceMax')
+
 
 def infer_value_for_Max(input_x):
     """Infer value for Max op."""
