@@ -142,4 +142,10 @@ SessionType InferSession::SelectSession(const std::shared_ptr<Context> &context,
   }
   return kDefaultSession;
 }
+
+Status InferSession::DestroyResource() {
+  MS_LOG(ERROR) << "DestroyResource is only implemented in single_op_session now.";
+  return kLiteError;
+}
+
 }  // namespace mindspore
