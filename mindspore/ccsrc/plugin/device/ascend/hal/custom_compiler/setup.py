@@ -26,7 +26,7 @@ def get_config():
     parser.add_argument("--op_kernel_path", type=str, default="")
     parser.add_argument("--soc_version", type=str, default="")
     parser.add_argument("--ascend_cann_package_path", type=str, default="")
-    parser.add_argument("--vendor_name", type=str, default="")
+    parser.add_argument("--vendor_name", type=str, default="customize")
     parser.add_argument("--install_path", type=str, default="")
     return parser.parse_args()
 
@@ -60,22 +60,15 @@ def check_args(args):
         raise
 
     if args.install_path == "":
-        opp_custom_path = os.environ.get('ASCEND_CUSTOM_OPP_PATH')
-        opp_custom_paths = opp_custom_path.split(":")
-        # mindspore has set ASCEND_CUSTOM_OPP_PATH when import mindspore
-        if len(opp_custom_paths) == 3:
-            opp_path = os.environ.get('ASCEND_OPP_PATH')
-            if opp_path is None:
-                logger.error("Can not find install path, please set install path by --install_path")
-                raise
-            args.install_path = opp_path
-        else:
-            args.install_path = opp_custom_paths[0]
+        opp_path = os.environ.get('ASCEND_OPP_PATH')
+        if opp_path is None:
+            logger.error("Can not find install path, please set install path by --install_path")
+            raise
+        args.install_path = opp_path
 
     if not os.path.isdir(args.install_path):
         logger.error(
-            "Install path [{}] is not valid path, please check your set --install_path or environment variable"
-            " 'ASCEND_CUSTOM_OPP_PATH/ASCEND_OPP_PATH' is set correctly".format(
+            "Install path [{}] is not valid path, please check your set --install_path is set correctly".format(
                 args.install_path))
 
 
@@ -100,9 +93,9 @@ def compile_config(args):
     if args.soc_version != "":
         data['configurePresets'][0]["cacheVariables"]["ASCEND_COMPUTE_UNIT"][
             "value"] = args.soc_version
-    if args.vendor_name != "":
-        data['configurePresets'][0]["cacheVariables"]["vendor_name"][
-            "value"] = args.vendor_name
+
+    data['configurePresets'][0]["cacheVariables"]["vendor_name"][
+        "value"] = args.vendor_name
 
     with open('CMakePresets.json', 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
@@ -150,15 +143,21 @@ def compile_custom(args):
         raise
     logger.info("Build Success.")
 
-    logger.info("Install custom run in {}".format(args.install_path))
+    logger.info("Install custom opp run in {}".format(args.install_path))
     os.environ['ASCEND_CUSTOM_OPP_PATH'] = args.install_path
     command = ['bash build_out/*.run']
     result = subprocess.run(command, shell=True, stdout=open("install.log", 'w'),
                             stderr=subprocess.STDOUT)
     if result.returncode == 0:
-        logger.info("Install custom opp successfully!")
+        logger.info("Install custom run opp successfully!")
+        logger.info(
+            "Please set [source ASCEND_CUSTOM_OPP_PATH={}/vendors/{}:${ASCEND_CUSTOM_OPP_PATH}] to "
+            "make the custom operator effective in the current path.".format(
+                args.install_path,
+                args.vendor_name)
+        )
     else:
-        logger.error("Install custom opp failed with return code: ".format(result.returncode))
+        logger.error("Install custom opp run failed with return code: ".format(result.returncode))
         logger.error("Error output:\n{}".format(result.stderr))
         logger.error("Please view detailed information in the [install.log]")
         raise
