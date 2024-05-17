@@ -44,14 +44,8 @@ Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &
     return Status::FAILED;
   }
   dev_list_ = dev_list;
-  size_t cnt = std::count(to_origin_shape.begin(), to_origin_shape.end(), -1);
-  if ((is_from_dyn || is_to_dyn) && cnt >= SIZE_TWO) {
-    from_ = from_origin_;
-    to_ = to_origin_;
-  } else {
-    from_ = from_origin_.SqueezeShape();
-    to_ = to_origin_.SqueezeShape();
-  }
+  from_ = from_origin_.SqueezeShape();
+  to_ = to_origin_.SqueezeShape();
   this->is_inited_ = true;
   return Status::SUCCESS;
 }
@@ -97,6 +91,36 @@ std::pair<int64_t, AnfNodePtr> GetDimMapping(const AssembledDynamicDimsMapping &
     }
   }
   MS_LOG(EXCEPTION) << "Cannot find index " << index << " in AssembledDynamicDimsMapping.";
+}
+
+void TensorRedistribution::UnifyAssembledMappingWithSqueezedFromShape() {
+  AssembledDynamicDimsMapping new_mapping;
+  for (const auto &iter : this->dynamic_dim_mapping_) {
+    auto origin_tuple_get_item = iter.second.second;
+    auto origin_tuple_get_item_cnode = origin_tuple_get_item->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(origin_tuple_get_item_cnode);
+    auto func_graph = origin_tuple_get_item->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto prim_tuple_get_item = std::make_shared<Primitive>(TUPLE_GETITEM_OP);
+    int64_t index = SizeToLong(iter.second.first) + 1;
+    AnfNodePtrList inputs{NewValueNode(prim_tuple_get_item), origin_tuple_get_item_cnode->input(1),
+                          NewValueNode(MakeValue(index))};
+    auto tuple_get_item_cnode = func_graph->NewCNode(inputs);
+    tuple_get_item_cnode->set_fullname_with_scope(iter.second.second->fullname_with_scope());
+    prim_tuple_get_item->set_instance_name("tuple_getitem_for_value_" + std::to_string(iter.first));
+    if (iter.second.second->isa<CNode>()) {
+      auto raw_cnode = iter.second.second->cast<CNodePtr>();
+      if (IsValueNode<Primitive>(raw_cnode->input(0))) {
+        auto prim_node = raw_cnode->input(0)->cast<ValueNodePtr>();
+        auto prim = GetValueNode<PrimitivePtr>(prim_node);
+        prim_tuple_get_item->set_instance_name(prim->instance_name());
+      }
+    }
+    new_mapping.insert({iter.first, {iter.second.first, tuple_get_item_cnode}});
+    MS_LOG(INFO) << "Adjust TupleGetItem for dim=" << iter.second.first << " to " << iter.second.first + 1
+                 << " to replace value=" << iter.first;
+  }
+  this->dynamic_dim_mapping_ = new_mapping;
 }
 
 void TensorRedistribution::UnifyAssembledMappingWithSameSize(const std::set<int64_t> &index_mapping) {
@@ -160,16 +184,25 @@ void TensorRedistribution::UnifyAssembledMappingWithDiffSize(const std::set<int6
       int64_t left_size = real_dim_value / unified_slice_shape[unified_offset];
       MS_EXCEPTION_IF_CHECK_FAIL(left_size >= 1, "left_size must be greater than or equal to 1.");
       int64_t divisor = real_dim_value / unified_slice_shape[unified_offset];
-      AnfNodePtr new_dim_node = CreateDiv(dyn_dim.second, divisor, func_graph, true, "assemble_dynamic_shape_op");
-      new_mapping.insert({unified_slice_shape[unified_offset], {unified_offset, new_dim_node}});
-      MS_LOG(INFO) << "insert at " << unified_offset << " with " << unified_slice_shape[unified_offset];
+      if (GetPrimeFactor(unified_slice_shape[unified_offset]) != -1) {
+        AnfNodePtr new_dim_node = CreateDiv(dyn_dim.second, divisor, func_graph, true, "assemble_dynamic_shape_op");
+        new_mapping.insert({unified_slice_shape[unified_offset], {unified_offset, new_dim_node}});
+        MS_LOG(INFO) << "insert at " << unified_offset << " with " << unified_slice_shape[unified_offset];
+      } else {
+        new_mapping.insert({unified_slice_shape[unified_offset], {unified_offset, dyn_dim.second}});
+        MS_LOG(INFO) << "insert at " << unified_offset << " with " << unified_slice_shape[unified_offset];
+      }
       --unified_offset;
       while (left_size != 1 && unified_offset >= 0) {
         left_size = left_size / unified_slice_shape[unified_offset];
-        divisor = real_dim_value / unified_slice_shape[unified_offset];
-        new_dim_node = CreateDiv(dyn_dim.second, divisor, func_graph, true, "assemble_dynamic_shape_op");
-        new_mapping.insert({unified_slice_shape[unified_offset], {unified_offset, new_dim_node}});
-        MS_LOG(INFO) << "insert at " << unified_offset << " with " << unified_slice_shape[unified_offset];
+        // If it's prime then add it to mapping.
+        if (GetPrimeFactor(unified_slice_shape[unified_offset]) != -1) {
+          new_mapping.insert({unified_slice_shape[unified_offset], {unified_offset, dyn_dim.second}});
+          MS_LOG(INFO) << "insert at " << unified_offset << " with " << unified_slice_shape[unified_offset];
+        } else {
+          MS_LOG(INFO) << "skip at " << unified_offset << " for " << unified_slice_shape[unified_offset]
+                       << ", because it's not a prime.";
+        }
         --unified_offset;
       }
       if (left_size != 1 && unified_offset < 0) {
@@ -185,8 +218,10 @@ void TensorRedistribution::UnifyAssembledMappingWithDiffSize(const std::set<int6
 void TensorRedistribution::UnifyAssembledMapping() {
   // 12,10,2,2 -> 2,6,10,2,2, 12 and 10 are all dynamic.
   //  4, 6,2,2 -> 2,2, 6,2,2, 4 is static and 6 is dynamic.
+  Shape from_origin_shape = this->from_origin_.tensor_shape().array();
+  Shape from_origin_slice_shape = this->from_origin_.slice_shape().array();
   Shape from_shape = this->assembled_static_origin_from_.tensor_shape().array();
-  Shape origin_slice_shape = this->assembled_static_origin_from_.slice_shape().array();
+  Shape from_slice_shape = this->assembled_static_origin_from_.slice_shape().array();
   Shape unified_from_shape = this->layout_transfer_.from_in().tensor_shape().array();
   Shape unified_from_slice_shape = this->layout_transfer_.from_in().slice_shape().array();
 
@@ -194,14 +229,22 @@ void TensorRedistribution::UnifyAssembledMapping() {
   for (const auto &iter : this->dynamic_dim_mapping_) {
     index_mapping.insert(iter.second.first);
   }
-
-  MS_LOG(INFO) << "from_shape=" << from_shape << ", origin_slice_shape=" << origin_slice_shape
+  MS_LOG(INFO) << "from_shape=" << from_shape << ", from_slice_shape=" << from_slice_shape
+               << ", from_origin_shape=" << from_origin_shape << ", from_origin_slice_shape=" << from_origin_slice_shape
                << ", unified_from_shape=" << unified_from_shape
                << ", unified_from_slice_shape=" << unified_from_slice_shape;
-
+  if (unified_from_shape.size() == from_origin_shape.size() - 1 && from_origin_shape[0] == 1) {
+    this->UnifyAssembledMappingWithSqueezedFromShape();
+    return;
+  }
   if (unified_from_shape.size() == from_shape.size()) {
     this->UnifyAssembledMappingWithSameSize(index_mapping);
   } else if (unified_from_shape.size() > from_shape.size()) {
+    // In this branch, it means the origin shape is squeezed, or it's reshaped to another shape.
+    if (from_origin_shape.size() == from_shape.size() + 1 && from_origin_shape[0] == 1) {
+      // It means shape has been squeezed, so add one to index in mapping.
+      this->UnifyAssembledMappingWithSqueezedFromShape();
+    }
     this->UnifyAssembledMappingWithDiffSize(index_mapping);
   } else {
     MS_LOG(EXCEPTION) << "unified_from_shape.size() must be greater than from_shape.size().";
@@ -231,10 +274,13 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
     MS_LOG(INFO) << "Change shape_root to " << shape_root->fullname_with_scope();
   }
   MS_LOG(INFO) << "Start to create assembled dynamic shape mapping: " << pre_cnode->fullname_with_scope() << "->"
-               << cur_cnode->fullname_with_scope() << ", shape_root=" << shape_root->fullname_with_scope();
+               << cur_cnode->fullname_with_scope() << ", shape_root=" << shape_root->fullname_with_scope()
+               << "\nLayout_transfer: " << this->layout_transfer_.ToString();
+
   ReplacementMemo from_layout_memo = this->layout_transfer_.FromLayoutDimsReplacementMemo();
   // 1. New shape and set pre_cnode to its inputs.
-  auto shape_cnode = CreateShape(shape_root, func_graph, "assemble_dynamic_shape_op");
+  std::string instance_name = std::string(REDISTRIBUTION_OP) + "_" + pre_cnode->fullname_with_scope();
+  auto shape_cnode = CreateShape(shape_root, func_graph, instance_name + "_get_shape");
   // 2. Create TupleGetItem node to get dim value and insert to mapping.
   for (const auto &iter : from_layout_memo) {
     int64_t dim = SizeToLong(iter.first);
@@ -243,6 +289,7 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
     AnfNodePtrList inputs{NewValueNode(prim_tuple_get_item), shape_cnode, NewValueNode(MakeValue(dim))};
     auto tuple_get_item_cnode = func_graph->NewCNode(inputs);
     tuple_get_item_cnode->set_fullname_with_scope("tuple_getitem_for_value_" + std::to_string(replacement));
+    prim_tuple_get_item->set_instance_name(instance_name + "_getitem_for_" + std::to_string(replacement));
     this->dynamic_dim_mapping_.insert({replacement, {iter.first, tuple_get_item_cnode}});
     MS_LOG(DEBUG) << "Create TupleGetItem for dim=" << dim << " to replace value=" << replacement;
   }
@@ -472,8 +519,10 @@ Status TensorRedistribution::InferReshape(const TensorLayout &from_layout, const
     constructor.UpdateTensorShape(to_layout.slice_shape().array());
     // If to_origin_ is all -1, it can not be reshape.
     Shape target_shape = to_origin_.slice_shape().array();
-    if (this->IsAssembledStaticShape()) {
+    size_t cnt = std::count(target_shape.begin(), target_shape.end(), -1);
+    if (this->IsAssembledStaticShape() && cnt >= SIZE_TWO) {
       target_shape = AlignToLayoutShape(to_origin_.slice_shape().array(), to_layout.slice_shape().array());
+      MS_LOG(INFO) << "Update reshape target shape to " << target_shape;
     }
     MS_LOG(INFO) << "to_origin_.slice_shape is not same with to_layout.slice_shape: "
                  << "to_origin_.slice_shape=" << to_origin_.slice_shape().array()
