@@ -41,6 +41,7 @@
 #include "runtime/device/multi_stream_controller.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
+#include "runtime/pynative/op_executor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/log_adapter.h"
 #ifdef ENABLE_DEBUGGER
@@ -388,7 +389,7 @@ void UnifyIR(const CNodePtr &cnode) {
 }  // namespace
 
 const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
-  WaitTaskFinish();
+  runtime::OpExecutor::GetInstance().WaitAll();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
@@ -880,7 +881,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
   // For pynative and graph mix execution.
-  WaitTaskFinish();
+  runtime::OpExecutor::GetInstance().WaitAll();
   WaitMultiStream(graph_compiler_info);
   if (ms_execution_mode_ == kPynativeMode) {
     // The tensor needs to be converted to contiguous before being given to the actors.

@@ -84,7 +84,7 @@ void BpropActorBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
 
   // Wait task finish before updating bprop graph.
-  WaitTaskFinish();
+  runtime::OpExecutor::GetInstance().WaitAll();
   WaitMultiStream(graph_compiler_info);
 
   bool no_multi_graph = control_nodes_.size() <= 1 && graphs.size() == 1;

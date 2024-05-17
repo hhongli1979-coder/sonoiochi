@@ -102,10 +102,6 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
 
   KernelGraphPtr GetGraphById(GraphId graph_id);
 
-  virtual void WaitTaskFinish() const {}
-  virtual void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-                                   const VectorRef &args, VectorRef *outputs) {}
-
  protected:
   // Convert the nodes which are not supported in the backend.
   void UnifyMindIR(const FuncGraphPtr &func_graph) const;

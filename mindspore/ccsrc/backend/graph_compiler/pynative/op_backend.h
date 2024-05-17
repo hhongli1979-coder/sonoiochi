@@ -50,9 +50,6 @@ class BACKEND_EXPORT OpBackend : public MindRTBackend {
     forward_op_output_tensor_id_ = forward_op_output_tensor_id;
   }
 
-  // Execute all tasks in queue when lazy build is enabled in PyNative mode.
-  void WaitTaskFinish() const override;
-
  protected:
   // CreateKernel, Transform and Schedule have not been finished when LazyBuild is enabled in PyNative mode.
   void CompileSingleOpGraph(const OpCompilerInfoPtr &op_compiler_info, const DeviceContext *device_context,

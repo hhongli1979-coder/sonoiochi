@@ -104,7 +104,7 @@ void UpdatePreTensorInfo(const tensor::BaseTensorPtr &new_tensor, const tensor::
   }
   for (const auto &item : forward->mindrt_backend()) {
     MS_EXCEPTION_IF_NULL(item.second);
-    item.second->WaitTaskFinish();
+    runtime::OpExecutor::GetInstance().WaitAll();
   }
   // Replace data in device address when run in CPU device.
   if (old_tensor->device_address() != nullptr) {

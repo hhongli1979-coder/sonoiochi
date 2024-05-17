@@ -243,7 +243,7 @@ bool AddKernelGraphCompileInfo(const KernelGraphPtr &kernel_graph, const session
 }  // namespace
 
 const ActorInfo &BpropOpBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
-  WaitTaskFinish();
+  runtime::OpExecutor::GetInstance().WaitAll();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
@@ -323,7 +323,7 @@ void BpropOpBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
   // For pynative and graph mix execution.
-  WaitTaskFinish();
+  runtime::OpExecutor::GetInstance().WaitAll();
   WaitMultiStream(graph_compiler_info);
   ConvertGraphArgs(args, graph_compiler_info);
 
@@ -332,7 +332,7 @@ void BpropOpBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args
 
 void BpropOpBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info, const VectorRef &args,
                                         VectorRef *outputs) {
-  WaitTaskFinish();
+  runtime::OpExecutor::GetInstance().WaitAll();
 
   MS_LOG(INFO) << "Status record: begin run graph by single op";
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -384,7 +384,7 @@ void BpropOpBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_
         RunControlOperator(graph_compiler_, origin_parameters, args, graph, kernel, op_output_map, parameter_index,
                            inputs[graph_index], &input_info, &op_outputs);
         // Execute remaining lazy tasks before PyNative hook exit.
-        WaitTaskFinish();
+        runtime::OpExecutor::GetInstance().WaitAll();
       } else if (common::AnfAlgo::HasNodeAttr(kAttrJitCallNode, kernel)) {
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index], false,
                                                  &input_info);
@@ -394,7 +394,7 @@ void BpropOpBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_
                              [](ValuePtr &value) { return std::move(value); });
 
         RunMsGradGraph(kernel, input_args, &op_outputs);
-        WaitTaskFinish();
+        runtime::OpExecutor::GetInstance().WaitAll();
       } else {
         const auto &primitive = common::AnfAlgo::GetCNodePrimitive(kernel);
         MS_EXCEPTION_IF_NULL(primitive);
@@ -428,7 +428,7 @@ void BpropOpBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_
       graph_output_info.graph_output_tensors.clear();
       graph_compiler_->RecoverGraphOutput(kernel, op_outputs, cnode_ref_count, &op_output_map, &graph_output_info);
     }
-    WaitTaskFinish();
+    runtime::OpExecutor::GetInstance().WaitAll();
   }
   python_adapter::PyAdapterCallback::ProcessUnPairedCellHook(true);
   MS_LOG(INFO) << "Status record: end run graph by single op";

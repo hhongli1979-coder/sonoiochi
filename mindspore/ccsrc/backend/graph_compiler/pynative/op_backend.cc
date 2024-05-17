@@ -278,7 +278,7 @@ void OpBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_
 
   MS_LOG(DEBUG) << "Async exec disabled, op: " << op_run_info->base_op_run_info.op_name;
   if (!op_executor.RunQueueEmpty()) {
-    WaitTaskFinish();
+    runtime::OpExecutor::GetInstance().WaitAll();
   }
   if (!single_op_cache_hit) {
     CompileSingleOpGraph(op_compiler_info, device_context);
@@ -338,12 +338,6 @@ void OpBackend::CompileSingleOpGraph(const OpCompilerInfoPtr &op_compiler_info, 
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   MS_EXCEPTION_IF_NULL(device_context);
   pynative::OpCompiler::GetInstance().KernelBuild(op_compiler_info, device_context, is_dynamic_shape);
-}
-
-void OpBackend::WaitTaskFinish() const {
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
-                                     runtime::kDefaultOpName);
-  runtime::OpExecutor::GetInstance().WaitAll();
 }
 
 void OpBackend::ReleaseForwardOutput(const std::vector<ValuePtr> &input_values) {
@@ -450,7 +444,7 @@ void OpBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_inf
     RunViewKernelTaskAsyncImpl(task_type, device_context, input_addr_list, output_addr_list,
                                base_op_run_info.stream_id);
   } else {
-    WaitTaskFinish();
+    runtime::OpExecutor::GetInstance().WaitAll();
     runtime::OpRunner::LaunchKernelTask(task_type, device_context, input_addr_list, output_addr_list,
                                         base_op_run_info.stream_id);
   }
@@ -458,7 +452,7 @@ void OpBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_inf
 
 void OpBackend::RunAllocMemTask(DeviceContext *device_context, const tensor::BaseTensorPtr &tensor, bool enable_async) {
   if (!enable_async) {
-    WaitTaskFinish();
+    runtime::OpExecutor::GetInstance().WaitAll();
     return AllocateMemForTensor(tensor, device_context);
   }
   auto alloc_mem_func = [device_context, tensor]() { AllocateMemForTensor(tensor, device_context); };
@@ -509,7 +503,7 @@ void OpDynamicBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoP
   MS_LOG(DEBUG) << "Async exec disabled, op: " << op_run_info->base_op_run_info.op_name;
   auto &op_executor = runtime::OpExecutor::GetInstance();
   if (!op_executor.RunQueueEmpty()) {
-    WaitTaskFinish();
+    runtime::OpExecutor::GetInstance().WaitAll();
   }
   auto input_tensors = runtime::OpRunner::GetTensorWithoutValueMask(op_run_info);
   runtime::DynamicOpRunner::UpdateInputDeviceAddress(op_compiler_info, input_tensors, true);
