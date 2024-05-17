@@ -653,24 +653,11 @@ bool InferMsApiFunc(CallNode *call_node) {
   if (pair.first.ptr() == nullptr) {
     return false;
   }
-  PyTypeObject *callable_type = Py_TYPE(callable_object.ptr());
-
-  AObject *info;
-
-  bool enable_func_graph_eval = kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kEnableMsApiInfer);
-  if (enable_func_graph_eval) {
-    py::object res = EvalMSAPIValue(callable_object, pair.first, pair.second);
-    info = AObject::Convert(res);
-  } else if (IsPrimitiveType<true>(callable_type) || IsPrimitiveFunctionType<true>(callable_type)) {
-    call_node->SetSubGraph(sub_graph);
-    return InferPrimitive(call_node);
-  } else {
-    info = InferFuncResult(callable_object, pair.first, pair.second, call_node->GetGraph()->Config(), true);
-  }
+  py::object res = EvalMSAPIValue(callable_object, pair.first, pair.second);
+  AObject *info = AObject::Convert(res);
 
   call_node->SetVobj(info);
   if (info->GetPyObject().ptr() != nullptr) {
-    ConstantInfo::CollectBuiltinFuncConstantInfo(call_node);
     call_node->input(0)->GetVobj()->SetMsFlag(AObject::kMsFlagStandardFunc);
   }
   if (call_node->IsConstantValue()) {
@@ -728,7 +715,7 @@ static const std::unordered_map<FuncKey, InferFunc> infer_func_map = {
   {FUNC_KEY_DICT_POP, InferPopAsGet},
   {FUNC_KEY_PRIMITIVE, InferPrimitive},
   {FUNC_KEY_META_FUNCG_RAPH, InferMetaFunc},
-  {FUNC_KEY_PSJIT_CODE, SetCallResType<AObject::kTypeTensor>},
+  {FUNC_KEY_PSJIT_CODE, InferMsApiFunc},
   {FUNC_KEY_CONSTEXPR, InferMSConstexpr},
   {FUNC_KEY_PRIMEXPR, InferMSConstexpr},
   {FUNC_KEY_GET_CACHE_PRIM, InferGetCachePrim},
