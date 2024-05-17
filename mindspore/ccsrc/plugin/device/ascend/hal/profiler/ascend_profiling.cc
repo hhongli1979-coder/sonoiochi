@@ -151,6 +151,7 @@ uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const 
   }
   if (options_json["hccl"] == "on") {
     mask |= ACL_PROF_HCCL_TRACE;
+    mask |= ACL_PROF_ACL_API;
   }
   if (options_json["l2_cache"] == "on") {
     mask |= ACL_PROF_L2CACHE;
