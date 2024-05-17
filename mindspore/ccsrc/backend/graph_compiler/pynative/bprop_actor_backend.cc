@@ -19,6 +19,7 @@
 #include <vector>
 #include <string>
 #include "runtime/device/device_address_utils.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace compile {

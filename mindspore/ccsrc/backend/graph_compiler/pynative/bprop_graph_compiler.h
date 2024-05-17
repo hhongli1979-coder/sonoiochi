@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_BACKEND_GRAPH_COMPILER_PYNATIVE_BPROP_GRAPH_COMPILER_H_
 #define MINDSPORE_MINDSPORE_CCSRC_BACKEND_GRAPH_COMPILER_PYNATIVE_BPROP_GRAPH_COMPILER_H_
 
+#include <utility>
 #include "runtime/graph_scheduler/graph_compiler.h"
 
 namespace mindspore {
