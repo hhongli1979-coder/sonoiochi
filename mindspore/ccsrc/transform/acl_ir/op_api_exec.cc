@@ -125,8 +125,6 @@ void GetAscendDefaultCustomPath(std::vector<std::string> &cust_paths) {
 void LoadOpApiLib() {
   auto cust_paths = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
   std::vector<std::string> cust_path_vec;
-  // TODO(jiaorui)
-  cust_paths = "";
   if (!cust_paths.empty()) {
     MS_LOG(ERROR) << "debug info, ASCEND_CUSTOM_OPP_PATH: " << cust_paths;
     std::regex re{":"};

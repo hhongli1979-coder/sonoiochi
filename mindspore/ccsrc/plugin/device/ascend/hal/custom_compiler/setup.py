@@ -27,6 +27,7 @@ def get_config():
     parser.add_argument("--soc_version", type=str, default="")
     parser.add_argument("--ascend_cann_package_path", type=str, default="")
     parser.add_argument("--vendor_name", type=str, default="")
+    parser.add_argument("--install_path", type=str, default="")
     return parser.parse_args()
 
 
@@ -41,6 +42,7 @@ def check_args(args):
         raise
 
     if args.soc_version != "":
+        # TODO(jiaorui): soc version add
         support_soc_version = {"ascend310p", "ascend310b", "ascend910", "ascend910b"}
         for item in args.soc_version.split(';'):
             if item not in support_soc_version:
@@ -57,10 +59,24 @@ def check_args(args):
                     args.op_host_path))
         raise
 
-    opp_path = os.environ.get('ASCEND_OPP_PATH')
-    if opp_path is None:
-        logger.error("Environment variable 'ASCEND_OPP_PATH' is not set.")
-        raise
+    if args.install_path == "":
+        opp_custom_path = os.environ.get('ASCEND_CUSTOM_OPP_PATH')
+        opp_custom_paths = opp_custom_path.split(":")
+        # mindspore has set ASCEND_CUSTOM_OPP_PATH when import mindspore
+        if len(opp_custom_paths) == 3:
+            opp_path = os.environ.get('ASCEND_OPP_PATH')
+            if opp_path is None:
+                logger.error("Can not find install path, please set install path by --install_path")
+                raise
+            args.install_path = opp_path
+        else:
+            args.install_path = opp_custom_paths[0]
+
+    if not os.path.isdir(args.install_path):
+        logger.error(
+            "Install path [{}] is not valid path, please check your set --install_path or environment variable"
+            " 'ASCEND_CUSTOM_OPP_PATH/ASCEND_OPP_PATH' is set correctly".format(
+                args.install_path))
 
 
 def compile_config(args):
@@ -133,7 +149,9 @@ def compile_custom(args):
         logger.error("Please view detailed information in the [build.log]")
         raise
     logger.info("Build Success.")
-    logger.info("Install custom run in {}".format(os.environ.get('ASCEND_OPP_PATH')))
+
+    logger.info("Install custom run in {}".format(args.install_path))
+    os.environ['ASCEND_CUSTOM_OPP_PATH'] = args.install_path
     command = ['bash build_out/*.run']
     result = subprocess.run(command, shell=True, stdout=open("install.log", 'w'),
                             stderr=subprocess.STDOUT)
@@ -144,7 +162,6 @@ def compile_custom(args):
         logger.error("Error output:\n{}".format(result.stderr))
         logger.error("Please view detailed information in the [install.log]")
         raise
-    logger.info("Install Success.")
 
     # TODO(jiaorui) delete build out, install.log  build.log
 
