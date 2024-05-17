@@ -23,6 +23,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "kernel/pyboost/pyboost_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -55,9 +56,9 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> GridSampler2DGradAscend
       MS_LOG(DEBUG) << "Run device task " << op_name << " end";
       auto device_context = op->device_context();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, grad_tensor, input_x_tensor, grid_tensor);
+      PyBoostUtils::MallocOpInputs(op, grad_tensor, input_x_tensor, grid_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+      PyBoostUtils::MallocOpOutputs(op, op->outputs());
 
       std::vector<uint8_t> output_mask{1, 1};
       LAUNCH_ACLNN(aclnnGridSampler2DBackward, device_context, op->stream_id(), grad_tensor, input_x_tensor,

@@ -56,10 +56,10 @@ tensor::BaseTensorPtr BinaryCrossEntropyWithLogitsBackwardAscendCustomize(
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, grad_output_tensor, input_tensor, target_tensor, weight_tensor,
+      PyBoostUtils::MallocOpInputs(op, grad_output_tensor, input_tensor, target_tensor, weight_tensor,
                                    posWeight_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       LAUNCH_ACLNN(aclnnBinaryCrossEntropyWithLogitsBackward, device_context, op->stream_id(), grad_output_tensor,
                    input_tensor, target_tensor, weight_tensor, posWeight_tensor, reduction_value, outputs[0]);
       MS_LOG(DEBUG) << "Run device task BinaryCrossEntropyWithLogitsBackward end";

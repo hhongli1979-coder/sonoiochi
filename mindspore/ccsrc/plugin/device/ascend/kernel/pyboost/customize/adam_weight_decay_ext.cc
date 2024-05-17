@@ -45,8 +45,8 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
                                                   decay_imm, epsilon_imm, amsgrad_imm, maximize_imm]() {
       auto device_context = op->device_context();
 
-      PyBoostUtils::MallocOpInputs(device_context, var, m, v, max_v, grad, step);
-      PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+      PyBoostUtils::MallocOpInputs(op, var, m, v, max_v, grad, step);
+      PyBoostUtils::MallocOpOutputs(op, op->outputs());
 
       MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
       LAUNCH_ACLNN(aclnnApplyAdamWV2, device_context, op->stream_id(), var, m, v, max_v, grad, step, lr_imm, beta1_imm,

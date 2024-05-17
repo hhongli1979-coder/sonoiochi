@@ -17,6 +17,7 @@
 #include "mindspore/ccsrc/kernel/pyboost/customize/searchsorted.h"
 #include <memory>
 #include <utility>
+#include "kernel/pyboost/pyboost_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -38,17 +39,16 @@ tensor::BaseTensorPtr SearchSortedCustomizeCall(const std::shared_ptr<OpRunner> 
       const auto &outputs = op->outputs();
 
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, sorted_sequence, values, sorter);
+      PyBoostUtils::MallocOpInputs(op, sorted_sequence, values, sorter);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       // Get inputs kernel tensors, the not-tensor value will malloc here
-      const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(),
+      const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op, op->input_abs(),
                                                                     sorted_sequence, values, sorter, dtype, right);
 
       // Get outputs kernel tensors
-      const auto &output_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+      const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
 
       PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info,
                                  op->stream_id());

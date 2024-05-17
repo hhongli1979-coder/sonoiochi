@@ -46,9 +46,9 @@ tensor::BaseTensorPtr SearchSortedAscendCustomize(const std::shared_ptr<OpRunner
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, sorted_sequence, values, sorter);
+      PyBoostUtils::MallocOpInputs(op, sorted_sequence, values, sorter);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       auto in_dtype_id = static_cast<TypeId>(in_dtype);
       bool out_int32 = false;

@@ -22,6 +22,7 @@
 #include <vector>
 #include "transform/acl_ir/op_api_exec.h"
 #include "runtime/device/device_address_utils.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                    \
   do {                                                                                                             \
@@ -33,6 +34,7 @@
     if (ws_size == 0) {                                                                                            \
       DispatchLaunchKernel(device_context, aclnn_name, nullptr, 0, executor_handle, stream_ptr, release_function); \
     } else {                                                                                                       \
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", aclnn_name, "");                         \
       auto workspace_device_address =                                                                              \
         runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context, stream_id, ws_size);                   \
       DispatchLaunchKernel(device_context, aclnn_name, workspace_device_address->GetMutablePtr(), ws_size,         \
@@ -61,6 +63,7 @@
     if (ws_size == 0) {                                                                                          \
       LaunchKernel(aclnn_name, nullptr, 0, executor_handle, stream_ptr);                                         \
     } else {                                                                                                     \
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", aclnn_name, "");                       \
       auto workspace_device_address =                                                                            \
         runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context, real_stream_id, ws_size);            \
       LaunchKernel(aclnn_name, workspace_device_address->GetMutablePtr(), ws_size, executor_handle, stream_ptr); \

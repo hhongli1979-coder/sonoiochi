@@ -333,6 +333,9 @@ device::DeviceAddressPtrList PyBoostUtils::CreateWorkSpaceDeviceAddress(const Ke
   for (size_t i = 0; i < workspace_sizes.size(); ++i) {
     auto device_address = workspaces_address[i];
     MS_EXCEPTION_IF_NULL(device_address);
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", op_name, "");
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kWorkSpace,
+                                                   device_address->GetSize(), device_address);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
@@ -607,41 +610,6 @@ std::vector<tensor::BaseTensorPtr> PyBoostUtils::CastTensor(const std::vector<te
     (void)output_tensors.emplace_back(output);
   }
   return output_tensors;
-}
-
-namespace {
-constexpr size_t kAbstractCacheSize = 8192;
-using AbstractCache = RingBuffer<AbstractBasePtr, kAbstractCacheSize>;
-AbstractCache kAbstractCache;
-}  // namespace
-
-void AbstractConvertFunc::CacheAbstract(const AbstractBasePtr &abstract) { kAbstractCache.Push(abstract); }
-
-AbstractBasePtr AbstractConvertFunc::ConvertAbstract(const ValuePtr &t) { return t->ToAbstract(); }
-
-// Tensor is held by Abstract, may lead to memory leak.
-AbstractBasePtr AbstractConvertFunc::ConvertAbstract(const BaseTensorPtr &t) {
-  auto abs = t->GetAbstractCache();
-  abs->set_value(kValueAny);
-  t->set_abstract(abs);
-  kAbstractCache.Push(abs);
-  return abs;
-}
-
-AbstractBasePtr AbstractConvertFunc::ConvertAbstract(const ValueTuplePtr &t) {
-  AbstractBasePtrList abs_list(t->value().size());
-  for (size_t i = 0; i < t->value().size(); ++i) {
-    auto &val = t->value()[i];
-    AbstractBasePtr abs = nullptr;
-    if (val->isa<tensor::BaseTensor>()) {
-      auto tensor = val->cast<tensor::BaseTensorPtr>();
-      abs = ConvertAbstract(tensor);
-    } else {
-      abs = val->ToAbstract();
-    }
-    abs_list[i] = abs;
-  }
-  return std::make_shared<abstract::AbstractTuple>(abs_list);
 }
 }  // namespace pyboost
 }  // namespace kernel

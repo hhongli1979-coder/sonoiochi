@@ -38,9 +38,9 @@ tensor::BaseTensorPtr DivModAscendCustomize(const std::shared_ptr<OpRunner> &op,
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, x_tensor, y_tensor);
+    PyBoostUtils::MallocOpInputs(op, x_tensor, y_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     auto mode = GetValue<int64_t>(rounding_mode.value());
     LAUNCH_ACLNN(aclnnDivMod, device_context, op->stream_id(), x_tensor, y_tensor, mode, outputs[0]);

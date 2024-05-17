@@ -21,13 +21,14 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "include/common/utils/tensor_future.h"
 #include "runtime/pynative/op_executor.h"
 #include "mindspore/core/ops/view/view_strides_calculator.h"
 #include "runtime/device/device_address_utils.h"
 #include "kernel/pyboost/pyboost_kernel_extra_func.h"
 #include "mindspore/core/utils/simple_info.h"
-#include "kernel/pyboost/ring_buffer.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
+#include "kernel/pyboost/abstract_converter.h"
+#include "kernel/pyboost/op_runner.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,24 +36,6 @@ namespace pyboost {
 using AddressInfoPair = std::pair<std::vector<kernel::KernelTensor *>, device::DeviceAddressPtrList>;
 using BaseTensor = tensor::BaseTensor;
 using BaseTensorPtr = tensor::BaseTensorPtr;
-
-// For get abstract from value and cache abstract
-class BACKEND_EXPORT AbstractConvertFunc {
- public:
-  static void CacheAbstract(const AbstractBasePtr &abstract);
-  static AbstractBasePtr ConvertAbstract(const ValuePtr &t);
-  // Tensor is held by Abstract, may lead to memory leak.
-  static AbstractBasePtr ConvertAbstract(const BaseTensorPtr &t);
-  static AbstractBasePtr ConvertAbstract(const ValueTuplePtr &t);
-
-  template <typename T>
-  static AbstractBasePtr ConvertAbstract(const std::optional<T> &t) {
-    if (!t.has_value()) {
-      return kNone->ToAbstract();
-    }
-    return ConvertAbstract(t.value());
-  }
-};
 
 AbstractBasePtr BACKEND_EXPORT ToAbstractNoValue(const BaseTensorPtr &tensor);
 
@@ -87,10 +70,11 @@ class BACKEND_EXPORT PyBoostUtils {
   }
 
   template <typename... T>
-  static void MallocOpInputs(const DeviceContext *device_context, const T &... args) {
+  static void MallocOpInputs(const OpPtr &op, const T &... args) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", op->primitive()->name(), "");
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
-    (runtime::DeviceAddressUtils::MallocForInput(device_context, args), ...);
+    (runtime::DeviceAddressUtils::MallocForInput(op->device_context(), args), ...);
   }
 
   template <typename... T, std::size_t... Index>
@@ -104,11 +88,13 @@ class BACKEND_EXPORT PyBoostUtils {
   }
 
   template <typename... T>
-  static AddressInfoPair GetAddressInfo(const DeviceContext *device_context, size_t stream_id,
+  static AddressInfoPair GetAddressInfo(const DeviceContext *device_context, const OpPtr &op,
                                         const std::vector<AbstractBasePtr> &input_abs, const T &... args) {
     std::vector<kernel::KernelTensor *> kernel_tensor_list;
     // Kernel tensor is a raw ppointer, device address need to be returned.
     device::DeviceAddressPtrList device_address_list;
+    auto stream_id = op->stream_id();
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", op->primitive()->name(), "");
     if (input_abs.empty()) {
       std::vector<AbstractBasePtr> tmp_abs(sizeof...(args), nullptr);
       GetAddressInfoHelper(device_context, stream_id, tmp_abs, &kernel_tensor_list, &device_address_list,
@@ -187,10 +173,11 @@ class BACKEND_EXPORT PyBoostUtils {
   }
 
   // Create output tensor device address without kernel tensor
-  static void MallocOpOutputs(const DeviceContext *device_context, const std::vector<tensor::BaseTensorPtr> &outputs) {
+  static void MallocOpOutputs(const OpPtr &op, const std::vector<tensor::BaseTensorPtr> &outputs) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocOutput,
                                        runtime::ProfilerRecorder::kNoName, false);
-    runtime::DeviceAddressUtils::MallocForOutputs(device_context, outputs);
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", op->primitive()->name(), "");
+    runtime::DeviceAddressUtils::MallocForOutputs(op->device_context(), outputs);
   }
 
   // Create workspace device address with kernel tensor

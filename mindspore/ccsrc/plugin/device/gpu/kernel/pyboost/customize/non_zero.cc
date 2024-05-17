@@ -46,16 +46,14 @@ tensor::BaseTensorPtr NonZeroGPUCustomize(const std::shared_ptr<OpRunner> &op, c
   // exec aclnnNonzero
   const auto &outputs = op->outputs();
   // Malloc for input tensors
-  PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+  PyBoostUtils::MallocOpInputs(op, input_tensor);
   // Malloc for output tensors
-  PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::MallocOpOutputs(op, outputs);
   // Get inputs kernel tensors, the not-tensor value will malloc here
-  const auto &input_address_info =
-    PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), input_tensor);
+  const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op, op->input_abs(), input_tensor);
 
   // Get outputs kernel tensors
-  const auto &output_address_info =
-    PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+  const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
 
   PyBoostUtils::LaunchKernel(op->primitive(), device_context, input_address_info, output_address_info, op->stream_id());
   static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);

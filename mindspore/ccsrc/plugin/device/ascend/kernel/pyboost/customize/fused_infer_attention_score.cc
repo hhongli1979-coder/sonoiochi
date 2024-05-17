@@ -88,13 +88,13 @@ tensor::BaseTensorPtr FusedInferAttentionScoreAscendCustomize(
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, query_tensor, key_tensor_list_vector, value_tensor_list_vector,
-                                   pse_shift_tensor, attn_mask_tensor, dequant_scale1_tensor, quant_scale1_tensor,
-                                   dequant_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor,
-                                   antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor,
-                                   query_padding_size_tensor, kv_padding_size_tensor);
+      PyBoostUtils::MallocOpInputs(op, query_tensor, key_tensor_list_vector, value_tensor_list_vector, pse_shift_tensor,
+                                   attn_mask_tensor, dequant_scale1_tensor, quant_scale1_tensor, dequant_scale2_tensor,
+                                   quant_scale2_tensor, quant_offset2_tensor, antiquant_scale_tensor,
+                                   antiquant_offset_tensor, block_table_tensor, query_padding_size_tensor,
+                                   kv_padding_size_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
       LAUNCH_ACLNN(aclnnFusedInferAttentionScore, device_context, op->stream_id(), query_tensor, key_tensor_list_vector,
                    value_tensor_list_vector, pse_shift_tensor, attn_mask_tensor, actual_seq_lengths_vector,

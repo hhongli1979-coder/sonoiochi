@@ -57,9 +57,9 @@ tensor::BaseTensorPtr BinaryCrossEntropyWithLogitsAscendCustomize(const std::sha
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, target_tensor, weight_tensor, posWeight_tensor);
+      PyBoostUtils::MallocOpInputs(op, input_tensor, target_tensor, weight_tensor, posWeight_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       ScalarPtr alpha = std::make_shared<Int64Imm>(1);
       LAUNCH_ACLNN(aclnnBinaryCrossEntropyWithLogits, device_context, op->stream_id(), input_tensor, target_tensor,
                    weight_tensor, posWeight_tensor, reduction_value, outputs[0]);

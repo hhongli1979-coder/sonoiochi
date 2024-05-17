@@ -34,9 +34,9 @@ tensor::BaseTensorPtr DropoutDoMaskExtAscendCustomize(const std::shared_ptr<OpRu
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(op->device_context(), input, mask);
+    PyBoostUtils::MallocOpInputs(op, input, mask);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     auto p_value = static_cast<double>(p->value());
 
     LAUNCH_ACLNN(aclnnDropoutDoMask, device_context, op->stream_id(), input, mask, p_value, outputs[kIndex0]);

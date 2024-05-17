@@ -50,6 +50,7 @@ static const std::map<AllocatorType, std::string> kAllocatorTypeString = {
   {AllocatorType::kConstantValue, "constant value"},
   {AllocatorType::kKernelOutput, "kernel output"},
   {AllocatorType::kGraphOutput, "graph output"},
+  {AllocatorType::kWorkspace, "workspace"},
   {AllocatorType::kOther, "other"},
 };
 

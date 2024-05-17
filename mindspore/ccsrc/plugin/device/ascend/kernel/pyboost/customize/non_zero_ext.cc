@@ -49,10 +49,8 @@ std::vector<tensor::BaseTensorPtr> NonZeroExtAscendCustomize(const std::shared_p
     op->set_outputs(outputs);
 
     // Sync
-    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor]() {
-      auto device_context = op->device_context();
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor);
-    }));
+    PyBoostUtils::DispatchRun(
+      std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor]() { PyBoostUtils::MallocOpInputs(op, x_tensor); }));
 
     op->SetOutputTupleAbstract();
   } else {

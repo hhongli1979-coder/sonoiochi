@@ -59,9 +59,9 @@ tensor::BaseTensorPtr ReduceAllAscendCustomize(const std::shared_ptr<OpRunner> &
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
+      PyBoostUtils::MallocOpInputs(op, input_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+      PyBoostUtils::MallocOpOutputs(op, op->outputs());
       ReduceAllAscendCall(op, device_context, input_tensor, axis_vector, keep_dims_imm, outputs);
       MS_LOG(DEBUG) << "Run device task ReduceAll end";
     }));
