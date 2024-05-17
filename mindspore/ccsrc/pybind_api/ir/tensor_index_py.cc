@@ -1295,6 +1295,25 @@ static inline py::object SetitemCopyView(std::vector<pynative::SliceOpInfoPtr> *
   return pynative::PyNativeExecutor::GetInstance()->RunSliceOpStub({data_value, rdata_value}, *slice_op_infos);
 }
 
+void TensorIndex::SetSliceOpInfo(pynative::SliceOpInfoPtr *slice_op_info, const Slice &slice_info,
+                                 const std::vector<int64_t> &begin_info, const std::vector<int64_t> &end_info,
+                                 const std::vector<int64_t> &step_info, size_t dim) {
+  if (slice_info.step() == 1 && slice_info.stop() != kIndexMax) {
+    (*slice_op_info)->slice_op_name = prim::kPrimSliceExt->name();
+    (void)(*slice_op_info)->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(dim));
+    (void)(*slice_op_info)->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(slice_info.start()));
+    (void)(*slice_op_info)->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(slice_info.stop()));
+    (void)(*slice_op_info)->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(1));
+    (void)(*slice_op_info)->data_indexs.emplace_back(0);
+  } else {
+    (*slice_op_info)->slice_op_name = prim::kPrimStridedSlice->name();
+    (void)(*slice_op_info)->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(begin_info));
+    (void)(*slice_op_info)->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(end_info));
+    (void)(*slice_op_info)->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(step_info));
+    (void)(*slice_op_info)->data_indexs.emplace_back(0);
+  }
+}
+
 py::object TensorIndex::SetitemBySliceWithTensor(const ShapeVector &data_shape, const TensorIndex &slice_index,
                                                  std::vector<int64_t> *value_transfer_types,
                                                  std::vector<py::object> *value_transfer_args,
@@ -1321,11 +1340,7 @@ py::object TensorIndex::SetitemBySliceWithTensor(const ShapeVector &data_shape, 
       end_info[0] = slice_info.stop();
       step_info[0] = slice_info.step();
       auto slice_op_info = std::make_shared<pynative::SliceOpInfo>();
-      slice_op_info->slice_op_name = prim::kPrimStridedSlice->name();
-      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(begin_info));
-      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(end_info));
-      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(step_info));
-      (void)slice_op_info->data_indexs.emplace_back(0);
+      SetSliceOpInfo(&slice_op_info, slice_info, begin_info, end_info, step_info, 0);
       (void)slice_op_infos.emplace_back(slice_op_info);
     }
     auto new_data_shape = data_shape;
@@ -1559,11 +1574,7 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       end_info[dim] = slice_info.stop();
       step_info[dim] = slice_info.step();
       auto slice_op_info = std::make_shared<pynative::SliceOpInfo>();
-      slice_op_info->slice_op_name = prim::kPrimStridedSlice->name();
-      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(begin_info));
-      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(end_info));
-      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(step_info));
-      (void)slice_op_info->data_indexs.emplace_back(0);
+      SetSliceOpInfo(&slice_op_info, slice_info, begin_info, end_info, step_info, dim);
       (void)slice_op_infos.emplace_back(slice_op_info);
       new_data_shape[dim] = (slice_info.stop() + slice_info.step() - 1 - slice_info.start()) / slice_info.step();
       dim++;

@@ -665,6 +665,10 @@ class TensorIndex final {
                                          std::vector<py::object> *value_transfer_args,
                                          ValueTransferType *tensor_update_type);
 
+  static void SetSliceOpInfo(pynative::SliceOpInfoPtr *slice_op_info, const Slice &slice_info,
+                             const std::vector<int64_t> &begin_info, const std::vector<int64_t> &end_info,
+                             const std::vector<int64_t> &step_info, size_t dim);
+
   friend std::ostream &operator<<(std::ostream &stream, const TensorIndex &tensor_index);
   friend std::ostream &operator<<(std::ostream &stream, const std::vector<TensorIndex> &tensor_indices);
 };
