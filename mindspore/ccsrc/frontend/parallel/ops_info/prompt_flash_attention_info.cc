@@ -28,7 +28,6 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "mindspore/core/ops/ops_func_impl/prompt_flash_attention.h"
 #include "mindspore/core/ops/array_ops.h"
-// #include "mindspore/ccsrc/transform/graph_ir/op_adapter_base.h"
 namespace mindspore {
 // using mindspore::ops::FASInputLayoutMode;
 namespace parallel {
@@ -123,15 +122,11 @@ void PromptFlashAttentionInfo::SetOptinalInputs() {
   }
   optinal_tensor_map_[ops::kPromptFlashAttentionInputAttenMaskIndex] = atten_mask_tensor_map;
   optinal_tensor_map_[ops::kPromptFlashAttentionInputPseShiftIndex] = pse_shift_tensor_map;
-  // optinal_tensor_map_[ops::kPromptFlashAttentionInputActualSeqLengthsIndex] = {kBatchAxis};
-  // optinal_tensor_map_[ops::kPromptFlashAttentionInputActualSeqLengthsKvIndex] = {kBatchAxis};
   optinal_tensor_map_[ops::kPromptFlashAttentionInputActualSeqLengthsIndex] = {-1};
   optinal_tensor_map_[ops::kPromptFlashAttentionInputActualSeqLengthsKvIndex] = {-1};
 
   optinal_op_strategies_[ops::kPromptFlashAttentionInputAttenMaskIndex] = atten_mask_strategy_map;
   optinal_op_strategies_[ops::kPromptFlashAttentionInputPseShiftIndex] = pse_shift_strategy_map;
-  // optinal_op_strategies_[ops::kPromptFlashAttentionInputActualSeqLengthsIndex] = {kBatchAxis};
-  // optinal_op_strategies_[ops::kPromptFlashAttentionInputActualSeqLengthsKvIndex] = {kBatchAxis};
   optinal_op_strategies_[ops::kPromptFlashAttentionInputActualSeqLengthsIndex] = {NO_SPLIT_STRATEGY};
   optinal_op_strategies_[ops::kPromptFlashAttentionInputActualSeqLengthsKvIndex] = {NO_SPLIT_STRATEGY};
 }
@@ -149,13 +144,6 @@ class PFAInputLayoutMode {
 };
 
 Status PromptFlashAttentionInfo::GetAttrs() {
-  // head_num_ = GetIntAttr(kAttrHeadNum);
-  // kv_head_num_ = GetIntAttr(kAttrKVHeadNum);
-  // input_layout_ = GetStringAttr(kAttrInputLayout);
-  // sparse_mode_ = GetIntAttr(kAttrSparseMode);
-  // pre_tokens_ = GetIntAttr(kAttrPreTokens);
-  // next_tokens_ = GetIntAttr(kAttrNextTokens);
-
   auto input_layout_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, kAttrInputLayout);
   if (!input_layout_value.has_value()) {
     return FAILED;
@@ -517,8 +505,6 @@ void PromptFlashAttentionInfo::ReplaceNodeInputOrAttrs() {
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     MS_EXCEPTION_IF_NULL(prim);
     auto clone_prim = prim->Clone();
-    // clone_prim->set_attr(kAttrHeadNum, MakeValue(head_num_ / mp_));
-    // clone_prim->set_attr(kAttrKVHeadNum, MakeValue(kv_head_num_ / mp_));
     SetValueInputToCNode<int64_t>(cnode, ops::kPromptFlashAttentionInputNumHeadsIndex + 1, head_num_ / mp_);
     SetValueInputToCNode<int64_t>(cnode, ops::kPromptFlashAttentionInputNumKeyValueHeadsIndex + 1, kv_head_num_ / mp_);
     if (sp_ > 1 && need_update_op_attrs_mode_) {
@@ -527,9 +513,6 @@ void PromptFlashAttentionInfo::ReplaceNodeInputOrAttrs() {
       int64_t new_next_tokens;
       std::tie(new_pre_tokens, new_next_tokens) = GetAttenionMaskAttrs(split_id, sp_);
       int64_t new_sparse_mode = is_atten_mask_compressed_ ? kSparseBand : sparse_mode_;
-      // clone_prim->set_attr(kAttrSparseMode, MakeValue(new_sparse_mode));
-      // clone_prim->set_attr(kAttrPreTokens, MakeValue(new_pre_tokens));
-      // clone_prim->set_attr(kAttrNextTokens, MakeValue(new_next_tokens));
       SetValueInputToCNode<int64_t>(cnode, ops::kPromptFlashAttentionInputSparseModeIndex + 1, new_sparse_mode);
       SetValueInputToCNode<int64_t>(cnode, ops::kPromptFlashAttentionInputPreTokensIndex + 1, new_pre_tokens);
       SetValueInputToCNode<int64_t>(cnode, ops::kPromptFlashAttentionInputNextTokensIndex + 1, new_next_tokens);

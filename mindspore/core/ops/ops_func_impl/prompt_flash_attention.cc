@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
+#include "ops/ops_func_impl/prompt_flash_attention.h"
 #include <set>
 #include <memory>
 #include <map>
 #include <string>
 #include <sstream>
-#include "ops/ops_func_impl/prompt_flash_attention.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/nn_ops.h"
 #include "utils/check_convert_utils.h"
