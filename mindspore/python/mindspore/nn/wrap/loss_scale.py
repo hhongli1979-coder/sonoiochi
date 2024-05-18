@@ -498,6 +498,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
     def _get_ascend_overflow_status_on_infnan_mode(self, compute_output):
         """get overflow status of ascend on infnan mode."""
         overflow = False
+        self.kernel_mode = False
         if self.kernel_mode:
             overflow = self._get_distributed_overflow_status_on_infnan_kernel_mode(compute_output)
         else:

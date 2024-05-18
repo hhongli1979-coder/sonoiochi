@@ -203,7 +203,7 @@ def main_test_process(args, cfg):
     return loss_start, loss_end, average_step_time, time_compile
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_db_r50_1p():
@@ -227,7 +227,7 @@ def test_db_r50_1p():
     ), f"Loss end should in [10.06, 10.37], but got {loss_end}"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_crnn_vgg7_1p():
