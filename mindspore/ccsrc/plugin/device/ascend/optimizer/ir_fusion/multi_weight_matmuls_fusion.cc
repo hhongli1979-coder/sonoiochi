@@ -82,7 +82,7 @@ bool CheckFusionValid(const CNodePtr &matmul, int64_t *k) {
 }
 
 template <typename T>
-void ConcatWeightsToNewTensor(void *data_ptr, const std::vector<void *> &data_c_list, int64_t k_len,
+void ConcatWeightsToNewTensor(void *&data_ptr, const std::vector<void *> &data_c_list, int64_t k_len,
                               const std::vector<int64_t> &n_len_list, bool need_rank_offset) {
   const auto data_size = sizeof(T);
   int64_t offset = 0;
