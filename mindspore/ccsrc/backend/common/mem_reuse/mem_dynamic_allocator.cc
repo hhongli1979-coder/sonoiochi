@@ -959,8 +959,7 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
       MS_LOG(ERROR) << "Check error: the the total memory : " << device_state.total_mem_size_
                     << " is not equal the sum of used memory : " << device_state.total_used_mem_size_
                     << ", use by event memory : " << device_state.total_used_by_event_mem_size_
-                    << ", idle memory : " << device_state.total_idle_mem_size_
-                    << " and eager free memory : " << device_state.total_eager_free_mem_size_ << ".";
+                    << ", idle memory : " << device_state.total_idle_mem_size_ << ".";
     }
   };
 
