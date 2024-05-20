@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""setup package for custom compiler tool"""
 import argparse
 import json
 import os
@@ -21,6 +22,7 @@ from mindspore import log as logger
 
 
 def get_config():
+    """get config from user"""
     parser = argparse.ArgumentParser()
     parser.add_argument("--op_host_path", type=str, default="")
     parser.add_argument("--op_kernel_path", type=str, default="")
@@ -32,14 +34,15 @@ def get_config():
 
 
 def check_args(args):
+    """check config"""
     if not os.path.isdir(args.op_host_path):
         logger.error("op host path [{}] is not exist, please check your set --op_host_path".format(args.op_host_path))
-        raise
+        raise ValueError("Config error!")
 
     if not os.path.isdir(args.op_kernel_path):
         logger.error(
             "op kernel path [{}] is not exist, please check your set --op_kernel_path".format(args.op_kernel_path))
-        raise
+        raise ValueError("Config error!")
 
     if args.soc_version != "":
         support_soc_version = {"ascend310p", "ascend310b", "ascend910", "ascend910b", "ascend910c"}
@@ -49,20 +52,20 @@ def check_args(args):
                     "Unsupported soc version {}! Please check your set --soc_version and use ';' to separate "
                     "multiple soc_versions, support soc version is {}".format(
                         args.soc_version, support_soc_version))
-                raise
+                raise ValueError("Config error!")
 
     if args.ascend_cann_package_path != "":
         if not os.path.isdir(args.ascend_cann_package_path):
             logger.error(
-                "ascend cann package path [{}] is not valid path, please check your set --ascend_cann_package_path".format(
-                    args.op_host_path))
-        raise
+                "ascend cann package path [{}] is not valid path, please check your set "
+                "--ascend_cann_package_path".format(args.op_host_path))
+        raise ValueError("Config error!")
 
     if args.install_path == "":
         opp_path = os.environ.get('ASCEND_OPP_PATH')
         if opp_path is None:
             logger.error("Can not find install path, please set install path by --install_path")
-            raise
+            raise ValueError("Config error!")
         args.install_path = opp_path
 
     if not os.path.isdir(args.install_path):
@@ -72,6 +75,7 @@ def check_args(args):
 
 
 def compile_config(args):
+    """modify CMakePresets.json by config"""
     with open('CMakePresets.json', 'r', encoding='utf-8') as f:
         data = json.load(f)
 
@@ -82,7 +86,7 @@ def compile_config(args):
         if cann_package_path is None:
             logger.error(
                 "Can not find cann package path, please set cann package path by --ascend_cann_package_path.")
-            raise
+            raise ValueError("Config error!")
     if not os.path.isdir(cann_package_path):
         logger.error(f"The path '{cann_package_path}' is not a valid path.")
     logger.info("ASCEND_CANN_PACKAGE_PATH is {}".format(cann_package_path))
@@ -101,17 +105,17 @@ def compile_config(args):
 
 
 def compile_custom(args):
+    """compile custom op"""
     if not os.path.isdir(args.op_host_path):
         logger.error("op host path [{}] is not exist".format(args.op_host_path))
-        raise
+        raise ValueError("Config error!")
     if not os.path.isdir(args.op_kernel_path):
         logger.error("op host path [{}] is not exist".format(args.op_kernel_path))
-        raise
+        raise ValueError("Config error!")
 
     script_path = os.path.abspath(__file__)
     project_path = os.path.dirname(script_path)
 
-    # 遍历源目录并拷贝每个文件到目标目录
     for item in os.listdir(args.op_host_path):
         item_path = os.path.join(args.op_host_path, item)
         target_path = os.path.join(project_path, "op_host", item)
@@ -139,7 +143,7 @@ def compile_custom(args):
         logger.error("Compile custom op failed with return code: {}".format(result.returncode))
         logger.error("Error output:\n{}".format(result.stderr))
         logger.error("Please view detailed information in the [build.log]")
-        raise
+        raise RuntimeError("Compile failed!")
 
     logger.info("Install custom opp run in {}".format(args.install_path))
     os.environ['ASCEND_CUSTOM_OPP_PATH'] = args.install_path
@@ -151,20 +155,18 @@ def compile_custom(args):
         logger.info(
             "Please set [source ASCEND_CUSTOM_OPP_PATH={}/vendors/{}:$ASCEND_CUSTOM_OPP_PATH] to "
             "make the custom operator effective in the current path.".format(
-                args.install_path,
-                args.vendor_name)
-        )
+                args.install_path, args.vendor_name))
     else:
-        logger.error("Install custom opp run failed with return code: ".format(result.returncode))
+        logger.error("Install custom opp run failed with return code: {} ".format(result.returncode))
         logger.error("Error output:\n{}".format(result.stderr))
         logger.error("Please view detailed information in the [install.log]")
-        raise
+        raise RuntimeError("Install failed!")
 
     # TODO(jiaorui) delete build out, install.log  build.log
 
 
 if __name__ == "__main__":
-    args = get_config()
-    check_args(args)
-    compile_config(args)
-    compile_custom(args)
+    config = get_config()
+    check_args(config)
+    compile_config(config)
+    compile_custom(config)

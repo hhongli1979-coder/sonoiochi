@@ -20,7 +20,7 @@ import mindspore as ms
 from mindspore import context, Tensor
 from mindspore.nn import Cell
 import mindspore.ops as ops
-from mindspore.ops import DataType, CustomRegOp, custom_info_register
+from mindspore.ops import DataType, CustomRegOp
 from mindspore.ops import operations as P
 
 
@@ -88,7 +88,3 @@ def test_custom_add_aclop_graph():
     expect_out = x + y + y - z
     out = net(Tensor(x), Tensor(y), Tensor(z))
     assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
-
-
-if __name__ == "__main__":
-    test_custom_add_aclop()

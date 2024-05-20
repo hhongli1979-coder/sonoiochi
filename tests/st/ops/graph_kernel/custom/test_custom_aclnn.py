@@ -20,7 +20,7 @@ import mindspore as ms
 from mindspore import context, Tensor
 from mindspore.nn import Cell
 import mindspore.ops as ops
-from mindspore.ops import DataType, CustomRegOp, custom_info_register
+from mindspore.ops import DataType, CustomRegOp
 from mindspore.ops import operations as P
 
 
@@ -134,7 +134,3 @@ def test_custom_add_aclnn_bprop(context_mode):
     dx = ops.GradOperation()(net)(Tensor(x), Tensor(y), Tensor(z))
     expect_dx = ops.GradOperation()(base_net)(Tensor(x), Tensor(y), Tensor(z))
     assert np.allclose(dx.asnumpy(), expect_dx.asnumpy(), 0.001, 0.001)
-
-
-if __name__ == "__main__":
-    test_custom_add_aclnn()

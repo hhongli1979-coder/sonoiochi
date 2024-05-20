@@ -15,12 +15,12 @@
  */
 
 #include "transform/acl_ir/op_api_exec.h"
-#include <iostream>
-#include <vector>
-#include <string>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <iostream>
+#include <vector>
+#include <string>
 
 namespace mindspore::transform {
 namespace {
@@ -105,7 +105,6 @@ std::vector<std::string> ParseCustomPriority(std::string file_name) {
   }
 
   while (std::getline(file, line)) {
-    // 忽略空行和注释
     if (line.empty() || line[0] == ';' || line[0] == '#') {
       continue;
     }
@@ -130,10 +129,11 @@ std::vector<std::string> ParseCustomPriority(std::string file_name) {
   return vendor_names;
 }
 
-void GetAscendDefaultCustomPath(std::vector<std::string> &cust_paths) {
+void GetAscendDefaultCustomPath(std::vector<std::string> *cust_paths) {
+  MS_EXCEPTION_IF_NULL(cust_paths);
   auto ascend_path = mindspore::transform::GetAscendPath();
   std::string custom_path = ascend_path + "opp/vendors/";
-  DIR *dir = opendir(custom_path.c_str());  // 打开目录
+  DIR *dir = opendir(custom_path.c_str());
   if (dir == nullptr) {
     MS_LOG(INFO) << "There is no custom path [" << custom_path << "] in ascend path [" << ascend_path << "].";
     return;
@@ -148,7 +148,7 @@ void GetAscendDefaultCustomPath(std::vector<std::string> &cust_paths) {
       MS_LOG(WARNING) << "Checking whether the so exists or if permission to access it is available: " << custom_opapi;
       continue;
     }
-    cust_paths.emplace_back(custom_opapi);
+    cust_paths->emplace_back(custom_opapi);
     MS_LOG(INFO) << "Add path [" << custom_opapi << " to custom opapi paths.";
   }
   closedir(dir);
@@ -174,7 +174,7 @@ void LoadOpApiLib() {
     }
   }
 
-  GetAscendDefaultCustomPath(cust_path_vec);
+  GetAscendDefaultCustomPath(&cust_path_vec);
 
   for (const auto &cust_lib_path : cust_path_vec) {
     auto cust_handler = GetOpApiLibHandler(cust_lib_path);
