@@ -42,8 +42,7 @@ def check_args(args):
         raise
 
     if args.soc_version != "":
-        # TODO(jiaorui): soc version add
-        support_soc_version = {"ascend310p", "ascend310b", "ascend910", "ascend910b"}
+        support_soc_version = {"ascend310p", "ascend310b", "ascend910", "ascend910b", "ascend910c"}
         for item in args.soc_version.split(';'):
             if item not in support_soc_version:
                 logger.error(
