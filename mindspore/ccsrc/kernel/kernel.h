@@ -314,6 +314,7 @@ struct AddressCommon {
     device_name_ = other.device_name_;
     dtype_id_ = other.dtype_id_;
     shape_vector_ = other.shape_vector_;
+    managed_by_somas_ = other.managed_by_somas_;
   }
   PointerRefCountPtr pointer_ref_count_;
   TensorStorageInfoPtr tensor_storage_info_{nullptr};
@@ -335,6 +336,7 @@ struct AddressCommon {
   // number in Tuple/List. A Tuple with a structure such as ((), ()) that contains two Scalar, the shape_vector_ of
   // this Tuple is {2}.
   ShapeVector shape_vector_{};
+  bool managed_by_somas_{false};
 };
 using AddressCommonPtr = std::shared_ptr<AddressCommon>;
 
@@ -605,6 +607,10 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void set_task_id_on_stream(const std::shared_ptr<int64_t> &task_id_on_stream) {
     task_id_on_stream_ = task_id_on_stream;
   }
+
+  bool managed_by_somas() const { return address_common_->managed_by_somas_; }
+
+  void set_managed_by_somas(bool managed_by_somas) { address_common_->managed_by_somas_ = managed_by_somas; }
 
   // Get user data maintained by the KernelTensor.
   const UserDataPtr &user_data() const { return user_data_; }
