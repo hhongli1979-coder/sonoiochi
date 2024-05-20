@@ -306,6 +306,7 @@ void BaseTensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_
 BaseTensor &BaseTensor::AssignValue(const BaseTensor &tensor) {
   if (this != &tensor) {
     ExecuteLazyTask();
+    abstract_.reset();
     contiguous_callback_ = tensor.contiguous_callback_;
     MetaTensor::operator=(tensor);
     device_sync_ = tensor.device_address();
@@ -429,6 +430,7 @@ void BaseTensor::data_sync(bool need_wait) const {
 
 TypeId BaseTensor::set_data_type(TypeId data_type) {
   if (data_type != data_type_) {
+    abstract_.reset();
     MS_EXCEPTION_IF_NULL(data_);
     data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);
     return MetaTensor::set_data_type(data_type);
