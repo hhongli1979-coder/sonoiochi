@@ -37,8 +37,8 @@ void FusedInferAttentionScoreAscend::GetWorkSpaceInfo(const std::vector<KernelTe
   dyn_input_sizes = GetValue<const std::vector<int64_t>>(primitive_->GetAttr(kAttrDynInputSizes));
   // dynamic inputs
   key_tensors.assign(inputs.begin() + kIndex1, inputs.begin() + kIndex1 + dyn_input_sizes[kIndex1]);
-  value_tensors.assign(inputs.begin() + dyn_input_sizes[kIndex1],
-                       inputs.begin() + dyn_input_sizes[kIndex1] + dyn_input_sizes[kIndex2]);
+  value_tensors.assign(inputs.begin() + kIndex1 + dyn_input_sizes[kIndex1],
+                       inputs.begin() + kIndex1 + dyn_input_sizes[kIndex1] + dyn_input_sizes[kIndex2]);
   for (size_t i = 1; i < dyn_input_sizes.size(); ++i) {
     auto pace = dyn_input_sizes[i] > 0 ? dyn_input_sizes[i] : 1;
     real_input_idx_.emplace_back(real_input_idx_[i - 1] + pace);
