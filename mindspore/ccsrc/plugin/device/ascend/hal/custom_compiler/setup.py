@@ -141,7 +141,6 @@ def compile_custom(args):
         logger.error("Error output:\n{}".format(result.stderr))
         logger.error("Please view detailed information in the [build.log]")
         raise
-    logger.info("Build Success.")
 
     logger.info("Install custom opp run in {}".format(args.install_path))
     os.environ['ASCEND_CUSTOM_OPP_PATH'] = args.install_path
@@ -151,7 +150,7 @@ def compile_custom(args):
     if result.returncode == 0:
         logger.info("Install custom run opp successfully!")
         logger.info(
-            "Please set [source ASCEND_CUSTOM_OPP_PATH={}/vendors/{}:${ASCEND_CUSTOM_OPP_PATH}] to "
+            "Please set [source ASCEND_CUSTOM_OPP_PATH={}/vendors/{}:$ASCEND_CUSTOM_OPP_PATH] to "
             "make the custom operator effective in the current path.".format(
                 args.install_path,
                 args.vendor_name)
