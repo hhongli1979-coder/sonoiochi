@@ -135,6 +135,9 @@ class AclAdapter {
                             int32_t width, int32_t output_height, int32_t output_width,
                             InterpolationMode interpolation);
 
+  APP_ERROR DvppSolarize(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                         std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &threshold);
+
   APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
                              std::shared_ptr<DeviceTensorAscend910B> *output);
 
@@ -216,6 +219,7 @@ class AclAdapter {
   DvppPerspectiveFunObj dvpp_perspective_fun_obj_;
   DvppResizeFunObj dvpp_resize_fun_obj_;
   DvppResizedCropFunObj dvpp_resized_crop_fun_obj_;
+  DvppSolarizeFunObj dvpp_solarize_fun_obj_;
   DvppVerticalFlipFunObj dvpp_vertical_flip_fun_obj_;
 
   // acl interface
