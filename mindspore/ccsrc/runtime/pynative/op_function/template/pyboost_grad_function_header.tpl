@@ -88,7 +88,7 @@ void PyBoostOpExecute::RunOpDeprecated(OpRunnerInfo *op_runner_info, VectorRef *
   backend_op_run_info->base_op_run_info.use_dynamic_shape_process = true;
   backend_op_run_info->op_prim = std::make_shared<Primitive>(*op_runner_info->prim);
   AnfAlgo::SetDynamicAttrToPrim(backend_op_run_info->op_prim);
-  backend_->RunOpDynamic(backend_op_run_info, op_outputs);
+  backend_->RunOp(backend_op_run_info, op_outputs);
 }
 
 void PyBoostOpExecute::RunOpInVm(OpRunnerInfo *op_runner_info, VectorRef *op_outputs) {
@@ -121,7 +121,7 @@ void PyBoostOpExecute::GetMindRtBackend(const string &cur_device_target) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto backend = std::make_shared<compile::MindRTBackend>("ms", cur_device_target, device_id);
+  auto backend = std::make_shared<compile::OpDynamicBackend>("ms", cur_device_target, device_id);
   backend_ = backend;
 }
 

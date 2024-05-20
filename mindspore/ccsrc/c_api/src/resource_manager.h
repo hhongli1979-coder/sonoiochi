@@ -40,13 +40,14 @@ class ResourceManager {
   }
 
   ~ResourceManager() {
-    for (auto iter : backends_) {
+    for (auto &iter : op_backends_) {
       const auto &backend = iter.second;
       if (backend != nullptr) {
         backend->ClearOpExecutorResource();
       }
     }
     backends_.clear();
+    op_backends_.clear();
     ptr_res_pool_.clear();
     dynamic_op_pool_.clear();
     results_.clear();
@@ -66,9 +67,22 @@ class ResourceManager {
     backends_[device_target] = backend;
   }
 
+  void CacheOpBackend(const std::string &device_target, const OpBackendPtr &backend) {
+    op_backends_[device_target] = backend;
+  }
+
   MindRTBackendPtr GetBackendFromCache(const std::string &device_target) {
     auto iter = backends_.find(device_target);
     if (iter == backends_.end()) {
+      MS_LOG(INFO) << "Current backend has not been cached in backends pool.";
+      return nullptr;
+    }
+    return iter->second;
+  }
+
+  OpBackendPtr GetOpBackendFromCache(const std::string &device_target) {
+    auto iter = op_backends_.find(device_target);
+    if (iter == op_backends_.end()) {
       MS_LOG(INFO) << "Current backend has not been cached in backends pool.";
       return nullptr;
     }
@@ -121,6 +135,7 @@ class ResourceManager {
   std::unordered_map<ConstHandle, BasePtr> ptr_res_pool_{};
   std::unordered_map<InnerOpInfo, FrontendOpRunInfoPtr> dynamic_op_pool_{};
   std::unordered_map<std::string, MindRTBackendPtr> backends_{};
+  std::unordered_map<std::string, OpBackendPtr> op_backends_{};
   mindspore::HashMap<std::string, mindspore::Any> results_{};
   std::shared_ptr<mindspore::MsContext> context_ = nullptr;
   bool auto_infer_ = true;
