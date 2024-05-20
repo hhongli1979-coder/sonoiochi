@@ -59,7 +59,6 @@ constexpr size_t kAclOpSelect = 1;
 constexpr size_t kHcclOpSelect = 2;
 constexpr size_t kHostOpSelect = 3;
 constexpr size_t kInternalOpSelect = 4;
-constexpr size_t kCustomOpSelect = 5;
 
 std::string KernelSelectDebugString(const kernel::KernelBuildInfo *build_info,
                                     const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
@@ -425,68 +424,6 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
 }
 }  // namespace
 
-void GenerateCustomOpBuildInfo(const CNodePtr &kernel) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto prim = GetValueNode<PrimitivePtr>(kernel->inputs()[kIndex0]);
-  MS_EXCEPTION_IF_NULL(prim);
-
-  // Get op compile type.
-  auto func_type = prim->GetAttr("func_type");
-  if (func_type == nullptr) {
-    MS_LOG(EXCEPTION) << "Current custom op:" << kernel->fullname_with_scope() << " lack func_type!";
-  }
-  const auto &func_type_value = GetValue<std::string>(func_type);
-  auto kernel_type = KernelType::UNKNOWN_KERNEL_TYPE;
-  // TODO(jjf): other type.
-  if (func_type_value == "tbe" || func_type_value == "aicpu") {
-    kernel_type = KernelType::ACL_KERNEL;
-  } else if (func_type_value == "ascendc") {
-    kernel_type = KernelType::OPAPI_KERNEL;
-  } else {
-    MS_LOG(EXCEPTION)
-      << "In kernel mode, custom op type only support tbe/aicpu/ascendc types, other types are not supported!";
-  }
-
-  std::vector<std::string> input_formats;
-  std::vector<std::string> output_formats;
-  std::vector<std::string> input_reshape_types;
-  std::vector<std::string> output_reshape_types;
-  transform::OpApiUtil::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
-                                                &output_reshape_types);
-  auto input_num = common::AnfAlgo::GetInputTensorNum(kernel);
-  auto output_num = AnfUtils::GetOutputTensorNum(kernel);
-  std::vector<TypeId> input_types;
-  input_types.reserve(input_num);
-  std::vector<TypeId> output_types;
-  output_types.reserve(output_num);
-  std::vector<kernel::KernelObjectType> output_object_types;
-  output_object_types.reserve(output_num);
-
-  // TODO(jjf): other type.
-  auto output_object_type = kernel::KernelObjectType::TENSOR;
-  for (size_t i = 0; i < input_num; i++) {
-    auto cur_input_type = GetInputDeviceType(kernel, i);
-    if (IsEmptyTupleInput(kernel, i, cur_input_type)) {
-      cur_input_type = TypeId::kNumberTypeInt64;
-    }
-    (void)input_types.emplace_back(cur_input_type);
-  }
-  for (size_t i = 0; i < output_num; i++) {
-    (void)output_types.emplace_back(common::AnfAlgo::GetOutputInferDataType(kernel, i));
-    (void)output_object_types.emplace_back(output_object_type);
-  }
-  auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-  MS_EXCEPTION_IF_NULL(builder);
-  builder->SetKernelType(kernel_type);
-  builder->SetInputsFormat(input_formats);
-  builder->SetInputsDeviceType(input_types);
-  builder->SetInputsKernelObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(kernel)));
-  builder->SetOutputsFormat(output_formats);
-  builder->SetOutputsDeviceType(output_types);
-  builder->SetOutputsKernelObjectType(output_object_types);
-  AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel.get());
-}
-
 void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel);
   std::vector<std::string> input_formats;
@@ -611,15 +548,6 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   std::tuple<bool, std::string, ExceptionType> result = std::make_tuple(true, "", NoExceptionType);
   std::string op_name = common::AnfAlgo::GetCNodeName(node);
 
-  if (IsCustomOp(node)) {
-    GenerateCustomOpBuildInfo(node);
-    if (op_selected_type[kCustomOpSelect].count(op_name) == 0) {
-      (void)op_selected_type[kCustomOpSelect].insert(op_name);
-      MS_LOG(INFO) << op_name << " select custom kernel.";
-    }
-    return result;
-  }
-
   if (IsEnableInternalNode(node)) {
     GenerateKernelBuildInfo(node, KernelType::INTERNAL_KERNEL);
     if (op_selected_type[kInternalOpSelect].count(op_name) == 0) {
@@ -728,26 +656,6 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   bool ret = ReadAclnnEnableEnv(op_name);
   kIsEnableAclnnMap.insert({op_name, ret});
   return ret;
-}
-
-bool IsCustomOp(const AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  auto node = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(node);
-
-  if (node->inputs().empty()) {
-    MS_LOG(EXCEPTION) << "Length of node inputs is empty";
-  }
-  MS_EXCEPTION_IF_NULL(node->inputs()[0]);
-  if (!node->inputs()[0]->isa<ValueNode>()) {
-    return false;
-  }
-  auto cus_prim = GetValueNode<PrimitivePtr>(node->inputs()[0]);
-  if (cus_prim == nullptr) {
-    return false;
-  }
-
-  return cus_prim->name() == "Custom";
 }
 
 bool IsEnableInternalNode(const AnfNodePtr &node) {
