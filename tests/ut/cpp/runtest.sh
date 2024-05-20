@@ -41,11 +41,12 @@ python ${PROJECT_PATH}/build/mindspore/tests/ut/cpp/data/dataset/testAlbum/gen_j
 RET=0
 if [ $# -gt 0 ]; then
   ./ut_CORE_tests --gtest_filter=$1
+  ./ut_CCSRC_tests --gtest_filter=$1
   exit 0
 fi
 
 pids=()
-tasks=(./ut_CORE_tests)
+tasks=(./ut_CORE_tests ./ut_CCSRC_tests)
 set +e
 for task in "${tasks[@]}"; do
   $task &
