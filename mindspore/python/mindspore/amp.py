@@ -109,7 +109,6 @@ def _all_finite(inputs, check_overflow_mode, kernel_mode):
             return status_finite
 
     status_finite = False
-    kernel_mode = False
     if kernel_mode:
         status_finite = ~AllFinite()(inputs)  # pylint: disable=invalid-unary-operand-type
     else:
