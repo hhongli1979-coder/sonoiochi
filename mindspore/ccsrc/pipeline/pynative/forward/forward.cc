@@ -712,6 +712,9 @@ VectorRef ForwardExecutor::RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_
       OpCompiler::GetInstance().IsInvalidInferResultOp(op_run_info->base_op_run_info.op_name)) {
     op_run_info->base_op_run_info.abstract = backend_op_run_info->base_op_run_info.abstract;
   }
+
+  SetTensorAbstractCache(op_run_info->base_op_run_info.op_name, op_run_info->base_op_run_info.abstract, outputs);
+
   op_run_info->op_grad_info->output_size = outputs.size();
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpBackendInner end";
@@ -1037,6 +1040,40 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
     output_tensor->auto_grad_meta_data()->set_input_type(InputType::kOpOutput);
   }
   (void)op_run_info->base_op_run_info.output_tensors.emplace_back(output_tensor);
+}
+
+void ForwardExecutor::SetTensorAbstractCache(const std::string &op_name, const AbstractBasePtr &abstract,
+                                             const VectorRef &outputs) {
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (abstract->isa<abstract::AbstractTensor>()) {
+    if (outputs.size() != 1) {
+      MS_LOG(EXCEPTION) << op_name << " output abstract is " << abstract->ToString() << " output tensor num is "
+                        << outputs.size();
+    }
+    const auto &output = outputs[0];
+    if (!utils::isa<tensor::BaseTensorPtr>(output)) {
+      MS_LOG(EXCEPTION) << "Op " << op_name << " output should be tensor, but got " << outputs[0].ToString();
+    }
+    abstract_converter_.CacheAbstract(abstract);
+    const auto &output_tensor = utils::cast<tensor::BaseTensorPtr>(output);
+    output_tensor->set_abstract(abstract);
+  } else if (abstract->isa<abstract::AbstractSequence>()) {
+    abstract_converter_.CacheAbstract(abstract);
+    const auto &seq_abs = abstract->cast<abstract::AbstractSequencePtr>();
+    const auto &elements = seq_abs->elements();
+    auto size = elements.size();
+    if (size != outputs.size()) {
+      MS_LOG(EXCEPTION) << "Op " << op_name << " output abstract size " << size << " not equal to tensor size "
+                        << outputs.size();
+    }
+    for (size_t i = 0; i < size; ++i) {
+      const auto &tensor = utils::cast<tensor::BaseTensorPtr>(outputs[i]);
+      MS_EXCEPTION_IF_NULL(tensor);
+      tensor->set_abstract(elements[i]);
+    }
+  } else {
+    MS_LOG(DEBUG) << "No need to set abstract for op " << op_name << " output abstract " << abstract->ToString();
+  }
 }
 
 ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info,

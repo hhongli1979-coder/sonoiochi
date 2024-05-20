@@ -484,7 +484,9 @@ void UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunI
   if (output_size == 1 && op_run_info->base_op_run_info.op_name != kGetNextOpName) {
     auto output_tensor = utils::cast<tensor::BaseTensorPtr>(outputs[0]);
     MS_EXCEPTION_IF_NULL(output_tensor);
-    op_run_info->base_op_run_info.abstract = output_tensor->ToAbstract();
+    const auto &abs = output_tensor->ToAbstract();
+    abs->set_value(kValueAny);
+    op_run_info->base_op_run_info.abstract = abs;
     MS_LOG(DEBUG) << "Update output abstract of " << op_run_info->base_op_run_info.op_name << " to "
                   << op_run_info->base_op_run_info.abstract->ToString();
     return;
@@ -493,7 +495,9 @@ void UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunI
   for (size_t i = 0; i < output_size; ++i) {
     auto output_tensor = utils::cast<tensor::BaseTensorPtr>(outputs[i]);
     MS_EXCEPTION_IF_NULL(output_tensor);
-    (void)elements.emplace_back(output_tensor->ToAbstract());
+    const auto &abs = output_tensor->ToAbstract();
+    abs->set_value(kValueAny);
+    (void)elements.emplace_back(abs);
   }
   op_run_info->base_op_run_info.abstract = std::make_shared<abstract::AbstractTuple>(elements);
   MS_LOG(DEBUG) << "Update output abstract of " << op_run_info->base_op_run_info.op_name << " to "
