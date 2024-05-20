@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
+#include "utils/profile.h"
 #include <tuple>
 #include <functional>
 #include <algorithm>
@@ -50,6 +51,7 @@
 #include "op_proto/inc/array_ops.h"
 #include "ops/nn_op_name.h"
 #include "ops/array_ops.h"
+#include "ops/framework_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "debug/data_dump/dump_graph_boundary.h"
@@ -1371,6 +1373,28 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
   profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoStart);
+  auto kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto env = common::GetEnv("LBY_SAVE_PRE");
+  if (!env.empty() && ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && kg != nullptr) {
+    auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+    auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
+    auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+    MS_LOG(WARNING) << "cur_step:" << cur_step;
+    MS_LOG(WARNING) << "save_steps: " << save_steps;
+    MS_LOG(WARNING) << "last_triggered_step:" << last_triggered_step;
+    if (cur_step >= (last_triggered_step + save_steps)) {
+      if (SkipOrResetCopyAction()) {
+        MS_LOG(WARNING) << "Save pre step weight action";
+        SavePrevStepWeight(kg->GetRootWeights(), ResManager()->GetCopyDataStream());
+      }
+      if (kg->has_attr(kIsRefGraph) && GetValue<bool>(kg->get_attr(kIsRefGraph)) && SkipOrResetSyncAction()) {
+        MS_LOG(WARNING) << "Ref graph sync once action";
+        SyncCopyStream(ResManager()->GetCopyDataStream());
+      }
+    }
+  }
   if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {
       profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
@@ -1396,7 +1420,6 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
 
     // call ge rungraph
-    KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
     if (kg != nullptr) {
       graph_name = kg->GetFuncGraph()->ToString();
     }

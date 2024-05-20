@@ -23,6 +23,7 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "backend/common/session/kernel_graph_mgr.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
+#include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
@@ -1078,6 +1079,29 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   // launch kernel
   uint64_t start_time = 0;
   PROFILER_START(start_time);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto env = common::GetEnv("LBY_SAVE_PRE");
+  if (!env.empty() && ms_context->get_param<bool>(MS_CTX_NEED_CKPT)) {
+    auto kg = std::dynamic_pointer_cast<session::KernelGraph>(kernel->func_graph());
+    auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+    auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
+    auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+    MS_LOG(WARNING) << "cur_step:" << cur_step << ", save_steps: " << save_steps
+                    << ", last_triggered_step:" << last_triggered_step;
+    if (cur_step >= (last_triggered_step + save_steps) && kg != nullptr) {
+      if (SkipOrResetCopyAction()) {
+        MS_LOG(WARNING) << "Save pre step weight action";
+        SavePrevStepWeight(kg->GetRootWeights(), AscendStreamMng::GetInstance().GetCopyStream());
+      }
+      if (common::AnfAlgo::HasNodeAttr(kFromRefGraph, kernel) &&
+          common::AnfAlgo::GetNodeAttr<bool>(kernel, kFromRefGraph) && SkipOrResetSyncAction()) {
+        MS_LOG(WARNING) << "Ref op sync once action";
+        SyncCopyStream(AscendStreamMng::GetInstance().GetCopyStream());
+      }
+    }
+  }
+
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
     if (!MemoryCopyAsync(kernel, inputs, outputs)) {
       MS_LOG(ERROR) << "Memory copy failed for kernel " << kernel->fullname_with_scope();

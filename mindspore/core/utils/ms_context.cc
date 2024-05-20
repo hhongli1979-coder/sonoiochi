@@ -128,6 +128,10 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<std::string>(MS_CTX_CONV_FPROP_ALGO, "normal");
   set_param<std::string>(MS_CTX_CONV_DGRAD_ALGO, "normal");
   set_param<std::string>(MS_CTX_CONV_WGRAD_ALGO, "normal");
+  set_param<bool>(MS_CTX_NEED_CKPT, false);
+  set_param<int>(MS_CTX_CUR_STEP_NUM, 0);
+  set_param<int>(MS_CTX_SAVE_CKPT_STEPS, 0);
+  set_param<int>(MS_CTX_LAST_TRIGGERED_STEP, 0);
   set_param<bool>(MS_CTX_CONV_ALLOW_TF32, true);
   set_param<bool>(MS_CTX_MATMUL_ALLOW_TF32, false);
   set_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL, 0);
