@@ -56,7 +56,7 @@ TypePtr DivModFuncImpl::InferType(const PrimitivePtr &primitive, const std::vect
     auto y_type_id = y_tensor_type->element()->type_id();
     if ((x_type_id == kNumberTypeFloat32 && integral_set.find(y_type_id) != integral_set.end()) ||
         (integral_set.find(x_type_id) != integral_set.end() && integral_set.find(y_type_id) != integral_set.end())) {
-      return kFloat32;
+      return std::make_shared<TensorType>(kFloat32);
     }
     std::map<std::string, TypePtr> types;
     (void)types.emplace("x", x_dtype);
