@@ -14,6 +14,7 @@ Array Operation
     mindspore.mint.index_select
     mindspore.mint.sort
     mindspore.mint.stack
+    mindspore.mint.unique
 
 Element-wise Operation
 ^^^^^^^^^^^^^^^^^^^^^^^^^

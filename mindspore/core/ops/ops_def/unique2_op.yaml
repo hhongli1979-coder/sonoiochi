@@ -5,10 +5,13 @@ unique2:
       dtype: tensor
     sorted:
       dtype: bool
+      default: True
     return_inverse:
       dtype: bool
+      default: False
     return_counts:
       dtype: bool
+      default: False
   returns:
     output:
       dtype: tensor

@@ -1202,14 +1202,12 @@ def unique(input):
 
 def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, dim=None):
     """
-    Returns the unique elements of input tensor and also return a tensor containing the index of each value of input
+    Returns the unique elements of input tensor.
+
+    when `return_inverse=True`, also return a tensor containing the index of each value of input
     tensor corresponding to the output unique tensor.
-
-    The output contains Tensor `y` and Tensor `idx`, the format is probably similar to (`y`, `idx`).
-    The shape of Tensor `y` and Tensor `idx` is different in most cases, because Tensor `y` will be deduplicated,
-    and the shape of Tensor `idx` is consistent with the input.
-
-    To get the same shape between `idx` and `y`, please ref to :class:`mindspore.ops.UniqueWithPad` operator.
+    when `return_counts=True`, also return a tensor containing the number of occurrences for each
+    unique value or tensor
 
     Args:
         input (Tensor): The input tensor.
@@ -1220,19 +1218,19 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
         return_counts(bool): Whether to also return the counts for each unique element. Default: ``False`` .
         dim(int): the dimension to operate upon. If ``None``, the unique of the flattened input is returned.
             Otherwise, each of the tensors indexed by the given dimension is treated as one of the elements to apply the
-            unique operation upon. See examples for more details. Default: ``None`` .
+            unique operation upon. Default: ``None`` .
 
 
     Returns:
         A tensor or a tuple of tensors containing some of tensor objects (`output`, `inverse_indices`, `counts`).
 
-        - output(Tensor) - the output list of unique scalar elements.
+        - output(Tensor) - The output tensor including the unique elements of input tensor, it has same dtype as input.
         - inverse_indices(Tensor) - Return when ``return_inverse`` is True. It represents the indices for where
-            elements in the original input map to in the output; When ``dim`` is ``None``, it has same shape as input,
-            otherwise, the shape is input.shape[dim].
+          elements in the original input map to in the output. When ``dim`` is ``None``, it has same shape as input,
+          otherwise, the shape is input.shape[dim].
         - counts(Tensor) - Return when ``return_counts`` is True. It represents the number of occurrences for each
-            unique value or tensor.  When ``dim`` is ``None``, it has same shape as output, otherwise, the shape is
-            output.shape(dim).
+          unique value or tensor.  When ``dim`` is ``None``, it has same shape as output, otherwise, the shape is
+          output.shape(dim).
 
 
     Raises:
