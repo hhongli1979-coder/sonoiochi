@@ -10,7 +10,6 @@ ${create_input_address}
 ${inplace_process}
 
 PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), outputs_);
-
 // Async
 PyBoostUtils::DispatchRun(
 std::make_shared<runtime::PyBoostDeviceTask>(
@@ -30,4 +29,6 @@ std::make_shared<runtime::PyBoostDeviceTask>(
   }
 )
 );
+PyBoostUtils::DumpOperatorDatas(op_name() + "operator inputs: \n", ${call_args});
+PyBoostUtils::DumpOperatorDatas(op_name() + "operator outputs: \n", op->outputs());
 return ${return_values};

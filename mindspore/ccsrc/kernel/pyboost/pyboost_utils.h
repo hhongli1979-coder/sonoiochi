@@ -55,14 +55,14 @@ class BACKEND_EXPORT PyBoostUtils {
 
   // Create input device address without kernel tensor
   template <typename... Args>
-  static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &... args) {
+  static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &...args) {
     size_t index = 0;
     auto add_index = [&index]() { return index++; };
     (runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, stream_id, add_index(), args), ...);
   }
 
   template <typename... T>
-  static void MallocOpInputs(const DeviceContext *device_context, const T &... args) {
+  static void MallocOpInputs(const DeviceContext *device_context, const T &...args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
     (runtime::DeviceAddressUtils::MallocForInput(device_context, args), ...);
@@ -70,7 +70,7 @@ class BACKEND_EXPORT PyBoostUtils {
 
   template <typename... T>
   static AddressInfoPair GetAddressInfo(const DeviceContext *device_context, size_t stream_id,
-                                        const std::vector<AbstractBasePtr> &input_abs, const T &... args) {
+                                        const std::vector<AbstractBasePtr> &input_abs, const T &...args) {
     std::vector<kernel::KernelTensor *> kernel_tensor_list;
     // Kernel tensor is a raw ppointer, device address need to be returned.
     device::DeviceAddressPtrList device_address_list;
@@ -188,6 +188,24 @@ class BACKEND_EXPORT PyBoostUtils {
     auto result = std::make_shared<ValueTuple>(value_vector);
     MS_LOG(DEBUG) << "Convert TensorList to ValueTuple " << result->ToString();
     return result;
+  }
+
+  static void DumpOperatorData(std::ostringstream &ss, const ValuePtr &data);
+  static void DumpOperatorData(std::ostringstream &ss, const std::vector<tensor::TensorPtr> &data);
+  template <typename T>
+  static void DumpOperatorData(std::ostringstream &ss, const std::optional<T> &data) {
+    if (!data.has_value()) {
+      ss << "\n input: None";
+    } else {
+      DumpOperatorData(ss, data.value());
+    }
+  }
+  template <typename... T>
+  static void DumpOperatorDatas(const std::string &desc, const T &...args) {
+    std::ostringstream ss;
+    ss << desc;
+    (DumpOperatorData(ss, args), ...);
+    MS_LOG(ERROR) << ss.str();
   }
 };
 

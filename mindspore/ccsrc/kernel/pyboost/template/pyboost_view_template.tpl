@@ -5,7 +5,6 @@
     // Create device address for input tensors
     PyBoostUtils::PrepareOpInputs(device_context_, op->stream_id(), ${call_tensors});
     PyBoostUtils::CreateOutputTensor(device_context_, ${input}, storage_info_list, &outputs_);
-
     // Async
     PyBoostUtils::DispatchRun(
       std::make_shared<runtime::PyBoostDeviceTask>(
@@ -13,6 +12,8 @@
           MS_LOG(DEBUG) << "View device task ${op_name} start";
           auto device_context = op->device_context();
           PyBoostUtils::MallocOpInputs(device_context, ${call_tensors});
+          PyBoostUtils::DumpOperatorDatas(op_name() + "operator inputs: \n", ${call_tensors});
+          PyBoostUtils::DumpOperatorDatas(op_name() + "operator outputs: \n", op->outputs());
           MS_LOG(DEBUG) << "View device task ${op_name} end";
         }
       )

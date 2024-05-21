@@ -568,6 +568,22 @@ std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor
   }
   return output_tensors;
 }
+
+void PyBoostUtils::DumpOperatorData(std::ostringstream &ss, const ValuePtr &data) {
+  if (data->isa<tensor::Tensor>()) {
+    auto tensor = data->cast<tensor::TensorPtr>();
+    auto print_tensor = std::make_shared<tensor::Tensor>(*tensor);
+    print_tensor->data_sync();
+    ss << "\n input:" << print_tensor->ToStringRepr();
+  } else {
+    ss << "\n input: " << data->ToString();
+  }
+}
+void PyBoostUtils::DumpOperatorData(std::ostringstream &ss, const std::vector<tensor::TensorPtr> &data) {
+  for (const auto &tensor : data) {
+    DumpOperatorData(ss, tensor);
+  }
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
