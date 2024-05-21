@@ -1726,11 +1726,6 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
         (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
       }
 
-      // Make the reusable cell to be the reusable function graph
-      if (enable_resolve_action) {
-        (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-      }
-
       (void)actions.emplace_back(std::make_pair(kMetaUnpackPrepare, MetaUnpackPrepareAction));
       // Pre-Lift the func graphs.
       (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));
@@ -1741,11 +1736,10 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   }
   // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair(kTypeInference, TypeInferenceAction));
-  if (!enable_resolve_action) {
-    (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-  }
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
+  // Make the reusable cell to be the reusable function graph
+  (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
   // Do data structure simplifications and inline.
   (void)actions.emplace_back(std::make_pair(kInline, OptInlineAction));
 
