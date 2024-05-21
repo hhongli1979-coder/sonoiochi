@@ -15,14 +15,30 @@
  */
 #include "minddata/dataset/engine/datasetops/map_op/map_op.h"
 
+#include <fstream>
 #include <algorithm>
 #include <cstring>
 #include <memory>
 #include <vector>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#include <stdio.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <sys/prctl.h>
+#include <signal.h>
+#include <errno.h>
+#include <sys/ipc.h>
+#include <sys/msg.h>
+#include <stdlib.h>
+#endif
 
 #include "minddata/dataset/callback/callback_param.h"
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
+#include "minddata/dataset/core/message_queue.h"
 #include "minddata/dataset/core/tensor_row.h"
 
 #include "minddata/dataset/engine/datasetops/map_op/cpu_map_job.h"
@@ -38,6 +54,7 @@
 #include "minddata/dataset/kernels/image/dvpp/acl_adapter.h"
 #include "minddata/dataset/kernels/image/dvpp/utils/ErrorCode.h"
 #endif
+#include "minddata/dataset/kernels/image/image_utils.h"
 
 namespace mindspore {
 namespace dataset {
@@ -107,6 +124,57 @@ Status MapOp::FetchNextWork(int32_t worker_id, TensorRow *row, std::vector<std::
   // Extract the TensorRow and job list from the map worker job.
   *row = std::move(worker_job->tensor_row);
   *job_list = std::move(worker_job->jobs);
+
+  return Status::OK();
+}
+
+Status MapOp::InitWorkerJob(std::vector<std::shared_ptr<MapJob>> &jobs, int32_t worker_id) {
+  // create the map_job by first op
+  std::shared_ptr<MapJob> map_job = nullptr;
+  MapTargetDevice prev_target = MapTargetDevice::kCpu;
+  CHECK_FAIL_RETURN_UNEXPECTED(tfuncs_[worker_id].size() > 0, "[Internal ERROR] Map's operations is null.");
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
+  if (tfuncs_[worker_id][0]->IsDvppOp()) {
+    prev_target = MapTargetDevice::kAscend910B;
+    map_job = std::make_shared<NpuMapJob>();
+  } else {
+#endif
+    map_job = std::make_shared<CpuMapJob>();
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
+  }
+#endif
+  RETURN_IF_NOT_OK(map_job->AddOperation(tfuncs_[worker_id][0]));
+
+  // continue create job from the second op
+  for (size_t j = 1; j < tfuncs_[worker_id].size(); j++) {
+    MapTargetDevice target_device = MapTargetDevice::kCpu;
+    if (tfuncs_[worker_id][j]->IsDvppOp()) {
+      target_device = MapTargetDevice::kAscend910B;
+    }
+
+    if (target_device != prev_target) {
+      jobs.push_back(std::move(map_job));
+      // create a new map_job for different target device operation
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
+      if (target_device == MapTargetDevice::kAscend910B) {
+        map_job = std::make_shared<NpuMapJob>();
+      } else {
+#endif
+        map_job = std::make_shared<CpuMapJob>();
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
+      }
+#endif
+      RETURN_IF_NOT_OK(map_job->AddOperation(tfuncs_[worker_id][j]));
+    } else {
+      RETURN_IF_NOT_OK(map_job->AddOperation(tfuncs_[worker_id][j]));
+    }
+
+    prev_target = target_device;
+  }
+
+  if (map_job != nullptr) {
+    jobs.push_back(std::move(map_job));
+  }
 
   return Status::OK();
 }
@@ -222,6 +290,107 @@ Status MapOp::operator()() {
   return Status::OK();
 }
 
+Status MonitorProcess(int pid) {
+  // get the state changes in a child of the calling process
+  int status = 0;
+  auto ret = waitpid(pid, &status, WNOHANG | WUNTRACED | WCONTINUED);
+  if (WIFEXITED(status)) {  // the child is running
+    MS_LOG(INFO) << "[Map Opertation] The sub-process: " + std::to_string(pid) + " is still running.";
+  } else if (WIFSIGNALED(status)) {  // if the child process was terminated by a signal
+    std::string err_msg = "[Map Opertation] The sub-process: " + std::to_string(pid) +
+                          " is terminated by a signal abnormally. Status: " + std::to_string(status) +
+                          ". Errno: " + std::to_string(errno);
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  } else if (WIFSTOPPED(status)) {  // if the child process was stopped by delivery of a signal
+    std::string err_msg = "[Map Opertation] The sub-process: " + std::to_string(pid) +
+                          " is stopped by delivery of a signal abnormally. Status: " + std::to_string(status) +
+                          ". Errno: " + std::to_string(errno);
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  } else if (WIFCONTINUED(status)) { // returns true if the child process was resumed by delivery of SIGCONT
+    MS_LOG(WARNING) << "[Map Opertation] The sub-process: " + std::to_string(pid) + " is resumed.";
+  }
+
+  // check the return value
+  if (ret < 0) {
+    std::string err_msg = "[Map Opertation] The sub-process: " + std::to_string(pid) +
+                          " is stopped abnormally. Status: " + std::to_string(status) +
+                          ". Errno: " + std::to_string(errno);
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  return Status::OK();
+}
+
+// Get input from main process, compute it and return the ouput
+Status MapOp::SubprocessWorkerLoop(int32_t worker_id, SharedMemoryQueue send_queue, SharedMemoryQueue receive_queue, int msg_queue_id) {
+  prctl(PR_SET_PDEATHSIG, SIGKILL);  // if the main proces exit, the subprocess will exit too.
+
+  auto pid = (int)getpid();
+  auto ppid = (int)getppid();
+  auto tid = std::this_thread::get_id();
+
+  MS_LOG(ERROR) << "Sub-process pid: " << std::to_string(pid) << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid
+                << ", send key: " << send_queue.GetKey() << ", receive key: " << receive_queue.GetKey()
+                << ", message queue id: " << msg_queue_id;
+
+  std::vector<std::shared_ptr<MapJob>> jobs = {};
+  RETURN_IF_NOT_OK(InitWorkerJob(jobs, worker_id));
+
+  send_queue.UpdateReleaseFlag(false);
+  receive_queue.UpdateReleaseFlag(false);
+  MessageQueue msg_queue(msg_queue_id);
+
+  // Loop to get input data from the main process and process it
+  while (true) {
+    if (ppid != (int)getppid()) {  // the main process is exit, so break the sub-process
+      MS_LOG(INFO) << "The main process is stopped abnormal, so stop the sub-process.";
+      break;
+    }
+
+    MS_LOG(ERROR) << "gzj ---- begin get message from master.";
+    // get message from parent process
+    // TODO: maybe use no block IPC_NOWAIT
+    if (msgrcv(msg_queue_id, &msg_queue, sizeof(MessageQueue), 777, 0) <= 0) {
+      // Identifier removed, parent process was exited.
+      if (errno == 43) {
+        MS_LOG(INFO) << "The message queue: " << std::to_string(msg_queue_id) << " had been removed. Sub-process pid: " << std::to_string(pid) << " will exit.";
+        return Status::OK();
+      }
+      RETURN_STATUS_UNEXPECTED("Exec msgrcv failed. Errno: " + std::to_string(errno));
+    }
+    MS_LOG(ERROR) << "gzj ---- end get message from master, shm_id: " << msg_queue.shm_id << ", shm_size: " << msg_queue.shm_size;
+
+    TensorRow in_row;
+    RETURN_IF_NOT_OK(send_queue.ToTensorRow(in_row, msg_queue.shm_id, msg_queue.shm_size));
+
+    TensorRow out_row;
+    RETURN_IF_NOT_OK(WorkerCompute(in_row, &out_row, jobs));
+    MS_LOG(ERROR) << "out_row shape: " << out_row[0]->shape() << ", type: " << out_row[0]->type();
+
+    // copy the data to shared_memory
+    /*
+    key_t key = 0;
+    uint64_t size = 0;
+    MsgBuf msg_buf;
+    RETURN_IF_NOT_OK(ConvertTensorRowToSharedMemory(out_row, &key, &size, msg_buf));
+    */
+    RETURN_IF_NOT_OK(receive_queue.FromTensorRow(out_row));
+
+    MS_LOG(ERROR) << "Sub-process pid: " << std::to_string(pid) << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid;
+    // sleep(30);
+
+    msg_queue.mtype = 999;
+    msg_queue.shm_id = receive_queue.GetShmID();
+    msg_queue.shm_size = receive_queue.GetShmSize();
+    MS_LOG(ERROR) << "gzj ---- begin send message to master, shm_id: " << msg_queue.shm_id << ", shm_size: " << msg_queue.shm_size;
+    // send message to parent process
+    if (msgsnd(msg_queue_id, &msg_queue, sizeof(MessageQueue), 0) != 0) {
+      RETURN_STATUS_UNEXPECTED("Exec msgsnd failed.");
+    }
+    MS_LOG(ERROR) << "gzj ---- end send message to master, shm_id: " << msg_queue.shm_id << ", shm_size: " << msg_queue.shm_size;
+  }
+  return Status::OK();
+}
+
 // Private function for worker/thread to loop continuously. It comprises the main
 // logic of MapOp: getting the data from previous Op, validating user specified column names,
 // applying a list of TensorOps to each of the data, process the results and then
@@ -279,6 +448,59 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   }
 #endif
 
+  // create the key
+  // TODO IPC_PRIVATE
+  std::string ftok_file_send = "./send_queue_" + std::to_string(worker_id);
+  std::fstream fs1;
+  fs1.open(ftok_file_send, std::fstream::in | std::fstream::out | std::fstream::app);
+  fs1.close();
+  key_t key1 = ftok(ftok_file_send.c_str(), worker_id);
+  if (key1 < 0) {
+    RETURN_STATUS_UNEXPECTED("ftok a new key error");
+  }
+  SharedMemoryQueue send_queue(key1);
+  MS_LOG(INFO) << "worker: " << worker_id << ", shm key1: " << key1;
+
+  std::string ftok_file_receive = "./receive_queue_" + std::to_string(worker_id);
+  std::fstream fs2;
+  fs2.open(ftok_file_receive, std::fstream::in | std::fstream::out | std::fstream::app);
+  fs2.close();
+  key_t key2 = ftok(ftok_file_receive.c_str(), worker_id);
+  if (key2 < 0) {
+    RETURN_STATUS_UNEXPECTED("ftok a new key error");
+  }
+  SharedMemoryQueue receive_queue(key2);
+  MS_LOG(INFO) << "worker: " << worker_id << ", shm key2: " << key2;
+
+  // create send_msg and receive_msg
+  int msg_queue_id = msgget(IPC_PRIVATE, 0600);
+  if(msg_queue_id < 0){
+    RETURN_STATUS_UNEXPECTED("Create send message id: " + std::to_string(msg_queue_id) + " failed. Errno: " + std::to_string(errno));
+  }
+  MessageQueue msg_queue(msg_queue_id);
+  MS_LOG(ERROR) << "Create new message queue id: " << msg_queue_id << ", worker_id: "
+                << std::to_string(worker_id);;
+
+  // launch the sub-process to do worker compute
+  pid_t fpid = fork();
+  if (fpid < 0) {  // fork sub-process failed
+    RETURN_STATUS_UNEXPECTED("Create sub-process for map operation failed.");
+  } else if (fpid == 0) {  // in sub-process
+    // execute the op in the sub-process
+    MS_LOG(INFO) << "[Map Operation] Sub-process pid: " << std::to_string(getpid())
+                 << " is started successfully, worker_id: " << std::to_string(worker_id);
+    auto ret = SubprocessWorkerLoop(worker_id, send_queue, receive_queue, msg_queue_id);
+    if (ret != Status::OK()) {
+      MS_LOG(ERROR) << ret;
+      exit(-1);  // The child process exits here abnormally.
+    }
+    exit(0);  // The child process exits here normally.
+  }
+
+  // In the main thread
+  MS_LOG(INFO) << "[Map Operation] Main-process pid: " << std::to_string(getpid()) << ", worker_id: "
+               << std::to_string(worker_id);
+
   TensorRow in_row;
   std::vector<std::shared_ptr<MapJob>> job_list;
 
@@ -292,6 +514,9 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   // Map op does not use child iterator, and it needs to manually handle eoe and eof's itself
   // rather than use the base-class defaults.
   while (true) {
+    // Monitor the sub-process status
+    RETURN_IF_NOT_OK(MonitorProcess(fpid));
+
     // Handle special logic where row carries a ctrl flag.
     if (in_row.Flags() != TensorRow::kFlagNone) {
       RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"TensorRowFlags", in_row.FlagName()}}));
@@ -305,18 +530,44 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
       }
     } else {
       CHECK_FAIL_RETURN_UNEXPECTED(in_row.size() != 0, "[Internal ERROR] MapOp got an empty TensorRow.");
+
+      // >> begin construct shared memory from TensorRow and send message to worker >>
+      MS_LOG(ERROR) << "gzj ---- begin copy to shared memory, worker id: " << worker_id;
+      // copy the data to shared_memory
+      RETURN_IF_NOT_OK(send_queue.FromTensorRow(in_row));
+      MS_LOG(ERROR) << "gzj ---- end copy to shared memory, worker id: " << worker_id;
+
+      // send message queue to child process
+      msg_queue.mtype = 777;
+      msg_queue.shm_id = send_queue.GetShmID();
+      msg_queue.shm_size = send_queue.GetShmSize();
+      MS_LOG(ERROR) << "gzj ---- begin send message to worker, message queue id: " << msg_queue_id << ", shm_id: " << msg_queue.shm_id << ", shm_size: " << msg_queue.shm_size;
+      if (msgsnd(msg_queue_id, &msg_queue, sizeof(MessageQueue), 0) != 0) {
+        RETURN_STATUS_UNEXPECTED("Exec msgsnd failed.");
+      }
+      MS_LOG(ERROR) << "gzj ---- end send message to worker, shm_id: " << msg_queue.shm_id << ", shm_size: " << msg_queue.shm_size;
+
+      // << begin receive message from worker and construct TensorRow from shared memory <<
+      MS_LOG(ERROR) << "gzj ---- begin get message from worker.";
+      // Get message queue from child process
+      if(msgrcv(msg_queue_id, &msg_queue, sizeof(MessageQueue), 999, 0) <= 0){
+        RETURN_STATUS_UNEXPECTED("Exec msgrcv failed.");
+      }
+      MS_LOG(ERROR) << "gzj ---- after get message from worker, shm_size: " << msg_queue.shm_size;
+
+      // reconstruct TensorRow from shared memory
       TensorRow out_row;
-      // Perform the compute function of TensorOp(s) and store the result in new_tensor_table.
-#if !defined(BUILD_LITE) && defined(ENABLE_D)
-      RETURN_IF_NOT_OK(WorkerCompute(in_row, &out_row, job_list, device_context, stream_id));
-#else
-      RETURN_IF_NOT_OK(WorkerCompute(in_row, &out_row, job_list));
-#endif
+      RETURN_IF_NOT_OK(receive_queue.ToTensorRow(out_row, msg_queue.shm_id, msg_queue.shm_size));
+
+      MS_LOG(ERROR) << "gzj ---- begin emplace back the out_row to worker_out_queues_, worker id: " << worker_id;
+
       RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess", {{"TensorRowFlags", in_row.FlagName()}}));
       // Push the row onto the connector for next operator to consume.
       RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(std::move(out_row)));
+      MS_LOG(ERROR) << "gzj ---- end emplace back the out_row to worker_out_queues_, worker id: " << worker_id;
     }
     RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerGet"));
+
     // Fetch next data row and map job list
     RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_row, &job_list));
     RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerGet", {{"TensorRowFlags", in_row.FlagName()}}));

@@ -18,6 +18,10 @@
 #include <memory>
 #include <vector>
 
+#include <chrono>
+using namespace std;
+using namespace chrono;
+
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/kernels/ir/data/transforms_ir.h"
 #include "minddata/dataset/kernels/tensor_op.h"
@@ -50,6 +54,7 @@ Status ConvertPythonToTensor(const py::object &py_obj, TensorRow *output) {
 
 Status PyFuncOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
+  auto start = chrono::system_clock::now();
   {
     RETURN_IF_NOT_OK(CollectOpInfoStart(this->Name(), "AcquireGIL"));
     // Acquire Python GIL
@@ -124,6 +129,9 @@ Status PyFuncOp::Compute(const TensorRow &input, TensorRow *output) {
       return Status(StatusCode::kMDPyFuncException, e.what());
     }
   }
+  auto end = chrono::system_clock::now();
+  auto duration = chrono::duration_cast<chrono::microseconds>(end-start);
+  MS_LOG(ERROR) << "pid: " << getpid() << ", tid: " << this_thread::get_id() << ", gzj end PyFunc aaa bbb cc, cost: " << double(duration.count()) * chrono::microseconds::period::num / chrono::microseconds::period::den;
   return Status::OK();
 }
 
