@@ -303,7 +303,6 @@ void E2eDump::DumpInitializerSingleNode(const CNodePtr &node, const std::string 
   outFile.close();
 }
 
-
 void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
                             std::string *kernel_name, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(node);
