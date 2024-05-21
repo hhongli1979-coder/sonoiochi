@@ -262,7 +262,7 @@ void E2eDump::DumpInitializerSingleNode(const CNodePtr &node, const std::string 
         std::string type = t_data->GetTypeString();
         if (type == "bfloat16") {
           std::shared_ptr<tensor::Tensor> bfloat16_tensor = std::make_shared<tensor::Tensor>(
-            TypeId::kNumberTypeFloat16, t_data->GetShape(), static_cast<void *>(const_cast<char *>(t_data->GetDataPtr)),
+            TypeId::kNumberTypeFloat16, t_data->GetShape(), static_cast<void *>(const_cast<char *>(t_data->GetDataPtr())),
             t_data->GetByteSize());
           std::shared_ptr<tensor::Tensor> float32_tensor =
             std::make_shared<tensor::Tensor>(*bfloat16_tensor, TypeId::kNumberTypeFloat32);
