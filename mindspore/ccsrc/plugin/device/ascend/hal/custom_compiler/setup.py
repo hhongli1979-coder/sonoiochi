@@ -31,6 +31,7 @@ def get_config():
     parser.add_argument("--vendor_name", type=str, default="customize")
     parser.add_argument("--install_path", type=str, default="")
     parser.add_argument("-c", "--clear", action="store_true")
+    parser.add_argument("-i", "--install", action="store_true")
     return parser.parse_args()
 
 
@@ -77,7 +78,9 @@ def check_args(args):
 
 def compile_config(args):
     """modify CMakePresets.json by config"""
-    with open('CMakePresets.json', 'r', encoding='utf-8') as f:
+    script_path = os.path.abspath(__file__)
+    dir_path, _ = os.path.split(script_path)
+    with open(os.path.join(dir_path, 'CMakePresets.json'), 'r', encoding='utf-8') as f:
         data = json.load(f)
 
     if args.ascend_cann_package_path != "":
@@ -148,22 +151,23 @@ def compile_custom(args):
         logger.error("Please view detailed information in the [build.log]")
         raise RuntimeError("Compile failed!")
 
-    logger.info("Install custom opp run in {}".format(args.install_path))
-    os.environ['ASCEND_CUSTOM_OPP_PATH'] = args.install_path
-    command = ['bash build_out/*.run']
-    result = subprocess.run(command, shell=True, stdout=open("install.log", 'w'),
-                            stderr=subprocess.STDOUT)
-    if result.returncode == 0:
-        logger.info("Install custom run opp successfully!")
-        logger.info(
-            "Please set [source ASCEND_CUSTOM_OPP_PATH={}/vendors/{}:$ASCEND_CUSTOM_OPP_PATH] to "
-            "make the custom operator effective in the current path.".format(
-                args.install_path, args.vendor_name))
-    else:
-        logger.error("Install custom opp run failed with return code: {} ".format(result.returncode))
-        logger.error("Error output:\n{}".format(result.stderr))
-        logger.error("Please view detailed information in the [install.log]")
-        raise RuntimeError("Install failed!")
+    if args.install or args.install_path != "":
+        logger.info("Install custom opp run in {}".format(args.install_path))
+        os.environ['ASCEND_CUSTOM_OPP_PATH'] = args.install_path
+        command = ['bash build_out/*.run']
+        result = subprocess.run(command, shell=True, stdout=open("install.log", 'w'),
+                                stderr=subprocess.STDOUT)
+        if result.returncode == 0:
+            logger.info("Install custom run opp successfully!")
+            logger.info(
+                "Please set [source ASCEND_CUSTOM_OPP_PATH={}/vendors/{}:$ASCEND_CUSTOM_OPP_PATH] to "
+                "make the custom operator effective in the current path.".format(
+                    args.install_path, args.vendor_name))
+        else:
+            logger.error("Install custom opp run failed with return code: {} ".format(result.returncode))
+            logger.error("Error output:\n{}".format(result.stderr))
+            logger.error("Please view detailed information in the [install.log]")
+            raise RuntimeError("Install failed!")
 
     if args.clear:
         command = ['rm -rf build_out install.log build.log']
