@@ -22,10 +22,12 @@
 #include <vector>
 #include "transform/acl_ir/op_api_exec.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/pynative/tensor_watcher.h"
 
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                    \
   do {                                                                                                             \
     static const std::string aclnn_name = #aclnn_api;                                                              \
+    runtime::TensorWatcher::GetInstance().Detect();                                                                \
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                   \
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);      \
     auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);                                   \
@@ -46,6 +48,7 @@
     } else {                                                                                                       \
       runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, __VA_ARGS__);  \
     }                                                                                                              \
+    runtime::TensorWatcher::GetInstance().Detect();                                                                \
   } while (false)
 
 #define LAUNCH_ACLNN_SYNC(aclnn_api, device_context, stream_id, ...)                                                \

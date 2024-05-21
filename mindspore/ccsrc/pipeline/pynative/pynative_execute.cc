@@ -41,6 +41,8 @@
 #include "kernel/kernel_mod_cache.h"
 #include "runtime/pipeline/pipeline.h"
 #include "kernel/pyboost/pyboost_utils.h"
+#include "runtime/pynative/tensor_watcher.h"
+#include "pipeline/pynative/pynative_utils.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -125,6 +127,15 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   forward_executor()->DispatchFrontendTask(op_run_info);
   // 5. return stub node
   return node.first;
+}
+
+void PyNativeExecutor::Watch(const py::args &args) const {
+  auto value = PyNativeAlgo::DataConvert::PyObjToValue(args[0], false);
+  MS_EXCEPTION_IF_NULL(value);
+  if (!value->isa<tensor::Tensor>()) {
+    MS_LOG(EXCEPTION) << "Input not tensor";
+  }
+  runtime::TensorWatcher::GetInstance().Watch(value->cast<tensor::TensorPtr>());
 }
 
 py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_values,
@@ -369,6 +380,7 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("set_jit_compile_status", &PyNativeExecutor::SetJitCompileStatus, "set jit compile status.")
     .def("set_is_run_recompute", &PyNativeExecutor::SetIsRunRecompute, "set grad is in recompile status.")
     .def("run_op_async", &PyNativeExecutor::RunOpStub, "run op asynchronously")
+    .def("watch", &PyNativeExecutor::Watch, "watch tensor")
     .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive");
 }
 }  // namespace mindspore::pynative

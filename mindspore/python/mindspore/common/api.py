@@ -1273,6 +1273,9 @@ class _PyNativeExecutor:
         """
         return self._executor.run_op_async(*args)
 
+    def watch(self, *args):
+        return self._executor.watch(*args)
+
     def new_graph(self, obj, *args, **kwargs):
         """
         Initialize resources for building forward and backward graph.
