@@ -291,11 +291,8 @@ void E2eDump::DumpInitializerSingleNode(const CNodePtr &node, const std::string 
   }
 
   std::string scope_name = node->fullname_with_scope();
-  for (auto &i : scope_name) {
-    if (i == '.' || i == '/') {
-      i = '_';
-    }
-  }
+  std::replace(scope_name.begin(), scope_name.end(), '.', '_');
+  std::replace(scope_name.begin(), scope_name.end(), '/', '_');
 
   std::string file_path = dump_path + op_t + "." + scope_name + ".json";
   std::ofstream outFile(file_path);
