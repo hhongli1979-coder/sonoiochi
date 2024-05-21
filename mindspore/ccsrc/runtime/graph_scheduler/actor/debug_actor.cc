@@ -312,6 +312,11 @@ bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::v
   auto &stream_id_to_output_device_address = finite_output_device_addresses_[device_context];
   if (stream_id_to_output_device_address.find(stream_id) == stream_id_to_output_device_address.end()) {
     auto finite_output_addr = device_context->device_res_manager_->AllocateMemory(1, stream_id);
+    MS_LOG(INFO) << "finite_output_addr1111111111: " << finite_output_addr;
+    MS_LOG(INFO) << "device_context22222" << device_context;
+    MS_LOG(INFO) << "device_context->device_res_manager_33333" << device_context->device_res_manager_;
+    MS_LOG(INFO) << "stream_id4444" << stream_id;
+
 //    MS_LOG(EXCEPTION) << "finite_output_addr2: " << finite_output_addr;
 //    MS_LOG(EXCEPTION) << "device_context " << device_context;
 //    MS_LOG(EXCEPTION) << "device_context->device_res_manager_: " << device_context->device_res_manager_;
