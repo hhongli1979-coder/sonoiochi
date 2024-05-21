@@ -85,6 +85,8 @@ class BACKEND_EXPORT E2eDump {
 
   static void DumpInputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger);
 
+  static void DumpInitializerSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger);
+
   static void DumpParameters(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger);
 
   static void DumpMemFromTensorLoaderToFile(const Debugger *debugger, const std::string &file_path,
