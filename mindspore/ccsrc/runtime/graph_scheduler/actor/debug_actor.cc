@@ -312,10 +312,10 @@ bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::v
   auto &stream_id_to_output_device_address = finite_output_device_addresses_[device_context];
   if (stream_id_to_output_device_address.find(stream_id) == stream_id_to_output_device_address.end()) {
     auto finite_output_addr = device_context->device_res_manager_->AllocateMemory(1, stream_id);
-    MS_LOG(EXCEPTION) << "finite_output_addr2: " << finite_output_addr;
-    MS_LOG(EXCEPTION) << "device_context " << device_context;
-    MS_LOG(EXCEPTION) << "device_context->device_res_manager_: " << device_context->device_res_manager_;
-    MS_LOG(EXCEPTION) << "stream_id: " << stream_id;
+//    MS_LOG(EXCEPTION) << "finite_output_addr2: " << finite_output_addr;
+//    MS_LOG(EXCEPTION) << "device_context " << device_context;
+//    MS_LOG(EXCEPTION) << "device_context->device_res_manager_: " << device_context->device_res_manager_;
+//    MS_LOG(EXCEPTION) << "stream_id: " << stream_id;
     MS_EXCEPTION_IF_NULL(finite_output_addr);
 
     ShapeVector shape_vec = {1};
