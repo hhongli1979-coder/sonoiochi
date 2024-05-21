@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kSmoothL1LossInputsNum = 2;
+constexpr size_t kSmoothL1LossInputsNum = 4;
 constexpr size_t kSmoothL1LossOutputsNum = 1;
 }  // namespace
 
@@ -61,7 +61,7 @@ bool SmoothL1LossCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTens
   const auto *predict_addr = reinterpret_cast<T *>(inputs[0]->device_ptr());
   const auto *target_addr = reinterpret_cast<T *>(inputs[1]->device_ptr());
   T *result_addr = reinterpret_cast<T *>(outputs[0]->device_ptr());
-  if (reduction_ == ReductionType::NONE) {
+  if (reduction_ == Reduction::NONE) {
     CalElements(predict_addr, target_addr, result_addr);
     return true;
   }
@@ -74,7 +74,7 @@ bool SmoothL1LossCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTens
     tmp_sum += static_cast<double>(workspace_addr[i]);
   }
   result_addr[0] = static_cast<T>(tmp_sum);
-  if (reduction_ == ReductionType::SUM) {
+  if (reduction_ == Reduction::REDUCTION_SUM) {
     return true;
   }
 
@@ -90,23 +90,13 @@ bool SmoothL1LossCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
 
-  beta_ = GetValue<float>(primitive_->GetAttr(ops::kBeta));
+  beta_ = inputs[kIndex2]->GetValueWithCheck<float>();
   if (beta_ < 0.0) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << ", the 'beta' can not be less than 0.";
     return false;
   }
 
-  std::string reduction = GetValue<std::string>(primitive_->GetAttr(ops::kReduction));
-  if (reduction == "none") {
-    reduction_ = ReductionType::NONE;
-  } else if (reduction == "mean") {
-    reduction_ = ReductionType::MEAN;
-  } else if (reduction == "sum") {
-    reduction_ = ReductionType::SUM;
-  } else {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', reduction: " << reduction << " not support now.";
-    return false;
-  }
+  reduction_ = inputs[kIndex3]->GetValueWithCheck<int64_t>();
 
   if (!MatchKernelFunc(kernel_name_, inputs, outputs)) {
     return false;
@@ -121,7 +111,7 @@ int SmoothL1LossCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     return ret;
   }
   // when reduction is not set to none, we need extra space to record the result, with the same size with predict_size.
-  if (reduction_ != ReductionType::NONE) {
+  if (reduction_ != Reduction::NONE) {
     this->workspace_size_list_.push_back(inputs[0]->size());
   }
 
@@ -137,11 +127,17 @@ int SmoothL1LossCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   return KRET_OK;
 }
 
-#define SMOOTH_L1_LOSS_CPU_REG(MS_T, T) \
-  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_T).AddOutputAttr(MS_T), &SmoothL1LossCpuKernelMod::LaunchKernel<T>
+#define SMOOTH_L1_LOSS_CPU_REG(MS_T, T)                  \
+  KernelAttr()                                           \
+    .AddInputAttr(MS_T)                                  \
+    .AddInputAttr(MS_T)                                  \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32) \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)   \
+    .AddOutputAttr(MS_T),
+&SmoothL1LossCpuKernelMod::LaunchKernel<T>
 
-const std::vector<std::pair<KernelAttr, SmoothL1LossCpuKernelMod::KernelRunFunc>>
-  &SmoothL1LossCpuKernelMod::GetFuncList() const {
+  const std::vector<std::pair<KernelAttr, SmoothL1LossCpuKernelMod::KernelRunFunc>> &
+  SmoothL1LossCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, SmoothL1LossCpuKernelMod::KernelRunFunc>> func_list = {
     {SMOOTH_L1_LOSS_CPU_REG(kNumberTypeFloat32, float)},
     {SMOOTH_L1_LOSS_CPU_REG(kNumberTypeFloat64, double)},

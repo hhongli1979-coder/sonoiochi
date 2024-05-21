@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kSmoothL1LossGradInputsNum = 3;
+constexpr size_t kSmoothL1LossGradInputsNum = 5;
 constexpr size_t kSmoothL1LossGradOutputsNum = 1;
 }  // namespace
 
@@ -39,23 +39,13 @@ bool SmoothL1LossGradCpuKernelMod::Init(const std::vector<KernelTensor *> &input
     return false;
   }
 
-  beta_ = GetValue<float>(primitive_->GetAttr(ops::kBeta));
+  beta_ = inputs[kIndex2]->GetValueWithCheck<float>();
   if (std::equal_to<float>()(beta_, 0)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << ", the 'beta' can not be 0.";
     return false;
   }
 
-  std::string reduction = GetValue<std::string>(primitive_->GetAttr(ops::kReduction));
-  if (reduction == "none") {
-    reduction_ = ReductionType::NONE;
-  } else if (reduction == "mean") {
-    reduction_ = ReductionType::MEAN;
-  } else if (reduction == "sum") {
-    reduction_ = ReductionType::SUM;
-  } else {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', reduction: " << reduction << " not support now.";
-    return false;
-  }
+  reduction_ = inputs[kIndex3]->GetValueWithCheck<int64_t>();
 
   if (!MatchKernelFunc(kernel_name_, inputs, outputs)) {
     return false;
@@ -154,11 +144,11 @@ bool SmoothL1LossGradCpuKernelMod::LaunchKernel(const std::vector<kernel::Kernel
   const auto *dloss_addr = reinterpret_cast<T *>(inputs[2]->device_ptr());
   auto *result_addr = reinterpret_cast<T *>(outputs[0]->device_ptr());
   switch (reduction_) {
-    case ReductionType::NONE:
+    case Reduction::NONE:
       return CalNoReduce(predict_addr, target_addr, dloss_addr, result_addr);
-    case ReductionType::SUM:
+    case Reduction::REDUCTION_SUM:
       return CalSum(predict_addr, target_addr, dloss_addr, result_addr);
-    case ReductionType::MEAN:
+    case Reduction::MEAN:
       return CalMean(predict_addr, target_addr, dloss_addr, result_addr);
 
     default:
