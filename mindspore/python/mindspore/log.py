@@ -529,7 +529,7 @@ def _verify_vlog_level_static(vlog_level):
         vlog_levels_list = [int(vlog_level[1:]) for vlog_level in vlog_levels]
         # Verify each vlog level in vlog_levels_list.
         for vlog_level_item in vlog_levels_list:
-            if vlog_level_item < int(VLOGGER_LEVEL_MIN) or vlog_level > int(VLOGGER_LEVEL_MAX):
+            if vlog_level_item < int(VLOGGER_LEVEL_MIN) or vlog_level_item > int(VLOGGER_LEVEL_MAX):
                 warning(f'Incorrect vlog level, please check the configuration of VLOG_v, '
                         f'desired vlog level: 101-999,#101-#999. But got #{vlog_level_item}.')
     # When the length of 'vlog_level' is 3, it means that the user wants to enable range vlog levels, such as 101.
