@@ -54,8 +54,11 @@ struct PyNGraphInfo {
 };
 using GraphInfoPtr = std::shared_ptr<PyNGraphInfo>;
 
+using MetaGradInfoMap = mindspore::OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr>;
+
 class TopCellInfo {
  public:
+  TopCellInfo() = default;
   ~TopCellInfo() = default;
   TopCellInfo(bool is_high_order_top_cell, size_t grad_order, std::string obj_id_with_grad_order, std::string cellid,
               std::string already_run_cell_id, pipeline::ResourcePtr r, FuncGraphPtr fg, size_t reserve_size)
@@ -66,7 +69,7 @@ class TopCellInfo {
         already_run_cell_id_(std::move(already_run_cell_id)),
         resource_(std::move(r)),
         fg_(std::move(fg)) {
-    param_grad_info_.reserve(reserve_size);
+    meta_grad_info_.reserve(reserve_size);
   }
 
   inline bool is_init_kpynative() const { return is_init_kpynative_; }
@@ -107,7 +110,6 @@ class TopCellInfo {
   inline void set_jit_out_has_dict(bool jit_out_has_dict) { jit_out_has_dict_ = jit_out_has_dict; }
   inline const bool is_unknown_shape() const { return is_unknown_shape_; }
   inline void set_is_unknown_shape(bool is_unknown_shape) { is_unknown_shape_ = is_unknown_shape; }
-  inline void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
   inline const std::string &cell_id() const { return cell_id_; }
   inline const std::string &obj_id_with_grad_order() const { return obj_id_with_grad_order_; }
   inline const std::string &already_run_cell_id() const { return already_run_cell_id_; }
@@ -143,11 +145,13 @@ class TopCellInfo {
   void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compile);
   void ClearDeviceMemory() const;
   void Clear();
-  void AddParamGradInfo(const tensor::BaseTensorPtr &tensor, const AutoGradMetaDataPtr &auto_grad_meta_data);
-  void ClearParamGradInfo();
-  const mindspore::OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr> &param_grad_info() const {
-    return param_grad_info_;
-  }
+  void AddMetaGradInfo(const tensor::BaseTensorPtr &tensor, const AutoGradMetaDataPtr &auto_grad_meta_data);
+  void BackUpValueMetaGradInfo(const ValuePtr &value);
+  void ClearValueMetaGradInfo(const ValuePtr &value);
+  void ClearMetaGradInfo();
+  void ResetMetaGradInfo();
+  void ResumeMetaGradInfo();
+  const MetaGradInfoMap &param_grad_info() const { return meta_grad_info_; }
   inline bool use_dynamic_shape_process() const { return use_dynamic_shape_process_; }
   inline void set_use_dynamic_shape_process(bool use_dynamic_shape_process) {
     use_dynamic_shape_process_ = use_dynamic_shape_process;
@@ -158,6 +162,12 @@ class TopCellInfo {
   bool resume_flag() const { return resume_flag_; }
   inline void set_is_ir_grad(bool is_ir_grad) { is_ir_grad_ = is_ir_grad; }
   bool is_ir_grad() const { return is_ir_grad_; }
+  inline void set_grad_is_running(bool grad_is_running) { grad_is_running_ = grad_is_running; }
+  bool grad_is_running() const { return grad_is_running_; }
+  inline void set_is_bprop_need_get_forward_graph(bool is_bprop_need_get_forward_graph) {
+    is_bprop_need_get_forward_graph_ = is_bprop_need_get_forward_graph;
+  }
+  bool is_bprop_need_get_forward_graph() const { return is_bprop_need_get_forward_graph_; }
   void SaveTensorIdWithOpInfo(const std::string &op_info, const ValuePtr &v) {
     SetIdWithOpInfo(v, op_info, kIndex0, &(replace_info_.id_with_op_info));
   }
@@ -210,13 +220,15 @@ class TopCellInfo {
   // Each cell object has two backward hook ops.
   CellIdWithBackwardHookOp cell_backward_hook_op_;
   TensorReplaceInfo replace_info_;
-  mindspore::OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr> param_grad_info_;
+  MetaGradInfoMap meta_grad_info_;
   InputArgsInfoPtr input_args_info_{nullptr};
   bool use_dynamic_shape_process_{false};
   bool has_bprop_cut_op_{false};
   // Judge whether need resume param grad info.
   bool resume_flag_{false};
   bool is_ir_grad_{false};
+  bool grad_is_running_{false};
+  bool is_bprop_need_get_forward_graph_{false};
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative

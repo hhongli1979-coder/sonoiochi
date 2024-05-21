@@ -52,14 +52,18 @@ void TopCellInfo::ClearDeviceMemory() const {
     MS_LOG(DEBUG) << "No need to clear device address when run in CPU device.";
     return;
   }
-  // Get all tensors obj in value node of running graph
-  std::vector<tensor::BaseTensorPtr> tensors_in_bprop_graph;
-  MS_EXCEPTION_IF_NULL(resource_);
+  // Top cell has already call Clear(), this maybe happen in no need compile grad scenario
+  if (resource_ == nullptr) {
+    MS_LOG(DEBUG) << "This top cell " << this << " has already been clear";
+    return;
+  }
   const auto &bprop_graph = resource_->func_graph();
   if (bprop_graph == nullptr) {
     return;
   }
   const auto &value_node_list = bprop_graph->value_nodes();
+  // Get all tensors obj in value node of running graph
+  std::vector<tensor::BaseTensorPtr> tensors_in_bprop_graph;
   for (const auto &elem : value_node_list) {
     auto &node = elem.first;
     MS_EXCEPTION_IF_NULL(node);
@@ -83,16 +87,77 @@ void TopCellInfo::ClearDeviceMemory() const {
   }
 }
 
-void TopCellInfo::AddParamGradInfo(const tensor::BaseTensorPtr &tensor,
-                                   const AutoGradMetaDataPtr &auto_grad_meta_data) {
-  param_grad_info_[tensor] = auto_grad_meta_data;
+void TopCellInfo::AddMetaGradInfo(const tensor::BaseTensorPtr &tensor, const AutoGradMetaDataPtr &auto_grad_meta_data) {
+  meta_grad_info_[tensor] = auto_grad_meta_data;
 }
 
-void TopCellInfo::ClearParamGradInfo() {
-  for (auto &params : param_grad_info_) {
-    params.first->set_auto_grad_meta_data(nullptr);
+void TopCellInfo::BackUpValueMetaGradInfo(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::BaseTensor>()) {
+    auto tensor_value = value->cast<tensor::BaseTensorPtr>();
+    auto auto_grad_meta_data = tensor_value->auto_grad_meta_data();
+    if (auto_grad_meta_data != nullptr) {
+      meta_grad_info_[tensor_value] = auto_grad_meta_data;
+    }
+  } else if (value->isa<ValueSequence>()) {
+    const auto &value_seq = value->cast<ValueSequencePtr>();
+    for (const auto &elem : value_seq->value()) {
+      BackUpValueMetaGradInfo(elem);
+    }
+  } else if (value->isa<stub::StubNode>()) {
+    auto stub_node = value->cast<stub::StubNodePtr>();
+    MS_EXCEPTION_IF_NULL(stub_node);
+    BackUpValueMetaGradInfo(stub_node->WaitValue());
   }
-  param_grad_info_.clear();
+}
+
+void TopCellInfo::ClearValueMetaGradInfo(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::BaseTensor>()) {
+    auto tensor_value = value->cast<tensor::BaseTensorPtr>();
+    // Hook register before op run
+    if (tensor_value->auto_grad_meta_data() != nullptr && tensor_value->auto_grad_meta_data()->is_register_hook()) {
+      return;
+    }
+    tensor_value->set_auto_grad_meta_data(nullptr);
+  } else if (value->isa<ValueSequence>()) {
+    const auto &value_seq = value->cast<ValueSequencePtr>();
+    for (const auto &elem : value_seq->value()) {
+      ClearValueMetaGradInfo(elem);
+    }
+  } else if (value->isa<stub::StubNode>()) {
+    auto stub_node = value->cast<stub::StubNodePtr>();
+    MS_EXCEPTION_IF_NULL(stub_node);
+    ClearValueMetaGradInfo(stub_node->WaitValue());
+  }
+}
+
+void TopCellInfo::ResetMetaGradInfo() {
+  if (meta_grad_info_.empty()) {
+    return;
+  }
+  for (auto &item : meta_grad_info_) {
+    item.first->set_auto_grad_meta_data(nullptr);
+  }
+  resume_flag_ = true;
+}
+
+void TopCellInfo::ResumeMetaGradInfo() {
+  if (!resume_flag_ || meta_grad_info_.empty()) {
+    return;
+  }
+
+  for (auto &item : meta_grad_info_) {
+    item.first->set_auto_grad_meta_data(item.second);
+  }
+  resume_flag_ = false;
+}
+
+void TopCellInfo::ClearMetaGradInfo() {
+  for (auto &item : meta_grad_info_) {
+    item.first->set_auto_grad_meta_data(nullptr);
+  }
+  meta_grad_info_.clear();
 }
 
 void TopCellInfo::Clear() {

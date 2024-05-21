@@ -107,11 +107,6 @@ class GradExecutor {
                                   const abstract::AbstractBasePtr &param_abs);
   void RecordNestedGraph(const FuncGraphPtr &first_grad_fg, const GraphInfoPtr &inner_graph_info,
                          const std::vector<ValuePtr> &forward_args, const ValuePtr &out);
-  void SaveForwardGraph(const ValuePtr &value, const string &value_id) const;
-  void BackupInputTensorGradInfo(const ValuePtr &value);
-  void SaveInputTensorGradInfo(const InputArgsInfoPtr &input_args_info);
-  void ClearParamGradInfo(const TopCellInfoPtr &top_cell) const;
-  void ResumeParamGradInfo(const TopCellInfoPtr &top_cell) const;
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                              const py::object &grad_hash_id, const py::args &args);
   TopCellInfoPtr GetAlreadyRunTopCell(const std::string &already_run_cell_id) const;
@@ -158,7 +153,7 @@ class GradExecutor {
  private:
   ForwardExecutorPtr forward() const;
   inline FuncGraphPtr curr_g() const { return top_cell()->fg(); }
-  inline void PushHighOrderGraphStack(const TopCellInfoPtr &top_cell) { high_order_stack_.push(top_cell); }
+  inline void PushTopCellStack(const TopCellInfoPtr &top_cell) { top_cell_stack_.push(top_cell); }
   void SetGradOrder(const std::string &obj_id);
   void SaveOutputNodeMap(const std::string &obj_id, const FrontendOpRunInfoPtr &op_run_info,
                          const CNodePtr &cnode) const;
@@ -170,11 +165,15 @@ class GradExecutor {
 
   // Higher derivative
   inline bool IsNestedGrad() const { return grad_order_ > 1; }
-  inline void IncreaseGradOrder() { ++grad_order_; }
+  inline void IncreaseGradOrder() {
+    ++grad_order_;
+    MS_LOG(DEBUG) << "Current grad order is " << grad_order_;
+  }
   inline void DecreaseGradOrder() {
     if (grad_order_ > 0) {
       --grad_order_;
     }
+    MS_LOG(DEBUG) << "Current grad order is " << grad_order_;
   }
   inline bool GetIsHighOrderTopCellFlag() const {
     return !input_args_info_stack_.empty() && IsNestedGrad() && top_cell()->grad_order() != grad_order_;
@@ -188,18 +187,17 @@ class GradExecutor {
                           const std::vector<ValuePtr> &forward_args, AnfNodePtrList *inputs);
   void MakeNestedCnode(bool has_custom_bprop, const std::vector<ValuePtr> &forward_args,
                        const FuncGraphPtr &cur_run_bprop_graph, const BaseRef &out);
-  TopCellInfoPtr PopHighOrderGraphStack();
+  TopCellInfoPtr PopTopCellStack();
   void PushInputArgsInfoStack(const InputArgsInfoPtr &input_args_info);
   void PopInputArgsInfoStack();
-  void HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_info, bool is_bprop_top);
+  void HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_info);
   bool IsNewCellId();
-  void InitResourceAndDfBuilder(const InputArgsInfoPtr &cell_info);
+  void InitResourceAndDfBuilder(const InputArgsInfoPtr &cell_info, bool is_bprop_need_get_forward_graph);
   void MakeNewTopGraph(const InputArgsInfoPtr &input_args_info);
 
   // Manage resource when run grad process.
-  bool IsBpropGraph(const std::string &cell_id) const;
   void NewGraphInner(const py::object &obj, const py::args &args);
-  InputArgsInfoPtr GetInputArgsInfo(const py::object &obj, const py::args &args);
+  InputArgsInfoPtr GetInputArgsInfo(const py::object &obj, const py::args &args, bool is_bprop_need_get_forward_graph);
   void EndGraphInner(const py::object &obj, const py::object &out, const py::args &args);
   void EndGraphImpl(const InputArgsInfoPtr &input_args_info);
   void SetForwardLastNodeInfo(const ValuePtr &v) const;
@@ -222,6 +220,7 @@ class GradExecutor {
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id,
                                     const std::pair<AnfNodePtr, std::vector<int64_t>> &out) const;
   void DispatchGradQueueTask(std::function<void(void)> &&task) const;
+  void ResetMetaGradInfoForNewTopCell(const InputArgsInfoPtr &input_args_info) const;
   void ClearBpropTask() const;
 
   bool init_{false};
@@ -231,7 +230,6 @@ class GradExecutor {
   bool save_graphs_{false};
   bool forward_use_dynamic_shape_process_{false};
 
-  size_t grad_is_running_{0};
   uint32_t kernel_graph_id_for_control_flow_{UINT32_MAX};
   size_t custom_bprop_cell_count_{0};
   size_t obj_order_{0};
@@ -245,18 +243,13 @@ class GradExecutor {
   InputArgsInfoPtr top_input_args_info_{nullptr};
   // Records every cell info for share, regardless of whether need construct grad graph
   std::stack<InputArgsInfoPtr> input_args_info_stack_;
-  // For high grad of bprop
-  std::stack<std::pair<std::string, bool>> bprop_grad_stack_;
-  std::vector<std::string> bprop_cell_list_;
   // For high grad order
-  std::stack<TopCellInfoPtr> high_order_stack_;
+  std::stack<TopCellInfoPtr> top_cell_stack_;
   // Record all top cell which has been ran
   mindspore::OrderedMap<std::string, TopCellInfoPtr> already_run_top_cell_;
   std::set<std::string> dynamic_inputs_cells_;
   std::vector<TopCellInfoPtr> need_gc_top_cell_list_;
 
-  // parent top cell for custom nested grad.
-  TopCellInfoPtr parent_top_cell_;
   ForwardExecutorWeakPtr forward_executor_;
   JitPtr jit_;
   DynamicShapePtr dynamic_shape_{nullptr};

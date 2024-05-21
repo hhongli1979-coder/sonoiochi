@@ -151,15 +151,13 @@ using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
 struct InputArgsInfo {
   InputArgsInfo() = default;
   ~InputArgsInfo() = default;
-  InputArgsInfo(bool is_grad_topest_cell, bool is_high_order_top_cell, bool grad_is_running, size_t obj_order)
+  InputArgsInfo(bool is_grad_topest_cell, bool is_high_order_top_cell, size_t obj_order)
       : is_grad_topest_cell(is_grad_topest_cell),
         is_high_order_top_cell(is_high_order_top_cell),
-        grad_is_running(grad_is_running),
         obj_order(obj_order) {}
 
   bool is_grad_topest_cell;
   bool is_high_order_top_cell;
-  bool grad_is_running;
   bool is_need_recompute;
   size_t obj_order;
 
