@@ -22,9 +22,14 @@
 #include <vector>
 #include "transform/acl_ir/op_api_exec.h"
 #include "runtime/device/device_address_utils.h"
+#include "include/common/utils/utils.h"
 
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                    \
   do {                                                                                                             \
+    static bool ignore_run = !common::GetEnv(kSimulationLevel).empty();                                             \
+    if (ignore_run) {                                                                                               \
+      break;                                                                                                        \
+    }                                                                                                               \
     static const std::string aclnn_name = #aclnn_api;                                                              \
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                   \
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);      \

@@ -16,6 +16,7 @@
 #include <string>
 #include "transform/symbol/symbol_utils.h"
 #include "transform/symbol/acl_rt_symbol.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace transform {
@@ -64,6 +65,54 @@ aclrtSynchronizeEventFunObj aclrtSynchronizeEvent_ = nullptr;
 aclrtSynchronizeStreamFunObj aclrtSynchronizeStream_ = nullptr;
 aclrtSynchronizeStreamWithTimeoutFunObj aclrtSynchronizeStreamWithTimeout_ = nullptr;
 aclrtGetSocNameFunObj aclrtGetSocName_ = nullptr;
+
+void LoadSimulationRtApi() {
+  SimuAssignXaclrtCreateContext();
+  SimuAssignXaclrtCreateEvent();
+  SimuAssignXaclrtCreateEventWithFlag();
+  SimuAssignXaclrtCreateStreamWithConfig();
+  SimuAssignXaclrtDestroyContext();
+  SimuAssignXaclrtDestroyEvent();
+  SimuAssignXaclrtDestroyStream();
+  SimuAssignXaclrtEventElapsedTime();
+  SimuAssignXaclrtFree();
+  SimuAssignXaclrtFreeHost();
+  SimuAssignXaclrtGetCurrentContext();
+  SimuAssignXaclrtGetDevice();
+  SimuAssignXaclrtGetDeviceCount();
+  SimuAssignXaclrtGetDeviceIdFromExceptionInfo();
+  SimuAssignXaclrtGetErrorCodeFromExceptionInfo();
+  SimuAssignXaclrtGetMemInfo();
+  SimuAssignXaclrtGetRunMode();
+  SimuAssignXaclrtGetStreamIdFromExceptionInfo();
+  SimuAssignXaclrtGetTaskIdFromExceptionInfo();
+  SimuAssignXaclrtGetThreadIdFromExceptionInfo();
+  SimuAssignXaclrtLaunchCallback();
+  SimuAssignXaclrtMalloc();
+  SimuAssignXaclrtMallocHost();
+  SimuAssignXaclrtMemcpy();
+  SimuAssignXaclrtMemcpyAsync();
+  SimuAssignXaclrtMemset();
+  SimuAssignXaclrtProcessReport();
+  SimuAssignXaclrtQueryEventStatus();
+  SimuAssignXaclrtRecordEvent();
+  SimuAssignXaclrtResetDevice();
+  SimuAssignXaclrtResetEvent();
+  SimuAssignXaclrtSetCurrentContext();
+  SimuAssignXaclrtSetDevice();
+  SimuAssignXaclrtSetDeviceSatMode();
+  SimuAssignXaclrtSetExceptionInfoCallback();
+  SimuAssignXaclrtSetOpExecuteTimeOut();
+  SimuAssignXaclrtSetOpWaitTimeout();
+  SimuAssignXaclrtSetStreamFailureMode();
+  SimuAssignXaclrtStreamQuery();
+  SimuAssignXaclrtStreamWaitEvent();
+  SimuAssignXaclrtSubscribeReport();
+  SimuAssignXaclrtSynchronizeEvent();
+  SimuAssignXaclrtSynchronizeStream();
+  SimuAssignXaclrtSynchronizeStreamWithTimeout();
+  SimuAssignXaclrtGetSocName();
+}
 
 void LoadAclRtApiSymbol(const std::string &ascend_path) {
   std::string aclrt_plugin_path = ascend_path + "lib64/libascendcl.so";

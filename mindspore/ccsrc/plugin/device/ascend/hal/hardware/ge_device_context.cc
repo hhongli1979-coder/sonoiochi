@@ -589,7 +589,11 @@ MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
     common::SetEnv("MS_FORMAT_MODE", format_mode.c_str());
   }
 
-  transform::LoadAscendApiSymbols();
+  if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
+    transform::LoadSimulationApiSymbols();
+  } else {
+    transform::LoadAscendApiSymbols();
+  }
   SetContextSocVersion(ctx);
 });
 #endif

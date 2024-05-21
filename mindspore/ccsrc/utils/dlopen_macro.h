@@ -35,6 +35,31 @@
 #define PORTABLE_EXPORT __declspec(dllexport)
 #endif
 
+template <typename T>
+struct SimuDataFactory {
+  static T Data() {
+    static T data{};
+    return data;
+  }
+};
+
+template <typename T>
+struct SimuDataFactory<T *> {
+  static T *Data() {
+    static int data{};
+    return reinterpret_cast<T *>(&data);
+  }
+};
+
+template <typename T>
+struct SimuDataFactory<T **> {
+  static T **Data() {
+    static int data{};
+    static T *data_ptr = reinterpret_cast<T *>(&data);
+    return &data_ptr;
+  }
+};
+
 #define PLUGIN_METHOD(name, return_type, ...)                   \
   extern "C" {                                                  \
   PORTABLE_EXPORT return_type Plugin##name(__VA_ARGS__);        \
@@ -50,6 +75,67 @@
   constexpr const char *k##name##Name = #name;                  \
   using name##FunObj = std::function<return_type(__VA_ARGS__)>; \
   using name##FunPtr = return_type (*)(__VA_ARGS__);
+
+#define ORIGIN_METHOD_WITH_SIMU(name, return_type, ...) \
+  ORIGIN_METHOD(name, return_type, __VA_ARGS__)         \
+  template <typename T>                                 \
+  inline T SimuFuncX##name(__VA_ARGS__) {               \
+    return SimuDataFactory<T>::Data();                  \
+  }                                                     \
+                                                        \
+  template <>                                           \
+  inline void SimuFuncX##name(__VA_ARGS__) {}           \
+  extern name##FunObj name##_;                          \
+  inline void SimuAssignX##name() { name##_ = SimuFuncX##name<return_type>; }
+
+#define ORIGIN_METHOD_WITH_SIMU_CREATE(name, return_type, create_type, create_type_ptr, ...) \
+  ORIGIN_METHOD(name, return_type, create_type_ptr, __VA_ARGS__)                             \
+  template <typename T, typename U>                                                          \
+  inline T SimuFuncX##name(U *in_ret, __VA_ARGS__) {                                         \
+    static U static##name{};                                                                 \
+    *in_ret = static##name;                                                                  \
+    T ret{};                                                                                 \
+    return ret;                                                                              \
+  }                                                                                          \
+                                                                                             \
+  template <>                                                                                \
+  inline aclError SimuFuncX##name(void **in_ret, __VA_ARGS__) {                              \
+    static int static##name{};                                                               \
+    *in_ret = static_cast<void *>(&static##name);                                            \
+    return ACL_ERROR_NONE;                                                                   \
+  }                                                                                          \
+                                                                                             \
+  template <>                                                                                \
+  inline void SimuFuncX##name(void **in_ret, __VA_ARGS__) {                                  \
+    static int static##name{};                                                               \
+    *in_ret = static_cast<void *>(&static##name);                                            \
+  }                                                                                          \
+  extern name##FunObj name##_;                                                               \
+  inline void SimuAssignX##name() { name##_ = SimuFuncX##name<return_type, create_type>; }
+
+#define ORIGIN_METHOD_WITH_SIMU_CREATE0(name, return_type, create_type, create_type_ptr) \
+  ORIGIN_METHOD(name, return_type, create_type_ptr)                                      \
+  template <typename T, typename U>                                                      \
+  inline T SimuFuncX##name(U *in_ret) {                                                  \
+    static U static##name{};                                                             \
+    *in_ret = static##name;                                                              \
+    T ret{};                                                                             \
+    return ret;                                                                          \
+  }                                                                                      \
+  template <>                                                                            \
+  inline aclError SimuFuncX##name(void **in_ret) {                                       \
+    static int static##name{};                                                           \
+    *in_ret = static_cast<void *>(&static##name);                                        \
+    return ACL_ERROR_NONE;                                                               \
+  }                                                                                      \
+                                                                                         \
+  template <>                                                                            \
+  inline void SimuFuncX##name(void **in_ret) {                                           \
+    static int static##name{};                                                           \
+    *in_ret = static_cast<void *>(&static##name);                                        \
+  }                                                                                      \
+  extern name##FunObj name##_;                                                           \
+  inline void SimuAssignX##name() { name##_ = SimuFuncX##name<return_type, create_type>; }
 
 inline static std::string GetDlErrorMsg() {
 #ifndef _WIN32

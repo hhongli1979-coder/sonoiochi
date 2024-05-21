@@ -77,6 +77,7 @@ class AscendMemAdapter {
   uint8_t *MallocFromRts(size_t size) const;
   bool FreeToRts(void *devPtr, const size_t size) const;
   size_t GetDeviceMemSizeFromContext() const;
+  void SimulationInitialize();
   bool initialized_{false};
 
   // Support multi-thread.
