@@ -32,7 +32,12 @@ internal::OpParamPtr InternalRmsNorm::CreateOpParam(const std::vector<KernelTens
     auto value_str = primitive_->GetAttr("epsilon");
     MS_EXCEPTION_IF_NULL(value_str);
 
-    rmsnorm_param.normType = internal::NormParam::RMS_NORM_FORWARD;
+    auto context_ptr = mindspore::MsContext::GetInstance();
+    if (context_ptr->ascend_soc_version() == "ascend310p") {
+      rmsnorm_param.normType = internal::NormParam::RMS_NORM;
+    } else {
+      rmsnorm_param.normType = internal::NormParam::RMS_NORM_FORWARD;
+    }
     float epsilon = GetValue<float>(value_str);
     rmsnorm_param.epsilon = epsilon;
     rmsnorm_param.inGamma = true;
