@@ -540,7 +540,7 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
   if (top_cell()->is_ir_grad()) {
     top_cell()->set_auto_grad_cell_ptr(
       std::make_shared<autograd::IrGrad>(input_param_values, abs_list, op_num_in_bprop_graph_ * kContainerRatio,
-                                         assist_queue_, !top_cell()->is_high_order_top_cell(), is_run_recompute_));
+                                         !top_cell()->is_high_order_top_cell(), is_run_recompute_));
   } else {
     top_cell()->set_auto_grad_cell_ptr(
       std::make_shared<autograd::FuncGrad>(input_param_values, op_num_in_bprop_graph_ * kContainerRatio,
@@ -1627,10 +1627,7 @@ void GradExecutor::AsyncClearAutoGradCell(const TopCellInfoPtr &top_cell) {
   }
 }
 
-void GradExecutor::WorkerJoin() {
-  bprop_queue_->WorkerJoin();
-  assist_queue_->WorkerJoin();
-}
+void GradExecutor::WorkerJoin() { runtime::Pipeline::Get().bprop_stage()->WorkerJoin(); }
 
 AnfNodePtr GradExecutor::GetInput(const ValuePtr &v, const string &obj_id) const {
   // Is not a tensor
@@ -2105,46 +2102,27 @@ void GradExecutor::SetTopCellDynamicAttr(const py::object &cell) {
 }
 
 void GradExecutor::DispatchGradQueueTask(std::function<void(void)> &&task) const {
-  if (!bprop_queue_->Push(new (std::nothrow) BpropTask(std::move(task)))) {
-    bprop_queue_->CheckException();
+  if (!runtime::Pipeline::Get().bprop_stage()->Push(new (std::nothrow) BpropTask(std::move(task)))) {
+    runtime::Pipeline::Get().bprop_stage()->CheckException();
   }
 }
 
 void GradExecutor::ClearBpropTask() const {
-  if (bprop_queue_ != nullptr) {
-    GilReleaseWithCheck gil_release;
-    bprop_queue_->Clear();
-    assist_queue_->Clear();
-    bprop_queue_->CheckException();
-  }
+  GilReleaseWithCheck gil_release;
+  runtime::Pipeline::Get().bprop_stage()->Clear();
+  runtime::Pipeline::Get().bprop_stage()->CheckException();
 }
 
 void GradExecutor::WaitBpropTask() const {
-  if (bprop_queue_ != nullptr) {
-    GilReleaseWithCheck gil_release;
-    bprop_queue_->Wait();
-    assist_queue_->Wait();
-    bprop_queue_->CheckException();
-  }
-}
-
-void GradExecutor::DispatchAssistQueueTask(std::function<void(void)> task) const {
-  bool success = assist_queue_->Push(new (std::nothrow) BpropTask(std::move(task)));
-  if (!success) {
-    assist_queue_->CheckException();
-  }
+  GilReleaseWithCheck gil_release;
+  runtime::Pipeline::Get().bprop_stage()->Wait();
+  runtime::Pipeline::Get().bprop_stage()->CheckException();
 }
 
 void GradExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "GradExecutor reinitialize after fork.";
-  if (bprop_queue_ != nullptr) {
-    MS_LOG(DEBUG) << "Reinitialize bprop_queue_.";
-    bprop_queue_->ChildAfterFork();
-  }
-  if (assist_queue_ != nullptr) {
-    MS_LOG(DEBUG) << "Reinitialize assist_queue_.";
-    assist_queue_->ChildAfterFork();
-  }
+  MS_LOG(DEBUG) << "Reinitialize bprop queue.";
+  runtime::Pipeline::Get().bprop_stage()->ChildAfterFork();
   runtime::PyBoostOpExecute::GetInstance().ClearBackend();
   MS_LOG(DEBUG) << "GradExecutor reinitialize after fork done.";
 }

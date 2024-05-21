@@ -32,6 +32,8 @@
 #include "pipeline/pynative/grad/ir/dynamic_shape.h"
 #include "pipeline/pynative/grad/variable.h"
 #include "pipeline/jit/ps/resource.h"
+#include "runtime/pipeline/pipeline.h"
+
 namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
@@ -46,9 +48,7 @@ class GradExecutor {
   explicit GradExecutor(const ForwardExecutorPtr &forward_executor = nullptr)
       : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
         jit_(std::make_shared<Jit>()),
-        dynamic_shape_(std::make_shared<DynamicShape>()),
-        bprop_queue_(std::make_shared<runtime::AsyncHqueue>("bprop_queue")),
-        assist_queue_(std::make_shared<runtime::AsyncHqueue>("assist_queue")) {}
+        dynamic_shape_(std::make_shared<DynamicShape>()) {}
 
   void Init();
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
@@ -93,7 +93,6 @@ class GradExecutor {
   inline void set_is_run_recompute(bool is_run_recompute) { is_run_recompute_ = is_run_recompute; }
   // Construct grad graph for jit
   inline size_t custom_bprop_cell_count() const { return custom_bprop_cell_count_; }
-  inline runtime::AsyncHqueuePtr bprop_queue() const { return bprop_queue_; }
   mindspore::OrderedMap<std::string, TopCellInfoPtr> &already_run_top_cell() { return already_run_top_cell_; }
   void SetHookChanged(const py::object &cell) const;
   py::object RunGrad(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
@@ -150,7 +149,6 @@ class GradExecutor {
     return dynamic_inputs_cells_.count(obj_id) > 0;
   }
   std::string GetAlreadyRunCellId(const std::string &obj_id) const;
-  void DispatchAssistQueueTask(std::function<void(void)> task) const;
 
   inline bool is_high_order_top_cell() const { return top_cell_ != nullptr && top_cell_->is_high_order_top_cell(); }
   void ChildAfterFork();
@@ -260,8 +258,6 @@ class GradExecutor {
   ForwardExecutorWeakPtr forward_executor_;
   JitPtr jit_;
   DynamicShapePtr dynamic_shape_{nullptr};
-  runtime::AsyncHqueuePtr bprop_queue_;
-  runtime::AsyncHqueuePtr assist_queue_;
 };
 }  // namespace pynative
 }  // namespace mindspore
