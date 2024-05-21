@@ -17,7 +17,7 @@ from __future__ import absolute_import
 from mindspore.ops.extend import gather, max, min, one_hot, bmm, conv2d
 from mindspore.mint.nn.functional import *
 from mindspore.mint.nn import functional
-from mindspore.ops import erf, where, tril, triu
+from mindspore.ops import erf, where, triu
 from mindspore.ops.function.math_func import linspace_ext as linspace
 from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
@@ -523,7 +523,7 @@ __all__ = [
     # 285
     'scatter_add',
     # 304
-    'tril',
+
     # 305
     'triu',
     'gather',
