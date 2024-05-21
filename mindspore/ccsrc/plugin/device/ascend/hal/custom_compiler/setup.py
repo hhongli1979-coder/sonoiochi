@@ -24,12 +24,13 @@ from mindspore import log as logger
 def get_config():
     """get config from user"""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--op_host_path", type=str, default="")
-    parser.add_argument("--op_kernel_path", type=str, default="")
+    parser.add_argument("-o", "--op_host_path", type=str, required=True)
+    parser.add_argument("-k", "--op_kernel_path", type=str, required=True)
     parser.add_argument("--soc_version", type=str, default="")
     parser.add_argument("--ascend_cann_package_path", type=str, default="")
     parser.add_argument("--vendor_name", type=str, default="customize")
     parser.add_argument("--install_path", type=str, default="")
+    parser.add_argument("-c", "--clear", type=bool, default=True)
     return parser.parse_args()
 
 
@@ -117,15 +118,17 @@ def compile_custom(args):
     project_path = os.path.dirname(script_path)
 
     for item in os.listdir(args.op_host_path):
-        item_path = os.path.join(args.op_host_path, item)
-        target_path = os.path.join(project_path, "op_host", item)
-        if os.path.isfile(item_path):
-            shutil.copy(item_path, target_path)
+        if item.split('.')[-1] in {'cpp', 'h'}:
+            item_path = os.path.join(args.op_host_path, item)
+            target_path = os.path.join(project_path, "op_host", item)
+            if os.path.isfile(item_path):
+                shutil.copy(item_path, target_path)
     for item in os.listdir(args.op_kernel_path):
-        item_path = os.path.join(args.op_kernel_path, item)
-        target_path = os.path.join(project_path, "op_kernel", item)
-        if os.path.isfile(item_path):
-            shutil.copy(item_path, target_path)
+        if item.split('.')[-1] in {'cpp', 'h'}:
+            item_path = os.path.join(args.op_kernel_path, item)
+            target_path = os.path.join(project_path, "op_kernel", item)
+            if os.path.isfile(item_path):
+                shutil.copy(item_path, target_path)
 
     for root, dirs, files in os.walk(os.path.join(project_path, "cmake")):
         for d in dirs:
@@ -162,7 +165,15 @@ def compile_custom(args):
         logger.error("Please view detailed information in the [install.log]")
         raise RuntimeError("Install failed!")
 
-    # TODO(jiaorui) delete build out, install.log  build.log
+    if args.clear:
+        command = ['rm -rf build_out install.log build.log']
+        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+        if result.returncode == 0:
+            logger.info("Delete build_out install.log build.log successfully!")
+        else:
+            logger.error("Delete failed with return code: {} ".format(result.returncode))
+            logger.error("Error output:\n{}".format(result.stderr))
+            raise RuntimeError("Delete failed!")
 
 
 if __name__ == "__main__":
