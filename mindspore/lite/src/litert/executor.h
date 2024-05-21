@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ namespace mindspore::lite {
 class Executor {
  public:
   Executor() = default;
+  explicit Executor(std::vector<Tensor *> outputs) : outputs_(outputs) {}
   virtual ~Executor() = default;
 
   virtual int Prepare(const std::vector<kernel::KernelExec *> &kernels, const std::vector<Tensor *> &inputs,
@@ -41,6 +42,10 @@ class Executor {
 
  protected:
   lite::InnerContext *ctx_ = nullptr;
+
+ private:
+  // graph output tensors
+  std::vector<Tensor *> outputs_;
 };
 }  // namespace mindspore::lite
 #endif

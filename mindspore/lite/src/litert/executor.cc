@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,6 +36,11 @@ int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Ten
       CHECK_NULL_RETURN(tensor);
       tensor->set_ref_count(0);
     }
+  }
+
+  for (auto output_tensor : outputs_) {
+    CHECK_NULL_RETURN(output_tensor);
+    output_tensor->DecRefCount();
   }
 
   for (auto kernel : kernels) {
