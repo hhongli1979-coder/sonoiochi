@@ -60,6 +60,7 @@ class SplitVInfo : public SplitInfo {
   ~SplitVInfo() override = default;
 
  protected:
+  void ReplaceNodeInputOrAttrs() override;
   Status GetAttrs() override;
   Status InferMirrorOps() override { return OperatorInfo::InferMirrorOps(); }
 };

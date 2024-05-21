@@ -39,7 +39,7 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.splitv = P.SplitV(size_split, split_dim, num_split).shard(strategy1)
         self.mul = P.Mul().shard(strategy2)
-        self.weight = Parameter(np.array([1.0]), name="mul_weight")
+        self.weight = Parameter(np.array([1.0], dtype=np.float32), name="mul_weight")
 
     def construct(self, x):
         out = self.splitv(x)
@@ -121,4 +121,19 @@ def test_splitv_strategy_error():
     net = Net(SIZE_SPLIT, 0, NUM_SPLIT, strategy1, strategy2)
     with pytest.raises(RuntimeError):
         compile_net(net, input_x_tensor_)
+    context.reset_auto_parallel_context()
+
+def test_splitv_strategy_skip_redistribution():
+    """
+    Feature: test SplitV parallel skip_redistribution
+    Description: model parallel
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    strategy1 = ((2, 2, 2),)
+    strategy2 = ((1, 2, 2), (1,))
+    # [6, 2] / strategy1[0] ->  [3, 1]
+    net = Net([6, 2], 0, 2, strategy1, strategy2)
+    net.splitv.add_prim_attr("skip_redistribution", True)
+    compile_net(net, input_x_tensor_)
     context.reset_auto_parallel_context()
