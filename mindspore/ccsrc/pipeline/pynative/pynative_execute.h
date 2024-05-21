@@ -57,6 +57,7 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const;
   // Generate stub tensor and dispatch async task.
   py::object RunOpStub(const py::args &args) const;
+  void Watch(const py::args &args) const;
   py::object RealRunOp(const py::args &args) const;
   py::object CallConstantFolding(const py::args &args) const;
   bool grad_flag() const;

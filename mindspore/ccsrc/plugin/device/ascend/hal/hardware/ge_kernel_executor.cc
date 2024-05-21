@@ -60,6 +60,8 @@
 #include "utils/anf_utils.h"
 #endif
 
+#include "runtime/pynative/tensor_watcher.h"
+
 namespace mindspore::device::ascend {
 namespace {
 constexpr size_t kSwitchInputSize = 3;
@@ -934,6 +936,7 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Kernel
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     KernelMod *kernel_mod, void *stream) const {
+  runtime::TensorWatcher::GetInstance().Detect();
   profiler::ascend::ProfilingFrameworkData::RecordLaunchGETaskBegin(kernel->fullname_with_scope());
   // launch kernel
   uint64_t start_time = 0;
@@ -962,6 +965,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
                kernel->fullname_with_scope(), false);
+  runtime::TensorWatcher::GetInstance().Detect();
   return ret;
 }
 
