@@ -245,14 +245,13 @@ void E2eDump::DumpInitializerSingleNode(const CNodePtr &node, const std::string 
     auto prim_node = GetCNodePrimitive(node);
     if (prim_node != nullptr) {
       auto prim_attrs = prim_node->attrs();
-      for (const auto& entry : prim_attrs) {
+      for (const auto &entry : prim_attrs) {
         json[entry.first] = entry.second->ToString();
       }
     }
-  }
-  else {
+  } else {
     int idx = 0;
-    for (const auto& op_arg : op_def->args_) {
+    for (const auto &op_arg : op_def->args_) {
       ++idx;
       if (op_arg.as_init_arg_) {
         auto input_kernel = node->input(idx);
@@ -263,36 +262,27 @@ void E2eDump::DumpInitializerSingleNode(const CNodePtr &node, const std::string 
         std::string type = t_data->GetTypeString();
         if (type == "bfloat16") {
           std::shared_ptr<tensor::Tensor> bfloat16_tensor = std::make_shared<tensor::Tensor>(
-          TypeId::kNumberTypeFloat16,
-          t_data->GetShape(),
-          static_cast<void *>(const_cast<char *>(t_data->GetDataPtr)),
-          t_data->GetByteSize()
-          );
-          std::shared_ptr<tensor::Tensor> float32_tensor = std::make_shared<tensor::Tensor>(
-            *bfloat16_tensor,
-            TypeId::kNumberTypeFloat32
-          );
-          auto data_ptr = reinterpret_cast<const float*>(float32_tensor->data_c());
+              TypeId::kNumberTypeFloat16, t_data->GetShape(), static_cast<void *>(const_cast<char *>(t_data->GetDataPtr)),
+              t_data->GetByteSize());
+          std::shared_ptr<tensor::Tensor> float32_tensor =
+              std::make_shared<tensor::Tensor>(*bfloat16_tensor, TypeId::kNumberTypeFloat32);
+          auto data_ptr = reinterpret_cast<const float *>(float32_tensor->data_c());
           std::vector<float> val(data_ptr, data_ptr + (size_t)float32_tensor->Size());
           json[arg_name] = val;
-        }
-        else if (type == "float32") {
-          auto data_ptr = reinterpret_cast<const float*>(t_data->GetDataPtr());
+        } else if (type == "float32") {
+          auto data_ptr = reinterpret_cast<const float *>(t_data->GetDataPtr());
           std::vector<float> val(data_ptr, data_ptr + (size_t)(t_data->GetByteSize() / sizeof(float)));
           json[arg_name] = val;
-        }
-        else if (type == "int32") {
-          auto data_ptr = reinterpret_cast<const int*>(t_data->GetDataPtr());
+        } else if (type == "int32") {
+          auto data_ptr = reinterpret_cast<const int *>(t_data->GetDataPtr());
           std::vector<int> val(data_ptr, data_ptr + (size_t)(t_data->GetByteSize() / sizeof(int)));
           json[arg_name] = val;
-        }
-        else if (type == "bool") {
-          auto data_ptr = reinterpret_cast<const bool*>(t_data->GetDataPtr());
+        } else if (type == "bool") {
+          auto data_ptr = reinterpret_cast<const bool *>(t_data->GetDataPtr());
           std::vector<bool> val(data_ptr, data_ptr + (size_t)(t_data->GetByteSize() / sizeof(bool)));
           json[arg_name] = val;
-        }
-        else if (type == "char") {
-          auto data_ptr = reinterpret_cast<const char*>(t_data->GetDataPtr());
+        } else if (type == "char") {
+          auto data_ptr = reinterpret_cast<const char *>(t_data->GetDataPtr());
           std::vector<char> val(data_ptr, data_ptr + (size_t)(t_data->GetByteSize() / sizeof(char)));
           json[arg_name] = val;
         }
@@ -301,17 +291,18 @@ void E2eDump::DumpInitializerSingleNode(const CNodePtr &node, const std::string 
   }
 
   std::string scope_name = node->fullname_with_scope();
-    for (auto &i : scope_name) {
-      if (i == '.' || i == '/') {
-        i = '_';
-      }
+  for (auto &i : scope_name) {
+    if (i == '.' || i == '/') {
+      i = '_';
     }
+  }
 
   std::string file_path = dump_path + op_t + "." + scope_name + ".json";
   std::ofstream outFile(file_path);
   outFile << json.dump(4);
   outFile.close();
 }
+
 
 void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
                             std::string *kernel_name, const Debugger *debugger) {
