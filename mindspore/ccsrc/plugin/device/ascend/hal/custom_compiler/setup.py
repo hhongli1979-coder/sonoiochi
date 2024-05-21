@@ -30,7 +30,7 @@ def get_config():
     parser.add_argument("--ascend_cann_package_path", type=str, default="")
     parser.add_argument("--vendor_name", type=str, default="customize")
     parser.add_argument("--install_path", type=str, default="")
-    parser.add_argument("-c", "--clear", type=bool, default=True)
+    parser.add_argument("-c", "--clear", action="store_true")
     return parser.parse_args()
 
 
