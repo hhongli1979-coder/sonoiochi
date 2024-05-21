@@ -43,7 +43,8 @@ class AscendMemoryGenerator:
 
     def copy_npu_module_mem_csv(self):
         """Generate npu_module_mem.csv"""
-        npu_module_mem_file_list = FileManager.get_csv_file_list_by_start_name("npu_module_mem")
+        npu_module_mem_file_list = FileManager.get_csv_file_list_by_start_name(self._mindstudio_profiler_output,
+                                                                               "npu_module_mem")
         target_file_path = os.path.join(self._ascend_ms_output_path, "npu_module_mem.csv")
         FileManager.combine_csv_file(npu_module_mem_file_list, target_file_path)
 
@@ -57,7 +58,8 @@ class AscendMemoryGenerator:
 
     def _parse_ge_memory_record(self):
         """Parse ge memory record data"""
-        memory_record_file_list = FileManager.get_csv_file_list_by_start_name("memory_record")
+        memory_record_file_list = FileManager.get_csv_file_list_by_start_name(self._mindstudio_profiler_output,
+                                                                              "memory_record")
         for file in memory_record_file_list:
             data = FileManager.read_csv_file(file)
             if len(data) > 1:
