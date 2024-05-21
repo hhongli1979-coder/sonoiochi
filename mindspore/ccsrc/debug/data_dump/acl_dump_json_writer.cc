@@ -80,9 +80,12 @@ void AclDumpJsonWriter::Parse() {
   }
 }
 
-bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id, bool is_init) {
+bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id, bool is_init, nlohamnn::json target_kernel_names) {
   nlohmann::json dump_list;
-  if (!layer_.empty() && !model_name_.empty()) {
+
+  if (!target_kernel_names.empty()) {
+    dump_list.push_back({{"model_name", model_name_}, {"layer", target_kernel_names}});
+  } else (!layer_.empty() && !model_name_.empty()) {
     dump_list.push_back({{"model_name", model_name_}, {"layer", layer_}});
   }
   std::string dump_path = dump_base_path_ + "/" + std::to_string(step_id);
