@@ -1822,8 +1822,13 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
   top_cell()->GetOpInfo(op_run_info, false);
   UpdateTopCellForwardTensorInfoInBpropGraph(op_run_info->op_info, op_run_info->real_out,
                                              op_run_info->base_op_run_info.stream_id);
-  auto node_info = std::make_shared<DynamicDetectNodeInfo>(
-    op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_abs, op_run_info->op_grad_info->out_abs);
+  DynamicDetectNodeInfoPtr node_info;
+  if (op_run_info->op_grad_info->output_value_simple_info != nullptr) {
+    node_info = std::make_shared<DynamicDetectNodeInfo>(op_run_info->op_grad_info->op_prim);
+  } else {
+    node_info = std::make_shared<DynamicDetectNodeInfo>(
+      op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_abs, op_run_info->op_grad_info->out_abs);
+  }
   CheckBpropCutNode(top_cell(), op_run_info->op_grad_info->op_prim);
   (void)dynamic_shape()->CheckNodeDynamic(top_cell(), op_run_info->op_grad_info->input_value, node_info);
 }
@@ -1956,7 +1961,12 @@ void GradExecutor::RecordForwardGraph(const FrontendOpRunInfoPtr &op_run_info) c
     }
     const auto &cnode = ConstructForwardGraph(op_run_info);
     MS_EXCEPTION_IF_NULL(cnode);
-    cnode->set_abstract(op_run_info->base_op_run_info.abstract);
+    // By simple infer, abstract is nullptr
+    if (op_run_info->base_op_run_info.abstract == nullptr) {
+      cnode->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_run_info->real_out->ToAbstract()));
+    } else {
+      cnode->set_abstract(op_run_info->base_op_run_info.abstract);
+    }
     SaveOutputNodeMap(op_run_info->out_value_id, op_run_info, cnode);
   }
 }
