@@ -79,6 +79,7 @@ class FileManager:
 
     @classmethod
     def read_csv_file(cls, file_path: str) -> list:
+        """Read csv file and return list"""
         if not os.path.isfile(file_path):
             return []
         file_size = os.path.getsize(file_path)
@@ -100,6 +101,7 @@ class FileManager:
 
     @classmethod
     def create_csv_file(cls, file_path: str, data: list, headers: list = None) -> None:
+        """Create csv file and write the data"""
         if not data:
             return
         try:
@@ -112,7 +114,8 @@ class FileManager:
             raise RuntimeError(f"Can't create file: {file_path}") from err
 
     @classmethod
-    def combine_csv_file(cls, source_file_list: list, target_file_path: str, header_map: dict = {}):
+    def combine_csv_file(cls, source_file_list: list, target_file_path: str, header_map: dict = None):
+        """Merge multiple CSV files into one"""
         headers, all_data = [], []
         for source_file in source_file_list:
             data = cls.read_csv_file(source_file)
@@ -120,11 +123,13 @@ class FileManager:
                 headers = data[0]
                 all_data.extend(data[1:])
         if all_data:
-            headers = [header_map.get(header, header) for header in headers]
+            if isinstance(header_map, dict):
+                headers = [header_map.get(header, header) for header in headers]
             FileManager.create_csv_file(os.path.join(target_file_path), all_data, headers)
 
     @classmethod
     def get_csv_file_list_by_start_name(cls, source_path: str, start_name: str):
+        """Get all the csv files that match the name"""
         file_list = []
         for file_name in os.listdir(source_path):
             if file_name.startswith(start_name) and file_name.endswith(".csv"):

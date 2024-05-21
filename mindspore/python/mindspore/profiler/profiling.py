@@ -64,8 +64,8 @@ from mindspore.profiler.parser.ascend_cluster_generator import AscendClusterGene
 from mindspore.profiler.parser.ascend_hccl_generator import AscendHCCLGenerator
 from mindspore.profiler.parser.ascend_communicate_generator import AscendCommunicationGenerator
 
-from mindspore.python.mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
-from mindspore.python.mindspore.profiler.parser.ascend_memory_generator import AscendMemoryGenerator
+from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
+from mindspore.profiler.parser.ascend_memory_generator import AscendMemoryGenerator
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -1398,9 +1398,11 @@ class Profiler:
 
     @staticmethod
     def _ascend_kernel_details_analyse(source_path, ascend_profiler_output_path):
-        header_map = {"Op Name": "Name", "OP Type": "Type", "Task Type": "Accelerator Core",
-                      "Task Start Time(us)": "Start Time(us)", "Task Duration(us)": "Duration(us)",
-                      "Task Wait Time(us)": "Wait Time(us)", }
+        header_map = {
+            "Op Name": "Name", "OP Type": "Type", "Task Type": "Accelerator Core",
+            "Task Start Time(us)": "Start Time(us)", "Task Duration(us)": "Duration(us)",
+            "Task Wait Time(us)": "Wait Time(us)",
+        }
         op_summary_file_list = FileManager.get_csv_file_list_by_start_name(source_path, "op_summary")
         kernel_details_file = os.path.join(ascend_profiler_output_path, "kernel_details.csv")
         FileManager.combine_csv_file(op_summary_file_list, kernel_details_file, header_map)

@@ -17,10 +17,11 @@ import os
 
 from _decimal import Decimal
 
-from mindspore.python.mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
+from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 
 
 class AscendMemoryGenerator:
+    """Parsing the memory data of the ascend device"""
     GE_MEMORY_RECORD_HEADERS = ["Device id", "Component", "Timestamp(us)", "Total Allocated(KB)", "Total Reserved(KB)",
                                 "Device"]
     MS_MEMORY_RECORD_HEADERS = ["Timestamp(ns)", "Total Allocated(Byte)", "Total Reserved(Byte)", "Total Active(Byte)"]
@@ -36,15 +37,18 @@ class AscendMemoryGenerator:
         self._ms_memory_record = []
 
     def parse(self):
+        """Parse all memory data"""
         self.copy_npu_module_mem_csv()
         self.parse_memory_record()
 
     def copy_npu_module_mem_csv(self):
+        """Generate npu_module_mem.csv"""
         npu_module_mem_file_list = FileManager.get_csv_file_list_by_start_name("npu_module_mem")
         target_file_path = os.path.join(self._ascend_ms_output_path, "npu_module_mem.csv")
         FileManager.combine_csv_file(npu_module_mem_file_list, target_file_path)
 
     def parse_memory_record(self):
+        """Generate memory_record.csv"""
         self._parse_ge_memory_record()
         self._parse_ms_memory_record()
         combined_memory_data = self._combine_ge_ms_memory_record()
@@ -52,6 +56,7 @@ class AscendMemoryGenerator:
         FileManager.create_csv_file(target_file_path, combined_memory_data, self.TARGET_MEMORY_RECORD_HEADERS)
 
     def _parse_ge_memory_record(self):
+        """Parse ge memory record data"""
         memory_record_file_list = FileManager.get_csv_file_list_by_start_name("memory_record")
         for file in memory_record_file_list:
             data = FileManager.read_csv_file(file)
@@ -59,6 +64,7 @@ class AscendMemoryGenerator:
                 self._ge_memory_record.extend(data[1:])
 
     def _parse_ms_memory_record(self):
+        """Parse mindspore memory record data"""
         memory_record_file = os.path.join(self._source_path, f"cpu_ms_memory_record_{self._rank_id}.txt")
         data = FileManager.read_txt_file(memory_record_file)
         if len(data) > 1:
@@ -66,6 +72,7 @@ class AscendMemoryGenerator:
                 self._ms_memory_record.extend(data[1:])
 
     def _combine_ge_ms_memory_record(self) -> list:
+        """Combine ge and mindspore memory record data"""
         memory_records = []
         for ge_memory in self._ge_memory_record:
             memory_record = dict(zip(self.GE_MEMORY_RECORD_HEADERS, ge_memory))
@@ -98,6 +105,7 @@ class AscendMemoryGenerator:
 
 
 class MemoryRecordBean:
+    """Memory Record Struct"""
     KB_TO_MB = 1000
     HEADERS = ["Component", "Timestamp(us)", "Total Allocated(KB)", "Total Reserved(KB)",
                "Total Active(KB)", "Device Type"]
