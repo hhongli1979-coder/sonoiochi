@@ -177,7 +177,6 @@ APP_ERROR DvppAffine(const std::shared_ptr<DeviceTensorAscend910B> &input,
                      std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &matrix,
                      uint32_t interpolation_mode, uint32_t padding_mode, const std::vector<float> &fill);
 
-<<<<<<< HEAD
 /// \brief Returns image with contrast maximized.
 /// \param input: Tensor of shape <H,W,C> format.
 /// \param output: Transformed image Tensor (type DE_FLOAT32 or DE_UINT8).
@@ -186,14 +185,13 @@ APP_ERROR DvppAffine(const std::shared_ptr<DeviceTensorAscend910B> &input,
 APP_ERROR DvppAutoContrast(const std::shared_ptr<DeviceTensorAscend910B> &input,
                            std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &cutoff,
                            const std::vector<uint32_t> &ignore);
-=======
+
 /// \brief Returns Convertcolor image.
 /// \param input: Tensor of shape <N,H,W,C>, c support [1, 3, 4], N only support 1.
 /// \param output: Transformed image Tensor (type DE_FLOAT32 or DE_UINT8), c = [1, 3, 4].
 /// \param convertMode: the ConvertMode mode.
 APP_ERROR DvppConvertColor(const std::shared_ptr<DeviceTensorAscend910B> &input,
                            std::shared_ptr<DeviceTensorAscend910B> *output, ConvertMode convertMode);
->>>>>>> 1449a0556fc... Add dvpp convertcolor operator into minddata
 
 /// \brief Returns croped image.
 /// \param input: Tensor of shape <H,W,C> format.
@@ -213,11 +211,25 @@ APP_ERROR DvppCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
 APP_ERROR DvppDecode(const std::shared_ptr<DeviceTensorAscend910B> &input,
                      std::shared_ptr<DeviceTensorAscend910B> *output);
 
+<<<<<<< HEAD
 /// \brief Returns equalized image.
 /// \param input: Tensor of shape <N,H,W,C>, c == 1 or c == 3.
 /// \param output: Equalized image Tensor (type DE_UINT8).
 APP_ERROR DvppEqualize(const std::shared_ptr<DeviceTensorAscend910B> &input,
                        std::shared_ptr<DeviceTensorAscend910B> *output);
+=======
+/// \brief Returns Erased image.
+/// \param input: Tensor of shape <H,W,C> format.
+/// \param output: Erased image Tensor (type DE_FLOAT32 or DE_UINT8).
+/// \param top: top of the cropped box.
+/// \param left: left of the cropped box.
+/// \param height: height of the cropped box.
+/// \param width: width of the cropped box.
+/// \param value: fill value for erase
+APP_ERROR DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                   std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left, uint32_t height,
+                   uint32_t width, const std::vector<pair<uint8_t, float32>> &value);
+>>>>>>> 798fb444204... Add dvpp erase operator into minddata
 
 /// \brief Blur input image with the specified Gaussian kernel.
 /// \param input: input containing the not decoded image 1D bytes.

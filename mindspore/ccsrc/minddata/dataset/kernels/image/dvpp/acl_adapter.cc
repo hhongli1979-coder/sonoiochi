@@ -114,6 +114,7 @@ void AclAdapter::InitPlugin() {
   dvpp_crop_fun_obj_ = DlsymFuncObj(DvppCrop, plugin_handle_);
   dvpp_decode_fun_obj_ = DlsymFuncObj(DvppDecode, plugin_handle_);
   dvpp_equalize_fun_obj_ = DlsymFuncObj(DvppEqualize, plugin_handle_);
+  dvpp_erase_fun_obj_ = DlsymFuncObj(DvppErase, plugin_handle_);
   dvpp_gaussian_blur_fun_obj_ = DlsymFuncObj(DvppGaussianBlur, plugin_handle_);
   dvpp_horizontal_flip_fun_obj_ = DlsymFuncObj(DvppHorizontalFlip, plugin_handle_);
   dvpp_invert_fun_obj_ = DlsymFuncObj(DvppInvert, plugin_handle_);
@@ -194,6 +195,7 @@ void AclAdapter::FinalizePlugin() {
   dvpp_crop_fun_obj_ = nullptr;
   dvpp_decode_fun_obj_ = nullptr;
   dvpp_equalize_fun_obj_ = nullptr;
+  dvpp_erase_fun_obj_ = nullptr;
   dvpp_gaussian_blur_fun_obj_ = nullptr;
   dvpp_horizontal_flip_fun_obj_ = nullptr;
   dvpp_invert_fun_obj_ = nullptr;
@@ -595,6 +597,15 @@ APP_ERROR AclAdapter::DvppEqualize(const std::shared_ptr<DeviceTensorAscend910B>
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_equalize_fun_obj_(input, output);
+}
+
+APP_ERROR AclAdapter::DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                                std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left,
+                                uint32_t height, uint32_t width, const std::vector<pair<uint8, float32>> &value) {
+  if (!HasAclPlugin() || dvpp_erase_fun_obj_ == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return dvpp_erase_fun_obj_(input, output, top, left, height, width, value);
 }
 
 APP_ERROR AclAdapter::DvppGaussianBlur(const std::shared_ptr<DeviceTensorAscend910B> &input,
