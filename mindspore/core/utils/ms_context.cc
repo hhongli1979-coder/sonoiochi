@@ -613,6 +613,7 @@ void MsContext::InitStringTypeDefaultValue() {
   set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, "");
   set_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE, "0");
   set_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE, "0");
+  set_param<std::string>(MS_CTX_EXEC_ORDER, "");
 }
 
 void MsContext::InitDigitalTypeDefaultValue() {
