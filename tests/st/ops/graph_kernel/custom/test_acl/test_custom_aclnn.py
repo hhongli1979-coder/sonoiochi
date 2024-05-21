@@ -16,17 +16,22 @@
 import pytest
 import os
 import numpy as np
+import shutil
+import tempfile
+import glob
+import subprocess
 import mindspore as ms
 from mindspore import context, Tensor
 from mindspore.nn import Cell
 import mindspore.ops as ops
 from mindspore.ops import DataType, CustomRegOp
 from mindspore.ops import operations as P
+from mindspore import log as logger
 
 
-class AddCustomNet(Cell):
+class AddCustomAclnnNet(Cell):
     def __init__(self, func, out_shape, bprop):
-        super(AddCustomNet, self).__init__()
+        super(AddCustomAclnnNet, self).__init__()
         aclnn_ref_info = CustomRegOp("aclnnAddCustom") \
             .input(0, "x", "required") \
             .input(1, "y", "required") \
@@ -60,77 +65,115 @@ class BaseNet(Cell):
         return res
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_custom_add_aclnn(context_mode):
-    """
-    Feature: Custom op testcase
-    Description: test case for aclnnAddCustom op with func_type="aclnn"
-    Expectation: the result match with numpy result
-    """
-    # TODO(jiaorui) GRAPH_OP_RUN--> JIT_LEVEL
-    os.putenv('GRAPH_OP_RUN', '1')
-    os.putenv('MS_ENABLE_ACLNN', '1')
+class TestCase():
+    def setup(self):
+        self.temp_dir = tempfile.mkdtemp()
+        ms_path = ms.__file__
+        ms_dir_path, _ = os.path.split(ms_path)
+        custom_compiler_path = os.path.join(ms_dir_path, "custom_compiler")
+        dst_compiler_path = os.path.join(self.temp_dir, "custom_compiler")
+        try:
+            shutil.copytree(custom_compiler_path, dst_compiler_path)
+        except FileExistsError:
+            shutil.rmtree(dst_compiler_path)
+            shutil.copytree(custom_compiler_path, dst_compiler_path)
 
-    context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
-    x = np.ones([8, 2048]).astype(np.float16)
-    y = np.ones([8, 2048]).astype(np.float16)
-    z = np.random.rand(8, 2048).astype(np.float16)
-    net = AddCustomNet("aclnnAddCustom", lambda x, _: x, None)
-    expect_out = x + y + y - z
-    out = net(Tensor(x), Tensor(y), Tensor(z))
-    assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
+        setup_path = os.path.join(dst_compiler_path, "setup.py")
+        op_path, _ = os.path.split(__file__)
+        op_host_path = os.path.join(op_path, 'op_host')
+        op_kernel_path = os.path.join(op_path, 'op_kernel')
+        command = [
+            'cd ' + dst_compiler_path + '; python setup.py -o' + op_host_path + ' -k' + op_kernel_path]
+        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+        run_files = glob.glob(self.temp_dir + '/custom_compiler/build_out/*.run')
+        if result.returncode != 0:
+            logger.error("Compile custom opp run failed with return code: {} ".format(result.returncode))
+            logger.error("Error output:\n{}".format(result.stderr))
+            assert False
+        else:
+            assert len(run_files) == 1
 
+        cus_path = ""
+        for root, dirs, files in os.walk(os.path.join(self.temp_dir, "custom_compiler", 'build_out')):
+            if "customize" in dirs:
+                cus_path = os.path.join(root, "customize")
+                break
+        if cus_path == "":
+            assert False
+        os.putenv('ASCEND_CUSTOM_OPP_PATH', cus_path)
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_custom_add_aclnn_cpp_infer(context_mode):
-    """
-    Feature: Custom op testcase
-    Description: test case for aclnnAddCustom op with func_type="aclnn", infer shape by cpp.
-    Expectation: the result match with numpy result
-    """
-    # TODO(jiaorui) GRAPH_OP_RUN--> JIT_LEVEL
-    os.putenv('GRAPH_OP_RUN', '1')
-    os.putenv('MS_ENABLE_ACLNN', '1')
+    def teardown(self):
+        shutil.rmtree(self.temp_dir)
 
-    context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
-    x = np.ones([8, 2048]).astype(np.float16)
-    y = np.ones([8, 2048]).astype(np.float16)
-    z = np.random.rand(8, 2048).astype(np.float16)
-    net = AddCustomNet("./aot_test_files/add_custom_infer.cc:aclnnAddCustom", None, None)
-    expect_out = x + y + y - z
-    out = net(Tensor(x), Tensor(y), Tensor(z))
-    assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
+    @pytest.mark.level0
+    @pytest.mark.env_onecard
+    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+    def test_custom_add_aclnn(self, context_mode):
+        """
+        Feature: Custom op testcase
+        Description: test case for aclnnAddCustom op with func_type="aclnn"
+        Expectation: the result match with numpy result
+        """
+        # TODO(jiaorui) GRAPH_OP_RUN--> JIT_LEVEL
+        os.putenv('GRAPH_OP_RUN', '1')
+        os.putenv('MS_ENABLE_ACLNN', '1')
 
+        context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
+        x = np.ones([8, 2048]).astype(np.float16)
+        y = np.ones([8, 2048]).astype(np.float16)
+        z = np.random.rand(8, 2048).astype(np.float16)
+        net = AddCustomAclnnNet("aclnnAddCustom", lambda x, _: x, None)
+        expect_out = x + y + y - z
+        out = net(Tensor(x), Tensor(y), Tensor(z))
+        assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_custom_add_aclnn_bprop(context_mode):
-    """
-    Feature: Custom op testcase
-    Description: test case for aclnnAddCustom backpropagation.
-    Expectation: the result match with numpy result
-    """
-    # TODO(jiaorui) GRAPH_OP_RUN--> JIT_LEVEL
-    os.putenv('GRAPH_OP_RUN', '1')
-    os.putenv('MS_ENABLE_ACLNN', '1')
+    @pytest.mark.level0
+    @pytest.mark.env_onecard
+    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+    def test_custom_add_aclnn_cpp_infer(self, context_mode):
+        """
+        Feature: Custom op testcase
+        Description: test case for aclnnAddCustom op with func_type="aclnn", infer shape by cpp.
+        Expectation: the result match with numpy result
+        """
+        # TODO(jiaorui) GRAPH_OP_RUN--> JIT_LEVEL
+        os.putenv('GRAPH_OP_RUN', '1')
+        os.putenv('MS_ENABLE_ACLNN', '1')
 
-    def bprop(x, y, out, dout):
-        return dout, dout
+        context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
+        x = np.ones([8, 2048]).astype(np.float16)
+        y = np.ones([8, 2048]).astype(np.float16)
+        z = np.random.rand(8, 2048).astype(np.float16)
+        net = AddCustomAclnnNet("./infer_file/add_custom_infer.cc:aclnnAddCustom", None, None)
+        expect_out = x + y + y - z
+        out = net(Tensor(x), Tensor(y), Tensor(z))
+        assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
 
-    context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
-    x = np.ones([8, 2048]).astype(np.float16)
-    y = np.ones([8, 2048]).astype(np.float16)
-    z = np.random.rand(8, 2048).astype(np.float16)
-    net = AddCustomNet("aclnnAddCustom", lambda x, _: x, bprop)
-    base_net = BaseNet()
-    dx = ops.GradOperation()(net)(Tensor(x), Tensor(y), Tensor(z))
-    expect_dx = ops.GradOperation()(base_net)(Tensor(x), Tensor(y), Tensor(z))
-    assert np.allclose(dx.asnumpy(), expect_dx.asnumpy(), 0.001, 0.001)
+    @pytest.mark.level0
+    @pytest.mark.env_onecard
+    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+    def test_custom_add_aclnn_bprop(self, context_mode):
+        """
+        Feature: Custom op testcase
+        Description: test case for aclnnAddCustom backpropagation.
+        Expectation: the result match with numpy result
+        """
+        # TODO(jiaorui) GRAPH_OP_RUN--> JIT_LEVEL
+        os.putenv('GRAPH_OP_RUN', '1')
+        os.putenv('MS_ENABLE_ACLNN', '1')
+
+        def bprop(x, y, out, dout):
+            return dout, dout
+
+        context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
+        x = np.ones([8, 2048]).astype(np.float16)
+        y = np.ones([8, 2048]).astype(np.float16)
+        z = np.random.rand(8, 2048).astype(np.float16)
+        net = AddCustomAclnnNet("aclnnAddCustom", lambda x, _: x, bprop)
+        base_net = BaseNet()
+        dx = ops.GradOperation()(net)(Tensor(x), Tensor(y), Tensor(z))
+        expect_dx = ops.GradOperation()(base_net)(Tensor(x), Tensor(y), Tensor(z))
+        assert np.allclose(dx.asnumpy(), expect_dx.asnumpy(), 0.001, 0.001)
