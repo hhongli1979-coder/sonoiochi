@@ -39,6 +39,7 @@
 #include "abstract/utils.h"
 #include "runtime/hardware/device_context_manager.h"
 #ifdef ENABLE_DEBUGGER
+#include "ops/op_def.h"
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
 #include "include/backend/debug/debugger/debugger.h"
