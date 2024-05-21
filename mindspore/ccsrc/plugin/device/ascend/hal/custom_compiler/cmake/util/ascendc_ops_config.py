@@ -48,7 +48,7 @@ def add_op_config(op_file, bin_info, config):
 
 
 def gen_ops_config(json_file, soc, config):
-    core_type_map = {"MIX": 0, "AiCore": 1, "VectorCore": 2}
+    core_type_map = {'MIX': 0, 'AiCore': 1, 'VectorCore': 2, 'MIX_AICORE':3, 'MIX_VECTOR_CORE':4}
     contents = load_json(json_file)
     if ('binFileName' not in contents) or ('supportInfo' not in contents):
         return

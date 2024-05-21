@@ -8,7 +8,6 @@ Copyright (c) Huawei Technologies Co., Ltd. 2020-2021. All rights reserved.
 import sys
 import os
 import re
-import stat
 import opdesc_parser
 import const_var
 
@@ -27,7 +26,7 @@ from impl.util.platform_adapter import tbe_register
 from tbe.common.buildcfg import get_current_build_config
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 
-DTYPE_MAP = {"float32": ["DT_FLOAT", "float"],
+DTYPE_MAP = {{"float32": ["DT_FLOAT", "float"],
     "float16": ["DT_FLOAT16", "half"],
     "int8": ["DT_INT8", "int8_t"],
     "int16": ["DT_INT16", "int16_t"],
@@ -53,18 +52,39 @@ DTYPE_MAP = {"float32": ["DT_FLOAT", "float"],
     "quint16": ["DT_QUINT16", "unknown"],
     "resource": ["DT_RESOURCE", "unknown"],
     "string_ref": ["DT_STRING_REF", "unknown"],
-    "int4": ["DT_INT4", "int8_t"],
-    "bfloat16": ["DT_BF16", "bfloat16_t"]}
+    "int4": ["DT_INT4", "int4b_t"],
+    "bfloat16": ["DT_BF16", "bfloat16_t"]}}
+
+def add_dtype_fmt_option_single(x, x_n, is_ref: bool = False):
+    options = []
+    x_fmt = x.get("format")
+    x_dtype = x.get("dtype")
+    x_n_in_kernel = x_n + '_REF' if is_ref else x_n
+    options.append("-DDTYPE_{{n}}={{t}}".format(n=x_n_in_kernel, t=DTYPE_MAP.get(x_dtype)[1]))
+    options.append("-DORIG_DTYPE_{{n}}={{ot}}".format(n=x_n_in_kernel, ot=DTYPE_MAP.get(x_dtype)[0]))
+    options.append("-DFORMAT_{{n}}=FORMAT_{{f}}".format(n=x_n_in_kernel, f=x_fmt))
+    return options
 
 def get_dtype_fmt_options(__inputs__, __outputs__):
     options = []
-    for x in __inputs__ + __outputs__:
-        x_n = x.get("param_name").upper()
-        x_fmt = x.get("format")
-        x_dtype = x.get("dtype")
-        options.append("-DDTYPE_{n}={t}".format(n=x_n, t=DTYPE_MAP.get(x_dtype)[1]))
-        options.append("-DORIG_DTYPE_{n}={ot}".format(n=x_n, ot=DTYPE_MAP.get(x_dtype)[0]))
-        options.append("-DFORMAT_{n}=FORMAT_{f}".format(n=x_n, f=x_fmt))
+    input_names = {}
+    output_names = {}
+    unique_param_name_set = set()
+    for idx, x in enumerate(__inputs__):
+        if x is None:
+            continue
+        x_n = input_names[idx].upper()
+        unique_param_name_set.add(x_n)
+        options += add_dtype_fmt_option_single(x, x_n)
+
+    for idx, x in enumerate(__outputs__):
+        if x is None:
+            continue
+        x_n = output_names[idx].upper()
+        if x_n in unique_param_name_set:
+            options += add_dtype_fmt_option_single(x, x_n, True)
+        else:
+            options += add_dtype_fmt_option_single(x, x_n)
     return options
 
 def load_dso(so_path):
@@ -84,10 +104,22 @@ def get_shortsoc_compile_option(compile_option_list: list, shortsoc:str):
         compile_options = compile_option_list['__ALLSOC__']
     return compile_options
 
+def get_kernel_source(src_file, dir_snake, dir_ex):
+    src_ex = os.path.join(PYF_PATH, "..", "ascendc", dir_ex, src_file)
+    if os.path.exists(src_ex):
+        return src_ex
+    src = os.path.join(PYF_PATH, "..", "ascendc", dir_snake, src_file)
+    if os.path.exists(src):
+        return src
+    src = os.path.join(PYF_PATH, src_file)
+    if os.path.exists(src):
+        return src
+    return src_ex
+
 '''
 
 IMPL_API = '''
-@tbe_register.register_operator("{}")
+@tbe_register.register_operator("{}", trans_bool_to_s8=False)
 @para_check.check_op_params({})
 def {}({}, kernel_name="{}", impl_mode=""):
     if get_current_build_config("enable_op_prebuild"):
@@ -95,12 +127,10 @@ def {}({}, kernel_name="{}", impl_mode=""):
     __inputs__, __outputs__, __attrs__ = _build_args({})
     options = get_dtype_fmt_options(__inputs__, __outputs__)
     options += ["-x", "cce"]
-    ccec = os.environ.get('CCEC_REAL_PATH')
-    if ccec is None:
-        ccec = shutil.which("ccec")
-    if ccec != None:
-        ccec_path = os.path.dirname(ccec)
-        tikcpp_path = os.path.realpath(os.path.join(ccec_path, "..", "..", "tikcpp"))
+    bisheng = shutil.which("bisheng")
+    if bisheng != None:
+        bisheng_path = os.path.dirname(bisheng)
+        tikcpp_path = os.path.realpath(os.path.join(bisheng_path, "..", "..", "tikcpp"))
     else:
         tikcpp_path = os.path.realpath("/usr/local/Ascend/latest/compiler/tikcpp")
     options.append("-I" + tikcpp_path)
@@ -125,11 +155,10 @@ def {}({}, kernel_name="{}", impl_mode=""):
     options += custom_compile_options_soc
 
     origin_func_name = "{}"
+    ascendc_src_dir_ex = "{}"
     ascendc_src_dir = "{}"
     ascendc_src_file = "{}"
-    src = os.path.join(PYF_PATH, "..", "ascendc", ascendc_src_dir, ascendc_src_file)
-    if not os.path.exists(src):
-        src = os.path.join(PYF_PATH, ascendc_src_file)
+    src = get_kernel_source(ascendc_src_file, ascendc_src_dir, ascendc_src_dir_ex)
 '''
 
 REPLAY_OP_API = '''
@@ -159,7 +188,7 @@ REPLAY_OP_API = '''
 '''
 
 COMPILE_OP_API = '''
-    print("start compile Ascend C operator {}. kernel name is {}")
+    print("start compile Ascend C operator {}. kernel name is " + kernel_name)
     op_type = "{}"
     code_channel = get_code_channel(src, kernel_name, op_type, options)
     op_info = OpInfo(kernel_name = kernel_name, op_type = op_type, inputs = __inputs__, outputs = __outputs__,\\
@@ -201,8 +230,18 @@ def {}_generalization({}, generalize_config=None):
     return [json.loads(ret_str)]
 '''
 
-ATTR_DEFAULT = {'bool': 'False', 'int': '0', 'float': '0.0', 'listInt': '[]',
-                'listFloat': '[]', 'listBool': '[]', 'listListInt': '[[]]', 'str': ''}
+ATTR_DEFAULT = {'bool': 'False', 'int': '0', 'float': '0.0', 'list_int': '[]',
+                'list_float': '[]', 'list_bool': '[]', 'list_list_int': '[[]]', 'str': ''}
+
+
+def _get_snake_str(s, i):
+    if s[i - 1] != '_':
+        if not s[i - 1].isupper():
+            return "_"
+        elif s[i - 1].isupper() and (i + 1) < len(s) and s[i + 1].islower():
+            return "_"
+        return ""
+    return ""
 
 
 def optype_snake(origin_str):
@@ -211,9 +250,21 @@ def optype_snake(origin_str):
     return new_str
 
 
+def optype_snake_ex(s):
+    snake_case = ""
+    for i, c in enumerate(s):
+        if i == 0:
+            snake_case += c.lower()
+        elif c.isupper():
+            snake_case += _get_snake_str(s, i)
+            snake_case += c.lower()
+        else:
+            snake_case += c
+    return snake_case
+
+
 class AdpBuilder(opdesc_parser.OpDesc):
     def __init__(self: any, op_type: str):
-        self.argsname = []
         self.argsdefv = []
         self.op_compile_option:str = '{}'
         super().__init__(op_type)
@@ -313,7 +364,6 @@ class AdpBuilder(opdesc_parser.OpDesc):
             else:
                 pt = self.attr_val.get(att).get('paramType').upper()
             att_type = self.attr_val.get(att).get('type').upper()
-            att_type = att_type.replace('LIST', 'LIST_')
             chk.append('para_check.{}_ATTR_{}'.format(pt, att_type))
         return chk
 
@@ -356,7 +406,7 @@ class AdpBuilder(opdesc_parser.OpDesc):
                 self.argsdefv.append(None)
 
     def _write_head(self: any, fd: object):
-        fd.write(IMPL_HEAD)
+        fd.write(IMPL_HEAD.format(self.input_ori_name, self.output_ori_name))
 
     def _write_argparse(self: any, fd: object):
         args = self._build_paralist(False)
@@ -400,12 +450,12 @@ class AdpBuilder(opdesc_parser.OpDesc):
         src = self.op_file + '.cpp'
         fd.write(IMPL_API.format(self.op_type, pchk, self.op_intf, argsdef, kern_name, argsval,\
                                  self.custom_compile_options, self.custom_all_compile_options, self.op_intf,\
-                                 optype_snake(self.op_type), src))
+                                 optype_snake_ex(self.op_type), optype_snake(self.op_type), src))
         if self.op_replay_flag:
             fd.write(REPLAY_OP_API.format(self.op_type, kern_name, self.op_file, self.op_type, self.op_file,\
                 self.op_compile_option))
         else:
-            fd.write(COMPILE_OP_API.format(self.op_type, kern_name, self.op_type, ', '.join(self.input_name),\
+            fd.write(COMPILE_OP_API.format(self.op_type, self.op_type, ', '.join(self.input_name),\
                 ', '.join(self.output_name), self.op_compile_option))
 
     def _write_cap(self: any, cap_name: str, fd: object):
