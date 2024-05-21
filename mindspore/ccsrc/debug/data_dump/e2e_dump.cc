@@ -230,6 +230,88 @@ void E2eDump::DumpInputSingleNode(const CNodePtr &node, const std::string &dump_
   DumpInputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
 }
 
+void E2eDump::DumpInitializerSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger) {
+  auto op_name = GetKernelNodeName(node);
+  int start_index = static_cast<int>(op_name.rfind('/')) + 1;
+  int end_index = static_cast<int>(op_name.rfind('-'));
+  if (end_index == -1) {
+    end_index = static_cast<int>(op_name.length());
+  }
+  std::string op_t = op_name.substr(start_index, end_index - start_index);
+  auto op_def = mindspore::ops::GetOpDef(op_t);
+  nlohmann::json json;
+  if (!op_def) {
+    auto prim_node = GetCNodePrimitive(node);
+    if (prim_node != nullptr) {
+      auto prim_attrs = prim_node->attrs();
+      for (const auto& entry : prim_attrs) {
+        json[entry.first] = entry.second->ToString();
+      }
+    }
+  }
+  else {
+    int idx = 0;
+    for (const auto& op_arg : op_def->args_) {
+      ++idx;
+      if (op_arg.as_init_arg_) {
+        auto input_kernel = node->input(idx);
+        std::string input_kernel_name = GetKernelNodeName(input_kernel);
+        string input_tensor_name = input_kernel_name + ':' + "0";
+        auto arg_name = op_arg.arg_name_;
+        auto t_data = debugger->GetTensor(input_tensor_name);
+        std::string type = t_data->GetTypeString();
+        if (type == "bfloat16") {
+          std::shared_ptr<tensor::Tensor> bfloat16_tensor = std::make_shared<tensor::Tensor>(
+          TypeId::kNumberTypeFloat16,
+          t_data->GetShape(),
+          static_cast<void *>(const_cast<char *>(t_data->GetDataPtr)),
+          t_data->GetByteSize()
+          );
+          std::shared_ptr<tensor::Tensor> float32_tensor = std::make_shared<tensor::Tensor>(
+            *bfloat16_tensor,
+            TypeId::kNumberTypeFloat32
+          );
+          auto data_ptr = reinterpret_cast<const float*>(float32_tensor->data_c());
+          std::vector<float> val(data_ptr, data_ptr + (size_t)float32_tensor->Size());
+          json[arg_name] = val;
+        }
+        else if (type == "float32") {
+          auto data_ptr = reinterpret_cast<const float*>(t_data->GetDataPtr());
+          std::vector<float> val(data_ptr, data_ptr + (size_t)(t_data->GetByteSize() / sizeof(float)));
+          json[arg_name] = val;
+        }
+        else if (type == "int32") {
+          auto data_ptr = reinterpret_cast<const int*>(t_data->GetDataPtr());
+          std::vector<int> val(data_ptr, data_ptr + (size_t)(t_data->GetByteSize() / sizeof(int)));
+          json[arg_name] = val;
+        }
+        else if (type == "bool") {
+          auto data_ptr = reinterpret_cast<const bool*>(t_data->GetDataPtr());
+          std::vector<bool> val(data_ptr, data_ptr + (size_t)(t_data->GetByteSize() / sizeof(bool)));
+          json[arg_name] = val;
+        }
+        else if (type == "char") {
+          auto data_ptr = reinterpret_cast<const char*>(t_data->GetDataPtr());
+          std::vector<char> val(data_ptr, data_ptr + (size_t)(t_data->GetByteSize() / sizeof(char)));
+          json[arg_name] = val;
+        }
+      }
+    }
+  }
+
+  std::string scope_name = node->fullname_with_scope();
+    for (auto &i : scope_name) {
+      if (i == '.' || i == '/') {
+        i = '_';
+      }
+    }
+
+  std::string file_path = dump_path + op_t + "." + scope_name + ".json";
+  std::ofstream outFile(file_path);
+  outFile << json.dump(4);
+  outFile.close();
+}
+
 void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
                             std::string *kernel_name, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(node);
@@ -657,6 +739,9 @@ bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32
     std::string dump_path = GenerateDumpPath(graph_id, rank_id);
     DumpInputSingleNode(node, dump_path, debugger);
     DumpOutputSingleNode(node, dump_path, debugger);
+    if (strcmp(std::getenv("INIT"), "1") == 0) {
+      DumpInitializerSingleNode(node, dump_path, debugger);
+    }
     success = true;
   }
   return success;
