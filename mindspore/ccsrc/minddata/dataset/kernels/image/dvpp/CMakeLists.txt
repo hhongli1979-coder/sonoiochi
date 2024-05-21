@@ -25,6 +25,7 @@ set(DVPP_IMAGE_SOURCE
         ascend910b/dvpp_adjust_saturation_op.cc
         ascend910b/dvpp_affine_op.cc
         ascend910b/dvpp_crop_op.cc
+        ascend910b/dvpp_convert_color_op.cc
         ascend910b/dvpp_decode_op.cc
         ascend910b/dvpp_gaussian_blur_op.cc
         ascend910b/dvpp_horizontal_flip_op.cc
