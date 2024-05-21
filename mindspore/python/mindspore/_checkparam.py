@@ -802,14 +802,12 @@ def check_transpose_axis(axes, ndim):
             perm = tuple(perm)
         elif isinstance(perm, int):
             perm = (perm,)
-            _check_dim()
         else:
             if not isinstance(perm, tuple):
                 raise TypeError(f"For Tensor.transpose, the parameter 'axes' must be a tuple/list, " \
                                 f"or series of integer, but got {type(axes[0])}")
         return perm
 
-    _check_dim()
     return axes
 
 

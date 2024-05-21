@@ -1418,10 +1418,6 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
         >>> print(output)
         [0 3]
     """
-    ndim = x.ndim
-    if ndim < 2:
-        const_utils.raise_value_error(
-            'diagonal requires an array of at least two dimensions')
     return F.diagonal(x, offset, axis1, axis2)
 
 
@@ -2077,8 +2073,6 @@ def _count_axes(size, input_shape, shape_input):
         element = size[i]
         if element != input_shape[i] and element == 1:
             axes.append(i)
-        elif element != input_shape[i]:
-            raise ValueError(f"For sum_to_size, size {size} is not expandable to the tensor size {shape_input}.")
     return axes
 
 
