@@ -314,12 +314,16 @@ bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::v
   auto &stream_id_to_output_device_address = finite_output_device_addresses_[device_context];
   if (stream_id_to_output_device_address.find(stream_id) == stream_id_to_output_device_address.end()) {
     auto finite_output_addr = device_context->device_res_manager_->AllocateMemory(1, stream_id);
+    MS_LOG(ERROR) << "finite_output_addr1111111111: " << finite_output_addr;
+    MS_LOG(ERROR) << "device_context22222" << device_context;
+    MS_LOG(ERROR) << "stream_id4444" << stream_id;
     MS_EXCEPTION_IF_NULL(finite_output_addr);
 
     ShapeVector shape_vec = {1};
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       finite_output_addr, 1, Format::DEFAULT_FORMAT, kNumberTypeBool, shape_vec,
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+
     kernel_tensor->set_stream_id(stream_id);
     kernel_tensor->SetType(std::make_shared<TensorType>(kBool));
     kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(shape_vec));
