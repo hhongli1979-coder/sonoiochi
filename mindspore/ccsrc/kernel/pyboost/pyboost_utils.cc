@@ -29,6 +29,7 @@
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.h"
 #include "kernel/pyboost/auto_generate/cast.h"
 #include "mindspore/core/ops/array_ops.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace kernel {
@@ -241,6 +242,7 @@ void PyBoostUtils::DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask>
     runtime::OpExecutor::GetInstance().WaitAll();
     task->Run();
   } else {
+    runtime::ProfilerAnalyzer::GetInstance().AddFlowEventStart(task->task_id());
     runtime::OpExecutor::GetInstance().PushOpRunTask(task);
   }
 }

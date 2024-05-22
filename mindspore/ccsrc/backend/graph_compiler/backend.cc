@@ -971,6 +971,7 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
 
   auto run_task = std::make_shared<runtime::DeviceOpRunTask>(
     run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallback(ctx); });
+  runtime::ProfilerAnalyzer::GetInstance().AddFlowEventStart(run_task->task_id());
   op_executor.PushOpRunTask(run_task);
 }
 
@@ -990,6 +991,7 @@ void MindRTBackend::DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerIn
   auto &op_executor = runtime::OpExecutor::GetInstance();
   auto task = std::make_shared<runtime::DeviceOpRunTask>(
     run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallbackDynamic(ctx); });
+  runtime::ProfilerAnalyzer::GetInstance().AddFlowEventStart(task->task_id());
   op_executor.PushOpRunTask(task);
 }
 

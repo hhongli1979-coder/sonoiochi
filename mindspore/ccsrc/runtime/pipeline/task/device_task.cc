@@ -35,6 +35,7 @@ DeviceOpRunTask::~DeviceOpRunTask() { context_->op_compiler_info()->UpdateStatus
 void DeviceOpRunTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
                                      context_->op_run_info()->base_op_run_info.op_name, false);
+  runtime::ProfilerAnalyzer::GetInstance().AddFlowEventEnd(task_id(), profiler);
   MS_EXCEPTION_IF_NULL(run_func_);
   run_func_(context_);
   run_func_ = nullptr;
@@ -43,6 +44,7 @@ void DeviceOpRunTask::Run() {
 void PyBoostDeviceTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
                                      kProfilerNamePyboost, false);
+  runtime::ProfilerAnalyzer::GetInstance().AddFlowEventEnd(task_id(), profiler);
   if (run_func_) {
     run_func_();
   } else {

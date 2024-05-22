@@ -164,6 +164,7 @@ void ProfilerAnalyzer::AddFlowEventStart(size_t id) {
     return;
   }
   auto event = std::make_unique<FlowEvent>(id, std::this_thread::get_id(), getpid(), GetTimeStamp());
+  std::unique_lock<SpinLock> lock(data_mutex_);
   start_flow_events_.push_back(std::move(event));
 }
 
@@ -172,6 +173,7 @@ void ProfilerAnalyzer::AddFlowEventEnd(size_t id, const ProfilerRecorder &record
     return;
   }
   auto event = std::make_unique<FlowEvent>(id, std::this_thread::get_id(), getpid(), recorder.GetTs());
+  std::unique_lock<SpinLock> lock(data_mutex_);
   end_flow_events_.push_back(std::move(event));
 }
 
