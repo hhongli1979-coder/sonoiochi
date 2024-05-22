@@ -614,7 +614,7 @@ inline std::vector<int64_t> ConvertKernelTensor<std::vector<int64_t>>(mindspore:
   MS_EXCEPTION_IF_NULL(tensor);
   auto res = tensor->GetOptionalValueWithCheck<std::vector<int64_t>>();
   if (res.has_value) {
-    return res;
+    return res.value();
   }
   return {};
 }
