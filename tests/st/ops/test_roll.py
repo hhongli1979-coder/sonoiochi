@@ -28,7 +28,7 @@ def generate_expect_forward_output(x, shifts, dims):
     return np.roll(x, shifts, dims)
 
 def generate_expect_backward_output(shifts, dims, grad):
-    neg_shifts = [-i fo i in shifts]
+    neg_shifts = [-i for i in shifts]
     return np.roll(grad, neg_shifts, dims)
 
 @test_utils.run_with_cell
