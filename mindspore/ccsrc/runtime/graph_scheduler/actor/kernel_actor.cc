@@ -1035,12 +1035,8 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
                     << " task id on stream is nullptr, will skip multi stream process.";
       continue;
     }
-    if (input_kernel_tensor->pointer_ref_count()->ref_count() == SIZE_MAX &&
-        input_kernel_tensor->pointer_ref_count()->dynamic_ref_count() == INT32_MAX) {
-      continue;
-    }
     if (input_kernel_tensor->managed_by_somas()) {
-      MS_LOG(INFO) << "input_kernel_tensor : " << input_kernel_tensor << " is managed by somas.";
+      MS_LOG(DEBUG) << "input_kernel_tensor : " << input_kernel_tensor << " is managed by somas.";
       continue;
     }
     (void)cross_stream_addresses_.emplace_back(input_kernel_tensor->stream_id(), input_kernel_tensor->device_ptr());
