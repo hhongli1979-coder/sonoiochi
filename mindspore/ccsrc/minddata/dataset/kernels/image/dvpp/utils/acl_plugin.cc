@@ -355,6 +355,19 @@ APP_ERROR PluginDvppCrop(const std::shared_ptr<mindspore::dataset::DeviceTensorA
   return DvppCrop(input, output, top, left, height, width);
 }
 
+APP_ERROR PluginDvppErase(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                          std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output, uint32_t top,
+                          uint32_t left, uint32_t height, uint32_t width,
+                          const std::vector<pair<uint8, float32>> &value) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppErase(input, output, top, left, height, width, value);
+}
+
 APP_ERROR PluginDvppDecode(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
                            std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output) {
   if (input == nullptr) {

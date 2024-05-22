@@ -106,6 +106,10 @@ class AclAdapter {
   APP_ERROR DvppDecode(const std::shared_ptr<DeviceTensorAscend910B> &input,
                        std::shared_ptr<DeviceTensorAscend910B> *output);
 
+  APP_ERROR DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                      std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left, uint32_t height,
+                      uint32_t width, const std::vector<pair<uint8, float32>> &value);
+
   APP_ERROR DvppGaussianBlur(const std::shared_ptr<DeviceTensorAscend910B> &input,
                              std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<int64_t> &kernel_size,
                              const std::vector<float> &sigma, uint32_t padding_mode);

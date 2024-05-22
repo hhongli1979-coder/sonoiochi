@@ -142,6 +142,18 @@ APP_ERROR DvppCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
 APP_ERROR DvppDecode(const std::shared_ptr<DeviceTensorAscend910B> &input,
                      std::shared_ptr<DeviceTensorAscend910B> *output);
 
+/// \brief Returns Erased image.
+/// \param input: Tensor of shape <H,W,C> format.
+/// \param output: Erased image Tensor (type DE_FLOAT32 or DE_UINT8).
+/// \param top: top of the cropped box.
+/// \param left: left of the cropped box.
+/// \param height: height of the cropped box.
+/// \param width: width of the cropped box.
+/// \param value: fill value for erase
+APP_ERROR DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                   std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left, uint32_t height,
+                   uint32_t width, const std::vector<pair<uint8_t, float32>> &value);
+
 /// \brief Blur input image with the specified Gaussian kernel.
 /// \param input: input containing the not decoded image 1D bytes.
 /// \param output: Blured image Tensor (type DE_FLOAT32 or DE_UINT8).

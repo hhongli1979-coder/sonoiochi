@@ -1690,8 +1690,12 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
         ", image width: " + std::to_string(image_w));
     }
 
-    RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
-    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(*output);
+    if (!inplace) {
+      RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
+      std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(*output);
+    } else {
+      std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(*output);
+    }
     cv::Mat input_img = input_cv->mat();
 
     int32_t h_start = top;
@@ -1712,7 +1716,14 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
     cv::Scalar fill_color = cv::Scalar(fill_r, fill_g, fill_b);
     (void)input_img(idx).setTo(fill_color);
 
-    *output = std::static_pointer_cast<Tensor>(input_cv);
+    if (!inplace) {
+      *output = std::static_pointer_cast<Tensor>(input_cv);
+    } else {
+      std::shared_ptr<CVTensor> output_cv;
+      RETURN_IF_NOT_OK(CVTensor::CreateFromMat(input_img, input_cv->Rank(), &output_cv));
+      *output = std::static_pointer_cast<Tensor>(output_cv);
+    }
+    
     return Status::OK();
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("Erase: " + std::string(e.what()));
