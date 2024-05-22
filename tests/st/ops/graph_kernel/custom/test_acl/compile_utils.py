@@ -18,7 +18,6 @@ import mindspore as ms
 import shutil
 import glob
 import subprocess
-from mindspore import log as logger
 
 
 def compile_custom_run(workspace_dir):
@@ -39,9 +38,5 @@ def compile_custom_run(workspace_dir):
         'cd ' + dst_compiler_path + '; python setup.py -o' + op_host_path + ' -k' + op_kernel_path]
     result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
     run_files = glob.glob(workspace_dir + '/custom_compiler/build_out/*.run')
-    if result.returncode != 0:
-        logger.error("Compile custom opp run failed with return code: {} ".format(result.returncode))
-        logger.error("Error output:\n{}".format(result.stderr))
-        return False
-    else:
-        return len(run_files) == 1
+    assert result.returncode == 0
+    assert len(run_files) == 1

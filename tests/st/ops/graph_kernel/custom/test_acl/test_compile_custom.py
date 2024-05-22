@@ -28,4 +28,4 @@ def test_custom_compile():
     Expectation: generate custom run
     """
     with tempfile.TemporaryDirectory() as temp_dir:
-        assert compile_custom_run(temp_dir)
+        compile_custom_run(temp_dir)
