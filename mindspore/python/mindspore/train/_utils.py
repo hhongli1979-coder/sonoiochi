@@ -338,7 +338,7 @@ def get_parameter_redundancy(layout_obj, initial_rank=0):
         locate_list = redundancy_matrix.reshape((-1, len(slices))).tolist()
         redundancy_dict = {}
         for index, locate in enumerate(locate_list):
-            redundancy_dict.setdefault(tuple(locate), []).append(index+initial_rank)
+            redundancy_dict.setdefault(tuple(locate), []).append(index + initial_rank)
         redundancy_list = []
         for _, indices in sorted(redundancy_dict.items()):
             redundancy_list.append(tuple(indices))
@@ -437,3 +437,103 @@ def parse_hccl_file(hccl_file_path):
             rankid_dict[int(device["rank_id"])] = device["device_ip"]
 
     return rankid_dict
+
+
+import math
+import os
+import stat
+
+import numpy as np
+from threading import RLock
+
+import mindspore as ms
+from mindspore.train.checkpoint_pb2 import Checkpoint
+
+tensor_to_np_type = {"Int8": np.int8, "UInt8": np.uint8, "Int16": np.int16, "UInt16": np.uint16,
+                     "Int32": np.int32, "UInt32": np.uint32, "Int64": np.int64, "UInt64": np.uint64,
+                     "Float16": np.float16, "Float32": np.float32, "Float64": np.float64, "Bool": np.bool_, "str": "U"}
+
+SLICE_SIZE = 512 * 1024
+_ckpt_mutex = RLock()
+
+
+def _np_type_to_tensor(np_dtype):
+    if np_dtype.kind == "U":
+        return "str"
+    for key, value in tensor_to_np_type.items():
+        if value == np_dtype:
+            return key
+
+
+def _convert_np_ckpt(np_dict, ckpt_file_name):
+    with _ckpt_mutex:
+        if os.path.exists(ckpt_file_name):
+            os.chmod(ckpt_file_name, stat.S_IWUSR)
+            os.remove(ckpt_file_name)
+        with open(ckpt_file_name, "ab") as f:
+            for key, value in np_dict.items():
+                data_size = value.nbytes / 1024
+                if data_size > SLICE_SIZE:
+                    slice_count = math.ceil(data_size / SLICE_SIZE)
+                    param_slice_list = np.array_split(value, slice_count)
+                else:
+                    param_slice_list = [value]
+
+                for param_slice in param_slice_list:
+                    checkpoint_list = Checkpoint()
+                    param_value = checkpoint_list.value.add()
+                    param_value.tag = key
+                    param_tensor = param_value.tensor
+                    param_tensor.dims.extend(param_slice.shape)
+                    param_tensor.tensor_type = _np_type_to_tensor(param_slice.dtype)
+                    param_tensor.tensor_content = param_slice.tobytes()
+                    f.write(checkpoint_list.SerializeToString())
+        os.chmod(ckpt_file_name, stat.S_IRUSR)
+
+
+def _parse_ckpt_proto(ckpt_file_name):
+    """Parse checkpoint protobuf."""
+    checkpoint_list = Checkpoint()
+    with open(ckpt_file_name, "rb") as f:
+        pb_content = f.read()
+    checkpoint_list.ParseFromString(pb_content)
+    return checkpoint_list
+
+
+def _load_ckpt_to_np(ckpt_file_name):
+    checkpoint_list = _parse_ckpt_proto(ckpt_file_name)
+    np_dict = {}
+    param_data_list = []
+    for element_id, element in enumerate(checkpoint_list.value):
+        data = element.tensor.tensor_content
+        data_type = element.tensor.tensor_type
+        np_type = tensor_to_np_type.get(data_type)
+        if data_type == 'str':
+            str_length = int(len(data) / 4)
+            np_type = np_type + str(str_length)
+        element_data = np.frombuffer(data, np_type)
+        param_data_list.append(element_data)
+        if (element_id == len(checkpoint_list.value) - 1) or \
+                (element.tag != checkpoint_list.value[element_id + 1].tag):
+            new_data = b"".join(param_data_list)
+            param_data = np.frombuffer(new_data, np_type)
+            param_data_list.clear()
+            if data_type == "str":
+                np_dict[element.tag] = str(param_data[0])
+            else:
+                dims = element.tensor.dims
+                param_data = param_data.reshape(list(dims))
+                np_dict[element.tag] = param_data
+    return np_dict
+
+
+a = ms.Tensor(np.random.rand(3, 4), ms.float64)
+print(a.asnumpy())
+np_dict = {"a": a.asnumpy()}
+
+path = "./tmp.ckpt"
+
+_convert_np_ckpt(np_dict, path)
+
+out = _load_ckpt_to_np(path)
+print(out)
