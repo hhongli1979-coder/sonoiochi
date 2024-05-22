@@ -39,6 +39,7 @@ constexpr auto kCheckListDictInplace = "check_list_dict_inplace";
 constexpr auto kLocalDictCheck = "local_dict_check";
 constexpr auto kIsAdapter = "is_adapter";
 constexpr auto kAdapterTensor = "adapter_tensor";
+constexpr auto kNeedConvertToPyexecute = "need_convert_to_pyexecute";
 
 // Create a PyExecute CNode by old node or debug_info.
 CNodePtr CreatePyExecuteCNode(const FuncGraphPtr &fg, const AnfNodePtr &script, const AnfNodePtr &keys,

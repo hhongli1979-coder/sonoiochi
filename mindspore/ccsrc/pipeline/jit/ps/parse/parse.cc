@@ -2129,12 +2129,6 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   // Create the apply node
   AnfNodePtr attr_cnode = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node});
 
-  auto value_id_str = GetLocation(value_body)->expr_src();
-  auto iter = setattr_nodes_map_.find(value_id_str);
-  if (iter != setattr_nodes_map_.end() && iter->second.find(attr_str) != iter->second.end()) {
-    attr_cnode->set_user_data<bool>(fallback::kObjectAttrChange, std::make_shared<bool>(true));
-  }
-
   // Directly resolve the symbol.
   if (IsValueNode<parse::NameSpace>(value_node)) {
     auto name_space = GetValueNode<parse::NameSpacePtr>(value_node);
@@ -2179,6 +2173,13 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
       (void)getattr_nodes_map_[GetLocation(value_body)->expr_src()][attr_str].emplace_back(attr_cnode);
     }
     attr_cnode->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(getattr_obj));
+  } else {
+    auto setattr_node = GetSetAttrFromMap(obj_name, attr_str);
+    if (setattr_node != nullptr) {
+      auto setattr_cnode = dyn_cast<CNode>(setattr_node);
+      attr_cnode = cur_fg->NewCNodeInOrder({op_node, setattr_cnode->input(1), attr_node, setattr_node});
+      attr_cnode->set_user_data<bool>(fallback::kObjectAttrChange, std::make_shared<bool>(true));
+    }
   }
   return attr_cnode;
 }
