@@ -24,14 +24,121 @@
 #include "ops/nn_op_name.h"
 #include "ops/nn_optimizer_op_name.h"
 #include "ops/op_utils.h"
+#include "ops/op_enum.h"
+#include "ops/ops_func_impl/embedding_table_find_and_init.h"
+#include "ops/ops_func_impl/fake_remote_lookup_uniqued.h"
 #include "utils/check_convert_utils.h"
 #include "ops/auto_generate/gen_ops_name.h"
 #include "utils/ms_context.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore::expander::bprop {
 namespace {
 const int kConstNumberTwo = 2;
 }  // namespace
+NodePtr ApplyAdam(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std::string &prim_name) {
+  auto &table_id = nodes[kIndex1];
+  auto &dout = nodes[kIndex2];
+  auto &keys = nodes[kIndex3];
+  auto &embedding_dim = nodes[kIndex5];
+  auto &backward_int_params = nodes[kIndex6];
+  auto &backward_float_params = nodes[kIndex7];
+  auto &backward_bool_params = nodes[kIndex8];
+  auto &_embedding_dim = nodes[kIndex9];
+  auto &_max_key_num = nodes[kIndex10];
+
+  auto grad_dtype = ib->GetDtype(dout);
+  auto beta1_power = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 0), grad_dtype);
+  auto beta2_power = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 1), grad_dtype);
+  auto lr = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 2), grad_dtype);
+  auto beta1 = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 3), grad_dtype);
+  auto beta2 = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 4), grad_dtype);
+  auto epsilon = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 5), grad_dtype);
+  auto global_step = ib->ScalarToTensor(ib->TupleGetItem(backward_int_params, 0), kInt32);
+  auto mask_zero = ib->TupleGetItem(backward_bool_params, 0);
+  auto dx = ib->Emit("EmbeddingApplyAdam",
+                     {table_id, beta1_power, beta2_power, lr, beta1, beta2, epsilon, dout, keys, global_step,
+                      embedding_dim, mask_zero, _embedding_dim, _max_key_num},
+                     {{"_process_node_engine_id", MakeValue("PS")}});
+  return dx;
+}
+
+NodePtr ApplyAdamW(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std::string &prim_name) {
+  auto &table_id = nodes[kIndex1];
+  auto &dout = nodes[kIndex2];
+  auto &keys = nodes[kIndex3];
+  auto &max_grad_norm = nodes[kIndex4];
+  auto &embedding_dim = nodes[kIndex5];
+  auto &backward_float_params = nodes[kIndex7];
+  auto &backward_bool_params = nodes[kIndex8];
+  auto &_embedding_dim = nodes[kIndex9];
+  auto &_max_key_num = nodes[kIndex10];
+
+  auto grad_dtype = ib->GetDtype(dout);
+  auto beta1_power = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 0), grad_dtype);
+  auto beta2_power = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 1), grad_dtype);
+  auto lr = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 2), grad_dtype);
+  auto weight_decay = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 2), grad_dtype);
+  auto beta1 = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 3), grad_dtype);
+  auto beta2 = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 4), grad_dtype);
+  auto epsilon = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 5), grad_dtype);
+  auto amsgrad = ib->TupleGetItem(backward_bool_params, 0);
+  auto maximize = ib->TupleGetItem(backward_bool_params, 1);
+  auto mask_zero = ib->TupleGetItem(backward_bool_params, 2);
+  auto dx = ib->Emit("EmbeddingApplyAdamW",
+                     {table_id, beta1_power, beta2_power, lr, weight_decay, beta1, beta2, epsilon, dout, keys,
+                      max_grad_norm, embedding_dim, amsgrad, maximize, mask_zero, _embedding_dim, _max_key_num},
+                     {{"_process_node_engine_id", MakeValue("PS")}});
+
+  return dx;
+}
+
+NodePtr ApplyAdaGrad(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std::string &prim_name) {
+  auto &table_id = nodes[kIndex1];
+  auto &dout = nodes[kIndex2];
+  auto &keys = nodes[kIndex3];
+  auto &embedding_dim = nodes[kIndex5];
+  auto &backward_int_params = nodes[kIndex6];
+  auto &backward_float_params = nodes[kIndex7];
+  auto &backward_bool_params = nodes[kIndex8];
+  auto &_embedding_dim = nodes[kIndex9];
+  auto &_max_key_num = nodes[kIndex10];
+
+  auto grad_dtype = ib->GetDtype(dout);
+  auto lr = ib->ScalarToTensor(ib->TupleGetItem(backward_float_params, 0), grad_dtype);
+  auto mask_zero = ib->TupleGetItem(backward_bool_params, 0);
+  auto global_step = ib->ScalarToTensor(ib->TupleGetItem(backward_int_params, 0), kInt32);
+  auto dx = ib->Emit("EmbeddingApplyAdaGrad",
+                     {table_id, lr, dout, keys, global_step, embedding_dim, mask_zero, _embedding_dim, _max_key_num},
+                     {{"_process_node_engine_id", MakeValue("PS")}});
+  return dx;
+}
+
+NodePtr FakeRemoteAndTableFindInitBackwardFunc(BpropBuilder *ib, const std::vector<NodePtr> &nodes,
+                                               const std::string &prim_name) {
+  using BackwardFunc = std::function<NodePtr(BpropBuilder *, const std::vector<NodePtr> &, const std::string &)>;
+  using BackwardMode = mindspore::ops::BackwardMode;
+  static std::unordered_map<BackwardMode, BackwardFunc> backward_func_map = {
+    {BackwardMode::APPLYA_ADAM, ApplyAdam},
+    {BackwardMode::APPLYA_ADAMW, ApplyAdamW},
+    {BackwardMode::APPLY_ADA_GRAD, ApplyAdaGrad}};
+
+  auto &backward_mode = nodes[kIndex0];
+  auto backward_mode_ptr = backward_mode->BuildValue();
+  MS_EXCEPTION_IF_NULL(backward_mode_ptr);
+  if (backward_mode_ptr->isa<ValueAny>()) {
+    MS_LOG(EXCEPTION) << "For " << prim_name << "'s backward, backward_mode should not be ValueAny.";
+  }
+  auto backward_mode_value = static_cast<mindspore::ops::BackwardMode>(GetValue<int64_t>(backward_mode_ptr));
+
+  auto it = backward_func_map.find(backward_mode_value);
+  if (it == backward_func_map.end()) {
+    MS_LOG(EXCEPTION) << "For " << prim_name << ", backward_mode is invalid.";
+  }
+  auto dx = it->second(ib, nodes, prim_name);
+
+  return dx;
+}
 
 NodePtrList Dropout2DBpropExpander(BpropBuilder *ib) {
   auto keep_prob = GetValue<float>(ib->GetAttr("keep_prob"));
@@ -2698,6 +2805,148 @@ REG_BPROP_BUILDER("BinaryCrossEntropyWithLogits").SetBody((BODYFUNC(ib) {
   auto grad_dout =
     ib->Emit("BinaryCrossEntropyWithLogitsBackward", {grad_output, input, target, weight, posweight, reduction});
   return {grad_dout, ib->OutZeros(target), ib->OutZeros(weight), ib->OutZeros(posweight), ib->OutZeros(reduction)};
+}));
+
+REG_BPROP_BUILDER("EmbeddingTableFindAndInit").SetBody((BODYFUNC(ib) {
+  mindspore::ops::EmbeddingTableFindAndInitIndexes indexes;
+  static std::string prim_name = "EmbeddingTableFindAndInit";
+  auto table_id = ib->GetInput(indexes.table_id);
+  auto keys = ib->GetInput(indexes.keys);
+  auto max_grad_norm = ib->GetInput(indexes.max_grad_norm);
+  auto embedding_dim = ib->GetInput(indexes.embedding_dim);
+  auto value_total_len = ib->GetInput(indexes.value_total_len);
+  auto initializer_mode = ib->GetInput(indexes.initializer_mode);
+  auto constant_value = ib->GetInput(indexes.constant_value);
+  auto min = ib->GetInput(indexes.min);
+  auto max = ib->GetInput(indexes.max);
+  auto mu = ib->GetInput(indexes.mu);
+  auto sigma = ib->GetInput(indexes.sigma);
+  auto seed = ib->GetInput(indexes.seed);
+  auto seed2 = ib->GetInput(indexes.seed2);
+  auto filter_mode = ib->GetInput(indexes.filter_mode);
+  auto filter_freq = ib->GetInput(indexes.filter_freq);
+  auto default_key_or_value = ib->GetInput(indexes.default_key_or_value);
+  auto default_key = ib->GetInput(indexes.default_key);
+  auto default_value = ib->GetInput(indexes.default_value);
+  auto optimizer_mode = ib->GetInput(indexes.optimizer_mode);
+  auto optimizer_params = ib->GetInput(indexes.optimizer_params);
+  auto _embedding_dim = ib->GetInput(indexes._embedding_dim);
+  auto _max_key_num = ib->GetInput(indexes._max_key_num);
+  auto _use_counter_filter = ib->GetInput(indexes._use_counter_filter);
+  auto backward_mode = ib->GetInput(indexes.backward_mode);
+  auto backward_int_params = ib->GetInput(indexes.backward_int_params);
+  auto backward_float_params = ib->GetInput(indexes.backward_float_params);
+  auto backward_bool_params = ib->GetInput(indexes.backward_bool_params);
+  auto dout = ib->GetInput(indexes.parameter + kIndex2);
+
+  auto dx = FakeRemoteAndTableFindInitBackwardFunc(
+    ib,
+    {backward_mode, table_id, dout, keys, max_grad_norm, embedding_dim, backward_int_params, backward_float_params,
+     backward_bool_params, _embedding_dim, _max_key_num},
+    prim_name);
+
+  return {ib->OutZeros(table_id),
+          ib->OutZeros(keys),
+          ib->OutZeros(max_grad_norm),
+          ib->OutZeros(embedding_dim),
+          ib->OutZeros(value_total_len),
+          ib->OutZeros(initializer_mode),
+          ib->OutZeros(constant_value),
+          ib->OutZeros(min),
+          ib->OutZeros(max),
+          ib->OutZeros(mu),
+          ib->OutZeros(sigma),
+          ib->OutZeros(seed),
+          ib->OutZeros(seed2),
+          ib->OutZeros(filter_mode),
+          ib->OutZeros(filter_freq),
+          ib->OutZeros(default_key_or_value),
+          ib->OutZeros(default_key),
+          ib->OutZeros(default_value),
+          ib->OutZeros(optimizer_mode),
+          ib->OutZeros(optimizer_params),
+          ib->OutZeros(_embedding_dim),
+          ib->OutZeros(_max_key_num),
+          ib->OutZeros(_use_counter_filter),
+          ib->OutZeros(backward_mode),
+          ib->OutZeros(backward_int_params),
+          ib->OutZeros(backward_float_params),
+          ib->OutZeros(backward_bool_params),
+          dx};
+}));
+
+REG_BPROP_BUILDER("FakeRemoteLookupUniqued").SetBody((BODYFUNC(ib) {
+  mindspore::ops::FakeRemoteLookupUniquedIndexes indexes;
+  static std::string prim_name = "FakeRemoteLookupUniqued";
+  auto table_id = ib->GetInput(indexes.table_id);
+  auto keys = ib->GetInput(indexes.keys);
+  auto actual_keys_num = ib->GetInput(indexes.actual_keys_num);
+  auto unique_indices = ib->GetInput(indexes.unique_indices);
+  auto key_count = ib->GetInput(indexes.key_count);
+  auto max_grad_norm = ib->GetInput(indexes.max_grad_norm);
+  auto embedding_dim = ib->GetInput(indexes.embedding_dim);
+  auto value_total_len = ib->GetInput(indexes.value_total_len);
+  auto initializer_mode = ib->GetInput(indexes.initializer_mode);
+  auto constant_value = ib->GetInput(indexes.constant_value);
+  auto min = ib->GetInput(indexes.min);
+  auto max = ib->GetInput(indexes.max);
+  auto mu = ib->GetInput(indexes.mu);
+  auto sigma = ib->GetInput(indexes.sigma);
+  auto seed = ib->GetInput(indexes.seed);
+  auto seed2 = ib->GetInput(indexes.seed2);
+  auto filter_mode = ib->GetInput(indexes.filter_mode);
+  auto filter_freq = ib->GetInput(indexes.filter_freq);
+  auto default_key_or_value = ib->GetInput(indexes.default_key_or_value);
+  auto default_key = ib->GetInput(indexes.default_key);
+  auto default_value = ib->GetInput(indexes.default_value);
+  auto optimizer_mode = ib->GetInput(indexes.optimizer_mode);
+  auto optimizer_params = ib->GetInput(indexes.optimizer_params);
+  auto _embedding_dim = ib->GetInput(indexes._embedding_dim);
+  auto _max_key_num = ib->GetInput(indexes._max_key_num);
+  auto _use_counter_filter = ib->GetInput(indexes._use_counter_filter);
+  auto backward_mode = ib->GetInput(indexes.backward_mode);
+  auto backward_int_params = ib->GetInput(indexes.backward_int_params);
+  auto backward_float_params = ib->GetInput(indexes.backward_float_params);
+  auto backward_bool_params = ib->GetInput(indexes.backward_bool_params);
+  auto dout = ib->GetInput(indexes.parameter + kIndex2);
+
+  auto dx = FakeRemoteAndTableFindInitBackwardFunc(
+    ib,
+    {backward_mode, table_id, dout, keys, max_grad_norm, embedding_dim, backward_int_params, backward_float_params,
+     backward_bool_params, _embedding_dim, _max_key_num},
+    prim_name);
+
+  return {ib->OutZeros(table_id),
+          ib->OutZeros(keys),
+          ib->OutZeros(actual_keys_num),
+          ib->OutZeros(unique_indices),
+          ib->OutZeros(key_count),
+          ib->OutZeros(max_grad_norm),
+          ib->OutZeros(embedding_dim),
+          ib->OutZeros(value_total_len),
+          ib->OutZeros(initializer_mode),
+          ib->OutZeros(constant_value),
+          ib->OutZeros(min),
+          ib->OutZeros(max),
+          ib->OutZeros(mu),
+          ib->OutZeros(sigma),
+          ib->OutZeros(seed),
+          ib->OutZeros(seed2),
+          ib->OutZeros(filter_mode),
+          ib->OutZeros(filter_freq),
+          ib->OutZeros(default_key_or_value),
+          ib->OutZeros(default_key),
+          ib->OutZeros(default_value),
+          ib->OutZeros(optimizer_mode),
+          ib->OutZeros(optimizer_params),
+          ib->OutZeros(_embedding_dim),
+          ib->OutZeros(_max_key_num),
+          ib->OutZeros(_use_counter_filter),
+          ib->OutZeros(backward_mode),
+          ib->OutZeros(backward_int_params),
+          ib->OutZeros(backward_float_params),
+          ib->OutZeros(backward_bool_params),
+          dx};
 }));
 
 REG_BPROP_BUILDERS_END
