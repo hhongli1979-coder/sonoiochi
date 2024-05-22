@@ -1318,8 +1318,8 @@ class CollectiveScatter(Primitive):
         - **input_x** (Tensor) - The input tensor to be scattered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
-        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimention 0 of data is equal to 
-            the dimention of input tensor divided by `src`, and the other dimention keep the same.
+        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to 
+            the dimension of input tensor divided by `src`, and the other dimension keep the same.
 
     Raises:
         TypeError: If `group` is not a str.
@@ -1388,7 +1388,7 @@ class CollectiveScatter(Primitive):
 class CollectiveGather(Primitive):
     """
     Gathers tensors from the specified communication group. The operation will gather the tensor
-        from processes according to dimention 0.
+        from processes according to dimension 0.
 
     Note:
         Only the tensor in process `dst`(global rank) will keep the gathered tensor. The other process
@@ -1403,8 +1403,8 @@ class CollectiveGather(Primitive):
         - **input_x** (Tensor) - The tensor to be gathered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
-       Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`. The dimention 0 of data is equal to 
-            sum of the dimention of input tensor, and the other dimention keep the same.
+       Tensor, the shape of output is :math:`(sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to 
+            sum of the dimension of input tensor, and the other dimension keep the same.
 
     Raises:
         TypeError: If `group` is not a str.

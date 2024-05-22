@@ -37,14 +37,9 @@ class BarrierNet(nn.Cell):
     def construct(self):
         self.barrier()
 
-
 class BarrierFuncNet(nn.Cell):
-    def __init__(self):
-        super(BarrierFuncNet, self).__init__()
-
     def construct(self):
         barrier()
-
 
 def test_hccl_barrier_8p():
     """
@@ -60,7 +55,6 @@ def test_hccl_barrier_8p():
     print("Process {} start time: {}".format(rank, time.strftime('%Y-%m-%d-%H:%M:%S', time.localtime(time.time()))))
     net()
     print("Process {} end time: {}".format(rank, time.strftime('%Y-%m-%d-%H:%M:%S', time.localtime(time.time()))))
-
 
 def test_hccl_barrier_func_8p():
     """

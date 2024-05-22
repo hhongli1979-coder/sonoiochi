@@ -269,12 +269,12 @@ mindspore.communication
         只有源为src的进程(全局的进程编号)才会将输入张量作为散射源。
         当前支持pynative模式，不支持graph模式。
 
-    输入：
+    参数：
         - **tensor** (Tensor) - 输入待散射的Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
         - **src** (int，可选) - 表示发送源的进程编号。只有该进程会发送散射源张量。
         - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
 
-    输出：
+    返回：
         Tensor，Tensor第0维等于输入数据第0维除以`src`，其他维度相同
             即 :math:`(x_1/src, x_2, ..., x_R)` 。
 
@@ -299,12 +299,12 @@ mindspore.communication
         当前支持pynative模式，不支持graph模式。
         
 
-    输入：
+    参数：
         - **tensor** (Tensor) - 输入待聚合的Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
         - **dst** (int，可选) - 表示发送源的进程编号。只有该进程会接收聚合后的张量。
         - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
 
-    输出：
+    返回：
         Tensor，Tensor第0维等于输入数据第0维求和，其他shape相同
             即 :math:`(\sum x_1, x_2, ..., x_R)` 。
 
@@ -328,12 +328,12 @@ mindspore.communication
         集合中的所有进程的Tensor的shape和数据格式必须相同。
         当前支持pynative模式，不支持graph模式。
 
-    输入：
+    参数：
         - **tensor** (Tensor) - 输入待广播的Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
         - **src** (int，可选) - 表示发送源的进程编号。只有该进程会广播张量。
         - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
 
-    输出：
+    返回：
         Tensor，Tensor的shape与输入相同，即 :math:`(x_1, x_2, ..., x_R)` 。
 
     异常：

@@ -55,8 +55,8 @@ def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
             Default: "GlobalComm.WORLD_COMM_GROUP".
 
     Returns:
-        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimention 0 of data is equal to 
-            the dimention of input tensor divided by `src`, and the other dimention keep the same.
+        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to 
+            the dimension of input tensor divided by `src`, and the other dimension keep the same.
 
     Raise:
         TypeError: If the type of the first input parameter is not Tensor, or any of `op` and `group` is not a str.
@@ -110,7 +110,7 @@ def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
 def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
     """
     Gathers tensors from the specified communication group. The operation will gather the tensor
-        from processes according to dimention 0.
+        from processes according to dimension 0.
 
     Note:
         Only the tensor in process `dst`(global rank) will keep the gathered tensor. The other process
@@ -124,8 +124,8 @@ def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
     Returns:
-        Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`. The dimention 0 of data is equal to 
-            sum of the dimention of input tensor, and the other dimention keep the same.
+        Tensor, the shape of output is :math:`(sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to 
+            sum of the dimension of input tensor, and the other dimension keep the same.
 
     Raise:
         TypeError: If the type of the first input parameter is not Tensor, or any of `op` and `group` is not a str.
@@ -287,25 +287,35 @@ def barrier(group=GlobalComm.WORLD_COMM_GROUP):
 
 
 def _check_split_sizes_sequence(tensor, sequence):
+    """
+    Check the output_split_sizes and input_split_sizes to the following rules:
+        The sum of sequence is equal to tensor.shape[0].
+        The elements in the sequence are the same.
+    """
     if len(sequence) == 0:
         raise TypeError(f"{sequence.__name__} can not be empty list.")
     element0 = sequence[0]
     for idx in range(1, len(sequence)):
         if not validator._check_binary_rel(sequence[idx], element0, validator.EQ):
-            raise TypeError(f"{sequence.__name__} containing different elements is not supported yet. Elements must be the same.")
+            raise TypeError(f"{sequence.__name__} containing different elements is not supported yet. "
+                            f"Elements must be the same.")
     if sum(sequence) != tensor.shape[0]:
         raise TypeError(f" The sum of {sequence.__name__} should equal to tensor.shape[0].")
-    
+
 
 def _check_compute_split_count(tensor, output_split_sizes, input_split_sizes, group):
+    """
+    Check the output_split_sizes and input_split_sizes by the rules in _check_split_sizes_sequence,
+        compute the split count and return it.
+    """
     group_size = get_group_size(group)
     if output_split_sizes:
-        _check_split_sizes_sequence(output_split_sizes)
+        _check_split_sizes_sequence(tensor, output_split_sizes)
         output_split_value = output_split_sizes[0]
     else:
         output_split_value = None
     if input_split_sizes:
-        _check_split_sizes_sequence(input_split_sizes)
+        _check_split_sizes_sequence(tensor, input_split_sizes)
         input_split_value = input_split_sizes[0]
     else:
         input_split_value = None
@@ -325,13 +335,16 @@ def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, g
     r"""
     Split and scatter tensor to all processes in the specified group.
 
-    all_to_all_single split the tensor evenly into blocks according to dimention 0, and scatter them in order. It has three phases:
-    - The prepare phase: the operand check input_split_sizes, output_split_sizes, and use them to compute the number of blocks(`split_count`).
+    all_to_all_single split the tensor evenly into blocks according to dimension 0, and scatter them in order.
+    It has three phases:
+    - The prepare phase: the operand check input_split_sizes, output_split_sizes, and use them to
+      compute the number of blocks(`split_count`).
     - The scatter phase: On each process, the operand is split into `split_count` number of blocks along the
-      dimention 0, and the blocks are scattered to all processes, e.g., the ith block is send to the ith process.
-    - The gather phase: Each process concatenates the received blocks along the dimention 0.
+      dimension 0, and the blocks are scattered to all processes, e.g., the ith block is send to the ith process.
+    - The gather phase: Each process concatenates the received blocks along the dimension 0.
 
-    This operation cannot support uneven scatter yet. The elements in input_split_sizes or output_split_sizes should be all the same.
+    This operation cannot support uneven scatter yet. The elements in input_split_sizes or output_split_sizes
+    should be all the same.
 
     Note:
         In the gather phase, tensors must have the same shape and format in all processes of the collection.
@@ -478,7 +491,7 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
                       will be send by the Send op with the same "tag".
 
     Returns:
-        Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`.
+        Tensor, the shape of output is :math:`(sum x_1, x_2, ..., x_R)`.
 
     Examples:
         .. note::
