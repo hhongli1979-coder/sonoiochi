@@ -613,7 +613,7 @@ template <>
 inline std::vector<int64_t> ConvertKernelTensor<std::vector<int64_t>>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto res = tensor->GetOptionalValueWithCheck<std::vector<int64_t>>();
-  if (res.has_value) {
+  if (res.has_value()) {
     return res.value();
   }
   return {};
