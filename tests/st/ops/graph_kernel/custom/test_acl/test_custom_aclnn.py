@@ -78,7 +78,6 @@ class TestCase():
             shutil.rmtree(dst_compiler_path)
             shutil.copytree(custom_compiler_path, dst_compiler_path)
 
-        setup_path = os.path.join(dst_compiler_path, "setup.py")
         op_path, _ = os.path.split(__file__)
         op_host_path = os.path.join(op_path, 'op_host')
         op_kernel_path = os.path.join(op_path, 'op_kernel')
@@ -93,17 +92,29 @@ class TestCase():
         else:
             assert len(run_files) == 1
 
-        cus_path = ""
+        self.cus_path = ""
         for root, dirs, files in os.walk(os.path.join(self.temp_dir, "custom_compiler", 'build_out')):
             if "customize" in dirs:
-                cus_path = os.path.join(root, "customize")
+                self.cus_path = os.path.join(root, "customize")
                 break
-        if cus_path == "":
+        if self.cus_path == "":
             assert False
-        os.putenv('ASCEND_CUSTOM_OPP_PATH', cus_path)
+
+        self.env_custom_name = "ASCEND_CUSTOM_OPP_PATH"
+        if self.env_custom_name in os.environ:
+            self.origin_custom_path = os.environ[self.env_custom_name]
+        else:
+            self.origin_custom_path = ""
 
     def teardown(self):
         shutil.rmtree(self.temp_dir)
+
+    def _set_custom_opp_path(self):
+
+        if self.origin_custom_path != "":
+            os.environ[self.env_custom_name] = f"{self.cus_path}:{self.origin_custom_path}"
+        else:
+            os.environ[self.env_custom_name] = self.cus_path
 
     @pytest.mark.level0
     @pytest.mark.env_onecard
@@ -118,6 +129,7 @@ class TestCase():
         # TODO(jiaorui) GRAPH_OP_RUN--> JIT_LEVEL
         os.putenv('GRAPH_OP_RUN', '1')
         os.putenv('MS_ENABLE_ACLNN', '1')
+        self._set_custom_opp_path()
 
         context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
         x = np.ones([8, 2048]).astype(np.float16)
