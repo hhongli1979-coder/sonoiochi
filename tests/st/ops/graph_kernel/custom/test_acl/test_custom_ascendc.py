@@ -23,7 +23,7 @@ import mindspore as ms
 
 
 class TestCase():
-    def setup(self):
+    def __init__(self):
         self.temp_dir = tempfile.mkdtemp()
         ms_path = ms.__file__
         ms_dir_path, _ = os.path.split(ms_path)
@@ -63,7 +63,7 @@ class TestCase():
         else:
             os.environ[custom_name] = self.cus_path
 
-    def teardown(self):
+    def __del__(self):
         shutil.rmtree(self.temp_dir)
 
     @pytest.mark.level0
