@@ -86,6 +86,7 @@ constexpr char kDvppAdjustBrightnessOp[] = "DvppAdjustBrightnessOp";
 constexpr char kDvppAdjustContrastOp[] = "DvppAdjustContrastOp";
 constexpr char kDvppAdjustHueOp[] = "DvppAdjustHueOp";
 constexpr char kDvppAdjustSaturationOp[] = "DvppAdjustSaturationOp";
+constexpr char kDvppAdjustSharpnessOp[] = "DvppAdjustSharpnessOp";
 constexpr char kDvppAffineOp[] = "DvppAffineOp";
 constexpr char kDvppCropOp[] = "DvppCropOp";
 constexpr char kDvppDecodeOp[] = "DvppDecodeOp";
