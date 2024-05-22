@@ -522,6 +522,59 @@ net = BarrierNet()
 net()
 ```
 
+## Send
+
+`Send`发送张量到指定线程。
+
+```python
+import mindspore.ops as ops
+import mindspore.nn as nn
+from mindspore.communication import init
+from mindspore import Tensor
+import numpy as np
+
+init()
+class Net(nn.Cell):
+    def __init__(self):
+        super(Net, self).__init__()
+        self.depend = ops.Depend()
+        self.send = ops.Send(st_tag=0, dest_rank=8, group="hccl_world_group")
+
+    def construct(self, x):
+        out = self.depend(x, self.send(x))
+        return out
+
+input_ = Tensor(np.ones([2, 8]).astype(np.float32))
+net = Net()
+output = net(input_)
+```
+
+## Receive
+
+`Send`发送张量到指定线程。
+
+```python
+import mindspore.ops as ops
+import mindspore.nn as nn
+from mindspore.communication import init
+from mindspore import Tensor
+import numpy as np
+
+init()
+class Net(nn.Cell):
+    def __init__(self):
+        super(Net, self).__init__()
+        self.recv = ops.Receive(sr_tag=0, src_rank=0, shape=[2, 8], dtype=ms.float32,
+                              group="hccl_world_group")
+
+    def construct(self):
+        out = self.recv()
+        return out
+
+net = Net()
+output = net()
+```
+
 ## 注意事项
 
 在昇腾芯片上，NeighborExchange、NeighborExchangeV2、AlltoAll这三个算子需要进行全连接配网。

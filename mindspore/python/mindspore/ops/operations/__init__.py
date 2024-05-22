@@ -55,7 +55,7 @@ from .comm_ops import (AllGather, AllReduce, NeighborExchange, NeighborExchangeV
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
                        _VirtualOutput, _VirtualDiv, _GetTensorSlice, _VirtualAdd, _VirtualAssignAdd, _VirtualAccuGrad,
                        _HostAllGather, _HostReduceScatter, _MirrorMicroStepOperator, _MicroStepAllGather,
-                       _VirtualPipelineEnd, CollectiveScatter, CollectiveGather, Barrier)
+                       _VirtualPipelineEnd, CollectiveScatter, CollectiveGather, Barrier, Send, Receive)
 from .control_ops import GeSwitch, Merge
 from .custom_ops import (Custom)
 from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSummary,
@@ -531,6 +531,8 @@ __all__ = [
     "CollectiveScatter",
     "CollectiveGather",
     "Barrier",
+    "Send",
+    "Receive",
     "Custom",
     "LuSolve",
     "CholeskyInverse",

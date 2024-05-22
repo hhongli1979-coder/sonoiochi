@@ -262,7 +262,7 @@ mindspore.communication
 
 .. py:function:: mindspore.communication.comm_func.scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP)
 
-    对输入数据的数据进行均匀散射。
+    对输入张量进行均匀散射到通信域的卡上。
 
     .. note::
         该接口和`pytoch.distributed.scatter`存在行为差异。该接口只支持Tensor输入，且只支持均匀切分。
@@ -270,13 +270,13 @@ mindspore.communication
         当前支持pynative模式，不支持graph模式。
 
     输入：
-        - **tensor** (Tensor) - Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
-        - **src** (int，可选) - 表示发送源的进程编号。除发送数据的进程外，存在于所有进程中。
+        - **tensor** (Tensor) - 输入待散射的Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+        - **src** (int，可选) - 表示发送源的进程编号。只有该进程会发送散射源张量。
         - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
 
     输出：
-        Tensor，Tensor第0维等于输入数据第0维除以`src`，其他shape相同
-            即 :math:`(x_1/src, x_2, ..., x_R)` 。内容取决于 `src` device的数据。
+        Tensor，Tensor第0维等于输入数据第0维除以`src`，其他维度相同
+            即 :math:`(x_1/src, x_2, ..., x_R)` 。
 
     异常：
         - **TypeError** - 首个输入的数据类型不为Tensor，`op` 或 `group` 不是str。
@@ -295,18 +295,18 @@ mindspore.communication
     对通信组的输入张量进行聚合。操作会将每张卡的输入Tensor的第0维度上进行聚合，发送到对应卡上。
 
     .. note::
-        只有目标为dst的进程(全局的进程编号)才会收到聚合操作后的输出。
+        只有目标为dst的进程(全局的进程编号)才会收到聚合操作后的输出。其他进程只得到一个形状为[1]的张量，且该张量没有数学意义。
         当前支持pynative模式，不支持graph模式。
-        其他进程只得到一个形状为[1]的张量，且该张量没有数学意义。
+        
 
     输入：
-        - **tensor** (Tensor) - Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
-        - **dst** (int，可选) - 表示发送源的进程编号。除发送数据的进程外，存在于所有进程中。
+        - **tensor** (Tensor) - 输入待聚合的Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+        - **dst** (int，可选) - 表示发送源的进程编号。只有该进程会接收聚合后的张量。
         - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
 
     输出：
-        Tensor，Tensor第0维等于输入数据第0维除以`src`，其他shape相同
-            即 :math:`(x_1/src, x_2, ..., x_R)` 。内容取决于 `rank` device的数据。
+        Tensor，Tensor第0维等于输入数据第0维求和，其他shape相同
+            即 :math:`(\sum x_1, x_2, ..., x_R)` 。
 
     异常：
         - **TypeError** - 首个输入的数据类型不为Tensor，`op` 或 `group` 不是str。
@@ -329,12 +329,12 @@ mindspore.communication
         当前支持pynative模式，不支持graph模式。
 
     输入：
-        - **tensor** (Tensor) - Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
-        - **src** (int，可选) - 表示发送源的进程编号。除发送数据的进程外，存在于所有进程中。
+        - **tensor** (Tensor) - 输入待广播的Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+        - **src** (int，可选) - 表示发送源的进程编号。只有该进程会广播张量。
         - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
 
     输出：
-        Tensor，Tensor的shape与输入相同，即 :math:`(x_1, x_2, ..., x_R)` 。内容取决于 `src` device的数据。
+        Tensor，Tensor的shape与输入相同，即 :math:`(x_1, x_2, ..., x_R)` 。
 
     异常：
         - **TypeError** - root_rank不是int或group不是str。
@@ -369,9 +369,9 @@ mindspore.communication
 
 .. py:function:: mindspore.communication.comm_func.all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, group=GlobalComm.WORLD_COMM_GROUP)
 
-    在通信域内，切分张量并散射到
+    切分张量并散射到通信域内多个进程。
 
-    将输入数据在特定的维度切分成特定的块数（blocks），并按顺序发送给其他rank。一般有三个阶段：
+    将输入数据在第0维切分成特定的块数（blocks），并按顺序散射。一般有三个阶段：
     - 准备阶段：入参 `input_split_sizes`, `output_split_sizes`的校验，并计算切分块数(`split_count`)
     - 散射阶段：在每个进程上，操作数沿着第0维拆分为 `split_count` 个块（blocks），且散射到指定的rank上，例如，第i块被发送到第i个rank上。
     - 聚合阶段：每个rank沿着第0维拼接接收到的数据。
@@ -382,10 +382,10 @@ mindspore.communication
         当前支持pynative模式，不支持graph模式。
 
     参数：
-        - **tensor** (tuple[Tensor]) - Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
-        - **output_split_sizes** (Tuple[int], 可选) - 输出数据的第0维切分大小。该算子暂不支持不均匀切分并分发，`output_split_sizes` 中元素必须相同。
-        - **input_split_sizes** (Tuple[int], 可选) - 输入数据的第0维切分大小。该算子暂不支持不均匀切分并分发，`output_split_sizes` 中元素必须相同。
-        - **group** (str, 可选) - AlltoAll的通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
+        - **tensor** (Tensor) - 输入Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+        - **output_split_sizes** (Tuple[int], 可选) - 输出数据的第0维切分大小。该算子暂不支持不均匀切分并分发，`output_split_sizes` 中元素必须相同。默认值：``None``。
+        - **input_split_sizes** (Tuple[int], 可选) - 输入数据的第0维切分大小。该算子暂不支持不均匀切分并分发，`output_split_sizes` 中元素必须相同。默认值：``None``。
+        - **group** (str, 可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
 
     输出：
         Tensor，设输入的shape是 :math:`(x_1, x_2, ..., x_R)`，则输出的shape为 :math:`(y_1, x_2, ..., x_R)`。
@@ -395,6 +395,56 @@ mindspore.communication
         - **RuntimeError** - 如果目标设备无效，或者后端无效，或者分布式初始化失败。
 
     样例：
+
+    .. note::
+        .. include:: mindspore.ops.comm_note.rst
+
+        该样例需要在多卡环境下运行。
+
+
+.. py:function:: mindspore.communication.comm_func.isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0)
+
+    发送张量到指定线程。
+
+    .. note::
+        Send 和 Receive 算子需组合使用，且有同一个`sr_tag`。
+        当前支持pynative模式，不支持graph模式。
+
+    参数：
+        - **tensor** (Tensor) - 输入Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+        - **dst** (int，可选) - 表示发送目标的进程编号。只有目标进程会收到张量。
+        - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
+        - **tag** (int，可选) - 用于区分发送、接收消息的标签。该消息将被拥有相同`sr_tag`的Receive接收。
+
+    异常：
+        - **TypeError** - root_rank不是int或group不是str。
+        - **ValueError** - 如果该线程的rank id 大于通信组的rank size。
+
+    .. note::
+        .. include:: mindspore.ops.comm_note.rst
+
+        该样例需要在多卡环境下运行。
+
+
+.. py:function:: mindspore.communication.comm_func.irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0)
+
+    发送张量到指定线程。
+
+    .. note::
+        Send 和 Receive 算子需组合使用，且有同一个`sr_tag`。
+        输入的`tensor`的shape和dtype将用于接收张量，但`tensor`的数据值不起作用。
+        当前支持pynative模式，不支持graph模式。
+
+    参数：
+        - **tensor** (Tensor) - 输入Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
+            输入的`tensor`的shape和dtype将用于接收张量，但`tensor`的数据值不起作用。
+        - **src** (int，可选) - 表示发送源的进程编号。只会接收来自源进程的张量。
+        - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
+        - **tag** (int，可选) - 用于区分发送、接收消息的标签。该消息将被接收来自相同`sr_tag`的Send发送的张量。
+
+    异常：
+        - **TypeError** - root_rank不是int或group不是str。
+        - **ValueError** - 如果该线程的rank id 大于通信组的rank size。
 
     .. note::
         .. include:: mindspore.ops.comm_note.rst

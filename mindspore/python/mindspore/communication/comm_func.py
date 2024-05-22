@@ -16,7 +16,6 @@
 """
 Defines communication operators with functional form.
 """
-from __future__ import absolute_import
 import mindspore.ops.operations as P
 
 from mindspore.common.tensor import Tensor
@@ -40,25 +39,48 @@ __all__ = [
 
 def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
     """
-    Scatter tensor across the processes in the specified communication group.
+    Scatter tensor evently across the processes in the specified communication group.
 
     Note:
-        Collect communication domain scatter operation interface.
-        Distribute the tensors of the specified rank evenly to each rank.
+        The interface behavior only support Tensor input and scatter evenly, which
+            is different from that of `pytoch.distributed.scatter`.
+        Only the tensor in process `src`(global rank) will do scatter.
+        Only support pynative mode, graph mode is not currently supported.
 
     Args:
-        tensor (Tensor): The input of scatter_tensor, with float16, float32 or float64 data type.
+        tensor (Tensor):  The input tensor to be scattered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         src (int, optional): Specifies the rank of the process that send the tensor.
+            And only process `src` will send the tensor.
         group (str, optional): The communication group to work on.
-            Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
+            Default: "GlobalComm.WORLD_COMM_GROUP".
 
     Returns:
-        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`.
+        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimention 0 of data is equal to 
+            the dimention of input tensor divided by `src`, and the other dimention keep the same.
+
+    Raise:
+        TypeError: If the type of the first input parameter is not Tensor, or any of `op` and `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `rank table Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
+
+            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
+            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
+
+            This example should be run with 2 devices.
         >>> import mindspore as ms
         >>> from mindspore.communication import init
         >>> from mindspore.communication.comm_func import scatter_tensor
@@ -85,98 +107,32 @@ def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
     return _op(tensor)
 
 
-def broadcast(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
-    """
-    Broadcasts the tensor to the whole group.
-
-    Note:
-        The tensors must have the same shape and format in all processes of the collection.
-
-    Args:
-        tensor (Tensor): The input of scatter_tensor
-        src (int, optional): Source rank. Required in all processes except the one
-                   that is sending the data.
-        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` .
-
-    Returns:
-        Tensor, Tensor has the same shape of the input
-        The contents depend on the data of the `src` device.
-
-    Raises:
-        TypeError: If src is not an integer or group is not a string.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
-    Examples:
-        .. note::
-            Before running the following examples, you need to configure the communication environment variables.
-
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
-            for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
-
-            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
-            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
-
-            This example should be run with multiple devices.
-
-        >>> import mindspore as ms
-        >>> from mindspore import Tensor
-        >>> from mindspore.communication import init
-        >>> from mindspore.communication.comm_func import broadcast
-        >>> import numpy as np
-        >>> # Launch 2 processes.
-        >>>
-        >>> ms.set_context(mode=ms.GRAPH_MODE)
-        >>> init()
-        >>> data = ms.Tensor(np.arange(8).reshape([2, 4]).astype(np.float32))
-        >>> out = broadcast(tensor=data, src=0)
-        [[0. 1. 2. 3.]
-         [4. 5. 6. 7.]]
-
-    Tutorial Examples:
-        - `Distributed Set Communication Primitives - Broadcast
-          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#broadcast>`_
-
-    """
-    if not isinstance(tensor, (Tensor, Tensor_)):
-        raise TypeError("For broadcast, the input tensor must be tensor")
-    if not isinstance(src, int):
-        raise TypeError("For broadcast, the src must be int")
-    _src = get_group_rank_from_world_rank(src, group)
-    _op = _get_cache_prim(P.Broadcast)(_src, group)
-    return _op((tensor,))[0]
-
-
 def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
     """
-    Gathers tensors from the specified communication group.
+    Gathers tensors from the specified communication group. The operation will gather the tensor
+        from processes according to dimention 0.
 
     Note:
-        Implement the gatherer operation interface.
-        Combine all tensors of the rank in order of rank, and then send the results to the target rank.
+        Only the tensor in process `dst`(global rank) will keep the gathered tensor. The other process
+            will keep a tensor with shape [1], which has no mathematical meaning.
+        Only support pynative mode, graph mode is not currently supported.
 
     Args:
-        tensor (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        tensor (Tensor): The tensor to be gathered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         dst(int, optional): Specifies the rank of the process that receive the tensor.
-        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` , which
-            means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
+            And only process `dst` will receive the gathered tensor.
+        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
     Returns:
-        Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`.
+        Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`. The dimention 0 of data is equal to 
+            sum of the dimention of input tensor, and the other dimention keep the same.
 
-    Raises:
-        TypeError: If `group` is not a str.
-        ValueError: If the local rank id of the calling process in the group
-                    is larger than the group's rank size.
+    Raise:
+        TypeError: If the type of the first input parameter is not Tensor, or any of `op` and `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend``  ``GPU``
 
     Examples:
         .. note::
@@ -193,7 +149,7 @@ def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
             For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
             Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
 
-            This example should be run with 4 devices.
+            This example should be run with 2 devices.
 
         >>> import numpy as np
         >>> import mindspore as ms
@@ -223,24 +179,108 @@ def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
     return _op(tensor)
 
 
-def barrier(group=GlobalComm.WORLD_COMM_GROUP):
+def broadcast(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
     """
-    Synchronizes all processes in the specified group.
+    Broadcasts the tensor to the whole group.
 
     Note:
-        After calling this collective operator,
-        this process will be blocked until all other processes in the group call this operator.
+        The tensors must have the same shape and format in all processes of the collection.
+        Only support pynative mode, graph mode is not currently supported.
 
     Args:
-        group (str, optional): The communication group to work on.
-            Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
+        tensor (Tensor): The tensor to be broadcasted. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        src (int, optional): Specifies the rank of the process that broadcast the tensor.
+            And only process `src` will broadcast the tensor.
+        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+
+    Returns:
+        Tensor, tensor has the same shape as input tensor :math:`(x_1, x_2, ..., x_R)`. 
+
+    Raises:
+        TypeError: If src is not an integer or group is not a string.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `rank table Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
+
+            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
+            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
+
+            This example should be run with 2 devices.
+
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor
+        >>> from mindspore.communication import init
+        >>> from mindspore.communication.comm_func import broadcast
+        >>> import numpy as np
+        >>> # Launch 2 processes.
+        >>>
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
+        >>> init()
+        >>> data = ms.Tensor(np.arange(8).reshape([2, 4]).astype(np.float32))
+        >>> out = broadcast(tensor=data, src=0)
+        [[0. 1. 2. 3.]
+         [4. 5. 6. 7.]]
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - Broadcast
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#broadcast>`_
+
+    """
+    if not isinstance(tensor, (Tensor, Tensor_)):
+        raise TypeError("For broadcast, the input tensor must be tensor")
+    if not isinstance(src, int):
+        raise TypeError("For broadcast, the src must be int")
+    _src = get_group_rank_from_world_rank(src, group)
+    _op = _get_cache_prim(P.Broadcast)(_src, group)
+    return _op((tensor,))[0]
+
+
+def barrier(group=GlobalComm.WORLD_COMM_GROUP):
+    """
+    Synchronizes all processes in the specified group. Once the process call this operation, it will be blocked until
+        all processes call this operation. After all processes finish calling the operations, the blocked processes 
+        will be weaken and continue their task.
+
+    Args:
+        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+
+    Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `rank table Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
+
+            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
+            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
+
+            This example should be run with 2 devices.
         >>> from mindspore.communication import init
         >>> from mindspore.communication.comm_func import barrier
-        >>> # Launch 4 processes.
+        >>> # Launch 2 processes.
         >>> init()
         >>> barrier()
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - Barrier
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#barrier>`_
     """
     _op = _get_cache_prim(P.Barrier)(group)
     return _op()
@@ -283,23 +323,19 @@ def _check_compute_split_count(tensor, output_split_sizes, input_split_sizes, gr
 
 def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, group=GlobalComm.WORLD_COMM_GROUP):
     r"""
-    all_to_all_single is a collective operation.
+    Split and scatter tensor to all processes in the specified group.
 
-    all_to_all_single sends data from the all processes to the all processes in the specified group. It has three phases:
-
-    - The prepare phase: the operand check input_split_sizes, output_split_sizes, and use them to compute split_count.
-    - The scatter phase: On each process, the operand is split into split_count number of blocks along the
+    all_to_all_single split the tensor evenly into blocks according to dimention 0, and scatter them in order. It has three phases:
+    - The prepare phase: the operand check input_split_sizes, output_split_sizes, and use them to compute the number of blocks(`split_count`).
+    - The scatter phase: On each process, the operand is split into `split_count` number of blocks along the
       dimention 0, and the blocks are scattered to all processes, e.g., the ith block is send to the ith process.
     - The gather phase: Each process concatenates the received blocks along the dimention 0.
 
-    This operation cannot support uneven scatter yet, and this behavior from torch.distributed.all_to_all_single. So that
-        the elements in input_split_sizes or output_split_sizes should be all the same, but torch.distributed.all_to_all_single
-        does not need this restriction.
+    This operation cannot support uneven scatter yet. The elements in input_split_sizes or output_split_sizes should be all the same.
 
     Note:
-        - This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
-            in the same subnet, please check the `details \
-            <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#notes>`_.
+        In the gather phase, tensors must have the same shape and format in all processes of the collection.
+        Only support pynative mode, graph mode is not currently supported.
 
     Args:
         tensor (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -317,7 +353,7 @@ def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, g
         TypeError: If group is not a string.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         .. note::
@@ -334,7 +370,7 @@ def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, g
             For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
             Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
 
-            This example should be run with 8 devices.
+            This example should be run with 2 devices.
 
         >>> import os
         >>> import mindspore as ms
@@ -367,10 +403,6 @@ def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, g
         >>> input_split_sizes = [1, 1, 1, 1]
         >>> out = all_to_all_single(tensor=data, input_split_sizes=input_split_sizes)
         >>> print(out)
-    Tutorial Examples:
-        - `Distributed Set Communication Primitives - AlltoAll
-          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#alltoall>`_
-
     """
     _split_count = _check_compute_split_count(tensor, output_split_sizes, input_split_sizes, group)
     _split_dim = 0
@@ -385,7 +417,6 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
 
     Note:
         Send and Receive must be used in combination and have same sr_tag.
-        Send must be used between servers.
 
     Args:
         tensor (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -395,6 +426,21 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
             be received by the Receive op with the same "tag".
 
     Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `rank table Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
+
+            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
+            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
+
+            This example should be run with 2 devices.
         >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
@@ -415,15 +461,16 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
 
 def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
     """
-    receive tensors from src.
+    Receive tensors from src.
 
     Note:
         Send and Receive must be used in combination and have same sr_tag.
-        Receive must be used between servers.
+        The shape and dtype of input `tensor` is used to receive tensor, but the value
+            of input `tensor` would not take effect.
 
     Args:
         tensor (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The shape and dtype of this
-            tensor is used to receive tensor.
+            tensor is used to receive tensor, but the value of input `tensor` would not take effect.
         src (int): A required integer identifying the source rank.
         group (str, optional): The communication group to work on.
             Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
@@ -434,6 +481,21 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
         Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`.
 
     Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `rank table Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
+
+            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
+            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
+
+            This example should be run with 2 devices.
         >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
@@ -453,7 +515,6 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
         [[ 0.  1.]
          [ 2.  3.]]
     """
-
     _src = get_group_rank_from_world_rank(src, group)
     shape = tensor.shape
     dtype = tensor.dtype

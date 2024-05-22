@@ -3,7 +3,7 @@ mindspore.ops.CollectiveScatter
 
 .. py:class:: mindspore.ops.CollectiveScatter(src_rank=0, group=GlobalComm.WORLD_COMM_GROUP)
 
-    对输入数据的数据进行均匀散射。
+    对输入数据的数据进行均匀散射到通信域的卡上。
 
     .. note::
         该接口和`pytoch.distributed.scatter`存在行为差异。该接口只支持Tensor输入，且只支持均匀切分。
