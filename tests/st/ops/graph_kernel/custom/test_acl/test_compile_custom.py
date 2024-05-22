@@ -18,7 +18,7 @@ import tempfile
 from compile_utils import compile_custom_run
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 def test_custom_compile():

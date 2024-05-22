@@ -17,36 +17,14 @@ import pytest
 import os
 import shutil
 import tempfile
-import glob
 import subprocess
-import mindspore as ms
+from compile_utils import compile_custom_run
 
 
 class TestCase():
-    def _compile_custom_run(self, workspace_dir):
-        ms_path = ms.__file__
-        ms_dir_path, _ = os.path.split(ms_path)
-        custom_compiler_path = os.path.join(ms_dir_path, "custom_compiler")
-        dst_compiler_path = os.path.join(workspace_dir, "custom_compiler")
-        try:
-            shutil.copytree(custom_compiler_path, dst_compiler_path)
-        except FileExistsError:
-            shutil.rmtree(dst_compiler_path)
-            shutil.copytree(custom_compiler_path, dst_compiler_path)
-
-        op_path, _ = os.path.split(__file__)
-        op_host_path = os.path.join(op_path, 'op_host')
-        op_kernel_path = os.path.join(op_path, 'op_kernel')
-        command = [
-            'cd ' + dst_compiler_path + '; python setup.py -o' + op_host_path + ' -k' + op_kernel_path]
-        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
-        run_files = glob.glob(workspace_dir + '/custom_compiler/build_out/*.run')
-        assert result.returncode == 0
-        assert len(run_files) == 1
-
     def setup(self):
         self.temp_dir = tempfile.mkdtemp()
-        self._compile_custom_run(self.temp_dir)
+        compile_custom_run(self.temp_dir)
         self.cus_path = ""
         for root, dirs, files in os.walk(os.path.join(self.temp_dir, "custom_compiler", 'build_out')):
             if "customize" in dirs:
@@ -107,4 +85,28 @@ class TestCase():
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0
 
-    
+    @pytest.mark.level0
+    @pytest.mark.env_onecard
+    @pytest.mark.platform_arm_ascend_training
+    def test_custom_add_aclop(self):
+        """
+        Feature: Custom op testcase
+        Description: test case for AddCustom op with func_type="aclop"
+        Expectation: the result match with numpy result
+        """
+        command = ['pytest -sv test_custom_aclop.py::test_custom_add_aclop']
+        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+        assert result.returncode == 0
+
+    @pytest.mark.level0
+    @pytest.mark.env_onecard
+    @pytest.mark.platform_arm_ascend_training
+    def test_custom_add_aclop_graph(self):
+        """
+        Feature: Custom op testcase
+        Description: test case for AddCustom op with func_type="aclop"  in graph mode
+        Expectation: the result match with numpy result
+        """
+        command = ['pytest -sv test_custom_aclop.py::test_custom_add_aclop_graph']
+        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+        assert result.returncode == 0

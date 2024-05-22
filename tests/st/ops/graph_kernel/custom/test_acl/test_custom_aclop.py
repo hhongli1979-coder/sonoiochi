@@ -47,9 +47,6 @@ class CustomNet(Cell):
         return res
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_custom_add_aclop(context_mode):
     """
@@ -70,9 +67,6 @@ def test_custom_add_aclop(context_mode):
     assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
 def test_custom_add_aclop_graph():
     """
     Feature: Custom op testcase
