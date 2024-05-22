@@ -40,6 +40,7 @@ constexpr const char kNameBlackmanWindow[] = "BlackmanWindow";
 constexpr const char kNameBartlettWindow[] = "BartlettWindow";
 constexpr const char kNameAllgather[] = "AllGather";
 constexpr const char kNameAllToAllv[] = "AllToAllv";
+constexpr const char kNameAllToAll[] = "AlltoAll";
 constexpr const char kNameCollectiveScatter[] = "CollectiveScatter";
 constexpr const char kNameCollectiveGather[] = "CollectiveGather";
 constexpr const char kNameReduceScatter[] = "ReduceScatter";

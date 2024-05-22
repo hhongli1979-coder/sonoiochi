@@ -67,4 +67,10 @@ INPUT_MAP(HcomAllToAllV) = {{1, INPUT_DESC(send_data)},
 OUTPUT_MAP(HcomAllToAllV) = {{0, OUTPUT_DESC(recv_data)}};
 ATTR_MAP(HcomAllToAllV) = {};
 REG_ADPT_DESC(HcomAllToAllV, kNameAllToAllv, ADPT_DESC(HcomAllToAllV));
+
+// HcomAllToAll
+INPUT_MAP(HcomAllToAll) = {{1, INPUT_DESC(x)}};
+OUTPUT_MAP(HcomAllToAll) = {{0, OUTPUT_DESC(y)}};
+ATTR_MAP(HcomAllToAll) = {};
+REG_ADPT_DESC(HcomAllToAll, kNameAllToAll, ADPT_DESC(HcomAllToAll));
 }  // namespace mindspore::transform

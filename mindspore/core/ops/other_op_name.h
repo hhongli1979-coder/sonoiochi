@@ -50,6 +50,7 @@ constexpr auto kCollectiveScatterOpName = "CollectiveScatter";
 constexpr auto kCollectiveGatherOpName = "CollectiveGather";
 constexpr auto kReduceScatterOpName = "ReduceScatter";
 constexpr auto kAllToAllvOpName = "AllToAllv";
+constexpr auto kAllToAllOpName = "AlltoAll";
 constexpr auto kBarrierOpName = "Barrier";
 }  // namespace mindspore
 
