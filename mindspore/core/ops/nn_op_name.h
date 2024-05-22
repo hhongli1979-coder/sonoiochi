@@ -154,6 +154,8 @@ constexpr auto kRmsNormGradOpName = "RmsNormGrad";
 constexpr auto kRNNTLossOpName = "RNNTLoss";
 constexpr auto kMatmulQkvOpName = "MatmulQkv";
 constexpr auto kMatmulFfnOpName = "MatmulFfn";
+constexpr auto kWeightQuantMatmulQkvOpName = "WeightQuantMatmulQkv";
+constexpr auto kWeightQuantMatmulFfnOpName = "WeightQuantMatmulFfn";
 constexpr auto kMultiWeightMatmulV2OpName = "MultiWeightMatmulV2";
 }  // namespace mindspore
 
