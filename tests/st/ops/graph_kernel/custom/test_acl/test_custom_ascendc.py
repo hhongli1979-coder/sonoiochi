@@ -20,7 +20,6 @@ import tempfile
 import glob
 import subprocess
 import mindspore as ms
-from mindspore import log as logger
 
 
 class TestCase():
@@ -43,12 +42,8 @@ class TestCase():
             'cd ' + dst_compiler_path + '; python setup.py -o' + op_host_path + ' -k' + op_kernel_path]
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         run_files = glob.glob(self.temp_dir + '/custom_compiler/build_out/*.run')
-        if result.returncode != 0:
-            logger.error("Compile custom opp run failed with return code: {} ".format(result.returncode))
-            logger.error("Error output:\n{}".format(result.stderr))
-            assert False
-        else:
-            assert len(run_files) == 1
+        assert result.returncode == 0
+        assert len(run_files) == 1
 
         self.cus_path = ""
         for root, dirs, files in os.walk(os.path.join(self.temp_dir, "custom_compiler", 'build_out')):
@@ -71,7 +66,7 @@ class TestCase():
     def teardown(self):
         shutil.rmtree(self.temp_dir)
 
-    @pytest.mark.level1
+    @pytest.mark.level0
     @pytest.mark.env_onecard
     @pytest.mark.platform_arm_ascend_training
     def test_custom_add_aclnn(self):
@@ -80,6 +75,32 @@ class TestCase():
         Description: test case for aclnnAddCustom op with func_type="aclnn"
         Expectation: the result match with numpy result
         """
-        command = ['pytest -sv test_custom_aclnn::test_custom_add_aclnn']
+        command = ['pytest -sv test_custom_aclnn.py::test_custom_add_aclnn']
+        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+        assert result.returncode == 0
+
+    @pytest.mark.level0
+    @pytest.mark.env_onecard
+    @pytest.mark.platform_arm_ascend_training
+    def test_custom_add_aclnn_cpp_infer(self):
+        """
+        Feature: Custom op testcase
+        Description: test case for aclnnAddCustom op with func_type="aclnn", infer shape by cpp.
+        Expectation: the result match with numpy result
+        """
+        command = ['pytest -sv test_custom_aclnn.py::test_custom_add_aclnn_cpp_infer']
+        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+        assert result.returncode == 0
+
+    @pytest.mark.level0
+    @pytest.mark.env_onecard
+    @pytest.mark.platform_arm_ascend_training
+    def test_custom_add_aclnn_bprop(self):
+        """
+        Feature: Custom op testcase
+        Description: test case for aclnnAddCustom backpropagation.
+        Expectation: the result match with numpy result
+        """
+        command = ['pytest -sv test_custom_aclnn.py::test_custom_add_aclnn_bprop']
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0

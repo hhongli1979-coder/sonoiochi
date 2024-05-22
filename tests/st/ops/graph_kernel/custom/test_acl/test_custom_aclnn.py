@@ -16,17 +16,12 @@
 import pytest
 import os
 import numpy as np
-import shutil
-import tempfile
-import glob
-import subprocess
 import mindspore as ms
 from mindspore import context, Tensor
 from mindspore.nn import Cell
 import mindspore.ops as ops
 from mindspore.ops import DataType, CustomRegOp
 from mindspore.ops import operations as P
-from mindspore import log as logger
 
 
 class AddCustomAclnnNet(Cell):
@@ -64,11 +59,12 @@ class BaseNet(Cell):
         res = self.sub(res, z)
         return res
 
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_custom_add_aclnn(self, context_mode):
+def test_custom_add_aclnn(context_mode):
     """
     Feature: Custom op testcase
     Description: test case for aclnnAddCustom op with func_type="aclnn"
@@ -77,7 +73,6 @@ def test_custom_add_aclnn(self, context_mode):
     # TODO(jiaorui) GRAPH_OP_RUN--> JIT_LEVEL
     os.putenv('GRAPH_OP_RUN', '1')
     os.putenv('MS_ENABLE_ACLNN', '1')
-    self._set_custom_opp_path()
 
     context.set_context(mode=context_mode, device_target="Ascend", save_graphs=False, save_graphs_path="./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
@@ -88,11 +83,12 @@ def test_custom_add_aclnn(self, context_mode):
     out = net(Tensor(x), Tensor(y), Tensor(z))
     assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
 
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_custom_add_aclnn_cpp_infer(self, context_mode):
+def test_custom_add_aclnn_cpp_infer(context_mode):
     """
     Feature: Custom op testcase
     Description: test case for aclnnAddCustom op with func_type="aclnn", infer shape by cpp.
@@ -111,11 +107,12 @@ def test_custom_add_aclnn_cpp_infer(self, context_mode):
     out = net(Tensor(x), Tensor(y), Tensor(z))
     assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
 
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_custom_add_aclnn_bprop(self, context_mode):
+def test_custom_add_aclnn_bprop(context_mode):
     """
     Feature: Custom op testcase
     Description: test case for aclnnAddCustom backpropagation.
