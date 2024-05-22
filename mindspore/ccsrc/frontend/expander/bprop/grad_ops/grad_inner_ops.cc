@@ -187,7 +187,7 @@ REG_BPROP_BUILDER("RollExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto dims = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto neg_shifts = ib->Emit("Neg", {shifts});
-  return {ib->Emit("RollExt", {dout, neg_shifts, dims}), ib->OutZeros(shift), ib->OutZeros(axis)};
+  return {ib->Emit("RollExt", {dout, neg_shifts, dims}), ib->OutZeros(shifts), ib->OutZeros(dims)};
 });
 
 DEF_PURE_SHAPE_CALC(g_dynamic_resize_nearest_neighbor)
