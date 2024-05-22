@@ -23,12 +23,11 @@ import mindspore as ms
 
 
 class TestCase():
-    def __init__(self):
-        self.temp_dir = tempfile.mkdtemp()
+    def _compile_custom_run(self, workspace_dir):
         ms_path = ms.__file__
         ms_dir_path, _ = os.path.split(ms_path)
         custom_compiler_path = os.path.join(ms_dir_path, "custom_compiler")
-        dst_compiler_path = os.path.join(self.temp_dir, "custom_compiler")
+        dst_compiler_path = os.path.join(workspace_dir, "custom_compiler")
         try:
             shutil.copytree(custom_compiler_path, dst_compiler_path)
         except FileExistsError:
@@ -41,10 +40,13 @@ class TestCase():
         command = [
             'cd ' + dst_compiler_path + '; python setup.py -o' + op_host_path + ' -k' + op_kernel_path]
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
-        run_files = glob.glob(self.temp_dir + '/custom_compiler/build_out/*.run')
+        run_files = glob.glob(workspace_dir + '/custom_compiler/build_out/*.run')
         assert result.returncode == 0
         assert len(run_files) == 1
 
+    def setup(self):
+        self.temp_dir = tempfile.mkdtemp()
+        self._compile_custom_run(self.temp_dir)
         self.cus_path = ""
         for root, dirs, files in os.walk(os.path.join(self.temp_dir, "custom_compiler", 'build_out')):
             if "customize" in dirs:
@@ -63,7 +65,7 @@ class TestCase():
         else:
             os.environ[custom_name] = self.cus_path
 
-    def __del__(self):
+    def teardown(self):
         shutil.rmtree(self.temp_dir)
 
     @pytest.mark.level0
@@ -104,3 +106,5 @@ class TestCase():
         command = ['pytest -sv test_custom_aclnn.py::test_custom_add_aclnn_bprop']
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0
+
+    
