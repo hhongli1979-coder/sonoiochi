@@ -727,7 +727,7 @@ bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32
     std::string dump_path = GenerateDumpPath(graph_id, rank_id);
     DumpInputSingleNode(node, dump_path, debugger);
     DumpOutputSingleNode(node, dump_path, debugger);
-    if (strcmp(std::getenv("INIT"), "1") == 0) {
+    if (dump_json_parser.save_args_flag()) {
       DumpInitializerSingleNode(node, dump_path, debugger);
     }
     success = true;

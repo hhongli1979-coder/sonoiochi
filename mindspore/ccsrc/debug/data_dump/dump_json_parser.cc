@@ -43,6 +43,7 @@ constexpr auto kSupportDevice = "support_device";
 constexpr auto kEnable = "enable";
 constexpr auto kOpDebugMode = "op_debug_mode";
 constexpr auto kTransFlag = "trans_flag";
+constexpr auto kSaveArgs = "save_kernel_args"
 constexpr auto kStatisticDump = "statistic";
 constexpr auto kTensorDump = "tensor";
 constexpr auto kFullDump = "full";
@@ -411,12 +412,14 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
 
   auto e2e_dump_enable = CheckJsonKeyExist(*e2e_dump_setting, kEnable);
   auto trans_flag = CheckJsonKeyExist(*e2e_dump_setting, kTransFlag);
+  auto save_args_flag = CheckJsonKeyExist(*e2e_dump_setting, kSaveArgs);
 
   e2e_dump_enabled_ = ParseEnable(*e2e_dump_enable);
   if (e2e_dump_enabled_ && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
     MS_LOG(WARNING) << "Deprecated: Synchronous dump mode is deprecated and will be removed in a future release";
   }
   trans_flag_ = ParseEnable(*trans_flag);
+  save_args_flag_ = ParseEnable(*save_args_flag);
 }
 
 void CheckJsonUnsignedType(const nlohmann::json &content, const std::string &key) {
