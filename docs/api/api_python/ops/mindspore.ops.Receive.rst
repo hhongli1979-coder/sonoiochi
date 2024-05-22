@@ -19,5 +19,5 @@ mindspore.ops.Receive
         - Tensor - Tensor的shape与输入的shape相同。
 
     异常：
-        - **TypeError** - root_rank不是int或group不是str。
+        - **TypeError** - src_rank不是int或group不是str。
         - **ValueError** - 如果该线程的rank id 大于通信组的rank size。

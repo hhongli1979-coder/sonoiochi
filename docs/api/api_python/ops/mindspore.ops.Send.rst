@@ -17,5 +17,5 @@ mindspore.ops.Send
         - **input_x** (Tensor) - 输入待发送的Tensor，Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
 
     异常：
-        - **TypeError** - root_rank不是int或group不是str。
+        - **TypeError** - dest_rank不是int或group不是str。
         - **ValueError** - 如果该线程的rank id 大于通信组的rank size。

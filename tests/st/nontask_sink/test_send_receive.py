@@ -33,12 +33,12 @@ x2 = np.ones([3, 3, 3, 3]).astype(np.float32)
 
 class SendNet(nn.Cell):
     def construct(self, tensor):
-        out = isend(tensor, rank+size//2)
+        out = isend(tensor, rank + size // 2)
         return out
 
 class RecvNet(nn.Cell):
     def construct(self, x):
-        out = irecv(x, rank-size//2)
+        out = irecv(x, rank - size // 2)
         return out
 
 def test_hccl_send_recv_2p():

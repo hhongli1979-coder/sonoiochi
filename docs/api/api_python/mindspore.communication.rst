@@ -417,7 +417,7 @@ mindspore.communication
         - **tag** (int，可选) - 用于区分发送、接收消息的标签。该消息将被拥有相同`sr_tag`的Receive接收。
 
     异常：
-        - **TypeError** - root_rank不是int或group不是str。
+        - **TypeError** - dst不是int或group不是str。
         - **ValueError** - 如果该线程的rank id 大于通信组的rank size。
 
     .. note::
@@ -443,7 +443,7 @@ mindspore.communication
         - **tag** (int，可选) - 用于区分发送、接收消息的标签。该消息将被接收来自相同`sr_tag`的Send发送的张量。
 
     异常：
-        - **TypeError** - root_rank不是int或group不是str。
+        - **TypeError** - src不是int或group不是str。
         - **ValueError** - 如果该线程的rank id 大于通信组的rank size。
 
     .. note::

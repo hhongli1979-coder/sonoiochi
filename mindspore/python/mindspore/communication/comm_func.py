@@ -37,6 +37,51 @@ __all__ = [
 ]
 
 
+def _check_split_sizes_sequence(tensor, sequence):
+    """
+    Check the output_split_sizes and input_split_sizes to the following rules:
+        The sum of sequence is equal to tensor.shape[0].
+        The elements in the sequence are the same.
+    """
+    if len(sequence) == 0:
+        raise TypeError(f"sequence can not be empty list.")
+    element0 = sequence[0]
+    for idx in range(1, len(sequence)):
+        if not validator._check_binary_rel(sequence[idx], element0, validator.EQ):
+            raise TypeError(f"sequence containing different elements is not supported yet. "
+                            f"Elements must be the same.")
+    if sum(sequence) != tensor.shape[0]:
+        raise TypeError(f" The sum of sequence should equal to tensor.shape[0].")
+
+
+def _check_compute_split_count(tensor, output_split_sizes, input_split_sizes, group):
+    """
+    Check the output_split_sizes and input_split_sizes by the rules in _check_split_sizes_sequence,
+        compute the split count and return it.
+    """
+    group_size = get_group_size(group)
+    if output_split_sizes:
+        _check_split_sizes_sequence(tensor, output_split_sizes)
+        output_split_value = output_split_sizes[0]
+    else:
+        output_split_value = None
+    if input_split_sizes:
+        _check_split_sizes_sequence(tensor, input_split_sizes)
+        input_split_value = input_split_sizes[0]
+    else:
+        input_split_value = None
+    if input_split_value is None and output_split_value is None:
+        return group_size
+    elif input_split_value and output_split_value is None:
+        return tensor.shape[0] // input_split_value
+    elif input_split_value is None and output_split_value:
+        return tensor.shape[0] // output_split_value
+    else:
+        if input_split_value != output_split_value:
+            raise TypeError(f"input_split_value should equal to output_split_value.")
+        return tensor.shape[0] // input_split_value
+
+
 def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
     """
     Scatter tensor evently across the processes in the specified communication group.
@@ -49,7 +94,7 @@ def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
 
     Args:
         tensor (Tensor):  The input tensor to be scattered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        src (int, optional): Specifies the rank of the process that send the tensor.
+        src (int, optional): Specifies the rank(global rank) of the process that send the tensor.
             And only process `src` will send the tensor.
         group (str, optional): The communication group to work on.
             Default: "GlobalComm.WORLD_COMM_GROUP".
@@ -119,7 +164,7 @@ def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
 
     Args:
         tensor (Tensor): The tensor to be gathered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        dst(int, optional): Specifies the rank of the process that receive the tensor.
+        dst(int, optional): Specifies the rank(global rank) of the process that receive the tensor.
             And only process `dst` will receive the gathered tensor.
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
@@ -189,7 +234,7 @@ def broadcast(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
 
     Args:
         tensor (Tensor): The tensor to be broadcasted. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        src (int, optional): Specifies the rank of the process that broadcast the tensor.
+        src (int, optional): Specifies the rank(global rank) of the process that broadcast the tensor.
             And only process `src` will broadcast the tensor.
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
@@ -286,51 +331,6 @@ def barrier(group=GlobalComm.WORLD_COMM_GROUP):
     return _op()
 
 
-def _check_split_sizes_sequence(tensor, sequence):
-    """
-    Check the output_split_sizes and input_split_sizes to the following rules:
-        The sum of sequence is equal to tensor.shape[0].
-        The elements in the sequence are the same.
-    """
-    if len(sequence) == 0:
-        raise TypeError(f"{sequence.__name__} can not be empty list.")
-    element0 = sequence[0]
-    for idx in range(1, len(sequence)):
-        if not validator._check_binary_rel(sequence[idx], element0, validator.EQ):
-            raise TypeError(f"{sequence.__name__} containing different elements is not supported yet. "
-                            f"Elements must be the same.")
-    if sum(sequence) != tensor.shape[0]:
-        raise TypeError(f" The sum of {sequence.__name__} should equal to tensor.shape[0].")
-
-
-def _check_compute_split_count(tensor, output_split_sizes, input_split_sizes, group):
-    """
-    Check the output_split_sizes and input_split_sizes by the rules in _check_split_sizes_sequence,
-        compute the split count and return it.
-    """
-    group_size = get_group_size(group)
-    if output_split_sizes:
-        _check_split_sizes_sequence(tensor, output_split_sizes)
-        output_split_value = output_split_sizes[0]
-    else:
-        output_split_value = None
-    if input_split_sizes:
-        _check_split_sizes_sequence(tensor, input_split_sizes)
-        input_split_value = input_split_sizes[0]
-    else:
-        input_split_value = None
-    if input_split_value is None and output_split_value is None:
-        return group_size
-    elif input_split_value and output_split_value is None:
-        return tensor.shape[0] // input_split_value
-    elif input_split_value is None and output_split_value:
-        return tensor.shape[0] // output_split_value
-    else:
-        if input_split_value != output_split_value:
-            raise TypeError(f"input_split_value should equal to output_split_value.")
-        return tensor.shape[0] // input_split_value
-
-
 def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, group=GlobalComm.WORLD_COMM_GROUP):
     r"""
     Split and scatter tensor to all processes in the specified group.
@@ -364,6 +364,9 @@ def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, g
 
     Raises:
         TypeError: If group is not a string.
+        TypeError: Elements in `output_split_sizes` or `input_split_sizes` are not the same.
+        TypeError: The sum of `output_split_sizes` or `input_split_sizes` is not equal to tensor.shape[0]
+        ValueError: The `split_count` can not be divisible by `rank_size`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -433,7 +436,7 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
 
     Args:
         tensor (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        dst (int): A required integer identifying the destination rank.
+        dst (int): A required integer identifying the destination rank(global rank).
         group (str): The communication group to work on. Default: "hccl_world_group/nccl_world_group".
         tag (int): A required integer identifying the send/recv message tag. The message will
             be received by the Receive op with the same "tag".
@@ -484,7 +487,7 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
     Args:
         tensor (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The shape and dtype of this
             tensor is used to receive tensor, but the value of input `tensor` would not take effect.
-        src (int): A required integer identifying the source rank.
+        src (int): A required integer identifying the source rank(global rank).
         group (str, optional): The communication group to work on.
             Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
         tag (int): A required integer identifying the send/recv message tag. The message will
