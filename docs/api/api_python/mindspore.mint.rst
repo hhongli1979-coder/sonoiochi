@@ -31,6 +31,7 @@ mindspore.mint
     mindspore.mint.cat
     mindspore.mint.index_select
     mindspore.mint.nonzero
+    mindspore.mint.normal
     mindspore.mint.scatter_add
     mindspore.mint.stack
     mindspore.mint.tile
