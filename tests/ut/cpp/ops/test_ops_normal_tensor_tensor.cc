@@ -20,13 +20,13 @@
 #include "common/common_test.h"
 #include "ir/dtype/type.h"
 #include "ir/primitive.h"
-#include "ops/ops_func_impl/normal_ext.h"
+#include "ops/ops_func_impl/normal_tensor_tensor.h"
 #include "ops/test_ops.h"
 #include "test_value_utils.h"
 
 namespace mindspore {
 namespace ops {
-struct NormalExtOpParams {
+struct NormalTensorTensorOpParams {
   ShapeVector mean_shape;
   TypePtr mean_type;
   ShapeVector std_shape;
@@ -36,18 +36,20 @@ struct NormalExtOpParams {
   ShapeVector output_shape;
   TypePtr output_type;
 };
-class TestNormalExt : public TestOps, public testing::WithParamInterface<NormalExtOpParams> {};
+class TestNormalTensorTensor : public TestOps, public testing::WithParamInterface<NormalTensorTensorOpParams> {};
 
-TEST_P(TestNormalExt, normal_dyn_shape) {
-  auto primitive = std::make_shared<Primitive>("Normal");
+TEST_P(TestNormalTensorTensor, normal_dyn_shape) {
+  auto primitive = std::make_shared<Primitive>("NormalTensorTensor");
   ASSERT_NE(primitive, nullptr);
   const auto &param = GetParam();
   auto mean = std::make_shared<abstract::AbstractTensor>(param.mean_type, param.mean_shape);
   ASSERT_NE(mean, nullptr);
   std::vector<abstract::AbstractBasePtr> input_args{std::move(mean)};
+
   auto std = std::make_shared<abstract::AbstractTensor>(param.std_type, param.std_shape);
   ASSERT_NE(std, nullptr);
   input_args.push_back(std::move(std));
+
   auto seed_ = param.seed_->ToAbstract();
   ASSERT_NE(seed_, nullptr);
   input_args.push_back(std::move(seed_));
@@ -55,7 +57,7 @@ TEST_P(TestNormalExt, normal_dyn_shape) {
   ASSERT_NE(offset_, nullptr);
   input_args.push_back(std::move(offset_));
 
-  auto infer_impl = std::make_shared<NormalExtFuncImpl>();
+  auto infer_impl = std::make_shared<NormalTensorTensorFuncImpl>();
   ASSERT_NE(infer_impl, nullptr);
   auto infer_shape = infer_impl->InferShape(primitive, input_args);
   ASSERT_NE(infer_shape, nullptr);
@@ -70,14 +72,12 @@ TEST_P(TestNormalExt, normal_dyn_shape) {
   ASSERT_TRUE(*infer_type == *expect_type);
 }
 
-INSTANTIATE_TEST_CASE_P(TestNormalExtGroup, TestNormalExt,
-                        testing::Values(NormalExtOpParams{{2, 2},
-                                                          kFloat16,
-                                                          {2, 2},
-                                                          kFloat16,
-                                                          CreateScalar<float>(1.0),
-                                                          CreateScalar<float>(1.0),
-                                                          {2, 2},
-                                                          kFloat32}));
+INSTANTIATE_TEST_CASE_P(
+  TestNormalTensorTensorGroup, TestNormalTensorTensor,
+  testing::Values(
+    NormalTensorTensorOpParams{
+      {2, 2}, kFloat16, {2, 2}, kFloat16, CreateScalar<float>(1.0), CreateScalar<float>(1.0), {2, 2}, kFloat16},
+    NormalTensorTensorOpParams{
+      {2, 2}, kFloat16, {2, 2}, kFloat32, CreateScalar<float>(1.0), CreateScalar<float>(1.0), {2, 2}, kFloat32}));
 }  // namespace ops
 }  // namespace mindspore

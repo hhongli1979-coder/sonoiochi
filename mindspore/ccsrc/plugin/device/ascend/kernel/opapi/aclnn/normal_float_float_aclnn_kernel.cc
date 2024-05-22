@@ -13,26 +13,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/kernel/opapi/aclnn/normal_ext_aclnn_kernel.h"
+#include "plugin/device/ascend/kernel/opapi/aclnn/normal_float_float_aclnn_kernel.h"
 
 namespace mindspore {
 namespace kernel {
 void NormalExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &outputs) {
-  seed_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]);
-  offset_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], seed_, offset_, outputs[0]);
+  mean_ = transform::ConvertKernelTensor<float>(inputs[kIndex0]);
+  std_ = transform::ConvertKernelTensor<float>(inputs[kIndex1]);
+  seed_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
+  offset_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
+  GetWorkspaceForResize(mean_, std_, seed_, offset_, outputs[0]);
 }
 
 bool NormalExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                              const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  ParseGenExecutor(
-    GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], inputs[kIndex1], seed_, offset_, outputs[kIndex0]));
+  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, mean_, std_, seed_, offset_, outputs[kIndex0]));
   RunOp(stream_ptr, workspace);
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(NormalExt, NormalExtAscend);
+MS_ACLNN_KERNEL_FACTORY_REG(NormalFloatFloat, NormalFloatFloatAscend);
 }  // namespace kernel
 }  // namespace mindspore
