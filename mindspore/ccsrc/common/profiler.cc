@@ -33,6 +33,8 @@ static const char kJsonTid[] = "tid";
 static const char kJsonTs[] = "ts";
 static const char kJsonDur[] = "dur";
 static const char kJsonPhX[] = "X";
+static const char kJsonId[] = "id";
+static const char kJsonBp[] = "bp";
 
 // The env of runtime profiler.
 static const char kEnableRuntimeProfiler[] = "MS_ENABLE_RUNTIME_PROFILER";
@@ -152,6 +154,27 @@ ProfilerRecorder::~ProfilerRecorder() {
                                    data_->start_time_, ProfilerAnalyzer::GetInstance().GetTimeStamp()));
 }
 
+uint64_t ProfilerRecorder::GetTs() const {
+  MS_EXCEPTION_IF_NULL(data_);
+  return data_->start_time_;
+}
+
+void ProfilerAnalyzer::AddFlowEventStart(size_t id) {
+  if (!profiler_enable_) {
+    return;
+  }
+  auto event = std::make_unique<FlowEvent>(id, std::this_thread::get_id(), getpid(), GetTimeStamp());
+  start_flow_events_.push_back(std::move(event));
+}
+
+void ProfilerAnalyzer::AddFlowEventEnd(size_t id, const ProfilerRecorder &recorder) {
+  if (!profiler_enable_) {
+    return;
+  }
+  auto event = std::make_unique<FlowEvent>(id, std::this_thread::get_id(), getpid(), recorder.GetTs());
+  end_flow_events_.push_back(std::move(event));
+}
+
 PythonProfilerRecorder::PythonProfilerRecorder(const std::string &record_name)
     : start_time_(0),
       record_name_(record_name),
@@ -235,6 +258,31 @@ void ProfilerAnalyzer::SetThreadIdToName(const std::thread::id &id, const std::s
 }
 
 void ProfilerAnalyzer::ProcessData() {
+  for (const auto &event : start_flow_events_) {
+    MS_EXCEPTION_IF_NULL(event);
+    nlohmann::json json_data;
+    json_data[kJsonName] = "";
+    json_data[kJsonPh] = "s";
+    json_data[kJsonPid] = std::to_string(event->pid_);
+    json_data[kJsonTid] = GetTidString(event->tid_);
+    json_data[kJsonTs] = event->ts_;
+    json_data[kJsonId] = std::to_string(event->id_);
+    (void)json_infos_.emplace_back(json_data);
+  }
+
+  for (const auto &event : end_flow_events_) {
+    MS_EXCEPTION_IF_NULL(event);
+    nlohmann::json json_data;
+    json_data[kJsonName] = "";
+    json_data[kJsonPh] = "f";
+    json_data[kJsonBp] = "e";
+    json_data[kJsonPid] = std::to_string(event->pid_);
+    json_data[kJsonTid] = GetTidString(event->tid_);
+    json_data[kJsonTs] = event->ts_;
+    json_data[kJsonId] = std::to_string(event->id_);
+    (void)json_infos_.emplace_back(json_data);
+  }
+
   for (const auto &[step_info_ptr, span] : data_line_) {
     step_time_ = step_info_ptr->step_time_;
     // Process module overlapping data.

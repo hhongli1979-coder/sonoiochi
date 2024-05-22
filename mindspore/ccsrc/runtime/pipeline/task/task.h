@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include <exception>
+#include <atomic>
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -36,23 +37,28 @@ enum TaskType {
   kWaitTask
 };
 
+static uint64_t MakeId() {
+  // Use atomic to make id generator thread safe.
+  static std::atomic<uint64_t> last_id{1};
+  return last_id.fetch_add(1, std::memory_order_relaxed);
+}
+
 enum class KernelTaskType { kNORMAL_VIEW_TASK = 0, kCONTIGUOUS_TASK, kCOPY_TASK };
 
 class BACKEND_EXPORT AsyncTask {
  public:
-  explicit AsyncTask(TaskType task_type) : task_type_(task_type) {}
+  explicit AsyncTask(TaskType task_type) : task_type_(task_type), task_id_(MakeId()) {}
   virtual ~AsyncTask() = default;
   virtual void Run() = 0;
   virtual bool RunWithRet() { return false; }
   virtual void SetException(const std::exception_ptr & /* e */) {}
 
   TaskType task_type() const { return task_type_; }
-  uint32_t task_id() const { return task_id_; }
-  void set_task_id(uint32_t task_id) { task_id_ = task_id; }
+  uint64_t task_id() const { return task_id_; }
 
  private:
   TaskType task_type_;
-  uint32_t task_id_{UINT32_MAX};
+  uint64_t task_id_;
 };
 
 class ExitTask : public AsyncTask {

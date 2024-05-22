@@ -162,6 +162,8 @@ class COMMON_EXPORT ProfilerRecorder {
     bool is_inner_event_;
   };
 
+  uint64_t GetTs() const;
+
   inline static const std::string kNoName{};
 
  private:
@@ -313,6 +315,15 @@ struct ProfilerModuleInfo {
 };
 using ProfilerModuleInfoPtr = std::shared_ptr<ProfilerModuleInfo>;
 
+struct COMMON_EXPORT FlowEvent {
+  FlowEvent(size_t id, std::thread::id tid, int32_t pid, uint64_t ts) : id_(id), tid_(tid), pid_(pid), ts_(ts) {}
+  size_t id_;
+  std::thread::id tid_{};
+  int32_t pid_{0};
+  uint64_t ts_{0};
+};
+using FlowEventPtr = std::unique_ptr<FlowEvent>;
+
 using ProfilerDataSpan = std::list<ProfilerDataPtr>;
 class COMMON_EXPORT ProfilerAnalyzer {
  public:
@@ -343,6 +354,8 @@ class COMMON_EXPORT ProfilerAnalyzer {
   const std::map<ProfilerStage, ProfilerStatisticsInfoPtr> &stage_infos() const { return stage_infos_; }
   std::string GetTidString(const std::thread::id &tid) const;
   void SetThreadIdToName(const std::thread::id &id, const std::string &name);
+  void AddFlowEventStart(size_t id);
+  void AddFlowEventEnd(size_t id, const ProfilerRecorder &recorder);
 
  private:
   ProfilerAnalyzer() = default;
@@ -381,6 +394,8 @@ class COMMON_EXPORT ProfilerAnalyzer {
   ProfilerDataSpan data_;
   // Container list for all data_ points.
   std::list<std::pair<StepInfoPtr, ProfilerDataSpan>> data_line_;
+  std::list<FlowEventPtr> start_flow_events_;
+  std::list<FlowEventPtr> end_flow_events_;
   SpinLock data_mutex_;
   nlohmann::json json_infos_;
   // The data analyzed level is module-->event-->op, these data would not be cleared in unit test.
