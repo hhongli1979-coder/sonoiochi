@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,28 +17,109 @@ import pytest
 import mindspore as ms
 import mindspore.nn as nn
 import mindspore.ops as ops
-from mindspore import Tensor
+from mindspore import Tensor, mint
+import tests.st.utils.test_utils as test_utils
 
 
-class Roll(nn.Cell):
-    def construct(self, x):
-        return ops.roll(x, shifts=2, dims=0)
+def generate_random_input(shape, dtype):
+    return np.random.randint(1, 10, size=shape).astype(dtype)
+
+def generate_expect_forward_output(x, shifts, dims):
+    return np.roll(x, shifts, dims)
+
+@test_utils.run_with_cell
+def roll_forward_func(x, shifts, dims):
+    return mint.roll(x, shifts, dims)
+
+@test_utils.run_with_cell
+def roll_backward_func(x, shifts, dims):
+    return ops.grad(roll_forward_func, (0, 1, 2))(x, shifts, dims)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.level0
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_tensor_roll(mode):
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("mode", ["pynative", "KBK"])
+def test_ops_roll_ext_forward0(mode):
     """
-    Feature: tensor.roll
-    Description: Verify the result of roll
-    Expectation: success
+    Feature: pyboost function.
+    Description: test function roll_ext forward.
+    Expectation: expect correct result.
     """
-    ms.set_context(mode=mode)
-    input_x = Tensor(np.array([0, 1, 2, 3, 4]).astype(np.float32))
-    net = Roll()
-    output = net(input_x)
-    expect_output = [3., 4., 0., 1., 2.]
-    assert np.allclose(output.asnumpy(), expect_output)
+    x = generate_random_input((2, 3, 4), np.float32)
+    shifts = 3
+    dims = None
+
+    expect_out = generate_expect_forward_output(x, shifts, dims)
+
+    if mode == "pynative":
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+        out = roll_forward_func(Tensor(x), shifts, dims)
+    elif mode == "KBK":
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        op = ms.jit(roll_forward_func, jit_config=ms.JitConfig(jit_level="O0"))
+        out = op(Tensor(x), shifts, dims)
+    else:
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        out = roll_forward_func(Tensor(x), shifts, dims)
+
+    np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("mode", ["pynative", "KBK"])
+def test_ops_roll_ext_forward1(mode):
+    """
+    Feature: pyboost function.
+    Description: test function roll_ext forward.
+    Expectation: expect correct result.
+    """
+    x = generate_random_input((2, 3, 4), np.float32)
+    shifts = 3
+    dims = 1
+
+    expect_out = generate_expect_forward_output(x, shifts, dims)
+
+    if mode == "pynative":
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+        out = roll_forward_func(Tensor(x), shifts, dims)
+    elif mode == "KBK":
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        op = ms.jit(roll_forward_func, jit_config=ms.JitConfig(jit_level="O0"))
+        out = op(Tensor(x), shifts, dims)
+    else:
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        out = roll_forward_func(Tensor(x), shifts, dims)
+
+    np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("mode", ["pynative", "KBK"])
+def test_ops_roll_ext_forward2(mode):
+    """
+    Feature: pyboost function.
+    Description: test function roll_ext forward.
+    Expectation: expect correct result.
+    """
+    x = generate_random_input((2, 3, 4), np.float32)
+    shifts = (3, 2)
+    dims = (1, 2)
+
+    expect_out = generate_expect_forward_output(x, shifts, dims)
+
+    if mode == "pynative":
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+        out = roll_forward_func(Tensor(x), shifts, dims)
+    elif mode == "KBK":
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        op = ms.jit(roll_forward_func, jit_config=ms.JitConfig(jit_level="O0"))
+        out = op(Tensor(x), shifts, dims)
+    else:
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        out = roll_forward_func(Tensor(x), shifts, dims)
+
+    np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
