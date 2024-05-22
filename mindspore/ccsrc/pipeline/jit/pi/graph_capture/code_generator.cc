@@ -1381,10 +1381,70 @@ std::string PrintNodeSet(const NodeSet &nodes) {
   return s.str();
 }
 
-py::object MindCodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Instr>> &&, int argc,
+py::object MindCodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Instr>> &&load_oper, int argc,
                                                     unsigned code_flag) const {
-  unsigned flags = IntToSize(co_->co_flags) & ~(CO_VARARGS | CO_VARKEYWORDS);
-  return MakeCopyCode(AttachCodeID(MakeCompiledName(py::str(co_->co_name))), argc, 0, flags | code_flag);
+  CodeGenerator code_gen(&captured_);
+  code_gen.SetGlobals(GetGlobals());
+  code_gen.Init();
+  code_gen.AddInstrs(std::move(load_oper));
+  code_gen.Build();
+  code_gen.GenReturn();
+
+  unsigned flags = co_->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS);
+  code_gen.SetArgsInfo(argc, 0);
+  code_gen.SetCodeFlags(flags | code_flag);
+  code_gen.SetFirstLineNumber(captured_.operations[0]->GetLineNo());
+  code_gen.SetFreeVariableNames(GetClosureNames());
+  code_gen.SetCodeName(MakeCompiledName(py::str(co_->co_name)));
+  code_gen.SetFileName(py::cast<py::object>(co_->co_filename));
+
+  code_gen.EraseUnusedInstr();
+  py::object code = CodeGenerator::Transform(code_gen.GetCode());
+
+  const std::string co_name = AttachCodeID(MakeCompiledName(py::str(co_->co_name)));
+  int co_argcount = argc;
+  int co_kwonlyargcount = 0;
+  int co_flags = flags | code_flag;
+  bool make_graph = false;
+
+  // Compile graph.
+  auto b = std::dynamic_pointer_cast<MindGraphBuilder>(builder_);
+  MS_EXCEPTION_IF_NULL(b);
+  FGBuilder()->ClearNodeAbstract();
+  auto func_graph = FGBuilder()->graph();
+  if (func_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Get function graph from function graph builder failed.";
+  }
+  std::string phase =
+    py::cast<std::string>(co_->co_filename) + "_" + std::to_string(co_->co_firstlineno) + "_" + co_name;
+  const auto &parameters = func_graph->parameters();
+  py::tuple args(parameters.size() - func_graph->fv_param_count());
+  for (size_t i = 0; i < parameters.size(); ++i) {
+    auto para = parameters[i]->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(para);
+    if (para->has_default()) {
+      continue;
+    }
+    phase += "_" + para->abstract()->ToString();
+    args[i] = *(para->user_data<py::object>("pi_jit_py_obj"));
+  }
+  phase += ".pi_jit";
+  MindCompiler::CompileInfo compile_info{co_name, co_argcount, co_kwonlyargcount, co_flags};
+  CallableGraph callable = mindspore::pijit::MindCompiler::Compile(func_graph, args, py::dict(), phase, compile_info);
+  // Set NativeFunc.
+  auto parent = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
+  if (make_graph) {
+    parent->code->SetNativeFunc(phase, callable, nullptr);
+  } else {
+    JitCompileResults *child = getJitCompileResults(code.ptr());
+    child->code = child->codehub->AddOptTarget(OptOption::CreateOptionByPoint(child));
+    child->code->SetNativeFunc(phase, callable, nullptr);
+    child->stat = CodeExtra::GRAPH_CALLABLE;
+    child->conf = parent->conf;
+    child->tbs = parent->tbs;
+  }
+
+  return code;
 }
 
 py::object MindCodeBreakGenerator::MakeCopyCode(const std::string &co_name, int co_argcount, int co_kwonlyargcount,
