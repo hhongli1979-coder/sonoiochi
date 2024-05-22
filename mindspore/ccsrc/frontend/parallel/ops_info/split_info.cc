@@ -104,11 +104,12 @@ void SplitVInfo::ReplaceNodeInputOrAttrs() {
   std::vector<int64_t> new_size_splits;
   if (size_splits_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(size_splits_iter->second);
-    std::vector<int64_t> size_splits = GetValue<std::vector<int64_t>>(size_splits_iter->second);
-    std::vector<Dimensions> stra = strategy_->GetInputDim();
-    for (size_t i = 0; i < size_splits.size(); ++i) {
-      new_size_splits.push_back(size_splits[i] / stra[0][axis_]);
-    }
+      std::vector<int64_t> size_splits = GetValue<std::vector<int64_t>>(size_splits_iter->second);
+      std::vector<Dimensions> stra = strategy_->GetInputDim();
+      for (size_t i = 0; i < size_splits.size(); ++i) {
+        new_size_splits.push_back(size_splits[i] / stra[0][axis_]);
+      }
+      MS_LOG(ERROR) << name_ << ": The size_splits attr is " << new_size_splits;
   } else {
     MS_LOG(EXCEPTION) << name_ << ": Can not find the size_splits attr";
   }
