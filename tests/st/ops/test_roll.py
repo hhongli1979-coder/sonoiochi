@@ -27,13 +27,18 @@ def generate_random_input(shape, dtype):
 def generate_expect_forward_output(x, shifts, dims):
     return np.roll(x, shifts, dims)
 
+def generate_expect_backward_output(shifts, dims, grad):
+    neg_shifts = [-i fo i in shifts]
+    return np.roll(grad, neg_shifts, dims)
+
 @test_utils.run_with_cell
 def roll_forward_func(x, shifts, dims):
     return mint.roll(x, shifts, dims)
 
 @test_utils.run_with_cell
-def roll_backward_func(x, shifts, dims):
-    return ops.grad(roll_forward_func, (0, 1, 2))(x, shifts, dims)
+def roll_backward_func(x, shifts, dims, grad):
+    return ops.GradOperation(sens_param=True, get_all=True)(roll_forward_func)(x, shifts, dims, grad)
+    #return ops.grad(roll_forward_func, (0, 1, 2))(x, shifts, dims)
 
 
 @pytest.mark.level0
@@ -123,3 +128,36 @@ def test_ops_roll_ext_forward2(mode):
         out = roll_forward_func(Tensor(x), shifts, dims)
 
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize("mode", ["pynative", "KBK"])
+def test_roll_ext_backward1(mode):
+    """
+    Feature: pyboost function.
+    Description: test function roll_ext backward.
+    Expectation: expect correct result.
+    """
+    x = generate_random_input((2, 3, 4), np.float32)
+    shifts = (3, 2)
+    dims = (1, 2)
+    grad = generate_random_input((2, 3, 4), np.float32)
+
+    expect_dout = generate_expect_backward_output(shifts, dims, grad)
+
+    if mode == "pynative":
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+        doutx, douty = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
+    elif mode == "KBK":
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        op = ms.jit(roll_backward_func, jit_config=ms.JitConfig(jit_level="O0"))
+        doutx, douty = op(Tensor(x), shifts, dims, Tensor(grad))
+    else:
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        doutx, douty = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
+
+    np.testing.assert_allclose(doutx.asnumpy(), expect_dout[0], rtol=1e-3)
+    np.testing.assert_allclose(douty.asnumpy(), expect_dout[1], rtol=1e-3)
