@@ -884,21 +884,26 @@ CNodePtr FindPreviousCareNode(const CNodePtr &current, int32_t depth = 0) {
   auto prev = current->input(1);
   // If prev is parameter maybe problem here.
   auto cnode = prev->cast<CNodePtr>();
-  MS_EXCEPTION_IF_CHECK_FAIL(cnode != nullptr, "Input of node is parameter is not supported.");
+  if (cnode == nullptr) {
+    MS_LOG(INFO) << "Input of node is not a cnode: " << prev->fullname_with_scope();
+    return nullptr;
+  }
   if (!IsParallelCareNode(cnode) && (IsTargetOp(cnode, "Cast") || IsTupleGetItem(cnode))) {
     return FindPreviousCareNode(cnode, depth + 1);
   }
   return cnode;
 }
 
-TensorInfo GetDistributeOperatorFromCNode(const CNodePtr &cnode) {
+Status GetDistributeOperatorFromCNode(const CNodePtr &cnode, TensorInfo *tensor_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   CNodePtr target_cnode = cnode;
   if (!IsParallelCareNode(cnode)) {
     // keep search the previous node.
     target_cnode = FindPreviousCareNode(cnode);
   }
-  MS_EXCEPTION_IF_NULL(target_cnode);
+  if (target_cnode == nullptr) {
+    return Status::FAILED;
+  }
   if (!target_cnode->has_user_data<OperatorInfo>()) {
     MS_LOG(EXCEPTION) << "Found " << cnode->fullname_with_scope() << " previous node is "
                       << target_cnode->fullname_with_scope() << " and it has no operator info.";
@@ -915,12 +920,14 @@ TensorInfo GetDistributeOperatorFromCNode(const CNodePtr &cnode) {
         "TupleGetItem index is not matched with its input length, TupleGetItem is " + cnode->fullname_with_scope());
       MS_LOG(INFO) << "Replace tensor info use " << target_cnode->fullname_with_scope() << " with index "
                    << output_index;
-      return root_tensor_info[output_index];
+      (*tensor_info) = root_tensor_info[output_index];
+      return Status::SUCCESS;
     }
     MS_LOG(WARNING) << "Outputs number cannot be larger than 1, but " << target_cnode->fullname_with_scope() << " has "
                     << root_tensor_info.size() << " outputs.";
   }
-  return root_tensor_info[0];
+  (*tensor_info) = root_tensor_info[0];
+  return Status::SUCCESS;
 }
 
 Status UpdateShapeNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
@@ -931,7 +938,10 @@ Status UpdateShapeNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
   if (input_cnode == nullptr) {
     return Status::SUCCESS;
   }
-  TensorInfo tensor_info = GetDistributeOperatorFromCNode(input_cnode);
+  TensorInfo tensor_info;
+  if (GetDistributeOperatorFromCNode(input_cnode, &tensor_info) != Status::SUCCESS) {
+    return Status::SUCCESS;
+  }
   Map tensor_map = tensor_info.tensor_layout().tensor_map();
   Arrangement dev_arr = tensor_info.tensor_layout().device_arrangement();
 
