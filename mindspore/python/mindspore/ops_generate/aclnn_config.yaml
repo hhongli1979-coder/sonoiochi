@@ -67,7 +67,7 @@ StackExt: 'aclnnStack'
 TopkExt: 'aclnnTopk'
 WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 # 1
-
+RollExt: 'aclnnRoll'
 # 2
 
 # 3
