@@ -146,6 +146,6 @@ def test_splitv_strategy_skip_redistribution():
     # [6, 2] / strategy1[0] ->  [3, 1]
     net = Net([6, 2], 0, 2, strategy1, strategy2)
     net.splitv.add_prim_attr("skip_redistribution", True)
-    phase, train_net = compile_net(net, input_x_tensor_)
+    compile_net(net, input_x_tensor_)
 
     context.reset_auto_parallel_context()
