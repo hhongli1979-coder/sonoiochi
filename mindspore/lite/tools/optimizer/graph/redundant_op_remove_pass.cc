@@ -511,6 +511,9 @@ int RemoveRedundantOpPass::RemoveRedundantOp(const FuncGraphPtr &func_graph, con
   if (CheckPrimitiveType(node, prim::kPrimTranspose)) {
     status = RemoveInvalidTransposeOp(node, manager);
   }
+  if (0) {
+    int a = 1;
+  }
   if (CheckPrimitiveType(node, prim::kPrimIf) || CheckPrimitiveType(node, prim::kPrimWhile)) {
     auto sub_func_graph = GetValueNode<FuncGraphPtr>(node->cast<CNodePtr>()->input(1));
     if (sub_func_graph == nullptr) {
