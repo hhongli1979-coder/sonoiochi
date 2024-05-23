@@ -45,7 +45,7 @@ std::string GetKernelFormat(const CNodePtr &kernel_node, size_t index) {
     return kOpFormat_DEFAULT;
   }
   if (op_name == kReceiveOpName || op_name == kSendOpName || op_name == kAllToAllvOpName ||
-      op_name == kMuxReceiveOpName || op_name == kBarrierOpName) {
+      op_name == kMuxReceiveOpName || op_name == kBarrierOpName || op_name == kBatchIsendIrecvOpName) {
     return kOpFormat_DEFAULT;
   }
   auto format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, index);
@@ -73,7 +73,7 @@ bool IsNotHcclCommunicationOp(const std::string &op_name) {
   static std::set<std::string> hccl_op = {
     kAllGatherOpName, kAllReduceOpName,         kBroadcastOpName,       kReduceScatterOpName, kSendOpName,
     kReceiveOpName,   kAllToAllvOpName,         kMuxReceiveOpName,      kMuxSendOpName,       kReduceOpName,
-    kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName};
+    kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,kBatchIsendIrecvOpName};
   return hccl_op.find(op_name) == hccl_op.end();
 }
 
