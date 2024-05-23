@@ -18,6 +18,8 @@
 #include <memory>
 #include "pipeline/pynative/pynative_utils.h"
 #include "include/backend/device_address.h"
+#include "runtime/pipeline/pipeline.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace pynative {
@@ -102,10 +104,12 @@ void UpdatePreTensorInfo(const tensor::BaseTensorPtr &new_tensor, const tensor::
     old_tensor->set_device_address(device_address);
     return;
   }
-  for (const auto &item : forward->mindrt_backend()) {
-    MS_EXCEPTION_IF_NULL(item.second);
-    item.second->WaitTaskFinish();
+
+  {
+    GilReleaseWithCheck gil_release;
+    runtime::Pipeline::Get().backend_stage()->Wait();
   }
+
   // Replace data in device address when run in CPU device.
   if (old_tensor->device_address() != nullptr) {
     // If tensor is dynamic shape, Just replace device address.
