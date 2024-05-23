@@ -63,17 +63,18 @@ def check_args(args):
                 "--ascend_cann_package_path".format(args.op_host_path))
         raise ValueError("Config error!")
 
-    if args.install_path == "":
-        opp_path = os.environ.get('ASCEND_OPP_PATH')
-        if opp_path is None:
-            logger.error("Can not find install path, please set install path by --install_path")
-            raise ValueError("Config error!")
-        args.install_path = opp_path
+    if args.install or args.install_path!="":
+        if args.install_path == "":
+            opp_path = os.environ.get('ASCEND_OPP_PATH')
+            if opp_path is None:
+                logger.error("Can not find install path, please set install path by --install_path")
+                raise ValueError("Config error!")
+            args.install_path = opp_path
 
-    if not os.path.isdir(args.install_path):
-        logger.error(
-            "Install path [{}] is not valid path, please check your set --install_path is set correctly".format(
-                args.install_path))
+        if not os.path.isdir(args.install_path):
+            logger.error(
+                "Install path [{}] is not valid path, please check your set --install_path is set correctly".format(
+                    args.install_path))
 
 
 def compile_config(args):
@@ -108,15 +109,40 @@ def compile_config(args):
         json.dump(data, f, ensure_ascii=False, indent=4)
 
 
+def clear(args):
+    if args.clear:
+        command = ['rm -rf build_out install.log build.log']
+        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+        if result.returncode == 0:
+            logger.info("Delete build_out install.log build.log successfully!")
+        else:
+            logger.error("Delete failed with return code: {} ".format(result.returncode))
+            logger.error("Error output:\n{}".format(result.stderr))
+            raise RuntimeError("Delete failed!")
+
+
+def install_custom(args):
+    if args.install or args.install_path != "":
+        logger.info("Install custom opp run in {}".format(args.install_path))
+        os.environ['ASCEND_CUSTOM_OPP_PATH'] = args.install_path
+        command = ['bash build_out/*.run']
+        result = subprocess.run(command, shell=True, stdout=open("install.log", 'w'),
+                                stderr=subprocess.STDOUT)
+        if result.returncode == 0:
+            logger.info("Install custom run opp successfully!")
+            logger.info(
+                "Please set [source ASCEND_CUSTOM_OPP_PATH={}/vendors/{}:$ASCEND_CUSTOM_OPP_PATH] to "
+                "make the custom operator effective in the current path.".format(
+                    args.install_path, args.vendor_name))
+        else:
+            logger.error("Install custom opp run failed with return code: {} ".format(result.returncode))
+            logger.error("Error output:\n{}".format(result.stderr))
+            logger.error("Please view detailed information in the [install.log]")
+            raise RuntimeError("Install failed!")
+
+
 def compile_custom(args):
     """compile custom op"""
-    if not os.path.isdir(args.op_host_path):
-        logger.error("op host path [{}] is not exist".format(args.op_host_path))
-        raise ValueError("Config error!")
-    if not os.path.isdir(args.op_kernel_path):
-        logger.error("op host path [{}] is not exist".format(args.op_kernel_path))
-        raise ValueError("Config error!")
-
     script_path = os.path.abspath(__file__)
     project_path = os.path.dirname(script_path)
 
@@ -151,33 +177,8 @@ def compile_custom(args):
         logger.error("Please view detailed information in the [build.log]")
         raise RuntimeError("Compile failed!")
 
-    if args.install or args.install_path != "":
-        logger.info("Install custom opp run in {}".format(args.install_path))
-        os.environ['ASCEND_CUSTOM_OPP_PATH'] = args.install_path
-        command = ['bash build_out/*.run']
-        result = subprocess.run(command, shell=True, stdout=open("install.log", 'w'),
-                                stderr=subprocess.STDOUT)
-        if result.returncode == 0:
-            logger.info("Install custom run opp successfully!")
-            logger.info(
-                "Please set [source ASCEND_CUSTOM_OPP_PATH={}/vendors/{}:$ASCEND_CUSTOM_OPP_PATH] to "
-                "make the custom operator effective in the current path.".format(
-                    args.install_path, args.vendor_name))
-        else:
-            logger.error("Install custom opp run failed with return code: {} ".format(result.returncode))
-            logger.error("Error output:\n{}".format(result.stderr))
-            logger.error("Please view detailed information in the [install.log]")
-            raise RuntimeError("Install failed!")
-
-    if args.clear:
-        command = ['rm -rf build_out install.log build.log']
-        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
-        if result.returncode == 0:
-            logger.info("Delete build_out install.log build.log successfully!")
-        else:
-            logger.error("Delete failed with return code: {} ".format(result.returncode))
-            logger.error("Error output:\n{}".format(result.stderr))
-            raise RuntimeError("Delete failed!")
+    install_custom(args)
+    clear(args)
 
 
 if __name__ == "__main__":
