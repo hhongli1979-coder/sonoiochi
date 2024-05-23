@@ -2256,12 +2256,13 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
   int i = 0;
   for (auto &node : all_nodes) {
     i++;
-    DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()));
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
       if (IsValueNode<FuncGraph>(cnode->input(0))) {
+        DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "StepRedistribution1 before");
         StepRedistribution(cnode, node_users_map);
+        DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "StepRedistribution1 after");
         continue;
       }
       // the make_tuple is parallel care node, but it may have not operator info
@@ -2281,21 +2282,31 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
       if (!cnode->HasPrimalAttr(PIPELINE_PARAM) || is_pp_interleave) {
         // insert forward ops
         if (!IsControlFlowNode(cnode)) {
+          DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "InsertForwardOps before");
           InsertForwardOps(distribute_operator, cnode);
+          DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "InsertForwardOps after");
         }
 
+        DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "StepRedistribution2 before");
         // insert redistribution ops
         StepRedistribution(cnode, node_users_map);
+        DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "StepRedistribution2 after");
       }
       // insert backward ops
       if (!IsControlFlowNode(cnode) && (has_backward || IsPynativeParallel())) {
+        DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "BackwardCommunication before");
         BackwardCommunication(root, distribute_operator, cnode, sens_loss_pairs);
+        DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "BackwardCommunication after");
       }
       if (!IsControlFlowNode(cnode)) {
+        DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "ReplaceNodeInputOrAttrs before");
         distribute_operator->ReplaceNodeInputOrAttrs();
+        DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "ReplaceNodeInputOrAttrs after");
       }
     } else if (IsValueNode<Tensor>(node) || IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
+      DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "StepSplitTensor before");
       StepSplitTensor(node, manager);
+      DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()) + "StepSplitTensor after");
     }
   }
   // StepReplace
