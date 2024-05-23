@@ -3557,7 +3557,6 @@ def isclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False):
         TypeError: If `equal_nan` is not bool.
         TypeError: If the dtype of `input` is not same as the `other`.
         ValueError: If `input` and `other` can not be broadcast.
-        ValueError: If either of `atol` and `rtol` is less than zero.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
