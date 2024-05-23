@@ -123,13 +123,16 @@ def test_splitv_strategy_error():
         compile_net(net, input_x_tensor_)
     context.reset_auto_parallel_context()
 
+import shutil
 def test_splitv_strategy_skip_redistribution():
     """
     Feature: test SplitV parallel skip_redistribution
     Description: model parallel
     Expectation: compile success
     """
+    shutil.rmtree("./graphs", ignore_errors=True)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_context(save_graphs=True, save_graphs_path="./graphs")
     strategy1 = ((2, 2), (2, 2))
     strategy2 = ((2, 2),)
     # [6, 2] / strategy1[0] ->  [3, 1]
