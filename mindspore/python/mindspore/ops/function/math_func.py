@@ -31,7 +31,7 @@ from mindspore.ops import composite as C
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.ops.operations._inner_ops import TileSize
-from mindspore.ops.auto_generate import Cummin, BatchMatMul, LinSpaceExt, Norm
+from mindspore.ops.auto_generate import Cummin, BatchMatMul, LinSpaceExt, QuantV2, Norm
 from mindspore.ops import auto_generate
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import LuUnpack
@@ -8324,6 +8324,44 @@ def nanquantile(input, q, axis=None, keepdims=False):
     return quantile_(input, q)
 
 
+def quant_v2(input, scale, offset, sqrt_mode=False, round_mode='ROUND', output_type=mstype.int8):
+    r"""
+        Returns the quantized value of input_x.
+
+        If `sqrt_mode` is False:
+
+        .. math::
+            y = round(scale * x + offset)
+
+        If `sqrt_mode` is True:
+
+        .. math::
+            y = round(scale * x * scale + offset)
+
+        Note:
+            This operation only support Atlas 200/300/500 inference product.
+
+        Args:
+            scale (float) : Specifies the scaling ratio.
+            offset (float): Specifies the offset.
+            sqrt_mode (bool) : Specifies whether to perform square root on `scale`. Default: ``False``.
+            round_mode (str): Specifies the way to round. Must be one of ["Round", "Floor", "Ceil", "Trunc"].
+              Default: "Round".
+
+        Inputs:
+            - **input_x** (Tensor) : Input tensor. Its data type must be mindspore.float16 or mindspore.float32.
+
+        Outputs:
+            - Tensor: The quantized output tensor of type mindspore.int8.
+
+        Examples:
+            >>> input_x = Tensor([100.0, 150.0], mstype.float32)
+            >>> quant = ops.Quant(80.0, 0.0, False, "Round")
+            >>> y = quant(input_x)
+        """
+    return _get_cache_prim(QuantV2)(sqrt_mode, round_mode, output_type)(input, scale, offset)
+
+
 def baddbmm(input, batch1, batch2, beta=1, alpha=1):
     r"""
     The result is the sum of the input and a batch matrix-matrix product of matrices in batch1 and batch2.
@@ -11842,6 +11880,7 @@ __all__ = [
     'polar',
     'polygamma',
     'quantile',
+    'quant_v2',
     'tril_indices',
     'histc',
     'nextafter',
