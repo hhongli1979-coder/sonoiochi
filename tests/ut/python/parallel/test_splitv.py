@@ -155,6 +155,6 @@ def test_splitv_strategy_skip_redistribution():
     net.splitv.add_prim_attr("skip_redistribution", True)
     phase, train_net = compile_net(net, input_x_tensor_)
     validator = ParallelValidator(train_net, phase)
-    assert validator.check_parameter_shape('w1', [32, 64])
+    assert False, str(validator._parameter_layout_dict['w1'][2])
 
     context.reset_auto_parallel_context()
