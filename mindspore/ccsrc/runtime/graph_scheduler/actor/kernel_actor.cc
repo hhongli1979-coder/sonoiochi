@@ -169,6 +169,11 @@ void KernelActor::InitOutputInfo() {
 
     (void)output_device_tensors_.emplace_back(output_address.get());
     (void)output_kernel_tensors_.emplace_back(output_address->kernel_tensor().get());
+    if (output_address->address_common() != output_address->kernel_tensor()->address_common()) {
+      MS_LOG(ERROR)<<"NOT SAME";
+    }
+    MS_LOG(ERROR) <<"output_address:"<<output_address<<", address_common:"<<output_address->address_common()<<", stream_id:"<<output_address->stream_id();
+    MS_LOG(ERROR) <<"kernel_tensor:"<<output_address->kernel_tensor()<<", address_common:"<<output_address->kernel_tensor()->address_common()<<", stream_id:"<<output_address->kernel_tensor()->stream_id();
     MS_LOG(DEBUG) << "Init output[" << i << "] info for node:" << kernel_->fullname_with_scope()
                   << " addr:" << output_address << " type:" << output_address->type_id()
                   << ", kernel tensor addr:" << output_address->kernel_tensor().get()
