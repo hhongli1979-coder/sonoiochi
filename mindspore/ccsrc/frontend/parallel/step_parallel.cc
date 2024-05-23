@@ -2256,7 +2256,7 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
   int i = 0;
   for (auto &node : all_nodes) {
     i++;
-    DumpGraph(root, std::string("parallel_" + std::string(i) + node->fullname_with_scope()));
+    DumpGraph(root, std::string("parallel_" + std::to_string(i) + "_" + node->fullname_with_scope()));
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
