@@ -152,7 +152,7 @@ def test_splitv_strategy_skip_redistribution():
     strategy2 = ((2, 1),)
     # [6, 2] / strategy1[0] ->  [3, 1]
     net = Net([6, 2], 0, 2, strategy1, strategy2)
-    # net.splitv.add_prim_attr("skip_redistribution", True)
+    net.splitv.add_prim_attr("skip_redistribution", True)
     phase, train_net = compile_net(net, input_x_tensor_)
     validator = ParallelValidator(train_net, phase)
     assert False, str(validator._parameter_layout_dict['w1'][2])
