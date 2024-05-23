@@ -73,6 +73,21 @@ class Net(nn.Cell):
         out = out1 + out2
         return out
 
+
+class MatmulReluNet(nn.Cell):
+    def __init__(self, weight, in_layout, out_layout=None, in_layout2=None):
+        super().__init__()
+        self.matmul1 = P.MatMul().shard(in_strategy=in_layout, out_strategy=out_layout)
+        self.matmul1.add_prim_attr("recompute_comm_op", True)
+        self.relu = P.ReLU().shard(in_layout2)
+        self.w = Parameter(weight, "w1")
+
+    def construct(self, y):
+        out = self.matmul1(y, self.w)
+        out = self.relu(out)
+        return out
+
+
 class NetWithReshape(nn.Cell):
     def __init__(self, weight1, weight2, in_layout1, in_layout2, out_layout1=None, out_layout2=None):
         super().__init__()
@@ -175,3 +190,22 @@ def test_interleaved_with_reshape():
     net = GradWrap(NetWithLoss(NetWithReshape(w1, w2, layout1, layout2, out_layout1, out_layout2)))
     phase = compile_net(net, x)
     _ = ParallelValidator(net, phase)
+
+
+def test_interleaved_redistribution():
+    """
+    Feature: test micro interleaved using two matmul
+    Description: dev_num is 16.
+    Expectation: compile success, forward reduce_scatter
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=32, global_rank=0, full_batch=True)
+    context.set_context(save_graphs=True, save_graphs_path="./graphs")
+    layout = Layout((4, 8, 2), ("dp", "mp", "interleaved_parallel"))
+    layout1 = (layout(("dp", "interleaved_parallel"), "mp"), layout("mp", "None"))
+    out_layout1 = (layout(("dp", "interleaved_parallel", "mp"), "None"),)
+    layout2 = (layout(("dp", "mp"), "None"),)
+    x = Tensor(np.ones([16384, 1024]), dtype=ms.float16)
+    w1 = Tensor(np.ones([1024, 12288]), dtype=ms.float16)
+    net = MatmulReluNet(w1, layout1, out_layout1, layout2)
+    compile_net(net, x)
+    assert False
