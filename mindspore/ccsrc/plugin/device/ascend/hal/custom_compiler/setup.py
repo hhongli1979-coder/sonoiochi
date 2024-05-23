@@ -35,7 +35,7 @@ def get_config():
     return parser.parse_args()
 
 
-class CustomOOP():
+class CustomOOC():
     """
     Custom Operator Offline Compilation
     """
@@ -46,45 +46,42 @@ class CustomOOP():
     def _check_args(self):
         """check config"""
         if not os.path.isdir(self.args.op_host_path):
-            logger.error(
-                "op host path [{}] is not exist, please check your set --op_host_path".format(self.args.op_host_path))
-            raise ValueError("Config error!")
+            raise ValueError(
+                f"Config error! op host path [{self.args.op_host_path}] is not exist,"
+                f" please check your set --op_host_path")
 
         if not os.path.isdir(self.args.op_kernel_path):
-            logger.error(
-                "op kernel path [{}] is not exist, please check your set --op_kernel_path".format(
-                    self.args.op_kernel_path))
-            raise ValueError("Config error!")
+            raise ValueError(
+                f"Config error! op kernel path [{self.args.op_kernel_path}] is not exist, "
+                f"please check your set --op_kernel_path")
 
         if self.args.soc_version != "":
             support_soc_version = {"ascend310p", "ascend310b", "ascend910", "ascend910b", "ascend910c"}
             for item in self.args.soc_version.split(';'):
                 if item not in support_soc_version:
-                    logger.error(
-                        "Unsupported soc version {}! Please check your set --soc_version and use ';' to separate "
-                        "multiple soc_versions, support soc version is {}".format(
-                            self.args.soc_version, support_soc_version))
-                    raise ValueError("Config error!")
+                    raise ValueError(
+                        f"Config error! Unsupported soc version {self.args.soc_version}! "
+                        f"Please check your set --soc_version and use ';' to separate multiple soc_versions, "
+                        f"support soc version is {support_soc_version}")
 
         if self.args.ascend_cann_package_path != "":
             if not os.path.isdir(self.args.ascend_cann_package_path):
-                logger.error(
-                    "ascend cann package path [{}] is not valid path, please check your set "
-                    "--ascend_cann_package_path".format(self.args.op_host_path))
-                raise ValueError("Config error!")
+                raise ValueError(
+                    f"Config error!ascend cann package path [{self.args.op_host_path}] is not valid path, "
+                    f"please check your set --ascend_cann_package_path")
 
         if self.args.install or self.args.install_path != "":
             if self.args.install_path == "":
                 opp_path = os.environ.get('ASCEND_OPP_PATH')
                 if opp_path is None:
-                    logger.error("Can not find install path, please set install path by --install_path")
-                    raise ValueError("Config error!")
+                    raise ValueError(
+                        "Config error! Can not find install path, please set install path by --install_path")
                 self.args.install_path = opp_path
 
             if not os.path.isdir(self.args.install_path):
-                logger.error(
-                    "Install path [{}] is not valid path, please check your set --install_path is set correctly".format(
-                        self.args.install_path))
+                raise ValueError(
+                    f"Install path [{self.args.install_path}] is not valid path, please check your set"
+                    f" --install_path is set correctly")
 
     def _compile_config(self):
         """create CMakePresets.json by config"""
@@ -98,9 +95,8 @@ class CustomOOP():
         else:
             cann_package_path = os.environ.get('ASCEND_AICPU_PATH')
             if cann_package_path is None:
-                logger.error(
-                    "Can not find cann package path, please set cann package path by --ascend_cann_package_path.")
-                raise ValueError("Config error!")
+                raise ValueError("Config error!  Can not find cann package path, "
+                                 "please set cann package path by --ascend_cann_package_path.")
         if not os.path.isdir(cann_package_path):
             logger.error(f"The path '{cann_package_path}' is not a valid path.")
         logger.info("ASCEND_CANN_PACKAGE_PATH is {}".format(cann_package_path))
@@ -194,5 +190,5 @@ class CustomOOP():
 
 if __name__ == "__main__":
     config = get_config()
-    custom_ooc = CustomOOP(config)
+    custom_ooc = CustomOOC(config)
     custom_ooc.compile()

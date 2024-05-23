@@ -29,7 +29,7 @@ def test_check_args():
     """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir, soc_version="ascend310p",
-                                        ascend_cann_package_path=temp_dir, install_path=temp_dir)
+                                        ascend_cann_package_path=temp_dir, install_path=temp_dir, install=False)
         custom_ooc = CustomOOC(input_args)
         custom_ooc._check_args()
 
