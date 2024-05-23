@@ -150,14 +150,13 @@ def test_roll_ext_backward1(mode):
 
     if mode == "pynative":
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
-        doutx, douty = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
+        dout = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
     elif mode == "KBK":
         ms.context.set_context(mode=ms.GRAPH_MODE)
         op = ms.jit(roll_backward_func, jit_config=ms.JitConfig(jit_level="O0"))
-        doutx, douty = op(Tensor(x), shifts, dims, Tensor(grad))
+        dout = op(Tensor(x), shifts, dims, Tensor(grad))
     else:
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        doutx, douty = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
+        dout = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
 
-    np.testing.assert_allclose(doutx.asnumpy(), expect_dout[0], rtol=1e-3)
-    np.testing.assert_allclose(douty.asnumpy(), expect_dout[1], rtol=1e-3)
+    np.testing.assert_allclose(dout.asnumpy(), expect_dout[0], rtol=1e-3)
