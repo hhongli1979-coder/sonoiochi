@@ -8,6 +8,11 @@ from mindspore.custom_compiler.setup import CustomOOC, get_config
 
 
 def test_parse_args():
+    """
+    Feature: Command line argument parsing
+    Description: Simulates command line arguments and checks if they are parsed correctly by `get_config`.
+    Expectation: Configuration object should have correct paths and `install` flag set to True.
+    """
     test_args = ['filename', '-o', 'host_path', '-k', 'kernel_path', '-i']
     with patch('sys.argv', test_args):
         res = get_config()
@@ -17,6 +22,11 @@ def test_parse_args():
 
 
 def test_check_args():
+    """
+    Feature: Argument validation for CustomOOC.
+    Description: Checks if `CustomOOC` validates provided arguments correctly.
+    Expectation: The test should pass without any exceptions.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir, soc_version="ascend310p",
                                         ascend_cann_package_path=temp_dir, install_path=temp_dir)
@@ -25,6 +35,11 @@ def test_check_args():
 
 
 def test_check_args_op_host():
+    """
+    Feature: Argument validation for CustomOOC.
+    Description: Checks for a `ValueError` if the operation host path does not exist.
+    Expectation: A `ValueError` should be raised indicating the non-existence of the operation host path.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(op_host_path=temp_dir + "/test", op_kernel_path=temp_dir,
                                         soc_version="ascend310p",
@@ -37,6 +52,11 @@ def test_check_args_op_host():
 
 
 def test_check_args_op_kernel():
+    """
+    Feature: Argument validation for CustomOOC.
+    Description: Checks for a `ValueError` if the operation kernel path does not exist.
+    Expectation: A `ValueError` should be raised indicating the non-existence of the operation kernel path.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir + "/test",
                                         soc_version="ascend310p",
@@ -49,6 +69,11 @@ def test_check_args_op_kernel():
 
 
 def test_check_args_soc_version():
+    """
+    Feature: Validation of supported SOC version
+    Description: Ensures that an unsupported SOC version raises a `ValueError`.
+    Expectation: A `ValueError` should be raised with a message indicating the unsupported SOC version.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir, soc_version="ascend210p",
                                         ascend_cann_package_path=temp_dir, install_path=temp_dir)
@@ -60,6 +85,11 @@ def test_check_args_soc_version():
 
 
 def test_check_args_cann_path():
+    """
+    Feature: Validation of Ascend CANN package path
+    Description: Checks for a `ValueError` if the Ascend CANN package path is not a valid path.
+    Expectation: A `ValueError` should be raised with a message indicating the invalid CANN package path.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir, soc_version="ascend310p",
                                         ascend_cann_package_path=temp_dir + "/test", install_path=temp_dir)
@@ -71,6 +101,11 @@ def test_check_args_cann_path():
 
 
 def test_check_args_install_path():
+    """
+    Feature: Validation of installation path
+    Description: Ensures that a `ValueError` is raised if the installation path is not valid.
+    Expectation: A `ValueError` should be raised with a message indicating the invalid installation path.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir, soc_version="ascend310p",
                                         install_path=temp_dir + "/test")
@@ -82,6 +117,11 @@ def test_check_args_install_path():
 
 
 def test_check_args_install():
+    """
+    Feature: Checking the installation path environment variable
+    Description: Verifies that a `ValueError` is raised if the `ASCEND_OPP_PATH` environment variable is not set.
+    Expectation: A `ValueError` should be raised with a message indicating that the installation path cannot be found.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir,
                                         install=True)
@@ -94,6 +134,11 @@ def test_check_args_install():
 
 
 def test_compile_config():
+    """
+    Feature: Compiling build configuration
+    Description: Checks if the `_compile_config` method correctly sets up the build configuration.
+    Expectation: The `CMakePresets.json` file should contain the correct values.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(ascend_cann_package_path=temp_dir, soc_version="ascend310p",
                                         vendor_name="test_case")
@@ -111,6 +156,11 @@ def test_compile_config():
 
 
 def test_compile_config_cann_path_1():
+    """
+    Feature: Validating Ascend CANN package path during configuration compilation
+    Description: Ensures that a `RuntimeError` is raised if the CANN package path is not valid.
+    Expectation: A `RuntimeError` should be raised with a message indicating the invalid path.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(ascend_cann_package_path=temp_dir + "/test", soc_version="ascend310p",
                                         vendor_name="test_case")
@@ -122,6 +172,11 @@ def test_compile_config_cann_path_1():
 
 
 def test_compile_config_cann_path_2():
+    """
+    Feature: Checking the existence of the CANN package path
+    Description: Verifies that a `RuntimeError` is raised if the CANN package path is not found.
+    Expectation: A `RuntimeError` should be raised indicating that the CANN package path cannot be found.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(soc_version="ascend310p",
                                         vendor_name="test_case")
@@ -134,6 +189,11 @@ def test_compile_config_cann_path_2():
 
 
 def test_clear():
+    """
+    Feature: Clearing build artifacts
+    Description: Checks if the `_clear` method correctly removes build logs and directories.
+    Expectation: Build logs and directories should no longer exist.
+    """
     input_args = argparse.Namespace(clear=True)
     script_path, _ = os.path.split(__file__)
     with open(os.path.join(script_path, 'build.log'), 'w') as file:
@@ -149,6 +209,11 @@ def test_clear():
 
 
 def test_install_custom():
+    """
+    Feature: Installing custom operations
+    Description: Checks for a `RuntimeError` if the installation of custom operations fails.
+    Expectation: A `RuntimeError` should be raised with a message indicating installation failure.
+    """
     input_args = argparse.Namespace(clear=True)
     try:
         custom_ooc = CustomOOC(input_args)
@@ -158,6 +223,11 @@ def test_install_custom():
 
 
 def test_compile_custom():
+    """
+    Feature: Compiling custom operations
+    Description: Verifies that a `RuntimeError` is raised if the compilation of custom operations fails.
+    Expectation: A `RuntimeError` should be raised with a message indicating compilation failure.
+    """
     with tempfile.TemporaryDirectory() as temp_dir:
         host_path = os.path.join(temp_dir, "op_host")
         kernel_path = os.path.join(temp_dir, "op_kernel")
