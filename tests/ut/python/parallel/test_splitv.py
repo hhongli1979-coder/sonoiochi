@@ -23,6 +23,8 @@ from mindspore.ops import operations as P
 
 from parallel.utils.utils import compile_net
 
+from parallel.utils.utils import ParallelValidator
+
 
 def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
@@ -138,5 +140,8 @@ def test_splitv_strategy_skip_redistribution():
     # [6, 2] / strategy1[0] ->  [3, 1]
     net = Net([6, 2], 0, 2, strategy1, strategy2)
     net.splitv.add_prim_attr("skip_redistribution", True)
-    compile_net(net, input_x_tensor_)
+    phase, train_net = compile_net(net, input_x_tensor_)
+    validator = ParallelValidator(train_net, phase)
+    assert validator.check_parameter_shape('w1', [32, 64])
+
     context.reset_auto_parallel_context()
