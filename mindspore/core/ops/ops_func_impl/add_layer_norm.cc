@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/add_layernorm.h"
+#include "ops/ops_func_impl/add_layer_norm.h"
 
+#include <complex>
 #include <memory>
-#include <set>
-#include <string>
 #include <vector>
+
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -44,9 +44,12 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
-BaseShapePtr AddLayerNormInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
+using float_complex = std::complex<float>;
+using double_complex = std::complex<double>;
+
+abstract::BaseShapePtr AddLayerNormFuncImpl::InferShape(const PrimitivePtr &prim,
+                                                        const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(prim);
   auto x_shape_ptr = input_args[kInputIndex0]->GetShape();
   auto gamma_shape_ptr = input_args[kInputIndex2]->GetShape();
   auto beta_shape_ptr = input_args[kInputIndex3]->GetShape();
@@ -56,7 +59,7 @@ BaseShapePtr AddLayerNormInferShape(const PrimitivePtr &primitive, const std::ve
 
   const size_t x_rank = x_shape.size();
   MS_CHECK_VALUE(x_rank != 0,
-                 CheckAndConvertUtils::FormatCheckIntegerMsg("x_rank", SizeToLong(x_rank), kNotEqual, 0, primitive));
+                 CheckAndConvertUtils::FormatCheckIntegerMsg("x_rank", SizeToLong(x_rank), kNotEqual, 0, prim));
 
   MS_CHECK_VALUE(
     !gamma_shape.empty() || !beta_shape.empty(),
@@ -79,51 +82,17 @@ BaseShapePtr AddLayerNormInferShape(const PrimitivePtr &primitive, const std::ve
   return std::make_shared<abstract::TupleShape>(shapes_list);
 }
 
-TypePtr AddLayerNormInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr AddLayerNormFuncImpl::InferType(const PrimitivePtr &prim,
+                                        const std::vector<AbstractBasePtr> &input_args) const {
   auto x_type = input_args[kInputIndex0]->GetType();
-  auto gamma_type = input_args[kInputIndex2]->GetType();
-  auto beta_type = input_args[kInputIndex3]->GetType();
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  std::vector<TypePtr> types_list;
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  if (is_ascend) {
-    types_list = {x_type, gamma_type, beta_type, x_type};
-  } else {
-    types_list = {x_type, kFloat32, kFloat32, x_type};
-  }
+
+  std::vector<TypePtr> types_list = {x_type, std::make_shared<TensorType>(kFloat32),
+                                     std::make_shared<TensorType>(kFloat32), x_type};
 
   return std::make_shared<Tuple>(types_list);
 }
-}  // namespace
-
-MIND_API_OPERATOR_IMPL(AddLayerNorm, BaseOperator);
-AbstractBasePtr AddLayerNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const std::vector<AbstractBasePtr> &input_args) {
-  auto output_type = AddLayerNormInferType(primitive, input_args);
-  auto output_shape = AddLayerNormInferShape(primitive, input_args);
-  return abstract::MakeAbstract(output_shape, output_type);
-}
-
-// AG means auto generated
-class MIND_API AGAddLayerNormInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return AddLayerNormInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return AddLayerNormInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return AddLayerNormInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(AddLayerNorm, prim::kPrimAddLayerNorm, AGAddLayerNormInfer, false);
-
 }  // namespace ops
 }  // namespace mindspore

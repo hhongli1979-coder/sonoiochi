@@ -28,7 +28,7 @@
 #include "ops/fusion/layer_norm_fusion.h"
 #include "ops/fusion/gegluv2.h"
 #include "ops/instance_norm.h"
-#include "ops/add_layernorm.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 #include "ops/nn_op_name.h"
 #include "ops/stack.h"
 #include "ops/op_name.h"
