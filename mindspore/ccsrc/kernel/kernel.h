@@ -606,9 +606,9 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     task_id_on_stream_ = task_id_on_stream;
   }
 
-  bool managed_by_somas() const { return device_info_->managed_by_somas_; }
+  bool managed_by_somas() const { return address_common_->managed_by_somas_; }
 
-  void set_managed_by_somas(bool managed_by_somas) { device_info_->managed_by_somas_ = managed_by_somas; }
+  void set_managed_by_somas(bool managed_by_somas) { address_common_->managed_by_somas_ = managed_by_somas; }
 
   // Get user data maintained by the KernelTensor.
   const UserDataPtr &user_data() const { return user_data_; }
