@@ -38,30 +38,56 @@ class AddCustomAclnnNet(Cell):
 
 
 def test_custom_op_lambda_infer():
-    net = AddCustomAclnnNet("aclnnAddCustom", lambda x, _: x, None)
+    """
+    Feature: Testing custom operator.
+    Description: Testing the use of a lambda infer.
+    Expectation: The test should pass without raising any exceptions.
+    """
+    AddCustomAclnnNet("aclnnAddCustom", lambda x, _: x, None)
 
 
 def test_custom_op_cpp_infer():
-    net = AddCustomAclnnNet("./infer_file/add_custom_infer.cc:aclnnAddCustom", None, None)
+    """
+    Feature: Testing custom operator.
+    Description: Testing the use of cpp infer.
+    Expectation: The test should pass without raising any exceptions.
+    """
+    AddCustomAclnnNet("./infer_file/add_custom_infer.cc:aclnnAddCustom", None, None)
 
 
-def test_custom_op_func_type():
+def test_custom_op_func_type_1():
+    """
+    Feature: Testing custom operator.
+    Description: Checking the type of the 'func' parameter for custom operation.
+    Expectation: A TypeError should be raised with a message indicating that 'func' must be of type str.
+    """
     try:
-        net = AddCustomAclnnNet(None, lambda x, _: x, None)
+        AddCustomAclnnNet(None, lambda x, _: x, None)
     except TypeError as e:
         assert "'func' must be of type str" in str(e)
 
 
-def test_custom_op_func_type():
+def test_custom_op_func_type_2():
+    """
+    Feature: Testing custom operator.
+    Description: This test checks if the 'func' parameter is correctly formatted as 'file_name:func_name'.
+    Expectation: A TypeError should be raised with a message stating that 'func' should be in the format
+                 'file_name:func_name'.
+    """
     try:
-        net = AddCustomAclnnNet("aclnnAddCustom", None, None)
+        AddCustomAclnnNet("aclnnAddCustom", None, None)
     except TypeError as e:
         assert "'func' should be like 'file_name:func_name'" in str(e)
 
 
 def test_custom_op_white_list():
+    """
+    Feature: Testing custom operator.
+    Description: Testing the white list path for custom operation files.
+    Expectation: A TypeError should be raised with a message indicating that the file path is not legal.
+    """
     os.putenv('MS_CUSTOM_AOT_WHITE_LIST', '/tmp/white_list/')
     try:
-        net = AddCustomAclnnNet("./infer_file/add_custom_infer.cc:aclnnAddCustom", None, None)
+        AddCustomAclnnNet("./infer_file/add_custom_infer.cc:aclnnAddCustom", None, None)
     except TypeError as e:
         assert "the legal path for the file is" in str(e)
