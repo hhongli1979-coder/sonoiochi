@@ -138,7 +138,7 @@ def test_splitv_strategy_skip_redistribution():
     Description: model parallel
     Expectation: compile success
     """
-    breakpoint()
+    # breakpoint()
     shutil.rmtree("./graphs", ignore_errors=True)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     context.set_context(save_graphs=True, save_graphs_path="./graphs")
