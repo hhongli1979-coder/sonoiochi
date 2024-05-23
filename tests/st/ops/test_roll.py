@@ -244,7 +244,7 @@ def test_ops_roll_ext_dynamic_shape(context_mode):
     ms.context.set_context(mode=context_mode)
     x1 = Tensor(generate_random_input((2, 3, 4), np.float32))
     shifts1 = (3, 1)
-    dims1 = (1)
+    dims1 = (1, 2)
 
     x2 = Tensor(generate_random_input((2, 3, 4), np.float32))
     shifts2 = (2, 3)
