@@ -49,7 +49,7 @@ class Net(nn.Cell):
     def construct(self, x):
         out = self.matmul(x, self.weight)
         out = self.splitv(out)
-        out = self.mul(out, self.mul_para)
+        out = self.mul(out[0], self.mul_para)
         return out
 
 
