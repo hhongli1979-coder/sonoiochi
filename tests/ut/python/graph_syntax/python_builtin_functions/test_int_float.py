@@ -46,7 +46,7 @@ def test_fallback_int_with_input_tensor_2():
         return int(x)
 
     ret = foo()
-    assert isinstance(ret, Tensor)
+    assert isinstance(ret, int)
     assert ret == 10
 
 
@@ -204,7 +204,7 @@ def test_fallback_float_with_input_tensor():
         return float(x)
 
     ret = foo()
-    assert isinstance(ret, Tensor)
+    assert isinstance(ret, float)
     assert ret == 1.0
 
 

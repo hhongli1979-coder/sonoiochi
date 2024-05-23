@@ -23,6 +23,7 @@
 #include "ops/structure_ops.h"
 #include "ops/sequence_ops.h"
 #include "ops/framework_ops.h"
+#include "ops/arithmetic_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "abstract/abstract_value.h"
@@ -40,6 +41,7 @@
 #include "utils/interpret_node_recorder.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/convert_utils.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 
@@ -2310,9 +2312,20 @@ FuncGraphPtr TypeCastFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs
   auto tensor_dim = input_abs->GetShape()->GetShapeVector();
   if (tensor_dim.size() == 0 || (tensor_dim.size() == 1 && tensor_dim[0] == 1)) {
     auto input = fg->add_parameter();
-    auto ret = fg->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), input,
-                             NewValueNode(std::make_shared<Int64Imm>(static_cast<int64_t>(type_id_)))});
-    fg->set_output(ret);
+    AnfNodePtr output;
+    if (input_abs->GetValueTrack() != kValueAny) {
+      auto tensor_abs = input_abs->BuildValue()->cast<tensor::TensorPtr>();
+      tensor_abs->set_data_type(type_id_);
+      auto real_value = CreateValueFromTensor(tensor_abs);
+      auto abs = std::make_shared<AbstractScalar>(MakeValue(real_value), TypeIdToType(type_id_));
+      input->set_abstract(abs);
+      output = input;
+    } else {
+      auto cast_result =
+        fg->NewCNode({NewValueNode(prim::kPrimCast), input, NewValueNode(static_cast<int64_t>(type_id_))});
+      output = fg->NewCNode({NewValueNode(prim::kPrimTensorToScalar), cast_result});
+    }
+    fg->set_output(output);
     return fg;
   }
   if (type_id_ == kNumberTypeBool) {
