@@ -371,6 +371,13 @@ def one_hot(tensor, num_classes=-1):
     return ops.function.array_func.one_hot_ext(tensor, num_classes)
 
 
+# 257
+
+# 258
+from mindspore.ops.function.nn_func import mse_loss_ext as mse_loss
+# 259
+
+
 __all__ = [
     'max_pool2d',
     # 1
@@ -578,4 +585,11 @@ __all__ = [
     # 324
     'elu',
     # 325
+    
+    # 257
+
+    # 258
+    'mse_loss',
+    # 259
+
 ]

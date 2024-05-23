@@ -96,6 +96,7 @@ const std::map<CompareRange, std::pair<std::string, std::string>> kCompareRangeT
   {kIncludeRight, {"in (", "]"}},
   {kIncludeBoth, {"in [", "]"}}};
 
+
 class MS_CORE_API CheckAndConvertUtils {
  public:
   template <typename T>

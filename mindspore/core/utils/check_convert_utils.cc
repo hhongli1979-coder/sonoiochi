@@ -97,7 +97,6 @@ static std::map<int64_t, std::string> PadModToStrUpperMap = {
   {PadMode::SAME, "SAME"},
   {PadMode::VALID, "VALID"},
 };
-
 AttrConverterPair DataFormatConverter(DataFormatToEnumMap, DataFormatToStrMap);
 AttrConverterPair PadModeConverter(PadModToEnumMap, PadModToStrMap);
 AttrConverterPair PadModeUpperConverter(PadModToEnumUpperMap, PadModToStrUpperMap);
