@@ -108,7 +108,8 @@ def test_check_args_install_path():
     """
     with tempfile.TemporaryDirectory() as temp_dir:
         input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir, soc_version="ascend310p",
-                                        install_path=temp_dir + "/test")
+                                        ascend_cann_package_path=temp_dir,
+                                        install_path=temp_dir + "/test", install=False)
         try:
             custom_ooc = CustomOOC(input_args)
             custom_ooc._check_args()
@@ -123,8 +124,9 @@ def test_check_args_install():
     Expectation: A `ValueError` should be raised with a message indicating that the installation path cannot be found.
     """
     with tempfile.TemporaryDirectory() as temp_dir:
-        input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir,
-                                        install=True)
+        input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir, soc_version="ascend310p",
+                                        ascend_cann_package_path=temp_dir,
+                                        install=True, install_path="")
         os.putenv('ASCEND_OPP_PATH', '')
         try:
             custom_ooc = CustomOOC(input_args)
@@ -178,7 +180,7 @@ def test_compile_config_cann_path_2():
     Expectation: A `RuntimeError` should be raised indicating that the CANN package path cannot be found.
     """
     with tempfile.TemporaryDirectory() as temp_dir:
-        input_args = argparse.Namespace(soc_version="ascend310p",
+        input_args = argparse.Namespace(ascend_cann_package_path="", soc_version="ascend310p",
                                         vendor_name="test_case")
         os.environ.pop("ASCEND_AICPU_PATH", None)
         try:
@@ -214,7 +216,7 @@ def test_install_custom():
     Description: Checks for a `RuntimeError` if the installation of custom operations fails.
     Expectation: A `RuntimeError` should be raised with a message indicating installation failure.
     """
-    input_args = argparse.Namespace(clear=True)
+    input_args = argparse.Namespace(clear=True,install=True)
     try:
         custom_ooc = CustomOOC(input_args)
         custom_ooc._install_custom()
@@ -241,6 +243,6 @@ def test_compile_custom():
                                         ascend_cann_package_path=temp_dir, install_path=temp_dir)
         try:
             custom_ooc = CustomOOC(input_args)
-            custom_ooc._install_custom()
+            custom_ooc._compile_custom()
         except RuntimeError as e:
             assert "Compile failed" in str(e)
