@@ -2250,6 +2250,7 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
   auto has_backward = HasBackward(root);
   // split sens must before inserting the operators.
   HandleSens(sens_loss_pairs);
+  DumpGraph(root, std::string("parallel_1"));
 
   const auto &node_users_map = manager->node_users();
   for (auto &node : all_nodes) {
@@ -2294,8 +2295,10 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
       StepSplitTensor(node, manager);
     }
   }
+  DumpGraph(root, std::string("parallel_2"));
   // StepReplace
   StepReplace(all_nodes);
+  DumpGraph(root, std::string("parallel_3"));
 }
 
 static bool IsGatherInfo(const std::string &name) {
@@ -3124,7 +3127,6 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   if (MergeEntireShapeForDynamic(root) != Status::SUCCESS) {
     MS_LOG(EXCEPTION) << "Merge entire shape for dynamic shape failed.";
   }
-  DumpGraph(root, std::string("parallel_1"));
 
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
@@ -3137,14 +3139,12 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
     pipeline_processor->Init(all_nodes);
     pipeline_processor->ModifySendRecvAttr(all_nodes);
   }
-  DumpGraph(root, std::string("parallel_2"));
 
   // ForwardCommunication BackwardCommunication TensorRedistribution
   ParallelCommunication(root, all_nodes, manager);
   if (is_apply_adasum) {
     HandleMirrorInAdaSum(root, &adasum_param_tensor_layout_map);
   }
-  DumpGraph(root, std::string("parallel_3"));
 
   if (pipeline_stages > 1 && is_pp_interleave) {
     MS_EXCEPTION_IF_NULL(pipeline_processor);
@@ -3152,26 +3152,22 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
     pipeline_processor->ElimGraphStage();
     pipeline_processor->ModifyParameterList();
   }
-  DumpGraph(root, std::string("parallel_4"));
 
   // save strategy as checkpoint for multi-train
   auto all_nodes_after_pp = TopoSort(root->get_return(), SuccDeeperSimple);
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
     CheckpointStrategy(all_nodes_after_pp, root);
   }
-  DumpGraph(root, std::string("parallel_5"));
 
   auto comm_group = FindCommonMirrorGroup(root);
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
   HandleGlobalNormScale(root, manager);
   MoveMicroMirrorOutCallFunc(root);
-  DumpGraph(root, std::string("parallel_6"));
 
   if (pipeline_stages > 1 && is_pp_interleave) {
     pipeline_processor->HandleSendParam();
     MarkForwardCNode(root);
   }
-  DumpGraph(root, std::string("parallel_7"));
 
   MergeMicroMirrorForSharedParameter(root);
   return;
