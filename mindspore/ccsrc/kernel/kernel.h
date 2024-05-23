@@ -335,6 +335,7 @@ struct AddressCommon {
   // number in Tuple/List. A Tuple with a structure such as ((), ()) that contains two Scalar, the shape_vector_ of
   // this Tuple is {2}.
   ShapeVector shape_vector_{};
+  bool managed_by_somas_{false};
 };
 using AddressCommonPtr = std::shared_ptr<AddressCommon>;
 
