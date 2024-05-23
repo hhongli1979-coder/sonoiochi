@@ -212,6 +212,7 @@ constexpr char DELTA[] = "delta";
 constexpr char OUTPUT_NUM[] = "output_num";
 constexpr char SPLIT_COUNT[] = "split_count";
 constexpr char SPLIT_DIM[] = "split_dim";
+constexpr char SIZE_SPLITS[] = "size_splits";
 constexpr char SPLIT_OUTPUT_INDEX[] = "SPLIT_OUTPUT_INDEX";
 constexpr char SPLIT_INSERT_LATER[] = "SPLIT_INSERT_LATER";
 constexpr char CONCAT_DIM[] = "concat_dim";

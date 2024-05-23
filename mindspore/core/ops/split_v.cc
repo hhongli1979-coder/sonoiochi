@@ -55,6 +55,7 @@ abstract::TupleShapePtr SplitVInferShape(const PrimitivePtr &primitive,
   auto num_split = GetValue<int64_t>(primitive->GetAttr("num_split"));
   (void)CheckAndConvertUtils::CheckInteger("num_split", num_split, kGreaterEqual, 1, prim_name);
   auto size_splits = GetValue<std::vector<int64_t>>(primitive->GetAttr(kSizeSplits));
+  MS_LOG(ERROR) << "size_splits: " << size_splits;
   CheckAndConvertUtils::Check("num_split", num_split, kEqual, SizeToLong(size_splits.size()), prim_name);
 
   if (IsDynamic(x_shape)) {

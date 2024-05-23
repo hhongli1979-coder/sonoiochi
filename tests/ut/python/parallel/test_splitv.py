@@ -19,16 +19,19 @@ import mindspore as ms
 import mindspore.context as context
 from mindspore import Tensor, Parameter
 import mindspore.nn as nn
+from mindspore.nn import Momentum, TrainOneStepCell
 from mindspore.ops import operations as P
 
 from parallel.utils.utils import compile_net
+
+from parallel.utils.utils import ParallelValidator
 
 
 def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
 
 
-input_x_tensor_ = Tensor(np.ones([8, 8, 8]), ms.float32)
+input_x_tensor_ = Tensor(np.ones([8, 8]), ms.float32)
 input_x_parameter_ = Parameter(Tensor(np.ones([8, 8, 8]), ms.float32), "input_x")
 SIZE_SPLIT = [3, 3, 2]
 NUM_SPLIT = 3
@@ -37,13 +40,16 @@ NUM_SPLIT = 3
 class Net(nn.Cell):
     def __init__(self, size_split, split_dim, num_split, strategy1=None, strategy2=None):
         super(Net, self).__init__()
-        self.splitv = P.SplitV(size_split, split_dim, num_split).shard(strategy1)
-        self.mul = P.Mul().shard(strategy2)
-        self.weight = Parameter(np.array([1.0]), name="mul_weight")
+        self.matmul = P.MatMul().shard(strategy1)
+        self.splitv = P.SplitV(size_split, split_dim, num_split).shard(strategy2)
+        self.weight = Parameter(np.ones([8, 8], np.float32), name="w1")
+        self.mul = P.Mul()
+        self.mul_para = ms.Tensor(1, ms.float32)
 
     def construct(self, x):
-        out = self.splitv(x)
-        out = self.mul(out[0], self.weight)
+        out = self.matmul(self.weight, x)
+        out = self.splitv(out)
+        out = self.mul(out[0], self.mul_para)
         return out
 
 
@@ -121,4 +127,26 @@ def test_splitv_strategy_error():
     net = Net(SIZE_SPLIT, 0, NUM_SPLIT, strategy1, strategy2)
     with pytest.raises(RuntimeError):
         compile_net(net, input_x_tensor_)
+    context.reset_auto_parallel_context()
+
+import shutil
+from mindspore.common.api import _cell_graph_executor
+
+def test_splitv_strategy_skip_redistribution():
+    """
+    Feature: test SplitV parallel skip_redistribution
+    Description: model parallel
+    Expectation: compile success
+    """
+    shutil.rmtree("./graphs", ignore_errors=True)
+    # breakpoint()
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_context(save_graphs=True, save_graphs_path="./graphs")
+    strategy1 = ((1, 2), (2, 4))
+    strategy2 = ((2, 1),)
+    # [6, 2] / strategy1[0] ->  [3, 1]
+    net = Net([6, 2], 0, 2, strategy1, strategy2)
+    net.splitv.add_prim_attr("skip_redistribution", True)
+    compile_net(net, input_x_tensor_)
+
     context.reset_auto_parallel_context()
