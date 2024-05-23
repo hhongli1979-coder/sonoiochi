@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_TRACKER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_TRACKER_H_
+#include <atomic>
 #include <mutex>
 #include <vector>
 #include <string>
@@ -120,12 +121,60 @@ struct MemInfo {
 
 using MemInfoPtr = std::shared_ptr<MemInfo>;
 
+struct AddressInfo {
+  AddressInfo(DeviceMemPtr device_addr, uint32_t stream_id, size_t size, int64_t task_id_on_stream, size_t ref_count,
+              int32_t dynamic_ref_count)
+      : device_addr_(device_addr),
+        stream_id_(stream_id),
+        size_(size),
+        task_id_on_stream_(task_id_on_stream),
+        ref_count_(ref_count),
+        dynamic_ref_count_(dynamic_ref_count) {}
+
+  DeviceMemPtr device_addr_;
+  uint32_t stream_id_;
+  size_t size_;
+  int64_t task_id_on_stream_;
+  size_t ref_count_;
+  int32_t dynamic_ref_count_;
+};
+using AddressInfoPtr = std::shared_ptr<AddressInfo>;
+
+struct LaunchInfo {
+  LaunchInfo(std::string kernel_name, uint32_t stream_id, int64_t task_id_on_stream,
+             std::vector<AddressInfoPtr> *inputs, std::vector<AddressInfoPtr> *outputs, const std::string &file_name,
+             size_t line_num)
+      : kernel_name_(kernel_name),
+        stream_id_(stream_id),
+        task_id_on_stream_(task_id_on_stream),
+        inputs_(std::move(*inputs)),
+        outputs_(std::move(*outputs)),
+        file_name_(file_name),
+        line_num_(line_num) {
+    static std::atomic<int64_t> kLaunch_time;
+    launch_time_ = ++kLaunch_time;
+  }
+
+  int64_t launch_time_;
+  std::string kernel_name_;
+  uint32_t stream_id_;
+  int64_t task_id_on_stream_;
+  std::vector<AddressInfoPtr> inputs_;
+  std::vector<AddressInfoPtr> outputs_;
+  std::string file_name_;
+  size_t line_num_;
+};
+using LaunchInfoPtr = std::shared_ptr<LaunchInfo>;
+
 class BACKEND_EXPORT MemTracker {
  public:
   virtual void AddTask(const std::string &task_name, const std::string &node_name, const std::string &graph_name,
                        const std::string &file_name, size_t line_num) = 0;
   virtual void AddMemInfo(const std::string &task_name, MemType type, size_t size, KernelTensorPtr kernel_tensor,
                           const std::string &file_name, size_t line_num) = 0;
+  virtual void AddLaunchInfo(const std::string kernel_name, uint32_t stream_id, int64_t task_id_on_stream,
+                             std::vector<AddressInfoPtr> *inputs, std::vector<AddressInfoPtr> *outputs,
+                             const std::string &file_name, size_t line_num) = 0;
   virtual void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr,
                                      MemType mem_type, const std::string &file_name, size_t line_num) = 0;
   virtual void UpdateMemInfo(KernelTensorPtr kernel_tensor, MemType mem_type, const std::string &file_name,
@@ -149,6 +198,9 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
                const std::string &file_name, size_t line_num) override;
   void AddMemInfo(const std::string &task_name, MemType type, size_t size, KernelTensorPtr kernel_tensor,
                   const std::string &file_name, size_t line_num) override;
+  void AddLaunchInfo(const std::string kernel_name, uint32_t stream_id, int64_t task_id_on_stream,
+                     std::vector<AddressInfoPtr> *inputs, std::vector<AddressInfoPtr> *outputs,
+                     const std::string &file_name, size_t line_num) override;
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override;
   void UpdateMemInfo(KernelTensorPtr kernel_tensor, MemType mem_type, const std::string &file_name,
@@ -175,8 +227,10 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   bool has_set_path = false;
   std::string block_csv_path;
   std::string task_csv_path;
+  std::string launch_csv_path;
   std::vector<TaskInfoPtr> task_list_;
   std::vector<MemInfoPtr> mem_info_list_;
+  std::vector<LaunchInfoPtr> launch_info_list_;
   std::vector<MemBlockInfoPtr> mem_block_list_;
   // actor name -> task info
   std::map<std::string, TaskInfoPtr> task_map_;
@@ -200,6 +254,9 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
                const std::string &file_name, size_t line_num) override {}
   void AddMemInfo(const std::string &task_name, MemType type, size_t size, KernelTensorPtr kernel_tensor,
                   const std::string &file_name, const size_t line_num) override {}
+  void AddLaunchInfo(const std::string kernel_name, uint32_t stream_id, int64_t task_id_on_stream,
+                     std::vector<AddressInfoPtr> *inputs, std::vector<AddressInfoPtr> *outputs,
+                     const std::string &file_name, size_t line_num) override{};
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override {}
   void UpdateMemInfo(KernelTensorPtr kernel_tensor, MemType mem_type, const std::string &file_name,
@@ -224,12 +281,12 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
   }
 };
 
+bool MemTrackerEnabled();
+
 class BACKEND_EXPORT MemTrackerManager {
  public:
   static MemTracker &GetInstance() {
-    static const char kMemoryStatistic[] = "MS_MEMORY_STATISTIC";
-    static const auto need_statistic = common::GetEnv(kMemoryStatistic) == "2";
-    if (need_statistic) {
+    if (MemTrackerEnabled()) {
       return MemoryTrackerEnabled::getInstance();
     } else {
       return MemoryTrackerDisabled::getInstance();

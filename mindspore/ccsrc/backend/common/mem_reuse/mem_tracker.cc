@@ -50,6 +50,12 @@ std::string GetRankID() {
 }
 }  // namespace
 
+bool MemTrackerEnabled() {
+  static const char kMemoryStatistic[] = "MS_MEMORY_STATISTIC";
+  static const auto need_statistic = common::GetEnv(kMemoryStatistic) == "2";
+  return need_statistic;
+}
+
 void MemoryTrackerEnabled::SetPath() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -67,6 +73,7 @@ void MemoryTrackerEnabled::SetPath() {
 
   block_csv_path = trace_path + "/rank_" + GetRankID() + "/memory_block.csv";
   task_csv_path = trace_path + "/rank_" + GetRankID() + "/task.csv";
+  launch_csv_path = trace_path + "/rank_" + GetRankID() + "/launch_info.csv";
 
   has_set_path = true;
 }
@@ -107,6 +114,14 @@ void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type
   mem_info->producer_task = iter->second;
   mem_info_list_.push_back(mem_info);
   kernel_tensor_mem_map[kernel_tensor] = mem_info;
+}
+
+void MemoryTrackerEnabled::AddLaunchInfo(const std::string kernel_name, uint32_t stream_id, int64_t task_id_on_stream,
+                                         std::vector<AddressInfoPtr> *inputs, std::vector<AddressInfoPtr> *outputs,
+                                         const std::string &file_name, size_t line_num) {
+  auto launchInfo =
+    std::make_shared<LaunchInfo>(kernel_name, stream_id, task_id_on_stream, inputs, outputs, file_name, line_num);
+  (void)launch_info_list_.emplace_back(launchInfo);
 }
 
 void MemoryTrackerEnabled::UpdateMemInfo(KernelTensorPtr kernel_tensor, MemType mem_type, const std::string &file_name,
@@ -326,6 +341,29 @@ const std::vector<std::pair<std::string, std::function<void(const TaskInfoPtr &,
   {"file_name", [](const TaskInfoPtr &task, std::ofstream &oss) { oss << task->file_name; }},
   {"line_num", [](const TaskInfoPtr &task, std::ofstream &oss) { oss << task->line_num; }},
 };
+
+const std::vector<std::pair<std::string, std::function<void(const LaunchInfoPtr &, std::ofstream &)>>> launch_csv = {
+  {"launch_time", [](const LaunchInfoPtr &task, std::ofstream &oss) { oss << task->launch_time_; }},
+  {"kernel_name", [](const LaunchInfoPtr &task, std::ofstream &oss) { oss << task->kernel_name_; }},
+  {"stream_id", [](const LaunchInfoPtr &task, std::ofstream &oss) { oss << task->stream_id_; }},
+  {"task_id_on_stream", [](const LaunchInfoPtr &task, std::ofstream &oss) { oss << task->task_id_on_stream_; }},
+  {"inputs",
+   [](const LaunchInfoPtr &launch_info, std::ofstream &oss) {
+     for (const auto &input : launch_info->inputs_) {
+       oss << input->device_addr_ << "-" << input->size_ << "-" << input->stream_id_ << "-" << input->task_id_on_stream_
+           << "-" << input->ref_count_ << "-" << input->dynamic_ref_count_ << "|";
+     }
+   }},
+  {"outputs",
+   [](const LaunchInfoPtr &launch_info, std::ofstream &oss) {
+     for (const auto &output : launch_info->inputs_) {
+       oss << output->device_addr_ << "-" << output->size_ << "-" << output->stream_id_ << "-"
+           << output->task_id_on_stream_ << "-" << output->ref_count_ << "-" << output->dynamic_ref_count_ << "|";
+     }
+   }},
+  {"file_name", [](const LaunchInfoPtr &launch_info, std::ofstream &oss) { oss << launch_info->file_name_; }},
+  {"line_num", [](const LaunchInfoPtr &launch_info, std::ofstream &oss) { oss << launch_info->line_num_; }},
+};
 }  // namespace
 
 void MemoryTrackerEnabled::Dump() {
@@ -345,6 +383,7 @@ void MemoryTrackerEnabled::Dump() {
 
     block_csv_path = trace_path + "/memory_block.csv";
     task_csv_path = trace_path + "/task.csv";
+    launch_csv_path = trace_path + "/launch_info.csv";
 
     has_set_path = true;
   }
@@ -356,6 +395,7 @@ void MemoryTrackerEnabled::Dump() {
 
   Common::CreatePrefixPath(block_csv_path);
   Common::CreatePrefixPath(task_csv_path);
+  Common::CreatePrefixPath(launch_csv_path);
 
   MS_LOG(INFO) << "MemoryTracker Dump start";
 
@@ -395,8 +435,26 @@ void MemoryTrackerEnabled::Dump() {
     task_file << "\n";
   }
 
+  std::ofstream launch_file(launch_csv_path);
+  if (!launch_file) {
+    MS_LOG(EXCEPTION) << "Open file " << launch_csv_path << " failed.";
+  }
+  for (const auto &csv : launch_csv) {
+    launch_file << csv.first << ",";
+  }
+  launch_file << "\n";
+  for (auto &launch_info : launch_info_list_) {
+    for (const auto &csv : launch_csv) {
+      csv.second(launch_info, launch_file);
+      launch_file << ",";
+    }
+    launch_file << "\n";
+  }
+
   block_file.close();
   task_file.close();
+  launch_file.close();
+
   MS_LOG(INFO) << "Not bind size, " << not_bind_size;
   MS_LOG(INFO) << "MemoryTracker Dump end";
 }

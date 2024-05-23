@@ -639,7 +639,7 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
                                                    new_device_tensor->GetSize(),
                                                    new_device_tensor->kernel_tensor().get());
-    if (!device_contexts_[0]->device_res_manager_->AllocateMemory(new_device_tensor.get())) {
+    if (!device_contexts_[0]->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy_, *context, *(device_contexts_[0]), GetAID().Name(),
                                                   new_device_tensor->GetSize());
     }
@@ -932,6 +932,35 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+
+    if (device::tracker::MemTrackerEnabled()) {
+      std::vector<device::tracker::AddressInfoPtr> inputs;
+      std::transform(input_kernel_tensors_.begin(), input_kernel_tensors_.end(), std::back_inserter(inputs),
+                     [](KernelTensor *kernel_tensor) {
+                       int64_t task_id_on_stream = 0;
+                       if (kernel_tensor->task_id_on_stream() != nullptr) {
+                         task_id_on_stream = *kernel_tensor->task_id_on_stream();
+                       }
+                       return std::make_shared<device::tracker::AddressInfo>(
+                         kernel_tensor->device_ptr(), kernel_tensor->stream_id(), kernel_tensor->size(),
+                         task_id_on_stream, kernel_tensor->pointer_ref_count()->ref_count(),
+                         kernel_tensor->pointer_ref_count()->dynamic_ref_count());
+                     });
+      std::vector<device::tracker::AddressInfoPtr> outputs;
+      std::transform(output_kernel_tensors_.begin(), output_kernel_tensors_.end(), std::back_inserter(outputs),
+                     [](KernelTensor *kernel_tensor) {
+                       int64_t task_id_on_stream = 0;
+                       if (kernel_tensor->task_id_on_stream() != nullptr) {
+                         task_id_on_stream = *kernel_tensor->task_id_on_stream();
+                       }
+                       return std::make_shared<device::tracker::AddressInfo>(
+                         kernel_tensor->device_ptr(), kernel_tensor->stream_id(), kernel_tensor->size(),
+                         task_id_on_stream, kernel_tensor->pointer_ref_count()->ref_count(),
+                         kernel_tensor->pointer_ref_count()->dynamic_ref_count());
+                     });
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddLaunchInfo, GetAID().Name(), kernel_info_->stream_id(),
+                                                     *task_id_on_stream_, &inputs, &outputs);
+    }
   }
   ProcessMultiStreamAfterKernelLaunch(context);
   return ret;
@@ -941,12 +970,12 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kProcessMultiStream, GetAID().Name());
   auto device_context = device_contexts_[0];
   auto stream_id = kernel_info_->stream_id();
-  MS_LOG(DEBUG) << "device context : " << device_context
-                << ", name : " << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
-                << ", actor name : " << GetAID().Name() << ".";
   // Update output_kernel_tensors_ with task id on stream.
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
   auto task_id_on_stream = multi_stream_controller->LaunchTaskIdOnStream(device_context, stream_id);
+  MS_LOG(DEBUG) << "device context : " << device_context
+                << ", name : " << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
+                << ", actor name : " << GetAID().Name() << ", task_id_on_stream : " << task_id_on_stream << ".";
   if (INT64_MAX == task_id_on_stream) {
     // Cpu kernel task id on stream is meanless.
     *task_id_on_stream_ = 0;
@@ -1038,13 +1067,19 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
 }
 
 void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *const context) {
+  auto stream_id = kernel_info_->stream_id();
+  if (stream_id != kDefaultStreamIndex) {
+    for (const auto &output_kernel_tensor : output_kernel_tensors_) {
+      cross_stream_addresses_.emplace_back(kDefaultStreamIndex, output_kernel_tensor->device_ptr());
+    }
+  }
+
   // Record event.
   if (!cross_stream_addresses_.empty()) {
     MS_LOG(DEBUG) << "Record event for kernel : " << kernel_->fullname_with_scope()
                   << ", addresses size : " << cross_stream_addresses_.size() << ".";
     // Record event on stream.
     auto device_context = device_contexts_[0];
-    auto stream_id = kernel_info_->stream_id();
     auto multi_stream_controller = device::MultiStreamController::GetInstance();
     multi_stream_controller->RecordEvent(device_context, *task_id_on_stream_, stream_id, cross_stream_addresses_);
   }

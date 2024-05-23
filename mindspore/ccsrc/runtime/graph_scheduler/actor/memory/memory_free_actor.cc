@@ -25,6 +25,9 @@ void MemoryFreeActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) 
   MS_EXCEPTION_IF_CHECK_FAIL((!device_contexts_.empty()), "The device context doesn't exist.");
   MS_LOG(DEBUG) << GetAID().Name() << " free memory: " << somas_info_->base_address_;
 
+  MS_LOG(ERROR) << "SyncAllstreams()";
+  device_contexts_[0]->device_res_manager_->SyncAllStreams();
+
   if (ActorDispatcher::is_memory_free_sync()) {
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeSomasMemory, somas_info_,
                               device_contexts_[0], context, GetAID());
