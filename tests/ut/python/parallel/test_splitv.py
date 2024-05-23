@@ -145,7 +145,7 @@ def test_splitv_strategy_skip_redistribution():
     strategy1 = ((1, 2), (2, 4))
     strategy2 = ((2, 1),)
     # [6, 2] / strategy1[0] ->  [3, 1]
-    net = Net([6, 2], 0, 2, strategy1, strategy2)
+    net = Net([5, 2], 0, 2, strategy1, strategy2)
     net.splitv.add_prim_attr("skip_redistribution", True)
     compile_net(net, input_x_tensor_)
 
