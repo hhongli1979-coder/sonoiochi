@@ -19,6 +19,7 @@
 #include <memory>
 
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 
 namespace mindspore {
 namespace kernel {
@@ -29,11 +30,8 @@ internal::OpParamPtr InternalGelu::CreateOpParam(const std::vector<KernelTensor 
   return param_ptr;
 }
 
-void InternalGelu::SetInOutIdx() {
-  inputsIdxMap_[kIndex0] = kIndex0;
-  outputsIdxMap_[kIndex0] = kIndex0;
-}
-
 MS_INTERNAL_KERNEL_FACTORY_REG(GeLU, InternalGelu);
+REG_INTERNEL_IN_MAP(GeLU, 2, 0, 1);
+REG_INTERNEL_OUT_MAP(GeLU, 1, 0);
 }  // namespace kernel
 }  // namespace mindspore

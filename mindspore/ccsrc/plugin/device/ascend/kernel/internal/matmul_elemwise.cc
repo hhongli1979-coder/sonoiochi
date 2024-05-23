@@ -19,6 +19,7 @@
 #include <memory>
 
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "param/matmul_ext_param.h"
 
 namespace mindspore {
@@ -51,7 +52,6 @@ internal::OpParamPtr InternalMatmulElemBase::CreateOpParam(const std::vector<Ker
   bool with_gelu = false;
   bool with_bias = false;
   bool with_bias_fastgelu = false;
-
 
   auto value_str = primitive_->GetAttr("ElemwiseType");
   MS_EXCEPTION_IF_NULL(value_str);
@@ -92,13 +92,6 @@ class InternalMatmulElemBinary : public InternalMatmulElemBase {
   InternalMatmulElemBinary() : InternalMatmulElemBase("MatmulElemBinary") {}
   ~InternalMatmulElemBinary() = default;
 
-  void SetInOutIdx() override {
-    inputsIdxMap_[kIndex0] = kIndex0;
-    inputsIdxMap_[kIndex1] = kIndex1;
-    inputsIdxMap_[kIndex2] = kIndex2;
-    outputsIdxMap_[kIndex0] = kIndex0;
-  }
-
   uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                              const std::vector<KernelTensor *> &outputs) override {
     // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
@@ -113,12 +106,6 @@ class InternalMatmulElemUnary : public InternalMatmulElemBase {
   InternalMatmulElemUnary() : InternalMatmulElemBase("MatmulElemUnary") {}
   ~InternalMatmulElemUnary() = default;
 
-  void SetInOutIdx() override {
-    inputsIdxMap_[kIndex0] = kIndex0;
-    inputsIdxMap_[kIndex1] = kIndex1;
-    outputsIdxMap_[kIndex0] = kIndex0;
-  }
-
   uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                              const std::vector<KernelTensor *> &outputs) override {
     // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
@@ -129,6 +116,10 @@ class InternalMatmulElemUnary : public InternalMatmulElemBase {
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(FusedMatMulElemBinary, InternalMatmulElemBinary);
+REG_INTERNEL_IN_MAP(FusedMatMulElemBinary, 3, 0, 1, 2);
+REG_INTERNEL_OUT_MAP(FusedMatMulElemBinary, 1, 0);
 MS_INTERNAL_KERNEL_FACTORY_REG(FusedMatMulElemUnary, InternalMatmulElemUnary);
+REG_INTERNEL_IN_MAP(FusedMatMulElemUnary, 2, 0, 1);
+REG_INTERNEL_OUT_MAP(FusedMatMulElemUnary, 1, 0);
 }  // namespace kernel
 }  // namespace mindspore

@@ -33,11 +33,6 @@ internal::OpParamPtr InternalCast::CreateOpParam(const std::vector<KernelTensor 
   return std::static_pointer_cast<internal::OpParam>(param_ptr);
 }
 
-void InternalCast::SetInOutIdx() {
-  InternalKernelMod::SetInOutIdx(2, 1);
-  return;
-}
-
 uint64_t InternalCast::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.

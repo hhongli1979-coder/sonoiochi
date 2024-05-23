@@ -117,7 +117,7 @@ void InternalKernelMod::SetInOutIdx(size_t in_count, size_t out_count) {
 }
 
 bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  SetInOutIdx();
+  SetInOutIdx(inputs.size(), outputs.size());
   inputs_.resize(inputsIdxMap_.size());
   std::generate(inputs_.begin(), inputs_.end(), []() { return new internal::Tensor(); });
 

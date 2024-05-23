@@ -19,6 +19,7 @@
 #include <memory>
 
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "param/add_param.h"
 #include "param/sub_param.h"
 
@@ -29,12 +30,6 @@ internal::OpParamPtr ElewiseBinary::CreateOpParam(const std::vector<KernelTensor
   internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
   SetComputeType(param_ptr);
   return param_ptr;
-}
-
-void ElewiseBinary::SetInOutIdx() {
-  inputsIdxMap_[kIndex0] = kIndex0;
-  inputsIdxMap_[kIndex1] = kIndex1;
-  outputsIdxMap_[kIndex0] = kIndex0;
 }
 
 uint64_t ElewiseBinary::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
@@ -80,9 +75,6 @@ class InternalSub : public ElewiseBinary {
     internal::ElewiseParam op_param;
     op_param.elewiseType = internal::ElewiseParam::ELEWISE_SUB;
     param_ptr->specificParam = op_param;
-
-    param_ptr->input1_dtype_ = InternalKernelUtils::ToInternalDType(inputs[kIndex0]->dtype_id());
-    param_ptr->input2_dtype_ = InternalKernelUtils::ToInternalDType(inputs[kIndex1]->dtype_id());
     param_ptr->input1_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex0]->GetShapeVector());
     param_ptr->input2_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex1]->GetShapeVector());
 
@@ -114,8 +106,18 @@ class InternalNotEqual : public ElewiseBinary {
     param_ptr->opId = internal::OpId::NotEqual;
     return;
   }
+
+ protected:
+  void SetComputeType(internal::OpParamPtr param_ptr) override {}
+  internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
+                                     const std::vector<KernelTensor *> &outputs) override {
+    auto param_ptr = std::make_shared<internal::CompareParam>();
+    param_ptr->opId = internal::OpId::NotEqual;
+    param_ptr->input1_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex0]->GetShapeVector());
+    param_ptr->input2_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex1]->GetShapeVector());
+    return std::static_pointer_cast<internal::OpParam>(param_ptr);
+  }
 };
-MS_INTERNAL_KERNEL_FACTORY_REG(NotEqual, InternalNotEqual);
 
 class InternalLess : public ElewiseBinary {
  public:
@@ -160,10 +162,25 @@ class InternalRealDiv : public ElewiseBinary {
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(Add, InternalAdd);
+REG_INTERNEL_IN_MAP(Add, 2, 0, 1);
+REG_INTERNEL_OUT_MAP(Add, 1, 0);
 MS_INTERNAL_KERNEL_FACTORY_REG(Sub, InternalSub);
+REG_INTERNEL_IN_MAP(Sub, 2, 0, 1);
+REG_INTERNEL_OUT_MAP(Sub, 1, 0);
 MS_INTERNAL_KERNEL_FACTORY_REG(Equal, InternalEqual);
+REG_INTERNEL_IN_MAP(Equal, 2, 0, 1);
+REG_INTERNEL_OUT_MAP(Equal, 1, 0);
 MS_INTERNAL_KERNEL_FACTORY_REG(Less, InternalLess);
+REG_INTERNEL_IN_MAP(Less, 2, 0, 1);
+REG_INTERNEL_OUT_MAP(Less, 1, 0);
 MS_INTERNAL_KERNEL_FACTORY_REG(Mul, InternalMul);
+REG_INTERNEL_IN_MAP(Mul, 2, 0, 1);
+REG_INTERNEL_OUT_MAP(Mul, 1, 0);
 MS_INTERNAL_KERNEL_FACTORY_REG(RealDiv, InternalRealDiv);
+REG_INTERNEL_IN_MAP(RealDiv, 2, 0, 1);
+REG_INTERNEL_OUT_MAP(RealDiv, 1, 0);
+MS_INTERNAL_KERNEL_FACTORY_REG(NotEqual, InternalNotEqual);
+REG_INTERNEL_IN_MAP(NotEqual, 2, 0, 1);
+REG_INTERNEL_OUT_MAP(NotEqual, 1, 0);
 }  // namespace kernel
 }  // namespace mindspore
