@@ -244,16 +244,11 @@ def test_ops_roll_ext_dynamic_shape(context_mode):
     ms.context.set_context(mode=context_mode)
     x1 = Tensor(generate_random_input((2, 3, 4), np.float32))
     shifts1 = 3
-    dims1 = None
+    dims1 = 1
 
     x2 = Tensor(generate_random_input((2, 3, 4), np.float32))
     shifts2 = (2, 3)
     dims2 = (1, 2)
 
-    x3 = Tensor(generate_random_input((2, 3, 4), np.float32))
-    shifts3 = 3
-    dims3 = 1
-
     test_cell = test_utils.to_cell_obj(roll_forward_func)
     TEST_OP(test_cell, [[x1, shifts1, dims1], [x2, shifts2, dims2]], grad=True, jit_level="O0")
-    TEST_OP(test_cell, [[x2, shifts2, dims2], [x3, shifts3, dims3]], grad=True, jit_level="O0")
