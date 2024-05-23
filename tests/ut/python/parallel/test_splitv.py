@@ -42,7 +42,7 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.matmul = P.MatMul().shard(strategy1)
         self.splitv = P.SplitV(size_split, split_dim, num_split).shard(strategy2)
-        self.weight = Parameter(np.ones([8, 8], np.float32), name="weight")
+        self.weight = Parameter(np.ones([8, 8], np.float32), name="w1")
         self.mul = P.Mul()
         self.mul_para = ms.Tensor(1, ms.float32)
 
