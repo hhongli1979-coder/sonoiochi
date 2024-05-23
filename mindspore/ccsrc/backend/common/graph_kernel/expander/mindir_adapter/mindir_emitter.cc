@@ -45,11 +45,13 @@ NodePtrList MindirEmitter::Inputs(const CNodePtr &cnode) {
     // Parameter has no output type in build info, so create one from input of cnode
     auto kernel_info = std::make_shared<device::KernelInfo>();
     p->set_kernel_info(kernel_info);
-    auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-    MS_EXCEPTION_IF_NULL(builder);
-    builder->SetOutputsFormat({AnfAlgo::GetInputFormat(cnode, i - 1)});
-    builder->SetOutputsDeviceType({AnfAlgo::GetInputDeviceDataType(cnode, i - 1)});
-    kernel_info->set_select_kernel_build_info(builder->Build());
+    if (use_node_device_info_) {
+      auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+      MS_EXCEPTION_IF_NULL(builder);
+      builder->SetOutputsFormat({AnfAlgo::GetInputFormat(cnode, i - 1)});
+      builder->SetOutputsDeviceType({AnfAlgo::GetInputDeviceDataType(cnode, i - 1)});
+      kernel_info->set_select_kernel_build_info(builder->Build());
+    }
     result[i - 1] = NewNode(p);
   }
   infer_->HandleInputs(result);
@@ -84,7 +86,12 @@ NodePtr MindirEmitter::ReduceEmitFunc(const std::string &op_name, const NodePtrL
     attrs["skip_mode"] = args[skip_mode_idx]->GetValue();
   }
   (void)prim->SetAttrs(attrs);
-  NodePtrList new_args{args[0], args[1]};
+  NodePtrList new_args;
+  if (use_node_device_info_) {
+    new_args = {args[0], args[1]};
+  } else {
+    new_args = args;
+  }
   AnfNodePtrList inputs(new_args.size() + 1);
   inputs[0] = NewValueNode(prim);
   (void)std::transform(new_args.cbegin(), new_args.cend(), inputs.begin() + 1,
