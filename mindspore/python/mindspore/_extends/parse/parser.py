@@ -46,7 +46,7 @@ from mindspore.common import mutable
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore._checkparam import is_stub_tensor
 from .namespace import Namespace, ModuleNamespace, ClosureNamespace, ClassMemberNamespace
-from .resources import parse_object_map, ops_symbol_map, convert_object_map, convert_class_to_function_map, trope_ns
+from .resources import parse_object_map, ops_symbol_map, convert_object_map, trope_ns
 from .resources import SYMBOL_UNDEFINE, constant_fold_functions
 from ...common.api import _convert_python_data
 
@@ -479,7 +479,7 @@ def create_instance(cls_type, params=None):
     return obj
 
 
-def convert_class_to_function(cls_str, cls_obj):
+def check_class_type(cls_str, cls_obj):
     """Convert class to function."""
     if issubclass(cls_obj, (Parameter, ops.MultitypeFuncGraph)):
         raise ValueError(f"Failed to compile in GRAPH_MODE because creating {cls_str} instances is not "
@@ -487,7 +487,6 @@ def convert_class_to_function(cls_str, cls_obj):
                          f"instances external such as initialized in the method '__init__' before assigning. "
                          f"For more details, please refer to "
                          f"https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n")
-    return convert_class_to_function_map.get(cls_str)
 
 
 def python_isinstance(x, cmp_type):

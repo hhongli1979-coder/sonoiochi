@@ -63,7 +63,7 @@ def test_fallback_int_with_input_tensor_3():
 
     with pytest.raises(ValueError) as ex:
         foo()
-    assert "Only one element tensors can be" in str(ex.value)
+    assert "Can not convert Tensor with more than one element to Scalar" in str(ex.value)
 
 
 def test_fallback_int_with_input_scalar():
@@ -234,7 +234,7 @@ def test_fallback_float_with_input_tensor_3():
 
     with pytest.raises(ValueError) as ex:
         foo()
-    assert "Only one element tensors can be" in str(ex.value)
+    assert "Can not convert Tensor with more than one element to Scalar" in str(ex.value)
 
 
 def test_fallback_float_with_input_scalar():
