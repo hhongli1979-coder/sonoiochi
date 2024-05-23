@@ -127,7 +127,8 @@ INPUT_MAP(MatmulReduceScatter) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, 
 ATTR_MAP(MatmulReduceScatter) = {{"reduce_op", ATTR_DESC(reduce_op, AnyTraits<std::string>())},
                                  {"is_trans_a", ATTR_DESC(is_trans_a, AnyTraits<bool>())},
                                  {"is_trans_b", ATTR_DESC(is_trans_b, AnyTraits<bool>())},
-                                 {"comm_turn", ATTR_DESC(comm_turn, AnyTraits<int64_t>())}};
+                                 {"comm_turn", ATTR_DESC(comm_turn, AnyTraits<int64_t>())},
+                                 {"rank_size", ATTR_DESC(rank_size, AnyTraits<int64_t>())}};
 OUTPUT_MAP(MatmulReduceScatter) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatmulReduceScatter, kNameMatmulReduceScatter, ADPT_DESC(MatmulReduceScatter))
 
@@ -136,7 +137,8 @@ INPUT_MAP(AllGatherMatmul) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPU
 ATTR_MAP(AllGatherMatmul) = {{"is_trans_a", ATTR_DESC(is_trans_a, AnyTraits<bool>())},
                              {"is_trans_b", ATTR_DESC(is_trans_b, AnyTraits<bool>())},
                              {"gather_index", ATTR_DESC(gather_index, AnyTraits<int64_t>())},
-                             {"comm_turn", ATTR_DESC(comm_turn, AnyTraits<int64_t>())}};
+                             {"comm_turn", ATTR_DESC(comm_turn, AnyTraits<int64_t>())},
+                             {"rank_size", ATTR_DESC(rank_size, AnyTraits<int64_t>())}};
 OUTPUT_MAP(AllGatherMatmul) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(gather_out)}};
 REG_ADPT_DESC(AllGatherMatmul, kNameAllGatherMatmul, ADPT_DESC(AllGatherMatmul))
 
