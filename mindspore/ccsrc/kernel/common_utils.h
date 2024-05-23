@@ -35,6 +35,7 @@
 #include "kernel/kash/kernel_pack.h"
 #include "kernel/kernel_build_info.h"
 #include "ops/base_operator.h"
+#include "mindspore/core/mindapi/base/types.h"
 
 namespace mindspore {
 namespace kernel {
@@ -111,6 +112,10 @@ std::string Dtype2ShortType(const std::string &dtype);
 BACKEND_EXPORT size_t GetDtypeNbyte(const std::string &dtype);
 BACKEND_EXPORT bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b);
 BACKEND_EXPORT bool CheckShapesSame(const ShapeArray &shape_array);
+BACKEND_EXPORT int ConvertReductionForAclnn(Reduction reduction);
+BACKEND_EXPORT size_t CalOutputSize(const std::vector<int64_t> &output_shape, const size_t &type_size);
+BACKEND_EXPORT std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape);
+BACKEND_EXPORT ValueTuplePtr ShapeVectorToValueTuple(const ShapeVector &shape_vector);
 std::string GetProcessorStr(const AnfNodePtr &anf_node);
 template <typename T>
 struct AsymmetricFunc {
