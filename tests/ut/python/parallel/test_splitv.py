@@ -22,7 +22,7 @@ import mindspore.nn as nn
 from mindspore.nn import Momentum, TrainOneStepCell
 from mindspore.ops import operations as P
 
-# from parallel.utils.utils import compile_net
+from parallel.utils.utils import compile_net
 
 from parallel.utils.utils import ParallelValidator
 
@@ -131,14 +131,7 @@ def test_splitv_strategy_error():
 
 import shutil
 from mindspore.common.api import _cell_graph_executor
-def compile_net(net, input_x):
-    optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
-    train_net = TrainOneStepCell(net, optimizer)
-    train_net.set_train()
-    train_net.set_inputs(input_x)
-    phase, _ = _cell_graph_executor.compile(train_net, input_x)
-    context.reset_auto_parallel_context()
-    return phase, train_net
+
 def test_splitv_strategy_skip_redistribution():
     """
     Feature: test SplitV parallel skip_redistribution
@@ -154,7 +147,5 @@ def test_splitv_strategy_skip_redistribution():
     net = Net([6, 2], 0, 2, strategy1, strategy2)
     net.splitv.add_prim_attr("skip_redistribution", True)
     phase, train_net = compile_net(net, input_x_tensor_)
-    validator = ParallelValidator(train_net, phase)
-    assert False, str(validator._parameter_layout_dict['w1'][2])
 
     context.reset_auto_parallel_context()
