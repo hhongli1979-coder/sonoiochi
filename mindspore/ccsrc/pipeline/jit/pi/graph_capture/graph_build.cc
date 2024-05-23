@@ -3417,11 +3417,30 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
   if (callable_info.ptr() == nullptr) {
     return py::object();
   }
+  auto args = call_node->GetArgs();
+  if (py::isinstance<py::str>(callable_info)) {
+    const auto &pair = Utils::PackCallStackArgs(args, call_node->GetOpcode());
+    std::vector<py::object> new_args;
+    if (pair.first.ptr() != nullptr && py::isinstance<py::tuple>(pair.first)) {
+      for (auto arg : pair.first.cast<py::tuple>()) {
+        new_args.push_back(arg.cast<py::object>());
+      }
+    }
+    // Handle kwargs scene later.
+    if (pair.second.ptr() != nullptr) {
+      return py::object();
+    }
+    auto ret = FGBuilder()->BuildGradNode(callable_info, new_args);
+    if (ret.ptr() != nullptr) {
+      call_node->SetVobj(AObject::Convert(ret));
+      *stop_reason = StopTraceReason::kNonStopTrace;
+      return py::object();
+    }
+  }
   if (!FGBuilder()->ValidateCallableObject(callable_info)) {
     return py::object();
   }
   MS_LOG(INFO) << "trace_flag for: " << py::str(callable_info);
-  auto args = call_node->GetArgs();
   if (FGBuilder()->CanConstantFoldFunc(callable_info) && AllConstantArgs(args, callable_info, call_node)) {
     MS_LOG(INFO) << "CanConstantFoldFunc for: " << py::str(callable_info);
     JustCallAndSetRes(call_node);
@@ -3500,6 +3519,8 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
   } else if (attr_type != AObject::kTypeFunction && attr_type != AObject::kTypeBoundMethod &&
              attr_type != AObject::kTypeCFunction) {
     graph_->GuardValueNode(graph_attr_node, GuardLevel::GDeduce);
+  } else if (graph_attr_node->ToString().find("GradOperation") != std::string::npos) {
+    graph_->GuardValueNode(graph_attr_node, GuardLevel::GId);
   }
   return graph_attr_node;
 }
