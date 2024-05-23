@@ -47,7 +47,7 @@ class Net(nn.Cell):
         self.mul_para = ms.Tensor(1, ms.float32)
 
     def construct(self, x):
-        out = self.matmul(x, self.weight)
+        out = self.matmul(self.weight, x)
         out = self.splitv(out)
         out = self.mul(out[0], self.mul_para)
         return out
