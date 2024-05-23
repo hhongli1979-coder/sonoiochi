@@ -25,7 +25,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr UniformExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
-                                                const FP32ImmPtr &a, const FP32ImmPtr &b, const Int64ImmPtr &seed,
+                                                const ScalarPtr &a, const ScalarPtr &b, const Int64ImmPtr &seed,
                                                 const Int64ImmPtr &offset) {
   MS_LOG(DEBUG) << "UniformExt call start";
   OpRunner::InferOpOutput(op, tensor_tensor, a, b, seed, offset);
@@ -33,8 +33,32 @@ tensor::BaseTensorPtr UniformExtAscendCustomize(const std::shared_ptr<OpRunner> 
 
   // Convert ValuePtr to c++ scalar
   // Convert ValuePtr to c++ scalar
-  auto a_imm = static_cast<double>(GetValue<float>(a));
-  auto b_imm = static_cast<double>(GetValue<float>(b));
+  double a_imm = 0.;
+  double b_imm = 0.;
+  if (a->isa<BoolImm>()) {
+    a_imm = GetValue<bool>(a);
+  } else if (a->isa<Int64Imm>()) {
+    a_imm = GetValue<int64_t>(a);
+  } else if (a->isa<FP32Imm>()) {
+    a_imm = GetValue<float>(a);
+  } else if (a->isa<FP64Imm>()) {
+    a_imm = GetValue<double>(a);
+  } else {
+    MS_LOG(ERROR) << "Unsupported scalar type" << a->type_name();
+  }
+
+  if (b->isa<BoolImm>()) {
+    b_imm = GetValue<bool>(b);
+  } else if (b->isa<Int64Imm>()) {
+    b_imm = GetValue<int64_t>(b);
+  } else if (b->isa<FP32Imm>()) {
+    b_imm = GetValue<float>(b);
+  } else if (b->isa<FP64Imm>()) {
+    b_imm = GetValue<double>(b);
+  } else {
+    MS_LOG(ERROR) << "Unsupported scalar type" << b->type_name();
+  }
+
   auto seed_imm = static_cast<uint64_t>(GetValue<int64_t>(seed));
   auto offset_imm = static_cast<uint64_t>(GetValue<int64_t>(offset));
 
