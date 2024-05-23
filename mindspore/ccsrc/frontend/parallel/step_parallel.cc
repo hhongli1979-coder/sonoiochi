@@ -2253,7 +2253,10 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
   DumpGraph(root, std::string("parallel_1"));
 
   const auto &node_users_map = manager->node_users();
+  int i = 0;
   for (auto &node : all_nodes) {
+    i++;
+    DumpGraph(root, std::string("parallel_" + std::string(i) + node->fullname_with_scope()));
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
@@ -2295,10 +2298,8 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
       StepSplitTensor(node, manager);
     }
   }
-  DumpGraph(root, std::string("parallel_2"));
   // StepReplace
   StepReplace(all_nodes);
-  DumpGraph(root, std::string("parallel_3"));
 }
 
 static bool IsGatherInfo(const std::string &name) {
