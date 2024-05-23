@@ -48,7 +48,7 @@ class Net(nn.Cell):
     def construct(self, x):
         out = self.matmul(x, self.weight)
         out = self.splitv(out)
-        out = self.mul(1)
+        out = self.mul(out, 1)
         return out
 
 
