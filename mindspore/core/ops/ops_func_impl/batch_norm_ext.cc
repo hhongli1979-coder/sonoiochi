@@ -23,6 +23,7 @@
 #include "ops/op_def.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
+#include "ops/ops_func_impl/simple_infer.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
@@ -32,6 +33,9 @@
 namespace mindspore {
 namespace ops {
 namespace {
+constexpr size_t kNumberTwo = 2;
+constexpr size_t kNumberEight = 8;
+
 template <typename T>
 void MultiClone(std::vector<T> *const vec, const T &ori, const size_t times) {
   for (size_t i = 0; i < times; ++i) {
@@ -43,7 +47,7 @@ void BatchNormExtShapeCheck(const PrimitivePtr &primitive, const std::vector<Abs
                             const ShapeVector &x_shape, const ShapeVector &weight_shape, const ShapeVector &bias_shape,
                             const size_t attr_pos) {
   if (MS_LIKELY(!IsDynamicRank(x_shape))) {
-    MS_CHECK_VALUE(2 <= x_shape.size() && x_shape.size() <= 8,
+    MS_CHECK_VALUE(kNumberTwo <= x_shape.size() && x_shape.size() <= kNumberEight,
                    CheckAndConvertUtils::FormatCheckInRangeMsg("rank of images", SizeToLong(x_shape.size()),
                                                                kIncludeBoth, {2, 8}, primitive));
   }
@@ -99,7 +103,7 @@ BaseShapePtr BatchNormExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                             ? std::make_shared<abstract::TensorShape>(ShapeVector{abstract::TensorShape::kShapeDimAny})
                             : std::make_shared<abstract::TensorShape>(weight_shape);
   std::vector<abstract::BaseShapePtr> shapes{std::move(x_shape_ptr)};
-  MultiClone<abstract::BaseShapePtr>(&shapes, weight_shape_ptr, 2);
+  MultiClone<abstract::BaseShapePtr>(&shapes, weight_shape_ptr, kNumberTwo);
   return std::make_shared<abstract::TupleShape>(std::move(shapes));
 }
 
@@ -116,5 +120,22 @@ TypePtr BatchNormExtFuncImpl::InferType(const PrimitivePtr &primitive,
   return std::make_shared<Tuple>(types_list);
 }
 
+ShapeArray BatchNormExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &weight_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  MS_EXCEPTION_IF_NULL(weight_tensor);
+  return {x_tensor->shape(), weight_tensor->shape(), weight_tensor->shape()};
+}
+
+TypePtrList BatchNormExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &weight_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  MS_EXCEPTION_IF_NULL(weight_tensor);
+  return {x_tensor->Dtype(), weight_tensor->Dtype(), weight_tensor->Dtype()};
+}
+
+REGISTER_SIMPLE_INFER(kNameBatchNormExt, BatchNormExtFuncImpl)
 }  // namespace ops
 }  // namespace mindspore
