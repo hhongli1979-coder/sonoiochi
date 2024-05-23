@@ -148,7 +148,7 @@ def test_splitv_strategy_skip_redistribution():
     shutil.rmtree("./graphs", ignore_errors=True)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     context.set_context(save_graphs=True, save_graphs_path="./graphs")
-    strategy1 = ((1, 1), (1, 1))
+    strategy1 = ((1, 1), (2, 4))
     strategy2 = ((2, 1),)
     # [6, 2] / strategy1[0] ->  [3, 1]
     net = Net([6, 2], 0, 2, strategy1, strategy2)
