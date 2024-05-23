@@ -159,4 +159,4 @@ def test_roll_ext_backward1(mode):
         ms.context.set_context(mode=ms.GRAPH_MODE)
         dout = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
 
-    np.testing.assert_allclose(dout.asnumpy(), expect_dout[0], rtol=1e-3)
+    np.testing.assert_allclose(dout[0].asnumpy(), expect_dout, rtol=1e-3)
