@@ -43,7 +43,7 @@ class CustomOOC():
     def __init__(self, args):
         self.args = args
 
-    def _check_args(self):
+    def check_args(self):
         """check config"""
         if not os.path.isdir(self.args.op_host_path):
             raise ValueError(
@@ -83,7 +83,7 @@ class CustomOOC():
                     f"Install path [{self.args.install_path}] is not valid path, please check your set"
                     f" --install_path is set correctly")
 
-    def _compile_config(self):
+    def compile_config(self):
         """create CMakePresets.json by config"""
         script_path = os.path.abspath(__file__)
         dir_path, _ = os.path.split(script_path)
@@ -113,7 +113,7 @@ class CustomOOC():
         with open(os.path.join(dir_path, 'CMakePresets.json'), 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
 
-    def _clear(self):
+    def clear(self):
         if self.args.clear:
             command = ['rm -rf build_out install.log build.log']
             result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
@@ -124,7 +124,7 @@ class CustomOOC():
                 logger.error("Error output:\n{}".format(result.stderr))
                 raise RuntimeError("Delete failed!")
 
-    def _install_custom(self):
+    def install_custom(self):
         """install custom run"""
         if self.args.install or self.args.install_path != "":
             logger.info("Install custom opp run in {}".format(self.args.install_path))
@@ -144,7 +144,7 @@ class CustomOOC():
                 logger.error("Please view detailed information in the [install.log]")
                 raise RuntimeError("Install failed!")
 
-    def _compile_custom(self):
+    def compile_custom(self):
         """compile custom op"""
         script_path = os.path.abspath(__file__)
         project_path = os.path.dirname(script_path)
@@ -181,11 +181,11 @@ class CustomOOC():
             raise RuntimeError("Compile failed!")
 
     def compile(self):
-        self._check_args()
-        self._compile_config()
-        self._compile_custom()
-        self._install_custom()
-        self._clear()
+        self.check_args()
+        self.compile_config()
+        self.compile_custom()
+        self.install_custom()
+        self.clear()
 
 
 if __name__ == "__main__":

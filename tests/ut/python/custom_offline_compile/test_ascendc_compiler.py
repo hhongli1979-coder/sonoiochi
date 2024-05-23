@@ -18,7 +18,7 @@ def test_parse_args():
         res = get_config()
         assert res.op_host_path == "host_path"
         assert res.op_kernel_path == "kernel_path"
-        assert res.install == True
+        assert res.install
 
 
 def test_check_args():
@@ -31,7 +31,7 @@ def test_check_args():
         input_args = argparse.Namespace(op_host_path=temp_dir, op_kernel_path=temp_dir, soc_version="ascend310p",
                                         ascend_cann_package_path=temp_dir, install_path=temp_dir, install=False)
         custom_ooc = CustomOOC(input_args)
-        custom_ooc._check_args()
+        custom_ooc.check_args()
 
 
 def test_check_args_op_host():
@@ -46,7 +46,7 @@ def test_check_args_op_host():
                                         ascend_cann_package_path=temp_dir, install_path=temp_dir)
         try:
             custom_ooc = CustomOOC(input_args)
-            custom_ooc._check_args()
+            custom_ooc.check_args()
         except ValueError as e:
             assert f"op host path [{temp_dir}/test] is not exist" in str(e)
 
@@ -63,7 +63,7 @@ def test_check_args_op_kernel():
                                         ascend_cann_package_path=temp_dir, install_path=temp_dir)
         try:
             custom_ooc = CustomOOC(input_args)
-            custom_ooc._check_args()
+            custom_ooc.check_args()
         except ValueError as e:
             assert f"op kernel path [{temp_dir}/test] is not exist" in str(e)
 
@@ -79,7 +79,7 @@ def test_check_args_soc_version():
                                         ascend_cann_package_path=temp_dir, install_path=temp_dir)
         try:
             custom_ooc = CustomOOC(input_args)
-            custom_ooc._check_args()
+            custom_ooc.check_args()
         except ValueError as e:
             assert "Unsupported soc version" in str(e)
 
@@ -95,7 +95,7 @@ def test_check_args_cann_path():
                                         ascend_cann_package_path=temp_dir + "/test", install_path=temp_dir)
         try:
             custom_ooc = CustomOOC(input_args)
-            custom_ooc._check_args()
+            custom_ooc.check_args()
         except ValueError as e:
             assert f"ascend cann package path [{temp_dir}/test] is not valid path" in str(e)
 
@@ -112,7 +112,7 @@ def test_check_args_install_path():
                                         install_path=temp_dir + "/test", install=False)
         try:
             custom_ooc = CustomOOC(input_args)
-            custom_ooc._check_args()
+            custom_ooc.check_args()
         except ValueError as e:
             assert f"Install path [{temp_dir}/test] is not valid path" in str(e)
 
@@ -130,7 +130,7 @@ def test_check_args_install():
         os.putenv('ASCEND_OPP_PATH', '')
         try:
             custom_ooc = CustomOOC(input_args)
-            custom_ooc._check_args()
+            custom_ooc.check_args()
         except ValueError as e:
             assert "Can not find install path" in str(e)
 
@@ -145,16 +145,13 @@ def test_compile_config():
         input_args = argparse.Namespace(ascend_cann_package_path=temp_dir, soc_version="ascend310p",
                                         vendor_name="test_case")
         custom_ooc = CustomOOC(input_args)
-        custom_ooc._compile_config()
+        custom_ooc.compile_config()
         dir_path, _ = os.path.split(setup.__file__)
         with open(os.path.join(dir_path, 'CMakePresets.json'), 'r', encoding='utf-8') as f:
             data = json.load(f)
-        assert data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"][
-                   "value"] == temp_dir
-        assert data['configurePresets'][0]["cacheVariables"]["ASCEND_COMPUTE_UNIT"][
-                   "value"] == "ascend310p"
-        assert data['configurePresets'][0]["cacheVariables"]["vendor_name"][
-                   "value"] == "test_case"
+        assert data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"]["value"] == temp_dir
+        assert data['configurePresets'][0]["cacheVariables"]["ASCEND_COMPUTE_UNIT"]["value"] == "ascend310p"
+        assert data['configurePresets'][0]["cacheVariables"]["vendor_name"]["value"] == "test_case"
 
 
 def test_compile_config_cann_path_1():
@@ -168,7 +165,7 @@ def test_compile_config_cann_path_1():
                                         vendor_name="test_case")
         try:
             custom_ooc = CustomOOC(input_args)
-            custom_ooc._compile_config()
+            custom_ooc.compile_config()
         except RuntimeError as e:
             assert f"The path '{temp_dir}' is not a valid path" in str(e)
 
@@ -179,15 +176,14 @@ def test_compile_config_cann_path_2():
     Description: Verifies that a `RuntimeError` is raised if the CANN package path is not found.
     Expectation: A `RuntimeError` should be raised indicating that the CANN package path cannot be found.
     """
-    with tempfile.TemporaryDirectory() as temp_dir:
-        input_args = argparse.Namespace(ascend_cann_package_path="", soc_version="ascend310p",
-                                        vendor_name="test_case")
-        os.environ.pop("ASCEND_AICPU_PATH", None)
-        try:
-            custom_ooc = CustomOOC(input_args)
-            custom_ooc._compile_config()
-        except ValueError as e:
-            assert "Can not find cann package path" in str(e)
+    input_args = argparse.Namespace(ascend_cann_package_path="", soc_version="ascend310p",
+                                    vendor_name="test_case")
+    os.environ.pop("ASCEND_AICPU_PATH", None)
+    try:
+        custom_ooc = CustomOOC(input_args)
+        custom_ooc.compile_config()
+    except ValueError as e:
+        assert "Can not find cann package path" in str(e)
 
 
 def test_clear():
@@ -204,7 +200,7 @@ def test_clear():
         file.write('Hello, world!')
     os.mkdir(os.path.join(script_path, "build_out"))
     custom_ooc = CustomOOC(input_args)
-    custom_ooc._clear()
+    custom_ooc.clear()
     assert not os.path.exists(os.path.join(script_path, 'build.log'))
     assert not os.path.exists(os.path.join(script_path, 'install.log'))
     assert not os.path.exists(os.path.join(script_path, 'build_out'))
@@ -219,7 +215,7 @@ def test_install_custom():
     input_args = argparse.Namespace(clear=True, install=True, install_path="/tmp")
     try:
         custom_ooc = CustomOOC(input_args)
-        custom_ooc._install_custom()
+        custom_ooc.install_custom()
     except RuntimeError as e:
         assert "Install failed" in str(e)
 
@@ -243,6 +239,6 @@ def test_compile_custom():
                                         ascend_cann_package_path=temp_dir, install_path=temp_dir)
         try:
             custom_ooc = CustomOOC(input_args)
-            custom_ooc._compile_custom()
+            custom_ooc.compile_custom()
         except RuntimeError as e:
             assert "Compile failed" in str(e)
