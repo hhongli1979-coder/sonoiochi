@@ -61,7 +61,7 @@ def check_args(args):
             logger.error(
                 "ascend cann package path [{}] is not valid path, please check your set "
                 "--ascend_cann_package_path".format(args.op_host_path))
-        raise ValueError("Config error!")
+            raise ValueError("Config error!")
 
     if args.install or args.install_path!="":
         if args.install_path == "":
