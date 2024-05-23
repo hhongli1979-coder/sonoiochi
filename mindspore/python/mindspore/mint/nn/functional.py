@@ -218,12 +218,14 @@ from mindspore.ops.function.math_func import tanh
 # 99
 
 # 100
+from mindspore.ops.function import binary_cross_entropy_with_logits_ext as binary_cross_entropy_with_logits
+
 
 __all__ = [
     'conv_transpose2d',
     'max_pool2d',
     # 1
-
+    'binary_cross_entropy_with_logits',
     # 2
 
     # 3
