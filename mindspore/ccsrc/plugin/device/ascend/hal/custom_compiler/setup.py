@@ -67,7 +67,7 @@ class CustomOOC():
         if self.args.ascend_cann_package_path != "":
             if not os.path.isdir(self.args.ascend_cann_package_path):
                 raise ValueError(
-                    f"Config error! ascend cann package path [{self.args.op_host_path}] is not valid path, "
+                    f"Config error! ascend cann package path [{self.args.ascend_cann_package_path}] is not valid path, "
                     f"please check your set --ascend_cann_package_path")
 
         if self.args.install or self.args.install_path != "":

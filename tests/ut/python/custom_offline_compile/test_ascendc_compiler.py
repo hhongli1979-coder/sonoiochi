@@ -186,7 +186,7 @@ def test_compile_config_cann_path_2():
         try:
             custom_ooc = CustomOOC(input_args)
             custom_ooc._compile_config()
-        except RuntimeError as e:
+        except ValueError as e:
             assert "Can not find cann package path" in str(e)
 
 
@@ -216,7 +216,7 @@ def test_install_custom():
     Description: Checks for a `RuntimeError` if the installation of custom operations fails.
     Expectation: A `RuntimeError` should be raised with a message indicating installation failure.
     """
-    input_args = argparse.Namespace(clear=True,install=True)
+    input_args = argparse.Namespace(clear=True, install=True, install_path="/tmp")
     try:
         custom_ooc = CustomOOC(input_args)
         custom_ooc._install_custom()
