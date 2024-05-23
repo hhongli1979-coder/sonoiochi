@@ -44,11 +44,12 @@ class Net(nn.Cell):
         self.splitv = P.SplitV(size_split, split_dim, num_split).shard(strategy2)
         self.weight = Parameter(np.ones([8, 8], np.float32), name="weight")
         self.mul = P.Mul()
+        self.mul_para = ms.Tensor(1, ms.float32)
 
     def construct(self, x):
         out = self.matmul(x, self.weight)
         out = self.splitv(out)
-        out = self.mul(out, 1)
+        out = self.mul(out, self.mul_para)
         return out
 
 
