@@ -42,6 +42,7 @@
 #include "tools/optimizer/fusion/kv_cache_mgr_load_fusion.h"
 #include "tools/optimizer/fusion/kv_cache_mgr_assign_fusion.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
+#include "tools/optimizer/fusion/groupnormsilu_fusion.h"
 #include "tools/optimizer/fusion/matmul_allreduce_fusion.h"
 #include "tools/optimizer/graph/scalar_op_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
@@ -68,6 +69,10 @@ void EnableMatMulAllReduceFusion(std::vector<opt::PassPtr> *fusions, const std::
 
 void EnableFlashAttentionFusion(std::vector<opt::PassPtr> *fusions, const std::shared_ptr<ConverterPara> &param) {
   fusions->push_back(std::make_shared<opt::FlashAttentionFusion>(param->ascendGeOptionCfg.op_attrs_map));
+}
+
+void EnableGroupNormSiluFusion(std::vector<opt::PassPtr> *fusions, const std::shared_ptr<ConverterPara> &param) {
+  fusions->push_back(std::make_shared<opt::GroupNormSiluFusion>());
 }
 
 void EnableFlashAttentionAntiquantFusion(std::vector<opt::PassPtr> *fusions,
@@ -98,6 +103,9 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
       {kFusionNameFlashAttention,
        std::function<void(std::vector<opt::PassPtr> *, const std::shared_ptr<ConverterPara> &)>(
          EnableFlashAttentionFusion)},
+      {kFusionNameGroupNormSilu,
+       std::function<void(std::vector<opt::PassPtr> *, const std::shared_ptr<ConverterPara> &)>(
+         EnableGroupNormSiluFusion)},
       {kFusionNameFlashAttentionAntiquant,
        std::function<void(std::vector<opt::PassPtr> *, const std::shared_ptr<ConverterPara> &)>(
          EnableFlashAttentionAntiquantFusion)}};
@@ -107,6 +115,7 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using all fusion";
     EnableFlashAttentionFusion(&fusions, param);
+    EnableGroupNormSiluFusion(&fusions, param);
     EnableKVCacheFusion(&fusions, param);
     EnableFlashAttentionAntiquantFusion(&fusions, param);
     // MatMulAllReduce has performance degradation in incremental inference scenarios,
