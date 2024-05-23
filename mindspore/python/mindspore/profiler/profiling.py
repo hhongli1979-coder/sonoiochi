@@ -878,6 +878,7 @@ class Profiler:
         ProfilerInfo.set_system_time(int(c_expression.get_clock_time() * 1e3)) # cast us to ns
         ProfilerInfo.set_system_cnt(c_expression.get_clock_syscnt())
 
+
     def stop(self):
         """
         Used for Ascend, GPU, stop profiling. Profiling can be turned off based on step and epoch.
