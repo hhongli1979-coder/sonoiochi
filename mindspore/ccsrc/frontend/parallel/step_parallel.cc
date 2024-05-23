@@ -3092,38 +3092,52 @@ static void HandleSilentCheck(const FuncGraphPtr &root, const FuncGraphManagerPt
 
 static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root,
                                 const FuncGraphManagerPtr &manager) {
+  DumpGraph(root, std::string("parallel_1"));
   ReshapeInit(all_nodes);
+  DumpGraph(root, std::string("parallel_2"));
 
   SetCastForParamNotRecompute(all_nodes);
+  DumpGraph(root, std::string("parallel_3"));
 
   HandleRootReshapeAndSaveStrategy(all_nodes);
+  DumpGraph(root, std::string("parallel_4"));
 
   HandleForwardMakeTupleAndMakeList(all_nodes);
+  DumpGraph(root, std::string("parallel_5"));
 
   // if the input or parameter has multiple users, check whether its split strategies are consistent.
   CheckParameterSplit(all_nodes);
+  DumpGraph(root, std::string("parallel_6"));
 
   HandleSymbolicKeyInstance(root, all_nodes);
+  DumpGraph(root, std::string("parallel_7"));
 
   // cover Parallel shape
   CoverSliceShape(root);
+  DumpGraph(root, std::string("parallel_8"));
 
   // handle input is not used
   HandleNoUsedParameter(root);
+  DumpGraph(root, std::string("parallel_9"));
 
   // set the shape for optimizer's clone tensor
   SetClonedTensorShapeForOptimizer(root);
+  DumpGraph(root, std::string("parallel_10"));
 
   HandleCameAndAdaFactorOpt(root, all_nodes, manager);
+  DumpGraph(root, std::string("parallel_11"));
 
   InsertUniformRealForTaggedNodes(manager, all_nodes);
+  DumpGraph(root, std::string("parallel_12"));
 
   auto adasum_param_tensor_layout_map = AdaSumParamTensorLayout(root);
   bool is_apply_adasum = HandleAdaSum(root, all_nodes, &adasum_param_tensor_layout_map);
+  DumpGraph(root, std::string("parallel_13"));
 
   if (MergeEntireShapeForDynamic(root) != Status::SUCCESS) {
     MS_LOG(EXCEPTION) << "Merge entire shape for dynamic shape failed.";
   }
+  DumpGraph(root, std::string("parallel_14"));
 
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
@@ -3206,7 +3220,6 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     ReorderForGradAccumulation(root, manager);
     return changes;
   }
-
   MSLogTime msTime;
   msTime.Start();
   DumpGraph(root, std::string(STEP_PARALLEL_BEGIN));
@@ -3242,13 +3255,10 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     // extract shape and strategy, set operator_info
     ExtractInformation(all_nodes);
   }
-  DumpGraph(root, std::string("parallel_1"));
 
   ParallelPartProcess(all_nodes, root, manager);
-  DumpGraph(root, std::string("parallel_2"));
 
   BroadcastLastResult(root, manager);
-  DumpGraph(root, std::string("parallel_3"));
 
   MicroBatchPostProcess(root, all_nodes);
 
