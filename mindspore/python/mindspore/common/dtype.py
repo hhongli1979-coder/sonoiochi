@@ -21,7 +21,11 @@ import enum
 from inspect import isfunction
 import numpy as np
 from mindspore._c_expression import typing
+from mindspore._c_expression.npy_types import npy_version_valid
 from mindspore._c_expression.typing import Type
+if npy_version_valid():
+    # The numpy bfloat16 data type is supported in Numpy version 1.20.x or later.
+    from mindspore._c_expression.npy_types import npy_bfloat16
 
 __dtype__ = [
     "int8", "byte",
@@ -54,6 +58,8 @@ __method__ = [
 __all__ = ["Type", "QuantDtype"]
 __all__.extend(__dtype__)
 __all__.extend(__method__)
+if npy_version_valid():
+    __all__.extend(["npy_bfloat16"])
 
 # type definition
 bool_ = typing.Bool()
@@ -177,6 +183,8 @@ _simple_types = {
     np.float32: float32,
     np.float64: float64,
 }
+if npy_version_valid():
+    _simple_types.update({npy_bfloat16: bfloat16})
 
 
 def pytype_to_dtype(obj):
@@ -260,8 +268,7 @@ def dtype_to_nptype(type_):
         >>> ms.dtype_to_nptype(ms.int8)
         <class 'numpy.int8'>
     """
-
-    return {
+    _dtype_nptype_dict = {
         bool_: np.bool_,
         int8: np.int8,
         int16: np.int16,
@@ -276,8 +283,10 @@ def dtype_to_nptype(type_):
         float64: np.float64,
         complex64: np.complex64,
         complex128: np.complex128,
-        bfloat16: np.float32,
-    }[type_]
+    }
+    if npy_version_valid():
+        _dtype_nptype_dict.update({bfloat16: npy_bfloat16})
+    return _dtype_nptype_dict[type_]
 
 
 def dtype_to_pytype(type_):

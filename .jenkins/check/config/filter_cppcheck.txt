@@ -74,6 +74,7 @@
 "mindspore/mindspore/ccsrc/backend/common/expander/fallback/nn_ops.cc"                                           "unknownMacro"
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/eltwise_grad_cpu_kernel.cc"                        "compareBoolExpressionWithInt"
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/arithmetic_self_cpu_kernel.cc"                        "duplicateExpression"
+"mindspore/mindspore/ccsrc/pybind_api/ir/npy_types_py.cc"                                              "knownConditionTrueFalse"
 
 # MindData
 "mindspore/mindspore/ccsrc/minddata/dataset/engine/dataset_iterator.cc"                               "useStlAlgorithm"
