@@ -3363,11 +3363,19 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
   if (callable_info.ptr() == nullptr) {
     return py::object();
   }
+  auto args = call_node->GetArgs();
+  if (py::isinstance<py::str>(callable_info)) {
+    auto ret = FGBuilder()->BuildGradNode(callable_info, args);
+    if (ret.ptr() != nullptr) {
+      call_node->SetVobj(AObject::Convert(ret));
+      *stop_reason = StopTraceReason::kNonStopTrace;
+      return py::object();
+    }
+  }
   if (!FGBuilder()->ValidateCallableObject(callable_info)) {
     return py::object();
   }
   MS_LOG(INFO) << "trace_flag for: " << py::str(callable_info);
-  auto args = call_node->GetArgs();
   if (FGBuilder()->CanConstantFoldFunc(callable_info) && AllConstantArgs(args, callable_info, call_node)) {
     MS_LOG(INFO) << "CanConstantFoldFunc for: " << py::str(callable_info);
     JustCallAndSetRes(call_node);
