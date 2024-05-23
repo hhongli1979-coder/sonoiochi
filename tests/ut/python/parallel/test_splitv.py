@@ -37,8 +37,8 @@ NUM_SPLIT = 3
 class Net(nn.Cell):
     def __init__(self, size_split, split_dim, num_split, strategy1=None, strategy2=None):
         super(Net, self).__init__()
-        self.splitv = P.SplitV(size_split, split_dim, num_split).shard(strategy1)
-        self.matmul = P.MatMul().shard(strategy2)
+        self.matmul = P.MatMul().shard(strategy1)
+        self.splitv = P.SplitV(size_split, split_dim, num_split).shard(strategy2)
         self.weight = Parameter(np.ones([8, 8], np.float32), name="weight")
 
     def construct(self, x):
@@ -130,8 +130,8 @@ def test_splitv_strategy_skip_redistribution():
     Expectation: compile success
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
-    strategy1 = ((2, 2, 2),)
-    strategy2 = ((2, 2), (2, 2))
+    strategy1 = ((2, 2), (2, 2))
+    strategy2 = ((2, 2),)
     # [6, 2] / strategy1[0] ->  [3, 1]
     net = Net([6, 2], 0, 2, strategy1, strategy2)
     net.splitv.add_prim_attr("skip_redistribution", True)
