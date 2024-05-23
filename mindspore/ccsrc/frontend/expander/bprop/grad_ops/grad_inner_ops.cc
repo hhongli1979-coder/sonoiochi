@@ -188,9 +188,9 @@ REG_BPROP_BUILDER("RollExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex4);
   auto is_dynamic_shifts = false;
 
-  auto shift_value = shift->BuildValue();
+  auto shift_value = shifts->BuildValue();
   MS_EXCEPTION_IF_NULL(shift_value);
-  auto shift_array_opt = ops::GetArrayValue<int64_t>(shift->abstract());
+  auto shift_array_opt = ops::GetArrayValue<int64_t>(shift_value);
   if (!shift_array_opt.has_value() || shift_array_opt.value().HasUnknownValue()) {
     is_dynamic_shifts = True;
   }
