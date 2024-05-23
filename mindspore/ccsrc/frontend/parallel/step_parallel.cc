@@ -3242,10 +3242,13 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     // extract shape and strategy, set operator_info
     ExtractInformation(all_nodes);
   }
+  DumpGraph(root, std::string("parallel_1"));
 
   ParallelPartProcess(all_nodes, root, manager);
+  DumpGraph(root, std::string("parallel_2"));
 
   BroadcastLastResult(root, manager);
+  DumpGraph(root, std::string("parallel_3"));
 
   MicroBatchPostProcess(root, all_nodes);
 
