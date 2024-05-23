@@ -235,24 +235,25 @@ def test_roll_ext_backward2(mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE])
-def test_ops_clamp_min_max_scalar_dynamic_shape(context_mode):
+def test_ops_roll_ext_dynamic_shape(context_mode):
     """
     Feature: pyboost function.
-    Description: test function clamp forward with dynamic shape.
+    Description: test function roll_ext forward with dynamic shape.
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
-    x1 = generate_random_input((2, 3, 4), np.float32)
+    x1 = Tensor(generate_random_input((2, 3, 4), np.float32))
     shifts1 = 3
     dims1 = None
 
-    x2 = generate_random_input((2, 3, 4), np.float32)
+    x2 = Tensor(generate_random_input((2, 3, 4), np.float32))
     shifts2 = (2, 3)
     dims2 = (1, 2)
 
-    x3 = generate_random_input((2, 3, 4), np.float32)
+    x3 = Tensor(generate_random_input((2, 3, 4), np.float32))
     shifts3 = 3
     dims3 = 1
 
     test_cell = test_utils.to_cell_obj(roll_forward_func)
-    TEST_OP(test_cell, [[x1, shifts1, dims1], [x2, shifts2, dims2], [x3, shifts3, dims3]], grad=True, jit_level="O0")
+    TEST_OP(test_cell, [[x1, shifts1, dims1], [x2, shifts2, dims2]], grad=True, jit_level="O0")
+    TEST_OP(test_cell, [[x2, shifts2, dims2], [x3, shifts3, dims3]], grad=True, jit_level="O0")
