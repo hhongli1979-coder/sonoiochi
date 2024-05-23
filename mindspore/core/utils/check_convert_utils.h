@@ -96,6 +96,12 @@ const std::map<CompareRange, std::pair<std::string, std::string>> kCompareRangeT
   {kIncludeRight, {"in (", "]"}},
   {kIncludeBoth, {"in [", "]"}}};
 
+const std::map<int64_t, int64_t> ReductionToIntMap = {
+  {Reduction::NONE, 0},
+  {Reduction::MEAN, 1},
+  {Reduction::REDUCTION_SUM, 2}
+};
+
 class MS_CORE_API CheckAndConvertUtils {
  public:
   template <typename T>

@@ -28,6 +28,7 @@
 #include "utils/ms_context.h"
 #include "ops/op_utils.h"
 
+
 namespace mindspore::expander::bprop {
 NodePtrList ReturnZeros(BpropBuilder *ib) {
   const auto &inputs = ib->GetInputs();
@@ -87,6 +88,7 @@ std::pair<std::vector<bool>, std::vector<std::vector<int64_t>>> DynBroadcastGrad
   }
   return {need_shapecalc, reduce_axis};
 }
+
 
 NodePtrList DynBinopGradCommon(BpropBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
                                const NodePtr &dy, size_t shift = 0UL) {
