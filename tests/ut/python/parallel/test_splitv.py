@@ -28,7 +28,7 @@ def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
 
 
-input_x_tensor_ = Tensor(np.ones([8, 8, 8]), ms.float32)
+input_x_tensor_ = Tensor(np.ones([8, 8]), ms.float32)
 input_x_parameter_ = Parameter(Tensor(np.ones([8, 8, 8]), ms.float32), "input_x")
 SIZE_SPLIT = [3, 3, 2]
 NUM_SPLIT = 3
@@ -38,12 +38,12 @@ class Net(nn.Cell):
     def __init__(self, size_split, split_dim, num_split, strategy1=None, strategy2=None):
         super(Net, self).__init__()
         self.splitv = P.SplitV(size_split, split_dim, num_split).shard(strategy1)
-        self.mul = P.Mul().shard(strategy2)
-        self.weight = Parameter(np.array([1.0], dtype=np.float32), name="mul_weight")
+        self.matmul = P.MatMul().shard(strategy2)
+        self.weight = Parameter(np.ones([8, 8], np.float32), name="weight")
 
     def construct(self, x):
-        out = self.splitv(x)
-        out = self.mul(out[0], self.weight)
+        out = self.matmul(x, self.weight)
+        out = self.splitv(out)
         return out
 
 
