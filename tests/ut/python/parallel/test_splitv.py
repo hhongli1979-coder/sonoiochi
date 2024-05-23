@@ -43,10 +43,12 @@ class Net(nn.Cell):
         self.matmul = P.MatMul().shard(strategy1)
         self.splitv = P.SplitV(size_split, split_dim, num_split).shard(strategy2)
         self.weight = Parameter(np.ones([8, 8], np.float32), name="weight")
+        self.mul = P.Mul()
 
     def construct(self, x):
         out = self.matmul(x, self.weight)
         out = self.splitv(out)
+        out = self.mul(1)
         return out
 
 
