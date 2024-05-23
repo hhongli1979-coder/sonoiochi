@@ -29,6 +29,10 @@ class MIND_API Col2ImExtFuncImpl final : public OpFuncImpl {
 
   int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 
+  ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
+
+  TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
+
  private:
   const size_t no_batch_rank_ = 2;
   const size_t batch_rank_ = 3;

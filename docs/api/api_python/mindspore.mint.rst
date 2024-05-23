@@ -109,6 +109,12 @@ Dropout函数
 损失函数
 ^^^^^^^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint.nn.functional
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.functional.softmax
 
 
 
@@ -118,6 +124,13 @@ Dropout函数
 视觉函数
 ^^^^^^^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint.nn.functional
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.functional.unfold
+    mindspore.mint.nn.functional.fold
 
 
 
@@ -128,5 +141,3 @@ Dropout函数
 
 mindspore.mint.optim
 ---------------------
-
-

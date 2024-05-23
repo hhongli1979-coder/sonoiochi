@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace ops {
-class MIND_API Im2ColExtFuncImpl final : public OpFuncImpl {
+class MIND_API Im2ColExtFuncImpl : public OpFuncImpl {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 
@@ -29,9 +29,13 @@ class MIND_API Im2ColExtFuncImpl final : public OpFuncImpl {
 
   int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 
- private:
-  const size_t no_batch_rank_ = 3;
-  const size_t batch_rank_ = 4;
+  ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
+
+  TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
+
+ protected:
+  size_t no_batch_rank_ = 4;
+  size_t batch_rank_ = 4;
 };
 }  // namespace ops
 }  // namespace mindspore

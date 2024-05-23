@@ -109,7 +109,12 @@ Distance functions
 Loss functions
 ^^^^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint.nn.functional
+    :nosignatures:
+    :template: classtemplate.rst
 
+    mindspore.mint.nn.functional.softmax
 
 
 
@@ -118,7 +123,13 @@ Loss functions
 Vision functions
 ^^^^^^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint.nn.functional
+    :nosignatures:
+    :template: classtemplate.rst
 
+    mindspore.mint.nn.functional.unfold
+    mindspore.mint.nn.functional.fold
 
 
 
@@ -128,5 +139,3 @@ Vision functions
 
 mindspore.mint.optim
 ---------------------
-
-

@@ -79,7 +79,7 @@ WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 # 6
 CumsumExt: 'aclnnCumsum'
 # 7
-
+Col2ImGrad: 'aclnnIm2col'
 # 8
 
 # 9
