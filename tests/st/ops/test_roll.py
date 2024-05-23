@@ -100,6 +100,7 @@ def test_ops_roll_ext_forward1(mode):
 
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
@@ -135,7 +136,7 @@ def test_ops_roll_ext_forward2(mode):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("mode", ["pynative", "KBK"])
-def test_roll_ext_backward1(mode):
+def test_roll_ext_backward0(mode):
     """
     Feature: pyboost function.
     Description: test function roll_ext backward.
@@ -144,6 +145,70 @@ def test_roll_ext_backward1(mode):
     x = generate_random_input((2, 3, 4), np.float32)
     shifts = (3, 2)
     dims = (1, 2)
+    grad = generate_random_input((2, 3, 4), np.float32)
+
+    expect_dout = generate_expect_backward_output(shifts, dims, grad)
+
+    if mode == "pynative":
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+        dout = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
+    elif mode == "KBK":
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        op = ms.jit(roll_backward_func, jit_config=ms.JitConfig(jit_level="O0"))
+        dout = op(Tensor(x), shifts, dims, Tensor(grad))
+    else:
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        dout = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
+
+    np.testing.assert_allclose(dout[0].asnumpy(), expect_dout, rtol=1e-3)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize("mode", ["pynative", "KBK"])
+def test_roll_ext_backward1(mode):
+    """
+    Feature: pyboost function.
+    Description: test function roll_ext backward.
+    Expectation: expect correct result.
+    """
+    x = generate_random_input((2, 3, 4), np.float32)
+    shifts = 3
+    dims = 1
+    grad = generate_random_input((2, 3, 4), np.float32)
+
+    expect_dout = generate_expect_backward_output(shifts, dims, grad)
+
+    if mode == "pynative":
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+        dout = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
+    elif mode == "KBK":
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        op = ms.jit(roll_backward_func, jit_config=ms.JitConfig(jit_level="O0"))
+        dout = op(Tensor(x), shifts, dims, Tensor(grad))
+    else:
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        dout = roll_backward_func(Tensor(x), shifts, dims, Tensor(grad))
+
+    np.testing.assert_allclose(dout[0].asnumpy(), expect_dout, rtol=1e-3)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize("mode", ["pynative", "KBK"])
+def test_roll_ext_backward2(mode):
+    """
+    Feature: pyboost function.
+    Description: test function roll_ext backward.
+    Expectation: expect correct result.
+    """
+    x = generate_random_input((2, 3, 4), np.float32)
+    shifts = 3
+    dims = None
     grad = generate_random_input((2, 3, 4), np.float32)
 
     expect_dout = generate_expect_backward_output(shifts, dims, grad)
