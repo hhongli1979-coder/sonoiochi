@@ -33,6 +33,8 @@ from mindspore.common.lazy_inline import lazy_inline
 from mindspore.common.mindir_util import load_mindir, save_mindir
 from mindspore.common.symbol import Symbol
 from mindspore.common.recompute import recompute
+from mindspore.common.generator import Generator, default_generator, seed, manual_seed, initial_seed, set_rng_state, \
+    get_rng_state
 
 # symbols from dtype
 __all__ = [
@@ -63,7 +65,7 @@ __all__ = [
 ]
 
 __all__.extend([
-    "tensor", "Tensor", "RowTensor", "SparseTensor", "COOTensor", "CSRTensor", # tensor
+    "tensor", "Tensor", "RowTensor", "SparseTensor", "COOTensor", "CSRTensor",  # tensor
     "ms_function", "ms_class", 'jit', 'jit_class', '_no_grad',  # api
     "Parameter", "ParameterTuple",  # parameter
     "dtype",
@@ -73,5 +75,6 @@ __all__.extend([
     "mutable", "JitConfig",
     "lazy_inline", "load_mindir", "save_mindir",
     "Symbol",
-    "recompute"
+    "recompute",
+    "Generator", "default_generator", "seed", "manual_seed", "initial_seed", "set_rng_state", "get_rng_state"
 ])
