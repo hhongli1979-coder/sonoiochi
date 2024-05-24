@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include <cstdint>
+#include <string>
 #include "include/common/utils/utils.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
