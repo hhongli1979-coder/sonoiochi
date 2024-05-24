@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <cstdint>
-#include "plugin/common/utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn/matmul_reduce_scatter_aclnn_kernel.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
@@ -23,50 +23,51 @@ namespace mindspore {
 namespace kernel {
 
 template <typename T>
-T MatmulReduceScatterAscend::GetRequiredAttr<T>(const std::string &attr_name) {
-    auto attr_value = primitive_->GetAttr(attr_name);
-    return GetValue<T>(attr_value);
+T MatmulReduceScatterAscend::GetRequiredAttr(const std::string &attr_name) {
+  auto attr_value = primitive_->GetAttr(attr_name);
+  return GetValue<T>(attr_value);
 }
 
 std::string MatmulReduceScatterAscend::GetCommName(const std::string &group) {
-    return device::ascend::AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
+  return device::ascend::AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
 }
 
 void MatmulReduceScatterAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
-    MSLOG(INFO) << "Entering GetWorkSpaceInfo for MatmulReduceScatter";
+  MS_LOG(INFO) << "Entering GetWorkSpaceInfo for MatmulReduceScatter";
 
-    MS_EXCEPTION_IF_NU(primitive_);
+  MS_EXCEPTION_IF_NULL(primitive_);
 
-    auto group = GetRequiredAttr<std::string>(GROUP);
-    auto hccl_inner_comm_name = device::AscendCollectiveCommLib.HcclInnerCommName(group);
-    auto reduce_op = GetRequiredAttr<int64_t>(REDUCE_OP);
-    auto comm_turn = GetRequiredAttr<int64_t>(COMM_TURN);
-    auto bias = nullptr;
-    const int64_t stream_mod = 1;
-    auto output = outputs[kIndex0];
+  auto group = GetRequiredAttr<std::string>(GROUP);
+  auto hccl_inner_comm_name = GetCommName(group);
+  auto reduce_op = GetRequiredAttr<std::string>(REDUCE_OP);
+  auto comm_turn = GetRequiredAttr<int64_t>(COMM_TURN);
+  auto bias = nullptr;
+  const int64_t stream_mod = 1;
+  auto output = outputs[kIndex0];
 
-    GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], bias, hccl_inner_comm_name, reduce_op, comm_turn,  stream_mod, output);
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], bias, hccl_inner_comm_name, reduce_op, comm_turn, stream_mod,
+                        output);
 }
 
 bool MatmulReduceScatterAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &workspace,
                                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-    MS_LOG(INFO) << "Entering Launch for MatmulReduceScatter";
-    MS_EXCEPTION_IF_NULL(stream_ptr);
+  MS_LOG(INFO) << "Entering Launch for MatmulReduceScatter";
+  MS_EXCEPTION_IF_NULL(stream_ptr);
 
-    auto group = GetRequiredAttr<std::string>(GROUP);
-    auto hccl_inner_comm_name = device::AscendCollectiveCommLib.HcclInnerCommName(group);
-    auto reduce_op = GetRequiredAttr<int64_t>(REDUCE_OP);
-    auto comm_turn = GetRequiredAttr<int64_t>(COMM_TURN);
-    auto bias = nullptr;
-    const int64_t stream_mod = 1;
-    auto output = outputs[kIndex0];
+  auto group = GetRequiredAttr<std::string>(GROUP);
+  auto hccl_inner_comm_name = GetCommName(group);
+  auto reduce_op = GetRequiredAttr<std::string>(REDUCE_OP);
+  auto comm_turn = GetRequiredAttr<int64_t>(COMM_TURN);
+  auto bias = nullptr;
+  const int64_t stream_mode = 1;
+  auto output = outputs[kIndex0];
 
-    ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], inputs[kIndex1], bias, hccl_inner_comm_name,
-                                        reduce_op, comm_turn,  stream_mod, output));
-    RunOp(stream_ptr, workspace);
-    return true;
+  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], inputs[kIndex1], bias, hccl_inner_comm_name,
+                                      reduce_op, comm_turn, stream_mode, output));
+  RunOp(stream_ptr, workspace);
+  return true;
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(MatmulReduceScatter, MatmulReduceScatterAscend);

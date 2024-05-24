@@ -25,21 +25,21 @@ namespace mindspore {
 namespace kernel {
 
 class MatmulReduceScatterAscend : public AclnnKernelMod {
-public:
-    MatmulReduceScatterAscend() : AclnnKernelMod(std::move("aclnnMatmulReduceScatter")) {}
-    ~MatmulReduceScatterAscend() = default;
-    bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
-                const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
-    void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+ public:
+  MatmulReduceScatterAscend() : AclnnKernelMod(std::move("aclnnMatmulReduceScatter")) {}
+  ~MatmulReduceScatterAscend() = default;
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
+  void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-private:
-    DEFINE_GET_WORKSPACE_FOR_RESIZE()
-    template <typename T>
-    T GetRequiredAttr(const std::string &attr_name);
-    std::string GetCommName(const std::string &group);
-    static constexpr const char *GROUP = "group";
-    static constexpr const char *REDUCE_OP = "reduce_op";
-    static constexpr const char *COMM_TURN = "comm_turn";
+ private:
+  DEFINE_GET_WORKSPACE_FOR_RESIZE()
+  template <typename T>
+  T GetRequiredAttr(const std::string &attr_name);
+  std::string GetCommName(const std::string &group);
+  static constexpr const char *GROUP = "group";
+  static constexpr const char *REDUCE_OP = "reduce_op";
+  static constexpr const char *COMM_TURN = "comm_turn";
 };
 }  // namespace kernel
 }  // namespace mindspore
