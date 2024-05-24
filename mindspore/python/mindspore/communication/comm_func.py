@@ -292,7 +292,7 @@ def reduce(tensor, dst, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -596,7 +596,7 @@ def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -716,6 +716,9 @@ def barrier(group=GlobalComm.WORLD_COMM_GROUP):
     Raises:
         RuntimeError: If backend is invalid, or distributed initialization fails.
 
+    Supported Platforms:
+    ``Ascend``
+
     Examples:
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
@@ -782,7 +785,7 @@ def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, g
         RuntimeError: If backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
