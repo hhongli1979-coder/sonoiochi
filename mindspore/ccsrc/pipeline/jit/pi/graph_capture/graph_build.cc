@@ -3389,6 +3389,17 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
   return callable_info;
 }
 
+bool MindGraphBuilder::HandleCallClass(CallNode *call_node) {
+  bool succ = GraphBuilder::HandleCallClass(call_node);
+  if (!succ) {
+    MS_LOG(INFO) << "Failed to handle call class";
+    return false;
+  } else if (call_node->GetVobj() != nullptr && call_node->GetVobj()->GetPyObject().ptr() != nullptr) {
+    return FGBuilder()->AddLocalVariable(call_node->GetVobj()->GetPyObject());
+  }
+  return true;
+}
+
 ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &instr) {
   auto attrs = target_node->GetAttrs();
   ValueNode *attr_node = nullptr;
