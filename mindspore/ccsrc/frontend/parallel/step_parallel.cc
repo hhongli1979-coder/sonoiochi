@@ -405,7 +405,20 @@ static void StepRedistribution(const CNodePtr &cnode, const NodeUsersMap &node_u
       MS_LOG(DEBUG) << "===========Do Redistribution start============" << std::endl
                     << pre_node->fullname_with_scope() << "->" << next_node.first.first->fullname_with_scope() << "("
                     << next_node.first.second << ")";
+      auto origin_next_node_input_node = next_node.first.first->cast<CNodePtr>()->input(next_node.first.second);
       Redistribution(next_node.first, pre_node, next_node.second);
+      if (IsPrimitiveCNode(origin_next_node_input_node, prim::kPrimTensorToTuple)) {
+        auto input_node = origin_next_node_input_node->cast<CNodePtr>()->input(kIndex1);
+        auto node_users = manager->node_users()[origin_next_node_input_node];
+        if (node_users.size() != 1) {
+          MS_LOG(EXCEPTION) << "nodes_users.size is " << node_users.size();
+        }
+        manager->SetEdge(node_users.front().first, node_users.front().second, input_node);
+
+        auto now_next_node_input_node = next_node.first.first->cast<CNodePtr>()->input(next_node.first.second);
+        manager->SetEdge(origin_next_node_input_node, kIndex1, now_next_node_input_node);
+        //  manager->SetEdge(next_node.first.first, next_node.first.second, origin_next_node_input_node);
+      }
       MS_LOG(DEBUG) << "===========Do Redistribution end  ============";
     }
     for (const auto &next_node : next_nodes) {
