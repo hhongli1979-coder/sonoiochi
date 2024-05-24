@@ -21,6 +21,38 @@
 
 namespace mindspore {
 namespace ops {
+enum FusedInferAttentionScoreInputIndex : size_t {
+  kFusedInferAttentionScoreInputQueryIndex = 0,
+  kFusedInferAttentionScoreInputKeyIndex,
+  kFusedInferAttentionScoreInputValueIndex,
+  kFusedInferAttentionScoreInputPseShiftIndex,
+  kFusedInferAttentionScoreInputAttnMaskIndex,
+  kFusedInferAttentionScoreInputActualSeqLengthsIndex,
+  kFusedInferAttentionScoreInputActualSeqLengthsKvIndex,
+  kFusedInferAttentionScoreInputDequantScale1Index,
+  kFusedInferAttentionScoreInputQuantScale1Index,
+  kFusedInferAttentionScoreInputDequantScale2Index,
+  kFusedInferAttentionScoreInputQuantScale2Index,
+  kFusedInferAttentionScoreInputQuantOffset2Index,
+  kFusedInferAttentionScoreInputAntiquantScaleIndex,
+  kFusedInferAttentionScoreInputAntiquantOffsetIndex,
+  kFusedInferAttentionScoreInputBlockTableIndex,
+  kFusedInferAttentionScoreInputQueryPaddingSizeIndex,
+  kFusedInferAttentionScoreInputKvPaddingSizeIndex,
+  // attrs
+  kFusedInferAttentionScoreInputNumHeadsIndex,
+  kFusedInferAttentionScoreInputScaleIndex,
+  kFusedInferAttentionScoreInputPreTokensIndex,
+  kFusedInferAttentionScoreInputNextTokensIndex,
+  kFusedInferAttentionScoreInputLayoutIndex,
+  kFusedInferAttentionScoreInputNumKeyValueHeadsIndex,
+  kFusedInferAttentionScoreInputSparseModeIndex,
+  kFusedInferAttentionScoreInputInnerPreciseIndex,
+  kFusedInferAttentionScoreInputBlockSizeIndex,
+  kFusedInferAttentionScoreInputAntiquantModeIndex,
+  kFusedInferAttentionScoreInputSoftmaxLseFlagIndex,
+  kFusedInferAttentionScoreInputsNum,
+};
 enum FusedInferAttentionScoreOutputIndex : size_t {
   kFusedInferAttentionScoreOutputAttentionOutIndex = 0,
   kFusedInferAttentionScoreOutputSoftmaxLseIndex,
