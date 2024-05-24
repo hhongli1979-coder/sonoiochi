@@ -85,7 +85,7 @@ inline size_t Reduce::VerifyArgsAndGetElementsSize(const TypePtr &type) {
     auto dict = std::dynamic_pointer_cast<Dictionary>(type);
     size = dict->key_values().size();
   } else {
-    MS_LOG(EXCEPTION) << "For reduce, expect a tuple, list or dictionary, but got "<< type->ToString();
+    MS_LOG(EXCEPTION) << "For reduce, expect a tuple, list or dictionary, but got " << type->ToString();
   }
   return size;
 }
