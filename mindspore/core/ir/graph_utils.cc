@@ -244,8 +244,14 @@ AnfNodeWeakPtrList SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node)
   const auto &inputs = cnode->inputs();
   // Check if free variables used.
   for (const auto &input : inputs) {
-    auto input_fg = GetValuePtr<FuncGraph>(input);
+    auto input_fg = GetValueNode<FuncGraphPtr>(input);
     if (input_fg != nullptr) {
+      if (input_fg->manager() == nullptr) {
+        auto fg_mng = fg->manager();
+        MS_EXCEPTION_IF_NULL(fg_mng);
+        fg_mng->AddFuncGraph(input_fg);
+        input_fg->set_manager(fg_mng);
+      }
       for (auto &fv : input_fg->free_variables_nodes()) {
         MS_EXCEPTION_IF_NULL(fv);
         if (fv->func_graph() == fg && fg->nodes().contains(fv)) {
