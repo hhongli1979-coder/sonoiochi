@@ -3019,11 +3019,11 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
 
 FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::object &node) {
   // Check for-else
-  py::object orelse_obj = python_adapter::GetPyObjAttr(node, "orelse");
-  if (py::len_hint(orelse_obj) != 0) {
-    TraceGuard trace_guard(GetLocation(orelse_obj));
-    MS_LOG(EXCEPTION) << "The 'for...else...' statement is not supported now.";
-  }
+  //py::object orelse_obj = python_adapter::GetPyObjAttr(node, "orelse");
+  //if (py::len_hint(orelse_obj) != 0) {
+    //TraceGuard trace_guard(GetLocation(orelse_obj));
+    //MS_LOG(EXCEPTION) << "The 'for...else...' statement is not supported now.";
+  //}
   std::string for_block_name = "for";
   block->set_block_name(for_block_name);
   static const auto transform_for_half_unroll_call = (common::GetCompileConfig("FOR_HALF_UNROLL") == "1");
@@ -3107,8 +3107,13 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
     after_body_block->Jump(header_block, {loop_var_inc});
   }
 
+  py::object orelse_obj = python_adapter::GetPyObjAttr(node, "orelse");
+  FunctionBlockPtr orelse_block = nullptr;
+
   header_block->Mature();
   after_block->Mature();
+
+
   auto &end_block = loop_context.EndBlock();
   if (end_block) {
     // end_block exists if we encounter 'break' in loop body.
@@ -3116,9 +3121,18 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
     end_block->Mature();
     CheckReturnInLoop(block, body_block);
     return end_block;
+  }else if(py::len_hint(orelse_obj) != 0){
+    std::cout<<"进来了"<<std::endl;
+    orelse_block = ParseStatements(after_block, orelse_obj);
+    orelse_block->UpdateGlobalPyParam(block->global_py_params());
+    orelse_block->Mature();
+    MS_EXCEPTION_IF_NULL(orelse_block);
+    //orelse_block->Mature();这个应该在before_orelse_block已经执行了
+    return orelse_block;//出口的子图
   }
   // No 'break', no end_block.
   CheckReturnInLoop(block, body_block);
+  //return orelse_block;
   return after_block;
 }
 
@@ -3186,6 +3200,7 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
   after_block->UpdateGlobalPyParam(block->global_py_params());
   (void)header_block->ConditionalJump(cond_node, body_block, after_block);
 
+
   // Generate the body of the for statement
   FunctionBlockPtr rolled_body_block =
     MakeFunctionBlock(std::make_shared<TraceForRolledBody>(body_block->func_graph()->debug_info()));
@@ -3219,24 +3234,35 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
                   << ", middle: " << loop_graphs.second->func_graph()->ToString() << "}";
     // Record the rolled body function, for later lifting operation.
     if (rolled_body_call != nullptr) {
+      //用一个rolled_body_call的CNode循环去call一个rolled_body_block
       (void)rolled_body_calls_.emplace_back(std::make_pair(rolled_body_call, rolled_body_block));
       constexpr int recursive_level = 2;
       MS_LOG(DEBUG) << "Record rolled body call: {CNode: " << rolled_body_call->DebugString(recursive_level)
                     << ", rolled_graph: " << rolled_body_block->ToString() << "}";
     }
-    auto rolled_body_func_graph = rolled_body_block->func_graph();
+    auto rolled_body_func_graph = rolled_body_block->func_graph();//找到一个循环call的子图出口
     rolled_body_func_graph->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
     rolled_body_func_graph->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE, true);
   }
 
   header_block->Mature();
   after_block->Mature();
-  auto &end_block = loop_context.EndBlock();
+  
+  py::object orelse_obj = python_adapter::GetPyObjAttr(node, "orelse");
+  FunctionBlockPtr orelse_block = nullptr;
+
+  auto &end_block = loop_context.EndBlock();//找到一个循环
   if (end_block) {
     // end_block exists if we encounter 'break' in loop body.
     after_block->Jump(end_block, {});
     end_block->Mature();
     return end_block;
+  }else if(py::len_hint(orelse_obj) != 0){
+    std::cout<<"进来了"<<std::endl;
+    orelse_block = ParseStatements(after_block, orelse_obj);
+    orelse_block->UpdateGlobalPyParam(block->global_py_params());
+    orelse_block->Mature();
+    MS_EXCEPTION_IF_NULL(orelse_block);
   }
   // No 'break', no end_block.
   return after_block;
