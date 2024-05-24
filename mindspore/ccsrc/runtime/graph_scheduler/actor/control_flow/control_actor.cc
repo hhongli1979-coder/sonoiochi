@@ -105,14 +105,6 @@ void ControlActor::IncreaseDynamicRefCount(const OpRealParameterWithBranchID &op
 size_t ControlActor::FetchNodePosition(const KernelWithIndex &node) const {
   const auto &iter = find(formal_parameters_.begin(), formal_parameters_.end(), node);
   if (iter == formal_parameters_.end()) {
-    const auto &load_iter =
-      std::find_if(formal_parameters_.begin(), formal_parameters_.end(), [&node](const KernelWithIndex &pair) {
-        return pair.first != nullptr && common::AnfAlgo::CheckPrimitiveType(pair.first, prim::kPrimLoad) &&
-               pair.first->cast<CNodePtr>()->input(1) == node.first && node.second == 0;
-      });
-    if (load_iter != formal_parameters_.end()) {
-      return load_iter - formal_parameters_.begin();
-    }
     for (const auto &formal_parameter : formal_parameters_) {
       MS_LOG(WARNING) << "Actor:" << GetAID() << " formal parameter:"
                       << (formal_parameter.first != nullptr ? formal_parameter.first->DebugString() : "")

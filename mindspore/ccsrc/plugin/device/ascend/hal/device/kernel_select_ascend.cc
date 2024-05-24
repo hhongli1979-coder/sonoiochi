@@ -554,7 +554,7 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   if (op_name == "ReshapeExt") {
     enable_internal = true;
   }
-  std::string disable_name_list = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
+  static std::string disable_name_list = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
   std::vector<std::string> op_name_vec = SplitString(disable_name_list, ',');
   if (enable_internal && std::any_of(op_name_vec.begin(), op_name_vec.end(),
                                      [&op_name](const std::string &name) { return name == op_name; })) {
