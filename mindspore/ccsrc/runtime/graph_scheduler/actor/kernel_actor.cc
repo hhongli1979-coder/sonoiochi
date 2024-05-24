@@ -202,7 +202,7 @@ void KernelActor::InitOutputInfo() {
       output_need_somas = true;
     } else {
     // If the output address is not managed by somas, it needs to be allocated memory.
-      MS_LOG{ERROR}  << "Device address : " << output_address << ", kernel tensor : " << output_address->kernel_tensor()
+      MS_LOG(ERROR) << "Device address : " << output_address << ", kernel tensor : " << output_address->kernel_tensor()
                    << " is not managed by somas.";
       (void)memory_alloc_list_.emplace_back(output_address.get());
 
