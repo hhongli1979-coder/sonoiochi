@@ -23,6 +23,7 @@ import math
 import copy
 import importlib
 import time
+import json
 import numpy as np
 
 import mindspore
@@ -53,7 +54,7 @@ from mindspore.dataset.core.config import get_debug_mode
 from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 from mindspore.train import amp
 from mindspore._c_expression import _framework_profiler_step_start, _framework_profiler_step_end
-from mindspore.train.rollback import SocketListenerThread, ServerConfig
+from mindspore.recovery_server import SocketListenerThread, ServerConfig, ConvertMsgType
 
 
 def _transfer_tensor_to_tuple(inputs):
@@ -282,7 +283,7 @@ class Model:
 
     def _do_d2h_copy(self, cb_params, run_context):
         """
-        start dh2 copy, ckpt不落盘，仅拷贝；需要保存epoch， step信息重置数据，若d2h拷贝失败，则加载最近一次保存的ckpt
+        start checkpoint d2h copy, no need serialization. save epoch_size, step_size.
         :return:
         """
         if not self._check_need_d2h_flag():
@@ -290,25 +291,29 @@ class Model:
         try:
             self._recovery_epoch = self._current_epoch_num
             self._recovery_step = cb_params.cur_step_num
-            self.weights_dict = save_checkpoint(cb_params.train_network, need_save=False)
-            msg = {"type": ServerConfig.D2H_DONE,
-                   "msg": "d2h copy done",
+            self.weights_dict = save_checkpoint(cb_params.train_network, "./tmp_recovery.ckpt", need_save=False)
+            job_id = ServerConfig.D2H_DONE
+            msg = {"type": job_id,
+                   "msg": ConvertMsgType(job_id),
                    "status": True}
-            self._send_msg(msg)
+            self._send_msg(json.dumps(msg))
         except Exception as e:
-            detail = "d2h copy failed, error:" + e.__str__() + ", it will use latest saved ckpt at recovery status."
-            msg = {"type": ServerConfig.D2H_DONE,
-                   "msg": detail,
+            # using latest saved checkpoint file if d2h copy failed
+            detail = ", d2h copy failed, error:" + e.__str__() + ", it will use latest saved ckpt at recovery status."
+            job_id = ServerConfig.D2H_DONE
+            msg = {"type": job_id,
+                   "msg": ConvertMsgType(job_id) + detail,
                    "status": False}
             self.d2h_copy_success = False
-            self._send_msg(msg)
+            self._send_msg(json.dumps(msg))
         self._reset_d2h_flag(False)
 
     def _do_normal_process(self, enable_recovery):
         # 1 load ckpt into net
         # 2 reset dataset
         if not self.d2h_copy_success:
-            """D2H拷贝失败，使用最近一次保存的checkpoint"""
+            pass
+            # todo(using the latest saved checkpoint if d2h copy failed)
             # TODO()
         pass
 
@@ -316,31 +321,33 @@ class Model:
         # 1 load ckpt into net
         # 2 reset dataset
         if not self.d2h_copy_success:
-            """D2H拷贝失败，使用最近一次保存的checkpoint"""
+            # todo(using the latest saved checkpoint if d2h copy failed)
             # TODO()
             pass
 
         if enable_recovery:
-            load_param_into_net(cb_params.net, self.weights_dict, False)
+            load_param_into_net(cb_params.train_network, self.weights_dict, False)
             _reset_training_dataset(cb_params.cur_step_num, dataset_helper.iter.dataset.get_dataset_size())
 
     def _do_recovery(self, cb_params, dataset_helper):
         """
-        重新加载ckpt， 重置数据集
+        reload checkpoint, reset dataset
         :return:
         """
         if not self._check_reload_ckpt_flag():
             return
+        # todo(env to enable recovery)
         # enable_recovery =
         # _get_recovery_context("enable_recovery") and context.get_context("mode") == context.GRAPH_MODE
         enable_recovery = True
         logger.info(f"start load ckpt and reset dataset")
         self._do_abnormal_process(enable_recovery, cb_params, dataset_helper)
-        # self._do_normal_process(enable_recovery)
-        msg = {"type": ServerConfig.RESET_DONE,
-               "msg": "load ckpt and reset dataset done",
+        # self._do_normal_process(enable_recovery) todo( recovery normal process)
+        job_id = ServerConfig.RESET_DONE
+        msg = {"type": job_id,
+               "msg": ConvertMsgType(job_id),
                "status": True}
-        self._send_msg(msg)
+        self._send_msg(json.dumps(msg))
         self._reset_reload_ckpt_flag(False)
         self._reset_recovery_status(False)
 
@@ -544,8 +551,8 @@ class Model:
         if dataset_sink_mode:
             network = connect_network_with_dataset(network, dataset_helper)
 
-        if _get_recovery_context("enable_recovery") and is_train:
-            _set_training_dataset(dataset_helper)
+        # if _get_recovery_context("enable_recovery") and is_train:
+        _set_training_dataset(dataset_helper)
 
 
         network.set_train(is_train)

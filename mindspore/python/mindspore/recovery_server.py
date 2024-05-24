@@ -27,20 +27,43 @@ class ServerConfig:
         msg_type = {"type": "[D2H, RECOVERY]", "status": "[True, False]"}
     """
     # signal type received from client
-    START_D2H = "START_D2H"
-    RECOVERY_DONE = "RECOVERY_DONE"
+    START_D2H = "0"         # start d2h copy
+    RECOVERY_DONE = "1"     # os recovery done
 
     # signal type sent to client
-    D2H_CONFIRM = "D2H_CONFIRM"
-    RECOVERY_CONFIRM = "RECOVERY_CONFIRM"
-    D2H_DONE = "D2H_DONE"
-    RESET_DONE = "RESET_DONE"
+    D2H_CONFIRM = "2"       # d2h copy confirm
+    D2H_DONE = "3"          # d2h copy done
+    RECOVERY_CONFIRM = "4"  # os recovery confirm
+    RESET_DONE = "5"        # load ckpt and reset dataset done
+
+    TypeMapping = {
+        # signal type received from client
+        START_D2H: "start d2h copy",
+        RECOVERY_DONE: "os recovery done",
+
+        # signal type sent to client
+        D2H_CONFIRM: "d2h copy confirm",
+        D2H_DONE: "d2h copy done",
+        RECOVERY_CONFIRM: "os recovery confirm",
+        RESET_DONE: "load checkpoint and reset dataset done",
+    }
 
     HOST_PORT = {
         "HOST": "localhost",
-        "PORT": 12306
+        "PORT": 12306  # TODO(端口存在被占用风险，需动态选择)
     }
-    # 复用原recovery环境变量：MS_ENABLE_RECOVERY
+
+
+def ConvertMsgType(job_type):
+    """
+    convert type
+    :param job_type: type_id
+    :return:
+    """
+    if job_type in ServerConfig.TypeMapping:
+        return ServerConfig.TypeMapping[job_type]
+    else:
+        return "Unknown type: " + job_type
 
 
 class SocketListenerThread(threading.Thread):
@@ -68,7 +91,7 @@ class SocketListenerThread(threading.Thread):
                 msg = json.dumps(msg, indent=4)
                 self.conn.sendall(msg.encode())
             except BaseException as e:
-                raise RuntimeError(e.__str__() + " \nSend msg failed, please check msg style or connect status. msg:"\
+                raise RuntimeError(e.__str__() + " \nSend msg failed, please check msg style or connect status. msg:" \
                                    + msg + ", conn:" + self.conn + ", peer addr:" + self.addr)
 
     def _receive_msg(self):
@@ -78,74 +101,76 @@ class SocketListenerThread(threading.Thread):
 
     def get_reload_ckpt_flag(self):
         """get reload ckpt flag"""
-        with self.lock:
-            return self.reload_ckpt
+        # with self.lock:
+        return self.reload_ckpt
 
     def reset_reload_ckpt_flag(self, flag):
         """reset reload ckpt flag"""
-        with self.lock:
-            self.reload_ckpt = flag
+        # with self.lock:
+        self.reload_ckpt = flag
 
     def get_recovery_status(self):
         """get recovery status"""
-        with self.lock:
-            return self.recovery_status
+        # with self.lock:
+        return self.recovery_status
 
     def reset_recovery_flag(self, flag):
         """reset recovery flag after recovery done, like reset_dataset, load_ckpt"""
-        with self.lock:
-            self.recovery_status = flag
+        # with self.lock:
+        self.recovery_status = flag
 
     def reset_running_flag(self, flag):
         """reset running flag after process end"""
-        with self.lock:
-            self.running = flag
+        # with self.lock:
+        self.running = flag
 
     def reset_d2h_start_flag(self, flag):
         """reset flag after d2h done"""
-        with self.lock:
-            self.d2h_start = flag
+        # with self.lock:
+        self.d2h_start = flag
 
     def get_d2h_start_flag(self):
         """start d2h copy"""
-        with self.lock:
-            return self.d2h_start
+        # with self.lock:
+        return self.d2h_start
 
     def _handle_d2h(self):
         self.reset_d2h_start_flag(True)
-        msg = {"type": ServerConfig.D2H_CONFIRM,
-               "msg": "d2h confirm",
+        job_id = ServerConfig.D2H_CONFIRM
+        msg = {"type": job_id,
+               "msg": ConvertMsgType(job_id),
                "status": True}
-        self.send_msg(msg)  # not necessary
+        self.send_msg(json.dumps(msg))  # not necessary
 
     def _handle_recovery(self):
         self.reset_reload_ckpt_flag(True)
         self.reset_recovery_flag(True)
-        msg = {"type": ServerConfig.RECOVERY_CONFIRM,
-               "msg": "recovery confirm",
+        job_id = ServerConfig.RECOVERY_CONFIRM
+        msg = {"type": job_id,
+               "msg": ConvertMsgType(job_id),
                "status": True}
-        self.send_msg(msg)  # not necessary
+        self.send_msg(json.dumps(msg))  # not necessary
 
     def _handle_message(self, message):
         """process msg"""
-        with self.lock:
-            logger.info(f"Received signal from client: {message}")
-            try:
-                json_parse = json.loads(message)
-                job_type = json_parse.get("type", "")
-                if job_type == ServerConfig.START_D2H:
-                    self._handle_d2h()
-                elif job_type == ServerConfig.RECOVERY_DONE:
-                    self._handle_recovery()
-                else:
-                    logger.info(f"No handle func for signal [{job_type}].")
-                    msg = {"type": job_type,
-                           "msg": "No handle func for signal [" + job_type + "].",
-                           "status": False}
-                    self.send_msg(msg)  # not necessary
-            except json.decoder.JSONDecodeError:
-                logger.error(f"Received invalid message. the msg format should be json style, but got: {message}")
-                return
+        # with self.lock:
+        logger.info(f"Received signal from client: {message}")
+        try:
+            json_parse = json.loads(message)
+            job_type = json_parse.get("type", "")
+            if job_type == ServerConfig.START_D2H:
+                self._handle_d2h()
+            elif job_type == ServerConfig.RECOVERY_DONE:
+                self._handle_recovery()
+            else:
+                logger.info(f"No handle func for signal [{job_type}].")
+                msg = {"type": job_type,
+                       "msg": "No handle func for signal [" + job_type + "].",
+                       "status": False}
+                self.send_msg(json.dumps(msg))  # not necessary
+        except json.decoder.JSONDecodeError:
+            logger.error(f"Received invalid message. the msg format should be json style, but got: {message}")
+            return
 
     def _receive_and_process_message(self):
         """process msg"""
@@ -156,7 +181,7 @@ class SocketListenerThread(threading.Thread):
             self._handle_message(data)
 
     def run(self):
-        """start the listening process """
+        """start listening """
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.bind((self.host, self.port))
         self.sock.listen()
@@ -164,10 +189,11 @@ class SocketListenerThread(threading.Thread):
         while self.running:
             try:
                 self.conn, self.addr = self.sock.accept()
-                logger.info(f"Connected by remote {self.addr}")
+                logger.info(f"Connected by: {self.addr}")
                 self._receive_and_process_message()
             except Exception as e:
                 logger.error(f"Connection failed : {e.__str__()}.")
                 break
         with self.lock:
+            self.reset_running_flag(False)
             self.sock.close()
