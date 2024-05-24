@@ -7909,7 +7909,7 @@ def incre_flash_attention(query, key, value, attn_mask, actual_seq_lengths, pse_
 def fused_infer_attention_score(query, key, value, pse_shift, attn_mask, actual_seq_lengths, actual_seq_lengths_kv,
                                 dequant_scale1, quant_scale1, dequant_scale2, quant_scale2, quant_offset2,
                                 antiquant_scale, antiquant_offset, block_table, query_padding_size, kv_padding_size,
-                                num_heads, scale_value=1.0, pre_tokens=2147483547, next_tokens=0, input_layout='BSH',
+                                num_heads, scale_value=1.0, pre_tokens=2147483647, next_tokens=2147483647, input_layout='BSH',
                                 num_key_value_heads=0, sparse_mode=0, inner_precise=1, block_size=0, antiquant_mode=0,
                                 softmax_lse_flag=False):
     r"""
