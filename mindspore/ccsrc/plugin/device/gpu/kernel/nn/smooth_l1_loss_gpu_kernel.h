@@ -21,6 +21,7 @@
 #include <map>
 #include <string>
 #include <utility>
+#include "mindapi/base/types.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/smooth_l1_loss_impl.cuh"
@@ -60,7 +61,7 @@ class SmoothL1LossGpuKernelMod : public NativeGpuKernelMod {
   float beta_{1.0};
   TypeId dtype_{kTypeUnknown};
   int64_t tensor_size_{1};
-  SmoothL1LossReductionMode reduction_{SmoothL1LossReductionMode::NONE};
+  Reduction reduction_{Reduction::NONE};
 };
 }  // namespace kernel
 }  // namespace mindspore
