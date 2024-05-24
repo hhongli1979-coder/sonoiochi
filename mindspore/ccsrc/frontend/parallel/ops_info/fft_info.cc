@@ -101,8 +101,8 @@ Status FFTBase::InferTensorMap() {
     if (input_split_[index_]) {
       tensor_map_in[index_] = tensor_map_index;
       tensor_map_out[index_] = tensor_map_index;
-      tensor_map_index++;
     }
+    tensor_map_index++;
   }
   MS_LOG(DEBUG) << name_ << ": TensorMap value = " << ListToString(tensor_map_in);
   (void)inputs_tensor_map_.emplace_back(std::move(tensor_map_in));
@@ -175,6 +175,12 @@ Status FFTTupleDim::GetDimSplit() {
     return FAILED;
   }
 
+  if (input_value_[GetDimIndex()]->isa<None>()) {
+    std::vector<int64_t> init_splits(inputs_shape_[0].size(), 0);
+    input_split_.swap(init_splits);
+    return SUCCESS;
+  }
+
   if (!input_value_[GetDimIndex()]->isa<ValueTuple>()) {
     MS_LOG(ERROR) << name_ << ": The type of dim is not tuple";
     return FAILED;
@@ -213,6 +219,16 @@ REGISTER(FFTNInfo);
 REGISTER(IFFTNInfo);
 REGISTER(RFFTInfo);
 REGISTER(IRFFTInfo);
+REGISTER(RFFT2Info);
+REGISTER(IRFFT2Info);
+REGISTER(RFFTNInfo);
+REGISTER(IRFFTNInfo);
+REGISTER(HFFTInfo);
+REGISTER(IHFFTInfo);
+REGISTER(HFFT2Info);
+REGISTER(IHFFT2Info);
+REGISTER(HFFTNInfo);
+REGISTER(IHFFTNInfo);
 REGISTER(DCTInfo);
 REGISTER(IDCTInfo);
 REGISTER(DCTNInfo);

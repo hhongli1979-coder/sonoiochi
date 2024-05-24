@@ -635,9 +635,23 @@ constexpr char FFTN[] = "FFTN";
 constexpr char IFFTN[] = "IFFTN";
 constexpr char RFFT[] = "RFFT";
 constexpr char IRFFT[] = "IRFFT";
+constexpr char RFFT2[] = "RFFT2";
+constexpr char IRFFT2[] = "IRFFT2";
+constexpr char RFFTN[] = "RFFTN";
+constexpr char IRFFTN[] = "IRFFTN";
+constexpr char HFFT[] = "HFFT";
+constexpr char IHFFT[] = "IHFFT";
+constexpr char HFFT2[] = "HFFT2";
+constexpr char IHFFT2[] = "IHFFT2";
+constexpr char HFFTN[] = "HFFTN";
+constexpr char IHFFTN[] = "IHFFTN";
 constexpr char DCT[] = "DCT";
 constexpr char IDCT[] = "IDCT";
+constexpr char DCTN[] = "DCTN";
+constexpr char IDCTN[] = "IDCTN";
 constexpr char SOLVE_TRIANGULAR[] = "SolveTriangular";
+constexpr char TRACEV2[] = "TraceV2";
+constexpr char LSTSQV2[] = "LstsqV2";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
