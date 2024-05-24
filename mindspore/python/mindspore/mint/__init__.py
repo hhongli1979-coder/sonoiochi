@@ -230,6 +230,34 @@ from mindspore.ops.function.math_func import tanh
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
+# 289
+from mindspore.ops.auto_generate import sign
+
+
+def any(input, dim=None, keepdim=False):
+    return any_ex(input, dim, keepdim)
+
+
+def cat(tensors, dim=0):
+    return cat_ex(tensors, dim)
+
+
+def flip(input, dims):
+    return flip_ex(input, dims)
+
+
+def ones(size, *, dtype=None):
+    return ones_ex(size, dtype)
+
+
+def permute(input, dims):
+    return permute_ex(input, dims)
+
+
+def zeros(size, *, dtype=None):
+    return zeros_ex(size, dtype)
+
+
 __all__ = [
     'full',
     'ones_like',
@@ -446,6 +474,8 @@ __all__ = [
 
     # 285
     'scatter_add',
+    # 289
+    'sign',
     # 304
 
     # 305
