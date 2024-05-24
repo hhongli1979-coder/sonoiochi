@@ -204,6 +204,8 @@ void KernelActor::InitOutputInfo() {
     }
     // The output taken over by soma does not need to allocate memory.
     if (kernel_info_->IsTensorEnableSomas(somas_outputs, i)) {
+      output_address->kernel_tensor()->set_managed_by_somas(true);
+      MS_LOG(INFO) << "device address : " << output_address << " is managed by somas.";
       // Somas outputs use the info of kernelMod, and output address use the info of device address.
       if (somas_outputs[i].second < output_address->GetSize()) {
         MS_LOG(INFO) << GetAID().Name() << " check somas size warning, output index:" << i
@@ -1041,8 +1043,8 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
                     << " task id on stream is nullptr, will skip multi stream process.";
       continue;
     }
-    if (input_kernel_tensor->pointer_ref_count()->ref_count() == SIZE_MAX &&
-        input_kernel_tensor->pointer_ref_count()->dynamic_ref_count() == INT32_MAX) {
+    if (input_kernel_tensor->managed_by_somas()) {
+      MS_LOG(DEBUG) << "input_kernel_tensor : " << input_kernel_tensor << " is managed by somas.";
       continue;
     }
     (void)cross_stream_addresses_.emplace_back(input_kernel_tensor->stream_id(), input_kernel_tensor->device_ptr());

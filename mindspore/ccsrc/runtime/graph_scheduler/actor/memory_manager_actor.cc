@@ -34,6 +34,9 @@ void OnMemoryAllocFinish(const AID &from_aid, OpContext<DeviceTensor> *const op_
 void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc_list,
                                         const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
                                         const AID &from_aid) {
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
+
   for (auto &device_tensor : *alloc_list) {
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
@@ -62,6 +65,9 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
                       << output_address << ", device address size: " << device_tensor->GetSize()
                       << ", device address addr: " << device_tensor->GetPtr();
     }
+
+    PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc,
+                 from_aid.Name() + "_" + std::to_string(alloc_list->size()), false);
   }
 }
 
@@ -268,9 +274,15 @@ void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const 
 
 void MemoryManagerActor::FreeMemory(const std::vector<DeviceTensor *> *free_list, const DeviceContext *device_context,
                                     OpContext<DeviceTensor> *, const AID &from_aid) {
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
+
   for (auto &device_tensor : *free_list) {
     FreeMemoryByRefCount(device_tensor, device_context, from_aid.Name());
   }
+
+  PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryFree,
+               from_aid.Name() + "_" + std::to_string(free_list->size()), false);
 }
 
 void MemoryManagerActor::FreeBatchMemory(const std::vector<DeviceTensor *> *free_list,

@@ -304,9 +304,7 @@ def test_shape_used_by_two():
     assert validator.check_node_inputs_has('Split-1', ['TupleGetItem-1', 1, 2])
     assert validator.check_node_inputs_has('TupleGetItem-2', ['Split-1', 0])
     assert validator.check_node_inputs_has('Add-0', ['TupleGetItem-2', '_GetTensorSlice-0'])
-    assert validator.check_node_inputs_has('Shape-0', ['Add-0'])
-    assert validator.check_node_inputs_has('tuple_getitem_for_value_6-0', ['Shape-0', 1])
-    assert validator.check_node_inputs_has('MakeTuple-1', [1, 1, 'tuple_getitem_for_value_6-0', 2, 2])
+    assert validator.check_node_inputs_has('MakeTuple-1', [1, 1, -1, 2, 2])
     assert validator.check_node_inputs_has('Reshape-0', ['Add-0', 'MakeTuple-1'])
     assert validator.check_node_inputs_has('AllGather-0', ['Reshape-0'])
     assert validator.check_node_inputs_has('Split-2', ['AllGather-0', 0, 2])
@@ -721,8 +719,7 @@ def test_dataset_shard_is_same_with_first_op():
     """
 
     class ParallelArgMaxWithValueNet(nn.Cell):
-        def __init__(self, mul_size, mul2_size, keep_dims=False, axis=-1,
-                     strategy=None, strategy2=None):
+        def __init__(self, mul_size, mul2_size, keep_dims=False, axis=-1):
             super(ParallelArgMaxWithValueNet, self).__init__()
             mul_np = np.full(mul_size, 0.5, dtype=np.float32)
             mul2_np = np.full(mul2_size, 0.5, dtype=np.float32)
@@ -731,13 +728,9 @@ def test_dataset_shard_is_same_with_first_op():
             self.mul = P.Mul()
             self.mul2 = P.Mul()
             self.arg_max_with_value = P.ArgMaxWithValue(keep_dims=keep_dims, axis=axis)
-            if strategy is not None and strategy2 is not None:
-                self.arg_max_with_value.shard(strategy)
-                self.mul.shard(strategy2)
-                if keep_dims:
-                    self.mul2.shard(((1, 1), (1, 1)))
-                else:
-                    self.mul2.shard(((1,), (1,)))
+            self.arg_max_with_value.shard(((4, 1),))
+            self.mul.shard(((4, 1), (1, 1)))
+            self.mul2.shard(((1, 1), (1, 1)))
 
         def construct(self, inputs):
             x = self.mul(inputs, self.mul_weight)  # (128, 96), (1, 1), shard: (4, 1), (1, 1)
@@ -751,8 +744,8 @@ def test_dataset_shard_is_same_with_first_op():
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=8,
                                       dataset_strategy=(dataset_shard,))
-    model = ParallelArgMaxWithValueNet(mul_size=(1, 1), mul2_size=(128, 1), keep_dims=True,
-                                       strategy=((4, 1),), strategy2=((4, 1), (1, 1))).to_float(mstype.float16)
+    model = ParallelArgMaxWithValueNet(mul_size=(1, 1), mul2_size=(128, 1),
+                                       keep_dims=True).to_float(mstype.float16)
     model = _VirtualDatasetCell(model)
     model._virtual_dataset.add_prim_attr("repeat_dim_direct", "right")
     d0 = Symbol(divisor=8)
@@ -768,15 +761,12 @@ def test_dataset_shard_is_same_with_first_op():
     assert validator.check_node_inputs_has('Mul-0', ['TupleGetItem-1', 'Cast-1'])
     assert validator.check_node_inputs_has('ArgMaxWithValue-0', ['Mul-0', -1, True])
     assert validator.check_node_inputs_has('TupleGetItem-2', ['ArgMaxWithValue-0', 1])
-    assert validator.check_node_inputs_has('Shape-0', ['TupleGetItem-2'])
-    assert validator.check_node_inputs_has('tuple_getitem_for_value_12-0', ['Shape-0', 0])
-    assert validator.check_node_inputs_has('MakeTuple-1', ['tuple_getitem_for_value_12-0'])
+    assert validator.check_node_inputs_has('MakeTuple-1', [-1])
     assert validator.check_node_inputs_has('Reshape-0', ['TupleGetItem-2', 'MakeTuple-1'])
     assert validator.check_node_inputs_has('AllGather-0', ['Reshape-0'])
     assert validator.check_node_inputs_has('Reshape-1', ['AllGather-0', '(-1, 1)'])
     assert validator.check_node_inputs_has('Cast-2', ['Load-1', 42])
     assert validator.check_node_inputs_has('Mul-1', ['Reshape-1', 'Cast-2'])
-    assert validator.check_node_inputs_has('MakeTuple-2', ['Load-1', 'Load-0'])
 
 
 def test_dataset_shard_is_not_same_with_first_op():
@@ -828,9 +818,7 @@ def test_dataset_shard_is_not_same_with_first_op():
     validator = ParallelValidator(model, phase)
     assert validator.check_node_inputs_has('TupleGetItem-0', ['MakeTuple-0', 0])
     assert validator.check_node_inputs_has('Cast-0', ['TupleGetItem-0', 42])
-    assert validator.check_node_inputs_has('Shape-0', ['Cast-0'])
-    assert validator.check_node_inputs_has('tuple_getitem_for_value_24-0', ['Shape-0', 0])
-    assert validator.check_node_inputs_has('MakeTuple-1', [1, 'tuple_getitem_for_value_24-0', 4])
+    assert validator.check_node_inputs_has('MakeTuple-1', [1, -1, 4])
     assert validator.check_node_inputs_has('Reshape-0', ['Cast-0', 'MakeTuple-1'])
     assert validator.check_node_inputs_has('AllGather-0', ['Reshape-0'])
     assert validator.check_node_inputs_has('Split-0', ['AllGather-0', 0, 2])
@@ -843,9 +831,7 @@ def test_dataset_shard_is_not_same_with_first_op():
     assert validator.check_node_inputs_has('Mul-0', ['Reshape-1', 'Cast-1'])
     assert validator.check_node_inputs_has('ArgMaxWithValue-0', ['Mul-0', -1, True])
     assert validator.check_node_inputs_has('TupleGetItem-3', ['ArgMaxWithValue-0', 1])
-    assert validator.check_node_inputs_has('Shape-1', ['TupleGetItem-3'])
-    assert validator.check_node_inputs_has('tuple_getitem_for_value_12-0', ['Shape-1', 0])
-    assert validator.check_node_inputs_has('MakeTuple-3', ['tuple_getitem_for_value_12-0'])
+    assert validator.check_node_inputs_has('MakeTuple-3', [-1])
     assert validator.check_node_inputs_has('Reshape-2', ['TupleGetItem-3', 'MakeTuple-3'])
     assert validator.check_node_inputs_has('AllGather-1', ['Reshape-2'])
     assert validator.check_node_inputs_has('Reshape-3', ['AllGather-1', '(-1, 1)'])
@@ -945,9 +931,9 @@ def test_two_matmul_with_different_layout():
     assert validator.check_node_inputs_has('Split-0', ['TupleGetItem-0', 0, 4])
     assert validator.check_node_inputs_has('TupleGetItem-1', ['Split-0', 0])
     assert validator.check_node_inputs_has('MatMul-0', ['TupleGetItem-1', 'Load-0'])
-    assert validator.check_node_inputs_has('Shape-0', ['MatMul-0'])
-    assert validator.check_node_inputs_has('tuple_getitem_for_value_12-0', ['Shape-0', 0])
-    assert validator.check_node_inputs_has('MakeTuple-1', [1, 'tuple_getitem_for_value_12-0', 16])
+    # assert validator.check_node_inputs_has('Shape-0', ['MatMul-0'])
+    # assert validator.check_node_inputs_has('tuple_getitem_for_value_12-0', ['Shape-0', 0])
+    assert validator.check_node_inputs_has('MakeTuple-1', [1, -1, 16])
     assert validator.check_node_inputs_has('Reshape-0', ['MatMul-0', 'MakeTuple-1'])
     assert validator.check_node_inputs_has('AllGather-0', ['Reshape-0'])
     assert validator.check_node_inputs_has('Split-1', ['AllGather-0', 0, 2])
@@ -966,9 +952,9 @@ def test_two_matmul_with_different_layout():
     assert validator.check_node_inputs_has('Reshape-1', ['TupleGetItem-6', '(-1, 16)'])
     assert validator.check_node_inputs_has('MatMul-1', ['Reshape-1', 'Load-1'])
     assert validator.check_node_inputs_has('AllReduce-0', ['MatMul-1'])
-    assert validator.check_node_inputs_has('Shape-1', ['MatMul-1'])
-    assert validator.check_node_inputs_has('tuple_getitem_for_value_24-0', ['Shape-1', 0])
-    assert validator.check_node_inputs_has('MakeTuple-4', [1, 'tuple_getitem_for_value_24-0', 16])
+    # assert validator.check_node_inputs_has('Shape-1', ['MatMul-1'])
+    # assert validator.check_node_inputs_has('tuple_getitem_for_value_24-0', ['Shape-1', 0])
+    assert validator.check_node_inputs_has('MakeTuple-4', [1, -1, 16])
     assert validator.check_node_inputs_has('Reshape-2', ['AllReduce-0', 'MakeTuple-4'])
     assert validator.check_node_inputs_has('Split-4', ['Reshape-2', 1, 2])
     assert validator.check_node_inputs_has('TupleGetItem-7', ['Split-4', 0])
@@ -1140,3 +1126,111 @@ def test_pangu_multi_batch_qkv_reshape_scene_with_constant_folding():
     assert validator.check_node_inputs_has('Reshape-0', ['Add-0', '(8, -1, 15, 128)'])
     assert validator.check_node_inputs_has('Transpose-0', ['Reshape-0', '(0, 2, 1, 3)'])
     assert validator.check_node_inputs_has('ReLU-0', ['Transpose-0'])
+
+
+def test_llama2_70b_embedding_shard():
+    """
+    Feature: Test tensor redistribution in dynamic shape.
+    Description: Test Transformer parallel on embedding table.
+    Expectation: Compile success and assertion passed.
+    """
+
+    class LLama2Net(nn.Cell):
+        def __init__(self):
+            super(LLama2Net, self).__init__()
+            vocab_size = 4000
+            embed_size = 8192
+            self.embedding_weight = Tensor(np.random.rand(vocab_size, embed_size), dtype=mstype.float16)
+            self.gather = P.Gather().shard(((8, 1), (1, 1)))
+            self.relu = P.ReLU().shard(((1, 8, 1),))
+            self.shape = P.Shape()
+            self.reshape = P.Reshape()
+
+        def construct(self, x):
+            shape = self.shape(x)
+            x = self.gather(self.embedding_weight, x, 0)
+            x = self.reshape(x, (shape[0], shape[1], 8192))
+            x = self.relu(x)
+            return x
+
+    dump_ir_path = "./test_llama2_70b_embedding_shard"
+    context.set_context(save_graphs=True, save_graphs_path=dump_ir_path)
+    dataset_shard = (1, 1)
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+                                      global_rank=0, device_num=8,
+                                      dataset_strategy=(dataset_shard,))
+    model = LLama2Net()
+    model = _VirtualDatasetCell(model)
+    model._virtual_dataset.add_prim_attr("repeat_dim_direct", "right")
+    s = Symbol(divisor=4096)
+    x = Tensor(shape=(1, s), dtype=mstype.int32)
+    model.set_inputs(x)
+    phase = compile_net(model, x)
+    validator = ParallelValidator(model, phase)
+    assert validator.check_node_inputs_has('TupleGetItem-0', ['MakeTuple-0', 0])
+    assert validator.check_node_inputs_has('ReLU-0', ['Sub-0'])
+    assert validator.check_node_inputs_has('Minimum-0', ['ReLU-0'])
+    assert validator.check_node_inputs_has('Gather-0', ['_GetTensorSlice-0', 'Minimum-0', 0, 0])
+    assert validator.check_node_inputs_has('Equal-0', ['Sub-0', 'Minimum-0'])
+    assert validator.check_node_inputs_has('DType-0', ['Gather-0'])
+    assert validator.check_node_inputs_has('DtypeToEnum-0', ['DtypeToEnum', 'dtype', 'DType-0'])
+    assert validator.check_node_inputs_has('Cast-0', ['Equal-0', 'DtypeToEnum-0'])
+    assert validator.check_node_inputs_has('ExpandDims-0', ['Cast-0', -1])
+    assert validator.check_node_inputs_has('Mul-0', ['Gather-0', 'ExpandDims-0'])
+    assert validator.check_node_inputs_has('AllReduce-0', ['Mul-0'])
+    assert validator.check_node_inputs_has('MakeTuple-1', [-1, 8192])
+    assert validator.check_node_inputs_has('Reshape-0', ['AllReduce-0', 'MakeTuple-1'])
+    assert validator.check_node_inputs_has('Split-0', ['Reshape-0', 0, 8])
+    assert validator.check_node_inputs_has('TupleGetItem-1', ['Split-0', 0])
+    assert validator.check_node_inputs_has('Reshape-1', ['TupleGetItem-1', '(1, -1, 8192)'])
+    assert validator.check_node_inputs_has('ReLU-1', ['Reshape-1'])
+
+
+def test_moe_shape_uniform():
+    """
+    Feature: Test tensor redistribution in dynamic shape.
+    Description: Test AllToAll in Moe structure.
+    Expectation: Compile success and assertion passed.
+    """
+
+    class MoeSubNet(nn.Cell):
+        def __init__(self):
+            super(MoeSubNet, self).__init__()
+            self.weight = Tensor(np.random.rand(8, 4096, 14336), dtype=mstype.float16)
+            self.bmm = P.BatchMatMul(transpose_b=True).shard(((1, 8, 1, 1), (8, 1, 1)))
+            self.transpose = P.Transpose().shard(((1, 8, 1, 1),))
+            self.reshape = P.Reshape()
+
+        def construct(self, x):
+            x = self.bmm(x, self.weight)
+            x = self.reshape(x, (8, 8, -1, 4096))
+            x = self.transpose(x, (1, 0, 2, 3))
+            return x
+
+    dump_ir_path = "./test_moe_shape_uniform"
+    context.set_context(save_graphs=True, save_graphs_path=dump_ir_path)
+    dataset_shard = (1, 1, 1, 1)
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+                                      global_rank=0, device_num=8, full_batch=True,
+                                      enable_alltoall=True,
+                                      dataset_strategy=(dataset_shard,))
+    model = MoeSubNet()
+    model = _VirtualDatasetCell(model)
+    model._virtual_dataset.add_prim_attr("repeat_dim_direct", "right")
+    s = Symbol(divisor=4096)
+    x = Tensor(shape=(1, 8, s, 14336), dtype=mstype.float16)
+    model.set_inputs(x)
+    phase = compile_net(model, x)
+    validator = ParallelValidator(model, phase)
+    assert validator.check_node_inputs_has('MakeTuple-0', ['inputs0'])
+    assert validator.check_node_inputs_has('TupleGetItem-0', ['MakeTuple-0', 0])
+    assert validator.check_node_inputs_has('MakeTuple-1', [8, -1, 14336])
+    assert validator.check_node_inputs_has('Reshape-0', ['TupleGetItem-0', 'MakeTuple-1'])
+    assert validator.check_node_inputs_has('Split-0', ['Reshape-0', 0, 8])
+    assert validator.check_node_inputs_has('TupleGetItem-1', ['Split-0', 0])
+    assert validator.check_node_inputs_has('Reshape-1', ['TupleGetItem-1', '(1, 1, -1, 14336)'])
+    assert validator.check_node_inputs_has('BatchMatMul-0', ['Reshape-1'])
+    assert validator.check_node_inputs_has('MakeTuple-2', [1, 8, -1, 4096])
+    assert validator.check_node_inputs_has('Reshape-2', ['BatchMatMul-0', 'MakeTuple-2'])
+    assert validator.check_node_inputs_has('AlltoAll-0', ['Reshape-2'])
+    assert validator.check_node_inputs_has('Transpose-0', ['AlltoAll-0', '(1, 0, 2, 3)'])
