@@ -101,6 +101,7 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
 
 py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
+  CheckThread();
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
   SetCallbackForInputTensor(op_run_info->op_grad_info->input_value);
 
@@ -130,6 +131,7 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
 py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_values,
                                             const std::vector<SliceOpInfoPtr> &slice_op_infos) const {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
+  CheckThread();
   SetCallbackForInputTensor(input_values);
   auto requires_grad = grad_executor()->RequiresGrad();
   if (!forward_executor()->EnablePipeline("")) {
@@ -213,6 +215,8 @@ void PyNativeExecutor::Init() {
   forward_executor_->set_grad_executor(grad_executor_);
   forward_executor_->RefreshForwardCallback();
   runtime::ProfilerAnalyzer::GetInstance().SetThreadIdToName(std::this_thread::get_id(), "Python");
+
+  main_thread_id_ = std::this_thread::get_id();
 }
 
 void PyNativeExecutor::Sync() const {
@@ -321,6 +325,7 @@ void PyNativeExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "PyNativeExecutor reinitialize after fork.";
   MS_LOG(DEBUG) << "Clear OpCompiler Cache.";
   pynative::OpCompiler::GetInstance().ClearAllCache();
+  main_thread_id_ = std::this_thread::get_id();
   if (forward_executor_ != nullptr) {
     MS_LOG(DEBUG) << "Clear forward_executor_ resources.";
     forward_executor_->ClearRes();
