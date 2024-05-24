@@ -21,9 +21,9 @@
 #include "ops/nn_ops.h"
 #include "mindspore/core/ops/lite_ops.h"
 #include "ops/incre_flash_attention.h"
-#include "ops/prompt_flash_attention.h"
 #include "ops/fusion/pad_fusion.h"
 #include "ops/slice.h"
+#include "ops/auto_generate/gen_lite_ops.h"
 
 namespace mindspore::opt {
 namespace {
