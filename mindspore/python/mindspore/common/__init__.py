@@ -33,6 +33,8 @@ from mindspore.common.lazy_inline import lazy_inline
 from mindspore.common.mindir_util import load_mindir, save_mindir
 from mindspore.common.symbol import Symbol
 from mindspore.common.recompute import recompute
+from mindspore.common import generator
+from mindspore.common.generator import *
 
 # symbols from dtype
 __all__ = [
@@ -75,3 +77,4 @@ __all__.extend([
     "Symbol",
     "recompute"
 ])
+__all__.extend(generator.__all__)
