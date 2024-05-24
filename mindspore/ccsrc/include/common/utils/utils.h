@@ -397,6 +397,7 @@ constexpr char kAttrGatherIndex[] = "gather_index";
 constexpr char kAttrBranchOutputNum[] = "branch_output_num";
 constexpr char kAttrBranchGraphName[] = "branch_graph_name";
 constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
+constexpr char kAttrNotRemove[] = "not_remove";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
