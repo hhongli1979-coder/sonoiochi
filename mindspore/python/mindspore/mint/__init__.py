@@ -245,6 +245,9 @@ from mindspore.ops.function.array_func import scatter
 # 208
 from mindspore.ops.function.array_func import eye
 
+# 231
+from mindspore.ops.auto_generate import matrix_inverse_ext as inverse
+
 # 232
 from mindspore.ops.function.math_func import isclose
 
@@ -521,6 +524,8 @@ __all__ = [
     'scatter',
     # 208
     'eye',
+    # 231
+    'inverse',
     # 232
     'isclose',
     # 275

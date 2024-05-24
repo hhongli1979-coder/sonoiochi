@@ -268,3 +268,6 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 # 99
 
 # 100
+
+# 231
+MatrixInverseExt: 'aclnnInverse'
