@@ -60,7 +60,7 @@ TEST_F(TestNode, test_dyn_cast) {
   MS_LOG(INFO) << "aa ptr_name: " << aa->name();
   MS_LOG(INFO) << "aa type_name: " << aa->type_name();
   MS_LOG(INFO) << "n ptr_name: " << demangle(typeid(n).name());
-  MS_LOG(INFO) << "n type_name: " << n->type_name();
+  MS_LOG(INFO) << "n type_name:" << n->type_name();
   ASSERT_TRUE(n != nullptr);
   ASSERT_EQ(std::string(n->type_name().c_str()), "ChildAA");
   auto a = dyn_cast<ChildA>(n);
