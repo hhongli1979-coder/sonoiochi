@@ -931,6 +931,12 @@ Status UpdateShapeNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
   if (input_cnode == nullptr) {
     return Status::SUCCESS;
   }
+  if (IsValueNode<FuncGraph>(input_cnode->input(0))) {
+    // It means it's a sub-graph call node.
+    MS_LOG(WARNING) << "If the input of shape is subgraph, and it's outputs sharding strategy "
+                       "is not all 1, it could be problem.";
+    return Status::SUCCESS;
+  }
   TensorInfo tensor_info = GetDistributeOperatorFromCNode(input_cnode);
   Map tensor_map = tensor_info.tensor_layout().tensor_map();
   Arrangement dev_arr = tensor_info.tensor_layout().device_arrangement();
