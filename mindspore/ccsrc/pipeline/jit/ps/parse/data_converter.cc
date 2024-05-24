@@ -1517,7 +1517,6 @@ ValuePtr ConvertTensorToNumber(const py::object &obj) {
   }
   if (tensor->DataSize() != 1) {
     MS_EXCEPTION(ValueError) << "Can only convert tensor with one element to number, but got " << tensor->ToString();
-    return nullptr;
   }
 
   switch (tensor->data_type()) {
@@ -1533,7 +1532,6 @@ ValuePtr ConvertTensorToNumber(const py::object &obj) {
       return ConvertPythonFloatToScalarValue(static_cast<float *>(GetTensorDataPtr(tensor))[0]);
     default:
       MS_EXCEPTION(TypeError) << "Can not convert " << tensor->ToString() << " to number";
-      return nullptr;
   }
 }
 
