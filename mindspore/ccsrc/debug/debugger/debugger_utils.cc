@@ -66,7 +66,8 @@ std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &
  * Description: Get kernel inputs from launch_info and load the inputs from device to host.
  */
 void LoadInputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint32_t exec_order, uint32_t root_graph_id,
-                const DeviceContext *device_context, const bool trans_flag) {
+                const DeviceContext *device_context, const bool trans_flag, const uint32_t sample_mode,
+                const uint32_t sample_num) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(launch_info);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -105,8 +106,14 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     auto device_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     string input_tensor_name = input_kernel_name + ':' + "0";
+    ShapeVector origin_shape;
+    GetDumpIntShape(input_kernel, kParameterOutputIndex, NOT_NULL(&origin_shape), trans_flag);
     ShapeVector int_shapes;
-    GetDumpIntShape(input_kernel, kParameterOutputIndex, NOT_NULL(&int_shapes), trans_flag);
+    if (sample_mode == DumpJsonParser::DUMP_HEAD_AND_TAIL && SizeOf(origin_shape) > sample_num) {
+      int_shapes.push_back(sample_num);
+    } else {
+      GetDumpIntShape(input_kernel, kParameterOutputIndex, NOT_NULL(&int_shapes), trans_flag);
+    }
     auto ret = device_addr->LoadMemToHost(input_tensor_name, UintToInt(exec_order), host_format, int_shapes, type, 0,
                                           true, root_graph_id, false, trans_flag);
     if (!ret) {
@@ -124,7 +131,8 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint
  * Description: Get kernel outputs from launch_info and load the inputs from device to host.
  */
 void LoadOutputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint32_t exec_order,
-                 uint32_t root_graph_id, const DeviceContext *device_context, const bool trans_flag) {
+                 uint32_t root_graph_id, const DeviceContext *device_context, const bool trans_flag,
+                 const uint32_t sample_mode, const uint32_t sample_num) {
   // get outputs
   auto kernel_outputs = launch_info->outputs_;
   auto output_size = AnfAlgo::GetOutputTensorNum(cnode);
@@ -150,8 +158,14 @@ void LoadOutputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uin
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     auto device_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     string tensor_name = kernel_name + ':' + std::to_string(j);
+    ShapeVector origin_shape;
+    GetDumpIntShape(cnode, j, NOT_NULL(&origin_shape), trans_flag);
     ShapeVector int_shapes;
-    GetDumpIntShape(cnode, j, NOT_NULL(&int_shapes), trans_flag);
+    if (sample_mode == DumpJsonParser::DUMP_HEAD_AND_TAIL && SizeOf(origin_shape) > sample_num) {
+      int_shapes.push_back(sample_num);
+    } else {
+      GetDumpIntShape(cnode, j, NOT_NULL(&int_shapes), trans_flag);
+    }
     auto ret = device_addr->LoadMemToHost(tensor_name, UintToInt(exec_order), host_format, int_shapes, type, j, false,
                                           root_graph_id, false, trans_flag);
     if (!ret) {
@@ -205,6 +219,24 @@ bool GetTransFlag() {
   return DumpJsonParser::GetInstance().trans_flag();
 }
 
+uint32_t GetSampleMode() {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  if (debugger->debugger_enabled() || IsDeviceTargetGPU()) {
+    return 0;
+  }
+  return DumpJsonParser::GetInstance().sample_mode();
+}
+
+uint32_t GetSampleNum() {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  if (debugger->debugger_enabled() || IsDeviceTargetGPU()) {
+    return 0;
+  }
+  return DumpJsonParser::GetInstance().sample_num();
+}
+
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: Ascend, GPU.
@@ -225,11 +257,13 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchAddr *launch_info,
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto root_graph_id = kernel_graph->root_graph_id();
   bool trans_flag = GetTransFlag();
+  uint32_t sample_mode = GetSampleMode();
+  uint32_t sample_num = GetSampleNum();
   if (debugger->debugger_enabled() || dump_json_parser.InputNeedDump()) {
-    LoadInputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag);
+    LoadInputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag, sample_mode, sample_num);
   }
   if (debugger->debugger_enabled() || dump_json_parser.OutputNeedDump()) {
-    LoadOutputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag);
+    LoadOutputs(cnode, launch_info, exec_order, root_graph_id, device_context, trans_flag, sample_mode, sample_num);
   }
   // Dump kernel
   if (dump_enabled) {
