@@ -314,6 +314,7 @@ struct AddressCommon {
     device_name_ = other.device_name_;
     dtype_id_ = other.dtype_id_;
     shape_vector_ = other.shape_vector_;
+    managed_by_somas_ = other.managed_by_somas_;
   }
   PointerRefCountPtr pointer_ref_count_;
   TensorStorageInfoPtr tensor_storage_info_{nullptr};

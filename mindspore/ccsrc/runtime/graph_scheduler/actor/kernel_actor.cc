@@ -184,7 +184,7 @@ void KernelActor::InitOutputInfo() {
     // The output taken over by soma does not need to allocate memory.
     if (kernel_info_->IsTensorEnableSomas(somas_outputs, i)) {
       output_address->kernel_tensor()->set_managed_by_somas(true);
-      MS_LOG(INFO) << "Device address : " << output_address << ", kernel tensor : " << output_address->kernel_tensor()
+      MS_LOG(ERROR) << "Device address : " << output_address << ", kernel tensor : " << output_address->kernel_tensor()
                    << " is managed by somas.";
       // Somas outputs use the info of kernelMod, and output address use the info of device address.
       if (somas_outputs[i].second < output_address->GetSize()) {
@@ -201,7 +201,12 @@ void KernelActor::InitOutputInfo() {
       }
       output_need_somas = true;
     } else {
+    // If the output address is not managed by somas, it needs to be allocated memory.
+      MS_LOG{ERROR}  << "Device address : " << output_address << ", kernel tensor : " << output_address->kernel_tensor()
+                   << " is not managed by somas.";
       (void)memory_alloc_list_.emplace_back(output_address.get());
+
+
       (void)memory_free_list_.emplace_back(output_address.get());
     }
   }
