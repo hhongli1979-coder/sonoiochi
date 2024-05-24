@@ -55,11 +55,11 @@ binary_cross_entropy_with_logits:
               Data type must be float16, float32 or bfloat16(Only support on Atlas A2 training series).
               Default: ``None``, `pos_weight` is a Tensor whose value is ``1``.
             - **reduction** (str, optional) - Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-                ``'sum'`` . Default: ``'mean'`` .
+              ``'sum'`` . Default: ``'mean'`` .
 
-                - ``'none'``: no reduction will be applied.
-                - ``'mean'``: compute and return the weighted mean of elements in the output.
-                - ``'sum'``: the output elements will be summed.
+              - ``'none'``: no reduction will be applied.
+              - ``'mean'``: compute and return the weighted mean of elements in the output.
+              - ``'sum'``: the output elements will be summed.
 
         Outputs:
             Tensor, if `reduction` is ``'none'``, it's a tensor with the same shape and type as input `logits`.

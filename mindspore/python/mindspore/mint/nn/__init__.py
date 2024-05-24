@@ -18,6 +18,7 @@ Neural Networks Cells.
 Predefined building blocks or computing units to construct neural networks.
 """
 from __future__ import absolute_import
+from mindspore.nn.cell import Cell
 from mindspore.nn.extend import *
 from mindspore.nn.extend import basic, embedding
 from mindspore.nn.extend import MaxPool2d
@@ -221,11 +222,21 @@ from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 99
 
 # 100
+from mindspore.ops.auto_generate import BCEWithLogitsLoss as BCEWithLogitsLoss_prim
+class BCEWithLogitsLoss(Cell):
+    def __init__(self, weight=None, reduction='mean', pos_weight=None):
+        self.bce_with_logits = BCEWithLogitsLoss_prim(reduction)
+        self.weight = weight
+        self.pos_weight = pos_weight
+
+    def construct(self, input, target):
+        out = self.bce_with_logits(input, target, self.weight, self.pos_weight)
+        return out
 
 __all__ = [
     'MaxPool2d',
     # 1
-
+    'BCEWithLogitsLoss',
     # 2
 
     # 3
