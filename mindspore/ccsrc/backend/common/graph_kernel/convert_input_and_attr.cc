@@ -73,7 +73,9 @@ ValuePtr EnumToFormat(const ValuePtr &value) {
     return MakeValue("NCHW");
   } else if (val == 1) {
     return MakeValue("NHWC");
-  } else {
+  } else if (val == 14) {
+    return MakeValue("NCDHW");
+  } else{
     MS_LOG(EXCEPTION) << value->ToString() << " is unexpected.";
   }
 }
@@ -84,6 +86,8 @@ ValuePtr FormatToEnum(const ValuePtr &value) {
     return MakeValue<int64_t>(0);
   } else if (format == "NHWC") {
     return MakeValue<int64_t>(1);
+  } else if (format == "NCDHW") {
+    return MakeValue<int64_t>(14);
   } else {
     MS_LOG(EXCEPTION) << value->ToString() << " value:" << format << " is unexpected.";
   }
