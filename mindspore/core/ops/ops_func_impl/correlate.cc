@@ -70,31 +70,26 @@ TypePtr CorrelateFuncImpl::InferType(const PrimitivePtr &primitive,
   auto input_a_type_id = input_a_type->cast<TensorTypePtr>()->element()->type_id();
   auto input_v_type = input_args[kInputIndex1]->GetType();
   auto input_v_type_id = input_v_type->cast<TensorTypePtr>()->element()->type_id();
-  if (input_a_type_id != input_v_type_id) {
-    MS_EXCEPTION(TypeError) << "For '" << primitive->name()
-                            << "' the type of a and v must be same, but got type of a is different from that of v! ";
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128,
+                                         kInt8,    kInt16,   kInt32,   kInt64};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("input_a", input_a_type, valid_types, "correlate");
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("input_v", input_v_type, valid_types, "correlate");
+
+  if ((input_a_type_id == kNumberTypeComplex64 && input_v_type_id == kNumberTypeFloat64) ||
+      (input_a_type_id == kNumberTypeFloat64 && input_v_type_id == kNumberTypeComplex64)) {
+    return std::make_shared<TensorType>(kComplex128);
   }
-
-  static const std::vector<TypeId> type_to_float32 = {
-    kNumberTypeInt8,
-    kNumberTypeInt16,
-    kNumberTypeInt32,
-  };
-  static const std::vector<TypeId> type_to_float64 = {kNumberTypeInt64};
-  bool is_type_to_float32 =
-    std::any_of(type_to_float32.begin(), type_to_float32.end(),
-                [&input_a_type_id](const TypeId &type_id) { return input_a_type_id == type_id; });
-  bool is_type_to_float64 =
-    std::any_of(type_to_float64.begin(), type_to_float64.end(),
-                [&input_a_type_id](const TypeId &type_id) { return input_a_type_id == type_id; });
-
-  if (is_type_to_float32) {
-    return std::make_shared<TensorType>(kFloat32);
-  } else if (is_type_to_float64) {
+  std::vector<TypeId> typeIdPriority = {kNumberTypeComplex128, kNumberTypeComplex64, kNumberTypeFloat64,
+                                        kNumberTypeFloat32, kNumberTypeFloat16};
+  for (size_t i = 0; i < typeIdPriority.size(); i++) {
+    if (input_a_type_id == typeIdPriority[i] || input_v_type_id == typeIdPriority[i]) {
+      return std::make_shared<TensorType>(TypeIdToType(typeIdPriority[i]));
+    }
+  }
+  if (input_a_type_id == kNumberTypeInt64 || input_v_type_id == kNumberTypeInt64) {
     return std::make_shared<TensorType>(kFloat64);
-  } else {
-    return input_a_type->Clone();
   }
+  return std::make_shared<TensorType>(kFloat32);
 }
 
 }  // namespace ops

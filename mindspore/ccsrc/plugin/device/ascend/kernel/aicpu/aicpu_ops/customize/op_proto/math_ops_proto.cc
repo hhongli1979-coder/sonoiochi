@@ -355,31 +355,32 @@ INFER_FUNC_REG(RaggedRange, RaggedRangeInfer);
 // ----------------RaggedRange END-------------------
 
 // ----------------Correlate-------------------
+
+graphStatus CorrelateInferType(const Operator &op, TensorDesc &out_desc, DataType a_type, DataType v_type) {
+  DataType out_type = DT_FLOAT;
+  const std::vector<DataType> types_priority = {DT_INT64, DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_COMPLEX64};
+  for (size_t i = 0; i < types_priority.size(); i++) {
+    if (a_type == types_priority[i] || v_type == types_priority[i]) {
+      out_type = types_priority[i];
+      break;
+    }
+  }
+  bool cast_to_comlpex128 = (a_type == DT_DOUBLE && v_type == DT_COMPLEX64) ||
+                            (a_type == DT_COMPLEX64 && v_type == DT_DOUBLE) ||
+                            (a_type == DT_COMPLEX128 || v_type == DT_COMPLEX128);
+  if (cast_to_comlpex128) {
+    out_type = DT_COMPLEX128;
+  }
+  out_desc.SetDataType(out_type);
+  return GRAPH_SUCCESS;
+}
+
 CUST_IMPLEMT_INFERFUNC(Correlate, CorrelateInfer) {
   TensorDesc output_desc = op.GetOutputDescByName("output");
   // infer type
   DataType a_type = op.GetInputDescByName("a").GetDataType();
   DataType v_type = op.GetInputDescByName("v").GetDataType();
-  if (a_type != v_type) {
-    OP_LOGE(TbeGetName(op).c_str(), "the type of a is different from that of v!");
-    return GRAPH_FAILED;
-  }
-  DataType out_type;
-
-  static const std::vector<DataType> type_to_float32 = {DT_INT16,  DT_INT32,  DT_INT8, DT_BOOL,
-                                                        DT_UINT16, DT_UINT32, DT_UINT8};
-  static const std::vector<DataType> type_to_float64 = {DT_INT64, DT_UINT64};
-  bool is_type_to_float32 = std::any_of(type_to_float32.begin(), type_to_float32.end(),
-                                        [&a_type](const DataType &dtype) { return a_type == dtype; });
-  bool is_type_to_float64 = std::any_of(type_to_float64.begin(), type_to_float64.end(),
-                                        [&a_type](const DataType &dtype) { return a_type == dtype; });
-  if (is_type_to_float32)
-    out_type = DT_FLOAT;
-  else if (is_type_to_float64)
-    out_type = DT_DOUBLE;
-  else
-    out_type = a_type;
-  output_desc.SetDataType(out_type);
+  CorrelateInferType(op, output_desc, a_type, v_type);
   // infer shape
   Shape a_shape = op.GetInputDescByName("a").GetShape();
   Shape v_shape = op.GetInputDescByName("v").GetShape();
@@ -565,13 +566,24 @@ CUST_COMMON_INFER_FUNC_REG(CholeskyInverse, CholeskyInverseInferShape);
 CUST_IMPLEMT_INFERFUNC(TraceV2, TraceV2InferShape) {
   TensorDesc output_desc = op.GetOutputDescByName("output");
   // infer type
+  const static std::unordered_map<int64_t, DataType> MSTypes2GETypes{
+    {30, DT_BOOL},  {32, DT_INT8},   {33, DT_INT16},  {34, DT_INT32},     {35, DT_INT64},
+    {37, DT_UINT8}, {38, DT_UINT16}, {39, DT_UINT32}, {39, DT_UINT64},    {42, DT_FLOAT16},
+    {43, DT_FLOAT}, {44, DT_DOUBLE}, {45, DT_BF16},   {48, DT_COMPLEX64}, {49, DT_COMPLEX128}};
   DataType input_type = op.GetInputDescByName("input").GetDataType();
-  ge::DataType output_dtype;
-  op.GetAttr("dtype", output_dtype);
-  if (op.GetAttr("dtype", output_dtype) == GRAPH_SUCCESS && output_dtype != DT_UNDEFINED) {
-    output_desc.SetDataType(output_dtype);
+  Tensor dtype_data;
+  DataType dtype_dtype = op.GetInputDescByName("dtype").GetDataType();
+  if (op.GetInputConstData("dtype", dtype_data) == GRAPH_SUCCESS) {
+    std::vector<int64_t> dtype_value;
+    GetConstValue(op, dtype_data, dtype_dtype, dtype_value);
+    auto it = MSTypes2GETypes.find(dtype_value[0]);
+    if (it == MSTypes2GETypes.end()) {
+      AICPU_INFER_SHAPE_INNER_ERR_REPORT(TbeGetName(op), ConcatString("get unsupported dtype in [TraceV2InferShape]"));
+      return GRAPH_FAILED;
+    }
+    output_desc.SetDataType(it->second);
   } else {
-    OP_LOGW(TbeGetName(op).c_str(), "get attr dtype failed.");
+    OP_LOGW(TbeGetName(op).c_str(), "get dtype value failed or None.");
     static const std::vector<DataType> type_to_int64 = {DT_INT16, DT_INT32, DT_INT8, DT_UINT16, DT_UINT32, DT_UINT8};
     bool is_type_to_int64 = std::any_of(type_to_int64.begin(), type_to_int64.end(),
                                         [&input_type](const DataType &dtype) { return input_type == dtype; });
@@ -600,7 +612,7 @@ CUST_IMPLEMT_INFERFUNC(TraceV2, TraceV2InferShape) {
     DataType axis2_dtype = op.GetInputDescByName("axis2").GetDataType();
     if (op.GetInputConstData("axis2", axis2_data) == GRAPH_FAILED) {
       AICPU_INFER_SHAPE_INNER_ERR_REPORT(
-        TbeGetName(op), ConcatString("get const data from input[axis1] failed in [TraceV2InferShape]"));
+        TbeGetName(op), ConcatString("get const data from input[axis2] failed in [TraceV2InferShape]"));
       return GRAPH_FAILED;
     }
     std::vector<int64_t> axis2_value;

@@ -861,7 +861,6 @@ def det(a, overwrite_a=False, check_finite=True):
     return sign * P.ReduceProd(keep_dims=False)(diag, -1)
 
 
-
 def lstsq(A, B, rcond=None, driver=None):
     r"""
     Computes a solution to the least squares problem of a system of linear equations :math:`AX = B`.
@@ -909,9 +908,9 @@ def lstsq(A, B, rcond=None, driver=None):
         >>> import mindspore
         >>> from mindspore import Tensor
         >>> from mindspore.scipy.linalg import lstsq
-        >>> a = Tensor(onp.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], onp.float32))
-        >>> b = Tensor(onp.array([3, 1, 3, 4], onp.float32))
-        >>> x = lstsq(a, b)
+        >>> a = Tensor(onp.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], onp.float64))
+        >>> b = Tensor(onp.array([3, 1, 3, 4], onp.float64))
+        >>> x = lstsq(a, b)[0]
         >>> print(x)
         [ 1. -1.  2.  2.]
         >>> print(a @ x)  # Check the result

@@ -65,11 +65,11 @@ class CorrelateGpuKernelMod : public NativeGpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  template <typename T_in, typename T_out>
+  template <typename T_a, typename T_v, typename T_out>
   bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                     const std::vector<KernelTensor *> &outputs);
 
-  template <typename T>
+  template <typename T_a, typename T_v, typename T_out>
   bool LaunchKernelComplex(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                            const std::vector<KernelTensor *> &outputs);
   using CorrelateFunc =
