@@ -423,7 +423,7 @@ def test_batchnorm_grad():
 
         net(input_x)
 
-    patterns = ["Gradients/Default/net-Net/gradBatchNorm-expand/BatchNormGrad-op"]
+    patterns = ["Gradients/Default/net-Net/gradBatchNorm-expand/BatchNormGradExt-op"]
     cap.check_output(patterns)
 
 

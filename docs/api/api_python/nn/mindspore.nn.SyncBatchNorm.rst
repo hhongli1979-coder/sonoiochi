@@ -35,10 +35,9 @@ mindspore.nn.SyncBatchNorm
 
     异常：
         - **TypeError** - `num_features` 不是int。
-        - **TypeError** - `eps` 不是float。
+        - **TypeError** - `eps` 和 `momentum` 不是float。
         - **TypeError** - `process_groups` 不是list。
         - **ValueError** - `num_features` 小于1。
-        - **ValueError** - `momentum` 不在范围[0, 1]内。
         - **ValueError** - `process_groups` 中的rank ID不在[0, rank_size)范围内。
 
     样例：

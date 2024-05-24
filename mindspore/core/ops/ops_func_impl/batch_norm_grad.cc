@@ -31,9 +31,9 @@ BaseShapePtr BatchNormGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   auto x_shape = input_args[kInputIndex1]->GetShape()->GetShapeVector();
   if (MS_LIKELY(!IsDynamicRank(x_shape))) {
-    MS_CHECK_VALUE(x_shape.size() >= 2 && x_shape.size() <= 4,
+    MS_CHECK_VALUE(x_shape.size() >= 2 && x_shape.size() <= 8,
                    CheckAndConvertUtils::FormatCheckInRangeMsg<int64_t>("rank of x", SizeToLong(x_shape.size()),
-                                                                        kIncludeBoth, {2, 4}, primitive));
+                                                                        kIncludeBoth, {2, 8}, primitive));
   }
   auto scale_shape_ptr = input_args[kInputIndex2]->GetShape();
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{
@@ -51,13 +51,6 @@ TypePtr BatchNormGradFuncImpl::InferType(const PrimitivePtr &primitive,
 int32_t BatchNormGradFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   const size_t attr_pos = GetAttrPosZero();
-  auto epsilon_value = GetScalarValue<pyfloat>(input_args[attr_pos + 1]->GetValue());
-  if (MS_UNLIKELY(!epsilon_value.has_value())) {
-    return OP_CHECK_RETRY;
-  }
-  MS_CHECK_VALUE(epsilon_value.value() > 0 && epsilon_value.value() <= 1,
-                 CheckAndConvertUtils::FormatCheckInRangeMsg<pyfloat>("epsilon", epsilon_value.value(), kIncludeRight,
-                                                                      {0., 1.}, primitive));
   auto format_opt = GetScalarValue<int64_t>(input_args[attr_pos + 2]->GetValue());
   if (MS_UNLIKELY(!format_opt.has_value())) {
     return OP_CHECK_RETRY;

@@ -44,7 +44,6 @@ mindspore.nn.BatchNorm2d
 
     异常：
         - **TypeError** - `num_features` 不是整数。
-        - **TypeError** - `eps` 不是浮点数。
+        - **TypeError** - `eps` 和 `momentum` 不是浮点数。
         - **ValueError** - `num_features` 小于1。
-        - **ValueError** - `momentum` 不在范围[0, 1]内。
         - **ValueError** - `data_format` 既不是'NHWC'也不是'NCHW'。
