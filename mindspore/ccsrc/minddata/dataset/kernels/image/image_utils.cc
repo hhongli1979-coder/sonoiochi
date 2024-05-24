@@ -1332,6 +1332,7 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
                                std::to_string(input_cv->Rank()));
     }
     // Reshape to extend dimension if rank is 2 for algorithm to work. then reshape output to be of rank 2 like input
+    auto input_rank = input_cv->Rank();
     if (input_cv->Rank() == kMinImageRank) {
       RETURN_IF_NOT_OK(input_cv->ExpandDim(kMinImageRank));
     }
@@ -1395,7 +1396,9 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateFromMat(result, input_cv->Rank(), &output_cv));
     (*output) = std::static_pointer_cast<Tensor>(output_cv);
-    RETURN_IF_NOT_OK((*output)->Reshape(input_cv->shape()));
+    if (input_rank == kMinImageRank) {
+      (*output)->Squeeze();
+    }
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("AutoContrast: " + std::string(e.what()));
   }
@@ -1464,6 +1467,7 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
       RETURN_STATUS_UNEXPECTED("Equalize: image rank should be 2 or 3,  but got: " + std::to_string(input_cv->Rank()));
     }
     // For greyscale images, extend dimension if rank is 2 and reshape output to be of rank 2.
+    auto input_rank = input_cv->Rank();
     if (input_cv->Rank() == kMinImageRank) {
       RETURN_IF_NOT_OK(input_cv->ExpandDim(kMinImageRank));
     }
@@ -1489,7 +1493,9 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateFromMat(result, input_cv->Rank(), &output_cv));
     (*output) = std::static_pointer_cast<Tensor>(output_cv);
-    RETURN_IF_NOT_OK((*output)->Reshape(input_cv->shape()));
+    if (input_rank == kMinImageRank) {
+      (*output)->Squeeze();
+    }
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("Equalize: " + std::string(e.what()));
   }
@@ -1690,8 +1696,12 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
         ", image width: " + std::to_string(image_w));
     }
 
-    RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
-    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(*output);
+    if (!inplace) {
+      RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
+      std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(*output);
+    } else {
+      std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(*output);
+    }
     cv::Mat input_img = input_cv->mat();
 
     int32_t h_start = top;
@@ -1712,7 +1722,14 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
     cv::Scalar fill_color = cv::Scalar(fill_r, fill_g, fill_b);
     (void)input_img(idx).setTo(fill_color);
 
-    *output = std::static_pointer_cast<Tensor>(input_cv);
+    if (!inplace) {
+      *output = std::static_pointer_cast<Tensor>(input_cv);
+    } else {
+      std::shared_ptr<CVTensor> output_cv;
+      RETURN_IF_NOT_OK(CVTensor::CreateFromMat(input_img, input_cv->Rank(), &output_cv));
+      *output = std::static_pointer_cast<Tensor>(output_cv);
+    }
+    
     return Status::OK();
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("Erase: " + std::string(e.what()));
