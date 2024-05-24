@@ -485,7 +485,7 @@ class ReducePatternTree : public PatternTree {
     MS_EXCEPTION_IF_NULL(para_to_ref);
     inner::GraphBuilder gb("");
     // Because an empty Tensor cannot be generated, the second input for the reshape function needs to be a Tuple.
-    auto shape_node = gb.Tuple(origin_root->shape);
+    auto shape_node = gb.Tensor(origin_root->shape);
     (*para_to_ref)['C'] = shape_node;
     (void)para_to_ref->erase('B');
     return para_to_ref;
@@ -1129,11 +1129,12 @@ bool ResetOutputs(const inner::LiteGraphPtr &litegraph) {
       auto op_ptr = gb.BroadcastTo(outputs[i], output_shape);
       litegraph->SetOutput(i, op_ptr);
     } else if (outputs[i]->NodeType() == inner::NType::Parameter) {
-      if (IsDynamic(out_shape)) {
+      if (IsDynamicRank(out_shape) ||
+          std::count_if(out_shape.begin(), out_shape.end(), [](int64_t sh) { return sh < 0; }) > 1) {
         return false;
       }
       inner::GraphBuilder gb;
-      auto op_ptr = gb.Reshape(outputs[i], outputs[i]->shape);
+      auto op_ptr = gb.Reshape(outputs[i], out_shape);
       litegraph->SetOutput(i, op_ptr);
     }
   }

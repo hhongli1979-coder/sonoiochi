@@ -155,6 +155,11 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
     elif test_key == "test_acl_dump":
         data = async_dump_dict_acl
         data["common_dump_settings"]["path"] = dump_path
+    elif test_key == "test_kbk_e2e_set_dump":
+        data = e2e_dump_dict
+        data["common_dump_settings"]["dump_mode"] = 2
+        data["common_dump_settings"]["path"] = dump_path
+        data["e2e_dump_settings"]["trans_flag"] = True
     elif test_key == "test_kbk_e2e_dump_reg":
         data = e2e_dump_dict
         data["common_dump_settings"]["dump_mode"] = 1
