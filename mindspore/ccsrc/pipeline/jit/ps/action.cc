@@ -1705,16 +1705,6 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
         (void)actions.emplace_back(std::make_pair(kSetMixedPrecisionFlag, SetMixedPrecisionAction));
       }
 
-      auto parallel_context = parallel::ParallelContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(parallel_context);
-      auto parallel_mode = parallel_context->parallel_mode();
-      const bool is_parallel_mode =
-        parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-      static const auto combine_like_graphs = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "1");
-      if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs)) {
-        (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
-      }
-
       // Make the reusable cell to be the reusable function graph
       if (enable_resolve_action) {
         (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
