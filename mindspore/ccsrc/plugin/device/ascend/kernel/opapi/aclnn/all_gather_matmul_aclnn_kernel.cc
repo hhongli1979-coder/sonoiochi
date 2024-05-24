@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 #include <cstdint>
-#include "include/common/utils/utils.h"
+#include "include/commmon/utils/utils.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn/all_gather_matmul_aclnn_kernel.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_com_lib.h"
 namespace mindspore {
 namespace kernel {
 
-template <typename T>
-T AllGatherMatmulAscend::GetRequiredAttr(const std::string &attr_name) {
-    auto attr_value = primitive_->GetAttr(attr_name);
-    return GetValue<T>(attr_value);
+tmplate <typename T>
+T AllGatherMatmulAscend::GetRequiredAttr<T>(const std::string &attr_name) {
+    auto attr_val = primitive_->GetAttr(attr_name);
+    return GetValue<T>(attr_val);
 }
 
 std::string AllGatherMatmulAscend::GetCommName(const std::string &group) {
@@ -39,16 +39,16 @@ void AllGatherMatmulAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &
     MS_EXCEPTION_IF_NU(primitive_);
 
     auto group = GetRequiredAttr<std::string>(GROUP);
-    auto hccl_inner_comm_name = GetCommName(group);
+    auto hccl_inner_comm_name = device::AscendCollectiveCommLib.HcclInnerCommName(group);
     auto gather_index = GetRequiredAttr<int64_t>(GATHER_INDEX);
     auto comm_turn = GetRequiredAttr<int64_t>(COMM_TURN);
     auto bias = nullptr;
-    const int64_t stream_mode = 1;
+    const int64_t stream_mod = 1;
     auto output = outputs[kIndex0];
     auto gather_out = outputs[kIndex1];
 
     GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], bias, hccl_inner_comm_name, gather_index, comm_turn,
-                          stream_mode, output, gather_out);
+                          stream_mod, output, gather_out);
 }
 
 bool AllGatherMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
@@ -58,7 +58,7 @@ bool AllGatherMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
     MS_EXCEPTION_IF_NULL(stream_ptr);
 
     auto group = GetRequiredAttr<std::string>(GROUP);
-    auto hccl_inner_comm_name = GetCommName(group);
+    auto hccl_inner_comm_name = device::AscendCollectiveCommLib.HcclInnerCommName(group);
     auto gather_index = GetRequiredAttr<int64_t>(GATHER_INDEX);
     auto comm_turn = GetRequiredAttr<int64_t>(COMM_TURN);
     auto bias = nullptr;
