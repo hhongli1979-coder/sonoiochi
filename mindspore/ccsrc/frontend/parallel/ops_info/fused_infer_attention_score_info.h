@@ -48,6 +48,7 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status GetAttrs() override;
+  Status InferAsLossDivisor() override;
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferMirrorOps() override;
 
@@ -63,10 +64,12 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
   size_t padding_mask_rank = 0;
   bool CheckStrategy(int64_t strategy, int64_t true_value, const std::string &dim_name, const std::string &input_name);
   void GenerateExpectStrategies();
+  bool CheckStrategyOnIndex(int64_t strategy, int64_t true_value, const std::string &dim_name,
+                            const std::string &input_name);
   std::vector<Shape> expect_strategies;
   std::vector<Shape> optinal_tensor_map = {
-    {}, {}, {}, {1, -1, -1, -1}, {1, -1, -1, -1}, {1}, {1}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
-  std::vector<Shape> optinal_op_strategies = {{},  {},  {},  {1, 0, 0, 0}, {1, 0, 0, 0}, {1}, {1}, {0}, {0},
+    {}, {}, {}, {1, -1, -1, -1}, {1, -1, -1}, {1}, {1}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
+  std::vector<Shape> optinal_op_strategies = {{},  {},  {},  {1, 0, 0, 0}, {1, 0, 0}, {1}, {1}, {0}, {0},
                                               {0}, {0}, {0}, {0},          {0},          {0}, {0}, {0}};
   void SetOptinalInputs();
 };

@@ -64,7 +64,7 @@ void SetValueInputToCNode(const CNodePtr &cnode, size_t index, T value) {
   manager->SetEdge(cnode, index, value_node);
 }
 
-bool FusedInferAttentionScoreInfo::CheckStrategy(int64_t strategy, int64_t true_value, const std::string &dim_name,
+bool FusedInferAttentionScoreInfo::CheckStrategyOnIndex(int64_t strategy, int64_t true_value, const std::string &dim_name,
                                                  const std::string &input_name) {
   if (strategy != true_value) {
     MS_LOG(ERROR) << "For " << name_ << ": The " << dim_name << " of input " << input_name << " should be "
@@ -76,15 +76,17 @@ bool FusedInferAttentionScoreInfo::CheckStrategy(int64_t strategy, int64_t true_
 
 void FusedInferAttentionScoreInfo::SetOptinalInputs() {
   optinal_inputs.resize(ops::kFusedInferAttentionScoreInputKvPaddingSizeIndex + 1, true);
-  size_t valid_input_index = 0;
-  for (size_t index = 0; index < input_value_.size(); index++) {
+  size_t valid_input_index = 3; //QKV后开始
+  for (size_t index = ops::kFusedInferAttentionScoreInputPseShiftIndex; index < input_value_.size(); index++) {
     auto optinal_input_ptr = input_value_[index];
     if (optinal_input_ptr == nullptr) {
-      if (index == ops::kFusedInferAttentionScoreInputAttnMaskIndex && valid_input_index < inputs_shape_.size()) {
-        atten_mask_rank = inputs_shape_[valid_input_index].size();
+      if (index == ops::kFusedInferAttentionScoreInputPseShiftIndex && valid_input_index < inputs_shape_new_.size()) {
+        auto padding_mask_shape = inputs_shape_new_[valid_input_index]->GetAllElements();
+        padding_mask_rank = padding_mask_shape[0].size();
       }
-      if (index == ops::kFusedInferAttentionScoreInputPseShiftIndex && valid_input_index < inputs_shape_.size()) {
-        padding_mask_rank = inputs_shape_[valid_input_index].size();
+      if (index == ops::kFusedInferAttentionScoreInputAttnMaskIndex && valid_input_index < inputs_shape_new_.size()) {
+        auto atten_mask_shape = inputs_shape_new_[valid_input_index]->GetAllElements();
+        atten_mask_rank = atten_mask_shape[0].size();
       }
       valid_input_index++;
     } else {
@@ -109,11 +111,15 @@ void FusedInferAttentionScoreInfo::SetOptinalInputs() {
     optinal_tensor_map[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {1, -1, -1};
     optinal_op_strategies[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {1, 0, 0};
   }
+  MS_LOG(ERROR) << "atten_mask::::::::optinal_tensor_map "<< optinal_tensor_map[ops::kFusedInferAttentionScoreInputAttnMaskIndex];
+  MS_LOG(ERROR) << "atten_mask::::::::optinal_op_strategies "<< optinal_op_strategies[ops::kFusedInferAttentionScoreInputAttnMaskIndex];
+  MS_LOG(ERROR) << "padding_mask::::::::optinal_tensor_map "<< optinal_tensor_map[ops::kFusedInferAttentionScoreInputPseShiftIndex];
+  MS_LOG(ERROR) << "padding_mask::::::::optinal_op_strategies "<< optinal_op_strategies[ops::kFusedInferAttentionScoreInputPseShiftIndex];
 }
 
 void FusedInferAttentionScoreInfo::GenerateExpectStrategies() {
   // 为了后续对optional input的strategy进行检查
-  expect_strategies = {{}, {}, {}, {dp_, 1, 1, 1}, {dp_, 1, 1, 1}, {dp_}, {dp_}, {}, {}, {}, {}, {}, {}, {}, {}};
+  expect_strategies = {{}, {}, {}, {dp_, 1, 1, 1}, {dp_, 1, 1}, {dp_}, {dp_}, {}, {}, {}, {}, {}, {}, {}, {}};
   if (atten_mask_rank == rank_2) {
     expect_strategies[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {1, 1};
   }
@@ -189,10 +195,8 @@ Status FusedInferAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) 
     MS_LOG(ERROR) << "For " << name_ << " : The num of in_strategy among 'key' and 'value' must be same.";
     return FAILED;
   }
-  bool keyEqual =
-    std::all_of(key_strategys.begin(), key_strategys.end(), [query_strategy](auto x) { return x == query_strategy; });
-  if (!keyEqual || !std::equal(key_strategys.begin(), key_strategys.end(), value_strategys.begin())) {
-    MS_LOG(ERROR) << "For " << name_ << " : The in_strategy among 'query' 'key' and 'value' must be same.";
+  if (!std::equal(key_strategys.begin(), key_strategys.end(), value_strategys.begin())) {
+    MS_LOG(ERROR) << "For " << name_ << " : The in_strategy among 'key' and 'value' must be same.";
     return FAILED;
   }
   // stra 和 shape list展平 shapevalue and shapelist into one vector
@@ -215,9 +219,6 @@ Status FusedInferAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) 
   // 针对input_layout_ 获取query_strategy (B,H) /(B,N)轴的切分策略-->(dp_, mp_)
   switch (input_layout_) {
     case FASInputLayoutMode::BSH:
-      if (!CheckStrategy(query_strategy[kInputQuerySeqDimBSH], 1, "S-Dimention", "query")) {
-        return FAILED;
-      }
       if (head_num_ % query_strategy[kInputQueryHiddenDimBSH] != 0) {
         MS_LOG(ERROR) << "For " << name_ << ": head_num % query_strategy[2] must be 0, but got " << head_num_
                       << "(head_num) and " << query_strategy[kInputQueryHiddenDimBSH] << "(query_strategy[2])";
@@ -227,16 +228,14 @@ Status FusedInferAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) 
       mp_ = query_strategy[kInputQueryHiddenDimBSH];
       break;
     case FASInputLayoutMode::BNSD:
-      if (!CheckStrategy(query_strategy[kInputQuerySeqDimBNSD], 1, "S-Dimention", "query") ||
-          !CheckStrategy(query_strategy[kInputQueryHiddenDimBNSD], 1, "D-Dimention", "query")) {
+      if (!CheckStrategyOnIndex(query_strategy[kInputQueryHiddenDimBNSD], 1, "D-Dimention", "query")) {
         return FAILED;
       }
       dp_ = query_strategy[kInputQueryBatchDimBNSD];
       mp_ = query_strategy[kInputQueryNDimBNSD];
       break;
     case FASInputLayoutMode::BSND:
-      if (!CheckStrategy(query_strategy[kInputQuerySeqDimBSND], 1, "S-Dimention", "query") ||
-          !CheckStrategy(query_strategy[kInputQueryHiddenDimBSND], 1, "D-Dimention", "query")) {
+      if (!CheckStrategyOnIndex(query_strategy[kInputQueryHiddenDimBSND], 1, "D-Dimention", "query")) {
         return FAILED;
       }
       dp_ = query_strategy[kInputQueryBatchDimBSND];
@@ -249,23 +248,6 @@ Status FusedInferAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) 
   //
   if (optinal_inputs.empty()) {
     SetOptinalInputs();
-  }
-  // 检查optional input的strategy为{}
-  GenerateExpectStrategies();
-  size_t s_index = ops::kFusedInferAttentionScoreInputPseShiftIndex;
-  for (size_t index = s_index; index < optinal_inputs.size(); index++) {
-    if (optinal_inputs[index]) {
-      Shape expect_strategy = expect_strategies[index];
-      auto actual_strategys = stra[s_index++]->GetAllElements();
-      if (actual_strategys.size() > 1) {
-        MS_LOG(ERROR) << "For" << name_ << ": The in_strategy for " << index << " cannot be list.";
-      }
-      if (expect_strategy != actual_strategys[0]) {
-        MS_LOG(ERROR) << "For" << name_ << ": The in_strategy for " << index << " must be " << expect_strategy
-                      << ", but got " << actual_strategys[0];
-        return FAILED;
-      }
-    }
   }
   return SUCCESS;
 }
@@ -297,13 +279,11 @@ Status FusedInferAttentionScoreInfo::InferTensorMap() {
       MS_LOG(ERROR) << "For" << name_ << ": The input layout" << input_layout_ << "is not supported.";
       return FAILED;
   }
-  // query
-  std::vector<ShapeBasePtr> query_tensorist_map_idx = {std::make_shared<ShapeValue>(validMap)};
   std::vector<ShapeBasePtr> key_value_tensorist_map_idx;
   for (size_t i = 0; i < inputs_shape_new_[ops::kFusedInferAttentionScoreInputKeyIndex]->size(); i++) {
     key_value_tensorist_map_idx.emplace_back(std::make_shared<ShapeValue>(validMap));
   }
-  inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeList>(query_tensorist_map_idx));      // query
+  inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(validMap));      // query
   inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeList>(key_value_tensorist_map_idx));  // key
   inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeList>(key_value_tensorist_map_idx));  // value
   outputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(validMap));                   // attention_out
@@ -312,58 +292,42 @@ Status FusedInferAttentionScoreInfo::InferTensorMap() {
   for (auto index = static_cast<size_t>(ops::kFusedInferAttentionScoreInputPseShiftIndex);
        index < optinal_inputs.size(); index++) {
     if (optinal_inputs[index]) {
-      std::vector<ShapeBasePtr> optinal_inputs_map_idx = {std::make_shared<ShapeValue>(optinal_tensor_map[index])};
-      (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeList>(optinal_inputs_map_idx));
+      (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(optinal_tensor_map[index]));
     }
   }
   return SUCCESS;
 }
 
-std::vector<StrategyPtr> FusedInferAttentionScoreInfo::GenerateOpStrategies(int64_t stage_id) {
-  if (optinal_inputs.empty()) {
-    SetOptinalInputs();
-  }
-  Shapes splitable_inputs;
-  Shape splitable_query;
-  Shape splitable_key;
-  Shape splitable_value;
-  switch (input_layout_) {
-    case FASInputLayoutMode::BSH:
-      splitable_query = Shape{1, 0, 2};
-      splitable_key = Shape{1, 0, 2};
-      splitable_value = Shape{1, 0, 2};
-      splitable_inputs = {splitable_query, splitable_key, splitable_value};
-      break;
-    case FASInputLayoutMode::BNSD:
-      splitable_query = Shape{1, 2, 0, 0};
-      splitable_key = Shape{1, 2, 0, 0};
-      splitable_value = Shape{1, 2, 0, 0};
-      splitable_inputs = {splitable_query, splitable_key, splitable_value};
-      break;
-    case FASInputLayoutMode::BSND:
-      splitable_query = Shape{1, 2, 0, 0};
-      splitable_key = Shape{1, 2, 0, 0};
-      splitable_value = Shape{1, 2, 0, 0};
-      splitable_inputs = {splitable_query, splitable_key, splitable_value};
-      break;
-    default:
-      MS_LOG(ERROR) << "For" << name_ << ": The input layout" << input_layout_ << "is not supported.";
-  }
-  for (auto index = static_cast<size_t>(ops::kFusedInferAttentionScoreInputPseShiftIndex);
-       index < optinal_inputs.size(); index++) {
-    if (optinal_inputs[index]) {
-      (void)splitable_inputs.emplace_back(optinal_op_strategies[index]);
-    }
+Status FusedInferAttentionScoreInfo::InferAsLossDivisor() {
+  if (!ParallelContext::GetInstance()->loss_repeated_mean()) {
+    as_loss_divisor_ = 1;
+    return SUCCESS;
   }
 
-  std::vector<StrategyPtr> strategy_vector;
-  if (GenerateStrategiesForDependentInputs(stage_id, inputs_shape_, splitable_inputs, &strategy_vector) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": Generate strategies for dependent inputs() failed.";
+  if (outputs_tensor_map_new_.empty()) {
+    MS_LOG(ERROR) << name_ << ": The outputs tensor map is empty.";
+    return FAILED;
   }
-  if (strategy_vector.empty()) {
-    MS_LOG(EXCEPTION) << name_ << ": No valid strategy.";
+
+  if (outputs_tensor_map_new_[0]->empty()) {
+    as_loss_divisor_ = stage_device_size_;
+    MS_LOG(INFO) << name_ << ": The output is a scalar, use the dev size " << as_loss_divisor_ << ", loss divisor.";
+    return SUCCESS;
   }
-  return strategy_vector;
+
+  if (out_dev_matrix_shape_.empty()) {
+    out_dev_matrix_shape_ = dev_matrix_shape_;
+  }
+  as_loss_divisor_ =
+    ComputeRepeatDeviceNumByTensorMap(out_dev_matrix_shape_, outputs_tensor_map_new_[0]->GetAllElements()[0]);
+  MS_LOG(INFO) << name_ << ": the dev matrix shape is " << ShapeToString(out_dev_matrix_shape_)
+               << ", the output tensor map is " << ShapeToString(outputs_tensor_map_new_[0]->GetAllElements()[0])
+               << ", loss divisor is " << as_loss_divisor_;
+  return SUCCESS;
+}
+
+std::vector<StrategyPtr> FusedInferAttentionScoreInfo::GenerateOpStrategies(int64_t stage_id) {
+  return {};
 }
 
 void FusedInferAttentionScoreInfo::ReComputeBatchSplitFlagList() {

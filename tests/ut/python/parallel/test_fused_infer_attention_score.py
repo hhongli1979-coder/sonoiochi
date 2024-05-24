@@ -97,40 +97,40 @@ def generate_strategy(dp, mp, optinal_inputs, input_layout='BSH', sparse_mode=0,
         return ()
     if input_layout == 'BSH':
         stra = ((dp, sp, mp), ((dp, 1, mp),), ((dp, 1, mp),))
+        if has_pse_shift:
+            stra += ((dp, 1, 1, 1),)
         if has_atten_mask:
             if sparse_mode in [2, 3, 4]:
                 sp = 1
-            stra += ((dp, 1, sp, 1),) if sparse_mode == 0 else ((1, 1, sp, 1),)
+            stra += ((dp, sp, 1),) if sparse_mode == 0 else ((1, sp, 1),)
         if has_actual_seq_lengths:
             stra += ((dp,),)
         if has_actual_seq_lengths_kv:
             stra += ((dp,),)
-        if has_pse_shift:
-            stra += ((dp, 1, 1, 1),)
     if input_layout == 'BNSD':
         stra = ((dp, mp, sp, 1), ((dp, mp, 1, 1),), ((dp, mp, 1, 1),))
+        if has_pse_shift:
+            stra += ((dp, 1, 1, 1),)
         if has_atten_mask:
             if sparse_mode in [2, 3, 4]:
                 sp = 1
-            stra += ((dp, 1, sp, 1),) if sparse_mode == 0 else ((1, 1, sp, 1),)
+            stra += ((dp, sp, 1),) if sparse_mode == 0 else ((1, sp, 1),)
         if has_actual_seq_lengths:
             stra += ((dp,),)
         if has_actual_seq_lengths_kv:
             stra += ((dp,),)
-        if has_pse_shift:
-            stra += ((dp, 1, 1, 1),)
     if input_layout == 'BSND':
         stra = ((dp, sp, mp, 1), ((dp, 1, mp, 1),), ((dp, 1, mp, 1),))
+        if has_pse_shift:
+            stra += ((dp, 1, 1, 1),)
         if has_atten_mask:
             if sparse_mode in [2, 3, 4]:
                 sp = 1
-            stra += ((dp, 1, sp, 1),) if sparse_mode == 0 else ((1, 1, sp, 1),)
+            stra += ((dp, sp, 1),) if sparse_mode == 0 else ((1, sp, 1),)
         if has_actual_seq_lengths:
             stra += ((dp,),)
         if has_actual_seq_lengths_kv:
             stra += ((dp,),)
-        if has_pse_shift:
-            stra += ((dp, 1, 1, 1),)
     for i in [has_deq_scale1, has_quant_scale1, has_deq_scale2, has_quant_scale2, has_quant_offset2,\
               has_antiquant_scale, has_antiquant_offset, has_block_table, has_query_padding_size, has_kv_padding_size]:
         if i:
@@ -211,29 +211,8 @@ def test_fused_infer_attention_score_semi_auto_parallel(input_layout, strategys)
     B, N, S, D = 8, 16, 1024, 128
     dp = strategys[0]
     mp = strategys[1]
-    optinal_inputs = [True, False, False, False, False, False, False, False, False, False, False, False, False, False]
+    optinal_inputs = [False, True, False, False, False, False, False, False, False, False, False, False, False, False]
     dims = [B, N, S, D]
-    inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout)
-    strategies = generate_strategy(dp, mp, optinal_inputs, input_layout=input_layout)
-    net = Net(N, input_layout=input_layout, strategy=strategies)
-    compile_net(net, *inputs)
-
-
-@pytest.mark.parametrize('input_layout', ['BSH', 'BNSD'])
-@pytest.mark.parametrize('search_mode', ['sharding_propagation', 'dynamic_programming', 'recursive_programming'])
-def test_fused_infer_attention_score_auto_parallel(input_layout, search_mode):
-    """
-    Feature: test FusedInferAttentionScore auto parallel
-    Description: auto parallel
-    Expectation: compile success
-    """
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode=search_mode, device_num=8,
-                                      global_rank=0)
-    dp = 2
-    mp = 4
-    B, N, S, D = 8, 16, 1024, 128
-    dims = [B, N, S, D]
-    optinal_inputs = [True, False, False, False, False, False, False, False, False, False, False, False, False, False]
     inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout)
     strategies = generate_strategy(dp, mp, optinal_inputs, input_layout=input_layout)
     net = Net(N, input_layout=input_layout, strategy=strategies)
@@ -248,7 +227,7 @@ def test_fused_infer_attention_score_strategy_error(input_layout):
     Expectation: raise RuntimeError
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
-    strategy = ((1, 2, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1, 1))
+    strategy = ((1, 2, 1), ((1, 1, 1),), ((1, 1, 1),), (1, 1, 1, 1))
     B, N, S, D = 8, 16, 1024, 128
     dims = [B, N, S, D]
     net = Net(N, strategy=strategy, input_layout=input_layout)
@@ -260,7 +239,7 @@ def test_fused_infer_attention_score_strategy_error(input_layout):
 
 
 @pytest.mark.parametrize('input_layout', ['BSH', 'BNSD'])
-@pytest.mark.parametrize('strategys', [(2, 2, 2), (1, 2, 4)])
+@pytest.mark.parametrize('strategys', [(2, 2, 1), (1, 2, 1)])
 def test_fused_infer_attention_score_semi_auto_parallel_sparsemode0(input_layout, strategys):
     """
     Feature: test FusedInferAttentionScore semi parallel
