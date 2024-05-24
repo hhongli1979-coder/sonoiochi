@@ -1757,12 +1757,12 @@ class CellBackwardHook(PrimitiveWithInfer):
         (Tensor(shape=[], dtype=Float32, value= 4), Tensor(shape=[], dtype=Float32, value= 4))
     """
 
-    def __init__(self, cell_id=""):
+    def __init__(self, cell=None):
         """Initialize CellBackwardHook"""
         super(CellBackwardHook, self).__init__(self.__class__.__name__)
-        self.cell_id = cell_id
-        self.add_prim_attr("cell_id", cell_id)
-        self.init_attrs["cell_id"] = cell_id
+        self.cell = cell
+        self.add_prim_attr("cell", cell)
+        self.init_attrs["cell"] = cell
 
     def __call__(self, args):
         if not isinstance(args, tuple):

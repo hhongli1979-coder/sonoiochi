@@ -2178,7 +2178,7 @@ class Cell(Cell_):
             return HookHandle()
         if self._cell_backward_hook is None:
             self._enable_backward_hook = True
-            self._cell_backward_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")")
+            self._cell_backward_hook = inner.CellBackwardHook(self)
             backward_hook_key = self._cell_backward_hook.register_backward_hook(hook_fn)
             handle = HookHandle(self, backward_hook_key, "_cell_backward_hook")
         else:
