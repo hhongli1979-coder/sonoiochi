@@ -66,8 +66,9 @@ INPUT_MAP(FFN) = {{1, INPUT_DESC(x)},
                   {12, INPUT_DESC(antiquant_scale2)},
                   {13, INPUT_DESC(antiquant_offset1)},
                   {14, INPUT_DESC(antiquant_offset2)}};
-ATTR_MAP(FFN) = {{"activation", ATTR_DESC(activation, AnyTraits<string>())},
-                 {"inner_precise", ATTR_DESC(inner_precise, AnyTraits<int64_t>())}};
+ATTR_MAP(FFN) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(FFN) = {{15, ATTR_DESC(activation, AnyTraits<FFNActivationMode>())},
+                       {16, ATTR_DESC(inner_precise, AnyTraits<int64_t>())}};
 OUTPUT_MAP(FFN) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(FFN, kNameFFN, ADPT_DESC(FFN))
 

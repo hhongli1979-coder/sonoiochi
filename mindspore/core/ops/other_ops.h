@@ -105,9 +105,6 @@ GVAR_DEF(PrimitivePtr, kPrimNPUClearFloatStatus, std::make_shared<Primitive>("NP
 GVAR_DEF(PrimitivePtr, kPrimAntiQuant, std::make_shared<Primitive>("AntiQuant"));
 GVAR_DEF(PrimitivePtr, kPrimAscendAntiQuant, std::make_shared<Primitive>("AscendAntiQuant"));
 
-// Fusion Inference OP
-GVAR_DEF(PrimitivePtr, kPrimFFN, std::make_shared<Primitive>("FFN"));
-
 // ToEnum OP
 GVAR_DEF(PrimitivePtr, kPrimStringToEnum, std::make_shared<Primitive>("StringToEnum"));
 }  // namespace prim
