@@ -26,6 +26,7 @@ namespace pynative {
 void FrontendTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
                                      op_run_info_->base_op_run_info.op_name, false);
+  runtime::ProfilerAnalyzer::GetInstance().AddFlowEventEnd(task_id(), profiler);
   run_func_(op_run_info_);
   op_run_info_ = nullptr;
 }
