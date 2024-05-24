@@ -103,6 +103,15 @@ def to_output_padding(op_name, arg_name, output_padding):
     raise ValueError(arg_invalid_info(op_name, arg_name, output_padding))
 
 
+def to_output_size(op_name, arg_name, output_size):
+    """
+    convert output_size: None -> -1
+    """
+    if isinstance(output_size, tuple):
+        return [-1 if not size else size for size in output_size]
+    raise ValueError(arg_invalid_info(op_name, arg_name, output_size))
+
+
 def to_2d_paddings(op_name, arg_name, pad):
     """
     convert paddings: int -> tuple[int*2].

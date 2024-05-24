@@ -1,0 +1,21 @@
+#operator adaptive_avg_pool2d_grad
+adaptive_avg_pool2d_grad:
+  args:
+    input:
+      dtype: tensor
+    out:
+      dtype: tensor
+    dout:
+      dtype: tensor
+    output_size:
+      dtype: tuple[int]
+      prim_init: True
+      type_cast: int, list[int]
+      arg_handler: to_output_size
+  returns:
+    output:
+      dtype: tensor
+  class:
+      name: AdaptiveAvgPool2DGrad
+  dispatch:
+      enable: True

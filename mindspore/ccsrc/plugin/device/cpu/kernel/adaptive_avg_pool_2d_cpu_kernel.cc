@@ -19,7 +19,6 @@
 #include <map>
 #include "plugin/device/cpu/kernel/nnacl/fp32/adam_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "ops/adaptive_avg_pool_2d.h"
 
 namespace mindspore {
 namespace kernel {

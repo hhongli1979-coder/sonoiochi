@@ -1,3 +1,5 @@
+AdaptiveAvgPool2D: 'aclnnAdaptiveAvgPool2d'
+AdaptiveAvgPool2DGrad: 'aclnnAdaptiveAvgPool2dGrad'
 AddExt: 'aclnnAdd'
 Bmm: 'aclnnBatchMatMul'
 BatchMatMulExt: 'aclnnBatchMatMul'
