@@ -35,6 +35,14 @@ InternalKernelMod::~InternalKernelMod() {
 
 int InternalKernelMod::Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   auto param = CreateOpParam(inputs, outputs);
+
+  for (size_t i = 0; i < inputs.size(); i++) {
+    param->in_dtypes_.push_back(InternalKernelUtils::ToInternalDType(inputs[i]->dtype_id()));
+  }
+  for (size_t i = 0; i < outputs.size(); i++) {
+    param->out_dtypes_.push_back(InternalKernelUtils::ToInternalDType(outputs[i]->dtype_id()));
+  }
+
   impl_ = internal::CreateInternalKernelImpl(param);
   if (impl_ == nullptr) {
     return 1;
@@ -151,7 +159,13 @@ bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
     InternalKernelUtils::ToInternalTensor(outputs_[iter->second], outputs[iter->first]);
   }
   impl_->SetOutputs(outputs_);
-  auto ret = impl_->Launch();
+  int ret = 0;
+  if (ascend_profiler_->GetEnableFlag()) {
+    MS_LOG(INFO) << "The enable_profiler_flag is " << ascend_profiler_->GetEnableFlag();
+    ret = impl_->LaunchWithProfiling();
+  } else {
+    ret = impl_->Launch();
+  }
   return (ret == 0);
 }
 }  // namespace kernel
