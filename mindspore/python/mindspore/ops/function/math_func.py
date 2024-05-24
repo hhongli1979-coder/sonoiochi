@@ -45,7 +45,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax, mean, sum_ext_op,
                                          prod_ext_op, cross_ext, all, xlogy_scalar_other_op, xlogy_scalar_self_op,
-                                         xlogy_tensor_op)
+                                         xlogy_tensor_op, roll_ext_op)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -8550,6 +8550,42 @@ def roll(input, shifts, dims=None):
         flatten_x = input.reshape(-1)
         return Roll(shifts, 0)(flatten_x).reshape(_shape)
     return Roll(shifts, dims)(input)
+
+
+def roll_ext(input, shifts, dims=None):
+    """
+    Rolls the elements of a tensor along an axis.
+
+    Args:
+        input (Tensor): Input tensor.
+        shifts (Union[list(int), tuple(int), int]): Specifies the number of places by which elements are shifted
+            positively (towards larger indices) along the specified dimension. Negative shifts will roll the elements
+            in the opposite direction.
+        dims (Union[list(int), tuple(int), int], optional): Specifies the dimension indexes of shape to be rolled.
+            Default: ``None``. If dims is None, the Tensor will be flattened before rolling and then restored to the
+            original shape.
+
+    Returns:
+        Tensor, has the same shape and type as `input`.
+
+    Raises:
+        TypeError: If `shifts` is not an int, a tuple or a list.
+        TypeError: If `dims` is not an int, a tuple or a list.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> input_x = Tensor(np.array([0, 1, 2, 3, 4]).astype(np.float32))
+        >>> output = ops.roll_ext(input_x, shifts=2, dims=0)
+        >>> print(output)
+        [3. 4. 0. 1. 2.]
+    """
+    return roll_ext_op(input, shifts, dims)
 
 
 def xdivy(x, y):

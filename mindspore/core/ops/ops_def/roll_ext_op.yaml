@@ -1,0 +1,19 @@
+#operator roll
+roll_ext:
+  args:
+    input:
+      dtype: tensor
+    shifts:
+      dtype: tuple[int]
+      type_cast:  int, list[int]
+    dims:
+      dtype: tuple[int]
+      type_cast: int, list[int]
+      default: None
+  returns:
+    out:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True
