@@ -21,6 +21,13 @@ internal::OpParamPtr InternalPagedAttentionMask::CreateOpParam(const std::vector
                                                                const std::vector<KernelTensor *> &outputs) {
   internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
   param_ptr->opId = internal::OpId::PagedAttention;
+  internal::MixParam op_param;
+  op_param.mixType = internal::MixParam::MixType::MIX_PAGED_ATTENTION_NZ_MASK;
+  op_param.headSize = static_cast<int32_t>(inputs[kIndex6]->GetValueWithCheck<int64_t>());
+  op_param.tor = inputs[kIndex7]->GetValueWithCheck<float>();
+  op_param.kvHead = static_cast<int32_t>(inputs[kIndex8]->GetValueWithCheck<int64_t>());
+
+  param_ptr->specificParam = op_param;
   return param_ptr;
 }
 
