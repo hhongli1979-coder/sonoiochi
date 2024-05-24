@@ -329,6 +329,8 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
         }
         MS_LOG(DEBUG) << "End wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
       }
+    } else if (ActorDispatcher::enable_manage_memory_in_resize_pipeline()) {
+      Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, kernel_actor.get());
     } else {
       Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
     }

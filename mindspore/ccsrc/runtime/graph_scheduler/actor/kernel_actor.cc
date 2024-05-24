@@ -119,6 +119,7 @@ void KernelActor::Init() {
     is_multi_stream_safe_ = GetValue<bool>(multi_stream_safe_value);
     MS_LOG(DEBUG) << "cnode : " << cnode->DebugString() << " is thread safe.";
   }
+  real_free_list_.reserve(memory_free_list_.size());
 }
 
 void KernelActor::InitInputInfo() {
@@ -369,7 +370,7 @@ void KernelActor::RunWithAsyncLaunchKernel(OpContext<DeviceTensor> *const contex
 }
 
 void KernelActor::FetchWorkspaceDeviceTensor() {
-  auto workspace_sizes = kernel_mod_->GetWorkspaceSizeList();
+  const auto &workspace_sizes = kernel_mod_->GetWorkspaceSizeList();
   // Resize of workspace_device_tensors_, memory_alloc_list_ and memory_free_list_, because of
   // the dynamic size of workspace.
   if (workspace_device_tensors_.size() > workspace_sizes.size()) {
@@ -770,14 +771,34 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
     return;
   }
 
-  if (has_dynamic_) {
-    device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-    ResizeKernelMod();
+  if (!ActorDispatcher::enable_static_shape()) {
+    if (has_dynamic_) {
+      device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
+      ResizeKernelMod();
 
-    FetchOutputDeviceTensor(context);
-    FetchWorkspaceDeviceTensor();
-  } else {
-    FetchOutputDeviceTensor(context);
+      FetchOutputDeviceTensor(context);
+      FetchWorkspaceDeviceTensor();
+    } else {
+      FetchOutputDeviceTensor(context);
+    }
+  }
+
+  if (ActorDispatcher::enable_manage_memory_in_resize_pipeline()) {
+    if (!memory_alloc_list_.empty()) {
+      MemoryManagerActor::GetInstance()->AllocateMemory(&memory_alloc_list_, device_contexts_[0], context, GetAID());
+    }
+
+    // lazy free.
+    MemoryManagerActor::GetInstance()->FreeMemoryWithoutResetPtr(&memory_free_list_, device_contexts_[0], context,
+                                                                 GetAID(), &real_free_list_);
+
+    // Free the address that is the temp store for kernel input copy.
+    for (auto &copy_input_device_tensor : copy_input_device_tensors_) {
+      if ((copy_input_device_tensor != nullptr) && (copy_input_device_tensor->GetPtr() != nullptr)) {
+        device_contexts_[0]->device_res_manager_->FreeMemory(copy_input_device_tensor.get(), false);
+        real_free_list_.emplace_back(copy_input_device_tensor.get());
+      }
+    }
   }
 
   Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
@@ -789,8 +810,10 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
     return;
   }
   // 1. Allocate memory.
-  if (!memory_alloc_list_.empty()) {
-    SendMemoryAllocReq(context);
+  if (!ActorDispatcher::enable_manage_memory_in_resize_pipeline()) {
+    if (!memory_alloc_list_.empty()) {
+      SendMemoryAllocReq(context);
+    }
   }
 
   if (IsRunningFailed(context)) {
@@ -823,8 +846,15 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
   }
 
   // 3. Free memory.
-  if (memory_free_list_.size() > 0) {
-    SendMemoryFreeReq(context);
+  if (!ActorDispatcher::enable_manage_memory_in_resize_pipeline()) {
+    if (memory_free_list_.size() > 0) {
+      SendMemoryFreeReq(context);
+    }
+  } else {
+    for (auto &free_device_tensor : real_free_list_) {
+      free_device_tensor->set_ptr(nullptr);
+    }
+    real_free_list_.clear();
   }
 }
 

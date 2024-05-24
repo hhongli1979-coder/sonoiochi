@@ -36,6 +36,7 @@ bool ActorDispatcher::enable_multi_stream_ = false;
 bool ActorDispatcher::has_kernel_need_user_data_ = false;
 bool ActorDispatcher::is_memory_allocation_sync_ = true;
 bool ActorDispatcher::is_memory_free_sync_ = true;
+bool ActorDispatcher::enable_manage_memory_in_resize_pipeline_ = false;
 bool ActorDispatcher::enable_runtime_multi_pipeline_ = false;
 bool ActorDispatcher::enable_async_launch_kernel_ = false;
 bool ActorDispatcher::disable_kbk_sub_graph_execute_ = false;
@@ -240,6 +241,12 @@ bool EnableAsyncInfer() {
   return ret;
 }
 
+bool EnableMemoryPipeline() {
+  static const char kEnableMemoryPipelineEnv[] = "MS_ENABLE_MEMORY_PIPELINE";
+  static bool ret = common::GetEnv(kEnableMemoryPipelineEnv) == "1";
+  return ret;
+}
+
 bool EnableKbkSubGraphExecute() {
   static const char kEnableKbkSubGraphExecutedEnv[] = "MS_ENABLE_KBK_SUBGRAPH_EXECUTE";
   static bool disable_sub_graph_execute_mode = common::GetEnv(kEnableKbkSubGraphExecutedEnv) == "0";
@@ -322,16 +329,16 @@ void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_c
   UpdateRefCount(device_tensor.get(), is_max_ref_count);
 }
 
-void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
+void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context, bool reset_ptr) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
   if ((device_context == nullptr) || (device_context->GetDeviceType() != device_tensor->GetDeviceType())) {
     const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(new_device_context);
-    new_device_context->device_res_manager_->FreeMemory(device_tensor);
+    new_device_context->device_res_manager_->FreeMemory(device_tensor, reset_ptr);
   } else {
-    device_context->device_res_manager_->FreeMemory(device_tensor);
+    device_context->device_res_manager_->FreeMemory(device_tensor, reset_ptr);
   }
 }
 
