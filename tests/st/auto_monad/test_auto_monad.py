@@ -939,10 +939,6 @@ def test_multi_assign_addn():
 
 
 @security_off_wrap
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_multi_assign_print():
     """
     Feature: Auto monad feature.

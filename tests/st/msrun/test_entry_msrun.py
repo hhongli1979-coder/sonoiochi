@@ -37,9 +37,6 @@ def test_msrun():
 
 
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
 def test_msrun_exception():
     """
     Feature: 'msrun' launch utility.

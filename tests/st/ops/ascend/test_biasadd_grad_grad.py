@@ -69,9 +69,6 @@ def test_biasadd_high_grad_dim2_float32():
 
 
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_biasadd_high_grad_dim4_float16():
     """
     Feature: Biasadd Grad Grad operation

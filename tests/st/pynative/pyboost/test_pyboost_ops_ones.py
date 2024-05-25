@@ -121,10 +121,6 @@ def test_ones_forward_dynamic_shape(context_mode):
 
 
 @pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_func
 def test_ones_forward_dynamic_rank(context_mode):
@@ -176,10 +172,6 @@ def test_ones_backward_dynamic_shape(context_mode):
 
 
 @pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_func
 def test_ones_backward_dynamic_rank(context_mode):

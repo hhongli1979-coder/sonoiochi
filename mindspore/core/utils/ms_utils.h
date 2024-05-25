@@ -86,6 +86,9 @@ MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
 MS_CORE_API bool IsDisableRuntimeConfig(const std::string &runtime_config);
 
 static inline std::string GetEnv(const std::string &envvar) {
+  if (envvar == "GRAPH_OP_RUN") {
+    return "1";
+  }
   const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
