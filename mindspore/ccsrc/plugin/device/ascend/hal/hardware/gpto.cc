@@ -40,15 +40,16 @@
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "plugin/device/ascend/hal/hardware/gpto.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "plugin/device/ascend/hal/hardware/gpto.h"
 
-#define GPTO_DEBUG 0
-
+static bool GPTO_DEBUG = false;
 static mindspore::opt::Memory SOFT_MEMORY_LIMIT;
 static mindspore::opt::Memory HARD_MEMORY_LIMIT;  // preset value to capture max device size
 static mindspore::opt::Memory parameter_size = 0;
-static size_t gpto_mode = 2;
+
+enum GPTO_MODE { kSingle = 1, kCompComm = 2, kMulti = 3 };
+static GPTO_MODE gpto_mode = kCompComm;
 
 namespace mindspore {
 namespace opt {
@@ -272,12 +273,12 @@ bool SortByGreedyHeight(const std::shared_ptr<Task> &task1, const std::shared_pt
 // Get PEs description
 std::unordered_map<TaskType, int32_t> GetPEs() {
   std::unordered_map<TaskType, int32_t> new_pem;
-  if (gpto_mode == 1) {
+  if (gpto_mode == kSingle) {
     new_pem[kComp] = 1;
-  } else if (gpto_mode == 2) {
+  } else if (gpto_mode == kCompComm) {
     new_pem[kComp] = 1;
     new_pem[kComm] = 1;
-  } else if (gpto_mode == 3) {
+  } else if (gpto_mode == kMulti) {
     new_pem[kComp] = 1;
     new_pem[kComm] = 1;
     new_pem[kCube] = 1;
@@ -581,19 +582,19 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
   SchedulingOutput output{{}, SIZE_MAX, HARD_MEMORY_LIMIT};
 
   // Optional: verify input task graph is a DAG
-#if GPTO_DEBUG == 1
-  if (VerifyDAG(*tasks)) {
-    MS_LOG(INFO) << "Verification of DAG: SUCCESS";
-  } else {
-    MS_LOG(INFO) << "Verification of DAG: FAILURE";
+  if (GPTO_DEBUG) {
+    if (VerifyDAG(*tasks)) {
+      MS_LOG(INFO) << "Verification of DAG: SUCCESS";
+    } else {
+      MS_LOG(INFO) << "Verification of DAG: FAILURE";
+    }
   }
-#endif
 
   // Preprocessing: values computation for necessary sorting
   ComputeBottomLevelAndWeightedLength(*tasks);
   // ComputeDepthAndTopLevel(*tasks); // already called earlier, necessary for nested conditional blocks
   ComputePredComm(*tasks);
-  if (gpto_mode == 3) {
+  if (gpto_mode == kMulti) {
     ComputePredCube(*tasks);
   }
 
@@ -643,11 +644,13 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
   MS_LOG(INFO) << "Makespan of best solution is " << output.makespan;
   MS_LOG(INFO) << "Bottom level lower bound is " << LowerBoundBottomLevel(*tasks);
   MS_LOG(INFO) << "Max type lower bound is " << LowerBoundPEs(*tasks, type_to_num_cores_map);
-  MS_LOG(INFO) << "Solution relative error is " << std::setprecision(5)
+  const size_t kPrecision = 5;
+  const size_t kHundred = 100;
+  MS_LOG(INFO) << "Solution relative error is " << std::setprecision(kPrecision)
                << ((output.makespan /
                       (1.0 * std::max(LowerBoundBottomLevel(*tasks), LowerBoundPEs(*tasks, type_to_num_cores_map))) -
                     1) *
-                   100)
+                   kHundred)
                << "%";
   MS_LOG(INFO) << "Tensor peak memory estimate of best solution " << output.memory_peak << " ("
                << output.memory_peak / kMBToByte << " MB)";
@@ -712,7 +715,7 @@ TaskPtr SelectTaskToSchedule(Memory cur_mem_peak, std::set<TaskPtr, TaskSortFunc
       break;
     }
   }
-  if (flag == false) {
+  if (!flag) {
     selected_task = *((*candidate_tasks).begin());
   }
   return selected_task;
@@ -815,7 +818,7 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
   Memory cur_mem_peak = 0;
   std::unordered_map<TaskType, Memory> last_workspace_memory;  // comp/comm for now
   last_workspace_memory[kComp] = 0;
-  if (gpto_mode != 1) {
+  if (gpto_mode != kSingle) {
     last_workspace_memory[kComm] = 0;
   }
   Time last_comm_end = 0;
@@ -857,13 +860,13 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
   MS_LOG(INFO) << "Peak mem is " << output.memory_peak;
 
   // Verification of scheduling solution (optional)
-#if GPTO_DEBUG == 1
-  if (VerifyScheduling(tasks)) {
-    MS_LOG(INFO) << "Verification of Scheduling: SUCCESS";
-  } else {
-    MS_LOG(INFO) << "Verification of Scheduling: FAILURE";
+  if (GPTO_DEBUG) {
+    if (VerifyScheduling(tasks)) {
+      MS_LOG(INFO) << "Verification of Scheduling: SUCCESS";
+    } else {
+      MS_LOG(INFO) << "Verification of Scheduling: FAILURE";
+    }
   }
-#endif
 
   return output;
 }
@@ -1079,13 +1082,13 @@ bool IsCubeKernel(const CNodePtr &node) {
 }
 
 TaskType GetType(const CNodePtr cnode) {
-  if (gpto_mode == 1) {
+  if (gpto_mode == kSingle) {
     return kComp;
   } else if (common::AnfAlgo::IsCommunicationOp(cnode)) {
     return kComm;
-  } else if (gpto_mode == 2) {
+  } else if (gpto_mode == kCompComm) {
     return kComp;
-  } else {  // gpto_mode == 3 && cnode is not KComm
+  } else {  // gpto_mode == kMulti && cnode is not KComm
     return IsCubeKernel(cnode) ? kCube : kComp;
   }
 }
@@ -1358,7 +1361,9 @@ size_t CalculateVectorCost(CNodePtr cnode) {
   const TypeId type_1 = common::AnfAlgo::GetOutputInferDataType(kernel_with_index_1.first, 0);
   size_t type_size_1 = GetDataTypeSize(type_1);
   size_t compute_count = std::accumulate(shape_1.cbegin(), shape_1.cend(), 1, std::multiplies<size_t>{});
-  weight = 0.5 + (compute_count * type_size_1 / 128);
+  const double kLatency = 0.5;
+  const size_t kParallel = 128;
+  weight = kLatency + (compute_count * type_size_1 / kParallel);
   return weight;
 }
 
@@ -1377,9 +1382,10 @@ size_t CalculateCubeCost(CNodePtr cnode) {
   ShapeVector shape_out = common::AnfAlgo::GetOutputInferShape(cnode, 0);
 
   // Remove batch if operator is batchmatmul
+  const size_t kShapeSizeFour = 4;
   if (IsPrimitiveCNode(cnode, prim::kPrimBatchMatMul) || IsPrimitiveCNode(cnode, prim::kPrimBatchMatMulV2)) {
     batch = shape_1.front();
-    if (shape_1.size() == 4) {
+    if (shape_1.size() == kShapeSizeFour) {
       shape_1.erase(shape_1.begin());
       shape_1.erase(shape_1.begin());
       shape_out.erase(shape_out.begin());
@@ -1414,8 +1420,9 @@ size_t CalculateCubeCost(CNodePtr cnode) {
   // Get info of dtype
   const TypeId type_1 = common::AnfAlgo::GetOutputInferDataType(kernel_with_index_1.first, 0);
   size_t type_size_1 = GetDataTypeSize(type_1);
-
-  weight = 21 + batch * m * k * n * type_size_1 / 8192;
+  const Time kLatency = 21;
+  const Time kParallel = 8192;
+  weight = kLatency + batch * m * k * n * type_size_1 / kParallel;
   return weight;
 }
 
@@ -1469,6 +1476,7 @@ size_t CalculateProfilingCost(const CNodePtr &cnode) {
   file.open(common::GetEnv("MS_ENABLE_GPTO_PROF_FILE"));
 
   std::string line;
+  const size_t kFieldThree = 3;
   while (std::getline(file, line)) {
     std::istringstream s(line);
     std::string field;
@@ -1477,7 +1485,7 @@ size_t CalculateProfilingCost(const CNodePtr &cnode) {
       fields.push_back(field);
     }
     if (cnode->fullname_with_scope() == fields[0]) {
-      weight = stoi(fields[3]);
+      weight = stoi(fields[kFieldThree]);
       break;
     }
   }
@@ -1556,21 +1564,22 @@ void InitializeTaskInlineCondition(const CNodePtr &cnode, TaskPtr *task,
                                    std::unordered_map<TaskPtr, std::pair<size_t, size_t>> *gather_attribute_ids,
                                    size_t i) {
   (*task)->set_original_order(i);
+  const size_t kPrefixLength = 12;
   if (cnode->HasAttr(kInlineSubGraphName)) {  // ConditionSwitch
     (*task)->set_condition_switch(true);
     std::string s = cnode->GetAttr(kInlineSubGraphName)->ToString();
     std::string s1 = s.substr(s.find('(') + 1, s.find(',') - 1);
     std::string s2 = s.substr(s.find(',') + 1, s.find(')') - 1);
-    (*switch_attribute_ids)[(*task)] = std::make_pair(std::stoll(s1.substr(s1.find("kernel_graph") + 12)),
-                                                      std::stoll(s2.substr(s2.find("kernel_graph") + 12)));
+    (*switch_attribute_ids)[(*task)] = std::make_pair(std::stoll(s1.substr(s1.find("kernel_graph") + kPrefixLength)),
+                                                      std::stoll(s2.substr(s2.find("kernel_graph") + kPrefixLength)));
     MS_LOG(DEBUG) << "Task ConditionSwitch " << (*task)->id() << " with attribute kInlineSubGraphName" << s;
   } else if (cnode->HasAttr(kAttrBranchGraphName)) {  // ConditionGather
     (*task)->set_condition_gather(true);
     std::string s = cnode->GetAttr(kAttrBranchGraphName)->ToString();
     std::string s1 = s.substr(s.find('(') + 1, s.find(',') - 1);
     std::string s2 = s.substr(s.find(',') + 1, s.find(')') - 1);
-    (*gather_attribute_ids)[(*task)] = std::make_pair(std::stoll(s2.substr(s2.find("kernel_graph") + 12)),
-                                                      std::stoll(s1.substr(s1.find("kernel_graph") + 12)));
+    (*gather_attribute_ids)[(*task)] = std::make_pair(std::stoll(s2.substr(s2.find("kernel_graph") + kPrefixLength)),
+                                                      std::stoll(s1.substr(s1.find("kernel_graph") + kPrefixLength)));
     MS_LOG(DEBUG) << "Task ConditionGather " << (*task)->id() << " with attribute kAttrBranchGraphName" << s;
   }
 }
@@ -1879,10 +1888,6 @@ void gpto::RefNodeProcess(const KernelGraphPtr &graph, std::unordered_map<CNodeP
         auto input_tensor = repeat_node->out_tensors()[ori_index];
         MS_EXCEPTION_IF_NULL(input_tensor);
         output_tensor->set_ref_out(true);
-        if (output_tensor->source()->id() == 755) {
-          MS_LOG(DEBUG) << "REFOUT " << output_tensor->id() << " " << output_tensor->type() << " "
-                        << output_tensor->source()->id();
-        }
         input_tensor->set_ref_in(true);
         output_tensor->set_ref_in_tensor(input_tensor);
         input_tensor->ref_out_tensors().insert(output_tensor);
@@ -1904,8 +1909,8 @@ void gpto::RefNodeProcess(const KernelGraphPtr &graph, std::unordered_map<CNodeP
       input_tensor->set_weight(0);
       output_tensor->set_weight(0);
     } else if (input_tensor->weight() < output_tensor->weight()) {
-      // input_tensor->set_weight(output_tensor->weight());
-      // TODO(someone) : optimize peak memory estimate special cases
+      // TODO(someone) : optimize peak memory estimate special cases (ignore input_tensor weight equal to output_tensor
+      // weight for now)
       output_tensor->set_weight(0);
     }
 
@@ -1929,7 +1934,7 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
   MS_EXCEPTION_IF_NULL(context);
 
   if (common::GetEnv("MS_ENABLE_GPTO_MODE") != "") {
-    gpto_mode = static_cast<size_t>(stoll(common::GetEnv("MS_ENABLE_GPTO_MODE")));
+    gpto_mode = static_cast<GPTO_MODE>(stoll(common::GetEnv("MS_ENABLE_GPTO_MODE")));
   }
 
   if (common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT") != "") {
@@ -1980,22 +1985,22 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
     return;
   }
 
-#if GPTO_DEBUG == 1
-  MS_LOG(INFO) << "Start Baseline Greedy Scheduling";
-  gpto::PrintLogBaseline(scheduling_input, &cnode_to_task, kernel_graph);
-  MS_LOG(INFO) << "End Baseline Greedy Scheduling";
+  if (GPTO_DEBUG) {
+    MS_LOG(INFO) << "Start Baseline Greedy Scheduling";
+    gpto::PrintLogBaseline(scheduling_input, &cnode_to_task, kernel_graph);
+    MS_LOG(INFO) << "End Baseline Greedy Scheduling";
 
-  // Memory lower bound (optional: for analysis only)
-  std::vector<DynamicBitSet> nodes_dependency;
+    // Memory lower bound (optional: for analysis only)
+    std::vector<DynamicBitSet> nodes_dependency;
 
-  MS_LOG(INFO) << "Start Compute Ancestors Descendants";
-  gpto::ComputeAncestorsDescendants(scheduling_input.tasks, nodes_dependency);
-  MS_LOG(INFO) << "End Compute Ancestors Descendants";
+    MS_LOG(INFO) << "Start Compute Ancestors Descendants";
+    gpto::ComputeAncestorsDescendants(scheduling_input.tasks, nodes_dependency);
+    MS_LOG(INFO) << "End Compute Ancestors Descendants";
 
-  MS_LOG(INFO) << "Start Memory Lower Bound";
-  gpto::MemoryLowerBound(scheduling_input.tasks, nodes_dependency, tensors);
-  MS_LOG(INFO) << "End Memory Lower Bound";
-#endif
+    MS_LOG(INFO) << "Start Memory Lower Bound";
+    gpto::MemoryLowerBound(scheduling_input.tasks, nodes_dependency, tensors);
+    MS_LOG(INFO) << "End Memory Lower Bound";
+  }
 
   // Update execution order based on computed schedule
   std::vector<Interval> task_times = scheduling_output.task_times;
@@ -2012,16 +2017,16 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
   std::transform(dependencies.cbegin(), dependencies.cend(), std::back_inserter((*events)),
                  [&cnode_vec](const auto &dep) { return std::make_pair(cnode_vec[dep.first], cnode_vec[dep.second]); });
 
-#if GPTO_DEBUG == 1
-  MS_LOG(INFO) << "Start GPTO PrintGraphExecuteOrder";
-  kernel_graph->PrintGraphExecuteOrder();
-  MS_LOG(INFO) << "End GPTO PrintGraphExecuteOrder";
+  if (GPTO_DEBUG) {
+    MS_LOG(INFO) << "Start GPTO PrintGraphExecuteOrder";
+    kernel_graph->PrintGraphExecuteOrder();
+    MS_LOG(INFO) << "End GPTO PrintGraphExecuteOrder";
 
-  // Output log file with all info (scheduling and events)
-  MS_LOG(INFO) << "Start printing output log file";
-  gpto::PrintLog(scheduling_output, dependencies, kernel_graph, tensors);
-  MS_LOG(INFO) << "End printing output log file";
-#endif
+    // Output log file with all info (scheduling and events)
+    MS_LOG(INFO) << "Start printing output log file";
+    gpto::PrintLog(scheduling_output, dependencies, kernel_graph, tensors);
+    MS_LOG(INFO) << "End printing output log file";
+  }
 }
 }  // namespace opt
 }  // namespace mindspore
