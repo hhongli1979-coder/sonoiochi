@@ -228,7 +228,11 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
                 << " ref count:" << input_data->data_->ref_count()
                 << " origin ref count:" << input_data->data_->original_ref_count()
                 << " dynamic ref count:" << input_data->data_->dynamic_ref_count()
-                << " from memory pool:" << input_data->data_->from_mem_pool();
+                << " from memory pool:" << input_data->data_->from_mem_pool() << " output node:"
+                << (input_data->data_->GetNodeIndex().first == nullptr
+                      ? "null"
+                      : input_data->data_->GetNodeIndex().first->DebugString())
+                << " index:" << input_data->data_->GetNodeIndex().second;
   auto output_position = IntToSize(input_data->index_);
   if (output_position >= outputs_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
@@ -413,7 +417,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
                                                      tensor_device_address->GetSize(),
                                                      tensor_device_address->kernel_tensor().get());
-      if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get())) {
+      if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get(), kDefaultStreamIndex)) {
         MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
                           << ") memory isn't enough and alloc failed in output actor, kernel name: "
                           << output_node->fullname_with_scope() << ", alloc size: " << tensor_device_address->GetSize()

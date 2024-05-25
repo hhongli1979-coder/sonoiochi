@@ -113,8 +113,13 @@ size_t ControlActor::FetchNodePosition(const KernelWithIndex &node) const {
     if (load_iter != formal_parameters_.end()) {
       return load_iter - formal_parameters_.begin();
     }
+    for (const auto &formal_parameter : formal_parameters_) {
+      MS_LOG(WARNING) << "Actor:" << GetAID() << " formal parameter:"
+                      << (formal_parameter.first != nullptr ? formal_parameter.first->DebugString() : "")
+                      << " index:" << formal_parameter.second << " node ptr:" << formal_parameter.first;
+    }
     MS_LOG(EXCEPTION) << "Invalid formal parameter:" << (node.first != nullptr ? node.first->DebugString() : "")
-                      << " index:" << node.second << " for actor:" << GetAID();
+                      << " node ptr:" << node.first << " index:" << node.second << " for actor:" << GetAID();
   }
   return iter - formal_parameters_.begin();
 }
@@ -441,7 +446,7 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
         device_tensor->set_stream_id(data_stream_id);
       }
       if ((device_tensor->GetPtr() == nullptr) &&
-          (!device_context->device_res_manager_->AllocateMemory(device_tensor.get()))) {
+          (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex))) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                     formal_parameter.first->DebugString(), device_tensor->GetSize());
       }
@@ -589,7 +594,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   MS_EXCEPTION_IF_NULL(new_device_tensor);
 
   MS_LOG(DEBUG) << "Create device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id();
-  if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get())) {
+  if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                 GetAID().Name(), new_device_tensor->GetSize());
   }
@@ -668,7 +673,7 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<DeviceTensor> *const
   new_device_tensor->set_dynamic_ref_count(0);
   new_device_tensor->set_original_ref_count(SIZE_MAX);
   new_device_tensor->ResetRefCount();
-  if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get())) {
+  if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                 GetAID().Name(), new_device_tensor->GetSize());
   }

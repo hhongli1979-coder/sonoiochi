@@ -13,24 +13,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_OPS_KERNEL_PACKET_H_
-#define MINDSPORE_CORE_OPS_KERNEL_PACKET_H_
 
-#include <vector>
+#ifndef MINDSPORE_CORE_OPS_ALL_FINITE_H_
+#define MINDSPORE_CORE_OPS_ALL_FINITE_H_
 #include <memory>
-#include <utility>
-#include "ir/anf.h"
-#include "ir/func_graph.h"
+#include <vector>
+
+#include "mindapi/base/types.h"
 #include "ops/base_operator.h"
-#include "mindapi/base/macros.h"
+#include "ops/nn_op_name.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API KernelPacket : public BaseOperator {
+class MIND_API AllFinite : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(KernelPacket);
-  KernelPacket() : BaseOperator("KernelPacket") { InitIOName({"inputs"}, {"outputs"}); }
+  MIND_API_BASE_MEMBER(AllFinite);
+
+  AllFinite() : BaseOperator(kAllFiniteOpName) { InitIOName({"gradients"}, {"is_finite"}); }
 };
+
+MIND_API abstract::AbstractBasePtr AllFiniteInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                  const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_KERNEL_PACKET_H_
+#endif  // MINDSPORE_CORE_OPS_ALL_FINITE_H_
