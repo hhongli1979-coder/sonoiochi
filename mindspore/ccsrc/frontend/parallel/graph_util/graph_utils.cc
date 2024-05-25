@@ -297,13 +297,12 @@ bool HasAssebledDynamicDim(const Shape &shape_vec, const AssembledDynamicDimsMap
 void MatchingAccordingToPrime(const Shape &shape_vec, const AssembledDynamicDimsMapping &dyn_dims_mapping,
                               const TensorRedistributionPtr &tensor_redistribution, const FuncGraphPtr &func_graph,
                               std::vector<AnfNodePtr> *shape_input) {
-  MS_LOG(INFO) << "Match with prime";
+  MS_LOG(INFO) << "Match with prime, shape_vec=" << shape_vec;
   MS_EXCEPTION_IF_NULL(shape_input);
   TensorLayout to_layout = tensor_redistribution->layout_transfer().to_in();
   TensorLayout from_layout = tensor_redistribution->layout_transfer().from_in();
   // If the shape not changed, it means not reshape.
   // So the dynamic dim can be matched according to index.
-  MS_LOG(INFO) << "shape_vec=" << shape_vec;
   for (size_t i = 0; i < shape_vec.size(); ++i) {
     int64_t dim = shape_vec[i];
     int64_t dim_prime = GetPrimeFactor(dim);
@@ -349,7 +348,7 @@ void MatchingAccordingToPrime(const Shape &shape_vec, const AssembledDynamicDims
 void MatchingAccordingToIndex(const Shape &shape_vec, const AssembledDynamicDimsMapping &dyn_dims_mapping,
                               const TensorRedistributionPtr &tensor_redistribution, const FuncGraphPtr &func_graph,
                               std::vector<AnfNodePtr> *shape_input) {
-  MS_LOG(INFO) << "Match with index";
+  MS_LOG(INFO) << "Match with index, shape_vec=" << shape_vec;
   MS_EXCEPTION_IF_NULL(shape_input);
   TensorLayout to_layout = tensor_redistribution->layout_transfer().to_in();
   TensorLayout from_layout = tensor_redistribution->layout_transfer().from_in();
@@ -396,6 +395,23 @@ void MatchingAccordingToIndex(const Shape &shape_vec, const AssembledDynamicDims
   }
 }
 
+int64_t CountDynamicAxis(const AnfNodePtrList &shape_input) {
+  int64_t dyn_axis_cnt = 0;
+  for (size_t i = 0; i < shape_input.size(); ++i) {
+    if (shape_input[i]->isa<ValueNode>()) {
+      auto val_node = shape_input[i]->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(val_node->value());
+      int64_t index = GetValue<int64_t>(val_node->value());
+      if (index == -1) {
+        dyn_axis_cnt += 1;
+      }
+    } else {
+      dyn_axis_cnt += 1;
+    }
+  }
+  return dyn_axis_cnt;
+}
+
 AnfNodePtr ConvertConstParamToDynamic(const TensorRedistributionPtr &tensor_redistribution, const Param &param,
                                       const FuncGraphPtr &func_graph, bool is_reshape) {
   MS_EXCEPTION_IF_NULL(tensor_redistribution);
@@ -429,6 +445,22 @@ AnfNodePtr ConvertConstParamToDynamic(const TensorRedistributionPtr &tensor_redi
   if (shape_input.size() != shape_vec.size()) {
     MS_LOG(ERROR) << "shape size is not equal.";
     return nullptr;
+  }
+
+  if (is_reshape) {
+    // If only has one dynamic axis, then set it to -1.
+    size_t dyn_axis_cnt = LongToSize(CountDynamicAxis(shape_input));
+    MS_LOG(INFO) << "For shape_vec=" << shape_vec << ", has " << dyn_axis_cnt << " dynamic axis.";
+    if (dyn_axis_cnt == 1) {
+      constexpr int64_t unknown = -1;
+      for (size_t i = 0; i < shape_input.size(); ++i) {
+        if (shape_input[i]->isa<CNode>()) {
+          shape_input[i] = NewValueNode(MakeValue(unknown));
+          MS_LOG(INFO) << "change index " << i << " to -1.";
+          break;
+        }
+      }
+    }
   }
   auto make_tuple = CreateMakeTuple(shape_input, func_graph);
   return make_tuple;
