@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,29 +47,10 @@ TypePtr NonZeroFuncImpl::InferType(const PrimitivePtr &primitive,
 int32_t NonZeroFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
   std::set valid_types = {kBool,   kInt8,   kInt16,   kInt32,   kInt64,   kUInt8, kUInt16,
-                          kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kFloat};
+                          kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kFloat, kBFloat16};
   auto tensor_type = input_args[kInputIndex0]->GetType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", tensor_type, valid_types, primitive->name());
   return OP_CHECK_SUCCESS;
 }
-
-class NonZeroFrontendFuncImpl : public OpFrontendFuncImpl {
- public:
-  // Do not override this interface if the op has no InferValue
-  AbstractBasePtr InferAbstract(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-    const auto &x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
-    auto x_rank = SizeToLong(x_shape.size());
-    MS_CHECK_VALUE(x_rank >= kNonZeroInputMinDim,
-                   CheckAndConvertUtils::FormatCheckIntegerMsg("dimension of 'x'", x_rank, kGreaterEqual,
-                                                               kNonZeroInputMinDim, primitive));
-    if (IsDynamicRank(x_shape)) {
-      x_rank = abstract::Shape::kShapeDimAny;
-    }
-    auto output_shape = ShapeVector({abstract::Shape::kShapeDimAny, x_rank});
-    return std::make_shared<abstract::AbstractTensor>(kInt64, output_shape);
-  }
-};
-
-REGISTER_PRIMITIVE_FUNCTION_FRONTEND_FUNC_IMPL("NonZero", NonZeroFrontendFuncImpl);
 }  // namespace ops
 }  // namespace mindspore
