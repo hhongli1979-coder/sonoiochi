@@ -468,6 +468,13 @@ void MsContext::SetJitLevel(const std::string &jit_level) const {
 }
 
 std::string MsContext::GetJitLevel() const {
+  const auto env_var = common::GetEnv("GRAPH_OP_RUN");
+  if (env_var == "1") {
+    return kAttrJitLevelO0;
+  } else if (env_var == "0") {
+    return kAttrJitLevelO2;
+  }
+
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string jit_level = "";
   auto iter = jit_config.find("jit_level");
@@ -475,20 +482,11 @@ std::string MsContext::GetJitLevel() const {
     jit_level = iter->second;
   }
 
-  auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
-  auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
-  auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (jit_level.empty()) {
-    if (!global_jit_level.empty()) {
-      jit_level = global_jit_level;
-    } else if (device_target == kAscendDevice && mode == kGraphMode) {
-      jit_level = kAttrJitLevelO2;
-    } else {
-      jit_level = kAttrJitLevelO0;
-    }
+    jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
   }
 
-  if (mode == kPynativeMode && jit_level == kAttrJitLevelO2) {
+  if (get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode && jit_level == kAttrJitLevelO2) {
     MS_LOG(WARNING) << "Pynative mode can not set jit_level to O2, use O0 instead.";
     return kAttrJitLevelO0;
   }
@@ -521,7 +519,7 @@ bool MsContext::IsKByKExecutorMode() const {
   }
 
   if (mode == kGraphMode) {
-    if (common::GetEnv("GRAPH_OP_RUN") == "1" || jit_level == kAttrJitLevelO0 || jit_level == kAttrJitLevelO1) {
+    if (jit_level == kAttrJitLevelO0 || jit_level == kAttrJitLevelO1) {
       PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor in the GRAPH mode.");
       return true;
     }
@@ -608,7 +606,7 @@ void MsContext::InitStringTypeDefaultValue() {
   set_param<std::string>(MS_CTX_CONV_FPROP_ALGO, "normal");
   set_param<std::string>(MS_CTX_CONV_DGRAD_ALGO, "normal");
   set_param<std::string>(MS_CTX_CONV_WGRAD_ALGO, "normal");
-  set_param<std::string>(MS_CTX_JIT_LEVEL, "");
+  set_param<std::string>(MS_CTX_JIT_LEVEL, kAttrJitLevelO0);
   set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, "");
 }
 
