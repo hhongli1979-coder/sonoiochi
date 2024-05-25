@@ -43,6 +43,9 @@ constexpr auto kSupportDevice = "support_device";
 constexpr auto kEnable = "enable";
 constexpr auto kOpDebugMode = "op_debug_mode";
 constexpr auto kTransFlag = "trans_flag";
+constexpr auto kStatCalcMode = "stat_calc_mode";
+constexpr auto kHost = "host";
+constexpr auto kDevice = "device";
 constexpr auto kStatisticDump = "statistic";
 constexpr auto kTensorDump = "tensor";
 constexpr auto kFullDump = "full";
@@ -60,6 +63,14 @@ auto DumpJsonParser::CheckJsonKeyExist(const nlohmann::json &content, const std:
     MS_LOG(EXCEPTION) << "Check dump json failed, " << key << " not found";
   }
   return iter;
+}
+
+auto DumpJsonParser::CheckOpDumpExist(const nlohmann::json &content, const std::string &key) {
+  nlohmann::json::const_iterator iter = content.find(key);
+  if (iter == content.end()) {
+    return false;
+  }
+  return true;
 }
 
 std::string GetIfstreamString(const std::ifstream &ifstream) {
@@ -113,9 +124,6 @@ void DumpJsonParser::CheckGEBackend() {
     if (e2e_dump_enabled()) {
       MS_LOG(WARNING) << "E2e dump only support kernel by kernel mode on Ascend platform.";
     }
-    if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
-      MS_LOG(EXCEPTION) << "Cell dump is not supported on 1980B. Please set dump_mode to 0 or 1.";
-    }
   }
 }
 
@@ -167,6 +175,7 @@ void DumpJsonParser::Parse() {
   PyNativeModeCheck();
   CheckGEBackend();
   JudgeDumpEnabled();
+  CheckStatCalcModeVaild();
 }
 
 void WriteJsonFile(const std::string &file_path, const std::ifstream &json_file) {
@@ -383,6 +392,10 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   nlohmann::detail::iter_impl<const nlohmann::json> op_debug_mode;
   if (!e2e_dump_enabled_) {
     op_debug_mode = CheckJsonKeyExist(*common_dump_settings, kOpDebugMode);
+  } else {
+    if (CheckOpDumpExist(*common_dump_settings, kOpDebugMode)) {
+      op_debug_mode = CheckJsonKeyExist(*common_dump_settings, kOpDebugMode);
+    }
   }
 
   ParseDumpMode(*dump_mode);
@@ -396,6 +409,10 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
     ParseOpDebugMode(*op_debug_mode);
     ParseFileFormat(
       *common_dump_settings);  // Pass in the whole json string to parse because file_format field is optional.
+  } else {
+    if (CheckOpDumpExist(*common_dump_settings, kOpDebugMode)) {
+      ParseOpDebugMode(*op_debug_mode);
+    }
   }
   ParseSavedData(*common_dump_settings);  // saved data optional
 }
@@ -417,6 +434,7 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
     MS_LOG(WARNING) << "Deprecated: Synchronous dump mode is deprecated and will be removed in a future release";
   }
   trans_flag_ = ParseEnable(*trans_flag);
+  ParseStatCalcMode(*e2e_dump_setting);
 }
 
 void CheckJsonUnsignedType(const nlohmann::json &content, const std::string &key) {
@@ -446,7 +464,7 @@ void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
     MS_LOG(EXCEPTION) << "Dump config parse failed, dump_mode should be 0, 1 or 2, but got " << dump_mode_;
   }
   if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
-    if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice || e2e_dump_enabled_) {
+    if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
       MS_LOG(EXCEPTION) << "Cell dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
     }
   }
@@ -641,6 +659,42 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     }
   }
 }
+
+void DumpJsonParser::ParseStatCalcMode(const nlohmann::json &content) {
+  auto iter = content.find(kStatCalcMode);
+  stat_calc_mode_ = kHost;
+  if (iter == content.end()) {
+    MS_LOG(INFO) << "'stat_calc_mode' is not set, default is " << stat_calc_mode_;
+    return;
+  }
+  CheckJsonStringType(*iter, kStatCalcMode);
+  std::string calc_mode = *iter;
+  if (calc_mode != kHost && calc_mode != kDevice) {
+    MS_LOG(EXCEPTION) << "Dump Json parse failed, 'stat_calc_mode' only supports 'host' or 'device', but got: "
+                      << calc_mode << ". Please set 'stat_cal_mode' to 'host' or 'device'";
+  }
+  stat_calc_mode_ = calc_mode;
+}
+
+void DumpJsonParser::CheckStatCalcModeVaild() {
+  if (IsTensorDump() && stat_calc_mode_ == kDevice) {
+    MS_LOG(WARNING) << "When 'saved_data' is 'tensor' or 'full', the device cannot be used to calculate statistics and "
+                       "the 'stat_calc_mode' is forced to 'host'.";
+    stat_calc_mode_ = kHost;
+  }
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target != kAscendDevice && stat_calc_mode_ == kDevice) {
+    MS_LOG(WARNING)
+      << "The 'device' option of 'stat_calc_mode' currently only supports the ascend platform. The current platform is "
+      << device_target << ", and the 'stat_calc_mode' option is forcibly set to 'host'.";
+    stat_calc_mode_ = kHost;
+  }
+  MS_LOG(INFO) << "stat_calc_mode is set to " << stat_calc_mode_;
+}
+
+bool DumpJsonParser::IsDeviceCalcStats() const { return stat_calc_mode_ == kDevice; }
 
 void DumpJsonParser::ParseSupportDevice(const nlohmann::json &content) {
   CheckJsonArrayType(content, kSupportDevice);
@@ -885,12 +939,12 @@ void DumpJsonParser::GetCellDumpFlag(const session::KernelGraph &kernel_graph) {
 }
 
 void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_graph) {
+  MS_LOG(INFO) << "Get kernel dump flag";
+  GetCellDumpFlag(kernel_graph);
+
   if (!async_dump_enabled_) {
     return;
   }
-
-  MS_LOG(INFO) << "Get async kernel dump flag";
-  GetCellDumpFlag(kernel_graph);
 
   MS_LOG(INFO) << "Update async dump kernel list for hccl";
   for (const auto &kernel : kernel_graph.execution_order()) {
