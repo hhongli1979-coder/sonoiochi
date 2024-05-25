@@ -40,6 +40,7 @@ class MultiActorFusion : public ActorPass {
                      mindspore::HashMap<std::string, std::pair<AbstractActor *, bool>> *const actor_infos) const;
 
   void FuseMultiActors(ActorSet *const actor_set) const;
+  void BfsFuseMultiActors(ActorSet *const actor_set) const;
 };
 }  // namespace runtime
 }  // namespace mindspore
