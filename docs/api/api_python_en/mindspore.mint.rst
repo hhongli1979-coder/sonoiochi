@@ -19,6 +19,7 @@ Array Operation
     mindspore.mint.scatter_add
     mindspore.mint.sort
     mindspore.mint.stack
+    mindspore.mint.topk
 
 Tensor Creation
 ^^^^^^^^^^^^^^^
