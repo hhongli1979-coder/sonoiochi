@@ -107,6 +107,27 @@ TypePtr UniqueDimFuncImpl::InferType(const PrimitivePtr &primitive,
   return UniqueDimInferType(primitive, input_args);
 }
 
+ShapeArray UniqueDimFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  auto x_shape_vector = x_tensor->shape();
+
+  const auto &dim = input_values[kIndex3]->cast<Int64ImmPtr>();
+  MS_EXCEPTION_IF_NULL(dim);
+  auto dim_value = dim->value();
+  if (dim_value < 0) {
+    dim_value += x_shape_vector.size();
+  }
+
+  return {x_shape_vector, ShapeVector{x_shape_vector[dim_value]}, ShapeVector{x_shape_vector[dim_value]}};
+}
+
+TypePtrList UniqueDimFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  return {x_tensor->Dtype(), kInt64, kInt64};
+}
+
 class UniqueDimFrontendFuncImpl : public OpFrontendFuncImpl {
  public:
   AbstractBasePtr InferAbstract(const PrimitivePtr &primitive,

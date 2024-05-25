@@ -19,6 +19,7 @@ Array操作
     mindspore.mint.scatter_add
     mindspore.mint.sort
     mindspore.mint.stack
+    mindspore.mint.unique
 
 Tensor创建
 ^^^^^^^^^^^^^^^

@@ -90,6 +90,21 @@ TypePtr Unique2FuncImpl::InferType(const PrimitivePtr &primitive,
   return Unique2InferType(primitive, input_args);
 }
 
+ShapeArray Unique2FuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  auto x_shape_vector = x_tensor->shape();
+  auto y_max_shape = std::accumulate(x_shape_vector.begin(), x_shape_vector.end(), 1, std::multiplies<int64_t>());
+
+  return {ShapeVector{y_max_shape}, x_shape_vector, ShapeVector{y_max_shape}};
+}
+
+TypePtrList Unique2FuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  return {x_tensor->Dtype(), kInt64, kInt64};
+}
+
 class Unique2FrontendFuncImpl : public OpFrontendFuncImpl {
  public:
   AbstractBasePtr InferAbstract(const PrimitivePtr &primitive,
