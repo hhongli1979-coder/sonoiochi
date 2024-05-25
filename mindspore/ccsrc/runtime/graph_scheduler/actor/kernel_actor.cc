@@ -169,14 +169,6 @@ void KernelActor::InitOutputInfo() {
 
     (void)output_device_tensors_.emplace_back(output_address.get());
     (void)output_kernel_tensors_.emplace_back(output_address->kernel_tensor().get());
-    if (output_address->address_common() != output_address->kernel_tensor()->address_common()) {
-      MS_LOG(ERROR) << "NOT SAME";
-    }
-    MS_LOG(ERROR) << "output_address:" << output_address << ", address_common:" << output_address->address_common()
-                  << ", stream_id:" << output_address->stream_id();
-    MS_LOG(ERROR) << "[TEST] kernel_tensor:" << output_address->kernel_tensor()
-                  << ", address_common:" << output_address->kernel_tensor()->address_common()
-                  << ", stream_id:" << output_address->kernel_tensor()->stream_id();
     MS_LOG(DEBUG) << "Init output[" << i << "] info for node:" << kernel_->fullname_with_scope()
                   << " addr:" << output_address << " type:" << output_address->type_id()
                   << ", kernel tensor addr:" << output_address->kernel_tensor().get()
@@ -186,10 +178,6 @@ void KernelActor::InitOutputInfo() {
     }
     // The output taken over by soma does not need to allocate memory.
     if (kernel_info_->IsTensorEnableSomas(somas_outputs, i)) {
-      output_address->kernel_tensor()->set_managed_by_somas(true);
-      MS_LOG(ERROR) << "[TEST] Device address : " << output_address
-                    << ", kernel tensor : " << output_address->kernel_tensor()
-                    << " is managed by somas, stream id : " << output_address->kernel_tensor()->stream_id();
       // Somas outputs use the info of kernelMod, and output address use the info of device address.
       if (somas_outputs[i].second < output_address->GetSize()) {
         MS_LOG(INFO) << GetAID().Name() << " check somas size warning, output index:" << i
@@ -205,12 +193,7 @@ void KernelActor::InitOutputInfo() {
       }
       output_need_somas = true;
     } else {
-      // If the output address is not managed by somas, it needs to be allocated memory.
-      MS_LOG(ERROR) << "[TEST] Device address : " << output_address
-                    << ", kernel tensor : " << output_address->kernel_tensor()
-                    << " is not managed by somas, stream id : " << output_address->kernel_tensor()->stream_id();
       (void)memory_alloc_list_.emplace_back(output_address.get());
-
       (void)memory_free_list_.emplace_back(output_address.get());
     }
   }
