@@ -2868,3 +2868,15 @@ class CollectiveGather(Primitive):
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('dest_rank', self.dest_rank)
         self.add_prim_attr('rank_id', self.rank_id)
+
+class MatmulAddRmsNorm(Primitive):
+    """
+    ...
+    """
+
+    @prim_attr_register
+    def __init__(self, trans_a=False, trans_b=True, eps=1e-6):
+        self.init_prim_io_names(inputs=['x', 'y', 'z', 'gamma'], outputs=['mm_result', 'output', 'rstd'])
+        self.add_prim_attr('trans_a', trans_a)
+        self.add_prim_attr('trans_b', trans_b)
+        self.add_prim_attr('eps', eps)
