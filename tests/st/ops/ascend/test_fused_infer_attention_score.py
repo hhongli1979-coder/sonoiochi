@@ -105,12 +105,12 @@ def test_fused_infer_attention_score_pfa_bsh_fwd(context_mode):
     KV_H = 128
     N = 16
     KV_N = 8
-    scale_value = 1 / math.sqrt(KV_H/KV_N)
+    scale_value = 1 / math.sqrt(256.0)
     q = np.random.rand(B, S, Q_H).astype(np.float16)
     k = np.random.rand(B, S, KV_H).astype(np.float16)
     v = np.random.rand(B, S, KV_H).astype(np.float16)
     mask_shape = [B, S, S]
-    att = np.triu(np.ones(mask_shape).astype(np.bool), k=1)
+    att = np.zeros(mask_shape).astype(np.bool)
     query = Tensor(q, dtype=mstype.float16)
     key = Tensor(k, dtype=mstype.float16)
     value = Tensor(v, dtype=mstype.float16)
