@@ -176,6 +176,24 @@ bool GraphWithNoRealKernel(const KernelGraphPtr &kernel_graph) {
   return true;
 }
 
+void SetAclOpDebugMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto enable_debug_kernel = ms_context->get_param<bool>(MS_CTX_ENABLE_DEBUG_KERNEL);
+  if (enable_debug_kernel) {
+    MS_LOG(INFO) << "Enable aclop debug mode " << enable_debug_kernel;
+    std::string op_debug_option = "oom";
+    auto ret = CALL_ASCEND_API(aclSetCompileopt, aclCompileOpt::ACL_OP_DEBUG_OPTION, op_debug_option.c_str());
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Acl set op debug option failed! Error flag is " << ret;
+    }
+    ret = CALL_ASCEND_API(aclrtCtxSetSysParamOpt, aclSysParamOpt::ACL_OPT_ENABLE_DEBUG_KERNEL, 1);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Acl enable debug kernel failed! Error flag is " << ret;
+    }
+  }
+}
+
 void SetAclOpPrecisionMode() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -837,6 +855,7 @@ void GeKernelExecutor::Initialize() {
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
   graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
+  SetAclOpDebugMode();
   // not check graph executor, may use in ascend device context
   SetAclOpPrecisionMode();
   transform::AclUtil::SetDeterministic();
