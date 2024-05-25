@@ -311,10 +311,8 @@ bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::v
   // 2. Get output kernel tensor for AllFinite kernel.
   MS_EXCEPTION_IF_NULL(check_kernel_tensors[0]);
 //  const auto &stream_id = check_kernel_tensors[0]->stream_id();
-  MS_LOG(ERROR) << "check_kernel_tensors[0] : "<< check_kernel_tensors[0] ;
-
-//  << ", managed_by_somas :"
-//  << check_kernel_tensors[0]->managed_by_somas();
+  MS_LOG(ERROR) << "check_kernel_tensors[0] : "<< check_kernel_tensors[0] << ", managed_by_somas :"
+  << check_kernel_tensors[0]->managed_by_somas();
   const auto &stream_id = kDefaultStreamIndex;
 
   auto &stream_id_to_output_device_address = finite_output_device_addresses_[device_context];
