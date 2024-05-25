@@ -34,6 +34,7 @@ __all__ = [
     'irecv',
     'reduce_scatter_tensor',
     'reduce',
+    'scatter_tensor',
     'P2POp',
     'batch_isend_irecv',
 ]
@@ -530,7 +531,7 @@ def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -540,9 +541,6 @@ def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
             Please see the `rank table Startup
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
             for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
         >>> import mindspore as ms
@@ -596,7 +594,7 @@ def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -606,9 +604,6 @@ def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
             Please see the `rank table Startup
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
             for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
 
@@ -716,6 +711,9 @@ def barrier(group=GlobalComm.WORLD_COMM_GROUP):
     Raises:
         RuntimeError: If backend is invalid, or distributed initialization fails.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
@@ -724,9 +722,6 @@ def barrier(group=GlobalComm.WORLD_COMM_GROUP):
             Please see the `rank table Startup
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
             for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
         >>> from mindspore.communication import init
@@ -782,7 +777,7 @@ def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, g
         RuntimeError: If backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -792,9 +787,6 @@ def all_to_all_single(tensor, output_split_sizes=None, input_split_sizes=None, g
             Please see the `rank table Startup
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
             for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
 
