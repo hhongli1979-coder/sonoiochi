@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,6 +43,8 @@ constexpr auto kSupportDevice = "support_device";
 constexpr auto kEnable = "enable";
 constexpr auto kOpDebugMode = "op_debug_mode";
 constexpr auto kTransFlag = "trans_flag";
+constexpr auto kSampleMode = "sample_mode";
+constexpr auto kSampleNum = "sample_num";
 constexpr auto kStatCalcMode = "stat_calc_mode";
 constexpr auto kHost = "host";
 constexpr auto kDevice = "device";
@@ -66,7 +68,7 @@ auto DumpJsonParser::CheckJsonKeyExist(const nlohmann::json &content, const std:
   return iter;
 }
 
-auto DumpJsonParser::CheckOpDumpExist(const nlohmann::json &content, const std::string &key) {
+auto DumpJsonParser::CheckSelectableKeyExist(const nlohmann::json &content, const std::string &key) {
   nlohmann::json::const_iterator iter = content.find(key);
   if (iter == content.end()) {
     return false;
@@ -151,8 +153,7 @@ void DumpJsonParser::Parse() {
 
   std::ifstream json_file(dump_config_file.value());
   if (!json_file.is_open()) {
-    MS_LOG(EXCEPTION) << "Dump file:" << dump_config_file.value() << " open failed."
-                      << " Errno:" << errno;
+    MS_LOG(EXCEPTION) << "Dump file:" << dump_config_file.value() << " open failed. Errno:" << errno;
   }
 
   nlohmann::json j;
@@ -380,6 +381,8 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   } else if (!e2e_dump_enabled_) {
     e2e_dump_enabled_ = true;
     trans_flag_ = true;
+    sample_mode_ = 0;
+    sample_num_ = 100;
   }
 
   auto common_dump_settings = CheckJsonKeyExist(content, kCommonDumpSettings);
@@ -394,7 +397,7 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   if (!e2e_dump_enabled_) {
     op_debug_mode = CheckJsonKeyExist(*common_dump_settings, kOpDebugMode);
   } else {
-    if (CheckOpDumpExist(*common_dump_settings, kOpDebugMode)) {
+    if (CheckSelectableKeyExist(*common_dump_settings, kOpDebugMode)) {
       op_debug_mode = CheckJsonKeyExist(*common_dump_settings, kOpDebugMode);
     }
   }
@@ -411,7 +414,7 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
     ParseFileFormat(
       *common_dump_settings);  // Pass in the whole json string to parse because file_format field is optional.
   } else {
-    if (CheckOpDumpExist(*common_dump_settings, kOpDebugMode)) {
+    if (CheckSelectableKeyExist(*common_dump_settings, kOpDebugMode)) {
       ParseOpDebugMode(*op_debug_mode);
     }
   }
@@ -436,6 +439,14 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   }
   trans_flag_ = ParseEnable(*trans_flag);
   ParseStatCalcMode(*e2e_dump_setting);
+  if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleMode)) {
+    auto sample_mode = CheckJsonKeyExist(*e2e_dump_setting, kSampleMode);
+    ParseSampleMode(*sample_mode);
+    if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleNum)) {
+      auto sample_num = CheckJsonKeyExist(*e2e_dump_setting, kSampleNum);
+      ParseSampleNum(*sample_num);
+    }
+  }
 }
 
 void CheckJsonUnsignedType(const nlohmann::json &content, const std::string &key) {
@@ -723,6 +734,24 @@ bool DumpJsonParser::ParseEnable(const nlohmann::json &content) const {
   return content;
 }
 
+void DumpJsonParser::ParseSampleMode(const nlohmann::json &content) {
+  CheckJsonUnsignedType(content, kSampleMode);
+  sample_mode_ = content;
+  const uint32_t max_inout_num = 1;
+  if (sample_mode_ > max_inout_num) {
+    MS_LOG(EXCEPTION) << "Dump Json Parse Failed. sample_mode should be 0, 1";
+  }
+}
+
+void DumpJsonParser::ParseSampleNum(const nlohmann::json &content) {
+  CheckJsonUnsignedType(content, kSampleMode);
+  sample_num_ = content;
+  const uint32_t min_inout_num = 1;
+  if (sample_num_ < min_inout_num) {
+    MS_LOG(EXCEPTION) << "Dump Json Parse Failed. sample_num should be greater than 0";
+  }
+}
+
 void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kOpDebugMode);
   op_debug_mode_ = content;
@@ -731,17 +760,31 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
       break;
     case static_cast<uint32_t>(DUMP_AICORE_OVERFLOW):
     case static_cast<uint32_t>(DUMP_ATOMIC_OVERFLOW):
+      if (e2e_dump_enabled_) {
+        MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 3, 4";
+      }
+      break;
     case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW):
       break;
-    case static_cast<uint32_t>(DUMP_LITE_EXCEPTION):
-      if (IsAclDump()) {
+    case static_cast<uint32_t>(DUMP_LITE_EXCEPTION): {
+      auto context = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context);
+      auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+      if (device_target == "CPU" || device_target == "GPU") {
+        MS_LOG(WARNING) << "Abnormal dump is not supported on " << device_target
+                        << " backend, and none operator data would be saved when abnormal dump is enabled. ";
+      }
+      if (IsAclDump() || e2e_dump_enabled_) {
         break;
       } else {
         MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
       }
+    }
     default:
       if (IsAclDump()) {
         MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3, 4";
+      } else if (e2e_dump_enabled_) {
+        MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 3, 4";
       } else {
         MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
       }
