@@ -15,6 +15,7 @@ Array Operation
     mindspore.mint.zeros
     mindspore.mint.ones_like
     mindspore.mint.zeros_like
+    mindspore.mint.flip
     mindspore.mint.index_select
     mindspore.mint.scatter_add
     mindspore.mint.sort
@@ -100,6 +101,13 @@ Attention Mechanisms
 
 Non-linear activation functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.relu
 
 
 

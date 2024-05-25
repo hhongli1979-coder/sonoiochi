@@ -15,6 +15,7 @@ Array操作
     mindspore.mint.zeros
     mindspore.mint.ones_like
     mindspore.mint.zeros_like
+    mindspore.mint.flip
     mindspore.mint.index_select
     mindspore.mint.scatter_add
     mindspore.mint.sort
@@ -101,7 +102,12 @@ mindspore.mint.nn.functional
 非线性激活函数
 ^^^^^^^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
 
+    mindspore.mint.relu
 
 
 
