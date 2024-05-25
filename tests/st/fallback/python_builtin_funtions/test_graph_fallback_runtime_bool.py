@@ -40,7 +40,6 @@ def test_fallback_bool_tensor_asnumpy():
     assert not out
 
 
-@pytest.mark.skip(reason="RebuildKernelSelectBackoffOp Unsupported op[Shape].")
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training

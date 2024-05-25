@@ -866,24 +866,21 @@ EvalResultPtr AnalysisEngine::ConvertClassTypeToFunc(const CNodePtr &cnode, cons
   auto fg = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
 
-  std::map<std::string, ValueNodePtr> list_or_tuple_func_map = {
-    {"class 'list'", NewValueNode(std::make_shared<prim::ListFunc>("list_func"))},
-    {"class 'tuple'", NewValueNode(std::make_shared<prim::TupleFunc>("tuple_func"))}};
-  auto iter = list_or_tuple_func_map.find(class_name);
-  if (iter != list_or_tuple_func_map.end()) {
-    (void)new_cnode_inputs.emplace_back(iter->second);
+  static std::map<std::string, MetaFuncGraphPtr> python_buildin_func_map = {
+    {"class 'list'", std::make_shared<prim::ListFunc>("list_func")},
+    {"class 'tuple'", std::make_shared<prim::TupleFunc>("tuple_func")},
+    {"class 'int'", std::make_shared<prim::IntFunc>("int_func")},
+    {"class 'bool'", std::make_shared<prim::BoolFunc>("bool_func")},
+    {"class 'float'", std::make_shared<prim::FloatFunc>("float_func")},
+    {"class 'str'", std::make_shared<prim::StrFunc>("str_func")}};
+  auto iter = python_buildin_func_map.find(class_name);
+  if (iter != python_buildin_func_map.end()) {
+    (void)new_cnode_inputs.emplace_back(NewValueNode(iter->second));
   } else {
     auto class_obj = class_val->obj();
     py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-    auto py_fn =
-      python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CONVERT_CLASS_TO_FUNCTION, py::str(class_name), class_obj);
-    if (py::isinstance<py::none>(py_fn)) {
-      return ConvertToPyInterpretCall(cnode, conf);
-    }
-    auto func_fg = parse::ParsePythonCode(py_fn);
-    MS_EXCEPTION_IF_NULL(func_fg);
-    func_fg->set_manager(fg->manager());
-    (void)new_cnode_inputs.emplace_back(NewValueNode(func_fg));
+    python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CHECK_CLASS_TYPE, py::str(class_name), class_obj);
+    return ConvertToPyInterpretCall(cnode, conf);
   }
 
   for (std::size_t i = 1; i < cnode->size(); ++i) {
