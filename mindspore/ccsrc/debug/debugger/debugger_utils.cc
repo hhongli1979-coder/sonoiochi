@@ -102,8 +102,12 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint
       E2eDump::IsDeviceTargetGPU() ? kOpFormat_DEFAULT : AnfAlgo::GetOutputFormat(input_kernel, kParameterOutputIndex);
 
     string input_tensor_name = input_kernel_name + ':' + "0";
-    const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_kernel, kParameterOutputIndex);
-    auto device_addr = AnfAlgo::GetMutableOutputAddr(input_kernel, kParameterOutputIndex, false);
+    device::KernelWithIndex from_kernel_with_output_idx =
+      common::AnfAlgo::VisitKernelWithReturnType(input_kernel, kParameterOutputIndex, false);
+    const auto &kernel_tensor =
+      AnfAlgo::GetOutputKernelTensor(from_kernel_with_output_idx.first, from_kernel_with_output_idx.second);
+    auto device_addr =
+      AnfAlgo::GetMutableOutputAddr(from_kernel_with_output_idx.first, from_kernel_with_output_idx.second, false);
     auto int_shapes = kernel_tensor->GetShapeVector();
     if (!trans_flag) {
       int_shapes = AnfAlgo::GetOutputDeviceShape(input_kernel, kParameterOutputIndex);
