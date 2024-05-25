@@ -40,13 +40,10 @@ BaseShapePtr EmbeddingTableFindFuncImpl::InferShape(const PrimitivePtr &primitiv
     output_shape[0] = keys_shape[0];
   }
 
-  auto embedding_dim_opt = GetScalarValue<int64_t>(input_args[2]->GetValue());
-  if (MS_LIKELY(embedding_dim_opt.has_value())) {
-    auto embedding_dim = embedding_dim_opt.value();
-    MS_CHECK_VALUE(embedding_dim > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("embedding_dim", embedding_dim,
-                                                                                  kGreaterThan, int64_t(0), primitive));
-    output_shape[1] = embedding_dim;
-  }
+  auto embedding_dim = GetScalarValue<int64_t>(primitive->GetAttr("embedding_dim")).value();
+  MS_CHECK_VALUE(embedding_dim > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("embedding_dim", embedding_dim,
+                                                                                kGreaterThan, int64_t(0), primitive));
+  output_shape[1] = embedding_dim;
 
   return std::make_shared<abstract::TensorShape>(std::move(output_shape));
 }
@@ -63,13 +60,6 @@ TypePtr EmbeddingTableFindFuncImpl::InferType(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckTensorTypeValid("keys", keys_type, {kInt64}, prim_name);
 
   return kFloat32;
-}
-
-int32_t EmbeddingTableFindFuncImpl::CheckValidation(const PrimitivePtr &primitive,
-                                                    const std::vector<AbstractBasePtr> &input_args) const {
-  auto ret = CheckEmbeddingOpsExtraArgs(primitive, {input_args[kInputIndex2], input_args[kInputIndex4],
-                                                    input_args[kInputIndex1], input_args[kInputIndex5]});
-  return ret;
 }
 }  // namespace ops
 }  // namespace mindspore

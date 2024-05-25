@@ -18,7 +18,7 @@ import mindspore.dataset as ds
 from mindspore import Tensor, context
 from mindspore import ops, nn
 from mindspore.communication import init, release
-
+from mindspore.ops.operations.manually_defined import ops_def
 init()
 
 table_id = 2500000
@@ -39,7 +39,7 @@ class InitNet(nn.Cell):
         self.ps_ids_tensor = Tensor([0], ms.int32)
         self.table_id_tensor = Tensor(table_id, ms.int32)
         self.es_op1 = ops.auto_generate.init_partition_map
-        self.es_op2 = ops.auto_generate.init_embedding_hashmap
+        self.es_op2 = ops_def.init_embedding_hashmap
         self.depend = ops.Depend()
         self.embedding_dim = embedding_dim_
         self.value_total_len = value_total_len_

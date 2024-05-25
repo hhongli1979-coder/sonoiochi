@@ -1250,6 +1250,93 @@ class EmbeddingComputeVarExport(Primitive):
         self.add_prim_attr("_process_node_engine_id", "PS")
 
 
+class InitEmbeddingHashmap(Primitive):
+    """
+    InitEmbeddingHashmap
+    """
+    @prim_attr_register
+    def __init__(self, value_total_len, embedding_dim, _table_id, bucket_size=0, dtype=mstype.float32, initializer_mode = "", constant_valu=0., min=-2., max=2.,  mu=0., sigma=1.,seed=0, seed2=0, filter_mode="no_filter",  optimizer_mode="", optimizer_params={}):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+def init_embedding_hashmap(table_id, value_total_len, embedding_dim, bucket_size=0, dtype=mstype.float32, initializer_mode='', constant_value=0.0, min=-2.0, max=2.0, mu=0.0, sigma=1.0, seed=0, seed2=0, filter_mode='no_filter', optimizer_mode='', optimizer_params=(), _table_id=None):
+    """
+    init_embedding_hashmap
+    """
+    op =  _get_cache_prim(InitEmbeddingHashmap)(value_total_len, embedding_dim, bucket_size, dtype, initializer_mode, constant_value, min, max, mu, sigma, seed, seed2, filter_mode, optimizer_mode, optimizer_params, _table_id)
+    return op(table_id)
+
+
+class InitPartitionMap(Primitive):
+    """
+    InitPartitionMap
+    """
+    @prim_attr_register
+    def __init__(self, _embedding_dim, _max_key_num, _ps_num=1, partition_num=65537):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+def init_partition_map(ps_num, ps_ids, _embedding_dim, _max_key_num, _ps_num=1, partition_num=65537):
+    """
+    init_partition_map
+    """
+    op = _get_cache_prim(InitPartitionMap)(_embedding_dim, _max_key_num, _ps_num, partition_num)
+    return op(ps_num, ps_ids)
+
+
+class EmbeddingApplyAdam(Primitive):
+    """
+    EmbeddingApplyAdam
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, mask_zero=False, padding_key=0, padding_key_mask=True):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingApplyAdamW(Primitive):
+    """
+    EmbeddingApplyAdam
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, amsgrad=False, maximize=False, mask_zero=False, padding_key=0, padding_key_mask=True):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingApplyAdaGrad(Primitive):
+    """
+    EmbeddingApplyAdaGrad
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, mask_zero=False, padding_key=0, padding_key_mask=True):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingApplyFtrl(Primitive):
+    """
+    EmbeddingApplyFtrl
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, mask_zero=False, padding_key=0, padding_key_mask=True):
+        self.add_prim_attr("_process_node_engine_id", "PS")      
+
+class EmbeddingTableFind(Primitive):
+    """
+    EmbeddingTableFind
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, default_value=-1., _use_counter_filter=0):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+        self.add_prim_attr("_execute_times", 2)
+
+
+def embedding_table_find(table_id, keys, embedding_dim, _max_key_num, default_value=-1.0, _use_counter_filter=0):
+    r"""
+    embedding_table_find
+    """
+    op = _get_cache_prim(EmbeddingTableFind)(embedding_dim, _max_key_num, default_value, _use_counter_filter)
+    return op(table_id, keys)
+
+
 # Following is Python Infer Value.
 # A valid infer value function should be:
 #
