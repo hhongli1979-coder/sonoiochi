@@ -41,13 +41,12 @@ void ConcatCpuCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr
     MS_LOG(DEBUG) << "For 'Concat', the cpu task start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
-    PyBoostUtils::MallocOpInputs(device_context, tensors_vector);
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpInputs(op, tensors_vector);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     const auto &input_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), tensors_vector, axis);
-    const auto &output_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+      PyBoostUtils::GetAddressInfo(device_context, op, op->input_abs(), tensors_vector, axis);
+    const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
 
     PyBoostUtils::LaunchKernel(op->primitive(), device_context, input_address_info, output_address_info);
     MS_LOG(DEBUG) << "For 'Concat', the cpu task end";

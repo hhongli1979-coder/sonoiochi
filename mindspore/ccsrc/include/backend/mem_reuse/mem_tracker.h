@@ -24,6 +24,7 @@
 #include "utils/ms_utils.h"
 #include "utils/log_adapter.h"
 #include "include/backend/visible.h"
+#include "include/backend/device_address.h"
 
 namespace mindspore {
 namespace device {
@@ -72,6 +73,7 @@ struct TaskInfo {
   // The code location of task execution
   std::string file_name;
   size_t line_num;
+  std::string python_stack;
   TaskInfo() : node_name(), graph_name(), task_name(), time_stamp(0), file_name(), line_num(0) {}
 };
 
@@ -126,6 +128,8 @@ class BACKEND_EXPORT MemTracker {
                        const std::string &file_name, size_t line_num) = 0;
   virtual void AddMemInfo(const std::string &task_name, MemType type, size_t size, KernelTensorPtr kernel_tensor,
                           const std::string &file_name, size_t line_num) = 0;
+  virtual void AddMemInfo(const std::string &task_name, MemType type, size_t size,
+                          const DeviceAddressPtr &device_address, const std::string &file_name, size_t line_num) = 0;
   virtual void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr,
                                      MemType mem_type, const std::string &file_name, size_t line_num) = 0;
   virtual void UpdateMemInfo(KernelTensorPtr kernel_tensor, MemType mem_type, const std::string &file_name,
@@ -135,7 +139,7 @@ class BACKEND_EXPORT MemTracker {
   virtual void FreeMemBlock(DeviceMemPtr device_addr) = 0;
   virtual void UseMemBlock(const std::string &task_name, DeviceMemPtr device_addr, const std::string &file_name,
                            size_t line_num) = 0;
-  virtual void BindDevicePtr(KernelTensorPtr kernel_tensor, DeviceMemPtr device_ptr, const std::string &file_name,
+  virtual void BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr, const std::string &file_name,
                              size_t line_num) = 0;
   virtual void Dump() = 0;
   virtual ~MemTracker() = default;
@@ -149,6 +153,8 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
                const std::string &file_name, size_t line_num) override;
   void AddMemInfo(const std::string &task_name, MemType type, size_t size, KernelTensorPtr kernel_tensor,
                   const std::string &file_name, size_t line_num) override;
+  void AddMemInfo(const std::string &task_name, MemType type, size_t size, const DeviceAddressPtr &device_address,
+                  const std::string &file_name, size_t line_num) override;
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override;
   void UpdateMemInfo(KernelTensorPtr kernel_tensor, MemType mem_type, const std::string &file_name,
@@ -158,7 +164,7 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   void FreeMemBlock(DeviceMemPtr device_addr) override;
   void UseMemBlock(const std::string &task_name, DeviceMemPtr device_addr, const std::string &file_name,
                    size_t line_num) override;
-  void BindDevicePtr(KernelTensorPtr kernel_tensor, DeviceMemPtr device_ptr, const std::string &file_name,
+  void BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr, const std::string &file_name,
                      size_t line_num) override;
   void Dump() override;
   void SetPath();
@@ -168,6 +174,17 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
  private:
   MemoryTrackerEnabled() = default;
   ~MemoryTrackerEnabled() override = default;
+  bool WithPythonStack() {
+    static const char kMemoryStatisticWithPythonStack[] = "MS_MEMORY_STATISTIC_WITH_PYTHON_STACK";
+    static const auto with_python_stack = common::GetEnv(kMemoryStatisticWithPythonStack) == "1";
+    return with_python_stack;
+  }
+
+  MemInfoPtr NewMemInfo(const std::string &task_name, MemType type, size_t size, KernelTensorPtr kernel_tensor,
+                        const std::string &file_name, size_t line_num);
+
+  void AddMemInfoForKernelTensor(const std::string &task_name, MemType type, size_t size, KernelTensorPtr kernel_tensor,
+                                 const std::string &file_name, size_t line_num);
   std::mutex mutex_;
   int64_t time_stamp_ = 0;
   // for dump
@@ -182,6 +199,8 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   std::map<std::string, TaskInfoPtr> task_map_;
   // kernel tensor -> mem info
   std::map<KernelTensorPtr, MemInfoPtr> kernel_tensor_mem_map;
+  // device address -> mem info
+  std::map<DeviceAddress *, MemInfoPtr> device_address_mem_map;
   // device addr -> mem block info
   std::map<DeviceMemPtr, MemBlockInfoPtr> device_mem_block_map;  // for somas
   std::map<DeviceMemPtr, MemBlockInfoPtr> real_device_mem_block_map;
@@ -200,6 +219,8 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
                const std::string &file_name, size_t line_num) override {}
   void AddMemInfo(const std::string &task_name, MemType type, size_t size, KernelTensorPtr kernel_tensor,
                   const std::string &file_name, const size_t line_num) override {}
+  void AddMemInfo(const std::string &task_name, MemType type, size_t size, const DeviceAddressPtr &device_address,
+                  const std::string &file_name, size_t line_num) override {}
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override {}
   void UpdateMemInfo(KernelTensorPtr kernel_tensor, MemType mem_type, const std::string &file_name,
@@ -209,7 +230,7 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
   void FreeMemBlock(DeviceMemPtr device_addr) override {}
   void UseMemBlock(const std::string &task_name, DeviceMemPtr device_addr, const std::string &file_name,
                    size_t line_num) override {}
-  void BindDevicePtr(KernelTensorPtr kernel_tensor, DeviceMemPtr device_ptr, const std::string &file_name,
+  void BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr, const std::string &file_name,
                      size_t line_num) override {}
   void Dump() override {}
   MemoryTrackerDisabled(const MemoryTrackerDisabled &) = delete;

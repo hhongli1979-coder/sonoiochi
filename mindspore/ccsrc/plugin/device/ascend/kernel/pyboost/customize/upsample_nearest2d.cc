@@ -52,9 +52,9 @@ tensor::BaseTensorPtr UpsampleNearest2DAscendCustomize(const std::shared_ptr<OpR
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    PyBoostUtils::MallocOpInputs(op, input_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     // Call aclnnUpsampleNearest2d
     UpsampleNearest2dAscendCall(op, device_context, input_tensor, output_size_vector, outputs);
     MS_LOG(DEBUG) << "Run device task UpsampleNearest2d end";

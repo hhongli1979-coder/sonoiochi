@@ -42,12 +42,11 @@ void MinOrMaxGPUCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input
       const auto primitive = std::make_shared<Primitive>(reduce_op);
       MS_EXCEPTION_IF_NULL(primitive);
 
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpInputs(op, input_tensor);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       const auto &input_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs, input_tensor, axis, keep_dims);
-      const auto &output_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+        PyBoostUtils::GetAddressInfo(device_context, op, input_abs, input_tensor, axis, keep_dims);
+      const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
       PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());
 
       static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);

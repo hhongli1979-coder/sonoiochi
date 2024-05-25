@@ -50,9 +50,9 @@ tensor::BaseTensorPtr UniformExtAscendCustomize(const std::shared_ptr<OpRunner> 
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, tensor_tensor);
+    PyBoostUtils::MallocOpInputs(op, tensor_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), outputs[0], tensor_tensor);
     LAUNCH_ACLNN(aclnnInplaceUniform, device_context, op->stream_id(), outputs[0], a_imm, b_imm, seed_imm, offset_imm);

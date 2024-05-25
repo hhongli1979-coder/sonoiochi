@@ -60,11 +60,11 @@ tensor::BaseTensorPtr FFNExtAscendCustomize(
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor, weight1_tensor, weight2_tensor, bias1_tensor, bias2_tensor,
+      PyBoostUtils::MallocOpInputs(op, x_tensor, weight1_tensor, weight2_tensor, bias1_tensor, bias2_tensor,
                                    scale_tensor, offset_tensor, deqScale1_tensor, deqScale2_tensor, antiquant_scale1,
                                    antiquant_scale2, antiquant_offset1, antiquant_offset2);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       auto innerPrecise_ = GetValue<int64_t>(inner_precise);
       LAUNCH_ACLNN(aclnnFFN, device_context, op->stream_id(), x_tensor, weight1_tensor, weight2_tensor,
                    expertTokens_array, bias1_tensor, bias2_tensor, scale_tensor, offset_tensor, deqScale1_tensor,

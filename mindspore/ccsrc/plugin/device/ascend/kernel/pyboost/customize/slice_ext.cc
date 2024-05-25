@@ -37,9 +37,9 @@ tensor::BaseTensorPtr SliceExtAscendCustomize(const std::shared_ptr<OpRunner> &o
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    PyBoostUtils::MallocOpInputs(op, input_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     auto dim_imm = GetValue<int64_t>(dim);
     auto start_imm = GetValue<int64_t>(start);

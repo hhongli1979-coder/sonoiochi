@@ -54,9 +54,9 @@ tensor::BaseTensorPtr ConvolutionAscendCustomize(const std::shared_ptr<OpRunner>
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor, weight_tensor, bias_tensor);
+      PyBoostUtils::MallocOpInputs(op, input_tensor, weight_tensor, bias_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+      PyBoostUtils::MallocOpOutputs(op, op->outputs());
       LAUNCH_ACLNN(aclnnConvolution, device_context, op->stream_id(), input_tensor, weight_tensor, bias_tensor,
                    stride_vector, pad_vector, dilation_vector, transposed_imm, output_padding_vector, group_imm,
                    outputs[0], GetCubeMathType());

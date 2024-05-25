@@ -38,15 +38,13 @@ void GroupNormCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr 
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, gamma_opt_tensor, beta_opt_tensor);
+      PyBoostUtils::MallocOpInputs(op, input_tensor, gamma_opt_tensor, beta_opt_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
-      const auto &input_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), input_tensor, num_groups,
-                                     gamma_opt_tensor, beta_opt_tensor, eps);
-      const auto &output_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+      const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op, op->input_abs(), input_tensor,
+                                                                    num_groups, gamma_opt_tensor, beta_opt_tensor, eps);
+      const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
 
       PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info);
       MS_LOG(DEBUG) << "Launch end";

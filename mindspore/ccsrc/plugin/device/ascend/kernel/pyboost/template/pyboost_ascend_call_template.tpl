@@ -23,7 +23,7 @@ std::make_shared<runtime::PyBoostDeviceTask>(
       // Malloc for input tensors
       ${malloc_inputs}
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       ${get_cube_math_type}
       LAUNCH_ACLNN(${aclnn_name}, device_context, op->stream_id(), ${real_call_args}${outputs}${cube_math_type});
       MS_LOG(DEBUG) << "Run device task " << op_name() << " end";

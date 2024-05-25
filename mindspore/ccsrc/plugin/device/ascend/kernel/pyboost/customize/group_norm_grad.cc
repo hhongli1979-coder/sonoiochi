@@ -64,10 +64,9 @@ void GroupNormGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ten
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, dout_tensor, input_tensor, mean_tensor, rstd_tensor,
-                                   weight_opt_tensor);
+      PyBoostUtils::MallocOpInputs(op, dout_tensor, input_tensor, mean_tensor, rstd_tensor, weight_opt_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       LAUNCH_ACLNN(aclnnGroupNormBackward, device_context, op->stream_id(), dout_tensor, input_tensor, mean_tensor,
                    rstd_tensor, weight_opt_tensor, N, C, HxW, num_groups_imm, output_mask, outputs[kIndex0],

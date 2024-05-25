@@ -38,13 +38,12 @@ void SumExtCPUCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_t
       const auto primitive = std::make_shared<Primitive>(prim::kPrimReduceSum->name());
       MS_EXCEPTION_IF_NULL(primitive);
 
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpInputs(op, input_tensor);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
-      const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs,
-                                                                    input_tensor, axis, keep_dims, skip_mode);
-      const auto &output_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+      const auto &input_address_info =
+        PyBoostUtils::GetAddressInfo(device_context, op, input_abs, input_tensor, axis, keep_dims, skip_mode);
+      const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
 
       PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info);
       MS_LOG(DEBUG) << "For 'SumExt', the cpu task 'ReduceSum' end";

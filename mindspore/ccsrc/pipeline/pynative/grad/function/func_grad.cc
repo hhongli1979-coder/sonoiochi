@@ -25,6 +25,7 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include "ops/framework_ops.h"
 #include "ops/other_ops.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore::pynative::autograd {
 namespace {
