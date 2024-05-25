@@ -1197,7 +1197,8 @@ void AclConverter::ProcessRunnerSpecialInfo(const std::string &prim_name,
 }
 
 void AclConverter::SetRunnerSpecialInfo() {
-  if (is_dynamic_) {
+  // if (is_dynamic_) {
+  if (common::GetEnv("MS_DYN_COM") == "1")
     runner_.SetDynamicMode();
   } else {
     runner_.SetStaticMode();
