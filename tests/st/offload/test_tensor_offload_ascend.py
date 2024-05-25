@@ -174,8 +174,8 @@ def test_abnormal_case1(mode):
     """
     context.set_context(mode=mode)
     x = Tensor(np.random.randn(128, 256, 32, 32), ms.float32)
-    with pytest.raises(Exception):
-        x.move_to(to="Ascend")
+    y = x.move_to(to="Ascend")
+    assert np.allclose(x.asnumpy(), y.asnumpy(), 1e-05, 1e-05)
 
 
 @pytest.mark.level0
