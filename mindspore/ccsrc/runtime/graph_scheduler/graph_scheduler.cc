@@ -816,6 +816,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   if (actor_set->is_multi_thread_execution_) {
     thread_pool->SetSpinCountMaxValue();
   }
+  SetMemManageStrategy(actor_set);
   ActorDispatcher::set_is_multi_thread_execution(actor_set->is_multi_thread_execution_);
   ActorDispatcher::set_enable_multi_stream(actor_set->enable_multi_stream_);
   ActorDispatcher::set_has_kernel_need_user_data(actor_set->has_kernel_need_user_data_);
@@ -842,6 +843,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     (void)thread_blocker.wait_for(locker, std::chrono::seconds(kTimeToWait));
     ActorDispatcher::set_enable_async_launch_kernel(false);
     ActorDispatcher::set_enable_runtime_multi_pipeline(false);
+    ActorDispatcher::set_enable_static_shape(false);
     // May set exception in the wait time, need throw the exception to avoid affecting the next execution.
     MsException::Instance().CheckException();
     MS_LOG(EXCEPTION) << op_context.error_info_;
@@ -849,6 +851,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
 
   ActorDispatcher::set_enable_async_launch_kernel(false);
   ActorDispatcher::set_enable_runtime_multi_pipeline(false);
+  ActorDispatcher::set_enable_static_shape(false);
   MsException::Instance().CheckException();
   double end_time = GetTime();
   const size_t kSecondsToMilliseconds = 1000;
@@ -3228,5 +3231,32 @@ bool GraphScheduler::EnableRuntimePipeline() {
   return true;
 }
 
+void GraphScheduler::SetMemManageStrategy(const ActorSet *actor_set) {
+  if (!EnableMemoryPipeline()) {
+    ActorDispatcher::set_enable_manage_memory_in_resize_pipeline(false);
+    return;
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (!enable_infer_boost) {
+    ActorDispatcher::set_enable_manage_memory_in_resize_pipeline(false);
+    return;
+  }
+  if (!EnableKbkSubGraphExecute()) {
+    ActorDispatcher::set_enable_manage_memory_in_resize_pipeline(false);
+    return;
+  }
+
+  bool is_pynative_bprop_graph = actor_set->is_pynative_bprop_graph_;
+  bool has_rpc_actor = false;
+#ifdef ENABLE_RPC_ACTOR
+  has_rpc_actor = HaveRpcActors(actor_set);
+#endif
+
+  ActorDispatcher::set_enable_manage_memory_in_resize_pipeline(ActorDispatcher::enable_runtime_multi_pipeline() &&
+                                                               !is_pynative_bprop_graph && !has_rpc_actor);
+}
 }  // namespace runtime
 }  // namespace mindspore
