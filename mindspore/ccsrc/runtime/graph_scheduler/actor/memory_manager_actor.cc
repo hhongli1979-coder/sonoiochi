@@ -273,6 +273,14 @@ void MemoryManagerActor::FreeMemory(const std::vector<DeviceTensor *> *free_list
   }
 }
 
+void MemoryManagerActor::FreeMemoryWithoutResetPtr(const std::vector<DeviceTensor *> *free_list,
+                                                   const DeviceContext *device_context, OpContext<DeviceTensor> *,
+                                                   const AID &from_aid, std::vector<DeviceTensor *> *lazy_free_list) {
+  for (auto &device_tensor : *free_list) {
+    FreeMemoryByRefCount(device_tensor, device_context, from_aid.Name(), false, lazy_free_list);
+  }
+}
+
 void MemoryManagerActor::FreeBatchMemory(const std::vector<DeviceTensor *> *free_list,
                                          const std::vector<const DeviceContext *> *device_contexts,
                                          OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
@@ -362,7 +370,8 @@ void MemoryManagerActor::Wait(OpContext<DeviceTensor> *const op_context, const A
 
 // Only one of the static and dynamic reference counts will take effect.
 void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
-                                              const std::string &op_name) {
+                                              const std::string &op_name, bool reset_ptr,
+                                              std::vector<DeviceTensor *> *lazy_free_list) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (device_tensor->original_ref_count() != SIZE_MAX) {
     // The static reference count is decremented to zero to free memory, and reset to the original count.
@@ -373,9 +382,14 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
       if (device_tensor->GetPtr() != nullptr) {
         auto held_by_nodes = device_tensor->held_by_nodes();
         if (held_by_nodes.empty()) {
-          FreeMemoryByDeviceContext(device_tensor, device_context);
+          FreeMemoryByDeviceContext(device_tensor, device_context, reset_ptr);
         } else {
           FreeMemoryByValueNode(held_by_nodes, device_tensor);
+        }
+
+        if (!reset_ptr) {
+          MS_EXCEPTION_IF_NULL(lazy_free_list);
+          lazy_free_list->push_back(device_tensor);
         }
       }
     }
@@ -384,7 +398,11 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
     if ((device_tensor->DecreaseDynamicRefCount(op_name) == 0) && (device_tensor->GetPtr() != nullptr)) {
       device_tensor->ClearUserData();
       MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr() << ".";
-      FreeMemoryByDeviceContext(device_tensor, device_context);
+      FreeMemoryByDeviceContext(device_tensor, device_context, reset_ptr);
+      if (!reset_ptr) {
+        MS_EXCEPTION_IF_NULL(lazy_free_list);
+        lazy_free_list->push_back(device_tensor);
+      }
     }
   }
 }
