@@ -1150,6 +1150,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       res_manager_->ResetStreamAndCtx();
       return false;
     }
+    if (common::GetEnv("MS_SYNC_EXEC") == "1") {
+      MS_LOG(ERROR) << "Sync exec : " << stream;
+      AscendStreamMng::GetInstance().SyncStream(stream);
+    }
   }
   profiler::ascend::ProfilingFrameworkData::RecordGETask(kernel->fullname_with_scope());
   // for PyNative Sync Run mode
