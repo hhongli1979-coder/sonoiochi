@@ -272,6 +272,9 @@ class KernelActor : public DebugAwareActor {
 
   bool is_multi_stream_process_skipped_{false};
   std::vector<std::pair<uint32_t, void *>> cross_stream_addresses_;
+
+  bool is_output_kernel_{false};
+  std::set<size_t> graph_output_indexes_{};
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

@@ -502,6 +502,32 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   }
 
   MemoryManagerActor::GetInstance()->AllocateMemory(&memory_alloc_list_, device_contexts_[0], context, GetAID());
+
+  if (ActorDispatcher::enable_trace_dynamic_memory()) {
+    if (is_output_kernel_) {
+      // not trace graph output.
+      for (size_t i = 0; i < output_kernel_tensors_.size(); i++) {
+        if (graph_output_indexes_.count(i) > 0) {
+          continue;
+        }
+        const auto &kernel_tensor = output_kernel_tensors_[i];
+        MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(std::make_shared<KernelMemoryTraceBlock>(
+          kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(), kOutputMem, i));
+      }
+    } else {
+      for (size_t i = 0; i < output_kernel_tensors_.size(); i++) {
+        const auto &kernel_tensor = output_kernel_tensors_[i];
+        MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(std::make_shared<KernelMemoryTraceBlock>(
+          kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(), kOutputMem, i));
+      }
+    }
+
+    for (size_t i = 0; i < workspace_kernel_tensors_.size(); i++) {
+      const auto &kernel_tensor = workspace_kernel_tensors_[i];
+      MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(std::make_shared<KernelMemoryTraceBlock>(
+        kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(), kWorkspaceMem, i));
+    }
+  }
 }
 
 void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
@@ -786,8 +812,18 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
     return;
   }
   // 1. Allocate memory.
-  if (!memory_alloc_list_.empty()) {
-    SendMemoryAllocReq(context);
+  if (!ActorDispatcher::enable_use_trace_memory()) {
+    if (!memory_alloc_list_.empty()) {
+      SendMemoryAllocReq(context);
+    }
+  } else if (is_output_kernel_) {
+    // Allocate dynamic memory for graph output.
+    std::vector<DeviceTensor *> graph_output_device_tensors;
+    for (const auto &index : graph_output_indexes_) {
+      graph_output_device_tensors.push_back(output_device_tensors_[index]);
+    }
+    MemoryManagerActor::GetInstance()->AllocateMemory(&graph_output_device_tensors, device_contexts_[0], context,
+                                                      GetAID());
   }
 
   if (IsRunningFailed(context)) {
@@ -820,8 +856,10 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
   }
 
   // 3. Free memory.
-  if (memory_free_list_.size() > 0) {
-    SendMemoryFreeReq(context);
+  if (!ActorDispatcher::enable_use_trace_memory()) {
+    if (memory_free_list_.size() > 0) {
+      SendMemoryFreeReq(context);
+    }
   }
 }
 
