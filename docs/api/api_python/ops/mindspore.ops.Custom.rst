@@ -15,7 +15,7 @@ mindspore.ops.Custom
 
         - "hybrid": ["GPU", "CPU"].
         - "akg": ["GPU", "CPU"].
-        - "aot": ["GPU", "CPU"].
+        - "aot": ["GPU", "CPU", "ASCEND"].
         - "pyfunc": ["CPU"].
         - "julia": ["CPU"].
 
@@ -31,47 +31,53 @@ mindspore.ops.Custom
           - 字符串：如果 `func` 是字符串类型，那么 `str` 应该是包含函数名的文件路径。当 `func_type` 是"aot"或"julia"时，可以使用这种方式。
 
             1. 对于"aot"：
+               - GPU/CPU
+               "aot"意味着提前编译，在这种情况下，Custom直接启动用户定义的"xxx.so"文件作为操作符。用户需要提前将手写的"xxx.cu"/"xxx.cc"文件编译成"xxx.so"，并提供文件路径和函数名。
 
-               目前"aot"支持GPU/CPU（仅Linux）平台。"aot"意味着提前编译，在这种情况下，Custom直接启动用户定义的"xxx.so"文件作为操作符。用户需要提前将手写的"xxx.cu"/"xxx.cc"文件编译成"xxx.so"，并提供文件路径和函数名。
+                   - "xxx.so"文件生成：
 
-               - "xxx.so"文件生成：
+                     1) GPU平台：给定用户定义的"xxx.cu"文件（例如"{path}/add.cu"），使用nvcc命令进行编译（例如"nvcc --shared -Xcompiler -fPIC -o add.so add.cu"）。
 
-                 1) GPU平台：给定用户定义的"xxx.cu"文件（例如"{path}/add.cu"），使用nvcc命令进行编译（例如"nvcc --shared -Xcompiler -fPIC -o add.so add.cu"）。
+                     2) CPU平台：给定用户定义的"xxx.cc"文件（例如"{path}/add.cc"），使用g++/gcc命令进行编译（例如"g++ --shared -fPIC  -o add.so add.cc"）。
 
-                 2) CPU平台：给定用户定义的"xxx.cc"文件（例如"{path}/add.cc"），使用g++/gcc命令进行编译（例如"g++ --shared -fPIC  -o add.so add.cc"）。
+                   - 定义"xxx.cc"/"xxx.cu"文件：
 
-               - 定义"xxx.cc"/"xxx.cu"文件：
+                     "aot"是一个跨平台的标识符。"xxx.cc"或"xxx.cu"中定义的函数具有相同的参数。通常，该函数应该像这样：
 
-                 "aot"是一个跨平台的标识符。"xxx.cc"或"xxx.cu"中定义的函数具有相同的参数。通常，该函数应该像这样：
+                     .. code-block::
 
-                 .. code-block::
+                         int func(int nparam, void **params, int *ndims, int64_t **shapes, const char **dtypes, void *stream, void *extra)
 
-                     int func(int nparam, void **params, int *ndims, int64_t **shapes, const char **dtypes, void *stream, void *extra)
+                     参数：
 
-                 参数：
+                     - `nparam(int)` : 输入和输出的总数；假设操作符有2个输入和3个输出，那么 `nparam=5` 。
+                     - `params(void **)` : 输入和输出指针的数组指针；输入和输出的指针类型为 `void *` ；假设操作符有2个输入和3个输出，那么第一个输入的指针是 `params[0]` ，第二个输出的指针是 `params[3]` 。
+                     - `ndims(int *)` : 输入和输出维度数的数组指针；假设 `params[i]` 是一个1024x1024的张量， `params[j]` 是一个77x83x4的张量，那么 `ndims[i]=2` ， `ndims[j]=3` 。
+                     - `shapes(int64_t **)` : 输入和输出形状（ `int64_t *` ）的数组指针；第 `i` 个输入的第 `j` 个维度的大小是 `shapes[i][j]` （其中 `0<=j<ndims[i]` ）；假设 `params[i]` 是一个2x3的张量， `params[j]` 是一个3x3x4的张量，那么 `shapes[i][0]=2` ， `shapes[j][2]=4` 。
+                     - `dtypes(const char **)` : 输入和输出类型（ `const char *` ）的数组指针；（例如："float32"、"float16"、"float"、"float64"、"int"、"int8"、"int16"、"int32"、"int64"、"uint"、"uint8"、"uint16"、"uint32"、"uint64"、"bool"）
+                     - `stream(void *)` : 流指针，仅在CUDA文件中使用。
+                     - `extra(void *)` : 用于进一步扩展。
 
-                 - `nparam(int)` : 输入和输出的总数；假设操作符有2个输入和3个输出，那么 `nparam=5` 。
-                 - `params(void **)` : 输入和输出指针的数组指针；输入和输出的指针类型为 `void *` ；假设操作符有2个输入和3个输出，那么第一个输入的指针是 `params[0]` ，第二个输出的指针是 `params[3]` 。
-                 - `ndims(int *)` : 输入和输出维度数的数组指针；假设 `params[i]` 是一个1024x1024的张量， `params[j]` 是一个77x83x4的张量，那么 `ndims[i]=2` ， `ndims[j]=3` 。
-                 - `shapes(int64_t **)` : 输入和输出形状（ `int64_t *` ）的数组指针；第 `i` 个输入的第 `j` 个维度的大小是 `shapes[i][j]` （其中 `0<=j<ndims[i]` ）；假设 `params[i]` 是一个2x3的张量， `params[j]` 是一个3x3x4的张量，那么 `shapes[i][0]=2` ， `shapes[j][2]=4` 。
-                 - `dtypes(const char **)` : 输入和输出类型（ `const char *` ）的数组指针；（例如："float32"、"float16"、"float"、"float64"、"int"、"int8"、"int16"、"int32"、"int64"、"uint"、"uint8"、"uint16"、"uint32"、"uint64"、"bool"）
-                 - `stream(void *)` : 流指针，仅在CUDA文件中使用。
-                 - `extra(void *)` : 用于进一步扩展。
+                     返回值（int）:
 
-                 返回值（int）:
+                     - 0: 如果这个AOT内核成功执行，MindSpore将继续运行。
+                     - 其他值: MindSpore将引发异常并退出。
 
-                 - 0: 如果这个AOT内核成功执行，MindSpore将继续运行。
-                 - 其他值: MindSpore将引发异常并退出。
+                     示例：详见 `tests/st/ops/graph_kernel/custom/aot_test_files/` 中的详细信息。
 
-                 示例：详见 `tests/st/ops/graph_kernel/custom/aot_test_files/` 中的详细信息。
+                   - 在Custom中使用：
 
-               - 在Custom中使用：
+                     .. code-block::
 
-                 .. code-block::
+                         Custom(func="{dir_path}/{file_name}:{func_name}", ...)
 
-                     Custom(func="{dir_path}/{file_name}:{func_name}", ...)
-
-                 例如：Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32, "aot")
+                     例如：Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32, "aot")
+               - ASCEND
+                    在ASCEND平台使用Custom算子之前，用户首先需要基于Ascend C开发自定义算子并编译。算子开发可参考`快速上手端到端算子开发<https://www.hiascend.com/document/detail/zh/canncommercial/70RC1/operatordev/Ascendcopdevg/atlas_ascendc_10_0022.html>，自定义算子编译可使用工具`Ascend C自定义算子离线编译<https://www.mindspore.cn/tutorials/experts/zh-CN/master/operation/ascendc_compile.html>`_。
+                    在入参`func`中传入算子的名字, 以自定义算子实现中命名为`AddCustom`为例,存在以下几种使用方式:
+                    - 算子底层调用TBE： `func="AddCustom"`
+                    - 算子底层调用AclNN： `func="aclnnAddCustom"`
+                    - 算子的infer shape通过c++推导： `func="infer_shape.cc:aclnnAddCustom"`,其中`infer_shape.cc`为c++实现的shape推导。
 
 
             2. 对于"julia"：
