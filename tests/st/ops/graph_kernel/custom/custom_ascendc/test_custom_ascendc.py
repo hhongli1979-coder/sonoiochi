@@ -46,7 +46,7 @@ class TestCase():
     def teardown(self):
         shutil.rmtree(self.temp_dir)
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.env_onecard
     @pytest.mark.platform_arm_ascend_training
     def test_custom_add_aclnn(self):
@@ -59,7 +59,7 @@ class TestCase():
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.env_onecard
     @pytest.mark.platform_arm_ascend_training
     def test_custom_add_aclnn_cpp_infer(self):
@@ -72,7 +72,7 @@ class TestCase():
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.env_onecard
     @pytest.mark.platform_arm_ascend_training
     def test_custom_add_aclnn_bprop(self):
@@ -85,7 +85,7 @@ class TestCase():
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.env_onecard
     @pytest.mark.platform_arm_ascend_training
     def test_custom_add_aclop(self):
@@ -98,7 +98,7 @@ class TestCase():
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.env_onecard
     @pytest.mark.platform_arm_ascend_training
     def test_custom_add_aclop_graph(self):

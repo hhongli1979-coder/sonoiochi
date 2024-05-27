@@ -99,7 +99,7 @@ class CustomOOC():
                                  "please set cann package path by --ascend_cann_package_path.")
         if not os.path.isdir(cann_package_path):
             logger.error(f"The path '{cann_package_path}' is not a valid path.")
-        logger.info("ASCEND_CANN_PACKAGE_PATH is {}".format(cann_package_path))
+        logger.error("ASCEND_CANN_PACKAGE_PATH is {}".format(cann_package_path))
         data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"][
             "value"] = cann_package_path
 
@@ -178,6 +178,9 @@ class CustomOOC():
             logger.error("Compile custom op failed with return code: {}".format(result.returncode))
             logger.error("Error output:\n{}".format(result.stderr))
             logger.error("Please view detailed information in the [build.log]")
+            with open('build.log', 'r') as file:
+                for line in file:
+                    logger.error(line.strip())
             raise RuntimeError("Compile failed!")
 
     def compile(self):
