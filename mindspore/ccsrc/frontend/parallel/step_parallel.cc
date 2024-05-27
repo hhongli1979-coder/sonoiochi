@@ -131,7 +131,61 @@ static CNodePtr ReplaceNode(const Operator &op, const AnfNodePtr &pre_node, cons
   return new_node;
 }
 
+void ForwardCommunicationForSupportedOps(OperatorVector forward_op, const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  // step1:get graph manager distribute_operator
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto uses_set = manager->node_users()[node];
+  // For GMM, its out always be tuplegetitem, so we need to find the real user of GMM
+  std::vector<CNodePtr> node_to_insert = {};
+  for (auto &uses_pair : uses_set) {
+    auto uses_cnode = uses_pair.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(uses_cnode);
+    if (!IsValueNode<Primitive>(uses_cnode->input(0))) {
+      break;
+    }
+    PrimitivePtr value_node_prim = GetValueNode<PrimitivePtr>(uses_cnode->input(0));
+    MS_EXCEPTION_IF_NULL(value_node_prim);
+    if (value_node_prim->name() == prim::kPrimTupleGetItem->name()) {
+      node_to_insert.push_back(uses_cnode);
+    }
+  }
+  if (node_to_insert.empty()) {
+    MS_LOG(ERROR) << "node_to_insert is empty. Current this scenario accuracy has problem. Node is "
+                  << node->DebugString() << ", the forward communication will not be inserted";
+  }
+  std::reverse(forward_op.begin(), forward_op.end());
+
+  // step2:traverse op_list and insert node
+  for (size_t index = 0; index < forward_op.size(); ++index) {
+    std::string instance_name_base = FORWARD_OP;
+    std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index);
+    std::vector<AnfNodePtr> forward_input = CreateInput(forward_op[index], node_to_insert[index], instance_name);
+    SetAllReduceRecomputeFlag(forward_input, node_to_insert[index]);
+    CNodePtr forward_node = func_graph->NewCNode(forward_input);  // using NewCNode to create anfnode
+    MS_EXCEPTION_IF_NULL(forward_node);
+    ScopePtr scope = node->scope();
+    MS_EXCEPTION_IF_NULL(scope);
+    forward_node->set_scope(scope);
+    forward_node->set_in_forward_flag(true);
+    forward_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(forward_node->UniqueId()));
+    if (node_to_insert[index]->HasPrimalAttr(MICRO)) {
+      forward_node->AddPrimalAttr(MICRO, node_to_insert[index]->GetPrimalAttr(MICRO));
+    }
+    forward_input[0]->set_scope(scope);
+    (void)manager->Replace(node_to_insert[index], forward_node);  // using Replace function to insert node
+  }
+}
+
 void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node) {
+  if (IsSomePrimitiveList(node, SUPPORT_NEW_SHAPEBASE_OPS)) {
+    MS_LOG(INFO) << "The input node " << node->DebugString() << ", enter ForwardCommunicationForMultiOut";
+    ForwardCommunicationForSupportedOps(forward_op, node);
+    return;
+  }
   MS_EXCEPTION_IF_NULL(node);
   // step1:get graph manager distribute_operator
   FuncGraphPtr func_graph = node->func_graph();
@@ -2337,7 +2391,9 @@ static void InsertForwardOps(const OperatorInfoPtr &distribute_operator, const C
     return;
   }
   OperatorVector forward_op = distribute_operator->forward_op();
-  if (!forward_op.empty()) {
+  // for gmm, its make tuple will inherit its op info,
+  // which will lead to insert allreduce for maketuple.
+  if (!forward_op.empty() && !IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
     MS_LOG(INFO) << "Insert forward op for " << distribute_operator->name();
     ForwardCommunication(forward_op, cnode);
   }
