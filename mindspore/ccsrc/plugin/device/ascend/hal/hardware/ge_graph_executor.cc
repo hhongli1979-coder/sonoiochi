@@ -1311,6 +1311,27 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
   profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 0);
+  auto kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && kg != nullptr) {
+    auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+    auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
+    auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+    MS_LOG(WARNING) << "cur_step:" << cur_step;
+    MS_LOG(WARNING) << "save_steps: " << save_steps;
+    MS_LOG(WARNING) << "last_triggered_step:" << last_triggered_step;
+    if (cur_step >= (last_triggered_step + save_steps)) {
+      if (SkipOrResetCopyAction()) {
+        MS_LOG(INFO) << "Enable async d2h copy";
+        SavePrevStepWeight(kg->GetRootWeights(), ResManager()->GetCopyDataStream());
+      }
+      if (kg->has_attr(kIsRefGraph) && GetValue<bool>(kg->get_attr(kIsRefGraph)) && SkipOrResetSyncAction()) {
+        MS_LOG(INFO) << "Ref graph sync once action";
+        SyncCopyStream(ResManager()->GetCopyDataStream());
+      }
+    }
+  }
   if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {
       profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 1);
@@ -1336,7 +1357,6 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
 
     // call ge rungraph
-    KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
     if (kg != nullptr) {
       graph_name = kg->GetFuncGraph()->ToString();
     }
