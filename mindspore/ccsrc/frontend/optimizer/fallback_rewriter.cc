@@ -52,6 +52,7 @@
 #include "utils/compile_config.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 /* namespace to support opt */
@@ -2047,6 +2048,7 @@ class AfterOptARewriter : public BaseRewriter {
         auto v_node = NewValueNode(v);
         v_node->set_debug_info(value_node->debug_info());
         auto new_node = GetPyExecuteFromValue(fg, v_node, v, py_execute_input);
+        MS_LOG(ERROR) << "new_node:" << new_node->DebugString();
         new_node->set_debug_info(value_node->debug_info());
         (void)new_inputs.emplace_back(new_node);
         if (new_node != v_node) {
@@ -2067,6 +2069,7 @@ class AfterOptARewriter : public BaseRewriter {
         v_node->set_debug_info(value_node->debug_info());
         v_node->set_abstract(abs_seq_elements[i]);
         auto new_node = GetPyExecuteFromValue(fg, v_node, v, py_execute_input);
+        MS_LOG(ERROR) << "new_node:" << new_node->DebugString();
         new_node->set_debug_info(value_node->debug_info());
         (void)new_inputs.emplace_back(new_node);
         if (new_node != v_node) {
@@ -2214,18 +2217,31 @@ class AfterOptARewriter : public BaseRewriter {
       return fallback::ConvertMsClassObjectToPyExecute(fg, value, value_node);
     }
     if (value->isa<parse::InterpretedObject>()) {
+      MS_LOG(ERROR) << "value:" << value->ToString();
       const auto interpreted_value = dyn_cast<parse::InterpretedObject>(value);
       const std::string &key = interpreted_value->name();
-      return fallback::ConvertPyObjectToPyExecute(fg, key, interpreted_value->obj(), value_node, true);
+      auto new_node = fallback::ConvertPyObjectToPyExecute(fg, key, interpreted_value->obj(), value_node, true);
+      MS_LOG(ERROR) << "new_node:" << new_node->DebugString();
+      MS_LOG(ERROR) << "fg:" << fg->ToString();
+      DumpIR("test_pyexecute_" + fg->ToString() + "_.ir", fg);
+      return new_node;
     }
     if (value->isa<ValueTuple>()) {
-      return GetPyExecuteFromValueSequence(fg, value_node, value->cast<ValueSequencePtr>(), prim::kPrimMakeTuple,
+      MS_LOG(ERROR) << "value:" << value->ToString();
+      MS_LOG(ERROR) << "fg:" << fg->ToString();
+      auto new_node = GetPyExecuteFromValueSequence(fg, value_node, value->cast<ValueSequencePtr>(), prim::kPrimMakeTuple,
                                            py_execute_input);
+      MS_LOG(ERROR) << "new_node:" << new_node->DebugString();
+      return new_node;
     }
     if (value->isa<ValueList>()) {
       if (!IsValueListWithInplace(value_node) && !py_execute_input) {
-        return GetPyExecuteFromValueSequence(fg, value_node, value->cast<ValueSequencePtr>(), prim::kPrimMakeList,
+        MS_LOG(ERROR) << "value:" << value->ToString();
+        MS_LOG(ERROR) << "fg:" << fg->ToString();
+        auto new_node = GetPyExecuteFromValueSequence(fg, value_node, value->cast<ValueSequencePtr>(), prim::kPrimMakeList,
                                              py_execute_input);
+        MS_LOG(ERROR) << "new_node:" << new_node->DebugString();
+        return new_node;
       }
       return RebuildValueList(fg, value_node);
     }
@@ -2285,6 +2301,7 @@ class AfterOptARewriter : public BaseRewriter {
         value_node->set_debug_info(cnode->debug_info());
       }
       auto new_input = GetPyExecuteFromValue(cur_func, value_node, value, false);
+      MS_LOG(ERROR) << "new_input:" << new_input->ToString();
       if (new_input == input) {
         continue;
       }
@@ -2378,6 +2395,7 @@ class AfterOptARewriter : public BaseRewriter {
       new_vnode->set_debug_info(value_node->debug_info());
       new_vnode->set_abstract(abs_keys_values[i].second);
       auto iter_value = GetPyExecuteFromValue(fg, new_vnode, key_value.second, true);
+      MS_LOG(ERROR) << "iter_value:" << iter_value->ToString();
       iter_value->set_debug_info(value_node->debug_info());
       (void)value_list.emplace_back(iter_value);
     }
