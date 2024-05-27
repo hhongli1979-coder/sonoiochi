@@ -131,7 +131,7 @@ def parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
                 param_redundancy_reversed.setdefault(item, []).append(key)
     if not param_redundancy_reversed:
         return
-    if not cur_rank not in single_params:
+    if not cur_rank in single_params:
         return
     net_param_dict = net.parameters_dict()
     ms.set_auto_parallel_context(parallel_mode="hybrid_parallel")
