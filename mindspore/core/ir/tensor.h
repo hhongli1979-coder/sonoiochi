@@ -816,6 +816,10 @@ class MS_CORE_API Tensor : public MetaTensor {
 
   void set_need_pipeline_sync(bool need_pipeline_sync) { need_pipeline_sync_ = need_pipeline_sync; }
 
+  void set_copy_done_flag(bool flag) { copy_done_flag_ = flag; }
+  bool get_copy_done_flag() const { return copy_done_flag_; }
+  bool copy_done_flag_{false};
+
  private:
   void ExecuteLazyTask() const;
 
