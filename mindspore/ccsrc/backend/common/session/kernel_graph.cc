@@ -779,6 +779,9 @@ void KernelGraph::AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const
     MS_LOG(INTERNAL_EXCEPTION) << "Out_pair is already in RefOutputMap, node is " << final_pair.first->DebugString()
                                << ", index is " << final_pair.second;
   }
+  MS_LOG(WARNING) << "AddRefCorrespondPairs: final_pair: " << final_pair.first->fullname_with_scope()
+                  << " index:" << final_pair.second << "  origin_pair: " << origin_pair.first->fullname_with_scope()
+                  << " index:" << origin_pair.first;
   (void)ref_out_in_map_.emplace(final_pair, origin_pair);
 }
 
