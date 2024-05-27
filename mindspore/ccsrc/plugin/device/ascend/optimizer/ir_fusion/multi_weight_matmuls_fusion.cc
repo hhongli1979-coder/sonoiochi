@@ -31,7 +31,7 @@
 namespace mindspore {
 namespace opt {
 namespace {
-tensor::TensorPtr GetParamFromLoad(const CNodePtr &load) {
+tensor::TensorPtr GetParamFromLoad(const CNodePtr &load, bool unused = false) {
   if (IsPrimitiveCNode(load, prim::kPrimLoad)) {
     auto cnode = common::AnfAlgo::GetInputNode(load, 0);
     MS_EXCEPTION_IF_NULL(cnode);
@@ -43,6 +43,10 @@ tensor::TensorPtr GetParamFromLoad(const CNodePtr &load) {
         MS_EXCEPTION_IF_NULL(value);
         auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
         MS_EXCEPTION_IF_NULL(tensor);
+        if (unused) {
+          auto param_info = para->param_info();
+          param_info->set_ignore_device_addr(true);
+        }
         return tensor;
       }
     }
@@ -61,7 +65,7 @@ bool CheckFusionValid(const CNodePtr &matmul, int64_t *k) {
   if (trans_a != false) return false;
   if (trans_b != true) return false;
   auto weight_node = inputs[kIndex2]->cast<CNodePtr>();
-  auto w_param = GetParamFromLoad(weight_node);
+  auto w_param = GetParamFromLoad(weight_node, false);
   MS_EXCEPTION_IF_NULL(w_param);
   auto w_type_id = static_cast<TypeId>(w_param->data_type_c());
   if (w_type_id != TypeId::kNumberTypeInt8) {
@@ -205,13 +209,13 @@ void MultiWeightMatmulsFusion::Process(const std::string &name, const AnfNodePtr
     auto anti_scale_node = matmul->inputs()[3];
     auto anti_offset_node = matmul->inputs()[4];
 
-    auto w_param = GetParamFromLoad(weight_node->cast<CNodePtr>());
+    auto w_param = GetParamFromLoad(weight_node->cast<CNodePtr>(), true);
     MS_EXCEPTION_IF_NULL(w_param);
     data_c_list.push_back(reinterpret_cast<void *>(w_param->data_c()));
-    auto anti_scale_param = GetParamFromLoad(anti_scale_node->cast<CNodePtr>());
+    auto anti_scale_param = GetParamFromLoad(anti_scale_node->cast<CNodePtr>(), true);
     MS_EXCEPTION_IF_NULL(anti_scale_param);
     anti_scale_list.push_back(reinterpret_cast<void *>(anti_scale_param->data_c()));
-    auto anti_offset_param = GetParamFromLoad(anti_offset_node->cast<CNodePtr>());
+    auto anti_offset_param = GetParamFromLoad(anti_offset_node->cast<CNodePtr>(), true);
     MS_EXCEPTION_IF_NULL(anti_offset_param);
     anti_offset_list.push_back(reinterpret_cast<void *>(anti_offset_param->data_c()));
     auto origin_shape = w_param->shape();
