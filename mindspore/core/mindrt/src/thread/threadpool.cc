@@ -490,13 +490,6 @@ int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
   return THREAD_OK;
 }
 
-int ThreadPool::SetProcessAffinity(BindMode bind_mode) const {
-  if (affinity_ != nullptr) {
-    return affinity_->BindProcess(bind_mode);
-  }
-  return THREAD_OK;
-}
-
 void ThreadPool::SetKernelThreadMaxSpinCount(int spin_count) {
   size_t num = workers_.size() - 1;
   for (size_t i = num; i >= actor_thread_num_; i--) {

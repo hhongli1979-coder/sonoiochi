@@ -1778,13 +1778,6 @@ int LiteSession::RuntimeAllocatorSetData() {
 }
 
 int LiteSession::InitGPURuntime() {
-  if (context_->IsDeviceTypeEnabled(DT_CPU)) {
-    CpuBindMode cpu_bind_mode = context_->GetDeviceInfo(DT_CPU).cpu_device_info_.cpu_bind_mode_;
-    ThreadPool *thread_pool = this->context_->thread_pool_;
-    if (thread_pool != nullptr) {
-      thread_pool->SetProcessAffinity(static_cast<BindMode>(cpu_bind_mode));
-    }
-  }
 #ifdef GPU_OPENCL
   if (this->context_->IsDeviceTypeEnabled(DT_GPU)) {
     opencl_runtime_wrapper_ = new (std::nothrow) opencl::OpenCLRuntimeInnerWrapper();
@@ -1817,13 +1810,6 @@ int LiteSession::InitGPURuntime() {
     }
   }
 #endif
-  // Setting the binding core will affect the opencl drive scheduling.
-  if (context_->IsDeviceTypeEnabled(DT_CPU)) {
-    ThreadPool *thread_pool = this->context_->thread_pool_;
-    if (thread_pool != nullptr) {
-      thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
-    }
-  }
   return RET_OK;
 }
 }  // namespace lite
