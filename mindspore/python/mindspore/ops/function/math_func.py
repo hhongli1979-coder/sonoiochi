@@ -45,7 +45,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax, mean, sum_ext_op,
                                          prod_ext_op, cross_ext, all, xlogy_scalar_other_op, xlogy_scalar_self_op,
-                                         xlogy_tensor_op, sign)
+                                         xlogy_tensor_op, sign, rotary_mul)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -11838,5 +11838,6 @@ __all__ = [
     'dot',
     'batch_dot',
     'eps',
+    'rotary_mul',
 ]
 __all__.sort()

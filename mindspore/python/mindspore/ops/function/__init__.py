@@ -450,6 +450,7 @@ from .math_func import (
     dot,
     batch_dot,
     eps,
+    rotary_mul,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
