@@ -171,7 +171,6 @@ class MS_CORE_API ThreadPool {
 
   int SetCpuAffinity(const std::vector<int> &core_list);
   int SetCpuAffinity(BindMode bind_mode);
-  int SetProcessAffinity(BindMode bind_mode) const;
   void SyncRunTask(Task *task, int start_num, int task_num) const;
   int SyncRunFunc(const Func &func, Content content, int start, int end) const;
 
