@@ -241,6 +241,8 @@ bitwise_xor_tensor_ = auto_generate.BitwiseXorTensor()
 remainder_tt_ = RemainderTensorTensor()
 
 
+# TODO: Add functional argmax.
+
 def addn(x):
     """
     Computes addition of all input tensors element-wise.
