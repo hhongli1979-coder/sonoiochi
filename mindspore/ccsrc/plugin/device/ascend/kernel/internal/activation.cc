@@ -62,6 +62,21 @@ class InternalSwiGLU : public InternalActivation {
   }
 };
 
+class InternalFastGeLU : public InternalActivation {
+ public:
+  InternalFastGeLU() : InternalActivation("FastGeLU") {}
+  ~InternalFastGeLU() = default;
+
+ protected:
+  void SetComputeType(internal::OpParamPtr param_ptr) override {
+    param_ptr->opId = internal::OpId::FastGeLU;
+    internal::ActivationParam op_param;
+    op_param.activationType = internal::ActivationParam::ACTIVATION_FAST_GELU;
+    param_ptr->specificParam = op_param;
+  }
+};
+
 MS_INTERNAL_KERNEL_FACTORY_REG(SiLU, InternalSwish);
+MS_INTERNAL_KERNEL_FACTORY_REG(FastGeLU, InternalFastGeLU);
 }  // namespace kernel
 }  // namespace mindspore
