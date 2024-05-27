@@ -227,6 +227,8 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+# 176
+from mindspore.ops.auto_generate import atan2_ext as atan2
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
@@ -444,6 +446,8 @@ __all__ = [
 
     # 100
 
+    # 176
+    'atan2',
     # 285
     'scatter_add',
     # 304
