@@ -241,6 +241,8 @@ from mindspore.ops.extend import baddbmm as baddbmm_ex
 
 # 157
 from mindspore.ops.function.array_func import scatter
+# 176
+from mindspore.ops.auto_generate import atan2_ext as atan2
 
 # 208
 from mindspore.ops.function.array_func import eye
@@ -583,6 +585,8 @@ __all__ = [
     'baddbmm',
     # 157
     'scatter',
+    # 176
+    'atan2',
     # 208
     'eye',
     # 232

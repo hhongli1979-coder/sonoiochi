@@ -1120,6 +1120,22 @@ REG_BPROP_BUILDER("Atan2").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
 });
 
+REG_BPROP_BUILDER("Atan2Ext").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto recip = ib->Reciprocal(ib->Add((ib->Mul(x, x)), (ib->Mul(y, y))));
+  NodePtr bc_dx = nullptr;
+  NodePtr bc_dy = nullptr;
+  if (x->need_compute_grad_out()) {
+    bc_dx = ib->Mul(recip, ib->Mul(dout, y));
+  }
+  if (y->need_compute_grad_out()) {
+    bc_dy = ib->Mul(recip, ib->Mul(dout, ib->Neg(x)));
+  }
+  return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
+});
+
 REG_BPROP_BUILDER("BesselI0e").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
