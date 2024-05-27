@@ -34,6 +34,6 @@ void InternalGelu::SetInOutIdx() {
   outputsIdxMap_[kIndex0] = kIndex0;
 }
 
-MS_INTERNAL_KERNEL_FACTORY_REG(GeLU, InternalGelu);
+//MS_INTERNAL_KERNEL_FACTORY_REG(GeLU, InternalGelu);
 }  // namespace kernel
 }  // namespace mindspore

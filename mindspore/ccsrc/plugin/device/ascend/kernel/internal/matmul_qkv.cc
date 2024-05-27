@@ -58,6 +58,6 @@ uint64_t InternalMatmulQkv::GenTilingCacheKey(const std::vector<KernelTensor *> 
                                                          inputs[kIndex1]->dtype_id());
 }
 
-MS_INTERNAL_KERNEL_FACTORY_REG(MatmulQkv, InternalMatmulQkv);
+//MS_INTERNAL_KERNEL_FACTORY_REG(MatmulQkv, InternalMatmulQkv);
 }  // namespace kernel
 }  // namespace mindspore

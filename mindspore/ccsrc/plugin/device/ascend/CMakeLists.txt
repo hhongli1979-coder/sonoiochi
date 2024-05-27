@@ -121,7 +121,7 @@ add_library(mindspore_ascend SHARED ${ASCEND_910B_OBJ_SRC})
 set_target_properties(mindspore_ascend PROPERTIES VERSION 2)
 
 set(MS_KERNELS_INTERNAL_LIB_PATH
-    ${ORIGIN_PATH}/ascend/ms_kernels_internal/internal_kernel/lib)
+    ${ORIGIN_PATH}/ascend/asd_adapter/internal_kernel/lib)
 
 target_link_libraries(mindspore_ascend PRIVATE mindspore_backend mindspore_core mindspore_common)
 target_link_libraries(mindspore_ascend PRIVATE mindspore_shared_lib)
@@ -137,9 +137,9 @@ endif()
 
 if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
     target_link_libraries(mindspore_ascend PRIVATE lowlatency_collective)
-    target_link_libraries(mindspore_ascend PRIVATE ms_kernels_internal)
+    target_link_libraries(mindspore_ascend PRIVATE asd_adapter)
     set_target_properties(lowlatency_collective PROPERTIES INSTALL_RPATH
-                    ${ORIGIN_PATH}/ms_kernels_internal/lccl/lib)
+                    ${ORIGIN_PATH}/asd_adapter/lccl/lib)
 endif()
 
 if(ENABLE_DEBUGGER)

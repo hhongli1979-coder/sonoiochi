@@ -51,6 +51,6 @@ void InternalAddLayerNorm::SetInOutIdx() {
   outputsIdxMap_[kIndex3] = kIndex3;
 }
 
-MS_INTERNAL_KERNEL_FACTORY_REG(AddLayerNorm, InternalAddLayerNorm);
+//MS_INTERNAL_KERNEL_FACTORY_REG(AddLayerNorm, InternalAddLayerNorm);
 }  // namespace kernel
 }  // namespace mindspore
