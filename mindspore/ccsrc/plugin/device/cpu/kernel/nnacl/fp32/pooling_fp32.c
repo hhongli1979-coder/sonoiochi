@@ -736,6 +736,19 @@ void AvgPooling3D_NDHWC(const float *input_ptr, float *output_ptr, const Pooling
 
   int n = 0, d = 0, h = 0, w = 0;
   const int parallel_dims = 4;  // parallel on N/D/H/W four dims
+
+  printf("txd in_size_w = %d, in_size_h =%d, batch = %d, channel = %d, out_size_w = %d, \
+  out_size_h = %d, in_size_d = %d, out_size_d = %d, kernel_w = %d, \
+  kernel_h = %d, stride_w = %d, stride_h = %d, pad_l_h = %d, pad_r_h = %d, \
+  pad_l_w = %d, pad_r_w = %d\n", in_size_w, in_size_h, batch, \
+        channel, out_size_w, out_size_h, in_size_d, out_size_d, kernel_w,\
+        kernel_h, stride_w, stride_h, pad_l_h, pad_r_h, pad_l_w, pad_r_w);
+
+  printf("txd kernel_d = %d, stride_d = %d, pad_l_d = %d,\
+  pad_r_d = %d, count_include_pad = %d, divisor = %d, n_stride = %d,\
+  d_stride = %d, h_stride = %d, d_max = %d, h_max = %d, w_max = %d\n", kernel_d, stride_d, pad_l_d,\
+  pad_r_d, count_include_pad, divisor, n_stride, d_stride, h_stride, d_max, h_max, w_max);
+
   offset_to_index_init(start, parallel_dims * VA_ARG_TUPLE_LEN, &w, out_size_w, &h, out_size_h, &d, out_size_d, &n,
                        batch);
 
@@ -756,6 +769,12 @@ void AvgPooling3D_NDHWC(const float *input_ptr, float *output_ptr, const Pooling
     const float *src_batch_ptr = input_ptr + n * n_stride;
     float *out = output_ptr + i * channel;
 
+
+    printf("txd d_start = %d, d_end = %d, d_start2 = %d, d_end2 = %d, h_start = %d, h_end=%d,\
+    h_start2=%d, h_end2=%d, w_start=%d, w_start2=%d, w_end2=%d\n",\
+     d_start, d_end, d_start2, d_end2, h_start, h_end, h_start2, h_end2, w_start, \
+     w_start2, w_end2);
+
     if (pooling_param->divisor_override_ == 0) {
       if (count_include_pad) {
         divisor = (d_end - d_start) * (h_end - h_start) * (w_end - w_start);
@@ -763,10 +782,11 @@ void AvgPooling3D_NDHWC(const float *input_ptr, float *output_ptr, const Pooling
         divisor = (d_end2 - d_start2) * (h_end2 - h_start2) * (w_end2 - w_start2);
       }
     }
-
+    printf("txd divisor = %d\n", divisor);
     int c_idx = 0;
     SIMD_RUN_NO_SCALAR(AvgPooling3D, c_idx, src_batch_ptr, channel, out, d_start2, d_end2, h_start2, h_end2, w_start2,
                        w_end2, d_stride, h_stride, divisor);
+    printf("txd c_idx = %d, channel = %d\n", c_idx, channel);
     for (; c_idx < channel; ++c_idx) {
       const float *src_c_ptr = src_batch_ptr + c_idx;
       float *dst_c_ptr = out + c_idx;
@@ -776,6 +796,7 @@ void AvgPooling3D_NDHWC(const float *input_ptr, float *output_ptr, const Pooling
           for (int ww = w_start2; ww < w_end2; ++ww) {
             const float *input = src_c_ptr + dd * d_stride + hh * h_stride + ww * channel;
             tmp_avg = tmp_avg + input[0];
+            printf("txd tmp_avg = %d\n", tmp_avg);
           }
         }
       }

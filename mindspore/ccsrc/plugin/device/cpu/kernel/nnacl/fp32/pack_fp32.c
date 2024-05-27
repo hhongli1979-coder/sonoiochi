@@ -1698,12 +1698,16 @@ void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int 
 */
 void TransposeFp32(const void *src, void *dst, int batches, int channel, int plane, int start, int end) {
 #ifdef ENABLE_ARM64
+  printf("txd ENABLE ARM64\n");
   Transpose8X8Fp32Func Transpose8X8Fp32Func_ = Transpose8X8Fp32Arm64;
 #elif defined(ENABLE_ARM32)
+  printf("txd ENABLE_ARM32\n");
   Transpose8X8Fp32Func Transpose8X8Fp32Func_ = Transpose8X8Fp32Arm32;
 #elif defined(ENABLE_AVX)
+  printf("txd ENABLE_AVX\n");
   Transpose8X8Fp32Func Transpose8X8Fp32Func_ = Transpose8X8Fp32Avx;
 #elif defined(ENABLE_SSE) && !defined(ENABLE_AVX)
+  printf("txd ENABLE_SSE\n");
   Transpose8X8Fp32Func Transpose8X8Fp32Func_ = Transpose8X8Fp32Sse;
 #endif
   int m_pad = UP_DIV(channel, C8NUM);
@@ -1711,10 +1715,12 @@ void TransposeFp32(const void *src, void *dst, int batches, int channel, int pla
   int m_blk = channel / C8NUM;
   int n_blk = plane / C8NUM;
   int b_stride = plane * channel;
-  //  printf("channel, plane: %d, %d\n", channel, plane);
+  printf("channel, plane: %d, %d\n", channel, plane);
+  printf("txd m_pad = %d, n_pad = %d, m_blk=%d, n_blk=%d\n", m_pad, n_pad, m_blk, n_blk);
   int b = 0, m = 0, n = 0;
   // To make write dst consecutively, (m,n):(0,0)->(1,0)->...->(0,1)->(1,1)->...
   offset_to_index_init(start, 6, &m, m_pad, &n, n_pad, &b, batches);
+  printf("b = %d, m = %d, n = %d\n", b, m, n);
   for (int task = start; task < end; task++) {
     const float *src_batch = (const float *)src + b * b_stride;
     float *dst_batch = (float *)dst + b * b_stride;
@@ -1725,11 +1731,44 @@ void TransposeFp32(const void *src, void *dst, int batches, int channel, int pla
       const float *from = src_batch + m_start * plane + n_start;
       float *to = dst_batch + n_start * channel + m_start;
 #if defined(ENABLE_ARM64) || defined(ENABLE_AVX) || defined(ENABLE_SSE) || defined(ENABLE_ARM32)
+      printf("ENABLE xxxxxxxxxxxxxxxxxxxxx\n");
       Transpose8X8Fp32Func_(from, to, plane, channel);
+      printf("transpose 8x8 out = \n");
+      printf("from = \n");
+      for (unsigned int i = 0; i < 64; i++) {
+        printf("%f ", from[i]);
+        if ((i + 1) % 8 ==0) {
+          printf("\n");
+        }
+      }
+
+      printf("to = \n");
+      for (unsigned int i = 0; i < 64; i++) {
+        printf("%f ", to[i]);
+        if ((i + 1) % 8 ==0) {
+          printf("\n");
+        }
+      }
 #else
       for (int tr = 0; tr < C8NUM; tr++) {
         for (int tc = 0; tc < C8NUM; tc++) {
-          to[tc * plane + tr] = from[tr * channel + tc];
+          to[tc * channel + tr] = from[tr * plane + tc];
+        }
+      }
+      printf("else transpose 8x8 out = \n");
+      printf("else from = \n");
+      for (unsigned int i = 0; i < 64; i++) {
+        printf("%f ", from[i]);
+        if ((i + 1) % 8 ==0) {
+          printf("\n");
+        }
+      }
+
+      printf("else to = \n");
+      for (unsigned int i = 0; i < 64; i++) {
+        printf("%f ", to[i]);
+        if ((i + 1) % 8 ==0) {
+          printf("\n");
         }
       }
 #endif
@@ -1741,6 +1780,8 @@ void TransposeFp32(const void *src, void *dst, int batches, int channel, int pla
       int i_end = channel;
       int j_start = n_start;
       int j_end = plane;
+      printf("else i_start = %d, i_end =%d, j_start = %d, j_end = %d\n", i_start, i_end, j_start, j_end);
+      printf("else m = %d, m_blk=%d, n = %d, n_blk = %d\n", m, m_blk, n, n_blk);
       if (m >= m_blk && n < n_blk) {
         // process left bottom tails
         from = src_batch + n_start;
@@ -1754,6 +1795,8 @@ void TransposeFp32(const void *src, void *dst, int batches, int channel, int pla
         i_start = 0;
         i_end = C8NUM;
       }
+      printf("before tail i_start = %d, i_end = %d, j_start = %d, j_end = %d\n", i_start, i_end, j_start, j_end);
+      printf("before tail c = %d, p=%d\n", channel, plane);
       transpose_tail(from, to, j_start, j_end, i_start, i_end, channel, plane);
     }
     offset_to_index_step(6, &m, m_pad, &n, n_pad, &b, batches);

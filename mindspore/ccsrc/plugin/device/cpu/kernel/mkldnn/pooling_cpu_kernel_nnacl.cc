@@ -311,6 +311,7 @@ CTask PoolingCpuKernelNnaclMod::KernelAvgPool(T *input_addr, T *output_addr) {
     const int64_t w_max = in_size_[kW] + padding_r_[kW - kDepthOffset];
     const bool count_include_pad = count_include_pad_;
     int64_t divisor = divisor_override_;
+    MS_LOG(WARNING) << "txd d_max = " << d_max << "h_max = " << h_max << "w_max = " << w_max;
 
     int64_t n = 0, c = 0, d = 0, h = 0, w = 0;
     offset_to_index_init((int64_t)start, &n, batches_, &c, channels_, &d, out_size_[kD], &h, out_size_[kH], &w,
@@ -330,6 +331,11 @@ CTask PoolingCpuKernelNnaclMod::KernelAvgPool(T *input_addr, T *output_addr) {
       int64_t w_start2 = std::max(w_start, static_cast<int64_t>(0));
       int64_t w_end2 = std::min(w_end, in_size_[kW]);
 
+      MS_LOG(WARNING) << "txd d_start = " << d_start << "d_end = " << d_end << "d_start2 = " << d_start2
+                    << "txd d_end2 = " << d_end2 << "h_start = " << h_start << "h_end = " << h_end
+                    << "txd h_start2 = " << h_start2 << "h_end2 = " << h_end2 << "w_start = " << w_start
+                    << "txd w_start2 = " << w_start2 << "w_end2 = " << w_end2;
+
       if (divisor_override_ == 0) {
         if (count_include_pad) {
           divisor = (d_end - d_start) * (h_end - h_start) * (w_end - w_start);
@@ -337,6 +343,7 @@ CTask PoolingCpuKernelNnaclMod::KernelAvgPool(T *input_addr, T *output_addr) {
           divisor = (d_end2 - d_start2) * (h_end2 - h_start2) * (w_end2 - w_start2);
         }
       }
+      MS_LOG(WARNING) << "txd divisor = " << divisor;
 
       T *input = input_addr + n * input_stride_n_ + c * input_stride_c_;
       float sum = 0.0f;
@@ -347,6 +354,7 @@ CTask PoolingCpuKernelNnaclMod::KernelAvgPool(T *input_addr, T *output_addr) {
           for (auto ww = w_start2; ww < w_end2; ++ww) {
             int64_t index = stride_dh + ww;
             sum += static_cast<float>(input[index]);
+            MS_LOG(WARNING) << "txd sum = " << sum;
           }
         }
       }
@@ -402,7 +410,8 @@ void PoolingCpuKernelNnaclMod::LaunchTransposeFp32(float *input_addr, float *out
   CTask task = [&, input_addr, output_addr](size_t start, size_t end) {
     TransposeFp32(input_addr, output_addr, batches_, plane, channel, start, end);
   };
-  ParallelLaunch(task, task_num, 1.0);
+  // ParallelLaunch(task, task_num, 1.0);
+  task(0, task_num);
 }
 
 void PoolingCpuKernelNnaclMod::LaunchPoolingChannelLastFp32(float *input_addr, float *transpose_out, float *pooling_out,
@@ -410,6 +419,14 @@ void PoolingCpuKernelNnaclMod::LaunchPoolingChannelLastFp32(float *input_addr, f
   size_t task_num = batches_ * out_size_[kD] * out_size_[kH] * out_size_[kW];
   int in_plane = in_size_[kD] * in_size_[kH] * in_size_[kW];
   LaunchTransposeFp32(input_addr, transpose_out, channels_, in_plane);
+  printf("transpose out  = \n");
+  for (unsigned int i = 0; i < 72; i++) {
+    printf("%f ", transpose_out[i]);
+    if ((i + 1) % 8 == 0) {
+      printf("\n");
+    }
+  }
+  printf("txd task_num = %ld, in_plane = %d\n", task_num, in_plane);
 
   CTask task;
   if (pool_mode_ == MEAN_POOLING) {
@@ -421,10 +438,17 @@ void PoolingCpuKernelNnaclMod::LaunchPoolingChannelLastFp32(float *input_addr, f
       MaxPooling3D_NDHWC(transpose_out, pooling_out, &pooling_param_, &pooling_args_, start, end);
     };
   }
-  ParallelLaunch(task, task_num, 1.0);
+  // ParallelLaunch(task, task_num, 1.0);
+  task(0, task_num);
+  for (unsigned int i = 0; i < 32; i++) {
+    printf("pooling out [%d] = %f\n", i, pooling_out[i]);
+  }
 
   int out_plane = out_size_[kD] * out_size_[kH] * out_size_[kW];
   LaunchTransposeFp32(pooling_out, output_addr, out_plane, channels_);
+    for (unsigned int i = 0; i < 32; i++) {
+    printf("output_addr out [%d] = %f\n", i, output_addr[i]);
+  }
 }
 
 template <typename T>
@@ -454,6 +478,8 @@ bool PoolingCpuKernelNnaclMod::Launch(const std::vector<kernel::KernelTensor *> 
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), 1, kernel_name_);
   }
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), 1, kernel_name_);
+
+  MS_LOG(WARNING) << "txd use_channel_last = " << use_channel_last_;
 
   if (use_channel_last_) {
     float *input_addr = reinterpret_cast<float *>(inputs[kIndex0]->device_ptr());
