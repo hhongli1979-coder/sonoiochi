@@ -47,60 +47,6 @@ constexpr int kInputIndex2 = 2;
 constexpr int kInvalidDim = -1;
 constexpr int kAdditionalOutIdx = 3;
 
-CNodePtr NewCNodeInner(const CNodePtr &cnode, const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs,
-                       const abstract::AbstractBasePtr &abstract, const std::string &name) {
-  auto func_graph = cnode->func_graph();
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Failed to NewCNode, funcGraph cannot be nullptr";
-    return nullptr;
-  }
-  auto manager = func_graph->manager();
-  if (manager == nullptr) {
-    MS_LOG(ERROR) << "Failed to NewCNode, FuncGraph manager cannot be nullptr";
-    return nullptr;
-  }
-  auto new_node = func_graph->NewCNode(primitive, inputs);
-  if (new_node == nullptr) {
-    MS_LOG(ERROR) << "Failed to create node " << name << " for node " << cnode->fullname_with_scope();
-    return nullptr;
-  }
-  new_node->set_fullname_with_scope(name);
-  for (size_t i = 0; i < inputs.size(); i++) {
-    manager->SetEdge(new_node, i + 1, inputs[i]);
-  }
-  new_node->set_abstract(abstract);
-  return new_node;
-}
-
-CNodePtr AddLayerNormFusion::CreateAddLayerNormNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                    const EquivPtr &equiv) const {
-  MS_ASSERT(func_graph != nullptr && node != nullptr && equiv != nullptr);
-  auto add_layernorm_prim = std::make_shared<ops::AddLayerNorm>();
-  MS_CHECK_TRUE_RET(add_layernorm_prim != nullptr, nullptr);
-
-  add_layernorm_prim->AddAttr("additional_output", api::MakeValue(true));
-
-  auto add_layernorm_prim_c = add_layernorm_prim->GetPrim();
-  MS_CHECK_TRUE_RET(add_layernorm_prim_c != nullptr, nullptr);
-
-  auto x1 = utils::cast<AnfNodePtr>((*equiv)[add_1_a_]);
-  MS_CHECK_TRUE_RET(x1 != nullptr, nullptr);
-  auto x2 = utils::cast<AnfNodePtr>((*equiv)[add_1_b_]);
-  MS_CHECK_TRUE_RET(x2 != nullptr, nullptr);
-  auto gamma = utils::cast<AnfNodePtr>((*equiv)[mul_b_]);
-  MS_CHECK_TRUE_RET(gamma != nullptr, nullptr);
-  auto beta = utils::cast<AnfNodePtr>((*equiv)[add_3_b_]);
-  MS_CHECK_TRUE_RET(beta != nullptr, nullptr);
-
-  auto add_layernorm_cnode = func_graph->NewCNode(add_layernorm_prim_c, {x1, x2, gamma, beta});
-  MS_CHECK_TRUE_RET(add_layernorm_cnode != nullptr, nullptr);
-  add_layernorm_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_add_layernorm_fusion");
-  if (node->abstract() != nullptr) {
-    add_layernorm_cnode->set_abstract(node->abstract()->Clone());
-  }
-  return add_layernorm_cnode;
-}
-
 bool LayerNormFusionInferShape(const AnfNodePtr &layernorm_node, const AnfNodePtr &layernorm_input) {
   auto node_prim = std::make_shared<ops::LayerNormFusion>()->GetPrim();
   if (!IsPrimitiveCNode(layernorm_node, node_prim)) {
@@ -205,45 +151,6 @@ bool AddLayerNormFusion::Init() const {
   return true;
 }
 
-const VectorRef AddLayerNormFusion::DefineAddlayerNormPattern() const {
-  MS_LOG(INFO) << "start define add layernorm fusion patterns.";
-  if (!Init()) {
-    MS_LOG(ERROR) << "AddlayerNormFusion pattern Init Failed.";
-    return {};
-  }
-
-  auto is_add_1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  VectorRef add_1_ref({is_add_1, add_1_a_, add_1_b_});
-
-  auto is_reduce_1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReduceFusion>);
-  VectorRef reduce_1_ref({is_reduce_1, add_1_ref, reduce_1_axis_});
-
-  auto is_sub = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>);
-  VectorRef sub_ref({is_sub, add_1_ref, reduce_1_ref});
-
-  auto is_pow = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimPowFusion>);
-  VectorRef pow_ref({is_pow, sub_ref, pow_y_});
-
-  auto is_reduce_2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReduceFusion>);
-  VectorRef reduce_2_ref({is_reduce_2, pow_ref, reduce_2_axis_});
-
-  auto is_add_2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  VectorRef add_2_ref({is_add_2, reduce_2_ref, add_2_b_});
-
-  auto is_sqrt = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSqrt>);
-  VectorRef sqrt_ref({is_sqrt, add_2_ref});
-
-  auto is_div = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>);
-  VectorRef div_ref({is_div, sub_ref, sqrt_ref});
-
-  auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  VectorRef mul_ref({is_mul, div_ref, mul_b_});
-
-  auto is_add_3 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  VectorRef add_3_ref({is_add_3, mul_ref, add_3_b_});
-  return add_3_ref;
-}
-
 const VectorRef AddLayerNormFusion::DefineLayerNormV3Pattern() const {
   MS_LOG(INFO) << "start define LayerNormV3 fusion patterns.";
   if (!Init()) {
@@ -284,25 +191,25 @@ bool AddLayerNormFusion::CheckPattern(const EquivPtr &equiv) const {
   MS_ASSERT(equiv != nullptr);
   int reduce_1_axis = GetIntParameterValue(equiv, reduce_1_axis_);
   if (reduce_1_axis == INT_MIN) {
-    MS_LOG(ERROR) << "not supported axis: " << reduce_1_axis;
+    MS_LOG(WARNING) << "not supported axis: " << reduce_1_axis;
     return false;
   }
 
   float pow_y = GetFloatParameterValue(equiv, pow_y_);
   if (pow_y <= 0 || fabs(pow_y - kPow) > kDiffThreshold) {
-    MS_LOG(ERROR) << "not supported pow: " << pow_y;
+    MS_LOG(WARNING) << "not supported pow: " << pow_y;
     return false;
   }
 
   int reduce_2_axis = GetIntParameterValue(equiv, reduce_2_axis_);
   if (reduce_2_axis == INT_MIN) {
-    MS_LOG(ERROR) << "not supported axis: " << reduce_2_axis;
+    MS_LOG(WARNING) << "not supported axis: " << reduce_2_axis;
     return false;
   }
 
   float add_2_b = GetFloatParameterValue(equiv, add_2_b_);
   if (add_2_b <= 0 || fabs(add_2_b - kEps) > kDiffThreshold) {
-    MS_LOG(ERROR) << "not supported bias: " << add_2_b;
+    MS_LOG(WARNING) << "not supported bias: " << add_2_b;
     return false;
   }
   return true;
@@ -332,14 +239,11 @@ AnfNodePtr AddLayerNormFusion::Process(const std::string &pattern_name, const mi
   }
 
   AnfNodePtr cnode = nullptr;
-  if (pattern_name == kAddLayerNormPattern) {
-    MS_LOG(INFO) << "start create add layernorm fusion";
-    cnode = CreateAddLayerNormNode(func_graph, node, equiv);
-  } else if (pattern_name == kLayerNormV3Pattern) {
+  if (pattern_name == kLayerNormV3Pattern) {
     MS_LOG(INFO) << "start create layernormv3 fusion";
     cnode = CreateLayerNormV3Node(func_graph, node, equiv);
   } else {
-    MS_LOG(ERROR) << "not supported pattern: " << pattern_name;
+    MS_LOG(WARNING) << "not supported pattern: " << pattern_name;
   }
 
   if (cnode == nullptr) {

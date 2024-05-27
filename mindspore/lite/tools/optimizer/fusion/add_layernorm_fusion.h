@@ -44,11 +44,7 @@ class AddLayerNormFusion : public MultiplePatternProcessPass {
   bool Init() const;
   bool CheckPattern(const EquivPtr &equiv) const;
 
-  CNodePtr CreateAddLayerNormNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv) const;
-
   AnfNodePtr CreateLayerNormV3Node(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv) const;
-
-  const VectorRef DefineAddlayerNormPattern() const;
 
   const VectorRef DefineLayerNormV3Pattern() const;
 
