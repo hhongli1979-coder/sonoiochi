@@ -1,0 +1,45 @@
+#operator grouped_matmul
+grouped_matmul:
+  args:
+    x:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+    weight:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+    bias:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+      default: None
+    scale:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+      default: None
+    offset:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+      default: None
+    antiquant_scale:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+      default: None
+    antiquant_offset:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+      default: None
+    group_list:
+      dtype: tuple[int]
+      type_cast: tensor
+      default: None
+    split_item:
+      dtype: int
+      default: 0
+      prim_init: True
+  returns:
+    y:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+  dispatch:
+    enable: True
+    Ascend: GroupedMatmulAscend
+    CPU: GroupedMatmulCPU
