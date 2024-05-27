@@ -23,6 +23,7 @@
 #include "minddata/dataset/core/global_context.h"
 
 #include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/util/shared_mem.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -134,6 +135,37 @@ PYBIND_REGISTER(DataType, 0, ([](const py::module *m) {
                     .def("is_python", &DataType::IsPython)
                     .def("__str__", &DataType::ToString)
                     .def("__deepcopy__", [](py::object &t, const py::dict &memo) { return t; });
+                }));
+
+PYBIND_REGISTER(SharedMemory, 0, ([](const py::module *m) {
+                  (void)py::class_<SharedMem>(*m, "SharedMemory")
+                    .def(py::init([](const py::str &name = "", bool create = false, size_t size = 0) {
+                      return new SharedMem(name, create, size);
+                    }))
+                    .def("buf",
+                         [](py::object &obj) {
+                           auto &shared_memory = py::cast<SharedMem &>(obj);
+                           return py::memoryview::from_memory(shared_memory.Buf(), shared_memory.Size());
+                         })
+                    .def("name",
+                         [](py::object &obj) {
+                           auto &shared_memory = py::cast<SharedMem &>(obj);
+                           return shared_memory.Name();
+                         })
+                    .def("size",
+                         [](py::object &obj) {
+                           auto &shared_memory = py::cast<SharedMem &>(obj);
+                           return shared_memory.Size();
+                         })
+                    .def("close",
+                         [](py::object &obj) {
+                           auto &shared_memory = py::cast<SharedMem &>(obj);
+                           THROW_IF_ERROR(shared_memory.Close());
+                         })
+                    .def("unlink", [](py::object &obj) {
+                      auto &shared_memory = py::cast<SharedMem &>(obj);
+                      THROW_IF_ERROR(shared_memory.Unlink());
+                    });
                 }));
 
 PYBIND_REGISTER(AutoAugmentPolicy, 0, ([](const py::module *m) {
