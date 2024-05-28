@@ -38,9 +38,6 @@ class MatmulReduceScatterAscend : public AclnnKernelMod {
   template <typename T>
   T GetRequiredAttr(const std::string &attr_name);
   std::string GetCommName(const std::string &group);
-  static constexpr const char *GROUP = "group";
-  static constexpr const char *REDUCE_OP = "reduce_op";
-  static constexpr const char *COMM_TURN = "comm_turn";
 };
 }  // namespace kernel
 }  // namespace mindspore

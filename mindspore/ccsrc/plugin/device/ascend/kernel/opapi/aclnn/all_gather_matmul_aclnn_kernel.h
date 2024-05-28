@@ -38,9 +38,6 @@ class AllGatherMatmulAscend : public AclnnKernelMod {
   template <typename T>
   T GetRequiredAttr(const std::string &attr_name);
   std::string GetCommName(const std::string &group);
-  static constexpr const char *GROUP = "group";
-  static constexpr const char *GATHER_INDEX = "gather_index";
-  static constexpr const char *COMM_TURN = "comm_turn";
 };
 }  // namespace kernel
 }  // namespace mindspore

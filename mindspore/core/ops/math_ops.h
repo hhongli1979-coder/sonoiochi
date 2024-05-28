@@ -160,6 +160,7 @@ GVAR_DEF(PrimitivePtr, kPrimEps, std::make_shared<Primitive>(kEpsOpName));
 GVAR_DEF(PrimitivePtr, kPrimMatmulReduceScatter, std::make_shared<Primitive>(kMatmulReduceScatterOpName));
 GVAR_DEF(PrimitivePtr, kPrimAllGatherMatmul, std::make_shared<Primitive>(kAllGatherMatmulOpName));
 GVAR_DEF(PrimitivePtr, kPrimSilentCheck, std::make_shared<Primitive>("SilentCheck"));
+GVAR_DEF(PrimitivePtr, kPrimMatMulAllReduce, std::make_shared<Primitive>("MatMulAllReduce"));
 }  // namespace prim
 }  // namespace mindspore
 

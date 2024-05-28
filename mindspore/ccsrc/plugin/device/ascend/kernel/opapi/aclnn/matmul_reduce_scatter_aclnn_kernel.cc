@@ -39,10 +39,10 @@ void MatmulReduceScatterAscend::GetWorkSpaceInfo(const std::vector<KernelTensor 
 
   MS_EXCEPTION_IF_NULL(primitive_);
 
-  auto group = GetRequiredAttr<std::string>(GROUP);
+  auto group = GetRequiredAttr<std::string>(kAttrGroup);
   auto hccl_inner_comm_name = GetCommName(group);
-  auto reduce_op = GetRequiredAttr<std::string>(REDUCE_OP);
-  auto comm_turn = GetRequiredAttr<int64_t>(COMM_TURN);
+  auto reduce_op = GetRequiredAttr<std::string>(kAttrReduceOp);
+  auto comm_turn = GetRequiredAttr<int64_t>(kAttrCommTurn);
   auto bias = nullptr;
   const int64_t stream_mod = 1;
   auto output = outputs[kIndex0];
@@ -57,10 +57,10 @@ bool MatmulReduceScatterAscend::Launch(const std::vector<KernelTensor *> &inputs
   MS_LOG(INFO) << "Entering Launch for MatmulReduceScatter";
   MS_EXCEPTION_IF_NULL(stream_ptr);
 
-  auto group = GetRequiredAttr<std::string>(GROUP);
+  auto group = GetRequiredAttr<std::string>(kAttrGroup);
   auto hccl_inner_comm_name = GetCommName(group);
-  auto reduce_op = GetRequiredAttr<std::string>(REDUCE_OP);
-  auto comm_turn = GetRequiredAttr<int64_t>(COMM_TURN);
+  auto reduce_op = GetRequiredAttr<std::string>(kAttrReduceOp);
+  auto comm_turn = GetRequiredAttr<int64_t>(kAttrCommTurn);
   auto bias = nullptr;
   const int64_t stream_mode = 1;
   auto output = outputs[kIndex0];

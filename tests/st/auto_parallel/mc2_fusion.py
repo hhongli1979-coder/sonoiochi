@@ -89,6 +89,18 @@ class MatmulReduceScatterNet(nn.Cell):
         return out
 
 
+class MatmulAllReduceNet(nn.Cell):
+    def __init__(self, seq_len, hidden_size, dp, mp):
+        super(MatmulAllReduceNet, self).__init__()
+        self.matmul = P.MatMul()
+        self.all_reduce = P.AllReduce("sum", group=D.HCCL_WORLD_COMM_GROUP)
+
+    def construct(self, x, w):
+        matmul_out = self.matmul(x, w)
+        all_reduce_out = self.all_reduce(matmul_out)
+        return all_reduce_out
+
+
 class GradNet(nn.Cell):
     def __init__(self, network):
         super(GradNet, self).__init__()
@@ -141,6 +153,30 @@ def test_matmul_reduce_scatter_forward():
     context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up.json"})
     mc2_net = MatmulReduceScatterNet(seq_len, hidden_size, dp, mp)
     mc2_out = mc2_net(x).asnumpy()
+
+    assert np.allclose(expect_out, mc2_out, 1e-2, 1e-2)
+
+
+def test_matmul_all_reduce_forward():
+    '''
+    Feature: MC2 fusion.
+    Description: Test matmul_all_reduce fusion in forward.
+    Expectation: Run success
+    '''
+    context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+    context.set_auto_parallel_context(parallel_mode="data_parallel")
+    D.init()
+    seq_len, hidden_size = 4, 5
+    dp, mp = 1, 8
+    x = Tensor(np.random.uniform(-3, 3, [seq_len, hidden_size]), dtype=mstype.float16)
+    w = Tensor(np.random.uniform(-3, 3, [hidden_size, hidden_size]), dtype=mstype.float16)
+
+    net = MatmulAllReduceNet(seq_len, hidden_size, dp, mp)
+    expect_out = net(x, w).asnumpy()
+
+    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up.json"})
+    mc2_net = MatmulAllReduceNet(seq_len, hidden_size, dp, mp)
+    mc2_out = mc2_net(x, w).asnumpy()
 
     assert np.allclose(expect_out, mc2_out, 1e-2, 1e-2)
 
