@@ -344,13 +344,17 @@ Status ReshapeInfo::ComputeReplaceOp() {
       replace_op_info_.clear();
       return SUCCESS;
     }
+    auto enable_multi_dyn_reshape = common::GetEnv("MS_DEV_REDISTRIBUTION_FOR_MULTI_DYN_RESHAPE");
     auto output_shape = output_layout_.tensor_shape_origin().array();
     if (std::count(output_shape.cbegin(), output_shape.cend(), DYNAMIC_DIM_VAL) > 1) {
       replace_op_.clear();
       replace_op_info_.clear();
       // handle dynamic shape, now the dynamic dimension can not be split, only static shape will be split.
       ChangeDynamicDstShapeForSkipRedistribution(cnode_->input(2));
-      return SUCCESS;
+      MS_LOG(WARNING) << "Reshape " << this->cnode_->fullname_with_scope() << " has more than one dynamic axis.";
+      if (enable_multi_dyn_reshape.empty()) {
+        return SUCCESS;
+      }
     }
     auto reshape_input = this->cnode_->input(1);
     if (reshape_input == nullptr) {
@@ -361,6 +365,31 @@ Status ReshapeInfo::ComputeReplaceOp() {
     TensorRedistributionPtr tensor_redistribution =
       this->CreateReshapeTensorRedistribution(!is_generating_costs_, true);
     tensor_redistribution->SetPreAndNextCNode(reshape_input, this->cnode_);
+    if (!enable_multi_dyn_reshape.empty()) {
+      if (IsPrimitiveCNode(cnode_->input(2), prim::kPrimMakeTuple)) {
+        auto tuple_cnode = cnode_->input(2)->cast<CNodePtr>();  // MakeTuple
+        MS_LOG(INFO) << "Shape of reshape " << this->cnode_->fullname_with_scope() << " has "
+                     << tuple_cnode->inputs().size() << " inputs.";
+        Shape in_strategy = input_layout_.shard_strategy();
+        for (size_t i = 1; i < tuple_cnode->inputs().size(); ++i) {
+          if (tuple_cnode->input(i)->isa<ValueNode>()) {
+            auto value_node = GetValueNode(tuple_cnode->input(i));
+            MS_EXCEPTION_IF_NULL(value_node);
+            auto origin_shape_ele = GetValue<int64_t>(value_node);
+            if (origin_shape_ele % in_strategy[i - 1] == 0) {
+              int64_t replace_shape = origin_shape_ele / in_strategy[i - 1];
+              auto replace_value_ptr = MakeValue(replace_shape);
+              auto replace_value_node = std::make_shared<ValueNode>(replace_value_ptr);
+              tensor_redistribution->reshape_target_shape_inputs.emplace_back(replace_value_node);
+              MS_LOG(INFO) << "Change value " << origin_shape_ele << " to " << origin_shape_ele / in_strategy[i - 1];
+              continue;
+            }
+          }
+          tensor_redistribution->reshape_target_shape_inputs.emplace_back(tuple_cnode->input(i));
+        }
+      }
+      tensor_redistribution->dynamic_axis_cnt = std::count(output_shape.cbegin(), output_shape.cend(), -1);
+    }
     if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list) == FAILED) {
       if (is_generating_costs_) {
         MS_LOG(DEBUG) << name_ << ": tensor_redistribution init failed.";

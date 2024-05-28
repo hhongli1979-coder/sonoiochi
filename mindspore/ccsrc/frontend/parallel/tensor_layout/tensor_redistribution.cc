@@ -269,12 +269,10 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
       Status::FAILED) {
     return nullptr;
   }
-#ifdef DEBUG
   std::string operator_vec_str;
   AppendOperatorVecStr(operator_vector, &operator_vec_str);
-  MS_LOG(DEBUG) << "After InferRedistribution line112, operator_vector size: " << operator_vector.size()
-                << ", operator_vector: " << operator_vec_str;
-#endif
+  MS_LOG(INFO) << "After InferRedistribution line112, operator_vector size: " << operator_vector.size()
+               << ", operator_vector: " << operator_vec_str;
   if (from_repeat.slice_shape().array() != to_repeat.slice_shape().array()) {
     reshape_flag_ = true;
     ConstructOperator constructor;
@@ -295,12 +293,10 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
       Status::FAILED) {
     return nullptr;
   }
-#ifdef DEBUG
   operator_vec_str.clear();
   AppendOperatorVecStr(operator_vector, &operator_vec_str);
-  MS_LOG(DEBUG) << "After InferRedistribution line130, operator_vector size: " << operator_vector.size()
-                << ", operator_vector: " << operator_vec_str;
-#endif
+  MS_LOG(INFO) << "After InferRedistribution line130, operator_vector size: " << operator_vector.size()
+               << ", operator_vector: " << operator_vec_str;
   return std::make_shared<std::pair<OperatorVector, OutPutInfoVector>>(
     std::make_pair(operator_vector, output_info_vector));
 }
@@ -361,12 +357,10 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
     MS_LOG(ERROR) << "Construct Reshape operator failed!";
     return nullptr;
   }
-#ifdef DEBUG
   std::string operator_vec_str;
   AppendOperatorVecStr(operator_vector, &operator_vec_str);
-  MS_LOG(DEBUG) << "After InferRedistribution, operator_vector size: " << operator_vector.size()
-                << ", operator_vector: " << operator_vec_str;
-#endif
+  MS_LOG(INFO) << "After InferRedistribution, operator_vector size: " << operator_vector.size()
+               << ", operator_vector: " << operator_vec_str;
   return std::make_shared<std::pair<OperatorVector, OutPutInfoVector>>(
     std::make_pair(operator_vector, output_info_vector));
 }
