@@ -36,6 +36,10 @@ class MC2FusionBase : public PatternProcessPass {
   virtual const VectorRef DefineFusionPattern() const = 0;
   virtual CNodePtr CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                      const EquivPtr &equiv) const = 0;
+
+ private:
+  // Used to process logic in kbk mode
+  AnfNodePtr HandleKbKMode(const AnfNodePtr &node, const FuncGraphPtr &func_graph, const EquivPtr &equiv) const;
 };
 
 class MatmulReduceScatterFusion : public MC2FusionBase {
