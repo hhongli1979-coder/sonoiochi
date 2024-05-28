@@ -193,7 +193,7 @@ class Custom(ops.PrimitiveWithInfer):
 
               1. for "aot":
 
-                 Currently "aot" supports GPU/CPU(linux only) platform.
+                 a) GPU/CPU platform.
                  "aot" means ahead of time, in which case Custom directly launches user defined "xxx.so" file as an
                  operator. Users need to compile a handwriting "xxx.cu"/"xxx.cc" file into "xxx.so" ahead of time,
                  and offer the path of the file along with a function name.
@@ -248,6 +248,21 @@ class Custom(ops.PrimitiveWithInfer):
                        Custom(func="{dir_path}/{file_name}:{func_name}",...)
                        (ex. Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32,
                        "aot"))
+
+                 b) ASCEND platform
+                 Before using Custom operators on the ASCEND platform, users must first develop custom operators
+                 based on Ascend C and compile them. For operator development, you can refer to the tutorial on
+                 `Quick Start for End-to-End Operator Development
+                 <https://www.hiascend.com/document/detail/zh/canncommercial/70RC1/operatordev/Ascendcopdevg/atlas_ascendc_10_0022.html>`_,
+                 and for compiling custom operators, you can use the `Offline Compilation of Ascend C Custom Operators
+                 <https://www.mindspore.cn/tutorials/experts/en/master/operation/ascendc_compile.html>` tool.
+                 When passing the operator's name into the func parameter, taking AddCustom as an example for the
+                 name given in the custom operator implementation, there are several ways to use it:
+
+                 - Usin TBE: func="AddCustom"
+                 - Using AclNN: func="aclnnAddCustom"
+                 - Inferring the shape of the operator through C++ derivation: func="infer_shape.cc:aclnnAddCustom",
+                   where infer_shape.cc is the shape derivation implemented in C++.
 
               2. for "julia":
 
