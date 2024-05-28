@@ -243,6 +243,8 @@ class BACKEND_EXPORT GraphScheduler {
   // shape kernel.
   bool EnableRuntimePipeline();
 
+  void SetMemManageStrategy(const ActorSet *actor_set);
+
   // The global maps, only be cleared in the deconstruction.
   mindspore::HashMap<ActorInfo, ActorSetPtr> actors_;
 

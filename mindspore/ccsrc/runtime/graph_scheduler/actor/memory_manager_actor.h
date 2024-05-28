@@ -62,6 +62,9 @@ class MemoryManagerActor : public ActorBase {
   // The process entry of memory free.
   void FreeMemory(const std::vector<DeviceTensor *> *free_list, const DeviceContext *device_context,
                   OpContext<DeviceTensor> *const op_context, const AID &from_aid);
+  void FreeMemoryWithoutResetPtr(const std::vector<DeviceTensor *> *free_list, const DeviceContext *device_context,
+                                 OpContext<DeviceTensor> *const op_context, const AID &from_aid,
+                                 std::vector<DeviceTensor *> *lazy_free_list = nullptr);
   // device_contexts is from different device, the size of device_contexts must be equal to the free_list.
   void FreeBatchMemory(const std::vector<DeviceTensor *> *free_list,
                        const std::vector<const DeviceContext *> *device_contexts,
@@ -78,7 +81,8 @@ class MemoryManagerActor : public ActorBase {
   DISABLE_COPY_AND_ASSIGN(MemoryManagerActor);
 
   void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
-                            const std::string &op_name);
+                            const std::string &op_name, bool reset_ptr = true,
+                            std::vector<DeviceTensor *> *lazy_free_list = nullptr);
 
   // When allocate device memory fail, print error log and set op context failed status.
   void SetOpContextMemoryAllocFail(const std::string &kernel_name, const DeviceContext *device_context,
