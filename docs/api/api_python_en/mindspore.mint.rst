@@ -114,6 +114,7 @@ Comparison Operations
     :template: classtemplate.rst
 
     mindspore.mint.eq
+    mindspore.mint.ne
     mindspore.mint.greater
     mindspore.mint.greater_equal
     mindspore.mint.gt
@@ -304,4 +305,10 @@ Vision Functions
 mindspore.mint.optim
 ----------------------
 
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.optim.AdamW
 

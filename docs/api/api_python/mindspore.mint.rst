@@ -114,6 +114,7 @@ Reduction运算
     :template: classtemplate.rst
 
     mindspore.mint.eq
+    mindspore.mint.ne
     mindspore.mint.greater
     mindspore.mint.greater_equal
     mindspore.mint.gt
@@ -304,4 +305,9 @@ Vision函数
 mindspore.mint.optim
 -----------------------
 
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
 
+    mindspore.mint.optim.AdamW
