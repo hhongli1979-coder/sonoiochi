@@ -133,13 +133,13 @@ void DealRefOutput::AddRefPairToKernelGraph(const FuncGraphPtr &func_graph, cons
   auto final_ref = (final_node == get_item ? cnode : final_node);
   session::AnfWithOutIndex final_pair = std::make_pair(final_ref, final_index);
   if (kernel_graph->IsInRefOutputMap(final_pair)) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Ref_pair is already in ref map, node is " << final_ref->DebugString()
+    MS_LOG(INTERNAL_EXCEPTION) << "Ref_pair is already in ref map, node is " << final_ref->fullname_with_scope()
                                << ", index is " << final_index;
   }
-  MS_LOG(DEBUG) << "Add Ref pair, final {node ptr " << final_pair.first.get() << " , info is "
-                << final_pair.first->DebugString() << " , index is " << final_pair.second << "}, origin {node ptr "
-                << origin_pair.first.get() << ", info is " << origin_pair.first->DebugString() << " : index "
-                << origin_pair.second << "}";
+  MS_LOG(WARNING) << "Add Ref pair, final {node ptr " << final_pair.first.get() << " , info is "
+                  << final_pair.first->fullname_with_scope() << " , index is " << final_pair.second
+                  << "}, origin {node ptr " << origin_pair.first.get() << ", info is "
+                  << origin_pair.first->fullname_with_scope() << " : index " << origin_pair.second << "}";
   kernel_graph->AddRefCorrespondPairs(final_pair, origin_pair);
 }
 
@@ -152,8 +152,8 @@ AnfNodePtr DealRefOutput::AddAdditionalToRefOutput(const FuncGraphPtr &func_grap
   AnfNodePtr input_node = common::AnfAlgo::GetInputNode(cnode, input_index);
   session::KernelWithIndex origin_pair = FindRefOriginNode(input_node);
   MS_EXCEPTION_IF_NULL(origin_pair.first);
-  MS_LOG(DEBUG) << "DealRefTransAndCast the node input index " << input_index << ", find origin op is "
-                << origin_pair.first->DebugString() << ", index is " << origin_pair.second;
+  MS_LOG(WARNING) << "DealRefTransAndCast the node input index " << input_index << ", find origin op is "
+                  << origin_pair.first->fullname_with_scope() << ", index is " << origin_pair.second;
 
   // add ref pair
   AddRefPairToKernelGraph(func_graph, cnode, get_item, final_node, output_index, origin_pair);
