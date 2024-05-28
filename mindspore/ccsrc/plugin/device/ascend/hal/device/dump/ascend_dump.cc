@@ -254,6 +254,8 @@ bool AscendAsyncDump::DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_inf
   }
   std::string op_type = file_name.substr(0, first_dot);
   std::string op_name = file_name.substr(first_dot + 1, second_dot - first_dot - 1);
+  MS_LOG(WARNING) << "DumpTensorStatsIfNeeded: op name: " << op_name << " data size in dump_data_t is "
+                  << dump_tensor_info.data_size;
   std::string task_id = file_name.substr(second_dot + 1, third_dot - second_dot - 1);
   std::string stream_id = file_name.substr(third_dot + 1, fourth_dot - third_dot - 1);
   std::string timestamp = file_name.substr(fourth_dot + 1);
@@ -294,6 +296,8 @@ bool AscendAsyncDump::DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_inf
     data->SetType(dump_tensor_info.data_type);
   }
   data->SetShape(dump_tensor_info.host_shape);
+  MS_LOG(WARNING) << "DumpTensorStatsIfNeeded: op name: " << op_name << " data size in TensorData is "
+                  << data->GetByteSize();
   TensorStatDump stat_dump(op_type, op_name, task_id, stream_id, timestamp, dump_tensor_info.in_out_str,
                            dump_tensor_info.slot, dump_tensor_info.slot, src_data_type);
   return stat_dump.DumpTensorStatsToFile(dump_path.substr(0, pos), data);
