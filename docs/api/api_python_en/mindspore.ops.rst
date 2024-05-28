@@ -795,6 +795,7 @@ CSR Functions
 
     mindspore.ops.csr_abs
     mindspore.ops.csr_acos
+    mindspore.ops.csr_atanh
     mindspore.ops.csr_acosh
     mindspore.ops.csr_add
     mindspore.ops.csr_asin

@@ -18,6 +18,7 @@ Array Operation
     mindspore.mint.sort
     mindspore.mint.stack
     mindspore.mint.zeros
+    mindspore.mint.scatter_add
     mindspore.mint.zeros_like
 
 Tensor Creation
@@ -29,6 +30,7 @@ Tensor Creation
     :template: classtemplate.rst
 
     mindspore.mint.eye
+    mindspore.mint.sort
 
 Reduction Functions
 ^^^^^^^^^^^^^^^^^^^

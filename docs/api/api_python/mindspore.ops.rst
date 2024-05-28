@@ -801,7 +801,6 @@ CSR函数
     mindspore.ops.csr_asinh
     mindspore.ops.csr_atan
     mindspore.ops.csr_atanh
-    mindspore.ops.csr_ceil
     mindspore.ops.csr_cos
     mindspore.ops.csr_cosh
     mindspore.ops.csr_exp
@@ -809,6 +808,8 @@ CSR函数
     mindspore.ops.csr_floor
     mindspore.ops.csr_inv
     mindspore.ops.csr_isfinite
+    mindspore.ops.csr_abs
+    mindspore.ops.csr_cosh
     mindspore.ops.csr_isinf
     mindspore.ops.csr_isnan
     mindspore.ops.csr_log
