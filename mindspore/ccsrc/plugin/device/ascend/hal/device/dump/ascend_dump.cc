@@ -77,7 +77,10 @@ const std::map<ProtoDataType, mindspore::TypeId> kDataTypetoMSTypeMap = {
   {ProtoDataType::DT_BOOL, mindspore::TypeId::kNumberTypeBool},
   {ProtoDataType::DT_DOUBLE, mindspore::TypeId::kNumberTypeFloat64},
   {ProtoDataType::DT_STRING, mindspore::TypeId::kObjectTypeString},
-  {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16}};
+  {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16},
+  {ProtoDataType::DT_UINT1, mindspore::TypeId::kNumberTypeUInt1},
+  {ProtoDataType::DT_COMPLEX64, mindspore::TypeId::kNumberTypeComplex64},
+  {ProtoDataType::DT_COMPLEX128, mindspore::TypeId::kNumberTypeComplex128}};
 
 inline uint64_t UnpackUint64Value(const char *ptr) {
 #if defined(__APPLE__)
@@ -256,7 +259,7 @@ bool AscendAsyncDump::DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_inf
   std::string timestamp = file_name.substr(fourth_dot + 1);
   std::shared_ptr<TensorData> data = std::make_shared<TensorData>();
   if (dump_tensor_info.data_type <= TypeId::kNumberTypeBegin ||
-      dump_tensor_info.data_type >= TypeId::kNumberTypeComplex64) {
+      dump_tensor_info.data_type >= TypeId::kNumberTypeInt4) {
     MS_LOG(ERROR) << "Data type of operator " << file_name << " is not supported by statistic dump. The data type is: "
                   << TypeIdToString(dump_tensor_info.data_type, true);
     return false;
@@ -267,6 +270,8 @@ bool AscendAsyncDump::DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_inf
     src_data_type = static_cast<TypeId>(dump_tensor_info.trans_buf->data_type_c());
     if (dump_tensor_info.trans_buf->data_type_c() == TypeId::kNumberTypeBFloat16) {
       trans_buf = std::make_shared<tensor::Tensor>(*dump_tensor_info.trans_buf, TypeId::kNumberTypeFloat32);
+    } else if (dump_tensor_info.trans_buf->data_type_c() == TypeId::kNumberTypeUInt1) {
+      trans_buf = std::make_shared<tensor::Tensor>(*dump_tensor_info.trans_buf, TypeId::kNumberTypeUInt8);
     } else {
       trans_buf = dump_tensor_info.trans_buf;
     }
@@ -274,6 +279,10 @@ bool AscendAsyncDump::DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_inf
     std::shared_ptr<tensor::Tensor> bfloat16_tensor = std::make_shared<tensor::Tensor>(
       dump_tensor_info.data_type, dump_tensor_info.host_shape, dump_tensor_info.data_ptr, dump_tensor_info.data_size);
     trans_buf = std::make_shared<tensor::Tensor>(*bfloat16_tensor, TypeId::kNumberTypeFloat32);
+  } else if (dump_tensor_info.data_type == TypeId::kNumberTypeUInt1) {
+    std::shared_ptr<tensor::Tensor> uint1_tensor = std::make_shared<tensor::Tensor>(
+      dump_tensor_info.data_type, dump_tensor_info.host_shape, dump_tensor_info.data_ptr, dump_tensor_info.data_size);
+    trans_buf = std::make_shared<tensor::Tensor>(*uint1_tensor, TypeId::kNumberTypeUInt8);
   }
   if (trans_buf) {
     data->SetByteSize(trans_buf->Size());
@@ -309,6 +318,8 @@ bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info
   if (dump_tensor_info.trans_buf) {
     if (dump_tensor_info.trans_buf->data_type_c() == TypeId::kNumberTypeBFloat16) {
       trans_buf = std::make_shared<tensor::Tensor>(*dump_tensor_info.trans_buf, TypeId::kNumberTypeFloat32);
+    } else if (dump_tensor_info.trans_buf->data_type_c() == TypeId::kNumberTypeUInt1) {
+      trans_buf = std::make_shared<tensor::Tensor>(*dump_tensor_info.trans_buf, TypeId::kNumberTypeUInt8);
     } else {
       trans_buf = dump_tensor_info.trans_buf;
     }
@@ -316,6 +327,10 @@ bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info
     std::shared_ptr<tensor::Tensor> bfloat16_tensor = std::make_shared<tensor::Tensor>(
       dump_tensor_info.data_type, dump_tensor_info.host_shape, dump_tensor_info.data_ptr, dump_tensor_info.data_size);
     trans_buf = std::make_shared<tensor::Tensor>(*bfloat16_tensor, TypeId::kNumberTypeFloat32);
+  } else if (dump_tensor_info.data_type == TypeId::kNumberTypeUInt1) {
+    std::shared_ptr<tensor::Tensor> uint1_tensor = std::make_shared<tensor::Tensor>(
+      dump_tensor_info.data_type, dump_tensor_info.host_shape, dump_tensor_info.data_ptr, dump_tensor_info.data_size);
+    trans_buf = std::make_shared<tensor::Tensor>(*uint1_tensor, TypeId::kNumberTypeUInt8);
   }
   bool dump_succ = false;
   if (trans_buf) {

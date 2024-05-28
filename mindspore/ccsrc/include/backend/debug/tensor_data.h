@@ -31,6 +31,8 @@
 
 constexpr size_t kFloat32Size = 4;
 constexpr size_t kFloat64Size = 8;
+constexpr size_t kComplex64Size = 8;
+constexpr size_t kComplex128Size = 16;
 
 namespace mindspore {
 typedef enum DbgDataType : unsigned int {
@@ -99,7 +101,12 @@ typedef enum DbgDataType : unsigned int {
   DT_BFLOATS16 = 47,  // list of bfloat16
 
   // quant type
-  DT_INT4 = 48
+  DT_INT4 = 48,
+  DT_UINT1 = 49,
+
+  // complex type
+  DT_COMPLEX64 = 50,
+  DT_COMPLEX128 = 51
 } DbgDataType;
 
 class TensorData {
@@ -231,10 +238,11 @@ class TensorData {
 
   std::string GetTypeString() const {
     const std::map<DbgDataType, std::string> kDbgDataTypeToStringMap = {
-      {DT_BOOL, "bool"},        {DT_INT8, "int8"},       {DT_INT16, "int16"},     {DT_INT32, "int32"},
-      {DT_INT64, "int64"},      {DT_UINT8, "uint8"},     {DT_UINT16, "uint16"},   {DT_UINT32, "uint32"},
-      {DT_UINT64, "uint64"},    {DT_FLOAT16, "float16"}, {DT_FLOAT32, "float32"}, {DT_FLOAT64, "float64"},
-      {DT_BFLOAT16, "bfloat16"}};
+      {DT_BOOL, "bool"},          {DT_INT8, "int8"},       {DT_INT16, "int16"},     {DT_INT32, "int32"},
+      {DT_INT64, "int64"},        {DT_UINT8, "uint8"},     {DT_UINT16, "uint16"},   {DT_UINT32, "uint32"},
+      {DT_UINT64, "uint64"},      {DT_FLOAT16, "float16"}, {DT_FLOAT32, "float32"}, {DT_FLOAT64, "float64"},
+      {DT_BFLOAT16, "bfloat16"},  {DT_UINT1, :"uint1"},    {DT_COMPLEX128, "complex128"},
+      {DT_COMPLEX64, "complex64"}};
     auto iter_type = kDbgDataTypeToStringMap.find(data_type_);
     if (iter_type == kDbgDataTypeToStringMap.end()) {
       return std::string();
@@ -316,6 +324,18 @@ class TensorData {
       case TypeId::kNumberTypeBFloat16:
         this->data_type_ = DbgDataType::DT_BFLOAT16;
         this->data_type_size_ = sizeof(bfloat16);
+        break;
+      case TypeId::kNumberTypeUInt1:
+        this->data_type_ = DbgDataType::DT_UINT1;
+        this->data_type_size_ = sizeof(uint);
+        break;
+      case TypeId::kNumberTypeComplex64:
+        this->data_type_ = DbgDataType::DT_COMPLEX64;
+        this->data_type_size_ = sizeof(kComplex64Size);
+        break;
+      case TypeId::kNumberTypeUInt1:
+        this->data_type_ = DbgDataType::DT_COMPLEX128;
+        this->data_type_size_ = sizeof(kComplex128Size);
         break;
       default:
         MS_LOG(EXCEPTION) << "Unexpected type id: " << type;
