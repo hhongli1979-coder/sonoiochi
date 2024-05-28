@@ -1754,6 +1754,13 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
   // item_name to func addr from obj_map
   auto symbol = item_value->cast<parse::SymbolPtr>();
   auto name_space = data_value->cast<parse::NameSpacePtr>();
+  constexpr auto tensors_queue_attr = "__is_tensors_queue__";
+  constexpr auto pop_attr = "pop";
+  if (name_space != nullptr && py::hasattr(name_space->namespace_obj(), tensors_queue_attr) &&
+      symbol->symbol() == pop_attr) {
+    constexpr auto graph_pop_attr = "__graph_pop__";
+    symbol = std::make_shared<parse::Symbol>(graph_pop_attr);
+  }
   MS_EXCEPTION_IF_NULL(out_conf);
   auto out_node = out_conf->node();
   MS_EXCEPTION_IF_NULL(out_node);
