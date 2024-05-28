@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import numpy as np
 
 import mindspore.common.dtype as mstype
@@ -89,6 +90,19 @@ class MatmulReduceScatterNet(nn.Cell):
         return out
 
 
+class MatmulAllReduceNet(nn.Cell):
+    def __init__(self, seq_len, hidden_size, dp, mp):
+        super(MatmulAllReduceNet, self).__init__()
+        self.matmul = P.MatMul()
+        self.all_reduce = P.AllReduce("sum", group=D.HCCL_WORLD_COMM_GROUP)
+        self.matmul.shard(((dp, mp), (mp, hidden_size)))
+
+    def construct(self, x, w):
+        matmul_out = self.matmul(x, w)
+        all_reduce_out = self.all_reduce(matmul_out)
+        return all_reduce_out
+
+
 class GradNet(nn.Cell):
     def __init__(self, network):
         super(GradNet, self).__init__()
@@ -115,7 +129,7 @@ def test_all_gather_matmul_forward():
     net = AllGatherMatmulNet(seq_len, hidden_size, dp, mp)
     expect_out = net(x).asnumpy()
 
-    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up.json"})
+    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up_for_mc2.json"})
     mc2_net = AllGatherMatmulNet(seq_len, hidden_size, dp, mp)
     mc2_out = mc2_net(x).asnumpy()
 
@@ -138,9 +152,35 @@ def test_matmul_reduce_scatter_forward():
     net = MatmulReduceScatterNet(seq_len, hidden_size, dp, mp)
     expect_out = net(x).asnumpy()
 
-    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up.json"})
+    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up_for_mc2.json"})
     mc2_net = MatmulReduceScatterNet(seq_len, hidden_size, dp, mp)
     mc2_out = mc2_net(x).asnumpy()
+
+    assert np.allclose(expect_out, mc2_out, 1e-2, 1e-2)
+
+
+def test_matmul_all_reduce_forward():
+    '''
+    Feature: MC2 fusion.
+    Description: Test matmul_all_reduce fusion in forward.
+    Expectation: Run success
+    '''
+    os.environ['MS_ENABLE_ACLNN'] = '1'
+    context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+    context.set_context(jit_config={"jit_level": "O0"})
+    context.set_auto_parallel_context(parallel_mode="data_parallel")
+    D.init()
+    seq_len, hidden_size = 4, 5
+    dp, mp = 1, 8
+    x = Tensor(np.random.uniform(-3, 3, [seq_len, hidden_size]), dtype=mstype.float16)
+    w = Tensor(np.random.uniform(-3, 3, [hidden_size, hidden_size]), dtype=mstype.float16)
+
+    net = MatmulAllReduceNet(seq_len, hidden_size, dp, mp)
+    expect_out = net(x, w).asnumpy()
+
+    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up_for_mc2.json"})
+    mc2_net = MatmulAllReduceNet(seq_len, hidden_size, dp, mp)
+    mc2_out = mc2_net(x, w).asnumpy()
 
     assert np.allclose(expect_out, mc2_out, 1e-2, 1e-2)
 
@@ -153,7 +193,7 @@ def test_mc2_fusion_forward_backward():
     '''
     context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", dataset_strategy="full_batch")
-    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up.json"})
+    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up_for_mc2.json"})
     D.init()
     seq_len, hidden_size = 4096, 12288
     dp, mp = 1, 8
