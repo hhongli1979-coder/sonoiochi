@@ -41,6 +41,11 @@ class MatMulAllReduceFusion : public PatternProcessPass {
   const std::string kAttrNameTransposeA = "transpose_a";
   const std::string kAttrNameTransposeB = "transpose_b";
   const std::string kPhaseNamePrefill = "prefill";
+
+  const std::string kKbKMC2NotFusion = "disable";
+  const std::string kKbKMC2FusionForward = "enable_forward";
+  const std::string kKbKMC2FusionBackend = "enable_backend";
+  const std::string kKbKMC2FusionFull = "enable_all";
 };
 
 }  // namespace opt
