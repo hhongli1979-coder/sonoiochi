@@ -1472,6 +1472,9 @@ static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair
   parameter->set_abstract(cloned_abstract);
   ParameterPtr parameter_ptr = parameter->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(parameter_ptr);
+  if (tensor_layout.IsInterleavedParallel()) {
+    MS_LOG(EXCEPTION) << "parameter " << parameter->ToString() << " can not set to interleaved parallel";
+  }
   parameter_ptr->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_layout));
   if (ParallelContext::GetInstance()->direct_split() && parameter_ptr->has_default()) {
     auto layout = parameter_ptr->user_data<TensorLayout>();
