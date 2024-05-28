@@ -1,0 +1,53 @@
+#include <vector>
+#include <memory>
+#include "common/common_test.h"
+#include "ops/ops_func_impl/fmax.h"
+#include "ir/dtype/type.h"
+#include "abstract/dshape.h"
+#include "utils/tensor_construct_utils.h"
+#include "ir/primitive.h"
+#include "abstract/abstract_value.h"
+#include "ops/test_ops.h"
+#include "ops/auto_generate/gen_ops_name.h"
+#include "ops/test_ops_cmp_utils.h"
+#include "gtest/gtest.h"
+
+namespace mindspore {
+namespace ops {
+
+struct TestFmaxParams {
+  ShapeVector x_shape;
+  TypePtr x_type;
+  ShapeVector y_shape;
+  TypePtr y_type;
+  ShapeVector out_shape;
+  TypePtr out_type;
+};
+
+class TestFmax : public testing::TestWithParam<TestFmaxParams> {};
+
+TEST_P(TestFmax, fmax_dyn_shape) {
+  const auto &param = GetParam();
+  auto x = std::make_shared<abstract::AbstractTensor>(param.x_type, param.x_shape);
+  auto y = std::make_shared<abstract::AbstractTensor>(param.y_type, param.y_shape);
+  ASSERT_NE(x, nullptr);
+  ASSERT_NE(y, nullptr);
+  auto infer_impl = std::make_shared<FmaxFuncImpl>();
+  ASSERT_NE(infer_impl, nullptr);
+  std::vector<abstract::AbstractBasePtr> input_args{x, y};
+  auto expect_shape = std::make_shared<abstract::Shape>(param.out_shape);
+  auto expect_type = std::make_shared<TensorType>(param.out_type);
+  DoFuncImplInferAndCompare<FmaxFuncImpl>(kNameFmax, input_args, expect_shape, expect_type);
+}
+
+INSTANTIATE_TEST_CASE_P(TestFmax, TestFmax,
+    testing::Values(
+        TestFmaxParams{{2, 2}, kFloat32, {2, 2}, kFloat32, {2, 2}, kFloat32},
+        TestFmaxParams{{2, 3}, kFloat32, {2, 3}, kFloat32, {2, 3}, kFloat32},
+        TestFmaxParams{{3, 3, 3}, kFloat32, {3, 3, 3}, kFloat32, {3, 3, 3}, kFloat32},
+        TestFmaxParams{{-1, -1}, kFloat32, {-1, -1}, kFloat32, {-1, -1}, kFloat32},  // dynamic shape example
+        TestFmaxParams{{-1, 3}, kFloat32, {2, -1}, kFloat32, {2, 3}, kFloat32}      // dynamic shape example
+    ));
+
+}  // namespace ops
+}  // namespace mindspore

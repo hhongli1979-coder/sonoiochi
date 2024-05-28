@@ -1,0 +1,10 @@
+#operator fmax
+fmax:
+  args:
+    input:
+      dtype: tensor
+    other:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
