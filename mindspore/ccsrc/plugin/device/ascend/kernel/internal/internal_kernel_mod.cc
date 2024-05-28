@@ -182,6 +182,8 @@ bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
     InternalKernelUtils::ToInternalTensor(outputs_[iter->second], outputs[iter->first]);
   }
   impl_->SetOutputs(outputs_);
+  impl_->set_fullname(fullname_);
+  MS_LOG(INFO) << "internal op fullname: " << fullname_;
   int ret = 0;
   if (ascend_profiler_->GetEnableFlag()) {
     MS_LOG(INFO) << "The enable_profiler_flag is " << ascend_profiler_->GetEnableFlag();
