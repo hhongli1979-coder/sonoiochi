@@ -113,7 +113,7 @@ def block_diag(*arrs):
 
     Args:
         arrs (list): up to 2-D Input Tensors.
-            One or more Tensors, the dimension of Tensors should be 0-D, 1-D or 2-D.
+            One or more Tensors.
 
     Returns:
         Tensor with `A`, `B`, `C`, ... on the diagonal which has the same dtype as `A`.

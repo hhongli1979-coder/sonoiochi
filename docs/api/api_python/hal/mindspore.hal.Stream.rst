@@ -4,7 +4,6 @@ mindspore.hal.Stream
 .. py:class:: mindspore.hal.Stream(priority=0, **kwargs)
 
     基于设备流的封装器。
-    设备流是属于特定设备的线性执行序列，流之间相互独立。
 
     如何快速使用Stream，请参考 `流管理介绍 <https://www.mindspore.cn/docs/zh-CN/r2.3/api_python/samples/hal/stream_manager.html>`_ 。
 

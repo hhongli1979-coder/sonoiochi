@@ -49,6 +49,7 @@ class LossBase(Cell):
             - ``'none'``: no reduction will be applied.
             - ``'mean'``: compute and return the (weighted) mean of elements in the output.
             - ``'sum'``: the output elements will be summed.
+            - ``'sum'``: the output elements will be summed.
 
     Raises:
         ValueError: If `reduction` is not one of ``'none'``, ``'mean'``, ``'sum'``.

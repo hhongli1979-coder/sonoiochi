@@ -16,7 +16,6 @@ mindspore.scipy.linalg.inv
           默认值：``False``。
         - **check_finite** (bool, 可选) - 是否检查输入矩阵是否只包含有限数。
           禁用可能会带来性能增益，但如果输入确实包含INF或NaN，则可能会导致问题（崩溃、程序不终止）。
-          默认值：``True``。
 
     返回：
         Tensor，矩阵 `a` 的逆。

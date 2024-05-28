@@ -4656,8 +4656,6 @@ class ApplyAdadelta(Primitive):
 
     Inputs of `var`, `accum`, `accum_update` and `grad` comply with the implicit type conversion rules
     to make the data types consistent.
-    If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
 
     Inputs:
         - **var** (Parameter) - Weights to be updated. With float32 or float16 data type.

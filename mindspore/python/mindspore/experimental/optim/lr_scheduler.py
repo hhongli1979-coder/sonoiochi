@@ -512,7 +512,7 @@ class MultiplicativeLR(LRScheduler):
         optimizer (:class:`mindspore.experimental.optim.Optimizer`): Wrapped optimizer.
         lr_lambda (Union(function, list)): A function which computes a multiplicative
             factor given an integer parameter epoch, or a list of such
-            functions, one for each group in optimizer.param_groups.
+            functions, or a list of such functions.
         last_epoch (int, optional): The index of the last epoch. Default: ``-1``.
 
     Supported Platforms:

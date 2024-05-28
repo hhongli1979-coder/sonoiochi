@@ -78,8 +78,7 @@ class Metric(metaclass=ABCMeta):
     subclasse. `update` will accumulate intermediate results in the evaluation process, `eval` will evaluate the final
     result, and `clear` will reinitialize the intermediate results.
 
-    Never use this class directly, but instantiate one of its subclasses instead, for examples,
-    :class:`mindspore.train.MAE`, :class:`mindspore.train.Recall` etc.
+    Never use this class directly, but instantiate one of its subclasses instead.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

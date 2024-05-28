@@ -52,7 +52,7 @@ MindSpore的ReWrite模块为用户提供了基于自定义规则，对网络的�
         参数：
             - **function** (FunctionType) - 被调用的函数定义。
             - **targets** (List[Union[ScopedValue, str]]) - 表示输出名称。在源代码中作为节点的输出变量名。
-            - **args** (List[ScopedValue]) - 该节点的参数名称。用作源代码中代码语句的参数。默认值： ``None`` ，表示 `function` 没有参数输入。
+            - **args** (List[ScopedValue]) - 该节点的参数名称。用作源代码中代码语句的参数。
             - **kwargs** (Dict[str, ScopedValue]) - 键的类型必须是str，值的类型必须是ScopedValue。用来说明带有关键字的形参的输入参数名称。输入名称在源代码中作为语句表达式中的 `kwargs`。默认值： ``None`` ，表示 `function` 没有 `kwargs` 输入。
 
         返回：

@@ -116,7 +116,6 @@ class Caltech101Dataset(GeneratorDataset):
     - When `target_type` is ``'annotation'``, the columns are :py:obj:`[image, annotation]` .
     - When `target_type` is ``'all'``, the columns are :py:obj:`[image, category, annotation]` .
 
-    The tensor of column :py:obj:`image` is of the uint8 type.
     The tensor of column :py:obj:`category` is of the uint32 type.
     The tensor of column :py:obj:`annotation` is a 2-dimensional ndarray that stores the contour of the image
     and consists of a series of points.

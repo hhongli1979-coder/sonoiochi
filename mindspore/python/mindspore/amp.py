@@ -117,8 +117,7 @@ def all_finite(inputs):
         This is an experimental API that is subject to change or deletion.
 
         The interface must be used in whole network training scenario to detect
-        whether grads are finite, and the results may be different on different
-        device targets.
+        whether grads are finite.
 
     Args:
         inputs (Union(tuple(Tensor), list(Tensor))): a iterable Tensor.

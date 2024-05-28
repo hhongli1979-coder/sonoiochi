@@ -13,6 +13,7 @@ mindspore.dataset.text.SentencePieceTokenizer
         
           - ``SPieceTokenizerOutType.STRING``，表示SentencePice分词器的输出类型是str。
           - ``SPieceTokenizerOutType.INT``，表示SentencePice分词器的输出类型是int。
+          - ``SPieceTokenizerOutType.INT``，表示SentencePice分词器的输出类型是int。
 
     异常：
         - **TypeError** - 参数 `mode` 的类型不是字符串或 :class:`mindspore.dataset.text.SentencePieceVocab` 。

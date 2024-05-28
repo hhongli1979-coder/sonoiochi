@@ -6,7 +6,7 @@ mindspore.dataset.transforms.RandomChoice
     从一组数据增强变换中随机选择一个进行应用。
 
     参数：
-        - **transforms** (list) - 可供选择的数据增强变换列表。
+        - **transforms** (list) - 可供选择的数据增强变换列表，类型为list。
 
     异常：
         - **TypeError** - 参数 `transforms` 类型不为list。
