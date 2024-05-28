@@ -1642,58 +1642,19 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
 
 static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   std::vector<ActionItem> actions;
-  // Resolve the python func
-  static const bool greed_parse = common::GetCompileConfig("GREED_PARSE") == "1";
-  static const bool boost_infer = common::GetEnv("MS_DEV_BOOST_INFER") == "1";
-  static const bool enable_resolve_action = !greed_parse && !boost_infer;
-
   if (!trace_flag) {
     static const bool use_bootstrap = common::GetCompileConfig("BOOTSTRAP") == "1";
     if (!use_bootstrap) {
-      // Parse the python ast to ANF graph
       (void)actions.emplace_back(std::make_pair(kParse, ParseAction));
-
-      // Resolve the python func
-      if (enable_resolve_action) {
-        (void)actions.emplace_back(std::make_pair(kSymbolResolve, SymbolResolveAction));
-      }
-
-      // Notice: Temporary solution, to be implemented using Python Rewriter in the future.
-      // Set mixed Precision flag in subgraph.
-      static bool enable_set_mixed_precision_flag = (common::GetCompileConfig("AMP_ENABLE_ALL_FG") == "1");
-      if (enable_set_mixed_precision_flag) {
-        (void)actions.emplace_back(std::make_pair(kSetMixedPrecisionFlag, SetMixedPrecisionAction));
-      }
-
-      auto parallel_context = parallel::ParallelContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(parallel_context);
-      auto parallel_mode = parallel_context->parallel_mode();
-      const bool is_parallel_mode =
-        parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-      static const auto combine_like_graphs = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "1");
-      static const auto force_disable_combine = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "0");
-      if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs) && !force_disable_combine) {
-        (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
-      }
-
-      // Make the reusable cell to be the reusable function graph
-      if (enable_resolve_action) {
-        (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-      }
-
-      (void)actions.emplace_back(std::make_pair(kMetaUnpackPrepare, MetaUnpackPrepareAction));
-      // Pre-Lift the func graphs.
-      (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));
     } else {
-      // Bootstrap for JIT.
       (void)actions.emplace_back(std::make_pair(kBootstrap, BootstrapAction));
     }
   }
   // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair(kTypeInference, TypeInferenceAction));
-  if (!enable_resolve_action) {
-    (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-  }
+
+  (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
+
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
   // Do data structure simplifications and inline.
