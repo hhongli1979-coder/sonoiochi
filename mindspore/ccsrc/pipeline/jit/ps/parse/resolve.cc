@@ -162,15 +162,20 @@ std::string GetPyObjId(const py::object &obj) {
   return out.cast<std::string>();
 }
 
-void BroadenCNodeAbstract(const FuncGraphPtr &func_graph) {
-  std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccIncoming, AlwaysInclude);
-  for (const AnfNodePtr &node : nodes) {
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    auto abstract = node->abstract();
-    if (abstract != nullptr) {
-      node->set_abstract(abstract->Broaden());
+void ClearCNodeAbstract(const FuncGraphPtr &func_graph) {
+  std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple, AlwaysInclude);
+  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+  for (const auto &node : nodes) {
+    auto prev_inferred = node->abstract();
+    // Keep previous inferred value for ValueNode if the inferred value is not AbstractFunction.
+    if (!node->isa<ValueNode>() || (prev_inferred != nullptr && prev_inferred->isa<abstract::AbstractFunction>())) {
+      // Reset tuple/list abstract use flags.
+      if (enable_eliminate_unused_element && prev_inferred != nullptr &&
+          prev_inferred->isa<abstract::AbstractSequence>()) {
+        SetSequenceNodeElementsUseFlags(node, nullptr);
+      }
+      node->set_abstract(nullptr);
+      MS_LOG(DEBUG) << "Abstract of node " << node->DebugString() << " is set to nullptr";
     }
   }
 }
@@ -208,7 +213,7 @@ void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
     resolved_graph->DropNode(param_ptr);
   }
   resolved_graph->set_parameters(input_params);
-  BroadenCNodeAbstract(resolved_graph);
+  ClearCNodeAbstract(resolved_graph);
 }
 
 bool HasConstArgAttr(const py::object &obj) {
