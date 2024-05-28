@@ -178,10 +178,15 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
   return new_node_input;
 }
 
-CNodePtr CreateMakeTuple(const std::vector<AnfNodePtr> &tuple_inputs, const FuncGraphPtr &func_graph) {
+CNodePtr CreateMakeTuple(const std::vector<AnfNodePtr> &tuple_inputs, const FuncGraphPtr &func_graph,
+                         const std::string &inst_name = "") {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> make_tuple_inputs(tuple_inputs.size() + 1);
-  make_tuple_inputs[0] = NewValueNode(prim::kPrimMakeTuple);
+  auto prim = std::make_shared<Primitive>(MAKE_TUPLE);
+  if (!inst_name.empty()) {
+    prim->set_instance_name(inst_name);
+  }
+  make_tuple_inputs[0] = NewValueNode(prim);
   for (size_t i = 0; i < tuple_inputs.size(); ++i) {
     make_tuple_inputs[i + 1] = tuple_inputs[i];
   }
@@ -491,8 +496,19 @@ Status ConvertReshapeInputs(const OperatorParams &params,
     Shape shape_vec = GetValue<Shape>(param.first.second);
     MS_LOG(INFO) << "shape param = " << shape_vec;
     size_t dynamic_axis_cnt = std::count(shape_vec.begin(), shape_vec.end(), -1);
-    if (shape_vec.size() > 1 && dynamic_axis_cnt >= SIZE_TWO) {
-      MS_LOG(EXCEPTION) << "The shape of Reshape op has more than one -1, cannot be supported for now.";
+    if (shape_vec.size() > 1 &&
+        (dynamic_axis_cnt >= SIZE_TWO || LongToSize(tensor_redistribution_from_cnode->dynamic_axis_cnt) >= SIZE_TWO)) {
+      if (!tensor_redistribution_from_cnode->reshape_target_shape_inputs.empty() &&
+          tensor_redistribution_from_cnode->reshape_target_shape_inputs.size() == shape_vec.size()) {
+        MS_LOG(INFO) << "The shape of Reshape op has more than one -1, "
+                        "use origin target shape.";
+        auto new_shape = CreateMakeTuple(tensor_redistribution_from_cnode->reshape_target_shape_inputs, func_graph,
+                                         "multi_dynamic_axis");
+        new_node_input->emplace_back(new_shape);  // MakeTuple
+        return SUCCESS;
+      } else {
+        MS_LOG(WARNING) << "The shape of Reshape op has more than one -1, cannot be supported for now.";
+      }
     }
     if (!WhetherMatchingIsNeededForReshape(shape_vec, tensor_redistribution_from_cnode)) {
       MS_LOG(INFO) << "No need to matching for " << shape_vec;
