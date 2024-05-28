@@ -112,6 +112,8 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
     MS_LOG(WARNING) << "Open statistic dump file failed, skipping current statistics";
     return false;
   }
+  MS_LOG(WARNING) << "DumpTensorStatsToFile: before GetTensorStatistics. op name is " << op_name_
+                  << "data size in TensorStat is " << data->GetByteSize();
   const DebugServices::TensorStat &stat = DebugServices::GetTensorStatistics(data);
   // write tensor statistics to csv file
   std::ostringstream shape;
@@ -129,6 +131,8 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
   csv.WriteToCsv(io_);
   csv.WriteToCsv(slot_);
   csv.WriteToCsv(stat.data_size);
+  MS_LOG(WARNING) << "DumpTensorStatsToFile: op name is " << op_name_ << "data size in TensorStat is "
+                  << stat.data_size;
   if (data_type_ != mindspore::TypeId::kTypeUnknown) {
     csv.WriteToCsv(TypeIdToString(data_type_, true));
   } else {
