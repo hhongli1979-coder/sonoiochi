@@ -75,6 +75,7 @@ const char kAllocDefragMemoryStepFreq[] = "defrag_memory_step_freq";
 
 // Runtime dev config.
 const char kRuntimeConf[] = "MS_DEV_RUNTIME_CONF";
+const char kMC2Conf[] = "mc2";
 const char kRuntimeInline[] = "inline";
 const char kRuntimeSwitchInline[] = "switch_inline";
 const char kRuntimeMultiStream[] = "multi_stream";
@@ -95,6 +96,7 @@ MS_CORE_API std::string GetConfigValue(const std::string &config, const std::str
 MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
 MS_CORE_API bool IsDisableRuntimeConfig(const std::string &runtime_config);
 MS_CORE_API std::string GetAllocConfigValue(const std::string &alloc_config);
+MS_CORE_API std::string GetRunTimeConfigValue(const std::string &runtime_config);
 MS_CORE_API bool IsEnableAlllocConfig(const std::string &alloc_config);
 MS_CORE_API bool IsDisableAlllocConfig(const std::string &alloc_config);
 
