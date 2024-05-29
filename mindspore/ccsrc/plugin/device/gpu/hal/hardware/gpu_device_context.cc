@@ -72,6 +72,7 @@
 #include "ops/ascend_op_name.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/task/kernel_task.h"
+#include "runtime/device/move_to.h"
 
 namespace mindspore {
 namespace device {
@@ -358,6 +359,11 @@ void SetUserData(DeviceAddress *device_address, const UserDataPtr &user_data) {
 }
 }  // namespace
 
+void GPUDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
+                                 const std::string &to, bool blocking, bool *return_self) {
+  device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
+}
+
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   if (kernel_tensor->device_name().empty()) {
@@ -373,6 +379,14 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr 
 
   device_address->set_device_synchronizer(std::make_shared<GPUDeviceSynchronizer>());
   return device_address;
+}
+
+DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
+                                                          const Format &format, TypeId type_id,
+                                                          const std::string &device_name, uint32_t device_id,
+                                                          uint32_t stream_id) const {
+  return std::make_shared<GPUDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
+                                            stream_id);
 }
 
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {

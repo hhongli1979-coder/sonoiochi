@@ -12,6 +12,8 @@ Array操作
     :template: classtemplate.rst
 
     mindspore.mint.index_select
+    mindspore.mint.topk
+    mindspore.mint.broadcast_to
 
 逐元素运算
 ^^^^^^^^^^^^^^^^
@@ -28,10 +30,24 @@ mindspore.mint.nn.functional
 ^^^^^^^^^^
 
 
+Reduction函数
+^^^^^^^^^^^^^
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
 
+    mindspore.mint.any
 
+比较函数
+^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
 
+    mindspore.mint.greater_equal
 
 池化函数
 ^^^^^^^^^^^^^^^^^^^
@@ -54,7 +70,13 @@ mindspore.mint.nn.functional
 非线性激活函数
 ^^^^^^^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
 
+    mindspore.mint.nn.functional.sigmoid
+    mindspore.mint.nn.functional.silu
 
 
 
@@ -65,7 +87,15 @@ mindspore.mint.nn.functional
 
 
 
+Tensor创建
+^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.one_hot
 
 
 

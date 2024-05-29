@@ -40,7 +40,7 @@ from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore import ops
 from ..auto_generate import TensorCopySlices, SiLU, Cummin, ExtractImagePatches, DecoderKVCache, PromptKVCache, \
-    ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
+    ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4, Generator
 
 # Bit operation
 bit_and = bit_and()
@@ -2507,7 +2507,9 @@ class FFN(Primitive):
     def __init__(self, activation, inner_precise):
         """Initialize FFN."""
         self.init_prim_io_names(inputs=["x", "weight1", "weight2", "expert_tokens", "bias1",
-                                        "bias2", "scale", "offset", "deq_scale1", "deq_scale2"],
+                                        "bias2", "scale", "offset", "deq_scale1", "deq_scale2",
+                                        "antiquant_scale1", "antiquant_scale2",
+                                        "antiquant_offset1", "antiquant_offset2"],
                                 outputs=["y"])
         cls_name = self.name
         validator.check_value_type("activation", activation, [str], cls_name)
