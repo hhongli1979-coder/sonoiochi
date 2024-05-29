@@ -175,10 +175,9 @@ std::string Tracebackes::Dump(bool is_all) const {
   }
   // dump traceback list head
   int name_length = FindMaxNameLength(candidates);
-  os << std::left << std::setw(name_length) << "func_name:"
-     << "  -->  " << std::left << std::setw(name_length) << "changed_func:" << std::left << std::setw(10)
-     << "run_mode:" << std::left << std::setw(30) << "stop_trace:" << std::left << std::setw(10)
-     << "code_size:" << std::endl;
+  os << std::left << std::setw(name_length) << "func_name:" << "  -->  " << std::left << std::setw(name_length)
+     << "changed_func:" << std::left << std::setw(10) << "run_mode:" << std::left << std::setw(30)
+     << "stop_trace:" << std::left << std::setw(10) << "code_size:" << std::endl;
   os << "--------------------------------------------------------------------------------------\n";
   // dump traceback list content
   for (const auto &tb : candidates) {
@@ -474,6 +473,7 @@ static void ValidateCompiledResults(const JitCompileResults *c) {
 }
 
 static void MarkBreak(Graph *g) {
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
   int break_bci = g->GetStopTraceBci();
   if (break_bci == -1) {
     return;
@@ -566,6 +566,7 @@ static auto TraceRun(JitCompileResults *jcr) {
 }
 
 static void Inline(JitCompileResults *jcr, const GraphBuilderPtr &g) {
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
   GraphJitConfig &conf = *jcr->conf;
   // One stage should skip inline process.
   if (!conf.GetBoolConfig(GraphJitConfig::kTraceFlag)) {
@@ -585,6 +586,7 @@ static auto Analyze(const GraphBuilderPtr &g) {
 // preprocess before compile, split bytecode to sub-function
 // return whether the code should be modified
 static void GraphCapture(JitCompileResults *jcr) {
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
   MS_EXCEPTION_IF_NULL(jcr->code);
   AObjectSourceScope resource;
 
@@ -837,6 +839,7 @@ std::string GraphToString(FuncGraphPtr graph) {
 }
 
 static void GraphCompile(JitCompileResults *jcr, const PyFrameObject *frame) {
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
   GuardForFrame(frame, jcr->code, *jcr->conf);
   AddGuardForGlobals(frame, jcr->code->GetGuard(), jcr->conf->GetBoolConfig(GraphJitConfig::kGuardDetachObject));
 
