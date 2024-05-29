@@ -13,6 +13,8 @@ include(${CMAKE_SOURCE_DIR}/cmake/options.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/check_requirements.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/ascend_variables.cmake)
 
+SET (CMAKE_ENABLE_EXPORTS TRUE)
+
 #generate code
 if(DEFINED ENV{ENABLE_GEN_CODE})
     set(ENABLE_GEN_CODE $ENV{ENABLE_GEN_CODE})
