@@ -47,6 +47,10 @@ DECLARE_OP_USE_OUTPUT(AllGatherMatmul)
 DECLARE_OP_ADAPTER(GeGluV2)
 DECLARE_OP_USE_OUTPUT(GeGluV2)
 
+// MoeGroupedMatmul
+DECLARE_OP_ADAPTER(GroupedMatmul)
+DECLARE_OP_USE_DYN_OUTPUT(GroupedMatmul)
+
 // MoeFinalizeRouting
 DECLARE_OP_ADAPTER(MoeFinalizeRouting)
 DECLARE_OP_USE_OUTPUT(MoeFinalizeRouting)
