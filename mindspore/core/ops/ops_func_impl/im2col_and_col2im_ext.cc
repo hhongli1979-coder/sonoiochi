@@ -224,6 +224,7 @@ TypePtrList Im2ColExtFuncImpl::InferType(const PrimitivePtr &primitive, const Va
 
 BaseShapePtr Im2ColExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args.at(0));
   const auto &input_shape = input_args[0]->GetShape()->GetShapeVector();
   if (MS_UNLIKELY(IsDynamicRank(input_shape))) {
     return std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::TensorShape::kShapeRankAny});
@@ -307,6 +308,7 @@ REGISTER_SIMPLE_INFER(kNameCol2ImGrad, Col2ImGradFuncImpl)
 
 BaseShapePtr Col2ImExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args.at(0));
   const auto &input_shape = input_args[0]->GetShape()->GetShapeVector();
   if (MS_UNLIKELY(IsDynamicRank(input_shape))) {
     return std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::TensorShape::kShapeRankAny});
@@ -351,6 +353,7 @@ int32_t Col2ImExtFuncImpl::CheckValidation(const PrimitivePtr &primitive,
     return OP_CHECK_RETRY;
   }
 
+  MS_EXCEPTION_IF_NULL(input_args.at(0));
   const auto &input_shape = input_args[0]->GetShape()->GetShapeVector();
   auto n_input_plane = input_shape[input_shape.size() - kIndex2];
   if (MS_UNLIKELY(n_input_plane == abstract::TensorShape::kShapeDimAny)) {
