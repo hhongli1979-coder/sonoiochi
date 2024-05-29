@@ -115,6 +115,39 @@ bool IsSkipLaunchShapeRelatedOp(KernelActor *kernel_actor) {
 
   return false;
 }
+
+void UpdateDataArrowRefCount(AbstractActor *const to_actor, size_t to_input_index,
+                             const DeviceTensorPtr &device_tensor) {
+  MS_LOG(INFO) << "Process value depend attribute for actor : " << to_actor->GetAID().Name();
+  bool need_increase_ref_count = true;
+  auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor);
+  if (to_kernel_actor != nullptr) {
+    auto to_kernel = to_kernel_actor->kernel();
+    auto cnode = to_kernel->cast<CNodePtr>();
+    if (cnode != nullptr) {
+      MS_LOG(INFO) << "Process value depend attribute for cnode : " << cnode->fullname_with_scope();
+      auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
+      if (primitive != nullptr && primitive->HasAttr(kAttrValueDepend)) {
+        auto value_depend = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrValueDepend));
+        if (value_depend.size() <= to_input_index) {
+          MS_LOG(INFO) << "to_input_index : " << to_input_index
+                       << " is out of range, value_depend size : " << value_depend.size();
+        } else {
+          auto is_shape_depend = !value_depend[to_input_index];
+          MS_LOG(INFO) << "value_depend[" << to_input_index << "] : " << is_shape_depend;
+          if (is_shape_depend) {
+            need_increase_ref_count = false;
+          }
+        }
+      }
+    }
+  }
+  if (need_increase_ref_count) {
+    UpdateRefCount(device_tensor.get(), false);
+  } else {
+    device_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
+  }
+}
 }  // namespace
 
 std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *actor_set) {
@@ -356,7 +389,7 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
       (to_actor->type_ == KernelTransformType::kSuperKernelActor)) {
     UpdateRefCount(device_tensor.get(), true);
   } else {
-    UpdateRefCount(device_tensor.get(), false);
+    UpdateDataArrowRefCount(to_actor, to_input_index, device_tensor);
   }
 
   if (IsControlFlowActor(to_actor->type())) {

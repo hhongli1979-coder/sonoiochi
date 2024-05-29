@@ -233,7 +233,7 @@ SymbolPtr ShapeCalcValueBuilder(OperationBuilder *b) {
     return b->Emit(std::make_shared<ShapeCalcBroadcastGradientArgs>(inp1, inp2, shift));
   }
 
-  auto value_depend_attr = b->prim()->GetAttr(mindspore::ops::kAttrValueDepend);
+  auto value_depend_attr = b->prim()->GetAttr(kAttrValueDepend);
   MS_EXCEPTION_IF_NULL(value_depend_attr);
   auto value_depend = GetValue<std::vector<bool>>(value_depend_attr);
   auto num = b->input_num();
@@ -253,7 +253,7 @@ SymbolPtr ShapeCalcValueBuilder(OperationBuilder *b) {
 
 REG_SYMBOL_OP_BUILDER("ShapeCalc")
   .SetValueDepend([](const PrimitivePtr &p, size_t) -> std::vector<DependOn> {
-    auto value_depend_attr = p->GetAttr(mindspore::ops::kAttrValueDepend);
+    auto value_depend_attr = p->GetAttr(kAttrValueDepend);
     MS_EXCEPTION_IF_NULL(value_depend_attr);
     auto value_depend = GetValue<std::vector<bool>>(value_depend_attr);
     std::vector<DependOn> depends(value_depend.size());
