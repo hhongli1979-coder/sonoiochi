@@ -15,7 +15,14 @@ function Run_Converter() {
     rm -rf ${ms_models_path}
     mkdir -p ${ms_models_path}
     echo "convert model cfg: "${models_server_inference_cfg_file_list[*]}
+    echo "convert model cfg: "${models_server_inference_static_cfg_file_list[*]}
     for cfg_file in ${models_server_inference_cfg_file_list[*]}; do
+        if [ ! -f ${cfg_file} ]; then
+            echo "can not find model config file: ${cfg_file}"
+            return 1
+        fi
+    done
+    for cfg_file in ${models_server_inference_static_cfg_file_list[*]}; do
         if [ ! -f ${cfg_file} ]; then
             echo "can not find model config file: ${cfg_file}"
             return 1
@@ -24,6 +31,7 @@ function Run_Converter() {
     # Convert models:
     # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
     Convert "${models_server_inference_cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $run_fail_not_return
+    Convert "${models_server_inference_static_cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $run_fail_not_return
     return $?
 }
 
@@ -74,7 +82,10 @@ function Run_Benchmark() {
                 IFS=":" read -r -a shape_array <<< ${input_shapes}
                 for i in $(seq 0 $((${input_num}-1)))
                 do
-                    spec_shapes=${spec_shapes}${name_array[$i]}':'${shape_array[$i]}';'
+                    if [[ ${spec_shapes} != "" ]]; then
+                        spec_shapes=${spec_shapes}';'
+                    fi
+                    spec_shapes=${spec_shapes}${name_array[$i]}':'${shape_array[$i]}
                 done
             fi
             if [[ ${model_name##*.} == "caffemodel" ]]; then
@@ -223,11 +234,14 @@ function ConfigAscend() {
     ls ${basepath}/../${config_folder}/ascend/*.config
     echo "========== config file list end =============="
     cp ${basepath}/../${config_folder}/ascend/*.config ${benchmark_test_path} || exit 1
+    cp ${basepath}/../${config_folder}/ascend/*.json ${benchmark_test_path} || exit 1
     cp ${basepath}/../${config_folder}/models_with_large_model_python_with_config_cloud_ascend.cfg ${benchmark_test_path} || exit 1
     cp ${basepath}/../${config_folder}/models_with_large_model_acl_with_config_cloud_ascend.cfg ${benchmark_test_path} || exit 1
+    cp ${basepath}/../${config_folder}/models_with_large_model_acl_with_config_cloud_ascend_static.cfg ${benchmark_test_path} || exit 1
     cp ${basepath}/../${config_folder}/models_with_large_model_ge_with_config_cloud_ascend.cfg ${benchmark_test_path} || exit 1
     # we do not convert ge models, because we will use benchmark to run mindir with ge backend
     models_server_inference_cfg_file_list=${benchmark_test_path}/models_with_large_model_acl_with_config_cloud_ascend.cfg
+    models_server_inference_static_cfg_file_list=${benchmark_test_path}/models_with_large_model_acl_with_config_cloud_ascend_static.cfg
     models_ge_cfg_file_list=${benchmark_test_path}/models_with_large_model_ge_with_config_cloud_ascend.cfg
     if [[ ${arch} = "aarch64" ]]; then
         release_package_path=${release_path}/linux_aarch64/cloud_fusion/ || exit 1
@@ -369,7 +383,16 @@ echo "Running in ${benchmark_device} on device ${device_id} ..."
 Run_Benchmark
 Run_benchmark_status=$?
 if [[ ${Run_benchmark_status} != 0 ]]; then
-    echo "Run_Benchmark failed"
+    echo "Run_Benchmark ACL dynamic shape failed"
+    cat ${run_benchmark_log_file}
+    Print_Benchmark_Result $run_benchmark_result_file
+    exit ${Run_benchmark_status}
+fi
+models_server_inference_cfg_file_list=${models_server_inference_static_cfg_file_list}
+Run_Benchmark
+Run_benchmark_status=$?
+if [[ ${Run_benchmark_status} != 0 ]]; then
+    echo "Run_Benchmark ACL static shape failed"
     cat ${run_benchmark_log_file}
     Print_Benchmark_Result $run_benchmark_result_file
     exit ${Run_benchmark_status}

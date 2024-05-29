@@ -102,6 +102,20 @@ function Convert() {
           if [[ ${model_fmk} != "TF" &&! ${cfg_file_name} =~ "_ge" &&  -z ${input_format} ]]; then
             input_format="NHWC"
           fi
+        elif [[ ${cfg_file_name} =~ "_ascend_static" ]]; then
+          save_type="MINDIR"
+          optimize="ascend_oriented"
+          if [[ ${input_shapes} != "" && ${input_names} != "" ]]; then
+            if [[ ${input_num} == "" ]]; then
+              input_num=1
+            fi
+            IFS="," read -r -a name_array <<< ${input_names}
+            IFS=":" read -r -a shape_array <<< ${input_shapes}
+            for i in $(seq 0 $((${input_num}-1)))
+            do
+              spec_shapes=${spec_shapes}${name_array[$i]}':'${shape_array[$i]}';'
+            done
+          fi
         elif [[ ${cfg_file_name} =~ "_cloud_ms" ]]; then
           save_type="MINDIR_LITE"
           if [[ ${input_shapes} != "" && ${input_names} != "" ]]; then
@@ -184,8 +198,10 @@ function Convert() {
           done
         fi
         if [[ ${cfg_file_name} =~ "_with_config_cloud_ascend" ]]; then
+          if [[ ! ${cfg_file_name} =~ "_with_config_cloud_ascend_static" ]]; then
             spec_shapes=""
-            config_file="${ascend_config_path}/${model_name}.config"
+          fi
+          config_file="${ascend_config_path}/${model_name}.config"
         fi
         if [[ ${extra_info} =~ "fp16_weight" ]]; then
           fp16_weight="on"
