@@ -316,9 +316,7 @@ bool AscendKernelRuntime::Init() {
 
   auto soc_version = device::ascend::GetSocVersion();
   auto ascend_path = device::ascend::GetAscendPath();
-  if (!mindspore::kernel::OpInfoUtils::GenerateOpInfos(soc_version, ascend_path)) {
-    MS_LOG(EXCEPTION) << "Load op info form json config failed, version: " << soc_version;
-  }
+
   if (!ErrorManagerAdapter::Init()) {
     MS_LOG(WARNING) << "Init ErrorManager failed.";
   }
