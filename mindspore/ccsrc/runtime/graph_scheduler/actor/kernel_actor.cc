@@ -113,11 +113,15 @@ void KernelActor::Init() {
   if (cnode == nullptr) {
     return;
   }
+
+  InitShapeDependInfo();
+
   auto input0 = cnode->input(kAnfPrimitiveIndex);
   if (IsValueNode<FuncGraph>(input0)) {
     MS_LOG(INFO) << "cnode is not a func graph value node : " << kernel_->DebugString() << ".";
     return;
   }
+
   auto device_context = device_contexts_[0];
   if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
     MS_LOG(DEBUG) << "kernel : " << cnode->DebugString() << " is cpu kernel, will skip multi stream process.";
@@ -278,6 +282,25 @@ void KernelActor::InitWorkspaceInfo() {
   if (IsSomasEnable(somas_info_)) {
     MS_EXCEPTION_IF_CHECK_FAIL((workspace_device_tensors_.size() >= somas_workspace.size()),
                                "The output num is wrong.");
+  }
+}
+
+void KernelActor::InitShapeDependInfo() {
+  // Shape kernel no need to decrease ref count.
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel_);
+  if (primitive != nullptr && primitive->HasAttr(kAttrValueDepend)) {
+    auto value_depend = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrValueDepend));
+    if (value_depend.size() < real_input_num_) {
+      MS_LOG(INFO) << "real_input_num_ : " << real_input_num_
+                   << " is out of range, value_depend size : " << value_depend.size();
+    } else {
+      for (size_t i = 0; i < value_depend.size(); i++) {
+        // false : shape depend, no need free this device tensor.
+        bool no_need_free = !value_depend[i];
+        MS_LOG(INFO) << "value_depend[" << i << "] : " << !no_need_free;
+        no_need_free_list_.emplace_back(no_need_free);
+      }
+    }
   }
 }
 
@@ -516,7 +539,21 @@ void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
     device_contexts_[0]->device_res_manager_->swap_manager()->SetSwappableBeforeMemFree(
       input_device_tensors_, output_device_tensors_, kernel_info_);
   }
-  MemoryManagerActor::GetInstance()->FreeMemory(&memory_free_list_, device_contexts_[0], context, GetAID());
+  if (no_need_free_list_.empty()) {
+    MemoryManagerActor::GetInstance()->FreeMemory(&memory_free_list_, device_contexts_[0], context, GetAID());
+  } else {
+    MS_LOG(DEBUG) << "no_need_free_list size : " << no_need_free_list_.size();
+    std::vector<DeviceTensor *> free_list;
+    for (size_t i = 0; i < memory_free_list_.size(); i++) {
+      if (i < no_need_free_list_.size() && no_need_free_list_[i]) {
+        MS_LOG(DEBUG) << "Skip memory free for  kernel actor : " << kernel_->fullname_with_scope() << " index : " << i
+                      << ", device address : " << memory_free_list_[i];
+      } else {
+        free_list.emplace_back(memory_free_list_[i]);
+      }
+    }
+    MemoryManagerActor::GetInstance()->FreeMemory(&free_list, device_contexts_[0], context, GetAID());
+  }
 
   // Free the address that is the temp store for kernel input copy.
   for (auto &copy_input_device_tensor : copy_input_device_tensors_) {
