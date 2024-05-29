@@ -15,6 +15,7 @@
  */
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 #include <utility>
+#include <deque>
 #include <algorithm>
 #include "include/common/utils/parallel_context.h"
 #include "include/common/profiler.h"
