@@ -30,6 +30,7 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "ir/tensor.h"
 #include "ir/anf.h"
+#include "pipeline/jit/pi/utils/utils.h"
 
 namespace mindspore {
 namespace {
@@ -70,6 +71,10 @@ bool Mutable(const py::object &obj, const ValuePtr &value = nullptr) {
 }
 
 bool IsConstant(const py::object &obj) {
+  pijit::ReprRecursionScope scope(obj.ptr());
+  if (scope.ReEnter()) {
+    return false;
+  }
   if (obj.ptr() == nullptr || Mutable(obj)) {
     return false;
   }
