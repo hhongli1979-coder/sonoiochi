@@ -14,11 +14,18 @@
  * limitations under the License.
  */
 
-#include "inc/segment_prod_op.h"
+#include "op_proto_macro.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 #include "utils/common_shape_fns.h"
+
 namespace ge {
+REG_CUST_OP(SegmentProd)
+  .INPUT(x, TensorType::RealNumberType())
+  .INPUT(segment_ids, TensorType::IndexNumberType())
+  .OUTPUT(y, TensorType::RealNumberType())
+  .CUST_OP_END_FACTORY_REG(SegmentProd)
+
 static bool SegmentShapeVerify(const Operator &op, const std::string &input_name, const std::string &segment_ids_name) {
   auto input_shape_dims = op.GetInputDescByName("x").GetShape().GetDims();
   auto segment_ids_shape_dims = op.GetInputDescByName("segment_ids").GetShape().GetDims();

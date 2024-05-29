@@ -14,13 +14,18 @@
  * limitations under the License.
  */
 
-#include "inc/matrix_power_op.h"
+#include "op_proto_macro.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 
 namespace ge {
-// ----------------------MatrixPower------------------------
-CUST_IMPLEMT_VERIFIER(MatrixPower, MatrixPowerVerify) {
+REG_CUST_OP(MatrixPower)
+  .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16}))
+  .OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16}))
+  .REQUIRED_ATTR(n, Int)
+  .CUST_OP_END_FACTORY_REG(MatrixPower)
+  // ----------------------MatrixPower------------------------
+  CUST_IMPLEMT_VERIFIER(MatrixPower, MatrixPowerVerify) {
   DataType x_type = op.GetInputDescByName("x").GetDataType();
   Shape x_shape = op.GetInputDescByName("x").GetShape();
   int64_t n;

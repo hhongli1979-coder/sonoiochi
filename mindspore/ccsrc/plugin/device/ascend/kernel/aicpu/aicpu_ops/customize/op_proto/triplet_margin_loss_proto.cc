@@ -14,14 +14,25 @@
  * limitations under the License.
  */
 
-#include "inc/triplet_margin_loss_op.h"
+#include "op_proto_macro.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 #include "utils/common_shape_fns.h"
 
 namespace ge {
-// ----------------TripletMarginLoss Begin-------------------
-CUST_IMPLEMT_VERIFIER(TripletMarginLoss, TripletMarginLossVerify) {
+REG_CUST_OP(TripletMarginLoss)
+  .INPUT(x, TensorType::BasicType())
+  .INPUT(positive, TensorType::BasicType())
+  .INPUT(negative, TensorType::BasicType())
+  .INPUT(margin, TensorType({DT_FLOAT}))
+  .OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16}))
+  .ATTR(p, Int, 2)
+  .ATTR(swap, Bool, false)
+  .ATTR(eps, Float, 1e-6)
+  .ATTR(reduction, String, "mean")
+  .CUST_OP_END_FACTORY_REG(TripletMarginLoss)
+  // ----------------TripletMarginLoss Begin-------------------
+  CUST_IMPLEMT_VERIFIER(TripletMarginLoss, TripletMarginLossVerify) {
   Shape shape_x = op.GetInputDescByName("x").GetShape();
   Shape shape_xp = op.GetInputDescByName("positive").GetShape();
   Shape shape_xn = op.GetInputDescByName("negative").GetShape();
