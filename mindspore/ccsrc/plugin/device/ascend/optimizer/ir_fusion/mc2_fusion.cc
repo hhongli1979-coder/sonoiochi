@@ -19,6 +19,7 @@
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
+#include "ops/lite_ops.h"
 #include "ops/math_ops.h"
 #include "ops/other_ops.h"
 
@@ -335,5 +336,71 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
 
   MS_LOG(DEBUG) << "Create AllGatherMatmul cnode success.";
   return all_gather_matmul_cnode;
+}
+
+const VectorRef MatmulAllReduceFusion::DefineFusionPattern() const {
+  MS_LOG(DEBUG) << "Starting DefineFusionPattern for MatmulAllReduceFusion.";
+
+  // Define variables for Matmul inputs and transpositions
+  auto matmul_input_1 = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(matmul_input_1 != nullptr, {});
+  auto matmul_input_2 = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(matmul_input_2 != nullptr, {});
+  auto transpose_a = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(transpose_a != nullptr, {});
+  auto transpose_b = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(transpose_b != nullptr, {});
+
+  auto is_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMul>);
+  MS_CHECK_TRUE_RET(is_matmul != nullptr, {});
+  VectorRef matmul_ref = VectorRef({is_matmul, matmul_input_1, matmul_input_2, transpose_a, transpose_b});
+  auto is_allReduce = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAllReduce>);
+  MS_CHECK_TRUE_RET(is_allReduce != nullptr, {});
+  VectorRef pattern_ref = VectorRef({is_allReduce, matmul_ref});
+
+  MS_LOG(DEBUG) << "Completed DefineFusion for MatmulAllReduceFusion.";
+  return pattern_ref;
+}
+
+CNodePtr MatmulAllReduceFusion::CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                  const EquivPtr &equiv) const {
+  MS_LOG(DEBUG) << "Starting CreateFusionCNode for MatmulAllReduce CNode.";
+  MS_ASSERT(func_graph != nullptr && node != nullptr);
+
+  auto all_reduce_cnode = node->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(all_reduce_cnode != nullptr, {});
+
+  auto matmul_cnode = all_reduce_cnode->input(kIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(matmul_cnode != nullptr, {});
+
+  MS_CHECK_TRUE_RET(matmul_cnode->func_graph() == all_reduce_cnode->func_graph(), {});
+
+  auto all_reduce_prim = GetCNodePrimitive(all_reduce_cnode);
+  auto matmul_prim = GetCNodePrimitive(matmul_cnode);
+  MS_CHECK_TRUE_RET(all_reduce_prim != nullptr && matmul_prim != nullptr, {});
+
+  auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
+  auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+  MS_CHECK_TRUE_RET(!is_trans_a, {});
+
+  auto matmul_all_reduce_prim = prim::kPrimMatMulAllReduce->Clone();
+  matmul_all_reduce_prim->AddAttr(kAttrGroup, all_reduce_prim->GetAttr(kAttrGroup));
+  matmul_all_reduce_prim->AddAttr(kAttrReduceOp, all_reduce_prim->GetAttr(kAttrReduceOp));
+  matmul_all_reduce_prim->AddAttr(kAttrCommTurn, MakeValue<int64_t>(0));
+  matmul_all_reduce_prim->AddAttr(kAttrIsTransA, MakeValue<bool>(is_trans_a));
+  matmul_all_reduce_prim->AddAttr(kAttrIsTransB, MakeValue<bool>(is_trans_b));
+
+  auto input_x = matmul_cnode->input(kIndex1);
+  auto input_w = matmul_cnode->input(kIndex2);
+  auto matmul_all_reduce_cnode = func_graph->NewCNode({NewValueNode(matmul_all_reduce_prim), input_x, input_w});
+  if (matmul_all_reduce_cnode == nullptr) {
+    MS_LOG(DEBUG) << "Failed to create MatmulAllReduce CNode.";
+    return nullptr;
+  }
+
+  matmul_all_reduce_cnode->set_abstract(all_reduce_cnode->abstract()->Clone());
+
+  MS_LOG(DEBUG) << "Create MatmulAllReduce CNode success.";
+  return matmul_all_reduce_cnode;
 }
 }  // namespace mindspore::opt
