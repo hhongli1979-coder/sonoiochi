@@ -404,6 +404,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
       continue;
     }
 
+
     auto device_context = device_contexts_[i];
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
