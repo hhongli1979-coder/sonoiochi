@@ -60,6 +60,11 @@ def basic_test(net, datatype):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_gpu_fp16():
+    """
+    Feature: test graph kernel Erf and Erfc
+    Description: run test case on GPU
+    Expectation: the result match with expect
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     basic_test(ErfNet, np.float16)
     basic_test(ErfcNet, np.float16)
@@ -68,6 +73,37 @@ def test_gpu_fp16():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_gpu_fp32():
+    """
+    Feature: test graph kernel Erf and Erfc
+    Description: run test case on GPU
+    Expectation: the result match with expect
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     basic_test(ErfNet, np.float32)
     basic_test(ErfcNet, np.float32)
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.env_onecard
+def test_ascend_fp16():
+    """
+    Feature: test graph kernel Erf
+    Description: run f16 test case on Ascend
+    Expectation: the result match with expect
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(jit_config={"jit_level": "O1"})
+    basic_test(ErfNet, np.float16)
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.env_onecard
+def test_ascend_fp32():
+    """
+    Feature: test graph kernel Erf
+    Description: run f32 test case on Ascend
+    Expectation: the result match with expect
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(jit_config={"jit_level": "O1"})
+    basic_test(ErfNet, np.float32)
