@@ -423,6 +423,16 @@ TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx) {
   return type;
 }
 
+void CheckOutSize(const CNodePtr &kernel, std::vector<std::string> *output_formats, std::vector<TypeId> *output_types,
+                  std::vector<kernel::KernelObjectType> *output_object_types) {
+  if (output_formats->size() != output_types->size() || output_formats->size() != output_object_types->size()) {
+    MS_LOG(EXCEPTION) << "The output buildInfo size kernel: " << kernel->fullname_with_scope()
+                      << "is not equal, output_formats size: " << output_formats->size()
+                      << ", output_types size: " << output_types->size()
+                      << ", output_object_types size: " << output_object_types->size();
+  }
+}
+
 void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel);
   std::vector<std::string> input_formats;
@@ -460,6 +470,22 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
   } else if (kernel_type == OPAPI_KERNEL || kernel_type == INTERNAL_KERNEL) {
     transform::OpApiUtil::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
                                                   &output_reshape_types);
+    auto cnode_output_object_type =
+      kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(kernel->abstract()));
+    if (kernel->abstract() != nullptr && kernel->abstract()->isa<abstract::AbstractTuple>() &&
+        kernel->abstract()->cast<abstract::AbstractTuplePtr>()->dynamic_len()) {
+      MS_LOG(INFO) << "acl node " << kernel->fullname_with_scope() << " output is real tuple";
+      output_object_type = cnode_output_object_type;
+      output_num = 1;
+      auto output_format = output_formats[kFirstItem];
+      auto output_reshape_type = output_reshape_types[kFirstItem];
+      output_formats.clear();
+      output_reshape_types.clear();
+      output_formats.emplace_back(output_format);
+      output_reshape_types.emplace_back(output_reshape_type);
+    } else if (cnode_output_object_type == kernel::KernelObjectType::SCALAR) {
+      output_object_type = cnode_output_object_type;
+    }
   } else {
     auto cand_format = GetValidFormat(input_num, output_num);
     if (cand_format.empty()) {
@@ -509,12 +535,7 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
                       << ", input_types size: " << input_types.size()
                       << ", input_object_types size: " << input_object_types.size();
   }
-  if (output_formats.size() != output_types.size() || output_formats.size() != output_object_types.size()) {
-    MS_LOG(EXCEPTION) << "The output buildInfo size kernel: " << kernel->fullname_with_scope()
-                      << "is not equal, output_formats size: " << output_formats.size()
-                      << ", output_types size: " << output_types.size()
-                      << ", output_object_types size: " << output_object_types.size();
-  }
+  CheckOutSize(kernel, &output_formats, &output_types, &output_object_types);
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel.get());
 }
 
