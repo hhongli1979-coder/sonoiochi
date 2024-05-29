@@ -41,6 +41,10 @@ from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore import ops
 from ..auto_generate import TensorCopySlices, SiLU, Cummin, ExtractImagePatches, DecoderKVCache, PromptKVCache, \
     ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
+from mindspore.ops.auto_generate.gen_arg_handler import generator_handler
+from mindspore.ops.operations._sequence_ops import TensorToScalar
+from enum import IntEnum
+
 
 # Bit operation
 bit_and = bit_and()
@@ -57,6 +61,65 @@ string_not = Primitive("string_not")
 string_in = Primitive("string_in")
 string_mul = Primitive("string_mul")
 string_getitem = Primitive("string_getitem")
+
+to_scalar = TensorToScalar()
+
+
+STEP = 0
+SEED = 1
+GET_STATE = 2
+SET_STATE = 3
+UNPACK_STATE = 4
+INITIAL_SEED = 5
+
+
+class Generator(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        super().__init__("Generator")
+        self.add_prim_attr('side_effect_mem', True)
+
+    def _set_state(self, inputs, generator):
+        _, _, seed, offset = inputs
+        generator._seed_val = seed if isinstance(
+            seed, int) else to_scalar(seed)
+        generator._offset_val = offset if isinstance(
+            offset, int) else to_scalar(offset)
+
+    def _get_state(self, inputs, generator):
+        args = generator_handler('Generator', 'inputs',
+                                 (generator._seed_val, generator._offset_val))
+        return super().__call__(GET_STATE, args, None)
+
+    def _seed(self, inputs, generator):
+        seed = to_scalar(super().__call__(SEED, inputs, None))
+        generator._seed_val = seed
+        generator._offset_val = 0
+        return seed
+
+    def _initial_seed(self, inputs, generator):
+        return generator._seed_val
+
+    def _step(self, inputs, generator):
+        _, _, step = inputs
+        step = step if isinstance(step, int) else to_scalar(step)
+        offset_val = generator._offset_val
+        generator._offset_val = offset_val + step
+        return generator._seed_val, offset_val
+
+    def __call__(self, cmd, inputs, generator):
+        inputs = generator_handler('Generator', 'inputs', inputs)
+        op_dict = {
+            STEP: self._step,
+            SEED: self._seed,
+            GET_STATE: self._get_state,
+            SET_STATE: self._set_state,
+            INITIAL_SEED: self._initial_seed
+        }
+        if cmd in op_dict:
+            return op_dict[cmd](inputs, generator)
+        return super().__call__(cmd, inputs, None)
+
 
 
 class Quant(PrimitiveWithInfer):

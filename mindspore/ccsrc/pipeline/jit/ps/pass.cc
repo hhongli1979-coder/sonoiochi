@@ -388,6 +388,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.tile_eliminate_,
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
+    irpass.generator_input_handler_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,

@@ -144,6 +144,7 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"GRUV2HiddenGradCell", kTupleTensor3},
                                                        {"Geqrf", kTupleTensor2},
                                                        {"GetNext", kTuple},
+                                                       {"Generator", kTypeAny},
                                                        {"GridSampler2DGrad", kTupleTensor2},
                                                        {"GridSampler3DGrad", kTupleTensor2},
                                                        {"IFMR", kTupleTensor2},

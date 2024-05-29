@@ -71,6 +71,7 @@
 #include "frontend/optimizer/irpass/const_output_eliminate.h"
 #include "frontend/optimizer/irpass/j_node_and_user_rematch.h"
 #include "frontend/optimizer/irpass/slice_to_tuple.h"
+#include "frontend/optimizer/irpass/generator_input_handler.h"
 
 namespace mindspore {
 namespace opt {
@@ -315,6 +316,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   elim_not_effective_node_ = MakeSubstitution(std::make_shared<ElimNotEffectiveNode>(), "elim_not_effective", IsCNode);
   opt_reshape_ = MakeSubstitution(std::make_shared<OptReshape>(), "opt_reshape", prim::kPrimReshape);
   fold_const_symbol_ = MakeSubstitution(std::make_shared<FoldConstSymbol>(), "fold_const_symbol", IsCNode);
+  generator_input_handler_ =
+    MakeSubstitution(std::make_shared<GeneratorInputHandler>(), "generator_input_handler", prim::kPrimGenerator);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

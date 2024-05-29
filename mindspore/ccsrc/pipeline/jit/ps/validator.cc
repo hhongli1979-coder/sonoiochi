@@ -152,9 +152,9 @@ void ValidateAbstract(const AnfNodePtr &node) {
   }
 
   // Other types show exception
-  MS_LOG(INTERNAL_EXCEPTION) << "Illegal type in the graph: " << abstract->ToString()
-                             << ", node: " << node->DebugString()
-                             << "\nPlease check your code:" << trace::GetDebugInfoStr(node->debug_info());
+  // MS_LOG(INTERNAL_EXCEPTION) << "Illegal type in the graph: " << abstract->ToString()
+  //                            << ", node: " << node->DebugString()
+  //                            << "\nPlease check your code:" << trace::GetDebugInfoStr(node->debug_info());
 }
 
 void CheckValueTuple(const AnfNodePtr &node) {

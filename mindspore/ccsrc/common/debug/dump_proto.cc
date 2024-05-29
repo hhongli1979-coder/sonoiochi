@@ -115,8 +115,8 @@ void CheckIfValidType(const TypePtr &type) {
   if (!(type->isa<Number>() || IsKindOfTensorType(type) || type->isa<Tuple>() || type->isa<TypeType>() ||
         type->isa<List>() || type->isa<TypeAny>() || type->isa<RefKeyType>() || type->isa<RefType>() ||
         type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() || type->isa<UndeterminedType>() ||
-        type->isa<SymbolicKeyType>() || type->isa<MonadType>() || type->isa<Dictionary>()) ||
-      type->isa<Slice>()) {
+        type->isa<SymbolicKeyType>() || type->isa<MonadType>() || type->isa<Dictionary>() || type->isa<Slice>() ||
+        type->isa<MsClassType>())) {
     MS_LOG(INTERNAL_EXCEPTION) << "Unknown type: " << type->type_name();
   }
 }

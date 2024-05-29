@@ -187,6 +187,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr elim_shapecalc_of_broadcastargs_;
   SubstitutionPtr opt_reshape_;
   SubstitutionPtr fold_const_symbol_;
+
+  // Process Generator input
+  SubstitutionPtr generator_input_handler_;
 };
 
 // the collection of irpass for resolve action
