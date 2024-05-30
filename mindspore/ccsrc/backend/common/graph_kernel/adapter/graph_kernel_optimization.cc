@@ -101,7 +101,7 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   pm->Add(std::make_shared<ConvertFrontEndToGraphKernel>(), OptLevel_1);
 
   // Do DependElimination all passes of graphkernel
-  pm->Add(std::make_shared<DependElimination>(), OptLevel_1);
+  pm->Add(std::make_shared<DependElimination>(), OptLevel_1, !is_dvm);
 
   // Do cse before all passes of graphkernel
   pm->Add(std::make_shared<CommonSubexpressionElimination>("cse1"), OptLevel_1);
@@ -110,7 +110,7 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   pm->Add(std::make_shared<SaveOutputShape>(), OptLevel_1);
 
   // Change Assign(p, a, U) to Assign(Depend(p, U), a)
-  pm->Add(std::make_shared<SplitAssign>(), OptLevel_1, is_gpu || is_cpu || is_dvm);
+  pm->Add(std::make_shared<SplitAssign>(), OptLevel_1, is_gpu || is_cpu);
 
   // Spread the MakeTuple input of UpdateState
   pm->Add(std::make_shared<SpreadUpdateState>(), OptLevel_1);
@@ -237,7 +237,7 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   pm->Add(std::make_shared<CsrAtomicAdd>(), OptLevel_1, is_gpu);
 
   // Replace Assign with InplaceAssign, and replace original output with overridden parameters
-  pm->Add(std::make_shared<OptimizeAssign>(), OptLevel_2);
+  pm->Add(std::make_shared<OptimizeAssign>(), OptLevel_2, !is_dvm);
   pm->Add(std::make_shared<ExtendOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
   pm->Add(std::make_shared<MergeOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
   pm->Add(std::make_shared<EliminateRedundantOutput>(), std::min(recompute_lv, OptLevel_2));
@@ -278,7 +278,7 @@ PassManagerPtr GraphKernelOptimizer::Build() const {
   pm->Add(std::make_shared<GraphKernelBuild>(), OptLevel_1, !is_ge && !is_dvm);
 #endif
   pm->Add(std::make_shared<ConvertCustomForGE>(), OptLevel_1, is_ge);
-  pm->Add(std::make_shared<GeneratedDependElimination>(), OptLevel_2, is_gpu || (is_ascend && !is_ge));
+  pm->Add(std::make_shared<GeneratedDependElimination>(), OptLevel_2, is_gpu || (is_ascend && !is_ge && !is_dvm));
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
   pm->Add(std::make_shared<MergeOutputForUpdateState>(), OptLevel_1);
   return pm;
