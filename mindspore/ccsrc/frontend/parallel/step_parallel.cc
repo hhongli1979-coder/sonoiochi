@@ -578,7 +578,7 @@ static void Redistribution(const std::pair<AnfNodePtr, std::vector<int>> &node_p
 }
 
 static void StepRedistribution(const CNodePtr &cnode, const NodeUsersMap &node_users_map) {
-  MS_LOG(DEBUG) << "Do StepRedistribution for " << cnode->fullname_with_scope();
+  MS_LOG(INFO) << "Do StepRedistribution for " << cnode->DebugString();
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -606,8 +606,8 @@ static void StepRedistribution(const CNodePtr &cnode, const NodeUsersMap &node_u
   for (auto &pre_node : pre_nodes) {
     for (auto &next_node : next_nodes) {
       MS_LOG(INFO) << "===========Do Redistribution start============" << std::endl
-                   << pre_node->fullname_with_scope() << "->" << next_node.first.first->fullname_with_scope() << "("
-                   << next_node.first.second << ")";
+                    << pre_node->DebugString() << "->" << next_node.first.first->DebugString() << "("
+                    << next_node.first.second << ")";
       Redistribution(next_node.first, pre_node, next_node.second);
       MS_LOG(INFO) << "===========Do Redistribution end  ============";
     }
@@ -2191,6 +2191,7 @@ static bool IsCommonOp(const AnfNodePtr &node) {
 }
 
 static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_input_param) {
+  MS_LOG(INFO) << "Find prev layout from " << node->DebugString();
   if (node->isa<Parameter>()) {
     auto node_param_ptr = node->cast<ParameterPtr>();
     if (node_param_ptr->has_default()) {
@@ -2217,7 +2218,54 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool
     if (!pre_node) {
       return nullptr;
     }
+    MS_LOG(INFO) << "Find prev layout from func " << pre_node->DebugString();
     return FindPrevLayout(pre_node, is_input_param);
+  }
+  if (cnode->input(0)->isa<CNode>()) {
+    const auto &input_zero_code = cnode->input(0)->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(input_zero_code);
+    if (IsValueNode<Primitive>(input_zero_code->input(0))) {
+      ValueNodePtr prim_anf_node = input_zero_code->input(0)->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(prim_anf_node);
+      PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
+      if (prim->name() == "Switch") {
+        MS_LOG(INFO) << "find prev layout for switch " << cnode->DebugString()
+                     << ", input 0: " << cnode->input(0)->DebugString()
+                     << ", input 1: " << cnode->input(1)->DebugString();
+        if (!AnfAlgo::NodeValueIsFuncGraph(input_zero_code->input(2))) {
+          MS_LOG(EXCEPTION) << "Switch input 2 is not a fuc graph.";
+        }
+        MS_LOG(INFO) << "NodeValueIsFuncGraph 2";
+        if (!AnfAlgo::NodeValueIsFuncGraph(input_zero_code->input(3))) {
+          MS_LOG(EXCEPTION) << "Switch input 3 is not a fuc graph.";
+        }
+        MS_LOG(INFO) << "NodeValueIsFuncGraph 3";
+        auto fg1 = GetValueNode<FuncGraphPtr>(input_zero_code->input(2));
+        MS_LOG(INFO) << "fg1";
+        auto pre_node1 = GetRealKernelNode(fg1->output(), -1, nullptr).first;
+        MS_LOG(INFO) << "pre_node1 " << pre_node1->DebugString();
+        auto fg2 = GetValueNode<FuncGraphPtr>(input_zero_code->input(3));
+        MS_LOG(INFO) << "fg2";
+        auto pre_node2 = GetRealKernelNode(fg2->output(), -1, nullptr).first;
+        MS_LOG(INFO) << "pre_node2 " << pre_node2->DebugString();
+        if (pre_node1 == nullptr && pre_node2 == nullptr) {
+          return nullptr;
+        }
+        if (pre_node1 == nullptr || pre_node2 == nullptr) {
+          MS_LOG(EXCEPTION) << "Get different result from switch func graphs. pre_node1: " << pre_node1 << ", pre_node2: " << pre_node2;
+        }
+        bool is_input_param1 = false;
+        bool is_input_param2 = false;
+        MS_LOG(INFO) << "Find prev layout from switch func " << pre_node1->DebugString();
+        auto ret_1 = FindPrevLayout(pre_node1, &is_input_param1);
+        MS_LOG(INFO) << "Find prev layout from switch func " << pre_node2->DebugString();
+        auto ret_2 = FindPrevLayout(pre_node2, &is_input_param2);
+        if ((*ret_1) != (*ret_2)) {
+          MS_LOG(EXCEPTION) << "Get different result from switch func graphs. ret_1: " << ret_1->ToString() << ", ret_2: " << ret_2->ToString();
+        }
+        return ret_1;
+      }
+    }
   }
   if (!IsValueNode<Primitive>(cnode->input(0))) {
     return nullptr;
@@ -2243,8 +2291,10 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool
       if (!pre_node) {
         return nullptr;
       }
+      MS_LOG(INFO) << "pre_node " << pre_node->DebugString();
       return FindPrevLayout(pre_node, is_input_param);
     }
+    MS_LOG(INFO) << "FindPrevParallelCareNodeLayout " << cnode->input(1)->DebugString();
     auto layout_ptr = FindPrevParallelCareNodeLayout(cnode->input(1), LongToSize(tuple_index));
     if (!layout_ptr) {
       MS_LOG(EXCEPTION) << " Failure:FindPrevLayout failed, tuple_getitem before reshape, but there does not exit a "
@@ -2257,6 +2307,7 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool
     if (prim->name() == DEPEND && index != 1) {
       continue;
     }
+    MS_LOG(INFO) << "pre_node " << cnode->inputs()[index]->DebugString();
     auto layout_ptr = FindPrevLayout(cnode->inputs()[index], is_input_param);
     if (!layout_ptr) {
       continue;
@@ -2286,9 +2337,12 @@ static void ReshapeInit(const std::vector<AnfNodePtr> &all_nodes) {
     if (prim->name() != RESHAPE) {
       continue;
     }
+    MS_LOG(INFO) << "Init reshape: " << cnode->DebugString();
 
     bool is_input_param = false;
+    MS_LOG(INFO) << "Find prev layout for " << cnode->DebugString();
     auto prev_layout_ptr = FindPrevLayout(cnode->input(1), &is_input_param);
+    MS_LOG(INFO) << "prev_layout_ptr: " << prev_layout_ptr->ToString();
     if (prev_layout_ptr) {
       auto reshape_info_ptr = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
       reshape_info_ptr->SetInputLayout(*prev_layout_ptr);
