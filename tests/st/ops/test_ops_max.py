@@ -86,7 +86,7 @@ def test_max_all_dynamic(data_dtype):
     min_max_case_all_dyn(max_, data_dtype=data_dtype)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
