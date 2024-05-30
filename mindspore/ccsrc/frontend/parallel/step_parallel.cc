@@ -542,6 +542,7 @@ static void Redistribution(const std::pair<AnfNodePtr, std::vector<int>> &node_p
     DumpGraph(func_graph, "redistribution_error");
     MS_LOG(EXCEPTION) << "Failure:tensor_redistribution init failed";
   }
+  
   if (tensorlayout_in.GetVirtualRank().size() > 1 || tensorlayout_out.GetVirtualRank().size() > 1) {
     auto real_pre_node = next_cnode->input(node_pair.second[node_pair.second.size() - 1])->cast<CNodePtr>();
     InsertRedistributionForMicroInterleaved(tensor_redistribution,
