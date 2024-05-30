@@ -1337,6 +1337,42 @@ def embedding_table_find(table_id, keys, embedding_dim, _max_key_num, default_va
     return op(table_id, keys)
 
 
+class EmbeddingTableFindAndInit(Primitive):
+    """
+    EmbeddingTableFindAndInit
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, value_total_len, _max_key_num, initializer_mode="random_uniform", constant_value=0., min=-2., max=2., mu=0., sigma=1., seed=1, seed2=2, filter_mode="no_filter", filter_freq=0, default_key_or_value=False, default_key=0, default_value=0., optimizer_mode="", optimizer_params=(), _use_counter_filter=0):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+        self.add_prim_attr("_execute_times", 2)
+
+
+def embedding_table_find_and_init(table_id, keys, max_grad_norm, parameter, embedding_dim, value_total_len, initializer_mode='random_uniform', constant_value=0.0, min=-2.0, max=2.0, mu=0.0, sigma=1.0, seed=1, seed2=2, filter_mode='no_filter', filter_freq=0, default_key_or_value=False, default_key=0, default_value=0.0, optimizer_mode='', optimizer_params=(),  _max_key_num=0, _use_counter_filter=0, backward_mode='adam', backward_int_params=(1,), backward_float_params=[0.9, 0.99, 0.001, 0.9, 0.999, 1e-08], backward_bool_params=[False]):
+    """
+    embedding_table_find_and_init
+    """
+    op = _get_cache_prim(EmbeddingTableFindAndInit)(embedding_dim, value_total_len, _max_key_num, initializer_mode, constant_value, min, max, mu, sigma, seed, seed2, filter_mode, filter_freq, default_key_or_value, default_key, default_value, optimizer_mode, optimizer_params, _use_counter_filter)
+    return op(table_id, keys, max_grad_norm, parameter)
+
+
+class FakeRemoteLookupUniqued(Primitive):
+    """
+    FakeRemoteLookupUniqued
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, value_total_len, _max_key_num, initializer_mode="random_uniform", constant_value=0., min=-2., max=2., mu=0., sigma=1., seed=1, seed2=2, filter_mode="no_filter", filter_freq=0, default_key_or_value=False, default_key=0, default_value=0., optimizer_mode="", optimizer_params=(), _use_counter_filter=0):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+        self.add_prim_attr("_execute_times", 2)
+
+
+def fake_remote_lookup_uniqued(table_id, keys, actual_keys_num, unique_indices, key_count, max_grad_norm, parameter, embedding_dim=0, value_total_len=0, initializer_mode='random_uniform', constant_value=0.0, min=-2.0, max=2.0, mu=0.0, sigma=1.0, seed=0, seed2=0, filter_mode='no_filter', filter_freq=0, default_key_or_value=False, default_key=0, default_value=0.0, optimizer_mode='', optimizer_params=[], _embedding_dim=0, _max_key_num=0, _use_counter_filter=0, backward_mode='adam', backward_int_params=(1,), backward_float_params=[0.9, 0.99, 0.001, 0.9, 0.999, 1e-08], backward_bool_params=[False]):
+    """
+    fake_remote_lookup_uniqued
+    """
+    op = _get_cache_prim(EmbeddingTableFindAndInit)(embedding_dim, value_total_len, _max_key_num, initializer_mode, constant_value, min, max, mu, sigma, seed, seed2, filter_mode, filter_freq, default_key_or_value, default_key, default_value, optimizer_mode, optimizer_params, _use_counter_filter)
+    return op(table_id, keys, actual_keys_num, unique_indices, key_count, max_grad_norm, parameter)
+
+
 # Following is Python Infer Value.
 # A valid infer value function should be:
 #

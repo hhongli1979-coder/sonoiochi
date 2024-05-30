@@ -1,24 +1,19 @@
-#operator FakeRemoteLookupUniqued
-fake_remote_lookup_uniqued:
+#operator EmbeddingTableFindAndInit
+embedding_table_find_and_init:
     args:
         table_id:
             dtype: tensor
         keys:
             dtype: tensor
-        actual_keys_num:
-            dtype: tensor
-        unique_indices:
-            dtype: tensor
-        key_count:
-            dtype: tensor
         max_grad_norm:
             dtype: tensor
+        parameter:
+            dtype: tensor
+    attrs:
         embedding_dim:
             dtype: int
-            default: 0
         value_total_len:
             dtype: int
-            default: 0
         initializer_mode:
             dtype: int
             default: "'random_uniform'"
@@ -40,10 +35,10 @@ fake_remote_lookup_uniqued:
             default: 1.0
         seed:
             dtype: int
-            default: 0
+            default: 1
         seed2:
             dtype: int
-            default: 0
+            default: 2
         filter_mode:
             dtype: int
             default: "'no_filter'"
@@ -68,15 +63,13 @@ fake_remote_lookup_uniqued:
             dtype: tuple[float]
             default: []
             type_cast: list[float]
-        _embedding_dim:
-            dtype: int
-            default: 0
         _max_key_num:
             dtype: int
             default: 0
         _use_counter_filter:
             dtype: int
             default: 0
+    backward_args:
         backward_mode:
             dtype: int
             default: "'adam'"
@@ -93,10 +86,6 @@ fake_remote_lookup_uniqued:
             dtype: tuple[bool]
             default: [False]
             type_cast: list[bool]
-        parameter:
-            dtype: tensor
-            default: 0.0
-            type_cast: float
     labels:
         _process_node_engine_id: "'PS'"
         _execute_times: 2
