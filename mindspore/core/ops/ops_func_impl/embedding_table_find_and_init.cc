@@ -100,72 +100,9 @@ int32_t CommonCheckValidation(const PrimitivePtr &primitive) {
 
   return OP_CHECK_SUCCESS;
 }
-
-BaseShapePtr CommonInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  CheckTensorScalarRank(primitive, input_args[kIndex0], "table_id");
-
-  std::vector<int64_t> output_shape(kIndex2, abstract::TensorShape::kShapeDimAny);
-  auto keys_shape_ptr = input_args[kIndex1]->GetShape();
-  MS_EXCEPTION_IF_NULL(keys_shape_ptr);
-  const auto &keys_shape = keys_shape_ptr->GetShapeVector();
-  if (MS_LIKELY(!IsDynamicRank(keys_shape))) {
-    auto keys_dims = SizeToLong(keys_shape.size());
-    MS_CHECK_VALUE(keys_dims >= kKeyDimOne && keys_dims <= kKeyDimTwo,
-                   CheckAndConvertUtils::FormatCheckInRangeMsg<int64_t>(
-                     "rank of keys", SizeToLong(keys_shape.size()), kIncludeBoth, {kKeyDimOne, kKeyDimTwo}, primitive));
-    output_shape[0] = keys_shape[0];
-  }
-
-  auto embedding_dim = GetScalarValue<int64_t>(ib->GetAttr("embedding_dim")).value();
-  MS_CHECK_VALUE(embedding_dim > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("embedding_dim", embedding_dim,
-                                                                                kGreaterThan, int64_t(0), primitive));
-  output_shape[kIndex1] = embedding_dim;
-
-  return std::make_shared<abstract::TensorShape>(std::move(output_shape));
-}
-
-TypePtr CommonInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  const auto &prim_name = primitive->name();
-
-  const auto &table_id_type = input_args[kIndex0]->GetType();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("table_id", table_id_type, {kInt32}, prim_name);
-
-  const auto &keys_type = input_args[kIndex1]->GetType();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("keys", keys_type, {kInt64}, prim_name);
-
-  return std::make_shared<TensorType>(kFloat32);
-}
 }  // namespace
-
-BaseShapePtr EmbeddingTableFindAndInitFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                                           const std::vector<AbstractBasePtr> &input_args) const {
-  return CommonInferShape(primitive, input_args);
-}
-
-TypePtr EmbeddingTableFindAndInitFuncImpl::InferType(const PrimitivePtr &primitive,
-                                                     const std::vector<AbstractBasePtr> &input_args) const {
-  return CommonInferType(primitive, input_args);
-}
-
 int32_t EmbeddingTableFindAndInitFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                                            const std::vector<AbstractBasePtr> &input_args) const {
-  auto ret_normal = CommonCheckValidation(primitive);
-  return ret_normal;
-}
-
-BaseShapePtr FakeRemoteLookupUniquedFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                                         const std::vector<AbstractBasePtr> &input_args) const {
-  return CommonInferShape(primitive, input_args);
-}
-
-TypePtr FakeRemoteLookupUniquedFuncImpl::InferType(const PrimitivePtr &primitive,
-                                                   const std::vector<AbstractBasePtr> &input_args) const {
-  return CommonInferType(primitive, input_args);
-}
-
-int32_t FakeRemoteLookupUniquedFuncImpl::CheckValidation(const PrimitivePtr &primitive,
-                                                         const std::vector<AbstractBasePtr> &input_args) const {
   auto ret_normal = CommonCheckValidation(primitive);
   return ret_normal;
 }

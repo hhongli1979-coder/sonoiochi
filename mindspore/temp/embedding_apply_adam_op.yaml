@@ -23,18 +23,24 @@ embedding_apply_adam:
             dtype: tensor
     attrs:
         embedding_dim:
-            dtype: int
+            dtype: list[int]
         _max_key_num:
             dtype: int
         mask_zero:
-            dtype: bool
-            default: False
+            dtype: list[int]
+            default: (0,)
         padding_key:
-            dtype: int
-            default: 0
+            dtype: list[int]
+            default: (0,)
         padding_key_mask:
-            dtype: bool
-            default: True
+            dtype: list[int]
+            default: (1,)
+        completion_key:
+            dtype: list[int]
+            default: (0)
+        completion_key_mask:
+            dtype: list[int]
+            default: (1)
     labels:
         _process_node_engine_id: "'PS'"
     returns:

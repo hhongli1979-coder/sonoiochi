@@ -83,16 +83,6 @@ void EmbeddingApplyAdamWFuncImpl::CheckInputTypes(const PrimitivePtr &primitive,
   type_dict.emplace("beta2", beta2_type);
   type_dict.emplace("epsilon", epsilon_type);
 
-  auto amsgrad = GetValue<bool>(primitive->GetAttr("amsgrad"));
-  if (amsgrad) {
-    const auto &max_grad_norm_type = input_args[kMaxGradNormIndex]->GetType();
-    if (MS_UNLIKELY(max_grad_norm_type->isa<TypeNone>())) {
-      MS_EXCEPTION(ValueError) << "For " << primitive->name()
-                               << ", when amsgrad is true, max_grad_norm should not be None.";
-    }
-    type_dict.emplace("max_grad_norm", max_grad_norm_type);
-  }
-
   CheckAndConvertUtils::CheckTensorTypeSame(type_dict, grad_types, prim_name);
 }
 

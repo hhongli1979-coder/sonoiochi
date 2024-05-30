@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_FUNC_IMPL_EMBEDDING_TABLE_FIND_AND_INIT_H_
 
 #include <vector>
-#include "ops/ops_func_impl/op_func_impl.h"
+#include "ops/ops_func_impl/embedding_table_find.h"
 
 namespace mindspore {
 namespace ops {
@@ -53,16 +53,9 @@ struct EmbeddingTableFindAndInitIndexes {
   size_t parameter{27};
 };
 
-class MIND_API EmbeddingTableFindAndInitFuncImpl final : public OpFuncImpl {
+class MIND_API EmbeddingTableFindAndInitFuncImpl : public EmbeddingTableFindFuncImpl {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-
   int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-
- private:
-  EmbeddingTableFindAndInitIndexes indexes_;
 };
 }  // namespace ops
 }  // namespace mindspore

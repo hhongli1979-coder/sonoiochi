@@ -40,10 +40,20 @@ BaseShapePtr EmbeddingTableFindFuncImpl::InferShape(const PrimitivePtr &primitiv
     output_shape[0] = keys_shape[0];
   }
 
-  auto embedding_dim = GetScalarValue<int64_t>(primitive->GetAttr("embedding_dim")).value();
-  MS_CHECK_VALUE(embedding_dim > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("embedding_dim", embedding_dim,
-                                                                                kGreaterThan, int64_t(0), primitive));
-  output_shape[1] = embedding_dim;
+  const auto &embedding_dims = GetArrayValue<int64_t>(primitive->GetAttr("embedding_dim")).value().ToVector();
+  for (const auto &embedding_dim : embedding_dims) {
+    MS_CHECK_VALUE(embedding_dim > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("embedding_dim", embedding_dim,
+                                                                                  kGreaterThan, int64_t(0), primitive));
+  }
+
+  auto table_id = GetScalarValue<int64_t>(primitive->GetAttr("_table_id")).value();
+  MS_CHECK_VALUE(table_id >= 0, CheckAndConvertUtils::FormatCheckIntegerMsg("_table_id", embedding_dim, kGreaterEqual,
+                                                                            int64_t(0), primitive));
+  if (table_id >= SizeToLong(embedding_dims.size())) {
+    MS_EXCEPTION(ValueError) << "table_id should be less than embedding_dim.size which is " << embedding_dim.size()
+                             << ", but got " << table_id;
+  }
+  output_shape[1] = embedding_dims[table_id];
 
   return std::make_shared<abstract::TensorShape>(std::move(output_shape));
 }

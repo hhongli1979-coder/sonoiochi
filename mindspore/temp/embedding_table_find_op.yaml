@@ -5,17 +5,16 @@ embedding_table_find:
             dtype: tensor
         keys:
             dtype: tensor
+    attrs:
         embedding_dim:
-            dtype: int
-        default_value:
-            dtype: float
-            default: -1.0
-        _embedding_dim:
-            dtype: int
-            default: 0
+            dtype: list[int]
         _max_key_num:
             dtype: int
-            default: 0
+        _table_id:
+            dtype: int
+        default_value:
+            dtype: list[float]
+            default: -1.0
         _use_counter_filter:
             dtype: int
             default: 0

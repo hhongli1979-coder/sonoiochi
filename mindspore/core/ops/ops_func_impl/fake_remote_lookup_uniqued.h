@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_FUNC_IMPL_FAKE_REMOTE_LOOKUP_UNIQUED_H_
 
 #include <vector>
-#include "ops/ops_func_impl/op_func_impl.h"
+#include "ops/ops_func_impl/embedding_table_find_and_init.h"
 
 namespace mindspore {
 namespace ops {
@@ -56,17 +56,7 @@ struct FakeRemoteLookupUniquedIndexes {
   size_t parameter{30};
 };
 
-class MIND_API FakeRemoteLookupUniquedFuncImpl final : public OpFuncImpl {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-
-  int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-
- private:
-  FakeRemoteLookupUniquedIndexes indexes_;
-};
+class MIND_API FakeRemoteLookupUniquedFuncImpl final : public EmbeddingTableFindAndInitFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
 
