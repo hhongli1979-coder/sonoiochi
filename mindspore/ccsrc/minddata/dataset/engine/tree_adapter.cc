@@ -39,12 +39,13 @@
 #include "minddata/dataset/engine/opt/pre/node_removal_pass.h"
 #include "minddata/dataset/engine/opt/pre/skip_pushdown_pass.h"
 #include "minddata/dataset/engine/perf/info_collector.h"
-
+#ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/datasetops/send_bridge_op.h"
 #include "minddata/dataset/engine/datasetops/receive_bridge_op.h"
 #include "minddata/dataset/core/shared_memory_queue.h"
 #include "minddata/dataset/core/message_queue.h"
 #include "minddata/dataset/util/ftok_key.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -173,6 +174,7 @@ Status TreeAdapter::BuildExecutionTreeRecur(const std::shared_ptr<DatasetNode> &
   return Status::OK();
 }
 
+#ifndef ENABLE_ANDROID
 Status TreeAdapter::InsertSendReceiveOp() {
   RETURN_UNEXPECTED_IF_NULL(tree_);
 
@@ -301,6 +303,7 @@ Status TreeAdapter::SplitBySendReceiveOp() {
 
   return Status::OK();
 }
+#endif
 
 Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t init_epoch) {
   RETURN_UNEXPECTED_IF_NULL(root_ir);
@@ -317,6 +320,7 @@ Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t i
     RETURN_IF_NOT_OK(AdjustReset(init_epoch));
   }
 
+#ifndef ENABLE_ANDROID
   MS_LOG(INFO) << "The original execution tree: " << *tree_;
 
   // add the SendBridgeOp and ReceiveBridgeOp to the tree
@@ -336,6 +340,13 @@ Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t i
 
   // After the tree is prepared, the col_name_id_map can safely be obtained
   column_name_map_ = receive_tree_->root()->column_name_id_map();
+#else
+  // Prepare the tree
+  RETURN_IF_NOT_OK(tree_->Prepare());
+
+  // After the tree is prepared, the col_name_id_map can safely be obtained
+  column_name_map_ = tree_->root()->column_name_id_map();
+#endif
   RETURN_IF_NOT_OK(CollectPipelineInfoEnd("Pipeline", "Build"));
   return Status::OK();
 }
@@ -456,6 +467,7 @@ Status TreeAdapter::GetNext(TensorRow *row) {
 Status TreeAdapter::Launch() {
   CHECK_FAIL_RETURN_UNEXPECTED(tree_ != nullptr, "Tree is a nullptr.");
 
+#ifndef ENABLE_ANDROID
   // move the send_tree_ to tree_ and launch it
   tree_ = std::move(send_tree_);
 
@@ -507,6 +519,7 @@ Status TreeAdapter::Launch() {
       break;
     }
   }
+#endif
 
   RETURN_IF_NOT_OK(tree_->Launch());
   launched_ = true;
