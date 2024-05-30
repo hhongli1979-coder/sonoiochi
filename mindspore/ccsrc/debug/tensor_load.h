@@ -268,6 +268,15 @@ class TensorLoader {
         return DumpJsonParser::DumpToFile(path, float32_tensor->data_c(), float32_tensor->Size(),
                                           float32_tensor->shape_c(),
                                           static_cast<TypeId>(float32_tensor->data_type_c()));
+      } else if (type_string == "uint1") {
+        std::shared_ptr<tensor::Tensor> uint1_tensor = std::make_shared<tensor::Tensor>(
+          TypeId::kNumberTypeUInt1, node->GetShape(), static_cast<void *>(const_cast<char *>(node->GetDataPtr())),
+          node->GetByteSize());
+        std::shared_ptr<tensor::Tensor> uint8_tensor =
+          std::make_shared<tensor::Tensor>(*uint1_tensor, TypeId::kNumberTypeUInt8);
+        return DumpJsonParser::DumpToFile(path, uint8_tensor->data_c(), uint8_tensor->Size(),
+                                          uint8_tensor->shape_c(),
+                                          static_cast<TypeId>(uint8_tensor->data_type_c()));
       }
       return DumpJsonParser::DumpToFile(path, node->GetDataPtr(), node->GetByteSize(), node->GetShape(),
                                         StringToTypeId(node->GetTypeString()));
