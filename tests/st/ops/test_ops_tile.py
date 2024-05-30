@@ -40,6 +40,132 @@ def tile_backward_func(x, multiplies):
     return ops.grad(tile_forward_func, (0,))(x, multiplies)
 
 
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
+def test_tile_forward_net_cases(mode):
+    """
+    Feature: Ops.
+    Description: test op tile.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=mode)
+
+    fwd_cell = test_utils.to_cell_obj(tile_func)
+
+    def _run_and_compare(shape, mul):
+        np_x = np.random.random(shape).astype(np.float32)
+        x = Tensor(np_x)
+        ms_out = fwd_cell(x, mul)
+        np_out = np.tile(np_x, mul)
+        assert np.allclose(ms_out.asnumpy(), np_out)
+
+    _run_and_compare((64, 32), (1, 1, 114688))
+    _run_and_compare((64, 32), (1, 1, 57344))
+    _run_and_compare((64, 32), (1, 1, 28672))
+    _run_and_compare((64, 32), (1, 1, 14336))
+    _run_and_compare((64, 32), (1, 1, 7168))
+    _run_and_compare((64, 32), (1, 1, 3584))
+    _run_and_compare((3, 32), (1, 1, 122880))
+    _run_and_compare((3, 32), (1, 1, 81920))
+    _run_and_compare((3, 32), (1, 1, 61440))
+    _run_and_compare((3, 32), (1, 1, 40960))
+    _run_and_compare((3, 32), (1, 1, 30720))
+    _run_and_compare((3, 32), (1, 1, 20480))
+    _run_and_compare((3, 32), (1, 1, 15360))
+    _run_and_compare((3, 32), (1, 1, 10240))
+    _run_and_compare((3, 32), (1, 1, 5120))
+    _run_and_compare((3, 32), (1, 1, 2560))
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
+def test_tile_backward_net_cases(mode):
+    """
+    Feature: Auto grad.
+    Description: test auto grad of op tile.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=mode)
+
+    def _run_and_compare(shape, mul):
+        np_x = np.random.random(shape).astype(np.float32)
+        x = Tensor(np_x)
+        ms_grads = tile_backward_func(x, ms.mutable(mul))
+        np_expect = np.ones(shape).astype(np.float32) * reduce(lambda x, y: x*y, mul)
+        assert np.allclose(ms_grads.asnumpy(), np_expect)
+
+    _run_and_compare((64, 32), (1, 1, 114688))
+    _run_and_compare((64, 32), (1, 1, 57344))
+    _run_and_compare((64, 32), (1, 1, 28672))
+    _run_and_compare((64, 32), (1, 1, 14336))
+    _run_and_compare((64, 32), (1, 1, 7168))
+    _run_and_compare((64, 32), (1, 1, 3584))
+    _run_and_compare((3, 32), (1, 1, 122880))
+    _run_and_compare((3, 32), (1, 1, 81920))
+    _run_and_compare((3, 32), (1, 1, 61440))
+    _run_and_compare((3, 32), (1, 1, 40960))
+    _run_and_compare((3, 32), (1, 1, 30720))
+    _run_and_compare((3, 32), (1, 1, 20480))
+    _run_and_compare((3, 32), (1, 1, 15360))
+    _run_and_compare((3, 32), (1, 1, 10240))
+    _run_and_compare((3, 32), (1, 1, 5120))
+    _run_and_compare((3, 32), (1, 1, 2560))
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
+def test_tile_forward_dyn_net_cases(mode):
+    """
+    Feature: Ops.
+    Description: test op tile.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=mode)
+
+    fwd_cell = test_utils.to_cell_obj(tile_func)
+    fwd_cell.set_inputs(Tensor(shape=[None, None], dtype=ms.float32), ms.mutable((1, 1, 57344)))
+
+    def _run_and_compare(shape, mul):
+        np_x = np.random.random(shape).astype(np.float32)
+        x = Tensor(np_x)
+        ms_out = fwd_cell(x, mul)
+        np_out = np.tile(np_x, mul)
+        assert np.allclose(ms_out.asnumpy(), np_out)
+
+    _run_and_compare((64, 32), (1, 1, 57344))
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
+def test_tile_backward_dyn_net_cases(mode):
+    """
+    Feature: Auto grad.
+    Description: test auto grad of op tile.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=mode)
+
+    bwd_cell = test_utils.to_cell_obj(tile_backward_func)
+    bwd_cell.set_inputs(Tensor(shape=[None, None], dtype=ms.float32), ms.mutable((1, 1, 57344)))
+
+    def _run_and_compare(shape, mul):
+        np_x = np.random.random(shape).astype(np.float32)
+        x = Tensor(np_x)
+        ms_grads = bwd_cell(x, ms.mutable(mul))
+        np_expect = np.ones(shape).astype(np.float32) * reduce(lambda x, y: x*y, mul)
+        assert np.allclose(ms_grads.asnumpy(), np_expect)
+
+    _run_and_compare((64, 32), (1, 1, 57344))
+
+
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
