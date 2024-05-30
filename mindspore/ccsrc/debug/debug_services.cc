@@ -238,14 +238,14 @@ DebugServices::TensorStat DebugServices::GetTensorStatistics(const std::shared_p
   }
   std::string md5 = "";
 #ifndef OFFLINE_DBG_MODE
-  char md5str[33];
-  auto ret = memset_s(md5str, sizeof(md5str), '\0', sizeof(md5str));
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "Failed to call memset_s, skip record MD5.";
-  } else {
-    openssl_md5(const_cast<char *>(tensor->GetDataPtr()), md5str, tensor->GetByteSize());
-    md5 = std::string(md5str);
-  }
+//  char md5str[33];
+//  auto ret = memset_s(md5str, sizeof(md5str), '\0', sizeof(md5str));
+//  if (ret != EOK) {
+//    MS_LOG(ERROR) << "Failed to call memset_s, skip record MD5.";
+//  } else {
+//    openssl_md5(const_cast<char *>(tensor->GetDataPtr()), md5str, tensor->GetByteSize());
+//    md5 = std::string(md5str);
+//  }
 #endif
   base_summary_ptr->TensorStatistics(tensor->GetType());
   TensorStat tensor_stat_data(tensor->GetByteSize(), tensor->GetType(), tensor->GetShape(), base_summary_ptr->is_bool(),
