@@ -776,9 +776,9 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
                          const VectorRef &args, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-  SignalGuard sg(IntHandler);
-#endif
+  #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+    SignalGuard sg(IntHandler);
+  #endif
   // Some exception could happen after one step is completed, need to check exception at the beginning to avoid thread
   // hanging.
   MsException::Instance().CheckException();

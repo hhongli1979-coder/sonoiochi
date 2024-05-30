@@ -33,7 +33,9 @@ SignalGuard::~SignalGuard() {
 
 void SignalGuard::RegisterHandlers(IntHandlerFunc IntHandler) {
   struct sigaction old_int_action;
+  MS_LOG(WARNING) << "Register handlers";
   (void)sigaction(SIGINT, nullptr, &old_int_action);
+  MS_LOG(WARNING) << "sigaction old_int_action";
   if (old_int_action.sa_sigaction != nullptr) {
     MS_LOG(DEBUG) << "The signal has been registered";
     old_handler = old_int_action.sa_sigaction;
@@ -42,5 +44,6 @@ void SignalGuard::RegisterHandlers(IntHandlerFunc IntHandler) {
   (void)sigemptyset(&int_action.sa_mask);
   int_action.sa_flags = SA_RESTART | SA_SIGINFO;
   (void)sigaction(SIGINT, &int_action, nullptr);
+  MS_LOG(WARNING) << "sigaction int_action";
 }
 }  // namespace mindspore
