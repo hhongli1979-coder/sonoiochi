@@ -1,5 +1,5 @@
 file(GLOB_RECURSE C_API_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "./*.cc"
+        "../*.cc"
         )
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
