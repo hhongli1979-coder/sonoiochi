@@ -82,6 +82,7 @@ enum TypeId : int {
   kNumberTypeComplex,
   kNumberTypeComplex64,
   kNumberTypeComplex128,
+  kNumberTypeUInt1,
   kNumberTypeInt4,
   kNumberTypeGLUInt,
   kNumberTypeEnd,
