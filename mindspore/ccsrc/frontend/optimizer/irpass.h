@@ -109,6 +109,7 @@ class OptimizeIRPassLib {
 
   // Gradient irpasses
   SubstitutionPtr minmaximum_grad_;
+  SubstitutionPtr j_node_and_user_rematch_;
 
   // inline
   SubstitutionPtr inline_;
