@@ -321,7 +321,7 @@ void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &s
         }
         int64_t replace_shape = origin_shape_ele / out_strategy[i - 1];
         if (out_strategy[i - 1] == 1 && origin_shape_ele > vocab_size) {
-          replace_shape = origin_shape_ele / 2;
+          replace_shape = origin_shape_ele / 8;
         }
         auto replace_value_ptr = MakeValue(replace_shape);
         auto replace_value_node = std::make_shared<ValueNode>(replace_value_ptr);
