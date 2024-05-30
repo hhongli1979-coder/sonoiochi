@@ -1019,6 +1019,9 @@ class Tile(Primitive):
         return (False, None)
 
 
+tile_op = Tile()
+
+
 def tile(input, dims):
     r"""
     Creates a new tensor by replicating `input` `dims` times. The i'th dimension of
@@ -1082,7 +1085,6 @@ def tile(input, dims):
           [1. 2. 1. 2.]
           [3. 4. 3. 4.]]]
     """
-    tile_op = _get_cache_prim(Tile)()
     return tile_op(input, dims)
 
 
@@ -1180,6 +1182,230 @@ class Cast(Primitive):
         if should_elim:
             return output
         return _convert_stub(pyboost_cast(self, [input_x, dtype_to_type_id('Cast', 'dtype', dtype)]))
+
+
+class EmbeddingTableExport(Primitive):
+    """
+    .. code-block::
+
+        prim = ops.EmbeddingTableExport(embedding_dim, value_total_len,
+                                        export_mode, only_var_flag, file_type,
+                                        table_name, filter_export_flag)
+        out = prim(file_path, ps_id, table_id)
+
+    """
+
+    @prim_attr_register
+    def __init__(self, embedding_dim, value_total_len, export_mode="all",
+                 only_var_flag=False, file_type="bin", table_name=(),
+                 filter_export_flag=False, steps_to_live_list=()):
+        """Initialize EmbeddingTableExport"""
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingTableImport(Primitive):
+    """
+    .. code-block::
+
+        prim = ops.EmbeddingTableImport(embedding_dim, value_total_len,
+                                        only_var_flag, file_type, table_name)
+        out = prim(file_path, ps_id, table_id)
+
+    """
+
+    @prim_attr_register
+    def __init__(self, embedding_dim, value_total_len,
+                 only_var_flag=False, file_type="bin", table_name=()):
+        """Initialize EmbeddingTableImport"""
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingComputeVarImport(Primitive):
+    """
+    .. code-block::
+
+        prim = ops.EmbeddingComputeVarImport(table_name)
+        out = prim(file_path, ps_id, table_id)
+
+    """
+
+    @prim_attr_register
+    def __init__(self, table_name=()):
+        """Initialize EmbeddingComputeVarImport"""
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingComputeVarExport(Primitive):
+    """
+    .. code-block::
+
+        prim = ops.EmbeddingComputeVarExport(table_name)
+        out = prim(file_path, ps_id, table_id)
+
+    """
+
+    @prim_attr_register
+    def __init__(self, table_name=()):
+        """Initialize EmbeddingComputeVarExport"""
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class InitEmbeddingHashmap(Primitive):
+    """
+    InitEmbeddingHashmap
+    """
+    @prim_attr_register
+    def __init__(self, value_total_len, embedding_dim, _table_id, bucket_size=0, dtype=mstype.float32, initializer_mode = "",
+                 constant_valu=0., min=-2., max=2.,  mu=0., sigma=1.,seed=0, seed2=0, filter_mode="no_filter",  optimizer_mode="", optimizer_params={}):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+def init_embedding_hashmap(table_id, value_total_len, embedding_dim, bucket_size=0, dtype=mstype.float32, initializer_mode='',
+                           constant_value=0.0, min=-2.0, max=2.0, mu=0.0, sigma=1.0, seed=0, seed2=0, filter_mode='no_filter',
+                           optimizer_mode='', optimizer_params=(), _table_id=None):
+    """
+    init_embedding_hashmap
+    """
+    op =  _get_cache_prim(InitEmbeddingHashmap)(value_total_len, embedding_dim, bucket_size, dtype, initializer_mode,
+                                                constant_value, min, max, mu, sigma, seed, seed2, filter_mode, optimizer_mode, optimizer_params, _table_id)
+    return op(table_id)
+
+
+class InitPartitionMap(Primitive):
+    """
+    InitPartitionMap
+    """
+    @prim_attr_register
+    def __init__(self, _embedding_dim, _max_key_num, _ps_num=1, partition_num=65537):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+def init_partition_map(ps_num, ps_ids, _embedding_dim, _max_key_num, _ps_num=1, partition_num=65537):
+    """
+    init_partition_map
+    """
+    op = _get_cache_prim(InitPartitionMap)(_embedding_dim, _max_key_num, _ps_num, partition_num)
+    return op(ps_num, ps_ids)
+
+
+class EmbeddingApplyAdam(Primitive):
+    """
+    EmbeddingApplyAdam
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, mask_zero=(0,), padding_key=(0,), padding_key_mask=(1,),
+                 completion_key=(0,), completion_key_mask=(1,)):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingApplyAdamW(Primitive):
+    """
+    EmbeddingApplyAdam
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, amsgrad=(0,), maximize=(0,), mask_zero=(0,), padding_key=(0,),
+                 padding_key_mask=(1,), completion_key=(0,), completion_key_mask=(1,)):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingApplyAdaGrad(Primitive):
+    """
+    EmbeddingApplyAdaGrad
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, mask_zero=(0,), padding_key=(0,), padding_key_mask=(1,), completion_key=(0,), completion_key_mask=(1,)):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingApplyFtrl(Primitive):
+    """
+    EmbeddingApplyFtrl
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, mask_zero=(0,), padding_key=(0,), padding_key_mask=(1,), completion_key=(0,), completion_key_mask=(1,)):
+        self.add_prim_attr("_process_node_engine_id", "PS")      
+
+class EmbeddingTableFind(Primitive):
+    """
+    EmbeddingTableFind
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, _max_key_num, _table_id, default_value=(-1.), _use_counter_filter=0):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+        self.add_prim_attr("_execute_times", 2)
+
+
+def embedding_table_find(table_id, keys, embedding_dim, _max_key_num, _table_id, default_value=-1.0, _use_counter_filter=0):
+    r"""
+    embedding_table_find
+    """
+    op = _get_cache_prim(EmbeddingTableFind)(embedding_dim, _max_key_num, _table_id, default_value, _use_counter_filter)
+    return op(table_id, keys)
+
+
+class EmbeddingTableFindAndInit(Primitive):
+    """
+    EmbeddingTableFindAndInit
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, value_total_len, _table_id, _max_key_num, initializer_mode=("random_uniform",),
+                 constant_value=(0.,), min=(-2.,), max=(2.,), mu=(0.,), sigma=(1.,), seed=(0,), seed2=(0,),
+                 filter_mode=("no_filter",), filter_freq=(0,), default_key_or_value=(0,), default_key=(0,),
+                 default_value=(0.,), completion_key=(0,), completion_key_mask=(1,), optimizer_mode=(),
+                 optimizer_params=(), _use_counter_filter=0):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+        self.add_prim_attr("_execute_times", 2)
+
+
+def embedding_table_find_and_init(table_id, keys, max_grad_norm, parameter, embedding_dim, value_total_len,
+                                  _table_id, _max_key_num, initializer_mode=('random_uniform',), constant_value=(0.,),
+                                  min=(-2.,), max=(2.,), mu=(0.,), sigma=(1.,), seed=(0,), seed2=(0,), filter_mode=("no_filter",),
+                                  filter_freq=(0,), default_key_or_value=(0,), default_key=(0,), default_value=(0.,),
+                                  completion_key=(0,), completion_key_mask=(1,), optimizer_mode=(),optimizer_params=(), _use_counter_filter=0,
+                                  backward_mode='adam', backward_int_params=(1,), backward_float_params=[0.9, 0.99, 0.001, 0.9, 0.999, 1e-08],
+                                  backward_bool_params=[False]):
+    """
+    embedding_table_find_and_init
+    """
+    op = _get_cache_prim(EmbeddingTableFindAndInit)(embedding_dim, value_total_len, _table_id, _max_key_num,
+                                                    initializer_mode, constant_value, min, max, mu, sigma, seed,
+                                                    seed2, filter_mode, filter_freq, default_key_or_value, default_key,
+                                                    default_value, completion_key, completion_key_mask,
+                                                    optimizer_mode, optimizer_params, _use_counter_filter)
+    return op(table_id, keys, max_grad_norm, parameter)
+
+
+class FakeRemoteLookupUniqued(Primitive):
+
+    """
+    FakeRemoteLookupUniqued
+    """
+    @prim_attr_register
+    def __init__(self, embedding_dim, value_total_len, _table_id, _max_key_num, initializer_mode=('random_uniform',), constant_value=(0.,),
+                                  min=(-2.,), max=(2.,), mu=(0.,), sigma=(1.,), seed=(0,), seed2=(0,), filter_mode=("no_filter",),
+                                  filter_freq=(0,), default_key_or_value=(0,), default_key=(0,), default_value=(0.,),
+                                  completion_key=(0,), completion_key_mask=(1,), optimizer_mode=(),
+                                  optimizer_params=(), _use_counter_filter=0):
+        self.add_prim_attr("_process_node_engine_id", "PS")
+        self.add_prim_attr("_execute_times", 2)
+
+
+def fake_remote_lookup_uniqued(table_id, keys, actual_keys_num, unique_indices, key_count, max_grad_norm, parameter,
+                               embedding_dim, value_total_len, _table_id, _max_key_num, initializer_mode=('random_uniform',), constant_value=(0.,),
+                                  min=(-2.,), max=(2.,), mu=(0.,), sigma=(1.,), seed=(0,), seed2=(0,), filter_mode=("no_filter",),
+                                  filter_freq=(0,), default_key_or_value=(0,), default_key=(0,), default_value=(0.,),
+                                  completion_key=(0,), completion_key_mask=(1,), optimizer_mode=(), optimizer_params=(), _use_counter_filter=0,
+                                  backward_mode='adam', backward_int_params=(1,), backward_float_params=[0.9, 0.99, 0.001, 0.9, 0.999, 1e-08],
+                                  backward_bool_params=[False]):
+    """
+    fake_remote_lookup_uniqued
+    """
+    op = _get_cache_prim(EmbeddingTableFindAndInit)(embedding_dim, value_total_len, _table_id, _max_key_num, initializer_mode,
+                                                    constant_value, min, max, mu, sigma, seed, seed2, filter_mode,
+                                                    filter_freq, default_key_or_value, default_key, default_value,
+                                                    completion_key, completion_key_mask, optimizer_mode, optimizer_params, _use_counter_filter)
+    return op(table_id, keys, actual_keys_num, unique_indices, key_count, max_grad_norm, parameter)
+
 
 # Following is Python Infer Value.
 # A valid infer value function should be:

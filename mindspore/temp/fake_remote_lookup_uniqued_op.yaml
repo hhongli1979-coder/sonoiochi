@@ -1,0 +1,103 @@
+#operator FakeRemoteLookupUniqued
+fake_remote_lookup_uniqued:
+    args:
+        table_id:
+            dtype: tensor
+        keys:
+            dtype: tensor
+        actual_keys_num:
+            dtype: tensor
+        unique_indices:
+            dtype: tensor
+        key_count:
+            dtype: tensor
+        max_grad_norm:
+            dtype: tensor
+        parameter:
+            dtype: tensor
+    attrs:
+        embedding_dim:
+            dtype: list[int]
+        value_total_len:
+            dtype: list[int]
+        _table_id:
+            dtype: int
+        _max_key_num:
+            dtype: int
+        initializer_mode:
+            dtype: list[str]
+            default:("'random_uniform'")
+        constant_value:
+            dtype: list[float]
+            default: (0.0)
+        min:
+            dtype: list[float]
+            default: (-2.0)
+        max:
+            dtype: list[float]
+            default: (2.0)
+        mu:
+            dtype: list[float]
+            default: (0.0)
+        sigma:
+            dtype: list[float]
+            default: (1.0)
+        seed:
+            dtype: list[int]
+            default: (0)
+        seed2:
+            dtype: list[int]
+            default: (0)
+        filter_mode:
+            dtype: list[str]
+            default: ("'no_filter'")
+        filter_freq:
+            dtype: list[int]
+            default: (0)
+        default_key_or_value:
+            dtype: list[int]
+            default: (0)
+        default_key:
+            dtype: list[int]
+            default: (0)
+        default_value:
+            dtype: list[float]
+            default: (0.0)
+        completion_key:
+            dtype: list[int]
+            default: (0)
+        completion_key_mask:
+            dtype: list[int]
+            default: (1)
+        optimizer_mode:
+            dtype: list[str]
+            default: ("''")
+        optimizer_params:
+            dtype: tuple[float]
+            default: []
+        _use_counter_filter:
+            dtype: int
+            default: 0
+    backward_attrs:
+        backward_mode:
+            dtype: int
+            default: "'adam'"
+            arg_handler: str_to_enum
+        backward_int_params:
+            dtype: tuple[int]
+            default: (1,)
+            type_cast: list[int]
+        backward_float_params:
+            dtype: tuple[float]
+            default: [0.9, 0.99, 0.001, 0.9, 0.999, 0.00000001]
+            type_cast: list[float]
+        backward_bool_params:
+            dtype: tuple[bool]
+            default: [False]
+            type_cast: list[bool]
+    labels:
+        _process_node_engine_id: "'PS'"
+        _execute_times: 2
+    returns:
+        values:
+            dtype: tensor

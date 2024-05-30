@@ -1,0 +1,57 @@
+#operator EmbeddingApplyAdamW
+embedding_apply_adam_w:
+    args:
+        var_handle:
+            dtype: tensor
+        beta1_power:
+            dtype: tensor
+        beta2_power:
+            dtype: tensor
+        lr:
+            dtype: tensor
+        weight_decay:
+            dtype: tensor
+        beta1:
+            dtype: tensor
+        beta2:
+            dtype: tensor
+        epsilon:
+            dtype: tensor
+        grad:
+            dtype: tensor
+        keys:
+            dtype: tensor
+        max_grad_norm:
+            dtype: tensor
+            default: None
+    attrs:
+        embedding_dim:
+            dtype: list[int]
+        _max_key_num:
+            dtype: int
+        amsgrad:
+            dtype: list[int]
+            default: (0)
+        maximize:
+            dtype: list[int]
+            default: (0)
+        mask_zero:
+            dtype: list[int]
+            default: (0)
+        padding_key:
+            dtype: list[int]
+            default: (0)
+        padding_key_mask:
+            dtype: list[int]
+            default: (1)
+        completion_key:
+            dtype: list[int]
+            default: (0)
+        completion_key_mask:
+            dtype: list[int]
+            default: (1)
+    labels:
+        _process_node_engine_id: "'PS'"
+    returns:
+        var_handle:
+            dtype: tensor
