@@ -441,6 +441,7 @@ bool FuncGraphBuilder::AddAttrPythonObject(const py::object &object) {
   }
   node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(object));
   (void)py_obj_to_node_.emplace(object.ptr(), node);
+  MS_LOG(DEBUG) << "Add python attribute success, object: " << py::str(object) << ", node: " << node->DebugString();
   return true;
 }
 

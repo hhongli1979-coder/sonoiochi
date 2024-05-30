@@ -756,6 +756,15 @@ ValueNode *GraphBuilder::DoMixedPrecisionAttrAccess(const Instr &instr, ValueNod
   return nullptr;
 }
 
+static bool AttrIsParameterType(ValueNode *node, const std::string &attr_name) {
+  auto obj = node->get_attr(attr_name);
+  if (obj == nullptr) {
+    return false;
+  }
+  const py::object &py_obj = obj->GetPyObject();
+  return py_obj.ptr() != nullptr && py::hasattr(py_obj, "__parameter__");
+}
+
 bool GraphBuilder::DoAttrAccess(const Instr &instr) {
   int opcode = instr.op();
   if (opcode == LOAD_METHOD || opcode == LOAD_ATTR) {
@@ -776,6 +785,10 @@ bool GraphBuilder::DoAttrAccess(const Instr &instr) {
       }
     }
   } else if (opcode == STORE_ATTR) {
+    if (!AttrIsParameterType(seek(0), instr.name())) {
+      MS_LOG(INFO) << "STORE_ATTR: attr is not a Parameter object, do break graph";
+      return false;
+    }
     auto o = pop();
     auto v = pop();
     auto node = NewValueNode(nullptr, instr, {v, o});
