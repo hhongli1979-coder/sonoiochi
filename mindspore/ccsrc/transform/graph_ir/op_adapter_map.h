@@ -132,6 +132,7 @@ constexpr const char kNameTensorScatterMin[] = "TensorScatterMin";
 constexpr const char kNameTensorScatterMax[] = "TensorScatterMax";
 constexpr const char kNameTriu[] = "Triu";
 constexpr const char kNameScatterElements[] = "ScatterElements";
+constexpr const char kNameKVCacheScatterUpdate[] = "KVCacheScatterUpdate";
 constexpr const char kNameNonZero[] = "NonZero";
 constexpr const char kNameNonZeroWithValue[] = "NonZeroWithValue";
 constexpr const char kNameNonZeroWithValueShape[] = "NonZeroWithValueShape";
@@ -367,6 +368,7 @@ constexpr const char kNameAscendQuant[] = "Quant";
 constexpr const char kNameAscendDequant[] = "Dequant";
 constexpr const char kNameQuantBatchMatmul[] = "QuantBatchMatmul";
 constexpr const char kNameWeightQuantBatchMatmul[] = "WeightQuantBatchMatmul";
+constexpr const char kNameDynamicQuantExt[] = "DynamicQuantExt";
 constexpr const char kNameAscendAntiQuantV2[] = "AntiQuant";
 constexpr const char kNameAscendAntiQuant[] = "AscendAntiQuant";
 constexpr const char kNameCropAndResize[] = "CropAndResize";
@@ -531,6 +533,7 @@ constexpr const char kNameAllGatherMatmul[] = "AllGatherMatmul";
 constexpr const char kNameMoeFinalizeRouting[] = "MoeFinalizeRouting";
 constexpr const char kSilentCheck[] = "SilentCheck";
 constexpr const char kNameUniformCandidateSampler[] = "UniformCandidateSampler";
+constexpr const char kNameAllFinite[] = "AllFinite";
 
 class OpAdapterDesc;
 
