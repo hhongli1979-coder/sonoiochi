@@ -36,19 +36,35 @@ internal::OpParamPtr InternalFlashAttentionScore::CreateOpParam(const std::vecto
                                                      : inputs[kIndex10]->GetValueWithCheck<int64_t>();
   int64_t head_dim = q_shape[kDim2] / head_num;
 
+  float keep_prob = primitive_->HasAttr("keep_prob") ? GetValue<float>(primitive_->GetAttr("keep_prob"))
+                                                     : inputs[kIndex10]->GetValueWithCheck<float>();
+  float scale_value = primitive_->HasAttr("scale_value") ? GetValue<float>(primitive_->GetAttr("scale_value"))
+                                                     : inputs[kIndex10]->GetValueWithCheck<float>();
+
   int64_t pre_tokens = primitive_->HasAttr("pre_tokens") ? GetValue<int64_t>(primitive_->GetAttr("pre_tokens"))
                                                          : inputs[kIndex13]->GetValueWithCheck<int64_t>();
   int64_t next_tokens = primitive_->HasAttr("next_tokens") ? GetValue<int64_t>(primitive_->GetAttr("next_tokens"))
                                                            : inputs[kIndex14]->GetValueWithCheck<int64_t>();
 
-  param_ptr->head_num = head_num;
-  param_ptr->inner_precise = primitive_->HasAttr("inner_precise")
+  int64_t inner_precise = primitive_->HasAttr("inner_precise")
                                ? GetValue<int64_t>(primitive_->GetAttr("inner_precise"))
                                : inputs[kIndex15]->GetValueWithCheck<int64_t>();
+
+  std::string input_layout = primitive_->HasAttr("input_layout")
+                               ? GetValue<std::string>(primitive_->GetAttr("input_layout"))
+                               : inputs[kIndex15]->GetValueWithCheck<std::string>();
+
+  int64_t sparse_mode = primitive_->HasAttr("sparse_mode")
+                               ? GetValue<int64_t>(primitive_->GetAttr("sparse_mode"))
+                               : inputs[kIndex17]->GetValueWithCheck<int64_t>();
+
+  param_ptr->head_num = head_num;
+  param_ptr->keep_prob = keep_prob;
+  param_ptr->scale_value = scale_value;
   param_ptr->pre_tokens = pre_tokens;
   param_ptr->next_tokens = next_tokens;
-  param_ptr->sparse_mode = primitive_->HasAttr("sparse_mode") ? GetValue<int64_t>(primitive_->GetAttr("sparse_mode"))
-                                                              : inputs[kIndex17]->GetValueWithCheck<int64_t>();
+  param_ptr->input_layout = input_layout;
+  param_ptr->sparse_mode = sparse_mode;
 
   param_ptr->mask_dtype_ = InternalKernelUtils::ToInternalDType(inputs[kIndex6]->dtype_id());
   param_ptr->mask_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex6]->GetShapeVector());
