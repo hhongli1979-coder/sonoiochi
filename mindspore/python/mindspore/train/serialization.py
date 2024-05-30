@@ -52,6 +52,7 @@ from mindspore.common.parameter import Parameter, _offload_if_config
 from mindspore.common.tensor import Tensor
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.common._utils import is_shape_unknown
+from mindspore.common.file_system import FileSystem, _register_basic_file_system, _register_mindio_file_system
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore.experimental import MapParameter
 from mindspore.ops import Cast
@@ -67,6 +68,7 @@ from mindspore.parallel.checkpoint_transform import sync_pipeline_shared_paramet
 from mindspore.train._utils import read_proto
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
     split_mindir, split_dynamic_mindir
+from mindspore.common.generator import Generator
 from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
@@ -95,6 +97,19 @@ ENCRYPT_BLOCK_SIZE = 64 * 1024
 INT_64_MAX = 9223372036854775807
 
 cpu_cast = Cast().set_device("CPU")
+
+_ckpt_fs = FileSystem()
+
+
+def init_ckpt_file_system(fs: FileSystem):
+    """Initialize checkpoint file system"""
+    if _register_mindio_file_system(fs):
+        return
+    _register_basic_file_system(fs)
+
+
+# Initialize checkpoint file system
+init_ckpt_file_system(_ckpt_fs)
 
 
 class ParamDictFuture:
@@ -240,7 +255,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
             if os.path.exists(ckpt_file_name):
                 os.chmod(ckpt_file_name, stat.S_IWUSR)
                 os.remove(ckpt_file_name)
-            with open(ckpt_file_name, "ab") as f:
+            with _ckpt_fs.create(ckpt_file_name, *_ckpt_fs.create_args) as f:
                 plain_data = None
                 if enc_key is not None:
                     plain_data = BytesIO()
@@ -278,7 +293,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                         f.write(_encrypt(block_data, len(block_data), enc_key, len(enc_key), enc_mode))
                         block_data = plain_data.read(max_block_size)
 
-                os.chmod(ckpt_file_name, stat.S_IRUSR)
+            os.chmod(ckpt_file_name, stat.S_IRUSR)
 
     except BaseException as e:
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
@@ -473,7 +488,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     if append_dict:
         append_info_list = []
         for k_name, value in append_dict.items():
-            if not isinstance(value, str):
+            if isinstance(value, Generator):
+                value = value.get_state()
+            elif not isinstance(value, str):
                 value = Tensor(value)
             append_info_list.append({"name": k_name, "data": value})
         save_obj.extend(append_info_list)
@@ -678,9 +695,9 @@ def _check_append_dict(append_dict):
         raise TypeError("For 'save_checkpoint', the argument 'append_dict' must be dict, but got "
                         "{}.".format(type(append_dict)))
     for key, value in append_dict.items():
-        if not isinstance(key, str) or not isinstance(value, (int, float, bool, str, Parameter, Tensor)):
+        if not isinstance(key, str) or not isinstance(value, (int, float, bool, str, Parameter, Tensor, Generator)):
             raise TypeError(f"For 'save_checkpoint', the type of dict 'append_info' must be key: string, "
-                            f"value: int, float or bool, but got key: {type(key)}, value: {type(value)}")
+                            f"value: int, float, bool or Generator, but got key: {type(key)}, value: {type(value)}")
     return append_dict
 
 
@@ -1326,7 +1343,7 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode):
     checkpoint_list = Checkpoint()
     try:
         if dec_key is None:
-            with open(ckpt_file_name, "rb") as f:
+            with _ckpt_fs.open(ckpt_file_name, *_ckpt_fs.open_args) as f:
                 pb_content = f.read()
         else:
             pb_content = _decrypt(ckpt_file_name, dec_key, len(dec_key), dec_mode)
@@ -1754,8 +1771,9 @@ def export(net, *inputs, file_name, file_format, **kwargs):
         - `Saving and Loading the Model - Saving and Loading MindIR
           <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-mindir>`_
     """
-    old_ms_jit_value = context.get_context("jit_syntax_level")
-    context.set_context(jit_syntax_level=mindspore.STRICT)
+    ms_jit_value = context.get_context("jit_syntax_level")
+    if ms_jit_value != mindspore.STRICT:
+        logger.warning(f"For 'export', the 'jit_syntax_level' must be STRICT, but got {ms_jit_value}.")
 
     supported_formats = ['AIR', 'ONNX', 'MINDIR']
     if file_format not in supported_formats:
@@ -1787,8 +1805,6 @@ def export(net, *inputs, file_name, file_format, **kwargs):
     if 'enc_key' in kwargs.keys():
         kwargs['enc_key'], kwargs['enc_mode'] = _check_key_mode_type(file_format, **kwargs)
     _export(net, file_name, file_format, *inputs, **kwargs)
-
-    context.set_context(jit_syntax_level=old_ms_jit_value)
 
 
 def _get_funcgraph(net, *inputs):

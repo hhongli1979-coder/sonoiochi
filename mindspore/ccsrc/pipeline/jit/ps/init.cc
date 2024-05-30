@@ -33,7 +33,6 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/offload_context.h"
 #include "frontend/parallel/costmodel_context.h"
-#include "frontend/optimizer/ad/bprop_utils.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "include/backend/distributed/ps/util.h"
 #endif
@@ -119,8 +118,10 @@ void RegFrameworkProfiler(py::module *m) {
      "_framework_profiler_step_start", []() { runtime::ProfilerAnalyzer::GetInstance().StartStep(); },
      "Profiler step start")
     .def(
-      "_framework_profiler_step_end", []() { runtime::ProfilerAnalyzer::GetInstance().EndStep(); },
-      "Profiler step end");
+      "_framework_profiler_step_end", []() { runtime::ProfilerAnalyzer::GetInstance().EndStep(); }, "Profiler step end")
+    .def(
+      "_framework_profiler_clear", []() { runtime::ProfilerAnalyzer::GetInstance().Clear(); },
+      "Dump json and clear data");
 }
 
 void RegFrameworkPythonProfileRecorder(py::module *m) {
@@ -147,6 +148,7 @@ void RegModule(py::module *m) {
   RegPrimitive(m);
   RegPrimitiveFunction(m);
   RegSignatureEnumRW(m);
+  RegRandomSeededGenerator(m);
   mindspore::tensor::RegMetaTensor(m);
   mindspore::tensor::RegCSRTensor(m);
   mindspore::tensor::RegCOOTensor(m);
