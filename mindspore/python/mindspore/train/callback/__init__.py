@@ -26,6 +26,7 @@ from mindspore.train.callback._checkpoint import CheckpointManager as _Checkpoin
 from mindspore.train.callback._checkpoint import ModelCheckpoint
 from mindspore.train.callback._loss_monitor import LossMonitor
 from mindspore.train.callback._time_monitor import TimeMonitor
+from mindspore.train.callback._cluster_monitor import ClusterMonitor
 from mindspore.train.callback._summary_collector import SummaryCollector
 from mindspore.train.callback._lr_scheduler_callback import LearningRateScheduler
 from mindspore.train.callback._landscape import SummaryLandscape
@@ -36,6 +37,6 @@ from mindspore.train.callback._reduce_lr_on_plateau import ReduceLROnPlateau
 from mindspore.train.callback._on_request_exit import OnRequestExit
 from mindspore.train.callback._backup_and_restore import BackupAndRestore
 
-__all__ = ["Callback", "LossMonitor", "TimeMonitor", "ModelCheckpoint",
+__all__ = ["Callback", "LossMonitor", "TimeMonitor", "ModelCheckpoint", "ClusterMonitor",
            "SummaryCollector", "CheckpointConfig", "RunContext", "LearningRateScheduler", "SummaryLandscape",
            "History", "LambdaCallback", "ReduceLROnPlateau", "EarlyStopping", "OnRequestExit", "BackupAndRestore"]
