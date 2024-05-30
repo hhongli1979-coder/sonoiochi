@@ -20,6 +20,7 @@ include(${CMAKE_SOURCE_DIR}/cmake/external_libs/eigen.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/json.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/dependency_securec.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/protobuf.cmake)
+include(${CMAKE_SOURCE_DIR}/cmake/external_libs/pocketfft.cmake)
 
 if(MS_BUILD_GRPC)
     # build dependencies of gRPC
@@ -80,6 +81,7 @@ endif()
 
 if(ENABLE_TESTCASES OR ENABLE_CPP_ST)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/gtest.cmake)
+    include(${CMAKE_SOURCE_DIR}/cmake/external_libs/mockcpp.cmake)
 endif()
 
 set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS_F})
