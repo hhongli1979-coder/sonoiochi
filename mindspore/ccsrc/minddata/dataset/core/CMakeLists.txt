@@ -14,6 +14,8 @@ set(DATASET_CORE_SRC_FILES
         tensor_row.cc
         tensor_shape.cc
         ascend_resource.cc
+        shared_memory_queue.cc
+        message_queue.cc
         )
 
 if(NOT BUILD_LITE AND ENABLE_D)

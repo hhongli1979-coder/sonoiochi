@@ -63,14 +63,13 @@ class TreeAdapter {
   // Return the root node of the IR after cloned from the parsed IR tree
   std::shared_ptr<DatasetNode> RootIRNode() const { return root_ir_; }
 
-  const ExecutionTree *GetExecutionTree() const { return tree_.get(); }
-
   // This is the main method TreeConsumer uses to interact with TreeAdapter
   // 1. GetNext will Launch() the ExeTree on its first call by iterator (tree is already prepared)
   // 2. GetNext will return empty row when eoe/eof is obtained
   Status GetNext(TensorRow *);
 
   // unique_ptr overloads operator bool(), will return false if it doesn't manage an object
+  // This is needed by Iterator to get data by 'GetNext'.
   std::weak_ptr<DatasetOp> GetRoot() const { return tree_ ? tree_->root() : nullptr; }
 
   // This function will return the column_name_map once BuildAndPrepare() is called
@@ -115,6 +114,12 @@ class TreeAdapter {
   // Run the mandatory pass augmenting the IR tree
   Status PostPass(const std::shared_ptr<DatasetNode> &ir);
 
+  // Insert SendBridgeOp and ReceiveBridgeOp to the tree
+  Status InsertSendReceiveOp();
+
+  // Split the tree to send tree and receive tree
+  Status SplitBySendReceiveOp();
+
   // Build an Execution tree
   Status Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t init_epoch = 0);
 
@@ -127,6 +132,12 @@ class TreeAdapter {
   std::unordered_map<std::string, int32_t> column_name_map_;
   std::shared_ptr<DatasetNode> input_ir_;
   std::shared_ptr<DatasetNode> root_ir_;
+  // the send tree, like: xxDataset -> map -> ... -> batch -> send
+  std::unique_ptr<ExecutionTree> send_tree_;
+  // the receive tree, like: receive -> iterator / data_queue
+  std::unique_ptr<ExecutionTree> receive_tree_;
+  // 1. the tree holder, the send_tree_ will be moved to it and launched in independent dataset process
+  // 2. the tree holder, the receive_tree_ will be moved to it and launched in main dataset process
   std::unique_ptr<ExecutionTree> tree_;
   bool optimize_;  // Flag to enable optional optimization pass
 #ifndef ENABLE_SECURITY

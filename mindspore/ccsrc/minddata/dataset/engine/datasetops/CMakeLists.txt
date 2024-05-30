@@ -22,6 +22,8 @@ set(DATASET_ENGINE_DATASETOPS_SRC_FILES
     cache_lookup_op.cc
     cache_op.cc
     cache_merge_op.cc
+    send_bridge_op.cc
+    receive_bridge_op.cc
     )
 
 if(ENABLE_PYTHON)
