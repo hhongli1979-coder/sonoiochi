@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "mindspore/core/ops/fmin.h"
+#include "mindspore/core/ops/ops_func_impl/fmin.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/utils/cpu_utils.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"

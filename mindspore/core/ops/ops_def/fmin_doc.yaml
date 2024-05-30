@@ -1,0 +1,40 @@
+fmin:
+    description: |
+        Computes the minimum of input tensors element-wise.
+
+        Note:
+            - Inputs `input` and `other` comply with the implicit type conversion rules to 
+              make the data types consistent.
+            - The shapes of `input` and `other` must be broadcastable.
+            - If one of the comparison values is NaN, then the other comparison value is returned.
+    
+        .. math::
+            output_i = \min(input_i, other_i)
+    
+        Args:
+            input (Tensor): The first input is a tensor 
+              whose data types are: float16, float32, float64, int32, int64.
+            other (Tensor): The second input is a tensor 
+              whose data types are: float16, float32, float64, int32, int64.
+    
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting, 
+            and the data type is the higher precision type from the implicit type conversion.
+    
+        Raises:
+            TypeError: If either `input` or `other` is not a Tensor.
+            TypeError: If the data types of `input` or `other` are not one of the following: float16, float32, float64, int32, int64.
+            ValueError: If the shapes of `input` and `other` cannot be broadcast.
+    
+        Supported Platforms:
+            ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, ops
+            >>> x1 = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.float32)
+            >>> x2 = Tensor(np.array([4.0, 2.0, 6.0]), mindspore.float32)
+            >>> output = ops.fmin(x1, x2)
+            >>> print(output)
+            [1. 2. 3.]
