@@ -360,11 +360,8 @@ bool IsControlFlowNode(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   // func node
-  if (cnode->input(0)->isa<CNode>() && IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch)) {
-    return true;
+  return cnode->input(0)->isa<CNode>() && IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch);
   }
-  return false;
-}
 
 int64_t GetTupleGetItemIndex(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -500,7 +497,13 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
 void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
                            std::vector<AnfNodePtr> *pre_nodes) {
   if (IsValueNode<FuncGraph>(cnode->input(0))) {
-    return;
+    // extract true branch, false branch is usually also a control flow graph
+    auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
+    MS_EXCEPTION_IF_NULL(fg);
+    auto fg_out = fg->output()->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(fg_out);
+    // control flow node, need enter graph to find redistribution pre node.
+    return RedistributionPreNode(fg_out, manager, pre_nodes);
   }
   if (IsControlFlowNode(cnode)) {
     auto switch_cnode = cnode->input(0)->cast<CNodePtr>();
