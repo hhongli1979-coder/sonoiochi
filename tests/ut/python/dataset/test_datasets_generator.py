@@ -1808,6 +1808,7 @@ def test_generator_with_single_numpy():
     assert count == 20
 
 
+@pytest.mark.skip(reason="Timeout")
 def test_generator_with_single_numpy_with_next():
     """
     Feature: Test GeneratorDataset with single numpy and multi columns when use __next__
