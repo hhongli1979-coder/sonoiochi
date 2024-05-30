@@ -437,7 +437,7 @@ void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param
   call_node->SetVobj(res);
 }
 
-static void HandleGradFunc(CallNode *call_node, const py::object &after_grad, TracePtr *trace) {
+void HandleGradFunc(CallNode *call_node, const py::object &after_grad, TracePtr *trace) {
   auto config = call_node->GetGraph()->Config();
   bool strict = config.GetBoolConfig(GraphJitConfig::kStrictTrace);
   bool print = config.GetBoolConfig(GraphJitConfig::kPrintGuard);
@@ -468,7 +468,7 @@ static bool InferGradFunc(CallNode *call_node, GraphBuilder *unused = nullptr) {
     call_node->SetSubGraph(nullptr);
     return false;
   }
-  HandleGradFunc(call_node, after_grad, &trace);
+    HandleGradFunc(call_node, after_grad, &trace);
   return false;
 }
 
@@ -783,6 +783,10 @@ static const std::unordered_map<FuncKey, InferFunc> mind_infer_func_map = {
 };
 
 InferFunc FindInferFunc(const py::object &callable, bool trace_flag) {
+  auto callable_obj = callable;
+  if (IsCellType<true>(Py_TYPE(callable.ptr()))) {
+    callable_obj = callable_obj.attr("construct");
+  }
   FuncKey k = FindFuncKey(callable);
   const auto &map = trace_flag ? mind_infer_func_map : infer_func_map;
   auto iter = map.find(k);
