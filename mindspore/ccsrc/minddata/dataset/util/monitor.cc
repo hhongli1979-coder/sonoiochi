@@ -17,6 +17,10 @@
 
 #include <fstream>
 #include <algorithm>
+#include <cerrno>
+#include <csignal>
+#include <cstdlib>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -24,15 +28,11 @@
 #include <process.h>
 #else
 #include <unistd.h>
-#include <stdio.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <sys/prctl.h>
-#include <signal.h>
-#include <errno.h>
 #include <sys/ipc.h>
 #include <sys/msg.h>
-#include <stdlib.h>
 #endif
 
 #include "minddata/dataset/callback/callback_param.h"

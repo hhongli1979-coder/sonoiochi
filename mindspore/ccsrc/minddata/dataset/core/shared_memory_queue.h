@@ -44,8 +44,6 @@
 
 namespace mindspore {
 namespace dataset {
-class Tensor;
-
 class DATASET_API SharedMemoryQueue {
  public:
   explicit SharedMemoryQueue(const key_t &key);
