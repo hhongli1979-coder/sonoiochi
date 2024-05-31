@@ -764,11 +764,12 @@ static void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
   bool replace_op_info_flag = !replace_op_info.empty();
   for (size_t index = 0; index < replace_op.size(); ++index) {
     std::string instance_name = CreateInstanceName(node, index);
+    std::string full_inst_name = std::string(REDISTRIBUTION_OP) + "_" + instance_name;
     std::vector<AnfNodePtr> replace_input;
     if (index != replace_op.size() - 1) {
-      replace_input = CreateInput(replace_op[index], node, instance_name, node);
+      replace_input = CreateInput(replace_op[index], node, full_inst_name, node);
     } else {
-      replace_input = ReplaceOpInput(replace_op[index], instance_name, node);
+      replace_input = ReplaceOpInput(replace_op[index], full_inst_name, node);
     }
     CNodePtr replace_node = func_graph->NewCNode(replace_input);
     MS_EXCEPTION_IF_NULL(replace_node);

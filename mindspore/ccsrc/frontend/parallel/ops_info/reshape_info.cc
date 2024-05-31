@@ -319,9 +319,9 @@ void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &s
 }
 
 Status ReshapeInfo::ComputeReplaceOp() {
-  MS_LOG(DEBUG) << "Infer reshape redistribution for " << this->cnode_->fullname_with_scope() << "." << std::endl
-                << "input_layout_: " << this->input_layout_.ToString() << std::endl
-                << "output_layout_: " << this->output_layout_.ToString();
+  MS_LOG(INFO) << "Infer reshape redistribution for " << this->cnode_->fullname_with_scope() << "." << std::endl
+               << "input_layout_: " << this->input_layout_.ToString() << std::endl
+               << "output_layout_: " << this->output_layout_.ToString();
   if (is_skip_) {
     MS_LOG(DEBUG) << "Skip reshape redistribution for " << cnode_->fullname_with_scope() << std::endl;
     if (DstShapeIsConstant(cnode_->input(2))) {
@@ -350,6 +350,7 @@ Status ReshapeInfo::ComputeReplaceOp() {
       replace_op_info_.clear();
       // handle dynamic shape, now the dynamic dimension can not be split, only static shape will be split.
       ChangeDynamicDstShapeForSkipRedistribution(cnode_->input(2));
+      MS_LOG(WARNING) << "Skip redistribution for " << this->cnode_->fullname_with_scope();
       return SUCCESS;
     }
     auto reshape_input = this->cnode_->input(1);

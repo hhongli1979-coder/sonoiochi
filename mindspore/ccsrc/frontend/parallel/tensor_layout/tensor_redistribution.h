@@ -94,6 +94,7 @@ class TensorRedistribution {
  private:
   void GetAssembledOriginLayout(TensorLayout *from_origin, TensorLayout *to_origin);
   void UnifyAssembledMapping();
+  void UnifyAssembledMappingWithSqueezedFromShape();
   void UnifyAssembledMappingWithSameSize(const std::set<int64_t> &index_mapping);
   void UnifyAssembledMappingWithDiffSize(const std::set<int64_t> &index_mapping);
   Status InferReshape(const TensorLayout &from_layout, const TensorLayout &to_layout,
