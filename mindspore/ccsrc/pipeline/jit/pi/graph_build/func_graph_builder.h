@@ -35,6 +35,8 @@ class FuncGraphBuilder {
     if (is_top) {
       parse::Parser::UpdateTopFuncGraph(graph_);
     }
+    mng_ = Manage(graph_, true);
+    graph_->set_manager(mng_);
   }
   virtual ~FuncGraphBuilder() { py_obj_to_node_.clear(); }
 
@@ -154,12 +156,16 @@ class FuncGraphBuilder {
 
   AnfNodePtr ReadLocalVariable(const py::object &obj);
 
+  py::object BuildGradNode(const py::str &key, const std::vector<py::object> inputs);
+
  private:
   static bool CheckCallable(const ValuePtr &value, const AbstractBasePtr &abs);
 
   static bool CheckGraphOutput(const AbstractBasePtr &abs);
 
   AnfNodePtr ConvertObjToNode(const py::object &input_obj);
+
+  AnfNodePtr ConvertParameterTupleToNode(const py::object &input_obj);
 
   py::object AddFgCallNode(const FuncGraphPtr &fg, const std::vector<py::object> &inputs_obj);
 
@@ -181,6 +187,8 @@ class FuncGraphBuilder {
 
   static bool CheckInvalidCellListDictMethod(const py::object &obj);
 
+  py::object HandleGrad(const py::str &key, const std::vector<py::object> inputs);
+
   FuncGraphPtr graph_{nullptr};
   bool has_set_output_{false};
   HashMap<PyObject *, AnfNodePtr> py_obj_to_node_;
@@ -188,6 +196,8 @@ class FuncGraphBuilder {
 
   // Store all previous builders for subgraph call and control flow.
   std::vector<FuncGraphBuilder *> prev_builders_;
+
+  FuncGraphManagerPtr mng_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_PI_JIT_GRAPH_BUILD_FUNC_GRAPH_BUILDER_H_
