@@ -28,6 +28,7 @@ source ./scripts/build/process_options.sh
 source ./scripts/build/parse_device.sh
 source ./scripts/build/build_mindspore.sh
 
+
 # check value of input is 'on' or 'off'
 # usage: check_on_off arg_value arg_name
 check_on_off()
