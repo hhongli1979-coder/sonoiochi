@@ -338,7 +338,7 @@ bool AscendKernelRuntime::Init() {
                       << "2. You can set NotifyWaitTimeout via environment variable HCCL_EXEC_TIMEOUT. ";
     }
     // 310P does not contain the following interfaces
-    if (ms_context->ascend_soc_version() != "ascend310p" || ms_context->ascend_soc_version() != "ascend310b") {
+    if (ms_context->ascend_soc_version() != "ascend310p" && ms_context->ascend_soc_version() != "ascend310b") {
       const uint32_t reserve_time = 180;
       uint32_t op_wait_timeout = notify_wait_timeout + reserve_time;
       auto acl_ret = CALL_ASCEND_API(aclrtSetOpWaitTimeout, op_wait_timeout);
@@ -661,6 +661,13 @@ void AscendKernelRuntime::CreateDefaultStream() {
   MS_LOG(INFO) << "Create ascend communication stream, stream id: " << communication_stream_id;
   communication_stream_ = AscendStreamMng::GetInstance().GetStream(communication_stream_id);
   MS_EXCEPTION_IF_NULL(communication_stream_);
+
+  size_t copy_stream_id;
+  AscendStreamMng::GetInstance().CreateStream(&copy_stream_id);
+  MS_LOG(INFO) << "Create ascend copy data stream, stream id: " << copy_stream_id;
+  copy_data_stream_ = AscendStreamMng::GetInstance().GetStream(copy_stream_id);
+  AscendStreamMng::GetInstance().SetCopyStream(copy_data_stream_);
+  MS_EXCEPTION_IF_NULL(copy_data_stream_);
 }
 
 bool AscendKernelRuntime::InitDevice() {

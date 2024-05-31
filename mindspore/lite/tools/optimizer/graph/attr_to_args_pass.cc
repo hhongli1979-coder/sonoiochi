@@ -200,11 +200,23 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "padding_mode",
      "align_corners",
    }},
+  {"QuantV2",
+   {
+     "sqrt_mode",
+     "rounding_mode",
+     "dst_type",
+   }},
   {"WeightQuantBatchMatmul",
    {
      "transpose_x",
      "transpose_weight",
      "antiquant_group_size",
+   }},
+  {"QuantBatchMatmul",
+   {
+     "transpose_x1",
+     "transpose_x2",
+     "dtype",
    }},
 };
 

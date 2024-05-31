@@ -75,6 +75,11 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
                         const std::string &format) const override;
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const std::string &format,
                         const tensor::TensorDataPtr &tensor_data) const override;
+
+  bool AsyncHostToDevice(size_t size, const void *host_ptr) const override;
+
+  bool AsyncDeviceToHost(size_t size, void *host_ptr) const override;
+
   bool AsyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                            const std::string &format) const override;
   bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
@@ -92,7 +97,7 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
 #ifdef ENABLE_DEBUGGER
   bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
-                     uint32_t root_graph_id, bool force_update, bool trans_flag) const override;
+                     uint32_t root_graph_id, bool force_update, bool trans_flag, bool async_copy = true) const override;
 #endif
 
   // Asynchronously copy host memory to device side.

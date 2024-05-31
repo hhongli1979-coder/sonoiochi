@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -987,6 +987,59 @@ bool AscendDeviceAddress::CopyHostToDevice(void *dst, const void *src, const siz
   return true;
 }
 
+bool AscendDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
+  MS_EXCEPTION_IF_NULL(host_ptr);
+  if (GetDevicePtr() == host_ptr) {
+    MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
+    return true;
+  }
+  BindDevice();
+  MS_EXCEPTION_IF_NULL(GetDevicePtr());
+  auto device_context = GetDeviceContext();
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+  }
+  MS_ERROR_IF_NULL(stream);
+  auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, size, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to device failed, the error num[" << ret << "]";
+    return false;
+  }
+  return true;
+}
+
+bool AscendDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr) const {
+  MS_EXCEPTION_IF_NULL(host_ptr);
+  if (GetDevicePtr() == host_ptr) {
+    MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
+    return true;
+  }
+  BindDevice();
+  auto device_context = GetDeviceContext();
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+    stream_id = kDefaultStreamIndex;
+  }
+  MS_ERROR_IF_NULL(stream);
+  if (GetDevicePtr() == nullptr) {
+    auto ptr = device_context->device_res_manager_->AllocateMemory(size, stream_id);
+    MS_EXCEPTION_IF_NULL(ptr);
+    SetDevicePtr(ptr);
+  }
+  auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->SetContext();
+  SyncHostMemoryToDeviceWithCopySrc(GetDevicePtr(), host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, runtime_instance);
+  return true;
+}
+
 AscendDeviceAddress::~AscendDeviceAddress() {
   try {
     // Only release offload memory, release device memory when `kernel_tensor_` in base class destroyed, because maybe
@@ -1079,7 +1132,7 @@ int64_t AscendDeviceAddress::GetGroupsWithCache() const {
 bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order,
                                         const std::string &host_fmt, const ShapeVector &host_shape, TypeId host_type,
                                         size_t slot, bool keep_prev, uint32_t root_graph_id, bool force_update,
-                                        bool trans_flag) const {
+                                        bool trans_flag, bool async_copy) const {
   bool ret = false;
   auto debugger = Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
@@ -1107,9 +1160,36 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   }
   bool ret_sync = false;
   if (trans_flag) {
-    ret_sync = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
+    if (async_copy) {
+      ret_sync = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
+    } else {
+      // copy device to host using sync mode
+      auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, out_tensor->data_c(), host_size, GetDevicePtr(), GetSize(),
+                                           ACL_MEMCPY_DEVICE_TO_HOST);
+      if (ret_rt_memcpy != ACL_ERROR_NONE) {
+        MS_LOG(ERROR) << "SyncDeviceToHost: aclrtMemcpy mem size[" << GetSize() << "] fail, ret[" << ret_rt_memcpy
+                      << "]";
+        return false;
+      } else {
+        ret_sync = true;
+      }
+    }
+
   } else {
-    ret_sync = SyncDeviceToHost(host_size, out_tensor->data_c());
+    if (async_copy) {
+      ret_sync = SyncDeviceToHost(host_size, out_tensor->data_c());
+    } else {
+      // copy device to host using sync mode
+      auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, out_tensor->data_c(), host_size, GetDevicePtr(), GetSize(),
+                                           ACL_MEMCPY_DEVICE_TO_HOST);
+      if (ret_rt_memcpy != ACL_ERROR_NONE) {
+        MS_LOG(ERROR) << "SyncDeviceToHost: aclrtMemcpy mem size[" << GetSize() << "] fail, ret[" << ret_rt_memcpy
+                      << "]";
+        return false;
+      } else {
+        ret_sync = true;
+      }
+    }
   }
   if (!ret_sync) {
     MS_LOG(ERROR) << "Convert format or Copy device mem to host failed";

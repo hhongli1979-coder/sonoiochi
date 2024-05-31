@@ -43,12 +43,12 @@ from mindspore.ops.operations.nn_ops import LayerNormExt
 from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple, ListToTensor
 from mindspore.common.api import _function_forbid_reuse
 from mindspore.ops.auto_generate import log_softmax, dense, prelu, celu, relu, fast_gelu, silu, elu, sigmoid, relu6
-from mindspore.ops.auto_generate.gen_ops_prim import GroupNorm
+from mindspore.ops.auto_generate import GroupNorm, batch_norm_ext_op
 from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op,
                                          replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
                                          constant_pad_nd_op, dropout_ext_op)
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
-from mindspore.nn.generator import default_generator
+from mindspore.common.generator import default_generator
 
 abs_ = P.Abs()
 add_ = P.Add()
@@ -540,22 +540,23 @@ def avg_pool2d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, 
             count_include_pad (bool): If True, include the zero-padding in the averaging calculation.
                 Default: ``True`` .
             divisor_override (int): If specified, it will be used as divisor in the averaging calculation,
-                otherwise `kernel_size` will be used. Default: ``None``.
+                otherwise size of pooling region will be used. Default: ``None``.
 
         Returns:
             Tensor, with shape :math:`(N, C, H_{out}, W_{out})`.
 
-        .. math::
-
-            H_{out} = \frac{H_{in} + 2 \times padding[0] - kernel_size[0]}{stride[0]} + 1
-            W_{out} = \frac{W_{in} + 2 \times padding[1] - kernel_size[1]}{stride[1]} + 1
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \frac{H_{in} + 2 \times padding[0] - kernel_size[0]}{stride[0]} + 1 \\
+                    W_{out} = \frac{W_{in} + 2 \times padding[1] - kernel_size[1]}{stride[1]} + 1
+                \end{array}
 
         Raises:
             TypeError: If `input` is not a Tensor.
             TypeError: If `kernel_size` or `stride` is neither int nor tuple.
             TypeError: If `ceil_mode` or `count_include_pad` is not a bool.
-            TypeError: If `divisor_override` is not an int.
-            ValueError: If length of shape of `input` is not equal to `4` or `3`.
+            TypeError: If `divisor_override` is not an int or None.
+            ValueError: If the dimension of `input` is not equal to `4` or `3`.
             ValueError: If `kernel_size` or `stride` is less than 1.
             ValueError: If `kernel_size` or `stride` is a tuple whose length is not equal to `2` or `1`.
             ValueError: If `padding` is neither a int nor a tuple whose length is equal to `2` or `1`.
@@ -567,9 +568,9 @@ def avg_pool2d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, 
         Examples:
             >>> import mindspore
             >>> import numpy as np
-            >>> from mindspore import Tensor, mint
+            >>> from mindspore import Tensor, ops
             >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
-            >>> output = mint.avg_pool2d(x, kernel_size=2, stride=1)
+            >>> output = ops.avg_pool2d_ext(x, kernel_size=2, stride=1)
             >>> print(output)
             [[[[ 2.5   3.5   4.5]
             [ 6.5   7.5   8.5]]
@@ -1402,8 +1403,7 @@ def dropout_ext(input, p=0.5, training=True, seed=None):
     check_bool_const(training, "training", "dropout_ext")
     if training is False:
         return input
-    generator = default_generator()
-    seed, offset = generator(1)
+    seed, offset = default_generator._step(1)  # pylint: disable=protected-access
     out, _ = dropout_ext_op(input, p, seed, offset)
     return out
 
@@ -3044,6 +3044,55 @@ def softmax(input, axis=-1, *, dtype=None):
     return softmax_(input)
 
 
+def softmax_ext(input, dim=None, dtype=None):
+    r"""
+    Applies the Softmax operation to the input tensor on the specified axis.
+    Suppose a slice in the given axis :math:`dim`, then for each element :math:`input_i`,
+    the Softmax function is shown as follows:
+
+    .. math::
+        \text{output}(input_i) = \frac{\exp(input_i)}{\sum_{j = 0}^{N-1}\exp(input_j)},
+
+    where :math:`N` is the length of the tensor.
+
+    Args:
+        input (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+            additional dimensions.
+        dim (int, optional): The dim to perform the Softmax operation. Default: ``None`` .
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): When set, `input` will be converted to the specified type,
+            `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: ``None`` .
+
+    Returns:
+        Tensor, with the same type and shape as the `input`.
+
+    Raises:
+        TypeError: If `dim` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+        >>> output = ops.softmax_ext(input)
+        >>> print(output)
+        [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
+    """
+
+    if not isinstance(dim, int):
+        type_dim = type(dim).__name__
+        raise TypeError(f" the type of 'dim' must be 'int', but got '{dim}' with type '{type_dim}'.")
+    dim = -1 if dim is None else dim
+    if dtype is not None:
+        input = ops.cast(input, dtype)
+    softmax_ = _get_cache_prim(P.Softmax)(dim)
+    return softmax_(input)
+
+
 def softmin(x, axis=-1, *, dtype=None):
     r"""
     Applies the Softmin operation to the input tensor on the specified axis.
@@ -3590,24 +3639,82 @@ def _circular_pad(input_x, padding):
     return out
 
 
+def _reflection_pad(input, pad):
+    """reflection pad"""
+    out = input
+    if len(pad) == 2:
+        out = reflection_pad_1d_op(input, pad)
+    elif len(pad) == 4:
+        out = reflection_pad_2d_op(input, pad)
+    else:
+        out = reflection_pad_3d_op(input, pad)
+    return out
+
+
+def _replication_pad(input, pad):
+    """replication pad"""
+    out = input
+    if len(pad) == 2:
+        out = replication_pad_1d_op(input, pad)
+    elif len(pad) == 4:
+        out = replication_pad_2d_op(input, pad)
+    else:
+        out = replication_pad_3d_op(input, pad)
+    return out
+
+
 def pad_ext(input, pad, mode='constant', value=None):
     r"""
     Pads the input tensor according to the pad.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of additional dimensions.
-        pad (tuple[int]): Filling position of pad.
+        pad (Union[tuple[int], list[int], Tensor]): Filling position of pad.
+            :math:`\left\lfloor\frac{\text{len(pad)}}{2}\right\rfloor` dimensions
+            of `input` will be padded.
+
+            Example: to pad only the last dimension of the input tensor, then
+            :attr:`pad` has the form
+            :math:`(\text{padding_left}, \text{padding_right})`;
+
+            Example: to pad the last 2 dimensions of the input tensor, then use
+            :math:`(\text{padding_left}, \text{padding_right}, \text{padding_top}, \text{padding_bottom})`;
+
+            Example: to pad the last 3 dimensions, use
+            :math:`(\text{padding_left}, \text{padding_right}, \text{padding_top}, \text{padding_bottom},
+            \text{padding_front}, \text{padding_back})` and so on.
+
         mode (str, optional): Pad filling mode, ``'constant'`` , ``'reflect'`` , ``'replicate'``  or ``'circular'`` .
             Default: ``'constant'`` .
+
+            For ``'constant'`` mode, please refer to :class:`mindspore.nn.ConstantPad1d` as an example to understand
+            this filling pattern and extend the padding pattern to n dimensions.
+
+            For ``'reflect'`` mode, please refer to :class:`mindspore.nn.ReflectionPad1d` as an example to understand
+            this filling pattern.
+            The reflect mode is used to pad the last three dimensions of 4D or 5D input, the last two dimensions of 3D
+            or 4D input, or the last dimension of 2D or 3D input.
+
+            For ``'replicate'`` mode, please refer to :class:`mindspore.nn.ReplicationPad1d` as an example to understand
+            this filling pattern.
+            The replicate mode is used to pad the last three dimensions of 4D or 5D input, the last two dimensions of 3D
+            or 4D input, or the last dimension of 2D or 3D input.
+
+            For ``'circular'`` mode, the pixels from one edge of the image are wrapped around to the opposite edge,
+            such that the pixel on the right edge of the image is replaced with the pixel on the left edge,
+            and the pixel on the bottom edge is replaced with the pixel on the top edge.
+            The circular mode is used to pad the last three dimensions of 4D or 5D input, the last two dimensions of 3D
+            or 4D input, or the last dimension of 2D or 3D input.
+
         value (Union[int, float, None], optional): Valid only in ``'constant'`` mode.
-            Set the pad value in ``'constant'`` mode. If the value is None, 0 is used as the default pad value.
+            Set the padding value in ``'constant'`` mode. If the value is None, 0 is used as the default padding value.
             Default: ``None`` .
 
     Returns:
-        Tensor, the tensor after pad.
+        Tensor, the tensor after padding.
 
     Raises:
-        TypeError: If `pad` is not an int of tuple.
+        TypeError: If `pad` is not an int of tuple or int of list.
         TypeError: If `input` is not a Tensor.
         ValueError: If length of `pad` is not even.
         ValueError: If length of `pad` is greater than 6.
@@ -3629,14 +3736,6 @@ def pad_ext(input, pad, mode='constant', value=None):
           [[6. 4. 5.]
            [6. 6. 7.]
            [6. 6. 6.]]]]
-        >>> output1 = ops.pad(x, (1, 0, 0, 1), mode='reflect')
-        >>> print(output1)
-        [[[[1. 0. 1.]
-           [3. 2. 3.]
-           [1. 0. 1.]]
-          [[5. 4. 5.]
-           [7. 6. 7.]
-           [5. 4. 5.]]]]
     """
     if not isinstance(input, Tensor):
         raise TypeError(f"For 'pad', the type of 'input' must be Tensor, but got {type(input)}.")
@@ -3649,27 +3748,12 @@ def pad_ext(input, pad, mode='constant', value=None):
     elif mode == "circular":
         out = _circular_pad(input, pad)
     else:
-        if len(pad) == 2:
-            if mode == "reflect":
-                out = reflection_pad_1d_op(input, pad)
-            elif mode == "replicate":
-                out = replication_pad_1d_op(input, pad)
-            else:
-                raise ValueError(f"Pad filling mode must be 'constant' 'circular' 'reflect' or 'replicate'.")
-        elif len(pad) == 4:
-            if mode == "reflect":
-                out = reflection_pad_2d_op(input, pad)
-            elif mode == "replicate":
-                out = replication_pad_2d_op(input, pad)
-            else:
-                raise ValueError(f"Pad filling mode must be 'constant' 'circular' 'reflect' or 'replicate'.")
+        if mode == "reflect":
+            out = _reflection_pad(input, pad)
+        elif mode == "replicate":
+            out = _replication_pad(input, pad)
         else:
-            if mode == "reflect":
-                out = reflection_pad_3d_op(input, pad)
-            elif mode == "replicate":
-                out = replication_pad_3d_op(input, pad)
-            else:
-                raise ValueError(f"Pad filling mode must be 'constant' 'circular' 'reflect' or 'replicate'.")
+            raise ValueError(f"Pad filling mode must be 'constant' 'circular' 'reflect' or 'replicate'.")
     return out
 
 
@@ -6173,6 +6257,72 @@ def group_norm(input, num_groups, weight=None, bias=None, eps=1e-5):
     group_norm_op = GroupNorm()
     return group_norm_op(input, num_groups, weight, bias, eps)[0]
 
+
+def batch_norm_ext(input, running_mean, running_var, weight=None, bias=None, training=False, momentum=0.1, eps=1e-5):
+    r"""
+    Batch Normalization for input data and updated parameters.
+
+    Batch Normalization is widely used in convolutional neural networks. This operation
+    applies Batch Normalization over inputs to avoid internal covariate shift as described
+    in the paper `Batch Normalization: Accelerating Deep Network Training by Reducing Internal
+    Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
+    features using a mini-batch of data and the learned parameters can be described
+    in the following formula,
+
+    .. math::
+
+        y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
+
+    where :math:`\gamma` is `weight`, :math:`\beta` is `bias`, :math:`\epsilon` is `eps`, :math:`mean` is the
+    mean of :math:`x`, :math:`variance` is the variance of :math:`x`.
+
+    Args:
+        input (Tensor): Tensor of shape :math:`(N, C, *)`, with bfloat16, float16 or float32 data type.
+        running_mean (Tensor): The shape :math:`(C,)`, with bfloat, float16 or float32 data type.
+        running_var (Tensor): The shape :math:`(C,)`, with bfloat, float16 or float32 data type.
+        weight (Tensor, optional): The shape :math:`(C,)`, with bfloat, float16 or float32 data type, Default: ``None``.
+            Initialized to ``1`` when `weight` is None.
+        bias (Tensor, optional): The shape :math:`(C,)`, with bfloat, float16 or float32 data type. Default: ``None``.
+            Initialized to ``0`` when `weight` is None.
+        training (bool, optional): If `training` is `True`, `mean` and `variance` are computed during training.
+            If `training` is `False`, they're loaded from checkpoint during inference. Default: ``False`` .
+        momentum (float, optional): The hyper parameter to compute moving average for `running_mean` and `running_var`
+            (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
+            Default: ``0.1`` .
+        eps (float, optional): A small value added for numerical stability. Default: ``1e-5``.
+
+    Returns:
+        output (Tensor) - The same type and shape as the `input`. The shape is :math:`(N, C, *)`.
+
+    Raises:
+        TypeError: If `training` is not a bool.
+        TypeError: If dtype of `eps` or `momentum` is not float.
+        TypeError: If `input`, `weight`, `bias`, `running_mean` or `running_var` is not a Tensor.
+        TypeError: If dtype of `input`, `weight` is not bfloat16, float16 or float32.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> input_x = Tensor([[1.0, 2.0], [3.0, 4.0]], mindspore.float32)
+        >>> running_mean = Tensor([0.5, 1.5], mindspore.float32)
+        >>> running_var = Tensor([0.1, 0.2], mindspore.float32)
+        >>> weight = Tensor([2.0, 2.0], mindspore.float32)
+        >>> bias = Tensor([-1.0, -1.0], mindspore.float32)
+        >>> output = ops.batch_norm_ext(input_x, running_mean, running_var, weight, bias)
+        >>> print(output)
+        [[ 2.1621194  1.2360122]
+         [14.810596  10.180061 ]]
+    """
+    if weight is None:
+        weight = ops.ones([input.shape[1]], dtype=input.dtype)
+    if bias is None:
+        bias = ops.zeros([input.shape[1]], dtype=input.dtype)
+    output = batch_norm_ext_op(input, weight, bias, running_mean, running_var, training, momentum, eps)
+    return output[0]
+
 def batch_norm(input_x, running_mean, running_var, weight, bias, training=False, momentum=0.1, eps=1e-5):
     r"""
     Batch Normalization for input data and updated parameters.
@@ -7971,6 +8121,7 @@ __all__ = [
     'avg_pool2d',
     'avg_pool3d',
     'batch_norm',
+    'batch_norm_ext',
     'bias_add',
     'bidense',
     'binary_cross_entropy',
@@ -8061,5 +8212,7 @@ __all__ = [
     'hardsigmoid',
     'group_norm',
     'dropout_ext',
+    'softmax_ext',
+    'avg_pool2d_ext',
 ]
 __all__.sort()
