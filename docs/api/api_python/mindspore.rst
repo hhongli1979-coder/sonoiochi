@@ -174,7 +174,6 @@ mindspore
     mindspore.SummaryCollector
     mindspore.SummaryLandscape
     mindspore.SummaryRecord
-    mindspore.set_dump
 
 日志
 ^^^^^
