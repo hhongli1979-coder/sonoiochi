@@ -136,6 +136,7 @@ constexpr auto kAttrLabelForInsertStreamActive = "label_for_insert_stream_active
 constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrCommInputDepend = "comm_input_depend";
+constexpr auto kAttrRecomputeCommDepend = "recompute_comm_depend";
 constexpr auto kAttrNotDelayFusion = "not_delay_fusion";
 constexpr auto kAttrGroup = "group";
 constexpr auto kAttrRankList = "rank_list";
@@ -176,6 +177,8 @@ constexpr auto kAttrIndex = "index";
 constexpr auto kAttrSplit = "split";
 constexpr auto kAttrSplitDim = "split_dim";
 constexpr auto kAttrNumSplit = "num_split";
+constexpr auto kAttrNumGroups = "num_groups";
+constexpr auto kAttrActivateSilu = "activate_silu";
 constexpr auto kAttrReduction = "reduction";
 constexpr auto kAttrOutputNum = "output_num";
 constexpr auto kAttrOutputSize = "output_size";
@@ -398,6 +401,7 @@ constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
 constexpr char kAttrBpropAutoMonadLevel[] = "bprop_auto_monad_level";
 constexpr char kAttrSideEffectBpropAppPropagate[] = "side_effect_bprop_app_propagate";
 constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
+constexpr char kAttrNotRemove[] = "not_remove";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -581,6 +585,7 @@ constexpr auto kOpFormat_FRACTAL_Z_3D = "FRACTAL_Z_3D";
 constexpr auto kOpFormat_FRACTAL_ZN_LSTM = "FRACTAL_ZN_LSTM";
 constexpr auto kOpFormat_FRACTAL_ZN_RNN = "FRACTAL_ZN_RNN";
 constexpr auto kOpFormat_ND_RNN_BIAS = "ND_RNN_BIAS";
+constexpr auto kOpFormat_NCL = "NCL";
 constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";
 constexpr auto kSliceStep = "step";
@@ -671,6 +676,8 @@ constexpr auto kSummaryNodeExist = "summary_node_exist";
 constexpr auto kGeCache = "ge_cache";
 constexpr auto kGeGraphKey = "ge.graph_key";
 constexpr auto kGeGraphCompilerCacheDir = "ge.graph_compiler_cache_dir";
+constexpr auto kIsRefGraph = "is_ref_graph";
+constexpr auto kFromRefGraph = "from_ref_graph";
 
 // recompute and parallel
 constexpr auto kRecomputeInsert = "recompute_insert";
@@ -723,6 +730,11 @@ COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
 
 COMMON_EXPORT bool IsEnableRefMode();
 COMMON_EXPORT bool IsMemoryPoolRecycle();
+
+// copy once flag, and reset copy flag when step end
+COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);
+// only sync once flag
+COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

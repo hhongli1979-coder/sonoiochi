@@ -85,8 +85,6 @@ struct Common {
   static ValuePtr ConvertToContiguousValue(const ValuePtr &v, bool requires_grad);
   static size_t GetValueSize(const ValuePtr &v);
   static ValuePtr CreateTensorByConstantValue(const ValuePtr &value);
-  static void CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info);
-  static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
 
   template <typename T>
   static std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header = "",
@@ -121,7 +119,6 @@ struct PyParser {
   static void SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object &prim_arg);
   static void ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs,
                                       bool stub = false);
-  static void PrepareOpGradInfo(const FrontendOpRunInfoPtr &op_run_info);
   static std::string BuilidPyInputTypeString(const py::object &obj);
 
   static inline bool IsSupportTensorCast(const std::vector<ops::OP_DTYPE> &cast_types) {
@@ -227,6 +224,7 @@ struct AutoGrad {
   static void SetGradMetaData(const ValuePtr &value, const VariablePtr &variable, const ParameterPtr &param = nullptr);
   static void SetGradInfoForInputs(const ValuePtr &value, const VariablePtr &variable,
                                    const ParameterPtr &param = nullptr);
+
   // Create fake bprop
   static void BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs);
   static CallBackFn CreateGraphCallBack(const FuncGraphPtr &call_graph, const std::string &cache_key,
@@ -234,6 +232,8 @@ struct AutoGrad {
   static PrimitivePyPtr BuildBpropCutPrim(const PrimitivePtr &prim, bool is_need_recompute = false);
   static void CheckRecomputeInputs(const GradParamPtr &grad_param);
   static void ClearAutoGradStaticCache();
+  static void CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info);
+  static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
 };
 
 // Some common functions used in both jit and PackFunc grad
