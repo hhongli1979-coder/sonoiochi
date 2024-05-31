@@ -28,6 +28,7 @@
 #include "frontend/parallel/auto_parallel/rec_core/rec_partition.h"
 #include "frontend/parallel/ops_info/flash_attention_score_info.h"
 #include "frontend/parallel/ops_info/operator_info.h"
+#include "frontend/parallel/ops_info/strided_slice_info.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
@@ -550,24 +551,46 @@ Strategies PrepareStridedSlice(const std::shared_ptr<OperatorInfo> &op, Dimensio
     return strategies;
   }
 
-  auto begin = GetValue<std::vector<int64_t>>(op->input_value().at(1));
-  auto end = GetValue<std::vector<int64_t>>(op->input_value().at(2));
-  auto strides = GetValue<std::vector<int64_t>>(op->input_value().at(3));
+  auto strided_slice = std::static_pointer_cast<StridedSliceInfo>(op);
+  strided_slice->GetAttrs();
+  auto begin = strided_slice->begin();
+  auto strides = strided_slice->strides();
+  auto new_axis_mask_bitmap = strided_slice->new_axis_mask_bitmap();
+  auto fully_fetch_flag = strided_slice->fully_fetch_flag();
+  auto skip_redistribution = strided_slice->skip_redistribution();
 
-  for (size_t i = 0; i < strides.size(); ++i) {
-    if ((strides[i] != 1) && (basic_stra[i] > 1)) {
-      basic_stra[i] = 1;
+  Shape strategy_in_process = Shape(basic_stra.size(), 0);
+  for (size_t i = 0; i < new_axis_mask_bitmap.size() && i < begin.size() && i < basic_stra.size(); ++i) {
+    if (new_axis_mask_bitmap[i]) {
+      strategy_in_process[i] = 1;
     }
   }
 
-  for (size_t i = 0; i < begin.size(); ++i) {
-    bool no_fully_fetch = ((begin[i] != 0) || (end[i] < op->inputs_shape()[0][i]));
-    if (no_fully_fetch && (basic_stra[i] != 1)) {
-      basic_stra[i] = 1;
+  size_t count = 0;
+  for (auto &ele : strategy_in_process) {
+    if (ele != 0) {
+      continue;
+    }
+    ele = basic_stra[count];
+    count++;
+  }
+
+  (void)strategy_in_process.insert(strategy_in_process.end(), basic_stra.begin() + count, basic_stra.end());
+  MS_LOG(INFO) << op->name() << ": The strategy in process is " << strategy_in_process;
+
+  for (size_t j = 0; j < strides.size(); ++j) {
+    if ((strides[j] != 1) && (strategy_in_process[j] > 1)) {
+      strategy_in_process[j] = 1;
     }
   }
 
-  strategies.push_back(basic_stra);
+  for (size_t k = 0; k < begin.size(); ++k) {
+    if (!fully_fetch_flag[k] && (strategy_in_process[k] != 1) && !skip_redistribution) {
+      strategy_in_process[k] = 1;
+    }
+  }
+
+  strategies.push_back(strategy_in_process);
   return strategies;
 }
 
@@ -679,22 +702,23 @@ Strategies PrepareRmsNorm(const std::shared_ptr<OperatorInfo> &op, Dimensions ba
   Strategies strategies;
   auto inputs = op->inputs_shape();
   auto input = inputs[0];
-  if (input.size() != basic_stra.size()) {
-    MS_LOG(EXCEPTION) << op->name() << ": The size of the input does not match the propagated strategy.";
-  }
+  Shape strategy_in_process = Shape(input.size(), 1);
 
-  if (basic_stra.size() >= 1 && basic_stra.back() > 1) {
-    MS_LOG(INFO) << op->name() << ": Cannot have last dimension partitionned.";
-    basic_stra.back() = 1;
+  if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() == 0) {
+    MS_LOG(EXCEPTION) << "divisors cannot be 0!";
   }
+  int64_t max_cut =
+    g_device_manager->DeviceNum() / parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+  strategy_in_process[0] = input[0] < max_cut ? input[0] : max_cut;
+
   auto gamma = inputs[1];
   size_t gamma_diff = input.size() - gamma.size();
   Dimensions gamma_strategy;
   for (size_t j = 0; j < gamma.size(); ++j) {
-    gamma_strategy.push_back(basic_stra[gamma_diff + j]);
+    gamma_strategy.push_back(strategy_in_process[gamma_diff + j]);
   }
 
-  strategies.push_back(basic_stra);
+  strategies.push_back(strategy_in_process);
   strategies.push_back(gamma_strategy);
   return strategies;
 }
@@ -1749,7 +1773,6 @@ Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Oper
   }
   InitializeStrategyMap();
   auto type = ops[iter_ops]->type();
-
   auto iter_stra_func = g_prepare_stra_map.find(type);
   if (iter_stra_func != g_prepare_stra_map.end()) {
     auto stra = iter_stra_func->second(ops[iter_ops], basic_stra, dyn_shape_tmp_fix);
