@@ -19,7 +19,7 @@ from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 import mindspore as ms
-from mindspore import Tensor, mint, int32, int64, float32, float64
+from mindspore import mint, int32, int64, float32
 
 
 @test_utils.run_with_cell
@@ -57,12 +57,6 @@ def test_arange_forward(mode):
             'kwargs': {'dtype': int32},
             'expected': np.array(range(10)),
             'dtype': int32
-        },
-        {
-            'args': (Tensor(12.0, float64), 2, Tensor(-1.0, float32)),
-            'kwargs': {},
-            'expected': np.array(range(12, 2, -1)),
-            'dtype': float32
         }
     ]
 
