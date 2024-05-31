@@ -100,6 +100,7 @@ class BACKEND_EXPORT DumpJsonParser {
   };
   static bool IsAclDump();
   nlohmann::json GetKernelsJson() { return kernels_json_; }
+  std::map<std::string, std::regex> GetKernelRegs() { return kernel_regs_; }
 
  private:
   DumpJsonParser() = default;
