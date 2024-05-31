@@ -45,8 +45,8 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
   std::vector<std::string> all_kernel_names;
   for (const auto &graph : graphs) {
     auto all_kernels = graph->execution_order();
-    for (const auto &kernel : all_kernels) {
-      all_kernel_names.emplace_back(kernel->fullname_with_scope());
+    std::transform(all_kernels.begin(), all_kernels.end(), all_kernel_names.begin(), [&](const auto &k)) {
+      return k->fullname_with_scope();
     }
   }
 
