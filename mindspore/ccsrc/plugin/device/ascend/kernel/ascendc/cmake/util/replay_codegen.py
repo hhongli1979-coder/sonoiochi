@@ -6,6 +6,7 @@ Copyright (c) Huawei Technologies Co., Ltd. 2020-2021. All rights reserved.
 """
 
 import os
+import stat
 import collections
 import kernel_entry as keb
 from tiling_data_def_build import gen_tiling
@@ -86,7 +87,7 @@ class ReplayCodeGen:
             elif code_channel == code_channel_infer.CODE_CUBE:
                 core_type_infer = '1'
             temp = temp.replace('__CORE_TYPE__', core_type_infer)
-            # register function
+            # regist function
             temp = temp.replace('__OPS_PRODUCT__', ops_product)
             temp = temp.replace('__OPTYPE__', self.op_type)
         with os.fdopen(os.open(src, const_var.WFLAGS, const_var.WMODES), 'w') as ofd:

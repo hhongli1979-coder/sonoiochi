@@ -2,13 +2,14 @@
 # coding=utf-8
 """
 Function:
-The replay function entry
+The replay funtion entry
 Copyright Information:
 Huawei Technologies Co., Ltd. All Rights Reserved © 2020
 """
 
 import sys
 import os
+import stat
 import re
 import const_var
 
@@ -33,7 +34,7 @@ def gen_tiling(tiling_header_file: str, tiling_file_out: str):
             if (line.startswith('BEGIN_TILING_DATA_DEF')):
                 tiling_source += '#pragma pack(1)\n'
                 tiling_source += 'struct '
-                struct_def = re.findall(pattern, line)[0]
+                struct_def  = re.findall(pattern, line)[0]
                 tiling_source += struct_def + ' {\n'
             elif (line.startswith('TILING_DATA_FIELD_DEF_ARR')):
                 field_params = re.findall(pattern, line)[0]
@@ -63,10 +64,7 @@ def gen_tiling(tiling_header_file: str, tiling_file_out: str):
                 tiling_source += '#else\n'
                 tiling_source += 'inline void Init{stru}(uint8_t* tiling, {stru}* const_data)\n'.format(stru=struct_def)
                 tiling_source += '{\n'
-                tiling_source += '    uint64_t *src = (uint64_t *)tiling;\n'
-                tiling_source += '    uint64_t *dst = (uint64_t *)const_data;\n'
-                tiling_source += '    for (auto i = 0; i < sizeof({}) / 8; i++) *(dst + i) = *(src + i);\n'\
-                    .format(struct_def)
+                tiling_source += '    memcpy(const_data, tiling, sizeof({}));\n'.format(struct_def)
                 tiling_source += '}\n'
                 tiling_source += '#endif\n\n'
                 end_source = '''

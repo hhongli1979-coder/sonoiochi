@@ -5,6 +5,7 @@ Created on Feb  28 20:56:45 2020
 Copyright (c) Huawei Technologies Co., Ltd. 2020-2021. All rights reserved.
 """
 
+import sys
 import os
 import glob
 import json
@@ -83,7 +84,7 @@ def gen_all_config(root_dir, soc):
     all_json_files = get_specified_suffix_file(root_dir, suffix)
     for _json in all_json_files:
         gen_ops_config(_json, soc, config)
-    for cfg_key in config.keys():  # pylint: disable=consider-iterating-dictionary
+    for cfg_key in config.keys():
         cfg_file = os.path.join(root_dir, cfg_key)
         with os.fdopen(os.open(cfg_file, const_var.WFLAGS, const_var.WMODES), 'w') as fd:
             json.dump(config.get(cfg_key), fd, indent='  ')
