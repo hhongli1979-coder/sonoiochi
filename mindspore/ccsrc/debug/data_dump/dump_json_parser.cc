@@ -51,6 +51,7 @@ constexpr auto kDumpInputAndOutput = 0;
 constexpr auto kDumpInputOnly = 1;
 constexpr auto kDumpOutputOnly = 2;
 constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
+constexpr auto kBracketsOffset = 2;
 }  // namespace
 
 namespace mindspore {
@@ -625,16 +626,21 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     auto kernel_str = kernel.dump();
     kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), '\"'), kernel_str.end());
     MS_LOG(INFO) << "Need dump kernel:" << kernel_str;
-    if (static_cast<int>(kernel_str.rfind('/')) == -1 && static_cast<int>(kernel_str.rfind("-op")) == -1) {
-      if (backend == "ge") {
-        MS_LOG(WARNING) << "It is not supported to specify operator types on 1980B backend. " << kernel_str
-                        << " maybe not take effect.";
+    if (static_cast<int>(std::regex_search(kernel_str, std::regex("name-regex\\(.+\\)"))) == 1) {
+      std::string kernel_reg_exp = kernel_str.substr(12, static_cast<int>(kernel_str.length()) - 14);
+      ret = kernel_regs_.try_emplace(kernel_str, std::regex(kernel_reg_exp)).second;
+    } else {
+      if (static_cast<int>(kernel_str.rfind('/')) == -1 && static_cast<int>(kernel_str.rfind("-op")) == -1) {
+        if (backend == "ge") {
+          MS_LOG(WARNING) << "It is not supported to specify operator types on 1980B backend. " << kernel_str
+                          << " maybe not take effect.";
+          dump_layer_ += kernel_str + " ";
+        }
+        ret = kernel_types_.try_emplace({kernel_str, 0}).second;
+      } else {
+        ret = kernels_.try_emplace({kernel_str, 0}).second;
         dump_layer_ += kernel_str + " ";
       }
-      ret = kernel_types_.try_emplace({kernel_str, 0}).second;
-    } else {
-      ret = kernels_.try_emplace({kernel_str, 0}).second;
-      dump_layer_ += kernel_str + " ";
     }
     if (!ret) {
       MS_LOG(WARNING) << "Duplicate dump kernel name:" << kernel_str;
