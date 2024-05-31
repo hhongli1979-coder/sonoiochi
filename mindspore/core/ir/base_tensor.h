@@ -525,6 +525,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
   switch (data_type) {
     case kNumberTypeBool:
       return std::make_shared<ImplClass<bool>>(std::forward<Args>(args)...);
+    case kNumberTypeUInt1:
     case kNumberTypeUInt8:
       return std::make_shared<ImplClass<uint8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt4:
