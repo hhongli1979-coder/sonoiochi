@@ -14,22 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INDEX_SELECT_EXT_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INDEX_SELECT_EXT_H_
+#ifndef MINDSPORE_MATMUL_ADD_COMM_REDUCTION_H
+#define MINDSPORE_MATMUL_ADD_COMM_REDUCTION_H
 
-#include <memory>
-#include <vector>
-#include "mindapi/base/types.h"
-#include "ops/ops_func_impl/op_func_impl.h"
+#include "ir/anf.h"
 
 namespace mindspore {
-namespace ops {
-class MIND_API IndexSelectExtFuncImpl : public OpFuncImpl {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-};
-}  // namespace ops
+namespace parallel {
+// MatMul allReduce structure fusion
+void MatmulAddCommReduction(const FuncGraphPtr &graph);
+}  // namespace parallel
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INDEX_SELECT_EXT_H_
+#endif  // MINDSPORE_MATMUL_ADD_COMM_REDUCTION_H
