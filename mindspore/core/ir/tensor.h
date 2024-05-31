@@ -537,6 +537,16 @@ class MS_CORE_API Tensor : public BaseTensor {
   void SetDeviceInfo(const std::string &format, const TypePtr &data_type,
                      const std::string &host_format = "DefaultFormat");
 
+  /// \brief Set if the tensor's address is mbuf.
+  ///
+  /// \param[in] isMbuf if the tensor's address is mbuf.
+  void set_is_mbuf(bool isMbuf) { is_mbuf = isMbuf; }
+
+  /// \brief Get if the tensor's address is mbuf.
+  ///
+  /// \return if the tensor's address is mbuf.
+  bool isMbuf() { return is_mbuf; }
+
  private:
   // Really execute callback function when host value is updated of Tensor.
   void ExecuteUpdateValueCallback() const;
@@ -548,6 +558,7 @@ class MS_CORE_API Tensor : public BaseTensor {
   // Release device address of graph output tensor or not.
   bool need_release_device_mem_{false};
   bool cache_enable_{false};
+  bool is_mbuf{false};
   std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
   std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
   TypePtr cast_dtype_{nullptr};
