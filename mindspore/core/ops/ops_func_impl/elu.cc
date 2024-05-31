@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,16 +21,11 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr EluFuncImpl::InferShape(const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) const {
-  auto alpha_ptr = GetScalarValue<float>(input_args[1]->GetValue());
-  if (alpha_ptr.has_value()) {
-    auto alpha = alpha_ptr.value();
-    MS_CHECK_VALUE(alpha == 1.0, primitive->name() + "In Elu, alpha must be 1.0f.");
-  }
-  return input_args[0]->GetShape()->Clone();
+  return input_args[kIndex0]->GetShape()->Clone();
 }
 
 TypePtr EluFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[0]->GetType()->Clone();
+  return input_args[kIndex0]->GetType();
 }
 }  // namespace ops
 }  // namespace mindspore

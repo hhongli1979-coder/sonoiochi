@@ -5,8 +5,14 @@ elu_grad:
       dtype: tensor
     out:
       dtype: tensor
+    alpha:
+      dtype: float
+      default: 1.0
   returns:
     dx:
       dtype: tensor
   function:
     disable: True
+  dispatch:
+    enable: True
+    Ascend: EluGradAscend

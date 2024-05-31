@@ -244,6 +244,12 @@ def softmax(input, dim=None, dtype=None):
     dim = -1 if dim is None else dim
     return softmax_ex(input, dim, dtype=dtype)
 
+# 323
+
+# 324
+from mindspore.ops.function.nn_func import elu # pylint: disable=C0413
+# 325
+
 
 __all__ = [
     'conv_transpose2d',
@@ -447,4 +453,11 @@ __all__ = [
     # 99
 
     # 100
+
+    # 323
+
+    # 324
+    'elu',
+    # 325
+
 ]
