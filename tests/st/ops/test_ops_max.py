@@ -22,6 +22,7 @@ from tests.st.ops.test_ops_min import (min_max_case, min_max_case_all_dyn, min_m
 from tests.st.utils.test_utils import compare
 
 
+
 def np_max(input_x):
     return np.max(input_x)
 
