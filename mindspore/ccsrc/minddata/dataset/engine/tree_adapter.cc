@@ -39,7 +39,7 @@
 #include "minddata/dataset/engine/opt/pre/node_removal_pass.h"
 #include "minddata/dataset/engine/opt/pre/skip_pushdown_pass.h"
 #include "minddata/dataset/engine/perf/info_collector.h"
-#ifndef ENABLE_ANDROID
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 #include "minddata/dataset/engine/datasetops/send_bridge_op.h"
 #include "minddata/dataset/engine/datasetops/receive_bridge_op.h"
 #include "minddata/dataset/core/shared_memory_queue.h"
@@ -174,7 +174,7 @@ Status TreeAdapter::BuildExecutionTreeRecur(const std::shared_ptr<DatasetNode> &
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 Status TreeAdapter::InsertSendReceiveOp() {
   RETURN_UNEXPECTED_IF_NULL(tree_);
 
@@ -320,26 +320,47 @@ Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t i
     RETURN_IF_NOT_OK(AdjustReset(init_epoch));
   }
 
-#ifndef ENABLE_ANDROID
-  MS_LOG(INFO) << "The original execution tree: " << *tree_;
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+  std::string env_independent_dataset = common::GetEnv("MS_INDEPENDENT_DATASET");
+  transform(env_independent_dataset.begin(), env_independent_dataset.end(), env_independent_dataset.begin(), ::tolower);
+  bool independent_dataset = false;
+  if (env_independent_dataset == "true") {
+    independent_dataset = true;
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is true, dataset will be runned in subprocess.";
+  } else if (env_independent_dataset == "false" || env_independent_dataset == "") {
+    independent_dataset = false;
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is false, dataset will be runned in main process.";
+  } else {
+    MS_LOG(WARNING) << "Environment MS_INDEPENDENT_DATASET: " << env_independent_dataset
+                    << " is configured wrong, dataset will be runned in main process.";
+  }
+  if (independent_dataset) {
+    MS_LOG(INFO) << "The original execution tree: " << *tree_;
 
-  // add the SendBridgeOp and ReceiveBridgeOp to the tree
-  RETURN_IF_NOT_OK(InsertSendReceiveOp());
+    // add the SendBridgeOp and ReceiveBridgeOp to the tree
+    RETURN_IF_NOT_OK(InsertSendReceiveOp());
 
-  MS_LOG(INFO) << "After add SendBridgeOp and ReceiveBridgeOp, the execution tree: " << *tree_;
+    MS_LOG(INFO) << "After add SendBridgeOp and ReceiveBridgeOp, the execution tree: " << *tree_;
 
-  // split the tree to send_tree_ and receive_tree_
-  RETURN_IF_NOT_OK(SplitBySendReceiveOp());
+    // split the tree to send_tree_ and receive_tree_
+    RETURN_IF_NOT_OK(SplitBySendReceiveOp());
 
-  MS_LOG(INFO) << "After split the execution tree, the send tree: " << *send_tree_;
-  MS_LOG(INFO) << "After split the execution tree, the receive tree: " << *receive_tree_;
+    MS_LOG(INFO) << "After split the execution tree, the send tree: " << *send_tree_;
+    MS_LOG(INFO) << "After split the execution tree, the receive tree: " << *receive_tree_;
 
-  // Prepare the tree
-  RETURN_IF_NOT_OK(send_tree_->Prepare());
-  RETURN_IF_NOT_OK(receive_tree_->Prepare());
+    // Prepare the tree
+    RETURN_IF_NOT_OK(send_tree_->Prepare());
+    RETURN_IF_NOT_OK(receive_tree_->Prepare());
 
-  // After the tree is prepared, the col_name_id_map can safely be obtained
-  column_name_map_ = receive_tree_->root()->column_name_id_map();
+    // After the tree is prepared, the col_name_id_map can safely be obtained
+    column_name_map_ = receive_tree_->root()->column_name_id_map();
+  } else {
+    // Prepare the tree
+    RETURN_IF_NOT_OK(tree_->Prepare());
+
+    // After the tree is prepared, the col_name_id_map can safely be obtained
+    column_name_map_ = tree_->root()->column_name_id_map();
+  }
 #else
   // Prepare the tree
   RETURN_IF_NOT_OK(tree_->Prepare());
@@ -467,56 +488,68 @@ Status TreeAdapter::GetNext(TensorRow *row) {
 Status TreeAdapter::Launch() {
   CHECK_FAIL_RETURN_UNEXPECTED(tree_ != nullptr, "Tree is a nullptr.");
 
-#ifndef ENABLE_ANDROID
-  // move the send_tree_ to tree_ and launch it
-  tree_ = std::move(send_tree_);
-
-  // launch the sub-process to detach dataset with send
-  pid_t fpid = fork();
-  if (fpid < 0) {  // fork sub-process failed
-    RETURN_STATUS_UNEXPECTED("Create an independent dataset process failed.");
-  } else if (fpid == 0) {              // in sub-process
-    prctl(PR_SET_PDEATHSIG, SIGKILL);  // if the main process exit, the subprocess will exit too.
-
-    auto pid = getpid();
-    auto ppid = getppid();
-    auto tid = std::this_thread::get_id();
-
-    // execute the detached dataset in the sub-process
-    MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
-                 << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid << " is started successfully.";
-
-    auto ret = tree_->Launch();
-    if (ret != Status::OK()) {
-      // here should prompt error because it's in subprocess
-      MS_LOG(ERROR) << "[Independent Dataset Process] Process pid: " << std::to_string(pid) << ", launch failed.";
-    }
-    launched_ = true;
-
-    // The the subprocess should be alive
-    while (true && !tree_->isFinished()) {
-      sleep(10);
-      MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
-                   << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid
-                   << " is alive. Its status is normal.";
-    }
-    MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
-                 << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid << " exit.";
-    exit(0);
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+  std::string env_independent_dataset = common::GetEnv("MS_INDEPENDENT_DATASET");
+  transform(env_independent_dataset.begin(), env_independent_dataset.end(), env_independent_dataset.begin(), ::tolower);
+  bool independent_dataset = false;
+  if (env_independent_dataset == "true") {
+    independent_dataset = true;
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is true, dataset will be runned in subprocess.";
+  } else if (env_independent_dataset == "false" || env_independent_dataset == "") {
+    independent_dataset = false;
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is false, dataset will be runned in main process.";
   }
-  // In the main thread
-  MS_LOG(INFO) << "[Main Dataset Process] Process pid: " << std::to_string(getpid())
-               << ", sub-process pid: " << std::to_string(fpid);
+  if (independent_dataset) {
+    // move the send_tree_ to tree_ and launch it
+    tree_ = std::move(send_tree_);
 
-  // move the receive_tree_ to tree_ and launch it
-  tree_ = std::move(receive_tree_);
+    // launch the sub-process to detach dataset with send
+    pid_t fpid = fork();
+    if (fpid < 0) {  // fork sub-process failed
+      RETURN_STATUS_UNEXPECTED("Create an independent dataset process failed.");
+    } else if (fpid == 0) {              // in sub-process
+      prctl(PR_SET_PDEATHSIG, SIGKILL);  // if the main process exit, the subprocess will exit too.
 
-  // get the receive_bridge_op and set the subprocess id to it
-  for (auto itr = tree_->begin(); itr != tree_->end(); ++itr) {
-    if (itr->Name() == kReceiveBridgeOp) {
-      auto receive_bridge_op = dynamic_cast<ReceiveBridgeOp *>(itr.get().get());
-      receive_bridge_op->SetSubprocessID(fpid);
-      break;
+      auto pid = getpid();
+      auto ppid = getppid();
+      auto tid = std::this_thread::get_id();
+
+      // execute the detached dataset in the sub-process
+      MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
+                   << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid << " is started successfully.";
+
+      auto ret = tree_->Launch();
+      if (ret != Status::OK()) {
+        // here should prompt error because it's in subprocess
+        MS_LOG(ERROR) << "[Independent Dataset Process] Process pid: " << std::to_string(pid) << ", launch failed.";
+      }
+      launched_ = true;
+
+      // The the subprocess should be alive
+      while (true && !tree_->isFinished()) {
+        sleep(10);
+        MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
+                     << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid
+                     << " is alive. Its status is normal.";
+      }
+      MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
+                   << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid << " exit.";
+      exit(0);
+    }
+    // In the main thread
+    MS_LOG(INFO) << "[Main Dataset Process] Process pid: " << std::to_string(getpid())
+                 << ", sub-process pid: " << std::to_string(fpid);
+
+    // move the receive_tree_ to tree_ and launch it
+    tree_ = std::move(receive_tree_);
+
+    // get the receive_bridge_op and set the subprocess id to it
+    for (auto itr = tree_->begin(); itr != tree_->end(); ++itr) {
+      if (itr->Name() == kReceiveBridgeOp) {
+        auto receive_bridge_op = dynamic_cast<ReceiveBridgeOp *>(itr.get().get());
+        receive_bridge_op->SetSubprocessID(fpid);
+        break;
+      }
     }
   }
 #endif

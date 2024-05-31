@@ -24,9 +24,7 @@
 #include <cstring>
 #include <memory>
 #include <vector>
-#ifdef _WIN32
-#include <process.h>
-#else
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -49,6 +47,7 @@
 
 namespace mindspore {
 namespace dataset {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 std::atomic<uint32_t> inc_id = 0;
 
 Status GetKey(key_t *key) {
@@ -75,5 +74,6 @@ Status GetKey(key_t *key) {
 
   return Status::OK();
 }
+#endif
 }  // namespace dataset
 }  // namespace mindspore

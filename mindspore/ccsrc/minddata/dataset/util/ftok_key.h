@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_MONITOR_H_
-#define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_MONITOR_H_
+#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_FTOK_KEY_H_
+#define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_FTOK_KEY_H_
 
 #include <atomic>
 #include <memory>
@@ -22,9 +22,10 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 #include <sys/types.h>
 #include <sys/ipc.h>
-#include <sys/shm.h>
+#endif
 
 #include "minddata/dataset/api/python/python_mp.h"
 #include "minddata/dataset/callback/ds_callback.h"
@@ -38,10 +39,11 @@
 
 namespace mindspore {
 namespace dataset {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 extern std::atomic<uint32_t> inc_id;
-
 Status GetKey(key_t *key);
+#endif
 }  // namespace dataset
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_MONITOR_H_
+#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_FTOK_KEY_H_

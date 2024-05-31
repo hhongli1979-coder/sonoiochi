@@ -22,9 +22,15 @@ set(DATASET_ENGINE_DATASETOPS_SRC_FILES
     cache_lookup_op.cc
     cache_op.cc
     cache_merge_op.cc
-    send_bridge_op.cc
-    receive_bridge_op.cc
     )
+
+if(NOT WIN32 AND NOT WIN64)
+    set(DATASET_ENGINE_DATASETOPS_SRC_FILES
+        ${DATASET_ENGINE_DATASETOPS_SRC_FILES}
+        send_bridge_op.cc
+        receive_bridge_op.cc
+        )
+endif()
 
 if(ENABLE_PYTHON)
     set(DATASET_ENGINE_DATASETOPS_SRC_FILES
