@@ -43,9 +43,9 @@ tensor::BaseTensorPtr NormalExtAscendCustomize(const std::shared_ptr<OpRunner> &
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, mean_tensor, std_tensor);
+      PyBoostUtils::MallocOpInputs(op, mean_tensor, std_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       LAUNCH_ACLNN(aclnnNormalTensorTensor, device_context, op->stream_id(), mean_tensor, std_tensor, seed_imm,
                    offset_imm, outputs[0]);

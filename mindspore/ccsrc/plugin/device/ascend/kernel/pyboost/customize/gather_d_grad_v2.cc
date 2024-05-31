@@ -44,9 +44,9 @@ tensor::BaseTensorPtr GatherDGradAscendCustomize(const std::shared_ptr<OpRunner>
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, index, d_out);
+    PyBoostUtils::MallocOpInputs(op, index, d_out);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[0]);
     LAUNCH_ACLNN(aclnnScatterAdd, device_context, op->stream_id(), outputs[0], dim_value, index, d_out, outputs[0]);
     MS_LOG(DEBUG) << "Run device task GatherDGrad end";

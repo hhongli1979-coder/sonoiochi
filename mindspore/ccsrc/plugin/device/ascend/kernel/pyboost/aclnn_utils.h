@@ -34,6 +34,7 @@
     if (ws_size == 0) {                                                                                             \
       DispatchLaunchKernel(device_context, aclnn_name, nullptr, 0, executor_handle, stream_ptr, release_function);  \
     } else {                                                                                                        \
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", aclnn_name, "");                          \
       auto workspace_device_address =                                                                               \
         runtime::DeviceAddressUtils::CreateWorkspaceAddressWithoutKernelTensor(device_context, stream_id, ws_size); \
       DispatchLaunchKernel(device_context, aclnn_name, workspace_device_address->GetMutablePtr(), ws_size,          \
@@ -63,6 +64,7 @@
     if (ws_size == 0) {                                                                                             \
       RUN_OP_API_SYNC(aclnn_name, nullptr, 0, executor_handle, stream_ptr);                                         \
     } else {                                                                                                        \
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", aclnn_name, "");                          \
       auto workspace_device_address = runtime::DeviceAddressUtils::CreateWorkspaceAddressWithoutKernelTensor(       \
         device_context, real_stream_id, ws_size);                                                                   \
       RUN_OP_API_SYNC(aclnn_name, workspace_device_address->GetMutablePtr(), ws_size, executor_handle, stream_ptr); \

@@ -37,9 +37,9 @@ tensor::BaseTensorPtr SubAscendCustomize(const std::shared_ptr<OpRunner> &op, co
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, x_tensor, y_tensor);
+    PyBoostUtils::MallocOpInputs(op, x_tensor, y_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     ScalarPtr alpha = std::make_shared<Int64Imm>(1);
     LAUNCH_ACLNN(aclnnSub, device_context, op->stream_id(), x_tensor, y_tensor, alpha, outputs[0]);
     MS_LOG(DEBUG) << "Run device task Sub end";

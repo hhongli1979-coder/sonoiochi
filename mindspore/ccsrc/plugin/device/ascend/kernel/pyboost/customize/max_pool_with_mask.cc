@@ -58,9 +58,9 @@ tensor::BaseTensorPtr MaxPoolWithMaskAscendCustomize(const std::shared_ptr<OpRun
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+      PyBoostUtils::MallocOpInputs(op, x_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
       MaxPoolWithMaskAscendCall(op, device_context, x_tensor, kernel_size, strides, pads, dilation, ceil_mode, outputs);
       MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";

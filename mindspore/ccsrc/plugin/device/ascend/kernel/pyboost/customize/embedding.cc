@@ -42,9 +42,9 @@ tensor::BaseTensorPtr EmbeddingAscendCustomize(const std::shared_ptr<OpRunner> &
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, input, weight);
+    PyBoostUtils::MallocOpInputs(op, input, weight);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     MS_EXCEPTION_IF_NULL(norm_type);
     if (max_norm.has_value()) {

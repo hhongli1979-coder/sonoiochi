@@ -72,9 +72,9 @@ tensor::BaseTensorPtr UpsampleTrilinear3DGradAscendCustomize(const std::shared_p
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, gradout_tensor);
+      PyBoostUtils::MallocOpInputs(op, gradout_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       // Call aclnnUpsampleTrilinear3d
       UpsampleTrilinear3DGradAscendCall(op, device_context, gradout_tensor, input_size_vector, output_size_vector,
                                         scales, align_corners_val, outputs);

@@ -44,9 +44,9 @@ tensor::BaseTensorPtr SquareAscendCustomize(const std::shared_ptr<OpRunner> &op,
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+    PyBoostUtils::MallocOpInputs(op, x_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     SquareAscendCall(op, device_context, x_tensor, outputs);
     MS_LOG(DEBUG) << "Run device task Square end";
   }));

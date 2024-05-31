@@ -35,9 +35,9 @@ tensor::BaseTensorPtr DropoutExtAscendCustomize(const std::shared_ptr<OpRunner> 
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(op->device_context(), input);
+    PyBoostUtils::MallocOpInputs(op, input);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     auto p_value = static_cast<double>(p->value());
     auto seed_value = static_cast<int64_t>(seed->value());
     auto offset_value = static_cast<int64_t>(offset->value());
