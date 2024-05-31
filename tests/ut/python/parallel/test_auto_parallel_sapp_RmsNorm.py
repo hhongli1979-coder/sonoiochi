@@ -46,8 +46,8 @@ def test_auto_parallel_sapp_RmsNorm():
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="recursive_programming")
 
-    x = Tensor(np.ones([4096, 320]), dtype=ms.float32)
-    y = Tensor(np.ones([320, 4096]), dtype=ms.float32)
+    x = Tensor(np.ones([8, 320]), dtype=ms.float32)
+    y = Tensor(np.ones([320, 409600]), dtype=ms.float32)
     w = Tensor(np.ones([16, 64, 32]), dtype=ms.float32)
 
     net = RmsNormNet(w)
