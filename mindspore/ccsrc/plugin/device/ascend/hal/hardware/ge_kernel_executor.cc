@@ -15,6 +15,7 @@
  */
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 #include <utility>
+#include <deque>
 #include <algorithm>
 #include "include/common/utils/parallel_context.h"
 #include "include/common/profiler.h"
@@ -27,6 +28,7 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/acl_somas.h"
 #include "plugin/device/ascend/hal/hardware/acl_stream_assign.h"
+#include "plugin/device/ascend/hal/hardware/gpto.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
@@ -972,7 +974,8 @@ void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
 }
 }  // namespace
 
-void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph) {
+void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph,
+                                      const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
   MS_LOG(DEBUG) << "Status record: start stream assign.";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -981,7 +984,7 @@ void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph) {
   if (common::GetEnv("MS_FORCE_SINGLE_STREAM") == "1") {
     MS_LOG(INFO) << "Force single stream.";
   } else {
-    AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph));
+    AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph), sched_events);
   }
   CreateEventKernelMod(kernel_graph);
 #ifdef ENABLE_DUMP_IR
@@ -997,14 +1000,15 @@ void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph) {
   MS_LOG(DEBUG) << "Status record: end stream assign.";
 }
 
-void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
+void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph,
+                               const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   if (!ms_context->IsEnableInferBoost()) {
-    DoStreamAssign(kernel_graph);
+    DoStreamAssign(kernel_graph, sched_events);
   }
   // somas
   MS_LOG(DEBUG) << "Status record: start do somas.";
@@ -1071,7 +1075,11 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     }
   }
 
-  DoSomas(NOT_NULL(graph));
+  std::vector<std::pair<CNodePtr, CNodePtr>> sched_events;
+  if (common::GetEnv("MS_ENABLE_GPTO") == "1") {
+    opt::GPTO(kernel_graph, &sched_events);
+  }
+  DoSomas(NOT_NULL(graph), sched_events);
 
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 1);
 }
