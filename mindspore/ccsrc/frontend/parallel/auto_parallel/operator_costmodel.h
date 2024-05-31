@@ -225,6 +225,7 @@ using RintCost = CastCost;
 using GammaCost = CastCost;
 using LinSpaceCost = CastCost;
 using FFTCost = CastCost;
+using TraceV2Cost = CastCost;
 
 class SqrtCost : public CastCost {
  public:
