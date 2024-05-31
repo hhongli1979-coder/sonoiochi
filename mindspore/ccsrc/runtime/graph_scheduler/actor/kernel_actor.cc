@@ -288,16 +288,16 @@ void KernelActor::InitWorkspaceInfo() {
 void KernelActor::InitShapeDependInfo() {
   // Shape kernel no need to decrease ref count.
   auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel_);
-  if (primitive != nullptr && primitive->HasAttr(kAttrValueDepend)) {
-    auto value_depend = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrValueDepend));
-    if (value_depend.size() < real_input_num_) {
+  if (primitive != nullptr && primitive->HasAttr(kAttrOnlyDependShape)) {
+    auto only_depend_shape = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrOnlyDependShape));
+    if (only_depend_shape.size() < real_input_num_) {
       MS_LOG(INFO) << "real_input_num_ : " << real_input_num_
-                   << " is out of range, value_depend size : " << value_depend.size();
+                   << " is out of range, only_depend_shape size : " << only_depend_shape.size();
     } else {
-      for (size_t i = 0; i < value_depend.size(); i++) {
+      for (size_t i = 0; i < only_depend_shape.size(); i++) {
         // false : shape depend, no need free this device tensor.
-        bool no_need_free = !value_depend[i];
-        MS_LOG(INFO) << "value_depend[" << i << "] : " << !no_need_free;
+        bool no_need_free = only_depend_shape[i];
+        MS_LOG(INFO) << "only_shape_depend[" << i << "] : " << no_need_free;
         no_need_free_list_.emplace_back(no_need_free);
       }
     }

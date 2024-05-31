@@ -36,7 +36,6 @@
 #include "ops/framework_ops.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/op_def.h"
-#include "ops/shape_calc.h"
 #include "ops/op_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
@@ -162,9 +161,9 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode, bool is_proto)
       ori = op_infer->GetValueDependArgIndices();
     }
     if (prim_name == ops::kNameShapeCalc) {
-      auto value_depend_vector = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrValueDepend));
-      for (size_t i = 0; i < value_depend_vector.size(); i++) {
-        if (value_depend_vector[i]) {
+      auto only_depend_shape = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrOnlyDependShape));
+      for (size_t i = 0; i < only_depend_shape.size(); i++) {
+        if (!only_depend_shape[i]) {
           ori.insert(i);
         }
       }

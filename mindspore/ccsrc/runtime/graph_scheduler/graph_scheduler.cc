@@ -1989,15 +1989,14 @@ void GraphScheduler::LinkDataArrowForBaseActor(AbstractActor *const from_actor, 
     if (cnode != nullptr) {
       MS_LOG(INFO) << "Process value depend attribute for cnode : " << cnode->fullname_with_scope();
       auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
-      if (primitive != nullptr && primitive->HasAttr(kAttrValueDepend)) {
-        auto value_depend = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrValueDepend));
-        if (value_depend.size() <= to_input_index) {
+      if (primitive != nullptr && primitive->HasAttr(kAttrOnlyDependShape)) {
+        auto only_depend_shape = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrOnlyDependShape));
+        if (only_depend_shape.size() <= to_input_index) {
           MS_LOG(INFO) << "to_input_index : " << to_input_index
-                       << " is out of range, value_depend size : " << value_depend.size();
+                       << " is out of range, only_depend_shape size : " << only_depend_shape.size();
         } else {
-          // false : shape depend, no need to copy
-          need_copy = value_depend[to_input_index];
-          MS_LOG(INFO) << "value_depend [" << to_input_index << "] " << need_copy;
+          need_copy = !only_depend_shape[to_input_index];
+          MS_LOG(INFO) << "only_depend_shape [" << to_input_index << "] " << need_copy;
         }
       }
     }

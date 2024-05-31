@@ -23,7 +23,6 @@
 #include "ops/conv_pool_ops.h"
 #include "ops/array_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "ops/shape_calc.h"
 
 namespace mindspore {
 namespace opt {
