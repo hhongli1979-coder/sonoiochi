@@ -224,7 +224,9 @@ from mindspore.ops.auto_generate import binary_cross_entropy_ext as binary_cross
 # 99
 
 # 100
-from mindspore.ops.function import binary_cross_entropy_with_logits_ext as binary_cross_entropy_with_logits
+from mindspore.ops.function import binary_cross_entropy_with_logits as bce_with_logits
+def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean', pos_weight=None):
+    return bce_with_logits(input, target, weight, pos_weight, reduction)
 
 
 def linear(input, weight, bias=None):

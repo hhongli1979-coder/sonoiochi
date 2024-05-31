@@ -49,6 +49,6 @@ bool BinaryCrossEntropyWithLogitsAclnnKernelMod::Launch(const std::vector<Kernel
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(BinaryCrossEntropyWithLogits, BinaryCrossEntropyWithLogitsAclnnKernelMod);
+MS_ACLNN_KERNEL_FACTORY_REG(BCEWithLogitsLoss, BinaryCrossEntropyWithLogitsAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

@@ -37,8 +37,10 @@ def binary_cross_entropy_with_logits_backward_func(inputx, target, weight=None, 
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("mode", ["pynative", "KBK"])
+@pytest.mark.parametrize("mode", ["pynative", "KBK", "graph"])
 def test_ops_binary_cross_entropy_with_logits_forward(mode):
     """
     Feature: pyboost function.
@@ -79,8 +81,10 @@ def test_ops_binary_cross_entropy_with_logits_forward(mode):
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("mode", ["pynative", "KBK"])
+@pytest.mark.parametrize("mode", ["pynative", "KBK", "graph"])
 @pytest.mark.parametrize("reduction", ["mean", "sum", "none"])
 def test_ops_binary_cross_entropy_with_logits_backward(mode, reduction):
     """

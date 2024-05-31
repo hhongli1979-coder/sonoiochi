@@ -37,5 +37,20 @@ BaseShapePtr BinaryCrossEntropyWithLogitsBackwardFuncImpl::InferShape(
 
   return input_shape_ptr->Clone();
 }
+
+ShapeArray BinaryCrossEntropyWithLogitsBackwardFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                                    const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  auto x_shape_vector = x_tensor->shape();
+  return {x_shape_vector};
+}
+
+TypePtrList BinaryCrossEntropyWithLogitsBackwardFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                                    const ValuePtrList &input_values) const {
+  const auto &target_tensor = input_values[kInputIndex2]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(target_tensor);
+  return {target_tensor->Dtype()};
+}
 }  // namespace ops
 }  // namespace mindspore

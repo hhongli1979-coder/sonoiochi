@@ -15,11 +15,12 @@ binary_cross_entropy_with_logits:
       dtype: int
       default: "'mean'"
       arg_handler: str_to_enum
+      prim_init: True
   returns:
     out:
       dtype: tensor
   class:
-    name: BinaryCrossEntropyWithLogits
+    name: BCEWithLogitsLoss
   function:
     disable: True
   dispatch:

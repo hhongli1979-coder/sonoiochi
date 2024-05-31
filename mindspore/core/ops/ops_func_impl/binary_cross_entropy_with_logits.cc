@@ -26,14 +26,14 @@
 
 namespace mindspore {
 namespace ops {
-TypePtr BinaryCrossEntropyWithLogitsFuncImpl::InferType(
-  const PrimitivePtr &primitive, const std::vector<abstract::AbstractBasePtr> &input_args) const {
+TypePtr BCEWithLogitsLossFuncImpl::InferType(const PrimitivePtr &primitive,
+                                             const std::vector<abstract::AbstractBasePtr> &input_args) const {
   auto target_type = input_args[kInputIndex1]->GetType();
   return target_type;
 }
 
-BaseShapePtr BinaryCrossEntropyWithLogitsFuncImpl::InferShape(
-  const PrimitivePtr &primitive, const std::vector<abstract::AbstractBasePtr> &input_args) const {
+BaseShapePtr BCEWithLogitsLossFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<abstract::AbstractBasePtr> &input_args) const {
   auto input_shape_ptr = input_args[kInputIndex0]->GetShape();
 
   auto reduction = GetScalarValue<int64_t>(input_args[kInputIndex4]->BuildValue());
@@ -42,6 +42,29 @@ BaseShapePtr BinaryCrossEntropyWithLogitsFuncImpl::InferShape(
   }
 
   return std::make_shared<abstract::Shape>(ShapeVector{1});
+}
+
+ShapeArray BCEWithLogitsLossFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                 const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  auto x_shape_vector = x_tensor->shape();
+
+  const auto &reduction = input_values[kIndex4]->cast<Int64ImmPtr>();
+  MS_EXCEPTION_IF_NULL(reduction);
+  auto reduction_value = reduction->value();
+  if (static_cast<Reduction>(reduction_value) == Reduction::NONE) {
+    return {x_shape_vector};
+  }
+
+  return {ShapeVector{1}};
+}
+
+TypePtrList BCEWithLogitsLossFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                 const ValuePtrList &input_values) const {
+  const auto &target_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(target_tensor);
+  return {target_tensor->Dtype()};
 }
 }  // namespace ops
 }  // namespace mindspore
