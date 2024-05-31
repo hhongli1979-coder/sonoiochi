@@ -114,10 +114,6 @@ const AnfNodePtr GEConvertConstInputToTensorInput::Process(const FuncGraphPtr &f
     return nullptr;
   }
 
-  auto op_def = mindspore::ops::GetOpDef(node_type);
-  if (op_def != nullptr) {
-    return nullptr;
-  }
   return ConstInputToTensorInput(func_graph, node->cast<CNodePtr>());
 }
 
