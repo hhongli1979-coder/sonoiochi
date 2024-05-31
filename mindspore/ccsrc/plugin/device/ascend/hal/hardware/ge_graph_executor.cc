@@ -550,6 +550,7 @@ void UpdateFMTracker(size_t feature_memory_size, const std::string &graph_name) 
 void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   const auto &inputs = kernel_graph->inputs();
+  auto device_id = device_context_->device_context_key().device_id_;
   for (const auto &input : inputs) {
     auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
     builder->SetOutputsFormat({kOpFormat_DEFAULT});
@@ -574,9 +575,10 @@ void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) c
       tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
     }
 
-    auto device_id = device_context_->device_context_key().device_id_;
-    auto device_address_ptr = std::make_shared<GeHostAddress>(nullptr, tensor_size, kOpFormat_DEFAULT, output_type_id,
-                                                              kAscendDevice, device_id);
+    auto input_with_index = std::make_pair(input_node, 0);
+    const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
+      input_with_index, nullptr, tensor_size, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
+    auto device_address_ptr = std::make_shared<GeHostAddress>(kernel_tensor);
     device_address_ptr->set_is_ptr_persisted(false);
     AnfAlgo::SetOutputAddr(device_address_ptr, 0, input_node.get());
   }
@@ -585,6 +587,7 @@ void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) c
 void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
+  auto device_id = device_context_->device_context_key().device_id_;
   for (const auto &output : outputs) {
     const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
     auto &output_node = output_with_index.first;
@@ -598,11 +601,8 @@ void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) 
 
     auto i = output_with_index.second;
     TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(output_node, i);
-
-    auto device_id = device_context_->device_context_key().device_id_;
     const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       output_with_index, nullptr, 0, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
-
     auto output_device_addr = std::make_shared<GeHostAddress>(kernel_tensor);
     AnfAlgo::SetOutputAddr(output_device_addr, i, output_node.get());
 
@@ -1305,12 +1305,39 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
   return true;
 }
 
+void GeGraphExecutor::DoAsyncCkpt(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto env = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC");
+  if (!env.empty() && ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && kg != nullptr) {
+    auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+    auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
+    auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+    MS_LOG(INFO) << "cur_step:" << cur_step;
+    MS_LOG(INFO) << "save_steps: " << save_steps;
+    MS_LOG(INFO) << "last_triggered_step:" << last_triggered_step;
+    if (cur_step >= (last_triggered_step + save_steps)) {
+      if (SkipOrResetCopyAction()) {
+        MS_LOG(INFO) << "Enable async d2h copy";
+        SavePrevStepWeight(kg->GetRootWeights(), ResManager()->GetCopyDataStream());
+      }
+      if (kg->has_attr(kIsRefGraph) && GetValue<bool>(kg->get_attr(kIsRefGraph)) && SkipOrResetSyncAction()) {
+        MS_LOG(INFO) << "Ref graph sync once action";
+        SyncCopyStream(ResManager()->GetCopyDataStream());
+      }
+    }
+  }
+}
+
 bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                                std::vector<tensor::Tensor> *outputs,
                                const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
   profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 0);
+  DoAsyncCkpt(graph);
   if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {
       profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 1);
@@ -1368,17 +1395,20 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
         MS_LOG(EXCEPTION) << "Exec graph failed";
       }
     }
-    if (me_types.size() != ge_outputs.size()) {
-      MS_LOG(EXCEPTION) << "Invalid output size, me_type's size " << me_types.size() << " tensor size "
-                        << ge_outputs.size();
+    auto no_output = common::AnfAlgo::IsNoOuputNode(output);
+    if (!no_output) {
+      if (me_types.size() != ge_outputs.size()) {
+        MS_LOG(EXCEPTION) << "Invalid output size, me_type's size " << me_types.size() << " tensor size "
+                          << ge_outputs.size();
+      }
+      // copy output from host to device
+      auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+      if (graph_outputs.size() != ge_outputs.size()) {
+        MS_LOG(EXCEPTION) << "Invalid output size, graph's size " << graph_outputs.size() << " tensor size "
+                          << ge_outputs.size();
+      }
+      SetOutputs(graph_outputs, ge_outputs, me_types);
     }
-    // copy output from host to device
-    auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
-    if (graph_outputs.size() != ge_outputs.size()) {
-      MS_LOG(EXCEPTION) << "Invalid output size, graph's size " << graph_outputs.size() << " tensor size "
-                        << ge_outputs.size();
-    }
-    SetOutputs(graph_outputs, ge_outputs, me_types);
   }
   if (graph->has_flag(transform::kGraphFlagHasGetNext)) {
     MS_LOG(DEBUG) << "Reset ConfigManager, graph: " << graph_name;
