@@ -47,6 +47,7 @@ void LoadProfApiSymbol(const std::string &ascend_path) {
   aclprofCreateStepInfo_ = DlsymAscendFuncObj(aclprofCreateStepInfo, handler);
   aclprofGetStepTimestamp_ = DlsymAscendFuncObj(aclprofGetStepTimestamp, handler);
   aclprofDestroyStepInfo_ = DlsymAscendFuncObj(aclprofDestroyStepInfo, handler);
+  dlclose(handler);
   MS_LOG(INFO) << "Load acl prof api success!";
 }
 

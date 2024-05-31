@@ -37,6 +37,7 @@ void LoadAclOpCompilerApiSymbol(const std::string &ascend_path) {
   aclSetCompileopt_ = DlsymAscendFuncObj(aclSetCompileopt, handler);
   aclopSetCompileFlag_ = DlsymAscendFuncObj(aclopSetCompileFlag, handler);
   aclGenGraphAndDumpForOp_ = DlsymAscendFuncObj(aclGenGraphAndDumpForOp, handler);
+  dlclose(handler);
   MS_LOG(INFO) << "Load acl op compiler api success!";
 }
 

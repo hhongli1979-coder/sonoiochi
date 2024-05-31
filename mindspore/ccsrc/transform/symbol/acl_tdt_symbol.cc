@@ -78,6 +78,7 @@ void LoadAcltdtApiSymbol(const std::string &ascend_path) {
   acltdtReceiveTensor_ = DlsymAscendFuncObj(acltdtReceiveTensor, handler);
   acltdtSendTensor_ = DlsymAscendFuncObj(acltdtSendTensor, handler);
   acltdtStopChannel_ = DlsymAscendFuncObj(acltdtStopChannel, handler);
+  dlclose(handler);
   MS_LOG(INFO) << "Load acl tdt api success!";
 }
 

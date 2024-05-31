@@ -81,6 +81,7 @@ void LoadAclMdlApiSymbol(const std::string &ascend_path) {
   aclmdlSetDump_ = DlsymAscendFuncObj(aclmdlSetDump, handler);
   aclmdlSetDynamicBatchSize_ = DlsymAscendFuncObj(aclmdlSetDynamicBatchSize, handler);
   aclmdlUnload_ = DlsymAscendFuncObj(aclmdlUnload, handler);
+  dlclose(handler);
   MS_LOG(INFO) << "Load acl mdl api success!";
 }
 }  // namespace transform
