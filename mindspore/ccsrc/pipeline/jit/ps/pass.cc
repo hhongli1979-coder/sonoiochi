@@ -61,6 +61,7 @@
 #include "frontend/parallel/pass/merge_cast_opt.h"
 #include "frontend/parallel/pass/remove_cast_before_assign_add.h"
 #include "frontend/parallel/pass/bias_add_comm_swap.h"
+#include "frontend/parallel/pass/matmul_add_comm_reduction.h"
 #include "frontend/parallel/pass/comp_comm_scheduling.h"
 #include "frontend/parallel/pass/overlap_opt_shard_in_pipeline.h"
 #include "frontend/parallel/pass/slice_activation_in_cell_share_recompute.h"
@@ -526,6 +527,7 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
     irpass.switch_call_monad_eliminater_,
     irpass.stopgrad_eliminater_,
     irpass.partial_eliminate_,
+    irpass.slice_to_tuple_,
   });
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
@@ -815,6 +817,12 @@ bool RemoveCastBeforeAssignAdd(const ResourcePtr &resource) {
 bool BiasAddCommSwap(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::BiasAddCommSwap(resource->func_graph());
+  return true;
+}
+
+bool MatmulAddCommReduction(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::MatmulAddCommReduction(resource->func_graph());
   return true;
 }
 
@@ -1197,6 +1205,7 @@ std::vector<PassItem> kVmPasses = {
   {"cse_after_recomputation", OptAfterRecomputeGroup},
   {"environ_conv", EnvironConversionPass},
   {"bias_add_comm_swap", BiasAddCommSwap},
+  {"matmul_add_comm_reduction", MatmulAddCommReduction},
   {"label_micro_interleaved_index", LabelMicroInterleavedIndexPass},
   {"label_fine_grained_interleaved_index", LabelFineGrainedInterleavedIndexPass},
   {"merge_cast_opt", MergeCastOpt},
