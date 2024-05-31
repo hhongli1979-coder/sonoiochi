@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+#include "plugin/device/gpu/kernel/sparse/sparse_matrix_transpose_gpu_kernel.h"
+
+#include <cuda_runtime.h>
+#include <cusparse.h>
 #include <algorithm>
 #include <functional>
 #include <string>
@@ -23,7 +27,6 @@
 #include "mindspore/core/ops/sparse_matrix_transpose.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sparse_matrix_transpose_impl.cuh"
-#include "plugin/device/gpu/kernel/sparse/sparse_matrix_transpose_gpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -43,7 +46,7 @@ void CuSparseGetBufferSize(TypeId ms_type, cusparseHandle_t handle, int m, int n
   CHECK_CUSPARSE_RET_WITH_EXCEPT(
     cusparseCsr2cscEx2_bufferSize(handle, m, n, nnz, nullptr, x_row_ptrs, x_col_inds, nullptr, y_row_ptrs, y_col_inds,
                                   get_cuda_type[ms_type], CUSPARSE_ACTION_NUMERIC, CUSPARSE_INDEX_BASE_ZERO,
-                                  CUSPARSE_CSR2CSC_ALG2, buffer_size),
+                                  CUSPARSE_CSR2CSC_ALG1, buffer_size),
     "Failed to allocate buffer");
 }
 
@@ -51,7 +54,7 @@ void Csr2Csc(TypeId ms_type, cusparseHandle_t handle, int m, int n, int nnz, voi
              int *x_col_inds, void *y_values, int *y_row_ptrs, int *y_col_inds, void *buffer) {
   CHECK_CUSPARSE_RET_WITH_EXCEPT(
     cusparseCsr2cscEx2(handle, m, n, nnz, x_values, x_row_ptrs, x_col_inds, y_values, y_row_ptrs, y_col_inds,
-                       get_cuda_type[ms_type], CUSPARSE_ACTION_NUMERIC, CUSPARSE_INDEX_BASE_ZERO, CUSPARSE_CSR2CSC_ALG2,
+                       get_cuda_type[ms_type], CUSPARSE_ACTION_NUMERIC, CUSPARSE_INDEX_BASE_ZERO, CUSPARSE_CSR2CSC_ALG1,
                        buffer),
     "Failed to call cusparse function.");
 }

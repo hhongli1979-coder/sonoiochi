@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,8 +43,9 @@ bool SparseMatrixSparseMatMulGpuKernelMod::Init(const std::vector<KernelTensor *
   cusparseCreateMatDescr(&desc);
   cusparseSetMatType(desc, CUSPARSE_MATRIX_TYPE_GENERAL);
   cusparseSetMatIndexBase(desc, CUSPARSE_INDEX_BASE_ZERO);
-
+#if defined(__CUDACC__) && (CUDA_VERSION < 12000)
   cusparseCreateCsrgemm2Info(&info);
+#endif
 
   transpose_a = GetValue<bool>(primitive_->GetAttr("transpose_a"));
   transpose_b = GetValue<bool>(primitive_->GetAttr("transpose_b"));
@@ -100,6 +101,7 @@ bool SparseMatrixSparseMatMulGpuKernelMod::Init(const std::vector<KernelTensor *
   return true;
 }
 
+#if defined(__CUDACC__) && (CUDA_VERSION < 12000)
 void SparseMatrixSparseMatMulGpuKernelMod::Compute(
   cusparseHandle_t handle, cusparseMatDescr_t desc, csrgemm2Info_t info, const int m, const int n, const int k,
   mindspore::utils::Complex<double> *A_val, const int *const A_colind, const int *const A_rowptr, const int A_nnz,
@@ -162,22 +164,6 @@ void SparseMatrixSparseMatMulGpuKernelMod::Compute(cusparseHandle_t handle, cusp
   allocator.FreeTensorMem(buffer);
 }
 
-bool CheckShape(bool transpose_a, bool transpose_b, bool adjoint_a, bool adjoint_b, int A_row, int A_col, int B_row,
-                int B_col) {
-  bool trans_A = (transpose_a || adjoint_a);
-  bool trans_B = (transpose_b || adjoint_b);
-  if (trans_A & trans_B) {
-    return (A_row == B_col);
-  }
-  if (trans_A) {
-    return (A_row == B_row);
-  }
-  if (trans_B) {
-    return (A_col == B_col);
-  }
-  return (A_col == B_row);
-}
-
 void SparseMatrixSparseMatMulGpuKernelMod::Compute(cusparseHandle_t handle, cusparseMatDescr_t desc,
                                                    csrgemm2Info_t info, const int m, const int n, const int k,
                                                    float *A_val, const int *const A_colind, const int *const A_rowptr,
@@ -197,6 +183,7 @@ void SparseMatrixSparseMatMulGpuKernelMod::Compute(cusparseHandle_t handle, cusp
                     buffer);
   allocator.FreeTensorMem(buffer);
 }
+#endif
 
 template <typename T>
 void SparseMatrixSparseMatMulGpuKernelMod::MemFree(bool adjoint_a, bool adjoint_b, bool transpose_a, bool transpose_b,
@@ -234,6 +221,7 @@ void SparseMatrixSparseMatMulGpuKernelMod::Core(int x1_num_rows, int x1_num_cols
                                                 int *x2_row_pointers, int *x2_col_indices, T *x2_values,
                                                 int *y_row_pointers, int *y_col_indices, T *y_values, bool adjoint_a,
                                                 bool adjoint_b, bool transpose_a, bool transpose_b) {
+#if defined(__CUDACC__) && (CUDA_VERSION < 12000)
   int d_C_nnz;
   int m = x1_num_rows;
   int n = x1_num_cols;
@@ -318,6 +306,9 @@ void SparseMatrixSparseMatMulGpuKernelMod::Core(int x1_num_rows, int x1_num_cols
   h_y_batch_num[batch_index + 1] = h_y_batch_num[batch_index] + d_C_nnz;
   MemFree<T>(adjoint_a, adjoint_b, transpose_a, transpose_b, x1_Val_c, x1_Val_t, x1_RowPtr_t, x1_ColInd_t, x2_Val_c,
              x2_Val_t, x2_RowPtr_t, x2_ColInd_t);
+#else
+  MS_LOG(EXCEPTION) << "SparseMatrixSparseMatMul is not implement in this CUDA version.";
+#endif
 }
 
 int ShapeCalRow(bool transpose_a, bool adjoint_a, int A_row, int A_col) {
@@ -334,6 +325,22 @@ int ShapeCalCol(bool transpose_b, bool adjoint_b, int B_row, int B_col) {
     return B_row;
   }
   return B_col;
+}
+
+bool CheckShape(bool transpose_a, bool transpose_b, bool adjoint_a, bool adjoint_b, int A_row, int A_col, int B_row,
+                int B_col) {
+  bool trans_A = (transpose_a || adjoint_a);
+  bool trans_B = (transpose_b || adjoint_b);
+  if (trans_A & trans_B) {
+    return (A_row == B_col);
+  }
+  if (trans_A) {
+    return (A_row == B_row);
+  }
+  if (trans_B) {
+    return (A_col == B_col);
+  }
+  return (A_col == B_row);
 }
 
 template <typename T>

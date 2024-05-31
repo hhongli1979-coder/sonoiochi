@@ -17,8 +17,6 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_SPARSE_MATRIX_TRANSPOSE_GPU_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_SPARSE_MATRIX_TRANSPOSE_GPU_KERNEL_H_
 
-#include <cuda_runtime_api.h>
-#include <cusparse.h>
 #include <map>
 #include <memory>
 #include <vector>

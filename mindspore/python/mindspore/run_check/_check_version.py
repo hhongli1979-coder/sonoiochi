@@ -72,7 +72,7 @@ class GPUEnvChecker(EnvChecker):
     """GPU environment check."""
 
     def __init__(self, library_path):
-        self.version = ["10.1", "11.1", "11.6"]
+        self.version = ["10.1", "11.1", "11.6", "12.2"]
         self.lib_key_to_lib_name = {'libcudart': 'libcuda.so', 'libcudnn': 'libcudnn.so'}
         self.library_path = library_path
         # env
@@ -113,12 +113,13 @@ class GPUEnvChecker(EnvChecker):
             logger.warning(f"MindSpore version {__version__} and cudDNN version {cudnn_version} "
                            "does not match. Please refer to the installation guide for version matching "
                            "information: https://www.mindspore.cn/install. The recommended version is "
-                           "CUDA10.1 with cuDNN7.6.x, CUDA11.1 with cuDNN8.0.x and CUDA11.6 with cuDNN8.5.x.")
+                           "CUDA10.1 with cuDNN7.6.x, CUDA11.1 with cuDNN8.0.x, CUDA11.6 with cuDNN8.5.x and "
+                           "CUDA12.2 with cuDNN8.9.x.")
         if cudnn_version and int(cudnn_version) < 800 and int(str(self.v).split('.')[0]) > 10:
             logger.warning(f"CUDA version {self.v} and cuDNN version {cudnn_version} "
                            "does not match. Please refer to the installation guide for version matching "
                            "information: https://www.mindspore.cn/install. The recommended version is "
-                           "CUDA11.1 with cuDNN8.0.x or CUDA11.6 with cuDNN8.5.x.")
+                           "CUDA11.1 with cuDNN8.0.x or CUDA11.6 with cuDNN8.5.x or CUDA12.2 with cuDNN8.9.x.")
 
     def get_cudart_version(self):
         """Get cuda runtime version by libcudart.so."""

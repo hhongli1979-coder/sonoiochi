@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -79,6 +79,7 @@ class SparseMatrixSparseMatMulGpuKernelMod : public NativeGpuKernelMod {
   using SparseMatrixSparseMatMulFunc =
     std::function<bool(SparseMatrixSparseMatMulGpuKernelMod *, const std::vector<kernel::KernelTensor *> &,
                        const std::vector<kernel::KernelTensor *> &, const std::vector<kernel::KernelTensor *> &)>;
+#if defined(__CUDACC__) && (CUDA_VERSION < 12000)
   void Compute(cusparseHandle_t handle, cusparseMatDescr_t desc, csrgemm2Info_t info, const int m, const int n,
                const int k, float *A_val, const int *const A_colind, const int *const A_rowptr, const int A_nnz,
                float *B_val, const int *const B_colind, const int *const B_rowptr, const int B_nnz, float **C_val,
@@ -97,6 +98,7 @@ class SparseMatrixSparseMatMulGpuKernelMod : public NativeGpuKernelMod {
                const int *const A_rowptr, const int A_nnz, mindspore::utils::Complex<double> *B_val,
                const int *const B_colind, const int *const B_rowptr, const int B_nnz,
                mindspore::utils::Complex<double> **C_val, int **const C_colind, int **const C_rowptr, int *const C_nnz);
+#endif
   template <typename T>
   void Core(int x1_num_rows, int x1_num_cols, int x2_num_rows, int x2_num_cols, int batch_index,
             const std::vector<int> &h_x1_batch_num, const std::vector<int> &h_x2_batch_num, int *h_y_batch_num,
@@ -110,7 +112,9 @@ class SparseMatrixSparseMatMulGpuKernelMod : public NativeGpuKernelMod {
  private:
   cusparseHandle_t handle_{nullptr};
   cusparseMatDescr_t desc;
+#if defined(__CUDACC__) && (CUDA_VERSION < 12000)
   csrgemm2Info_t info = NULL;
+#endif
   SparseMatrixSparseMatMulFunc kernel_func_{};
   cusparseIndexBase_t idxBase = CUSPARSE_INDEX_BASE_ZERO;
 
