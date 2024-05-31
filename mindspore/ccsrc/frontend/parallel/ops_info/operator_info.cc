@@ -1035,6 +1035,10 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
   auto integrated_save = ParallelContext::GetInstance()->optimizer_weight_shard_aggregated_save();
   if (!integrated_save) {
     tensor_layout->set_opt_weight_shard_size(LongToInt(optimizer_weight_shard_size));
+    if (group_devices.size() != LongToSize(optimizer_weight_shard_size)) {
+      tensor_layout->set_opt_weight_shard_step(SizeToInt(group_devices.size()));
+    }
+    tensor_layout->set_opt_weight_shard_size(LongToInt(optimizer_weight_shard_size));
     MS_EXCEPTION_IF_ZERO("SizeToLong(group_devices.size()) - 1", SizeToLong(group_devices.size()) - 1);
     int64_t opt_weight_shard_step =
       (group_devices.back() - group_devices.front()) / (SizeToLong(group_devices.size()) - 1);
