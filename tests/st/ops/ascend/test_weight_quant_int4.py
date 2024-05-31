@@ -315,7 +315,7 @@ def test_ms_int4_mindir_save_and_load(mode):
     fact = net(x, antiquant_scale, antiquant_offset).asnumpy()
     np.testing.assert_equal(expect, fact)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
