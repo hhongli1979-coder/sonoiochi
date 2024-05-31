@@ -57,6 +57,7 @@ class BACKEND_EXPORT E2eDump {
 
   static bool DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32_t rank_id,
                                  const Debugger *debugger = nullptr);
+  static bool CheckInfNan(const CNodePtr &node, const Debugger *debugger = nullptr);
 
   // Dump data when task error.
   static void DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,

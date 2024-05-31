@@ -655,11 +655,120 @@ bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (dump_json_parser.DumpEnabledForIter()) {
     std::string dump_path = GenerateDumpPath(graph_id, rank_id);
-    DumpInputSingleNode(node, dump_path, debugger);
-    DumpOutputSingleNode(node, dump_path, debugger);
-    success = true;
+    bool need_detect_overflow = dump_json_parser.op_debug_mode() == 1;
+    if (need_detect_overflow) {
+      bool is_overflow = CheckInfNan(node, debugger);
+      if (is_overflow) {
+        MS_LOG(WARNING) << "Overflow is detected for node: " << node->fullname_with_scope();
+        DumpInputSingleNode(node, dump_path, debugger);
+        DumpOutputSingleNode(node, dump_path, debugger);
+        success = true;
+      }
+    } else {
+      DumpInputSingleNode(node, dump_path, debugger);
+      DumpOutputSingleNode(node, dump_path, debugger);
+      success = true;
+    }
   }
   return success;
+}
+
+template <typename T>
+bool CheckInfNan(const T *data_ptr, int elements_num) {
+  T *current_ptr = data_ptr;
+  for (int i = 0; i < elements_num; ++i) {
+    T value = current_ptr[i];
+    if (std::isinf(static_cast<double>(value))) {
+      MS_LOG(WARNING) << "Inf value is detected.";
+      return true;
+    }
+    if (std::isnan(static_cast<double>(value))) {
+      MS_LOG(WARNING) << "Nan value is detected.";
+      return true;
+    }
+  }
+  return false;
+}
+
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MindRT.
+ * Description: This function is for checking inf and nan in a single node. It is used for mindrt in GPU and Ascend
+ * kernel-by-kernel.
+ */
+bool E2eDump::CheckInfNan(const mindspore::CNodePtr &node, const Debugger *debugger) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(debugger);
+  bool is_overflow = false;
+  std::string kernel_name = GetKernelNodeName(node);
+  auto output_size = AnfAlgo::GetOutputTensorNum(node);
+  for (size_t i = 0; i < output_size; ++i) {
+    std::string tensor_loader_name = kernel_name + ":" + std::to_string(i);
+    std::shared_ptr<TensorData> tensor_data = debugger->GetTensor(tensor_loader_name);
+    MS_EXCEPTION_IF_NULL(tensor_data);
+    auto elements_num = tensor_data->GetNumElements();
+    int data_type = tensor_data->GetType();
+    switch (data_type) {
+      case DbgDataType::DT_UINT8: {
+        is_overflow = CheckInfNan<uint8_t>(static_cast<uint8_t *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_INT8: {
+        is_overflow = CheckInfNan<int8_t>(static_cast<int8_t *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_UINT16: {
+        is_overflow = CheckInfNan<uint16_t>(static_cast<uint16_t *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_INT16: {
+        is_overflow = CheckInfNan<int16_t>(static_cast<int16_t *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_UINT32: {
+        is_overflow = CheckInfNan<uint32_t>(static_cast<uint32_t *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_INT32:
+      case DbgDataType::DT_BASE_INT: {
+        is_overflow = CheckInfNan<int32_t>(static_cast<int32_t *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_UINT64: {
+        is_overflow = CheckInfNan<uint64_t>(static_cast<uint64_t *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_INT64: {
+        is_overflow = CheckInfNan<int64_t>(static_cast<int64_t *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_FLOAT16: {
+        is_overflow = CheckInfNan<float16>(static_cast<float16 *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_FLOAT32:
+      case DbgDataType::DT_BASE_FLOAT: {
+        is_overflow = CheckInfNan<float>(static_cast<float *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_FLOAT64: {
+        is_overflow = CheckInfNan<double>(static_cast<double *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      case DbgDataType::DT_BOOL: {
+        is_overflow = CheckInfNan<bool>(static_cast<bool *>(tensor_data->GetDataPtr()), elements_num);
+        break;
+      }
+      default:
+        MS_LOG(INFO) << "Unsupported tensor type: " << data_type;
+        break;
+    }
+    if (is_overflow) {
+      return true;
+    }
+  }
+  return is_overflow;
 }
 
 /*
