@@ -57,7 +57,8 @@ class AclDataDumper : public DataDumper {
       MS_LOG(INFO) << "Call aclmdlInitDump failed, acl data dump function will be unusable.";
     }
   }
-  void EnableDump(uint32_t device_id, uint32_t step_id, bool is_init, const std::vector<std::string> &all_kernel_names) override {
+  void EnableDump(uint32_t device_id, uint32_t step_id, bool is_init,
+                  const std::vector<std::string> &all_kernel_names) override {
     auto &dump_parser = DumpJsonParser::GetInstance();
     dump_parser.Parse();
 

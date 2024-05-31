@@ -78,7 +78,8 @@ void AclDumpJsonWriter::Parse() {
   }
 }
 
-bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id, bool is_init, nlohmann::json target_kernel_names) {
+bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id, bool is_init,
+                                    nlohmann::json target_kernel_names) {
   nlohmann::json dump_list;
 
   if (!target_kernel_names.empty()) {
