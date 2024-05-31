@@ -13,15 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/core/ops/symbol_ops_impl/common.h"
+#include "mindspore/core/ops/symbol_ops_impl/addn.h"
 
 namespace mindspore {
 namespace symshape {
 namespace ops {
-// 3 inputs' shape should be same
 REG_SYMBOL_OP_BUILDER("Select")
-  .SetShapeDepend({DependOn::kShape, DependOn::kNone, DependOn::kNone})
-  .SetShapeFunc(TransparentInput);
+  .SetShapeDepend({DependOn::kShape, DependOn::kShape, DependOn::kShape})
+  .SetShapeFunc([](OperationBuilder *b) {
+    return AddnBuildShape(b, {b->GetInputShape(kIndex0), b->GetInputShape(kIndex1), b->GetInputShape(kIndex2)});
+  });
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

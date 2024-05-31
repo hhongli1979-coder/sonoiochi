@@ -82,6 +82,12 @@ ParameterPtr ConstructGraph::NewListInput(const std::string &name,
   return NewInput(name, abs);
 }
 
+ValueNodePtr ConstructGraph::NewValueNode(const ValuePtr &value) {
+  auto node = mindspore::NewValueNode(value);
+  node->set_abstract(value->ToAbstract());
+  return node;
+}
+
 CNodePtr ConstructGraph::NewCNode(const std::string &prim_name, const std::vector<AnfNodePtr> &inputs,
                                   const mindspore::HashMap<std::string, ValuePtr> &attrs) {
   MS_EXCEPTION_IF_NULL(graph_);
