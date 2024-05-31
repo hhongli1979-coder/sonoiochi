@@ -53,11 +53,30 @@ std::mutex set_opt_mutex;
 
 aclError SetCompileopt(aclCompileOpt opt, const char *value) { return CALL_ASCEND_API(aclSetCompileopt, opt, value); }
 
+static inline std::string GetUniformLibDir() {
+#if defined(__aarch64__)
+  return "aarch64-linux";
+#elif defined(__x86_64__)
+  return "x86_64-linux";
+#else
+  return "";
+#endif
+}
+
 void *GetAclFunc(const std::string &lib_path, const std::string &func_name) {
   static auto ascend_path = mindspore::transform::GetAscendPath();
   auto load_path = ascend_path + "/lib64/" + lib_path;
 
   auto handler = dlopen(load_path.c_str(), RTLD_LAZY);
+  if (handler == nullptr) {
+    size_t latest_dir_index = load_path.find("latest");
+    if (latest_dir_index != std::string::npos) {
+      std::string backup_load_path = load_path.substr(0, latest_dir_index + strlen("latest") + 1);
+      backup_load_path += GetUniformLibDir() + "/lib64/" + lib_path;
+      handler = dlopen(backup_load_path.c_str(), RTLD_LAZY);
+    }
+  }
+
   if (handler == nullptr) {
     MS_LOG(INFO) << "Dlopen " << load_path << " failed!" << dlerror();
     return nullptr;
