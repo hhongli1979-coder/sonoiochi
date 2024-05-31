@@ -224,6 +224,15 @@ std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<FFNActivationM
   return FFNActivationMode::ConvertEnumToString(activation_id);
 }
 
+std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<ScatterReduceMode>) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<StringImm>()) {
+    return GetValue<std::string>(value);
+  }
+  int64_t reduce_id = GetCastIntegralValue<int64_t>(value);
+  return ScatterReduceMode::ConvertEnumToString(reduce_id);
+}
+
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GECoordinateTransformMode>) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<StringImm>()) {
@@ -232,6 +241,33 @@ std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GECoordinateTr
   int64_t mode_id = GetCastIntegralValue<int64_t>(value);
   return GECoordinateTransformMode::ConvertEnumToString(mode_id);
 }
+
+std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEInitializerMode>) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<StringImm>()) {
+    return GetValue<std::string>(value);
+  }
+  int64_t mode_id = GetCastIntegralValue<int64_t>(value);
+  return GEInitializerMode::ConvertEnumToString(mode_id);
+}
+
+std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEFilterMode>) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<StringImm>()) {
+    return GetValue<std::string>(value);
+  }
+  int64_t mode_id = GetCastIntegralValue<int64_t>(value);
+  return GEFilterMode::ConvertEnumToString(mode_id);
+}
+
+std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEOptimizerMode>) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<StringImm>()) {
+    return GetValue<std::string>(value);
+  }
+  int64_t mode_id = GetCastIntegralValue<int64_t>(value);
+  return GEOptimizerMode::ConvertEnumToString(mode_id);
+}  // namespace transform
 
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEEnumToStr>,
                            const std::vector<std::string> &enum_string) {

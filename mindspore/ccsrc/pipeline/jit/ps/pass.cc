@@ -55,11 +55,13 @@
 #include "frontend/parallel/pass/reorder_send_recv_between_fp_bp.h"
 #include "frontend/parallel/pass/micro_interleaved_order_control.h"
 #include "frontend/parallel/pass/full_micro_interleaved_order_control.h"
+#include "frontend/parallel/pass/overlap_recompute_allgather_and_flashattention_grad.h"
 #include "frontend/parallel/pass/assign_add_opt.h"
 #include "frontend/parallel/pass/float32_redistribution.h"
 #include "frontend/parallel/pass/merge_cast_opt.h"
 #include "frontend/parallel/pass/remove_cast_before_assign_add.h"
 #include "frontend/parallel/pass/bias_add_comm_swap.h"
+#include "frontend/parallel/pass/matmul_add_comm_reduction.h"
 #include "frontend/parallel/pass/comp_comm_scheduling.h"
 #include "frontend/parallel/pass/overlap_opt_shard_in_pipeline.h"
 #include "frontend/parallel/pass/slice_activation_in_cell_share_recompute.h"
@@ -429,6 +431,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     },
     false, true);
 
+  opt::OptPassConfig before_grad = opt::OptPassConfig({irpass.j_node_and_user_rematch_});
+
   opt::OptPassConfig a_after_grad = opt::OptPassConfig({irpass.inline_without_move_, irpass.stack_unstack_eliminate_});
 
   opt::OptPassConfig a_3 = opt::OptPassConfig(
@@ -490,6 +494,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"merge_forward", opt::OptPassConfig(ad::MergeForward)},
                          {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::AddRecomputeNodes)},
                          {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
+                         {"before_grad", before_grad},
                          {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
                          {"receive_attached", opt::OptPassConfig(parallel::IsolatedNodeAttach)},
                          {"after_resolve", after_resolve_pass},
@@ -522,6 +527,7 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
     irpass.switch_call_monad_eliminater_,
     irpass.stopgrad_eliminater_,
     irpass.partial_eliminate_,
+    irpass.slice_to_tuple_,
   });
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
@@ -628,13 +634,6 @@ OptPassGroupMap GetOptPynativeGradEpiloguePhases(const opt::irpass::OptimizeIRPa
     {a3},
   });
   return map;
-}
-
-OptPassGroupMap GetMetaUnpackPreparePhases() {
-  opt::irpass::MetaUnpackPrepareLib irpass;
-  auto meta_unpack_prepare = opt::OptPassConfig({irpass.meta_unpack_prepare_});
-  opt::OptPassGroupMap prepare_map({{"meta_unpack_prepare", meta_unpack_prepare}});
-  return prepare_map;
 }
 
 OptPassGroupMap GetGradPartialTransformPhases() {
@@ -769,6 +768,12 @@ bool LabelMicroInterleavedIndexPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool OverlapRecomputeAllGatherAndFlashAttentionGradPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OverlapRecomputeAllGatherAndFlashAttentionGrad(resource->func_graph());
+  return true;
+}
+
 bool LabelFineGrainedInterleavedIndexPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::LabelFineGrainedInterleavedIndex(resource->func_graph());
@@ -812,6 +817,12 @@ bool RemoveCastBeforeAssignAdd(const ResourcePtr &resource) {
 bool BiasAddCommSwap(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::BiasAddCommSwap(resource->func_graph());
+  return true;
+}
+
+bool MatmulAddCommReduction(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::MatmulAddCommReduction(resource->func_graph());
   return true;
 }
 
@@ -1050,16 +1061,6 @@ bool ValidatePass(const ResourcePtr &resource) {
   return true;
 }
 
-bool MetaUnpackPreparePass(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  FuncGraphPtr func_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto prepare_map = GetMetaUnpackPreparePhases();
-  auto infer_opt_prepare = opt::Optimizer::MakeOptimizer("meta_unpack_prepare", resource, prepare_map);
-  (void)infer_opt_prepare->step(func_graph, false);
-  return true;
-}
-
 bool GradPartialTransformPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
@@ -1185,48 +1186,51 @@ bool AddEmbeddingCachePass(const ResourcePtr &resource) {
   return true;
 }
 
-std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExecutePass},
-                                   {"rewriter_before_opt_a", RewriterBeforeOptAPass},
-                                   {"opt_a", OptPassAGroup},
-                                   {"py_interpret_to_execute_after_opt_a", PyInterpretToExecutePass},
-                                   {"slice_cell_reuse_recomputed_activation", SliceReuseRecomputedActivationPass},
-                                   {"rewriter_after_opt_a", RewriterAfterOptAPass},
-                                   {"convert_after_rewriter", ConvertAfterRewriterPass},
-                                   {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
-                                   {"opt_b", OptPassBGroup},
-                                   {"cconv", CconvPass},
-                                   {"opt_after_cconv", OptPassAfterCconvGroup},
-                                   {"remove_dup_value", RemoveValueNodeDuplicationsPass},
-                                   {"tuple_transform", OptPassTransformGraphGroup},
-                                   {"add_cache_embedding", AddCacheEmbeddingPass},
-                                   {"add_recomputation", AddRecomputationPass},
-                                   {"cse_after_recomputation", OptAfterRecomputeGroup},
-                                   {"environ_conv", EnvironConversionPass},
-                                   {"bias_add_comm_swap", BiasAddCommSwap},
-                                   {"label_micro_interleaved_index", LabelMicroInterleavedIndexPass},
-                                   {"label_fine_grained_interleaved_index", LabelFineGrainedInterleavedIndexPass},
-                                   {"merge_cast_opt", MergeCastOpt},
-                                   {"slice_recompute_activation", SliceRecomputeActivationPass},
-                                   {"micro_interleaved_order_control", MicroInterLeavedOrderControlPass},
-                                   {"assign_add_opt", AssignAddOpt},
-                                   {"ForceFp32Comm", ForceFp32Comm},
-                                   {"remove_cast_before_assign_add", RemoveCastBeforeAssignAdd},
-                                   {"full_micro_interleaved_order_control", FullMicroInterLeavedOrderControlPass},
-                                   {"comp_comm_scheduling", CompCommSchedulingPass},
-                                   {"reorder_send_recv_between_fp_bp", ReorderSendRecvBetweenFpBpPass},
-                                   {"comm_op_add_attrs", CommOpAddAttrs},
-                                   {"add_comm_op_reuse_tag", AddCommOpReusePass},
-                                   {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
-                                   {"grouped_pairwise_exchange_alltoall", GroupedPairwiseExchangeAllToAllPass},
-                                   {"overlap_recompute_and_grad_model_parallel", OverlapRecomputeAndGradModelParallel},
-                                   {"overlap_grad_matmul_and_grad_allreduce", OverlapGradMatmulAndGradAllreduce},
-                                   {"begin_end_overlap_inline", BeginEndOverlapInlinePass},
-                                   {"overlap_grad_comm", OverlapGradCommPass},
-                                   {"split_matmul_comm_elemetwise", SplitMatmulCommElementwiseOpFpPass},
-                                   {"split_layernorm_comm", SplitLayerNormCommFpPass},
-                                   // The pass cache hccl group, so the hccl group should be created before the pass
-                                   {"handle_group_info", HandleGroupInfoPass},
-                                   {"symbol_engine_optimizer", SymEngOptGroup}};
+std::vector<PassItem> kVmPasses = {
+  {"py_interpret_to_execute", PyInterpretToExecutePass},
+  {"rewriter_before_opt_a", RewriterBeforeOptAPass},
+  {"opt_a", OptPassAGroup},
+  {"py_interpret_to_execute_after_opt_a", PyInterpretToExecutePass},
+  {"slice_cell_reuse_recomputed_activation", SliceReuseRecomputedActivationPass},
+  {"rewriter_after_opt_a", RewriterAfterOptAPass},
+  {"convert_after_rewriter", ConvertAfterRewriterPass},
+  {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
+  {"opt_b", OptPassBGroup},
+  {"cconv", CconvPass},
+  {"opt_after_cconv", OptPassAfterCconvGroup},
+  {"remove_dup_value", RemoveValueNodeDuplicationsPass},
+  {"tuple_transform", OptPassTransformGraphGroup},
+  {"add_cache_embedding", AddCacheEmbeddingPass},
+  {"add_recomputation", AddRecomputationPass},
+  {"cse_after_recomputation", OptAfterRecomputeGroup},
+  {"environ_conv", EnvironConversionPass},
+  {"bias_add_comm_swap", BiasAddCommSwap},
+  {"matmul_add_comm_reduction", MatmulAddCommReduction},
+  {"label_micro_interleaved_index", LabelMicroInterleavedIndexPass},
+  {"label_fine_grained_interleaved_index", LabelFineGrainedInterleavedIndexPass},
+  {"merge_cast_opt", MergeCastOpt},
+  {"slice_recompute_activation", SliceRecomputeActivationPass},
+  {"micro_interleaved_order_control", MicroInterLeavedOrderControlPass},
+  {"assign_add_opt", AssignAddOpt},
+  {"ForceFp32Comm", ForceFp32Comm},
+  {"remove_cast_before_assign_add", RemoveCastBeforeAssignAdd},
+  {"full_micro_interleaved_order_control", FullMicroInterLeavedOrderControlPass},
+  {"comp_comm_scheduling", CompCommSchedulingPass},
+  {"reorder_send_recv_between_fp_bp", ReorderSendRecvBetweenFpBpPass},
+  {"comm_op_add_attrs", CommOpAddAttrs},
+  {"add_comm_op_reuse_tag", AddCommOpReusePass},
+  {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
+  {"grouped_pairwise_exchange_alltoall", GroupedPairwiseExchangeAllToAllPass},
+  {"overlap_recompute_and_grad_model_parallel", OverlapRecomputeAndGradModelParallel},
+  {"overlap_grad_matmul_and_grad_allreduce", OverlapGradMatmulAndGradAllreduce},
+  {"overlap_recompute_allgather_and_fa_grad", OverlapRecomputeAllGatherAndFlashAttentionGradPass},
+  {"begin_end_overlap_inline", BeginEndOverlapInlinePass},
+  {"overlap_grad_comm", OverlapGradCommPass},
+  {"split_matmul_comm_elemetwise", SplitMatmulCommElementwiseOpFpPass},
+  {"split_layernorm_comm", SplitLayerNormCommFpPass},
+  // The pass cache hccl group, so the hccl group should be created before the pass
+  {"handle_group_info", HandleGroupInfoPass},
+  {"symbol_engine_optimizer", SymEngOptGroup}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},
                                          {"opt_b", OptPassBGroup},

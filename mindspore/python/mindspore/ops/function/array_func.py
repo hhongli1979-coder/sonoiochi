@@ -64,11 +64,12 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     nonzero, flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, index_select_ext
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, index_select_ext, fold_ext, unfold_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 
 arg_max_with_value_ = ArgMaxWithValue()
+arg_min_with_value_ = ArgMinWithValue()
 batch_to_space_nd_v2_ = P.BatchToSpaceNDV2()
 cast_ = P.Cast()
 diag_ = P.Diag()
@@ -276,13 +277,10 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
     `step` up to but not including `end`.
 
     Args:
-        start (Union[float, int, Tensor], optional): The start of the interval.
-            If Tensor, the shape must be :math:`()` . Default: ``0`` .
-        end (Union[float, int, Tensor], optional): The end of the interval, exclusive.
-            If Tensor, the shape must be :math:`()`.
+        start (Union[float, int], optional): The start of the interval.
+        end (Union[float, int], optional): The end of the interval, exclusive.
             Default: ``None`` . If ``None`` , it defaults to the value of `start`, and 0 is used as the starting value.
-        step (Union[float, int, Tensor], optional): Number that increments `start`.
-            If Tensor, the shape must be :math:`()`. Default: ``1`` .
+        step (Union[float, int], optional): The step size with which the array element increments. Default: ``1`` .
 
     Keyword Args:
         dtype (mindspore.dtype, optional): The required data type of returned Tensor. Default: ``None`` .
@@ -293,11 +291,10 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
             If `start`, `end`, and `step` contain at least one floating-point number, the dtype of output is float32.
 
     Returns:
-        A 1-D Tensor, with the same type as the inputs.
+        A 1-D Tensor, cast to `dtype` if provided, may potentially lose precision due to casting.
 
     Raises:
-        TypeError: If `start`, `end` or `step` is not an int or a float or a TensorScalar(Special Tensor with shape ())
-                   in valid dtypes.
+        TypeError: If `start`, `end` or `step` are not of type int or float.
         ValueError: If `step` = 0.
         ValueError: If `start` >= `end` when `step` > 0.
         ValueError: If `start` <= `end` when `step` < 0.
@@ -307,23 +304,23 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
 
     Examples:
         >>> import mindspore as ms
-        >>> from mindspore import Tensor, mint
-        >>> output = mint.arange(1, 6)
+        >>> from mindspore import Tensor, ops
+        >>> output = ops.arange_ext(1, 6)
         >>> print(output)
         [1 2 3 4 5]
         >>> print(output.dtype)
         Int64
-        >>> output = mint.arange(0, 3, 1.2)
+        >>> output = ops.arange_ext(0, 3, 1.2)
         >>> print(output)
         [0.  1.2 2.4]
         >>> print(output.dtype)
         Float32
-        >>> output = mint.arange(7, 1, -2)
+        >>> output = ops.arange_ext(7, 1, -2)
         >>> print(output)
         [7 5 3]
         >>> print(output.dtype)
         Int64
-        >>> output = mint.arange(ms.Tensor(12.0, dtype=ms.float64), 2, ms.Tensor(-1.0, dtype=ms.float32))
+        >>> output = ops.arange_ext(ms.Tensor(12.0, dtype=ms.float64), 2, ms.Tensor(-1.0, dtype=ms.float32))
         >>> print(output)
         [12. 11. 10.  9.  8.  7.  6.  5.  4.  3.]
         >>> print(output.dtype)
@@ -5483,80 +5480,6 @@ def topk(input, k, dim=None, largest=True, sorted=True):
     return res
 
 
-def topk_ext(input, k, dim=-1, largest=True, sorted=True):
-    r"""
-    Finds values and indices of the `k` largest or smallest entries along a given dimension.
-
-    .. warning::
-        - If sorted is set to False, it will use the aicpu operator, the performance may be reduced. In addition, due to
-          different memory layout and traversal methods on different platforms, the display order of calculation results
-          may be inconsistent when `sorted` is False.
-
-    If the `input` is a one-dimensional Tensor, finds the `k` largest  or smallest entries in the Tensor,
-    and outputs its value and index as a Tensor. values[`k`] is the `k` largest item in `input`,
-    and its index is indices [`k`].
-
-    For a multi-dimensional matrix,
-    calculates the first or last `k` entries in a given dimension, therefore:
-
-    .. math::
-
-        values.shape = indices.shape
-
-    If the two compared elements are the same, the one with the smaller index value is returned first.
-
-    Args:
-        input (Tensor): Input to be computed, data type must be float16, float32 or int32.
-        k (int): The number of top or bottom elements to be computed along the last dimension.
-        dim (int, optional): The dimension to sort along. Default: ``-1`` .
-        largest (bool, optional): If largest is ``False``  then the k smallest elements are returned.
-            Default: ``True`` .
-        sorted (bool, optional): If ``True`` , the obtained elements will be sorted by the values in descending order.
-            If ``False`` , the obtained elements will not be sorted. Default: ``True`` .
-
-    Returns:
-        A tuple consisting of `values` and `indexes`.
-
-        - values (Tensor): The `k` largest or smallest elements in each slice of the given dimension.
-        - indices (Tensor): The indices of values within the last dimension of input.
-
-    Raises:
-        TypeError: If `sorted` is not a bool.
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `k` is not an int.
-        TypeError: If dtype of `input` is not one of the following: float16, float32 or int32.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import ops
-        >>> x = ms.Tensor([[0.5368, 0.2447, 0.4302, 0.9673],
-        ...                [0.4388, 0.6525, 0.4685, 0.1868],
-        ...                [0.3563, 0.5152, 0.9675, 0.8230]], dtype=ms.float32)
-        >>> output = ops.topk_ext(x, 2, dim=1)
-        >>> print(output)
-        (Tensor(shape=[3, 2], dtype=Float32, value=
-        [[ 9.67299998e-01,  5.36800027e-01],
-         [ 6.52499974e-01,  4.68499988e-01],
-         [ 9.67499971e-01,  8.23000014e-01]]), Tensor(shape=[3, 2], dtype=Int32, value=
-        [[3, 0],
-         [1, 2],
-         [2, 3]]))
-        >>> output2 = ops.topk(x, 2, dim=1, largest=False)
-        >>> print(output2)
-        (Tensor(shape=[3, 2], dtype=Float32, value=
-        [[ 2.44700000e-01,  4.30200011e-01],
-         [ 1.86800003e-01,  4.38800007e-01],
-         [ 3.56299996e-01,  5.15200019e-01]]), Tensor(shape=[3, 2], dtype=Int32, value=
-        [[1, 2],
-         [3, 0],
-         [0, 1]]))
-    """
-    return _get_cache_prim(ops.auto_generate.TopkExt)()(input, k, dim, largest, sorted)
-
-
 def expand(input_x, size):
     r"""
     :func:`mindspore.ops.expand` will be deprecated in the future.
@@ -6671,6 +6594,8 @@ __all__ = [
     'sort',
     'top_k',
     'deepcopy',
-    'flip'
+    'flip',
+    'unfold_ext',
+    'fold_ext'
 ]
 __all__.sort()

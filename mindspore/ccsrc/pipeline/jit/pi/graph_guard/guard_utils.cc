@@ -137,8 +137,8 @@ class ItemData {
     if (tp_ == ItemType::PyNull) {
       return "(null)";
     } else {
-      return std::string("(type:") + std::to_string(static_cast<int>(tp_)) +
-             ",specialize:" + std::to_string(specialized_) + ",recurse:" + std::to_string(recurseDepth_) + ")";
+      return std::string("(type:") + std::to_string(SizeToInt(tp_)) + ",specialize:" + std::to_string(specialized_) +
+             ",recurse:" + std::to_string(recurseDepth_) + ")";
     }
   }
 
@@ -200,8 +200,7 @@ class FloatData : public ItemData {
   }
 
   bool operator==(const ItemData &obj) const override {
-    return ItemData::operator==(obj) &&
-           (!specialized_ || ((static_cast<const FloatData &>(obj)).floatVar_ == floatVar_));
+    return ItemData::operator==(obj) && (!specialized_ || (static_cast<const FloatData &>(obj)).floatVar_ == floatVar_);
   }
 
   std::string ToString() override { return DESC_STRING(floatVar_) + DESC_END; }
@@ -310,11 +309,10 @@ class ListData : public ItemData {
 
   bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
-      const ListData &list = (const ListData &)obj;
+      const ListData &list = static_cast<const ListData &>(obj);
       if (list.listVar_.size() == listVar_.size()) {
         return CompareList(list);
       }
-      return true;
     }
     return false;
   }
@@ -511,13 +509,13 @@ class DictData : public ItemData {
       : ItemData(ItemType::PyDict, needSpecialize, recurseDepth) {
     if (PyDictKeys_Check(obj)) {
       dt_ = DictType::DtKeys;
-      obj = PyObject_CallOneArg(reinterpret_cast<PyObject *>(&PyList_Type), obj);
+      obj = PyObject_Vectorcall(reinterpret_cast<PyObject *>(&PyList_Type), &obj, 1, nullptr);
     } else if (PyDictValues_Check(obj)) {
       dt_ = DictType::DtValues;
-      obj = PyObject_CallOneArg(reinterpret_cast<PyObject *>(&PyList_Type), obj);
+      obj = PyObject_Vectorcall(reinterpret_cast<PyObject *>(&PyList_Type), &obj, 1, nullptr);
     } else if (PyDictItems_Check(obj)) {
       dt_ = DictType::DtItems;
-      obj = PyObject_CallOneArg(reinterpret_cast<PyObject *>(&PyDict_Type), obj);
+      obj = PyObject_Vectorcall(reinterpret_cast<PyObject *>(&PyDict_Type), &obj, 1, nullptr);
     } else {
       dt_ = DictType::DtDict;
     }
@@ -1009,8 +1007,7 @@ class MetaTensorData : public ItemData {
       if (is_stubtensor_ || other.is_stubtensor_) {
         ret = CheckShape(shape_, other.shape_) && CheckDataType(other);
       } else {
-        ret = tid_ == other.tid_ && CheckShape(shape_, other.shape_) && format_.compare(other.format_) == 0 &&
-              host_format_.compare(other.host_format_) == 0 && is_parameter_ == other.is_parameter_ &&
+        ret = tid_ == other.tid_ && CheckShape(shape_, other.shape_) && is_parameter_ == other.is_parameter_ &&
               CheckDataType(other);
       }
       if (ret) {
@@ -1069,8 +1066,8 @@ class MetaTensorData : public ItemData {
       shape += DESC_INDEX_V(shape_, i);
     }
     std::string is_stubtensor = is_stubtensor_ ? "true" : "false";
-    return DESC_STRING(tid_) + DESC(format_) + DESC(host_format_) + DESC_TOSTRING(data_type_) +
-           DESC_STRING(is_parameter_) + DESC(param_desc) + DESC(shape) + DESC(is_stubtensor);
+    return DESC_STRING(tid_) + DESC_TOSTRING(data_type_) + DESC_STRING(is_parameter_) + DESC(param_desc) + DESC(shape) +
+           DESC(is_stubtensor);
   }
 
   bool CheckDataType(const MetaTensorData &other) const {
@@ -1081,9 +1078,6 @@ class MetaTensorData : public ItemData {
   void StoreTensor(mindspore::tensor::MetaTensorPtr tensor_ptr) {
     tid_ = tensor_ptr->data_type();
     shape_ = tensor_ptr->shape();
-    mindspore::tensor::DeviceInfo info = tensor_ptr->device_info();
-    format_ = info.format_;
-    host_format_ = info.host_format_;
     data_type_ = tensor_ptr->Dtype();
     is_parameter_ = tensor_ptr->is_parameter();
     param_ = tensor_ptr->param_info();
@@ -1106,14 +1100,12 @@ class MetaTensorData : public ItemData {
   }
 
   void SubInfo(InfoPack *info) override {
-    (*info) << uint8_t(tid_) << format_ << host_format_ << data_type_ << is_parameter_ << shape_ << is_stubtensor_;
+    (*info) << uint8_t(tid_) << data_type_ << is_parameter_ << shape_ << is_stubtensor_;
     ParamInfoData::SubInfo(info, param_);
   }
 
   mindspore::TypeId tid_ = TypeId::kTypeUnknown;
   ShapeVector shape_;
-  std::string format_;
-  std::string host_format_;
   TypePtr data_type_;
   bool is_parameter_ = false;
   bool is_stubtensor_ = false;
@@ -2162,14 +2154,21 @@ class ReprGuard : public GuardItem {
     }
     PyObject *repr_flag = GetAttrReprCacheStr();
     PyObject *repr;
+    bool from_cache = false;
     if (PyObject_HasAttr(obj, repr_flag)) {
+      from_cache = true;
       repr = PyObject_GetAttr(obj, repr_flag);
     } else {
       repr = PyObject_Repr(obj);
       PyObject_SetAttr(obj, repr_flag, repr);
     }
     if (PyUnicode_Compare(repr, refRepr_)) {
-      ret = false;
+      // Inplace operation may change the object without clearing the cache of guard.
+      if (from_cache && !PyUnicode_Compare(PyObject_Repr(obj), refRepr_)) {
+        ret = true;
+      } else {
+        ret = false;
+      }
     } else {
       ret = true;
     }
