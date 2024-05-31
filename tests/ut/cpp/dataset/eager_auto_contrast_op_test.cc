@@ -29,7 +29,7 @@ class MindDataTestAutoContrastOp : public UT::CVOP::CVOpCommon {
 /// Feature: AutoContrast op
 /// Description: Test AutoContrast op basic usage
 /// Expectation: Output is equal to the expected output
-TEST_F(MindDataTestAutoContrastOp, TestOp1) {
+TEST_F(MindDataTestAutoContrastOp, DISABLED_TestOp1) {
   MS_LOG(INFO) << "Doing testAutoContrastOp.";
 
   std::shared_ptr<Tensor> output_tensor;

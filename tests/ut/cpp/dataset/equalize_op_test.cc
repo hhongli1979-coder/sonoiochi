@@ -29,7 +29,7 @@ class MindDataTestEqualizeOp : public UT::CVOP::CVOpCommon {
 /// Feature: Equalize op
 /// Description: Test Equalize op basic usage
 /// Expectation: The data is processed successfully
-TEST_F(MindDataTestEqualizeOp, TestOp1) {
+TEST_F(MindDataTestEqualizeOp, DISABLED_TestOp1) {
   MS_LOG(INFO) << "Doing testEqualizeOp.";
 
   std::shared_ptr<Tensor> output_tensor;

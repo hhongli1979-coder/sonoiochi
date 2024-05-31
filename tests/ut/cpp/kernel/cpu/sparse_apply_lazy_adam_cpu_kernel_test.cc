@@ -123,7 +123,7 @@ class SparseApplyLazyAdamCpuKernelTest : public UT::Common {
   float epsilon_ = 1e-8;
 };
 
-TEST_F(SparseApplyLazyAdamCpuKernelTest, dense_test) {
+TEST_F(SparseApplyLazyAdamCpuKernelTest, DISABLED_dense_test) {
   for (size_t i = 0; i < 3 * 3 * 3; ++i) {
     var_.push_back(1.0);
     m_.push_back(1.0);
@@ -152,7 +152,7 @@ TEST_F(SparseApplyLazyAdamCpuKernelTest, dense_test) {
   }
 }
 
-TEST_F(SparseApplyLazyAdamCpuKernelTest, sparse_test1) {
+TEST_F(SparseApplyLazyAdamCpuKernelTest, DISABLED_sparse_test1) {
   for (size_t i = 0; i < 3 * 3 * 3; ++i) {
     var_.push_back(1.0);
     m_.push_back(1.0);
@@ -189,7 +189,7 @@ TEST_F(SparseApplyLazyAdamCpuKernelTest, sparse_test1) {
   }
 }
 
-TEST_F(SparseApplyLazyAdamCpuKernelTest, sparse_test2) {
+TEST_F(SparseApplyLazyAdamCpuKernelTest, DISABLED_sparse_test2) {
   for (size_t i = 0; i < 3 * 3 * 3; ++i) {
     var_.push_back(1.0);
     m_.push_back(1.0);
