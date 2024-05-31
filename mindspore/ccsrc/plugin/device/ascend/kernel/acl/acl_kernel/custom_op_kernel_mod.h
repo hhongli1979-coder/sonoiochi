@@ -33,7 +33,10 @@ class CustomOpAclKernelMod : public AclKernelMod {
 
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-  bool IsNeedUpdateOutputShapeAndSize() override { return false; }
+  bool IsNeedUpdateOutputShapeAndSize() override {
+    // Subsequently, consider configuring based on user settings in dynamic shape scenarios.
+    return false;
+  }
 
   void UpdateOutputShapeAndSize(const std::vector<KernelTensor *> &inputs,
                                 const std::vector<KernelTensor *> &outputs) override {}

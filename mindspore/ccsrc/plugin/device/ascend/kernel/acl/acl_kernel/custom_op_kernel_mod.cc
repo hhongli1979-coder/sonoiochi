@@ -25,6 +25,8 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr auto kAclOpJitCompile = "acl_op_jit_compile";
+
 bool CustomOpAclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   converter_ = std::make_shared<transform::AclConverter>();
   auto op_name = primitive_->GetAttr("reg_op_name");
@@ -36,7 +38,16 @@ bool CustomOpAclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const
     MS_LOG(EXCEPTION) << "Custom op reg info is error!";
   }
   converter_->runner().SetName(kernel_name_);
-  converter_->runner().SetDynamicMode();
+  bool jit_config = false;
+  if (primitive_->HasAttr(kAclOpJitCompile)) {
+    auto op_jit_config = primitive_->GetAttr(kAclOpJitCompile);
+    jit_config = GetValue<bool>(op_jit_config);
+  }
+  if (jit_config) {
+    converter_->runner().SetStaticMode();
+  } else {
+    converter_->runner().SetDynamicMode();
+  }
   return true;
 }
 

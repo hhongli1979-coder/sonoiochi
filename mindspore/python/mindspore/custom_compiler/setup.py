@@ -148,6 +148,13 @@ class CustomOOC():
         """compile custom op"""
         script_path = os.path.abspath(__file__)
         project_path = os.path.dirname(script_path)
+        for item in os.listdir(os.path.join(project_path, "op_host")):
+            if item.split('.')[-1] in {'cpp', 'h'}:
+                os.remove(os.path.join(project_path, "op_host", item))
+
+        for item in os.listdir(os.path.join(project_path, "op_kernel")):
+            if item.split('.')[-1] in {'cpp', 'h'}:
+                os.remove(os.path.join(project_path, "op_kernel", item))
 
         for item in os.listdir(self.args.op_host_path):
             if item.split('.')[-1] in {'cpp', 'h'}:
@@ -165,7 +172,7 @@ class CustomOOC():
         for root, _, files in os.walk(os.path.join(project_path, "cmake")):
             for f in files:
                 _, file_extension = os.path.splitext(f)
-                if file_extension == "sh":
+                if file_extension == ".sh":
                     os.chmod(os.path.join(root, f), 0o700)
 
         command = ['bash', 'build.sh']
@@ -178,7 +185,7 @@ class CustomOOC():
             with open('build.log', 'r') as file:
                 for line in file:
                     logger.error(line.strip())
-            raise RuntimeError("Compile failed!")
+            raise RuntimeError("Compile failed! Please see build.log in current directory for detail info.")
 
     def compile(self):
         self.check_args()
