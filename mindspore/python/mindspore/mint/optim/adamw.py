@@ -115,7 +115,7 @@ class AdamW(Optimizer):
         ValueError: If the `weight_decay` is less than 0.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import mindspore
