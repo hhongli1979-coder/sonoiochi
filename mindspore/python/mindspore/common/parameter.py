@@ -190,7 +190,8 @@ class Parameter(Tensor_):
             `mindspore.set_auto_parallel_context()`. Default: ``True`` .
         storage_format (str): Only Ascend device target is supported. It is used to specify the format of the weight
             loaded to the device. By default, the format is not changed. The optional values are ``"FRACTAL_NZ"`` ,
-            ``"NC1HWC0"`` , ``"FRACTAL_Z"`` , etc. Default: ``""`` .
+            ``"NC1HWC0"`` , ``"FRACTAL_Z"`` , etc. For details, you can
+            `search for "Data Layout Format" in Ascend community <https://www.hiascend.com/zh/search/result/%E6%95%B0%E6%8D%AE%E6%8E%92%E5%B8%83%E6%A0%BC%E5%BC%8F?tab=1>`_ . Default: ``""`` .
 
     Examples:
         >>> import numpy as np
