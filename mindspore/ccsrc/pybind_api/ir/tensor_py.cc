@@ -562,9 +562,7 @@ void TensorPy::Offload(const Tensor &tensor) {
 
 TensorPtr TensorPy::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
   py::gil_scoped_release gil_release;
-  if (self.device_address() == nullptr) {
-    MS_LOG(EXCEPTION) << "Tensor has no device address, can not move to " << to;
-  }
+  MS_LOG(INFO) << "Try move tensor to " << to;
   auto context = GetDeviceCtx(to);
   MS_EXCEPTION_IF_NULL(context);
   auto target_tensor = std::make_shared<tensor::Tensor>(self.data_type(), self.shape());
