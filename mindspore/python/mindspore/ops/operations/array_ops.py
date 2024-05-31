@@ -5845,7 +5845,7 @@ class AffineGrid(Primitive):
             irrelevant to resolution of the image. Default: ``False`` .
 
     Inputs:
-        - **theta** (Tensor) - The input tensor of flow field whose dtype is float16, float32.
+        - **theta** (Tensor) - The input tensor of flow field whose dtype is float32.
           Input batch of affine matrices with shape :math:`(N, 2, 3)` for 2D grid or :math:`(N, 3, 4)` for 3D grid.
         - **output_size** (tuple[int]) - The target output image size.
           The value of target output with format :math:`(N, C, H, W)` for 2D grid
