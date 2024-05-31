@@ -9,33 +9,6 @@ function SetUpAscendEnv() {
     export PYTHONPATH=${ASCEND_PYTHON_PATH}:${TBE_IMPL_PATH}:${PYTHONPATH}
 }
 
-function TryInstallWhl() {
-    local base_path=${PWD}
-    local arch=$(uname -m)
-    if [[ ${arch} = "aarch64" ]]; then
-        release_package_path=${base_path}/linux_aarch64/cloud_fusion/
-    else
-        release_package_path=${base_path}/centos_x86/cloud_fusion/
-    fi
-
-    # Install whl if available.
-    ms_whl_path=`ls ${release_package_path}/mindspore-*.whl`
-    mslite_whl_path=`ls ${release_package_path}/mindspore_lite-*.whl`
-    base_path=$(pwd)
-
-    if [[ -f "${ms_whl_path}" ]]; then
-      pip uninstall mindspore -y || exit 1
-      pip install ${ms_whl_path} --user || exit 1
-      echo "install mindspore python whl success."
-    fi
-
-    if [[ -f "${mslite_whl_path}" ]]; then
-      pip uninstall mindspore-lite -y || exit 1
-      pip install ${mslite_whl_path} --user || exit 1
-      echo "install mindspore_lite python whl success."
-    fi
-}
-
 function RunAscendST() {
     echo "Run mindspore_lite python api st..."
     echo "-----------------------------------------------------------------------------------------"
@@ -80,7 +53,5 @@ done
 
 
 SetUpAscendEnv
-
-TryInstallWhl
 
 RunAscendST
