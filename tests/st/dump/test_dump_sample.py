@@ -60,7 +60,7 @@ def run_trans_flag(test_name):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @security_off_wrap
-def test_ascend_kernel_by_kernel_trans_true_op_debug_mode():
+def test_ascend_kernel_by_kernel_dump_sample():
     """
     Feature: Ascend kernel by kernel dump.
     Description: Test kernel by kernel dump in Ascend with trans_flag is configured to true.
