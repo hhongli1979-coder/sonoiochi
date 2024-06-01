@@ -39,7 +39,10 @@ static const std::set<std::string> CANDIDATE_DYNAMIC_VALUE_OPS = {RESHAPE, STRID
 // split tensor only for first input
 static const std::set<std::string> SPLIT_TENSOR_ONLY_FOR_FIRST_INPUT_OPS = {PAD_V3};
 // the input is tuple or list
-static const std::set<std::string> INPUT_IS_TUPLE_OR_LIST_OPS = {CONCAT, STACK, ADDN, INCRE_FLASH_ATTENTION};
+static const std::set<std::string> INPUT_IS_TUPLE_OR_LIST_OPS = {CONCAT, STACK, ADDN, INCRE_FLASH_ATTENTION,
+                                                                 FUSED_INFER_ATTENTION_SCORE};
+// support new shapebase operator
+static const std::set<std::string> SUPPORT_NEW_SHAPEBASE_OPS = {VIRTUAL_DATA_SET, FUSED_INFER_ATTENTION_SCORE};
 
 const int64_t TWO_INPUT_SIZE = 2;
 
@@ -69,13 +72,16 @@ bool IsSomePrimitiveList(const CNodePtr &cnode, const std::set<string> &check_li
 bool IsParallelCareNode(const CNodePtr &cnode);
 bool IsAutoParallelCareNode(const CNodePtr &cnode);
 Shapes GetNodeShape(const AnfNodePtr &node);
+bool HasSupportedValueSequence(const CNodePtr &node);
 // Extract shape from anfnode
 std::vector<Shapes> ExtractShape(const CNodePtr &node);
+std::vector<NewShapes> ExtractNewShape(const CNodePtr &node);
 std::vector<Shapes> ExtractRealDivisor(const CNodePtr &node);
 // Generate and init parallel operator
 OperatorInfoPtr OperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs &attrs,
                                  const std::vector<Shapes> &shape_list);
 OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode);
+OperatorInfoPtr CreateOperatorInfoForTupleShape(const CNodePtr &cnode);
 std::string GetPrimName(const CNodePtr &node);
 std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node, const string &key);
 std::string CreateInstanceName(const CNodePtr &node, size_t index);
@@ -92,9 +98,10 @@ AnfNodePtr GetInputNodeWithFilter(const AnfNodePtr &node,
                                   std::function<std::pair<bool, size_t>(const CNodePtr &)> filter);
 void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
                            std::vector<AnfNodePtr> *pre_nodes);
-void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
-                            const NodeUsersMap &node_users_map, int64_t get_item_index, int64_t make_tuple_index,
-                            std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> *next_nodes);
+void RedistributionNextNode(
+  const AnfNodePtr &node, const FuncGraphManagerPtr &manager, const NodeUsersMap &node_users_map,
+  const std::vector<int> &get_item_index, int64_t make_tuple_index,
+  std::vector<std::pair<std::pair<AnfNodePtr, std::vector<int>>, std::vector<int>>> *next_nodes);
 AnfNodePtr NewMicroMirrorPrimByMicroMirror(const FuncGraphPtr &func_graph, const CNodePtr &micro_mirror,
                                            const AnfNodePtr &micro_mirror_new_input);
 // for specific scenarios
@@ -125,6 +132,7 @@ void ExceptionIfHasCommunicationOp(const std::vector<AnfNodePtr> &all_nodes);
 std::string MirrorOpName();
 // Extract strategy from attr
 StrategyPtr ExtractStrategy(const ValuePtr &stra);
+StrategyPtr ExtractNewStrategy(const ValuePtr &stra);
 ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_depth);
 std::vector<std::pair<AnfNodePtr, int>> FuncGraphNodeUsers(const std::pair<AnfNodePtr, int> &node_pair);
 Status ParallelInit(size_t rank_id = 0, const size_t devices = 0);
@@ -138,9 +146,10 @@ bool CrossInterNode(CNodePtr *prev_cnode, ValueNodePtr *prev_prim_anf_node, Prim
 bool IsCarePrevCNode(const CNodePtr &prev_cnode, const PrimitivePtr &prev_prim);
 void SetSharedParameterFlag(const FuncGraphPtr &root, const AnfNodePtr &parameter);
 StrategyPtr GenerateStandAloneStrategy(const Shapes &inputs_shape);
+StrategyPtr GenerateStandAloneStrategyForNewShapes(const NewShapes &inputs_shape);
 StrategyPtr GenerateBatchParallelStrategy(const OperatorInfoPtr operator_, const PrimitivePtr prim);
 bool IsInsertVirtualOutput(const FuncGraphPtr &root);
-TensorLayout GetInputLayoutFromCNode(const std::pair<AnfNodePtr, int64_t> &node_pair);
+TensorLayout GetInputLayoutFromCNode(const std::pair<AnfNodePtr, int64_t> &node_pair, const int &make_tuple_index);
 Shape mirror_group_list(const TensorLayoutPtr &layout);
 // Transfer number to serial number string
 std::string GetSerialNumberString(size_t number);
@@ -160,6 +169,10 @@ inline bool IsValueSequence(const AnfNodePtr &node) {
 bool IsCellReuseForwardGraph(const FuncGraphPtr &graph);
 FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph);
 bool IsCommunicationOp(const PrimitivePtr &prim);
+void ConvertInterleaveAllGatherToConcat(const FuncGraphPtr &func_graph, const CNodePtr &virtual_converter_end,
+                                        const std::vector<std::vector<std::vector<int64_t>>> &ag_group_ranks_vectors);
+void SplitNotParallelCareOpsInterleaved(const FuncGraphPtr &root);
+void EraseVirtualConverter(const FuncGraphPtr &root);
 
 inline void SetReserved(const FuncGraphPtr &root) {
   // Keep all func graph for parallel before save result.

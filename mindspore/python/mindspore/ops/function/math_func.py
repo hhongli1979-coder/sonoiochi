@@ -44,7 +44,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax, mean_ext_op,
-                                         sum_ext_op, prod_ext_op, all)
+                                         sum_ext_op, prod_ext_op, all, atan2_ext)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -1753,6 +1753,25 @@ def arctan2(input, other):
         [0.        0.7853982]
     """
     return atan2_(input, other)
+
+def arctan2_ext(input, other):
+    r"""
+    Alias for :func:`mindspore.ops.atan2_ext`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> import numpy as np
+        >>> x = Tensor(np.array([0, 1]), mindspore.float32)
+        >>> y = Tensor(np.array([1, 1]), mindspore.float32)
+        >>> output = ops.arctan2_ext(x, y)
+        >>> print(output)
+        [0.        0.7853982]
+    """
+    return atan2_ext(input, other)
 
 
 def polar(abs, angle):  # pylint: disable=redefined-outer-name
@@ -6746,16 +6765,16 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         dtype (:class:`mindspore.dtype`): The desired data type of returned Tensor. Default: ``None`` .
 
     Returns:
-        Tensor, has the same data type as input tensor.
+        Tensor, has the same data type as the `input`.
 
         - If `axis` is ``None`` , and `keep_dims` is ``False`` ,
-            the output is a 0-D tensor representing the product of all elements in the input tensor.
+          the output is a 0-D tensor representing the product of all elements in the input tensor.
         - If `axis` is int, set as 1, and `keep_dims` is ``False`` ,
-            the shape of output is :math:`(x_0, x_2, ..., x_R)`.
+          the shape of output is :math:`(x_0, x_2, ..., x_R)`.
         - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is ``False`` ,
-            the shape of output is :math:`(x_0, x_3, ..., x_R)`.
+          the shape of output is :math:`(x_0, x_3, ..., x_R)`.
         - If `axis` is 1-D Tensor, set as [1, 2], and `keep_dims` is ``False`` ,
-            the shape of output is :math:`(x_0, x_3, ..., x_R)`.
+          the shape of output is :math:`(x_0, x_3, ..., x_R)`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -6771,7 +6790,7 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.mean(x, 1, keep_dims=True)
+        >>> output = ops.mean_ext(x, 1, keep_dims=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -6780,25 +6799,25 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
         ... mindspore.float32)
-        >>> output = ops.mean(x)
+        >>> output = ops.mean_ext(x)
         >>> print(output)
         5.0
         >>> print(output.shape)
         ()
         >>> # case 2: Reduces a dimension along the axis 0
-        >>> output = ops.mean(x, 0, True)
+        >>> output = ops.mean_ext(x, 0, True)
         >>> print(output)
         [[[4. 4. 4. 4. 4. 4.]
         [5. 5. 5. 5. 5. 5.]
         [6. 6. 6. 6. 6. 6.]]]
         >>> # case 3: Reduces a dimension along the axis 1
-        >>> output = ops.mean(x, 1, True)
+        >>> output = ops.mean_ext(x, 1, True)
         >>> print(output)
         [[[2. 2. 2. 2. 2. 2.]]
         [[5. 5. 5. 5. 5. 5.]]
         [[8. 8. 8. 8. 8. 8.]]]
         >>> # case 4: Reduces a dimension along the axis 2
-        >>> output = ops.mean(x, 2, True)
+        >>> output = ops.mean_ext(x, 2, True)
         >>> print(output)
         [[[ 2.]
         [ 2.]
@@ -6832,7 +6851,7 @@ def prod(input, axis=None, keep_dims=False, dtype=None):
         dtype (:class:`mindspore.dtype`): The desired data type of returned Tensor. Default: ``None`` .
 
     Returns:
-        Tensor, has the same data type as input tensor.
+        Tensor, has the same data type as the `input`.
 
         - If `axis` is ``None`` , and `keep_dims` is ``False`` ,
           the output is a 0-D tensor representing the product of all elements in the input tensor.
@@ -10087,7 +10106,7 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
         dtype (:class:`mindspore.dtype`, optional): The desired data type of returned Tensor. Default: ``None`` .
 
     Returns:
-       A Tensor, sum of elements over a given `dim` in `input`.
+        A Tensor, sum of elements over a given dim in `input`.
 
     Raises:
         TypeError: If `input` is not a Tensor.

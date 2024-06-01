@@ -146,6 +146,7 @@ constexpr auto kFlashPromptFlashAttentionOpName = "PromptFlashAttention";
 constexpr auto kFlashIncreFlashAttentionOpName = "IncreFlashAttention";
 constexpr auto kFlashAttentionScoreOpName = "FlashAttentionScore";
 constexpr auto kFlashAttentionScoreGradOpName = "FlashAttentionScoreGrad";
+constexpr auto kFusedInferAttentionScoreOpName = "FusedInferAttentionScore";
 constexpr auto kPagedAttentionOpName = "PagedAttention";
 constexpr auto kPagedAttentionMaskOpName = "PagedAttentionMask";
 constexpr auto kReshapeAndCacheOpName = "ReshapeAndCache";
@@ -155,6 +156,7 @@ constexpr auto kRNNTLossOpName = "RNNTLoss";
 constexpr auto kMatmulQkvOpName = "MatmulQkv";
 constexpr auto kMatmulFfnOpName = "MatmulFfn";
 constexpr auto kMultiWeightMatmulV2OpName = "MultiWeightMatmulV2";
+constexpr auto kAllFiniteOpName = "AllFinite";
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_BASE_NN_OP_NAME_H_

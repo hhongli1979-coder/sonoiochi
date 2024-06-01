@@ -118,6 +118,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
   MS_CTX_RECOMPUTE_COMM_OVERLAP,
   MS_CTX_GRAD_COMM_OVERLAP,
+  MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD,
   MS_CTX_ENABLE_TASK_OPT,
   MS_CTX_ENABLE_GRAD_COMM_OPT,
   MS_CTX_ENABLE_OPT_SHARD_COMM_OPT,
@@ -130,6 +131,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_BEGIN_END_INLINE_OPT,
   MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT,
   MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE,
+  MS_CTX_NEED_CKPT,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -138,6 +140,9 @@ enum MsCtxParam : unsigned {
   MS_CTX_MEMORY_OPTIMIZE_LEVEL,
   MS_CTX_SAVE_GRAPHS_FLAG,
   MS_CTX_JIT_SYNTAX_LEVEL,
+  MS_CTX_CUR_STEP_NUM,
+  MS_CTX_SAVE_CKPT_STEPS,
+  MS_CTX_LAST_TRIGGERED_STEP,
   MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL,
   MS_CTX_DEBUG_LEVEL,
   MS_CTX_TYPE_INT_END,
@@ -188,6 +193,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_CONV_FPROP_ALGO,
   MS_CTX_CONV_DGRAD_ALGO,
   MS_CTX_CONV_WGRAD_ALGO,
+  MS_CTX_JIT_LEVEL,
   MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD,
   MS_CTX_ENABLE_EXCEPTION_DUMP,
   MS_CTX_TOPO_ORDER,
@@ -300,6 +306,9 @@ class MS_CORE_API MsContext {
   void CheckReadStatus(MsCtxParam param, const T &value) const;
   bool CheckWriteStatus(MsCtxParam param) const;
   void SetAscendConfig();
+  void InitBoolTypeDefaultValue();
+  void InitStringTypeDefaultValue();
+  void InitDigitalTypeDefaultValue();
 
   static DeviceSeter seter_;
   static std::shared_ptr<MsContext> inst_context_;

@@ -36,6 +36,7 @@
 #include "transform/acl_ir/op_api_util.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "graph/def_types.h"
+#include "runtime/device/move_to.h"
 
 namespace mindspore {
 namespace device {
@@ -173,6 +174,58 @@ void GeDeviceResManager::FreeMemory(void *ptr) const {
 void GeDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                          const std::vector<size_t> &keep_addr_sizes) const {
   AscendMemoryPool::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+}
+
+// Relevant function to manage memory statistics
+size_t GeDeviceResManager::GetTotalMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalMemStatistics();
+}
+size_t GeDeviceResManager::GetTotalUsedMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalUsedMemStatistics();
+}
+size_t GeDeviceResManager::GetTotalIdleMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalIdleMemStatistics();
+}
+size_t GeDeviceResManager::GetTotalEagerFreeMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalEagerFreeMemStatistics();
+}
+size_t GeDeviceResManager::GetUsedMemPeakStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetUsedMemPeakStatistics();
+}
+size_t GeDeviceResManager::GetReservedMemPeakStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetReservedMemPeakStatistics();
+}
+std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockCountsStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetBlockCountsStatistics();
+}
+std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockUnitSizeStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetBlockUnitSizeStatistics();
+}
+std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+GeDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetCommonMemBlocksInfoStatistics();
+}
+std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetPersistentMemBlocksInfoStatistics();
+}
+void GeDeviceResManager::ResetMaxMemoryReserved() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->ResetMaxMemoryReserved();
+}
+void GeDeviceResManager::ResetMaxMemoryAllocated() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->ResetMaxMemoryAllocated();
 }
 
 void GeDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
@@ -462,6 +515,11 @@ DeviceEventPtr GeDeviceResManager::CreateEventWithFlag(bool enable_timing, bool 
   MS_EXCEPTION_IF_NULL(event);
   device_events_.push_back(event);
   return event;
+}
+
+void GeDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
+                                const std::string &to, bool blocking, bool *return_self) {
+  device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
 }  // namespace ascend
 }  // namespace device
