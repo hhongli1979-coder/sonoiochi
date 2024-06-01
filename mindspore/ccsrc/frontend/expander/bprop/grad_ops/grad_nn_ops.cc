@@ -2228,9 +2228,12 @@ REG_BPROP_BUILDER("RmsNorm").SetBody((BODYFUNC(ib) {
 
   auto grad = ib->Emit("RmsNormGrad", {dy, x, rstd, gamma});
   auto dx = ib->TupleGetItem(grad, kIndex0);
-  auto dgamma = ib->TupleGetItem(grad, kIndex1);
+  auto dgamma_raw  = ib->TupleGetItem(grad, kIndex1);
+  auto dgamma_cast = ib->Cast(dgamma_raw, ib->GetDtype(gamma));
+  auto dgamma = ib->Add(dgamma_cast, ib->ZerosLike(dgamma_cast));  // keep cast
   return {dx, dgamma};
 }));
+
 
 REG_BPROP_BUILDER("RotaryMul").SetUnusedInputs({i3}).SetBody((BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
