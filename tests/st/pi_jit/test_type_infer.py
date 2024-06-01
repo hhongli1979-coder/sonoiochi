@@ -44,7 +44,7 @@ class Obj:
         return 1
 
 
-@jit(mode="PIJit", jit_config={"compile_by_trace": False}) # One-stage will fix it later
+@jit(mode="PIJit")
 def func(self, x):
     tpe = kw_inline_test()
     lst = list(tpe)
