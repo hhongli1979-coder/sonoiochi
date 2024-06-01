@@ -91,6 +91,7 @@ static inline int MaxPooling3D@SIMD_INSTRUCTION@(int c_idx, const float *src_bat
 
 static inline int AvgPooling3D@SIMD_INSTRUCTION@(int c_idx, const float *src_batch_ptr, int channel, float *out,
   int d_start, int d_end, int h_start, int h_end, int w_start, int w_end, int d_stride, int h_stride, int divisor) {
+  printf("txd BLOCK_NUM = %d\n", BLOCK_NUM);
   for (int block_max_size = channel - BLOCK_NUM + 1; c_idx < block_max_size; c_idx += BLOCK_NUM) {
     const float *src_c_ptr = src_batch_ptr + c_idx;
     float *dst_c_ptr = out + c_idx;
