@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <map>
+#include <unordered_map>
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
@@ -75,6 +76,8 @@ class GeDeviceResManager : public DeviceResManager {
                                        uint32_t stream_id) const override;
 
   static void CreateSessionAndGraphRunner();
+  void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
+              bool blocking, bool *return_self) override;
 
   bool LoadCollectiveCommLib() override;
 
@@ -83,6 +86,10 @@ class GeDeviceResManager : public DeviceResManager {
   void *GetStream() const override {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
     return runtime_instance_->compute_stream();
+  }
+  void *GetCopyDataStream() const {
+    MS_EXCEPTION_IF_NULL(runtime_instance_);
+    return runtime_instance_->copy_data_stream();
   }
 
   // Relevant function to allocate and free device memory of raw ptr.
@@ -93,6 +100,22 @@ class GeDeviceResManager : public DeviceResManager {
                        const std::vector<size_t> &keep_addr_sizes) const override;
 
   size_t GetMaxUsedMemorySize() const override;
+
+  // Relevant function to manage memory statistics
+  size_t GetTotalMemStatistics() const override;
+  size_t GetTotalUsedMemStatistics() const override;
+  size_t GetTotalIdleMemStatistics() const override;
+  size_t GetTotalEagerFreeMemStatistics() const override;
+  size_t GetUsedMemPeakStatistics() const override;
+  size_t GetReservedMemPeakStatistics() const override;
+  std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const override;
+  std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const override;
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> GetCommonMemBlocksInfoStatistics()
+    const override;
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  GetPersistentMemBlocksInfoStatistics() const override;
+  void ResetMaxMemoryReserved() const override;
+  void ResetMaxMemoryAllocated() const override;
 
   transform::GeAllocatorPtr GetAllocator() { return std::make_shared<GeAllocator>(this); }
 

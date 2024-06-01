@@ -375,6 +375,104 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
   }
 }
 
+namespace {
+// Get entry function/class.method name.
+std::string GetFunctionName(const py::object &input) {
+  // Get Cell.construct() or @jit function name.
+  std::string function_name;
+  if (py::hasattr(input, parse::PYTHON_PARSE_METHOD)) {
+    // The class type string format is like: <class 'x.x.xxx'>
+    std::string class_type_name = py::cast<std::string>(py::str(input.get_type()));
+    constexpr auto class_type_prefix_len = 8;  // <class '
+    constexpr auto class_type_suffix_len = 2;  // '>
+    const auto class_type_len = class_type_name.length();
+    // Exclude class prefix and suffix.
+    auto class_name =
+      class_type_name.substr(class_type_prefix_len, class_type_len - class_type_prefix_len - class_type_suffix_len);
+    auto method_name = py::cast<std::string>(input.attr(parse::PYTHON_PARSE_METHOD));
+    function_name = class_name + '.' + method_name;
+  } else if (py::hasattr(input, "__jit_function__") && py::hasattr(input, "__name__")) {
+    // Get @jit decorated function name.
+    auto jit_name = py::cast<std::string>(input.attr("__name__"));
+    function_name = jit_name;
+  } else {
+    MS_EXCEPTION(NotSupportError) << "Entry Python object for JIT is invalid.\ninput: " << py::str(input);
+  }
+  MS_LOG(DEBUG) << "function_name: " << function_name;
+  return function_name;
+}
+
+// Update top graph name.
+void UpdateTopGraphDebugInfo(const FuncGraphPtr &func_graph, const py::object &input) {
+  auto function_name = GetFunctionName(input);
+  // Normalize the name.
+  std::replace(function_name.begin(), function_name.end(), '.', '_');
+  std::replace(function_name.begin(), function_name.end(), '<', '_');
+  std::replace(function_name.begin(), function_name.end(), '>', '_');
+
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(func_graph->debug_info());
+  func_graph->debug_info()->set_name(function_name);
+}
+
+void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input, const ValuePtrList &args) {
+  // Make Resolve for user top graph 'input'.
+  auto function_name = GetFunctionName(input);
+  parse::NameSpacePtr name_space =
+    std::make_shared<parse::NameSpace>(parse::RESOLVE_NAMESPACE_NAME_ENTRY, py::str(function_name), input);
+  parse::SymbolPtr symbol = std::make_shared<parse::Symbol>(function_name);
+  MS_LOG(DEBUG) << "name_space: " << name_space->ToString() << ", symbol: " << symbol->ToString();
+  ValueNodePtr module_node = NewValueNode(name_space);
+  ValueNodePtr symbol_node = NewValueNode(symbol);
+  ValueNodePtr args_node = NewValueNode<ValuePtrList>(args);
+  auto resolve_node =
+    func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimResolve), module_node, symbol_node, args_node});
+  // Call user top graph in top graph.
+  AnfNodePtrList inputs = {resolve_node};
+  std::copy(func_graph->parameters().cbegin(), func_graph->parameters().cend(), std::back_inserter(inputs));
+  auto output = func_graph->NewCNodeInOrder(inputs);
+  constexpr auto recursive_level = 2;
+  MS_LOG(DEBUG) << "output: " << output->DebugString(recursive_level);
+  func_graph->set_output(output);
+}
+}  // namespace
+
+bool BootstrapAction(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  TraceManager::OpenParserDebugInfoFlag();
+  if (!resource->source_input()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Bootstrap error";
+  }
+  py::object input = resource->source_input();
+  parse::Parser::InitParserEnvironment(input);
+  parse::Parser::EnableDeferResolve(false);
+  py::module path = py::module::import("os.path");
+  auto dir = path.attr("dirname")(py::globals()["__file__"]).cast<std::string>();
+  python_adapter::set_python_env_flag(true);
+  python_adapter::SetPythonPath(dir);
+
+  // Create fake top graph firstly.
+  auto top_graph = std::make_shared<FuncGraph>();
+  MS_EXCEPTION_IF_NULL(top_graph);
+  auto is_top_graph = (py::hasattr(input, parse::PYTHON_PARSE_METHOD) || py::hasattr(input, "__jit_function__"));
+  if (!is_top_graph) {
+    MS_EXCEPTION(NotSupportError) << "Not supported Python object for JIT entry.\ninput: " << py::str(input);
+  }
+  UpdateTopGraphDebugInfo(top_graph, input);
+  // Call the user top graph with its arguments.
+  for (size_t i = 0; i < resource->arguments().size(); ++i) {
+    top_graph->add_parameter()->set_is_top_graph_param(true);
+  }
+  BuildTopGraph(top_graph, input, resource->arguments());
+  // Set the top graph.
+  parse::Parser::UpdateTopFuncGraph(top_graph);
+  resource->set_func_graph(top_graph);
+  FuncGraphManagerPtr manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->AddFuncGraph(top_graph);
+  return true;
+}
+
 bool ParseAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   TraceManager::OpenParserDebugInfoFlag();
@@ -383,10 +481,6 @@ bool ParseAction(const ResourcePtr &resource) {
   }
 
   py::object input = resource->source_input();
-  // CellList need convert to FuncGraph in Parse, add flag for input from top graph.
-  if (py::hasattr(input, PYTHON_CELL_AS_LIST)) {
-    py::setattr(input, PYTHON_CELL_LIST_FROM_TOP, py::bool_(true));
-  }
   parse::Parser::InitParserEnvironment(input);
   parse::Parser::EnableDeferResolve(false);
   py::module path = py::module::import("os.path");
@@ -395,13 +489,10 @@ bool ParseAction(const ResourcePtr &resource) {
   python_adapter::set_python_env_flag(true);
   python_adapter::SetPythonPath(dir);
 
-  ValuePtrList args_value_list;
-  (void)std::transform(resource->args_abs().begin(), resource->args_abs().end(), std::back_inserter(args_value_list),
-                       [](const AbstractBasePtr &abs) { return abs->BuildValue(); });
-  parse::DataConverter data_converter(args_value_list, true);
+  parse::DataConverter data_converter(resource->arguments(), true);
   auto converted_ret = data_converter.ConvertData(input);
   if (converted_ret == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Attribute convert error with type:" << std::string(py::str(input));
+    MS_LOG(INTERNAL_EXCEPTION) << "Attribute convert error with type: " << std::string(py::str(input));
   }
 
   auto top_graph = converted_ret->cast<FuncGraphPtr>();
@@ -453,7 +544,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     }
     auto &cloned_nodes = cloner.cloned_nodes();
     for (auto &fv : fg->parameter_obj_nodes()) {
-      TraceGuard guard(std::make_shared<TraceCombileLikeGraphs>(fv->debug_info()));
+      TraceGuard guard(std::make_shared<TraceCombileLikeGraphs>(fg->output()->debug_info()));
       auto param = base_graph->add_parameter();
       MS_EXCEPTION_IF_NULL(resource->manager());
       auto &node_users = resource->manager()->node_users()[fv];
@@ -471,6 +562,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Fg0 parameter_obj_nodes size :" << fg->parameter_obj_nodes().size();
 
     for (auto &g : graphs) {
+      TraceGuard guard(std::make_shared<TraceCopy>(fg->output()->debug_info()));
       auto &fvs = g->parameter_obj_nodes();
       std::vector<AnfNodePtr> new_node_inputs;
       new_node_inputs.push_back(NewValueNode(base_graph));
@@ -650,7 +742,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   const bool enable_ge = context->backend_policy() == "ge";
-  const bool force_no_inline = common::GetEnv("MS_FORCE_NO_INLINE") == "1";
+  const bool force_no_inline = common::IsEnableRuntimeConfig("disable_inline");
   context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
 
   MS_LOG(INFO) << "Cell reuse(@lazy_inline) actually takes effect.";
@@ -839,7 +931,7 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
 }
 }  // namespace
 
-bool AbstractSpecializeAction(const ResourcePtr &resource) {
+bool TypeInferenceAction(const ResourcePtr &resource) {
   EventMessage::PrintCompileStatusMessage("Start performing static analysis and type inference.");
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->func_graph() == nullptr) {
@@ -853,14 +945,21 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
   // Check isolated side-effect nodes.
   engine->set_check_side_effect(true);
   // Analyze
-  (void)profiler::CollectHostInfo(kCompiler, kAbstractSpecialize, kAbstractAnalyze, 0, 0, 0);
-  AnalysisResult result =
-    AbstractAnalyze(resource->engine(), resource->func_graph(), GetArgsAbs(resource), resource->is_load());
-  (void)profiler::CollectHostInfo(kCompiler, kAbstractSpecialize, kAbstractAnalyze, 0, 0, 1);
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kAbstractAnalyze, 0, 0, 0);
+  AnalysisResult result;
+  {
+    MsProfileStatGuard stat_guard("type_inference.infer");
+    result = AbstractAnalyze(resource->engine(), resource->func_graph(), GetArgsAbs(resource), resource->is_load());
+  }
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kAbstractAnalyze, 0, 0, 1);
   // Specialize
-  (void)profiler::CollectHostInfo(kCompiler, kAbstractSpecialize, kProgramSpecialize, 0, 0, 0);
-  FuncGraphPtr new_fg = ProgramSpecialize(resource->engine(), result.context->func_graph(), result.context);
-  (void)profiler::CollectHostInfo(kCompiler, kAbstractSpecialize, kProgramSpecialize, 0, 0, 1);
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kProgramSpecialize, 0, 0, 0);
+  FuncGraphPtr new_fg;
+  {
+    MsProfileStatGuard stat_guard("type_inference.specialize");
+    new_fg = ProgramSpecialize(resource->engine(), result.context->func_graph(), result.context);
+  }
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kProgramSpecialize, 0, 0, 1);
   // Update the top func graph with the specialized graph.
   parse::Parser::UpdateTopFuncGraph(new_fg);
   resource->set_func_graph(new_fg);
@@ -1282,11 +1381,11 @@ void SetRunMode(const ResourcePtr &resource) {
   auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
   bool using_cm = common::UseDynamicCluster() && common::GetEnv("MS_HCCL_CM_INIT") == "1";
-  if (using_cm && common::GetEnv("GRAPH_OP_RUN") == "1") {
+  if (using_cm && context_ptr->IsKByKExecutorMode()) {
     MS_LOG(INTERNAL_EXCEPTION)
-      << "You are setting 'MS_HCCL_CM_INIT' and 'GRAPH_OP_RUN' to 1 at the same time, which will cause confilct "
-         "because 'MS_HCCL_CM_INIT' means running in sink mode, but 'GRAPH_OP_RUN' means running kernel by kernel. "
-         "Please unset either of them and rerun the task.";
+      << "You are setting 'MS_HCCL_CM_INIT' and 'jit_level' to 'O0/O1' at the same time, which will cause confilct "
+         "because 'MS_HCCL_CM_INIT' means running in sink mode, but 'O0/O1' of 'jit_level' means running kernel by "
+         "kernel. Please unset either of them and rerun the task.";
   }
   if ((!is_task_sink || common::AnfAlgo::IsDynamicGraph(resource->func_graph())) && mode == kGraphMode && enable_hccl &&
       (!common::UseHostCollective() || using_cm) && common::GetEnv(kSimulationLevel).empty()) {
@@ -1555,48 +1654,54 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
 static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   std::vector<ActionItem> actions;
   // Resolve the python func
-  static const bool enable_resolve_action =
-    (common::GetCompileConfig("GREED_PARSE") != "1") && (common::GetEnv("MS_DEV_BOOST_INFER") != "1");
+  static const bool greed_parse = common::GetCompileConfig("GREED_PARSE") == "1";
+  static const bool boost_infer = common::GetEnv("MS_DEV_BOOST_INFER") == "1";
+  static const bool enable_resolve_action = !greed_parse && !boost_infer;
 
   if (!trace_flag) {
-    // Parse the python ast to ANF graph
-    (void)actions.emplace_back(std::make_pair(kParse, ParseAction));
+    static const bool use_bootstrap = common::GetCompileConfig("BOOTSTRAP") == "1";
+    if (!use_bootstrap) {
+      // Parse the python ast to ANF graph
+      (void)actions.emplace_back(std::make_pair(kParse, ParseAction));
 
-    // Resolve the python func
-    if (enable_resolve_action) {
-      (void)actions.emplace_back(std::make_pair(kSymbolResolve, SymbolResolveAction));
+      // Resolve the python func
+      if (enable_resolve_action) {
+        (void)actions.emplace_back(std::make_pair(kSymbolResolve, SymbolResolveAction));
+      }
+
+      // Notice: Temporary solution, to be implemented using Python Rewriter in the future.
+      // Set mixed Precision flag in subgraph.
+      static bool enable_set_mixed_precision_flag = (common::GetCompileConfig("AMP_ENABLE_ALL_FG") == "1");
+      if (enable_set_mixed_precision_flag) {
+        (void)actions.emplace_back(std::make_pair(kSetMixedPrecisionFlag, SetMixedPrecisionAction));
+      }
+
+      auto parallel_context = parallel::ParallelContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(parallel_context);
+      auto parallel_mode = parallel_context->parallel_mode();
+      const bool is_parallel_mode =
+        parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+      static const auto combine_like_graphs = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "1");
+      static const auto force_disable_combine = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "0");
+      if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs) && !force_disable_combine) {
+        (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
+      }
+
+      // Make the reusable cell to be the reusable function graph
+      if (enable_resolve_action) {
+        (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
+      }
+
+      (void)actions.emplace_back(std::make_pair(kMetaUnpackPrepare, MetaUnpackPrepareAction));
+      // Pre-Lift the func graphs.
+      (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));
+    } else {
+      // Bootstrap for JIT.
+      (void)actions.emplace_back(std::make_pair(kBootstrap, BootstrapAction));
     }
-
-    // Notice: Temporary solution, to be implemented using Python Rewriter in the future.
-    // Set mixed Precision flag in subgraph.
-    static bool enable_set_mixed_precision_flag = (common::GetCompileConfig("AMP_ENABLE_ALL_FG") == "1");
-    if (enable_set_mixed_precision_flag) {
-      (void)actions.emplace_back(std::make_pair(kSetMixedPrecisionFlag, SetMixedPrecisionAction));
-    }
-
-    auto parallel_context = parallel::ParallelContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(parallel_context);
-    auto parallel_mode = parallel_context->parallel_mode();
-    const bool is_parallel_mode =
-      parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-    static const auto combine_like_graphs = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "1");
-    static const auto force_disable_combine = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "0");
-    if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs) && !force_disable_combine) {
-      (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
-    }
-
-    // Make the reusable cell to be the reusable function graph
-    if (enable_resolve_action) {
-      (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-    }
-
-    (void)actions.emplace_back(std::make_pair(kMetaUnpackPrepare, MetaUnpackPrepareAction));
-    // Pre-Lift the func graphs.
-    (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));
   }
   // Evaluate type and shape, and specialize.
-  (void)actions.emplace_back(std::make_pair(kAbstractSpecialize, AbstractSpecializeAction));
-
+  (void)actions.emplace_back(std::make_pair(kTypeInference, TypeInferenceAction));
   if (!enable_resolve_action) {
     (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
   }

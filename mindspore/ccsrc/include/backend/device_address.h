@@ -174,6 +174,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
   virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const { return true; }
 
+  virtual bool AsyncHostToDevice(size_t size, const void *host_ptr) const { return true; }
+  virtual bool AsyncDeviceToHost(size_t size, void *host_ptr) const { return true; }
+
   // Asynchronously copy host memory to device side.
   virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }
   // Asynchronously copy device memory to host side.
@@ -323,7 +326,7 @@ class DeviceAddress : public mindspore::DeviceSync {
 #ifdef ENABLE_DEBUGGER
   virtual bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                              const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
-                             uint32_t root_graph_id, bool force_update, bool trans_flag) const {
+                             uint32_t root_graph_id, bool force_update, bool trans_flag, bool async_copy = true) const {
     return true;
   }
 #endif

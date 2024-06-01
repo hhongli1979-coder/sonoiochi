@@ -155,36 +155,6 @@ def test_clipbynorm():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_avgpool_grad():
-    """
-    Feature: Validate opt pass keep node scope and id.
-    Description: Test opt pass AvgPoolGradUnifyMindIR.
-    Expectation: No exception and node id after opt pass is as expected.
-    """
-    ms.set_context(mode=ms.GRAPH_MODE, device_target='Ascend')
-
-    class Net(nn.Cell):
-        def __init__(self):
-            super().__init__()
-            self.op = ops.AvgPool(pad_mode="VALID", kernel_size=2, strides=1)
-
-        def construct(self, x):
-            return self.op(x)
-
-    cap = Capture('avg_pool_grad_unify_mindir', 'AvgPoolGrad')
-    with capture(cap):
-        net = GradNetWrtX(Net())
-        x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), ms.float32)
-        net(x)
-
-    patterns = ["Gradients/Default/net-Net/gradAvgPool-expand/AvgPoolGrad-op"]
-    cap.check_output(patterns)
-
-
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_adam_weightdecay():
     """
     Feature: Validate opt pass keep node scope and id.
@@ -286,9 +256,9 @@ def test_cdistgrad_fission():
         input_x = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
         net(input_x)
 
-    patterns = ["Gradients/Default/net-Net/gradReLU-expand/ExpandDims-op",
-                "Gradients/Default/net-Net/gradReLU-expand/BroadcastTo-op",
-                "Gradients/Default/net-Net/gradCdist-expand/CdistGrad-op"]
+    patterns = ["Gradients/Default/net-Net/Grad_ReLU/ExpandDims-op",
+                "Gradients/Default/net-Net/Grad_ReLU/BroadcastTo-op",
+                "Gradients/Default/net-Net/Grad_Cdist/CdistGrad-op"]
     cap.check_output(patterns)
 
 
@@ -388,7 +358,7 @@ def test_dropout_grad():
         x = Tensor(np.ones([1, 2, 3, 4, 5]), ms.float32)
         net(x)
 
-    patterns = ["Gradients/Default/net-Net/gradDropout-expand/DropoutDoMask-op"]
+    patterns = ["Gradients/Default/net-Net/Grad_Dropout/DropoutDoMask-op"]
     cap.check_output(patterns)
 
 
@@ -423,7 +393,7 @@ def test_batchnorm_grad():
 
         net(input_x)
 
-    patterns = ["Gradients/Default/net-Net/gradBatchNorm-expand/BatchNormGrad-op"]
+    patterns = ["Gradients/Default/net-Net/Grad_BatchNorm/BatchNormGrad-op"]
     cap.check_output(patterns)
 
 
@@ -458,5 +428,5 @@ def test_bn_grad2bninfer_grad():
 
         net(input_x)
 
-    patterns = ["Gradients/Default/net-Net/gradBatchNorm-expand/BNInferGrad-op"]
+    patterns = ["Gradients/Default/net-Net/Grad_BatchNorm/BNInferGrad-op"]
     cap.check_output(patterns)

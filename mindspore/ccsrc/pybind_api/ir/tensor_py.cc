@@ -20,13 +20,14 @@
 
 #include "include/common/pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
-#include "utils/shape_utils.h"
 #include "utils/cache_embedding_hashmap_struct.h"
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
 #include "pybind_api/ir/hook_py.h"
 #include "include/common/profiler.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace tensor {
@@ -34,6 +35,19 @@ namespace {
 struct TensorToNumpyRegister {
   TensorToNumpyRegister() { python_adapter::PyAdapterCallback::SetTensorToNumpyHandler(tensor::TensorPy::AsNumpy); }
 } callback_register;
+
+device::DeviceContext *GetDeviceCtx(const std::string &to) {
+  const auto &device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (to != "CPU" && to != device) {
+    MS_LOG(EXCEPTION) << "The value of 'to' should be same with device, bug got to:" << to << ", device: " << device;
+  }
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_ctx);
+
+  device_ctx->Initialize();
+  return device_ctx;
+}
 }  // namespace
 constexpr ssize_t kPyBufItemSize1 = 1;
 constexpr ssize_t kPyBufItemSize2 = 2;
@@ -93,6 +107,8 @@ static TypeId GetDataType(const py::buffer_info &buf) {
         break;
       case '?':
         return TypeId::kNumberTypeBool;
+      case 'T':
+        return TypeId::kNumberTypeBFloat16;
       default:
         break;
     }
@@ -114,6 +130,8 @@ static std::string GetPyTypeFormat(TypeId data_type) {
   switch (data_type) {
     case TypeId::kNumberTypeFloat16:
       return "e";
+    case TypeId::kNumberTypeBFloat16:
+      return "T";
     case TypeId::kNumberTypeFloat32:
       return py::format_descriptor<float>::format();
     case TypeId::kNumberTypeFloat64:
@@ -210,7 +228,9 @@ class TensorDataNumpy : public TensorData {
   /// py::array object. by default, use py::str() as the dummy owner to prevent data copy.
   py::array py_array(const py::handle &owner = py::str()) const {
     py::gil_scoped_acquire acquire;
-    return py::array(py::dtype(*buffer()), buffer()->shape, buffer()->strides, buffer()->ptr, owner);
+    py::dtype np_dtype =
+      (buffer()->format == "T") ? py::detail::npy_format_descriptor<bfloat16>::dtype() : py::dtype(*buffer());
+    return py::array(np_dtype, buffer()->shape, buffer()->strides, buffer()->ptr, owner);
   }
 
  private:
@@ -262,10 +282,31 @@ class PersistentTensorDataNumpy : public TensorDataNumpy {
   int slice_num_{1};
 };
 
+py::buffer_info TensorPy::GetPyBufferFromPyArray(const py::array &input) {
+  py::buffer_info buf;
+  auto descr = py::detail::array_descriptor_proxy(py::detail::array_proxy(input.ptr())->descr);
+  // For bfloat16, modify descr->type_num to support acquiring buffer_info from numpy.
+  if (descr->type == 'T') {
+    // convert descr->type_num from T(NPY_BFLOAT16) to H(NPY_USHORT)
+    const int NPY_USHORT = 4;
+    int orig_type_num = descr->type_num;
+    descr->type_num = NPY_USHORT;
+    // acquire buffer_info with type of NPY_USHORT
+    buf = input.request();
+    // convert buffer_info.format from H(NPY_USHORT) to T(NPY_BFLOAT16)
+    buf.format = "T";
+    // change back descr->type_num
+    descr->type_num = orig_type_num;
+  } else {
+    buf = input.request();
+  }
+  return buf;
+}
+
 TensorPtr TensorPy::MakeTensor(const py::array &input, const TypePtr &type_ptr) {
   py::gil_scoped_acquire acquire;
   // Get input buffer info.
-  py::buffer_info buf = input.request();
+  py::buffer_info buf = TensorPy::GetPyBufferFromPyArray(input);
   // Check data types.
   auto data_type = type_ptr ? type_ptr->type_id() : TypeId::kTypeUnknown;
   auto buf_type = GetDataType(buf);
@@ -312,7 +353,7 @@ TensorPtr TensorPy::MakeTensorOfNumpy(const py::array &input) {
     MS_LOG(EXCEPTION) << "Array should be C contiguous.";
   }
   // Get input buffer info.
-  py::buffer_info buf = input.request();
+  py::buffer_info buf = TensorPy::GetPyBufferFromPyArray(input);
   // Get tensor dtype and check it.
   auto dtype = GetDataType(buf);
   if (dtype == TypeId::kTypeUnknown) {
@@ -333,7 +374,7 @@ TensorPtr TensorPy::MakePersistentDataTensorOfNumpy(const py::array &input, cons
     MS_LOG(EXCEPTION) << "Array should be C contiguous.";
   }
   // Get input buffer info.
-  py::buffer_info buf = input.request();
+  py::buffer_info buf = TensorPy::GetPyBufferFromPyArray(input);
   // Get tensor dtype and check it.
   auto dtype = GetDataType(buf);
   if (dtype == TypeId::kTypeUnknown) {
@@ -451,6 +492,10 @@ void TensorPy::FlushFromCache(const Tensor &tensor) {
 
 py::bytes TensorPy::GetBytes(const Tensor &tensor) {
   py::gil_scoped_acquire acquire;
+  if (tensor.get_copy_done_flag()) {
+    const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+    return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+  }
   tensor.data_sync();
   return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
 }
@@ -506,6 +551,13 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
   {
     py::gil_scoped_release gil_release;
+    if (tensor.device_address() == nullptr || tensor.get_copy_done_flag()) {
+      const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+      if (tensor.need_release_device_mem()) {
+        const_cast<Tensor &>(tensor).set_device_address(nullptr);
+      }
+      return AsNumpy(tensor);
+    }
     tensor.data_sync();
 
     // Release device address of graph output tensor.
@@ -514,9 +566,11 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
     }
 
     // BFloat16 is not supported in numpy.
-    if (tensor.data_type() == kNumberTypeBFloat16) {
-      MS_EXCEPTION(TypeError) << "For asnumpy, the type of tensor cannot be BFloat16, but got "
-                              << TypeIdLabel(tensor.data_type());
+    std::string numpy_version = np_dtypes::GetNumpyVersion();
+    if (tensor.data_type() == kNumberTypeBFloat16 && !np_dtypes::NumpyVersionValid(numpy_version)) {
+      MS_EXCEPTION(TypeError) << "For asnumpy, the numpy bfloat16 data type is supported in Numpy versions 1.20.0 to "
+                                 "1.26.4, but got "
+                              << numpy_version << ", please upgrade numpy version.";
     }
   }
   return AsNumpy(tensor);
@@ -535,7 +589,10 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   }
   // Otherwise, create numpy array by buffer protocol.
   auto info = GetPyBufferInfo(tensor);
-  return py::array(py::dtype(info), info.shape, info.strides, info.ptr, owner);
+  py::dtype np_dtype = (tensor.data_type() == kNumberTypeBFloat16)
+                         ? py::detail::npy_format_descriptor<bfloat16>::dtype()
+                         : py::dtype(info);
+  return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 
 void TensorPy::Offload(const Tensor &tensor) {
@@ -544,6 +601,24 @@ void TensorPy::Offload(const Tensor &tensor) {
 
   // Release device address of graph output tensor.
   const_cast<Tensor &>(tensor).set_device_address(nullptr);
+}
+
+TensorPtr TensorPy::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
+  py::gil_scoped_release gil_release;
+  MS_LOG(INFO) << "Try move tensor to " << to;
+  auto context = GetDeviceCtx(to);
+  MS_EXCEPTION_IF_NULL(context);
+  auto target_tensor = std::make_shared<tensor::Tensor>(self.data_type(), self.shape());
+  target_tensor->set_device_address(nullptr);
+  bool return_self = false;
+  // make sure op execute end before data copy
+  runtime::OpExecutor::GetInstance().WaitAll();
+  context->device_res_manager_->MoveTo(std::make_shared<tensor::Tensor>(self), target_tensor, to, blocking,
+                                       &return_self);
+  if (return_self) {
+    return std::make_shared<tensor::Tensor>(self);
+  }
+  return target_tensor;
 }
 
 py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, const int slice_index) {
@@ -882,6 +957,22 @@ void RegMetaTensor(const py::module *m) {
                                   >>> ret = data.offload('./test.data')
                                   >>> ret = (data.offload_file_path() != '')
                                   True
+                              )mydelimiter")
+    .def("move_to", &TensorPy::MoveTo, R"mydelimiter(
+                               Copy tensor between host and device asynchronously if blocking=False,
+                               otherwise synchronously. if the arg `to`=`CPU`, means D2H copy;
+                               if the arg `to`=`GPU` or `to`=`ASCEND`, means H2D copy.
+
+                               Args:
+                                   str: A string, "CPU" or "ASCEND" or "GPU".
+                                   bool: A bool type value, Default: ``True`` .
+
+                               Returns:
+                                      Tensor, with the same type and shape as the "self".
+
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> ret = data.move_to("CPU")
                               )mydelimiter")
     .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
     .def("data_sync", &Tensor::data_sync)
