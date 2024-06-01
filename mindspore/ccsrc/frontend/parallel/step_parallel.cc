@@ -394,7 +394,11 @@ static void StepRedistribution(const CNodePtr &cnode, const NodeUsersMap &node_u
   std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> next_nodes;
   RedistributionNextNode(cnode, manager, node_users_map, -1, -1, &next_nodes);
   if (next_nodes.empty()) {
+    MS_LOG(INFO) << "Empty next node";
     return;
+  }
+  for (auto &next : next_nodes) {
+    MS_LOG(INFO) << "next: " << next.first.first->DebugString();
   }
 
   // Find Redistribution pre_nodes

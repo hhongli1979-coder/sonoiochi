@@ -496,16 +496,19 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
 
 void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
                            std::vector<AnfNodePtr> *pre_nodes) {
+  MS_LOG(INFO) << "RedistributionPreNode for " << cnode->DebugString();
   if (IsValueNode<FuncGraph>(cnode->input(0))) {
+    MS_LOG(INFO) << "Func graph";
     // extract true branch, false branch is usually also a control flow graph
     auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
     MS_EXCEPTION_IF_NULL(fg);
     auto fg_out = fg->output()->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(fg_out);
     // control flow node, need enter graph to find redistribution pre node.
-    return RedistributionPreNode(fg_out, manager, pre_nodes);
+    RedistributionPreNode(fg_out, manager, pre_nodes);
   }
   if (IsControlFlowNode(cnode)) {
+    MS_LOG(INFO) << "Switch";
     auto switch_cnode = cnode->input(0)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(switch_cnode);
     // extract true branch, false branch is usually also a control flow graph
@@ -517,12 +520,15 @@ void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &man
     RedistributionPreNode(fg_out, manager, pre_nodes);
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
-      IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimAllReduce)) {
+      IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimAllReduce) || IsPrimitiveCNode(cnode, prim::kPrimInsertGradientOf)) {
+    MS_LOG(INFO) << "depend cast allreduce load InsertGradientOf";
     auto cnode_input = cnode->input(1)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode_input);
     RedistributionPreNode(cnode_input, manager, pre_nodes);
   }
+  MS_LOG(INFO) << "has operator info: " << cnode->has_user_data<OperatorInfo>();
   if (IsParallelCareNode(cnode) && cnode->has_user_data<OperatorInfo>()) {
+    MS_LOG(INFO) << "Add pre node!";
     pre_nodes->push_back(cnode);
   }
 }
