@@ -58,6 +58,13 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
   int64_t input_layout_;
   int64_t dp_;
   int64_t mp_;
+  int64_t sp_;
+  int64_t sparse_mode_;
+  int64_t pre_tokens_;
+  int64_t next_tokens_;
+  int64_t dev_matrix_batch_dim_;
+  int64_t dev_matrix_s1_dim_;
+  int64_t dev_matrix_n1_dim_;
   size_t expect_strategies_size_;
   std::vector<bool> optinal_inputs;
   size_t atten_mask_rank = 0;
@@ -72,6 +79,10 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
   std::vector<Shape> optinal_op_strategies = {{},  {},  {},  {1, 0, 0, 0}, {1, 0, 0}, {1}, {1}, {0}, {0},
                                               {0}, {0}, {0}, {0},          {0},       {0}, {0}, {0}};
   void SetOptinalInputs();
+  std::tuple<int64_t, int64_t> GetAttentionMaskAttrs(const int64_t split_id, const int64_t split_num);
+  int64_t GetSplitIdAndRank();
+  bool is_attn_mask_compressed_ = false;
+  bool need_update_op_attrs_mode_ = false;
 };
 }  // namespace parallel
 }  // namespace mindspore
