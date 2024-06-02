@@ -29,6 +29,8 @@ class MIND_API ContiguousFuncImpl : public OpFuncImpl {
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
+
+class MIND_API ContiguousViewFuncImpl : public ContiguousFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
 
