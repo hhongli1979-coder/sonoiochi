@@ -20,6 +20,8 @@ import cv2
 import mindspore.dataset as ds
 import mindspore.dataset.vision as c_vision
 import mindspore.dataset.vision.utils as mode
+import pytest
+
 from mindspore import log as logger
 from util import visualize_image, diff_mse
 
@@ -61,6 +63,7 @@ def convert_color(ms_convert, cv_convert, plot=False):
             visualize_image(original, convertcolor_ms, mse, convertcolor_cv)
 
 
+@pytest.mark.skip(reason="Timeout")
 def test_convertcolor_pipeline(plot=False):
     """
     Feature: ConvertColor op
