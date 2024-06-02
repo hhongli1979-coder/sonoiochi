@@ -68,7 +68,7 @@ def test_fallback_side_effect_assign():
     assert output[1].asnumpy() == 30
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fallback_side_effect_dict():
@@ -133,7 +133,7 @@ def test_fallback_side_effect_dict_2():
     assert out[1] == {'a': 1, 'b': 4, 'c': 3, 'd': 22}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fallback_side_effect_nested_net():
@@ -231,7 +231,7 @@ def test_fallback_side_effect_asnumpy():
     assert out == 512
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fallback_side_effect_assign_1():
@@ -258,7 +258,7 @@ def test_fallback_side_effect_assign_1():
     assert out[1] == 20
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fallback_side_effect_assign_2():
