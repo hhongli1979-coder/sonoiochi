@@ -43,10 +43,8 @@ STATUS TileFusionMapper::Mapper(const CNodePtr &cnode) {
     MS_LOG(WARNING) << "The repeats node is not parameter.";
     ParameterPtr repeats_param = repeats_input->cast<ParameterPtr>();
     MS_CHECK_TRUE_RET(repeats_param != nullptr, RET_ERROR);
-    auto data = acl::GetIntParameterData(repeats_param);
-    std::vector<int64_t> multiples;
-    std::transform(data.begin(), data.end(), std::back_inserter(multiples),
-                   [](int32_t x) -> int64_t { return static_cast<int64_t>(x); });
+    auto data = acl::GetInt64ParameterData(repeats_param);
+    std::vector<int64_t> multiples = data;
     ValueNodePtr value_node = NewValueNode<std::vector<int64_t>>(multiples);
     MS_CHECK_TRUE_RET(value_node != nullptr, RET_ERROR);
     std::vector<int64_t> shape_vec_shape = {static_cast<int64_t>(multiples.size())};

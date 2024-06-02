@@ -148,7 +148,7 @@ STATUS ReduceFusionMapper::AdjustInput(const CNodePtr &cnode, const PrimitivePtr
   }
   ParameterPtr axes_param = axes_input->cast<ParameterPtr>();
   CHECK_NULL_RETURN(axes_param);
-  auto data = acl::GetIntParameterData(axes_param);
+  auto data = acl::GetInt64ParameterData(axes_param);
   if (cnode->size() == kNameReduceInputNum && mode == static_cast<int64_t>(ReduceMode::Reduce_Max) &&
       data.size() == 0) {
     auto abstract = opt::GetCNodeInputAbstract(cnode, 1);
@@ -166,9 +166,7 @@ STATUS ReduceFusionMapper::AdjustInput(const CNodePtr &cnode, const PrimitivePtr
       data.push_back(dim);
     }
   }
-  std::vector<int64_t> axes;
-  std::transform(data.begin(), data.end(), std::back_inserter(axes),
-                 [](int32_t n) -> int64_t { return static_cast<int64_t>(n); });
+  std::vector<int64_t> axes = data;
   ValueNodePtr value_node = NewValueNode<std::vector<int64_t>>(axes);
   std::vector<int64_t> shape_vec_shape = {};
   auto abstract = std::make_shared<abstract::AbstractTensor>(kInt64, shape_vec_shape);
