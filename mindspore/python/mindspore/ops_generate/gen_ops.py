@@ -728,6 +728,19 @@ namespace mindspore::ops {
     return lite_ops_h_gen, lite_ops_cc_gen
 
 
+def get_view_ops(yaml_data):
+    """
+    Get ops with view: True
+    """
+    view_ops = []
+    for operator_name, operator_data in yaml_data.items():
+        class_name = _get_op_name(operator_name, operator_data)
+        view = operator_data.get("view")
+        if view:
+            view_ops.append(class_name + "View")
+    return view_ops
+
+
 def generate_cc_opdef(yaml_data):
     """
     Generate c++ OpDef
@@ -749,6 +762,7 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
         args = operator_data.get('args')
         returns = operator_data.get('returns')
         dispatch = operator_data.get("dispatch")
+        view = operator_data.get("view")
         # dispatch not defined in yaml or dispatch.enable==False
         if not dispatch or not dispatch.get("enable"):
             dispatch = "false"
@@ -799,6 +813,10 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
                                                        return_args=return_args_str, signatures=signature_code,
                                                        indexes=cc_index_str, enable_dispatch=enable_dispatch_str)
         gen_cc_code += op_def_cc
+        if view:
+            view_op_def = op_def_cc.replace(class_name, class_name+"View")
+            gen_cc_code += view_op_def
+            gen_opdef_map += f"""\n  {{"{class_name+'View'}", &g{class_name+'View'}}},"""
     gen_opdef_map += f"""\n}};"""
     gen_cc_code += gen_opdef_map
 
@@ -1041,6 +1059,9 @@ def main():
     ops_yaml_str = safe_load_yaml(ops_yaml_path)
     doc_yaml_str = safe_load_yaml(doc_yaml_path)
 
+    # get view ops
+    extra_ops = get_view_ops(ops_yaml_str)
+
     # generate ops python files
     generate_ops_py_files(work_path, ops_yaml_str, doc_yaml_str, "gen")
 
@@ -1049,7 +1070,7 @@ def main():
     # generate create prim instance helper file
     generate_create_instance_helper_file(work_path, ops_yaml_str)
     # generate pyboost code
-    gen_pyboost_code(work_path, ops_yaml_str, doc_yaml_str)
+    gen_pyboost_code(work_path, ops_yaml_str, doc_yaml_str, extra_ops)
     # generate aclnn kernelmod register
     generate_aclnn_reg_file(work_path, ops_yaml_str)
 
