@@ -29,7 +29,8 @@ using TensorPtr = tensor::TensorPtr;
 constexpr auto kInput = "input";
 constexpr auto kOutput = "output";
 constexpr auto kCsvHeader =
-  "Op Type,Op Name,Task ID,Stream ID,Timestamp,IO,Slot,Data Size,Data Type,Shape,Max Value,Min Value,Avg Value,"
+  "Op Type,Op Name,Task ID,Stream ID,Timestamp,IO,Slot,Data Size,Data Type,Shape,Max Value,Min Value,Avg Value,Norm "
+  "Value,"
   "Count\n";
 constexpr auto kCsvFileName = "statistic.csv";
 string ShapeToString(const ShapeVector &shape) {
@@ -64,6 +65,9 @@ TensorStat GetKernelTensorStats(const DumpTensorInfo &tensor_info) {
     TensorToString(StatisticKernelManager::GetInstance().CalMin(tensor_info.device_context, tensor));
   std::string mean_value =
     TensorToString(StatisticKernelManager::GetInstance().CalMean(tensor_info.device_context, tensor));
+  std::string norm_value =
+    TensorToString(StatisticKernelManager::GetInstance().CalNorm(tensor_info.device_context, tensor));
+  // MS_LOG(WARNING) << "op name is " << tensor_info.op_name << ", norm is " << norm_value;
   const auto &shape_vec = tensor->GetShapeVector();
   size_t task_id = 0;  // Under the kbyk, there is no concept of task_id. The default setting is 0.
   string shape = ShapeToString(shape_vec);
@@ -74,7 +78,7 @@ TensorStat GetKernelTensorStats(const DumpTensorInfo &tensor_info) {
   string io = (tensor_info.is_input ? kInput : kOutput);
   size_t data_count = SizeOf(shape_vec);
   TensorStat stat(tensor_info.op_type, tensor_info.op_name, task_id, stream_id, timestamp, io, tensor_info.slot,
-                  data_size, data_type, shape, max_value, min_value, mean_value, data_count);
+                  data_size, data_type, shape, max_value, min_value, mean_value, norm_value, data_count);
   return stat;
 }
 void DumpKernelTensorStats(const DeviceContext *device_context, vector<device::DeviceAddress *> tensors, bool is_input,
@@ -104,6 +108,7 @@ void DumpKernelTensorStats(const DeviceContext *device_context, vector<device::D
     csv.WriteToCsv(stat.max_value_);
     csv.WriteToCsv(stat.min_value_);
     csv.WriteToCsv(stat.avg_value_);
+    csv.WriteToCsv(stat.norm_value_);
     csv.WriteToCsv(stat.count_, true);
     csv.CloseFile();
   }
