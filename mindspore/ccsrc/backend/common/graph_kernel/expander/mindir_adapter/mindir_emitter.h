@@ -95,6 +95,8 @@ class MindirEmitter : public Emitter {
     &MindirEmitter::DefaultEmitFunc,  // MetaOp::LogicalNot
     &MindirEmitter::DefaultEmitFunc,  // MetaOp::LogicalOr
     nullptr,                          // MetaOp::MatMul
+    &MindirEmitter::DefaultEmitFunc,  // MetaOp::Maximum
+    &MindirEmitter::DefaultEmitFunc,  // MetaOp::Minimum
     &MindirEmitter::DefaultEmitFunc,  // MetaOp::Mul
     &MindirEmitter::DefaultEmitFunc,  // MetaOp::Neg
     &MindirEmitter::DefaultEmitFunc,  // MetaOp::Reciprocal

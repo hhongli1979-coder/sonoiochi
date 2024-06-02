@@ -83,6 +83,10 @@ class IrBuilder {
   // meta ops begin
   inline NodePtr Abs(const NodePtr &node) const { return e->Emit(MetaOp::Abs, {node}); }
   inline NodePtr Add(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Add, {lhs, rhs}); }
+  inline NodePtr Add(const NodePtr &x, float n) const {
+    auto const_n = Tensor(n, x->GetDtype());
+    return e->Emit(MetaOp::Add, {x, const_n});
+  }
   inline NodePtr Assign(const NodePtr &dst, const NodePtr &src) const { return e->Emit(MetaOp::Assign, {dst, src}); }
   inline NodePtr BroadcastTo(const NodePtr &node, const NodePtr &shape) const {
     return e->Emit(MetaOp::BroadcastTo, {node, shape});
@@ -128,6 +132,10 @@ class IrBuilder {
     return e->Emit(MetaOp::MatMul, {a, b, transpose_a, transpose_b});
   }
   inline NodePtr Mul(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Mul, {lhs, rhs}); }
+  inline NodePtr Mul(const NodePtr &x, float n) const {
+    auto const_n = Tensor(n, x->GetDtype());
+    return e->Emit(MetaOp::Mul, {x, const_n});
+  }
   inline NodePtr Neg(const NodePtr &node) const { return e->Emit(MetaOp::Neg, {node}); }
   inline NodePtr ReduceMax(const NodePtr &node, const NodePtr &axis, const NodePtr &keepdims) const {
     return e->Emit(MetaOp::ReduceMax, {node, axis, keepdims});
@@ -196,6 +204,8 @@ class IrBuilder {
   inline NodePtr Transpose(const NodePtr &node, const NodePtr &perm) const {
     return e->Emit(MetaOp::Transpose, {node, perm});
   }
+  inline NodePtr Minimum(const NodePtr &x, const NodePtr &y) const { return e->Emit(MetaOp::Minimum, {x, y}); }
+  inline NodePtr Maximum(const NodePtr &x, const NodePtr &y) const { return e->Emit(MetaOp::Maximum, {x, y}); }
   // meta ops end
  protected:
   EmitterPtr e;

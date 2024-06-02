@@ -141,6 +141,7 @@ const std::vector<OpWithLevel> expand_ops_with_level_dvm = {
   {kAscendDevice, OpLevel_0, prim::kPrimFillV2},
   {kAscendDevice, OpLevel_0, prim::kPrimGeLU},
   {kAscendDevice, OpLevel_0, prim::kPrimGelu},
+  {kAscendDevice, OpLevel_0, prim::kPrimErf},
   {kAscendDevice, OpLevel_0, prim::kPrimFastGelu},
   {kAscendDevice, OpLevel_0, prim::kPrimFastGeluGrad},
   {kAscendDevice, OpLevel_0, prim::kPrimFastGeLU},
