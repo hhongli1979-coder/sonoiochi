@@ -1033,7 +1033,9 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph,
   MS_LOG(DEBUG) << "Status record: start do somas.";
   if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
     auto somas = std::make_shared<AclSomas>();
+    PROF_START(somas);
     bool ret = somas->Assign(kernel_graph);
+    PROF_END(somas);
     if (ret) {
       MS_LOG(INFO) << "Somas allocate success for graph " << kernel_graph->graph_id()
                    << " somas size: " << kernel_graph->somas_whole_block_size();
