@@ -762,7 +762,6 @@ Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
     s1_split_num_ = query_strategy[qkv_seq_dim_];
   }
   n1_split_num_ = query_strategy[qkv_head_dim_];
-  s1_split_num_ = query_strategy[qkv_seq_dim_];
   s2_split_num_ = enable_ring_attention_ ? s1_split_num_ : 1;
   n2_split_num_ = key_strategy[qkv_head_dim_];
 
