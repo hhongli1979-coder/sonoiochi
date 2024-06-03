@@ -326,13 +326,13 @@ Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t i
   bool independent_dataset = false;
   if (env_independent_dataset == "true") {
     independent_dataset = true;
-    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is true, dataset will be runned in subprocess.";
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is true, dataset will be ran in subprocess.";
   } else if (env_independent_dataset == "false" || env_independent_dataset == "") {
     independent_dataset = false;
-    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is false, dataset will be runned in main process.";
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is false, dataset will be ran in main process.";
   } else {
     MS_LOG(WARNING) << "Environment MS_INDEPENDENT_DATASET: " << env_independent_dataset
-                    << " is configured wrong, dataset will be runned in main process.";
+                    << " is configured wrong, dataset will be ran in main process.";
   }
   if (independent_dataset) {
     MS_LOG(INFO) << "The original execution tree: " << *tree_;
@@ -494,10 +494,10 @@ Status TreeAdapter::Launch() {
   bool independent_dataset = false;
   if (env_independent_dataset == "true") {
     independent_dataset = true;
-    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is true, dataset will be runned in subprocess.";
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is true, dataset will be ran in subprocess.";
   } else if (env_independent_dataset == "false" || env_independent_dataset == "") {
     independent_dataset = false;
-    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is false, dataset will be runned in main process.";
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is false, dataset will be ran in main process.";
   }
   if (independent_dataset) {
     // move the send_tree_ to tree_ and launch it
