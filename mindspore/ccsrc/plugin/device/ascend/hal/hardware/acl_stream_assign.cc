@@ -209,6 +209,7 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
   }
 
   if (has_side_effect) {
+    MS_LOG(ERROR) << "wyc debug has side effect: " << kernel->fullname_with_scope();
     for (auto real_input : (*real_inputs)) {
       auto &stream_set = (*side_effect_map)[real_input];
       for (auto stream_id : stream_set) {
@@ -235,6 +236,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node,
   const mindspore::HashMap<AnfNodePtr, std::set<size_t>> &producer_streams) {
   MS_LOG(INFO) << "Start UpdateEventsToExecutionOrder...";
+  MS_LOG(ERROR) << "wyc debug 0";
   std::map<AnfNodePtr, std::set<size_t>> side_effect_map;
   std::map<size_t, std::set<size_t>> no_event_streams;  // wait_stream -> record_stream
   auto exec_kernels = kernel_graph->execution_order();
@@ -272,6 +274,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
       }
     }
     std::vector<AnfNodePtr> real_inputs;
+    MS_LOG(ERROR) << "wyc debug start side effect";
     ProcessSideEffect(kernel_graph, kernel, process_stream_id, last_kernel, &real_inputs, &side_effect_map,
                       &no_event_streams, &new_exec_orders);
 
