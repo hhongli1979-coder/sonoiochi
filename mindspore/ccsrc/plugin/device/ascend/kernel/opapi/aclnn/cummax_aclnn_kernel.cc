@@ -32,8 +32,7 @@ bool CummaxAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::
   auto axis = transform::ConvertKernelTensor<int64_t>(inputs[kIndex1]);
   auto input_shape = inputs[kIndex0]->GetShape()->GetShapeVector();
   axis = axis < 0 ? axis + SizeToLong(input_shape.size()) : axis;
-  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], axis, outputs[kIndex0], outputs[kIndex1]));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], axis, outputs[kIndex0], outputs[kIndex1]);
   return true;
 }
 
