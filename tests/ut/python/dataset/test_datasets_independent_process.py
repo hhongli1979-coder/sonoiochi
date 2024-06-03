@@ -32,6 +32,7 @@ def test_dataset_with_independent_process():
     Description: Test dataset in independent process
     Expectation: The dataset is processed as expected
     """
+    os.environ["MS_INDEPENDENT_DATASET"] = "true"
     # Random-accessible object as input source
     class RandomAccessDataset:
         def __init__(self):
@@ -82,6 +83,7 @@ def test_dataset_with_independent_process():
         epoch += 1
     assert count == 15
     assert epoch == 3
+    del os.environ["MS_INDEPENDENT_DATASET"]
 
 
 def test_dataset_with_independent_process_dynamic_shape():
@@ -90,6 +92,7 @@ def test_dataset_with_independent_process_dynamic_shape():
     Description: Test dataset in independent process with dynamic shape
     Expectation: The dataset is processed as expected
     """
+    os.environ["MS_INDEPENDENT_DATASET"] = "true"
     diff_shapes = [(548, 507), (778, 577), (1024, 700), (1359, 733), (1570, 882)]
     # Random-accessible object as input source
     class RandomAccessDataset:
@@ -139,6 +142,7 @@ def test_dataset_with_independent_process_dynamic_shape():
     assert sum(shapes_count) == 30
     assert count == 30
     assert epoch == 3
+    del os.environ["MS_INDEPENDENT_DATASET"]
 
 
 def test_dataset_with_independent_process_train_and_eval():
@@ -147,6 +151,7 @@ def test_dataset_with_independent_process_train_and_eval():
     Description: Test dataset in independent process with train and eval dataset
     Expectation: The dataset is processed as expected
     """
+    os.environ["MS_INDEPENDENT_DATASET"] = "true"
     class TrainUDFDataset:
         def __init__(self):
             self._label = np.zeros((1), dtype=np.uint32)
@@ -236,6 +241,7 @@ def test_dataset_with_independent_process_train_and_eval():
         epoch += 1
     assert count == 15
     assert epoch == 3
+    del os.environ["MS_INDEPENDENT_DATASET"]
 
 
 def print_psutil(name):
@@ -249,6 +255,7 @@ def test_dataset_with_independent_process_two_stage_pipeline():
     Description: Test dataset in independent process with two stage pipeline
     Expectation: The dataset is processed as expected
     """
+    os.environ["MS_INDEPENDENT_DATASET"] = "true"
     class FristUDFDataset:
         def __init__(self):
             self._image = np.fromfile(apple_jpg, dtype=np.int8)
@@ -338,6 +345,7 @@ def test_dataset_with_independent_process_two_stage_pipeline():
     # assert count == 30
     # assert epoch == 3
     # print_psutil("end")
+    del os.environ["MS_INDEPENDENT_DATASET"]
 
 
 if __name__ == "__main__":

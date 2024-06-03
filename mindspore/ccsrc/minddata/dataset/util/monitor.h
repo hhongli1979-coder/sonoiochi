@@ -22,7 +22,8 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
 #include <sys/types.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
@@ -40,7 +41,8 @@
 
 namespace mindspore {
 namespace dataset {
-#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
 // Monitor the Subprocess status to confirm it's still alive
 Status MonitorSubprocess(int pid);
 #endif

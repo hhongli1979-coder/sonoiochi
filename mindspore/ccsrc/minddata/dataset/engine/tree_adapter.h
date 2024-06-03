@@ -117,7 +117,8 @@ class TreeAdapter {
   // Run the mandatory pass augmenting the IR tree
   Status PostPass(const std::shared_ptr<DatasetNode> &ir);
 
-#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
   // Insert SendBridgeOp and ReceiveBridgeOp to the tree
   Status InsertSendReceiveOp();
 
@@ -137,7 +138,8 @@ class TreeAdapter {
   std::unordered_map<std::string, int32_t> column_name_map_;
   std::shared_ptr<DatasetNode> input_ir_;
   std::shared_ptr<DatasetNode> root_ir_;
-#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
   // the send tree, like: xxDataset -> map -> ... -> batch -> send
   std::unique_ptr<ExecutionTree> send_tree_;
   // the receive tree, like: receive -> iterator / data_queue
