@@ -74,6 +74,7 @@
 #include "frontend/parallel/pass/split_layernorm_comm_fp.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/pass/overlap_grad_comm.h"
+#include "frontend/parallel/pass/opt_pipeline_parallel_inputs_mem.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/irpass/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
@@ -795,6 +796,12 @@ bool OptimizeParallelAllGatherCommPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool OptPipelineParallelInputsMemoryPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OptPipelineParallelInputsMemory(resource->func_graph());
+  return true;
+}
+
 bool LabelFineGrainedInterleavedIndexPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::LabelFineGrainedInterleavedIndex(resource->func_graph());
@@ -1221,6 +1228,7 @@ std::vector<PassItem> kVmPasses = {
   {"cse_after_recomputation", OptAfterRecomputeGroup},
   {"environ_conv", EnvironConversionPass},
   {"bias_add_comm_swap", BiasAddCommSwap},
+  {"opt_pipeline_parallel_inputs_memory", OptPipelineParallelInputsMemoryPass},
   {"label_micro_interleaved_index", LabelMicroInterleavedIndexPass},
   {"label_fine_grained_interleaved_index", LabelFineGrainedInterleavedIndexPass},
   {"merge_cast_opt", MergeCastOpt},

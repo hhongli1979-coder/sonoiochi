@@ -3313,5 +3313,25 @@ abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, co
   MS_LOG(DEBUG) << "Abstract for " << primitive->name() << " is " << abs->ToString();
   return abs;
 }
+
+CNodePtr InsertDependCNodeAndSetAbstract(const AnfNodePtr &prior_node, const AnfNodePtr &post_node) {
+  MS_EXCEPTION_IF_NULL(prior_node);
+  MS_EXCEPTION_IF_NULL(post_node);
+  auto func_graph = prior_node->func_graph();
+  if (func_graph == nullptr || func_graph != post_node->func_graph()) {
+    MS_LOG(INFO) << "Insert Depend node between " << prior_node->DebugString() << " and " << post_node->DebugString()
+                 << " failed.";
+    return nullptr;
+  }
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto post_cnode = post_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(post_cnode);
+  std::vector<AnfNodePtr> depend_inputs = {NewValueNode(prim::kPrimDepend), post_cnode->input(kIndex1), prior_node};
+  auto depend_cnode = func_graph->NewCNode(depend_inputs);
+  manager->SetEdge(post_node, kIndex1, depend_cnode);
+  depend_cnode->set_abstract(depend_cnode->input(kIndex1)->abstract());
+  return depend_cnode;
+}
 }  // namespace parallel
 }  // namespace mindspore

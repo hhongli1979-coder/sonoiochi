@@ -188,8 +188,8 @@ inline void SetReserved(const FuncGraphPtr &root) {
     fg->set_reserved(true);
   }
 }
-
 abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, const AnfNodePtrList &input_list);
+CNodePtr InsertDependCNodeAndSetAbstract(const AnfNodePtr &prior_node, const AnfNodePtr &post_node);
 }  // namespace parallel
 }  // namespace mindspore
 
