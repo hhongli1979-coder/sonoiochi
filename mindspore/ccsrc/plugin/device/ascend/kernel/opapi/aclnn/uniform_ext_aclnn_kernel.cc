@@ -55,7 +55,6 @@ void UniformExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
 
   seed_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]));
   offset_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]));
-
   GetWorkspaceForResize(inputs[kIndex0], a_, b_, seed_, offset_);
 }
 
@@ -67,8 +66,7 @@ bool UniformExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const s
   if (status != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "MaskedFillAscend Launch and call rtMemcpyAsync failed, ret = 0x" << status;
   }
-  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, outputs[kIndex0], a_, b_, seed_, offset_));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, outputs[kIndex0], a_, b_, seed_, offset_);
   return true;
 }
 

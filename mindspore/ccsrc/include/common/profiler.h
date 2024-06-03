@@ -113,6 +113,13 @@ enum class ProfilerEvent {
   kCaptureProcess,
   kCaptureCompile,
   kCaptureGuard,
+  // AclNN
+  kAclnnHitCacheStage1,
+  kAclnnHitCacheStage2,
+  kAclnnMissCacheStage1,
+  kAclnnMissCacheStage2,
+  kAclnnUpdateAddress,
+  kAclnnRunOp,
 };
 
 #define PROFILER_START(start_time)                                          \

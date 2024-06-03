@@ -22,20 +22,16 @@ namespace kernel {
 
 void RepeatInterleaveAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &outputs) {
-  int64_t dim = inputs[kIndex2]->GetValueWithCheck<int64_t>();
-  int64_t outputSize = inputs[kIndex3]->GetValueWithCheck<int64_t>();
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], dim, outputSize, outputs[kIndex0]);
+  dim_ = inputs[kIndex2]->GetValueWithCheck<int64_t>();
+  output_size_ = inputs[kIndex3]->GetValueWithCheck<int64_t>();
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], dim_, output_size_, outputs[kIndex0]);
 }
 
 bool RepeatInterleaveAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &workspace,
                                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  int64_t dim = inputs[kIndex2]->GetValueWithCheck<int64_t>();
-  int64_t outputSize = inputs[kIndex3]->GetValueWithCheck<int64_t>();
-  ParseGenExecutor(
-    GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], inputs[kIndex1], dim, outputSize, outputs[kIndex0]));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], dim_, output_size_, outputs[kIndex0]);
   return true;
 }
 

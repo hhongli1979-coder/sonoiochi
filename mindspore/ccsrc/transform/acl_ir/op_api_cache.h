@@ -25,6 +25,7 @@
 namespace mindspore::transform {
 typedef aclOpExecutor *(*GetExecCache)(uint64_t, uint64_t *);
 typedef void (*InitCacheThreadLocal)();
+typedef void (*UnInitCacheThreadLocal)();
 typedef void (*SetHashKey)(uint64_t);
 typedef bool (*CanUseCache)(const char *);
 
@@ -48,6 +49,7 @@ inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
   g_hash_offset += size_expression;
 }
 
+// Old cache hash.
 void GatherInfo(mindspore::kernel::KernelTensor *);
 void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
 void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &);
@@ -91,13 +93,15 @@ inline void GatherInfo(TypeId type_id) { MemcpyToBuf(&type_id, sizeof(int)); }
 void GatherInfo();
 
 template <typename T, typename... Args>
-void GatherInfo(const T &arg, const Args &... args) {
+void GatherInfo(const T &arg, const Args &...args) {
   GatherInfo(arg);
   GatherInfo(args...);
 }
 
 void RefreshAddr(mindspore::kernel::KernelTensor *);
 void RefreshAddr(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
+void RefreshAddr(const device::DeviceAddressPtr &device_address);
+void RefreshAddr(const mindspore::tensor::TensorPtr &tensor);
 inline void RefreshAddr(const std::vector<mindspore::kernel::KernelTensor *> &tensor_list) {
   for (auto tensor : tensor_list) {
     RefreshAddr(tensor);
@@ -110,7 +114,7 @@ void RefreshAddr(const Args &values) {}
 inline void RefreshAddr() {}
 
 template <typename T, typename... Args>
-void RefreshAddr(const T &arg, const Args &... args) {
+void RefreshAddr(const T &arg, const Args &...args) {
   RefreshAddr(arg);
   RefreshAddr(args...);
 }
@@ -119,7 +123,7 @@ uint64_t calc_hash_id();
 uint64_t gen_hash(const void *key, const int len, const uint32_t seed = 0xdeadb0d7);
 
 template <typename... Args>
-bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, const Args &... args) {
+bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, const Args &...args) {
   static const auto get_exec_cache = transform::GetOpApiFunc("PTAGetExecCache");
   static const auto init_cache_thread_local = transform::GetOpApiFunc("InitPTACacheThreadLocal");
   static const auto set_hash_key = transform::GetOpApiFunc("SetPTAHashKey");
@@ -139,6 +143,10 @@ bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspa
   uint64_t hash_id = calc_hash_id();
   set_hash_key_func(hash_id);
   *executor = get_exec_cache_func(hash_id, workspace_size);
+  static const auto uninit_cache_thread_local = transform::GetOpApiFunc("UnInitPTACacheThreadLocal");
+  UnInitCacheThreadLocal uninit_cache_thread_local_func =
+    reinterpret_cast<UnInitCacheThreadLocal>(uninit_cache_thread_local);
+  uninit_cache_thread_local_func();
   if (*executor == nullptr) {
     return false;
   }
@@ -146,7 +154,7 @@ bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspa
 }
 
 template <typename... Args>
-uint64_t CalcOpApiHash(const std::string &arg, const Args &... args) {
+uint64_t CalcOpApiHash(const std::string &arg, const Args &...args) {
   g_hash_offset = 0;
   GatherInfo(arg, args...);
   return calc_hash_id();
@@ -154,7 +162,7 @@ uint64_t CalcOpApiHash(const std::string &arg, const Args &... args) {
 
 template <typename... Args>
 bool HitCacheSingle(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, uint64_t *hash_id,
-                    const Args &... args) {
+                    const Args &...args) {
   static const auto get_exec_cache = transform::GetOpApiFunc("PTAGetExecCache");
   static const auto init_cache_thread_local = transform::GetOpApiFunc("InitPTACacheThreadLocal");
   static const auto set_hash_key = transform::GetOpApiFunc("SetPTAHashKey");
@@ -184,6 +192,36 @@ bool HitCacheSingle(const char *aclnn_api, aclOpExecutor **executor, uint64_t *w
     return false;
   }
   return true;
+}
+
+// New cache hash.
+void GatherHash(mindspore::kernel::KernelTensor *);
+void GatherHash(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
+void GatherHash(const std::vector<mindspore::kernel::KernelTensor *> &);
+void GatherHash(const device::DeviceAddressPtr &);
+
+void GatherHash(const mindspore::tensor::TensorPtr &);
+void GatherHash(const std::optional<tensor::TensorPtr> &);
+void GatherHash(const std::vector<tensor::TensorPtr> &);
+
+template <typename T>
+void GatherHash(const T &value) {
+  GatherInfo(value);
+}
+
+void GatherHash();
+
+template <typename T, typename... Args>
+void GatherHash(const T &arg, const Args &...args) {
+  GatherHash(arg);
+  GatherHash(args...);
+}
+
+template <typename... Args>
+uint64_t AclnnHash(const std::string &arg, const Args &...args) {
+  g_hash_offset = 0;
+  GatherHash(arg, args...);
+  return calc_hash_id();
 }
 }  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CACHE_H_

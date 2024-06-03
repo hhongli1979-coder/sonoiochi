@@ -41,9 +41,7 @@ bool MMAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const s
   MS_EXCEPTION_IF_NULL(stream_ptr);
   input_a_.first = inputs[kIndex0];
   input_b_.first = inputs[kIndex1];
-  ParseGenExecutor(
-    GEN_EXECUTOR_BOOST(op_type_, hash_id_, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType()));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType());
   return true;
 }
 
