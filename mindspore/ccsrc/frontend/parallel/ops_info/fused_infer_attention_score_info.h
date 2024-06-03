@@ -43,6 +43,10 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
   void ReComputeBatchSplitFlagList() override;
   void ReplaceNodeInputOrAttrs() override;
 
+  int64_t input_layout() { return input_layout_; }
+  int64_t s1_split_num() { return sp_; }
+  RankList GetSPRankList();
+
  protected:
   Status InferForwardCommunication() override { return SUCCESS; }
   Status InferDevMatrixShape() override;

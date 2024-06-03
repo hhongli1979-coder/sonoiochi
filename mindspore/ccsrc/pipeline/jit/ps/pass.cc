@@ -83,6 +83,7 @@
 #include "frontend/optimizer/comm_op_reuse_tag.h"
 #include "frontend/optimizer/py_interpret_to_execute.h"
 #include "frontend/optimizer/flash_sp.h"
+#include "frontend/optimizer/fias_sp.h"
 #include "utils/log_adapter.h"
 #include "utils/compile_config.h"
 #include "pipeline/jit/ps/pipeline_split.h"
@@ -417,6 +418,15 @@ bool FlashSPFrontPass(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &o
   return result;
 }
 
+bool FiasSPFrontPass(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer) {
+  if (func_graph->has_flag(parallel::FIAS_SP_RUN_ONCE_ONLY)) {
+    return false;
+  }
+  auto result = parallel::SetFiasSP(func_graph);
+  func_graph->set_flag(parallel::FIAS_SP_RUN_ONCE_ONLY, true);
+  return result;
+}
+
 OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig a_1 = GetOptPassA1(irpass);
   opt::OptPassConfig a_2 = opt::OptPassConfig(
@@ -499,6 +509,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"flash_sp", opt::OptPassConfig(FlashSPFrontPass)},
+                         {"fias_sp", opt::OptPassConfig(FiasSPFrontPass)},
                          {"merge_comm", opt::OptPassConfig(parallel::MergeComm)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"bias_add_comm_swap", opt::OptPassConfig(parallel::BiasAddCommSwap)},

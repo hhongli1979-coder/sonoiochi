@@ -146,6 +146,18 @@ void FusedInferAttentionScoreInfo::SetOptinalInputs() {
   }
 }
 
+RankList FusedInferAttentionScoreInfo::GetSPRankList() {
+  CheckGlobalDeviceManager();
+  int64_t rank = g_device_manager->global_rank();
+  DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
+  RankList group_devices;
+  int64_t seq_dim = SizeToLong(dev_matrix_shape_.size()) - dev_matrix_s1_dim_ - 1;
+  if (dev_matrix.GetDevicesAlongDim(seq_dim, &group_devices) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << " get group devices along dim " << seq_dim << " failed.";
+  }
+  return group_devices;
+}
+
 void FusedInferAttentionScoreInfo::GenerateExpectStrategies() {
   expect_strategies = {{}, {}, {}, {dp_, 1, 1, 1}, {dp_, 1, 1}, {dp_}, {dp_}, {}, {}, {}, {}, {}, {}, {}, {}};
   if (atten_mask_rank == rank_2) {
@@ -280,6 +292,7 @@ Status FusedInferAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) 
       }
       dp_ = query_strategy[kInputQueryBatchDimBSH];
       mp_ = query_strategy[kInputQueryHiddenDimBSH];
+      sp_ = query_strategy[kInputQuerySeqDimBSH];
       break;
     case FASInputLayoutMode::BNSD:
       if (!CheckStrategyOnIndex(query_strategy[kInputQueryHiddenDimBNSD], 1, "D-Dimention", "query")) {
@@ -287,6 +300,7 @@ Status FusedInferAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) 
       }
       dp_ = query_strategy[kInputQueryBatchDimBNSD];
       mp_ = query_strategy[kInputQueryNDimBNSD];
+      sp_ = query_strategy[kInputQuerySeqDimBNSD];
       break;
     case FASInputLayoutMode::BSND:
       if (!CheckStrategyOnIndex(query_strategy[kInputQueryHiddenDimBSND], 1, "D-Dimention", "query")) {
@@ -294,6 +308,7 @@ Status FusedInferAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) 
       }
       dp_ = query_strategy[kInputQueryBatchDimBSND];
       mp_ = query_strategy[kInputQueryNDimBSND];
+      sp_ = query_strategy[kInputQuerySeqDimBSND];
       break;
     default:
       MS_LOG(ERROR) << "For" << name_ << ": The input layout" << input_layout_ << "is not supported.";
@@ -413,7 +428,7 @@ std::tuple<int64_t, int64_t> FusedInferAttentionScoreInfo::GetAttentionMaskAttrs
       new_next_tokens = LongAddNew(new_next_tokens, -(kv_seq_length - (split_id + 1) * q_len_each_split));
       break;
     case kRightDownToRightDown:
-      new_pre_tokens = LongLongAddNewAdd(new_pre_tokens, (split_num - split_id - 1) * (q_seq_length / split_num));
+      new_pre_tokens = LongAddNew(new_pre_tokens, (split_num - split_id - 1) * (q_seq_length / split_num));
       new_next_tokens = LongAddNew(new_next_tokens, -(split_num - split_id - 1) * (q_seq_length / split_num));
       break;
     default:
@@ -561,7 +576,7 @@ void FusedInferAttentionScoreInfo::ReplaceNodeInputOrAttrs() {
     if (sp_ > 1 && need_update_op_attrs_mode_) {
       int64_t split_id = GetSplitIdAndRank();
       int64_t new_pre_tokens, new_next_tokens;
-      std::tie(new_pre_tokens, new_next_tokens) = GetAttenionMaskAttrs(split_id, sp_);
+      std::tie(new_pre_tokens, new_next_tokens) = GetAttentionMaskAttrs(split_id, sp_);
       int64_t new_sparse_mode = is_attn_mask_compressed_ ? kSparseBand : sparse_mode_;
       SetValueInputToCNode<int64_t>(cnode, ops::kFusedInferAttentionScoreInputSparseModeIndex + 1, new_sparse_mode);
       SetValueInputToCNode<int64_t>(cnode, ops::kFusedInferAttentionScoreInputPreTokensIndex + 1, new_pre_tokens);
