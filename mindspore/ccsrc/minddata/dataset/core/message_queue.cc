@@ -23,6 +23,7 @@
 
 namespace mindspore {
 namespace dataset {
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 MessageQueue::MessageQueue(key_t key, int msg_queue_id)
     : mtype_(0),
       shm_id_(-1),
@@ -93,5 +94,6 @@ Status MessageQueue::MsgRcv(int64_t mtype) {
   MS_LOG(DEBUG) << "Exec msgrcv success, mtype: " << mtype << ", shm_id: " << shm_id_ << ", shm_size: " << shm_id_;
   return Status::OK();
 }
+#endif
 }  // namespace dataset
 }  // namespace mindspore

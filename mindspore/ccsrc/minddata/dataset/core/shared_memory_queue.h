@@ -19,9 +19,7 @@
 #include <memory>
 #include <utility>
 #include <vector>
-#ifdef _WIN32
-#include <process.h>
-#else
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 #include <unistd.h>
 #include <stdio.h>
 #include <sys/types.h>
@@ -44,6 +42,7 @@
 
 namespace mindspore {
 namespace dataset {
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 class DATASET_API SharedMemoryQueue {
  public:
   explicit SharedMemoryQueue(const key_t &key);
@@ -97,6 +96,7 @@ class DATASET_API SharedMemoryQueue {
   uint64_t shm_size_;  // the shm size
   bool release_flag_;  // whether release the shm when deconstruct
 };
+#endif
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_SHARED_MEMORY_QUEUE_H_

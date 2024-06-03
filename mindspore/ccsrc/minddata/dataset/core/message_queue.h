@@ -19,9 +19,7 @@
 #include <memory>
 #include <utility>
 #include <vector>
-#ifdef _WIN32
-#include <process.h>
-#else
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 #include <unistd.h>
 #include <stdio.h>
 #include <sys/types.h>
@@ -42,6 +40,7 @@
 
 namespace mindspore {
 namespace dataset {
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 class DATASET_API MessageQueue {
  public:
   enum State {
@@ -72,6 +71,7 @@ class DATASET_API MessageQueue {
   bool release_flag_;  // whether release the msg_queue_id_ when ~MessageQueue
   State state_;        // whether the msg_queue_id_ had been released
 };
+#endif
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_MESSAGE_QUEUE_H_
