@@ -1145,14 +1145,15 @@ bool DynamicMemPoolBestFit::SyncAllEventsInner() {
 
 std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
 DynamicMemPoolBestFit::ExtractBlocksListInfo(const MemStatusManagerPtr &mem_mng) const {
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> blocks_list_info;
-  std::unordered_map<std::string, size_t> block_info;
-  for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
-    block_info[kBlockMemorySize] = (*iter)->size();
-    block_info[kBlockStreamId] = (*iter)->stream_id_;
-    blocks_list_info[(std::string *)(*iter)->device_addr()] = block_info;
-  }
-  return blocks_list_info;
+std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> blocks_list_info;
+std::unordered_map<std::string, size_t> block_info;
+for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
+block_info[kBlockMemorySize] = (*iter)->size();
+block_info[kBlockStreamId] = (*iter)->stream_id_;
+MS_LOG(INFO) << "========================" << typeid((*iter)->device_addr_base_).name() << "================" << (*iter)->device_addr_base_;
+blocks_list_info[(*iter)->device_addr_base_] = block_info;
+}
+return blocks_list_info;
 }
 
 // The statistics information.

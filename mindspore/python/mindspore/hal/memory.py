@@ -222,6 +222,7 @@ def max_memory_allocated(device_target=None):
 
     Returns:
         Int.
+
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np
