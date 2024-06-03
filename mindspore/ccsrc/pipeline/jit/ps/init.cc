@@ -93,7 +93,8 @@ void RegProfiler(const py::module *m) {
     .def("data_process_enable", &Profiler::DataProcessEnable, py::arg("enable_flag"))
     .def("step_profiling_enable", &Profiler::StepProfilingEnable, py::arg("enable_flag"),
          "enable or disable step profiling")
-    .def("enable_op_time", &Profiler::EnableOpTime, "Enable op_time.");
+    .def("enable_op_time", &Profiler::EnableOpTime, "Enable op_time.")
+    .def("enable_profile_memory", &Profiler::EnableProfileMemory, "Enable profile_memory.");
 }
 void RegProfilerManager(const py::module *m) {
   (void)py::class_<ProfilerManager, std::shared_ptr<ProfilerManager>>(*m, "ProfilerManager")
@@ -160,7 +161,6 @@ void RegModule(py::module *m) {
   RegMsContext(m);
   RegSecurity(m);
   RegForkUtils(m);
-  RegNumpyTypes(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
   mindspore::hal::RegMemory(m);

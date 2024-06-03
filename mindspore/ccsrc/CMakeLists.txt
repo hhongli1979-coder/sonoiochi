@@ -381,11 +381,6 @@ endforeach()
 set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
 
-## link np_dtype to mindspore
-add_subdirectory(common/np_dtype)
-target_link_libraries(mindspore PUBLIC _mindspore_common_np_dtype_obj)
-add_dependencies(mindspore _mindspore_common_np_dtype_obj)
-
 set(COMMON_SUB_COMP
         utils
         common
@@ -405,7 +400,6 @@ foreach(_comp ${COMMON_SUB_COMP})
         endif()
     endif()
 endforeach()
-
 
 add_library(mindspore_common SHARED ${COMMON_SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_common PRIVATE mindspore_core proto_input mindspore::protobuf)
@@ -476,7 +470,9 @@ if(ENABLE_TEST OR ENABLE_TESTCASES)
     include_directories(${CMAKE_BINARY_DIR})
     list(APPEND STUB_BACKEND_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ps/ps_core_stub.cc)
     add_library(stub_backend_obj OBJECT ${STUB_BACKEND_SOURCE})
-    list(APPEND BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:stub_backend_obj>)
+    list(APPEND BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:stub_backend_obj>
+        "plugin/device/cpu/hal/profiler/cpu_profiling.cc"
+        "plugin/device/cpu/hal/profiler/cpu_data_saver.cc")
 endif()
 
 if(ENABLE_D)

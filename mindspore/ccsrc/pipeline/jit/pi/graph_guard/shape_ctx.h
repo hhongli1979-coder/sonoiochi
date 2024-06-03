@@ -13,21 +13,35 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/core/symbolic_shape/operation_builder.h"
-#include "mindspore/core/ops/symbol_ops_impl/common.h"
+#ifndef MINDSPORE_PI_JIT_SHAPE_CTX_H
+#define MINDSPORE_PI_JIT_SHAPE_CTX_H
+
+#include <memory>
+#include <vector>
+#include "pybind11/pybind11.h"
 
 namespace mindspore {
-namespace symshape {
-namespace ops {
-REG_SYMBOL_OP_BUILDER("DynamicBroadcastTo")
-  .SetShapeDepend({DependOn::kNone, DependOn::kValue})
-  .SetShapeFunc([](OperationBuilder *b) {
-    auto s = b->GetInputValue(kIndex1);
-    auto symbolic_shape = s->as<ListSymbol>();
-    MS_EXCEPTION_IF_NULL(symbolic_shape);
-    InferShapeOp::SetPositive(symbolic_shape);
-    return s;
-  });
-}  // namespace ops
-}  // namespace symshape
+namespace pijit {
+
+/// \brief shape context
+class ShapeContext {
+ public:
+  ShapeContext(PyFrameObject *f, PyObject *signature);
+  virtual ~ShapeContext();
+
+ protected:
+  virtual bool CheckValid();
+  virtual void ApplySignature();
+  virtual void RevertSignature();
+  PyFrameObject *frame_;
+  PyObject *signature_;
+  std::vector<PyObject *> origin_;
+  bool is_method_;
+  bool applied_;
+};
+using ShapeContextPtr = std::shared_ptr<ShapeContext>;
+
+}  // namespace pijit
 }  // namespace mindspore
+
+#endif  // MINDSPORE_PI_JIT_SHAPE_CTX_H
