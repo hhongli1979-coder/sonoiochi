@@ -176,6 +176,7 @@ uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const 
   }
   if (options_json["profile_memory"] == "on") {
     mask |= ACL_PROF_TASK_MEMORY;
+    MS_LOG(INFO) << "profile_memory is on, set ACL_PROF_TASK_MEMORY";
   }
   return mask;
 }
