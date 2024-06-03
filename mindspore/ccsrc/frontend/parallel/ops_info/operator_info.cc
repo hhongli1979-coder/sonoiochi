@@ -28,6 +28,8 @@
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/graph_util/graph_utils.h"
+#include "mindspore/core/ops/sequence_ops.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "ir/tensor.h"
@@ -535,7 +537,70 @@ Status OperatorInfo::InferMirrorOpsByLayout() {
   return SUCCESS;
 }
 
+TensorInfoBasePtr CreateTensorInfo(const Shape &device_matrix, const ShapeBasePtr &inputs_shape,
+                                   const ShapeBasePtr &inputs_tensor_map) {
+  TensorInfoBasePtr out_tensor_info;
+  if (inputs_shape->is_list()) {
+    std::vector<TensorInfoBasePtr> tensor_info_list;
+    for (int64_t i = 0; i < SizeToLong(inputs_shape->size()); ++i) {
+      auto tensor_map = inputs_tensor_map->GetElement(i);
+      auto shape = inputs_shape->GetElement(i);
+      auto input_tensor_info = CreateTensorInfo(device_matrix, shape, tensor_map);
+      tensor_info_list.emplace_back(input_tensor_info);
+    }
+    out_tensor_info = std::make_shared<TensorInfoList>(tensor_info_list);
+  } else {
+    TensorLayout input_layout;
+    input_layout.InitFromVector(device_matrix, inputs_tensor_map->GetValue(), inputs_shape->GetValue());
+    TensorInfo input_tensor_info(input_layout);
+    out_tensor_info = std::make_shared<TensorInfoValue>(input_tensor_info);
+  }
+  return out_tensor_info;
+}
+
+Status OperatorInfo::InferTensorInfoNew() {
+  size_t real_input_index = 0;
+  for (size_t i = 0; i < inputs_tensor_map_new_.size(); ++i) {
+    // Insert placeholder TensorInfo for optional input
+    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+           input_value_[real_input_index]->isa<None>()) {
+      (void)inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
+      ++real_input_index;
+    }
+    auto input_tensor_info = CreateTensorInfo(dev_matrix_shape_, inputs_shape_new_[i], inputs_tensor_map_new_[i]);
+    inputs_tensor_info_new_.emplace_back(input_tensor_info);
+    ++real_input_index;
+  }
+
+  for (size_t i = 0; i < outputs_tensor_map_new_.size(); ++i) {
+    auto output_tensor_info = CreateTensorInfo(dev_matrix_shape_, outputs_shape_new_[i], outputs_tensor_map_new_[i]);
+    outputs_tensor_info_new_.emplace_back(output_tensor_info);
+  }
+  return SUCCESS;
+}
+
+void OperatorInfo::UpdateOutputTensorInfoForInterleaved() {
+  if (inputs_tensor_info_[kIndex0].tensor_layout().device_arrangement_interleaved().array().empty()) {
+    return;
+  }
+  if (!outputs_tensor_info_[kIndex0].tensor_layout().device_arrangement_interleaved().array().empty()) {
+    return;
+  }
+  auto interleaved_num = ParallelContext::GetInstance()->fine_grained_micro_interleaved_size();
+  auto output_dev_matrix = outputs_tensor_info_[kIndex0].tensor_layout().device_arrangement_origin().array();
+  output_dev_matrix[output_dev_matrix.size() - 1] = interleaved_num;
+  Arrangement out_device_arrangement_interleaved;
+  out_device_arrangement_interleaved.Init(output_dev_matrix);
+  auto new_tensor_layout = outputs_tensor_info_[kIndex0].tensor_layout();
+  new_tensor_layout.set_device_arrangement_interleaved(out_device_arrangement_interleaved);
+  TensorInfo new_output_tensor_info(new_tensor_layout);
+  outputs_tensor_info_[kIndex0] = new_output_tensor_info;
+}
+
 Status OperatorInfo::InferTensorInfo() {
+  if (!inputs_shape_new_.empty()) {
+    return InferTensorInfoNew();
+  }
   if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
     MS_LOG(ERROR) << name_ << ": Invalid args";
     return FAILED;
@@ -1043,6 +1108,59 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
   return SUCCESS;
 }
 
+static void InsertDivOpToNodeInput(const CNodePtr &node, int64_t div_num, size_t index, const string &instance_name) {
+  MS_EXCEPTION_IF_NULL(node);
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  // instance the div operator
+  Operator div_op = CreateScalarFloorDivOp(div_num);
+
+  // Insert it as the input of the node
+  AnfNodePtr input = node->input(index);
+  MS_EXCEPTION_IF_NULL(input);
+  InsertNode(div_op, node, index, node->input(index), func_graph, instance_name);
+}
+
+void OperatorInfo::ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tuple_index) {
+  if (!IsPrimitiveCNode(cnode->input(make_tuple_index), prim::kPrimMakeTuple)) {
+    MS_LOG(EXCEPTION) << name_ << ": the dst shape is not make tuple";
+  }
+  size_t input_dim = inputs_shape_[0].size();
+  auto shard_size = strategy_->GetInputDim()[0];
+  if (input_dim != shard_size.size()) {
+    MS_LOG(EXCEPTION) << name_ << ": the input dim is " << input_dim << ", but the size of strategy is "
+                      << shard_size.size();
+  }
+
+  auto make_tuple = cnode->input(make_tuple_index);
+  auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
+  for (size_t i = 0; i < input_dim; ++i) {
+    if (shard_size[i] <= 1) {
+      continue;
+    }
+    auto value_node = GetValueNode(make_tuple_cnode->input(i + 1));
+    if (value_node == nullptr) {
+      std::string instance_name = name_ + "div";
+      InsertDivOpToNodeInput(make_tuple_cnode, shard_size[i], i + 1, instance_name);
+    } else if (value_node->isa<Int64Imm>()) {
+      MS_EXCEPTION_IF_ZERO("shard_size", shard_size[i]);
+      auto origin_value = GetValue<int64_t>(value_node);
+      if (origin_value < 0 || origin_value % shard_size[i] != 0) {
+        MS_LOG(EXCEPTION) << name_ << ": the origin value is " << origin_value << ", can not be div by shard size "
+                          << shard_size[i] << ", the make tuple index of this op is " << make_tuple_index
+                          << ", the input index of make_tuple is " << i + 1;
+      }
+      int64_t replace_value = GetValue<int64_t>(value_node) / shard_size[i];
+      auto replace_value_ptr = MakeValue(replace_value);
+      auto replace_value_node = std::make_shared<ValueNode>(replace_value_ptr);
+      auto manager = make_tuple->func_graph()->manager();
+      manager->SetEdge(make_tuple, i + 1, replace_value_node);
+    } else {
+      MS_LOG(EXCEPTION) << name_ << ": the input of make_tuple is value node but not int64, the index is " << (i + 1);
+    }
+  }
+}
+
 Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
   if (group == nullptr) {
     MS_LOG(ERROR) << name_ << ": The group is null.";
@@ -1271,9 +1389,17 @@ Status OperatorInfo::InitWithTensorLayout(const std::vector<std::shared_ptr<Tens
     return FAILED;
   }
 
+  size_t real_input_index = 0;
   for (const auto &input_layout : in_tensor_layouts) {
+    // Insert placeholder TensorInfo for optional input
+    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+           input_value_[real_input_index]->isa<None>()) {
+      (void)inputs_tensor_info_.emplace_back(TensorInfo());
+      ++real_input_index;
+    }
     TensorInfo input_tensor_info(*input_layout);
     inputs_tensor_info_.push_back(input_tensor_info);
+    ++real_input_index;
   }
   if (CheckInputLayout() != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": CheckInputLayout failed.";
@@ -2235,7 +2361,10 @@ Status OperatorInfo::InferAsLossDivisor() {
     as_loss_divisor_ = 1;
     return SUCCESS;
   }
-
+  if (!inputs_shape_new_.empty()) {
+    MS_LOG(ERROR) << name_ << ": For Tuple input ops, please override this function";
+    return FAILED;
+  }
   if (outputs_tensor_map_.empty()) {
     MS_LOG(ERROR) << name_ << ": The outputs tensor map is empty.";
     return FAILED;

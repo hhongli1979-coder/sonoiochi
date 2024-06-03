@@ -190,6 +190,14 @@ OUTPUT_MAP(ScatterElements) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(TensorScatterElements, kNameTensorScatterElements, ADPT_DESC(ScatterElements))
 REG_ADPT_DESC(ScatterElements, kNameScatterElements, ADPT_DESC(ScatterElements))
 
+// Scatter
+INPUT_MAP(Scatter) = {{1, INPUT_DESC(var)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
+ATTR_MAP(Scatter) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Scatter) = {{4, ATTR_DESC(axis, AnyTraits<int64_t>())},
+                           {5, ATTR_DESC(reduce, AnyTraits<ScatterReduceMode>())}};
+OUTPUT_MAP(Scatter) = {{0, OUTPUT_DESC(var)}};
+REG_ADPT_DESC(Scatter, kNameKVCacheScatterUpdate, ADPT_DESC(Scatter))
+
 // FullyConnection
 INPUT_MAP(FullyConnection) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(w)}, {3, INPUT_DESC(b)}, {4, INPUT_DESC(offset_w)}};
 
@@ -247,9 +255,8 @@ OUTPUT_MAP(MatrixDiagV3) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatrixDiagV3, kNameMatrixDiagV3, ADPT_DESC(MatrixDiagV3))
 
 // Tril
-INPUT_MAP(Tril) = {{kIndex1, INPUT_DESC(x)}};
-ATTR_MAP(Tril) = EMPTY_ATTR_MAP;
-INPUT_ATTR_MAP(Tril) = {{kIndex2, ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
+INPUT_MAP(Tril) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Tril) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Tril) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Tril, kNameTril, ADPT_DESC(Tril))
 

@@ -3243,6 +3243,30 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_is_int(batch_dims, "batch_dims")
         return tensor_operator_registry.get('gather')(self, input_indices, axis, batch_dims)
 
+    def uniform(self, from_=0., to=1., generator=None):
+        r"""
+        Generates random numbers in the half-open interval [from_, to).
+
+        Args:
+            from_ (float): The lower bound of the interval.
+            to (float): The upper bound of the interval.
+            generator (Generator, optional): The random seed. Default: None.
+
+        Raises:
+            TypeError: If `from_` is larger than `to`.
+
+        Returns:
+            Tensor, with the same shape as tensor.
+
+        Examples:
+            >>> import mindspore
+            >>> x = mindspore.ops.ones(4, 2)
+            >>> output = x.uniform(1., 2.)
+            >>> print(output.shape)
+            (4, 2)
+        """
+        return tensor_operator_registry.get('uniform')(self, from_, to, generator)
+
     def var(self, axis=None, ddof=0, keepdims=False):
         """
         Compute the variance along the specified axis.
@@ -3399,10 +3423,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if len(size) == 1 and isinstance(size[0], tuple):
             size = size[0]
         shape_x = x.shape
-        if len(size) > x.ndim:
-            raise ValueError(f"For sum_to_size, size {size} is not expandable to the tensor size {shape_x}.")
         if len(size) < x.ndim:
-            pre_axis = tuple([axis for axis in range(x.ndim - len(size))])
+            pre_axis = tuple(range(x.ndim - len(size)))
             x = x.sum(pre_axis)
         axes = []
         for i, element in enumerate(size):
@@ -3485,7 +3507,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             axis = 0
         if axis is not None and not isinstance(axis, int):
             raise TypeError(f"For 'Tensor.repeat', the argument 'axis' should be int, but got {type(axis)}.")
-        validator.check_axis_in_range(axis, input_x.ndim)
         axis = axis + input_x.ndim if axis < 0 else axis
 
         if len(repeats) == 1:
@@ -4670,7 +4691,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('masked_scatter')()(self, mask, x)
 
-
     def index_put(self, indices, values, accumulate=False):
         r"""
         Returns a Tensor. According to the index number of `indices` ,
@@ -4723,6 +4743,34 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         _index_put = tensor_operator_registry.get('index_put')(0 if accumulate is False else 1)
         return _index_put(self, values, indices)
 
+    def move_to(self, to, blocking=True):
+        r"""
+        Copy tensor between host and device synchronously if blocking=True otherwise asynchronously.
+        if the arg `to`=`CPU`, means D2H copy; if the arg `to`=`GPU` or `to`=`ASCEND`, means H2D copy.
+
+        Args:
+            to (str): A string, "CPU" or "ASCEND" or "GPU".
+            blocking(bool): A bool type value, Default: ``True`` .
+
+        Returns:
+            Tensor, storged on CPU or DEVICE which with the same type and shape as the "self Tensor".
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = ms.Tensor([1, 2, 3], ms.int64)
+            >>> x.move_to("CPU")
+        """
+        if not isinstance(blocking, bool):
+            raise ValueError(f"The type of 'blocking' must be bool, but got {blocking}")
+        if to not in ("Ascend", "GPU", "CPU"):
+            raise ValueError(f"The value of 'to' must be one of ['Ascend', 'GPU', 'CPU'], but got {to}")
+        mode = context.get_context("mode")
+        if mode != context.PYNATIVE_MODE:
+            raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
+        return Tensor(Tensor_.move_to(self, to, blocking))
 
     def _offload(self):
         r"""
@@ -4819,4 +4867,4 @@ def _check_astype_and_convert(dtype):
     return dtype
 
 
-tensor_operator_registry.register('vm_compare', _vm_compare)
+setattr(tensor_operator_registry, 'vm_compare', _vm_compare)

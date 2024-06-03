@@ -2188,11 +2188,11 @@ REG_BPROP_BUILDER("ResizeNearestNeighborV2").SetUnusedInputs({i1, i4}).SetBody(B
   return {dx, ib->OutZeros(grad_in_size), ib->OutZeros(align_corners), ib->OutZeros(half_pixel_centers)};
 });
 
-REG_BPROP_BUILDER("Tril").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
-  auto diagonal = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex3);
-  auto dx = ib->Emit("Tril", {dout, diagonal});
-  return {dx, ib->OutZeros(diagonal)};
+REG_BPROP_BUILDER("Tril").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
+  auto diagonal = GetValue<int64_t>(ib->GetAttr("diagonal"));
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("Tril", {dout}, {{"diagonal", MakeValue(diagonal)}});
+  return {dx};
 });
 
 REG_BPROP_BUILDER("SegmentSum").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
@@ -2265,6 +2265,56 @@ REG_BPROP_BUILDER("Col2Im").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
                       {"padding_mode", MakeValue("CALCULATED")},
                       {"pads", MakeValue(pads)}});
   return {dx, ib->OutZeros(output_size)};
+});
+
+REG_BPROP_BUILDER("Col2ImExt").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(ib) {
+  auto output_size = ib->GetInput(kIndex1);
+  auto kernel_size = ib->GetInput(kIndex2);
+  auto dilation = ib->GetInput(kIndex3);
+  auto padding = ib->GetInput(kIndex4);
+  auto stride = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex7);
+  auto dx = ib->Emit("Col2ImGrad", {dout, kernel_size, dilation, padding, stride});
+  return {dx,
+          ib->OutZeros(output_size),
+          ib->OutZeros(kernel_size),
+          ib->OutZeros(dilation),
+          ib->OutZeros(padding),
+          ib->OutZeros(stride)};
+});
+
+DEF_PURE_SHAPE_CALC(g_im2col_ext)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto input_shape = inputs.at(0);
+    std::vector<int64_t> output_size{input_shape.begin() + input_shape.size() - 2, input_shape.end()};
+    return {output_size};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
+    return {2};
+  });
+
+REG_BPROP_BUILDER("Im2ColExt").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto kernel_size = ib->GetInput(kIndex1);
+  auto dilation = ib->GetInput(kIndex2);
+  auto padding = ib->GetInput(kIndex3);
+  auto stride = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  auto output_size = ib->ShapeCalc(g_im2col_ext, {input})[0];
+  auto dx = ib->Emit("Col2ImExt", {dout, output_size, kernel_size, dilation, padding, stride});
+  return {dx, ib->OutZeros(kernel_size), ib->OutZeros(dilation), ib->OutZeros(padding), ib->OutZeros(stride)};
+});
+
+REG_BPROP_BUILDER("Col2ImGrad").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto kernel_size = ib->GetInput(kIndex1);
+  auto dilation = ib->GetInput(kIndex2);
+  auto padding = ib->GetInput(kIndex3);
+  auto stride = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  auto output_size = ib->ShapeCalc(g_im2col_ext, {input})[0];
+  auto dx = ib->Emit("Col2ImExt", {dout, output_size, kernel_size, dilation, padding, stride});
+  return {dx, ib->OutZeros(kernel_size), ib->OutZeros(dilation), ib->OutZeros(padding), ib->OutZeros(stride)};
 });
 
 REG_BPROP_BUILDER("ExtractVolumePatches").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
@@ -2568,13 +2618,15 @@ REG_BPROP_BUILDER("CountNonZero").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZe
 REG_BPROP_BUILDER("ParameterizedTruncatedNormal").SetUnusedInputs({i0, i1, i2, i3, i4, i5, i6}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("Ones").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
-  auto dims = ib->GetInput(0);
-  return {ib->OutZeros(dims)};
+  auto dims = ib->GetInput(kIndex0);
+  auto type = ib->GetInput(kIndex1);
+  return {ib->OutZeros(dims), ib->OutZeros(type)};
 });
 
 REG_BPROP_BUILDER("Zeros").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
-  auto dims = ib->GetInput(0);
-  return {ib->OutZeros(dims)};
+  auto dims = ib->GetInput(kIndex0);
+  auto type = ib->GetInput(kIndex1);
+  return {ib->OutZeros(dims), ib->OutZeros(type)};
 });
 
 REG_BPROP_BUILDER("Im2Col").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {

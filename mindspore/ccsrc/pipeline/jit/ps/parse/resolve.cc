@@ -245,15 +245,31 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
                                bool is_element_obj) {
   // When the cell is set recomputed, it should not use old scope from cache.
   MS_EXCEPTION_IF_NULL(origin_node);
+  auto origin_cnode = dyn_cast<CNode>(origin_node);
+  MS_EXCEPTION_IF_NULL(origin_cnode);
+  bool is_resolve = IsPrimitiveCNode(origin_node, prim::kPrimResolve);
   auto scope = origin_node->scope();
   bool has_recompute_scope =
     (scope != nullptr && scope->name().compare(0, strlen(kAttrRecompute), kAttrRecompute) == 0);
   ValuePtr convert_result = nullptr;
-  bool converted =
-    ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve(), nullptr, has_recompute_scope);
-  if (!converted) {
-    MS_LOG(ERROR) << "Convert data failed";
-    return nullptr;
+  constexpr auto resolve_with_args_inputs_size = 4;
+  if (is_resolve && origin_cnode->size() == resolve_with_args_inputs_size) {  // (resolve, namespace, symbol, arguments)
+    constexpr auto args_input_pos = 3;
+    auto args_node = origin_cnode->input(args_input_pos);
+    auto args_value = GetValueNode<ValueTuplePtr>(args_node);
+    MS_EXCEPTION_IF_NULL(args_value);
+    parse::DataConverter data_converter(args_value->value(), python_adapter::UseSignatureInResolve());
+    convert_result = data_converter.ConvertData(obj);
+    if (convert_result == nullptr) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Convert error with Python object: " << std::string(py::str(obj));
+    }
+  } else {  // (resolve/getattr, namespace, symbol, optional[getattr])
+    bool converted =
+      ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve(), nullptr, has_recompute_scope);
+    if (!converted) {
+      MS_LOG(ERROR) << "Convert data failed";
+      return nullptr;
+    }
   }
 
   // If obj is an element, do not convert InterpretedObj.
@@ -509,7 +525,9 @@ py::object GetSymbolObject(const NameSpacePtr &name_space, const SymbolPtr &symb
   if (node->func_graph() == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Node " << node->DebugString() << " graph is nullptr.";
   }
-  if (name_space->module() == RESOLVE_NAMESPACE_NAME_CLASS_OBJECT) {
+  if (name_space->module() == RESOLVE_NAMESPACE_NAME_ENTRY) {
+    return name_space->module_obj();
+  } else if (name_space->module() == RESOLVE_NAMESPACE_NAME_CLASS_OBJECT) {
     MS_LOG(DEBUG) << "namespace: " << py::str(name_space->namespace_obj()) << ", symbol: " << symbol;
     return name_space->namespace_obj();
   }
@@ -541,6 +559,16 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
     nameptr->set_module_obj(name_space->module_obj());
   }
   fallback::SetPyObjectToNode(resolved_node, obj);
+  // Update top graph debug info with user top graph's
+  if (name_space->module() == RESOLVE_NAMESPACE_NAME_ENTRY && IsValueNode<FuncGraph>(resolved_node)) {
+    auto user_top_fg = GetValueNode<FuncGraphPtr>(resolved_node);
+    MS_EXCEPTION_IF_NULL(user_top_fg);
+    auto top_fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(top_fg);
+    top_fg->set_debug_info(user_top_fg->debug_info());
+    MS_LOG(DEBUG) << "Update top graph's debug info with user's top graph. top_fg: " << top_fg->ToString()
+                  << ", user_top_fg: " << user_top_fg->ToString();
+  }
   return resolved_node;
 }
 

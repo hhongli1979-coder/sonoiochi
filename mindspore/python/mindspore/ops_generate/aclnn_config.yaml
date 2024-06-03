@@ -26,11 +26,13 @@ ReLU: 'aclnnRelu'
 ReLUGrad: 'aclnnThresholdBackward'
 LinSpaceExt: 'aclnnLinspace'
 Tile: 'aclnnRepeat'
+DynamicQuantExt: 'aclnnDynamicQuant'
 Transpose: 'aclnnPermute'
 ArgMaxExt: 'aclnnArgMax'
 Equal: 'aclnnEqTensor'
 Greater: 'aclnnGtTensor'
 ArgMaxWithValue: 'aclnnMaxDim'
+AntiQuant: 'aclnnAscendAntiQuant'
 ArgMinWithValue: 'aclnnMinDim'
 ConstantPadND: 'aclnnConstantPadNd'
 ReflectionPad1D: 'aclnnReflectionPad1d'
@@ -81,7 +83,7 @@ WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 # 6
 
 # 7
-
+Col2ImGrad: 'aclnnIm2col'
 # 8
 
 # 9
@@ -129,7 +131,8 @@ WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 # 30
 
 # 31
-
+Im2ColExt: 'aclnnIm2col'
+Col2ImExt: 'aclnnIm2colBackward'
 # 32
 
 # 33
@@ -269,3 +272,5 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 
 # 100
 
+# 176
+Atan2Ext: 'aclnnAtan2'

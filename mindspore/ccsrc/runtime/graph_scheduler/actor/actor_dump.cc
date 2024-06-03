@@ -822,6 +822,8 @@ std::string GetActorSubName(AbstractActor *actor) {
   MS_EXCEPTION_IF_NULL(actor);
   if (actor->type() == KernelTransformType::kCopyActor) {
     return std::string("CopyActor");
+  } else if (actor->type() == KernelTransformType::kEntranceActor) {
+    return std::string("EntranceActor");
   }
   const auto &name = actor->GetAID().Name();
   std::string kernel_graph_name;
@@ -1085,7 +1087,10 @@ void FetchOutputInfo(AbstractActor *actor, std::vector<BaseShapePtr> *output_sha
       MS_EXCEPTION_IF_NULL(output_pair.first);
       const auto &node_index = common::AnfAlgo::VisitKernelWithReturnType(output_pair.first, output_pair.second, false);
       MS_EXCEPTION_IF_NULL(node_index.first);
-      auto device_address = AnfAlgo::GetMutableOutputAddr(node_index.first, node_index.second, false);
+      device::DeviceAddressPtr device_address = nullptr;
+      if (AnfAlgo::OutputAddrExist(node_index.first, node_index.second, false)) {
+        device_address = AnfAlgo::GetMutableOutputAddr(node_index.first, node_index.second, false);
+      }
       if (device_address == nullptr || device_address->kernel_tensor() == nullptr) {
         MS_LOG(INFO) << "For actor:" << actor->GetAID() << " output node:" << node_index.first->fullname_with_scope()
                      << " has invalid device address:" << device_address;
@@ -1121,6 +1126,10 @@ void DumpActorInfo(AbstractActor *actor, std::ofstream &ofs) {
     }
   }
 }
+
+bool IsTopActorType(AbstractActor *actor) {
+  return actor->type() != KernelTransformType::kStackActor && actor->type() != KernelTransformType::kEntranceActor;
+}
 }  // namespace
 
 std::vector<AbstractActor *> TopoSortForActor(AbstractActor *root) {
@@ -1135,6 +1144,7 @@ std::vector<AbstractActor *> TopoSortForActor(AbstractActor *root) {
   extra_seen_map[root] = 0;
   while (!todo.empty()) {
     AbstractActor *actor = todo.back();
+
     if (extra_seen_map[actor] == seen) {
       todo.pop_back();
       continue;
@@ -1147,22 +1157,25 @@ std::vector<AbstractActor *> TopoSortForActor(AbstractActor *root) {
     }
     seen_map[actor] = seen;
     std::vector<std::string> input_aids;
-    std::for_each(
-      actor->input_data_arrow_aids().begin(), actor->input_data_arrow_aids().end(),
-      [&input_aids, actor](const auto &pair) {
-        input_aids.emplace_back((actor->type() != KernelTransformType::kFusionActor && pair.second != nullptr &&
-                                 pair.second->to_op_id_.Name().find(kFusionActorNameSuffix) != std::string::npos)
-                                  ? pair.second->to_op_id_.Name()
-                                  : pair.first.Name());
-      });
-    std::for_each(
-      actor->input_control_arrow_aids().begin(), actor->input_control_arrow_aids().end(),
-      [&input_aids, actor](const auto &pair) {
-        input_aids.emplace_back((actor->type() != KernelTransformType::kFusionActor && pair.second != nullptr &&
-                                 pair.second->to_op_id_.Name().find(kFusionActorNameSuffix) != std::string::npos)
-                                  ? pair.second->to_op_id_.Name()
-                                  : pair.first.Name());
-      });
+
+    if (IsTopActorType(actor)) {
+      std::for_each(
+        actor->input_data_arrow_aids().begin(), actor->input_data_arrow_aids().end(),
+        [&input_aids, actor](const auto &pair) {
+          input_aids.emplace_back((actor->type() != KernelTransformType::kFusionActor && pair.second != nullptr &&
+                                   pair.second->to_op_id_.Name().find(kFusionActorNameSuffix) != std::string::npos)
+                                    ? pair.second->to_op_id_.Name()
+                                    : pair.first.Name());
+        });
+      std::for_each(
+        actor->input_control_arrow_aids().begin(), actor->input_control_arrow_aids().end(),
+        [&input_aids, actor](const auto &pair) {
+          input_aids.emplace_back((actor->type() != KernelTransformType::kFusionActor && pair.second != nullptr &&
+                                   pair.second->to_op_id_.Name().find(kFusionActorNameSuffix) != std::string::npos)
+                                    ? pair.second->to_op_id_.Name()
+                                    : pair.first.Name());
+        });
+    }
     for (auto aid : input_aids) {
       const auto &input_actor = FetchActor(aid);
       if (input_actor == nullptr) {

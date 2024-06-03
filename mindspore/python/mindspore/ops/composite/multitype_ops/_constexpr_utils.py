@@ -162,8 +162,6 @@ def check_range(x, dim_size):
     if dim_size is None:
         return x
     if isinstance(x, int) and not isinstance(x, bool):
-        if x >= dim_size or x < -dim_size:
-            raise IndexError(f'index {x} is out of bounds for dimension with size {dim_size}')
         x = x % dim_size
     return x
 
@@ -216,7 +214,7 @@ def make_tensor(a, dtype=mstype.int64, data_shape=None, dim_size=None):
 
     return Tensor(a, dtype)
 
-tensor_operator_registry.register('make_tensor', make_tensor)
+setattr(tensor_operator_registry, 'make_tensor', make_tensor)
 
 
 def judge_data_dim(data_dim, min_data_dim=0, max_data_dim=8):
@@ -727,8 +725,6 @@ def sequence_mul_int(seq, number):
     Returns:
         New sequence, has the same type as `seq`.
     """
-    if not isinstance(number, int):
-        raise TypeError(f"can't multiply sequence by non-int of type {type(number)}")
     return seq * number
 
 

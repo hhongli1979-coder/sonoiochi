@@ -21,6 +21,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 #include "include/backend/device_type.h"
 #include "include/backend/device_address.h"
@@ -37,6 +38,7 @@
 #include "runtime/pipeline/task/task.h"
 #include "ir/device_event.h"
 #include "utils/ms_context.h"
+#include "ir/tensor.h"
 #ifdef __APPLE__
 #include "mindrt/include/async/spinlock.h"
 #endif
@@ -175,9 +177,29 @@ class BACKEND_EXPORT DeviceResManager {
   }
 
   // Relevant function to allocate and free device memory of DeviceAddress.
-  virtual bool AllocateMemory(DeviceAddress *const &address) const;
+  virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
   virtual void FreeMemory(DeviceAddress *const &address) const;
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
+
+  // Relevant function to manage memory statistics
+  virtual size_t GetTotalMemStatistics() const { return 0; }
+  virtual size_t GetTotalUsedMemStatistics() const { return 0; }
+  virtual size_t GetTotalIdleMemStatistics() const { return 0; }
+  virtual size_t GetTotalEagerFreeMemStatistics() const { return 0; }
+  virtual size_t GetUsedMemPeakStatistics() const { return 0; }
+  virtual size_t GetReservedMemPeakStatistics() const { return 0; }
+  virtual std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const { return {}; }
+  virtual std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const { return {}; }
+  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  GetCommonMemBlocksInfoStatistics() const {
+    return {};
+  }
+  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  GetPersistentMemBlocksInfoStatistics() const {
+    return {};
+  }
+  virtual void ResetMaxMemoryReserved() const {};
+  virtual void ResetMaxMemoryAllocated() const {};
 
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
@@ -201,6 +223,16 @@ class BACKEND_EXPORT DeviceResManager {
 
   // Create concrete device address according different device type using KernelTensor.
   virtual DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+  virtual void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
+                      bool blocking, bool *return_self) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+
+  virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
+                                               const Format &format, TypeId type_id, const std::string &device_name,
+                                               uint32_t device_id, uint32_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 

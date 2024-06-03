@@ -69,8 +69,10 @@ enum KernelType {
   kStaticShape = 0,
   kDynShape,
   kStaticParallel,
+  kStaticMix,
+  kStaticStages,
   kEager,
-  kKernelTmplEnd,
+  kKernelTypelEnd,
 };
 
 class NDObject;
@@ -129,10 +131,18 @@ class Kernel {
 
   NDObject *ElemAny(NDObject *input);
 
+  NDObject *MatMul(NDObject *lhs, NDObject *rhs, bool trans_a, bool trans_b);
+
+  void StageSwitch(KernelType type);
+  NDObject *StageLoad(NDObject *stage_store);
+  NDObject *StageStore(NDObject *input);
+
   uint64_t CodeGen();
-  int Launch(void *stream);
-  int Launch(const RelocTable &reloc_table, void **inputs, void **outputs, void *stream);
+  int Launch(void *workspace, void *stream);
+  int Launch(const RelocTable &reloc_table, void **inputs, void **outputs, void *workspace, void *stream);
   int Launch(NDObject **op, int size, void *stream);
+  int MsProfLaunch(const char *op_name, const char *op_fullname, const RelocTable &reloc_table, void **inputs,
+                   void **outputs, void *workspace, void *stream);
 
   ShapeRef *GetShape(NDObject *op) const;
   DType GetDType(NDObject *op) const;

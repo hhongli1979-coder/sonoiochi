@@ -18,7 +18,7 @@ from mindspore.ops.extend import *
 from mindspore.ops.extend import array_func, math_func, nn_func
 from mindspore.mint.nn.functional import *
 from mindspore.mint.nn import functional
-from mindspore.ops import erf, where, tril, triu
+from mindspore.ops import erf, where, triu
 from mindspore.ops.function.math_func import linspace_ext as linspace
 from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
@@ -26,7 +26,7 @@ from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
 from mindspore.ops.auto_generate import abs
 # 1
 from mindspore.ops.function.math_func import divide, div
-from mindspore.ops.function.array_func import topk_ext as topk
+from mindspore.ops.auto_generate import topk_ext as topk
 # 2
 from mindspore.ops.function.math_func import sin
 # 3
@@ -41,6 +41,7 @@ from mindspore.ops.auto_generate import stack_ext as stack
 # 7
 
 # 8
+from mindspore.ops.auto_generate import cat
 
 # 9
 
@@ -97,11 +98,11 @@ from mindspore.ops.function.array_func import split_ext as split
 # 35
 from mindspore.ops.functional import erfinv
 # 36
-
+from mindspore.ops.function.math_func import any
 # 37
-
+from mindspore.ops.function.math_func import greater_equal
 # 38
-
+from mindspore.ops.extend import one_hot
 # 39
 
 # 40
@@ -188,11 +189,11 @@ from mindspore.ops.function import arange_ext as arange
 # 80
 
 # 81
-
+from mindspore.ops.function.array_func import index_select_ext as index_select
 # 82
 
 # 83
-
+from mindspore.ops.extend import narrow
 # 84
 
 # 85
@@ -227,6 +228,19 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+# 176
+from mindspore.ops.function.math_func import atan2_ext as atan2
+from mindspore.ops.function.math_func import arctan2_ext as arctan2
+
+# 178
+from mindspore.ops import rand_ext as rand
+from mindspore.ops import rand_like_ext as rand_like
+# 208
+from mindspore.ops.function.array_func import eye
+
+# 210
+from mindspore.ops.auto_generate import floor
+
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
@@ -254,6 +268,7 @@ __all__ = [
     # 7
 
     # 8
+    'cat',
 
     # 9
 
@@ -311,11 +326,11 @@ __all__ = [
     # 35
     'erfinv',
     # 36
-
+    'any',
     # 37
-
+    'greater_equal',
     # 38
-
+    'one_hot',
     # 39
 
     # 40
@@ -405,11 +420,11 @@ __all__ = [
     # 80
 
     # 81
-
+    'index_select',
     # 82
 
     # 83
-
+    'narrow',
     # 84
 
     # 85
@@ -444,10 +459,21 @@ __all__ = [
 
     # 100
 
+    # 176
+    'atan2',
+    'arctan2',
+    # 208
+    'eye',
+
+    # 210
+    'floor',
+    # 158
+    'rand',
+    'rand_like',
     # 285
     'scatter_add',
     # 304
-    'tril',
+
     # 305
     'triu',
 ]

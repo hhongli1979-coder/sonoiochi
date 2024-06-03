@@ -19,7 +19,7 @@ import pytest
 
 import mindspore
 from mindspore.nn import Cell
-from mindspore.nn.generator import Generator
+from mindspore.common.generator import Generator
 
 rtol = 1e-3
 
@@ -51,7 +51,7 @@ def test_basic(context_mode):
 
     uniform_cell = UniformExtCell()
 
-    x = random_input([10, 10, 10])
+    x = random_input([64])
     from_ = 90.0
     to = 100.0
 

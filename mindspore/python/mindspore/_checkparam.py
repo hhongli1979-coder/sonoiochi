@@ -786,12 +786,6 @@ def check_astype_dtype(dtype):
 
 def check_transpose_axis(axes, ndim):
     """Check the axis argument for tensor.transpose"""
-    def _check_dim():
-        # if multiple arguments provided, it must be `ndim` number of ints
-        if len(axes) != ndim:
-            raise ValueError(f"For Tensor.transpose, the number of axes must be equal to the dimension of Tensor, " \
-                             f"but got {len(axes)} in the number of axes.")
-
     if not axes or (len(axes) == 1 and axes[0] is None):
         return tuple(range(ndim-1, -1, -1))
 
@@ -802,14 +796,12 @@ def check_transpose_axis(axes, ndim):
             perm = tuple(perm)
         elif isinstance(perm, int):
             perm = (perm,)
-            _check_dim()
         else:
             if not isinstance(perm, tuple):
                 raise TypeError(f"For Tensor.transpose, the parameter 'axes' must be a tuple/list, " \
                                 f"or series of integer, but got {type(axes[0])}")
         return perm
 
-    _check_dim()
     return axes
 
 
@@ -1217,9 +1209,10 @@ def _check_symbol(dyn_input, net_input, index, symbolic_shape_data):
         # the value of symbols with same "id" should be equal.
         if "id" in sym:
             sym_id = sym["id"]
-            if "unique_id_value" not in symbolic_shape_data:
-                symbolic_shape_data["unique_id_value"] = {}
-            unique_id_value = symbolic_shape_data["unique_id_value"]
+            k_idval = "unique_id_value_map"
+            if k_idval not in symbolic_shape_data:
+                symbolic_shape_data[k_idval] = {}
+            unique_id_value = symbolic_shape_data[k_idval]
             if sym_id not in unique_id_value:
                 unique_id_value[sym_id] = actual_shape[i]
             elif unique_id_value[sym_id] != actual_shape[i]:

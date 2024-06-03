@@ -29,6 +29,7 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/ps/ps_context.cc
                 ${CCSRC_DIR}/common/thread_pool.cc
                 ${CCSRC_DIR}/common/profiler.cc
+                ${CCSRC_DIR}/common/pynative/abstract_converter.cc
                 ${CCSRC_DIR}/plugin/device/cpu/kernel/cpu_kernel.cc
                 ${CCSRC_DIR}/distributed/cluster/dummy_cluster_context.cc
                 ${CCSRC_DIR}/kernel/ops_utils.cc
@@ -95,6 +96,8 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/kernel/graph_kernel/graph_kernel_json_generator.cc
                 ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
                 )
+        set_property(SOURCE ${GRAPH_KERNEL_SRC}
+            PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_GRAPH_KERNEL)
         set(CCSRC_SRC
                 ${CCSRC_SRC}
                 ${GRAPH_KERNEL_SRC}

@@ -33,13 +33,25 @@ DECLARE_OP_USE_OUTPUT(FlashAttentionScore)
 DECLARE_OP_ADAPTER(FlashAttentionScoreGrad)
 DECLARE_OP_USE_OUTPUT(FlashAttentionScoreGrad)
 
+// FusedInferAttentionScore
+DECLARE_OP_ADAPTER(FusedInferAttentionScore)
+DECLARE_OP_USE_DYN_INPUT(FusedInferAttentionScore)
+DECLARE_OP_USE_OUTPUT(FusedInferAttentionScore)
+
 DECLARE_OP_ADAPTER(MatmulReduceScatter)
 DECLARE_OP_USE_OUTPUT(MatmulReduceScatter)
 
 DECLARE_OP_ADAPTER(AllGatherMatmul)
 DECLARE_OP_USE_OUTPUT(AllGatherMatmul)
 
+// MoeGroupedMatmul
+DECLARE_OP_ADAPTER(GroupedMatmul)
+DECLARE_OP_USE_DYN_OUTPUT(GroupedMatmul)
+
 // MoeFinalizeRouting
 DECLARE_OP_ADAPTER(MoeFinalizeRouting)
 DECLARE_OP_USE_OUTPUT(MoeFinalizeRouting)
+
+DECLARE_OP_ADAPTER(GeGluV2)
+DECLARE_OP_USE_OUTPUT(GeGluV2)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_FUSION_OPS_DECLARE_H_

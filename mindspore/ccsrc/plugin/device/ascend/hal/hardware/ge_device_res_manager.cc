@@ -36,6 +36,7 @@
 #include "transform/acl_ir/op_api_util.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "graph/def_types.h"
+#include "runtime/device/move_to.h"
 
 namespace mindspore {
 namespace device {
@@ -107,7 +108,7 @@ void GeDeviceResManager::Destroy() {
   }
 }
 
-bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
+bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
@@ -128,11 +129,15 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
     address->type_id() == kObjectTypeString ? address->GetSize() + sizeof(ge::StringHead) : address->GetSize();
   void *device_ptr = nullptr;
 
+  if (stream_id == UINT32_MAX) {
+    stream_id = address->stream_id();
+  }
+
   if (swap_manager_ != nullptr) {
-    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), address->stream_id());
+    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), stream_id);
   } else {
-    device_ptr = mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem(), address->need_recycle(),
-                                                    address->stream_id());
+    device_ptr =
+      mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem(), address->need_recycle(), stream_id);
   }
 
   if (!device_ptr) {
@@ -141,7 +146,7 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
 
   address->set_ptr(device_ptr);
   address->set_from_mem_pool(true);
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address->kernel_tensor().get(), device_ptr);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
   return true;
 }
 
@@ -169,6 +174,58 @@ void GeDeviceResManager::FreeMemory(void *ptr) const {
 void GeDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                          const std::vector<size_t> &keep_addr_sizes) const {
   AscendMemoryPool::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+}
+
+// Relevant function to manage memory statistics
+size_t GeDeviceResManager::GetTotalMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalMemStatistics();
+}
+size_t GeDeviceResManager::GetTotalUsedMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalUsedMemStatistics();
+}
+size_t GeDeviceResManager::GetTotalIdleMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalIdleMemStatistics();
+}
+size_t GeDeviceResManager::GetTotalEagerFreeMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalEagerFreeMemStatistics();
+}
+size_t GeDeviceResManager::GetUsedMemPeakStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetUsedMemPeakStatistics();
+}
+size_t GeDeviceResManager::GetReservedMemPeakStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetReservedMemPeakStatistics();
+}
+std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockCountsStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetBlockCountsStatistics();
+}
+std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockUnitSizeStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetBlockUnitSizeStatistics();
+}
+std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+GeDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetCommonMemBlocksInfoStatistics();
+}
+std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetPersistentMemBlocksInfoStatistics();
+}
+void GeDeviceResManager::ResetMaxMemoryReserved() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->ResetMaxMemoryReserved();
+}
+void GeDeviceResManager::ResetMaxMemoryAllocated() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->ResetMaxMemoryAllocated();
 }
 
 void GeDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
@@ -213,6 +270,19 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &
     auto device_address = std::make_shared<cpu::CPUDeviceAddress>(kernel_tensor);
     device_address->set_device_synchronizer(std::make_shared<cpu::CPUDeviceSynchronizer>());
     return device_address;
+  }
+}
+
+DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
+                                                         const Format &format, TypeId type_id,
+                                                         const std::string &device_name, uint32_t device_id,
+                                                         uint32_t stream_id) const {
+  if (!is_use_cpu_memory_) {
+    return std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
+                                                 stream_id);
+  } else {
+    return std::make_shared<cpu::CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, kCPUDevice, device_id,
+                                                   stream_id);
   }
 }
 
@@ -445,6 +515,11 @@ DeviceEventPtr GeDeviceResManager::CreateEventWithFlag(bool enable_timing, bool 
   MS_EXCEPTION_IF_NULL(event);
   device_events_.push_back(event);
   return event;
+}
+
+void GeDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
+                                const std::string &to, bool blocking, bool *return_self) {
+  device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
 }  // namespace ascend
 }  // namespace device

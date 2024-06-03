@@ -287,18 +287,18 @@ class FuncVariable : public Variable {
 
   /// \brief Gradients of the variable if variable is left node, nullptr if not left node.
   ///
-  const tensor::TensorPtr &grad() const { return grad_; }
+  const tensor::BaseTensorPtr &grad() const { return grad_; }
 
   /// \brief Set gradients of the leaf variable.
   ///
   /// \param grad
-  void set_grad(const tensor::TensorPtr &grad) { grad_ = grad; }
+  void set_grad(const tensor::BaseTensorPtr &grad) { grad_ = grad; }
 
   std::string ToString() const override;
 
  private:
   // Grad for this variable, only leaf node has grad.
-  tensor::TensorPtr grad_;
+  tensor::BaseTensorPtr grad_;
 };
 using FuncVariablePtr = std::shared_ptr<FuncVariable>;
 
@@ -320,6 +320,12 @@ class IrVariable : public Variable {
   AnfNodePtr k_node_{nullptr};
 };
 using IrVariablePtr = std::shared_ptr<IrVariable>;
+
+template <typename T>
+bool isa(const BackwardNodePtr &base_ptr) {
+  const auto &object = (*base_ptr);
+  return typeid(object) == typeid(T);
+}
 }  // namespace mindspore::pynative::autograd
 
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_VARIABLE_H_

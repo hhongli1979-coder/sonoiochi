@@ -20,33 +20,116 @@
 #include <memory>
 #include <set>
 #include <utility>
+#include <algorithm>
 #include <string>
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
 #include "frontend/parallel/tensor_layout/shape_util.h"
+#include "frontend/parallel/step_parallel_utils.h"
 
 namespace mindspore {
 namespace parallel {
-constexpr int64_t DYNAMIC_DIM_VAL = -1;
+Status TensorRedistribution::MakeFromToLayout(const TensorLayout &from, const TensorLayout &to) {
+  auto from_layout = from.LayoutForRedistribution();
+  auto to_layout = to.LayoutForRedistribution();
+  if (virtual_rank_ >= 0) {
+    from_origin_ = from_layout;
+    to_origin_ = to_layout;
+    virtual_rank_list_ = {virtual_rank_};
+    return SUCCESS;
+  }
+  if (from.GetVirtualRank().size() == to.GetVirtualRank().size()) {
+    from_origin_ = from_layout;
+    to_origin_ = to_layout;
+    virtual_rank_list_ = from.GetVirtualRank();
+    return SUCCESS;
+  }
+  if (from.GetVirtualRank().size() == 1) {
+    auto device_matrix = from_layout.device_arrangement_origin().array();
+    device_matrix.push_back(to.GetVirtualRank().size());
+    virtual_rank_list_ = to.GetVirtualRank();
+    to_origin_ = to_layout;
+    if (!from_layout.tensor_map_before().empty()) {
+      auto new_tensor_map = from_layout.tensor_map_before();
+      std::for_each(new_tensor_map.begin(), new_tensor_map.end(), [](auto &inner_vec) {
+        std::for_each(inner_vec.begin(), inner_vec.end(), [](auto &val) {
+          if (val >= 0) {
+            val++;
+          }
+        });
+      });
+      return from_origin_.InitFromExtendVector(device_matrix, new_tensor_map, from_layout.tensor_shape_before().array(),
+                                               false, false);
+    }
+    auto new_map = from_layout.origin_tensor_map().array();
+    std::transform(new_map.begin(), new_map.end(), new_map.begin(),
+                   [](const auto &val) { return val >= 0 ? val + 1 : val; });
+    return from_origin_.InitFromVector(device_matrix, new_map, from_layout.tensor_shape().array());
+  }
+  if (to.GetVirtualRank().size() == 1) {
+    auto device_matrix = to_layout.device_arrangement_origin().array();
+    device_matrix.push_back(from.GetVirtualRank().size());
+    virtual_rank_list_ = from.GetVirtualRank();
+    from_origin_ = from_layout;
+    if (!to_layout.tensor_map_before().empty()) {
+      auto new_tensor_map = to_layout.tensor_map_before();
+      std::for_each(new_tensor_map.begin(), new_tensor_map.end(), [](auto &inner_vec) {
+        std::for_each(inner_vec.begin(), inner_vec.end(), [](auto &val) {
+          if (val >= 0) {
+            val++;
+          }
+        });
+      });
+      return to_origin_.InitFromExtendVector(device_matrix, new_tensor_map, to_layout.tensor_shape_before().array(),
+                                             false, false);
+    }
+    auto new_map = to_layout.origin_tensor_map().array();
+    std::transform(new_map.begin(), new_map.end(), new_map.begin(),
+                   [](const auto &val) { return val >= 0 ? val + 1 : val; });
+    return to_origin_.InitFromVector(device_matrix, new_map, to_layout.tensor_shape().array());
+  }
+  MS_LOG(ERROR) << "The from layout sharding micro interleaved num:" << from.GetVirtualRank().size()
+                << " dose not match the to layout sharding micro interleaved num:" << to.GetVirtualRank().size();
+  return FAILED;
+}
 
 Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list) {
-  from_origin_ = from;
-  to_origin_ = to;
-  auto func = [](const Shape &shape) -> bool {
-    return std::find(shape.begin(), shape.end(), DYNAMIC_DIM_VAL) != shape.end();
-  };
-  if (!func(from_origin_.tensor_shape().array()) && !func(to_origin_.tensor_shape().array()) &&
-      from_origin_.tensor_shape().size() != to_origin_.tensor_shape().size()) {
+  if (MakeFromToLayout(from, to) != SUCCESS) {
+    MS_LOG(ERROR) << "Make from_layout and to_layout failed.";
+    return FAILED;
+  }
+  const Shape from_origin_shape = from_origin_.tensor_shape().array();
+  const Shape to_origin_shape = to_origin_.tensor_shape().array();
+  bool is_from_dyn = std::find(from_origin_shape.begin(), from_origin_shape.end(), -1) != from_origin_shape.end();
+  bool is_to_dyn = std::find(to_origin_shape.begin(), to_origin_shape.end(), -1) != to_origin_shape.end();
+  if (!is_from_dyn && !is_to_dyn && from_origin_.tensor_shape().size() != to_origin_.tensor_shape().size()) {
     MS_LOG(ERROR) << "from shape size must be equal to to shape size! from shape size is "
                   << from_origin_.tensor_shape().size() << ", to shape size is " << to_origin_.tensor_shape().size();
     MS_LOG(ERROR) << "reshape from_origin_ " << from_origin_.ToString();
     MS_LOG(ERROR) << "reshape to_origin_ " << to_origin_.ToString();
     return Status::FAILED;
   }
-  dev_list_ = dev_list;
-  from_ = from_origin_.SqueezeShape();
-  to_ = to_origin_.SqueezeShape();
+
+  if (virtual_rank_list_.size() == 1) {
+    dev_list_ = dev_list;
+  } else {
+    for (const auto &rank : dev_list) {
+      for (size_t i = 0; i < virtual_rank_list_.size(); ++i) {
+        dev_list_.push_back(int64_t(rank * virtual_rank_list_.size() + i));
+      }
+    }
+  }
+
+  size_t cnt = std::count(to_origin_shape.begin(), to_origin_shape.end(), -1);
+  if ((is_from_dyn || is_to_dyn) && cnt >= SIZE_TWO) {
+    from_ = from_origin_;
+    to_ = to_origin_;
+  } else {
+    from_ = from_origin_.SqueezeShape();
+    to_ = to_origin_.SqueezeShape();
+  }
+
   this->is_inited_ = true;
   return Status::SUCCESS;
 }
@@ -220,9 +303,10 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
       shape_root = shape_input;
     }
   }
-  if (pre_cnode->isa<CNode>() && IsPrimitiveCNode(pre_cnode, std::make_shared<Primitive>(ARGMAXWITHVALUE))) {
+  const std::set<std::string> multi_output_op = {ARGMAXWITHVALUE, LAYER_NORM};
+  if (pre_cnode->isa<CNode>() && IsSomePrimitiveList(pre_cnode->cast<CNodePtr>(), multi_output_op)) {
     shape_root = cur_cnode->input(redistribution_index);
-    MS_LOG(INFO) << "change shape_root to " << shape_root->fullname_with_scope();
+    MS_LOG(INFO) << "Change shape_root to " << shape_root->fullname_with_scope();
   }
   MS_LOG(INFO) << "Start to create assembled dynamic shape mapping: " << pre_cnode->fullname_with_scope() << "->"
                << cur_cnode->fullname_with_scope() << ", shape_root=" << shape_root->fullname_with_scope();
@@ -306,7 +390,7 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
 }
 
 RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorList(bool is_cost_model) {
-  MS_LOG(DEBUG) << "Start to infer tensor redistribution.";
+  MS_LOG(INFO) << "Start to infer tensor redistribution.";
   if (this->pre_cnode_ != nullptr && this->next_cnode_ != nullptr) {
     MS_LOG(DEBUG) << this->PrintRedistribution();
   }
@@ -371,6 +455,20 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
     std::make_pair(operator_vector, output_info_vector));
 }
 
+std::vector<RedistributionOpListPtr> TensorRedistribution::InferTensorRedistributionOperatorVirtualGraphs() {
+  std::vector<RedistributionOpListPtr> redis_list_vector;
+  for (const auto &virtual_rank : virtual_rank_list_) {
+    this->SetVirtualRank(virtual_rank);
+    auto redis_list = this->InferTensorRedistributionOperatorList();
+    if (!redis_list) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Infer tensor redistribution failed. from_layout:" << from_origin_.ToString()
+                                 << ", to_layout:" << to_origin_.ToString();
+    }
+    redis_list_vector.push_back(redis_list);
+  }
+  return redis_list_vector;
+}
+
 bool IsSameShape(const Shape &src, const Shape &tgt) {
   if (src.size() != tgt.size()) {
     return false;
@@ -384,6 +482,21 @@ bool IsSameShape(const Shape &src, const Shape &tgt) {
     }
   }
   return true;
+}
+
+Shape AlignToLayoutShape(const Shape &to_origin_shape, const Shape &to_layout_shape) {
+  Shape target_shape(to_origin_shape);
+  size_t cnt = std::count(target_shape.begin(), target_shape.end(), -1);
+  if (cnt < SIZE_TWO || to_layout_shape[0] != 1 || to_layout_shape.size() - 1 != target_shape.size()) {
+    return target_shape;
+  }
+  for (size_t i = 0; i < target_shape.size(); ++i) {
+    if (target_shape[i] != -1) {
+      continue;
+    }
+    target_shape[i] = to_layout_shape[i + 1];
+  }
+  return target_shape;
 }
 
 Status TensorRedistribution::InferReshape(const TensorLayout &from_layout, const TensorLayout &to_layout,
@@ -450,12 +563,14 @@ Status TensorRedistribution::InferReshape(const TensorLayout &from_layout, const
     reshape_flag_ = true;
     constructor.UpdateTensorShape(to_layout.slice_shape().array());
     // If to_origin_ is all -1, it can not be reshape.
-    Arrangement shape = to_origin_.slice_shape();
+    Shape target_shape = to_origin_.slice_shape().array();
+    if (this->IsAssembledStaticShape()) {
+      target_shape = AlignToLayoutShape(to_origin_.slice_shape().array(), to_layout.slice_shape().array());
+    }
     MS_LOG(INFO) << "to_origin_.slice_shape is not same with to_layout.slice_shape: "
                  << "to_origin_.slice_shape=" << to_origin_.slice_shape().array()
-                 << ", to_layout.slice_shape=" << to_layout.slice_shape().array() << ", reshape to "
-                 << shape.ToString();
-    if (constructor.ReshapeOP(shape.array()) == Status::FAILED) {
+                 << ", to_layout.slice_shape=" << to_layout.slice_shape().array() << ", reshape to " << target_shape;
+    if (constructor.ReshapeOP(target_shape) == Status::FAILED) {
       return Status::FAILED;
     } else {
       (void)operator_vector->insert(operator_vector->cend(), constructor.GetOperator());
@@ -488,6 +603,9 @@ Status TensorRedistribution::InferRedistribution(const TensorLayout &from_layout
   MS_EXCEPTION_IF_NULL(output_info_vector);
   MS_LOG(DEBUG) << "Start to infer redistribution.";
   RedistributionOperatorInfer operator_infer(construct_op_flag_);
+  if (virtual_rank_ >= 0) {
+    operator_infer.SetVirtualRank(virtual_rank_);
+  }
   if (operator_infer.Init(from_layout, to_layout.tensor_map(), dev_list_, is_cost_model,
                           this->IsAssembledStaticShape()) == Status::FAILED) {
     MS_LOG(ERROR) << "Init operatorInfer failed";

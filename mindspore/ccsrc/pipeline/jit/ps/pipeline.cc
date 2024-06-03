@@ -385,7 +385,7 @@ py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBaseP
     if (user_data != nullptr) {
       return user_data->obj;
     } else {
-      MS_LOG(INFO) << "user data is empty";
+      MS_LOG(DEBUG) << "user data is empty";
     }
   } else if (utils::isa<VectorRef>(value)) {
     auto vec_ref = utils::cast<VectorRef>(value);
@@ -1414,11 +1414,7 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
     if (switch_order) {
       ExportIR(base_name + ".ir", graph);
     } else {
-      if (action_index == action_size - 1) {
-        DumpIR(base_name + ".ir", graph, false, kWholeStack);
-      } else {
-        DumpIR(base_name + ".ir", graph, false, kTopStack);
-      }
+      DumpIR(base_name + ".ir", graph, true, kWholeStack);
     }
     if (context->CanDump(kFully)) {
       draw::Draw(base_name + ".dot", graph);
@@ -1640,12 +1636,11 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) 
 
 #ifdef WITH_BACKEND
 void GraphExecutorPy::GeFirstInitParams() {
-  static bool inited = false;
-  if (!inited) {
+  if (phase_cache_.find(phase_) == phase_cache_.end()) {
     MS_LOG(INFO) << "Start init params.";
     const auto &init_params = GetParams(phase_);
     InitParams(init_params, phase_);
-    inited = true;
+    phase_cache_.insert(phase_);
   }
 }
 #endif
@@ -1671,6 +1666,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
     MS_LOG(INTERNAL_EXCEPTION) << "Run failed, phase input is not a str";
   }
   auto phase = py::cast<std::string>(phase_obj);
+  PhaseManager::GetInstance().set_phase(phase);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 #ifdef WITH_BACKEND

@@ -137,6 +137,7 @@ from .array_func import (
     dsplit,
     index_fill,
     index_select,
+    index_select_ext,
     max,
     min,
     population_count,
@@ -168,6 +169,8 @@ from .array_func import (
     zeros_like_ext,
     ones_like_ext,
     full_ext,
+    unfold_ext,
+    fold_ext,
 )
 from .parameter_func import (
     assign,
@@ -462,6 +465,7 @@ from .nn_func import (
     max_pool2d,
     max_pool3d,
     batch_norm,
+    batch_norm_ext,
     bidense,
     celu,
     bias_add,
@@ -550,6 +554,8 @@ from .nn_func import (
     hardsigmoid,
     group_norm,
     dropout_ext,
+    softmax_ext,
+    avg_pool2d_ext,
 )
 from .linalg_func import (
     cond,
@@ -616,6 +622,8 @@ from .random_func import (
     multinomial,
     rand,
     rand_like,
+    rand_ext,
+    rand_like_ext,
     randn,
     randn_like,
     randint,

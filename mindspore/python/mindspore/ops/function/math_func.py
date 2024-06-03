@@ -44,7 +44,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax, mean_ext_op,
-                                         sum_ext_op, prod_ext_op, all)
+                                         sum_ext_op, prod_ext_op, all, atan2_ext)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -411,14 +411,12 @@ def bincount(input, weights=None, minlength=0):
         raise TypeError(f"For math function 'bincount', 'weights' must be Tensor, but got {type(weights)}.")
     if not isinstance(minlength, int) or isinstance(minlength, bool):
         raise TypeError(f"For math function 'bincount', 'minlength' must be int but got {type(minlength)}.")
-    if rank_(input) != 1:
-        raise ValueError(f"For math function 'bincount', 'input' should be one-dimensional tensor.")
     if input.shape[0] == 0:
-        return Tensor_([])
+        return Tensor_([], dtype=mstype.float32)
     if minlength < 0:
         raise ValueError(f"For 'bincount', 'minlength' should be >= 0 but got {minlength}.")
-    if max(input.astype(mstype.float32)) > minlength - 1:
-        length = (max(input.astype(mstype.float32)) + 1).astype(mstype.int32)
+    if input.astype(mstype.float32).max() > minlength - 1:
+        length = (input.astype(mstype.float32).max() + 1).astype(mstype.int32)
     else:
         length = cast_(minlength, mstype.int32)
     idx = F.arange(length).expand_dims(-1)
@@ -1527,8 +1525,6 @@ def cov(input, *, correction=1, fweights=None, aweights=None):
         [[10.146146 -3.47241 ]
          [-3.47241   4.716825]]
     """
-    if input.ndim > 2:
-        raise ValueError(f"For cov, the input must have two or fewer dimensions, but got {input.ndim} dimensions.")
     if input.dtype == mstype.bool_:
         raise TypeError(f"For cov, the input dtype can not be bool.")
 
@@ -1753,6 +1749,25 @@ def arctan2(input, other):
         [0.        0.7853982]
     """
     return atan2_(input, other)
+
+def arctan2_ext(input, other):
+    r"""
+    Alias for :func:`mindspore.ops.atan2_ext`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> import numpy as np
+        >>> x = Tensor(np.array([0, 1]), mindspore.float32)
+        >>> y = Tensor(np.array([1, 1]), mindspore.float32)
+        >>> output = ops.arctan2_ext(x, y)
+        >>> print(output)
+        [0.        0.7853982]
+    """
+    return atan2_ext(input, other)
 
 
 def polar(abs, angle):  # pylint: disable=redefined-outer-name
@@ -5517,19 +5532,23 @@ def block_diag(*inputs):
             raise TypeError(
                 f"For 'block_diag', each element of 'inputs' must be a tensor, but got {type(ary)}"
             )
-        if ary.ndim == 0:
+        ndim = ary.ndim
+        if not ops.isconstant(ndim):
+            raise ValueError("For 'block_diag', dynamic rank is not support now.")
+        if ndim == 0:
             return ops.expand_dims(ops.expand_dims(ary, 0), 0)
-        if ary.ndim == 1:
+        if ndim == 1:
             return ops.expand_dims(ary, 0)
-        if ary.ndim == 2:
+        if ndim == 2:
             return ary
         raise ValueError(
             "For 'block_diag', the dimension of each elements in 'inputs' must be 0, 1, or 2, but got "
-            f"{ary.ndim}"
+            f"{ndim}"
         )
 
     if not inputs:
         raise RuntimeError("For 'block_diag', the input is empty.")
+
     arys = [to_2d(ary) for ary in inputs]
     matrix = [ops.concat(to_col_block(arys, idx, ary)) for idx, ary in enumerate(arys)]
     return ops.concat(matrix, 1)
@@ -5694,10 +5713,6 @@ def diff(x, n=1, axis=-1, prepend=None, append=None):
     """
     if not isinstance(x, Tensor):
         raise TypeError(f"For 'diff', 'x' must be a tensor, but got {type(x)}")
-    if x.ndim < 1:
-        raise TypeError(f"For 'diff', the dimension 'x' must be at least 1, but got {x.ndim}")
-    if 0 in x.shape:
-        raise ValueError(f"For 'diff', 'x' can not be an empty Tensor.")
     _check_is_int(n, 'n', 'diff')
     if n != 1:
         raise RuntimeError(f"For 'diff', 'n' must be 1, but got {n}")
@@ -6155,8 +6170,6 @@ def combinations(input, r=2, with_replacement=False):
 
     if not isinstance(input, Tensor):
         raise TypeError(f"For 'combinations', 'x' must be a tensor, but got {type(input)}")
-    if input.ndim != 1:
-        raise ValueError(f"For 'combinations', the dimension 'x' must be 1, but got {input.ndim}")
     if not isinstance(r, int):
         raise TypeError(f"For 'combinations', 'r' must be an integer, but got {type(r)}")
     comb_func = _combinations_with_replacement if with_replacement else _combinations
@@ -6240,13 +6253,6 @@ def copysign(x, other):
         [[-0.3  0.7]
          [ 0.5 -0.5]]
     """
-
-    def _broadcast_to_shape(x, shape):
-        """Broadcasts x from current shape to shape"""
-        ndim_to = len(shape)
-        x = _expand(x, ndim_to)
-        return _broadcast_to(x, shape_(x), shape, ndim_to)
-
     if not isinstance(x, Tensor):
         raise TypeError("Tensor is expected, but got " + f"{type(x)}")
     if not isinstance(other, (int, float, Tensor)):
@@ -6256,7 +6262,6 @@ def copysign(x, other):
 
     if not isinstance(other, Tensor):
         other = _type_convert(Tensor, other)
-    other = _broadcast_to_shape(other, shape_(x))
 
     if _check_same_type(dtype_(x), mstype.bool_):
         raise TypeError("copysign does not accept dtype bool.")
@@ -6746,16 +6751,16 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         dtype (:class:`mindspore.dtype`): The desired data type of returned Tensor. Default: ``None`` .
 
     Returns:
-        Tensor, has the same data type as input tensor.
+        Tensor, has the same data type as the `input`.
 
         - If `axis` is ``None`` , and `keep_dims` is ``False`` ,
-            the output is a 0-D tensor representing the product of all elements in the input tensor.
+          the output is a 0-D tensor representing the product of all elements in the input tensor.
         - If `axis` is int, set as 1, and `keep_dims` is ``False`` ,
-            the shape of output is :math:`(x_0, x_2, ..., x_R)`.
+          the shape of output is :math:`(x_0, x_2, ..., x_R)`.
         - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is ``False`` ,
-            the shape of output is :math:`(x_0, x_3, ..., x_R)`.
+          the shape of output is :math:`(x_0, x_3, ..., x_R)`.
         - If `axis` is 1-D Tensor, set as [1, 2], and `keep_dims` is ``False`` ,
-            the shape of output is :math:`(x_0, x_3, ..., x_R)`.
+          the shape of output is :math:`(x_0, x_3, ..., x_R)`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -6771,7 +6776,7 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.mean(x, 1, keep_dims=True)
+        >>> output = ops.mean_ext(x, 1, keep_dims=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -6780,25 +6785,25 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
         ... mindspore.float32)
-        >>> output = ops.mean(x)
+        >>> output = ops.mean_ext(x)
         >>> print(output)
         5.0
         >>> print(output.shape)
         ()
         >>> # case 2: Reduces a dimension along the axis 0
-        >>> output = ops.mean(x, 0, True)
+        >>> output = ops.mean_ext(x, 0, True)
         >>> print(output)
         [[[4. 4. 4. 4. 4. 4.]
         [5. 5. 5. 5. 5. 5.]
         [6. 6. 6. 6. 6. 6.]]]
         >>> # case 3: Reduces a dimension along the axis 1
-        >>> output = ops.mean(x, 1, True)
+        >>> output = ops.mean_ext(x, 1, True)
         >>> print(output)
         [[[2. 2. 2. 2. 2. 2.]]
         [[5. 5. 5. 5. 5. 5.]]
         [[8. 8. 8. 8. 8. 8.]]]
         >>> # case 4: Reduces a dimension along the axis 2
-        >>> output = ops.mean(x, 2, True)
+        >>> output = ops.mean_ext(x, 2, True)
         >>> print(output)
         [[[ 2.]
         [ 2.]
@@ -6832,7 +6837,7 @@ def prod(input, axis=None, keep_dims=False, dtype=None):
         dtype (:class:`mindspore.dtype`): The desired data type of returned Tensor. Default: ``None`` .
 
     Returns:
-        Tensor, has the same data type as input tensor.
+        Tensor, has the same data type as the `input`.
 
         - If `axis` is ``None`` , and `keep_dims` is ``False`` ,
           the output is a 0-D tensor representing the product of all elements in the input tensor.
@@ -7743,7 +7748,6 @@ def gumbel_softmax(logits, tau=1.0, hard=False, dim=-1):
         (2, 3)
     """
     _check_logits_tensor(logits)
-    _check_logits_shape(logits)
     logits_dtype = dtype_(logits)
     _check_input_dtype("logits", logits_dtype, [mstype.float16, mstype.float32], "gumbel_softmax")
     _check_attr_dtype("tau", tau, [float], "gumbel_softmax")
@@ -8152,11 +8156,6 @@ def inner(input, other):
         output = input * other
         return output
 
-    x_shape = input.shape
-    other_shape = other.shape
-    if x_shape[-1] != other_shape[-1]:
-        raise ValueError(f"For 'inner', the last dimension of 'input' and 'other' must be the same, \
-                         but got input.shape: {x_shape} and other.shape: {other_shape}.")
     return ops.tensor_dot(input, other, axes=(-1, -1))
 
 
@@ -8427,13 +8426,6 @@ def log2(input):
     return output
 
 
-def arrange(x):
-    lists = []
-    for i in range(0, x):
-        lists.append(i)
-    return lists
-
-
 def rot90(input, k, dims):
     """
     Rotate a n-D tensor by 90 degrees in the plane specified by dims axis.
@@ -8483,12 +8475,6 @@ def rot90(input, k, dims):
 
     if total_rot_dims != 2:
         raise ValueError(f"For `rot90`, total rotation dims must be 2, but get {total_rot_dims}.")
-    if dims[0] == dims[1] or (dims[0] - dims[1]) == total_dims or (dims[1] - dims[0]) == total_dims:
-        raise RuntimeError(f"For `rot90`, rotation dims must be different, but get dim0={dims[0]}, dim1={dims[1]}.")
-    if dims[0] >= total_dims or dims[0] < -total_dims:
-        raise ValueError(f"For `rot90`, rotation dim0 is out of range, dim0={dims[0]}.")
-    if dims[1] >= total_dims or dims[1] < -total_dims:
-        raise ValueError(f"For `rot90`, rotation dim1 is out of range, dim1={dims[1]}.")
 
     k = (4 + (k % 4)) % 4
 
@@ -8502,7 +8488,7 @@ def rot90(input, k, dims):
         out = op2(output)
         return out
 
-    axes_list = arrange(total_dims)
+    axes_list = list(range(total_dims))
     (axes_list[dims[0]], axes_list[dims[1]]) = (axes_list[dims[1]],
                                                 axes_list[dims[0]])
 
@@ -8949,13 +8935,11 @@ def _tuple_setitem(tup, idx, value):
 
 @_primexpr
 def _check_dim_in_range(dim, ndim):
-    def _check(dim, ndim):
+    def _check(dim):
         if not isinstance(dim, int):
             raise TypeError(f'axes should be integers, not {type(dim)}')
-        if -ndim > dim or dim >= ndim:
-            raise ValueError(f'dim {dim} is out of bounds for array of dimension {ndim}')
 
-    _check(dim, ndim)
+    _check(dim)
     return dim % ndim
 
 
@@ -8967,9 +8951,9 @@ def dotrapezoid(y, dx, dim):
 
 
 def dotrapezoid_tensor(y, dx, dim):
-    y_start_dim_left = [0 for _ in range(dim)]
+    y_start_dim_left = [0] * dim
     y_start_dim_left = tuple(y_start_dim_left)
-    y_start_dim_right = [0 for _ in range(y.ndim - dim - 1)]
+    y_start_dim_right = [0] * (y.ndim - dim - 1)
     y_start_dim_right = tuple(y_start_dim_right)
     y_slice_size = _tuple_setitem(shape_(y), dim, shape_(y)[dim] - 1)
     y_slice_left = slice_(y, y_start_dim_left + (0,) + y_start_dim_right, y_slice_size)
@@ -8981,7 +8965,7 @@ def add_padding_to_shape(curr_shape, target_n_dim):
     curr_size = len(curr_shape)
     if curr_size >= target_n_dim:
         target_n_dim = curr_size
-    new_shape = [1 for _ in range(target_n_dim)]
+    new_shape = [1] * target_n_dim
     for i in range(curr_size):
         new_shape[target_n_dim - i - 1] = curr_shape[curr_size - i - 1]
     return new_shape
@@ -9002,9 +8986,9 @@ def trapezoid_tensor(y, x, dim):
     if y.shape[dim] == 0:
         return zeros_like_except(y, dim)
     if x.ndim < y.ndim and x.ndim != 1:
-        x_start_dim_left = [0 for _ in range(dim)]
+        x_start_dim_left = [0] * dim
         x_start_dim_left = tuple(x_start_dim_left)
-        x_start_dim_right = [0 for _ in range(x.ndim - dim - 1)]
+        x_start_dim_right = [0] * (x.ndim - dim - 1)
         x_start_dim_right = tuple(x_start_dim_right)
         x_slice_size = _tuple_setitem(x.shape, dim, x.shape[dim] - 1)
         x_left = slice_(x, x_start_dim_left + (0,) + x_start_dim_right, x_slice_size)
@@ -9014,16 +8998,14 @@ def trapezoid_tensor(y, x, dim):
         dx = dx.view(tuple(new_sizes))
         return dotrapezoid_tensor(y, dx, dim)
     if x.ndim == 1:
-        if x.shape[0] != y.shape[dim]:
-            raise RuntimeError("There must be one `x` value for each sample point")
-        new_sizes = [1 for _ in range(y.ndim)]
+        new_sizes = [1] * y.ndim
         new_sizes[dim] = x.shape[0]
         x_viewed = x.view(tuple(new_sizes))
     else:
         x_viewed = x
-    x_start_dim_left = [0 for _ in range(dim)]
+    x_start_dim_left = [0] * dim
     x_start_dim_left = tuple(x_start_dim_left)
-    x_start_dim_right = [0 for _ in range(x_viewed.ndim - dim - 1)]
+    x_start_dim_right = [0] * (x_viewed.ndim - dim - 1)
     x_start_dim_right = tuple(x_start_dim_right)
     x_slice_size = _tuple_setitem(x_viewed.shape, dim, x_viewed.shape[dim] - 1)
     x_left = slice_(x_viewed, x_start_dim_left + (0,) + x_start_dim_right, x_slice_size)
@@ -10087,7 +10069,7 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
         dtype (:class:`mindspore.dtype`, optional): The desired data type of returned Tensor. Default: ``None`` .
 
     Returns:
-       A Tensor, sum of elements over a given `dim` in `input`.
+        A Tensor, sum of elements over a given dim in `input`.
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -11125,6 +11107,10 @@ def tensor_dot(x1, x2, axes):
          [2. 2. 2]
          [2. 2. 2]]
     """
+    x1_dim = x1.ndim
+    x2_dim = x2.ndim
+    if not ops.isconstant(x1_dim) or not ops.isconstant(x2_dim):
+        raise ValueError("For 'tensor_dot', dynamic rank is not support now.")
     matmul_op = _get_cache_prim(P.MatMul)(False, False)
     # input validity checks
     x1_shape = shape_(x1)
@@ -11132,7 +11118,6 @@ def tensor_dot(x1, x2, axes):
     axes = _check_axes(axes, 'tensor_dot')
     # input compatibility check & axes format update
     axes = _axes_int_check(x1_shape, x2_shape, axes, 'tensor_dot')
-    _validate_axes(x1_shape, x2_shape, axes, 'tensor_dot')
     x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape(x1_shape, axes, 0)
     x2_reshape_fwd, x2_transpose_fwd, x2_ret = _calc_new_shape(x2_shape, axes, 1)
     output_shape = x1_ret + x2_ret  # combine free axes from both inputs

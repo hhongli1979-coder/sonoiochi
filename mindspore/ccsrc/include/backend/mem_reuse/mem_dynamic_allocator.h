@@ -45,9 +45,9 @@ namespace device {
 // The status of memory buf.
 enum class DynamicMemBufStatus : int { kMemBufIdle, kMemBufUsed, kMemBufEagerFree, kMemBufUsedByEvent };
 // Memory allocator type is used to record the memory classification statistics information.
-enum class AllocatorType : int { kWeight, kConstantValue, kKernelOutput, kGraphOutput, kOther };
+enum class AllocatorType : int { kWeight, kConstantValue, kKernelOutput, kGraphOutput, kWorkspace, kOther };
 constexpr int kShiftOffset = 2;
-constexpr int kAllocatorTypeNum = 5;
+constexpr int kAllocatorTypeNum = 6;
 // Alloc memory aligned according to 512 bytes.
 constexpr size_t kDynamicMemAlignSize = 512;
 // The minimum unit size (1G) of memory block used for dynamic extend.
@@ -113,6 +113,10 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // Set the minimum memory unit size using for dynamic extend.
   void SetMemAllocUintSize(size_t common_size, size_t persist_size = kDynamicMemAllocUnitSize);
 
+  // Extract detailed block information
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> ExtractBlocksListInfo(
+    const MemStatusManagerPtr &mem_mng) const;
+
   // The statistics information.
   size_t TotalMemStatistics() const;
   size_t TotalUsedMemStatistics() const;
@@ -120,7 +124,16 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t TotalIdleMemStatistics() const;
   size_t TotalEagerFreeMemStatistics() const;
   size_t UsedMemPeakStatistics() const;
+  size_t ReservedMemPeakStatistics() const;
   size_t ActualPeakStatistics() const;
+  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const;
+  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const;
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
+    const;
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
+    const;
+  void ResetMaxMemReserved() const;
+  void ResetMaxMemAllocated() const;
 
   // Display the brief state information of memory block and memory buf.
   void DumpDynamicMemPoolStateInfo();
@@ -158,9 +171,11 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   std::set<DeviceMemPtr> mem_bufs_;
   // The related interface of device memory eager free.
   virtual const bool IsEnableEagerFree() const { return false; }
+  virtual const bool IsEnableVmm() const { return false; }
   virtual const bool SyncAllStreams() { return false; }
   virtual size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) { return 0; }
   virtual size_t FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) { return 0; }
+  virtual size_t MmapDeviceMem(size_t size, DeviceMemPtr addr) { return 0; }
   const size_t FreeIdleMemsByEagerFree();
 #ifdef WITH_BACKEND
 
@@ -339,6 +354,7 @@ struct DeviceState {
   // Update peak size.
   void UpdatePeakSize() {
     used_mem_peak_size_ = std::max(used_mem_peak_size_, total_used_mem_size_ + total_used_by_event_mem_size_);
+    reserved_mem_peak_size_ = std::max(reserved_mem_peak_size_, total_mem_size_);
   }
 
   // Memory allocated from device
@@ -353,6 +369,8 @@ struct DeviceState {
   size_t total_eager_free_mem_size_{0};
   // Maximum peak memory usage
   size_t used_mem_peak_size_{0};
+  // Maximum peak memory allocated from device
+  size_t reserved_mem_peak_size_{0};
 };
 
 struct MemStatusManager {
@@ -387,6 +405,7 @@ struct MemStatusManager {
 
   std::vector<DynamicMemBlockPtr> mem_block_list_;
   std::vector<DynamicMemBlockPtr> mem_block_insertion_order_;
+  size_t total_block_size_ = 0;
   std::unordered_map<uint32_t, std::vector<DynamicMemBlockPtr>> mem_blocks_;
   std::unordered_map<std::pair<uint32_t, DynamicMemBufStatus>, SizeMapMemBuf, pair_hash> mem_bufs_;
 };
