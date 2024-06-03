@@ -234,7 +234,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
   const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node,
   const mindspore::HashMap<AnfNodePtr, std::set<size_t>> &producer_streams) {
-  MS_LOG(DEBUG) << "Start UpdateEventsToExecutionOrder...";
+  MS_LOG(INFO) << "Start UpdateEventsToExecutionOrder...";
   std::map<AnfNodePtr, std::set<size_t>> side_effect_map;
   std::map<size_t, std::set<size_t>> no_event_streams;  // wait_stream -> record_stream
   auto exec_kernels = kernel_graph->execution_order();
