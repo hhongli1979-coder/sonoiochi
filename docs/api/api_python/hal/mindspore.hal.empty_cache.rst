@@ -1,5 +1,5 @@
 mindspore.hal.empty_cache
-=============================
+=========================
 
 .. py:function:: mindspore.hal.empty_cache()
 

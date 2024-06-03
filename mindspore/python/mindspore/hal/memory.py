@@ -34,8 +34,8 @@ def memory_stats(device_target=None):
             If `device_target` is not specified, get the device capability of the current backend set by context.
 
     Returns:
-        Dict.
-    
+        dict.
+
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np
@@ -66,8 +66,8 @@ def memory_reserved(device_target=None):
             If `device_target` is not specified, get the device capability of the current backend set by context.
 
     Returns:
-        Int.
-    
+        int.
+
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np
@@ -92,7 +92,7 @@ def max_memory_reserved(device_target=None):
             If `device_target` is not specified, get the device capability of the current backend set by context.
 
     Returns:
-        Int.
+        int.
     
     Examples:
         >>> import mindspore as ms
@@ -146,7 +146,7 @@ def memory_summary(device_target=None):
             If `device_target` is not specified, get the device capability of the current backend set by context.
     
     Returns:
-        Str.
+        str.
     """
     stats = _memory_stats(device_target)
 
@@ -194,10 +194,10 @@ def memory_allocated(device_target=None):
     Args:
         device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
             If `device_target` is not specified, get the device capability of the current backend set by context.
-
+      
     Returns:
-        Int.
-    
+        int.
+
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np
@@ -222,7 +222,6 @@ def max_memory_allocated(device_target=None):
 
     Returns:
         Int.
-    
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np

@@ -1,5 +1,5 @@
 mindspore.hal.memory_stats
-=============================
+===========================
 
 .. py:function:: mindspore.hal.memory_stats(device_target)
 

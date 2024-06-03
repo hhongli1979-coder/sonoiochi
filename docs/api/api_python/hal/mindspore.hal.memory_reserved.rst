@@ -1,5 +1,5 @@
 mindspore.hal.memory_reserved
-=============================
+==============================
 
 .. py:function:: mindspore.hal.memory_reserved(device_target)
 

@@ -1,5 +1,5 @@
 mindspore.hal.reset_max_memory_allocated
-=============================
+========================================
 
 .. py:function:: mindspore.hal.reset_max_memory_allocated(device_target)
 

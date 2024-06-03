@@ -1,5 +1,5 @@
 mindspore.hal.reset_peak_memory_stats
-=============================
+=====================================
 
 .. py:function:: mindspore.hal.reset_peak_memory_stats(device_target)
 

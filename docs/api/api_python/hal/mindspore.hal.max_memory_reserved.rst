@@ -1,5 +1,5 @@
 mindspore.hal.max_reserved_memory
-=============================
+==================================
 
 .. py:function:: mindspore.hal.max_reserved_memory(device_target)
 

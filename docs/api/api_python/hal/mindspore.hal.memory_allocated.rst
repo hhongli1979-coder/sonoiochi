@@ -1,5 +1,5 @@
 mindspore.hal.memory_allocated
-=============================
+===============================
 
 .. py:function:: mindspore.hal.memory_allocated(device_target)
 
