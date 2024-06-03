@@ -170,6 +170,10 @@ bool AscendAsyncDump::ConvertFormatForOneTensor(dump_data_t *dump_tensor_info) {
   const uint8_t kNumFourDim = 4;
   std::string host_format;
   std::string device_format = dump_tensor_info->format;
+  MS_LOG(ERROR) << "调试信息dump_tensor_info->data_type" << dump_tensor_info->data_type;
+  MS_LOG(ERROR) << "dump_tensor_info->host_shape" << dump_tensor_info->host_shape;
+  MS_LOG(ERROR) << "dump_tensor_info->device_shape;" << dump_tensor_info->device_shape;
+
   if (dump_tensor_info->host_shape.size() == kNumFourDim) {
     host_format = kOpFormat_NCHW;
   } else if (dump_tensor_info->host_shape.empty()) {
@@ -297,6 +301,9 @@ bool AscendAsyncDump::DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_inf
  * Description: It serves for A+M dump. Save tensor into dump path as configured.
  */
 bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info) {
+
+  MS_LOG(ERROR) << "dump_tensor_info.dump_file_path调试信息：" << dump_tensor_info.dump_file_path << "." << dump_tensor_info.in_out_str << "." << dump_tensor_info.slot
+               << "." << dump_tensor_info.format ;
   if (!DumpJsonParser::GetInstance().IsTensorDump()) {
     return true;
   }
@@ -307,6 +314,16 @@ bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info
   std::string dump_path_slot = dump_path_ss.str();
   std::shared_ptr<tensor::Tensor> trans_buf = nullptr;
   if (dump_tensor_info.trans_buf) {
+    MS_LOG(ERROR) << "dump_tensor_info.trans_buf->data_type_c()调试信息："  << dump_tensor_info.trans_buf->data_type_c();
+    MS_LOG(ERROR) << "dump_tensor_info.data_type" << dump_tensor_info.data_type;
+    MS_LOG(ERROR) << "dump_tensor_info.data_size" << dump_tensor_info.data_size;
+    MS_LOG(ERROR) << "dump_tensor_info.host_shape" << dump_tensor_info.host_shape;
+    MS_LOG(ERROR) << "dump_tensor_info.trans_buf->data_type_c()" << dump_tensor_info.trans_buf->data_type_c();
+    MS_LOG(ERROR) << "trans_buf->data_type_c()" << trans_buf->data_type_c();
+    MS_LOG(ERROR) << "trans_buf->shape_c()" << trans_buf->shape_c();
+    MS_LOG(ERROR) << "trans_buf->Size()" << trans_buf->Size();
+    MS_LOG(ERROR) << "trans_buf->data_c()" << trans_buf->data_c();
+
     if (dump_tensor_info.trans_buf->data_type_c() == TypeId::kNumberTypeBFloat16) {
       trans_buf = std::make_shared<tensor::Tensor>(*dump_tensor_info.trans_buf, TypeId::kNumberTypeFloat32);
     } else {
