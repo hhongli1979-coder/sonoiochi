@@ -51,6 +51,7 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
   Status InferAsLossDivisor() override;
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferMirrorOps() override;
+  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
  private:
   int64_t head_num_;
@@ -62,23 +63,23 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
   int64_t sparse_mode_;
   int64_t pre_tokens_;
   int64_t next_tokens_;
+  bool softmax_lse_flag_ = false;
   int64_t dev_matrix_batch_dim_;
   int64_t dev_matrix_s1_dim_;
   int64_t dev_matrix_n1_dim_;
   size_t expect_strategies_size_;
-  std::vector<bool> optinal_inputs;
-  size_t atten_mask_rank = 0;
-  size_t padding_mask_rank = 0;
+  std::vector<bool> optional_inputs;
+  size_t atten_mask_rank_ = 0;
+  size_t padding_mask_rank_ = 0;
   bool CheckStrategy(int64_t strategy, int64_t true_value, const std::string &dim_name, const std::string &input_name);
   void GenerateExpectStrategies();
   bool CheckStrategyOnIndex(int64_t strategy, int64_t true_value, const std::string &dim_name,
                             const std::string &input_name);
-  std::vector<Shape> expect_strategies;
-  std::vector<Shape> optinal_tensor_map = {
-    {}, {}, {}, {1, -1, -1, -1}, {1, -1, -1}, {1}, {1}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
-  std::vector<Shape> optinal_op_strategies = {{},  {},  {},  {1, 0, 0, 0}, {1, 0, 0}, {1}, {1}, {0}, {0},
-                                              {0}, {0}, {0}, {0},          {0},       {0}, {0}, {0}};
-  void SetOptinalInputs();
+  std::vector<Shape> expect_strategies_;
+  std::vector<Shape> optional_tensor_map_;
+  std::vector<Shape> optional_op_strategies_;
+  bool is_query_seq_splittable_ = 0;
+  void SetoptionalInputs();
   std::tuple<int64_t, int64_t> GetAttentionMaskAttrs(const int64_t split_id, const int64_t split_num);
   int64_t GetSplitIdAndRank();
   bool is_attn_mask_compressed_ = false;
