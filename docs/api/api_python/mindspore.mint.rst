@@ -17,6 +17,7 @@ Array操作
     mindspore.mint.cat
     mindspore.mint.flip
     mindspore.mint.index_select
+    mindspore.mint.scatter_add
     mindspore.mint.tile
     mindspore.mint.topk
     mindspore.mint.where
@@ -50,6 +51,20 @@ Tensor创建
     mindspore.mint.arctan2
     mindspore.mint.square
 
+Reduction函数
+^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.any
+    mindspore.mint.argmax
+    mindspore.mint.mean
+    mindspore.mint.prod
+    mindspore.mint.sum
+
 mindspore.mint.nn
 ------------------
 
@@ -73,19 +88,6 @@ mindspore.mint.nn.functional
 卷积函数
 ^^^^^^^^^^
 
-
-Reduction函数
-^^^^^^^^^^^^^
-
-.. mscnplatwarnautosummary::
-    :toctree: mint
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.mint.any
-    mindspore.mint.mean
-    mindspore.mint.prod
-    mindspore.mint.sum
 
 比较函数
 ^^^^^^^^^^^^^
@@ -133,6 +135,7 @@ Reduction函数
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
+    mindspore.mint.nn.functional.tanh
 
 
 
@@ -192,6 +195,7 @@ Dropout函数
 
     mindspore.mint.nn.functional.unfold
     mindspore.mint.nn.functional.fold
+    mindspore.mint.nn.functional.pad
 
 
 

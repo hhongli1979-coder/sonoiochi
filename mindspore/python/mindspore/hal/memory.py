@@ -24,12 +24,31 @@ def memory_stats(device_target=None):
     """
     Return a dict include memory pool's statistics.
 
-    The MindSpore's memory pool currently only corresponds to one device
-    (a single process corresponds to a single device), so there is not
-    necessary to set the device_id as a input parameter.
+    Note:
+        The MindSpore's memory pool currently only corresponds to one device
+        (a single process corresponds to a single device), so there is not
+        necessary to set the device_id as a input parameter.
 
     Args:
-        device_target (string): the type of device, by default is None.
+        device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            If `device_target` is not specified, get the device capability of the current backend set by context.
+
+    Returns:
+        Dict.
+    
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.hal.memory_stats())
+        {'total_reserved_memory': 1073741824, 'total_allocated_memory': 1024, 'total_idle_memory': 1073740800,
+        'total_eager_free_memory': 0, 'max_reserved_memory': 1073741824, 'max_allocated_memory': 1536,
+        'common_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 1, 'blocks_info': {'0x7f7e8c27b030':
+        {'block_stream_id': 0, 'block_memory_size': 1073741824}}}, 'persistent_mem_pool_stats': {'block_unit_size':
+        1073741824, 'block_counts': 0, 'blocks_info': {}}}
     """
     if not is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return empty dict.")
@@ -40,10 +59,24 @@ def memory_stats(device_target=None):
 @_check_inputs_validation
 def memory_reserved(device_target=None):
     """
-    Return the total amount of memory currently managed by the memory pool in bytes for a given device.
+    Return the total amount of memory currently managed by the memory pool in bytes.
 
     Args:
-        device_target (string, optional): the type of device, by default is None.
+        device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            If `device_target` is not specified, get the device capability of the current backend set by context.
+
+    Returns:
+        Int.
+    
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.hal.memory_reserved())
+        1073741824
     """
     return _memory_stats(device_target).get("total_reserved_memory", 0)
 
@@ -52,16 +85,24 @@ def memory_reserved(device_target=None):
 def max_memory_reserved(device_target=None):
     """
     Return the peak amount of memory managed by the memory pool in bytes since
-    the process was started for a given device.
-
-    By default, this returns the peak cached memory since the beginning of this
-    program. :func:`~torch.cuda.reset_peak_memory_stats` can be used to reset
-    the starting point in tracking this metric. For example, these two functions
-    can measure the peak cached memory amount of each iteration in a training
-    loop.
+    the process was started.
 
     Args:
-        device_target (string, optional): the type of device, by default is None.
+        device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            If `device_target` is not specified, get the device capability of the current backend set by context.
+
+    Returns:
+        Int.
+    
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.hal.max_memory_reserved())
+        1073741824
     """
     return _memory_stats(device_target).get("max_reserved_memory", 0)
 
@@ -72,8 +113,9 @@ def empty_cache():
     Release all memory fragments in the memory pool, so that memory arrangement
     will be optimized and more memory can be allocated.
 
-    Currently, the memory pool does not support the operation of releasing memory,
-    print log not supported.
+    Note:
+        Currently, the memory pool does not support the operation of releasing memory,
+        print log not supported.
     """
     logger.warning(f"The empty_cache operation is currently not supported.")
 
@@ -84,7 +126,8 @@ def reset_peak_memory_stats(device_target=None):
     Reset the "peak" stats tracked by memory manager.
 
     Args:
-       device_target (string, optional): the type of device, by default is None.
+        device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            If `device_target` is not specified, get the device capability of the current backend set by context.
     """
     _reset_max_mem_reserved(device_target)
     _reset_max_mem_allocated(device_target)
@@ -93,13 +136,17 @@ def reset_peak_memory_stats(device_target=None):
 @_check_inputs_validation
 def memory_summary(device_target=None):
     """
-    Return a human-readable printout of the current memory manager statistics for a given device.
+    Return a human-readable printout of the current memory manager statistics.
 
     This can be useful to display periodically during training, or when
     handling out-of-memory exceptions.
 
     Args:
-        device_target (string, optional): the type of device, by default is None.
+        device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            If `device_target` is not specified, get the device capability of the current backend set by context.
+    
+    Returns:
+        Str.
     """
     stats = _memory_stats(device_target)
 
@@ -145,7 +192,21 @@ def memory_allocated(device_target=None):
     Return the current memory occupied by tensors in bytes.
 
     Args:
-        device_target (string, optional): the type of device, by default is None.
+        device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            If `device_target` is not specified, get the device capability of the current backend set by context.
+
+    Returns:
+        Int.
+    
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.hal.memory_allocated())
+        1024
     """
     return _memory_stats(device_target).get("total_allocatd_memory", 0)
 
@@ -156,7 +217,21 @@ def max_memory_allocated(device_target=None):
     Return the maximum memory occupied by tensors in bytes.
 
     Args:
-        device_target (string, optional): the type of device, by default is None.
+        device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            If `device_target` is not specified, get the device capability of the current backend set by context.
+
+    Returns:
+        Int.
+    
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.hal.max_memory_allocated())
+        1536
     """
     return _memory_stats(device_target).get("max_allocated_memory", 0)
 
@@ -167,16 +242,18 @@ def reset_max_memory_reserved(device_target=None):
     Reset the starting point in tracking maximum memory managed.
 
     Args:
-        device_target (string, optional): the type of device, by default is None.
+        device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            If `device_target` is not specified, get the device capability of the current backend set by context.
     """
     _reset_max_mem_reserved(device_target)
 
 
 @_check_inputs_validation
 def reset_max_memory_allocated(device_target=None):
-    """Reset the starting point in tracking maximum memory occupied by tensors..
+    """Reset the starting point in tracking maximum memory occupied by tensors.
 
     Args:
-        device_target (string, optional): the type of device, by default is None.
+        device_target (str， optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            If `device_target` is not specified, get the device capability of the current backend set by context.
     """
     _reset_max_mem_allocated(device_target)

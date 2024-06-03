@@ -17,6 +17,7 @@ Array Operation
     mindspore.mint.cat
     mindspore.mint.flip
     mindspore.mint.index_select
+    mindspore.mint.scatter_add
     mindspore.mint.tile
     mindspore.mint.topk
     mindspore.mint.where
@@ -50,6 +51,21 @@ Element-wise Operation
     mindspore.mint.arctan2
     mindspore.mint.square
 
+Reduction Functions
+^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.any
+    mindspore.mint.argmax
+    mindspore.mint.mean
+    mindspore.mint.prod
+    mindspore.mint.sum
+
+
 mindspore.mint.nn
 ------------------
 
@@ -74,18 +90,6 @@ Neural Network Layer Functions
 Convolution functions
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-Reduction Functions
-^^^^^^^^^^^^^^^^^^^
-
-.. msplatwarnautosummary::
-    :toctree: mint
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.mint.any
-    mindspore.mint.mean
-    mindspore.mint.prod
-    mindspore.mint.sum
 
 
 Comparison Functions
@@ -133,6 +137,7 @@ Non-linear activation functions
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
+    mindspore.mint.nn.functional.tanh
 
 
 
@@ -191,6 +196,7 @@ Vision functions
 
     mindspore.mint.nn.functional.unfold
     mindspore.mint.nn.functional.fold
+    mindspore.mint.nn.functional.pad
 
 
 

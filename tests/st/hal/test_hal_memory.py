@@ -84,6 +84,7 @@ def test_hal_memory_allocated():
     assert not res is None
     assert isinstance(res, int)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
