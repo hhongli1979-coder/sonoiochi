@@ -216,6 +216,7 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
         if (stream_id == process_stream_id) {
           continue;
         }
+        MS_LOG(ERROR) << "wyc debug wtf 0";
         auto &no_event_stream_set = (*no_event_streams)[process_stream_id];
         auto no_event_iter = no_event_stream_set.find(stream_id);
         if (no_event_iter == no_event_stream_set.end()) {
@@ -274,7 +275,6 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
       }
     }
     std::vector<AnfNodePtr> real_inputs;
-    MS_LOG(ERROR) << "wyc debug start side effect";
     ProcessSideEffect(kernel_graph, kernel, process_stream_id, last_kernel, &real_inputs, &side_effect_map,
                       &no_event_streams, &new_exec_orders);
 
