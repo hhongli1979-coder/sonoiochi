@@ -1324,6 +1324,7 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
       MS_LOG(EXCEPTION) << "Exec graph failed";
     }
   }
+
   if (is_dynamic_shape) {
     auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
     SetDynamicOutputs(graph_outputs, &ge_outputs, ResManager());
