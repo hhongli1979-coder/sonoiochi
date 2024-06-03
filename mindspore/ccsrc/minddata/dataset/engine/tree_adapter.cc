@@ -39,7 +39,7 @@
 #include "minddata/dataset/engine/opt/pre/node_removal_pass.h"
 #include "minddata/dataset/engine/opt/pre/skip_pushdown_pass.h"
 #include "minddata/dataset/engine/perf/info_collector.h"
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 #include "minddata/dataset/engine/datasetops/send_bridge_op.h"
 #include "minddata/dataset/engine/datasetops/receive_bridge_op.h"
 #include "minddata/dataset/core/shared_memory_queue.h"
@@ -174,7 +174,7 @@ Status TreeAdapter::BuildExecutionTreeRecur(const std::shared_ptr<DatasetNode> &
   return Status::OK();
 }
 
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 Status TreeAdapter::InsertSendReceiveOp() {
   RETURN_UNEXPECTED_IF_NULL(tree_);
 
@@ -320,7 +320,7 @@ Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t i
     RETURN_IF_NOT_OK(AdjustReset(init_epoch));
   }
 
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
   std::string env_independent_dataset = common::GetEnv("MS_INDEPENDENT_DATASET");
   transform(env_independent_dataset.begin(), env_independent_dataset.end(), env_independent_dataset.begin(), ::tolower);
   bool independent_dataset = false;
@@ -488,7 +488,7 @@ Status TreeAdapter::GetNext(TensorRow *row) {
 Status TreeAdapter::Launch() {
   CHECK_FAIL_RETURN_UNEXPECTED(tree_ != nullptr, "Tree is a nullptr.");
 
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
   std::string env_independent_dataset = common::GetEnv("MS_INDEPENDENT_DATASET");
   transform(env_independent_dataset.begin(), env_independent_dataset.end(), env_independent_dataset.begin(), ::tolower);
   bool independent_dataset = false;

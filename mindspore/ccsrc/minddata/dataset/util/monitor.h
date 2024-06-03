@@ -22,9 +22,11 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 #include <sys/types.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
+#endif
 
 #include "minddata/dataset/api/python/python_mp.h"
 #include "minddata/dataset/callback/ds_callback.h"
@@ -38,8 +40,10 @@
 
 namespace mindspore {
 namespace dataset {
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 // Monitor the Subprocess status to confirm it's still alive
 Status MonitorSubprocess(int pid);
+#endif
 }  // namespace dataset
 }  // namespace mindspore
 

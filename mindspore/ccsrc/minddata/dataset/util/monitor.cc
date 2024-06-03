@@ -24,9 +24,7 @@
 #include <cstring>
 #include <memory>
 #include <vector>
-#ifdef _WIN32
-#include <process.h>
-#else
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -49,6 +47,7 @@
 
 namespace mindspore {
 namespace dataset {
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
 Status MonitorSubprocess(int pid) {
   CHECK_FAIL_RETURN_UNEXPECTED(pid != -1, "[Internal ERROR] The subprocess id is -1.");
   // get the state changes in a child of the calling process
@@ -79,5 +78,6 @@ Status MonitorSubprocess(int pid) {
   }
   return Status::OK();
 }
+#endif
 }  // namespace dataset
 }  // namespace mindspore
