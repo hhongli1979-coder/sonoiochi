@@ -208,7 +208,7 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
       (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM) || GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO))) {
     has_side_effect = true;
   }
-  if (IsOneOfPrimitive(kernel, {prim::kPrimAssign, prim::kPrimAssignAdd}) && has_side_effect == false) {
+  if (IsOneOfPrimitiveCNode(kernel, {prim::kPrimAssign, prim::kPrimAssignAdd}) && has_side_effect == false) {
     MS_LOG(ERROR) << "wyc naotou: " << kernel->fullname_with_scope();
     has_side_effect = true;
   }
