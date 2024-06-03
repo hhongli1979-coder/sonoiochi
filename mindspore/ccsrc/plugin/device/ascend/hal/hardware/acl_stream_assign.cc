@@ -25,6 +25,7 @@
 #include "include/common/utils/utils.h"
 #include "ops/ascend_op_name.h"
 #include "ops/framework_op_name.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
@@ -205,6 +206,10 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
   auto prim = GetValueNode<PrimitivePtr>(kernel->input(0));
   if (prim != nullptr &&
       (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM) || GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO))) {
+    has_side_effect = true;
+  }
+  if (IsOneOfPrimitive(kernel, {prim::kPrimAssign, prim::kPrimAssignAdd}) && has_side_effect == false) {
+    MS_LOG(ERROR) << "wyc naotou: " << kernel->fullname_with_scope();
     has_side_effect = true;
   }
 
