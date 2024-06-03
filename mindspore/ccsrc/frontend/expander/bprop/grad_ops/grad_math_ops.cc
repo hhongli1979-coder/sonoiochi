@@ -1008,6 +1008,11 @@ REG_BPROP_BUILDER("Sinh").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto conj_x = ib->Conj(x);
   auto dx = ib->Mul((ib->Emit("Cosh", {conj_x})), dout);
+  TypeId x_type = ib->GetDtypeId(x);
+  if (x_type == kNumberTypeComplex64 || x_type == kNumberTypeComplex128) {
+    dx = ib->Conj(dx);
+  }
+
   return {dx};
 });
 
@@ -1518,7 +1523,7 @@ REG_BPROP_BUILDER("Sinc").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
   auto product = ib->Mul(ib->Tensor(pi, ib->GetDtype(x)), x);
-  auto reciprocal = ib->RealDiv(
+  auto reciprocal = ib->Div(
     (ib->Sub((ib->Mul(product, (ib->Emit("Cos", {product})))), (ib->Emit("Sin", {product})))), (ib->Mul(product, x)));
   TypeId rec_type = ib->GetDtypeId(reciprocal);
   if (rec_type == kNumberTypeComplex64 || rec_type == kNumberTypeComplex128) {
