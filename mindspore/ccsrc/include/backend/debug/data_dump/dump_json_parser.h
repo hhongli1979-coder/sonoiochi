@@ -140,6 +140,7 @@ class BACKEND_EXPORT DumpJsonParser {
   std::string dump_layer_{""};
   std::string stat_calc_mode_{""};
   nlohmann::json kernels_json_ = nlohmann::json::array();
+  std::set<std::string> statistic_category_;
 
   // Save graphs for dump.
   std::vector<session::KernelGraph *> graphs_;
@@ -148,7 +149,7 @@ class BACKEND_EXPORT DumpJsonParser {
   void ParseE2eDumpSetting(const nlohmann::json &content);
 
   static auto CheckJsonKeyExist(const nlohmann::json &content, const std::string &key);
-  static auto CheckSelectableKeyExist(const nlohmann::json &content, const std::string &key);
+  static bool CheckSelectableKeyExist(const nlohmann::json &content, const std::string &key);
 
   void ParseDumpMode(const nlohmann::json &content);
   void ParseDumpPath(const nlohmann::json &content);
@@ -168,6 +169,7 @@ class BACKEND_EXPORT DumpJsonParser {
   void JudgeDumpEnabled();
   void JsonConfigToString();
   void CheckStatCalcModeVaild();
+  void ParseStatisticCategory(const nlohmann::json &content);
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DUMP_JSON_PARSER_H_

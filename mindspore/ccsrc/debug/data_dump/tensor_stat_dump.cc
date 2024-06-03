@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,7 @@
  */
 
 #include "include/backend/debug/data_dump/tensor_stat_dump.h"
-
+#include <map>
 #include "include/common/debug/common.h"
 #include "debug/debug_services.h"
 #include "include/backend/debug/debugger/debugger.h"
@@ -28,6 +28,17 @@ constexpr auto kCsvHeader =
   "Op Type,Op Name,Task ID,Stream ID,Timestamp,IO,Slot,Data Size,Data Type,Shape,Max Value,Min Value,Avg Value,"
   "Count,Negative Zero Count,Positive Zero Count,NaN Count,Negative Inf Count,Positive Inf Count,Zero Count,MD5\n";
 constexpr auto kCsvFileName = "statistic.csv";
+
+std::map<std::string, void (*)(const CsvWriter &writer, const DebugServices::TensorStat &stat)> item_func_map = {
+  {"max", writer.WriteToCsv(stat.max_value)},
+  {"min", writer.WriteToCsv(stat.min_value)},
+  {"avg", writer.WriteToCsv(stat.avg_value)},
+  {"count", writer.WriteToCsv(stat.count)},
+  {"negative zero count", writer.WriteToCsv(stat.negative_zero_count)},
+  {"positive zero count", writer.WriteToCsv(stat.positive_zero_count)},
+  {"nan count", writer.WriteToCsv(stat.nan_count)},
+  {"negative inf count", writer.WriteToCsv(stat.negative_inf_count)},
+  {"positive inf count", "zero count", writer.WriteToCsv(stat.zero_count)}};
 }  // namespace
 
 namespace mindspore {
