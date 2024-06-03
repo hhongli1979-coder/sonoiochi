@@ -3624,7 +3624,10 @@ def pdist(input, p=2.0):
 
 def _circular_pad(input_x, padding):
     """circular pad"""
-    padding = scalar_to_tensor_(padding, const_arg=True)
+    if isinstance(padding, tuple):
+        padding = tuple_to_tensor_(padding, mstype.int64)
+    elif isinstance(padding, list):
+        padding = list_to_tensor_(padding, mstype.int64)
     is_expand = False
     if padding.shape[0] // 2 + 1 == input_x.ndim:
         input_x = input_x.expand_dims(0)
@@ -3659,9 +3662,12 @@ def _replication_pad(input, pad):
     return out
 
 
-def pad_ext(input, pad, mode='constant', value=None):
+def pad_ext(input, pad, mode='constant', value=0.0):
     r"""
     Pads the input tensor according to the pad.
+
+    .. warning::
+        The performance is poor when the mode is `circular` in Ascend.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of additional dimensions.
@@ -3704,7 +3710,7 @@ def pad_ext(input, pad, mode='constant', value=None):
 
         value (Union[int, float, None], optional): Valid only in ``'constant'`` mode.
             Set the padding value in ``'constant'`` mode. If the value is None, 0 is used as the default padding value.
-            Default: ``None`` .
+            Default: ``0`` .
 
     Returns:
         Tensor, the tensor after padding.
@@ -3740,10 +3746,12 @@ def pad_ext(input, pad, mode='constant', value=None):
     if mode == "constant":
         value = 0 if value is None else value
         out = constant_pad_nd_op(input, pad, value)
-    elif mode == "circular":
-        out = _circular_pad(input, pad)
     else:
-        if mode == "reflect":
+        if value != 0.0:
+            raise ValueError(f"Padding mode {mode} doesn\'t take in value argument.")
+        if mode == "circular":
+            out = _circular_pad(input, pad)
+        elif mode == "reflect":
             out = _reflection_pad(input, pad)
         elif mode == "replicate":
             out = _replication_pad(input, pad)
