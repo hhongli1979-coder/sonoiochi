@@ -20,13 +20,14 @@
 
 #include "include/common/pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
-#include "utils/shape_utils.h"
 #include "utils/cache_embedding_hashmap_struct.h"
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
 #include "pybind_api/ir/hook_py.h"
 #include "include/common/profiler.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace tensor {
@@ -34,6 +35,19 @@ namespace {
 struct TensorToNumpyRegister {
   TensorToNumpyRegister() { python_adapter::PyAdapterCallback::SetTensorToNumpyHandler(tensor::TensorPy::AsNumpy); }
 } callback_register;
+
+device::DeviceContext *GetDeviceCtx(const std::string &to) {
+  const auto &device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (to != "CPU" && to != device) {
+    MS_LOG(EXCEPTION) << "The value of 'to' should be same with device, bug got to:" << to << ", device: " << device;
+  }
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_ctx);
+
+  device_ctx->Initialize();
+  return device_ctx;
+}
 }  // namespace
 constexpr ssize_t kPyBufItemSize1 = 1;
 constexpr ssize_t kPyBufItemSize2 = 2;
@@ -417,9 +431,6 @@ void MemCopyFromCacheToHost(void *hashmap_addr, void *host_addr, void *cache_add
 
 void TensorPy::FlushFromCache(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
-  if (tensor.NeedWait()) {
-    tensor.Wait();
-  }
   tensor.data_sync();
 
   if (tensor.cache_enable()) {
@@ -454,9 +465,6 @@ void TensorPy::FlushFromCache(const Tensor &tensor) {
 
 py::bytes TensorPy::GetBytes(const Tensor &tensor) {
   py::gil_scoped_acquire acquire;
-  if (tensor.NeedWait()) {
-    tensor.Wait();
-  }
   tensor.data_sync();
   return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
 }
@@ -512,9 +520,6 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
   {
     py::gil_scoped_release gil_release;
-    if (tensor.NeedWait()) {
-      tensor.Wait();
-    }
     tensor.data_sync();
 
     // Release device address of graph output tensor.
@@ -549,13 +554,28 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
 
 void TensorPy::Offload(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
-  if (tensor.NeedWait()) {
-    tensor.Wait();
-  }
   tensor.data_sync();
 
   // Release device address of graph output tensor.
   const_cast<Tensor &>(tensor).set_device_address(nullptr);
+}
+
+TensorPtr TensorPy::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
+  py::gil_scoped_release gil_release;
+  MS_LOG(INFO) << "Try move tensor to " << to;
+  auto context = GetDeviceCtx(to);
+  MS_EXCEPTION_IF_NULL(context);
+  auto target_tensor = std::make_shared<tensor::Tensor>(self.data_type(), self.shape());
+  target_tensor->set_device_address(nullptr);
+  bool return_self = false;
+  // make sure op execute end before data copy
+  runtime::OpExecutor::GetInstance().WaitAll();
+  context->device_res_manager_->MoveTo(std::make_shared<tensor::Tensor>(self), target_tensor, to, blocking,
+                                       &return_self);
+  if (return_self) {
+    return std::make_shared<tensor::Tensor>(self);
+  }
+  return target_tensor;
 }
 
 py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, const int slice_index) {
@@ -605,9 +625,10 @@ void RegMetaTensor(const py::module *m) {
   (void)py::class_<TensorData, TensorDataPtr>(*m, "_TensorData");
   // Define python Tensor class.
   // dtype should define before Tensor, because Tensor init depend dtype
-  (void)py::class_<Tensor, MetaTensor, std::shared_ptr<Tensor>>(*m, "Tensor")
-    .def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
-    .def(py::init([](const Tensor &tensor, const TypePtr &type_ptr) {
+  (void)py::class_<BaseTensor, MetaTensor, std::shared_ptr<BaseTensor>>(*m, "BaseTensor");
+  (void)py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>>(*m, "Tensor")
+    .def(py::init([](const BaseTensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
+    .def(py::init([](const BaseTensor &tensor, const TypePtr &type_ptr) {
            TypeId data_type = type_ptr ? type_ptr->type_id() : kTypeUnknown;
            if (data_type == kTypeUnknown || tensor.data_type() == data_type) {
              return std::make_shared<Tensor>(tensor);
@@ -894,6 +915,22 @@ void RegMetaTensor(const py::module *m) {
                                   >>> ret = (data.offload_file_path() != '')
                                   True
                               )mydelimiter")
+    .def("move_to", &TensorPy::MoveTo, R"mydelimiter(
+                               Copy tensor between host and device asynchronously if blocking=False,
+                               otherwise synchronously. if the arg `to`=`CPU`, means D2H copy;
+                               if the arg `to`=`GPU` or `to`=`ASCEND`, means H2D copy.
+
+                               Args:
+                                   str: A string, "CPU" or "ASCEND" or "GPU".
+                                   bool: A bool type value, Default: ``True`` .
+
+                               Returns:
+                                      Tensor, with the same type and shape as the "self".
+
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> ret = data.move_to("CPU")
+                              )mydelimiter")
     .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
     .def("data_sync", &Tensor::data_sync)
     .def("is_contiguous", &Tensor::is_contiguous)
@@ -933,10 +970,11 @@ py::tuple CSRTensorPy::GetPyTupleShape(const CSRTensor &csr_tensor) { return Get
 void RegCSRTensor(const py::module *m) {
   // Define python CSRTensor class.
   (void)py::class_<CSRTensor, std::shared_ptr<CSRTensor>>(*m, "CSRTensor")
-    .def(py::init([](const Tensor &indptr, const Tensor &indices, const Tensor &values, const py::tuple &shape) {
-           return std::make_shared<CSRTensor>(std::make_shared<Tensor>(indptr), std::make_shared<Tensor>(indices),
-                                              std::make_shared<Tensor>(values), GetShapeFromTuple(shape));
-         }),
+    .def(py::init(
+           [](const BaseTensor &indptr, const BaseTensor &indices, const BaseTensor &values, const py::tuple &shape) {
+             return std::make_shared<CSRTensor>(std::make_shared<Tensor>(indptr), std::make_shared<Tensor>(indices),
+                                                std::make_shared<Tensor>(values), GetShapeFromTuple(shape));
+           }),
          py::arg("indptr"), py::arg("indices"), py::arg("values"), py::arg("shape"))
     .def(py::init([](const CSRTensor &csr_tensor) { return std::make_shared<CSRTensor>(csr_tensor); }),
          py::arg("input"))
@@ -954,7 +992,7 @@ py::tuple COOTensorPy::GetPyTupleShape(const COOTensor &coo_tensor) { return Get
 void RegCOOTensor(const py::module *m) {
   // Define python COOTensor class.
   (void)py::class_<COOTensor, std::shared_ptr<COOTensor>>(*m, "COOTensor")
-    .def(py::init([](const Tensor &indices, const Tensor &values, const py::tuple &shape) {
+    .def(py::init([](const BaseTensor &indices, const BaseTensor &values, const py::tuple &shape) {
            return std::make_shared<COOTensor>(std::make_shared<Tensor>(indices), std::make_shared<Tensor>(values),
                                               GetShapeFromTuple(shape));
          }),
@@ -974,7 +1012,7 @@ py::tuple RowTensorPy::GetPyTupleShape(const RowTensor &row_tensor) { return Get
 void RegRowTensor(const py::module *m) {
   // Define python RowTensor class.
   (void)py::class_<RowTensor, std::shared_ptr<RowTensor>>(*m, "RowTensor")
-    .def(py::init([](const Tensor &indices, const Tensor &values, const py::tuple &shape) {
+    .def(py::init([](const BaseTensor &indices, const BaseTensor &values, const py::tuple &shape) {
            return std::make_shared<RowTensor>(std::make_shared<Tensor>(indices), std::make_shared<Tensor>(values),
                                               GetShapeFromTuple(shape));
          }),
