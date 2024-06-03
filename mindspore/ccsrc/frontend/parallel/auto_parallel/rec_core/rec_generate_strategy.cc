@@ -841,16 +841,24 @@ Strategies PrepareGather(const std::shared_ptr<OperatorInfo> &op, Dimensions str
 
   strategy.clear();
   if (axis == 0) {
-    strategy.push_back(1);
-    for (size_t i = 1; i < op->inputs_shape()[0].size(); i++) {
-      strategy.push_back(strategie[op->inputs_shape()[1].size() - 1 + i]);
+    Shape param_strategy = Shape(op->inputs_shape()[0].size(), 1);
+    Shape indices_strategy = Shape(op->inputs_shape()[1].size(), 1);
+    strategies.push_back(param_strategy);
+    strategies.push_back(indices_strategy);
+    size_t num_device = LongToSize(g_device_manager->stage_device_num());
+    size_t cut = 1;
+    int gather_inputs_num = SizeToInt(op->inputs_shape().size());
+    for (int i = gather_inputs_num - 1; i >= 0; --i) {
+      auto tensor_shape = op->inputs_shape()[i];
+      while (tensor_shape[0] % SIZE_TWO == 0 && tensor_shape[0] > 0 && cut < num_device) {
+        tensor_shape[0] /= SIZE_TWO;
+        cut *= SIZE_TWO;
+        strategies[i][0] *= SIZE_TWO;  // We apply 2-parts partitioning for Gather.
+      }
+      if (cut == num_device) {
+        break;
+      }
     }
-    strategies.push_back(strategy);
-    strategy.clear();
-    for (size_t i = 0; i < op->inputs_shape()[1].size(); i++) {
-      strategy.push_back(strategie[i]);
-    }
-    strategies.push_back(strategy);
   } else if (axis == 1) {
     strategy.push_back(strategie[0]);
     strategy.push_back(1);
