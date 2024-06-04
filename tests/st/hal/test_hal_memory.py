@@ -19,6 +19,7 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 
+
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
@@ -83,6 +84,7 @@ def test_hal_memory_allocated():
     res = ms.hal.memory_allocated()
     assert not res is None
     assert isinstance(res, int)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -157,7 +159,7 @@ def test_hal_reset_peak_memory_stats():
     net(Tensor(2.0))
     ms.hal.reset_peak_memory_stats()
     res = ms.hal.memory_stats()
-    assert (res["max_reserved_memory"] == 0 and res["max_allocated_memory"] == 0)
+    assert res["max_reserved_memory"] == 0 and res["max_allocated_memory"] == 0
 
 
 @pytest.mark.level0
