@@ -91,6 +91,7 @@ std::vector<uint8_t> OpRangeData::encode() {
   std::unique_ptr<std::vector<uint8_t>> result = std::make_unique<std::vector<uint8_t>>();
   EncodeFixedData<int64_t>({start_ns, end_ns, sequence_number}, result);
   EncodeFixedData<uint64_t>({process_id, start_thread_id, end_thread_id, forward_thread_id}, result);
+  EncodeFixedData<uint64_t>({flow_id}, result);
   result->push_back(is_async);
   EncodeStrData(static_cast<uint16_t>(OpRangeDataType::NAME), name, result);
   if (!input_dtypes.empty()) {
@@ -152,9 +153,67 @@ void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
   uint64_t forward_thread_id = start_thread_id;
   bool is_async = false;
 
+  std::vector<std::string> stack_vec;
+  stack_vec.push_back(scope_name + ":50");
+  stack_vec.push_back(scope_name + ":60");
+  uint32_t flow_id = 10;
   OpRangeData report = OpRangeData(start_ns, end_ns, sequence_number, process_id, start_thread_id, end_thread_id,
-                                   forward_thread_id, is_async, scope_name, ProfilingFrameworkData::Device_Id);
+                                   forward_thread_id, is_async, scope_name, stack_vec, flow_id,
+                                   ProfilingFrameworkData::Device_Id);
+  if(ProfilingFrameworkData::added == false) {
+    ProfilingFrameworkData::added = true;
+    report.name = "kPyNativeLaunchTask";
+    report.flow_id = 100;
+    ProfilingDataDumper::GetInstance()->Report(std::make_unique<OpRangeData>(report));
+
+    report.name = "kRunOp";
+    report.start_thread_id = 1;
+    ProfilingDataDumper::GetInstance()->Report(std::make_unique<OpRangeData>(report));
+    report.name = "kPyNativeFrontendTask";
+    report.start_thread_id = 2;
+    ProfilingDataDumper::GetInstance()->Report(std::make_unique<OpRangeData>(report));
+    report.name = "kPyNativeBackendTask";
+    report.start_thread_id = 3;
+    ProfilingDataDumper::GetInstance()->Report(std::make_unique<OpRangeData>(report));
+    return;
+  }
   ProfilingDataDumper::GetInstance()->Report(std::make_unique<OpRangeData>(report));
+}
+
+void ProfilingFrameworkData::RecordHostStack(std::unique_ptr<ProfilerData> data) {
+  auto ascend_profiler = Profiler::GetInstance(kAscendDevice);
+  MS_EXCEPTION_IF_NULL(ascend_profiler);
+  if (!ascend_profiler->GetEnableFlag()) {
+    return;
+  }
+  std::string stack = data->stack_;
+  const std::string delim = ";";
+  const std::string remove_ms ="site-packages/mindspore";
+  size_t nPos = 0;
+  std::vector<std::string> stack_vec;
+  nPos = stack.find(delim.c_str());
+  while(nPos != std::string::npos) {
+    std::string temp = stack.substr(0, nPos);
+    if (temp.find(remove_ms.c_str()) == std::string::npos) {
+      stack_vec.push_back(temp);
+    }
+    stack = stack.substr(nPos+1);
+    nPos = stack.find(delim.c_str());
+  }
+  stack_vec.push_back(stack);
+  std::string op_name = "";
+  if (data->is_stage_) {
+    op_name = kProfilerStageString.at(data->stage_);
+  } else {
+    op_name = kProfilerModuleString.at(data->module_) + "::" + kProfilerEventString.at(data->event_) + "::" +
+              data->op_name_;
+  }
+
+//  OpRangeData report = OpRangeData(data->start_time_, data->end_time_, 0, static_cast<uint64_t>(data->pid_),
+//                                   static_cast<uint64_t>(data->tid_), static_cast<uint64_t>(data->tid_),
+//                                   static_cast<uint64_t>(data->tid_), false, op_name, std::move(stack_vec),
+//                                   data->flow_id_, ProfilingFrameworkData::Device_Id);
+//  ProfilingDataDumper::GetInstance()->Report(std::make_unique<OpRangeData>(report));
 }
 
 }  // namespace ascend
