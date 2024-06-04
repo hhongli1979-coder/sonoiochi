@@ -33,7 +33,7 @@ def max_pool2d_backward_func(x, kernel_size, stride, padding, dilation, ceil_mod
                                                    ceil_mode, return_indices)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
@@ -61,7 +61,7 @@ def test_ops_max_pool2d_forward_return_indices(mode):
     del os.environ["GRAPH_OP_RUN"]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
@@ -139,7 +139,7 @@ def test_ops_max_pool2d_backward_without_return_indices(mode):
     del os.environ["GRAPH_OP_RUN"]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 def test_ops_max_pool2d_dynamic():

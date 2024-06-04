@@ -18,7 +18,7 @@ import pytest
 from tests.security_utils import security_off_wrap
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_single
 @security_off_wrap
 def test_summarycollector():

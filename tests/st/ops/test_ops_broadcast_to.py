@@ -28,7 +28,7 @@ from tests.st.utils import test_utils
 def broadcast_to_forward_func(x, shape):
     return ms.ops.auto_generate.broadcast_to(x, shape)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
@@ -244,7 +244,7 @@ def test_broadcast_exception(context_mode):
         input dimension is 1 or target dimension is -1. But got input_x shape: [const vector][], target shape: \
         [const vector][0]." in str(info.value)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

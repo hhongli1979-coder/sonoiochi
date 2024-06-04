@@ -99,7 +99,7 @@ def test_lin_space_vmap(mode):
     assert np.allclose(result_ms.asnumpy(), result_np)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

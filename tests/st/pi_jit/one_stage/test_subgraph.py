@@ -31,7 +31,7 @@ cfg = {
 }
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_basic_graph_call():
@@ -61,7 +61,7 @@ def test_basic_graph_call():
     assert np.all(ret.asnumpy() == np.array([3, 3, 3]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_basic_graph_call_2():
@@ -91,7 +91,7 @@ def test_basic_graph_call_2():
     assert ret == (1, 2, 3, 4, 5, 6)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_graph_call_with_vargs():
@@ -121,7 +121,7 @@ def test_graph_call_with_vargs():
     assert np.all(ret.asnumpy() == np.array([3, 5, 7]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_graph_call_with_vargs_2():
@@ -154,7 +154,7 @@ def test_graph_call_with_vargs_2():
     assert np.all(ret.asnumpy() == np.array([3, 5, 7]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_graph_call_with_kwargs():
@@ -187,7 +187,7 @@ def test_graph_call_with_kwargs():
     assert np.all(ret.asnumpy() == np.array([3, 5, 7]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_graph_call_with_kwargs_2():

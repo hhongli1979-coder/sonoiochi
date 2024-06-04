@@ -101,7 +101,7 @@ def test_runtime_heter():
     assert ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @test_utils.run_test_with_On
@@ -122,7 +122,7 @@ def test_runtime_fallback_heter():
     assert ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_runtime_value_tuple_output():

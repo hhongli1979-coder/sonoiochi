@@ -247,7 +247,7 @@ def compute_process(q, device_id, device_num, args):
     q.put(loss_end)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_resnet_50_1p():
@@ -266,7 +266,7 @@ def test_resnet_50_1p():
     # assert average_step_time < 122.97, f"Average step time should shorter than 122.97"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_single
 def test_resnet_50_8p():
@@ -313,7 +313,7 @@ def test_mobilenetv3_small_1p():
     # assert average_step_time < 117.26, f"Average step time should shorter than 117.26ms"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @test_utils.run_test_with_On
@@ -333,7 +333,7 @@ def test_inception_v3_1p():
     # assert average_step_time < 216.74, f"Average step time should shorter than 216.74ms"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @test_utils.run_test_with_On

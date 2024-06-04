@@ -30,7 +30,7 @@ class Net7(Cell):
 
 
 @pytest.mark.skip
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_shape_frontend_optimize():

@@ -31,7 +31,7 @@ class Net(nn.Cell):
         return self.layernorm(input_x, gamma, beta)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
@@ -57,7 +57,7 @@ def test_layer_norm_v3(mode):
     assert np.allclose(variance.asnumpy(), expect_var, atol=1e-6)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
@@ -78,7 +78,7 @@ def test_layer_norm_grad_v3(mode):
     assert np.allclose(grads.asnumpy(), except_grads, atol=1e-6)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
@@ -115,7 +115,7 @@ def test_layer_norm_v3_dynamic_shape(mode):
     assert np.allclose(mean2.asnumpy(), expect_mean2, atol=1e-6)
     assert np.allclose(variance2.asnumpy(), expect_var2, atol=1e-6)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])

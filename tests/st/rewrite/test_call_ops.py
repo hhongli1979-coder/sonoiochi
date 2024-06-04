@@ -25,7 +25,7 @@ class ReverseNet(nn.Cell):
         x = ops.reverse(x, [1])
         return x
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_rewrite_ops_reverse(mode):
@@ -49,7 +49,7 @@ class CovNet(nn.Cell):
         x = ops.cov(x)
         return x
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_rewrite_ops_cov(mode):
@@ -73,7 +73,7 @@ class DsplitNet(nn.Cell):
         x = ops.dsplit(x, 3)
         return x
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_rewrite_ops_dsplit(mode):

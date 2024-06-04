@@ -49,7 +49,7 @@ def test_fold_tensor_api():
     assert output.dtype == x.dtype
     assert output.shape == expected_shape
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_fold_functional_api_with_invalid_output_size():
@@ -65,7 +65,7 @@ def test_fold_functional_api_with_invalid_output_size():
         F.fold(x, output_size, kernel_size=[2, 2], dilation=[2, 2], padding=[2, 2], stride=[2, 2])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_fold_tensor_functional_api_modes():

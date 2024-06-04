@@ -354,7 +354,7 @@ def test_irbuilder_ascend_pynative_mode():
     irbuilder_case()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_irbuilder_gpu_graph_mode():

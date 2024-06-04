@@ -40,7 +40,7 @@ x2 = Tensor(np.array([np.log(0), 1, np.log(0), 3]), mstype.float32)
 x3 = Tensor(np.array([[np.log(0), 2], [np.log(0), np.log(0)]]), mstype.float32)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_nan():

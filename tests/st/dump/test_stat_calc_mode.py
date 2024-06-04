@@ -51,7 +51,7 @@ def check_statistic_device_dump(dump_file_path):
                 assert tensor['Max Value'] == '4'
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

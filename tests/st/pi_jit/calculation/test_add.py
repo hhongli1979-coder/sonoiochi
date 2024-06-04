@@ -14,7 +14,7 @@ def jit_add(a, b):
     return a + b
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [add])
@@ -40,7 +40,7 @@ def test_add_int(func, ms_func, test_data):
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [add])
@@ -66,7 +66,7 @@ def test_add_float(func, ms_func, test_data):
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [add])
@@ -93,7 +93,7 @@ def test_add_float_tensor(func, ms_func, test_data):
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [add])
@@ -120,7 +120,7 @@ def test_add_tensor(func, ms_func, test_data):
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [add])
@@ -146,7 +146,7 @@ def test_add_tuple(func, ms_func, test_data):
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [add])

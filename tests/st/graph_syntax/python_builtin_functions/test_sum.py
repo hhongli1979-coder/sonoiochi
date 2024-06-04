@@ -189,7 +189,7 @@ def test_fallback_sum_with_x_unsupported_operand_type_error_2():
     assert "unsupported operand type" in str(ex.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

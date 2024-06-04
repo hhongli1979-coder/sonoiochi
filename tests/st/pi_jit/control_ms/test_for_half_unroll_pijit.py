@@ -21,7 +21,7 @@ from mindspore.nn import Cell
 from mindspore._extends.parse import compile_config
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_for_half_unroll_basic():
@@ -52,7 +52,7 @@ def test_for_half_unroll_basic():
     assert res == 25
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_for_half_unroll_if():

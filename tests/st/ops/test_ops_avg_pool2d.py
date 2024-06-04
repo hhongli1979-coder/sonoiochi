@@ -51,7 +51,7 @@ def avg_pool2d_double_backward_func(grad, image, kernel_size, stride, padding=0,
                                                            ceil_mode, count_include_pad, divisor_override,)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize("mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
@@ -86,7 +86,7 @@ def test_avg_pool2d(mode):
     assert np.all(diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize("mode", [context.GRAPH_MODE])

@@ -66,7 +66,7 @@ def common_test_case(func, ms_func, a, b, error=0, type_check='array'):
     match_array(res, ms_res, error=error, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(in_contains, jit_in_contains), (not_in_contains, jit_not_in_contains)])
@@ -81,7 +81,7 @@ def test_in_not_in(func, ms_func, a, b):
     common_test_case(func, ms_func, a, b)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(in_contains, jit_in_contains), (not_in_contains, jit_not_in_contains)])
@@ -100,7 +100,7 @@ def test_tensor_in_list(func, ms_func, a, b):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(in_contains_string, jit_in_contains_string),

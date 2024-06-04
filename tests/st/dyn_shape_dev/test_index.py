@@ -404,7 +404,7 @@ input_data = Tensor(np.arange(4 * 5).reshape((4, 5)))
 input_data_4d = Tensor(np.arange(4 * 3 * 4 * 4).reshape((4, 3, 4, 4)))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 def test_tensor_index_st():
@@ -426,7 +426,7 @@ class NetWorkFancyIndex(nn.Cell):
     def construct(self, tensor):
         return tensor[self.index]
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -452,7 +452,7 @@ class EllipsisIndexNet(nn.Cell):
     def construct(self, x):
         return x[..., 0]
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])

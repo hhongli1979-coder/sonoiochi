@@ -52,7 +52,7 @@ def test_tensor_array():
     utils.run_testcase('pass_tensor_array')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -64,7 +64,7 @@ def test_reduce_axis_update():
     utils.run_testcase('pass_reduce_axis_update')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

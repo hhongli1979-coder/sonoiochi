@@ -27,5 +27,6 @@ def test_custom_compile():
     Description: test case for offline compilation"
     Expectation: generate custom run
     """
-    with tempfile.TemporaryDirectory() as temp_dir:
-        compile_custom_run(temp_dir)
+    #with tempfile.TemporaryDirectory() as temp_dir:
+    temp_dir = tempfile.mkdtemp()
+    compile_custom_run(temp_dir)

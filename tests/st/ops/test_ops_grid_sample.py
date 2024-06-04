@@ -30,7 +30,7 @@ def grid_sample_backward_func(input_x, grid, mode="bilinear", padding_mode="zero
     return ops.grad(grid_sample_forward_func, (0, 1))(input_x, grid, mode, padding_mode, align_corners)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training
@@ -87,7 +87,7 @@ def test_grid_sampler_2d_forward(mode):
     assert np.allclose(out.asnumpy(), expect_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training
@@ -220,7 +220,7 @@ def test_grid_sampler_vmap(mode):
     assert np.allclose(out.asnumpy(), expect_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training
@@ -266,7 +266,7 @@ def test_grid_sampler_5d_forward(mode):
     assert np.allclose(out.asnumpy(), except_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training

@@ -39,7 +39,7 @@ def normal_forward_func(mean, std, seed, offset):
 def normal_backward_func(mean, std, seed, offset):
     return ms.ops.grad(normal_forward_func, (0))(mean, std, seed, offset)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -56,7 +56,7 @@ def test_normal_forward():
     output = normal_forward_func(mean, std, seed, offset)
     assert output.shape == (10, 10)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

@@ -49,7 +49,7 @@ def mul_vmap_func(x, y):
     return ops.vmap(mul_forward_func, in_axes=0, out_axes=0)(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -112,6 +112,7 @@ def test_ops_mul_forward_case02(context_mode):
     output = mul_forward_func(ms.Tensor(x, ms.bfloat16), ms.Tensor(y, ms.bfloat16))
     expect_out = np.multiply(x, y).astype(np.float32)
     np.testing.assert_allclose(output.float().asnumpy(), expect_out, rtol=4e-3, atol=4e-3)
+
 
 
 @pytest.mark.level1

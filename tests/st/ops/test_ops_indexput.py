@@ -30,7 +30,7 @@ def indexput_backward_func(x1, x2, indices, accumulate=0):
     return ops.grad(indexput_forward_func, (0, 1))(x1, x2, indices, accumulate)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -52,7 +52,7 @@ def test_indexput_op_forward(context_mode):
     np.testing.assert_allclose(out.asnumpy(), expected_out, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

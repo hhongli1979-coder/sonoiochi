@@ -21,7 +21,7 @@ from mindspore import dtype as mstype
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_is_none_asnumpy():
@@ -63,7 +63,7 @@ def test_is_int_and_int():
     assert not ret2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_is_int_and_int_2():
@@ -89,7 +89,7 @@ def test_is_int_and_int_2():
     assert not ret2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_is_int_and_int_3():
@@ -134,7 +134,7 @@ def test_is_not_int_and_int():
     assert ret2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_is_not_int_and_int_2():
@@ -160,7 +160,7 @@ def test_is_not_int_and_int_2():
     assert ret2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_is_not_int_and_int_3():

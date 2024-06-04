@@ -106,7 +106,7 @@ def test_graph_list_slice_assign_extended_number():
            "must assign iterable to extended slice" in str(err.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_graph_list_slice_assign_number():

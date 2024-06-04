@@ -174,7 +174,8 @@ class CustomOOC():
                 _, file_extension = os.path.splitext(f)
                 if file_extension == ".sh":
                     os.chmod(os.path.join(root, f), 0o700)
-
+        logger.error("PATH: {}".format(os.getenv("PATH")))
+        logger.error("LD_LIBRARY:{}".format(os.getenv("LD_LIBRARY_PATH")))
         command = ['bash', 'build.sh']
         result = subprocess.run(command,
                                 stdout=open("build.log", 'w'),

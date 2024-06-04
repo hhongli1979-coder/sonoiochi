@@ -114,7 +114,7 @@ def test_adam_weight_decay_fission_2_decay_flag_is_false():
     assert (output1.asnumpy() == output2[0].asnumpy()).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -150,7 +150,7 @@ def test_adam_weight_decay_pass_without_same_type():
     assert (output1.asnumpy() == output2[0].asnumpy()).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

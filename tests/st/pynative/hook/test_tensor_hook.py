@@ -42,7 +42,7 @@ def net(x, y):
     return ms.grad(hook_test, grad_position=(0, 1))(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_backward_hook_with_op_output():
@@ -63,7 +63,7 @@ def hook_test_input(x):
     return y1 + y2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_backward_hook_with_net_input():
@@ -94,7 +94,7 @@ class Net(nn.Cell):
         return y + z
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_backward_hook_with_weight():
@@ -130,7 +130,7 @@ class NetRemove(nn.Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_backward_hook_handle_remove():

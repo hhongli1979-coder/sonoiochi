@@ -92,7 +92,7 @@ def test_adafactor_with_global_norm():
     assert np.all(diff < 1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adafactor_dynamic_shape():
@@ -111,7 +111,7 @@ def test_adafactor_dynamic_shape():
     assert np.all(diff < 1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adafactor_with_global_norm_dynamic_shape():

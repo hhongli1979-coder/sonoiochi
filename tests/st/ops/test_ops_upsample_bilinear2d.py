@@ -32,7 +32,7 @@ def upsample_bilinear2d_backward_func(x, size=None, scale_factor=None, align_cor
     return ops.grad(upsample_bilinear2d_forward_func, (0,))(x, size, scale_factor, align_corners)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

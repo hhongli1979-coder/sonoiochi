@@ -68,7 +68,7 @@ def test_seq_mul_scalar_dy():
     assert res == expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_seq_mul_all_dy():
@@ -85,7 +85,7 @@ def test_seq_mul_all_dy():
     assert res == expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_seq_mul_grad():
@@ -102,7 +102,7 @@ def test_seq_mul_grad():
     grad_func(x, y, dout)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_seq_mul_grad_mutable_scalar():

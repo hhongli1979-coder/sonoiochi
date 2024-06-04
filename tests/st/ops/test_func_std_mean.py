@@ -62,7 +62,7 @@ def test_ops_std_mean(mode):
     assert np.allclose(output[1].asnumpy(), expect_output1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])

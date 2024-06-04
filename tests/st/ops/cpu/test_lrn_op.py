@@ -65,7 +65,7 @@ def lrn_np_bencmark(data_type):
     return y_exp
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("data_type", [np.float32, np.float16])
@@ -137,7 +137,7 @@ def test_lrn_vmap():
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=loss, atol=loss)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_lrn_dy_shape():

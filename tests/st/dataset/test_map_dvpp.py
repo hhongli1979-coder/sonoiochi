@@ -35,7 +35,7 @@ data_dir = "/home/workspace/mindspore_dataset/910B_dvpp/testImageNetData2/train"
 result_data_dir = "/home/workspace/mindspore_dataset/910B_dvpp/testAscend910BDvpp"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_pyfunc_with_multi_op_process_mode():
@@ -78,7 +78,7 @@ def test_map_with_pyfunc_with_multi_op_process_mode():
         assert item[0].dtype == np.float32
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_pyfunc_with_multi_op_thread_mode():
@@ -299,7 +299,7 @@ def map_with_dvpp_resize(num_workers=1, python_multiprocess=False):
     assert count == 6
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_resize():
@@ -320,7 +320,7 @@ def test_map_with_dvpp_resize():
     map_with_dvpp_resize(8, True)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_resize_mixed_op():
@@ -648,7 +648,7 @@ def map_with_dvpp_decode(num_workers=1, python_multiprocess=False):
     assert count == 6
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_decode():
@@ -669,7 +669,7 @@ def test_map_with_dvpp_decode():
     map_with_dvpp_decode(8, True)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_decode_with_pre_pyfun():
@@ -703,7 +703,7 @@ def test_map_with_dvpp_decode_with_pre_pyfun():
     assert count == 6
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_decode_mixed_op():
@@ -1162,7 +1162,7 @@ def map_with_dvpp_normalize(num_workers=1, python_multiprocess=False):
     assert count == 6
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_normalize():
@@ -1183,7 +1183,7 @@ def test_map_with_dvpp_normalize():
     map_with_dvpp_normalize(8, True)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_normalize_mixed_op():
@@ -1461,7 +1461,7 @@ def test_map_with_dvpp_normalize_exception():
     assert "The input data's channel is not 3 or 1." in str(info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_horizontal_flip_with_exception():
@@ -1538,7 +1538,7 @@ def test_map_with_dvpp_horizontal_flip_with_exception():
     assert "The input tensor is not of shape [H,W], [H,W,C] or [N,H,W,C]." in str(info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_vertical_flip_with_exception():
@@ -1615,7 +1615,7 @@ def test_map_with_dvpp_vertical_flip_with_exception():
     assert "The input tensor is not of shape [H,W], [H,W,C] or [N,H,W,C]." in str(info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_resize_crop_with_exception():
@@ -1692,7 +1692,7 @@ def test_map_with_dvpp_resize_crop_with_exception():
     assert "The input tensor is not of shape [H,W], [H,W,C] or [N,H,W,C]." in str(info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_map_with_dvpp_perspective_with_exception():

@@ -175,7 +175,7 @@ def test_get_attr_form_param_2():
     assert output == 4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_attr_in_control_flow_no_check():

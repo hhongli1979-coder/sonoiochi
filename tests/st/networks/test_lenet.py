@@ -220,7 +220,7 @@ def create_dataset(data_path, batch_size=32, repeat_size=1, num_parallel_workers
     return mnist_ds
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_train_lenet_with_new_interface(num_classes=10, epoch=20, batch_size=32):
@@ -247,7 +247,7 @@ def test_train_lenet_with_new_interface(num_classes=10, epoch=20, batch_size=32)
     assert losses[-1].asnumpy() > 0.001
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_train_lenet_with_new_interface_tuple(num_classes=10, epoch=20, batch_size=32):
@@ -279,7 +279,7 @@ def test_train_lenet_with_new_interface_tuple(num_classes=10, epoch=20, batch_si
     assert losses[-1].asnumpy() > 0.001
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_train_lenet_with_new_interface_list(num_classes=10, epoch=20, batch_size=32):
@@ -335,7 +335,7 @@ class CustomCallback(Callback):
 
 
 @pytest.mark.skip(reason="r2.3-ge-occasional-coredump")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 def test_pynative_tasksink():

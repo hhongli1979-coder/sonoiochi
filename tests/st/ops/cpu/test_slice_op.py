@@ -37,7 +37,7 @@ class Slice(nn.Cell):
         return self.slice(x, (0, 1, 0), (2, 1, 3))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_slice():
@@ -60,7 +60,7 @@ class Slice2(nn.Cell):
         return self.slice(x, (1, 0, 0), (1, 2, 3))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_slice2():
@@ -138,7 +138,7 @@ class Slice5(nn.Cell):
         return self.slice(x, self.begin, self.size)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_slice5():
@@ -185,7 +185,7 @@ class StridedSlice(nn.Cell):
         return self.stride_slice(x, self.begin, self.end, self.stride)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_strided_slice_bool_type():
@@ -200,7 +200,7 @@ def test_strided_slice_bool_type():
     assert (output.asnumpy() == expected_output).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_slice_functional():

@@ -139,7 +139,7 @@ def multilabel_margin_loss_grad_template(nptype_input, reduction):
         assert x_grad_np.dtype == expected_x_grad.dtype
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

@@ -40,7 +40,7 @@ class Net(nn.Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_set_grad():
@@ -80,7 +80,7 @@ def test_network_pipeline_set_grad():
         assert np.allclose(output3[1].asnumpy(), Tensor(np.array([7, 8, 9])).astype(np.float32).asnumpy(), 0.001, 0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_set_grad_mix_order():
@@ -120,7 +120,7 @@ def test_network_pipeline_set_grad_mix_order():
         assert np.allclose(output3[1].asnumpy(), Tensor(np.array([7, 8, 9])).astype(np.float32).asnumpy(), 0.001, 0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_grad_first():
@@ -156,7 +156,7 @@ def test_network_pipeline_grad_first():
         assert np.allclose(output3[1].asnumpy(), Tensor(np.array([7, 8, 9])).astype(np.float32).asnumpy(), 0.001, 0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_with_high_grad():
@@ -207,7 +207,7 @@ class OneInputBprop(nn.Cell):
         return (5 * x,)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_with_bprop():
@@ -258,7 +258,7 @@ class MEMul1(nn.Cell):
         return tuple(grads)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_with_bprop_high_grad():
@@ -292,7 +292,7 @@ def test_network_pipeline_with_bprop_high_grad():
                            0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_mix_other_grad_bprop():
@@ -344,7 +344,7 @@ def test_network_pipeline_mix_other_grad_bprop():
         assert np.allclose(output3[1].asnumpy(), Tensor(np.array([7, 8, 9])).astype(np.float32).asnumpy(), 0.001, 0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_mix_other_forward_and_grad():
@@ -389,7 +389,7 @@ def test_network_pipeline_mix_other_forward_and_grad():
         assert np.allclose(output4[1].asnumpy(), Tensor(np.array([3, 5, 6])).astype(np.float32).asnumpy(), 0.001, 0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_same_input():
@@ -429,7 +429,7 @@ def test_network_pipeline_same_input():
         assert np.allclose(output3[1].asnumpy(), Tensor(np.array([7, 8, 9])).astype(np.float32).asnumpy(), 0.001, 0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_network_pipeline_forward_and_backward_with_different_input():

@@ -22,7 +22,7 @@ from mindspore import Tensor
 from mindspore.nn import Cell
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_broadcast():
@@ -102,7 +102,7 @@ def test_broadcast_to_dtype():
         broadcast_to_dtype(dtype=dtype)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_broadcast_dyn_init():
@@ -159,7 +159,7 @@ class BroadcastToNet(Cell):
         return self.broadcastto(input_x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_broadcast_to_dynamic_shape():
@@ -179,7 +179,7 @@ def test_broadcast_to_dynamic_shape():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_broadcast_exception():

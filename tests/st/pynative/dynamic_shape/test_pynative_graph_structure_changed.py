@@ -19,7 +19,7 @@ from mindspore import nn, value_and_grad
 import torch
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 def test_pynative_graph_structure_changed():

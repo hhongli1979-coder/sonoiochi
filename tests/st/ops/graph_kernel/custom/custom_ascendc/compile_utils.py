@@ -18,16 +18,19 @@ import mindspore as ms
 import shutil
 import glob
 import subprocess
+from mindspore import log as logger
 
 
 def compile_custom_run(workspace_dir):
     if "PATH" in os.environ:
         current_value = os.environ["PATH"]
-        new_value = current_value + ':/usr/local/Ascend/latest/compiler/bin:' \
-                                    '/usr/local/Ascend/latest/compiler/ccec_compiler/bin'
+        new_value = '/usr/local/Ascend/latest/compiler/bin:' \
+                    '/usr/local/Ascend/latest/compiler/ccec_compiler/bin:' + current_value
     else:
         new_value = '/usr/local/Ascend/latest/compiler/bin:/usr/local/Ascend/latest/compiler/ccec_compiler/bin'
     os.environ["PATH"] = new_value
+    logger.error("PATH: {}".format(os.getenv("PATH")))
+    logger.error("LD_LIBRARY:{}".format(os.getenv("LD_LIBRARY_PATH")))
     ms_path = ms.__file__
     ms_dir_path, _ = os.path.split(ms_path)
     custom_compiler_path = os.path.join(ms_dir_path, "custom_compiler")

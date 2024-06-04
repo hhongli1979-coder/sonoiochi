@@ -85,7 +85,7 @@ def test_scatter_func_small_float32():
     assert np.allclose(out.asnumpy(), expect.astype(np.float32), 0.0001, 0.0001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_indices_out_of_range():
@@ -103,7 +103,7 @@ def test_scatter_func_indices_out_of_range():
         _ = P.ScatterDiv()(input_x, indices, updates)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_update_output():
@@ -120,7 +120,7 @@ def test_scatter_update_output():
     assert np.allclose(output.asnumpy(), input_x.asnumpy(), 0.0001, 0.0001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_div_0d():

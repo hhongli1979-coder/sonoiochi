@@ -47,7 +47,7 @@ def get_output(x0, x1, shape, enable_graph_kernel):
     return y0.float().asnumpy(), net.param.float().asnumpy()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_convert_bfloat16():

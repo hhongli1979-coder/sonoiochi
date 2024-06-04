@@ -26,7 +26,7 @@ cfg = {
 }
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_code_generator_with_complete_graph():
@@ -65,7 +65,7 @@ def test_code_generator_with_complete_graph():
     assert isinstance(graph_phase, str) and isinstance(new_code, types.CodeType)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_code_generator_with_exception():
