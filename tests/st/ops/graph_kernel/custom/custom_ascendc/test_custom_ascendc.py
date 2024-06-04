@@ -48,7 +48,7 @@ class TestCase():
 
     @pytest.mark.level1
     @pytest.mark.env_onecard
-    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.platform_arm_ascend910b_training
     def test_custom_add_aclnn(self):
         """
         Feature: Custom op testcase
@@ -61,7 +61,7 @@ class TestCase():
 
     @pytest.mark.level1
     @pytest.mark.env_onecard
-    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.platform_arm_ascend910b_training
     def test_custom_add_aclnn_dynamic(self):
         """
         Feature: Custom op testcase
@@ -74,7 +74,7 @@ class TestCase():
 
     @pytest.mark.level1
     @pytest.mark.env_onecard
-    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.platform_arm_ascend910b_training
     def test_custom_add_aclnn_cpp_infer(self):
         """
         Feature: Custom op testcase
@@ -87,7 +87,7 @@ class TestCase():
 
     @pytest.mark.level1
     @pytest.mark.env_onecard
-    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.platform_arm_ascend910b_training
     def test_custom_add_aclnn_bprop(self):
         """
         Feature: Custom op testcase
@@ -100,7 +100,7 @@ class TestCase():
 
     @pytest.mark.level1
     @pytest.mark.env_onecard
-    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.platform_arm_ascend910b_training
     def test_custom_add_aclop(self):
         """
         Feature: Custom op testcase
@@ -113,7 +113,7 @@ class TestCase():
 
     @pytest.mark.level1
     @pytest.mark.env_onecard
-    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.platform_arm_ascend910b_training
     def test_custom_add_aclop_dynamic(self):
         """
         Feature: Custom op testcase
@@ -126,7 +126,7 @@ class TestCase():
 
     @pytest.mark.level1
     @pytest.mark.env_onecard
-    @pytest.mark.platform_arm_ascend_training
+    @pytest.mark.platform_arm_ascend910b_training
     def test_custom_add_aclop_graph(self):
         """
         Feature: Custom op testcase
