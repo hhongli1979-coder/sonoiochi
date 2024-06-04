@@ -39,6 +39,7 @@ mindspore.Profiler
           - "time": 只记录host侧时间戳。
           - "memory": 只记录host侧内存占用情况。
           - None: 不记录host信息。
+        - **data_simplification** (bool, 可选) - （仅限Ascend）是否开启数据精简，开启后将在导出性能数据后删除FRAMEWORK目录数据以及其他多余数据，仅保留profiler的交付件以及PROF_XXX目录下的原始性能数据，以节省空间。默认值: ``True`` 。
 
     异常：
         - **RuntimeError** - 当CANN的版本与MindSpore版本不匹配时，生成的ascend_job_id目录结构MindSpore无法解析。
@@ -51,6 +52,10 @@ mindspore.Profiler
             - **offline_path** (Union[str, None], 可选) - 需要使用离线模式进行分析的数据路径。离线模式用于非正常退出场景。对于在线模式，此参数应设置为 ``None`` 。默认值： ``None`` 。
             - **pretty** (bool, 可选) - 对json文件进行格式化处理。此参数默认值为 ``False``，即不进行格式化。
             - **step_list** (list, 可选) - 只分析指定step的性能数据。此参数默认值为 ``None``，即进行全解析。
+            - **mode** (str, 可选) - 解析模式，同步解析或异步解析，可选参数为["sync", "async"], 默认值为 ``"sync"``
+
+             - "sync": 同步模式解析性能数据，会阻塞当前进程
+             - "async": 异步模式，另起一个子进程解析性能数据，不会阻塞当前进程
 
     .. py:method:: offline_analyse(path: str, pretty=False, step_list=None)
         :classmethod:
