@@ -525,14 +525,15 @@ void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &man
                            std::vector<AnfNodePtr> *pre_nodes) {
   MS_LOG(INFO) << "RedistributionPreNode for " << cnode->DebugString();
   if (IsValueNode<FuncGraph>(cnode->input(0))) {
-    MS_LOG(INFO) << "Func graph";
-    // extract true branch, false branch is usually also a control flow graph
-    auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
-    MS_EXCEPTION_IF_NULL(fg);
-    auto fg_out = fg->output()->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(fg_out);
-    // control flow node, need enter graph to find redistribution pre node.
-    RedistributionPreNode(fg_out, manager, pre_nodes);
+//    MS_LOG(INFO) << "Func graph";
+//    // extract true branch, false branch is usually also a control flow graph
+//    auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
+//    MS_EXCEPTION_IF_NULL(fg);
+//    auto fg_out = fg->output()->cast<CNodePtr>();
+//    MS_EXCEPTION_IF_NULL(fg_out);
+//    // control flow node, need enter graph to find redistribution pre node.
+//    RedistributionPreNode(fg_out, manager, pre_nodes);
+    return;
   }
   if (IsControlFlowNode(cnode)) {
     MS_LOG(INFO) << "Switch";
