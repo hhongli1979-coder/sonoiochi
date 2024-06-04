@@ -407,6 +407,8 @@ class Profiler:
             - "time": Only record host timestamp.
             - "memory": Only record host memory usage.
             - None: Not record host information.
+        data_simplification (bool, optional): (Ascend only) Whether to remove FRAMEWORK data and other redundant data.
+            Default value: ``True`` .
 
     Raises:
         RuntimeError: When the version of CANN does not match the version of MindSpore,
@@ -722,7 +724,7 @@ class Profiler:
                 return message
         return op_info
 
-    def analyse(self, offline_path=None, pretty=False, step_list=None, mode=ANALYSIS_SYNC_MODE):
+    def analyse(self, offline_path=None, pretty=False, step_list=None, mode='sync'):
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
 
@@ -733,8 +735,11 @@ class Profiler:
             pretty (bool, optional): Whether to pretty json files. Default: ``False``.
             step_list (list, optional): A list of steps that need to be analyzed. Default: ``None``.
                 By default, all steps will be analyzed.
-            mode (str, optional): Analysis mode. Whether to analyse data in subprocess. Default: ``sync``.
-                By default, analyse data in current process.
+            mode (str, optional): Analysis mode. Default: ``sync``.
+
+                - sync: analyse data in current process.
+                - async: analyse data in subprocess.
+
         """
         try:
             if isinstance(pretty, bool):
