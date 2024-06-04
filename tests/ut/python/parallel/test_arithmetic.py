@@ -16,7 +16,7 @@ import numpy as np
 
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore import Parameter, Tensor, context
+from mindspore import Parameter, Tensor, context, ops
 from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
@@ -48,6 +48,18 @@ class GradWrap(nn.Cell):
 
     def construct(self, x, y, b):
         return grad_all(self.network)(x, y, b)
+
+
+class DivNet(nn.Cell):
+    def __init__(self, strategy1, rounding_mode="None"):
+        super().__init__()
+        self.matmul = P.MatMul().shard(strategy1)
+        self.rounding_mode = rounding_mode
+
+    def construct(self, x, y, b):
+        out = self.matmul(x, y)
+        out = ops.div(out, b, rounding_mode=self.rounding_mode)
+        return out
 
 
 def compile_net(net, x, y, b):
@@ -85,6 +97,34 @@ def test_matmul_sub():
     compile_net(net, x, y, b)
 
 
+def test_matmul_subext():
+    """
+    Feature: distribute operator sub in auto parallel.
+    Description: matmul-sub net with strategy in semi auto parallel.
+    Expectation: compile done without error.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self, strategy1):
+            super().__init__()
+            self.matmul = P.MatMul().shard(strategy1)
+
+        def construct(self, x, y, b):
+            out = self.matmul(x, y)
+            out = ops.extend.sub(out, b, 1.0)
+            return out
+
+    context.set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    strategy1 = ((2, 2), (2, 2))
+    net = GradWrap(NetWithLoss(Net(strategy1)))
+
+    x = Tensor(np.ones([64, 32]), dtype=ms.float32)
+    y = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    b = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    compile_net(net, x, y, b)
+
+
 def test_matmul_add():
     """
     Feature: distribute operator sub in auto parallel.
@@ -114,6 +154,33 @@ def test_matmul_add():
     b = Tensor(np.ones([64, 64]), dtype=ms.float32)
     compile_net(net, x, y, b)
 
+
+def test_matmul_addext():
+    """
+    Feature: distribute operator sub in auto parallel.
+    Description: matmul-add net with strategy in semi auto parallel.
+    Expectation: compile done without error.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self, strategy1):
+            super().__init__()
+            self.matmul = P.MatMul().shard(strategy1)
+
+        def construct(self, x, y, b):
+            out = self.matmul(x, y)
+            out = ops.extend.add(out, b, 1.0)
+            return out
+
+    context.set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    strategy1 = ((2, 2), (2, 2))
+    net = GradWrap(NetWithLoss(Net(strategy1)))
+
+    x = Tensor(np.ones([64, 32]), dtype=ms.float32)
+    y = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    b = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    compile_net(net, x, y, b)
 
 def test_matmul_mul():
     """
@@ -358,6 +425,42 @@ def test_matmul_div():
     strategy1 = ((2, 2), (2, 2))
     strategy2 = ((4, 2), (4, 2))
     net = GradWrap(NetWithLoss(Net(strategy1, strategy2)))
+
+    x = Tensor(np.ones([64, 32]), dtype=ms.float32)
+    y = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    b = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    compile_net(net, x, y, b)
+
+
+def test_matmul_div_trunc():
+    """
+    Feature: distribute operator sub in auto parallel.
+    Description: matmul-div net with strategy in semi auto parallel.
+    Expectation: compile done without error.
+    """
+
+    context.set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    strategy1 = ((2, 2), (2, 2))
+    net = GradWrap(NetWithLoss(DivNet(strategy1, "trunc")))
+
+    x = Tensor(np.ones([64, 32]), dtype=ms.float32)
+    y = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    b = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    compile_net(net, x, y, b)
+
+
+def test_matmul_div_floor():
+    """
+    Feature: distribute operator sub in auto parallel.
+    Description: matmul-div net with strategy in semi auto parallel.
+    Expectation: compile done without error.
+    """
+
+    context.set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    strategy1 = ((2, 2), (2, 2))
+    net = GradWrap(NetWithLoss(DivNet(strategy1, "floor")))
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     y = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -786,7 +889,7 @@ def test_assign_sub():
             self.network = network
 
         def construct(self, x):
-            predict = self.network(x, )
+            predict = self.network(x,)
             return self.loss(predict)
 
     class SubGradWrap(nn.Cell):
@@ -839,7 +942,7 @@ def test_assign_add():
             self.network = network
 
         def construct(self, x):
-            predict = self.network(x, )
+            predict = self.network(x,)
             return self.loss(predict)
 
     class SubGradWrap(nn.Cell):
@@ -892,7 +995,7 @@ def test_assign():
             self.network = network
 
         def construct(self, x):
-            predict = self.network(x, )
+            predict = self.network(x,)
             return self.loss(predict)
 
     class SubGradWrap(nn.Cell):
