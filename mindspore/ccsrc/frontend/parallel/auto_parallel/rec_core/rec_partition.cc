@@ -118,7 +118,11 @@ std::vector<size_t> SortByWeight(const std::shared_ptr<Graph> &graph) {
     if (graph->nodes[pos].info == kApplication) {
       const Graph::NodeType &node_ptr = graph->nodes[pos];
       double weight;
-      if (PARTITION_ORDER == PartitionOrder::TopologyOrder) {
+      bool mem_first = false;
+      if (g_device_manager->DeviceNum() > SIZE_THIRTY_TWO && graph->micro_batch_size < INT64_EIGHT) {
+        mem_first = true;
+      }
+      if (PARTITION_ORDER == PartitionOrder::TopologyOrder && !mem_first) {
         weight = (node_ptr.apply.op_type == OperatorType::kRecUnknownType) ? DOUBLE_LOWEST : pos;
       } else {
         weight = GetWeights(node_ptr);
