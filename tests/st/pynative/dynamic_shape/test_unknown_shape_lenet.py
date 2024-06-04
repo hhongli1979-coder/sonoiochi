@@ -191,6 +191,7 @@ class CustomCallback(Callback):
 
 
 @pytest.mark.level0
+@pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_set_inputs_cell_before_top_cell_unknown_shape():
@@ -224,6 +225,7 @@ def test_set_inputs_cell_before_top_cell_unknown_shape():
 
 
 @pytest.mark.level0
+@pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_set_inputs_cell_after_top_cell_unknown_shape():

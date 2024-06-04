@@ -26,6 +26,7 @@
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/forward/forward.h"
 #include "backend/graph_compiler/backend.h"
+#include "backend/graph_compiler/pynative/op_backend.h"
 
 using FuncGraphImpl = mindspore::FuncGraph;
 using FuncGraphManagerImpl = mindspore::FuncGraphManager;
@@ -91,4 +92,5 @@ using AttrMap = mindspore::HashMap<std::string, ValuePtr>;
 using FrontendOpRunInfoPtr = mindspore::pynative::FrontendOpRunInfoPtr;
 using ForwardExecutorPtr = std::shared_ptr<mindspore::pynative::ForwardExecutor>;
 using MindRTBackendPtr = mindspore::compile::MindRTBackendPtr;
+using OpBackendPtr = mindspore::compile::OpBackendPtr;
 #endif  // MINDSPORE_CCSRC_C_API_SRC_COMMON_H_
