@@ -128,22 +128,22 @@ bool GetStateCompute(const std::vector<kernel::KernelTensor *> &inputs,
 }
 
 /*
-  Input: cmd, state
-  Output: seed, offset
-  Unpack state to seed and offset
+  Input: cmd, seed_param, offset_param, state
+  Output: None
+  Restore seed and offset from state
 */
-bool UnpackStateCompute(const std::vector<kernel::KernelTensor *> &inputs,
-                        const std::vector<kernel::KernelTensor *> &outputs) {
-  constexpr size_t kInputNum = 2;
-  constexpr size_t kOutputNum = 2;
-  constexpr size_t kStateIdx = 1;
-  constexpr size_t kSeedIdx = 0;
-  constexpr size_t kOffsetIdx = 1;
-  GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "unpack_state");
+bool SetStateCompute(const std::vector<kernel::KernelTensor *> &inputs,
+                     const std::vector<kernel::KernelTensor *> &outputs) {
+  constexpr size_t kInputNum = 4;
+  constexpr size_t kOutputNum = 1;
+  constexpr size_t kSeedIdx = 1;
+  constexpr size_t kOffsetIdx = 2;
+  constexpr size_t kStateIdx = 3;
+  GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "set_state");
 
   auto state = reinterpret_cast<state_type *>(inputs[kStateIdx]->device_ptr());
-  auto seed = reinterpret_cast<void *>(outputs[kSeedIdx]->device_ptr());
-  auto offset = reinterpret_cast<void *>(outputs[kOffsetIdx]->device_ptr());
+  auto seed = reinterpret_cast<void *>(inputs[kSeedIdx]->device_ptr());
+  auto offset = reinterpret_cast<void *>(inputs[kOffsetIdx]->device_ptr());
   auto param_size = sizeof(param_type);
   auto ret = memcpy_s(seed, param_size, static_cast<void *>(state), param_size);
   if (ret != EOK) {
@@ -157,26 +157,24 @@ bool UnpackStateCompute(const std::vector<kernel::KernelTensor *> &inputs,
 }
 
 /*
-  Input: cmd, seed_param, offset_param, seed, offset,
+  Input: cmd, seed_param, offset_param, new_seed
   Output: None
-  Update seed and offset parameters with seed and offset tensors.
+  Update seed, reset offset.
 */
-bool SetStateCompute(const std::vector<kernel::KernelTensor *> &inputs,
-                     const std::vector<kernel::KernelTensor *> &outputs) {
-  constexpr size_t kInputNum = 5;
+bool ManualSeedCompute(const std::vector<kernel::KernelTensor *> &inputs,
+                       const std::vector<kernel::KernelTensor *> &outputs) {
+  constexpr size_t kInputNum = 4;
   constexpr size_t kOutputNum = 1;
   constexpr size_t kSeedParamIdx = 1;
   constexpr size_t kOffsetParamIdx = 2;
   constexpr size_t kSeedIdx = 3;
-  constexpr size_t kOffsetIdx = 4;
-  GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "set_state");
+  GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "manual_seed");
 
-  auto seed = reinterpret_cast<param_type *>(inputs[kSeedIdx]->device_ptr());
-  auto offset = reinterpret_cast<param_type *>(inputs[kOffsetIdx]->device_ptr());
+  auto new_seed = reinterpret_cast<param_type *>(inputs[kSeedIdx]->device_ptr());
   auto seed_param = reinterpret_cast<param_type *>(inputs[kSeedParamIdx]->device_ptr());
   auto offset_param = reinterpret_cast<param_type *>(inputs[kOffsetParamIdx]->device_ptr());
-  *seed_param = *seed;
-  *offset_param = *offset;
+  *seed_param = *new_seed;
+  *offset_param = 0;
   return true;
 }
 
@@ -207,7 +205,7 @@ bool GeneratorCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &in
                                                                     {SEED, SeedCompute},
                                                                     {GET_STATE, GetStateCompute},
                                                                     {SET_STATE, SetStateCompute},
-                                                                    {UNPACK_STATE, UnpackStateCompute},
+                                                                    {MANUAL_SEED, ManualSeedCompute},
                                                                     {INITIAL_SEED, InitialSeedCompute}};
   auto iter = compute_map.find(cmd);
   if (iter == compute_map.end()) {

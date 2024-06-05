@@ -69,7 +69,6 @@ tensor::BaseTensorPtr UniformExtAscendCustomize(const std::shared_ptr<OpRunner> 
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-    LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), outputs[0], tensor_tensor);
     LAUNCH_ACLNN(aclnnInplaceUniform, device_context, op->stream_id(), outputs[0], a_imm, b_imm, seed_imm, offset_imm);
     MS_LOG(DEBUG) << "Run device task UniformExt end";
   }));
