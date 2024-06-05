@@ -85,11 +85,11 @@ std::unordered_map<std::string, std::size_t> AscendMemoryManager::GetBlockCounts
 std::unordered_map<std::string, std::size_t> AscendMemoryManager::GetBlockUnitSizeStatistics() const {
   return AscendMemoryPool::GetInstance().BlockUnitSizeStatistics();
 }
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+std::unordered_map<std::string, std::unordered_map<std::string, size_t>>
 AscendMemoryManager::GetCommonMemBlocksInfoStatistics() const {
   return AscendMemoryPool::GetInstance().CommonMemBlocksInfoStatistics();
 }
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+std::unordered_map<std::string, std::unordered_map<std::string, size_t>>
 AscendMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
   return AscendMemoryPool::GetInstance().PersistentMemBlocksInfoStatistics();
 }

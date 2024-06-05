@@ -190,11 +190,11 @@ class BACKEND_EXPORT DeviceResManager {
   virtual size_t GetReservedMemPeakStatistics() const { return 0; }
   virtual std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const { return {}; }
   virtual std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const { return {}; }
-  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  virtual std::unordered_map<std::string, std::unordered_map<std::string, size_t>>
   GetCommonMemBlocksInfoStatistics() const {
     return {};
   }
-  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  virtual std::unordered_map<std::string, std::unordered_map<std::string, size_t>>
   GetPersistentMemBlocksInfoStatistics() const {
     return {};
   }
