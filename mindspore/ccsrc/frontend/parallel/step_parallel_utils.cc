@@ -192,7 +192,7 @@ std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t
     auto tuple_getitem_input = cnode->input(1);
     return GetRealKernelNode(tuple_getitem_input, cur_get_item_index, call_node, ignore_get_item);
   }
-  if (get_item_index != -1 && (IsPrimitiveCNode(node, prim::kPrimMakeTuple) || 
+  if (get_item_index != -1 && (IsPrimitiveCNode(node, prim::kPrimMakeTuple) ||
       IsPrimitiveCNode(node, prim::kPrimInsertGradientOf))) {
     auto make_tuple_cnode = node->cast<CNodePtr>();
     auto make_tuple_input = make_tuple_cnode->input(LongToSize(get_item_index + 1));
