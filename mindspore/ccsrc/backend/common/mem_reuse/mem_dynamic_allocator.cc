@@ -1158,7 +1158,6 @@ DynamicMemPoolBestFit::ExtractBlocksListInfo(const MemStatusManagerPtr &mem_mng)
               << "========reinterpret========" << reinterpret_cast<void *>((*iter)->device_addr_base_);
     blocks_list_info[*(std::string *)((*iter)->device_addr_base_)] = block_info;
     }
-  }
   return blocks_list_info;
 }
 
