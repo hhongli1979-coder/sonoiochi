@@ -378,7 +378,7 @@ int64_t GetTupleGetItemIndex(const CNodePtr &cnode) {
 }
 
 static bool IsNoNeedRedistribution(const CNodePtr &use_cnode, int use_index) {
-  return (IsPrimitiveCNode(use_cnode, prim::kPrimDepend) && use_index != 1) || use_cnode->input(0)->isa<CNode>() ||
+  return (IsPrimitiveCNode(use_cnode, prim::kPrimDepend) && use_index != 1) ||
          IsOneOfPrimitiveCNode(use_cnode, {prim::kPrimUpdateState, prim::kPrimSwitch, prim::kPrimShape,
                                            prim::kPrimTensorShape, prim::kPrimDType});
 }
@@ -417,29 +417,39 @@ void RedistributionNextNodeInMakeTuple(const CNodePtr &use_cnode,
     auto real_node = GetRealKernelNode(use_cnode->input(1), -1, nullptr);
     if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple)) {
       next_nodes->push_back(std::make_pair(std::make_pair(real_node.first, (*make_tuple_index) + 1), get_item_index));
+      MS_LOG(INFO) << "kPrimMakeTuple, node: " << real_node.first->DebugString() << ", " << (*make_tuple_index) + 1 << ", " << get_item_index;
       *make_tuple_index = -1;
       return;
     }
   }
   next_nodes->push_back(std::make_pair(node_pair, get_item_index));
+  MS_LOG(INFO) << "not kPrimMakeTuple, node: " << node_pair.first->DebugString() << ", " << node_pair.second << ", " << *make_tuple_index;
 }
 
 void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
                             const NodeUsersMap &node_users_map, int64_t get_item_index, int64_t make_tuple_index,
                             std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> *next_nodes) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(INFO) << "RedistributionNextNode for: " << node->DebugString() << ", get_item_index: " << get_item_index << ", make_tuple_index: " << make_tuple_index;
   if (node_users_map.count(node) == 0) {
     return;
   }
   auto node_set = node_users_map.at(node);
+  MS_LOG(INFO) << "user node size: " << node_set.size();
   for (auto &node_pair : node_set) {
+    MS_LOG(INFO) << "----user node: " << node_pair.first->DebugString() << ", index: " << node_pair.second;
+  }
+  for (auto &node_pair : node_set) {
+    MS_LOG(INFO) << "user node: " << node_pair.first->DebugString() << ", index: " << node_pair.second;
     auto use_cnode = node_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(use_cnode);
     if (IsValueNode<FuncGraph>(use_cnode->input(0))) {
+      MS_LOG(INFO) << "Value node";
       auto cur_fg = use_cnode->func_graph();
       auto fg = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
       MS_EXCEPTION_IF_NULL(fg);
       if (IsWhileGraph(cur_fg, fg)) {
+        MS_LOG(INFO) << "while graph";
         continue;
       }
       auto fg_parameters = fg->parameters();
@@ -447,6 +457,7 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
       MS_EXCEPTION_IF_NULL(param);
       if (param->has_user_data<OperatorInfo>()) {
         next_nodes->push_back(std::make_pair(node_pair, get_item_index));
+        MS_LOG(INFO) << "Add next node! " << get_item_index;
         continue;
       }
       RedistributionNextNode(param, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
@@ -456,40 +467,52 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
       continue;
     }
     if (IsPrimitiveCNode(use_cnode, prim::kPrimMakeTuple)) {
+      MS_LOG(INFO) << "MakeTuple";
       make_tuple_index = node_pair.second - 1;
       RedistributionNextNode(use_cnode, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
       continue;
     }
     if (IsPrimitiveCNode(use_cnode, prim::kPrimTupleGetItem)) {
+      MS_LOG(INFO) << "GetItem";
       auto temp = LongToInt(GetTupleGetItemIndex(use_cnode));
       if (temp != make_tuple_index && make_tuple_index != -1) {
         continue;
       }
-      temp = make_tuple_index != -1 ? -1 : temp;
+      temp = (make_tuple_index == -1 ? temp : -1);
       RedistributionNextNode(use_cnode, manager, node_users_map, temp, -1, next_nodes);
       continue;
     }
     if (IsPrimitiveCNode(use_cnode, prim::kPrimReturn)) {
+      MS_LOG(INFO) << "Return";
       auto fg = use_cnode->func_graph();
       auto fg_map = fg->func_graph_cnodes_index();
       for (auto &fg_use : fg_map) {
+        MS_LOG(INFO) << "fg_use: " << fg_use.first->first->DebugString() << ", index " << fg_use.first->second;
         auto fg_node = fg_use.first->first->cast<CNodePtr>();
         constexpr int SWITCH_LAST_INPUT_INDEX = 3;
         if (IsWhileGraph(fg, fg) && fg_use.first->second != SWITCH_LAST_INPUT_INDEX) {
+          MS_LOG(INFO) << "while graph continue";
+          continue;
+        }
+        if (IsPrimitiveCNode(fg_node, prim::kPrimJ)) {
+          MS_LOG(INFO) << "J continue";
           continue;
         }
         RedistributionNextNode(fg_node, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
       }
     }
-    // depend, auto monad and control flow op don't need to jump over
+    // depend, auto monad op don't need to jump over
     if (IsNoNeedRedistribution(use_cnode, node_pair.second)) {
+      MS_LOG(INFO) << "NoNeedRedistribution";
       continue;
     }
     if (IsParallelCareNode(use_cnode) && use_cnode->has_user_data<OperatorInfo>()) {
+      MS_LOG(INFO) << "RedistributionNextNodeInMakeTuple";
       RedistributionNextNodeInMakeTuple(use_cnode, node_pair, get_item_index, &make_tuple_index, next_nodes);
       continue;
     }
     // search recursively
+    MS_LOG(INFO) << "search recursively";
     RedistributionNextNode(use_cnode, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
   }
 }

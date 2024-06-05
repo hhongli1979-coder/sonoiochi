@@ -390,6 +390,18 @@ static void StepRedistribution(const CNodePtr &cnode, const NodeUsersMap &node_u
       IsPrimitiveCNode(cnode, prim::kPrimMakeList)) {
     return;
   }
+
+  // Find Redistribution pre_nodes
+  std::vector<AnfNodePtr> pre_nodes;
+  RedistributionPreNode(cnode, manager, &pre_nodes);
+  if (pre_nodes.size() > 1) {
+    MS_LOG(EXCEPTION) << " Don't support Redistribution has multiple pre_node.";
+  }
+  if (pre_nodes.empty()) {
+    MS_LOG(INFO) << "Empty pre node";
+    return;
+  }
+
   // Find Redistribution next_nodes
   std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> next_nodes;
   RedistributionNextNode(cnode, manager, node_users_map, -1, -1, &next_nodes);
@@ -398,14 +410,7 @@ static void StepRedistribution(const CNodePtr &cnode, const NodeUsersMap &node_u
     return;
   }
   for (auto &next : next_nodes) {
-    MS_LOG(INFO) << "next: " << next.first.first->DebugString();
-  }
-
-  // Find Redistribution pre_nodes
-  std::vector<AnfNodePtr> pre_nodes;
-  RedistributionPreNode(cnode, manager, &pre_nodes);
-  if (pre_nodes.size() > 1) {
-    MS_LOG(EXCEPTION) << " Don't support Redistribution has multiple pre_node.";
+    MS_LOG(INFO) << "next: " << next.first.first->DebugString() << ", make tuple index " << next.first.second << ", get item index: " << next.second;
   }
 
   // Insert Redistribution nodes between pre_nodes and next_nodes
