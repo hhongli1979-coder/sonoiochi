@@ -1151,7 +1151,17 @@ DynamicMemPoolBestFit::ExtractBlocksListInfo(const MemStatusManagerPtr &mem_mng)
   for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
     block_info[kBlockMemorySize] = (*iter)->size();
     block_info[kBlockStreamId] = (*iter)->stream_id_;
-    block_info[(std:string *)(*iter)->device_addr()] = block_info;
+    auto &device_addr = (*iter)->device_addr_base_;
+    if (device_addr != nullptr) {
+      MS_LOG(INFO) << "========p================" << typeid(device_addr).name()
+                << "==========address==============" << typeid(&device_addr).name()
+                << "==========*==============" << typeid(*device_addr).name()
+                << "========p========" << device_addr
+                << "========address========" << &device_addr
+                << "========reinterpret========" << reinterpret_cast<void *>(device_addr)
+                << "========****========" << *device_addr;
+      blocks_list_info[*device_addr] = block_info;
+    }
   }
   return blocks_list_info;
 }
