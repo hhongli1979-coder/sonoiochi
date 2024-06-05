@@ -510,9 +510,26 @@ AbstractBasePtrList SymbolEngineImpl::ExtractInputsAbstract(const CNodePtr &cnod
   (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(abs_list),
                        [](const AnfNodePtr &node) {
                          MS_EXCEPTION_IF_NULL(node);
-                         return node->abstract();
+                         auto abs = node->abstract();
+                         if (abs == nullptr) {
+                           if (node->isa<ValueNode>()) {
+                             abs = node->cast_ptr<ValueNode>()->value()->ToAbstract();
+                             node->set_abstract(abs);
+                             MS_LOG(DEBUG) << "Set new abstract for input node " << node->DebugString();
+                           } else {
+                             // Do not raise exception here, this input may not be used by operation.
+                             MS_LOG(INFO) << "The input " << node->DebugString() << " has null abstract.";
+                           }
+                         }
+                         return abs;
                        });
   return abs_list;
+}
+
+bool SymbolEngineImpl::HasAbstractAny(const AbstractBasePtrList &inputs, const AbstractBasePtr &output) {
+  return output->isa<abstract::AbstractAny>() ||
+         std::any_of(inputs.begin(), inputs.end(),
+                     [](const AbstractBasePtr &abs) { return abs->isa<abstract::AbstractAny>(); });
 }
 
 void SymbolEngineImpl::BuildCNodeSymbol(const CNodePtr &cnode) {
@@ -534,10 +551,15 @@ void SymbolEngineImpl::BuildCNodeSymbol(const CNodePtr &cnode) {
     }
     inputs = ExtractInputsAbstract(cnode);
   }
-  auto builder = OperationBuilderInfoRegistry::GetBuilder(prim->name(), emitter_.get());
   auto abstract = CloneAbstractIfSymbolExists(cnode);
   MS_EXCEPTION_IF_NULL(abstract);
+  if (HasAbstractAny(inputs, abstract)) {
+    MS_LOG(DEBUG) << "The input or output of " << cnode->fullname_with_scope()
+                  << " has AbstractAny, which is not supported by symbol engine. node: " << cnode->DebugString();
+    return;
+  }
 
+  auto builder = OperationBuilderInfoRegistry::GetBuilder(prim->name(), emitter_.get());
   // theoretically, it's possible that both shape and value are required for a same node.
   const auto &depend_status = depend_status_map_[cnode];
   if (depend_status.value) {
