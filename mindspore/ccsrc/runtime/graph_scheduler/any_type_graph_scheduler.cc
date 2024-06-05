@@ -125,17 +125,21 @@ void AnyTypeGraphScheduler::TransArrowInDataSourceActorToAnyTypeKernelActor(
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(DEBUG) << "output data node:" << node->DebugString();
     const auto &front_node = real_graph->GetFrontAnfByBackendAnf(node);
-    if (front_node == nullptr) {
-      MS_LOG(EXCEPTION) << "Failed to get front node by data node:" << node->DebugString()
-                        << " in real graph:" << real_graph->ToString();
-    }
+    // if (front_node == nullptr) {
+    //   MS_LOG(EXCEPTION) << "Failed to get front node by data node:" << node->DebugString()
+    //                     << " in real graph:" << real_graph->ToString();
+    // }
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "====================================================================="
+                      << " in real graph:" << real_graph->ToString();      
     MS_LOG(DEBUG) << "output data front node:" << front_node->DebugString();
     const auto &front_parameters = model_graph->input_nodes();
     const auto &iter = find(front_parameters.begin(), front_parameters.end(), front_node);
-    if (iter == front_parameters.end()) {
-      MS_LOG(EXCEPTION) << "Failed to find index by backend parameter:" << node->DebugString()
-                        << " front node:" << front_node->DebugString();
-    }
+    // if (iter == front_parameters.end()) {
+    //   MS_LOG(EXCEPTION) << "Failed to find index by backend parameter:" << node->DebugString()
+    //                     << " front node:" << front_node->DebugString();
+    // }
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "======================================================================"
+                      << " front node:" << front_node->DebugString();
     MS_EXCEPTION_IF_NULL(data_source_actor->output_data_arrows_[i]);
     MS_EXCEPTION_IF_NULL(data_source_actor->output_data_[i].first);
     MS_LOG(DEBUG) << "change output index from arrow index:"
@@ -364,10 +368,11 @@ void PrepareDataForValueNode(const AnfNodePtr &node, const DeviceContext *const 
 
     const auto &kernel_tensor = device_tensor->kernel_tensor();
     MS_EXCEPTION_IF_NULL(kernel_tensor);
-    if (!device_tensor->SyncHostToDevice(kernel_tensor->GetShapeVector(), kernel_tensor->size(),
-                                         kernel_tensor->dtype_id(), kernel_tensor->GetValuePtr())) {
-      MS_LOG(EXCEPTION) << "Failed to sync data for value node:" << node->DebugString();
-    }
+    // if (!device_tensor->SyncHostToDevice(kernel_tensor->GetShapeVector(), kernel_tensor->size(),
+    //                                      kernel_tensor->dtype_id(), kernel_tensor->GetValuePtr())) {
+    //   MS_LOG(EXCEPTION) << "Failed to sync data for value node:" << node->DebugString();
+    // }
+    MS_LOG(EXCEPTION) << "++++++++++++++++++++++++++++++++++++++++++++++++++++++Failed to sync data for value node:" << node->DebugString();
 
     MS_LOG(DEBUG) << "Device address:" << device_tensor << " ptr:" << device_tensor->GetPtr()
                   << " for value node:" << node->DebugString();
