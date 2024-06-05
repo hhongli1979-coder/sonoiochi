@@ -43,9 +43,9 @@ py::dict MemoryStats(const std::string &device_target) {
     device_ctx->device_res_manager_->GetBlockCountsStatistics();
   std::unordered_map<std::string, std::size_t> block_unit_size_stats =
     device_ctx->device_res_manager_->GetBlockUnitSizeStatistics();
-  std::unordered_map<std::string, std::unordered_map<std::string, size_t>> common_mem_blocks_info =
+  std::unordered_map<void(*), std::unordered_map<std::string, size_t>> common_mem_blocks_info =
     device_ctx->device_res_manager_->GetCommonMemBlocksInfoStatistics();
-  std::unordered_map<std::string, std::unordered_map<std::string, size_t>> persistent_mem_blocks_info =
+  std::unordered_map<void(*), std::unordered_map<std::string, size_t>> persistent_mem_blocks_info =
     device_ctx->device_res_manager_->GetPersistentMemBlocksInfoStatistics();
 
   memory_stats["total_reserved_memory"] = total_mem_size;

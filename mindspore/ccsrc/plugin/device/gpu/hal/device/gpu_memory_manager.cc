@@ -68,11 +68,11 @@ std::unordered_map<std::string, std::size_t> GPUMemoryManager::GetBlockCountsSta
 std::unordered_map<std::string, std::size_t> GPUMemoryManager::GetBlockUnitSizeStatistics() const {
   return GPUMemoryAllocator::GetInstance().BlockUnitSizeStatistics();
 }
-std::unordered_map<std::string, std::unordered_map<std::string, size_t>>
+std::unordered_map<void(*), std::unordered_map<std::string, size_t>>
 GPUMemoryManager::GetCommonMemBlocksInfoStatistics() const {
   return GPUMemoryAllocator::GetInstance().CommonMemBlocksInfoStatistics();
 }
-std::unordered_map<std::string, std::unordered_map<std::string, size_t>>
+std::unordered_map<void(*), std::unordered_map<std::string, size_t>>
 GPUMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
   return GPUMemoryAllocator::GetInstance().PersistentMemBlocksInfoStatistics();
 }
