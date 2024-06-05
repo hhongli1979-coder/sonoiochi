@@ -1579,6 +1579,7 @@ DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInf
           value.second = true;
         }
         if (value.first || value.second) {
+          MS_LOG(ERROR) << "TEST: continuous memory.";
           data_prepare_actor->continuous_memory_nodes_[key] = value;
         }
       }
