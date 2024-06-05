@@ -261,6 +261,7 @@ class NetWithTranspose(nn.Cell):
         return x
 
 
+<<<<<<< HEAD
 class NetWithUnsupportedOps(nn.Cell):
     def __init__(self, in_layout, out_layout):
         super().__init__()
@@ -273,6 +274,22 @@ class NetWithUnsupportedOps(nn.Cell):
         out = self.relu(input_x)
         out = self.tensor_scatter_update(out, indices, update)
         out = self.mul(out, 2)
+=======
+class NetWithSplit(nn.Cell):
+    def __init__(self, mul_size, in_strategy=None, out_strategy=None):
+        super().__init__()
+        mul_np = np.full(mul_size, 0.5, dtype=np.float32)
+        self.mul_weight = Parameter(Tensor(mul_np), name="mul_weight")
+        self.mul = P.Mul()
+        self.split = P.Split(-1, 2).add_prim_attr("skip_redistribution", True)
+        self.split.shard(in_strategy=in_strategy, out_strategy=out_strategy)
+        self.add = P.Add()
+
+    def construct(self, inputs):
+        x = self.mul(inputs, self.mul_weight)
+        x1, x2 = self.split(x)
+        out = self.add(x1, x2)
+>>>>>>> 2cdb500adf8... split support interleaved
         return out
 
 
@@ -499,3 +516,20 @@ def test_interleaved_with_unsupported_ops():
     update = Tensor(np.ones((2, 2, 3)).astype(np.float32))
     with pytest.raises(RuntimeError):
         compile_net_unsupported(net, input_x, indices, update)
+
+
+def test_interleaved_with_split():
+    """
+    Feature: test micro interleaved
+    Description: dev_num is 8.
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    layout = Layout((2, 4, 2), ("dp", "mp", "interleaved_parallel"))
+    in_strategy = (layout(("dp", "interleaved_parallel"), "mp"),)
+    x = Tensor(np.ones([64, 128]), dtype=ms.float32)
+    net = GradWrap(
+        NetWithLoss(
+            NetWithSplit((64, 128), in_strategy)))
+    _ = compile_net(net, x)
+
