@@ -176,6 +176,8 @@ class CustomOOC():
                     os.chmod(os.path.join(root, f), 0o700)
         logger.error("PATH: {}".format(os.getenv("PATH")))
         logger.error("LD_LIBRARY:{}".format(os.getenv("LD_LIBRARY_PATH")))
+        logger.error("PYTHONPATH: {}".format(os.getenv("PYTHONPATH")))
+
         command = ['bash', 'build.sh']
         result = subprocess.run(command,
                                 stdout=open("build.log", 'w'),
