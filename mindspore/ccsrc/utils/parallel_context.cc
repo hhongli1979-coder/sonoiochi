@@ -86,6 +86,7 @@ void ParallelContext::Reset() {
   stra_file_only_trainable_params_ = true;
   pipeline_interleave_ = false;
   pipeline_scheduler_ = kPipeline1F1B;
+  auto_pipeline_ = false;
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {
