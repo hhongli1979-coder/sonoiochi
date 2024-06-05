@@ -5304,6 +5304,7 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
     indices, values = argmax_with_value_op(input)
     return values, indices
 
+#c
 #argmax_ex从多态类初始化，给个名称
 argmax_ex = C.MultitypeFuncGraph("argmax_ex")
 
