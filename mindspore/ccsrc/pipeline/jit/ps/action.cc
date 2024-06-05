@@ -1780,6 +1780,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
   }
 
   auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY);
+  
   if (is_precompile_only) {
     MS_LOG(INFO) << "PrecompileOnly, stop run graph";
     return actions;
