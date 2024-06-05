@@ -24,6 +24,7 @@ import numpy as np
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops import composite as C
 from mindspore.ops.primitive import _primexpr
 import mindspore.ops as ops
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
@@ -5303,6 +5304,45 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
     indices, values = argmax_with_value_op(input)
     return values, indices
 
+#argmax_ex从多态类初始化，给个名称
+argmax_ex = C.MultitypeFuncGraph("argmax_ex")
+
+#register用于注册多态函数，使得同一个函数名可以根据不同的参数类型执行不同的操作
+#情况1
+@argmax_ex.register("Tensor")
+def argmax_input(input):
+    if not input.shape: #检查张量是否存在
+        return Tensor(0)
+    if input.dtype == mstype.bool_: #数据类型转换
+        input = input.astype(mstype.int32)
+    dim = 0
+    input = reshape(input, (-1,)) #因为完全没有指定哪个维度，默认展开来处理
+    out = _get_cache_prim(Argmax)(dim, mstype.int64)(input) #利用_get_cache_prim和Argmax求解下标
+    return out
+
+#情况2
+@argmax_ex.register("Tensor", "Number")
+def argmax_input_with_dim(input, dim):
+    if not input.shape: #检查张量是否存在
+        return Tensor(0)
+    if input.dtype == mstype.bool_: #数据类型转换
+        input = input.astype(mstype.int32)
+    out = _get_cache_prim(Argmax)(dim, mstype.int64)(input)
+    return out
+
+#情况3
+@argmax_ex.register("Tensor", "Number", "Bool")
+def argmax_input_with_dim(input, dim, keepdim = False):
+    _check_attr_dtype("keepdim", keepdim, [bool], "argmax_ex") #检查keepdim是不是bool形
+    if not input.shape: #检查张量是否存在
+        return Tensor(0)
+    if input.dtype == mstype.bool_: #数据类型转换
+        input = input.astype(mstype.int32)
+    out = _get_cache_prim(Argmax)(dim, mstype.int64)(input)
+    if keepdim:#如果有keepdim，那么需要扩展dim
+        out = expand_dims_op(out, dim)
+    return out
+
 
 def min(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylint: disable=redefined-outer-name
     """
@@ -6864,6 +6904,7 @@ __all__ = [
     'index_select',
     'index_select_ext',
     'max',
+    'argmax_ex',
     'min',
     'unsorted_segment_sum',
     'population_count',
