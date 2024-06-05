@@ -215,7 +215,7 @@ def test_ops_all_forward_dynamic_rank_axis_none(context_mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
 def test_all_forward_static_shape(mode):
     """
     Feature: Test all with static shape in graph and pynative mode.
