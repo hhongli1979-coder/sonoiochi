@@ -59,35 +59,6 @@ class SliceInfo : public OperatorInfo {
   int64_t slice_axis_;
 };
 
-class SliceExtInfo : public SliceInfo {
-public:
-  SliceExtInfo(const std::string &operator_name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-            const PrimitiveAttrs &attrs)
-          : OperatorInfo(operator_name, inputs_shape, outputs_shape, attrs, std::make_shared<SliceCost>()),
-            slice_axis_(-1) {}
-  ~SliceExtInfo() override = default;
-
-  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
-  Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
-  std::shared_ptr<Strategies> GenerateBatchStrategies() override;
-  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
-
-protected:
-  Status GetAttrs() override;
-  Status CheckStrategy(const StrategyPtr &strategy) override;
-  Status InferMirrorOps() override;
-  Status InferForwardCommunication() override { return SUCCESS; }
-  Status InferDevMatrixShape() override;
-  Status InferTensorMap() override;
-
-private:
-  Status GetInput(const ValuePtr &input_value, std::vector<int64_t> *input);
-  Status ComputeReplaceGraph(const CNodePtr &cnode);
-  std::vector<int64_t> begin_;
-  std::vector<int64_t> size_;
-  int64_t slice_axis_;
-};
-
 using SliceInfoPtr = std::shared_ptr<SliceInfo>;
 }  // namespace parallel
 }  // namespace mindspore
