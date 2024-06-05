@@ -223,6 +223,27 @@ def test_fused_infer_attention_score_semi_auto_parallel(input_layout, strategys)
     net = Net(N, input_layout=input_layout, strategy=strategies)
     compile_net(net, *inputs)
 
+@pytest.mark.parametrize('input_layout', ['BSH'])
+@pytest.mark.parametrize('strategys', [(1, 2)])
+def test_fused_infer_attention_score_semi_auto_parallel(input_layout, strategys):
+    """
+    Feature: test FusedInferAttentionScore semi parallel
+    Description: semi parallel
+    Expectation: compile success
+    """
+    set_auto_parallel_context(device_num=8, global_rank=1)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    context.set_context(save_graphs=True, save_graphs_path="./graph")
+    B, N, S, D = 8, 16, 1024, 128
+    dp = strategys[0]
+    mp = strategys[1]
+    optinal_inputs = [False, True, False, False, False, False, False,
+                      False, False, False, False, False, False, False]
+    dims = [B, N, S, D]
+    inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout)
+    strategies = generate_strategy(dp, mp, optinal_inputs, input_layout=input_layout, sp=4)
+    net = Net(N, input_layout=input_layout, strategy=strategies)
+    compile_net(net, *inputs)
 
 @pytest.mark.parametrize('input_layout', ['BNSD'])
 def test_fused_infer_attention_score_strategy_error(input_layout):
@@ -265,4 +286,29 @@ def test_fused_infer_attention_score_semi_auto_parallel_sparsemode0(input_layout
     strategies = generate_strategy(dp, mp, optinal_inputs, input_layout=input_layout, sparse_mode=0, sp=sp)
     net = Net(N, input_layout=input_layout, strategy=strategies,
               sparse_mode=0)
+    compile_net(net, *inputs)
+
+@pytest.mark.parametrize('input_layout', ['BSH'])
+@pytest.mark.parametrize('strategys', [(1, 2, 4)])
+@pytest.mark.parametrize('if_attn_mask_as_constant', [True])
+def test_fused_infer_attention_score_semi_auto_parallel_sparsemode2_pfa(input_layout, strategys, if_attn_mask_as_constant):
+    """
+    Feature: test FusedInferAttentionScore semi parallel
+    Description: semi parallel
+    Expectation: compile success
+    """
+    set_auto_parallel_context(device_num=8, global_rank=0, dataset_strategy="full_batch")
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    context.set_context(save_graphs=True, save_graphs_path="./graph")
+    B, N, S, D = 8, 16, 1024, 128
+    dp = strategys[0]
+    mp = strategys[1]
+    sp = strategys[2]
+    optinal_inputs = [True, True, True, False, False, False, False,
+                      False, False, False, False, False, False, False]
+    dims = [B, N, S, D]
+    inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout, sparse_mode=2)
+    strategies = generate_strategy(dp, mp, optinal_inputs, input_layout=input_layout, sparse_mode=2, sp=sp)
+    net = Net(N, input_layout=input_layout, strategy=strategies,
+              sparse_mode=2, set_atten_mask_as_constant=if_attn_mask_as_constant)
     compile_net(net, *inputs)

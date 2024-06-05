@@ -383,6 +383,9 @@ class OperatorInfo {
   float GetFloatAttr(const std::string &attr_name);
   std::string GetStringAttr(const std::string &attr_name);
   std::vector<int64_t> GetTupleIntAttr(const std::string &attr_name);
+  int64_t GetIntInput(size_t input_index);
+  bool GetBoolInput(size_t input_index);
+  std::string GetStringInput(size_t input_index);
   void ReportError(const std::string &error_msg) const {
     if (is_auto_parallel_) {
       MS_LOG(DEBUG) << error_msg;

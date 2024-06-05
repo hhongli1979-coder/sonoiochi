@@ -2614,6 +2614,54 @@ int64_t OperatorInfo::GetIntAttr(const std::string &attr_name) {
   return attr_iter->second->cast<Int64ImmPtr>()->value();
 }
 
+int64_t OperatorInfo::GetIntInput(size_t input_index) {
+  MS_EXCEPTION_IF_NULL(cnode_);
+  auto inputs = cnode_->inputs();
+  if (input_index >= inputs.size()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the input, index:" << input_index;
+  }
+  auto int_input = inputs[input_index];
+  MS_EXCEPTION_IF_NULL(int_input);
+  if (!int_input->isa<ValueNode>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The input is not a value node.";
+  }
+  auto int_input_value = int_input->cast<ValueNodePtr>()->value();
+  MS_EXCEPTION_IF_NULL(int_input_value);
+  return GetValue<int64_t>(int_input_value);
+}
+
+std::string OperatorInfo::GetStringInput(size_t input_index) {
+  MS_EXCEPTION_IF_NULL(cnode_);
+  auto inputs = cnode_->inputs();
+  if (input_index >= inputs.size()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the input, index:" << input_index;
+  }
+  auto str_input = inputs[input_index];
+  MS_EXCEPTION_IF_NULL(str_input);
+  if (!str_input->isa<ValueNode>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The input is not a value node.";
+  }
+  auto str_input_value = str_input->cast<ValueNodePtr>()->value();
+  MS_EXCEPTION_IF_NULL(str_input_value);
+  return GetValue<std::string>(str_input_value);
+}
+
+bool OperatorInfo::GetBoolInput(size_t input_index) {
+  MS_EXCEPTION_IF_NULL(cnode_);
+  auto inputs = cnode_->inputs();
+  if (input_index >= inputs.size()) {
+    MS_LOG(EXCEPTION) << name_ << ": Can not find the input, index:" << input_index;
+  }
+  auto int_input = inputs[input_index];
+  MS_EXCEPTION_IF_NULL(int_input);
+  if (!int_input->isa<ValueNode>()) {
+    MS_LOG(EXCEPTION) << name_ << ": The input is not a value node.";
+  }
+  auto int_input_value = int_input->cast<ValueNodePtr>()->value();
+  MS_EXCEPTION_IF_NULL(int_input_value);
+  return GetValue<bool>(int_input_value);
+}
+
 bool OperatorInfo::GetBoolAttr(const std::string &attr_name) {
   auto attr_iter = attrs_.find(attr_name);
   if (attr_iter == attrs_.end()) {
