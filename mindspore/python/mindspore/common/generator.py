@@ -40,7 +40,7 @@ STEP = 0
 SEED = 1
 GET_STATE = 2
 SET_STATE = 3
-UNPACK_STATE = 4
+MANUAL_SEED = 4
 INITIAL_SEED = 5
 
 
@@ -95,10 +95,7 @@ class Generator:
         Args:
             state (tensor): target state of the generator.
         """
-        current_seed, offset = self._generator(
-            UNPACK_STATE, (state,))
-        self._generator(SET_STATE,
-                        (self._seed, self._offset, current_seed, offset))
+        self._generator(SET_STATE, (self._seed, self._offset, state))
 
     def get_state(self):
         """
@@ -130,8 +127,7 @@ class Generator:
         Returns:
             Generator, the generator instance.
         """
-        self._generator(SET_STATE,
-                        (self._seed, self._offset, seed, 0))
+        self._generator(MANUAL_SEED, (self._seed, self._offset, seed))
         return self
 
     def initial_seed(self):
