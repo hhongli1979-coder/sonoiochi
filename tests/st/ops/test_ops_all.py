@@ -257,9 +257,6 @@ def test_all_dynamic_shape_testop():
 
 
 @pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize('graph_level', ["0", "1"])
 def test_all_vmap(graph_level):
     """

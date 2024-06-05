@@ -69,9 +69,6 @@ def thor_end():
 
 
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
 def test_resnet_imagenet_and_thor_4p():
     """
     Feature: Resnet50 network.

@@ -137,9 +137,6 @@ def test_tesnsor_augassign_by_ellipsis():
 
 # GPU: does not supported op "FloorMod"
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_tesnsor_augassign_by_bool():
     input_np_3d = np.arange(120).reshape(4, 5, 6).astype(np.float32)
     input_tensor_3d = Tensor(input_np_3d, mstype.float32)

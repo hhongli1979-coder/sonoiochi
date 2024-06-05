@@ -90,10 +90,6 @@ def test_fallback_print_asnumpy():
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_fallback_print_asnumpy_custom_class():
     """
     Feature: JIT Fallback

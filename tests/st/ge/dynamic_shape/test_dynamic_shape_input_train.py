@@ -177,9 +177,6 @@ def train(batch_size, lr, momentum, epochs, dataset_sink_mode):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_dummy_train_without_sink():
     """
     Feature: Training when the inputs is dynamic shape on GE backend without dataset sinked

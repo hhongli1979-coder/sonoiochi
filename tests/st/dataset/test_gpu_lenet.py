@@ -254,9 +254,6 @@ def train_ft_fade(net):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_net_build_then_train_sink_size_1():
     """
     Feature: Test model.build and model.train in graph mode under Ascend platform
