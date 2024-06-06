@@ -366,7 +366,8 @@ size_t HostQueueDataSourceActor::FetchNodePosition(const KernelWithIndex &data_n
   //   MS_LOG(EXCEPTION) << "Data node: " << data_node.first->DebugString() << " index:" << data_node.second
   //                     << " is not exist.";
   // }
-  MS_LOG_WITH_NODE(EXCEPTION, data_node.first) << "Data node: ddddddddddddddddddddd" << data_node.first->DebugString() << " index:dddddddddddd" << data_node.second
+  MS_LOG_WITH_NODE(EXCEPTION, data_node.first) << "+++++++++++++++++++++++++" << "Data node: ddddddddddddddddddddd"
+  << data_node.first->DebugString() << " index:dddddddddddd" << data_node.second
                     << " is not exist.";
   return iter->second;
 }
