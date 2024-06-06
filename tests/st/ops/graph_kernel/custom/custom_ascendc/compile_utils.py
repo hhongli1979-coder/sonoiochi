@@ -29,8 +29,6 @@ def compile_custom_run(workspace_dir):
     else:
         new_value = '/usr/local/Ascend/latest/compiler/bin:/usr/local/Ascend/latest/compiler/ccec_compiler/bin'
     os.environ["PATH"] = new_value
-    os.environ["PYTHONPATH"] = "/usr/local/Ascend/latest/opp/built-in/op_impl/ai_core/tbe/"
-    os.environ["LD_LIBRARY_PATH"] = "/usr/local/Ascend/latest/compiler/lib64"
     logger.error("PATH: {}".format(os.getenv("PATH")))
     logger.error("LD_LIBRARY:{}".format(os.getenv("LD_LIBRARY_PATH")))
     ms_path = ms.__file__

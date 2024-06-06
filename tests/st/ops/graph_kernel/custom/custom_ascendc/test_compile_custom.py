@@ -16,7 +16,7 @@
 import pytest
 import tempfile
 from compile_utils import compile_custom_run
-
+import os
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
@@ -28,5 +28,6 @@ def test_custom_compile():
     Expectation: generate custom run
     """
     #with tempfile.TemporaryDirectory() as temp_dir:
-    temp_dir = tempfile.mkdtemp()
-    compile_custom_run(temp_dir)
+    #temp_dir = tempfile.mkdtemp()
+    os.makedirs("./tmp")
+    compile_custom_run("./tmp")
