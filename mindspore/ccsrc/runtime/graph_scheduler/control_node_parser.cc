@@ -54,11 +54,10 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
 
   const auto &abstract = node->abstract();
   MS_EXCEPTION_IF_NULL(abstract);
-  // size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(abstract);
-  // if (output_num <= node_with_index.second) {
-  //   MS_LOG(EXCEPTION) << "Invalid index:" << node_with_index.second << "for tuple node:" << node->DebugString();
-  // }
-  MS_LOG_WITH_NODE(EXCEPTION, node_with_index.second) << "Invalid index:" << node_with_index.second << "ccccccccccccccccccccccccccccccccccccccccccccccc";
+  size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(abstract);
+  if (output_num <= node_with_index.second) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << node_with_index.second << "for tuple node:" << node->DebugString();
+  }
 
   const auto &cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
@@ -76,9 +75,7 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
     }
     return {inputs[i], real_index};
   }
-  // MS_LOG(EXCEPTION) << "Failed to get real output from node:" << node->DebugString()
-  //                   << " index:" << node_with_index.second;
-  MS_LOG_WITH_NODE(EXCEPTION, node_with_index.second) << "Failed to get real output from node:cccccccccccccccccccccccccccccccccccccccccc"
+  MS_LOG(EXCEPTION) << "Failed to get real output from node:" << node->DebugString()
                     << " index:" << node_with_index.second;
 }
 
