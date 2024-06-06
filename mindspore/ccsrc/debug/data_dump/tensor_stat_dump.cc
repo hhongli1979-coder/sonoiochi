@@ -28,17 +28,6 @@ constexpr auto kCsvHeader =
   "Op Type,Op Name,Task ID,Stream ID,Timestamp,IO,Slot,Data Size,Data Type,Shape,Max Value,Min Value,Avg Value,"
   "Count,Negative Zero Count,Positive Zero Count,NaN Count,Negative Inf Count,Positive Inf Count,Zero Count,MD5\n";
 constexpr auto kCsvFileName = "statistic.csv";
-
-std::map<std::string, void (*)(const CsvWriter &writer, const DebugServices::TensorStat &stat)> item_func_map = {
-  {"max", writer.WriteToCsv(stat.max_value)},
-  {"min", writer.WriteToCsv(stat.min_value)},
-  {"avg", writer.WriteToCsv(stat.avg_value)},
-  {"count", writer.WriteToCsv(stat.count)},
-  {"negative zero count", writer.WriteToCsv(stat.negative_zero_count)},
-  {"positive zero count", writer.WriteToCsv(stat.positive_zero_count)},
-  {"nan count", writer.WriteToCsv(stat.nan_count)},
-  {"negative inf count", writer.WriteToCsv(stat.negative_inf_count)},
-  {"positive inf count", "zero count", writer.WriteToCsv(stat.zero_count)}};
 }  // namespace
 
 namespace mindspore {
@@ -146,23 +135,19 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
     csv.WriteToCsv(type);
   }
   csv.WriteToCsv(shape.str());
-  if (stat.count == stat.nan_count + stat.neg_inf_count + stat.pos_inf_count) {
-    csv.WriteToCsv(std::string("null"));
-    csv.WriteToCsv(std::string("null"));
-    csv.WriteToCsv(std::string("null"));
-  } else {
-    csv.WriteToCsv(stat.max_value);
-    csv.WriteToCsv(stat.min_value);
-    csv.WriteToCsv(stat.avg_value);
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  MS_EXCEPTION_IF_NULL(dump_json_parser);
+  auto statistic_category = dump_json_parser.statistic_category();
+  // first several item write to file without endline;
+  size_t pre_item_num = statistic_category.size() - 1;
+  for (size_t i = 0; i < pre_item_num; ++i) {
+    auto &header = statistic_category[i];
+    auto &item = stat.header_item_map[header];
+    csv.WriteToCsv(item);
   }
-  csv.WriteToCsv(stat.count);
-  csv.WriteToCsv(stat.neg_zero_count);
-  csv.WriteToCsv(stat.pos_zero_count);
-  csv.WriteToCsv(stat.nan_count);
-  csv.WriteToCsv(stat.neg_inf_count);
-  csv.WriteToCsv(stat.pos_inf_count);
-  csv.WriteToCsv(stat.zero_count);
-  csv.WriteToCsv(stat.md5, true);
+  auto &header = statistic_category[pre_item_num];
+  auto &item = stat.header_item_map[header];
+  csv.WriteToCsv(item, true);
   csv.CloseFile();
   return true;
 }

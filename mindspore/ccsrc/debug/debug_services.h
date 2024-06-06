@@ -270,6 +270,17 @@ class DebugServices {
     uint64_t pos_inf_count = 0;
     uint64_t zero_count = 0;
     std::string md5 = "";
+    std::map<std::string, std::string> header_item_map = {
+      {"max", std::to_string(this->max_value)},
+      {"min", std::to_string(this->min_value)},
+      {"avg", std::to_string(this->avg_value)},
+      {"count", std::to_string(this->count)},
+      {"negative zero count", std::to_string(this->negative_zero_count)},
+      {"positive zero count", std::to_string(this->positive_zero_count)},
+      {"nan count", std::to_string(this->nan_count)},
+      {"negative inf count", std::to_string(this->negative_inf_count)},
+      {"positive inf count", std::to_string(this->positive_inf_count)},
+      {"zero count", std::to_string(this->zero_count)}};
   };
 
   struct ChunkData {
