@@ -135,6 +135,7 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
     csv.WriteToCsv(type);
   }
   csv.WriteToCsv(shape.str());
+  stat.UpdateHeaderItemMap();
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   MS_EXCEPTION_IF_NULL(dump_json_parser);
   auto statistic_category = dump_json_parser.statistic_category();
