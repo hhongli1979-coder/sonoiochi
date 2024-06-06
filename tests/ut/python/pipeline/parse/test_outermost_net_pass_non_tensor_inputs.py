@@ -78,7 +78,7 @@ forward_net.set_grad()
 grad_all_inputs_net = GradNet(forward_net, get_all=True)
 
 
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_grad_first_input_net(mode):
     """
     Feature: Input type with back propagate.
@@ -97,7 +97,7 @@ def test_grad_first_input_net(mode):
 
 # Support the Parameter as outermost input.
 @pytest.mark.skip(reason="random failures")
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_outermost_net_pass_parameter(mode):
     """
     Feature: Input type with back propagate.
@@ -195,7 +195,7 @@ class GradCellWithTupleOfParameter(nn.Cell):
         return self.grad(self.net, [self.param1, self.param2])(x)
 
 
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_grad_parameter_tuple(mode):
     """
     Feature: Input type with back propagate.
@@ -211,7 +211,7 @@ def test_grad_parameter_tuple(mode):
     GradCellWithParameterTuple(TestCell2(x1, x2))(z)
 
 
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_grad_parameter_list_or_tuple(mode):
     """
     Feature: Input type with back propagate.

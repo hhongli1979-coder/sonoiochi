@@ -53,7 +53,7 @@ class PFA_FusionV1_Net(nn.Cell):
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_prompt_flash_attention_fusion_v1(mode):
     """
     Feature: test_prompt_flash_attention_fusion_v1
@@ -118,7 +118,7 @@ class PFA_FusionV2_Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @test_utils.run_test_with_On
 def test_prompt_flash_attention_fusion_v2(mode):
     """
