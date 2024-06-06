@@ -1888,6 +1888,24 @@ REG_BPROP_BUILDER("SparseSoftmaxCrossEntropyWithLogits").SetBody(BODYFUNC(ib) {
   return {grad, ib->OutZeros(labels)};
 });
 
+DEF_PURE_SHAPE_CALC(g_dhc_shapecalc)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto &x_shape = inputs.at(kIndex0);
+    ShapeVector begin_shape(x_shape.size(), 0);
+    begin_shape[0] = x_shape[0] - 1;
+    ShapeVector end_shape = x_shape;
+    ShapeVector strides_shape(begin_shape.size(), 1);
+    return {begin_shape, end_shape, strides_shape};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    auto &x_shape = inputs.at(kIndex0);
+    if (IsDynamicRank(x_shape)) {
+      return {-1, -1, -1};
+    } else {
+      return {static_cast<int64_t>(x_shape.size()), static_cast<int64_t>(x_shape.size()), static_cast<int64_t>(x_shape.size())};
+    }
+});
+
 REG_BPROP_BUILDER("DynamicRNN").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
@@ -1899,8 +1917,17 @@ REG_BPROP_BUILDER("DynamicRNN").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto dy = ib->TupleGetItem(dout, kIndex0);
   auto dh = ib->TupleGetItem(dout, kIndex1);
   auto dc = ib->TupleGetItem(dout, kIndex2);
-  dh = ib->TensorGetItem(dh, -1);
-  dc = ib->TensorGetItem(dc, -1);
+
+  auto dh_shape = ib->ShapeCalc(g_dhc_shapecalc, {dh});
+  auto dc_shape = ib->ShapeCalc(g_dhc_shapecalc, {dc});
+  constexpr int64_t begin_mask = 252;
+  constexpr int64_t end_mask = 252;
+  constexpr int64_t ellipsis_mask = 0;
+  constexpr int64_t new_axis_mask = 0;
+  constexpr int64_t shrink_axis_mask = 1;
+  dh = ib->StridedSlice(dh, dh_shape[0], dh_shape[1],dh_shape[2], begin_mask, end_mask, ellipsis_mask, new_axis_mask, shrink_axis_mask);
+  dc = ib->StridedSlice(dc, dc_shape[0], dc_shape[1],dc_shape[2], begin_mask, end_mask, ellipsis_mask, new_axis_mask, shrink_axis_mask);
+
   auto y = ib->TupleGetItem(out, kIndex0);
   auto h = ib->TupleGetItem(out, kIndex1);
   auto c = ib->TupleGetItem(out, kIndex2);
@@ -1911,7 +1938,7 @@ REG_BPROP_BUILDER("DynamicRNN").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto tanhct = ib->TupleGetItem(out, kIndex7);
   auto tmp = ib->Emit(
     "DynamicRNNGrad",
-    {x, w, b, y, ib->TensorGetItem(init_h, 0), ib->TensorGetItem(init_c, 0), h, c, dy, dh, dc, i, j, f, o, tanhct},
+    {x, w, b, y, ib->Squeeze(init_h, MakeValue(ShapeVector{0})), ib->Squeeze(init_c, MakeValue(ShapeVector{0})), h, c, dy, dh, dc, i, j, f, o, tanhct},
     {{"cell_type", ib->GetAttr("cell_type")},
      {"direction", ib->GetAttr("direction")},
      {"cell_depth", ib->GetAttr("cell_depth")},

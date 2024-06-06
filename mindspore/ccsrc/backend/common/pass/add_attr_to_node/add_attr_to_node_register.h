@@ -33,7 +33,6 @@ const AnfNodePtr BatchMatMulAttrFusionProcess(const FuncGraphPtr &, const AnfNod
 const AnfNodePtr ConcatOffsetV1FusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr Conv3DBackpropInputPadListFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr Conv3DBackpropFilterPadListFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
-const AnfNodePtr DynamicRNNFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr GatherFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr Im2ColFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr IOUFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);

@@ -47,13 +47,6 @@ bool DynamicRnnOpBaseMod::Init(const std::vector<KernelTensor *> &inputs, const 
   auto input_shape = inputs[kIndex0]->GetShapeVector();
   input_type_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).dtype);
   max_seq_len_ = static_cast<int>(input_shape[0]);
-  auto input_size = static_cast<int>(input_shape[kIndexTwo]);
-  input_size_ = static_cast<int>(GetValue<int64_t>(primitive_->GetAttr("input_size")));
-  if (input_size != input_size_) {
-    MS_LOG(EXCEPTION) << "The input size from inputs :" << input_size
-                      << " is not equal to input size from attrs: " << input_size_;
-  }
-  hidden_size_ = static_cast<int>(GetValue<int64_t>(primitive_->GetAttr("hidden_size")));
   num_layers_ = static_cast<int>(GetValue<int64_t>(primitive_->GetAttr("num_layers")));
   has_bias_ = GetValue<bool>(primitive_->GetAttr("has_bias"));
   bidirectional_ = GetValue<bool>(primitive_->GetAttr("bidirectional"));
@@ -72,7 +65,16 @@ void DynamicRnnOpBaseMod::ResetResource() noexcept {
 
 int DynamicRnnOpBaseMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   ResetResource();
+  int ret = KernelMod::Resize(inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+
   auto input_shape = inputs[kIndex0]->GetShapeVector();
+  input_size_ = static_cast<int>(input_shape[kIndexTwo]);
+  auto w_shape = inputs[kIndex1]->GetShapeVector();
+  constexpr int64_t kDynRnnNum4 = 4;
+  hidden_size_ = w_shape[w_shape.size() - 1] / kDynRnnNum4;
   batch_size_ = static_cast<int>(input_shape[1]);
   if (batch_size_ == abstract::Shape::kShapeDimAny) {
     return KRET_UNKNOWN_SHAPE;
