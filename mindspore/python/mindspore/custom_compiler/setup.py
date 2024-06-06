@@ -102,6 +102,7 @@ class CustomOOC():
         logger.info("ASCEND_CANN_PACKAGE_PATH is {}".format(cann_package_path))
         data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"][
             "value"] = cann_package_path
+        self.cann_package_path = cann_package_path
 
         if self.args.soc_version != "":
             data['configurePresets'][0]["cacheVariables"]["ASCEND_COMPUTE_UNIT"][
@@ -181,10 +182,11 @@ class CustomOOC():
         logger.error("PATH: {}".format(os.getenv("PATH")))
         logger.error("LD_LIBRARY:{}".format(os.getenv("LD_LIBRARY_PATH")))
         logger.error("PYTHONPATH: {}".format(os.getenv("PYTHONPATH")))
-
-        command = ['bash', 'build.sh']
+        bash_path = os.path.join(self.cann_package_path, 'bin/setenv.bash')
+        command = ['source ' + bash_path + '; bash build.sh']
         result = subprocess.run(command,
                                 stdout=open("build.log", 'w'),
+                                shell=True,
                                 stderr=subprocess.STDOUT)
         if result.returncode == 0:
             logger.info("Compile custom op successfully!")
