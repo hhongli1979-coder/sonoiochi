@@ -125,12 +125,10 @@ void AnyTypeGraphScheduler::TransArrowInDataSourceActorToAnyTypeKernelActor(
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(DEBUG) << "output data node:" << node->DebugString();
     const auto &front_node = real_graph->GetFrontAnfByBackendAnf(node);
-    // if (front_node == nullptr) {
-    //   MS_LOG(EXCEPTION) << "Failed to get front node by data node:" << node->DebugString()
-    //                     << " in real graph:" << real_graph->ToString();
-    // }
-    MS_LOG_WITH_NODE(EXCEPTION, real_graph) << "====================================================================="
-                      << " in real graph:" << real_graph->ToString();      
+    if (front_node == nullptr) {
+      MS_LOG(EXCEPTION) << "Failed to get front node by data node:" << node->DebugString()
+                        << " in real graph:" << real_graph->ToString();
+    }
     MS_LOG(DEBUG) << "output data front node:" << front_node->DebugString();
     const auto &front_parameters = model_graph->input_nodes();
     const auto &iter = find(front_parameters.begin(), front_parameters.end(), front_node);
