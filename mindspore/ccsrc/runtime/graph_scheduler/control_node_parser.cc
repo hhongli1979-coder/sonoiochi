@@ -2041,8 +2041,8 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
       //   MS_LOG(EXCEPTION) << "Invalid funcgraph node:" << func_node->DebugString()
       //                     << " for partial node:" << node->DebugString();
       // }
-      MS_LOG_WITH_NODE(EXCEPTION, func_graph) << "Invalid funcgraph node:111111ccccccccccccccccccccccccc" << func_node->DebugString();
-      MS_LOG_WITH_NODE(EXCEPTION, node) << " for partial node:22222222cccccccccccccccccccccccccc" << func_node->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, func_node) << "Invalid funcgraph node:111111ccccccccccccccccccccccccc" << func_node->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << " for partial node:22222222cccccccccccccccccccccccccc" << node->DebugString();
       const auto &parameters = func_graph->parameters();
       if (inputs.size() - kPartialInputStartPos > parameters.size()) {
         MS_LOG(EXCEPTION) << "Invalid partial input size:" << inputs.size()
