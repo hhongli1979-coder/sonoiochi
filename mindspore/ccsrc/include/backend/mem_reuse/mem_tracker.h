@@ -290,7 +290,9 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
 class BACKEND_EXPORT MemTrackerManager {
  public:
   static MemTracker &GetInstance() {
-    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM)) {
+    static const char kMemoryStatistic[] = "MS_MEMORY_STATISTIC";
+    static const auto need_statistic = common::GetEnv(kMemoryStatistic) == "2";
+    if (need_statistic) {
       return MemoryTrackerEnabled::getInstance();
     } else {
       return MemoryTrackerDisabled::getInstance();
