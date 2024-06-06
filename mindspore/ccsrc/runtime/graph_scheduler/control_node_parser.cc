@@ -58,7 +58,7 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
   // if (output_num <= node_with_index.second) {
   //   MS_LOG(EXCEPTION) << "Invalid index:" << node_with_index.second << "for tuple node:" << node->DebugString();
   // }
-  MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid index:" << node_with_index.second << "ccccccccccccccccccccccccccccccccccccccccccccccc";
+  MS_LOG_WITH_NODE(EXCEPTION, node_with_index.second) << "Invalid index:" << node_with_index.second << "ccccccccccccccccccccccccccccccccccccccccccccccc";
 
   const auto &cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
@@ -78,7 +78,7 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
   }
   // MS_LOG(EXCEPTION) << "Failed to get real output from node:" << node->DebugString()
   //                   << " index:" << node_with_index.second;
-  MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to get real output from node:cccccccccccccccccccccccccccccccccccccccccc"
+  MS_LOG_WITH_NODE(EXCEPTION, node_with_index.second) << "Failed to get real output from node:cccccccccccccccccccccccccccccccccccccccccc"
                     << " index:" << node_with_index.second;
 }
 
@@ -179,11 +179,11 @@ void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIn
     const auto &switch_layer_cnode = node_with_index.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(switch_layer_cnode);
     const auto &switch_layer_inputs = switch_layer_cnode->inputs();
-    if (switch_layer_inputs.size() != kSwitchLayerInputNum ||
-        (!common::AnfAlgo::CheckPrimitiveType(switch_layer_inputs[kSwitchLayerBranchPos], prim::kPrimMakeTuple))) {
-      // MS_LOG(EXCEPTION) << "Invalid switch layer node:" << switch_layer_cnode->DebugString();
-      MS_LOG_WITH_NODE(EXCEPTION, switch_layer_cnode) << "Invalid switch layer node:ccccccccccccccccccccccccccccccc" << switch_layer_cnode->DebugString();
-    }
+    // if (switch_layer_inputs.size() != kSwitchLayerInputNum ||
+    //     (!common::AnfAlgo::CheckPrimitiveType(switch_layer_inputs[kSwitchLayerBranchPos], prim::kPrimMakeTuple))) {
+    //   MS_LOG(EXCEPTION) << "Invalid switch layer node:" << switch_layer_cnode->DebugString();
+    // }
+    MS_LOG_WITH_NODE(EXCEPTION, switch_layer_cnode) << "Invalid switch layer node:ccccccccccccccccccccccccccccccc" << switch_layer_cnode->DebugString();
     const auto &make_tuple_cnode = switch_layer_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(make_tuple_cnode);
     const auto &make_tuple_inputs = make_tuple_cnode->inputs();
@@ -2671,10 +2671,9 @@ size_t ControlNodeParser::ParseControlNodeLevel(const AnfNodePtr &node, std::set
 
   // If the input comes from the kernel graph, you need to check all the graph's input, not just the node's input.
   auto group_info_iter = kernel_graphs_to_group_info_.find(kernel_graph);
-  // if (group_info_iter == kernel_graphs_to_group_info_.end()) {
-  //   MS_LOG(EXCEPTION) << "Failed to get kernel graph group info for graph:" << kernel_graph->ToString();
-  // }
-  MS_LOG_WITH_NODE(EXCEPTION, kernel_graph) << "Failed to get kernel graph group info for graph:ggggggggggggggggggggg" << kernel_graph->ToString();
+  if (group_info_iter == kernel_graphs_to_group_info_.end()) {
+    MS_LOG(EXCEPTION) << "Failed to get kernel graph group info for graph:" << kernel_graph->ToString();
+  }
   MS_EXCEPTION_IF_NULL(group_info_iter->second);
   const auto &inputs = group_info_iter->second->front_input_nodes_;
   for (const auto &input : inputs) {

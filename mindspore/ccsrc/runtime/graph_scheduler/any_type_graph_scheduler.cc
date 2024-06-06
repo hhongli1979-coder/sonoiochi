@@ -129,7 +129,7 @@ void AnyTypeGraphScheduler::TransArrowInDataSourceActorToAnyTypeKernelActor(
     //   MS_LOG(EXCEPTION) << "Failed to get front node by data node:" << node->DebugString()
     //                     << " in real graph:" << real_graph->ToString();
     // }
-    MS_LOG_WITH_NODE(EXCEPTION, node) << "====================================================================="
+    MS_LOG_WITH_NODE(EXCEPTION, real_graph) << "====================================================================="
                       << " in real graph:" << real_graph->ToString();      
     MS_LOG(DEBUG) << "output data front node:" << front_node->DebugString();
     const auto &front_parameters = model_graph->input_nodes();
@@ -138,7 +138,7 @@ void AnyTypeGraphScheduler::TransArrowInDataSourceActorToAnyTypeKernelActor(
     //   MS_LOG(EXCEPTION) << "Failed to find index by backend parameter:" << node->DebugString()
     //                     << " front node:" << front_node->DebugString();
     // }
-    MS_LOG_WITH_NODE(EXCEPTION, node) << "======================================================================"
+    MS_LOG_WITH_NODE(EXCEPTION, front_node) << "======================================================================"
                       << " front node:" << front_node->DebugString();
     MS_EXCEPTION_IF_NULL(data_source_actor->output_data_arrows_[i]);
     MS_EXCEPTION_IF_NULL(data_source_actor->output_data_[i].first);
