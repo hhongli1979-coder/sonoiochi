@@ -169,11 +169,15 @@ class CustomOOC():
                 if os.path.isfile(item_path):
                     shutil.copy(item_path, target_path)
 
-        for root, _, files in os.walk(os.path.join(project_path, "cmake")):
+        for root, dirs, files in os.walk(os.path.join(project_path, "cmake")):
+
+            for dir in dirs:
+                os.chmod(os.path.join(root, dir), 0o700)
+
             for f in files:
-                _, file_extension = os.path.splitext(f)
-                if file_extension == ".sh":
-                    os.chmod(os.path.join(root, f), 0o700)
+                # _, file_extension = os.path.splitext(f)
+                # if file_extension == ".sh":
+                os.chmod(os.path.join(root, f), 0o700)
         logger.error("PATH: {}".format(os.getenv("PATH")))
         logger.error("LD_LIBRARY:{}".format(os.getenv("LD_LIBRARY_PATH")))
         logger.error("PYTHONPATH: {}".format(os.getenv("PYTHONPATH")))
