@@ -104,7 +104,7 @@ void DeviceQueueDataSourceActor::FillDataBuffer() {
     // item from MindData, need not do infer shape first.
     const auto &kernel_mod = kernel_info_->MutableKernelMod();
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    int ret = kernel_mod->Resize({}, output_kernel_tensors_);
+    //int ret = kernel_mod->Resize({}, output_kernel_tensors_);
     // if (ret != kernel::KRET_OK) {
     //   MS_LOG(EXCEPTION) << "Resize failed for kernel: " << data_kernel_->fullname_with_scope();
     // }
