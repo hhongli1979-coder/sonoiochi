@@ -8946,11 +8946,13 @@ def _tuple_setitem(tup, idx, value):
 
 @_primexpr
 def _check_dim_in_range(dim, ndim):
-    def _check(dim):
+    def _check(dim, ndim):
         if not isinstance(dim, int):
             raise TypeError(f'axes should be integers, not {type(dim)}')
+        if -ndim > dim or dim >= ndim:
+            raise ValueError(f'dim {dim} is out of bounds for array of dimension {ndim}')
 
-    _check(dim)
+    _check(dim, ndim)
     return dim % ndim
 
 
@@ -9009,6 +9011,8 @@ def trapezoid_tensor(y, x, dim):
         dx = dx.view(tuple(new_sizes))
         return dotrapezoid_tensor(y, dx, dim)
     if x.ndim == 1:
+        if x.shape[0] != y.shape[dim]:
+            raise RuntimeError("There must be one `x` value for each sample point")
         new_sizes = [1] * y.ndim
         new_sizes[dim] = x.shape[0]
         x_viewed = x.view(tuple(new_sizes))
@@ -9095,7 +9099,10 @@ def trapz(y, x=None, *, dx=1.0, dim=-1):
         >>> print(output)
         [2. 4. 6.]
     """
-
+    if not ops.isconstant(y.ndim) or not ops.isconstant(y.shape):
+        raise ValueError("For `trapz`, dynamic shape or dynamic rank is not support now.")
+    if x is not None and (not ops.isconstant(x.ndim) or not ops.isconstant(x.shape)):
+        raise ValueError("For `trapz`, dynamic shape or dynamic rank is not support now.")
     if not isinstance(y, (Tensor, Tensor_)):
         raise TypeError(f"For `trapz`, the input `y` must be Tensor, but get {type(y)}.")
     if not isinstance(dx, float):
