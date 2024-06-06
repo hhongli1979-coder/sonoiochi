@@ -403,10 +403,26 @@ def _get_args_for_run_predict(obj, args, kwargs, compile_args):
     return new_args
 
 
-def _is_dyn_args_fullmode(dyn_args):
-    if not isinstance(dyn_args, dict):
-        return True
-    return False
+def is_args_fullmode(args):
+    """Check whether the arguments is for incremental-mode.
+
+    Args:
+        args (Union[list, tuple, dict, Tensor]): Given arguments.
+
+    Raises:
+        RuntimeError: loss necessary keys and values for incremental-mode.
+
+    Returns:
+        bool: Fullmode or not.
+    """
+    if isinstance(args, dict):
+        if args.get(ARG_SPECIFIED, None) is None or args.get(TOTAL_ARG_LEN, None) is None:
+            raise RuntimeError(
+                "The incremental inputs should be processed(with \"%s\" and \"%s\"), but got %s." %
+                (ARG_SPECIFIED, TOTAL_ARG_LEN, str(args)))
+        return False
+
+    return True
 
 
 def _process_sequence(args):
@@ -446,7 +462,7 @@ def process_dyn_args(fn, dyn_args):
         return dyn_args
 
     args_sig = inspect.signature(fn)
-    if _is_dyn_args_fullmode(dyn_args):
+    if is_args_fullmode(dyn_args):
         if not isinstance(dyn_args, (list, tuple)):
             temp_dyn_args = _process_sequence((dyn_args,))
         else:
@@ -502,14 +518,11 @@ def generate_dyn_compile_args(compile_args, dyn_args):
     """Generate the dynamic compile arguments."""
     if not dyn_args:
         return compile_args
-    if _is_dyn_args_fullmode(dyn_args):
+    if is_args_fullmode(dyn_args):
         if not isinstance(dyn_args, (list, tuple)):
             return _process_sequence((dyn_args,))
         return _process_sequence(dyn_args)
-    arg_specified_infos = dyn_args.get(ARG_SPECIFIED, None)
-    if arg_specified_infos is None:
-        raise RuntimeError("For dict mode, a key with \"%s\" should exist, but got %s!" %
-                           (ARG_SPECIFIED, str(dyn_args)))
+    arg_specified_infos = dyn_args.get(ARG_SPECIFIED, [])
     new_compile_args = list(compile_args)
     for index, arg in arg_specified_infos:
         new_compile_args[index] = arg
