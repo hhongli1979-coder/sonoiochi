@@ -225,6 +225,7 @@ using RintCost = CastCost;
 using GammaCost = CastCost;
 using LinSpaceCost = CastCost;
 using FFTCost = CastCost;
+using TraceV2Cost = CastCost;
 
 class SqrtCost : public CastCost {
  public:
@@ -1046,6 +1047,7 @@ class LayerNormCost : public OperatorCost {
   // Taking account of input
   void CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) override;
 };
+using GroupNormCost = LayerNormCost;
 
 class UniqueCost : public OperatorCost {
  public:

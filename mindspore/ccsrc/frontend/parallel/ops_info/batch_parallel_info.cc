@@ -218,9 +218,16 @@ void SolveTriangularInfo::ReComputeBatchSplitFlagList() {
   }
 }
 
+void LstsqV2Info::ReComputeBatchSplitFlagList() {
+  for (size_t i = 0; i < inputs_shape_.size(); i++) {
+    split_flag_list_[i] = true;
+  }
+}
+
 REGISTER(BatchParallelInfo);
 REGISTER(SparseSoftmaxCrossEntropyWithLogitsInfo);
 REGISTER(CheckValidInfo);  // has not bprop
 REGISTER(SolveTriangularInfo);
+REGISTER(LstsqV2Info);
 }  // namespace parallel
 }  // namespace mindspore
