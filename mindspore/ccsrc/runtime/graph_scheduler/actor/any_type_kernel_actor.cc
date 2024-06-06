@@ -408,10 +408,12 @@ void AnyTypeKernelActor::RunForGraphInput(OpContext<DeviceTensor> *const context
       graph()->InferType();
       const auto &return_node = graph()->get_return();
       MS_EXCEPTION_IF_NULL(return_node);
-      if (!return_node->isa<CNode>() || return_node->cast<CNodePtr>()->size() <= 1) {
-        MS_LOG(EXCEPTION) << "Invalid return node:" << return_node->DebugString()
-                          << " for graph:" << graph()->ToString();
-      }
+      // if (!return_node->isa<CNode>() || return_node->cast<CNodePtr>()->size() <= 1) {
+      //   MS_LOG(EXCEPTION) << "Invalid return node:" << return_node->DebugString()
+      //                     << " for graph:" << graph()->ToString();
+      // }
+      MS_LOG_WITH_NODE(EXCEPTION, return_node) << "Invalid return node:cccccccccccccccccccccccccccccccc" << return_node->DebugString()
+                        << " for graph:" << graph()->ToString();
       if (device_contexts().empty() || device_contexts()[0] == nullptr) {
         MS_LOG(EXCEPTION) << "Invalid device context for actor:" << GetAID();
       }

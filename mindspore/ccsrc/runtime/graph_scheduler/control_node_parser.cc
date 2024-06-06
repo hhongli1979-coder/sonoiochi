@@ -55,9 +55,10 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
   const auto &abstract = node->abstract();
   MS_EXCEPTION_IF_NULL(abstract);
   size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(abstract);
-  if (output_num <= node_with_index.second) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << node_with_index.second << "for tuple node:" << node->DebugString();
-  }
+  // if (output_num <= node_with_index.second) {
+  //   MS_LOG(EXCEPTION) << "Invalid index:" << node_with_index.second << "for tuple node:" << node->DebugString();
+  // }
+  MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid index:" << node_with_index.second << "ccccccccccccccccccccccccccccccccccccccccccccccc";
 
   const auto &cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
@@ -75,7 +76,9 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
     }
     return {inputs[i], real_index};
   }
-  MS_LOG(EXCEPTION) << "Failed to get real output from node:" << node->DebugString()
+  // MS_LOG(EXCEPTION) << "Failed to get real output from node:" << node->DebugString()
+  //                   << " index:" << node_with_index.second;
+  MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to get real output from node:cccccccccccccccccccccccccccccccccccccccccc"
                     << " index:" << node_with_index.second;
 }
 
@@ -178,7 +181,8 @@ void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIn
     const auto &switch_layer_inputs = switch_layer_cnode->inputs();
     if (switch_layer_inputs.size() != kSwitchLayerInputNum ||
         (!common::AnfAlgo::CheckPrimitiveType(switch_layer_inputs[kSwitchLayerBranchPos], prim::kPrimMakeTuple))) {
-      MS_LOG(EXCEPTION) << "Invalid switch layer node:" << switch_layer_cnode->DebugString();
+      // MS_LOG(EXCEPTION) << "Invalid switch layer node:" << switch_layer_cnode->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, switch_layer_cnode) << "Invalid switch layer node:ccccccccccccccccccccccccccccccc" << switch_layer_cnode->DebugString();
     }
     const auto &make_tuple_cnode = switch_layer_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(make_tuple_cnode);
@@ -1727,10 +1731,12 @@ void ControlNodeParser::FetchDeviceContextByNode(const std::vector<KernelWithInd
     if (output_node.first->isa<Parameter>()) {
       // If the output is parameter, get the device context type from the formal parameter.
       const auto &iter = find(func_graph->parameters().begin(), func_graph->parameters().end(), output_node.first);
-      if (iter == func_graph->parameters().end()) {
-        MS_LOG(EXCEPTION) << "Invalid parameter:" << output_node.first->DebugString()
-                          << " for func_graph:" << func_graph->ToString();
-      }
+      // if (iter == func_graph->parameters().end()) {
+      //   MS_LOG(EXCEPTION) << "Invalid parameter:" << output_node.first->DebugString()
+      //                     << " for func_graph:" << func_graph->ToString();
+      // }
+      MS_LOG_WITH_NODE(EXCEPTION, output_node.first) << "Invalid parameter:fffffffffffffffffffffffff" << output_node.first->DebugString()
+                        << " for func_graph:" << func_graph->ToString();
       const auto &func_graph_iter = func_graph_to_device_contexts_.find(func_graph);
       if (func_graph_iter == func_graph_to_device_contexts_.end()) {
         MS_LOG(EXCEPTION) << "Cannot find device context for funcgraph:" << func_graph->ToString();
@@ -2034,10 +2040,12 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
         continue;
       }
       const auto &func_graph = GetValueNode<FuncGraphPtr>(func_node);
-      if (func_graph == nullptr) {
-        MS_LOG(EXCEPTION) << "Invalid funcgraph node:" << func_node->DebugString()
-                          << " for partial node:" << node->DebugString();
-      }
+      // if (func_graph == nullptr) {
+      //   MS_LOG(EXCEPTION) << "Invalid funcgraph node:" << func_node->DebugString()
+      //                     << " for partial node:" << node->DebugString();
+      // }
+      MS_LOG_WITH_NODE(EXCEPTION, func_graph, node) << "Invalid funcgraph node:ccccccccccccccccccccccccc" << func_node->DebugString()
+                          << " for partial node:cccccccccccccccccccccccccc" << node->DebugString();
       const auto &parameters = func_graph->parameters();
       if (inputs.size() - kPartialInputStartPos > parameters.size()) {
         MS_LOG(EXCEPTION) << "Invalid partial input size:" << inputs.size()
@@ -2189,8 +2197,10 @@ void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGra
       const auto &front_tuple_parameter_with_index = graph->GetElementInTupleBackendFrontIndexMap(parameter);
       if (front_node == nullptr && front_node_with_index.first == nullptr &&
           front_tuple_parameter_with_index.first == nullptr) {
-        MS_LOG(EXCEPTION) << "Invalid backend parameter:" << parameter->DebugString()
-                          << " for kernel graph:" << graph->ToString();
+        // MS_LOG(EXCEPTION) << "Invalid backend parameter:" << parameter->DebugString()
+        //                   << " for kernel graph:" << graph->ToString();
+        MS_LOG_WITH_NODE(EXCEPTION, parameter) << "Invalid backend parameter:ppppppppppppppppppppppppppppppppppp" << parameter->DebugString()
+                           << " for kernel graph:" << graph->ToString();
       }
 
       if (front_node_with_index.first != nullptr) {
@@ -2272,9 +2282,10 @@ void ControlNodeParser::ParseCallNodeToFuncGraph(const std::vector<AnfNodePtr> &
 const std::set<FuncGraphPtr> &ControlNodeParser::FetchFuncGraphbyCallNode(const AnfNodePtr &control_node) {
   MS_EXCEPTION_IF_NULL(control_node);
   const auto &iter = call_node_to_func_graphs_.find(control_node);
-  if (iter == call_node_to_func_graphs_.end()) {
-    MS_LOG(EXCEPTION) << "Invalid call node:" << control_node->DebugString();
-  }
+  // if (iter == call_node_to_func_graphs_.end()) {
+  //   MS_LOG(EXCEPTION) << "Invalid call node:" << control_node->DebugString();
+  // }
+  MS_LOG_WITH_NODE(EXCEPTION, control_node) << "Invalid call node:ccccccccccccccccccccccccccccccccccccccccccccc" << control_node->DebugString();
   return iter->second;
 }
 
@@ -2660,9 +2671,10 @@ size_t ControlNodeParser::ParseControlNodeLevel(const AnfNodePtr &node, std::set
 
   // If the input comes from the kernel graph, you need to check all the graph's input, not just the node's input.
   auto group_info_iter = kernel_graphs_to_group_info_.find(kernel_graph);
-  if (group_info_iter == kernel_graphs_to_group_info_.end()) {
-    MS_LOG(EXCEPTION) << "Failed to get kernel graph group info for graph:" << kernel_graph->ToString();
-  }
+  // if (group_info_iter == kernel_graphs_to_group_info_.end()) {
+  //   MS_LOG(EXCEPTION) << "Failed to get kernel graph group info for graph:" << kernel_graph->ToString();
+  // }
+  MS_LOG_WITH_NODE(EXCEPTION, kernel_graph) << "Failed to get kernel graph group info for graph:ggggggggggggggggggggg" << kernel_graph->ToString();
   MS_EXCEPTION_IF_NULL(group_info_iter->second);
   const auto &inputs = group_info_iter->second->front_input_nodes_;
   for (const auto &input : inputs) {
@@ -2758,10 +2770,12 @@ void ControlNodeParser::ParseNodeLevel(const std::vector<AnfNodePtr> &control_no
       const auto &input_node = front_input_node.first.first;
       MS_EXCEPTION_IF_NULL(input_node);
       auto iter = node_to_level_.find(input_node);
-      if (iter == node_to_level_.end()) {
-        MS_LOG(EXCEPTION) << "Failed to get input node:" << input_node->DebugString()
-                          << " for kernel graph:" << kernel_graph_group_info->group_name_;
-      }
+      // if (iter == node_to_level_.end()) {
+      //   MS_LOG(EXCEPTION) << "Failed to get input node:" << input_node->DebugString()
+      //                     << " for kernel graph:" << kernel_graph_group_info->group_name_;
+      // }
+      MS_LOG_WITH_NODE(EXCEPTION, input_node) << "Failed to get input node:" << input_node->DebugString()
+                        << " for kernel graph:" << kernel_graph_group_info->group_name_;
       max_level = (max_level > iter->second ? max_level : iter->second);
     }
     if (max_level > 0) {
