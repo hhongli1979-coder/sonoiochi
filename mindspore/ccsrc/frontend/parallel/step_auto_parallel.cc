@@ -1292,10 +1292,10 @@ std::vector<std::vector<size_t>> GetIndexOfOpsSharingInputTensor(
   return param_users_ops_index;
 }
 
-void CalculateMicroBatchSize(const std::shared_ptr<Graph> &graph, const FuncGraphPtr &root) {
-  // The first dimension of an operator is its batch dimension.
-  // However, the shape of the first dimension is not the batch_size assigned by users.
-  // This function helps to calculate the micro batch size in the pipeline scenario.
+void CalculateGraphBatchSize(const std::shared_ptr<Graph> &graph, const FuncGraphPtr &root) {
+  // The dimension associated with batch size is often multiplied or divided by other values.
+  // Parallelizing along this dimension more than the value of batch size, may lead to bad performance.
+  // This function helps to retrieve it in order to help SAPP find a good strategy.
 
   auto manager = root->manager();
   auto ops = entire_costgraph->GetOperators();
@@ -1312,7 +1312,7 @@ void CalculateMicroBatchSize(const std::shared_ptr<Graph> &graph, const FuncGrap
     // Normally for auto parallel, virtual dataset is required in order to control the input's parallel strategy.
     // However, in some test cases or NN, there is no input data.
     // This if condition aims to deal with these cases, and return 1.
-    graph->micro_batch_size = 1;
+    graph->graph_batch_size = std::numeric_limits<int64_t>::max();
     return;
   }
   auto node_user_map = manager->node_users();
@@ -1343,8 +1343,8 @@ void CalculateMicroBatchSize(const std::shared_ptr<Graph> &graph, const FuncGrap
     }
   }
   if (data_user_size != 0) {
-    graph->micro_batch_size = total_batch_size / data_user_size;
-    MS_LOG(INFO) << "In the pipeline scenario, the micro_batch_size of each stage is " << graph->micro_batch_size;
+    graph->graph_batch_size = total_batch_size / data_user_size;
+    MS_LOG(INFO) << "In the compute graph, the graph_batch_size is " << graph->graph_batch_size;
   } else {
     MS_LOG(EXCEPTION) << "Data user size equals to 0, which could not be divided by the total batch size";
   }
@@ -1464,9 +1464,7 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
     TmpInferForDynamicShapeInSAPP(graph);
   }
 
-  if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() > 1) {
-    CalculateMicroBatchSize(graph, root);
-  }
+  CalculateGraphBatchSize(graph, root);
 
   size_t num_device = g_device_manager->DeviceNum();
   const auto device_memory = CostModelContext::GetInstance()->device_memory_capacity();

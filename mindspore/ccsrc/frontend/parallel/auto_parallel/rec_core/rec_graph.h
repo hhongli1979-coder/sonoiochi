@@ -20,6 +20,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <limits>
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_strategy.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_tensor.h"
@@ -103,7 +104,7 @@ class Graph {
 
   bool dyn_shape_tmp_fix = false;
 
-  int64_t micro_batch_size = 1;
+  int64_t graph_batch_size = std::numeric_limits<int64_t>::max();
 
   std::vector<Graph::NodeType> nodes;  // Nodes of the graph. Public.
 };                                     // Define simplified dataflow Graph for partitioning
