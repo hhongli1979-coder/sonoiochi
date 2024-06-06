@@ -41,7 +41,7 @@ void UpdateRefCountWithOnlyDependShape(const CNodePtr &kernel, const AnfNodePtr 
   const auto &only_depend_shape_attr = common::AnfAlgo::GetCNodePrimitiveAttr(kernel, kAttrOnlyDependShape);
   if (only_depend_shape_attr != nullptr) {
     const auto &only_depend_shape = GetValue<std::vector<bool>>(only_depend_shape_attr);
-    if (only_depend_shape.size() < index && only_depend_shape[index]) {
+    if (index < only_depend_shape.size() && only_depend_shape[index]) {
       // Only depend shape no need to increase ref count, and update flag.
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(node, index, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
