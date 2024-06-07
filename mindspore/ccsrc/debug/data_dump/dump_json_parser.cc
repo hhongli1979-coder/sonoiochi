@@ -211,8 +211,9 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
           MS_LOG(WARNING) << "The item: " << statistic_item
                           << " is not a valid statistic category on device statistic, ignore it.";
         } else {
-          statistic_category_.insert(statistic_item.dump());
-          MS_LOG(INFO) << "The item: " << statistic_item.dump()
+          std::string statistic_item_str = statistic_item;
+          statistic_category_.insert(statistic_item_str);
+          MS_LOG(INFO) << "The item: " << statistic_item_str
                        << " is a valid statistic category, it will be computed on device.";
         }
       }
@@ -232,8 +233,9 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
         if (rt_find == kHostStatisticCategory.end()) {
           MS_LOG(WARNING) << "The item: " << statistic_item << " is not a valid statistic category, ignore it.";
         } else {
-          statistic_category_.insert(statistic_item.dump());
-          MS_LOG(INFO) << "The item: " << statistic_item.dump()
+          std::string statistic_item_str = statistic_item;
+          statistic_category_.insert(statistic_item_str);
+          MS_LOG(INFO) << "The item: " << statistic_item_str
                        << " is a valid statistic category, it will be computed on host.";
         }
       }
