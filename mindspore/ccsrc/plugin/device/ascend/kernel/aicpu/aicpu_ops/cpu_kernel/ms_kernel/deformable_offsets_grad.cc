@@ -20,7 +20,7 @@
 #include <cmath>
 #include <utility>
 #include <set>
-
+#include <cfenv>
 #include <functional>
 #include <thread>
 #include <tuple>
