@@ -15,6 +15,7 @@
  */
 #include "utils/ms_utils.h"
 #include <map>
+#include <set>
 #include <string>
 #include <sstream>
 
@@ -33,17 +34,16 @@ const char *SafeCStr(const std::string &&str) {
   return STR_HOLDER[cur_index].c_str();
 }
 
-std::string GetRuntimeConfigValue(const std::string &runtime_config) {
-  static std::map<std::string, std::string> runtime_configs;
-  static bool first_get_runtime_config_value = true;
-  // Parse runtime config.
-  if (first_get_runtime_config_value) {
-    first_get_runtime_config_value = false;
-    std::string env_value = GetEnv("MS_DEV_RUNTIME_CONF");
+std::string GetConfigValue(const std::string &config, const std::string &config_key) {
+  static std::map<std::string, std::map<std::string, std::string>> configs;
+  static std::set<std::string> has_parsed_config;
+  if (has_parsed_config.find(config) == has_parsed_config.end()) {
+    // Parse config.
+    has_parsed_config.insert(config);
+    std::string env_value = GetEnv(config);
     if (env_value.empty()) {
       return "";
     }
-
     std::stringstream ss(env_value);
     std::string item;
     while (std::getline(ss, item, ',')) {
@@ -51,24 +51,42 @@ std::string GetRuntimeConfigValue(const std::string &runtime_config) {
       if (delimiterPos != std::string::npos) {
         std::string key = item.substr(0, delimiterPos);
         std::string value = item.substr(delimiterPos + 1);
-        runtime_configs[key] = value;
+        configs[config][key] = value;
       }
     }
   }
-
-  if (runtime_configs.count(runtime_config) == 0) {
+  auto configs_iter = configs.find(config);
+  if (configs_iter == configs.end()) {
     return "";
   }
-  return runtime_configs.at(runtime_config);
+  if (configs_iter->second.count(config_key) == 0) {
+    return "";
+  }
+  return configs_iter->second.at(config_key);
 }
 
 bool IsEnableRuntimeConfig(const std::string &runtime_config) {
-  const auto &value = GetRuntimeConfigValue(runtime_config);
+  const auto &value = GetConfigValue(kRuntimeConf, runtime_config);
   return ((value == "True") || (value == "true"));
 }
 
 bool IsDisableRuntimeConfig(const std::string &runtime_config) {
-  const auto &value = GetRuntimeConfigValue(runtime_config);
+  const auto &value = GetConfigValue(kRuntimeConf, runtime_config);
+  return ((value == "False") || (value == "false"));
+}
+
+std::string GetAllocConfigValue(const std::string &alloc_config) {
+  const auto &value = GetConfigValue(kAllocConf, alloc_config);
+  return value;
+}
+
+bool IsEnableAlllocConfig(const std::string &alloc_config) {
+  const auto &value = GetAllocConfigValue(alloc_config);
+  return ((value == "True") || (value == "true"));
+}
+
+bool IsDisableAlllocConfig(const std::string &alloc_config) {
+  const auto &value = GetAllocConfigValue(alloc_config);
   return ((value == "False") || (value == "false"));
 }
 }  // namespace common
