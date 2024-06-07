@@ -46,7 +46,7 @@ def repeat_interleave_backward(input_tensor, repeats, axis):
     input_grad = ops.grad(repeat_interleave_forward)(input_tensor, repeats, axis)
     return input_grad
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -65,7 +65,7 @@ def test_repeat_interleave_forward_int(mode, axis):
     expect = generate_expect_forward_output(x, repeats, axis)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -85,7 +85,7 @@ def test_repeat_interleave_backward_int(mode, axis):
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -104,7 +104,7 @@ def test_repeat_interleave_forward_tensor(mode, axis):
     expect = generate_expect_forward_output(x, repeats, axis)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

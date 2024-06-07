@@ -361,7 +361,7 @@ def test_generate_tensor_using_variable_numpy_array():
     assert (out == Tensor([0, 1])).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -431,7 +431,7 @@ def test_for_with_interpret_object_2():
 
 
 @pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_import_in_graph():
@@ -452,7 +452,7 @@ def test_import_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_from_import_in_graph():
@@ -475,7 +475,7 @@ def test_from_import_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_delete_in_graph():
@@ -497,7 +497,7 @@ def test_delete_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_annassign_in_graph():
@@ -517,7 +517,7 @@ def test_annassign_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_try_except_in_graph():
@@ -540,7 +540,7 @@ def test_try_except_in_graph():
     print("out:", test_try_except_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_import_and_match_in_graph():
@@ -567,7 +567,7 @@ def test_import_and_match_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_set_in_graph():
@@ -587,7 +587,7 @@ def test_set_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_set_comprehension_in_graph():
@@ -607,7 +607,7 @@ def test_set_comprehension_in_graph():
     assert test_set_comprehension_out == {1, 4, 9}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_dict_comprehension_in_graph():
@@ -628,7 +628,7 @@ def test_dict_comprehension_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_yield_in_graph():
@@ -653,7 +653,7 @@ def test_yield_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_yield_from_in_graph():
@@ -674,7 +674,7 @@ def test_yield_from_in_graph():
     assert chain_out == ['A', 'B', 'C', 0, 1, 2]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_assign_class_member():

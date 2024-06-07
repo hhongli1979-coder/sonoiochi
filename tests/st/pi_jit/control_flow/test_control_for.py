@@ -23,7 +23,7 @@ class ControlOneForAddn(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_for_range_addn():
@@ -66,7 +66,7 @@ class ControlOneForSplit(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_for_split():
@@ -108,7 +108,7 @@ class ControlOneForOneIf(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_for_if():
@@ -151,7 +151,7 @@ class ControlOneForOneFor(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_for_in_for():
@@ -193,7 +193,7 @@ class ControlOneWhileInFor(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_in_for():

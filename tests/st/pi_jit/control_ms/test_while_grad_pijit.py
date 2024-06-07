@@ -42,7 +42,7 @@ class GradNet(nn.Cell):
         return gradient_function(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_grad():
@@ -73,7 +73,7 @@ class WhileSpecTwiceNet(nn.Cell):
         return y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_header_spec_twice():

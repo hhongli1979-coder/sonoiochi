@@ -47,7 +47,7 @@ def test_list_comprehension_with_variable_tensor():
     assert res[2] == 4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -215,7 +215,7 @@ def test_list_comprehension_with_variable_input_and_condition_3():
     assert "Cannot join the return values of different branches" in str(raise_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_list_comprehension_with_iterator_input():
@@ -237,7 +237,7 @@ def test_list_comprehension_with_iterator_input():
 
 
 @pytest.mark.skip(reason="AbstractAny cause dynamic length list exist")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_list_comprehension_with_iterator_input_2():

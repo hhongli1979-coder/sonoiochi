@@ -62,7 +62,7 @@ def test_net():
     print(output[0].asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_hswish_cpu_dynamic_shape():
@@ -80,7 +80,7 @@ def test_hswish_cpu_dynamic_shape():
     assert output.asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_hswish_grad_cpu_dynamic_shape():

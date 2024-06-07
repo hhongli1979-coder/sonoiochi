@@ -72,7 +72,7 @@ def get_dy_shape(real_shape):
     return part_shape_list
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("reduction", ["none", "mean", "sum"])
@@ -139,7 +139,7 @@ def test_bce_with_logits_loss_vmap_cpu(reduction, data_type):
     np.testing.assert_allclose(benchmark, output.asnumpy(), rtol=loss, atol=loss)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("reduction", ["none", "mean", "sum"])

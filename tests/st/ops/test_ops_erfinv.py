@@ -45,7 +45,7 @@ def erfinv_backward_func(x):
 def erfinv_vmap_func(x):
     return ops.vmap(erfinv_forward_func)(x)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -64,7 +64,7 @@ def test_ops_erfinv_forward(context_mode):
     np.testing.assert_allclose(output.asnumpy(), expect.asnumpy(), rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

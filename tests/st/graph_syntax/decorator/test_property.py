@@ -42,7 +42,7 @@ class PropertyNet(nn.Cell):
         return self.get_parameter * x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_param_property():
@@ -60,7 +60,7 @@ def test_param_property():
     assert res2 == 20
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_param_property_in_graph_jit():
@@ -79,7 +79,7 @@ def test_param_property_in_graph_jit():
     assert out == 22
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_param_property_in_outer_net():
@@ -99,7 +99,7 @@ def test_param_property_in_outer_net():
     assert out == 3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_param_property_in_construct_init():
@@ -122,7 +122,7 @@ def test_param_property_in_construct_init():
     assert out == 3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_param_property_outer():

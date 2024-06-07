@@ -35,7 +35,7 @@ class NetArgmin(nn.Cell):
         return self.argmin(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_argmin_1d():
@@ -50,7 +50,7 @@ def test_argmin_1d():
     assert (output.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_argmin_2d():
@@ -90,7 +90,7 @@ def test_argmin_high_dims():
         assert (ms_output.asnumpy() == np_output).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_function_argmin():
@@ -118,7 +118,7 @@ def cal_argmin_axis_negative(x):
     return ops.Argmin(axis=-1)(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_argmin_vmap_axis_zero():
@@ -133,7 +133,7 @@ def test_argmin_vmap_axis_zero():
     assert np.allclose(outputs.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_argmin_vmap_basic_axis_negative():
@@ -149,7 +149,7 @@ def test_argmin_vmap_basic_axis_negative():
     assert np.allclose(outputs.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_argmin_functional():
@@ -174,7 +174,7 @@ def test_argmin_functional():
     assert np.all(out_dim_1_keepdim.asnumpy() == np.array([[1], [0], [1]]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_argmin_tensor():

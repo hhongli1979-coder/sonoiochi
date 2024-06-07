@@ -21,7 +21,7 @@ from mindspore import context, jit, Tensor
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_equal_np_int8_1():
@@ -46,7 +46,7 @@ def test_equal_np_int8_1():
     assert out == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_equal_np_int8_2():
@@ -72,7 +72,7 @@ def test_equal_np_int8_2():
     assert "The self.num should be 2." in str(raise_info)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_constant_condition_comment():
@@ -99,7 +99,7 @@ def test_constant_condition_comment():
     assert f2(x) == 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_nested_if_with_raise():

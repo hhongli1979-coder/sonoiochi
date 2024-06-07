@@ -23,7 +23,7 @@ from mindspore import Tensor
 context.set_context(device_target='CPU')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [np.int8, np.int32, np.float32, np.float64])

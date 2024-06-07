@@ -23,7 +23,7 @@ from mindspore import context
 
 
 @pytest.mark.skip(reason="pynative mode has an incorrect result")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_vmap_with_tuple_input():

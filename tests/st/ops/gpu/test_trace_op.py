@@ -34,7 +34,7 @@ class TraceNet(nn.Cell):
         return self.trace(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_trace_dyn():

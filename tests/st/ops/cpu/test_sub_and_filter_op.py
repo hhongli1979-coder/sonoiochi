@@ -30,7 +30,7 @@ class Net(nn.Cell):
         return self.op(x, max_num, offset)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_sub_and_filter_dyn():

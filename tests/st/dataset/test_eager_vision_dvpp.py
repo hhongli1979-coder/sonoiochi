@@ -37,7 +37,7 @@ input_apple_jpg = "/home/workspace/mindspore_dataset/910B_dvpp/apple.jpg"
 result_data_dir = "/home/workspace/mindspore_dataset/910B_dvpp/testAscend910BDvpp"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_decode_dvpp():
@@ -124,7 +124,7 @@ def test_eager_decode_dvpp_exception():
     assert "Argument device_target with value 123 is not of type [<class 'str'>]," in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_resize_dvpp():
@@ -310,7 +310,7 @@ def test_eager_resize_dvpp_exception():
     assert "Input device_target is not within the valid set of ['CPU', 'Ascend']" in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 def test_eager_resize_dvpp_exception_with_910A():
@@ -337,7 +337,7 @@ def test_eager_resize_dvpp_exception_with_910A():
         _ = vision.Resize(size=(64, 32)).device("Ascend")(img)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_normalize_dvpp():
@@ -574,7 +574,7 @@ def test_eager_normalize_dvpp_exception():
     assert "The input data is not uint8 or float32." in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_multi_dvpp_op_dvpp_cpu_dvpp():
@@ -608,7 +608,7 @@ def test_eager_multi_dvpp_op_dvpp_cpu_dvpp():
     assert img_normalize.dtype == np.float32
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_multi_dvpp_op_dvpp_dvpp_cpu():
@@ -642,7 +642,7 @@ def test_eager_multi_dvpp_op_dvpp_dvpp_cpu():
     assert img_normalize.dtype == np.float32
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_multi_dvpp_op_cpu_dvpp_dvpp():
@@ -676,7 +676,7 @@ def test_eager_multi_dvpp_op_cpu_dvpp_dvpp():
     assert img_normalize.dtype == np.float32
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_horizontal_flip_dvpp():
@@ -705,7 +705,7 @@ def test_eager_horizontal_flip_dvpp():
     assert (img_horizontal_flip == check_img).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_horizontal_flip_dvpp_exception():
@@ -783,7 +783,7 @@ def test_eager_horizontal_flip_dvpp_exception():
     assert "Input device_target is not within the valid set of ['CPU', 'Ascend']" in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_vertical_flip_dvpp():
@@ -812,7 +812,7 @@ def test_eager_vertical_flip_dvpp():
     assert (img_vertical_flip == check_img).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_vertical_flip_dvpp_exception():
@@ -890,7 +890,7 @@ def test_eager_vertical_flip_dvpp_exception():
     assert "Input device_target is not within the valid set of ['CPU', 'Ascend']" in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_resize_crop_dvpp():
@@ -919,7 +919,7 @@ def test_eager_resize_crop_dvpp():
     assert (img_resize_crop == check_img).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_resize_crop_dvpp_exception():
@@ -991,7 +991,7 @@ def test_eager_resize_crop_dvpp_exception():
     assert "Input device_target is not within the valid set of ['CPU', 'Ascend']" in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_perspective_dvpp():
@@ -1023,7 +1023,7 @@ def test_eager_perspective_dvpp():
     assert (img_perspective == check_img).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_perspective_dvpp_exception():
@@ -1112,7 +1112,7 @@ def test_eager_perspective_dvpp_exception():
     assert "The input PIL Image cannot be executed on Ascend, " in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_compose_dvpp_ops():
@@ -1145,7 +1145,7 @@ def test_eager_compose_dvpp_ops():
     assert "Building Transform ops failed!" in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_crop_dvpp():
@@ -1228,7 +1228,7 @@ def test_eager_crop_dvpp_exception():
     assert "The input tensor is not of shape [H,W], [H,W,C] or [N,H,W,C]." in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_pad_dvpp():
@@ -1317,7 +1317,7 @@ def test_eager_pad_dvpp_exception():
     assert "the input shape should be from [4, 6] to [32768, 32768]" in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_gaussian_blur_dvpp():
@@ -1398,7 +1398,7 @@ def test_eager_gaussian_blur_dvpp_exception():
     assert "`kernel_size` only supports values 1, 3, and 5" in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_affine_dvpp():
@@ -1466,7 +1466,7 @@ def test_eager_affine_dvpp_exception():
     assert "Invalid interpolation mode, only support BILINEAR and NEAREST" in str(error_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_eager_equalize_dvpp():

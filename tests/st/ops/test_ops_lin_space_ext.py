@@ -35,7 +35,7 @@ def lin_space_ext_backward_func(start, end, steps, dtype=None):
     return ops.grad(lin_space_ext_forward_func, (0, 1))(start, end, steps, dtype)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -88,7 +88,7 @@ def test_lin_space_ext_normal(mode, dtype):
     del os.environ["GRAPH_OP_RUN"]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])

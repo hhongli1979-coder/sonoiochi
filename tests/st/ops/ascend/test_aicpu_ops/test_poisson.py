@@ -31,7 +31,7 @@ class Net(nn.Cell):
         return self.poisson(self.shape, mean)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -51,7 +51,7 @@ def test_net_1(context_mode):
     assert output.shape == (2, 16)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

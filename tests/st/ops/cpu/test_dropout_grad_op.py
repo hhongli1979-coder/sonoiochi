@@ -36,7 +36,7 @@ class Net(nn.Cell):
         return self.dropout_grad(output, mask)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dropout_grad_001():
@@ -54,7 +54,7 @@ def test_dropout_grad_001():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dropout_grad_002():
@@ -71,7 +71,7 @@ def test_dropout_grad_002():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dropout_grad_003():
@@ -91,7 +91,7 @@ def test_dropout_grad_003():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dropout_grad_004():
@@ -109,7 +109,7 @@ def test_dropout_grad_004():
 
 
 @pytest.mark.skip(reason='0 in shape is not support')
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dropout_grad_005():
@@ -126,7 +126,7 @@ def test_dropout_grad_005():
     assert np.all(np.abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dropout_grad_006():
@@ -154,7 +154,7 @@ class GradSec(nn.Cell):
         return gout
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dropout_sec_grad():

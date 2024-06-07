@@ -163,7 +163,7 @@ def train_ascend_lenet():
     return loss
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -182,7 +182,7 @@ def test_ascend_lenet_cell():
     assert loss_output.asnumpy() > 0.003
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

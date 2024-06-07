@@ -78,7 +78,7 @@ def run_generate_eod_mask_on_step(data, element_pos, bit_pos, n_step, n_error_mo
             else:
                 assert (source_data == out.asnumpy()).all()
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

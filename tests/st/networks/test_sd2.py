@@ -448,7 +448,7 @@ def main(args):
     os.environ.pop("MS_ENABLE_ACLNN")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_sd2_1p():

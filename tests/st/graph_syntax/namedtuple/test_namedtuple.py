@@ -25,7 +25,7 @@ from mindspore import ops
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_namedtuple_get_attr1():
@@ -238,7 +238,7 @@ def test_namedtuple_get_attr8():
     assert label2.shape == data.label2.shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_create_namedtuple():
@@ -259,7 +259,7 @@ def test_create_namedtuple():
     assert output[1] == expect.indices
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_create_and_return_namedtuple():

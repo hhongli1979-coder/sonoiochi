@@ -42,7 +42,7 @@ def run_net(var, alpha, l1, l2, delta, expect):
     np.testing.assert_almost_equal(output.asnumpy(), expect, decimal=3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_apply_proximal_gradient_descent_float32():

@@ -58,7 +58,7 @@ def func(self, x):
     return {e: d, **self, "rec_tuple": x}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_self_reference():
@@ -105,7 +105,7 @@ def dict_test(self: dict, **kwvargs):
     return self
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dict_update():
@@ -163,7 +163,7 @@ def slice_test(x):
     return a, b, c, d, e, f
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_slice():
@@ -198,7 +198,7 @@ def builtin_func_test(x, *args):
     return a, b, c, d, e, f, g, h, i, k, l, m
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_builtin_func():
@@ -218,7 +218,7 @@ def test_builtin_func():
     assert a == b
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('intep', [True, False])
@@ -288,7 +288,7 @@ class MyTuple(MyDict):
         return iter(self.__dict__.values())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('test_user_defined_dict', [True, False])
@@ -330,7 +330,7 @@ def test_unpack_call(test_user_defined_dict):
     assert res2 == {1: 1, 2: 2}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_super_call():
@@ -388,7 +388,7 @@ def cast_tensor(x):
     return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("mode", [True, False])

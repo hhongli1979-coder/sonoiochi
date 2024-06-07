@@ -41,7 +41,7 @@ def leaky_relu_backward_func(x, negative_slope):
     return input_grad
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -72,7 +72,7 @@ def test_leaky_relu_std(mode):
     assert np.allclose(output_grad.asnumpy(), expect_grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

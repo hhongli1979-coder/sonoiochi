@@ -31,7 +31,7 @@ class Net(nn.Cell):
         return self.ctc(inputs, sequence_length)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -61,7 +61,7 @@ def test_ctc_greedy_deocder_float32(mode):
     assert np.array_equal(output[3].asnumpy(), out_expect3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])

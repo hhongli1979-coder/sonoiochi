@@ -35,7 +35,7 @@ class NetBoundingBoxDecode(nn.Cell):
         return self.decode(anchor, groundtruth)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_boundingbox_decode():
@@ -77,7 +77,7 @@ def test_bounding_box_decode_functional():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected, decimal=2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_bounding_box_decode_functional_modes():
@@ -92,7 +92,7 @@ def test_bounding_box_decode_functional_modes():
     test_bounding_box_decode_functional()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_shape_boundingbox_decode():

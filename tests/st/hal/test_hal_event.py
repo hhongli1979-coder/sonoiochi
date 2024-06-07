@@ -20,7 +20,7 @@ import numpy as np
 from tests.st.utils import test_utils
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -38,7 +38,7 @@ def test_hal_event_args():
     assert ev2 is not None
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -63,7 +63,7 @@ def test_hal_event_elapsed_time():
     assert elapsed_time > 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -98,7 +98,7 @@ def test_hal_event_wait():
     assert np.allclose(ops.matmul(b, b).asnumpy(), c.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard

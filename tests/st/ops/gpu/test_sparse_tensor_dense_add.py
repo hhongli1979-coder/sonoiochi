@@ -78,7 +78,7 @@ def test_sparse_tensor_dense_add(indicetype, datatype):
     assert np.all(expected - out < eps)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_sparse_tensor_dense_add_dyn():

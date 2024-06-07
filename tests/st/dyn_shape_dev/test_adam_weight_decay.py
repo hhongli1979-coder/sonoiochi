@@ -44,7 +44,7 @@ def adam_weight_decay_forward_func(param, m, v, lr, beta1, beta2, eps, weight_de
     return out[0]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])

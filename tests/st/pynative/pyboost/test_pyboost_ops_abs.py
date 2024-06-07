@@ -31,7 +31,7 @@ def abs_backward_func(x):
     return ops.grad(abs_forward_func, (0))(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -49,7 +49,7 @@ def test_pyboost_abs_forward():
     assert np.allclose(output2.asnumpy(), [True, False, False])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

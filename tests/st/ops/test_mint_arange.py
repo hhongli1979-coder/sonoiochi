@@ -27,7 +27,7 @@ def arange_forward_func(start=0, end=None, step=1, *, dtype=None):
     return mint.arange(start, end, step, dtype=dtype)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
@@ -66,7 +66,7 @@ def test_arange_forward(mode):
         assert res.dtype == case['dtype']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard

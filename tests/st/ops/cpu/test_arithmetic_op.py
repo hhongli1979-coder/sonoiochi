@@ -72,7 +72,7 @@ class FloorModNet(nn.Cell):
         return self.floor_mod(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_sub():
@@ -97,7 +97,7 @@ def test_sub():
     assert np.all(output.asnumpy() == expect_output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_div():
@@ -206,7 +206,7 @@ def test_div():
     assert output8.shape == expect8.shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_floor_div():
@@ -287,7 +287,7 @@ def test_floor_div():
     assert output5.shape == expect5.shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_floor_div_cpu_dynamic_shape():
@@ -308,7 +308,7 @@ def test_floor_div_cpu_dynamic_shape():
     assert output.asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_mod():
@@ -407,7 +407,7 @@ def test_mod():
     assert output6.shape == expect6.shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_mod_cpu_dynamic_shape():
@@ -428,7 +428,7 @@ def test_mod_cpu_dynamic_shape():
     assert output.asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_floor_mod():
@@ -527,7 +527,7 @@ def test_floor_mod():
     assert output6.shape == expect6.shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_floor_mod_cpu_dynamic_shape():
@@ -548,7 +548,7 @@ def test_floor_mod_cpu_dynamic_shape():
     assert output.asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [np.float32, np.float64])

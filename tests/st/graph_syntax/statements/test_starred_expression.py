@@ -19,7 +19,7 @@ from mindspore import context, jit, Tensor, nn
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_assign_list_input():
@@ -39,7 +39,7 @@ def test_starred_expression_assign_list_input():
     assert ret == (1, 2, 3, 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_assign_list_input():
@@ -59,7 +59,7 @@ def test_assign_list_input():
     assert ret == ([1, 2, 3, 4],)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_assign_tuple_input():
@@ -79,7 +79,7 @@ def test_starred_expression_assign_tuple_input():
     assert ret == (1, 2, 3, 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_assign_dict_input():
@@ -99,7 +99,7 @@ def test_starred_expression_assign_dict_input():
     assert ret == ("a", "b")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_assign_string_input():
@@ -119,7 +119,7 @@ def test_starred_expression_assign_string_input():
     assert ret == ('a', 'b', 'c', 'd', 'e')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_assign_tensor_input():
@@ -138,7 +138,7 @@ def test_starred_expression_assign_tensor_input():
     assert ret == (Tensor(1), Tensor(2), Tensor(3), Tensor(4))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_in_format_string():
@@ -156,7 +156,7 @@ def test_starred_expression_in_format_string():
     assert ret == "output is (1, 2, 3, 4)"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_target_tuple():
@@ -176,7 +176,7 @@ def test_starred_expression_target_tuple():
     assert ret == [1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_target_list():
@@ -196,7 +196,7 @@ def test_starred_expression_target_list():
     assert ret == [1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_target_dict():
@@ -216,7 +216,7 @@ def test_starred_expression_target_dict():
     assert ret == ['a', 'b']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_target_string():
@@ -236,7 +236,7 @@ def test_starred_expression_target_string():
     assert ret == ['a', 'b', 'c', 'd', 'e']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_target_tensor():
@@ -256,7 +256,7 @@ def test_starred_expression_target_tensor():
     assert ret[1] == Tensor(4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_target_nested_tuple():
@@ -277,7 +277,7 @@ def test_starred_expression_target_nested_tuple():
     assert ret == ((1, 2, 3, 4), (5, 6), [])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_target_list_2():
@@ -299,7 +299,7 @@ def test_starred_expression_target_list_2():
     assert ret[1] == [2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_target_tuple_2():
@@ -322,7 +322,7 @@ def test_starred_expression_target_tuple_2():
     assert ret[2] == 4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_target_list_tuple():
@@ -346,7 +346,7 @@ def test_starred_expression_target_list_tuple():
     assert ret[1] == [[5, 6], (7, 8)]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_with_range():
@@ -365,7 +365,7 @@ def test_starred_expression_with_range():
     assert ret == (0, [1, 2, 3], 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_for_in():
@@ -386,7 +386,7 @@ def test_starred_expression_for_in():
     assert ret == [[2, 3], [5, 6, 7]]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_assign_tuple():
@@ -405,7 +405,7 @@ def test_starred_expression_assign_tuple():
     assert ret == (1, 2, 3, 4, (5, 6))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_range_tuple():
@@ -424,7 +424,7 @@ def test_starred_expression_range_tuple():
     assert ret == (0, 1, 2, 3, 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_range_list():
@@ -443,7 +443,7 @@ def test_starred_expression_range_list():
     assert ret == [0, 1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_return_tuple():
@@ -462,7 +462,7 @@ def test_starred_expression_return_tuple():
     assert ret == (1, 2, 3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_dict():
@@ -482,7 +482,7 @@ def test_starred_expression_dict():
     assert ret == {'x': 1, 'y': 2}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_dict_2():
@@ -501,7 +501,7 @@ def test_starred_expression_dict_2():
     assert ret == {'x': 1, 'y': 2, 'w': 4, 'z': 3}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_dict_3():
@@ -520,7 +520,7 @@ def test_starred_expression_dict_3():
     assert ret == {'x': 1, 'y': 2, 'z': 3, 'w': 4}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_dict_4():
@@ -539,7 +539,7 @@ def test_starred_expression_dict_4():
     assert ret == {'x': 1, 'y': {'z': 3, 'w': 4}}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_dict_key_deduplicate():
@@ -558,7 +558,7 @@ def test_starred_expression_dict_key_deduplicate():
     assert ret == {'x': 2}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_starred_expression_dict_non_literal():

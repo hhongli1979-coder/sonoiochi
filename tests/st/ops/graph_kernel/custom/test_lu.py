@@ -31,7 +31,7 @@ class NetLU(nn.Cell):
         return self.ops(a)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 def test_lu():
     """

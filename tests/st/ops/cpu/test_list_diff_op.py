@@ -30,7 +30,7 @@ class Net(nn.Cell):
         return self.op(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_list_diff_dynamic_shape():

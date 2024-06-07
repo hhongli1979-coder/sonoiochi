@@ -28,7 +28,7 @@ class Net(nn.Cell):
         return self.ops(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -47,7 +47,7 @@ def test_hal_memory_stats():
     assert isinstance(res, dict)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -66,7 +66,7 @@ def test_hal_memory_reserved():
     assert isinstance(res, int)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -84,7 +84,7 @@ def test_hal_memory_allocated():
     assert not res is None
     assert isinstance(res, int)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -103,7 +103,7 @@ def test_hal_max_memory_reserved():
     assert isinstance(res, int)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -122,7 +122,7 @@ def test_hal_max_memory_allocated():
     assert isinstance(res, int)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -141,7 +141,7 @@ def test_hal_memory_summary():
     assert isinstance(res, str)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -160,7 +160,7 @@ def test_hal_reset_peak_memory_stats():
     assert (res["max_reserved_memory"] == 0 and res["max_allocated_memory"] == 0)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -179,7 +179,7 @@ def test_hal_reset_max_memory_reserved():
     assert res == 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard

@@ -12,7 +12,7 @@ def greater_equal_backward_func(x, y):
     return ops.grad(greater_equal_forward_func, (0,))(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_greater_equal_forward():
@@ -29,7 +29,7 @@ def test_greater_equal_forward():
     assert np.allclose(out.asnumpy(), expect_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_greater_equal_backward():

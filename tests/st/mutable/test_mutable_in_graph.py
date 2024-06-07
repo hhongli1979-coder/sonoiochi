@@ -1732,7 +1732,7 @@ def test_grad_mutable_in_primal():
     assert np.allclose(output.asnumpy(), expect_output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_mutable_empty_list():

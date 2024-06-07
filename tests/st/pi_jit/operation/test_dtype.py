@@ -5,7 +5,7 @@ import pytest
 from mindspore import jit, context, Tensor
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_dtype_fp32():
@@ -27,7 +27,7 @@ def test_p_dtype_input_1x12x1x1_dtype_fp32():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_dtype_bool():
@@ -50,7 +50,7 @@ def test_p_dtype_input_1x12x1x1_dtype_bool():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1_dtype_fp32():
@@ -73,7 +73,7 @@ def test_p_dtype_input_1x12x1_dtype_fp32():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12_dtype_fp32():
@@ -96,7 +96,7 @@ def test_p_dtype_input_1x12_dtype_fp32():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_12_dtype_fp32():
@@ -119,7 +119,7 @@ def test_p_dtype_input_12_dtype_fp32():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_5x1x2x5x1x2x8_dtype_fp32():
@@ -142,7 +142,7 @@ def test_p_dtype_input_5x1x2x5x1x2x8_dtype_fp32():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1x2x3_dtype_fp16():
@@ -165,7 +165,7 @@ def test_p_dtype_input_1x12x1x1x2x3_dtype_fp16():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1x2_dtype_fp64():
@@ -188,7 +188,7 @@ def test_p_dtype_input_1x12x1x1x2_dtype_fp64():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_dtype_int8():
@@ -211,7 +211,7 @@ def test_p_dtype_input_1x12x1x1_dtype_int8():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_forward_input_1x12x1x1_dtype_int16():
@@ -234,7 +234,7 @@ def test_p_dtype_forward_input_1x12x1x1_dtype_int16():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_dtype_int32():
@@ -257,7 +257,7 @@ def test_p_dtype_input_1x12x1x1_dtype_int32():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_dtype_int64():
@@ -280,7 +280,7 @@ def test_p_dtype_input_1x12x1x1_dtype_int64():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_dtype_uint8():
@@ -303,7 +303,7 @@ def test_p_dtype_input_1x12x1x1_dtype_uint8():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_dtype_uint16():
@@ -326,7 +326,7 @@ def test_p_dtype_input_1x12x1x1_dtype_uint16():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_dtype_uint32():
@@ -349,7 +349,7 @@ def test_p_dtype_input_1x12x1x1_dtype_uint32():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_dtype_uint64():
@@ -372,7 +372,7 @@ def test_p_dtype_input_1x12x1x1_dtype_uint64():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_scalar():
@@ -395,7 +395,7 @@ def test_p_dtype_input_scalar():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_int():
@@ -418,7 +418,7 @@ def test_p_dtype_input_int():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_float():
@@ -441,7 +441,7 @@ def test_p_dtype_input_float():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_contains_none():
@@ -465,7 +465,7 @@ def test_p_dtype_input_1x12x1x1_contains_none():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_contains_nan():
@@ -489,7 +489,7 @@ def test_p_dtype_input_1x12x1x1_contains_nan():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_1x12x1x1_contains_inf():
@@ -513,7 +513,7 @@ def test_p_dtype_input_1x12x1x1_contains_inf():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_tuple_int():
@@ -536,7 +536,7 @@ def test_p_dtype_input_tuple_int():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_tuple_bool():
@@ -559,7 +559,7 @@ def test_p_dtype_input_tuple_bool():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_tuple_float():
@@ -582,7 +582,7 @@ def test_p_dtype_input_tuple_float():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_tuple_int_float():
@@ -605,7 +605,7 @@ def test_p_dtype_input_tuple_int_float():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_tuple_int_bool():
@@ -628,7 +628,7 @@ def test_p_dtype_input_tuple_int_bool():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_tuple_float_bool():
@@ -651,7 +651,7 @@ def test_p_dtype_input_tuple_float_bool():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_tuple_int_nan():
@@ -674,7 +674,7 @@ def test_p_dtype_input_tuple_int_nan():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_tuple_int_inf():
@@ -697,7 +697,7 @@ def test_p_dtype_input_tuple_int_inf():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_list_int():
@@ -720,7 +720,7 @@ def test_p_dtype_input_list_int():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_list_bool():
@@ -743,7 +743,7 @@ def test_p_dtype_input_list_bool():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_list_float():
@@ -766,7 +766,7 @@ def test_p_dtype_input_list_float():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_list_int_float():
@@ -789,7 +789,7 @@ def test_p_dtype_input_list_int_float():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_list_int_bool():
@@ -812,7 +812,7 @@ def test_p_dtype_input_list_int_bool():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_list_float_bool():
@@ -835,7 +835,7 @@ def test_p_dtype_input_list_float_bool():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_list_int_nan():
@@ -858,7 +858,7 @@ def test_p_dtype_input_list_int_nan():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_list_int_inf():
@@ -881,7 +881,7 @@ def test_p_dtype_input_list_int_inf():
     fact.grad_cmp(net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_dtype_input_bool():

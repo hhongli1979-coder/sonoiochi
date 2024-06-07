@@ -97,7 +97,7 @@ def test_zip_operation_args_type():
         assert np.all(out.asnumpy() == 1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_zip_operation_with_tensor_input():
@@ -114,7 +114,7 @@ def test_zip_operation_with_tensor_input():
     assert ret == ((Tensor([1]), Tensor([2])), (Tensor([2]), Tensor([3])), (Tensor([3]), Tensor([4])))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_zip_operation_with_tensor_input_2():
@@ -131,7 +131,7 @@ def test_zip_operation_with_tensor_input_2():
     assert ret == ((Tensor([1]), 1), (Tensor([2]), 2), (Tensor([3]), 3))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_fallback_zip_with_numpy_and_tensor():

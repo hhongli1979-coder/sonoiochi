@@ -26,7 +26,7 @@ class CtrlForContinueWhileX(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_while_continue_in_for_x():
@@ -64,7 +64,7 @@ class CtrlForContinueWhile(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_while_continue_in_for():
@@ -102,7 +102,7 @@ class CtrlForWhileContinueOne(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_for_param_continue_in_for():
@@ -142,7 +142,7 @@ class CtrlForWhileContinueAdd(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_by_while_continue_no_param():
@@ -181,7 +181,7 @@ class CtrlForWhileContinueX(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_by_while_continue_in_while_x():
@@ -219,7 +219,7 @@ class CtrlForWhileContinue(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_while_continue_in_while():
@@ -258,7 +258,7 @@ class CtrlForWhileContinueP(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_while_continue_in_while_param():
@@ -297,7 +297,7 @@ class CtrlForWhileContinueN(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_while_continue_in_while_no():

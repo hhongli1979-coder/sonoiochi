@@ -34,7 +34,7 @@ def cummax_dyn_shape_func(x, axis):
     return ops.cummax(x, axis)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

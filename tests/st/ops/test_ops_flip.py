@@ -43,7 +43,7 @@ def flip_vmap_func(input_x, dims):
     return ms.ops.vmap(flip_forward_func, in_axes=(0, None), out_axes=(0))(input_x, dims)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -64,7 +64,7 @@ def test_flip_forward(mode):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

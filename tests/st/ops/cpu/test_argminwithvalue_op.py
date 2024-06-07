@@ -51,7 +51,7 @@ def dyn_case():
         assert out[i].asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_argminwithvalue_dyn():
@@ -152,7 +152,7 @@ def test_argminwithvalue_fp16():
     assert np.all(np.abs(output1.asnumpy() - expect1) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_argminwithvalue_tensor():

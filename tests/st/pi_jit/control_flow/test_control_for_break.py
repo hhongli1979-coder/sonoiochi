@@ -23,7 +23,7 @@ class CtrlForBreakRange1(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_range_1_10_3_break():
@@ -58,7 +58,7 @@ class CtrlForBreakRange2(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_range_4_n8_n4_break():
@@ -93,7 +93,7 @@ class CtrlForBreakRange3(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_range_n5_5_2_break():
@@ -128,7 +128,7 @@ class CtrlForBreakRange4(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_range_n2_n8_n2_break():
@@ -168,7 +168,7 @@ class CtrlForEnumerateIfBreak(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_enumerate_if_break():
@@ -215,7 +215,7 @@ class CtrlForBreakElifElse(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_break_in_elif_else():

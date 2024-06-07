@@ -37,7 +37,7 @@ def masked_fill_vmap_func(input_x, mask, value):
     return ops.vmap(masked_fill_forward_func)(input_x, mask, value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -57,7 +57,7 @@ def test_ops_masked_fill_forward(context_mode):
     np.testing.assert_allclose(output.asnumpy(), expect_output, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -246,7 +246,7 @@ def test_ops_masked_fill_backward_dynamic_rank(context_mode):
         del os.environ["MS_DISABLE_KERNEL_BACKOFF"]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

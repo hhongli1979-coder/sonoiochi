@@ -54,7 +54,7 @@ def test_conv3d_para_customed_dtype(mode):
     assert np.allclose(expect_output_shape, output.shape)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend910b_training

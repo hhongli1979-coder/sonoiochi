@@ -66,7 +66,7 @@ def vmap_tensor_case():
     assert np.allclose(expect, outputs.asnumpy(), 1.e-4, 1.e-7)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_fill_v2_dyn():

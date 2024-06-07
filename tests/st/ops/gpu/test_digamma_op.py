@@ -69,7 +69,7 @@ def test_digamma_graph_true_float16():
     digamma(dtype="float16", input_x=input_x, loss=1.0e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_digamma_graph_true_float32():

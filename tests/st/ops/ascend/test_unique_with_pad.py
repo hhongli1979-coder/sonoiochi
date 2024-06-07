@@ -35,7 +35,7 @@ class Net(nn.Cell):
         return self.unique_with_pad(x, self.pad_num)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

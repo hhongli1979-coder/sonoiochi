@@ -35,7 +35,7 @@ class PromptFlashAttention(nn.Cell):
                         input_layout=input_layout, num_key_value_heads=num_key_value_heads, sparse_mode=sparse_mode)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_prompt_flash_attention_bsh_fwd():
@@ -61,7 +61,7 @@ def test_prompt_flash_attention_bsh_fwd():
     assert attention_out.shape == (B, S, Q_H)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_prompt_flash_attention_bnsd_fwd():
@@ -86,7 +86,7 @@ def test_prompt_flash_attention_bnsd_fwd():
     assert attention_out.shape == (B, Q_N, S, D)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_prompt_flash_attention_bnsd_mod2_fwd():

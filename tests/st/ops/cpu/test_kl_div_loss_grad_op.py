@@ -36,7 +36,7 @@ class Net(nn.Cell):
         return self.kl_div_loss_grad(dy, x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64])
 def test_mode_none_and_dtype_with_static_input(dtype):
@@ -55,7 +55,7 @@ def test_mode_none_and_dtype_with_static_input(dtype):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64])
@@ -75,7 +75,7 @@ def test_mode_mean_and_dtype_with_static_input(dtype):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64])
@@ -95,7 +95,7 @@ def test_mode_sum_and_dtype_with_static_input(dtype):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64])
@@ -115,7 +115,7 @@ def test_mode_batchmean_and_dtype_with_static_input(dtype):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float32])
@@ -135,7 +135,7 @@ def test_reduction_default(dtype):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float32])
@@ -153,7 +153,7 @@ def test_reduction_error(dtype):
         net(prediction, target, dy)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float16])
@@ -171,7 +171,7 @@ def test_reduction_not_str(dtype):
         net(prediction, target, dy)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_input_dtype_str():
@@ -188,7 +188,7 @@ def test_input_dtype_str():
         net(prediction, target, dy)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float32])
@@ -206,7 +206,7 @@ def test_input_0d(dtype):
     print(output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float32])
@@ -224,7 +224,7 @@ def test_input_1d(dtype):
     print(output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float32])
@@ -242,7 +242,7 @@ def test_input_3d(dtype):
     print(output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float16])
@@ -260,7 +260,7 @@ def test_input_4d(dtype):
     print(output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float16])
@@ -278,7 +278,7 @@ def test_input_5d(dtype):
     print(output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float64])
@@ -296,7 +296,7 @@ def test_input_6d(dtype):
     print(output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float64])

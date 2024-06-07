@@ -324,7 +324,7 @@ def test_grad_parameter_as_input_and_fv2(mode):
     assert np.array_equal(a[1][1].asnumpy(), b[1][1].asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cell_mixed_arguments():
@@ -440,7 +440,7 @@ def test_cell_mixed_arguments_with_grad2():
     assert all(out1 == Tensor([1, 1]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_for_kwargs_with_scalar():
@@ -483,7 +483,7 @@ def test_grad_for_kwargs_with_scalar():
     assert outputs[1] == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_mixed_arguments():
@@ -503,7 +503,7 @@ def test_jit_mixed_arguments():
     assert func(1, 2, 3, d=Tensor([6])).asnumpy() == [12]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cell_as_input():
@@ -668,7 +668,7 @@ def test_dict_cell_as_input():
     assert np.allclose(x.asnumpy(), out.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_empty_tuple_input():
