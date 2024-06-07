@@ -40,7 +40,7 @@ bool MultiWeightMatmulsFusion::Run(const FuncGraphPtr &graph) {
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->IsEnableInferBoost() || common::GetEnv("ENABLE_WEIGHT_MATMUL_FUSION") != "on") {
+  if (!ms_context->IsEnableInferBoost() || common::GetEnv("ENABLE_WEIGHT_MATMUL_FUSION") == "off") {
     return changed;
   }
 
