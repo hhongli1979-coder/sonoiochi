@@ -824,7 +824,7 @@ KernelGraphPtr SchedulerHelper::FetchKernelGraphByActor(AbstractActor *const act
   }
   auto graph = AnfAlgo::FetchKernelGraph(from_kernel);
   if (graph == nullptr) {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, from_kernel) << "#dmsg#Runtime error info:#dmsg#No associated graph for node: "
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#No associated graph for node: "
                                << from_kernel->fullname_with_scope();
   }
 

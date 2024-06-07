@@ -1782,7 +1782,7 @@ void ControlNodeParser::FetchDeviceContextByNode(const std::vector<KernelWithInd
       MS_EXCEPTION_IF_NULL(iter->second.second);
       (void)return_device_contexts->emplace_back(iter->second.second);
     } else {
-      MS_LOG_WITH_NODE(EXCEPTION, output_node.fitst) << "Invalid node for return:" << output_node.first->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, output_node.first) << "Invalid node for return:" << output_node.first->DebugString();
     }
   }
 }
