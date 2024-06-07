@@ -3088,12 +3088,17 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     MS_LOG(EXCEPTION) << "Parallel init failed";
   }
   MicroBatchPreProcess(root, manager, all_nodes);
+  DumpGraph(root, std::string("step_parallel_m1"));
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
+  DumpGraph(root, std::string("step_parallel_m2"));
   HandleSilentCheck(root, manager);
+  DumpGraph(root, std::string("step_parallel_m3"));
   // tag dynamic shape graph
   TagDynamicShapeFuncGraph(root);
+  DumpGraph(root, std::string("step_parallel_m4"));
   UpdateMicroBatchInterleavedStatus(all_nodes);
+  DumpGraph(root, std::string("step_parallel_m5"));
   if (parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
     ExceptionIfHasCommunicationOp(all_nodes);
@@ -3108,57 +3113,62 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     // extract shape and strategy, set operator_info
     ExtractInformation(all_nodes);
   }
+  DumpGraph(root, std::string("step_parallel_m6"));
   ReshapeInit(all_nodes);
-
-  SetCastForParamNotRecompute(all_nodes);
+  DumpGraph(root, std::string("step_parallel_m7"));
+  // SetCastForParamNotRecompute(all_nodes);
 
   HandleRootReshapeAndSaveStrategy(all_nodes);
-
+  DumpGraph(root, std::string("step_parallel_m8"));
   HandleForwardMakeTupleAndMakeList(all_nodes);
-
+  DumpGraph(root, std::string("step_parallel_m9"));
   // if the input or parameter has multiple users, check whether its split strategies are consistent.
   CheckParameterSplit(all_nodes);
-
+  DumpGraph(root, std::string("step_parallel_m10"));
   HandleSymbolicKeyInstance(root, all_nodes);
-
+  DumpGraph(root, std::string("step_parallel_m11"));
   // cover Parallel shape
   CoverSliceShape(root);
-
+  DumpGraph(root, std::string("step_parallel_m12"));
   // handle input is not used
   HandleNoUsedParameter(root);
-
+  DumpGraph(root, std::string("step_parallel_m13"));
   // set the shape for optimizer's clone tensor
   SetClonedTensorShapeForOptimizer(root);
-
+  DumpGraph(root, std::string("step_parallel_m14"));
   HandleCameAndAdaFactorOpt(root, all_nodes, manager);
-
+  DumpGraph(root, std::string("step_parallel_m15"));
   InsertUniformRealForTaggedNodes(manager, all_nodes);
-
+  DumpGraph(root, std::string("step_parallel_m16"));
   auto adasum_param_tensor_layout_map = AdaSumParamTensorLayout(root);
+  DumpGraph(root, std::string("step_parallel_m17"));
   bool is_apply_adasum = HandleAdaSum(root, all_nodes, &adasum_param_tensor_layout_map);
-
+  DumpGraph(root, std::string("step_parallel_m18"));
   // save strategy as checkpoint for multi-train
   CheckpointStrategy(all_nodes, root);
-
+  DumpGraph(root, std::string("step_parallel_m19"));
   if (MergeEntireShapeForDynamic(root) != Status::SUCCESS) {
     MS_LOG(ERROR) << "Merge entire shape for dynamic shape failed.";
     return false;
   }
-
+  DumpGraph(root, std::string("step_parallel_m20"));
   // ForwardCommunication BackwardCommunication TensorRedistribution
   ParallelCommunication(root, all_nodes, manager);
-
+  DumpGraph(root, std::string("step_parallel_m21"));
   if (is_apply_adasum) {
     HandleMirrorInAdaSum(root, &adasum_param_tensor_layout_map);
   }
-
+  DumpGraph(root, std::string("step_parallel_m22"));
   BroadcastLastResult(root, manager);
-
+  DumpGraph(root, std::string("step_parallel_m23"));
   MicroBatchPostProcess(root, all_nodes);
-
+  DumpGraph(root, std::string("step_parallel_m24"));
   auto comm_group = FindCommonMirrorGroup(root);
+  DumpGraph(root, std::string("step_parallel_m25"));
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
+  DumpGraph(root, std::string("step_parallel_m26"));
   HandleGlobalNormScale(root, manager);
+  DumpGraph(root, std::string("step_parallel_m27"));
   MoveMicroMirrorOutCallFunc(root);
   MergeMicroMirrorForSharedParameter(root);
   DumpGraph(root, std::string(STEP_PARALLEL_END));
