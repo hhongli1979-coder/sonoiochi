@@ -1144,15 +1144,20 @@ bool DynamicMemPoolBestFit::SyncAllEventsInner() {
   return true;
 }
 
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+std::unordered_map<void(*), std::unordered_map<std::string, size_t>>
 DynamicMemPoolBestFit::ExtractBlocksListInfo(const MemStatusManagerPtr &mem_mng) const {
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> blocks_list_info;
+  std::unordered_map<void(*), std::unordered_map<std::string, size_t>> blocks_list_info;
   std::unordered_map<std::string, size_t> block_info;
   for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
     block_info[kBlockMemorySize] = (*iter)->size();
     block_info[kBlockStreamId] = (*iter)->stream_id_;
-    blocks_list_info[(std::string *)(*iter)->device_addr()] = block_info;
-  }
+    MS_LOG(INFO) << "========p================" << typeid((*iter)->device_addr_base_).name()
+              << "==========address==============" << typeid(&((*iter)->device_addr_base_)).name()
+              << "========p========" << (*iter)->device_addr_base_
+              << "========address========" << &((*iter)->device_addr_base_)
+              << "========reinterpret========" << reinterpret_cast<void *>((*iter)->device_addr_base_);
+    blocks_list_info[(*iter)->device_addr_base_] = block_info;
+    }
   return blocks_list_info;
 }
 
@@ -1197,11 +1202,11 @@ std::unordered_map<std::string, std::size_t> DynamicMemPoolBestFit::BlockUnitSiz
   block_unit_size_stats[kPersistentMemPoolType] = persistent_mem_block_unit_size;
   return block_unit_size_stats;
 }
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+std::unordered_map<void(*), std::unordered_map<std::string, size_t>>
 DynamicMemPoolBestFit::CommonMemBlocksInfoStatistics() const {
   return ExtractBlocksListInfo(common_mem_);
 }
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+std::unordered_map<void(*), std::unordered_map<std::string, size_t>>
 DynamicMemPoolBestFit::PersistentMemBlocksInfoStatistics() const {
   return ExtractBlocksListInfo(persistent_mem_);
 }

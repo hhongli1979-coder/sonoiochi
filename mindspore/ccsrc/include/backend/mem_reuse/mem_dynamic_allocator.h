@@ -114,7 +114,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   void SetMemAllocUintSize(size_t common_size, size_t persist_size = kDynamicMemAllocUnitSize);
 
   // Extract detailed block information
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> ExtractBlocksListInfo(
+  std::unordered_map<void(*), std::unordered_map<std::string, size_t>> ExtractBlocksListInfo(
     const MemStatusManagerPtr &mem_mng) const;
 
   // The statistics information.
@@ -128,9 +128,9 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t ActualPeakStatistics() const;
   std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const;
   std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
+  std::unordered_map<void(*), std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
     const;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
+  std::unordered_map<void(*), std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
     const;
   void ResetMaxMemReserved() const;
   void ResetMaxMemAllocated() const;
