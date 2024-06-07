@@ -112,7 +112,7 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
     MS_LOG(WARNING) << "Open statistic dump file failed, skipping current statistics";
     return false;
   }
-  const DebugServices::TensorStat &stat = DebugServices::GetTensorStatistics(data);
+  DebugServices::TensorStat stat = DebugServices::GetTensorStatistics(data);
   // write tensor statistics to csv file
   std::ostringstream shape;
   shape << "\"(";
@@ -137,18 +137,14 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
   csv.WriteToCsv(shape.str());
   stat.UpdateHeaderItemMap();
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  MS_EXCEPTION_IF_NULL(dump_json_parser);
   auto statistic_category = dump_json_parser.statistic_category();
   // first several item write to file without endline;
-  size_t pre_item_num = statistic_category.size() - 1;
-  for (size_t i = 0; i < pre_item_num; ++i) {
-    auto &header = statistic_category[i];
+  for (auto &header : statistic_category) {
     auto &item = stat.header_item_map[header];
     csv.WriteToCsv(item);
+    MS_LOG(INFO) << "Write the :" << header << " into file, value is: " << item;
   }
-  auto &header = statistic_category[pre_item_num];
-  auto &item = stat.header_item_map[header];
-  csv.WriteToCsv(item, true);
+  csv.WriteToCsv("", true);
   csv.CloseFile();
   return true;
 }

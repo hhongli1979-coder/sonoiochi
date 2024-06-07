@@ -203,7 +203,8 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
   auto set_statistic_category = CheckSelectableKeyExist(*common_dump_settings, kStatisticCategory);
   if (IsDeviceCalcStats()) {
     if (set_statistic_category) {
-      nlohmann::json::const_iterator user_statistics = content.find(kStatisticCategory);
+      auto user_statistics = CheckJsonKeyExist(*common_dump_settings, kStatisticCategory);
+      CheckJsonArrayType(*user_statistics, kStatisticCategory);
       for (const auto &statistic_item : *user_statistics) {
         auto rt_find = kDeviceStatisticCategory.find(statistic_item);
         if (rt_find == kDeviceStatisticCategory.end()) {
@@ -217,11 +218,15 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
       }
     } else {
       statistic_category_ = kDeviceStatisticCategory;
-      MS_LOG(INFO) << "Statistic category is not set, use the default items: " << kDeviceStatisticCategory;
+      MS_LOG(INFO) << "Statistic category is not set, use the default items as follows:";
+      for (auto &itm : kDeviceStatisticCategory) {
+        MS_LOG(INFO) << itm;
+      }
     }
   } else {
     if (set_statistic_category) {
-      nlohmann::json::const_iterator user_statistics = content.find(kStatisticCategory);
+      auto user_statistics = CheckJsonKeyExist(*common_dump_settings, kStatisticCategory);
+      CheckJsonArrayType(*user_statistics, kStatisticCategory);
       for (const auto &statistic_item : *user_statistics) {
         auto rt_find = kHostStatisticCategory.find(statistic_item);
         if (rt_find == kHostStatisticCategory.end()) {
@@ -229,12 +234,15 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
         } else {
           statistic_category_.insert(statistic_item.dump());
           MS_LOG(INFO) << "The item: " << statistic_item.dump()
-                       << " is a valid statistic category, it will be computed on device.";
+                       << " is a valid statistic category, it will be computed on host.";
         }
       }
     } else {
       statistic_category_ = kHostStatisticCategory;
-      MS_LOG(INFO) << "Statistic category is not set, use the default items: " << kHostStatisticCategory;
+      MS_LOG(INFO) << "Statistic category is not set, use the default items as follows:";
+      for (auto &itm : kHostStatisticCategory) {
+        MS_LOG(INFO) << itm;
+      }
     }
   }
 }

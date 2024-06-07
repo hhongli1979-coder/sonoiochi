@@ -30,6 +30,10 @@
 #include "include/backend/visible.h"
 
 namespace mindspore {
+void CheckJsonUnsignedType(const nlohmann::json &content, const std::string &key);
+void CheckJsonStringType(const nlohmann::json &content, const std::string &key);
+void CheckJsonArrayType(const nlohmann::json &content, const std::string &key);
+
 class BACKEND_EXPORT DumpJsonParser {
  public:
   static DumpJsonParser &GetInstance() {
@@ -139,7 +143,7 @@ class BACKEND_EXPORT DumpJsonParser {
   uint32_t cur_dump_iter_{0};
   bool already_parsed_{false};
   std::string dump_layer_{""};
-  std::string stat_calc_mode_{""};
+  std::string stat_calc_mode_{"host"};
   nlohmann::json kernels_json_ = nlohmann::json::array();
   std::set<std::string> statistic_category_;
 
