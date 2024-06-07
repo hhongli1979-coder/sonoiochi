@@ -21,7 +21,7 @@
 #include <memory>
 #include <functional>
 #include <thread>
-
+#include <cfenv>
 #include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 namespace aicpu {
