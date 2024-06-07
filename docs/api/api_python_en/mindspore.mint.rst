@@ -17,9 +17,12 @@ Array Operation
     mindspore.mint.cat
     mindspore.mint.flip
     mindspore.mint.index_select
+    mindspore.mint.max
+    mindspore.mint.min
     mindspore.mint.scatter_add
     mindspore.mint.tile
     mindspore.mint.topk
+    mindspore.mint.stack
     mindspore.mint.where
 
 Tensor Creation
@@ -41,6 +44,7 @@ Element-wise Operation
     :template: classtemplate.rst
 
     mindspore.mint.ceil
+    mindspore.mint.clamp
     mindspore.mint.cos
     mindspore.mint.erf
     mindspore.mint.floor
@@ -82,6 +86,7 @@ Neural Network Layer Functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.batch_norm
+    mindspore.mint.nn.functional.grid_sample
     mindspore.mint.nn.functional.group_norm
     mindspore.mint.nn.functional.layer_norm
 
@@ -101,6 +106,8 @@ Comparison Functions
     :template: classtemplate.rst
 
     mindspore.mint.greater_equal
+    mindspore.mint.maximum
+    mindspore.mint.minimum
 
 Pooling functions
 ^^^^^^^^^^^^^^^^^^^
@@ -134,6 +141,7 @@ Non-linear activation functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.relu
+    mindpsore.mint.nn.functional.leaky_relu
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax

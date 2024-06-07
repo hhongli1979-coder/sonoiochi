@@ -32,7 +32,7 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk
-from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
+from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, slice_ext_op
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleave
 
 from mindspore.ops.operations.array_ops import (
@@ -5371,13 +5371,58 @@ def narrow(input, axis, start, length):
          [ 5 6]
          [ 8 9]]
     """
+    if not ops.isconstant(input.ndim) or not ops.isconstant(input.shape):
+        return ms.mint.narrow(input, axis, start, length)
     validator.check_value_type("input", input, Tensor, "narrow")
-
+    validator.check_axis_in_range(axis, input.ndim)
+    validator.check_int_range(start, 0, input.shape[axis], validator.INC_LEFT)
+    validator.check_int_range(length, 1, input.shape[axis] - start, validator.INC_BOTH)
     begins = [0] * input.ndim
     begins[axis] = start
     sizes = list(input.shape)
     sizes[axis] = length
     return tensor_slice(input, begins, sizes)
+
+
+def narrow_ext(input, dim, start, length):
+    """
+    Returns a narrowed tensor from input tensor, and
+    the dimension axis is input from start to start + length.
+
+    Args:
+        input (Tensor): the tensor to narrow.
+        dim (int): dimension  along which to narrow.
+        start (int): the starting dimension.
+        length (int): the distance to the ending dimension.
+
+    Returns:
+        Tensor.
+
+        - output (Tensors) - The narrowed tensor.
+
+    Raises:
+        TypeError: If the input is not a tensor or tuple or list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> from mindspore import Tensor
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
+        >>> output = ops.narrow(x, 0, 0, 2)
+        >>> print(output)
+        [[ 1 2 3]
+         [ 4 5 6]]
+        >>> output = ops.narrow(x, 1, 1, 2)
+        >>> print(output)
+        [[ 2 3]
+         [ 5 6]
+         [ 8 9]]
+    """
+    validator.check_value_type("input", input, Tensor, "narrow")
+    return slice_ext_op(input, dim, start, start+length, 1)
 
 
 def topk(input, k, dim=None, largest=True, sorted=True):
@@ -6113,13 +6158,6 @@ def _check_swapaxes_axis(axes, ndim):
     return validator.check_swapaxes_axis(axes, ndim)
 
 
-def _cal_swapaxes_axis(axes, ndim):
-    tmp = ()
-    for x in axes:
-        tmp = tmp + ((x + ndim) % ndim,)
-    return tmp
-
-
 def swapaxes(input, axis0, axis1):
     '''
     Interchange two axes of a tensor.
@@ -6152,7 +6190,9 @@ def swapaxes(input, axis0, axis1):
     if not isinstance(input, Tensor):
         raise TypeError(f'For ops.swapaxes, parameter `input` must be Tensor, but got {type(input)}')
 
-    axis0, axis1 = _cal_swapaxes_axis((axis0, axis1), input.ndim)
+    if not ops.isconstant(input.ndim):
+        raise ValueError("For swapaxes, dynamic rank is not support now.")
+    axis0, axis1 = _check_swapaxes_axis((axis0, axis1), input.ndim)
 
     if axis0 == axis1:
         return input

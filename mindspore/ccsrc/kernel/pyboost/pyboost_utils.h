@@ -33,7 +33,6 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 using AbstractConverter = pynative::AbstractConverter;
-static AbstractConverter kAbstractConverter;
 using AddressInfoPair = std::pair<std::vector<kernel::KernelTensor *>, device::DeviceAddressPtrList>;
 using BaseTensor = tensor::BaseTensor;
 using BaseTensorPtr = tensor::BaseTensorPtr;
@@ -182,6 +181,7 @@ class BACKEND_EXPORT PyBoostUtils {
 
   // Check kernel mod is reg
   static bool IsKernelModRegistered(const std::string &device_name, const std::string &op_name);
+  static bool IsPyBoostCustomRegistered(const std::string &device_name, const std::string &op_name);
 
   static kernel::KernelModPtr CreateKernelMod(const PrimitivePtr &prim, const std::string &op_name,
                                               const DeviceContext *device_context,
@@ -202,12 +202,13 @@ class BACKEND_EXPORT PyBoostUtils {
   static std::vector<tensor::BaseTensorPtr> CastTensor(const std::vector<tensor::BaseTensorPtr> &tensors,
                                                        TypeId type_id, const std::string &device_target);
   template <typename... T>
-  static std::pair<bool, KernelAttr> SelectKernel(const DeviceContext *device_context, const std::string &op_name,
+  static std::pair<bool, KernelAttr> SelectKernel(AbstractConverter *converter, const DeviceContext *device_context,
+                                                  const std::string &op_name,
                                                   const ValueSimpleInfoPtr &output_value_simple_info,
                                                   const T &... args) {
     // Get inputs abstract
     std::vector<AbstractBasePtr> input_abs;
-    ((void)input_abs.emplace_back(kAbstractConverter.ConvertAbstract(args)), ...);
+    ((void)input_abs.emplace_back(converter->ConvertAbstract(args)), ...);
 
     // Get output abstract
     auto output_abs = TransformValueSimpleInfoToAbstract(*output_value_simple_info);
@@ -261,6 +262,14 @@ class BACKEND_EXPORT PyboostKernelExtraFuncFactory {
       return true;
     }
     return iter->second->IsKernelModRegistered(op_name);
+  }
+
+  bool IsPyBoostCustomRegistered(const std::string &device_name, const std::string &op_name) {
+    auto iter = kernel_func_map_.find(device_name);
+    if (iter == kernel_func_map_.end()) {
+      return true;
+    }
+    return iter->second->IsPyBoostCustomRegistered(op_name);
   }
 
   bool IsEnableProfiler(const std::string &device_name) {

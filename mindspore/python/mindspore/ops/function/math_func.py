@@ -131,6 +131,8 @@ pows = tensor_pow
 tensor_sub = P.Sub()
 transpose_ = P.Transpose()
 xdivy_ = P.Xdivy()
+tensor_div_ = P.Div()
+tensor_divmod_ = DivMod()
 
 #####################################
 # Private Operation Functions.
@@ -758,9 +760,9 @@ def div(input, other, *, rounding_mode=None):
     if rounding_mode is not None and rounding_mode not in ['floor', 'trunc']:
         raise ValueError("For ops.div, rounding_mode value should be None, 'floor' or 'trunc'.")
     if rounding_mode:
-        output = DivMod()(input, other, rounding_mode)
+        output = tensor_divmod_(input, other, rounding_mode)
     else:
-        output = P.Div()(input, other)
+        output = tensor_div_(input, other)
     return output
 
 
@@ -6655,11 +6657,15 @@ def mean(x, axis=None, keep_dims=False):
     And reduce a dimension of `x` along the specified `axis`. `keep_dims`
     determines whether the dimensions of the output and input are the same.
 
+    Note:
+        The `axis` with tensor type is only used for compatibility with older versions and is not recommended.
+
     Args:
         x (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
           :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: ``None`` , reduce all dimensions.
-          Only constant value is allowed. Assume the rank of `x` is r, and the value range is [-r,r).
+        axis (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce. Default: ``None`` ,
+            reduce all dimensions. Only constant value is allowed. Assume the rank of `x` is r,
+            and the value range is [-r,r).
         keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
                           If false, don't keep these dimensions. Default: ``False`` .
 
@@ -6675,7 +6681,7 @@ def mean(x, axis=None, keep_dims=False):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If `axis` is not one of the following: int, tuple or list.
+        TypeError: If `axis` is not one of the following: int, tuple, list or Tensor.
         TypeError: If `keep_dims` is not a bool.
         ValueError: If `axis` is out of range.
 
@@ -6756,14 +6762,14 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         - If `axis` is ``None`` , and `keep_dims` is ``False`` ,
           the output is a 0-D tensor representing the product of all elements in the input tensor.
         - If `axis` is int, set as 1, and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(x_0, x_2, ..., x_R)`.
+          the shape of output is :math:`(input_0, input_2, ..., input_R)`.
         - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(x_0, x_3, ..., x_R)`.
+          the shape of output is :math:`(input_0, input_3, ..., input_R)`.
         - If `axis` is 1-D Tensor, set as [1, 2], and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(x_0, x_3, ..., x_R)`.
+          the shape of output is :math:`(input_0, input_3, ..., input_R)`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple, list or Tensor.
         TypeError: If `keep_dims` is not a bool.
         ValueError: If `axis` is out of range.
@@ -8472,9 +8478,16 @@ def rot90(input, k, dims):
 
     total_dims = input.ndim
     total_rot_dims = len(dims)
-
+    if not ops.isconstant(total_dims):
+        raise ValueError("For `rot90`, dynamic rank is not support now.")
     if total_rot_dims != 2:
         raise ValueError(f"For `rot90`, total rotation dims must be 2, but get {total_rot_dims}.")
+    if dims[0] == dims[1] or (dims[0] - dims[1]) == total_dims or (dims[1] - dims[0]) == total_dims:
+        raise RuntimeError(f"For `rot90`, rotation dims must be different, but get dim0={dims[0]}, dim1={dims[1]}.")
+    if dims[0] >= total_dims or dims[0] < -total_dims:
+        raise ValueError(f"For `rot90`, rotation dim0 is out of range, dim0={dims[0]}.")
+    if dims[1] >= total_dims or dims[1] < -total_dims:
+        raise ValueError(f"For `rot90`, rotation dim1 is out of range, dim1={dims[1]}.")
 
     k = (4 + (k % 4)) % 4
 

@@ -122,7 +122,7 @@ ValuePtr CreateNonTensorByAbstract(const abstract::AbstractBasePtr &abs) {
     return MakeValue("");
   }
   if (type_id >= kNumberTypeInt && type_id <= kNumberTypeUInt64) {
-    MakeValue(static_cast<int64_t>(0));
+    return MakeValue(static_cast<int64_t>(0));
   }
   if (type_id >= kNumberTypeFloat && type_id <= kNumberTypeFloat64) {
     return MakeValue(static_cast<float>(0));
@@ -494,7 +494,8 @@ ValuePtr Common::FilterSensValues(const ValuePtr &value, bool dict_convert_to_tu
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::BaseTensor>() || value->isa<tensor::COOTensor>() || value->isa<tensor::CSRTensor>()) {
     return value;
-  } else if (value->isa<ValueSequence>()) {
+  }
+  if (value->isa<ValueSequence>()) {
     std::vector<ValuePtr> value_list;
     auto value_seq = value->cast<ValueSequencePtr>();
     MS_EXCEPTION_IF_NULL(value_seq);
@@ -504,15 +505,15 @@ ValuePtr Common::FilterSensValues(const ValuePtr &value, bool dict_convert_to_tu
       }
     }
     return std::make_shared<ValueTuple>(value_list);
-  } else if (value->isa<ValueDictionary>()) {
+  }
+  if (value->isa<ValueDictionary>()) {
     if (dict_convert_to_tuple) {
       return FilterSensValues(DataConvert::ConvertValueDictToValueTuple(value), dict_convert_to_tuple);
     }
     return value;
-  } else {
-    MS_LOG(DEBUG) << "Value type: " << value->ToString();
-    return nullptr;
   }
+  MS_LOG(DEBUG) << "Value type: " << value->ToString();
+  return nullptr;
 }
 
 tensor::BaseTensorPtr Common::GetTensorFromParam(const AnfNodePtr &param_node) {
@@ -1699,10 +1700,15 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&
 PrimitivePtr PyBoost::ConvertPrimitive(const py::object &obj) {
   const auto &adapter = obj.cast<PrimitivePyAdapterPtr>();
   MS_EXCEPTION_IF_NULL(adapter);
+
   auto prim = adapter->attached_primitive();
   if (prim == nullptr) {
+#ifndef ENABLE_TEST
+    return std::make_shared<Primitive>(adapter->name(), adapter->attrs());
+#else
     prim = std::make_shared<PrimitivePy>(obj);
     adapter->set_attached_primitive(prim);
+#endif
   }
   if (!prim->HasPyObj()) {
     MS_LOG(EXCEPTION) << "Pyobj is empty";
@@ -1738,6 +1744,9 @@ void PyBoost::SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op) {
 
 void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPtr &op_run_info,
                      ValuePtrList &&op_inputs) {
+  static const std::string kDoGradName = "DoGrad";
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
+                                     kDoGradName, false);
   MS_EXCEPTION_IF_NULL(op);
   // Update op grad info
   op_run_info->op_grad_info->input_value = std::move(op_inputs);

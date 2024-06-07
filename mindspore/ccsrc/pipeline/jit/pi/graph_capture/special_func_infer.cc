@@ -810,6 +810,10 @@ static const std::unordered_map<FuncKey, InferFunc> mind_infer_func_map = {
 };
 
 InferFunc FindInferFunc(const py::object &callable, bool trace_flag) {
+  auto callable_obj = callable;
+  if (IsCellType<true>(Py_TYPE(callable.ptr()))) {
+    callable_obj = callable_obj.attr("construct");
+  }
   FuncKey k = FindFuncKey(callable);
   const auto &map = trace_flag ? mind_infer_func_map : infer_func_map;
   auto iter = map.find(k);

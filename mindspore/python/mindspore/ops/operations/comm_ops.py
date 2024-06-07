@@ -1,4 +1,4 @@
-# Copyright 2020-2023 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -203,7 +203,7 @@ class Reduce(PrimitiveWithInfer):
 
     Note:
         Only process with destination rank receives the reduced output.
-        Support Pynative mode and Graph mode, but Graph mode only supports scenes with a graph compilation level of O0.
+        Support PyNative mode and Graph mode, but Graph mode only supports scenes with a graph compilation level of O0.
         Other processes only get a tensor with shape [1], which has no mathematical meaning.
 
     Args:
@@ -226,7 +226,7 @@ class Reduce(PrimitiveWithInfer):
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-    ``Ascend`` ``GPU``
+    ``Ascend``
 
     Examples:
         .. note::
@@ -401,7 +401,7 @@ class _MiniStepAllGather(PrimitiveWithInfer):
         self.grad_accumulation_step = grad_accumulation_step
         self.mean_flag = mean_flag
         self.add_prim_attr('order_enforce_skip', True)
-        self.add_prim_attr('side_effect_backprop_mem', True)
+        self.add_prim_attr('side_effect_backprop', True)
 
     def infer_shape(self, x_shape, z_shape):
         validator.check_positive_int(len(x_shape), "x shape", self.name)
@@ -899,7 +899,7 @@ class AlltoAll(PrimitiveWithInfer):
         TypeError: If group is not a string.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -1117,7 +1117,8 @@ class CollectiveScatter(Primitive):
     Scatter tensor evently across the processes in the specified communication group.
 
     Note:
-        Only the tensor in process `src`(global rank) will do scatter.
+        The interface behavior only support Tensor input and scatter evenly.
+        Only the tensor in process `src_rank`(global rank) will do scatter.
 
     Args:
         src_rank (int, optional): Specifies the rank of the process that send the tensor.
@@ -1129,15 +1130,16 @@ class CollectiveScatter(Primitive):
 
     Outputs:
         Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to
-            the dimension of input tensor divided by `src`, and the other dimension keep the same.
+        the dimension of input tensor divided by `src`, and the other dimension keep the same.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
-                    is larger than the group's rank size.
+            is larger than the group's rank size.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -1156,7 +1158,7 @@ class CollectiveScatter(Primitive):
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor
         >>> from mindspore.communication.management import init, get_rank
-        >>> from mindspore.ops as ops
+        >>> from mindspore import ops
         >>> # Launch 2 processes.
         >>> init()
         >>> class CollectiveScatterNet(nn.Cell):
@@ -1175,6 +1177,7 @@ class CollectiveScatter(Primitive):
                               [2. 3.]]
         Process with rank 1: [[4. 5.],
                               [6. 7.]]
+
     Tutorial Examples:
         - `Distributed Set Communication Primitives - CollectiveScatter
           <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#reducescatter>`_
@@ -1195,11 +1198,11 @@ class CollectiveScatter(Primitive):
 class CollectiveGather(Primitive):
     """
     Gathers tensors from the specified communication group. The operation will gather the tensor
-        from processes according to dimension 0.
+    from processes according to dimension 0.
 
     Note:
-        Only the tensor in process `dst`(global rank) will keep the gathered tensor. The other process
-            will keep a tensor with shape [1], which has no mathematical meaning.
+        Only the tensor in process `dest_rank`(global rank) will keep the gathered tensor. The other process
+        will keep a tensor with shape [1], which has no mathematical meaning.
 
     Args:
         dest_rank(int): Specifies the rank of the process that receive the tensor.
@@ -1210,16 +1213,17 @@ class CollectiveGather(Primitive):
         - **input_x** (Tensor) - The tensor to be gathered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
-       Tensor, the shape of output is :math:`(sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
-            sum of the dimension of input tensor, and the other dimension keep the same.
+        Tensor, the shape of output is :math:`(sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
+        sum of the dimension of input tensor, and the other dimension keep the same.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -1240,7 +1244,7 @@ class CollectiveGather(Primitive):
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
-        >>> from mindspore.ops as ops
+        >>> from mindspore import ops
         >>> # Launch 2 processes.
         >>>
         >>> ms.set_context(mode=ms.GRAPH_MODE)
@@ -1281,19 +1285,20 @@ class CollectiveGather(Primitive):
 class Barrier(PrimitiveWithInfer):
     """
     Synchronizes all processes in the specified group. Once the process call this operation, it will be blocked until
-        all processes call this operation. After all processes finish calling the operations, the blocked processes
-        will be weaken and continue their task.
+    all processes call this operation. After all processes finish calling the operations, the blocked processes
+    will be weaken and continue their task.
 
     Args:
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -1308,11 +1313,12 @@ class Barrier(PrimitiveWithInfer):
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
+
         >>> import numpy as np
-        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>> # Launch 4 processes.
         >>> init()
         >>> class BarrierNet(nn.Cell):
@@ -1349,13 +1355,16 @@ class Send(PrimitiveWithInfer):
         sr_tag (int): The tag to identify the send/recv message. The message will
                       be received by the Receive op with the same "sr_tag".
         dest_rank (int): A required integer identifying the destination rank.
-        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+        group_back (str, optional): The communication group for backpropagation.
+                                    Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1375,11 +1384,12 @@ class Send(PrimitiveWithInfer):
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
+
         >>> import numpy as np
-        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>>
         >>> init()
         >>> class SendNet(nn.Cell):
@@ -1425,11 +1435,17 @@ class Receive(PrimitiveWithInfer):
         src_rank (int): A required integer identifying the source rank.
         shape (list[int]): A required list identifying the shape of the tensor to be received.
         dtype (Type): A required Type identifying the type of the tensor to be received. The supported types:
-                       int8, int16, int32, float16, float32.
+                       int8/int16/int32/float16/float32.
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+        group_back (str, optional): The communication group for backpropagation.
+                                    Default: ``GlobalComm.WORLD_COMM_GROUP``.
+
+    Outputs:
+        Tensor, output has the same shape as the Tensor sent by `Send` operation.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1449,11 +1465,12 @@ class Receive(PrimitiveWithInfer):
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
+
         >>> import numpy as np
-        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>>
         >>> init()
         >>> class ReceiveNet(nn.Cell):
@@ -1542,7 +1559,7 @@ class _MirrorMiniStepOperator(PrimitiveWithInfer):
         self.mean_flag = mean_flag
         self.grad_accumulation_step = grad_accumulation_step
         self.add_prim_attr('order_enforce_skip', True)
-        self.add_prim_attr('side_effect_backprop_mem', True)
+        self.add_prim_attr('side_effect_backprop', True)
 
     def infer_shape(self, x_shape, z_shape):
         return x_shape
@@ -1648,7 +1665,7 @@ class _VirtualAssignAdd(PrimitiveWithInfer):
     def __init__(self):
         """Initialize _VirtualAssignAdd."""
         self.add_prim_attr('order_enforce_skip', True)
-        self.add_prim_attr('side_effect_backprop_mem', True)
+        self.add_prim_attr('side_effect_backprop', True)
 
     def infer_shape(self, x_shape, y_shape):
         return x_shape
@@ -1733,7 +1750,7 @@ class _MirrorMicroStepOperator(PrimitiveWithInfer):
         self.dev_num = dev_num
         self.mean_flag = mean_flag
         self.add_prim_attr('order_enforce_skip', True)
-        self.add_prim_attr('side_effect_backprop_mem', True)
+        self.add_prim_attr('side_effect_backprop', True)
 
     def infer_shape(self, x_shape, z_shape):
         return x_shape

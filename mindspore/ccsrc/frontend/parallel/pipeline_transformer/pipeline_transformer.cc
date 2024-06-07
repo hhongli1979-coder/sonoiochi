@@ -807,6 +807,9 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
         auto send_out = InsertSend(parameter, user_stage, stage_, micro);
         sends.push_back(send_out.depend);
       } else {
+        if (!is_train_ && !enable_share_cell_) {
+          continue;
+        }
         auto receive = Reuse(parameter, *parameter_stage.begin(), recvs, SRC_RANK);
         if (receive) {
           manager_->SetEdge(node, user.second, receive);
@@ -948,7 +951,11 @@ std::pair<ValueListPtr, TypePtr> GetShapeType(const AnfNodePtr &node, const Shap
     auto graph_output = graph->output();
     type = graph_output->Type();
   } else {
-    type = node->Type();
+    if (node->isa<CNode>() && IsPrimitiveCNode(node->cast<CNodePtr>(), prim::kPrimDepend)) {
+      type = cnode->input(1)->Type();
+    } else {
+      type = node->Type();
+    }
   }
   MS_EXCEPTION_IF_NULL(type);
 
