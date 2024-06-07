@@ -38,28 +38,6 @@ std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior}, 
                                                      {"ge_only", kMsBackendGeOnly}, {"vm_prior", kMsBackendVmPrior}};
 
 constexpr auto kDeviceTargetSize2 = 2;
-
-bool DisableVMM() {
-  std::string alloc_conf = common::GetEnv("MS_ALLOC_CONF");
-  if (alloc_conf.empty()) {
-    return false;
-  }
-
-  std::stringstream ss(alloc_conf);
-  std::string item;
-  while (std::getline(ss, item, ',')) {
-    std::size_t delimiterPos = item.find(':');
-    if (delimiterPos != std::string::npos) {
-      std::string key = item.substr(0, delimiterPos);
-      if (key != "enable_vmm") {
-        continue;
-      }
-      std::string value = item.substr(delimiterPos + 1);
-      return value == "False" || value == "false";
-    }
-  }
-  return false;
-}
 }  // namespace
 std::atomic<bool> thread_1_must_end(false);
 
@@ -498,7 +476,7 @@ std::string MsContext::GetJitLevel() const {
       jit_level = kAttrJitLevelO0;
     }
   }
-  static bool disable_vmm = DisableVMM();
+  static bool disable_vmm = common::IsDisableAlllocConfig(common::kAllocEnableVmm);
   static std::string first_jit_level = jit_level;
   if (!global_jit_level.empty() && device_target == kAscendDevice && !disable_vmm &&
       first_jit_level != kAttrJitLevelO2 && jit_level == kAttrJitLevelO2) {
