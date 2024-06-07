@@ -223,22 +223,12 @@ void MultiProcess::HeartbeatThreadFuncInner() {
   uint64_t last_beat_cnt = 0;
   uint64_t repeat_cnt = 0;
   while (!stopped_) {
-    if (receive_msg_->stop) {
-      peer_stopped_ = true;
-      MS_LOG(WARNING) << "Peer stopped";
-      break;
-    }
     uint64_t heartbeat_gap = receive_msg_->heartbeat - last_beat_cnt;
     if (heartbeat_gap > 0 && heartbeat_gap < kOvertime) {
       last_beat_cnt = receive_msg_->heartbeat;
       repeat_cnt = 0;
     } else {
       repeat_cnt++;
-      if (repeat_cnt > 30) {  // 30*100ms = 3s no reply
-        peer_stopped_ = true;
-        MS_LOG(WARNING) << "Peer stopped";
-        break;
-      }
     }
     send_msg_->heartbeat += 1;
     (void)nanosleep(&kOneHundredMilliseconds, nullptr);  // sleep 100 ms

@@ -237,7 +237,11 @@ fi
 # Run Benchmark cloud inference
 if [[ ${backend} =~ "cloud" &&! ${backend} =~ "ge" ]]; then
     echo "Run cloud fusion inference benchmark"
+    export ASCEND_GLOBAL_LOG_LEVEL=1
+    export ASCEND_SLOG_PRINT_TO_STDOUT=1
     source ${benchmark_test}/run_benchmark_cloud_ascend.sh -v ${version} -b ${backend} -d ${device_id} -a ${arch} -c ${compile_type}
+    export ASCEND_GLOBAL_LOG_LEVEL=3
+    export ASCEND_SLOG_PRINT_TO_STDOUT=0
     Run_benchmark_status=$?
 else
     echo "Skip cloud fusion inference benchmark"

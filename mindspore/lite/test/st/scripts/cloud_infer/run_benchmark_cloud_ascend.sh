@@ -79,18 +79,17 @@ function Run_Ascend_java() {
         fi
         output_file=${data_path}'output/'${model_name}'.out'
 
-        echo $LD_LIBRARY_PATH >> "${run_ascend_java_log_file}"
-        echo ${model_name} >> "${run_ascend_java_log_file}"
-        echo "java -classpath .:${benchmark_test}/mindspore-lite-${version}-linux-${arch}/runtime/lib/mindspore-lite-java.jar Benchmark ${model_file} ${input_files} ${output_file} ${acc_limit} Ascend" >> "${run_ascend_java_log_file}"
+        echo $LD_LIBRARY_PATH
+        echo ${model_name}
+        echo "java -classpath .:${benchmark_test}/mindspore-lite-${version}-linux-${arch}/runtime/lib/mindspore-lite-java.jar Benchmark ${model_file} ${input_files} ${output_file} ${acc_limit} Ascend"
         elapsed_time=$(date +%s.%N)
-        java -classpath .:${benchmark_test}/mindspore-lite-${version}-linux-${arch}/runtime/lib/mindspore-lite-java.jar Benchmark ${model_file} ${input_files} ${output_file} ${acc_limit} "Ascend" >> ${run_ascend_java_log_file}
+        java -classpath .:${benchmark_test}/mindspore-lite-${version}-linux-${arch}/runtime/lib/mindspore-lite-java.jar Benchmark ${model_file} ${input_files} ${output_file} ${acc_limit} "Ascend"
         ret=$?
         elapsed_time=$(printf %.2f "$(echo "$(date +%s.%N) - $elapsed_time" | bc)")
         if [ ${ret} = 0 ]; then
             run_result='Ascend_java: '${model_name}' '${elapsed_time}' pass'; echo ${run_result} >> ${run_java_result_file}
         else
             run_result='Ascend_java: '${model_name}' '${elapsed_time}' failed'; echo ${run_result} >> ${run_java_result_file}
-            cat ${run_ascend_java_log_file}
             Print_Benchmark_Result ${run_java_result_file}
             return 1
         fi
@@ -194,10 +193,11 @@ function Run_Benchmark() {
         fi
 
         # different tensorrt run mode use different cuda command
-        echo './benchmark --modelFile='${model_file}' --inputShape="'${spec_shapes}'" --inDataFile='${input_files}' --benchmarkDataFile='${output_file}' --enableFp16='${enableFp16}' --accuracyThreshold='${acc_limit}' --device='${ascend_device} >> "${run_ascend_log_file}"
+        echo './benchmark --modelFile='${model_file}' --inputShape="'${spec_shapes}'" --inDataFile='${input_files}' --benchmarkDataFile='${output_file}' --enableFp16='${enableFp16}' --accuracyThreshold='${acc_limit}' --device='${ascend_device}
         elapsed_time=$(date +%s.%N)
-        ./benchmark --modelFile=${model_file} --inputShape="${spec_shapes}" --inDataFile=${input_files} --benchmarkDataFile=${output_file} --enableFp16=${enableFp16} --accuracyThreshold=${acc_limit} --device=${ascend_device} >> ${run_ascend_log_file}
+        ./benchmark --modelFile=${model_file} --inputShape="${spec_shapes}" --inDataFile=${input_files} --benchmarkDataFile=${output_file} --enableFp16=${enableFp16} --accuracyThreshold=${acc_limit} --device=${ascend_device}
         ret=$?
+        clear
         elapsed_time=$(printf %.2f "$(echo "$(date +%s.%N) - $elapsed_time" | bc)")
         if [ ${ret} = 0 ]; then
             run_result=${backend}': '${model_name}' '${elapsed_time}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
@@ -215,19 +215,14 @@ models_ascend_config=${benchmark_test}/models_mindir_cloud_ascend.cfg
 models_java_config=${benchmark_test}/models_mindir_cloud_java_ascend.cfg
 model_data_path=/home/workspace/mindspore_dataset/mslite
 models_path=${model_data_path}/models/hiai
-run_ascend_java_log_file=${basepath}/run_ascend_java_log.txt
 run_java_result_file=${basepath}/run_java_result.txt
 echo ' ' > ${run_java_result_file}
-echo 'run ascend java logs: ' > ${run_ascend_java_log_file}
 
 # Write benchmark result to temp file
 run_benchmark_result_file=${benchmark_test}/run_benchmark_result.txt
 echo ' ' > ${run_benchmark_result_file}
 
 ####################  run simple Ascend models
-run_ascend_log_file=${benchmark_test}/run_benchmark_log.txt
-echo 'run Ascend logs: ' > ${run_ascend_log_file}
-
 echo "Start to run benchmark in ${backend}, device id ${device_id}..."
 if [[ ${backend} =~ "ascend310" ]]; then
   ascend_device=Ascend
@@ -254,7 +249,6 @@ if [[ ${Run_benchmark_status} = 0 ]];then
     Print_Benchmark_Result $run_benchmark_result_file
 else
     echo "Run_Benchmark failed"
-    cat ${run_ascend_log_file}
     Print_Benchmark_Result $run_benchmark_result_file
     exit 1
 fi
