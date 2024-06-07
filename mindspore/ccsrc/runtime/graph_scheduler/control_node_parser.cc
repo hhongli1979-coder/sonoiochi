@@ -851,7 +851,7 @@ std::vector<KernelWithIndex> FetchInputNodeByCNode(const AnfNodePtr &node) {
   // of the switch node needs to exchange the positions of the two branches. So deal separately.
   if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch)) {
     if (inputs.size() != kSwitchInputNum) {
-      MS_LOG_WI(EXCEPTION, node) << "Invalid switch node:" << node->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid switch node:" << node->DebugString();
     }
     (void)results.emplace_back(common::AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchCondPos], 0));
     (void)results.emplace_back(common::AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchFalseBranchPos], 0));
