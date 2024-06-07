@@ -153,7 +153,7 @@ void AnyTypeKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const c
                            .Fetch(device_tensor_store_key.second.get(), device_contexts_[0]->GetDeviceType())
                            .get();
     if (device_tensor == nullptr) {
-      MS_LOG_WITH_NODE(device_tensor_store_key.second) << "Failed get device tensor for node:" << device_tensor_store_key.second->DebugString()
+      MS_LOG_WITH_NODE(EXCEPTION, device_tensor_store_key.second) << "Failed get device tensor for node:" << device_tensor_store_key.second->DebugString()
                         << " index:" << device_tensor_store_key.first
                         << " device type:" << device_contexts_[0]->GetDeviceType();
       continue;

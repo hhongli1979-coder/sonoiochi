@@ -1105,7 +1105,7 @@ void GraphScheduler::UpdateDeviceAddressByRefInternalParameter(const GraphCompil
       auto front_output_with_index = graph->GetOriginFrontNodeByInternalParameter(origin_node_pair.first);
       MS_EXCEPTION_IF_NULL(front_output_with_index.first);
       if (graph_output_to_actor_.count(front_output_with_index) == 0) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find graph output by front node:"
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, front_output_with_index.first) << "#dmsg#Runtime error info:#dmsg#Can't find graph output by front node:"
                                    << front_output_with_index.first->DebugString();
       }
       auto real_origin_node_pair = graph_output_to_actor_[front_output_with_index].second;
@@ -1902,7 +1902,7 @@ void GraphScheduler::LinkDataArrow(AbstractActor *const to_actor, const GraphCom
 
   if (kKernelTypeToLinkFunc.count(kernel_type) == 0) {
     if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid from node:"
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, from_kernel) << "#dmsg#Runtime error info:#dmsg#Invalid from node:"
                                  << from_kernel->fullname_with_scope() << " to actor:" << to_actor->GetAID().Name()
                                  << ", type:" << kernel_type;
     }
@@ -1980,7 +1980,7 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
 
   if (kKernelTypeToLinkFunc.count(kernel_type) == 0) {
     MS_EXCEPTION_IF_NULL(internal_parameter);
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid internal parameter:"
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, internal_parameter) << "#dmsg#Runtime error info:#dmsg#Invalid internal parameter:"
                                << internal_parameter->DebugString() << ", type:" << kernel_type;
   }
   (this->*kKernelTypeToLinkFunc[kernel_type])(real_from_actor, to_actor, real_from_kernel_with_output_idx,
@@ -2250,7 +2250,7 @@ void GraphScheduler::LinkControlArrowByAutoMonad(
       }
 
       if (graph_output_to_actor_.count(front_output_with_index) == 0) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find graph output by front node:"
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, front_output_with_index.first) << "#dmsg#Runtime error info:#dmsg#Can't find graph output by front node:"
                                    << front_output_with_index.first->DebugString();
       }
       real_depend_kernel = graph_output_to_actor_[front_output_with_index].second.first;
@@ -2445,7 +2445,7 @@ void GraphScheduler::LinkControlArrowForCustomActor(const ActorSet *actor_set,
                                                      graph_compiler_info.strategy_);
       auto to_actor = FetchActor(to_kernel_type, graph_compiler_info.name_, to_node, graph);
       if (to_actor == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Fetch no actor for node:"
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, to_node) << "#dmsg#Runtime error info:#dmsg#Fetch no actor for node:"
                                    << to_node->fullname_with_scope()
                                    << ", from node:" << from_node->fullname_with_scope();
       }
@@ -2796,7 +2796,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
     const auto &front_output_with_index = origin_output_order.first;
     if (graph_output_to_actor_.count(front_output_with_index) == 0) {
       MS_EXCEPTION_IF_NULL(front_output_with_index.first);
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find graph output by front node:"
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, front_output_with_index.first) << "#dmsg#Runtime error info:#dmsg#Can't find graph output by front node:"
                                  << front_output_with_index.first->DebugString();
     }
     const auto &graph_output_pair = graph_output_to_actor_.at(front_output_with_index);
@@ -2812,7 +2812,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
     } else {
       if (from_actor == nullptr) {
         MS_EXCEPTION_IF_NULL(front_output_with_index.first);
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find output actor by front node:"
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, front_output_with_index.first) << "#dmsg#Runtime error info:#dmsg#Can't find output actor by front node:"
                                    << front_output_with_index.first->DebugString()
                                    << ", output node:" << real_from_kernel->DebugString();
       }
@@ -3064,7 +3064,7 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
     const auto &node_with_index_with_context =
       parser->FetchBackendParameterWithContextByFrontParameter({root_graph_parameter, 0});
     if (node_with_index_with_context.first.first == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find backend node for weight parameter:"
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, root_graph_parameter) << "#dmsg#Runtime error info:#dmsg#Can't find backend node for weight parameter:"
                                  << root_graph_parameter->DebugString();
     }
     const auto &backend_node = node_with_index_with_context.first.first;
@@ -3073,7 +3073,7 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
     MS_EXCEPTION_IF_NULL(backend_node);
     MS_EXCEPTION_IF_NULL(device_context);
     if (index != 0) {
-      MS_LOG(INTERNAL_EXCEPTION)
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, backend_node)
         << "#dmsg#Runtime error info:#dmsg#Device tensor store does not support tuple type, node:"
         << backend_node->DebugString() << " index:" << index;
     }

@@ -83,13 +83,13 @@ bool IsControlArrowExistForCallNode(const AnfNodePtr &node, const AbstractActor 
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(parser);
   if (!common::AnfAlgo::IsCallNode(node)) {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid call node:" << node->DebugString();
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "#dmsg#Runtime error info:#dmsg#Invalid call node:" << node->DebugString();
   }
   int branch_id = parser->FetchBranchIDByCallNode(node);
 
   const auto &func_graphs = parser->FetchFuncGraphbyCallNode(node);
   if (func_graphs.empty()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to get funcgraph by call node:"
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "#dmsg#Runtime error info:#dmsg#Failed to get funcgraph by call node:"
                                << node->DebugString();
   }
   MS_EXCEPTION_IF_NULL(*(func_graphs.begin()));
@@ -274,7 +274,7 @@ std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCo
       // Fetch device contexts for gather actor.
       const auto &iter = parser->control_node_to_device_contexts_.find(control_node);
       if (iter == parser->control_node_to_device_contexts_.end()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to get device contexts for node:"
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, control_node) << "#dmsg#Runtime error info:#dmsg#Failed to get device contexts for node:"
                                    << control_node->DebugString();
       }
       gather_actor->device_contexts_ = iter->second;
@@ -467,7 +467,7 @@ std::vector<StackActorPtr> ControlNodeScheduler::BuildStackActor(const GraphComp
       MS_EXCEPTION_IF_NULL(from_node);
       auto iter = parser->node_to_level_.find(from_node);
       if (iter == parser->node_to_level_.end()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to get level by from node:"
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, from_node) << "#dmsg#Runtime error info:#dmsg#Failed to get level by from node:"
                                    << from_node->DebugString() << " in graph:" << kernel_graph_group_info->group_name_;
       }
       if (iter->second == kernel_graph_group_info->level_ && (!parser->IsRootGraphPersistentDeviceTensor(from_node))) {
@@ -522,13 +522,13 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
                common::AnfAlgo::IsCallNode(need_stack_control_node)) {
       control_actor_name = GetActorName(need_stack_control_node);
     } else {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid control node:"
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, need_stack_control_node) << "#dmsg#Runtime error info:#dmsg#Invalid control node:"
                                  << need_stack_control_node->DebugString();
     }
 
     auto iter = parser->node_to_level_.find(need_stack_control_node);
     if (iter == parser->node_to_level_.end()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to get level for need stack control node:"
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, need_stack_control_node) << "#dmsg#Runtime error info:#dmsg#Failed to get level for need stack control node:"
                                  << need_stack_control_node->DebugString();
     }
     size_t control_node_level = iter->second;
@@ -557,7 +557,7 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
 
       iter = parser->node_to_level_.find(parameter.first);
       if (iter == parser->node_to_level_.end()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to get level for formal parameter:"
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, parameter.first) << "#dmsg#Runtime error info:#dmsg#Failed to get level for formal parameter:"
                                    << parameter.first->DebugString()
                                    << " for need stack control node:" << need_stack_control_node->DebugString();
       }
@@ -1147,7 +1147,7 @@ void ControlNodeScheduler::LinkArrowByValueNode(const AnfNodePtr &value_node, Co
       if (!value->isa<ValueTuple>() && from_index > 0) {
         from_index = 0;
       } else {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid output address index:" << from_index
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, value_node) << "#dmsg#Runtime error info:#dmsg#Invalid output address index:" << from_index
                                    << " for value node:" << value_node->DebugString()
                                    << " to actor:" << to_actor->GetAID();
       }

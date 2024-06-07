@@ -380,7 +380,7 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
   }
 
   if (!AnfAlgo::OutputAddrExist(from_kernel, from_output_index, false)) {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << from_kernel->DebugString()
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, from_kernel) << "#dmsg#Runtime error info:#dmsg#" << from_kernel->DebugString()
                                << " index:" << from_output_index << " device address does not exist";
   }
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
@@ -824,7 +824,7 @@ KernelGraphPtr SchedulerHelper::FetchKernelGraphByActor(AbstractActor *const act
   }
   auto graph = AnfAlgo::FetchKernelGraph(from_kernel);
   if (graph == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#No associated graph for node: "
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, from_kernel) << "#dmsg#Runtime error info:#dmsg#No associated graph for node: "
                                << from_kernel->fullname_with_scope();
   }
 
