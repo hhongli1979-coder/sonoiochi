@@ -1293,7 +1293,7 @@ void ControlNodeScheduler::LinkArrowByKernel(const AnfNodePtr &kernel, ControlAc
       kernel_with_index = parser->FetchBackendOutputByKernelGraph(graph, from_node_with_index);
       if (kernel_with_index.first == nullptr) {
         parser->PrintParseInfo();
-        MS_LOG(EXCEPTION) << "Failed to get kernel with index by front node:" << from_node->fullname_with_scope()
+        MS_LOG_WITH_NODE(EXCEPTION, from_node) << "Failed to get kernel with index by front node:" << from_node->fullname_with_scope()
                           << " debug string:" << from_node->DebugString() << " index:" << from_node_with_index.second
                           << " by graph:" << graph->ToString() << " to actor:" << to_actor->GetAID();
       }
