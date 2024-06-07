@@ -55,6 +55,7 @@ static std::map<std::string, int> ms_op_key_to_internel_op_id = {
   {"Concat", internal::OpId::Concat},
   {"RmsNorm", internal::OpId::RmsNorm},
   {"AddRmsNorm", internal::OpId::AddRmsNorm},
+  {"MatmulAddRmsNorm", internal::OpId::MatmulAddRmsNorm},
   {"ReduceSum", internal::OpId::ReduceSum},
   {"FlashAttentionScore", internal::OpId::FlashAttentionScore},
   {"PagedAttentionMask", internal::OpId::PagedAttention},
