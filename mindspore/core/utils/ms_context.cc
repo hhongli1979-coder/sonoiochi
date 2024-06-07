@@ -591,12 +591,16 @@ void MsContext::SetAscendConfig() {
   set_param<std::string>(MS_CTX_GE_OPTIONS, "");
 }
 
-inline void SplitString(const std::string &str, char delim, std::set<std::string> *output_list) {
+inline void SplitString(const std::string &str, char delim, std::set<std::string> *output_list, const bool remove) {
   std::stringstream ss(str);
   std::string item;
   while (std::getline(ss, item, delim)) {
     if (!item.empty()) {
-      output_list->emplace(item);
+      if (remove) {
+        output_list->erase(item);
+      } else {
+        output_list->emplace(item);
+      }
     }
   }
 }
@@ -610,22 +614,26 @@ inline std::string SetToString(const std::set<std::string> &kernel_list) {
 }
 
 void MsContext::SetMsInternalEnableCustomKernelList() {
-  const std::string kDefaultEnabledOpList =
-    "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,AddRmsNorm,AddLayerNorm";
-  auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
-  bool is_enalbe_internal_op = true;
-  if (internal_op_boost_env == "off") {
-    is_enalbe_internal_op = false;
-  }
-
+  // default: enable basic fusion ops
+  const std::string kDefaultFusionOpList = "AddRmsNorm,AddLayerNorm,MatMulAllReduce,InferenceMultiMatmul";
   ms_internal_enable_custom_kernel_list_.clear();
-  if (is_enalbe_internal_op) {
-    SplitString(kDefaultEnabledOpList, ',', &ms_internal_enable_custom_kernel_list_);
+
+  // Disable basic fusion ops if set MS_ENABLE_INTERNAL_BOOST to off
+  auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
+  if (internal_op_boost_env != "off") {
+    SplitString(kDefaultFusionOpList, ',', &ms_internal_enable_custom_kernel_list_, false);
   }
 
+  // Add new fusion ops from ENABLE_CUSTOM to default list
   std::string env = common::GetEnv("MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST");
   if (!env.empty()) {
-    SplitString(env, ',', &ms_internal_enable_custom_kernel_list_);
+    SplitString(env, ',', &ms_internal_enable_custom_kernel_list_, false);
+  }
+
+  // Remove fusion ops in DISBLE_CUSTOM from default list if existed
+  std::string env = common::GetEnv("MS_INTERNAL_DISABLE_CUSTOM_KERNEL_LIST");
+  if (!env.empty()) {
+    SplitString(env, ',', &ms_internal_enable_custom_kernel_list_, true);
   }
 
   MS_LOG(INFO) << "Enable internal kernel list: " << SetToString(ms_internal_enable_custom_kernel_list_);
