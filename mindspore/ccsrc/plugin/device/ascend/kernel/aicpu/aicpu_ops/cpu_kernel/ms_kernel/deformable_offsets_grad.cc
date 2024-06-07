@@ -28,7 +28,6 @@
 #include "context/inc/cpu_kernel_utils.h"
 #include "securec/include/securec.h"
 #include "utils/kernel_util.h"
-std::fesetround(FE_TONEAREST); 
 namespace aicpu {
 namespace {
 const char *kDeformableOffsetsGrad = "DeformableOffsetsGrad";
@@ -520,6 +519,7 @@ uint32_t DeformableOffsetsGradKernel::SetDims(CpuKernelContext &ctx) {
 }
 
 uint32_t DeformableOffsetsGradKernel::Compute(CpuKernelContext &ctx) {
+  std::fesetround(FE_TONEAREST); 
   CUST_KERNEL_HANDLE_ERROR(ctx, ParseKernelParam(ctx), "DeformableOffsetsGrad normal check failed.");
   uint32_t ret = KERNEL_STATUS_OK;
   switch (index_type_) {
