@@ -615,7 +615,9 @@ inline std::string SetToString(const std::set<std::string> &kernel_list) {
 
 void MsContext::SetMsInternalEnableCustomKernelList() {
   // default: enable basic fusion ops
-  const std::string kDefaultFusionOpList = "AddRmsNorm,AddLayerNorm,MatMulAllReduce,InferenceMultiMatmul";
+  const std::string kDefaultFusionOpList =
+    "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,AddRmsNorm,AddLayerNorm,MatMulAllReduce,"
+    "InferenceMultiMatmul";
   ms_internal_enable_custom_kernel_list_.clear();
 
   // Disable basic fusion ops if set MS_ENABLE_INTERNAL_BOOST to off
