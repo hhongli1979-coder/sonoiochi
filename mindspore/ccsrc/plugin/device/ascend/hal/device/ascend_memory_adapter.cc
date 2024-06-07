@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <set>
+#include <cstdlib>
 #include "ir/func_graph.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
@@ -63,6 +64,13 @@ bool AscendMemAdapter::Initialize() {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     unsigned int device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    auto npu_smi_info = std::system("npu-smi info");
+    if (npu_smi_info != 0) {
+      auto ps_python = std::system("ps -ef | grep python");
+      auto ps_pytest = std::system("ps -ef | grep pytest");
+      MS_LOG(EXCEPTION) << "Execute npu-smi info failed, error: " << npu_smi_info << "python processes:" << ps_python
+                        << "pytest processes:" << ps_pytest;
+    }
     MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Malloc device memory failed, free memory size is less "
                          "than half of total memory size."
                       << "Device " << device_id << " Device HBM total size:" << device_hbm_total_size_
