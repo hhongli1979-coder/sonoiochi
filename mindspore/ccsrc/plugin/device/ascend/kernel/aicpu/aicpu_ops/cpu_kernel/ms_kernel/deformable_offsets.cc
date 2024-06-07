@@ -24,7 +24,7 @@
 
 #include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
-
+std::fesetround(FE_TONEAREST); 
 namespace aicpu {
 namespace {
 const char *kDeformableOffsets = "DeformableOffsets";
