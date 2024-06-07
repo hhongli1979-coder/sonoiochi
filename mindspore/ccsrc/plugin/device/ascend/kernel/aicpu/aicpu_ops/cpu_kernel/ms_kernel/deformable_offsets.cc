@@ -291,7 +291,8 @@ uint32_t DeformableOffsetsKernel::GenPositionGrid(CpuKernelContext &ctx, int64_t
 
 uint32_t DeformableOffsetsKernel::Compute(CpuKernelContext &ctx) {
   //std::fesetround(FE_TONEAREST); 
-  std::fesetround(FE_DOWNWARD); 
+  //std::fesetround(FE_DOWNWARD); 
+  std::fesetround(FE_TOWARDZERO); 
   CUST_KERNEL_HANDLE_ERROR(ctx, ParseKernelParam(ctx), "DeformableOffsets normal check failed.");
   auto *position_grid_addr = reinterpret_cast<int64_t *>(malloc(workspace_size_list_[0]));
   if (position_grid_addr == nullptr) {
