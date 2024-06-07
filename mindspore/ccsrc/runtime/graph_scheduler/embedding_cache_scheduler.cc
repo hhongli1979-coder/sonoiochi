@@ -390,13 +390,14 @@ void EmbeddingCacheScheduler::SetDataSetChannel(const std::string &actor_id,
 
 void EmbeddingCacheScheduler::InitEmbeddingStorage(const std::vector<AnfNodePtr> &parameters) const {
   if (!CheckEmbeddingCacheServer()) {
-    return;
+    returnu
   }
 
   for (size_t i = 0; i < parameters.size(); i++) {
     MS_EXCEPTION_IF_NULL(parameters[i]);
     if (!parameters[i]->isa<Parameter>()) {
-      MS_LOG_WITH_NODE(EXCEPTION, parameters[i]) << "The node with name: " << parameters[i]->fullname_with_scope() << "is not a Parameter.";
+      MS_LOG_WITH_NODE(EXCEPTION, parameters[i])
+        << "The node with name: " << parameters[i]->fullname_with_scope() << "is not a Parameter.";
     }
 
     ParameterPtr param = parameters[i]->cast<ParameterPtr>();

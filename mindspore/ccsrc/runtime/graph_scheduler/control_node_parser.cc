@@ -56,7 +56,7 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
   MS_EXCEPTION_IF_NULL(abstract);
   size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(abstract);
   if (output_num <= node_with_index.second) {
-    MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid index:" << node_with_index.second 
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid index:" << node_with_index.second
                                       << "for tuple node:" << node->DebugString();
   }
 
@@ -181,7 +181,8 @@ void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIn
     //     (!common::AnfAlgo::CheckPrimitiveType(switch_layer_inputs[kSwitchLayerBranchPos], prim::kPrimMakeTuple))) {
     //   MS_LOG(EXCEPTION) << "Invalid switch layer node:" << switch_layer_cnode->DebugString();
     // }
-    MS_LOG_WITH_NODE(EXCEPTION, switch_layer_cnode) << "Invalid switch layer node:ccccccccccccccccccccccccccccccc" << switch_layer_cnode->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, switch_layer_cnode)
+      << "Invalid switch layer node:ccccccccccccccccccccccccccccccc" << switch_layer_cnode->DebugString();
     const auto &make_tuple_cnode = switch_layer_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(make_tuple_cnode);
     const auto &make_tuple_inputs = make_tuple_cnode->inputs();
@@ -535,7 +536,7 @@ std::vector<KernelWithIndex> FetchInputNodeByNode(const AnfNodePtr &node) {
     if (IsValidMonadNode(real_node)) {
       return {real_node_with_index};
     }
-    MS_LOG_WITH_NODE(EXCEPTION, real_node) << "Invalid monad node:" << real_node->DebugString();
+    _NODE(EXCEPTION, real_node) << "Invalid monad node:" << real_node->DebugString();
   }
 
   // The node is divided into the following types:
@@ -819,8 +820,8 @@ KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const 
   }
   const auto &front_tuple_node_with_index = graph->GetElementInTupleBackendFrontIndexMap(backend_node);
   if (front_tuple_node_with_index.first == nullptr) {
-    MS_LOG_WITH_NODE(EXCEPTION, backend_node) << "Cannot find front node for backend node:"
-                                              << backend_node->DebugString() << " in graph:" << graph->ToString();
+    MS_LOG_WITH_NODE(EXCEPTION, backend_node)
+      << "Cannot find front node for backend node:" << backend_node->DebugString() << " in graph:" << graph->ToString();
   }
   MS_LOG(DEBUG) << "Tuple front node:" << front_tuple_node_with_index.first->DebugString()
                 << " index:" << front_tuple_node_with_index.second;
@@ -1679,7 +1680,8 @@ void ControlNodeParser::ParseDeviceContextForCallNode(const std::vector<AnfNodeP
     // Fetch the device contexts of the funcgraph the node called.
     const auto &func_graphs = FetchFuncGraphbyCallNode(control_node);
     if (func_graphs.empty()) {
-      MS_LOG_WITH_NODE(EXCEPTION, control_node) << "Failed to get funcgraph by call node:" << control_node->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, control_node)
+        << "Failed to get funcgraph by call node:" << control_node->DebugString();
     }
     const auto &func_graph = *(func_graphs.begin());
     MS_EXCEPTION_IF_NULL(func_graph);
@@ -1730,8 +1732,8 @@ void ControlNodeParser::FetchDeviceContextByNode(const std::vector<KernelWithInd
       // If the output is parameter, get the device context type from the formal parameter.
       const auto &iter = find(func_graph->parameters().begin(), func_graph->parameters().end(), output_node.first);
       if (iter == func_graph->parameters().end()) {
-        MS_LOG_WITH_NODE(EXCEPTION, output_node.first) << "Invalid parameter:" << output_node.first->DebugString()
-                                                       << " for func_graph:" << func_graph->ToString();
+        MS_LOG_WITH_NODE(EXCEPTION, output_node.first)
+          << "Invalid parameter:" << output_node.first->DebugString() << " for func_graph:" << func_graph->ToString();
       }
       const auto &func_graph_iter = func_graph_to_device_contexts_.find(func_graph);
       if (func_graph_iter == func_graph_to_device_contexts_.end()) {
@@ -1940,10 +1942,10 @@ void ControlNodeParser::CreateDeviceTensors(const std::vector<AnfNodePtr> &contr
     auto input_with_indexs = FetchInputNodeByCNode(control_node);
     auto iter = control_node_to_device_contexts_.find(control_node);
     if (iter == control_node_to_device_contexts_.end() || iter->second.size() < input_with_indexs.size()) {
-      MS_LOG_WITH_NODE(EXCEPTION, control_node) << "Invalid device context for control node:" << control_node->DebugString()
-                        << " need:" << input_with_indexs.size() << " current:"
-                        << (iter == control_node_to_device_contexts_.end() ? "null"
-                                                                           : std::to_string(iter->second.size()));
+      MS_LOG_WITH_NODE(EXCEPTION, control_node)
+        << "Invalid device context for control node:" << control_node->DebugString()
+        << " need:" << input_with_indexs.size() << " current:"
+        << (iter == control_node_to_device_contexts_.end() ? "null" : std::to_string(iter->second.size()));
     }
     for (size_t i = 0; i < input_with_indexs.size(); ++i) {
       const auto &input_with_index = input_with_indexs[i];
@@ -2037,8 +2039,8 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
       }
       const auto &func_graph = GetValueNode<FuncGraphPtr>(func_node);
       if (func_graph == nullptr) {
-        MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid funcgraph node:" << func_node->DebugString()
-                                          << " for partial node:" << node->DebugString();
+        MS_LOG_WITH_NODE(EXCEPTION, node)
+          << "Invalid funcgraph node:" << func_node->DebugString() << " for partial node:" << node->DebugString();
       }
       const auto &parameters = func_graph->parameters();
       if (inputs.size() - kPartialInputStartPos > parameters.size()) {
@@ -2191,8 +2193,8 @@ void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGra
       const auto &front_tuple_parameter_with_index = graph->GetElementInTupleBackendFrontIndexMap(parameter);
       if (front_node == nullptr && front_node_with_index.first == nullptr &&
           front_tuple_parameter_with_index.first == nullptr) {
-        MS_LOG_WITH_NODE(EXCEPTION, parameter) << "Invalid backend parameter:" << parameter->DebugString()
-                          << " for kernel graph:" << graph->ToString();
+        MS_LOG_WITH_NODE(EXCEPTION, parameter)
+          << "Invalid backend parameter:" << parameter->DebugString() << " for kernel graph:" << graph->ToString();
       }
 
       if (front_node_with_index.first != nullptr) {
@@ -2762,7 +2764,7 @@ void ControlNodeParser::ParseNodeLevel(const std::vector<AnfNodePtr> &control_no
       auto iter = node_to_level_.find(input_node);
       if (iter == node_to_level_.end()) {
         MS_LOG_WITH_NODE(EXCEPTION, input_node) << "Failed to get input node:" << input_node->DebugString()
-                          << " for kernel graph:" << kernel_graph_group_info->group_name_;
+                                                << " for kernel graph:" << kernel_graph_group_info->group_name_;
       }
       max_level = (max_level > iter->second ? max_level : iter->second);
     }
@@ -2795,8 +2797,8 @@ bool ControlNodeParser::IsInputInSameLevel(const AnfNodePtr &node) {
     }
     auto iter = node_to_level_.find(input_node);
     if (iter == node_to_level_.end()) {
-      MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to find input:" << input_node->DebugString() << " for node:" << node->DebugString()
-                        << " in graph output map.";
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to find input:" << input_node->DebugString()
+                                        << " for node:" << node->DebugString() << " in graph output map.";
     }
     if (level == SIZE_MAX) {
       level = iter->second;

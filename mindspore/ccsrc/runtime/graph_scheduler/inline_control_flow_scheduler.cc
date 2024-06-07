@@ -63,8 +63,9 @@ void GetBranchNameToCondtionActor(const KernelGraphPtr &graph,
     MS_EXCEPTION_IF_NULL(gather_to_switch.first);
     if (!common::AnfAlgo::CheckPrimitiveType(gather_to_switch.first, prim::kPrimConditionGather) ||
         !common::AnfAlgo::CheckPrimitiveType(gather_to_switch.second, prim::kPrimConditionSwitch)) {
-      MS_LOG_WITH_NODE(EXCEPTION, gather_to_switch.first) << "Invalid condition gather node:" << gather_to_switch.first->DebugString()
-                        << " or condition switch node:" << gather_to_switch.second->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, gather_to_switch.first)
+        << "Invalid condition gather node:" << gather_to_switch.first->DebugString()
+        << " or condition switch node:" << gather_to_switch.second->DebugString();
     }
     const auto &gather_cnode = gather_to_switch.first->cast<CNodePtr>();
     const auto &switch_cnode = gather_to_switch.second->cast<CNodePtr>();
@@ -765,10 +766,10 @@ void InlineControlFlowScheduler::Link(ActorSet *actor_set, const GraphCompilerIn
                     << " input node:" << input_pair.first->fullname_with_scope();
       const auto &actor = FetchActor(output_pair.first->fullname_with_scope());
       if (actor == nullptr) {
-        MS_LOG_WITH_NODE(EXCEPTION, output_pair.first) << "Failed to get actor by ref node:" << output_pair.first->fullname_with_scope()
-                          << " index:" << output_pair.second
-                          << " origin node:" << input_pair.first->fullname_with_scope()
-                          << " index:" << input_pair.second << " in graph:" << kernel_graph->ToString();
+        MS_LOG_WITH_NODE(EXCEPTION, output_pair.first)
+          << "Failed to get actor by ref node:" << output_pair.first->fullname_with_scope()
+          << " index:" << output_pair.second << " origin node:" << input_pair.first->fullname_with_scope()
+          << " index:" << input_pair.second << " in graph:" << kernel_graph->ToString();
       }
       size_t ref_count = 1;
       std::for_each(actor->output_data_arrows().begin(), actor->output_data_arrows().end(),
@@ -794,9 +795,10 @@ void InlineControlFlowScheduler::FixRefCountRecursively(const KernelWithIndex &o
   if (common::AnfAlgo::CheckPrimitiveType(input_pair.first, prim::kPrimConditionSwitch)) {
     const auto &iter = kernel_graph->inline_sub_graph_kernels().find(output_pair.first);
     if (iter == kernel_graph->inline_sub_graph_kernels().end()) {
-      MS_LOG_WITH_NODE(EXCEPTION, input_pair.first) << "Invalid ref node pair, input node:" << input_pair.first->fullname_with_scope()
-                        << " index:" << input_pair.second << " output node:" << output_pair.first->fullname_with_scope()
-                        << " index:" << output_pair.second << " in kernel graph:" << kernel_graph->ToString();
+      MS_LOG_WITH_NODE(EXCEPTION, input_pair.first)
+        << "Invalid ref node pair, input node:" << input_pair.first->fullname_with_scope()
+        << " index:" << input_pair.second << " output node:" << output_pair.first->fullname_with_scope()
+        << " index:" << output_pair.second << " in kernel graph:" << kernel_graph->ToString();
     }
     const auto &branch_name = iter->second;
     const auto &actor = FetchActor(input_pair.first->fullname_with_scope());

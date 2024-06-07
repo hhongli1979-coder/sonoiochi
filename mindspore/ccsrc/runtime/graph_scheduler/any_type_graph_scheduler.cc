@@ -134,7 +134,7 @@ void AnyTypeGraphScheduler::TransArrowInDataSourceActorToAnyTypeKernelActor(
     const auto &iter = find(front_parameters.begin(), front_parameters.end(), front_node);
     if (iter == front_parameters.end()) {
       MS_LOG_WITH_NODE(EXCEPTION, front_node) << "Failed to find index by backend parameter:" << node->DebugString()
-                        << " front node:" << front_node->DebugString();
+                                              << " front node:" << front_node->DebugString();
     }
     MS_EXCEPTION_IF_NULL(data_source_actor->output_data_arrows_[i]);
     MS_EXCEPTION_IF_NULL(data_source_actor->output_data_[i].first);
@@ -287,9 +287,9 @@ void AnyTypeGraphScheduler::CollectBackendParameterForDynamicShape(AnyTypeKernel
       MS_EXCEPTION_IF_NULL(front_node);
       const auto &iter = find(model_graph->input_nodes().begin(), model_graph->input_nodes().end(), front_node);
       if (iter == model_graph->input_nodes().end()) {
-        MS_LOG_WITH_NODE(EXCEPTION, input_node) << "Invalid input node:" << input_node->DebugString()
-                                                << " front node:" << front_node->DebugString()
-                                                << " for actor:" << any_type_kernel_actor->GetAID();
+        MS_LOG_WITH_NODE(EXCEPTION, input_node)
+          << "Invalid input node:" << input_node->DebugString() << " front node:" << front_node->DebugString()
+          << " for actor:" << any_type_kernel_actor->GetAID();
       }
       size_t index = LongToSize(iter - model_graph->input_nodes().begin());
       MS_LOG(DEBUG) << "Add dynamic parameter:" << input_node->DebugString() << " in graph:" << real_graph->ToString()
