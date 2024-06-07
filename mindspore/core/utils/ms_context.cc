@@ -631,7 +631,7 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
   }
 
   // Remove fusion ops in DISBLE_CUSTOM from default list if existed
-  std::string env = common::GetEnv("MS_INTERNAL_DISABLE_CUSTOM_KERNEL_LIST");
+  env = common::GetEnv("MS_INTERNAL_DISABLE_CUSTOM_KERNEL_LIST");
   if (!env.empty()) {
     SplitString(env, ',', &ms_internal_enable_custom_kernel_list_, true);
   }
