@@ -12,6 +12,3 @@ add:
   returns:
     output:
       dtype: tensor
-  dispatch:
-    enable: True
-    Ascend: AddAscend
