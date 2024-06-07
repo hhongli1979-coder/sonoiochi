@@ -283,7 +283,9 @@ class DebugServices {
                          {"nan count", std::to_string(nan_count)},
                          {"negative inf count", std::to_string(neg_inf_count)},
                          {"positive inf count", std::to_string(pos_inf_count)},
-                         {"zero count", std::to_string(zero_count)}};
+                         {"zero count", std::to_string(zero_count)},
+                         {"l2norm", std::to_string(l2_value)},
+                         {"md5", std::to_string(md5)}};
     }
   };
 

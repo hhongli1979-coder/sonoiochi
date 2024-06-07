@@ -60,6 +60,7 @@ constexpr auto kDumpOutputOnly = 2;
 constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
 constexpr auto kBracketsOffset = 1;
 constexpr auto kRegexPrefixLength = 11;
+const std::set<std::string> kDefaultStatisticCategory = {"max", "min", "l2norm"};
 const std::set<std::string> kDeviceStatisticCategory = {"max", "min", "avg", "l2norm"};
 const std::set<std::string> kHostStatisticCategory = {"max",
                                                       "min",
@@ -199,15 +200,15 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
   }
   auto common_dump_settings = CheckJsonKeyExist(content, kCommonDumpSettings);
   auto set_statistic_category = CheckSelectableKeyExist(*common_dump_settings, kStatisticCategory);
-  if (IsDeviceCalcStats()) {
-    if (set_statistic_category) {
-      auto user_statistics = CheckJsonKeyExist(*common_dump_settings, kStatisticCategory);
-      CheckJsonArrayType(*user_statistics, kStatisticCategory);
+  if (set_statistic_category) {
+    auto user_statistics = CheckJsonKeyExist(*common_dump_settings, kStatisticCategory);
+    CheckJsonArrayType(*user_statistics, kStatisticCategory);
+    if (IsDeviceCalcStats()) {
       for (const auto &statistic_item : *user_statistics) {
         auto rt_find = kDeviceStatisticCategory.find(statistic_item);
         if (rt_find == kDeviceStatisticCategory.end()) {
-          MS_LOG(WARNING) << "The item: " << statistic_item
-                          << " is not a valid statistic category on device statistic, ignore it.";
+          MS_LOG(EXCEPTION) << "The item: " << statistic_item
+                            << " is not a valid statistic category on device statistic.";
         } else {
           std::string statistic_item_str = statistic_item;
           statistic_category_.insert(statistic_item_str);
@@ -216,20 +217,10 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
         }
       }
     } else {
-      statistic_category_ = kDeviceStatisticCategory;
-      MS_LOG(INFO) << "Statistic category is not set, use the default items as follows:";
-      for (auto &itm : kDeviceStatisticCategory) {
-        MS_LOG(INFO) << itm;
-      }
-    }
-  } else {
-    if (set_statistic_category) {
-      auto user_statistics = CheckJsonKeyExist(*common_dump_settings, kStatisticCategory);
-      CheckJsonArrayType(*user_statistics, kStatisticCategory);
       for (const auto &statistic_item : *user_statistics) {
         auto rt_find = kHostStatisticCategory.find(statistic_item);
         if (rt_find == kHostStatisticCategory.end()) {
-          MS_LOG(WARNING) << "The item: " << statistic_item << " is not a valid statistic category, ignore it.";
+          MS_LOG(EXCEPTION) << "The item: " << statistic_item << " is not a valid statistic category, ignore it.";
         } else {
           std::string statistic_item_str = statistic_item;
           statistic_category_.insert(statistic_item_str);
@@ -237,12 +228,12 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
                        << " is a valid statistic category, it will be computed on host.";
         }
       }
-    } else {
-      statistic_category_ = kHostStatisticCategory;
-      MS_LOG(INFO) << "Statistic category is not set, use the default items as follows:";
-      for (auto &itm : kHostStatisticCategory) {
-        MS_LOG(INFO) << itm;
-      }
+    }
+  } else {
+    statistic_category_ = kDefaultStatisticCategory;
+    MS_LOG(INFO) << "Statistic category is not set, use the default items as follows:";
+    for (auto &itm : kDefaultStatisticCategory) {
+      MS_LOG(INFO) << itm;
     }
   }
 }
@@ -440,7 +431,7 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
   fd.close();
   msTime.End();
   MS_LOG(DEBUG) << "Dump file costs time : " << " microseconds.";
-  
+
   ChangeFileMode(file_path_str, S_IRUSR);
   return true;
 }
