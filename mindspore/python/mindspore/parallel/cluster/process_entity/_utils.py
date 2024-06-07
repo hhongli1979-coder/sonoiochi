@@ -87,7 +87,7 @@ def _is_local_ip(ip_address):
     for info in addr_infos:
         for addr in info["addr_info"]:
             if addr["local"] == ip_address:
-                logger.info(f"IP address found on this node. Address info:{addr}. Found address:{ip_address}")
+                logger.info(f"IP address found on this node. Address info:{addr}. Found  address:{ip_address}")
                 return True
     return False
 
