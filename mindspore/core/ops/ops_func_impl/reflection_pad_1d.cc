@@ -15,15 +15,9 @@
  */
 
 #include "ops/ops_func_impl/reflection_pad_1d.h"
-#include <map>
-#include <vector>
 #include <memory>
-#include <string>
 #include <utility>
 #include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
-#include "utils/log_adapter.h"
-#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -39,7 +33,7 @@ TypePtr ReflectionPad1DFuncImpl::InferType(const PrimitivePtr &primitive,
   auto prim_name = primitive->name();
   auto padding_type = input_args[kInputIndex1]->GetType();
   if (!padding_type->isa<Tuple>()) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', type of 'padding' should be tuple of int, but got"
+    MS_EXCEPTION(TypeError) << "For 'ReflectionPad1D', type of 'padding' should be tuple of int, but got"
                             << padding_type;
   }
   return CheckAndConvertUtils::CheckSubClass("input_x", input_args[kInputIndex0]->GetType(), {kTensorType}, prim_name);
