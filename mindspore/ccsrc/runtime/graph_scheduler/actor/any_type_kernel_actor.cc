@@ -498,7 +498,7 @@ void AnyTypeKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const cont
                         << " node device tensor size:" << node_device_tensors_.size()
                         << " input device tensor size:" << input_device_tensors_.size() << " for actor:" << GetAID();
     }
-    node_device_tensors_[from_index] = device_address;
+    node_device_tensors_[from_index] = device_address.get();
     if (input_device_tensors_[from_index] == nullptr) {
       MS_LOG(EXCEPTION) << "actor:" << GetAID() << " real graph:" << real_graph->ToString()
                         << " input node:" << input_node->DebugString() << " index : " << i << " is nullptr ";
@@ -542,7 +542,7 @@ void AnyTypeKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const cont
   if (!memory_free_lists_.empty()) {
     for (size_t i = 0; i < node_device_tensors_.size(); ++i) {
       if (node_device_tensors_[i] != nullptr) {
-        memory_free_lists_.back().emplace_back(node_device_tensors_[i].get());
+        memory_free_lists_.back().emplace_back(node_device_tensors_[i]);
       }
     }
   }
@@ -781,7 +781,7 @@ void AnyTypeKernelActor::UpdateOutputData(OpData<DeviceTensor> *const output_dat
   if (node_device_tensors_[index] == nullptr) {
     MS_LOG(EXCEPTION) << "failed to get input index:" << index << " for actor:" << GetAID();
   }
-  output_data->data_ = node_device_tensors_[index].get();
+  output_data->data_ = node_device_tensors_[index];
 }
 
 void AnyTypeKernelActor::SendOutput(OpContext<DeviceTensor> *const context) {
