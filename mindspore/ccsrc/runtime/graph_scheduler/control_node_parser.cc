@@ -56,7 +56,8 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
   MS_EXCEPTION_IF_NULL(abstract);
   size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(abstract);
   if (output_num <= node_with_index.second) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << node_with_index.second << "for tuple node:" << node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid index:" << node_with_index.second 
+                                      << "for tuple node:" << node->DebugString();
   }
 
   const auto &cnode = node->cast<CNodePtr>();
@@ -75,8 +76,8 @@ KernelWithIndex FetchRealInputNode(const KernelWithIndex &node_with_index) {
     }
     return {inputs[i], real_index};
   }
-  MS_LOG(EXCEPTION) << "Failed to get real output from node:" << node->DebugString()
-                    << " index:" << node_with_index.second;
+  MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to get real output from node:" << node->DebugString()
+                                    << " index:" << node_with_index.second;
 }
 
 // Fetch all the output index in the sub-abstract of abstract.
@@ -333,8 +334,8 @@ size_t FetchOutputSizeByNode(const AnfNodePtr &node, size_t index, TypeId type_i
     } else if (abs->isa<abstract::AbstractMonad>() || abs->isa<abstract::AbstractScalar>()) {
       MS_LOG(DEBUG) << "For scalar, the output shape is 1.";
     } else {
-      MS_LOG(EXCEPTION) << "Invalid abstract;" << abs->ToString() << " for node:" << node->DebugString()
-                        << " index:" << index << " shape:" << shape_ptr->ToString();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid abstract;" << abs->ToString() << " for node:" << node->DebugString()
+                                        << " index:" << index << " shape:" << shape_ptr->ToString();
     }
   } else {
     size = AnfAlgo::GetOutputTensorMemSize(node, index);
@@ -534,7 +535,7 @@ std::vector<KernelWithIndex> FetchInputNodeByNode(const AnfNodePtr &node) {
     if (IsValidMonadNode(real_node)) {
       return {real_node_with_index};
     }
-    MS_LOG(EXCEPTION) << "Invalid monad node:" << real_node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, real_node) << "Invalid monad node:" << real_node->DebugString();
   }
 
   // The node is divided into the following types:
@@ -611,7 +612,7 @@ void AddFormalToRealParameter(const AnfNodePtr &formal_parameter, const AnfNodeP
   MS_EXCEPTION_IF_NULL(formal_to_real_parameters);
   auto abstract = formal_parameter->abstract();
   if (abstract == nullptr) {
-    MS_LOG(EXCEPTION) << "Empty abstract for parameter:" << formal_parameter->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, formal_parameter) << "Empty abstract for parameter:" << formal_parameter->DebugString();
   }
   size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(abstract);
 
@@ -771,7 +772,7 @@ KernelWithIndex FetchRealNodeByGetItem(const KernelWithIndex &node_with_index) {
   MS_EXCEPTION_IF_NULL(get_item_src_abstract);
   auto indexes = FetchRealIndexByAbstract(get_item_src_abstract, &index_stack);
   if (indexes.empty()) {
-    MS_LOG(EXCEPTION) << "Failed to find index for node:" << get_item_src_node;
+    MS_LOG_WITH_NODE(EXCEPTION, get_item_src_node) << "Failed to find index for node:" << get_item_src_node;
   }
   if (indexes.size() > 1) {
     MS_LOG(DEBUG) << "Output size:" << indexes.size() << " for node:" << get_item_src_node->DebugString()
@@ -818,8 +819,8 @@ KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const 
   }
   const auto &front_tuple_node_with_index = graph->GetElementInTupleBackendFrontIndexMap(backend_node);
   if (front_tuple_node_with_index.first == nullptr) {
-    MS_LOG(EXCEPTION) << "Cannot find front node for backend node:" << backend_node->DebugString()
-                      << " in graph:" << graph->ToString();
+    MS_LOG_WITH_NODE(EXCEPTION, backend_node) << "Cannot find front node for backend node:"
+                                              << backend_node->DebugString() << " in graph:" << graph->ToString();
   }
   MS_LOG(DEBUG) << "Tuple front node:" << front_tuple_node_with_index.first->DebugString()
                 << " index:" << front_tuple_node_with_index.second;
@@ -850,7 +851,7 @@ std::vector<KernelWithIndex> FetchInputNodeByCNode(const AnfNodePtr &node) {
   // of the switch node needs to exchange the positions of the two branches. So deal separately.
   if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch)) {
     if (inputs.size() != kSwitchInputNum) {
-      MS_LOG(EXCEPTION) << "Invalid switch node:" << node->DebugString();
+      MS_LOG_WI(EXCEPTION, node) << "Invalid switch node:" << node->DebugString();
     }
     (void)results.emplace_back(common::AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchCondPos], 0));
     (void)results.emplace_back(common::AnfAlgo::VisitKernelWithReturnType(inputs[kSwitchFalseBranchPos], 0));
@@ -886,7 +887,7 @@ bool IsPartialInput(const AnfNodePtr &node) {
 
   const auto &inputs = cnode->inputs();
   if (inputs.size() < kSwitchTrueBranchIndex + 1) {
-    MS_LOG(EXCEPTION) << "Invalid switch node:" << node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid switch node:" << node->DebugString();
   }
   const auto &branch_node = inputs[kSwitchTrueBranchIndex];
   MS_EXCEPTION_IF_NULL(branch_node);
@@ -1172,7 +1173,7 @@ void ControlNodeParser::ParseDynamicLenFormalParameterByPartial(const AnfNodePtr
   size_t input_num = cnode->size();
   if (input_num <= kPartialFuncGraphPos || cnode->input(kPartialFuncGraphPos) == nullptr ||
       (!cnode->input(kPartialFuncGraphPos)->isa<ValueNode>())) {
-    MS_LOG(EXCEPTION) << "Invalid partial node:" << node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid partial node:" << node->DebugString();
   }
   const auto &func_graph = GetValueNode<FuncGraphPtr>(cnode->input(kPartialFuncGraphPos));
   if (func_graph == nullptr) {
@@ -1678,7 +1679,7 @@ void ControlNodeParser::ParseDeviceContextForCallNode(const std::vector<AnfNodeP
     // Fetch the device contexts of the funcgraph the node called.
     const auto &func_graphs = FetchFuncGraphbyCallNode(control_node);
     if (func_graphs.empty()) {
-      MS_LOG(EXCEPTION) << "Failed to get funcgraph by call node:" << control_node->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, control_node) << "Failed to get funcgraph by call node:" << control_node->DebugString();
     }
     const auto &func_graph = *(func_graphs.begin());
     MS_EXCEPTION_IF_NULL(func_graph);
@@ -1728,12 +1729,10 @@ void ControlNodeParser::FetchDeviceContextByNode(const std::vector<KernelWithInd
     if (output_node.first->isa<Parameter>()) {
       // If the output is parameter, get the device context type from the formal parameter.
       const auto &iter = find(func_graph->parameters().begin(), func_graph->parameters().end(), output_node.first);
-      // if (iter == func_graph->parameters().end()) {
-      //   MS_LOG(EXCEPTION) << "Invalid parameter:" << output_node.first->DebugString()
-      //                     << " for func_graph:" << func_graph->ToString();
-      // }
-      MS_LOG_WITH_NODE(EXCEPTION, output_node.first) << "Invalid parameter:fffffffffffffffffffffffff" << output_node.first->DebugString()
-                        << " for func_graph:" << func_graph->ToString();
+      if (iter == func_graph->parameters().end()) {
+        MS_LOG_WITH_NODE(EXCEPTION, output_node.first) << "Invalid parameter:" << output_node.first->DebugString()
+                                                       << " for func_graph:" << func_graph->ToString();
+      }
       const auto &func_graph_iter = func_graph_to_device_contexts_.find(func_graph);
       if (func_graph_iter == func_graph_to_device_contexts_.end()) {
         MS_LOG(EXCEPTION) << "Cannot find device context for funcgraph:" << func_graph->ToString();
@@ -2037,12 +2036,10 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
         continue;
       }
       const auto &func_graph = GetValueNode<FuncGraphPtr>(func_node);
-      // if (func_graph == nullptr) {
-      //   MS_LOG(EXCEPTION) << "Invalid funcgraph node:" << func_node->DebugString()
-      //                     << " for partial node:" << node->DebugString();
-      // }
-      MS_LOG_WITH_NODE(EXCEPTION, func_node) << "Invalid funcgraph node:111111ccccccccccccccccccccccccc" << func_node->DebugString();
-      MS_LOG_WITH_NODE(EXCEPTION, node) << " for partial node:22222222cccccccccccccccccccccccccc" << node->DebugString();
+      if (func_graph == nullptr) {
+        MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid funcgraph node:" << func_node->DebugString()
+                                          << " for partial node:" << node->DebugString();
+      }
       const auto &parameters = func_graph->parameters();
       if (inputs.size() - kPartialInputStartPos > parameters.size()) {
         MS_LOG(EXCEPTION) << "Invalid partial input size:" << inputs.size()
