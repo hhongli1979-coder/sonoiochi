@@ -2000,20 +2000,18 @@ class Pad(ImageTensorOperation, PyTensorOperation):
     Pad an image based on given padding parameters.
 
     Args:
-        padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): Number of pixels
-            to pad each border of the image.
-            - If int: Pads all borderds with the given number.
-            - If Sequence[int, int]: Pads the left and right with the  first value, and top and bottom with the second.
-            - If Sequence[int, int, int, int]: Pads the left, top, right, and bottom with the respectively.
+        padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): Number of pixels to pad on each border of the image.
+            If int: Pads all borderds with the given number.
+            If Sequence[int, int]: Pads the left and right with the  first value, and top and bottom with the second.
+            If Sequence[int, int, int, int]: Pads the left, top, right, and bottom with the respectively.
             Sequence can be list or tuple.
 
             Note:
                 The pad values must be non-negative.
 
-        fill_value (Union[int, tuple[int]], optional): Pixel intensity of the borders, only valid for
-            `padding_mode` ``Border.CONSTANT``. 
-            - If int: Uses the same value for all RGB channels.
-            - If tuple of containing three int: Uses the values for R, G, B channels respectively.
+        fill_value (Union[int, tuple[int]], optional): Pixel intensity of the borders, only valid for `padding_mode` ``Border.CONSTANT``. 
+            If int: Uses the same value for all RGB channels.
+            If tuple of containing three int: Uses the values for R, G, B channels respectively.
 
             Note:
                 The fill_value values must be in range [0, 255]. 
@@ -2029,6 +2027,7 @@ class Pad(ImageTensorOperation, PyTensorOperation):
 
             - ``Border.SYMMETRIC``: Reflects the values on the edge repeating the last value of edge.
             Default: ``Border.CONSTANT``.
+
     Raises:
         TypeError: If `padding` is not an int or Sequence[int, int], Sequence[int, int, int, int].
         TypeError: If `fill_value` is not int or tuple[int].
