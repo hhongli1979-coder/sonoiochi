@@ -301,11 +301,11 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
   }
   switch (cnode->size()) {
     case opt::kInputSizeFour: {
-      std::vector<int32_t> axes;
+      std::vector<int64_t> axes;
       for (int i = 0; i < size; ++i) {
         axes.push_back(i);
       }
-      auto new_param_node = opt::BuildIntVecParameterNode(func_graph, axes, cnode->fullname_with_scope() + "_axises");
+      auto new_param_node = opt::BuildInt64VecParameterNode(func_graph, axes, cnode->fullname_with_scope() + "_axises");
       if (new_param_node == nullptr) {
         MS_LOG(ERROR) << "new a parameter node failed.";
       }
@@ -313,11 +313,11 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
       // fall through
     }
     case opt::kInputSizeFive: {
-      std::vector<int32_t> steps;
+      std::vector<int64_t> steps;
       for (int i = 0; i < size; ++i) {
         steps.push_back(1);
       }
-      auto new_param_node = opt::BuildIntVecParameterNode(func_graph, steps, cnode->fullname_with_scope() + "_steps");
+      auto new_param_node = opt::BuildInt64VecParameterNode(func_graph, steps, cnode->fullname_with_scope() + "_steps");
       if (new_param_node == nullptr) {
         MS_LOG(ERROR) << "new a parameter node failed.";
         return lite::RET_ERROR;
@@ -612,11 +612,6 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::Co
       status = ReplaceTypeParameterNode(func_graph, param_node, kNumberTypeFloat64, kNumberTypeFloat32);
       if (status != lite::RET_OK) {
         MS_LOG(ERROR) << "replace fp64 param node failed.";
-        return status;
-      }
-      status = ReplaceTypeParameterNode(func_graph, param_node, kNumberTypeInt64, kNumberTypeInt32);
-      if (status != lite::RET_OK) {
-        MS_LOG(ERROR) << "replace int64 param node failed.";
         return status;
       }
     }

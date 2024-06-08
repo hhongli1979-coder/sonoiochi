@@ -37,7 +37,7 @@ PrimitiveCPtr OnnxConstantOfShapeParser::Parse(const onnx::GraphProto &onnx_grap
           values.push_back(onnx_node_attr.f());
           break;
         case onnx::AttributeProto_AttributeType_INT:
-          data_type = GetDataTypeFromOnnx(onnx::TensorProto_DataType_INT32);
+          data_type = GetDataTypeFromOnnx(onnx::TensorProto_DataType_INT64);
           values.push_back(static_cast<float>(onnx_node_attr.i()));
           break;
         case onnx::AttributeProto_AttributeType_TENSOR: {
