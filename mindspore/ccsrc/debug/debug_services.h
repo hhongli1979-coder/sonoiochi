@@ -285,7 +285,7 @@ class DebugServices {
                          {"positive inf count", std::to_string(pos_inf_count)},
                          {"zero count", std::to_string(zero_count)},
                          {"l2norm", std::to_string(l2_value)},
-                         {"md5", std::to_string(md5)}};
+                         {"md5", md5}};
     }
   };
 
