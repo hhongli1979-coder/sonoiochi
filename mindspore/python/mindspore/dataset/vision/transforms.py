@@ -2001,9 +2001,9 @@ class Pad(ImageTensorOperation, PyTensorOperation):
 
     Args:
         padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): Number of pixels to pad on each border of the image.
-            If int: Pads all borderds with the given number.
-            If Sequence[int, int]: Pads the left and right with the  first value, and top and bottom with the second.
-            If Sequence[int, int, int, int]: Pads the left, top, right, and bottom with the respectively.
+            If `int`: Pads all borderds with the given number.
+            If `Sequence[int, int]`: Pads the left and right with the  first value, and top and bottom with the second.
+            If `Sequence[int, int, int, int]`: Pads the left, top, right, and bottom with the respectively.
             Sequence can be list or tuple.
 
             Note:
@@ -2019,14 +2019,14 @@ class Pad(ImageTensorOperation, PyTensorOperation):
 
         padding_mode (Border, optional): Method of padding. Can be ``Border.CONSTANT``, ``Border.EDGE``, ``Border.REFLECT``, ``Border.SYMMETRIC``.
 
-            - ``Border.CONSTANT``: Fills borders with constant values.
+            - `Border.CONSTANT`: Fills borders with constant values.
 
-            - ``Border.EDGE``: Pads using the last value on the edge.
+            - `Border.EDGE`: Pads using the last value on the edge.
 
-            - ``Border.REFLECT``: Reflects the values on the edge omitting the last value of edge.
+            - `Border.REFLECT`: Reflects the values on the edge omitting the last value of edge.
 
-            - ``Border.SYMMETRIC``: Reflects the values on the edge repeating the last value of edge.
-            Default: ``Border.CONSTANT``.
+            - `Border.SYMMETRIC`: Reflects the values on the edge repeating the last value of edge.
+            Default: `Border.CONSTANT`.
 
     Raises:
         TypeError: If `padding` is not an int or Sequence[int, int], Sequence[int, int, int, int].
@@ -4129,24 +4129,27 @@ class Rescale(ImageTensorOperation):
 
 class Resize(ImageTensorOperation, PyTensorOperation):
     """
-    Resize the input image to the given size with a given interpolation mode :class:`~.vision.Inter` .
+    Resize the input image to the specified size with a given interpolation mode :class:`~.vision.Inter` .
 
     Args:
-        size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
-            If size is an integer, the smaller edge of the image will be resized to this value with
+        size (Union[int, Sequence[int]]): The target size for the output image. This must be a positive value.
+            If `int`, the smaller edge of the image will be resized to this value with
             the same image aspect ratio.
-            If size is a sequence of length 2, it should be (height, width).
-        interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
-            Default: ``Inter.LINEAR``.
+
+            If a sequence of two integers is provided, it should be height and width.
+
+        interpolation (Inter, optional): The method of interpolation to be used for resizing. It's defined by :class:`~.vision.Inter` .
+            Default: `Inter.LINEAR`.
 
     Raises:
-        TypeError: If `size` is not of type int or Sequence[int].
-        TypeError: If `interpolation` is not of type :class:`~.vision.Inter` .
-        ValueError: If `size` is not positive.
+        TypeError: If `size` is not an integer or a sequence of integers.
+        TypeError: If `interpolation` is not instance of :class:`~.vision.Inter` .
+        ValueError: If `size` contains non-positive value.
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU`` ``Ascend``
+        - ``CPU`` 
+        - ``Ascend``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -4161,7 +4164,7 @@ class Resize(ImageTensorOperation, PyTensorOperation):
         ...                                                 input_columns=["image"])
 
     Tutorial Examples:
-        - `Illustration of vision transforms
+        - `For more examples and illustrations, see the Vision Transforms:
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
