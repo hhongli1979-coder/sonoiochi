@@ -216,3 +216,17 @@ def test_bf16_init_data():
     x = initializer(Constant(1), [2, 2], ms.bfloat16)
     out = x.init_data()
     assert np.allclose(out.asnumpy(), np.array([[1, 1], [1, 1]], dtype=np.float32), rtol=0.01, atol=0.01)
+
+def test_bf16_np_concatenate():
+    """
+    Feature: Numpy concatenate with type of bfloat16.
+    Description: Test numpy concatenate with type of bfloat16.
+    Expectation: Success.
+    """
+    x1_fp32 = np.array([1, 2, 3], dtype=np.float32)
+    x2_fp32 = np.array([4, 5, 6], dtype=np.float32)
+    y_fp32 = np.concatenate((x1_fp32, x2_fp32), axis=0)
+    x1_bf16 = np.array([1, 2, 3], dtype=np_dtype.bfloat16)
+    x2_bf16 = np.array([4, 5, 6], dtype=np_dtype.bfloat16)
+    y_bf16 = np.concatenate((x1_bf16, x2_bf16), axis=0)
+    assert np.allclose(y_bf16, y_fp32, rtol=0.01, atol=0.01)
