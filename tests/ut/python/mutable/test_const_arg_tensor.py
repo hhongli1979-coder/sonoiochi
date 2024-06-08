@@ -361,6 +361,7 @@ def test_create_cell_instance_twice_with_differ_args():
     Expectation: No warning raised when cell create twice with different init args.
     """
 
+
     class Net(nn.Cell):
         def __init__(self, arg0, arg1):
             super(Net, self).__init__()
