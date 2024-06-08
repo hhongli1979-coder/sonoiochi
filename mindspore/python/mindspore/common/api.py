@@ -65,6 +65,7 @@ _PYNATIVE_PARALLEL_FUNC_NAME = "after_shard"
 
 def _check_recompile_args(compile_args, kwargs):
     """Check recompile of graph"""
+
     def _check_constant_tensor_arg(arg):
         if hasattr(arg, "__ms_mutable__"):
             return False
@@ -97,13 +98,15 @@ def _check_recompile(obj, compile_args, kwargs, full_function_name, create_time,
                 and create_time not in function_phases[full_function_name]:
             if isinstance(obj, ms.nn.Cell):
                 tips = f"Please try to create {echo_function_name} instance only once to avoid recompiling. "
+                logger.info(f"The {echo_function_name} has been compiled again. "
+                            f"{tips} ")
             else:
                 tips = "Try to decorate the function with @jit(hash_args=...) " \
                        "or @jit(compile_once=True) to reduce the compile time. " \
                        "For more details, get instructions about `jit` at " \
                        "https://www.mindspore.cn/search?inputValue=jit."
-            logger.warning(f"The {echo_function_name} has been compiled again. "
-                           f"{tips} ")
+                logger.warning(f"The {echo_function_name} has been compiled again. "
+                               f"{tips} ")
         else:
             _check_recompile_args(compile_args, kwargs)
     else:
@@ -585,7 +588,7 @@ class _MindsporeFunctionExecutor:
     def _set_compile_cache_dep_files(self):
         # If enable compile cache, get the dependency files list
         enable_compile_cache = context.get_context("enable_compile_cache")
-        if enable_compile_cache is not True and enable_compile_cache != "1":
+        if enable_compile_cache is None:
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if enable_compile_cache is True or enable_compile_cache == "1":
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
@@ -826,7 +829,7 @@ def jit(fn=None, mode="PSJit", input_signature=None, hash_args=None, jit_config=
             config.update(jit_config)
         jit_mode_pi_enable()
 
-        if jit_mode_pi_compile(func, config) is False:
+        if jit_mode_pi_compile(func, config, input_signature) is False:
             logger.warning('add fn {} to compile failed '.format(func))
 
         return decorated
@@ -1599,7 +1602,7 @@ class _CellGraphExecutor:
     def _set_compile_cache_dep_files(self, phase):
         # If enable compile cache, get the dependency files list
         enable_compile_cache = context.get_context("enable_compile_cache")
-        if enable_compile_cache is not True and enable_compile_cache != "1":
+        if enable_compile_cache is None:
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if enable_compile_cache is True or enable_compile_cache == "1":
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
