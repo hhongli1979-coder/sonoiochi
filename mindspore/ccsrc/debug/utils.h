@@ -21,7 +21,7 @@
 #include <unordered_map>
 namespace mindspore {
 
-const std::string csvHeaderComm = "Op Type,Op Name,Task ID,Stream ID,Timestamp,IO,Slot,Data Size,Data Type,Shape";
+constexpr auto csvHeaderComm = "Op Type,Op Name,Task ID,Stream ID,Timestamp,IO,Slot,Data Size,Data Type,Shape";
 const std::unordered_map<std::string, std::string> header_map = {
     {"max", "Max Value"},
     {"min", "Min Value"},
@@ -38,18 +38,23 @@ const std::unordered_map<std::string, std::string> header_map = {
 };
 
 class CsvHeaderUtil {
-public:
-    static void SetStatCsvHeader(std::set<std::string> headers) {
-        csv_header = csvHeaderComm;
-        for (const auto &str : headers) {
-            // JsonDumpParser guarantee headers are valid.
-            csv_header = csv_header + "," + header_map.at(str);
-        }
-        csv_header += '\n';
+ public:
+    static CsvHeaderUtil& GetInstance() {
+        static CsvHeaderUtil instance;
+        return instance;
     }
-    static std::string GetStatCsvHeader() { return csv_header; }
-private:
-    static std::string csv_header;
+  void SetStatCsvHeader(std::set<std::string> headers) {
+    csv_header.assign(csvHeaderComm);
+    for (const auto &str : headers) {
+      // JsonDumpParser guarantee headers are valid.
+      csv_header = csv_header + "," + header_map.at(str);
+    }
+    csv_header += '\n';
+  }
+  std::string GetStatCsvHeader() { return csv_header; }
+ private:
+  CsvHeaderUtil(): csv_header("") { }
+  std::string csv_header;
 };
 
 bool CheckStoull(uint64_t *const output_digit, const std::string &input_str);

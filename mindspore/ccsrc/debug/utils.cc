@@ -17,7 +17,6 @@
 #include "mindspore/core/utils/log_adapter.h"
 
 namespace mindspore {
-std::string CsvHeaderUtil::csv_header = "";
 
 bool CheckStoull(uint64_t *const output_digit, const std::string &input_str) {
   try {

@@ -84,7 +84,7 @@ void DumpKernelTensorStats(const DeviceContext *device_context, vector<device::D
   GetFileKernelName(NOT_NULL(&node_name));
   string node_type = common::AnfAlgo::GetCNodeName(node);
   MS_LOG(DEBUG) << "Start calc " << node_name << " node statistics.";
-  const string csv_header = CsvHeaderUtil::GetStatCsvHeader();
+  const string csv_header = CsvHeaderUtil::GetInstance().GetStatCsvHeader();
   const std::set<string> &stat_name_list = DumpJsonParser::GetInstance().statistic_category();
   uint32_t rank_id = GetRankId();
   string filename = GenerateDumpPath(0, rank_id) + "/" + kCsvFileName;

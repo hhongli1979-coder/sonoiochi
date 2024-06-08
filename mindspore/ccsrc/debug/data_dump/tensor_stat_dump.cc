@@ -66,7 +66,7 @@ bool TensorStatDump::OpenStatisticsFile(const std::string &dump_path) {
   std::string filename = dump_path + "/" + kCsvFileName;
   // try to open file
   CsvWriter &csv = CsvWriter::GetInstance();
-  const auto csv_header = CsvHeaderUtil::GetStatCsvHeader();
+  const auto csv_header = CsvHeaderUtil::GetInstance().GetStatCsvHeader();
   int retry = 2;
   while (retry > 0) {
     if (csv.OpenFile(filename, csv_header)) {
@@ -106,7 +106,7 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
   std::string filename = dump_path + "/" + kCsvFileName;
   // try to open file
   CsvWriter csv;
-  const string csv_header = CsvHeaderUtil::GetStatCsvHeader();
+  const string csv_header = CsvHeaderUtil::GetInstance().GetStatCsvHeader();
   if (!csv.OpenFile(filename, csv_header)) {
     MS_LOG(WARNING) << "Open statistic dump file failed, skipping current statistics";
     return false;
