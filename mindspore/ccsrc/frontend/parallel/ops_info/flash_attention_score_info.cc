@@ -277,10 +277,10 @@ Status FlashAttentionScoreInfo::InitExpectedStrategies() {
     expect_strategies_[ops::kFlashAttentionScoreInputPrefixIndex] = {batch_split_num_};
   }
   if (is_input_passed_[ops::kFlashAttentionScoreInputActualSeqQlenIndex]) {
-    expect_strategies_[ops::kFlashAttentionScoreInputActualSeqQlenIndex] = {NO_SPLIT_STRATEGY};
+    expect_strategies_[ops::kFlashAttentionScoreInputActualSeqQlenIndex] = {batch_split_num_};
   }
   if (is_input_passed_[ops::kFlashAttentionScoreInputActualSeqKVlenIndex]) {
-    expect_strategies_[ops::kFlashAttentionScoreInputActualSeqKVlenIndex] = {NO_SPLIT_STRATEGY};
+    expect_strategies_[ops::kFlashAttentionScoreInputActualSeqKVlenIndex] = {batch_split_num_};
   }
   expect_strategies_.erase(std::remove(expect_strategies_.begin(), expect_strategies_.end(), Shape{}),
                            expect_strategies_.end());
@@ -708,12 +708,22 @@ Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
     MS_LOG(ERROR) << name_ << ": Under the MQA，the hidden-dim of input 'key' cannot be split.";
     return FAILED;
   }
-  auto s2_split_num = key_strategy[qkv_seq_dim_];
-  if (s2_split_num != 1) {
-    MS_LOG(ERROR) << name_ << ": The S-Dimension of input 'key' cannot be split, but got the strategy of key is "
-                  << key_strategy;
-    return FAILED;
+  if (input_layout_ == FASInputLayoutMode::TND) {
+    if (query_strategy[qkv_seq_dim_] != key_strategy[qkv_seq_dim_]) {
+      MS_LOG(ERROR)
+        << name_ << ": The split num of seq-dim between query and key must be the same when layout is 'TND'. But got "
+        << query_strategy[qkv_seq_dim_] << " and " << key_strategy[qkv_seq_dim_];
+      return FAILED;
+    }
+  } else {
+    auto s2_split_num = key_strategy[qkv_seq_dim_];
+    if (s2_split_num != 1) {
+      MS_LOG(ERROR) << name_ << ": The S-Dimension of input 'key' cannot be split, but got the strategy of key is "
+                    << key_strategy;
+      return FAILED;
+    }
   }
+
   if (input_layout_ == FASInputLayoutMode::TND) {
     batch_split_num_ = key_strategy[qkv_batch_dim_];
     s1_split_num_ = query_strategy[qkv_batch_dim_] / batch_split_num_;
@@ -853,10 +863,15 @@ Status FlashAttentionScoreInfo::InferTensorMap() {
   if (InitInputsTensorMap() != SUCCESS) {
     return FAILED;
   }
-  outputs_tensor_map_.push_back({dev_matrix_batch_dim_, dev_matrix_n1_dim_, dev_matrix_s1_dim_, -1});  // softmax_max
-  outputs_tensor_map_.push_back({dev_matrix_batch_dim_, dev_matrix_n1_dim_, dev_matrix_s1_dim_, -1});  // softmax_sum
-  outputs_tensor_map_.push_back({-1});                                                                 // softmax_out
-  outputs_tensor_map_.push_back(inputs_tensor_map_[0]);                                                // attention_out
+  if (input_layout_ == FASInputLayoutMode::TND) {
+    outputs_tensor_map_.push_back({inputs_tensor_map_[0]});  // softmax_max
+    outputs_tensor_map_.push_back({inputs_tensor_map_[0]});  // softmax_sum
+  } else {
+    outputs_tensor_map_.push_back({dev_matrix_batch_dim_, dev_matrix_n1_dim_, dev_matrix_s1_dim_, -1});  // softmax_max
+    outputs_tensor_map_.push_back({dev_matrix_batch_dim_, dev_matrix_n1_dim_, dev_matrix_s1_dim_, -1});  // softmax_sum
+  }
+  outputs_tensor_map_.push_back({-1});                   // softmax_out
+  outputs_tensor_map_.push_back(inputs_tensor_map_[0]);  // attention_out
   return SUCCESS;
 }
 
