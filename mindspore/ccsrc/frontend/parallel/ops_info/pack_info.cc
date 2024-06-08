@@ -59,7 +59,8 @@ Status StackInfo::GetAttrs() {
 }
 
 Status StackExtInfo::GetAttrs() {
-  auto axis_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, DIM);
+  const std::string kStackExtDimName = "dim";
+  auto axis_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, kStackExtDimName);
   if (!axis_value.has_value()) {
     return FAILED;
   }

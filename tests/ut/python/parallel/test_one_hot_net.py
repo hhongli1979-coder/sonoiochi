@@ -311,6 +311,11 @@ def test_bn_reshape_dense_bn_train_loss():
 
 @pytest.mark.parametrize('use_onehot_ext', [True, False])
 def test_semi_one_hot_net_batch(use_onehot_ext):
+    """
+    Feature: distribute operator OneHotExt in auto parallel.
+    Description: OneHotExt net with strategy in semi auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     context.set_auto_parallel_context(device_num=device_num, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
@@ -326,6 +331,11 @@ def test_semi_one_hot_net_batch(use_onehot_ext):
 
 @pytest.mark.parametrize('use_onehot_ext', [True, False])
 def test_semi_one_hot_net_model(use_onehot_ext):
+    """
+    Feature: distribute operator OneHotExt in auto parallel.
+    Description: OneHotExt net with strategy in semi auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     learning_rate = 0.1
     momentum = 0.9

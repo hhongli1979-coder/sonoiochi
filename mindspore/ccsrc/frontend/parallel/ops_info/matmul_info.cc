@@ -142,7 +142,8 @@ Status MatMulExtInfo::GetAttrs() {
   }
   mat_a_dimension_ = inputs_shape_.at(0).size();
   mat_b_dimension_ = inputs_shape_.at(1).size();
-  if (mat_a_dimension_ < 2 || mat_b_dimension_ < 2) {
+  constexpr size_t kMinDim = 2;
+  if (mat_a_dimension_ < kMinDim || mat_b_dimension_ < kMinDim) {
     MS_LOG(ERROR) << name_ << ": The dim of mat_a or mat_b can not smaller than 2, but the dim of mat_a is "
                   << mat_a_dimension_ << ", the dim of mat_b is " << mat_b_dimension_;
     return FAILED;

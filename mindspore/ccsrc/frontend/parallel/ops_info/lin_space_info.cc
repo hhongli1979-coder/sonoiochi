@@ -196,6 +196,8 @@ Status LinSpaceInfo::InferMirrorOps() {
 }
 
 Status LinSpaceExtInfo::GetAttrs() {
+  constexpr size_t kLinSpaceExtInputSize = 4;
+  constexpr size_t kLinSpaceExtLastInputIndex = 3;
   if (outputs_shape_.empty() || outputs_shape_[0].empty()) {
     MS_LOG(ERROR) << name_ << ": Invalid args";
     return FAILED;
@@ -203,21 +205,22 @@ Status LinSpaceExtInfo::GetAttrs() {
   auto output_0_shape = outputs_shape_.at(0);
   output_size_ = output_0_shape.at(0);
 
-  if (input_value_.size() != 4) {
+  if (input_value_.size() != kLinSpaceExtInputSize) {
     MS_LOG(ERROR) << name_ << ": Invalid input_value's size " << input_value_.size();
     return FAILED;
   }
 
-  if (!input_value_[3]->isa<Int64Imm>()) {
+  if (!input_value_[kLinSpaceExtLastInputIndex]->isa<Int64Imm>()) {
     MS_LOG(ERROR) << name_ << ": The value of type is not int";
     return FAILED;
   }
 
-  dtype_ = GetValue<int64_t>(input_value_[3]);
+  dtype_ = GetValue<int64_t>(input_value_[kLinSpaceExtLastInputIndex]);
   return SUCCESS;
 }
 
 Status LinSpaceExtInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
+  constexpr size_t kOutputSizeTwo = 2;
   if (split_num_ == 1) {
     MS_LOG(INFO) << name_ << ": split num is 1, no need to replace graph";
     return SUCCESS;
@@ -233,7 +236,7 @@ Status LinSpaceExtInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   int64_t slice_output_size = output_size_ / split_num_;
   auto sub = gen_g.PushBack({gen_g.NewOpInst(SCALAR_SUB), gen_g.virtual_input_node(), gen_g.virtual_input_node()});
   AnfNodePtr interval = nullptr;
-  if (output_size_ == 2) {
+  if (output_size_ == kOutputSizeTwo) {
     interval = sub;
   } else {
     interval = gen_g.PushBack({gen_g.NewOpInst(SCALAR_DIV), sub, CreatInt64Imm(output_size_ - 1)});

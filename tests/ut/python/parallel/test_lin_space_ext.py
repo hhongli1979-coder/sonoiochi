@@ -37,6 +37,22 @@ class Net(Cell):
         return self.lin_space(start, end, x, dtype)
 
 
+def test_lin_space_ext_data_parallel():
+    """
+    Feature: test LinSpaceExt data parallel
+    Description: data parallel
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    start = Tensor(1, mstype.float32)
+    end = Tensor(10, mstype.float32)
+    x = 8
+    net = Net()
+    phase = compile_net(net, start, end, x, mstype.float32)
+    validator = ParallelValidator(net, phase)
+    assert validator.check_node_inputs('LinSpaceExt-0', ['ScalarAdd-0', 'ScalarAdd-1', 1, 43])
+
+
 def test_lin_space_ext_parallel_with_repeated_cal():
     """
     Feature: test LinSpaceExt parallel
@@ -71,27 +87,11 @@ def test_lin_space_ext_parallel_with_x_2():
     assert validator.check_node_inputs('LinSpaceExt-0', ['ScalarAdd-0', 'ScalarAdd-1', 1, 43])
 
 
-def test_lin_space_ext_data_parallel():
-    """
-    Feature: test LinSpaceExt data parallel
-    Description: data parallel
-    Expectation: compile success
-    """
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
-    start = Tensor(1, mstype.float32)
-    end = Tensor(10, mstype.float32)
-    x = 8
-    net = Net()
-    phase = compile_net(net, start, end, x, mstype.float32)
-    validator = ParallelValidator(net, phase)
-    assert validator.check_node_inputs('LinSpaceExt-0', ['ScalarAdd-0', 'ScalarAdd-1', 1, 43])
-
-
 def test_lin_space_ext_parallel_strategy_wrong():
     """
     Feature: test LinSpaceExt parallel with invalid strategy
     Description: invalid strategy
-    Expectation: compile success
+    Expectation: compile failed
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     start = Tensor(1, mstype.float32)
@@ -107,7 +107,7 @@ def test_lin_space_ext_dynamic_shape():
     """
     Feature: test LinSpaceExt parallel with dynamic shape
     Description: strategy > 1
-    Expectation: compile failed
+    Expectation: compile success
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     s = Symbol(divisor=8)
@@ -116,6 +116,6 @@ def test_lin_space_ext_dynamic_shape():
     x = 8
     strategy = ((4,),)
     net = Net(strategy)
-    phase = compile_net(net, start, end, x)
+    phase = compile_net(net, start, end, x, mstype.float32)
     validator = ParallelValidator(net, phase)
     assert validator.check_node_inputs('LinSpaceExt-0', ['ScalarAdd-0', 'ScalarAdd-1', 2, 43])
