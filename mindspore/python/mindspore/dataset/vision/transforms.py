@@ -2006,7 +2006,7 @@ class Pad(ImageTensorOperation, PyTensorOperation):
     Args:
         padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): Number of pixels to pad on each border of the image.
 
-            If `int`: Pads all borderds with the given number.
+            If `int`: Pads all borders with the given number.
             If `Sequence[int, int]`: Pads the left and right with the  first value, and top and bottom with the second.
             If `Sequence[int, int, int, int]`: Pads the left, top, right, and bottom with the respectively.
                 Sequence can be list or tuple.
