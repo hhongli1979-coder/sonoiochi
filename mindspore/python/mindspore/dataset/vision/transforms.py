@@ -791,22 +791,25 @@ class BoundingBoxAugment(ImageTensorOperation):
 
 class CenterCrop(ImageTensorOperation, PyTensorOperation):
     """
-    Crop the input image at the center to the given size. If input image size is smaller than output size,
-    input image will be padded with 0 before cropping.
+    Crops the center of an image to a specified size. If the original image is smaller than the specified size, the image
+    will be zero-padded to accommodate the size requirement before cropping.
 
     Args:
-        size (Union[int, sequence]): The output size of the cropped image.
-            If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
-            The size value(s) must be larger than 0.
+        size (Union[int, Sequence[int, int]]): The dimensions to which them image will be cropped.
+
+            - If `int` is provided, the image will be cropped to square with dimensions (size, size).
+            - If sequence of two integers is provided, it should be specify (height, width).
+            
+            Note:
+                All size values must be positive integers
 
     Raises:
-        TypeError: If `size` is not of type integer or sequence.
+        TypeError: If `size` is not integer or sequence.
         ValueError: If `size` is less than or equal to 0.
         RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        - ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -824,7 +827,7 @@ class CenterCrop(ImageTensorOperation, PyTensorOperation):
         ...                                                 input_columns=["image"])
 
     Tutorial Examples:
-        - `Illustration of vision transforms
+        - `For more examples and illustrations, see the Vision Transforms:
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
@@ -2001,10 +2004,11 @@ class Pad(ImageTensorOperation, PyTensorOperation):
 
     Args:
         padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): Number of pixels to pad on each border of the image.
+
             If `int`: Pads all borderds with the given number.
             If `Sequence[int, int]`: Pads the left and right with the  first value, and top and bottom with the second.
             If `Sequence[int, int, int, int]`: Pads the left, top, right, and bottom with the respectively.
-            Sequence can be list or tuple.
+                Sequence can be list or tuple.
 
             Note:
                 The pad values must be non-negative.
@@ -4133,10 +4137,9 @@ class Resize(ImageTensorOperation, PyTensorOperation):
 
     Args:
         size (Union[int, Sequence[int]]): The target size for the output image. This must be a positive value.
-            If `int`, the smaller edge of the image will be resized to this value with
-            the same image aspect ratio.
 
-            If a sequence of two integers is provided, it should be height and width.
+            - If `int`, the smaller edge of the image will be resized to this value with the same image aspect ratio.
+            - If a sequence of two integers is provided, it should be height and width.
 
         interpolation (Inter, optional): The method of interpolation to be used for resizing. It's defined by :class:`~.vision.Inter` .
             Default: `Inter.LINEAR`.
