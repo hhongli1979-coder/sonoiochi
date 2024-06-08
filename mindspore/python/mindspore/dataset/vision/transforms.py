@@ -1318,15 +1318,16 @@ class FiveCrop(PyTensorOperation):
 
     Args:
         size (Union[int, Sequence[int, int]]): The size of the cropped image.
-            If a single integer is provided, a square of size (size, size) will be cropped with this value.
-            If a Sequence of length 2 is provided, an image of size (height, width) will be cropped.
+
+            - If `int` is provided, it specifies the side length of the square crop (size, size).
+            - If a Sequence of two integers is provided, it specifies the dimensions of the crop as (height, width).
 
     Raises:
-        TypeError: If `size` is not of type integer or Sequence of integer.
-        ValueError: If `size` is not positive.
+        TypeError: If `size` is not of type `int` or Sequence of integer.
+        ValueError: If `size` is not a positive value.
 
     Supported Platforms:
-        ``CPU``
+        - ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -1338,13 +1339,13 @@ class FiveCrop(PyTensorOperation):
         ...                            vision.FiveCrop(size=200),
         ...                            # 4D stack of 5 images
         ...                            lambda *images: numpy.stack([vision.ToTensor()(image) for image in images])])
-        >>> # apply the transform to dataset through map function
+        >>> # Apply the transform to dataset through the map function
         >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns="image")
 
     Tutorial Examples:
-        - `Illustration of vision transforms
+        - `For more examples and illustrations, see the Vision Transforms:
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
@@ -3369,24 +3370,23 @@ class RandomLighting(ImageTensorOperation, PyTensorOperation):
 
 class RandomPerspective(PyTensorOperation):
     """
-    Randomly apply perspective transformation to the input PIL Image with a given probability.
+    Apply a random Perspective transformation to the input PIL image with a given probability.
 
     Args:
-        distortion_scale (float, optional): Scale of distortion, in range of [0.0, 1.0]. Default: ``0.5``.
-        prob (float, optional): Probability of performing perspective transformation, which
-            must be in range of [0.0, 1.0]. Default: ``0.5``.
-        interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
+        distortion_scale (float, optional): Scale of distortion for the perspective transformation, within the range [0.0, 1.0]. 
+            Default: ``0.5``.
+        prob (float, optional): The probability of applying the perspective transformation, within the range [0.0, 1.0]. 
+            Default: ``0.5``.
+        interpolation (Inter, optional): The method of Image interpolation defined by :class:`~.vision.Inter` .
             Default: ``Inter.BICUBIC``.
 
     Raises:
-        TypeError: If `distortion_scale` is not of type float.
-        TypeError: If `prob` is not of type float.
+        TypeError: If `distortion_scale` or `prob` is not of type float.
         TypeError: If `interpolation` is not of type :class:`~.vision.Inter` .
-        ValueError: If `distortion_scale` is not in range of [0.0, 1.0].
-        ValueError: If `prob` is not in range of [0.0, 1.0].
+        ValueError: If `distortion_scale` or `prob`  is not in range of [0.0, 1.0].
 
     Supported Platforms:
-        ``CPU``
+        - ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -3402,7 +3402,7 @@ class RandomPerspective(PyTensorOperation):
         ...                                                 input_columns="image")
 
     Tutorial Examples:
-        - `Illustration of vision transforms
+        - `For more examples and illustrations, see the Vision Transforms:
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
