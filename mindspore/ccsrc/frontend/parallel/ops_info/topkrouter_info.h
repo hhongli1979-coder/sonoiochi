@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_TOPKROUTER_INFO_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_TOPKROUTER_INFO_H_
 
-#include <memory>
 #include <string>
+#include <memory>
 #include <vector>
 
 #include "utils/hash_map.h"

@@ -24,12 +24,15 @@ namespace {
 const uint32_t kOutputNum = 2;
 const uint32_t kInputNum = 3;
 const char *const kTopKRouter = "TopKRouter";
-#define TOPKROUTER_COMPUTE_CASE(DTYPE, TYPE) \
-  case (DTYPE): {                            \
-    ret = TopKRouterCompute<TYPE>(ctx);      \
-    break;                                   \
+#define TOPKROUTER_COMPUTE_CASE(DTYPE, TYPE)                      \
+  case (DTYPE): {                                                 \
+    uint32_t result = TopKRouterCompute<TYPE>(ctx);               \
+    if (result != KERNEL_STATUS_OK) {                             \
+      CUST_KERNEL_LOG_ERROR(ctx, "Trace kernel compute failed."); \
+      return result;                                              \
+    }                                                             \
+    break;                                                        \
   }
-
 }  // namespace
 
 namespace aicpu {

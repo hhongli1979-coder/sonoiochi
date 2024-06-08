@@ -29,6 +29,7 @@ namespace ops {
 BaseShapePtr TopKRouterFuncImpl::InferShape(const PrimitivePtr &primitive,
                                             const std::vector<abstract::AbstractBasePtr> &input_args) const {
   // inputs (x, capacity, expert_num)
+  const int64_t InputNumber = 3;
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto input1_shape_ptr = input_args[kInputIndex0]->GetShape();
@@ -45,7 +46,7 @@ BaseShapePtr TopKRouterFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   // check x shape
   auto x_rank = SizeToLong(input_shape.size());
-  (void)CheckAndConvertUtils::CheckInteger("rank of 'x'", x_rank, kEqual, 3, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("rank of 'x'", x_rank, kEqual, InputNumber, prim_name);
 
   abstract::ShapePtr combine_shape_ptr;
   ShapeVector combine_shape = {input_shape};

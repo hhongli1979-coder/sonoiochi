@@ -41,18 +41,17 @@ namespace parallel {
 // batch is able to split.
 // other is not able to split.
 
+const int64_t OutputSize = 2;
+
 Status TopKRouterInfo::CheckStrategy(const StrategyPtr &strategy) {
   MS_EXCEPTION_IF_NULL(strategy);
   auto input_strategys = strategy->GetInputDim();
   auto strategy_input = input_strategys.at(0);  // (4, 1, 1)
-
-  if (strategy_input.at(1) != 1 || strategy_input.at(2) != 1) {
+  if (strategy_input.at(INDEX_ONE) != 1 || strategy_input.at(INDEX_TWO) != 1) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy: The expert_index last two dimensions can't be shard, but got"
                   << " expert_index's strategy: " << strategy_input;
     return FAILED;
   }
-
-  MS_LOG(WARNING) << "CheckStrategy success";
   return SUCCESS;
 }
 Status TopKRouterInfo::InferMirrorOps() {
@@ -85,7 +84,7 @@ Status TopKRouterInfo::InferTensorMap() {
 }
 
 Status TopKRouterInfo::InferAsLossDivisor() {
-  if (outputs_tensor_map_.size() != 2) {
+  if (outputs_tensor_map_.size() != OutputSize) {
     MS_LOG(ERROR) << name_ << ": The size of outputs tensor map " << outputs_tensor_map_.size() << " is error";
     return FAILED;
   }
