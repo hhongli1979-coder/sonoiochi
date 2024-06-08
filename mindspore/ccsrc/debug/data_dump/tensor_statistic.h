@@ -24,6 +24,7 @@
 #include <vector>
 #include "runtime/hardware/device_context.h"
 #include "utils/log_adapter.h"
+#include "debug/debug_services.h"
 
 namespace mindspore {
 
@@ -33,47 +34,6 @@ using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
 using mindspore::device::DeviceContext;
 using TensorPtr = tensor::TensorPtr;
-
-class TensorStat {
- public:
-  TensorStat(const string &type, const string &name, size_t task_id, size_t stream_id, uint64_t timestamp,
-             const string &io, size_t slot, size_t data_size, const string &data_type, const string &shape,
-             const string &max_value, const string &min_value, const string &avg_value, const string &norm_value,
-             size_t count)
-      : type_(type),
-        name_(name),
-        task_id_(task_id),
-        stream_id_(stream_id),
-        timestamp_(timestamp),
-        io_(io),
-        slot_(slot),
-        data_size_(data_size),
-        data_type_(data_type),
-        shape_(shape),
-        max_value_(max_value),
-        min_value_(min_value),
-        avg_value_(avg_value),
-        norm_value_(norm_value),
-        count_(count) {}
-  TensorStat() = default;
-
- public:
-  string type_;
-  string name_;
-  size_t task_id_;
-  size_t stream_id_;
-  uint64_t timestamp_;
-  string io_;
-  size_t slot_;
-  size_t data_size_;
-  string data_type_;
-  string shape_;
-  string max_value_;
-  string min_value_;
-  string avg_value_;
-  string norm_value_;
-  size_t count_;
-};
 
 class DumpTensorInfo {
  public:
@@ -87,7 +47,7 @@ class DumpTensorInfo {
   string op_type;
 };
 
-TensorStat GetKernelTensorStats(const DumpTensorInfo &);
+DebugServices::TensorStat GetKernelTensorStats(const DumpTensorInfo &);
 void DumpKernelTensorStats(const DeviceContext *device_context, vector<device::DeviceAddress *> tensors, bool is_input,
                            const CNodePtr &node, uint32_t graph_id);
 

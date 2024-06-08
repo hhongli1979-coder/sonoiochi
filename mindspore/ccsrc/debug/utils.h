@@ -17,8 +17,25 @@
 #define MINDSPORE_UTILS_H
 
 #include <string>
-
+#include <set>
 namespace mindspore {
+
+const std::string csvHeaderComm = "Op Type,Op Name,Task ID,Stream ID,Timestamp,IO,Slot,Data Size,Data Type,Shape";
+
+class CsvHeaderUtil {
+public:
+    static void SetStatCsvHeader(std::set<std::string> headers) {
+        csv_header = csvHeaderComm;
+        for (const auto &str : headers) {
+            csv_header = csv_header + "," + str;
+        }
+        csv_header += '\n';
+    }
+    static std::string GetStatCsvHeader() { return csv_header; }
+private:
+    static std::string csv_header;
+};
+
 bool CheckStoull(uint64_t *const output_digit, const std::string &input_str);
 
 bool CheckStoul(size_t *const output_digit, const std::string &input_str);
