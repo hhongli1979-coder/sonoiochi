@@ -1997,43 +1997,48 @@ class NormalizePad(ImageTensorOperation):
 
 class Pad(ImageTensorOperation, PyTensorOperation):
     """
-    Pad the image according to padding parameters.
+    Pad an image based on given padding parameters.
 
     Args:
-        padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): The number of pixels
+        padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): Number of pixels
             to pad each border of the image.
-            If a single number is provided, it pads all borders with this value.
-            If a tuple or lists of 2 values are provided, it pads the (left and right)
-            with the first value and (top and bottom) with the second value.
-            If 4 values are provided as a list or tuple, it pads the left, top, right and bottom respectively.
-            The pad values must be non-negative.
-        fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders, only valid for
-            `padding_mode` ``Border.CONSTANT``. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255]. Default: ``0``.
-        padding_mode (Border, optional): The method of padding. Default: ``Border.CONSTANT``. Can be
-            ``Border.CONSTANT``, ``Border.EDGE``, ``Border.REFLECT``, ``Border.SYMMETRIC``.
+            - If int: Pads all borderds with the given number.
+            - If Sequence[int, int]: Pads the left and right with the  first value, and top and bottom with the second.
+            - If Sequence[int, int, int, int]: Pads the left, top, right, and bottom with the respectively.
+            Sequence can be list or tuple.
 
-            - ``Border.CONSTANT`` , means it fills the border with constant values.
+            Note:
+                The pad values must be non-negative.
 
-            - ``Border.EDGE`` , means it pads with the last value on the edge.
+        fill_value (Union[int, tuple[int]], optional): Pixel intensity of the borders, only valid for
+            `padding_mode` ``Border.CONSTANT``. 
+            - If int: Uses the same value for all RGB channels.
+            - If tuple of containing three int: Uses the values for R, G, B channels respectively.
 
-            - ``Border.REFLECT`` , means it reflects the values on the edge omitting the last
-              value of edge.
+            Note:
+                The fill_value values must be in range [0, 255]. 
+            Default: ``0``.
 
-            - ``Border.SYMMETRIC`` , means it reflects the values on the edge repeating the last
-              value of edge.
+        padding_mode (Border, optional): Method of padding. Can be ``Border.CONSTANT``, ``Border.EDGE``, ``Border.REFLECT``, ``Border.SYMMETRIC``.
 
+            - ``Border.CONSTANT``: Fills borders with constant values.
+
+            - ``Border.EDGE``: Pads using the last value on the edge.
+
+            - ``Border.REFLECT``: Reflects the values on the edge omitting the last value of edge.
+
+            - ``Border.SYMMETRIC``: Reflects the values on the edge repeating the last value of edge.
+            Default: ``Border.CONSTANT``.
     Raises:
-        TypeError: If `padding` is not of type int or Sequence[int, int], Sequence[int, int, int, int].
-        TypeError: If `fill_value` is not of type int or tuple[int].
-        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border` .
-        ValueError: If `padding` is negative.
+        TypeError: If `padding` is not an int or Sequence[int, int], Sequence[int, int, int, int].
+        TypeError: If `fill_value` is not int or tuple[int].
+        TypeError: If `padding_mode` is not a valid :class:`mindspore.dataset.vision.Border` type.
+        ValueError: If `padding` values are negative.
         ValueError: If `fill_value` is not in range [0, 255].
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        - ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -2045,7 +2050,7 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         ...                                                 input_columns=["image"])
 
     Tutorial Examples:
-        - `Illustration of vision transforms
+        - `For more examples and illustrations, see the Vision Transforms:
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
