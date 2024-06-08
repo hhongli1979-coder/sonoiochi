@@ -1044,4 +1044,10 @@ int ModelImpl::ModelDeObfuscate() {
   }
   return RET_OK;
 }
+
+Status ModelImpl::DestroyResource() {
+  MS_LOG(INFO) << "DestroyResource is only support for mindspore_lite's ascend backend.";
+  return kSuccess;
+}
+
 }  // namespace mindspore

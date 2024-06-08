@@ -606,4 +606,6 @@ std::vector<char> Model::GetModelInfo(const std::vector<char> &key) {
   std::vector<char> empty;
   return empty;
 }
+
+Status Model::DestroyResource() { return impl_->DestroyResource(); }
 }  // namespace mindspore

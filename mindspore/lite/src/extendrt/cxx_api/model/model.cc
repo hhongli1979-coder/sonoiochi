@@ -482,4 +482,6 @@ std::vector<char> Model::GetModelInfo(const std::vector<char> &key) {
   }
   return StringToChar(it->second);
 }
+
+Status Model::DestroyResource() { return impl_->DestroyResource(); }
 }  // namespace mindspore

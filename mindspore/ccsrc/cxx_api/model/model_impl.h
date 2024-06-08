@@ -49,6 +49,8 @@ class MS_API ModelImpl {
 
   virtual bool HasPreprocess();
 
+  Status DestroyResource();
+
  protected:
   FuncGraphPtr GetFuncGraph() const {
     if (graph_->ModelType() != ModelType::kMindIR) {
