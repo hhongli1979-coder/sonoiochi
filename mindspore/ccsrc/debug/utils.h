@@ -17,8 +17,41 @@
 #define MINDSPORE_UTILS_H
 
 #include <string>
-
+#include <set>
+#include <unordered_map>
 namespace mindspore {
+
+const std::string csvHeaderComm = "Op Type,Op Name,Task ID,Stream ID,Timestamp,IO,Slot,Data Size,Data Type,Shape";
+const std::unordered_map<std::string, std::string> header_map = {
+    {"max", "Max Value"},
+    {"min", "Min Value"},
+    {"avg", "Avg Value"},
+    {"count", "Count"},
+    {"negative zero count", "Negative Zero Count"},
+    {"positive zero count", "Positive Zero Count"},
+    {"nan count", "Nan Count"},
+    {"negative inf count", "Negative Inf Count"},
+    {"positive inf count", "Positive Inf Count"},
+    {"zero count", "Zero Count"},
+    {"l2norm", "L2Norm"},
+    {"md5", "MD5"}
+};
+
+class CsvHeaderUtil {
+public:
+    static void SetStatCsvHeader(std::set<std::string> headers) {
+        csv_header = csvHeaderComm;
+        for (const auto &str : headers) {
+            // JsonDumpParser guarantee headers are valid.
+            csv_header = csv_header + "," + header_map.at(str);
+        }
+        csv_header += '\n';
+    }
+    static std::string GetStatCsvHeader() { return csv_header; }
+private:
+    static std::string csv_header;
+};
+
 bool CheckStoull(uint64_t *const output_digit, const std::string &input_str);
 
 bool CheckStoul(size_t *const output_digit, const std::string &input_str);
