@@ -69,7 +69,7 @@ class TensorRedistribution {
   double forward_comm_cost() const { return forward_comm_cost_; }
   double backward_comm_cost() const { return backward_comm_cost_; }
   double memory_cost() const { return memory_cost_; }
-  Shape input_shape() const { return from_origin_.slice_shape().array(); }
+  Shape input_shape() const { return from_origin_.base_slice_shape().array(); }
   Status ResetLayoutTransfer() { return this->layout_transfer_.RollbackToDynamicShape(); }
   bool IsAssembledStaticShape() const { return this->layout_transfer_.IsAssembledStaticShape(); }
   RedistributionLayoutTransfer layout_transfer() const { return this->layout_transfer_; }

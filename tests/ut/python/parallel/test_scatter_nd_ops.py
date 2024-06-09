@@ -254,7 +254,7 @@ def test_tensor_scatter_add():
     validator = ParallelValidator(net, phase)
     # check sub_graph
     sub_graph = {
-        'TensorScatterAdd-0': ['Reshape-1', 'Sub-0', 'Mul-2'],
+        'TensorScatterAdd-0': ['Reshape-2', 'Sub-0', 'Mul-2'],
         'Equal-0': ['Sub-1', 'Minimum-0'],
         'AllGather-2': ['TensorScatterAdd-0']
     }
@@ -278,7 +278,7 @@ def test_tensor_scatter_mul():
     validator = ParallelValidator(net, phase)
     # check sub_graph
     sub_graph = {
-        'TensorScatterMul-0': ['Reshape-1', 'Sub-0', 'Add-0'],
+        'TensorScatterMul-0': ['Reshape-2', 'Sub-0', 'Add-0'],
         'Equal-0': ['Sub-1', 'Minimum-0'],
         'AllGather-2': ['TensorScatterMul-0']
     }
