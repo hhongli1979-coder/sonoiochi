@@ -13,21 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADD_REF_PAIR_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADD_REF_PAIR_H_
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 8)
+#define Py_BUILD_CORE
+// <stdatomic.h> is unsupported by g++
+#include <internal/pycore_pystate.h>
+#undef Py_BUILD_CORE
+#endif
 
-#include "include/backend/optimizer/pass.h"
-#include "ir/func_graph.h"
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
 
-namespace mindspore::graphkernel {
-/**
- * @brief add ref pair to kernel graph
- */
-class AddRefPair : public opt::Pass {
- public:
-  AddRefPair() : Pass("add_ref_pair") {}
-  ~AddRefPair() override = default;
-  bool Run(const FuncGraphPtr &func_graph) override;
-};
-}  // namespace mindspore::graphkernel
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADD_REF_PAIR_H_
+_PyFrameEvalFunction _PyInterpreterState_GetEvalFrameFunc(PyInterpreterState *state) { return state->eval_frame; }
+void _PyInterpreterState_SetEvalFrameFunc(PyInterpreterState *state, _PyFrameEvalFunction eval_frame_function) {
+  state->eval_frame = eval_frame_function;
+}
+
+#endif
