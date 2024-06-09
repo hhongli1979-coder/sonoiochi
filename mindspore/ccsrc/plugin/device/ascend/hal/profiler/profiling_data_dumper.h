@@ -95,6 +95,7 @@ struct BaseReportData {
   BaseReportData(int32_t device_id, std::string tag) : device_id(device_id), tag(std::move(tag)) {}
   virtual ~BaseReportData() = default;
   virtual std::vector<uint8_t> encode() = 0;
+  virtual void preprocess() = 0;
 };
 
 class ProfilingDataDumper {

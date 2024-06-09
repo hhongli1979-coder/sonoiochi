@@ -413,7 +413,11 @@ foreach(_comp ${COMMON_SUB_COMP})
     add_subdirectory(${_comp})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
-        list(APPEND COMMON_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
+        list(APPEND COMMON_SUB_OBJECTS_SRC
+                 $<TARGET_OBJECTS:_mindspore_${sub}_obj>
+                 plugin/device/ascend/hal/profiler/profiling_framework_data.cc
+                 plugin/device/ascend/hal/profiler/profiling_data_dumper.cc
+                 )
         add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core)
         if(CMAKE_SYSTEM_NAME MATCHES "Windows")
             target_compile_definitions(_mindspore_${sub}_obj PRIVATE COMMON_DLL)
