@@ -114,6 +114,82 @@ enum class ProfilerEvent {
   kCaptureGuard,
 };
 
+static const std::map<ProfilerStage, std::string> kProfilerStageString = {
+  {ProfilerStage::kDefault, "Default"},           {ProfilerStage::kPython, "Python"},
+  {ProfilerStage::kCapture, "Capture"},           {ProfilerStage::kRunGraph, "RunGraph"},
+  {ProfilerStage::kRunGrad, "RunGrad"},           {ProfilerStage::kRunOp, "RunOp"},
+  {ProfilerStage::kAsnumpy, "Asnumpy"},           {ProfilerStage::kCompileGradGraph, "CompileGradGraph"},
+  {ProfilerStage::kWaitPipeline, "WaitPipeline"}, {ProfilerStage::kSyncStream, "SyncStream"},
+};
+
+static const std::map<ProfilerModule, std::string> kProfilerModuleString = {
+  {ProfilerModule::kDefault, "Default"},
+  {ProfilerModule::kGraphExecutorPy, "GraphExecutorPy"},
+  {ProfilerModule::kRuntime, "RuntimeFramework"},
+  {ProfilerModule::kPynative, "PynativeFramework"},
+  {ProfilerModule::kKernel, "Kernel"},
+  {ProfilerModule::kPython, "Python"},
+  {ProfilerModule::kCapture, "Capture"},
+  {ProfilerModule::kOther, "Other"},
+};
+
+static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
+  {ProfilerEvent::kDefault, "Default"},
+  {ProfilerEvent::kKernelInfer, "KernelInfer"},
+  {ProfilerEvent::kKernelResize, "KernelResize"},
+  {ProfilerEvent::kKernelInferAndResize, "KernelInferAndResize"},
+  {ProfilerEvent::kKernelLaunch, "KernelLaunch"},
+  {ProfilerEvent::kKernelLaunckCallback, "KernelLaunchCallback"},
+  {ProfilerEvent::kKernelUpdate, "KernelUpdate"},
+  {ProfilerEvent::kGraphLaunch, "GraphLaunch"},
+  {ProfilerEvent::kInputProcess, "InputProcess"},
+  {ProfilerEvent::kOutputProcess, "OutputProcess"},
+  {ProfilerEvent::kWaitTaskFinish, "WaitTaskFinish"},
+  {ProfilerEvent::kPreLaunch, "PreLaunch"},
+  {ProfilerEvent::kPostLaunch, "PostLaunch"},
+  {ProfilerEvent::kSendOutput, "SendOutput"},
+  {ProfilerEvent::kMemoryAlloc, "MemoryAlloc"},
+  {ProfilerEvent::kMemoryFree, "MemoryFree"},
+  {ProfilerEvent::kCopyData, "CopyData"},
+  {ProfilerEvent::kStreamSync, "StreamSync"},
+  {ProfilerEvent::kProcessMultiStream, "ProcessMultiStream"},
+  {ProfilerEvent::kWaitKernelsInferFinish, "WaitKernelsInferFinish"},
+  {ProfilerEvent::kWaitKernelsResizeFinish, "WaitKernelsResizeFinish"},
+  {ProfilerEvent::kWaitKernelsLaunchFinish, "WaitKernelsLaunchFinish"},
+  // Inner event.
+  {ProfilerEvent::kKernelInferInner, "KernelInferInner"},
+  {ProfilerEvent::kKernelInferDataSync, "KernelInferDataSync"},
+  {ProfilerEvent::kKernelLaunchInner, "KernelLaunchInner"},
+  {ProfilerEvent::kBackendGraphRunInner, "BackendGraphRunInner"},
+  // PyNative events
+  {ProfilerEvent::kPyNativeFrontendTask, "FrontendTask"},
+  {ProfilerEvent::kPyNativeBackendTask, "BackendTask"},
+  {ProfilerEvent::kPyNativeDeviceTask, "DeviceTask"},
+  {ProfilerEvent::kPyNativeBpropTask, "BpropTask"},
+  {ProfilerEvent::kPyNativeGilAcquire, "AcquireGil"},
+  {ProfilerEvent::kPyNativeCast, "PyNativeCast"},
+  {ProfilerEvent::kPyNativeInfer, "PyNativeInfer"},
+  {ProfilerEvent::kPyNativeOpCompile, "OpCompile"},
+  {ProfilerEvent::kPyNativeGradExpander, "Expander"},
+  {ProfilerEvent::kPyNativeGradUpdateSens, "UpdateSens"},
+  {ProfilerEvent::kPyNativeGradClearTopCell, "ClearTopCell"},
+  {ProfilerEvent::kPyNativeGradClearAutoGradCell, "ClearAutoGradCell"},
+  // PyBoost events
+  {ProfilerEvent::kPyBoostInferOutput, "InferOutput"},
+  {ProfilerEvent::kPyBoostInferByOpDef, "InferByOpDef"},
+  {ProfilerEvent::kPyBoostCreateOutputTensor, "CreateOutputTensor"},
+  {ProfilerEvent::kPyBoostDeviceTask, "DeviceTask"},
+  {ProfilerEvent::kPyBoostMallocInput, "MallocInput"},
+  {ProfilerEvent::kPyBoostMallocOutput, "MallocOutput"},
+  {ProfilerEvent::kPyBoostLaunchAclnn, "LaunchAclnn"},
+  // python events
+  {ProfilerEvent::kPythonObserved, "PythonObserved"},
+  // Capture events
+  {ProfilerEvent::kCaptureRunGraph, "CaptureRunGraph"},
+  {ProfilerEvent::kCaptureProcess, "CaptureProcess"},
+  {ProfilerEvent::kCaptureCompile, "CaptureCompile"},
+  {ProfilerEvent::kCaptureGuard, "CaptureGuard"}};
+
 #define PROFILER_START(start_time)                                          \
   do {                                                                      \
     if (runtime::ProfilerAnalyzer::GetInstance().profiler_enable()) {       \
@@ -273,6 +349,8 @@ struct ProfilerData {
   uint64_t dur_time_{0L};
   std::thread::id tid_{};
   int32_t pid_{0};
+  std::string stack_{};
+  int32_t flow_id_{0};
 };
 using ProfilerDataPtr = std::shared_ptr<ProfilerData>;
 
