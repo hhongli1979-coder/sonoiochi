@@ -25,6 +25,7 @@
 #include "include/common/utils/utils.h"
 #include "ops/ascend_op_name.h"
 #include "ops/framework_op_name.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
@@ -207,14 +208,20 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
       (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM) || GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO))) {
     has_side_effect = true;
   }
+  if (IsOneOfPrimitiveCNode(kernel, {prim::kPrimAssign, prim::kPrimAssignAdd}) && has_side_effect == false) {
+    MS_LOG(ERROR) << "wyc naotou: " << kernel->fullname_with_scope();
+    has_side_effect = true;
+  }
 
   if (has_side_effect) {
+    MS_LOG(ERROR) << "wyc debug has side effect: " << kernel->fullname_with_scope();
     for (auto real_input : (*real_inputs)) {
       auto &stream_set = (*side_effect_map)[real_input];
       for (auto stream_id : stream_set) {
         if (stream_id == process_stream_id) {
           continue;
         }
+        MS_LOG(ERROR) << "wyc debug wtf 0";
         auto &no_event_stream_set = (*no_event_streams)[process_stream_id];
         auto no_event_iter = no_event_stream_set.find(stream_id);
         if (no_event_iter == no_event_stream_set.end()) {
@@ -234,7 +241,8 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
   const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node,
   const mindspore::HashMap<AnfNodePtr, std::set<size_t>> &producer_streams) {
-  MS_LOG(DEBUG) << "Start UpdateEventsToExecutionOrder...";
+  MS_LOG(INFO) << "Start UpdateEventsToExecutionOrder...";
+  MS_LOG(ERROR) << "wyc debug 0";
   std::map<AnfNodePtr, std::set<size_t>> side_effect_map;
   std::map<size_t, std::set<size_t>> no_event_streams;  // wait_stream -> record_stream
   auto exec_kernels = kernel_graph->execution_order();

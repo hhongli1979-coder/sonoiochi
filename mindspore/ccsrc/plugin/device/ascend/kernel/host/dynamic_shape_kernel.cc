@@ -39,7 +39,7 @@ void TensorShapeKernelMod::Execute(const std::vector<KernelTensor *> &inputs,
     }
   } else {
     // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+    // auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
     // Memcpy needs to be synchronized first, if tensor data is from numpy.
     if (!device::ascend::AscendStreamMng::GetInstance().SyncStream(stream_ptr)) {
       MS_EXCEPTION(DeviceProcessError) << "Sync stream error!";

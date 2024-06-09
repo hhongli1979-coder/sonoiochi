@@ -1165,6 +1165,7 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     KernelMod *kernel_mod, void *stream) const {
+  auto lock = KernelRuntime::LockRuntime(stream);
   profiler::ascend::ProfilingFrameworkData::RecordLaunchGETaskBegin(kernel->fullname_with_scope());
   // launch kernel
   uint64_t start_time = 0;
