@@ -826,7 +826,7 @@ class CenterCrop(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list2,
         ...                                                 input_columns=["image"])
 
-    For more examples, see the Illustrations of vision transforms:
+    Tutorial Examples:
         - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
@@ -1344,7 +1344,7 @@ class FiveCrop(PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns="image")
 
-    For more examples, see the Illustrations of vision transforms:
+    Tutorial Examples:
         - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
@@ -2053,7 +2053,7 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
 
-    For more examples, see the Illustrations of vision transforms:
+    Tutorial Examples:
         - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
@@ -2454,7 +2454,7 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
 
-    For more examples, see:
+    Tutorial Examples:
         - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
@@ -2734,51 +2734,60 @@ class RandomColorAdjust(ImageTensorOperation, PyTensorOperation):
 
 class RandomCrop(ImageTensorOperation, PyTensorOperation):
     """
-    Crop the input image at a random location. If input image size is smaller than output size,
+    Crop the input image at a random location. If input image size is smaller than the desired output size,
     input image will be padded before cropping.
 
     Note:
-        If the input image is more than one, then make sure that the image size is the same.
+        If multiple input images are provided, ensure they are of the same size.
 
 
     Args:
-        size (Union[int, Sequence[int]]): The output size of the cropped image. The size value(s) must be positive.
-            If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, an image of size (height, width) will be cropped.
+        size (Union[int, Sequence[int]]): The output size of the cropped image. The size must be non-negative.
+
+            - If an integer is provided, a square crop of size (size, size) is returned.
+            - If a sequence of two integers is provided, it specifiess (height, width) for the crop.
+
         padding (Union[int, Sequence[int]], optional): The number of pixels to pad each border of the image.
-            The padding value(s) must be non-negative. Default: ``None``.
-            If `padding` is not ``None``, pad image first with padding values.
-            If a single number is provided, pad all borders with this value.
-            If a tuple or lists of 2 values are provided, pad the (left and right)
-            with the first value and (top and bottom) with the second value.
-            If 4 values are provided as a list or tuple,
-            pad the left, top, right and bottom respectively.
+        The padding value(s) must be non-negative.
+
+            - If a single integer is provided, all borders are padded equally with this value.
+            - If a tuple or list of two integers are provided, it pads (left and right) and (top and bottom) borders respectively.
+            - If four integers are provided as a list or tuple,it specifies padding for the left, top, right and bottom borders respectively.
+            - If `padding` is not ``None``, pad image first with padding values.
+            Default: ``None``.
+
         pad_if_needed (bool, optional): Pad the image if either side is smaller than
-            the given output size. Default: ``False``.
-        fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders, only valid for
-            padding_mode Border.CONSTANT. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255]. Default: ``0``.
-        padding_mode (Border, optional): The method of padding. Default: ``Border.CONSTANT``. It can be any of
-            ``Border.CONSTANT``, ``Border.EDGE``, ``Border.REFLECT``, ``Border.SYMMETRIC``.
+            the given output size. 
+            Default: ``False``.
 
-            - ``Border.CONSTANT`` , means it fills the border with constant values.
+        fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders,  
+        applicable only when `padding_mode` is `Border.CONSTANT`. 
 
-            - ``Border.EDGE`` , means it pads with the last value on the edge.
+            - If it is a 3-tuple, it is used to fill R, G, B channels respectively.
+            - If it is an integer, it is used for all RGB channels.
 
-            - ``Border.REFLECT`` , means it reflects the values on the edge omitting the last
-              value of edge.
+            The fill_value values must be in range [0, 255]. 
+            Default: ``0``.
 
-            - ``Border.SYMMETRIC`` , means it reflects the values on the edge repeating the last
-              value of edge.
+        padding_mode (Border, optional): The method of padding. Can be 
+        ``Border.CONSTANT``, ``Border.EDGE``, ``Border.REFLECT``, ``Border.SYMMETRIC``.
+
+            - `Border.CONSTANT`: Fills borders with constant values.
+
+            - `Border.EDGE`: Pads using the last value on the edge.
+
+            - `Border.REFLECT`: Reflects the values on the edge omitting the last value of edge.
+
+            - `Border.SYMMETRIC`: Reflects the values on the edge repeating the last value of edge.
+            Default: `Border.CONSTANT`.
+
 
     Raises:
-        TypeError: If `size` is not of type int or Sequence[int].
-        TypeError: If `padding` is not of type int or Sequence[int].
+        TypeError: If `size` or `padding` is not of type int or Sequence[int].
         TypeError: If `pad_if_needed` is not of type boolean.
         TypeError: If `fill_value` is not of type int or tuple[int].
         TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border` .
-        ValueError: If `size` is not positive.
+        ValueError: If `size` is non-positive.
         ValueError: If `padding` is negative.
         ValueError: If `fill_value` is not in range [0, 255].
         RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
@@ -3413,7 +3422,7 @@ class RandomPerspective(PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns="image")
 
-    For more examples, see the Illustrations of vision transforms:
+    Tutorial Examples:
         - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
@@ -3496,24 +3505,33 @@ class RandomPosterize(ImageTensorOperation):
 
 class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
     """
-    This operation will crop the input image randomly,
-    and resize the cropped image using a selected interpolation mode :class:`~.vision.Inter` .
+    Performs a random resized crop on input image 
+    and resize the cropped image using a specified interpolation mode :class:`~.vision.Inter` .
 
     Note:
-        If the input image is more than one, then make sure that the image size is the same.
+        If multiple input images are provided, ensure they are of the same size.
 
     Args:
-        size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
-            If size is an integer, a square of size (size, size) will be cropped with this value.
-            If size is a sequence of length 2, an image of size (height, width) will be cropped.
-        scale (Union[list, tuple], optional): Range [min, max) of respective size of the original
-            size to be cropped, which must be non-negative. Default: ``(0.08, 1.0)``.
-        ratio (Union[list, tuple], optional): Range [min, max) of aspect ratio to be
-            cropped, which must be non-negative. Default: ``(3. / 4., 4. / 3.)``.
+        size (Union[int, Sequence[int]]): The output size of the resized image. 
+
+            - If an integer is provided, a square crop of (size, size) is performed.
+            - If sequence of two integers is provided, the crop will match the specified (height, width).
+            The size value(s) must be positive.
+
+        scale (Union[list, tuple], optional): A non-negative range [min, max) representing the size of the original
+        image size to be cropped. 
+            Default: ``(0.08, 1.0)``.
+
+        ratio (Union[list, tuple], optional): A non-negative range [min, max) representing the fraction 
+        of the original image size to be cropped.
+            Default: ``(3. / 4., 4. / 3.)``.
+
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.BILINEAR``.
+
         max_attempts (int, optional): The maximum number of attempts to propose a valid
-            crop_area. Default: ``10``. If exceeded, fall back to use center_crop instead.
+            If exceeded, fall back to use center_crop instead.
+            crop_area. Default: ``10``.  
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
@@ -3521,10 +3539,9 @@ class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
         TypeError: If `ratio` is not of type tuple or list.
         TypeError: If `interpolation` is not of type :class:`~.vision.Inter` .
         TypeError: If `max_attempts` is not of type int.
-        ValueError: If `size` is not positive.
+        ValueError: If `size` or `max_attempts` is non-positive value.
         ValueError: If `scale` is negative.
         ValueError: If `ratio` is negative.
-        ValueError: If `max_attempts` is not positive.
 
     Supported Platforms:
         ``CPU``
@@ -3810,7 +3827,7 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
 
-    For more examples, see the Illustrations of vision transforms:
+    Tutorial Examples:
         - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
@@ -4186,7 +4203,7 @@ class Resize(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
 
-    For more examples, see the Illustrations of vision transforms:
+    Tutorial Examples:
         - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
