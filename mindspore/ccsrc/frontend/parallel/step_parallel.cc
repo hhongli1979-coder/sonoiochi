@@ -381,19 +381,13 @@ static void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, cons
 }
 
 static void StepRedistribution(const CNodePtr &cnode, const NodeUsersMap &node_users_map) {
-  MS_LOG(DEBUG) << "Do StepRedistribution for " << cnode->fullname_with_scope();
+  MS_LOG(INFO) << "Do StepRedistribution for " << cnode->DebugString();
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
   // In pipeline parallel mode, redistribution is inserted after receive, not send.
   if (IsPrimitiveCNode(cnode, prim::kPrimSend) || IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) ||
       IsPrimitiveCNode(cnode, prim::kPrimMakeList)) {
-    return;
-  }
-  // Find Redistribution next_nodes
-  std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> next_nodes;
-  RedistributionNextNode(cnode, manager, node_users_map, -1, -1, &next_nodes);
-  if (next_nodes.empty()) {
     return;
   }
 
@@ -403,12 +397,27 @@ static void StepRedistribution(const CNodePtr &cnode, const NodeUsersMap &node_u
   if (pre_nodes.size() > 1) {
     MS_LOG(EXCEPTION) << " Don't support Redistribution has multiple pre_node.";
   }
+  if (pre_nodes.empty()) {
+    MS_LOG(INFO) << "Empty pre node";
+    return;
+  }
+
+  // Find Redistribution next_nodes
+  std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> next_nodes;
+  RedistributionNextNode(cnode, manager, node_users_map, -1, -1, &next_nodes);
+  if (next_nodes.empty()) {
+    MS_LOG(INFO) << "Empty next node";
+    return;
+  }
+  for (auto &next : next_nodes) {
+    MS_LOG(INFO) << "next: " << next.first.first->DebugString() << ", make tuple index " << next.first.second << ", get item index: " << next.second;
+  }
 
   // Insert Redistribution nodes between pre_nodes and next_nodes
   for (auto &pre_node : pre_nodes) {
     for (auto &next_node : next_nodes) {
-      MS_LOG(DEBUG) << "===========Do Redistribution start============" << std::endl
-                    << pre_node->fullname_with_scope() << "->" << next_node.first.first->fullname_with_scope() << "("
+      MS_LOG(INFO) << "===========Do Redistribution start============" << std::endl
+                    << pre_node->DebugString() << "->" << next_node.first.first->DebugString() << "("
                     << next_node.first.second << ")";
       Redistribution(next_node.first, pre_node, next_node.second);
       MS_LOG(DEBUG) << "===========Do Redistribution end  ============";
@@ -1288,14 +1297,17 @@ void InsertParallelOpt(const FuncGraphPtr &root, const AnfNodePtr &parameter, co
   // insert all gather
   FuncGraphManagerPtr manager = root->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  MS_LOG(INFO) << "Start insert parallel opt for " << parameter->DebugString();
   auto param_sub_set = manager->node_users()[parameter];
-  bool insert_flag = false;
+  std::set<FuncGraphPtr> graph_inserted;
   for (auto &param_pair : param_sub_set) {
     auto cnode = param_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
+    MS_LOG(INFO) << "user cnode: " << cnode->DebugString() << ", index: " << param_pair.second
+                 << ", IsForwardCNode: " << IsForwardCNode(cnode);
     if (IsForwardCNode(cnode) && !IsPrimitiveCNode(cnode, prim::kPrimReceive) &&
         !(IsPrimitiveCNode(cnode, prim::kPrimDepend) && param_pair.second == INDEX_TWO)) {
-      if (insert_flag) {
+      if (graph_inserted.count(cnode->func_graph()) != 0) {
         // if there are multiple node users, they share one same allgather
         auto next_cnode = FindCNode(parameter, op_name, cnode->func_graph(), 0);
         if (next_cnode.first) {
@@ -1314,7 +1326,7 @@ void InsertParallelOpt(const FuncGraphPtr &root, const AnfNodePtr &parameter, co
         MS_EXCEPTION_IF_NULL(param_ptr);
         bool is_shared_param = param_ptr->user_data<TensorLayout>()->is_shared_param();
         InsertAllGatherOp(root, opt_shard_group, param_pair, parameter, op_name, is_shared_param);
-        insert_flag = true;
+        graph_inserted.insert(param_pair.first->func_graph());
       }
     }
   }
@@ -1815,6 +1827,7 @@ static bool IsCommonOp(const AnfNodePtr &node) {
 }
 
 static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_input_param) {
+  MS_LOG(INFO) << "Find prev layout from " << node->DebugString();
   if (node->isa<Parameter>()) {
     auto node_param_ptr = node->cast<ParameterPtr>();
     if (node_param_ptr->has_default()) {
@@ -1841,7 +1854,54 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool
     if (!pre_node) {
       return nullptr;
     }
+    MS_LOG(INFO) << "Find prev layout from func " << pre_node->DebugString();
     return FindPrevLayout(pre_node, is_input_param);
+  }
+  if (cnode->input(0)->isa<CNode>()) {
+    const auto &input_zero_code = cnode->input(0)->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(input_zero_code);
+    if (IsValueNode<Primitive>(input_zero_code->input(0))) {
+      ValueNodePtr prim_anf_node = input_zero_code->input(0)->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(prim_anf_node);
+      PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
+      if (prim->name() == "Switch") {
+        MS_LOG(INFO) << "find prev layout for switch " << cnode->DebugString()
+                     << ", input 0: " << cnode->input(0)->DebugString()
+                     << ", input 1: " << cnode->input(1)->DebugString();
+        if (!AnfAlgo::NodeValueIsFuncGraph(input_zero_code->input(2))) {
+          MS_LOG(EXCEPTION) << "Switch input 2 is not a fuc graph.";
+        }
+        MS_LOG(INFO) << "NodeValueIsFuncGraph 2";
+        if (!AnfAlgo::NodeValueIsFuncGraph(input_zero_code->input(3))) {
+          MS_LOG(EXCEPTION) << "Switch input 3 is not a fuc graph.";
+        }
+        MS_LOG(INFO) << "NodeValueIsFuncGraph 3";
+        auto fg1 = GetValueNode<FuncGraphPtr>(input_zero_code->input(2));
+        MS_LOG(INFO) << "fg1";
+        auto pre_node1 = GetRealKernelNode(fg1->output(), -1, nullptr).first;
+        MS_LOG(INFO) << "pre_node1 " << pre_node1->DebugString();
+        auto fg2 = GetValueNode<FuncGraphPtr>(input_zero_code->input(3));
+        MS_LOG(INFO) << "fg2";
+        auto pre_node2 = GetRealKernelNode(fg2->output(), -1, nullptr).first;
+        MS_LOG(INFO) << "pre_node2 " << pre_node2->DebugString();
+        if (pre_node1 == nullptr && pre_node2 == nullptr) {
+          return nullptr;
+        }
+        if (pre_node1 == nullptr || pre_node2 == nullptr) {
+          MS_LOG(EXCEPTION) << "Get different result from switch func graphs. pre_node1: " << pre_node1 << ", pre_node2: " << pre_node2;
+        }
+        bool is_input_param1 = false;
+        bool is_input_param2 = false;
+        MS_LOG(INFO) << "Find prev layout from switch func " << pre_node1->DebugString();
+        auto ret_1 = FindPrevLayout(pre_node1, &is_input_param1);
+        MS_LOG(INFO) << "Find prev layout from switch func " << pre_node2->DebugString();
+        auto ret_2 = FindPrevLayout(pre_node2, &is_input_param2);
+        if ((*ret_1) != (*ret_2)) {
+          MS_LOG(EXCEPTION) << "Get different result from switch func graphs. ret_1: " << ret_1->ToString() << ", ret_2: " << ret_2->ToString();
+        }
+        return ret_1;
+      }
+    }
   }
   if (!IsValueNode<Primitive>(cnode->input(0))) {
     return nullptr;
@@ -1867,8 +1927,10 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool
       if (!pre_node) {
         return nullptr;
       }
+      MS_LOG(INFO) << "pre_node " << pre_node->DebugString();
       return FindPrevLayout(pre_node, is_input_param);
     }
+    MS_LOG(INFO) << "FindPrevParallelCareNodeLayout " << cnode->input(1)->DebugString();
     auto layout_ptr = FindPrevParallelCareNodeLayout(cnode->input(1), LongToSize(tuple_index));
     if (!layout_ptr) {
       MS_LOG(EXCEPTION) << " Failure:FindPrevLayout failed, tuple_getitem before reshape, but there does not exit a "
@@ -1881,6 +1943,7 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool
     if (prim->name() == DEPEND && index != 1) {
       continue;
     }
+    MS_LOG(INFO) << "pre_node " << cnode->inputs()[index]->DebugString();
     auto layout_ptr = FindPrevLayout(cnode->inputs()[index], is_input_param);
     if (!layout_ptr) {
       continue;
@@ -1910,9 +1973,12 @@ static void ReshapeInit(const std::vector<AnfNodePtr> &all_nodes) {
     if (prim->name() != RESHAPE) {
       continue;
     }
+    MS_LOG(INFO) << "Init reshape: " << cnode->DebugString();
 
     bool is_input_param = false;
+    MS_LOG(INFO) << "Find prev layout for " << cnode->DebugString();
     auto prev_layout_ptr = FindPrevLayout(cnode->input(1), &is_input_param);
+    MS_LOG(INFO) << "prev_layout_ptr: " << prev_layout_ptr->ToString();
     if (prev_layout_ptr) {
       auto reshape_info_ptr = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
       reshape_info_ptr->SetInputLayout(*prev_layout_ptr);
@@ -2401,7 +2467,7 @@ static void SetForwardFlag(const std::vector<AnfNodePtr> &all_nodes) {
     }
 
     // CNode is globally unique.
-    MS_LOG(DEBUG) << "Set forward flag " << cnode->DebugString() << ".";
+    MS_LOG(INFO) << "Set forward flag " << cnode->DebugString() << ".";
     cnode->set_in_forward_flag(true);
   }
 }
@@ -2418,6 +2484,7 @@ static void SetForwardFlag(const AnfNodeSet &all_nodes) {
     }
 
     // CNode is globally unique.
+    MS_LOG(INFO) << "Set forward flag " << cnode->DebugString() << ".";
     cnode->set_in_forward_flag(true);
   }
 }
@@ -2551,12 +2618,14 @@ void MarkForwardCNode(const FuncGraphPtr &root) {
       auto return_node = (*func_graph)->get_return();
       MS_EXCEPTION_IF_NULL(return_node);
       auto all_dfs_nodes = DeepLinkedGraphSearch(return_node);
+      MS_LOG(INFO) << "SetForwardFlag for func graph: " << (*func_graph)->ToString();
       SetForwardFlag(all_dfs_nodes);
       auto root_forward_nodes = FindRootForwardCNode(*func_graph, all_nodes);
       if (root_forward_nodes.empty()) {
         continue;
       }
       // Mark forward flag for the nodes in root graph.
+      MS_LOG(INFO) << "SetForwardFlag for root cnode";
       SetForwardFlag(root_forward_nodes);
     }
   }
