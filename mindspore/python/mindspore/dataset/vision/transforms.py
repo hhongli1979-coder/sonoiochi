@@ -826,8 +826,8 @@ class CenterCrop(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list2,
         ...                                                 input_columns=["image"])
 
-    Tutorial Examples:
-        - `For more examples and illustrations, see the Vision Transforms:
+    For more examples, see the Illustrations of vision transforms:
+        - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
@@ -1344,8 +1344,8 @@ class FiveCrop(PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns="image")
 
-    Tutorial Examples:
-        - `For more examples and illustrations, see the Vision Transforms:
+    For more examples, see the Illustrations of vision transforms:
+        - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
@@ -2006,9 +2006,9 @@ class Pad(ImageTensorOperation, PyTensorOperation):
     Args:
         padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): Number of pixels to pad on each border of the image.
 
-            If `int`: Pads all borders with the given number.
-            If `Sequence[int, int]`: Pads the left and right with the  first value, and top and bottom with the second.
-            If `Sequence[int, int, int, int]`: Pads the left, top, right, and bottom with the respectively.
+            - If `int`: Pads all borders with the given number.
+            - If `Sequence[int, int]`: Pads the left and right with the  first value, and top and bottom with the second.
+            - If `Sequence[int, int, int, int]`: Pads the left, top, right, and bottom with the respectively.
                 Sequence can be list or tuple.
 
             Note:
@@ -2053,8 +2053,8 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
 
-    Tutorial Examples:
-        - `For more examples and illustrations, see the Vision Transforms:
+    For more examples, see the Illustrations of vision transforms:
+        - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
@@ -2378,38 +2378,50 @@ class RandomAdjustSharpness(ImageTensorOperation):
 
 class RandomAffine(ImageTensorOperation, PyTensorOperation):
     """
-    Apply Random affine transformation to the input image.
+    Apply a random affine transformation to the input image.
 
     Args:
         degrees (Union[int, float, sequence]): Range of the rotation degrees.
-            If `degrees` is a number, the range will be (-degrees, degrees).
-            If `degrees` is a sequence, it should be (min, max).
-        translate (sequence, optional): Sequence (tx_min, tx_max, ty_min, ty_max) of minimum/maximum translation in
-            x(horizontal) and y(vertical) directions, range [-1.0, 1.0]. Default: ``None``.
-            The horizontal and vertical shift is selected randomly from the range:
-            (tx_min*width, tx_max*width) and (ty_min*height, ty_max*height), respectively.
+            If a single number, the range is specified as (-degrees, degrees).
+            If a sequence, it should be of the form (min, max).
+
+        translate (sequence, optional): Specifies the min and max translation in x(horizontal) and y(vertical) directions.
+        Values must be between [-1.0, 1.0]. The format is (tx_min, tx_max, ty_min, tx_max).
+        The horizontal and vertical shift is selected randomly from the range:
+        (tx_min*width, tx_max*width) and (ty_min*height, ty_max*height), respectively.
+
             If a tuple or list of size 2, then a translate parallel to the X axis in the range of
-            (translate[0], translate[1]) is applied.
+        (translate[0], translate[1]) is applied.
             If a tuple or list of size 4, then a translate parallel to the X axis in the range of
-            (translate[0], translate[1]) and a translate parallel to the Y axis in the range of
-            (translate[2], translate[3]) are applied.
-            If ``None``, no translation is applied.
-        scale (sequence, optional): Scaling factor interval, which must be non negative.
+        (translate[0], translate[1]) and a translate parallel to the Y axis in the range of
+        (translate[2], translate[3]) are applied. 
+            If `None`, no translation is applied.
+            Default: ``None``.
+
+        scale (sequence, optional): Scaling factor interval as (min, max), which must be non negative.
             Default: ``None``, original scale is used.
-        shear (Union[float, Sequence[float, float], Sequence[float, float, float, float]], optional):
-            Range of shear factor to select from.
-            If float is provided, a shearing parallel to X axis with a factor selected from
-            ( `-shear` , `shear` ) will be applied.
-            If Sequence[float, float] is provided, a shearing parallel to X axis with a factor selected
-            from ( `shear` [0], `shear` [1]) will be applied.
+
+        shear (Union[float, Sequence[float, float], Sequence[float, float, float, float]], optional): Shear factor range to select from.
+
+            If a single float, a shearing parallel to X axis with a factor selected from (`-shear`, `shear`) will be applied.
+
+            If Sequence[float, float] is provided, a shearing parallel to X axis with a factor selected from (`shear [0]`, `shear [1]`) will be applied.
+
             If Sequence[float, float, float, float] is provided, a shearing parallel to X axis with a factor selected
-            from ( `shear` [0], `shear` [1]) and a shearing parallel to Y axis with a factor selected from
-            ( `shear` [2], `shear` [3]) will be applied. Default: ``None``, means no shearing.
+            from (`shear [0]`, `shear [1]`) and a shearing parallel to Y axis with a factor selected from
+            (`shear [2]`, `shear [3]`) will be applied. 
+
+            Default: ``None``, no shearing.
+
         resample (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
-        fill_value (Union[int, tuple[int]], optional): Optional fill_value to fill the area outside the transform
-            in the output image. There must be three elements in tuple and the value of single element is [0, 255].
-            Default: ``0``, filling is performed.
+
+        fill_value (Union[int, tuple[int]], optional): Fill value for areas outside the transform in the output image.
+
+            If int, the same value is used for all channels.
+
+            if a tuple, it must have three integers in the range [0, 255], representing the RGB channels respectively.
+            Default: ``0``.
 
     Raises:
         TypeError: If `degrees` is not of type int, float or sequence.
@@ -2442,7 +2454,7 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
 
-    Tutorial Examples:
+    For more examples, see:
         - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
@@ -3401,8 +3413,8 @@ class RandomPerspective(PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns="image")
 
-    Tutorial Examples:
-        - `For more examples and illustrations, see the Vision Transforms:
+    For more examples, see the Illustrations of vision transforms:
+        - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
@@ -3750,20 +3762,28 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
 
     Args:
         degrees (Union[int, float, sequence]): Range of random rotation degrees.
-            If `degrees` is a number, the range will be converted to (-degrees, degrees).
-            If `degrees` is a sequence, it should be (min, max).
-        resample (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
+
+            - If `degrees` is a single value, the range interpreted as (-degrees, degrees).
+            - If `degrees` is a sequence, it should be specified as (min, max).
+
+        resample (Inter, optional): Method of interpolation used to resample the image, defined by :class:`~.vision.Inter`.
             Default: ``Inter.NEAREST``.
-        expand (bool, optional):  Optional expansion flag. Default: ``False``. If set to ``True``,
-            expand the output image to make it large enough to hold the entire rotated image.
-            If set to ``False`` or omitted, make the output image the same size as the input.
-            Note that the expand flag assumes rotation around the center and no translation.
-        center (tuple, optional): Optional center of rotation (a 2-tuple). Default: ``None``.
-            Origin is the top left corner. ``None`` sets to the center of the image.
-        fill_value (Union[int, tuple[int]], optional): Optional fill color for the area outside the rotated image.
-            If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255]. Default: ``0``.
+
+        expand (bool, optional):  Optional expansion flag. Default: ``False``. 
+
+            - If set to ``True``, expand the output image to make it large enough to hold the entire rotated image.
+            - If set to ``False`` or omitted, make the output image the same size as the input.
+            The expansion assumes rotation around the image center without translation.
+
+        center (tuple, optional): The center of rotation specified as a tuple (x, y). Origin is the top left corner.
+
+            Default: ``None`` which uses image center.
+
+        fill_value (Union[int, tuple[int]], optional): Fill color for areas outside the rotated image.
+
+            - If a tuple containing three values, it is used to fill R, G, B channels respectively.
+            - If an integer, it is used for all RGB channels.
+            The `fill_value` values must be in range [0, 255]. Default: ``0``.
 
     Raises:
         TypeError: If `degrees` is not of type integer, float or sequence.
@@ -3772,10 +3792,10 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
         TypeError: If `center` is not of type tuple.
         TypeError: If `fill_value` is not of type int or tuple[int].
         ValueError: If `fill_value` is not in range [0, 255].
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not in the format <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        - ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -3790,7 +3810,7 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
 
-    Tutorial Examples:
+    For more examples, see the Illustrations of vision transforms:
         - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
@@ -4166,8 +4186,8 @@ class Resize(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
 
-    Tutorial Examples:
-        - `For more examples and illustrations, see the Vision Transforms:
+    For more examples, see the Illustrations of vision transforms:
+        - `Illustration of vision transforms
           <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
     """
 
