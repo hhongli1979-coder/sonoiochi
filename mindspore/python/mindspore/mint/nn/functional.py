@@ -48,7 +48,7 @@ from mindspore.ops.functional import relu
 # 14
 from mindspore.ops.function.nn_func import dropout_ext as dropout
 # 15
-
+from mindspore.ops.extend import conv2d
 # 16
 
 # 17
@@ -259,7 +259,7 @@ __all__ = [
     # 14
     'dropout',
     # 15
-
+    'conv2d',
     # 16
 
     # 17

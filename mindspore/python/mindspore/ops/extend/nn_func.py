@@ -189,26 +189,26 @@ def conv2d(input, weight, bias=None, stride=1, padding=0, dilation=1, groups=1):
         # Calc padding info
         need_pad_nd, pad_l, pad_r = _get_pad_info(dilation, weight)
         if not need_pad_nd:
-            conv = _get_cache_prim(Convolution)(stride, pad_l, dilation, False, (0, 0), groups)
-            return conv(input, weight, bias)
+            conv = _get_cache_prim(Convolution)()
+            return conv(input, weight, bias, stride, pad_l, dilation, False, (0, 0), groups)
 
         # Calc pad nd info
         pad_nd, pad_l = _get_pad_nd_info(pad_l, pad_r)
         pad_nd_op = _get_cache_prim(ConstantPadND)()
         padded_input = pad_nd_op(input, pad_nd, 0)
-        conv = _get_cache_prim(Convolution)(stride, pad_l, dilation, False, (0, 0), groups)
-        return conv(padded_input, weight, bias)
+        conv = _get_cache_prim(Convolution)()
+        return conv(padded_input, weight, bias, stride, pad_l, dilation, False, (0, 0), groups)
 
     if isinstance(padding, int):
         padding = (padding,) * 2
 
     if isinstance(padding, (tuple, list)):
-        conv = _get_cache_prim(Convolution)(stride, padding, dilation, False, (0, 0), groups)
-        return conv(input, weight, bias)
+        conv = _get_cache_prim(Convolution)()
+        return conv(input, weight, bias, stride, padding, dilation, False, (0, 0), groups)
     if isinstance(padding, str):
         if padding == 'valid':
-            conv = _get_cache_prim(Convolution)(stride, (0, 0), dilation, False, (0, 0), groups)
-            return conv(input, weight, bias)
+            conv = _get_cache_prim(Convolution)()
+            return conv(input, weight, bias, stride, (0, 0), dilation, False, (0, 0), groups)
         if padding == 'same':
             _check_stride_when_same_mode(stride)
             return _convolution_same(input, weight, bias, dilation, groups)
