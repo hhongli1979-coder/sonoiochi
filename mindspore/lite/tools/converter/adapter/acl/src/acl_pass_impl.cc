@@ -56,8 +56,8 @@
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
-#include "tools/optimizer/fusion/flash_attention_fusion_nz.h"
 #include "tools/optimizer/fusion/groupnormsilu_fusion.h"
+#include "tools/optimizer/fusion/groupnormsilu_fusion_nz.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
@@ -660,12 +660,12 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
   }
 
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSiluNZ") != plugin_custom_ops.end() &&
-      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") == plugin_custom_ops.end() ) {
+      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") == plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using GroupNormSiluNZ";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusionNZ}), lite::RET_ERROR,
-                        "GroupNormSiluNZ op pass failed.");
+                      "GroupNormSiluNZ op pass failed.");
   } else if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
-      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
+             find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using GroupNormSilu";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion}), lite::RET_ERROR,
                       "GroupNormSilu op pass failed.");
