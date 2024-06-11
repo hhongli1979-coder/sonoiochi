@@ -144,6 +144,7 @@
 #include "tools/optimizer/graph/make_list_pass.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
 #include "tools/optimizer/fusion/groupnormsilu_fusion.h"
+#include "tools/optimizer/fusion/groupnormsilu_fusion_nz.h"
 #include "tools/optimizer/fusion/adjust_resize_dims_pass.h"
 
 using std::string;
@@ -827,6 +828,7 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"FlashAttentionFusion", std::make_shared<opt::FlashAttentionFusion>(param->aclModelOptionCfgParam.op_attrs_map),
      false},
     {"GroupNormSiluFusion", std::make_shared<opt::GroupNormSiluFusion>(), false},
+    {"GroupNormSiluFusionNZ", std::make_shared<opt::GroupNormSiluFusionNZ>(), false},
     {"GeGluV2Fusion", std::make_shared<opt::GeGluV2Fusion>(), false},
     {"LayerNormV3Fusion", std::make_shared<opt::LayerNormV3Fusion>(), false},
     {"FFNFusion", std::make_shared<opt::FFNFusion>(), false},

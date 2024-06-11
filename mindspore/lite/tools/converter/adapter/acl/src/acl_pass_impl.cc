@@ -56,6 +56,7 @@
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
+#include "tools/optimizer/fusion/flash_attention_fusion_nz.h"
 #include "tools/optimizer/fusion/groupnormsilu_fusion.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
@@ -98,6 +99,7 @@ constexpr auto kAdjustResizeDimsPass = "AdjustResizeDimsPass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
 constexpr auto kCustomOpGroupNormSiluFusion = "GroupNormSiluFusion";
+constexpr auto kCustomOpGroupNormSiluFusionNZ = "GroupNormSiluFusionNZ";
 constexpr auto kCustomOpGeGluV2Fusion = "GeGluV2Fusion";
 constexpr auto kLayerNormV3Fusion = "LayerNormV3Fusion";
 constexpr auto kFuseAddAndLayernorm = "FuseAddAndLayernorm";
@@ -656,7 +658,13 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGeGluV2Fusion}), lite::RET_ERROR,
                       "GeGluV2 op pass failed.");
   }
-  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
+
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSiluNZ") != plugin_custom_ops.end() &&
+      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") == plugin_custom_ops.end() ) {
+    MS_LOG(INFO) << "using GroupNormSiluNZ";
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusionNZ}), lite::RET_ERROR,
+                        "GroupNormSiluNZ op pass failed.");
+  } else if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
       find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using GroupNormSilu";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion}), lite::RET_ERROR,
