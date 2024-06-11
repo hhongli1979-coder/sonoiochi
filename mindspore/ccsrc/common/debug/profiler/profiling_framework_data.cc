@@ -159,7 +159,7 @@ void ProfilingFrameworkData::RecordLaunchGETaskBegin(const std::string &scope_na
 void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
   auto ascend_profiler = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(ascend_profiler);
-  if (!ascend_profiler->GetEnableFlag()) {
+  if (!ascend_profiler->GetHostStack()) {
     return;
   }
 

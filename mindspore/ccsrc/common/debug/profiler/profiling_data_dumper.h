@@ -17,10 +17,10 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_PROFILING_PROFILING_DATA_DUMPER_H_
 
 #include <sys/stat.h>
-#include <linux/limits.h>
 #include <libgen.h>
 #include <fcntl.h>
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+#include <linux/limits.h>
 #include <sys/syscall.h>
 #endif
 #include <stdint.h>
