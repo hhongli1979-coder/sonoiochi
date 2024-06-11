@@ -143,7 +143,7 @@ std::vector<uint8_t> OpRangeData::encode() {
 void ProfilingFrameworkData::RecordLaunchGETaskBegin(const std::string &scope_name) {
   auto ascend_profiler = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(ascend_profiler);
-  if (!ascend_profiler->GetEnableFlag()) {
+  if (!ascend_profiler->GetHostStack()) {
     return;
   }
 
@@ -196,7 +196,7 @@ void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
 void ProfilingFrameworkData::RecordHostStack(std::shared_ptr<ProfilerData> data) {
   auto ascend_profiler = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(ascend_profiler);
-  if (!ascend_profiler->GetEnableFlag()) {
+  if (!ascend_profiler->GetHostStack()) {
     return;
   }
   std::vector<std::string> stack_vec;
