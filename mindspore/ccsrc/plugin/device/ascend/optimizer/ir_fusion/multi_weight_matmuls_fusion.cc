@@ -41,13 +41,16 @@ bool MultiWeightMatmulsFusion::Run(const FuncGraphPtr &graph) {
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  static auto matmul_fusion_list = common::GetEnv("ENABLE_WEIGHT_MATMUL_FUSION");
-  if (!ms_context->IsEnableInferBoost() || matmul_fusion_list.empty()) {
+  static std::string real_weight_matmul_fusion_list = "WeightQuantMatmulQkv,WeightQuantMatmulFfn";
+  if (std::getenv("ENABLE_WEIGHT_MATMUL_FUSION") != nullptr) {
+    real_weight_matmul_fusion_list = common::GetEnv("ENABLE_WEIGHT_MATMUL_FUSION");
+  }
+  if (!ms_context->IsEnableInferBoost() || real_weight_matmul_fusion_list.empty()) {
     return changed;
   }
 
-  bool enable_matmul_qkv = matmul_fusion_list.find(kWeightQuantMatmulQkvOpName) != std::string::npos;
-  bool enable_matmul_ffn = matmul_fusion_list.find(kWeightQuantMatmulFfnOpName) != std::string::npos;
+  bool enable_matmul_qkv = real_weight_matmul_fusion_list.find(kWeightQuantMatmulQkvOpName) != std::string::npos;
+  bool enable_matmul_ffn = real_weight_matmul_fusion_list.find(kWeightQuantMatmulFfnOpName) != std::string::npos;
   if (!(enable_matmul_qkv || enable_matmul_ffn)) {
     return false;
   }
