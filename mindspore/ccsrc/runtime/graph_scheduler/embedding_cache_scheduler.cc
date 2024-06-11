@@ -390,7 +390,7 @@ void EmbeddingCacheScheduler::SetDataSetChannel(const std::string &actor_id,
 
 void EmbeddingCacheScheduler::InitEmbeddingStorage(const std::vector<AnfNodePtr> &parameters) const {
   if (!CheckEmbeddingCacheServer()) {
-    returnu
+    return;
   }
 
   for (size_t i = 0; i < parameters.size(); i++) {
