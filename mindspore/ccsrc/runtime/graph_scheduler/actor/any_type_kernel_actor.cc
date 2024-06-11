@@ -756,8 +756,9 @@ void AnyTypeKernelActor::UpdateOutputData(OpData<DeviceTensor> *const output_dat
     }
     size_t real_output_index = LongToSize(output_iter - real_output.begin());
     if (real_output_index >= graph_ouput_device_tensors_.size()) {
-      _NODE(EXCEPTION, output_node) << "Invalid input index:" << real_output_index
-                                    << " by node:" << output_node->DebugString() << " for actor:" << GetAID();
+      MS_LOG_WITH_NODE(EXCEPTION, output_node)
+        << "Invalid input index:" << real_output_index << " by node:" << output_node->DebugString()
+        << " for actor:" << GetAID();
     }
     MS_LOG(DEBUG) << "actor:" << GetAID() << " output node:" << output_node->DebugString()
                   << " to actor:" << data_arrow->to_op_id_ << " from index:" << real_output_index;
