@@ -12,5 +12,6 @@ cast:
             dtype: tensor
     dispatch:
         enable: True
-    class:
-        disable: True
+        Ascend: CastAscend
+        CPU: CastCPU
+        GPU: CastGPU

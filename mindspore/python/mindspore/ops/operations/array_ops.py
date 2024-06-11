@@ -41,8 +41,8 @@ from ..auto_generate import (ExpandDims, Reshape, TensorShape, Transpose, Gather
                              GatherNd, GatherD, Range, MaskedFill, RightShift, NonZero,
                              ResizeNearestNeighbor, Identity, Split, CumSum, CumProd,
                              Cummax, Cummin, Argmin, Concat, UnsortedSegmentSum, ScalarToTensor,
-                             Triu, BroadcastTo, StridedSlice, Select, TopkExt)
-from .manually_defined import Rank, Shape, Tile, Cast, Ones, Zeros
+                             Triu, BroadcastTo, StridedSlice, Select, TopkExt, Cast)
+from .manually_defined import Rank, Shape, Tile, Ones, Zeros
 from ..auto_generate import ArgMaxWithValue, ArgMinWithValue
 
 class _ScatterOp(PrimitiveWithInfer):
