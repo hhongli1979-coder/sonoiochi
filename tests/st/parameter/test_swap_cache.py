@@ -16,8 +16,8 @@
 import numpy as np
 import pytest
 import mindspore as ms
-from mindspore._c_expression import swap_cache
 from mindspore.common.api import jit
+from mindspore.common.inference import swap_kv_cache
 from mindspore.ops import operations as P
 
 
@@ -57,12 +57,12 @@ def test_swap_cache():
     relu(device,)
 
     # device to host
-    swap_cache(host, device, block_mapping, True)
+    swap_kv_cache(host, device, block_mapping, True)
     dst_np = swap_numpy(host.asnumpy(), device.asnumpy(), block_mapping.asnumpy())
     assert np.allclose(host.asnumpy(), dst_np, rtol=1e-3, atol=1e-3)
 
     # host to device
     block_mapping = ms.Tensor(np.array([[1, 1], [2, 2]]).astype(np.int64))
-    swap_cache(host, device, block_mapping, False)
+    swap_kv_cache(host, device, block_mapping, False)
     dst_np = swap_numpy(device.asnumpy(), host.asnumpy(), block_mapping.asnumpy())
     assert np.allclose(device.asnumpy(), dst_np, rtol=1e-3, atol=1e-3)

@@ -18,6 +18,7 @@
 #include <stack>
 #include "kernel/oplib/oplib.h"
 #include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/ps/inference.h"
 #include "frontend/operator/composite/composite.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "utils/symbolic.h"
@@ -694,8 +695,8 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)m.def("_ms_memory_recycle", &mindspore::pipeline::MemoryRecycle, "Recycle memory used by mindspore.");
   (void)m.def("_bind_device_ctx", &mindspore::pipeline::BindDeviceCtx, "Bind device context to current thread");
-  (void)m.def("swap_cache", &mindspore::pipeline::SwapCache, py::arg("host"), py::arg("device"),
-              py::arg("block_mapping"), py::arg("is_device_to_host"), "Swap Cache for PageAttention.");
-  (void)m.def("stride_slice_cache", &mindspore::pipeline::StrideSliceCache, py::arg("device"), py::arg("begin"),
+  (void)m.def("_swap_kv_cache", &mindspore::inference::SwapCache, py::arg("host"), py::arg("device"),
+              py::arg("block_mapping"), py::arg("device_to_host"), "Swap K&V Cache for PageAttention.");
+  (void)m.def("_stride_slice_cache", &mindspore::inference::StrideSliceCache, py::arg("device"), py::arg("begin"),
               py::arg("end"), py::arg("dst_index"), py::arg("batch_index"), "Stride Slice KV Cache.");
 }
