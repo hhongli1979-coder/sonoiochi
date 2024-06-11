@@ -535,7 +535,7 @@ std::vector<KernelWithIndex> FetchInputNodeByNode(const AnfNodePtr &node) {
     if (IsValidMonadNode(real_node)) {
       return {real_node_with_index};
     }
-    _NODE(EXCEPTION, real_node) << "Invalid monad node:" << real_node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, real_node) << "Invalid monad node:" << real_node->DebugString();
   }
 
   // The node is divided into the following types:
