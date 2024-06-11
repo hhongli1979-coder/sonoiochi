@@ -381,7 +381,9 @@ std::string Utils::DirName(const std::string &path) {
 
 uint64_t Utils::GetClockMonotonicRawNs() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-bool Utils::CreateDumpFile(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
+bool Utils::CreateDumpFile(const std::string &path) {
+  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
+}
 
 bool Utils::IsSoftLink(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
