@@ -813,7 +813,7 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
     runtime::OpExecutor::GetInstance().WaitAll();
     input_args_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(out, false);
     // Recompute need to regardless of non tensor inputs, maybe it is a middle cell and not call EndGraphImpl
-    if (is_run_recompute_) {
+    if (input_args_info->is_need_recompute) {
       input_args_info->out_value =
         ConvertOutputValueToTensor(input_args_info->out_value, !top_cell()->jit_out_has_dict());
     }
