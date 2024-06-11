@@ -21,18 +21,18 @@
 
 namespace optiling {
 BEGIN_TILING_DATA_DEF(PromptKvTilingData)
-TILING_DATA_FIELD_DEF(int64_t, core_num);
-TILING_DATA_FIELD_DEF(int64_t, b);
-TILING_DATA_FIELD_DEF(int64_t, h);
-TILING_DATA_FIELD_DEF(int64_t, s);
-TILING_DATA_FIELD_DEF(int64_t, d);
-TILING_DATA_FIELD_DEF(int64_t, ub);
-TILING_DATA_FIELD_DEF(int64_t, us);
-TILING_DATA_FIELD_DEF(int64_t, former_each_core_bs_num);
-TILING_DATA_FIELD_DEF(int64_t, tail_each_core_bs_num);
-TILING_DATA_FIELD_DEF(int64_t, split_us);
-TILING_DATA_FIELD_DEF(int64_t, former_block_us);
-TILING_DATA_FIELD_DEF(int64_t, tail_block_us);
+TILING_DATA_FIELD_DEF(uint32_t, core_num);
+TILING_DATA_FIELD_DEF(uint32_t, b);
+TILING_DATA_FIELD_DEF(uint32_t, h);
+TILING_DATA_FIELD_DEF(uint32_t, s);
+TILING_DATA_FIELD_DEF(uint32_t, d);
+TILING_DATA_FIELD_DEF(uint32_t, ub);
+TILING_DATA_FIELD_DEF(uint32_t, us);
+TILING_DATA_FIELD_DEF(uint32_t, former_each_core_bs_num);
+TILING_DATA_FIELD_DEF(uint32_t, tail_each_core_bs_num);
+TILING_DATA_FIELD_DEF(uint32_t, split_us);
+TILING_DATA_FIELD_DEF(uint32_t, former_block_us);
+TILING_DATA_FIELD_DEF(uint32_t, tail_block_us);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(PromptKvCache, PromptKvTilingData)
 }  // namespace optiling
