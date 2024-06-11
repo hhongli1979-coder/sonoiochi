@@ -835,7 +835,7 @@ class CenterCrop(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
-        - ``CPU``
+        - `CPU`
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -933,7 +933,7 @@ class ConvertColor(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        `CPU`
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -1346,14 +1346,14 @@ class FiveCrop(PyTensorOperation):
         size (Union[int, Sequence[int, int]]): The size of the cropped image.
 
             - If `int` is provided, it specifies the side length of the square crop (size, size).
-            - If a Sequence of two integers is provided, it specifies the dimensions of the crop as (height, width).
+            - If a sequence of two integers is provided, it specifies the dimensions of the crop as (height, width).
 
     Raises:
         TypeError: If `size` is not of type `int` or Sequence of integer.
         ValueError: If `size` is not a positive value.
 
     Supported Platforms:
-        - ``CPU``
+        - `CPU`
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -2032,8 +2032,8 @@ class Pad(ImageTensorOperation, PyTensorOperation):
     Args:
         padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): Number of pixels to pad on each border of the image.
 
-            - If `int`: Pads all borders with the given number.
-            - If `Sequence[int, int]`: Pads the left and right with the  first value, and top and bottom with the second.
+            - If single integer is provided, pads all borders with the given number.
+            - If sequence containing two integers is provided, pads the left and right with the  first value, and top and bottom with the second.
             - If `Sequence[int, int, int, int]`: Pads the left, top, right, and bottom with the respectively.
                 Sequence can be list or tuple.
 
@@ -2041,8 +2041,9 @@ class Pad(ImageTensorOperation, PyTensorOperation):
                 The pad values must be non-negative.
 
         fill_value (Union[int, tuple[int]], optional): Pixel intensity of the borders, only valid for `padding_mode` ``Border.CONSTANT``. 
-            If int: Uses the same value for all RGB channels.
-            If tuple of containing three int: Uses the values for R, G, B channels respectively.
+
+            - If integer is provided, uses the same value for all RGB channels.
+            - If tuple of containing three integers: Uses the values for R, G, B channels respectively.
 
             Note:
                 The fill_value values must be in range [0, 255]. 
@@ -2068,7 +2069,7 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        - ``CPU``
+        - `CPU`
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -2408,20 +2409,23 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
 
     Args:
         degrees (Union[int, float, sequence]): Range of the rotation degrees.
-            If a single number, the range is specified as (-degrees, degrees).
-            If a sequence, it should be of the form (min, max).
+
+            - If a single value (int or float), the range is specified as (-degrees, degrees).
+            - If a sequence, it should be of the form (min, max).
 
         translate (sequence, optional): Specifies the min and max translation in x(horizontal) and y(vertical) directions.
         Values must be between [-1.0, 1.0]. The format is (tx_min, tx_max, ty_min, tx_max).
         The horizontal and vertical shift is selected randomly from the range:
         (tx_min*width, tx_max*width) and (ty_min*height, ty_max*height), respectively.
 
-            If a tuple or list of size 2, then a translate parallel to the X axis in the range of
-        (translate[0], translate[1]) is applied.
-            If a tuple or list of size 4, then a translate parallel to the X axis in the range of
-        (translate[0], translate[1]) and a translate parallel to the Y axis in the range of
-        (translate[2], translate[3]) are applied. 
-            If `None`, no translation is applied.
+            - If a tuple or list of size 2, then a translate parallel to the X axis in the range of
+            (translate[0], translate[1]) is applied.
+
+            - If a tuple or list of size 4, then a translate parallel to the X axis in the range of
+            (translate[0], translate[1]) and a translate parallel to the Y axis in the range of
+            (translate[2], translate[3]) are applied. 
+
+            - If `None`, no translation is applied.
             Default: ``None``.
 
         scale (sequence, optional): Scaling factor interval as (min, max), which must be non negative.
@@ -2429,11 +2433,9 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
 
         shear (Union[float, Sequence[float, float], Sequence[float, float, float, float]], optional): Shear factor range to select from.
 
-            If a single float, a shearing parallel to X axis with a factor selected from (`-shear`, `shear`) will be applied.
-
-            If Sequence[float, float] is provided, a shearing parallel to X axis with a factor selected from (`shear [0]`, `shear [1]`) will be applied.
-
-            If Sequence[float, float, float, float] is provided, a shearing parallel to X axis with a factor selected
+            - If a single float, a shearing parallel to X axis with a factor selected from (`-shear`, `shear`) will be applied.
+            - If Sequence[float, float] is provided, a shearing parallel to X axis with a factor selected from (`shear [0]`, `shear [1]`) will be applied.
+            - If Sequence[float, float, float, float] is provided, a shearing parallel to X axis with a factor selected
             from (`shear [0]`, `shear [1]`) and a shearing parallel to Y axis with a factor selected from
             (`shear [2]`, `shear [3]`) will be applied. 
 
@@ -2444,9 +2446,8 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
 
         fill_value (Union[int, tuple[int]], optional): Fill value for areas outside the transform in the output image.
 
-            If int, the same value is used for all channels.
-
-            if a tuple, it must have three integers in the range [0, 255], representing the RGB channels respectively.
+            - If int, the same value is used for all channels.
+            - If a tuple, it must have three integers in the range [0, 255], representing the RGB channels respectively.
             Default: ``0``.
 
     Raises:
@@ -2463,7 +2464,7 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        `CPU`
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -2819,7 +2820,7 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        `CPU`
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -3433,7 +3434,7 @@ class RandomPerspective(PyTensorOperation):
         ValueError: If `distortion_scale` or `prob`  is not in range of [0.0, 1.0].
 
     Supported Platforms:
-        - ``CPU``
+        - `CPU`
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -3570,7 +3571,7 @@ class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
         ValueError: If `ratio` is negative.
 
     Supported Platforms:
-        ``CPU``
+        `CPU`
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -3806,7 +3807,7 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
     Args:
         degrees (Union[int, float, sequence]): Range of random rotation degrees.
 
-            - If `degrees` is a single value, the range interpreted as (-degrees, degrees).
+            - If `degrees` is a single value (int or float), the range interpreted as (-degrees, degrees).
             - If `degrees` is a sequence, it should be specified as (min, max).
 
         resample (Inter, optional): Method of interpolation used to resample the image, defined by :class:`~.vision.Inter`.
@@ -3814,8 +3815,8 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
 
         expand (bool, optional):  Optional expansion flag. Default: ``False``. 
 
-            - If set to ``True``, expand the output image to make it large enough to hold the entire rotated image.
-            - If set to ``False`` or omitted, make the output image the same size as the input.
+            - If set to `True`, expand the output image to make it large enough to hold the entire rotated image.
+            - If set to `False` or omitted, make the output image the same size as the input.
             The expansion assumes rotation around the image center without translation.
 
         center (tuple, optional): The center of rotation specified as a tuple (x, y). Origin is the top left corner.
@@ -3838,7 +3839,7 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not in the format <H, W> or <H, W, C>.
 
     Supported Platforms:
-        - ``CPU``
+        - `CPU`
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -4214,8 +4215,8 @@ class Resize(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        - ``CPU`` 
-        - ``Ascend``
+        - `CPU` 
+        - `Ascend`
 
     Examples:
         >>> import mindspore.dataset as ds
