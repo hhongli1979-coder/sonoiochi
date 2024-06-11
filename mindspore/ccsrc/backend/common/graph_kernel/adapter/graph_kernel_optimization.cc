@@ -71,6 +71,7 @@
 #include "backend/common/graph_kernel/convert_bfloat16.h"
 #include "backend/common/graph_kernel/deal_with_side_effect.h"
 #include "backend/common/graph_kernel/fold_updatestate.h"
+#include "backend/common/graph_kernel/split_concat_simplify.h"
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
 #endif
@@ -97,6 +98,9 @@ void GraphKernelOptimizer::Init() const {
 
 PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   auto pm = std::make_shared<GraphKernelPassManager>(0, "preprocess");
+  // Split + Concat --> Reshape
+  pm->Add(std::make_shared<SplitConcatSimplify>(), OptLevel_1);
+
   // convert input to attr adapter for dyn-shape
   pm->Add(std::make_shared<ConvertFrontEndToGraphKernel>(), OptLevel_1);
 
