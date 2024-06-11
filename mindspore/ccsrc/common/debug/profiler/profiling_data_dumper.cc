@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "common/debug/profiler/profiling_data_dumper.h"
-#include <sys/syscall.h>
 #include <algorithm>
 #include <mutex>
 #include <utility>
