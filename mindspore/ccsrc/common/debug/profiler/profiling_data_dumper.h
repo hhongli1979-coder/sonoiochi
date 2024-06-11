@@ -16,7 +16,6 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_PROFILING_PROFILING_DATA_DUMPER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_PROFILING_PROFILING_DATA_DUMPER_H_
 
-#include <unistd.h>
 #include <sys/stat.h>
 #include <linux/limits.h>
 #include <libgen.h>
