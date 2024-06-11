@@ -1164,8 +1164,8 @@ void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
       output_addr->set_ptr(ge_data);
       output_addr->SetSize(tensor->GetSize());
     } else {
-      MS_LOG(EXCEPTION) << "It is not supported that Output node " << output_node->DebugString()
-                        << "'s output data's placement is device now.";
+      MS_LOG_WITH_NODE(EXCEPTIONt, output_node) << "It is not supported that Output node " << output_node->DebugString()
+                                                << "'s output data's placement is device now.";
     }
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
     UpdateOutputNodeShape(output_node, idx, me_types[i], actual_shapes);

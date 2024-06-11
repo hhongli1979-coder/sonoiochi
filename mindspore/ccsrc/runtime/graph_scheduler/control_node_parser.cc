@@ -1133,11 +1133,9 @@ void ControlNodeParser::ParseDynamicLenFormalParameterByCallNode(const AnfNodePt
     if (!return_sequence_indexes.empty()) {
       return_to_call_with_dynamic_sequence_index_[func_graph->return_node()][node] = return_sequence_indexes;
     }
-    // Check the consistency of arguments and parameters.
-    // if (cnode->inputs().empty()) {
-    //   MS_LOG(EXCEPTION) << "Invalid cnode:" << cnode->DebugString();
-    // }
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Invalid cnode:ccccccccccccccccccccccccccccccccccccc" << cnode->DebugString();
+    Check the consistency of arguments and parameters.if (cnode->inputs().empty()) {
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Invalid cnode:" << cnode->DebugString();
+    }
     size_t args_num = cnode->size() - 1;
     size_t para_num = func_graph->parameters().size();
     MS_LOG(DEBUG) << "for call node:" << cnode->DebugString() << " arg size:" << args_num << " para size:" << para_num;
@@ -1599,11 +1597,9 @@ void ControlNodeParser::ParseDeviceContextForPartialNode(const std::vector<AnfNo
     const auto &cnode = control_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     const auto &inputs = cnode->inputs();
-    // if (inputs.size() <= kPartialFuncGraphPos) {
-    //   MS_LOG(EXCEPTION) << "Invalid input size for partial node:" << cnode->DebugString();
-    // }
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Invalid input size for partial node:ccccccccccccccccccccccccccccccc"
-                                       << cnode->DebugString();
+    if (inputs.size() <= kPartialFuncGraphPos) {
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Invalid input size for partial node:" << cnode->DebugString();
+    }
     auto &func_node = inputs[kPartialFuncGraphPos];
     // Ignore if the node is 'Partial(DeadNode,)'.
     if (IsDeadNode(func_node)) {
@@ -1816,10 +1812,9 @@ void ControlNodeParser::ParseDeviceContextForReturnNode(const DeviceContext *def
     const auto &cnode = return_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     const auto &inputs = cnode->inputs();
-    // if (inputs.size() <= kReturnInputPos) {
-    //   MS_LOG(EXCEPTION) << "Invalid return node:" << cnode->DebugString();
-    // }
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Invalid return node:cccccccccccccc" << cnode->DebugString();
+    if (inputs.size() <= kReturnInputPos) {
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Invalid return node:" << cnode->DebugString();
+    }
     const auto output_nodes = FetchInputNodeByNode(inputs[kReturnInputPos]);
     std::vector<const DeviceContext *> return_device_contexts;
 
