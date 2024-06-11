@@ -315,7 +315,8 @@ struct ProfilerData {
 #endif
         pid_(getpid()),
         flow_id_(flow_id),
-        py_stack_(std::move(py_stack)) {}
+        py_stack_(std::move(py_stack)) {
+  }
 
   ProfilerData(ProfilerStage stage, uint64_t start_time, uint64_t end_time)
       : is_stage_(true),
