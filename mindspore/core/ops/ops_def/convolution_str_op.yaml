@@ -1,0 +1,42 @@
+#operator convolution_str
+convolution_str:
+  args:
+    input:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    bias:
+      dtype: tensor
+      default: None
+    stride:
+      dtype: tuple[int]
+      default: 1
+      arg_handler: to_strides
+    padding:
+      dtype: int
+      default: "'valid'"
+      arg_handler: str_to_enum
+    dilation:
+      dtype: tuple[int]
+      default: 1
+      arg_handler: to_dilations
+    transposed:
+      dtype: bool
+      default: False
+    output_padding:
+      dtype: tuple[int]
+      default: 0
+      arg_handler: to_output_padding
+    groups:
+      dtype: int
+      default: 1
+  returns:
+    output:
+      dtype: tensor
+  class:
+      name: ConvolutionStr
+  function:
+      disable: True
+  dispatch:
+    enable: True
+    Ascend: ConvolutionStrAscend
