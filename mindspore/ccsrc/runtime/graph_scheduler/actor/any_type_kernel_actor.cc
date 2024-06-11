@@ -602,8 +602,9 @@ void AnyTypeKernelActor::Init() {
   for (const auto &node_with_index : common::AnfAlgo::GetAllOutputWithOutMonadAndParameter(graph()->output())) {
     MS_EXCEPTION_IF_NULL(node_with_index.first);
     if (!AnfAlgo::OutputAddrExist(node_with_index.first, node_with_index.second)) {
-      MS_LOG(EXCEPTION) << "Failed to get output address from node:" << node_with_index.first->DebugString()
-                        << " index:" << node_with_index.second << " for actor:" << GetAID();
+      MS_LOG_WITH_NODE(EXCEPTION, node_with_index.first)
+        << "Failed to get output address from node:" << node_with_index.first->DebugString()
+        << " index:" << node_with_index.second << " for actor:" << GetAID();
     }
     graph_ouput_device_tensors_.emplace_back(
       AnfAlgo::GetMutableOutputAddr(node_with_index.first, node_with_index.second, false).get());

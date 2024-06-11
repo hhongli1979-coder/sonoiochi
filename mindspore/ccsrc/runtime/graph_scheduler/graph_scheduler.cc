@@ -1659,8 +1659,8 @@ KernelActorPtr GraphScheduler::GenerateRpcActor(const CNodePtr &kernel, const De
     MS_EXCEPTION_IF_NULL(recv_actor);
     return recv_actor;
   } else {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Kernel " << kernel->fullname_with_scope()
-                               << " is not a rpc kernel.";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, kernel)
+      << "#dmsg#Runtime error info:#dmsg#Kernel " << kernel->fullname_with_scope() << " is not a rpc kernel.";
   }
 #endif
   return nullptr;
@@ -1674,8 +1674,9 @@ KernelActorPtr GraphScheduler::GenerateInnerControlFlowActor(const CNodePtr &ker
   MS_EXCEPTION_IF_NULL(kernel);
   if (common::AnfAlgo::GetCNodeName(kernel) != "ConditionSwitch" &&
       common::AnfAlgo::GetCNodeName(kernel) != "ConditionGather") {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Kernel " << kernel->fullname_with_scope()
-                               << " is not a inner control flow kernel.";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, kernel)
+      << "#dmsg#Runtime error info:#dmsg#Kernel " << kernel->fullname_with_scope()
+      << " is not a inner control flow kernel.";
   }
   if (common::AnfAlgo::GetCNodeName(kernel) == "ConditionSwitch") {
     return std::make_shared<ConditionSwitchActor>(kernel->fullname_with_scope(), kernel, device_context,
@@ -1952,9 +1953,10 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
   } else {
     // front node ---> actor.
     if (graph_output_to_actor_.count(front_output_with_index) == 0) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find actor by front node:"
-                                 << common::AnfAlgo::GetNodeDebugString(front_output_node)
-                                 << ", internal parameter:" << common::AnfAlgo::GetNodeDebugString(internal_parameter);
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, front_output_node)
+        << "#dmsg#Runtime error info:#dmsg#Can't find actor by front node:"
+        << common::AnfAlgo::GetNodeDebugString(front_output_node)
+        << ", internal parameter:" << common::AnfAlgo::GetNodeDebugString(internal_parameter);
     }
     auto actor_pair = graph_output_to_actor_[front_output_with_index];
     MS_EXCEPTION_IF_NULL(actor_pair.first);

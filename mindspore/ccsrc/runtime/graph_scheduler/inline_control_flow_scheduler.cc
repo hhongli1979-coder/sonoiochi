@@ -72,15 +72,16 @@ void GetBranchNameToCondtionActor(const KernelGraphPtr &graph,
     MS_EXCEPTION_IF_NULL(gather_cnode);
     MS_EXCEPTION_IF_NULL(switch_cnode);
     if (!gather_cnode->HasAttr(kAttrBranchGraphName)) {
-      MS_LOG(EXCEPTION) << "Failed to get inline graph name by node:" << gather_cnode->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, gather_cnode)
+        << "Failed to get inline graph name by node:" << gather_cnode->fullname_with_scope();
     }
     const auto &branch_graph_names = gather_cnode->GetAttr(kAttrBranchGraphName);
     MS_EXCEPTION_IF_NULL(branch_graph_names);
     MS_LOG(DEBUG) << "Branch graph name:" << branch_graph_names->ToString()
                   << " for node:" << gather_cnode->fullname_with_scope();
     if (!branch_graph_names->isa<ValueTuple>()) {
-      MS_LOG(EXCEPTION) << "Invalid branch group name:" << branch_graph_names->ToString()
-                        << " for node:" << gather_cnode->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, gather_cnode) << "Invalid branch group name:" << branch_graph_names->ToString()
+                                                << " for node:" << gather_cnode->fullname_with_scope();
     }
     const auto &tuple_name = branch_graph_names->cast<ValueTuplePtr>();
     MS_EXCEPTION_IF_NULL(tuple_name);
@@ -431,10 +432,9 @@ void InlineControlFlowScheduler::FixRefCountForRefNode(const KernelWithIndex &in
     const auto &gather_cnode = input_with_index.first->cast<CNodePtr>();
     size_t input_num = common::AnfAlgo::GetInputNum(gather_cnode);
     if (input_num == 0 || input_num != gather_actor->branch_names_.size() * gather_actor->branch_output_num_) {
-      MS_LOG(EXCEPTION) << "Invalid input num:" << input_num
-                        << " branch output num:" << gather_actor->branch_output_num_
-                        << " branch num:" << gather_actor->branch_names_.size()
-                        << " for node:" << gather_cnode->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, gather_cnode)
+        << "Invalid input num:" << input_num << " branch output num:" << gather_actor->branch_output_num_
+        << " branch num:" << gather_actor->branch_names_.size() << " for node:" << gather_cnode->fullname_with_scope();
     }
     for (size_t i = input_with_index.second; i < input_num; i = i + gather_actor->branch_output_num_) {
       FixRefCountForInputNode(common::AnfAlgo::VisitKernelWithReturnType(gather_cnode->input(i + 1), 0), ref_count,
@@ -494,10 +494,9 @@ void InlineControlFlowScheduler::FixRefCountForInputNode(const KernelWithIndex &
     MS_EXCEPTION_IF_NULL(gather_actor);
     size_t input_num = common::AnfAlgo::GetInputNum(gather_cnode);
     if (input_num == 0 || input_num != gather_actor->branch_names_.size() * gather_actor->branch_output_num_) {
-      MS_LOG(EXCEPTION) << "Invalid input num:" << input_num
-                        << " branch output num:" << gather_actor->branch_output_num_
-                        << " branch num:" << gather_actor->branch_names_.size()
-                        << " for node:" << gather_cnode->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, gather_cnode)
+        << "Invalid input num:" << input_num << " branch output num:" << gather_actor->branch_output_num_
+        << " branch num:" << gather_actor->branch_names_.size() << " for node:" << gather_cnode->fullname_with_scope();
     }
     for (size_t i = input_with_index.second; i < input_num; i = i + gather_actor->branch_output_num_) {
       FixRefCountForInputNode(common::AnfAlgo::VisitKernelWithReturnType(gather_cnode->input(i + 1), 0), ref_count,
@@ -661,11 +660,13 @@ void InlineControlFlowScheduler::HandleConditionGatherActor(const KernelActorPtr
   const auto &gather_switch_map = kernel_graph->condition_gather_to_switch();
   const auto &gather_switch_iter = gather_switch_map.find(gather_node);
   if (gather_switch_iter == gather_switch_map.end()) {
-    MS_LOG(EXCEPTION) << "Failed to get switch node by gather node:" << gather_node->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, gather_node)
+      << "Failed to get switch node by gather node:" << gather_node->fullname_with_scope();
   }
   if (gather_switch_iter->second == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to get switch node by gather node:" << gather_node->fullname_with_scope()
-                      << " in kernel graph:" << kernel_graph->ToString();
+    MS_LOG_WITH_NODE(EXCEPTION, gather_node)
+      << "Failed to get switch node by gather node:" << gather_node->fullname_with_scope()
+      << " in kernel graph:" << kernel_graph->ToString();
   }
   const auto &actor = FetchActor(gather_switch_iter->second->fullname_with_scope());
   MS_EXCEPTION_IF_NULL(actor);

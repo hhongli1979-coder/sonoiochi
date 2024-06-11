@@ -1632,8 +1632,8 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
       int branch_id = parser->FetchBranchIDByCallNode(depend_node);
       const auto &func_graphs = parser->FetchFuncGraphbyCallNode(depend_node);
       if (func_graphs.empty()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to get funcgraph by call node:"
-                                   << depend_node->DebugString();
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, depend_node)
+          << "#dmsg#Runtime error info:#dmsg#Failed to get funcgraph by call node:" << depend_node->DebugString();
       }
       for (const auto &func_graph : func_graphs) {
         MS_EXCEPTION_IF_NULL(func_graph);
@@ -1651,8 +1651,8 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
       SchedulerHelper::AddControlArrow(from_actor, to_actor);
     } else {
       if (graph == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to find actor for node:"
-                                   << depend_node->DebugString();
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, depend_node)
+          << "#dmsg#Runtime error info:#dmsg#Failed to find actor for node:" << depend_node->DebugString();
       }
       from_actor = FetchActor(parser->FetchGroupNameByKernelGraph(graph) + kExitActorNameSuffix);
       MS_EXCEPTION_IF_NULL(from_actor);
@@ -2015,8 +2015,8 @@ void ControlNodeScheduler::LinkDataArrowForOutputActor(ActorSet *const actor_set
   auto control_node_to_device_contexts = parser->control_node_to_device_contexts_;
   auto iter = control_node_to_device_contexts.find(return_node);
   if (iter == control_node_to_device_contexts.end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to find device contexts for node:"
-                               << return_node->DebugString();
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, return_node)
+      << "#dmsg#Runtime error info:#dmsg#Failed to find device contexts for node:" << return_node->DebugString();
   }
   if (iter->second.size() != to_actor->device_contexts().size()) {
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid context size, need:"
