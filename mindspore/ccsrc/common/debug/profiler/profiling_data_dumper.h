@@ -21,7 +21,9 @@
 #include <linux/limits.h>
 #include <libgen.h>
 #include <fcntl.h>
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
 #include <sys/syscall.h>
+#endif
 #include <stdint.h>
 #include <fstream>
 #include <queue>
