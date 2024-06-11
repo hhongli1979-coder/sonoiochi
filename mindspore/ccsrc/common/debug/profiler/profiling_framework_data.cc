@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 #include "common/debug/profiler/profiling_framework_data.h"
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
 #include <sys/syscall.h>
+#endif
 #include <utility>
 #include <algorithm>
 #include <mutex>
@@ -146,7 +148,11 @@ void ProfilingFrameworkData::RecordLaunchGETaskBegin(const std::string &scope_na
   }
 
   int64_t start_ns = GetClockSyscnt();
+#if defined(USING_LINUX)
   auto tid = syscall(SYS_gettid);
+#else
+  auto tid = 0;
+#endif
   kernel_launch_begin_[std::to_string(tid) + "_" + scope_name] = start_ns;
 }
 
@@ -157,7 +163,11 @@ void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
     return;
   }
 
+#if defined(USING_LINUX)
   auto tid = syscall(SYS_gettid);
+#else
+  auto tid = 0;
+#endif
   auto iter = kernel_launch_begin_.find(std::to_string(tid) + "_" + scope_name);
   if (iter == kernel_launch_begin_.end()) {
     MS_LOG(WARNING) << "Do not find op info: " << scope_name;
