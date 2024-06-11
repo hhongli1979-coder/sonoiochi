@@ -20,7 +20,7 @@ import builtins
 import operator
 import numbers
 import numpy as np
-
+from mindspore.ops import composite as C
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
@@ -5304,6 +5304,52 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
     return values, indices
 
 
+argmax_ex = C.MultitypeFuncGraph("argmax_ex")
+
+
+@argmax_ex.register("Tensor")
+def argmax_input(input):
+    """
+    1:only tensor
+    """
+    if not input.shape:
+        return Tensor(0)
+    if input.dtype == mstype.bool_:
+        input = input.astype(mstype.int32)
+    dim = 0
+    input = reshape(input, (-1,))
+    out = _get_cache_prim(P.Argmax)(dim, mstype.int64)(input)
+    return out
+
+
+@argmax_ex.register("Tensor", "Number")
+def argmax_input_with_dim(input, dim):
+    """
+    2:tensor and dim
+    """
+    if not input.shape:
+        return Tensor(0)
+    if input.dtype == mstype.bool_:
+        input = input.astype(mstype.int32)
+    out = _get_cache_prim(P.Argmax)(dim, mstype.int64)(input)
+    return out
+
+
+@argmax_ex.register("Tensor", "Number", "Bool")
+def argmax_input_with_dim_keepdim(input, dim, keepdim=False):
+    """
+    3:tensor and dim with keepdim
+    """
+    _check_attr_dtype("keepdim", keepdim, [bool], "argmax_ex")
+    if not input.shape:
+        return Tensor(0)
+    if input.dtype == mstype.bool_:
+        input = input.astype(mstype.int32)
+    out = _get_cache_prim(P.Argmax)(dim, mstype.int64)(input)
+    if keepdim:
+        out = expand_dims(out, dim)
+    return out
+
 def min(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylint: disable=redefined-outer-name
     """
     Calculates the minimum value along with the given axis for the input tensor. It returns the minimum values and
@@ -6864,6 +6910,7 @@ __all__ = [
     'index_select',
     'index_select_ext',
     'max',
+    'argmax_ex',
     'min',
     'unsorted_segment_sum',
     'population_count',
