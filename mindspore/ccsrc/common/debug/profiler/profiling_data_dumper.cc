@@ -123,7 +123,7 @@ uint64_t Utils::GetClockMonotonicRawNs() {
          static_cast<uint64_t>(ts.tv_nsec);  // To convert to nanoseconds, it needs to be 1000000000.
 }
 
-bool Utils::CreateFile(const std::string &path) {
+bool Utils::CreateDumpFile(const std::string &path) {
   if (path.empty() || path.size() > PATH_MAX || !CreateDir(DirName(path))) {
     return false;
   }
@@ -341,7 +341,7 @@ void ProfilingDataDumper::Dump(const std::map<std::string, std::vector<uint8_t>>
 
     auto iter = fd_map_.find(dump_file);
     if (iter == fd_map_.end()) {
-      if (!Utils::IsFileExist(dump_file) && !Utils::CreateFile(dump_file)) {
+      if (!Utils::IsFileExist(dump_file) && !Utils::CreateDumpFile(dump_file)) {
         MS_LOG(WARNING) << "create file failed, dump_file: " << dump_file;
         continue;
       }
@@ -381,7 +381,7 @@ std::string Utils::DirName(const std::string &path) {
 
 uint64_t Utils::GetClockMonotonicRawNs() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-bool Utils::CreateFile(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
+bool Utils::CreateDumpFile(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
 bool Utils::IsSoftLink(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
