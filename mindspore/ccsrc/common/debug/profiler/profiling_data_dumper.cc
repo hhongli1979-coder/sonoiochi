@@ -359,19 +359,13 @@ void ProfilingDataDumper::Dump(const std::map<std::string, std::vector<uint8_t>>
   }
 }
 #else
-bool Utils::IsFileExist(const std::string &path) {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+bool Utils::IsFileExist(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
 bool Utils::IsFileWritable(const std::string &path) {
   MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
 }
-bool Utils::IsDir(const std::string &path) {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
-bool Utils::CreateDir(const std::string &path) {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+bool Utils::IsDir(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
+bool Utils::CreateDir(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
 std::string Utils::RealPath(const std::string &path) {
   MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
@@ -385,25 +379,15 @@ std::string Utils::DirName(const std::string &path) {
   MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
 }
 
-uint64_t Utils::GetClockMonotonicRawNs() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+uint64_t Utils::GetClockMonotonicRawNs() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-bool Utils::CreateFile(const std::string &path) {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+bool Utils::CreateFile(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-bool Utils::IsSoftLink(const std::string &path) {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+bool Utils::IsSoftLink(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-uint64_t Utils::GetTid() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+uint64_t Utils::GetTid() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-uint64_t Utils::GetPid() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+uint64_t Utils::GetPid() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
 template <typename T>
 void RingBuffer<T>::Init(size_t capacity) {
@@ -444,9 +428,7 @@ ProfilingDataDumper::ProfilingDataDumper() : path_(""), start_(false), init_(fal
   MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
 }
 
-ProfilingDataDumper::~ProfilingDataDumper() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+ProfilingDataDumper::~ProfilingDataDumper() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
 ProfilingDataDumper &ProfilingDataDumper::GetInstance() {
   MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
@@ -456,25 +438,15 @@ void ProfilingDataDumper::Init(const std::string &path, size_t capacity) {
   MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
 }
 
-void ProfilingDataDumper::UnInit() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+void ProfilingDataDumper::UnInit() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-void ProfilingDataDumper::Start() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+void ProfilingDataDumper::Start() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-void ProfilingDataDumper::Stop() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+void ProfilingDataDumper::Stop() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-void ProfilingDataDumper::GatherAndDumpData() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+void ProfilingDataDumper::GatherAndDumpData() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
-void ProfilingDataDumper::Flush() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+void ProfilingDataDumper::Flush() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
 void ProfilingDataDumper::Report(std::unique_ptr<BaseReportData> data) {
   MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
