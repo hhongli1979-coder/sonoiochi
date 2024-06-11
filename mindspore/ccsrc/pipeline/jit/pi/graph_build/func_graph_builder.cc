@@ -69,6 +69,10 @@ bool Mutable(const py::object &obj, const ValuePtr &value = nullptr) {
   return py::hasattr(obj, mutable_attr) && py::cast<bool>(py::getattr(obj, mutable_attr));
 }
 
+bool IsParameter(const py::object &obj) {
+  return py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj);
+}
+
 bool IsConstant(const py::object &obj) {
   if (obj.ptr() == nullptr || Mutable(obj)) {
     return false;
@@ -254,10 +258,47 @@ py::object FuncGraphBuilder::ConvertToPyObj(const AbstractBasePtr &abs, const Py
   return py_obj;
 }
 
+AnfNodePtr FuncGraphBuilder::ConvertParameterTupleToNode(const py::object &input_obj) {
+  constexpr auto parameter_tuple_attr = "__parameter_tuple__";
+  if (input_obj.ptr() == nullptr || !py::hasattr(input_obj, parameter_tuple_attr)) {
+    return nullptr;
+  }
+  auto tuple_obj = input_obj.cast<py::tuple>();
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AbstractBasePtr> inputs_abs;
+  for (const auto &obj : tuple_obj) {
+    if (!IsParameter(py::cast<py::object>(obj))) {
+      MS_LOG(INFO) << "Encounter non parameter object in parameter tuple object: " << py::str(obj);
+      return nullptr;
+    }
+    auto cur_node = parse::ResolveParameterObj(graph_, py::cast<py::object>(obj));
+    if (cur_node == nullptr) {
+      return nullptr;
+    }
+    auto cur_abs = cur_node->abstract();
+    if (cur_abs == nullptr) {
+      return nullptr;
+    }
+    inputs.push_back(cur_node);
+    inputs_abs.push_back(cur_abs);
+  }
+  auto ret = graph_->NewCNodeInOrder(inputs);
+  auto ret_abs = std::make_shared<abstract::AbstractTuple>(inputs_abs);
+  ret->set_abstract(ret_abs);
+  MS_LOG(INFO) << "Convert parameter tuple to node: " << ret->DebugString()
+               << " with abstract: " << ret_abs->ToString();
+  return ret;
+}
+
 AnfNodePtr FuncGraphBuilder::ConvertObjToNode(const py::object &input_obj) {
-  if (py::hasattr(input_obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(input_obj)) {
+  if (IsParameter(input_obj)) {
     // Add the fv parameter and set its abstract.
     return parse::ResolveParameterObj(graph_, input_obj);
+  }
+  // Need to consider parameter object in list/tuple/dict scene later.
+  auto parameter_tuple_object = ConvertParameterTupleToNode(input_obj);
+  if (parameter_tuple_object != nullptr) {
+    return parameter_tuple_object;
   }
   auto val = ConvertPyObjToValue(input_obj);
   if (val == nullptr) {
@@ -437,6 +478,7 @@ bool FuncGraphBuilder::AddTopGraphVargsInputs(const py::object &vargs) {
     return false;
   }
   std::vector<AbstractBasePtr> new_elements;
+  auto para = graph_->add_parameter();
   for (size_t i = 0; i < elements.size(); ++i) {
     auto cur_obj = vargs_tuple[i].cast<py::object>();
     auto cur_val = elements[i];
@@ -449,10 +491,16 @@ bool FuncGraphBuilder::AddTopGraphVargsInputs(const py::object &vargs) {
       MS_LOG(INFO) << "Fail to convert args element " << cur_val->ToString();
       return false;
     }
+    // Add single element node to graph in case directly use element object.
+    std::vector<AnfNodePtr> item_inputs{NewValueNode(prim::kPrimTupleGetItem), para,
+                                        NewValueNode(MakeValue(static_cast<int64_t>(i)))};
+    auto item_node = graph_->NewCNodeInOrder(item_inputs);
+    item_node->set_abstract(cur_abs);
+    (void)py_obj_to_node_.emplace(cur_obj.ptr(), item_node);
+    item_node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(cur_obj));
     new_elements.push_back(cur_abs);
   }
   auto new_vargs_abs = std::make_shared<abstract::AbstractTuple>(new_elements);
-  auto para = graph_->add_parameter();
   para->set_abstract(new_vargs_abs);
   para->set_is_top_graph_param(true);
   MS_LOG(INFO) << "Add top vargs input success, python object: " << py::str(vargs) << ", node: " << para->DebugString()
@@ -483,6 +531,7 @@ bool FuncGraphBuilder::AddTopGraphKwargsInputs(const py::object &kwargs) {
     MS_LOG(INFO) << "Kwargs dict size is " << kwargs_dict.size() << " and corresponding value dict size is "
                  << elements.size() << ". Size not matched.";
   }
+  auto para = graph_->add_parameter();
   std::vector<abstract::AbstractElementPair> new_key_values;
   for (size_t i = 0; i < elements.size(); ++i) {
     auto cur_key_val = elements[i].first;
@@ -502,10 +551,17 @@ bool FuncGraphBuilder::AddTopGraphKwargsInputs(const py::object &kwargs) {
       return false;
     }
     auto cur_key_abs = abstract::ToAbstract(cur_key_val, nullptr, nullptr);
+
+    // Add single element node to graph in case directly use element object.
+    std::vector<AnfNodePtr> item_inputs{NewValueNode(prim::kPrimDictGetItem), para, NewValueNode(cur_key_val)};
+    auto item_node = graph_->NewCNodeInOrder(item_inputs);
+    item_node->set_abstract(cur_value_abs);
+    (void)py_obj_to_node_.emplace(cur_val_obj.ptr(), item_node);
+    item_node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(cur_val_obj));
+
     new_key_values.push_back(abstract::AbstractElementPair{cur_key_abs, cur_value_abs});
   }
   auto new_kwargs_abs = std::make_shared<abstract::AbstractDictionary>(new_key_values);
-  auto para = graph_->add_parameter();
   para->set_abstract(new_kwargs_abs);
   para->set_is_top_graph_param(true);
   MS_LOG(INFO) << "Add top kwargs input success, python object: " << py::str(kwargs)
@@ -751,12 +807,118 @@ AbstractBasePtr FuncGraphBuilder::DoInferAndCheck(const ValuePtr &callable_value
   return abs;
 }
 
+py::object FuncGraphBuilder::BuildGradNode(const py::str &key, const std::vector<py::object> inputs) {
+  py::object ret;
+  try {
+    MS_LOG_TRY_CATCH_SCOPE;
+    ret = HandleGrad(key, inputs);
+  } catch (const std::exception &e) {
+    MS_LOG(DEBUG) << "Failed to build grad node with key: " << key << ". The exception:\n" << e.what();
+  }
+  return ret;
+}
+
+py::object FuncGraphBuilder::HandleGrad(const py::str &key, const std::vector<py::object> inputs) {
+  auto iter = py_obj_to_node_.find(key.ptr());
+  if (iter == py_obj_to_node_.end()) {
+    return py::object();
+  }
+  auto prev_node = iter->second;
+  MS_EXCEPTION_IF_NULL(prev_node);
+  auto prev_cnode = prev_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(prev_cnode);
+  const auto &prev_inputs = prev_cnode->inputs();
+  constexpr size_t graph_index = 0;
+  auto graph_node = prev_inputs[graph_index];
+  MS_EXCEPTION_IF_NULL(graph_node);
+  auto fg = GetValueNode<FuncGraphPtr>(graph_node);
+  MS_EXCEPTION_IF_NULL(fg);
+  auto grad_net_node = fg->output();
+  MS_EXCEPTION_IF_NULL(grad_net_node);
+  std::vector<AnfNodePtr> new_inputs = {grad_net_node};
+  for (const auto &input_obj : inputs) {
+    MS_LOG(INFO) << "grad input object is: " << py::str(input_obj);
+    (void)new_inputs.emplace_back(fg->add_parameter());
+  }
+  auto grad_res_node = fg->NewCNodeInOrder(new_inputs);
+  fg->set_output(grad_res_node, true);
+  std::vector<AnfNodePtr> final_node_input = {NewValueNode(fg)};
+  std::vector<AbstractBasePtr> final_node_abs;
+  for (size_t i = 1; i < prev_inputs.size(); ++i) {
+    auto prev_input = prev_inputs[i];
+    MS_EXCEPTION_IF_NULL(prev_input);
+    auto prev_input_abs = prev_input->abstract();
+    MS_EXCEPTION_IF_NULL(prev_input_abs);
+    final_node_input.push_back(prev_input);
+    final_node_abs.push_back(prev_input_abs);
+  }
+  // TODO: 将该部分函数提出并合并，最后做。
+  for (auto input_obj : inputs) {
+    auto node = GetNodeByObject(input_obj);
+    if (node == nullptr) {
+      if (!IsConstant(input_obj)) {
+        MS_LOG(EXCEPTION) << "Can not convert non-constant value to value node for obj: " << py::str(input_obj);
+      }
+      auto new_node = ConvertObjToNode(input_obj);
+      MS_EXCEPTION_IF_NULL(new_node);
+      new_node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(input_obj));
+      (void)py_obj_to_node_.emplace(input_obj.ptr(), new_node);
+      (void)final_node_input.emplace_back(new_node);
+      (void)final_node_abs.emplace_back(new_node->abstract());
+      MS_LOG(INFO) << "Add python input " << py::str(input_obj) << " with new node " << new_node->DebugString();
+    } else {
+      (void)final_node_input.emplace_back(node);
+      (void)final_node_abs.emplace_back(node->abstract());
+    }
+  }
+  auto final_node = graph_->NewCNodeInOrder(final_node_input);
+  fg->set_manager(mng_);
+  auto analyze_res = pipeline::AbstractAnalyze(fg, final_node_abs);
+  MS_EXCEPTION_IF_NULL(analyze_res.eval_result);
+  auto final_abs = analyze_res.eval_result->abstract();
+  MS_EXCEPTION_IF_NULL(final_abs);
+  final_node->set_abstract(final_abs);
+
+  // Generate object
+  auto output_py_obj = ConvertToPyObj(final_abs);
+  if (output_py_obj.ptr() == nullptr) {
+    MS_LOG(EXCEPTION) << "Convert abs " << final_abs->ToString() << " to python object failed.";
+  }
+  (void)py_obj_to_node_.emplace(output_py_obj.ptr(), final_node);
+  final_node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(output_py_obj));
+  return output_py_obj;
+}
+
 py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const std::vector<py::object> &inputs_obj) {
   // Collect the input nodes and input abstracts.
   std::vector<AnfNodePtr> input_node_list;
   std::vector<AbstractBasePtr> input_abs_list;
   if (!GetInputNodesAndAbstracts(callable_value, inputs_obj, &input_node_list, &input_abs_list)) {
     return py::object();
+  }
+
+  std::string callable_str = callable_value->ToString();
+  std::string grad_prefix = "MetaFuncGraph-grad";
+  if (callable_str.substr(0, grad_prefix.size()) == grad_prefix) {
+    MS_LOG(INFO) << "Grad scene callable: " << callable_str;
+    auto inner_fg = std::make_shared<FuncGraph>();
+    std::vector<AnfNodePtr> graph_inputs;
+    graph_inputs.push_back(input_node_list[0]);
+    for (size_t i = 0; i < input_abs_list.size(); ++i) {
+      auto input_abs = input_abs_list[i];
+      auto input_node = inner_fg->add_parameter();
+      graph_inputs.push_back(input_node);
+    }
+    auto new_node = inner_fg->NewCNodeInOrder(graph_inputs);
+    inner_fg->set_output(new_node);
+    std::vector<AnfNodePtr> res_node = {NewValueNode(inner_fg)};
+    for (size_t i = 1; i < input_node_list.size(); ++i) {
+      res_node.push_back(input_node_list[i]);
+    }
+    auto ret_node = graph_->NewCNodeInOrder(res_node);
+    auto output_py_obj = py::str("call: " + callable_str);
+    (void)py_obj_to_node_.emplace(output_py_obj.ptr(), ret_node);
+    return output_py_obj;
   }
 
   CNodePtr new_node;
@@ -930,11 +1092,12 @@ void FuncGraphBuilder::ClearNodeAbstract() {
   if (!has_set_output_) {
     MS_LOG(INTERNAL_EXCEPTION) << "Graph not generated, can not clear abstract.";
   }
-  // Clear all node abstract.
-  auto mng = Manage(graph_, false);
-  MS_EXCEPTION_IF_NULL(mng);
-  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
-  for (const auto &node : mng->all_nodes()) {
+  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+  auto top_graph = graph();
+  if (top_graph == nullptr) {
+    return;
+  }
+  for (const auto &node : top_graph->TopoSort(top_graph->get_return())) {
     MS_EXCEPTION_IF_NULL(node);
     const AbstractBasePtr &prev_inferred = node->abstract();
     auto is_func =
