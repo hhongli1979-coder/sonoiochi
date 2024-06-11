@@ -41,9 +41,7 @@ uint64_t GetClockMonotonicRawNs() {
          static_cast<uint64_t>(ts.tv_nsec);  // 1000000000为秒转换为纳秒的倍数
 }
 #else
-uint64_t GetClockMonotonicRawNs() {
-  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
-}
+uint64_t GetClockMonotonicRawNs() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 #endif
 
 inline void EncodeStrData(uint16_t type, const std::string &data, const std::unique_ptr<std::vector<uint8_t>> &result) {
