@@ -104,7 +104,7 @@ class DeviceSupportParam(Enum):
     ASCEND = [
         'start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'profile_memory',
         'parallel_strategy', 'profile_communication', 'aicore_metrics', 'l2_cache', 'hbm_ddr', 'pcie', 'op_time',
-        'ascend_job_id', 'profile_framework', 'profiler_level', 'data_simplification'
+        'ascend_job_id', 'profile_framework', 'profiler_level', 'data_simplification', 'host_stack'
     ]
 
 

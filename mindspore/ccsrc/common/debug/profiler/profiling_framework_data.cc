@@ -148,7 +148,7 @@ void ProfilingFrameworkData::RecordLaunchGETaskBegin(const std::string &scope_na
   }
 
   int64_t start_ns = GetClockSyscnt();
-#if defined(USING_LINUX)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   auto tid = syscall(SYS_gettid);
 #else
   auto tid = 0;
@@ -163,7 +163,7 @@ void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
     return;
   }
 
-#if defined(USING_LINUX)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   auto tid = syscall(SYS_gettid);
 #else
   auto tid = 0;
