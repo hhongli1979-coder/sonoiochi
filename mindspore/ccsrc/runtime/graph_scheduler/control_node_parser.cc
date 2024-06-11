@@ -177,12 +177,11 @@ void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIn
     const auto &switch_layer_cnode = node_with_index.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(switch_layer_cnode);
     const auto &switch_layer_inputs = switch_layer_cnode->inputs();
-    // if (switch_layer_inputs.size() != kSwitchLayerInputNum ||
-    //     (!common::AnfAlgo::CheckPrimitiveType(switch_layer_inputs[kSwitchLayerBranchPos], prim::kPrimMakeTuple))) {
-    //   MS_LOG(EXCEPTION) << "Invalid switch layer node:" << switch_layer_cnode->DebugString();
-    // }
-    MS_LOG_WITH_NODE(EXCEPTION, switch_layer_cnode)
-      << "Invalid switch layer node:ccccccccccccccccccccccccccccccc" << switch_layer_cnode->DebugString();
+    if (switch_layer_inputs.size() != kSwitchLayerInputNum ||
+        (!common::AnfAlgo::CheckPrimitiveType(switch_layer_inputs[kSwitchLayerBranchPos], prim::kPrimMakeTuple))) {
+      MS_LOG_WITH_NODE(EXCEPTION, switch_layer_cnode)
+        << "Invalid switch layer node:" << switch_layer_cnode->DebugString();
+    }
     const auto &make_tuple_cnode = switch_layer_inputs[kSwitchLayerBranchPos]->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(make_tuple_cnode);
     const auto &make_tuple_inputs = make_tuple_cnode->inputs();
