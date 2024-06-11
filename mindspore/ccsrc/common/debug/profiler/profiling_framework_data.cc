@@ -151,11 +151,12 @@ void ProfilingFrameworkData::RecordLaunchGETaskBegin(const std::string &scope_na
     return;
   }
 
-  int64_t start_ns = GetClockSyscnt();
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+  int64_t start_ns = GetClockSyscnt();
   auto tid = syscall(SYS_gettid);
 #else
   auto tid = 0;
+  int64_t start_ns = 0;
 #endif
   kernel_launch_begin_[std::to_string(tid) + "_" + scope_name] = start_ns;
 }
@@ -178,7 +179,11 @@ void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
     return;
   }
   int64_t start_ns = iter->second;
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   int64_t end_ns = GetClockSyscnt();
+#else
+  int64_t end_ns = 0;
+#elif
   int64_t sequence_number = 0;
   uint64_t process_id = 0;
   uint64_t start_thread_id = static_cast<uint64_t>(tid);
