@@ -17,10 +17,16 @@ Array操作
     mindspore.mint.cat
     mindspore.mint.flip
     mindspore.mint.index_select
+    mindspore.mint.max
+    mindspore.mint.min
+    mindspore.mint.ones_like
+    mindspore.mint.rand_like
     mindspore.mint.scatter_add
     mindspore.mint.tile
     mindspore.mint.topk
+    mindspore.mint.stack
     mindspore.mint.where
+    mindspore.mint.zeros_like
 
 Tensor创建
 ^^^^^^^^^^^^^^^
@@ -31,6 +37,8 @@ Tensor创建
     :template: classtemplate.rst
 
     mindspore.mint.eye
+    mindspore.mint.one_hot
+    mindspore.mint.rand
 
 逐元素运算
 ^^^^^^^^^^^^^^^^
@@ -41,6 +49,7 @@ Tensor创建
     :template: classtemplate.rst
 
     mindspore.mint.ceil
+    mindspore.mint.clamp
     mindspore.mint.cos
     mindspore.mint.erf
     mindspore.mint.floor
@@ -65,6 +74,28 @@ Reduction函数
     mindspore.mint.prod
     mindspore.mint.sum
 
+比较函数
+^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.greater_equal
+    mindspore.mint.maximum
+    mindspore.mint.minimum
+
+逐元素运算
+^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.abs
+
 mindspore.mint.nn
 ------------------
 
@@ -81,6 +112,7 @@ mindspore.mint.nn.functional
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.batch_norm
+    mindspore.mint.nn.functional.grid_sample
     mindspore.mint.nn.functional.group_norm
     mindspore.mint.nn.functional.layer_norm
 
@@ -88,16 +120,6 @@ mindspore.mint.nn.functional
 卷积函数
 ^^^^^^^^^^
 
-
-比较函数
-^^^^^^^^^^^^^
-
-.. mscnplatwarnautosummary::
-    :toctree: mint
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.mint.greater_equal
 
 池化函数
 ^^^^^^^^^^^^^^^^^^^
@@ -132,6 +154,7 @@ mindspore.mint.nn.functional
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.relu
+    mindspore.mint.nn.functional.leaky_relu
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
@@ -145,16 +168,6 @@ mindspore.mint.nn.functional
 ^^^^^^^^^^^^^^^^^^^
 
 
-
-Tensor创建
-^^^^^^^^^^^^^
-
-.. mscnplatwarnautosummary::
-    :toctree: mint
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.mint.one_hot
 
 
 

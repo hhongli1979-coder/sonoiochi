@@ -193,6 +193,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
   virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
   virtual void DeviceSynchronizerInit() { MS_LOG(EXCEPTION) << "Not implemented."; }
+  virtual bool CopyDeviceToDevice(void *dst, const void *src, const size_t &size) const { return true; }
+  virtual void AsyncCopyDeviceToDevice(void *dst, const void *src, const size_t &size) const {}
 
   // Get kernel tensor pointer.
   const KernelTensorPtr &kernel_tensor() const { return kernel_tensor_; }
@@ -503,14 +505,17 @@ class MbufDeviceAddress : public device::DeviceAddress {
   void SetData(void *data) { set_ptr(data); }
 
   bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const override {
+    MS_LOG(ERROR) << "Mbuf address does not support sync data from device to host, please use graph mode";
     return false;
   }
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
                         const std::string &format) const override {
+    MS_LOG(ERROR) << "Mbuf address does not support sync data from host to device, please use graph mode";
     return false;
   }
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const override {
-    return SyncHostToDevice(shape, size, type, host_ptr, "DefaultFormat");
+    MS_LOG(ERROR) << "Mbuf address does not support sync data from device to host, please use graph mode";
+    return false;
   }
   void ClearDeviceMemory() override {}
   device::DeviceType GetDeviceType() const { return DeviceType::kAscend; }

@@ -40,6 +40,7 @@
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/shard/shard.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/jit/ps/pass.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
@@ -415,7 +416,92 @@ void UpdateTopGraphDebugInfo(const FuncGraphPtr &func_graph, const py::object &i
   func_graph->debug_info()->set_name(function_name);
 }
 
-void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input, const ValuePtrList &args) {
+struct FuncArgSpec {
+  AnfNodePtrList args_;
+  ParameterPtr varargs_{nullptr};
+  AnfNodePtrList kwonlyargs_;
+  ParameterPtr varkw_{nullptr};
+};
+
+void MakeDefaultValue(const py::dict &defaults, const std::string &arg_name,
+                      std::vector<std::string> *namelist_for_default_value, std::vector<AnfNodePtr> *default_values) {
+  (void)namelist_for_default_value->emplace_back(arg_name);
+  if (defaults.contains(arg_name)) {
+    AnfNodePtr arg_node = NewValueNode(parse::data_converter::PyDataToValue(defaults[py::str(arg_name)]));
+    (void)default_values->emplace_back(arg_node);
+  } else {
+    (void)default_values->emplace_back(NewValueNode(kNull));
+  }
+}
+
+FuncArgSpec GetFuncArgSpec(const FuncGraphPtr &func_graph, const py::object &input) {
+  auto func = input;
+  if (py::hasattr(input, parse::PYTHON_PARSE_METHOD)) {
+    auto func_name = py::cast<std::string>(input.attr(parse::PYTHON_PARSE_METHOD));
+    func = input.attr(func_name.c_str());
+  }
+  py::tuple obj_tuple =
+    python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, "get_arg_spec_and_default_values", func);
+  auto full_arg_spec = obj_tuple[0];
+  py::dict defaults = obj_tuple[1];
+  std::vector<std::string> namelist_for_default_value;
+  std::vector<AnfNodePtr> default_values;
+  FuncArgSpec arg_spec;
+  if (py::hasattr(full_arg_spec, "args")) {
+    for (const auto &arg : full_arg_spec.attr("args")) {
+      auto arg_name = py::cast<std::string>(arg);
+      if (arg_name == "self") {
+        continue;
+      }
+      auto para = func_graph->add_parameter();
+      para->set_is_top_graph_param(true);
+      para->set_name(arg_name);
+      (void)arg_spec.args_.emplace_back(para);
+      MakeDefaultValue(defaults, arg_name, &namelist_for_default_value, &default_values);
+    }
+  }
+
+  if (py::hasattr(full_arg_spec, "varargs")) {
+    auto varargs = full_arg_spec.attr("varargs");
+    if (!py::isinstance<py::none>(varargs)) {
+      arg_spec.varargs_ = func_graph->add_parameter();
+      arg_spec.varargs_->set_is_top_graph_param(true);
+      auto arg_name = py::cast<std::string>(varargs);
+      arg_spec.varargs_->set_name(arg_name);
+      func_graph->set_has_vararg(true);
+      MakeDefaultValue(defaults, arg_name, &namelist_for_default_value, &default_values);
+    }
+  }
+
+  if (py::hasattr(full_arg_spec, "kwonlyargs")) {
+    for (const auto &arg : full_arg_spec.attr("kwonlyargs")) {
+      auto para = func_graph->add_parameter();
+      para->set_is_top_graph_param(true);
+      auto arg_name = py::cast<std::string>(arg);
+      para->set_name(arg_name);
+      (void)arg_spec.kwonlyargs_.emplace_back(para);
+      MakeDefaultValue(defaults, arg_name, &namelist_for_default_value, &default_values);
+    }
+    func_graph->set_kwonlyargs_count(SizeToInt(arg_spec.kwonlyargs_.size()));
+  }
+
+  if (py::hasattr(full_arg_spec, "varkw")) {
+    auto varkw = full_arg_spec.attr("varkw");
+    if (!py::isinstance<py::none>(varkw)) {
+      arg_spec.varkw_ = func_graph->add_parameter();
+      arg_spec.varkw_->set_is_top_graph_param(true);
+      auto arg_name = py::cast<std::string>(varkw);
+      arg_spec.varkw_->set_name(arg_name);
+      func_graph->set_has_kwarg(true);
+      MakeDefaultValue(defaults, arg_name, &namelist_for_default_value, &default_values);
+    }
+  }
+  func_graph->SetDefaultValues(namelist_for_default_value, default_values);
+  return arg_spec;
+}
+
+void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input,
+                   const abstract::AbstractBasePtrList &args_abs) {
   // Make Resolve for user top graph 'input'.
   auto function_name = GetFunctionName(input);
   parse::NameSpacePtr name_space =
@@ -424,12 +510,62 @@ void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input, cons
   MS_LOG(DEBUG) << "name_space: " << name_space->ToString() << ", symbol: " << symbol->ToString();
   ValueNodePtr module_node = NewValueNode(name_space);
   ValueNodePtr symbol_node = NewValueNode(symbol);
-  ValueNodePtr args_node = NewValueNode<ValuePtrList>(args);
-  auto resolve_node =
-    func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimResolve), module_node, symbol_node, args_node});
+
+  bool contains_value_any = false;
+  ValuePtrList args_value_list;
+  (void)std::transform(args_abs.cbegin(), args_abs.cend(), std::back_inserter(args_value_list),
+                       [&contains_value_any](const AbstractBasePtr &abs) {
+                         auto res = abs->BuildValue();
+                         if (res->isa<ValueAny>()) {
+                           contains_value_any = true;
+                         }
+                         return res;
+                       });
+  CNodePtr resolve_node;
+  if (contains_value_any) {
+    resolve_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimResolve), module_node, symbol_node});
+  } else {
+    ValueNodePtr args_node = NewValueNode<ValuePtrList>(args_value_list);
+    resolve_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimResolve), module_node, symbol_node, args_node});
+  }
+
+  auto arg_spec = GetFuncArgSpec(func_graph, input);
+  bool need_unpack = false;
+  if (func_graph->has_vararg() || func_graph->has_kwarg() || func_graph->kwonlyargs_count() > 0) {
+    need_unpack = true;
+  }
   // Call user top graph in top graph.
-  AnfNodePtrList inputs = {resolve_node};
-  std::copy(func_graph->parameters().cbegin(), func_graph->parameters().cend(), std::back_inserter(inputs));
+  AnfNodePtrList inputs;
+  if (!need_unpack) {
+    (void)inputs.emplace_back(resolve_node);
+    std::copy(func_graph->parameters().cbegin(), func_graph->parameters().cend(), std::back_inserter(inputs));
+  } else {
+    (void)inputs.emplace_back(NewValueNode(std::make_shared<prim::UnpackCall>(parse::NAMED_METAGRAPH_UNPACKCALL)));
+    (void)inputs.emplace_back(resolve_node);
+    if (!arg_spec.args_.empty()) {
+      AnfNodePtrList args_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+      std::copy(arg_spec.args_.cbegin(), arg_spec.args_.cend(), std::back_inserter(args_inputs));
+      (void)inputs.emplace_back(func_graph->NewCNodeInOrder(args_inputs));
+    }
+    if (arg_spec.varargs_ != nullptr) {
+      (void)inputs.emplace_back(arg_spec.varargs_);
+    }
+    if (arg_spec.varkw_ != nullptr) {
+      (void)inputs.emplace_back(arg_spec.varkw_);
+    }
+    if (!arg_spec.kwonlyargs_.empty()) {
+      AnfNodePtrList key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+      AnfNodePtrList value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+      for (const auto &kwonlyarg : arg_spec.kwonlyargs_) {
+        (void)key_inputs.emplace_back(NewValueNode(kwonlyarg->cast<ParameterPtr>()->name()));
+        (void)value_inputs.emplace_back(kwonlyarg);
+      }
+      auto make_dict =
+        func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), func_graph->NewCNodeInOrder(key_inputs),
+                                     func_graph->NewCNodeInOrder(value_inputs)});
+      (void)inputs.emplace_back(make_dict);
+    }
+  }
   auto output = func_graph->NewCNodeInOrder(inputs);
   constexpr auto recursive_level = 2;
   MS_LOG(DEBUG) << "output: " << output->DebugString(recursive_level);
@@ -460,10 +596,7 @@ bool BootstrapAction(const ResourcePtr &resource) {
   }
   UpdateTopGraphDebugInfo(top_graph, input);
   // Call the user top graph with its arguments.
-  for (size_t i = 0; i < resource->arguments().size(); ++i) {
-    top_graph->add_parameter()->set_is_top_graph_param(true);
-  }
-  BuildTopGraph(top_graph, input, resource->arguments());
+  BuildTopGraph(top_graph, input, resource->args_abs());
   // Set the top graph.
   parse::Parser::UpdateTopFuncGraph(top_graph);
   resource->set_func_graph(top_graph);
@@ -489,7 +622,10 @@ bool ParseAction(const ResourcePtr &resource) {
   python_adapter::set_python_env_flag(true);
   python_adapter::SetPythonPath(dir);
 
-  parse::DataConverter data_converter(resource->arguments(), true);
+  ValuePtrList args_value_list;
+  (void)std::transform(resource->args_abs().begin(), resource->args_abs().end(), std::back_inserter(args_value_list),
+                       [](const AbstractBasePtr &abs) { return abs->BuildValue(); });
+  parse::DataConverter data_converter(args_value_list, true);
   auto converted_ret = data_converter.ConvertData(input);
   if (converted_ret == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Attribute convert error with type: " << std::string(py::str(input));
@@ -880,17 +1016,6 @@ bool OrderEnforceAction(const ResourcePtr &resource) {
   return true;
 }
 
-bool MetaUnpackPrepareAction(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  if (resource->manager() == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "MetaUnpackPrepareAction error, manager is null.";
-  }
-  if (resource->func_graph() == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "MetaUnpackPrepareAction error, graph is null.";
-  }
-  return MetaUnpackPreparePass(resource);
-}
-
 // Get abstract of the default value in the given parameter.
 AbstractBasePtr GetDefaultValueAbstract(const ParameterPtr &param) {
   auto value = param->default_param();
@@ -1267,6 +1392,15 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr, s
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
     backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
   };
+
+  auto graphs = func_graph->func_graphs_used_total();
+  (void)graphs.insert(func_graph);
+  bool exist_while =
+    std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
+  if (exist_while && context_ptr->CellReuseLevel() == CellReuseLevel::kLazyInline) {
+    MS_LOG(INFO) << "Set no inline because graph has while.";
+    context_ptr->SetCellReuseLevel(CellReuseLevel::kNoInline);
+  }
 
   auto jit_level = pipeline::GetJitLevel();
   func_graph->set_attr(kAttrJitLevel, MakeValue<std::string>(jit_level));
@@ -1653,23 +1787,19 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
   return true;
 }
 
-static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
+static std::vector<ActionItem> CommonPipeline(bool trace_flag, bool enable_boost_infer) {
   std::vector<ActionItem> actions;
-  // Resolve the python func
-  static const bool greed_parse = common::GetCompileConfig("GREED_PARSE") == "1";
-  static const bool boost_infer = common::GetEnv("MS_DEV_BOOST_INFER") == "1";
-  static const bool enable_resolve_action = !greed_parse && !boost_infer;
-
+  const bool boost_infer = common::GetEnv("MS_DEV_BOOST_INFER") != "0" && enable_boost_infer;
   if (!trace_flag) {
-    static const bool use_bootstrap = common::GetCompileConfig("BOOTSTRAP") == "1";
-    if (!use_bootstrap) {
+    if (boost_infer) {
+      // Bootstrap for JIT.
+      (void)actions.emplace_back(std::make_pair(kBootstrap, BootstrapAction));
+    } else {
       // Parse the python ast to ANF graph
       (void)actions.emplace_back(std::make_pair(kParse, ParseAction));
 
       // Resolve the python func
-      if (enable_resolve_action) {
-        (void)actions.emplace_back(std::make_pair(kSymbolResolve, SymbolResolveAction));
-      }
+      (void)actions.emplace_back(std::make_pair(kSymbolResolve, SymbolResolveAction));
 
       // Notice: Temporary solution, to be implemented using Python Rewriter in the future.
       // Set mixed Precision flag in subgraph.
@@ -1690,23 +1820,19 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
       }
 
       // Make the reusable cell to be the reusable function graph
-      if (enable_resolve_action) {
-        (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-      }
+      (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
 
-      (void)actions.emplace_back(std::make_pair(kMetaUnpackPrepare, MetaUnpackPrepareAction));
       // Pre-Lift the func graphs.
       (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));
-    } else {
-      // Bootstrap for JIT.
-      (void)actions.emplace_back(std::make_pair(kBootstrap, BootstrapAction));
     }
   }
   // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair(kTypeInference, TypeInferenceAction));
-  if (!enable_resolve_action) {
+
+  if (boost_infer) {
     (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
   }
+
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
   // Do data structure simplifications and inline.
@@ -1742,7 +1868,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
   if (IsPhaseLoadFromMindIR(phase)) {
     actions = MindIRPipeline();
   } else if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
-    actions = CommonPipeline(trace_flag);
+    actions = CommonPipeline(trace_flag, !py::hasattr(resource->source_input(), "graph_cell"));
 
     // Optimize
     (void)actions.emplace_back(std::make_pair(kOptimize, VmOptimizeAction));

@@ -287,7 +287,7 @@ def test_tanh_grad_dynamic_shape_testop():
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
 def test_tanh_grad_forward_static_shape(mode):
     """
     Feature: Test tanh with static shape in graph and pynative mode.
@@ -317,7 +317,7 @@ def test_tanh_grad_forward_static_shape(mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
 def test_tanh_grad_backward_static_shape(mode):
     """
     Feature: Test tanh with static shape in graph and pynative mode.
@@ -387,7 +387,7 @@ def test_tanh_grad_backward_bfloat16(mode):
     np.testing.assert_allclose(output[1].float().asnumpy(), expect[1], rtol=4e-3, atol=4e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

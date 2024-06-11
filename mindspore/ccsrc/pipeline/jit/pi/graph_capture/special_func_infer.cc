@@ -285,7 +285,7 @@ static bool InferGradOperation(CallNode *call_node, AObject::MindsporeFlag f) {
   if (func.ptr() == nullptr) {
     return false;
   }
-  (void)pi_jit_should_compile(func, py::dict());
+  (void)pi_jit_should_compile(func, py::dict(), py::none());
   auto jcr = getJitCompileResults(PyFunction_GET_CODE(func.ptr()));
   *jcr->conf = call_node->GetGraph()->Config();
   return false;
@@ -481,13 +481,25 @@ static bool InferMSConstexpr(CallNode *call_node, GraphBuilder *unused = nullptr
     return false;
   }
   bool is_constexpr = CheckConstexpr(call_node->input(0)->GetVobj()->GetPyObject());
-  if (is_constexpr || GuardConstCallNodeParam(call_node, g, 2)) {
+  constexpr int max_guard_depth = 2;
+  if (is_constexpr || GuardConstCallNodeParam(call_node, g, max_guard_depth)) {
     return CallNodeReturnConst(call_node, g, call_node->GetVobj());
   }
   return false;
 }
 
-static bool GuardBuiltinFunc(CallNode *call_node, GraphBuilder *unused = nullptr) {
+static bool GuardBuiltinFunc(CallNode *call_node) {
+  if (call_node->input(0)->GetVobj() == nullptr) {
+    return false;
+  }
+  PyObject *func = call_node->input(0)->GetVobj()->GetPyObject().ptr();
+  if (PyMethod_Check(func)) {
+    auto self = PyMethod_GET_SELF(func);
+    if (IsTensorType<true>(Py_TYPE(self)) && !CheckTensorDataInitialized(py::cast<py::object>(self))) {
+      // fake value
+      return false;
+    }
+  }
   Graph *graph = call_node->GetGraph();
   for (auto i : call_node->getInputs()) {
     if (i->GetVobj() && i->GetVobj()->GetType() == AObject::kTypeTensor) {
@@ -834,6 +846,9 @@ static FuncKey KeyFinderFuncId(const py::object &callable) {
 
 static FuncKey KeyFinderFuncCodeId(const py::object &callable) {
   PyObject *func = callable.ptr();
+  if (IsCellType<true>(Py_TYPE(callable.ptr()))) {
+    func = callable.attr("construct").ptr();
+  }
   if (PyMethod_Check(func)) {
     func = PyMethod_GET_FUNCTION(func);
   }

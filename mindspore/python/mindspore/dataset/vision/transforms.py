@@ -647,6 +647,8 @@ class AdjustSharpness(ImageTensorOperation):
     """
     Adjust the sharpness of the input image.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         sharpness_factor (float): How much to adjust the sharpness, must be
             non negative. ``0`` gives a blurred image, ``1`` gives the
@@ -658,7 +660,7 @@ class AdjustSharpness(ImageTensorOperation):
         RuntimeError: If shape of the input image is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -776,7 +778,7 @@ class Affine(ImageTensorOperation):
         RuntimeError: If shape of the input image is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -872,6 +874,8 @@ class Affine(ImageTensorOperation):
               <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
         """
         self.device_target = device_target
+        if self.resample not in [Inter.BILINEAR, Inter.NEAREST] and self.device_target == "Ascend":
+            raise RuntimeError("Invalid interpolation mode, only support BILINEAR and NEAREST.")
         return self
 
     def parse(self):
@@ -962,6 +966,8 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
     Apply automatic contrast on input image. This operation calculates histogram of image, reassign cutoff percent
     of the lightest pixels from histogram to 255, and reassign cutoff percent of the darkest pixels from histogram to 0.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         cutoff (float, optional): Percent of lightest and darkest pixels to cut off from
             the histogram of input image. The value must be in the range [0.0, 50.0]. Default: ``0.0``.
@@ -976,7 +982,7 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -1051,10 +1057,10 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
             (100, 100, 3) uint8
             >>>
             >>> # Use the transform in eager mode
-            >>> data = np.array([[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]], dtype=np.uint8).reshape((2, 2, 3))
+            >>> data = np.random.randint(0, 255, size=(100, 100, 3)).astype(np.uint8)
             >>> output = vision.AutoContrast(cutoff=10.0, ignore=[10, 20]).device("Ascend")(data)
             >>> print(output.shape, output.dtype)
-            (2, 2, 3) uint8
+            (100, 100, 3) uint8
 
         Tutorial Examples:
             - `Illustration of vision transforms
@@ -1238,6 +1244,8 @@ class ConvertColor(ImageTensorOperation):
     """
     Change the color space of the image.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         convert_mode (ConvertMode): The mode of image channel conversion.
 
@@ -1286,7 +1294,7 @@ class ConvertColor(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -1314,10 +1322,10 @@ class ConvertColor(ImageTensorOperation):
         (100, 100, 3) uint8
         >>>
         >>> # Use the transform in eager mode
-        >>> data = np.array([[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]], dtype=np.uint8).reshape((2, 2, 3))
+        >>> data = np.random.randint(0, 255, size=(100, 100, 3)).astype(np.uint8)
         >>> output = vision.ConvertColor(vision.ConvertMode.COLOR_RGB2GRAY)(data)
         >>> print(output.shape, output.dtype)
-        (2, 2) uint8
+        (100, 100) uint8
 
     Tutorial Examples:
         - `Illustration of vision transforms
@@ -1357,7 +1365,7 @@ class ConvertColor(ImageTensorOperation):
             >>> # Use the transform in dataset pipeline mode
             >>> data = np.random.randint(0, 255, size=(1, 100, 100, 3)).astype(np.uint8)
             >>> numpy_slices_dataset = ds.NumpySlicesDataset(data, ["image"])
-            >>> transforms_list = [vision.Equalize().device("Ascend")]
+            >>> transforms_list = [vision.ConvertColor(vision.ConvertMode.COLOR_RGB2BGR).device("Ascend")]
             >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms_list, input_columns=["image"])
             >>> for item in numpy_slices_dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             ...     print(item["image"].shape, item["image"].dtype)
@@ -1365,10 +1373,10 @@ class ConvertColor(ImageTensorOperation):
             (100, 100, 3) uint8
             >>>
             >>> # Use the transform in eager mode
-            >>> data = np.array([[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]], dtype=np.uint8).reshape((2, 2, 3))
-            >>> output = vision.Equalize().device("Ascend")(data)
+            >>> data = np.random.randint(0, 255, size=(100, 100, 3)).astype(np.uint8)
+            >>> output = vision.ConvertColor(vision.ConvertMode.COLOR_RGB2BGR).device("Ascend")(data)
             >>> print(output.shape, output.dtype)
-            (2, 2, 3) uint8
+            (100, 100, 3) uint8
 
         Tutorial Examples:
             - `Illustration of vision transforms
@@ -1403,7 +1411,7 @@ class Crop(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -1867,11 +1875,13 @@ class Equalize(ImageTensorOperation, PyTensorOperation):
     """
     Apply histogram equalization on input image.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Raises:
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -1938,10 +1948,10 @@ class Equalize(ImageTensorOperation, PyTensorOperation):
             (100, 100, 3) uint8
             >>>
             >>> # Use the transform in eager mode
-            >>> data = np.array([[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]], dtype=np.uint8).reshape((2, 2, 3))
+            >>> data = np.random.randint(0, 255, size=(100, 100, 3)).astype(np.uint8)
             >>> output = vision.Equalize().device("Ascend")(data)
             >>> print(output.shape, output.dtype)
-            (2, 2, 3) uint8
+            (100, 100, 3) uint8
 
         Tutorial Examples:
             - `Illustration of vision transforms
@@ -1971,14 +1981,16 @@ class Erase(ImageTensorOperation):
     """
     Erase the input image with given value.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         top (int): Vertical ordinate of the upper left corner of erased region.
         left (int): Horizontal ordinate of the upper left corner of erased region.
         height (int): Height of erased region.
         width (int): Width of erased region.
-        value (Union[int, Sequence[int, int, int]], optional): Pixel value used to pad the erased area.
-            Default: ``0``. If int is provided, it will be used for all RGB channels.
-            If Sequence[int, int, int] is provided, it will be used for R, G, B channels respectively.
+        value (Union[float, Sequence[float, float, float]], optional): Pixel value used to pad the erased area.
+            Default: ``0``. If float is provided, it will be used for all RGB channels.
+            If Sequence[float, float, float] is provided, it will be used for R, G, B channels respectively.
         inplace (bool, optional): Whether to apply erasing inplace. Default: ``False``.
 
     Raises:
@@ -1990,13 +2002,13 @@ class Erase(ImageTensorOperation):
         ValueError: If `height` is not positive.
         TypeError: If `width` is not of type int.
         ValueError: If `width` is not positive.
-        TypeError: If `value` is not of type int or Sequence[int, int, int].
+        TypeError: If `value` is not of type float or Sequence[float, float, float].
         ValueError: If `value` is not in range of [0, 255].
         TypeError: If `inplace` is not of type bool.
         RuntimeError: If shape of the input image is not <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -2014,10 +2026,10 @@ class Erase(ImageTensorOperation):
         (100, 100, 3) uint8
         >>>
         >>> # Use the transform in eager mode
-        >>> data = np.array([[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]], dtype=np.uint8).reshape((2, 2, 3))
-        >>> output = vision.Erase(0, 0, 2, 1)(data)
+        >>> data = np.random.randint(0, 255, size=(100, 100, 3)).astype(np.uint8)
+        >>> output = vision.Erase(10, 10, 10, 10)(data)
         >>> print(output.shape, output.dtype)
-        (2, 2, 3) uint8
+        (100, 100, 3) uint8
 
     Tutorial Examples:
         - `Illustration of vision transforms
@@ -2032,7 +2044,7 @@ class Erase(ImageTensorOperation):
         self.height = height
         self.width = width
         if isinstance(value, (int, float)):
-            value = tuple([value] * 3)
+            value = tuple([value])
         self.value = value
         self.inplace = inplace
 
@@ -2043,6 +2055,7 @@ class Erase(ImageTensorOperation):
 
         - When the device is Ascend, input type supports `uint8` or `float32` , input channel supports 1 and 3.
           The input data has a height limit of [4, 8192] and a width limit of [6, 4096].
+          The inplace parameter is not supported.
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
@@ -2071,10 +2084,10 @@ class Erase(ImageTensorOperation):
             (100, 100, 3) uint8
             >>>
             >>> # Use the transform in eager mode
-            >>> data = np.array([[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]], dtype=np.uint8).reshape((2, 2, 3))
-            >>> output = vision.Erase(0, 0, 2, 1).device("Ascend")(data)
+            >>> data = np.random.randint(0, 255, size=(100, 100, 3)).astype(np.uint8)
+            >>> output = vision.Erase(10, 10, 10, 10, (100, 100, 100)).device("Ascend")(data)
             >>> print(output.shape, output.dtype)
-            (2, 2, 3) uint8
+            (100, 100, 3) uint8
 
         Tutorial Examples:
             - `Illustration of vision transforms
@@ -2150,8 +2163,10 @@ class FiveCrop(PyTensorOperation):
         >>> img.save("./2.jpg")
         >>> data = Image.open("./2.jpg")
         >>> output = vision.FiveCrop(size=20)(data)
-        >>> print(np.array(output).shape, np.array(output).dtype)
-        (5,) object
+        >>> for cropped_img in output:
+        ...     print(cropped_img.size)
+        ...     break
+        (20, 20)
         >>> os.remove("./2.jpg")
 
 
@@ -2208,7 +2223,7 @@ class GaussianBlur(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -2398,11 +2413,13 @@ class HorizontalFlip(ImageTensorOperation):
     """
     Flip the input image horizontally.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Raises:
         RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -2608,11 +2625,13 @@ class Invert(ImageTensorOperation, PyTensorOperation):
     For each pixel in the image, if the original pixel value is `pixel`,
     the inverted pixel value will be `255 - pixel`.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Raises:
         RuntimeError: If the input image is not in shape of <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -2643,7 +2662,7 @@ class Invert(ImageTensorOperation, PyTensorOperation):
     def __init__(self):
         super().__init__()
         self.random = False
-    
+
     @check_device_target
     def device(self, device_target="CPU"):
         """
@@ -2679,7 +2698,7 @@ class Invert(ImageTensorOperation, PyTensorOperation):
             >>> for item in numpy_slices_dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             ...     print(item["image"].shape, item["image"].dtype)
             ...     break
-            (100, 75, 3) uint8
+            (100, 100, 3) uint8
             >>>
             >>> # Use the transform in eager mode
             >>> data = np.random.randint(0, 255, size=(100, 100, 3)).astype(np.uint8)
@@ -3185,7 +3204,7 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -3370,6 +3389,8 @@ class Perspective(ImageTensorOperation, PyTensorOperation):
     """
     Apply perspective transformation on input image.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         start_points (Sequence[Sequence[int, int]]): Sequence of the starting point coordinates, containing four
             two-element subsequences, corresponding to [top-left, top-right, bottom-right, bottom-left] of the
@@ -3387,7 +3408,7 @@ class Perspective(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If shape of the input image is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -3483,6 +3504,8 @@ class Perspective(ImageTensorOperation, PyTensorOperation):
               <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
         """
         self.device_target = device_target
+        if self.interpolation not in [Inter.BILINEAR, Inter.NEAREST] and self.device_target == "Ascend":
+            raise RuntimeError("Invalid interpolation mode, only support BILINEAR and NEAREST.")
         return self
 
     def parse(self):
@@ -3510,6 +3533,8 @@ class Posterize(ImageTensorOperation):
     """
     Reduce the bit depth of the color channels of image to create a high contrast and vivid color effect,
     similar to that seen in posters or printed materials.
+
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
 
     Args:
         bits (int): The number of bits to keep for each channel, should be in range of [0, 8].
@@ -6067,9 +6092,8 @@ class Resize(ImageTensorOperation, PyTensorOperation):
               <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
         """
         self.device_target = device_target
-        if self.interpolation == Inter.ANTIALIAS and self.device_target == "Ascend":
-            raise ValueError("The current InterpolationMode is not supported by DVPP. It is {}."
-                             .format(self.interpolation))
+        if self.interpolation not in [Inter.BILINEAR, Inter.CUBIC, Inter.NEAREST] and self.device_target == "Ascend":
+            raise RuntimeError("Invalid interpolation mode, only support BILINEAR, CUBIC and NEAREST.")
         return self
 
     def parse(self):
@@ -6095,6 +6119,8 @@ class Resize(ImageTensorOperation, PyTensorOperation):
 class ResizedCrop(ImageTensorOperation):
     """
     Crop the input image at a specific region and resize it to desired size.
+
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
 
     Args:
         top (int): Horizontal ordinate of the upper left corner of the crop region.
@@ -6123,7 +6149,7 @@ class ResizedCrop(ImageTensorOperation):
         RuntimeError: If shape of the input image is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -6212,6 +6238,8 @@ class ResizedCrop(ImageTensorOperation):
               <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
         """
         self.device_target = device_target
+        if self.interpolation not in [Inter.BILINEAR, Inter.CUBIC, Inter.NEAREST] and self.device_target == "Ascend":
+            raise RuntimeError("Invalid interpolation mode, only support BILINEAR, CUBIC and NEAREST.")
         return self
 
     def parse(self):
@@ -6360,6 +6388,8 @@ class Rotate(ImageTensorOperation):
     """
     Rotate the input image by specified degrees.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         degrees (Union[int, float]): Rotation degrees.
         resample (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
@@ -6385,7 +6415,7 @@ class Rotate(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -6429,7 +6459,7 @@ class Rotate(ImageTensorOperation):
         self.center = center
         self.fill_value = fill_value
         self.implementation = Implementation.C
-    
+
     @check_device_target
     def device(self, device_target="CPU"):
         """
@@ -6453,29 +6483,33 @@ class Rotate(ImageTensorOperation):
             >>> import numpy as np
             >>> import mindspore.dataset as ds
             >>> import mindspore.dataset.vision as vision
+            >>> from mindspore.dataset.vision import Inter
             >>>
             >>> # Use the transform in dataset pipeline mode
-            >>> data = np.random.randint(0, 255, size=(1, 100, 100, 3)).astype(np.uint8)
+            >>> data = np.random.randint(0, 255, size=(1, 300, 400, 3)).astype(np.uint8)
             >>> numpy_slices_dataset = ds.NumpySlicesDataset(data, ["image"])
-            >>> rotate_op = vision.Rotate(degrees=30.0, resample=Inter.NEAREST, expand=True).device("Ascend")
+            >>> rotate_op = vision.Rotate(degrees=90.0, resample=Inter.NEAREST, expand=True).device("Ascend")
             >>> transforms_list = [rotate_op]
             >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms_list, input_columns=["image"])
             >>> for item in numpy_slices_dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             ...     print(item["image"].shape, item["image"].dtype)
             ...     break
-            (100, 100, 3) uint8
+            (400, 300, 3) uint8
             >>>
             >>> # Use the transform in eager mode
-            >>> data = np.random.randint(0, 255, size=(100, 100, 3)).astype(np.uint8)
-            >>> output = vision.Rotate(degrees=30.0, resample=Inter.NEAREST, expand=True).device("Ascend")(data)
+            >>> data = np.random.randint(0, 255, size=(300, 400, 3)).astype(np.uint8)
+            >>> output = vision.Rotate(degrees=90.0, resample=Inter.NEAREST, expand=True).device("Ascend")(data)
             >>> print(output.shape, output.dtype)
-            (100, 100, 3) uint8
+            (400, 300, 3) uint8
 
         Tutorial Examples:
             - `Illustration of vision transforms
               <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
         """
         self.device_target = device_target
+        if self.resample == Inter.ANTIALIAS and self.resample == "Ascend":
+            raise ValueError("The current InterpolationMode is not supported by DVPP. It is {}."
+                             .format(self.resample))
         return self
 
     def parse(self):
@@ -6565,6 +6599,8 @@ class Solarize(ImageTensorOperation):
     """
     Solarize the image by inverting all pixel values within the threshold.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         threshold (Union[float, Sequence[float, float]]): Range of solarize threshold, should always
             be in (min, max) format, where min and max are integers in range of [0, 255], and min <= max.
@@ -6576,7 +6612,7 @@ class Solarize(ImageTensorOperation):
         ValueError: If `threshold` is not in range of [0, 255].
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -7152,11 +7188,13 @@ class VerticalFlip(ImageTensorOperation):
     """
     Flip the input image vertically.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Raises:
         RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend``
 
     Examples:
         >>> import numpy as np

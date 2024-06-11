@@ -24,7 +24,7 @@ import csv
 
 import mindspore
 import mindspore.nn as nn
-from mindspore import Tensor
+from mindspore import Tensor, JitConfig
 from mindspore.ops import operations as P
 from mindspore.nn import Cell
 from mindspore.nn import Dense
@@ -113,6 +113,7 @@ def check_ge_dump_structure_acl(dump_path, num_iteration, device_num=1, check_ov
 
 def run_ge_dump(test_name):
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(jit_config={"jit_level": "O2"})
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
         dump_path = os.path.join(tmp_dir, 'ge_dump')
         dump_config_path = os.path.join(tmp_dir, 'ge_dump.json')
@@ -121,6 +122,7 @@ def run_ge_dump(test_name):
         if os.path.isdir(dump_path):
             shutil.rmtree(dump_path)
         add = Net()
+        add.set_jit_config(JitConfig(jit_level="O2"))
         output = add(Tensor(x), Tensor(y))
         check_ge_dump_structure(dump_path, 1, 1)
         if test_name == "test_ge_dump_npy":
@@ -142,6 +144,40 @@ def run_ge_dump(test_name):
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
+def run_ge_dump_complex(test_name, dtype):
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
+        dump_path = os.path.join(tmp_dir, 'ge_dump')
+        dump_config_path = os.path.join(tmp_dir, 'ge_dump.json')
+        generate_dump_json(dump_path, dump_config_path, test_name)
+        os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
+        if os.path.isdir(dump_path):
+            shutil.rmtree(dump_path)
+        add = Net()
+        x_complex = np.array([1 + 2j])
+        y_complex = np.array([2 + 3j])
+        if dtype == "complex64":
+            output = add(Tensor(x_complex, mindspore.complex64), Tensor(y_complex, mindspore.complex64))
+        else:
+            output = add(Tensor(x_complex, mindspore.complex128), Tensor(y_complex, mindspore.complex128))
+        find_x_cmd = 'find {0} -name "Data.x*.output.*.npy"'.format(dump_path)
+        x_file_path = os.popen(find_x_cmd).read()
+        x_file_path = x_file_path.replace('\n', '')
+        find_y_cmd = 'find {0} -name "Data.y*.output.*.npy"'.format(dump_path)
+        y_file_path = os.popen(find_y_cmd).read()
+        y_file_path = y_file_path.replace('\n', '')
+        find_add_cmd = 'find {0} -name "Add.*.output.*.npy"'.format(dump_path)
+        add_file_path = os.popen(find_add_cmd).read()
+        add_file_path = add_file_path.replace('\n', '')
+        x_output = np.load(x_file_path)
+        y_output = np.load(y_file_path)
+        add_output = np.load(add_file_path)
+        assert (x_output == x_complex).all()
+        assert (y_output == y_complex).all()
+        assert (add_output == output.asnumpy()).all()
+        del os.environ['MINDSPORE_DUMP_CONFIG']
+
+
 def run_ge_dump_acl(test_name):
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
@@ -154,6 +190,7 @@ def run_ge_dump_acl(test_name):
             shutil.rmtree(dump_path)
         os.mkdir(dump_path)
         add = Net()
+        add.set_jit_config(JitConfig(jit_level="O2"))
         add(Tensor(x), Tensor(y))
         check_ge_dump_structure_acl(dump_path, 0, 1)
         del os.environ['MINDSPORE_DUMP_CONFIG']
@@ -186,6 +223,20 @@ def test_ge_dump_acl():
     Expectation: dump data are generated as protobuf file format (suffix with timestamp)
     """
     run_ge_dump_acl("test_acl_dump")
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ge_dump_acl_assign_ops_by_regex():
+    """
+    Feature: async dump on Ascend on GE backend.
+    Description: test async dump with default file_format value ("bin")
+    Expectation: dump data are generated as protobuf file format (suffix with timestamp)
+    """
+    run_ge_dump_acl("test_acl_dump_assign_ops_by_regex")
 
 
 class ReluReduceMeanDenseRelu(Cell):
@@ -276,6 +327,7 @@ def run_overflow_dump():
         if os.path.isdir(dump_path):
             shutil.rmtree(dump_path)
         add = Net()
+        add.set_jit_config(JitConfig(jit_level="O2"))
         output = add(Tensor(overflow_x), Tensor(overflow_x))
         output_np = output.asnumpy()
         print("output_np: ", output_np)
@@ -338,6 +390,7 @@ def test_ge_statistic_dump_bfloat16():
     """
 
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(jit_config={"jit_level": "O2"})
     run_saved_data_dump_test_bf16('test_ge_dump', 'full')
 
 
@@ -353,11 +406,13 @@ def test_ge_overflow_dump():
     Expectation: Overflow is occurred, and overflow dump file is in correct format
     """
     context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+    context.set_context(jit_config={"jit_level": "O2"})
     run_overflow_dump()
 
 
 def run_train():
     context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(jit_config={"jit_level": "O2"})
     add = Net()
     add(Tensor(x), Tensor(y))
 
@@ -434,6 +489,34 @@ def test_ge_dump_npy():
     Expectation: dump data are generated as npy files, and the value is correct
     """
     run_ge_dump("test_ge_dump_npy")
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ge_dump_complex64():
+    """
+    Feature: async dump on Ascend on GE backend.
+    Description: test async dump with file_format set to npy in complex64 dtype
+    Expectation: dump data are generated as npy files, and the value is correct
+    """
+    run_ge_dump_complex("test_ge_dump_npy", "complex64")
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ge_dump_complex128():
+    """
+    Feature: async dump on Ascend on GE backend.
+    Description: test async dump with file_format set to npy in complex128 dtype
+    Expectation: dump data are generated as npy files, and the value is correct
+    """
+    run_ge_dump_complex("test_ge_dump_npy", "complex128")
 
 
 class DynamicNet(Cell):

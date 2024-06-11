@@ -17,10 +17,16 @@ Array Operation
     mindspore.mint.cat
     mindspore.mint.flip
     mindspore.mint.index_select
+    mindspore.mint.max
+    mindspore.mint.min
+    mindspore.mint.ones_like
+    mindspore.mint.rand_like
     mindspore.mint.scatter_add
     mindspore.mint.tile
     mindspore.mint.topk
+    mindspore.mint.stack
     mindspore.mint.where
+    mindspore.mint.zeros_like
 
 Tensor Creation
 ^^^^^^^^^^^^^^^
@@ -31,6 +37,8 @@ Tensor Creation
     :template: classtemplate.rst
 
     mindspore.mint.eye
+    mindspore.mint.one_hot
+    mindspore.mint.rand
 
 Element-wise Operation
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -41,6 +49,7 @@ Element-wise Operation
     :template: classtemplate.rst
 
     mindspore.mint.ceil
+    mindspore.mint.clamp
     mindspore.mint.cos
     mindspore.mint.erf
     mindspore.mint.floor
@@ -65,6 +74,27 @@ Reduction Functions
     mindspore.mint.prod
     mindspore.mint.sum
 
+Comparison Functions
+^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.greater_equal
+    mindspore.mint.maximum
+    mindspore.mint.minimum
+
+Element-wise Operation
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.abs
 
 mindspore.mint.nn
 ------------------
@@ -82,6 +112,7 @@ Neural Network Layer Functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.batch_norm
+    mindspore.mint.nn.functional.grid_sample
     mindspore.mint.nn.functional.group_norm
     mindspore.mint.nn.functional.layer_norm
 
@@ -90,17 +121,6 @@ Neural Network Layer Functions
 Convolution functions
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-
-
-Comparison Functions
-^^^^^^^^^^^^^^^^^^^^
-
-.. msplatwarnautosummary::
-    :toctree: mint
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.mint.greater_equal
 
 Pooling functions
 ^^^^^^^^^^^^^^^^^^^
@@ -134,6 +154,7 @@ Non-linear activation functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.relu
+    mindspore.mint.nn.functional.leaky_relu
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
@@ -144,18 +165,6 @@ Non-linear activation functions
 
 Linear functions
 ^^^^^^^^^^^^^^^^^^^
-
-
-Tensor Creation
-^^^^^^^^^^^^^^^
-
-.. msplatwarnautosummary::
-    :toctree: mint
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.mint.one_hot
-
 
 
 

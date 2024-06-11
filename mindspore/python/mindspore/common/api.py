@@ -62,9 +62,13 @@ function_phases = dict()
 BROADCAST_PHASE = "_broadcast_"
 _PYNATIVE_PARALLEL_FUNC_NAME = "after_shard"
 
+ARG_SPECIFIED = "arg_specified_infos"
+TOTAL_ARG_LEN = "total_arg_length"
+
 
 def _check_recompile_args(compile_args, kwargs):
     """Check recompile of graph"""
+
     def _check_constant_tensor_arg(arg):
         if hasattr(arg, "__ms_mutable__"):
             return False
@@ -97,13 +101,15 @@ def _check_recompile(obj, compile_args, kwargs, full_function_name, create_time,
                 and create_time not in function_phases[full_function_name]:
             if isinstance(obj, ms.nn.Cell):
                 tips = f"Please try to create {echo_function_name} instance only once to avoid recompiling. "
+                logger.info(f"The {echo_function_name} has been compiled again. "
+                            f"{tips} ")
             else:
                 tips = "Try to decorate the function with @jit(hash_args=...) " \
                        "or @jit(compile_once=True) to reduce the compile time. " \
                        "For more details, get instructions about `jit` at " \
                        "https://www.mindspore.cn/search?inputValue=jit."
-            logger.warning(f"The {echo_function_name} has been compiled again. "
-                           f"{tips} ")
+                logger.warning(f"The {echo_function_name} has been compiled again. "
+                               f"{tips} ")
         else:
             _check_recompile_args(compile_args, kwargs)
     else:
@@ -115,6 +121,8 @@ def _ms_adapter_tensor_as_parameter_output(data):
     """Check whether the data is an output from a parameter which is a ms_adapter tensor.
        Pylint: disable=unidiomatic-typecheck.
     """
+    if isinstance(data, PythonTensor):
+        return False
     return ms_adapter_registry.is_registered and isinstance(data, ms_adapter_registry.tensor) \
         and hasattr(data, "__ms_parameter_output__") and getattr(data, "__ms_parameter_output__")
 
@@ -434,6 +442,9 @@ def process_dyn_args(fn, dyn_args):
         # nothing should be done for None.
         return None
 
+    if isinstance(dyn_args, dict) and ARG_SPECIFIED in dyn_args:
+        return dyn_args
+
     args_sig = inspect.signature(fn)
     if _is_dyn_args_fullmode(dyn_args):
         if not isinstance(dyn_args, (list, tuple)):
@@ -458,7 +469,8 @@ def process_dyn_args(fn, dyn_args):
 
     # The dyn_args is not fullmode, a real compilation arguments should be assembled by latter procession...
     arg_names = []
-    for arg_p in args_sig.parameters.values():
+    args_sig_parameters = list(args_sig.parameters.values())
+    for arg_p in args_sig_parameters:
         if arg_p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD):
             arg_names.append(arg_p.name)
         else:
@@ -483,7 +495,7 @@ def process_dyn_args(fn, dyn_args):
             arg_handler_infos.append([cur_id, v])
         else:
             raise ValueError("For dict mode, valid key is %s, but got %s!" % (arg_names, k))
-    return {"arg_specified_infos": arg_handler_infos}
+    return {ARG_SPECIFIED: arg_handler_infos, TOTAL_ARG_LEN: len(args_sig_parameters)}
 
 
 def generate_dyn_compile_args(compile_args, dyn_args):
@@ -494,9 +506,10 @@ def generate_dyn_compile_args(compile_args, dyn_args):
         if not isinstance(dyn_args, (list, tuple)):
             return _process_sequence((dyn_args,))
         return _process_sequence(dyn_args)
-    arg_specified_infos = dyn_args.get("arg_specified_infos", None)
+    arg_specified_infos = dyn_args.get(ARG_SPECIFIED, None)
     if arg_specified_infos is None:
-        raise RuntimeError("For dict mode, a key with \"arg_specified_infos\" should exist, but got %s!" % dyn_args)
+        raise RuntimeError("For dict mode, a key with \"%s\" should exist, but got %s!" %
+                           (ARG_SPECIFIED, str(dyn_args)))
     new_compile_args = list(compile_args)
     for index, arg in arg_specified_infos:
         new_compile_args[index] = arg
@@ -693,7 +706,7 @@ class _MindsporeFunctionExecutor:
     def _set_compile_cache_dep_files(self):
         # If enable compile cache, get the dependency files list
         enable_compile_cache = context.get_context("enable_compile_cache")
-        if enable_compile_cache is not True and enable_compile_cache != "1":
+        if enable_compile_cache is None:
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if enable_compile_cache is True or enable_compile_cache == "1":
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
@@ -949,7 +962,7 @@ def jit(fn=None, mode="PSJit", input_signature=None, hash_args=None, jit_config=
             config.update(jit_config)
         jit_mode_pi_enable()
 
-        if jit_mode_pi_compile(func, config) is False:
+        if jit_mode_pi_compile(func, config, input_signature) is False:
             logger.warning('add fn {} to compile failed '.format(func))
 
         return decorated
@@ -1722,7 +1735,7 @@ class _CellGraphExecutor:
     def _set_compile_cache_dep_files(self, phase):
         # If enable compile cache, get the dependency files list
         enable_compile_cache = context.get_context("enable_compile_cache")
-        if enable_compile_cache is not True and enable_compile_cache != "1":
+        if enable_compile_cache is None:
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if enable_compile_cache is True or enable_compile_cache == "1":
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
@@ -1761,7 +1774,7 @@ class _CellGraphExecutor:
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
         obj.phase_cache[raw_phase] = phase
         update_auto_dynamic_shape_phase(args, key_id, phase)
-
+        obj.current_phase = phase
         if phase in obj.compile_cache and self.has_compiled(phase):
             logger.debug("%r graph has existed.", phase)
             # Release resource should be released when CompileInner won't be executed, such as cur_convert_input_
@@ -1800,7 +1813,6 @@ class _CellGraphExecutor:
         elif 'skip_auto_parallel_compile' not in obj.get_flags().keys():
             obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
             obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
-
         if "export.air" in phase:
             self._build_data_graph(obj, phase)
         elif BROADCAST_PHASE not in phase and _get_parameter_broadcast():
@@ -1839,6 +1851,18 @@ class _CellGraphExecutor:
             bool, specifies whether the specific graph has been compiled.
         """
         return self._graph_executor.has_compiled(phase)
+
+    def flops_collection(self, phase='train'):
+        """
+        Specify whether have been compiled.
+
+        Args:
+            phase (str): The phase name. Default: 'predict'.
+
+        Returns:
+            bool, specifies whether the specific graph has been compiled.
+        """
+        return self._graph_executor.flops_collection(phase)
 
     @_wrap_func
     def _exec_pip(self, obj, *args, phase=''):
@@ -1978,7 +2002,20 @@ def _bind_device_context():
     _bind_device_ctx()
 
 
+def flops_collection(phase='train'):
+    """
+    Recycle memory used by MindSpore.
+    When train multi Neural network models in one process, memory used by MindSpore is very large,
+    this is because MindSpore cached runtime memory for every model.
+    To recycle these cached memory, users can call this function after training of one model.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.ms_memory_recycle()
+    """
+    return _cell_graph_executor.flops_collection(phase)
+
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
 
-__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class']
+__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class', 'flops_collection']

@@ -21,6 +21,7 @@
 #include <string>
 #include <utility>
 #include "include/common/utils/utils.h"
+#include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "mindspore/core/ops/math_ops.h"
@@ -31,7 +32,7 @@ namespace parallel {
 namespace {
 constexpr auto MATMUL_ADD_COMM_BEGIN = "matmul_add_comm_begin";
 constexpr auto MATMUL_ADD_COMM_END = "matmul_add_comm_end";
-constexpr auto MATMUL_ADD_COMM_DIV = "matmul_add_comm_div";
+constexpr auto MATMUL_ADD_COMM_MUL = "matmul_add_comm_mul";
 constexpr const char MATMUL_ADD_COMM_REDUCTION[] = "matmul_add_comm_reduction";
 
 bool IsSubRankList(const RankList &child_list, const RankList &parent_list) {
@@ -76,6 +77,10 @@ bool IsPrimitiveLinear(const AnfNodePtr &anode) {
 AnfNodePtr FindPullDownNode(const AnfNodePtr &anode) {
   auto pre_node = GetInputNodeWithFilter(anode, [&](const AnfNodePtr &cur_anode) {
     auto cur_cnode = cur_anode->cast<CNodePtr>();
+    auto prim = GetCNodePrimitive(cur_cnode);
+    if (prim == nullptr) {
+      return std::make_pair(false, LongToSize(0));
+    }
     auto cur_node_input_list = cur_cnode->inputs();
     for (size_t i = 1; i < cur_node_input_list.size(); ++i) {
       auto cur_input_node = cur_node_input_list[i];
@@ -85,9 +90,14 @@ AnfNodePtr FindPullDownNode(const AnfNodePtr &anode) {
       }
       auto input_prim = GetCNodePrimitive(cur_input_node);
       if (input_prim == nullptr) {
-        return std::make_pair(false, LongToSize(1));
+        return std::make_pair(false, i);
       }
-      bool filter = IsPrimitiveLinear(cur_cnode) && !input_prim->HasAttr(MATMUL_ADD_COMM_BEGIN);
+      // cur prim must in ALLREDUCE_PULL_DOWN_WHITE_LIST and input_prim is not marked or marked false
+      bool filter =
+        (ALLREDUCE_PULL_DOWN_WHITE_LIST.find(prim->name()) != ALLREDUCE_PULL_DOWN_WHITE_LIST.end() ||
+         prim->name() == MATMUL) &&
+        (!input_prim->HasAttr(MATMUL_ADD_COMM_BEGIN) ||
+         (input_prim->HasAttr(MATMUL_ADD_COMM_BEGIN) && !GetValue<bool>(input_prim->GetAttr(MATMUL_ADD_COMM_BEGIN))));
       return std::make_pair(filter, i);
     }
     return std::make_pair(false, LongToSize(1));
@@ -101,7 +111,8 @@ void FindAllValidAddNode(const FuncGraphPtr &graph, HashMap<AnfNodePtr, std::vec
   for (const auto &node : origin_nodes_topological) {
     // add node
     auto prim = GetCNodePrimitive(node);
-    if (prim == nullptr || !prim->HasAttr(MATMUL_ADD_COMM_END)) {
+    if (prim == nullptr || prim->name() != ADD || !prim->HasAttr(MATMUL_ADD_COMM_END) ||
+        (prim->HasAttr(MATMUL_ADD_COMM_END) && !GetValue<bool>(prim->GetAttr(MATMUL_ADD_COMM_END)))) {
       continue;
     }
     auto input_nodes = node->inputs();
@@ -112,22 +123,24 @@ void FindAllValidAddNode(const FuncGraphPtr &graph, HashMap<AnfNodePtr, std::vec
       }
       auto comm_node = FindPullDownNode(input_node);
       if (comm_node == nullptr) {
-        MS_LOG(INFO) << "For matmul comm reduction, can not find comm node, node is " << input_node->DebugString();
+        MS_LOG(WARNING) << "For matmul add comm reduction, can not find valid comm node, node is "
+                        << input_node->DebugString();
         continue;
       }
       if ((!IsPrimitiveCNode(comm_node, prim::kPrimAllReduce) &&
            !IsPrimitiveCNode(comm_node, prim::kPrimReduceScatter))) {
-        MS_LOG(INFO) << "For matmul comm reduction, comm node is not allreduce or reduce scatter, node is "
-                     << comm_node->DebugString();
+        MS_LOG(WARNING) << "For matmul comm reduction, comm node is not allreduce or reduce scatter, node is "
+                        << comm_node->DebugString();
         continue;
       }
 
       auto comm_cnode = comm_node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(comm_node);
       auto pre_prim = GetCNodePrimitive(comm_cnode->input(1));
-      if (!pre_prim && !pre_prim->HasAttr(MATMUL_ADD_COMM_BEGIN)) {
-        MS_LOG(ERROR) << "For matmul comm reduction,  cannot find matmul/batch matmul node, "
-                      << "skip cur node: " << input_node->DebugString();
+      if (pre_prim == nullptr || !pre_prim->HasAttr(MATMUL_ADD_COMM_BEGIN) ||
+          (pre_prim->HasAttr(MATMUL_ADD_COMM_BEGIN) && !GetValue<bool>(pre_prim->GetAttr(MATMUL_ADD_COMM_BEGIN)))) {
+        MS_LOG(WARNING) << "For matmul comm reduction,  cannot find matmul/batch matmul node, "
+                        << "skip cur node: " << input_node->DebugString();
         continue;
       }
       (*pull_down_node_map)[node].push_back(comm_node);
@@ -135,22 +148,25 @@ void FindAllValidAddNode(const FuncGraphPtr &graph, HashMap<AnfNodePtr, std::vec
   }
 }
 
-AnfNodePtr FindBiasAdd(const AnfNodePtr &comm_node) {
+AnfNodePtr FindBiasAdd(const AnfNodePtr &comm_node, const AnfNodePtr &add_node_input) {
   MS_EXCEPTION_IF_NULL(comm_node);
-  auto graph = comm_node->func_graph();
-  MS_EXCEPTION_IF_NULL(graph);
-  auto manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  auto comm_node_user_list = manager->node_users()[comm_node];
-  for (auto comm_node_user : comm_node_user_list) {
-    if (IsPrimitiveCNode(comm_node_user.first, prim::kPrimAdd)) {
-      return comm_node_user.first;
+  auto add_node = GetInputNodeWithFilter(add_node_input, [&](const AnfNodePtr &anode) {
+    auto prim = GetCNodePrimitive(anode);
+    if (prim == nullptr) {
+      return std::make_pair(false, 0);
     }
-  }
-  return nullptr;
+    // find add node, current ops must lie in ALLREDUCE_PULL_DOWN_WHITE_LIST, cannot be add node or equal to comm node
+    bool filter = (ALLREDUCE_PULL_DOWN_WHITE_LIST.find(prim->name()) != ALLREDUCE_PULL_DOWN_WHITE_LIST.end() ||
+                   prim->name() == MATMUL) &&
+                  prim->name() != ADD && anode != comm_node;
+    return std::make_pair(filter, 1);
+  });
+  return add_node;
 }
 
-void HandleNodeBiasAdd(const AnfNodePtr &comm_node) {
+void HandleNodeBiasAdd(const AnfNodePtr &comm_node, const AnfNodePtr &add_node_input) {
+  MS_EXCEPTION_IF_NULL(comm_node);
+  MS_EXCEPTION_IF_NULL(add_node_input);
   auto comm_prim = GetCNodePrimitive(comm_node);
   MS_EXCEPTION_IF_NULL(comm_prim);
   if (!comm_prim->HasAttr(GROUP)) {
@@ -161,12 +177,12 @@ void HandleNodeBiasAdd(const AnfNodePtr &comm_node) {
   auto comm_group = GetValue<std::string>(comm_prim->GetAttr(GROUP));
   MS_EXCEPTION_IF_NULL(g_device_manager);
   auto comm_rank_list = g_device_manager->FindRankListByHashName(comm_group);
-  int64_t rank_size = SizeToLong(comm_rank_list.size());
+  double rank_size = 1.0 / comm_rank_list.size();
 
-  auto add_node = FindBiasAdd(comm_node);
-  if (add_node == nullptr) {
-    MS_LOG(WARNING) << "For matmul comm reduction, cannot find bias add node, cur comm node is: "
-                    << comm_node->DebugString();
+  auto add_node = FindBiasAdd(comm_node, add_node_input);
+  if (add_node == nullptr || !IsPrimitiveCNode(add_node, prim::kPrimAdd)) {
+    MS_LOG(WARNING) << "For matmul comm reduction, cannot find bias add node, find node is: " << add_node->DebugString()
+                    << " start node is " << add_node_input->DebugString();
     return;
   }
   if (!IsAddNodeValid(add_node, comm_node)) {
@@ -175,8 +191,24 @@ void HandleNodeBiasAdd(const AnfNodePtr &comm_node) {
     return;
   }
   auto add_cnode = add_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(add_node);
-  auto bias_node = add_cnode->input(2);
+  MS_EXCEPTION_IF_NULL(add_cnode);
+  // find load node for bias parameter
+  auto bias_side_start_node = add_cnode->input(2);
+  auto bias_node = GetInputNodeWithFilter(bias_side_start_node, [&](const AnfNodePtr &anode) {
+    auto prim = GetCNodePrimitive(anode);
+    if (prim == nullptr) {
+      return std::make_pair(false, 0);
+    }
+    bool filter = ALLREDUCE_PULL_DOWN_WHITE_LIST.find(prim->name()) != ALLREDUCE_PULL_DOWN_WHITE_LIST.end();
+    return std::make_pair(filter, 1);
+  });
+  if (bias_node == nullptr || !IsPrimitiveCNode(bias_node, prim::kPrimLoad)) {
+    MS_LOG(WARNING) << "For comm reduction, cannot find load op for bias parameter along current add node, please "
+                       "check whether it exists, cur add node is: "
+                    << add_node->DebugString();
+    return;
+  }
+  // insert div node
   auto bias_node_abstract = bias_node->abstract();
   MS_EXCEPTION_IF_NULL(bias_node_abstract);
   auto bias_dtype = bias_node_abstract->cast<abstract::AbstractTensorPtr>();
@@ -188,39 +220,42 @@ void HandleNodeBiasAdd(const AnfNodePtr &comm_node) {
   auto const_node = NewValueNode(MakeValue(tensor_ptr));
   const_node->set_abstract(bias_node_abstract);
 
-  auto div_prim = NewValueNode(prim::kPrimRealDiv);
-  auto cur_prim = GetValueNode<PrimitivePtr>(div_prim);
+  auto mul_prim = NewValueNode(prim::kPrimMul);
+  auto cur_prim = GetValueNode<PrimitivePtr>(mul_prim);
   MS_EXCEPTION_IF_NULL(cur_prim);
-  (void)cur_prim->AddAttr(MATMUL_ADD_COMM_DIV, MakeValue(true));
-  AnfNodePtrList div_node_inputs = {div_prim, bias_node, const_node};
+  (void)cur_prim->AddAttr(MATMUL_ADD_COMM_MUL, MakeValue(true));
+  AnfNodePtrList mul_node_inputs = {mul_prim, bias_node, const_node};
   auto fg = comm_node->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
-  auto div_node = fg->NewCNode(div_node_inputs);
-  div_node->set_abstract(bias_node->abstract()->Clone());
+  auto mul_node = fg->NewCNode(mul_node_inputs);
+  mul_node->set_abstract(bias_node->abstract()->Clone());
 
   MS_EXCEPTION_IF_NULL(fg);
   auto manager = fg->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  (void)manager->Replace(bias_node, div_node);
+  (void)manager->Replace(bias_node, mul_node);
 }
 
 void HandleNodePullUp(const AnfNodePtr &add_node, const std::vector<AnfNodePtr> &comm_node_list,
                       HashMap<AnfNodePtr, AnfNodePtr> *comm_node_map) {
-  for (auto &each_node : comm_node_list) {
+  for (size_t index = 0; index < comm_node_list.size(); ++index) {
     // Node pull down
     // Node After AllReduce pull up
+    auto each_node = comm_node_list[index];
     auto each_cnode = each_node->cast<CNodePtr>();
     auto pre_node = each_cnode->input(1);
     auto pre_prim = GetCNodePrimitive(pre_node);
-    if (!pre_prim->HasAttr(MATMUL_ADD_COMM_BEGIN)) {
-      MS_LOG(INFO) << "For comm reduction, its pre node does not marked, skip it.";
+    if (pre_prim == nullptr || !pre_prim->HasAttr(MATMUL_ADD_COMM_BEGIN) ||
+        (pre_prim->HasAttr(MATMUL_ADD_COMM_BEGIN) && !GetValue<bool>(pre_prim->GetAttr(MATMUL_ADD_COMM_BEGIN)))) {
+      MS_LOG(WARNING) << "For comm reduction, its pre node does not marked or marked false, skip it.";
       continue;
     }
     auto graph = each_node->func_graph();
     MS_EXCEPTION_IF_NULL(graph);
     auto manager = graph->manager();
     MS_EXCEPTION_IF_NULL(manager);
-    HandleNodeBiasAdd(each_node);
+    auto add_cnode = add_node->cast<CNodePtr>();
+    HandleNodeBiasAdd(each_node, add_cnode->input(index));
     (void)manager->Replace(each_node, pre_node);
     if ((*comm_node_map).find(add_node) == (*comm_node_map).end()) {
       (*comm_node_map)[add_node] = each_node;
@@ -265,10 +300,12 @@ void HandleAddNode(const HashMap<AnfNodePtr, std::vector<AnfNodePtr>> &pull_down
 //  MatMul/BatchMatMul -> AllReduce -> ... -> X -> Add, and MatMul/BatchMatMul -> AllReduce -> ... -> Y -> Add
 // Change it to MatMul/BatchMatMul -> ... -> X -> Add -> AllReduce and MatMul/BatchMatMul -> ... -> Y -> Add ->
 // AllReduce thus it can reduce a communication op.
-void MatmulAddCommReduction(const FuncGraphPtr &graph) {
+bool MatmulAddCommReduction(const FuncGraphPtr &graph, const opt::OptimizerPtr &) {
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  // assume no change to graph
+  bool changes = false;
   HashMap<AnfNodePtr, std::vector<AnfNodePtr>> pull_down_node_map;
   // candidate node to pull down
   for (const auto &each_graph : manager->func_graphs()) {
@@ -276,6 +313,7 @@ void MatmulAddCommReduction(const FuncGraphPtr &graph) {
   }
   // Node Pull up
   HandleAddNode(pull_down_node_map);
+  return changes;
 }
 }  // namespace parallel
 }  // namespace mindspore

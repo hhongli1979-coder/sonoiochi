@@ -14,20 +14,21 @@
  * limitations under the License.
  */
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#include <fstream>
 #include <algorithm>
-#include "utils/log_adapter.h"
-#include "include/common/debug/common.h"
-#include "debug/utils.h"
-#include "ops/ascend_op_name.h"
-#include "utils/ms_context.h"
-#include "utils/convert_utils_base.h"
-#include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include <fstream>
 #include "debug/data_dump/npy_header.h"
+#include "debug/utils.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/debug/anf_dump_utils.h"
+#include "include/common/debug/common.h"
+#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/comm_manager.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "mindspore/core/utils/ms_utils.h"
+#include "ops/ascend_op_name.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 
 namespace {
 constexpr auto kCommonDumpSettings = "common_dump_settings";
@@ -43,6 +44,7 @@ constexpr auto kSupportDevice = "support_device";
 constexpr auto kEnable = "enable";
 constexpr auto kOpDebugMode = "op_debug_mode";
 constexpr auto kTransFlag = "trans_flag";
+constexpr auto kSaveArgs = "save_kernel_args";
 constexpr auto kSampleMode = "sample_mode";
 constexpr auto kSampleNum = "sample_num";
 constexpr auto kStatCalcMode = "stat_calc_mode";
@@ -52,11 +54,31 @@ constexpr auto kStatisticDump = "statistic";
 constexpr auto kTensorDump = "tensor";
 constexpr auto kFullDump = "full";
 constexpr auto kFileFormat = "file_format";
+constexpr auto kStatisticCategory = "statistic_category";
 constexpr auto kDumpInputAndOutput = 0;
 constexpr auto kDumpInputOnly = 1;
 constexpr auto kDumpOutputOnly = 2;
 constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
 constexpr auto kBracketsOffset = 1;
+constexpr auto kRegexPrefixLength = 11;
+const std::set<std::string> kDefaultStatisticCategory = {"max", "min", "l2norm"};
+const std::set<std::string> kDeviceStatisticCategory = {"max", "min", "avg", "l2norm"};
+const std::set<std::string> kHostStatisticCategory = {"max",
+                                                      "min",
+                                                      "avg",
+                                                      "count",
+                                                      "negative zero count",
+                                                      "positive zero count",
+                                                      "nan count",
+                                                      "negative inf count",
+                                                      "positive inf count",
+                                                      "zero count",
+                                                      "md5",
+                                                      "l2norm"};
+constexpr auto kDeviceStatisticsategory = "['max', 'min', 'avg', 'l2norm']";
+constexpr auto kSupportedStatisticsategory =
+  "['max', 'min', 'avg', 'count', 'negative zero count', 'positive zero count', 'nan count', 'negative inf count', "
+  "'positive inf count', 'zero count', 'md5', 'l2norm']";
 }  // namespace
 
 namespace mindspore {
@@ -68,7 +90,7 @@ auto DumpJsonParser::CheckJsonKeyExist(const nlohmann::json &content, const std:
   return iter;
 }
 
-auto DumpJsonParser::CheckSelectableKeyExist(const nlohmann::json &content, const std::string &key) {
+bool DumpJsonParser::CheckSelectableKeyExist(const nlohmann::json &content, const std::string &key) {
   nlohmann::json::const_iterator iter = content.find(key);
   if (iter == content.end()) {
     return false;
@@ -106,26 +128,22 @@ void DumpJsonParser::PyNativeModeCheck() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-      op_debug_mode_ == static_cast<uint32_t>(DUMP_ALL)) {
-    MS_LOG(EXCEPTION) << "Dump is not supported in PyNative mode, it only support overflow check. Please set "
-                         "op_debug_mode to 1 or 2 or 3 in PyNative mode.";
-  }
-  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
       dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
     MS_LOG(EXCEPTION) << "Cell dump is only supported in GRAPH mode. Please set dump_mode to 0 or 1 in PyNative mode.";
   }
-  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode && iteration_ != "all") {
-    MS_LOG(EXCEPTION) << "Iteration is only supported 'all' in PyNative mode, Please set iteration value to 'all'.";
-  }
 }
 
-void DumpJsonParser::CheckGEBackend() {
+void DumpJsonParser::CheckE2eSetting() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  std::string backend = context->backend_policy();
-  if (backend == "ge") {
-    if (e2e_dump_enabled()) {
+  if (e2e_dump_enabled()) {
+    if (!context->IsKByKExecutorMode()) {
       MS_LOG(WARNING) << "E2e dump only support kernel by kernel mode on Ascend platform.";
+    }
+    CheckStatCalcModeVaild();
+  } else {
+    if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
+      MS_LOG(EXCEPTION) << "Cell dump only support e2e dump mode. Please set dump_mode to 0 or 1.";
     }
   }
 }
@@ -175,9 +193,70 @@ void DumpJsonParser::Parse() {
   ParseE2eDumpSetting(j);
   ParseCommonDumpSetting(j);
   PyNativeModeCheck();
-  CheckGEBackend();
+  CheckE2eSetting();
   JudgeDumpEnabled();
   CheckStatCalcModeVaild();
+  ParseStatisticCategory(j);
+}
+
+void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
+  if (!IsStatisticDump()) {
+    return;
+  }
+  auto common_dump_settings = CheckJsonKeyExist(content, kCommonDumpSettings);
+  auto set_statistic_category = CheckSelectableKeyExist(*common_dump_settings, kStatisticCategory);
+  if (set_statistic_category) {
+    auto user_statistics = CheckJsonKeyExist(*common_dump_settings, kStatisticCategory);
+    CheckJsonArrayType(*user_statistics, kStatisticCategory);
+    std::string unsupported_items = "";
+    if (IsDeviceCalcStats()) {
+      std::string device_unsupported_items = "";
+      for (const auto &statistic_item_json : *user_statistics) {
+        std::string statistic_item = statistic_item_json;
+        auto rt_find = kDeviceStatisticCategory.find(statistic_item);
+        if (rt_find == kDeviceStatisticCategory.end()) {
+          auto in_host_category = kHostStatisticCategory.find(statistic_item);
+          if (in_host_category == kHostStatisticCategory.end()) {
+            unsupported_items += statistic_item + ", ";
+          } else {
+            device_unsupported_items += statistic_item + ", ";
+          }
+        } else {
+          statistic_category_.insert(statistic_item);
+          MS_LOG(INFO) << "The item: " << statistic_item
+                       << " is a valid statistic category, it will be computed on device.";
+        }
+      }
+      if (!device_unsupported_items.empty()) {
+        MS_LOG(WARNING) << "The following statistic_category only support to be compute on host:"
+                        << device_unsupported_items
+                        << "the valid statistic_category on device are as follows:" << kDeviceStatisticsategory;
+      }
+    } else {
+      for (const auto &statistic_item_json : *user_statistics) {
+        std::string statistic_item = statistic_item_json;
+        auto rt_find = kHostStatisticCategory.find(statistic_item);
+        if (rt_find == kHostStatisticCategory.end()) {
+          unsupported_items += statistic_item + ", ";
+        } else {
+          statistic_category_.insert(statistic_item);
+          MS_LOG(INFO) << "The item: " << statistic_item
+                       << " is a valid statistic category, it will be computed on host.";
+        }
+      }
+    }
+    if (!unsupported_items.empty()) {
+      MS_LOG(EXCEPTION) << "The following statistic_category is invalid:" << unsupported_items
+                        << "the valid statistic_category are as follows:" << kSupportedStatisticsategory;
+    }
+  } else {
+    statistic_category_ = kDefaultStatisticCategory;
+    MS_LOG(INFO) << "Statistic category is not set, use the default items as follows:";
+    for (auto &itm : kDefaultStatisticCategory) {
+      MS_LOG(INFO) << itm;
+    }
+  }
+  CsvHeaderUtil::GetInstance().SetStatCsvHeader(statistic_category_);
 }
 
 void WriteJsonFile(const std::string &file_path, const std::ifstream &json_file) {
@@ -355,6 +434,9 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
   const std::string file_path_str = file_path.value();
   MS_LOG(INFO) << "Dump path is " << file_path_str;
   ChangeFileMode(file_path_str, S_IWUSR);
+
+  MSLogTime msTime;
+  msTime.Start();
   std::ofstream fd(file_path_str, std::ios::out | std::ios::trunc | std::ios::binary);
   if (!fd.is_open()) {
     MS_LOG(EXCEPTION) << "Open file " << file_path_str << " failed." << ErrnoToString(errno);
@@ -368,6 +450,9 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
       << " failed. This error may be caused by insufficient disk space. Please check the available disk space.";
   }
   fd.close();
+  msTime.End();
+  MS_LOG(DEBUG) << "Dump file costs time : " << msTime.GetRunTimeUS() << " microseconds.";
+
   ChangeFileMode(file_path_str, S_IRUSR);
   return true;
 }
@@ -433,10 +518,11 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   auto e2e_dump_enable = CheckJsonKeyExist(*e2e_dump_setting, kEnable);
   auto trans_flag = CheckJsonKeyExist(*e2e_dump_setting, kTransFlag);
 
-  e2e_dump_enabled_ = ParseEnable(*e2e_dump_enable);
-  if (e2e_dump_enabled_ && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    MS_LOG(WARNING) << "Deprecated: Synchronous dump mode is deprecated and will be removed in a future release";
+  if (CheckSelectableKeyExist(*e2e_dump_setting, kSaveArgs)) {
+    auto save_args_flag = CheckJsonKeyExist(*e2e_dump_setting, kSaveArgs);
+    save_args_flag_ = ParseEnable(*save_args_flag);
   }
+  e2e_dump_enabled_ = ParseEnable(*e2e_dump_enable);
   trans_flag_ = ParseEnable(*trans_flag);
   ParseStatCalcMode(*e2e_dump_setting);
   if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleMode)) {
@@ -661,8 +747,10 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), '\"'), kernel_str.end());
     if (static_cast<int>(kernel_str.find("name-regex(")) == 0 &&
         static_cast<int>(kernel_str.rfind(")")) == static_cast<int>(kernel_str.length()) - kBracketsOffset) {
-      std::string kernel_reg_exp = kernel_str.substr(11, static_cast<int>(kernel_str.length()) - 12);
+      std::string kernel_reg_exp = kernel_str.substr(
+        kRegexPrefixLength, static_cast<int>(kernel_str.length()) - kRegexPrefixLength - kBracketsOffset);
       ret = kernel_regs_.try_emplace(kernel_str, std::regex(kernel_reg_exp)).second;
+      dump_layer_ += kernel_str + " ";
     } else {
       if (static_cast<int>(kernel_str.rfind('/')) == -1 && static_cast<int>(kernel_str.rfind("-op")) == -1) {
         if (backend == "ge") {

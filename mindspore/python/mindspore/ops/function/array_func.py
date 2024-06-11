@@ -32,7 +32,7 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk
-from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
+from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, slice_ext_op
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleave
 
 from mindspore.ops.operations.array_ops import (
@@ -261,6 +261,10 @@ def arange(start=0, end=None, step=1, *, dtype=None):
     start = _cast_type(start, max_type)
     end = _cast_type(end, max_type)
     step = _cast_type(step, max_type)
+
+    if start.shape != () or end.shape != () or step.shape != ():
+        raise ValueError(f"For arange, the input args must be a TensorScalar,"
+                         f" but got start shape:{start.shape}, end shape:{end.shape}, step shape:{step.shape}")
     data = range_(start, end, step)
     if dtype is not None:
         data = cast_(data, dtype)
@@ -1069,7 +1073,9 @@ def zeros_like(input, *, dtype=None):
 
 def ones_like_ext(input, *, dtype=None):
     """
-    Returns a Tensor with a value of 1 and its shape is the same as the input.
+    Creates a tensor filled with 1, with the same shape as input, and its data type is determined by the given dtype.
+
+    If `dtype = None`, the tensor will have the same dtype as input `input`.
 
     Args:
         input (Tensor): Tensor of any dimension.
@@ -1091,7 +1097,7 @@ def ones_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))
-        >>> output = ops.mint.ones_like(x)
+        >>> output = ops.ones_like_ext(x)
         >>> print(output)
         [[1 1]
          [1 1]]
@@ -1101,7 +1107,7 @@ def ones_like_ext(input, *, dtype=None):
 
 def zeros_like_ext(input, *, dtype=None):
     r"""
-    Creates a tensor filled with 0, with the same size as input, and the given dtype.
+    Creates a tensor filled with 0, with the same size as input. Its data type is determined by the given dtype.
 
     If `dtype = None`, the tensor will have the same dtype as input `input`.
 
@@ -1126,7 +1132,7 @@ def zeros_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(4).reshape(2, 2))
-        >>> output = ops.mint.zeros_like(x, dtype=mindspore.float32)
+        >>> output = ops.zeros_like_ext(x, dtype=mindspore.float32)
         >>> print(output)
         [[0. 0.]
          [0. 0.]]
@@ -3184,8 +3190,8 @@ def scatter(input, axis, index, src):
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
         index (Tensor): The index to do update operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor): The tensor doing the update operation with `input` , has the same type as `input` ,
-            and the shape of `src` should be equal to the shape of `index` .
+        src (Tensor, float): The data to be updated to `input`. It should be a Tensor which has the same data type as
+            `input` and same shape as `index`, or a float number to scatter.
 
     Returns:
         Tensor, has the same shape and type as `input` .
@@ -3237,29 +3243,40 @@ def scatter(input, axis, index, src):
 
 def scatter_add_ext(input, dim, index, src):
     """
-    Update the value in `src` to `input` according to the specified index.
+    Add all elements in `src` to the index specified by `index` to `input` along dimension specified by `dim`.
+    It takes three inputs `input`, `src` and `index` of the same rank r >= 1.
+
+    For a 3-D tensor, the operation updates input as follows:
+
+    .. code-block::
+
+        input[index[i][j][k]][j][k] += src[i][j][k]  # if dim == 0
+
+        input[i][index[i][j][k]][k] += src[i][j][k]  # if dim == 1
+
+        input[i][j][index[i][j][k]] += src[i][j][k]  # if dim == 2
 
     Args:
-        input (Tensor): The target tensor. The rank of `input` must be at least 1.
-        dim (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
-        index (Tensor): The index to do update operation whose data type must be mindspore.int32 or
-            mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor): The tensor doing the update operation with `input` , has the same type as `input` ,
-            and the shape of `src` should be equal to the shape of `index` .
+        input (Tensor): The target tensor. The rank must be at least 1.
+        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(input). Default: ``0``.
+        index (Tensor): The index of `input` to do scatter operation whose data type must be mindspore.int32 or
+            mindspore.int64. Same rank as `input`. Except for the dimension specified by `dim`,
+            the size of each dimension of index must be less than or equal to the size of
+            the corresponding dimension of input.
+        src (Tensor): The tensor doing the scatter operation with `input`, has the same type as `input` as `index` and
+            the size of each dimension must be greater than or equal to that of `index`.
 
     Returns:
-        Tensor, has the same shape and type as `input` .
+        Tensor, has the same shape and type as `input`.
 
     Raises:
         TypeError: If `index` is neither int32 nor int64.
-        ValueError: If anyone of the rank among `input` , `index` and `src` less than 1.
-        ValueError: If the shape of `src` is not equal to the shape of `index` .
-        ValueError: If the rank of `src` is not equal to the rank of `input` .
-        RuntimeError: If the data type of `input` and `src` conversion of Parameter
-            is required when data type conversion of Parameter is not supported.
+        ValueError: If anyone of the rank among `input`, `index` and `src` less than 1.
+        ValueError: If the shape of `src` is not equal to the shape of `index`.
+        ValueError: If the rank of `src` is not equal to the rank of `input`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -3270,7 +3287,7 @@ def scatter_add_ext(input, dim, index, src):
         >>> index = Tensor(np.array([[2, 4]]), dtype=ms.int64)
         >>> out = ops.scatter_add_ext(input=input, dim=1, index=index, src=src)
         >>> print(out)
-        [[1. 2. 8. 4. 8.]]
+        [[1. 2. 11. 4. 13.]]
         >>> input = Tensor(np.zeros((5, 5)), dtype=ms.float32)
         >>> src = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), dtype=ms.float32)
         >>> index = Tensor(np.array([[0, 0, 0], [2, 2, 2], [4, 4, 4]]), dtype=ms.int64)
@@ -4264,6 +4281,8 @@ def is_nonzero(input):
     """
     if not isinstance(input, Tensor):
         raise TypeError(f'For is_nonzero, the input must be a Tensor, but got {type(input)}.')
+    if input.numel() != 1:
+        raise ValueError(f"For is_nonzero, the numel of input must be 1, but got {input.numel()}.")
     out = ops.squeeze(input)
     return bool(out)
 
@@ -5372,12 +5391,55 @@ def narrow(input, axis, start, length):
          [ 8 9]]
     """
     validator.check_value_type("input", input, Tensor, "narrow")
-
+    validator.check_axis_in_range(axis, input.ndim)
+    validator.check_int_range(start, 0, input.shape[axis], validator.INC_LEFT)
+    validator.check_int_range(length, 1, input.shape[axis] - start, validator.INC_BOTH)
     begins = [0] * input.ndim
     begins[axis] = start
     sizes = list(input.shape)
     sizes[axis] = length
     return tensor_slice(input, begins, sizes)
+
+
+def narrow_ext(input, dim, start, length):
+    """
+    Returns a narrowed tensor from input tensor, and
+    the dimension axis is input from start to start + length.
+
+    Args:
+        input (Tensor): the tensor to narrow.
+        dim (int): dimension  along which to narrow.
+        start (int): the starting dimension.
+        length (int): the distance to the ending dimension.
+
+    Returns:
+        Tensor.
+
+        - output (Tensors) - The narrowed tensor.
+
+    Raises:
+        TypeError: If the input is not a tensor or tuple or list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> from mindspore import Tensor
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
+        >>> output = ops.narrow(x, 0, 0, 2)
+        >>> print(output)
+        [[ 1 2 3]
+         [ 4 5 6]]
+        >>> output = ops.narrow(x, 1, 1, 2)
+        >>> print(output)
+        [[ 2 3]
+         [ 5 6]
+         [ 8 9]]
+    """
+    validator.check_value_type("input", input, Tensor, "narrow")
+    return slice_ext_op(input, dim, start, start+length, 1)
 
 
 def topk(input, k, dim=None, largest=True, sorted=True):
@@ -5455,10 +5517,11 @@ def topk(input, k, dim=None, largest=True, sorted=True):
     if not largest:
         input = -input
     if dim is None or dim == input.ndim - 1:
-        values, indices = top_k_(input, k)
         if not largest:
-            values = -values
-        return values, indices
+            res = top_k_(input, k)
+            values, indices = -res[0], res[1]
+            return values, indices
+        return top_k_(input, k)
     input = input.swapaxes(dim, input.ndim - 1)
     output = top_k_(input, k)
     values = output[0].swapaxes(dim, input.ndim - 1)
@@ -5729,6 +5792,7 @@ def diagonal_scatter(input, src, offset=0, dim1=0, dim2=1):
     _check_is_tensor("input", input, "diagonal_scatter")
     _check_is_tensor("src", src, "diagonal_scatter")
     input_diag = input.diagonal(offset, dim1, dim2)
+    _check_diagonal_scatter_shape(input_diag.shape, src.shape)
     input_shape = input.shape
     zeros_shape = list(input_shape)
     m, n = input_shape[dim1], input_shape[dim2]
@@ -6075,8 +6139,6 @@ def movedim(x, source, destination):
         (4, 3, 5)
     """
     ndim = ops.rank(x)
-    if not ops.isconstant(ndim):
-        raise ValueError("For 'movedim', dynamic rank is not support now.")
     source = _check_axis_valid(source, ndim)
     destination = _check_axis_valid(destination, ndim)
     if len(source) != len(destination):
@@ -6113,13 +6175,6 @@ def _check_swapaxes_axis(axes, ndim):
     return validator.check_swapaxes_axis(axes, ndim)
 
 
-def _cal_swapaxes_axis(axes, ndim):
-    tmp = ()
-    for x in axes:
-        tmp = tmp + ((x + ndim) % ndim,)
-    return tmp
-
-
 def swapaxes(input, axis0, axis1):
     '''
     Interchange two axes of a tensor.
@@ -6151,9 +6206,7 @@ def swapaxes(input, axis0, axis1):
     '''
     if not isinstance(input, Tensor):
         raise TypeError(f'For ops.swapaxes, parameter `input` must be Tensor, but got {type(input)}')
-
-    axis0, axis1 = _cal_swapaxes_axis((axis0, axis1), input.ndim)
-
+    axis0, axis1 = _check_swapaxes_axis((axis0, axis1), input.ndim)
     if axis0 == axis1:
         return input
     if axis0 > axis1:
@@ -6363,6 +6416,7 @@ def repeat_elements(x, rep, axis=0):
     rep = _check_positive_int(rep, "rep", "repeat_elements")
     axis = _check_is_int(axis, "axis", "repeat_elements")
     x_rank = rank_(x)
+    axis = _check_axis_range(axis, x_rank, "axis", "repeat_elements")
     axis = axis + x.ndim if axis < 0 else axis
     expand_axis = axis + 1
     x_expand = expand_dims(x, expand_axis)

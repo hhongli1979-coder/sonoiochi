@@ -29,6 +29,7 @@
 #include <string>
 #include <sstream>
 #include <vector>
+#include <tuple>
 
 #include "include/common/visible.h"
 #include "include/common/utils/stream_util.h"
@@ -322,6 +323,7 @@ constexpr auto kAttrWithRelu = "with_relu";
 constexpr auto kAttrNeedGradFlagOfInputs = "need_grad_flag_of_inputs";
 constexpr auto kAttrIsCNodeNeedGrad = "is_cnode_need_grad";
 constexpr auto kAttrJitLevel = "jit_level";
+constexpr auto kAttrJitLevelO0 = "O0";
 constexpr auto kAttrJitLevelO1 = "O1";
 constexpr auto kAttrJitLevelO2 = "O2";
 constexpr auto kAttrCellJitConfigDict = "_jit_config_dict";
@@ -429,6 +431,9 @@ constexpr auto kCustomTypeHybrid = "hybrid";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
+constexpr auto kPrimalAttrMicro = "micro";
+constexpr auto kPrimalAttrChunk = "chunk";
+constexpr auto kPrimalAttrPipelineParam = "pipeline_param";
 constexpr auto kPrimalAttrBackwardMicroEnd = "backward_micro_end";
 constexpr auto kPrimalAttrForwardEnd = "forward_end";
 constexpr auto kPrimalAttrSegmentMax = "segment_max";
@@ -741,6 +746,10 @@ COMMON_EXPORT bool IsMemoryPoolRecycle();
 COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);
 // only sync once flag
 COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
+
+// Return vec<filename, line number, function name>
+COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
+COMMON_EXPORT std::string GetPythonStackStr();
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

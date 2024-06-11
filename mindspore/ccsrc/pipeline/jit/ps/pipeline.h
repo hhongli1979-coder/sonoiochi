@@ -25,7 +25,6 @@
 #include <mutex>
 #include <unordered_map>
 #include <list>
-#include <set>
 
 #include "pybind11/pybind11.h"
 
@@ -115,6 +114,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void PyExePath(const py::object &py_exe_path) const;
   void KernelBuildServerDir(const py::object &kernel_build_server_dir) const;
   py::dict GetParameterLayout(const std::string &phase);
+  py::tuple FlopsCollection(const std::string &phase);
   // Get CNode name, input node name and attribute from each graph
   py::dict GetParallelGraphInfo(const std::string &phase);
   py::dict GetCNodeStrategy(const std::string &phase);
@@ -184,7 +184,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::dict weights_;
   std::map<PyObject *, std::pair<ValuePtr, AbstractBasePtr>> cur_convert_input_;
   bool executor_running_{false};
-  std::set<std::string> phase_cache_;
 };
 using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 
@@ -239,6 +238,8 @@ FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_rati
                                     char *dec_key, const size_t key_len, const std::string &dec_mode);
 void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, const tensor::TensorPtr &block_mapping,
                const bool &type);
+void StrideSliceCache(const tensor::TensorPtr &device, const tensor::TensorPtr &begin, const tensor::TensorPtr &end,
+                      const tensor::TensorPtr &dst_index, const tensor::TensorPtr &batch_index);
 bool IsPhaseExport(const std::string &phase);
 }  // namespace pipeline
 }  // namespace mindspore
