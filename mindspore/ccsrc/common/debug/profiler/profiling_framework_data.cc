@@ -183,7 +183,7 @@ void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
   int64_t end_ns = GetClockSyscnt();
 #else
   int64_t end_ns = 0;
-#elif
+#endif
   int64_t sequence_number = 0;
   uint64_t process_id = 0;
   uint64_t start_thread_id = static_cast<uint64_t>(tid);
