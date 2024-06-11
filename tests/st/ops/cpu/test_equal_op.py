@@ -40,7 +40,7 @@ class NetEqBool(nn.Cell):
         return self.equal(self.x, self.y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_equal_bool():
@@ -65,7 +65,7 @@ class NetEqInt(nn.Cell):
         return self.equal(self.x, self.y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_equal_int():
@@ -90,7 +90,7 @@ class NetEqFloat(nn.Cell):
         return self.equal(self.x, self.y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_equal_float():
@@ -115,7 +115,7 @@ def test_equal_tensor_api():
     np.testing.assert_array_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_equal_tensor_modes():

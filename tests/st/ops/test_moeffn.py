@@ -114,7 +114,7 @@ expect = np.array([[12.805, 9.766, 8.98, 12.16],
                    [11.49, 12.05, 12.41, 14.17],
                    [9.82, 9.91, 10.79, 12.32]])
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 def test_ffn_forward_net():
@@ -129,7 +129,7 @@ def test_ffn_forward_net():
 
     assert np.allclose(output.asnumpy(), expect, rtol=1e-1)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
@@ -148,7 +148,7 @@ def test_ffn_forward_mode(mode):
         output = (jit(ffn_forward_func, jit_config=JitConfig(jit_level="O2")))(x, w1, w2, expert_tokens, bias1, bias2)
     assert np.allclose(output.asnumpy(), expect, rtol=1e-1)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 def test_ffn_forward_value():
@@ -162,7 +162,7 @@ def test_ffn_forward_value():
     assert np.allclose(output.asnumpy(), expect, rtol=1e-1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 def test_ffn_forward_shape():

@@ -128,7 +128,7 @@ def while_in_while_in_while(x, y, z):
     return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_simple_if():
@@ -143,7 +143,7 @@ def test_simple_if():
     assert output == expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_by_if():
@@ -158,7 +158,7 @@ def test_if_by_if():
     assert output == expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_in_if():
@@ -173,7 +173,7 @@ def test_if_in_if():
     assert output == expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_simple_while():
@@ -188,7 +188,7 @@ def test_simple_while():
     assert output == expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_by_while():
@@ -203,7 +203,7 @@ def test_while_by_while():
     assert output == expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_in_while_pi():
@@ -218,7 +218,7 @@ def test_while_in_while_pi():
     assert output == expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_by_while_in_while():
@@ -233,7 +233,7 @@ def test_while_by_while_in_while():
     assert output == expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_in_while_in_while():

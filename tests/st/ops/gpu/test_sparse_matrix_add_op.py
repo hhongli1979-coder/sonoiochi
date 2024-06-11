@@ -69,7 +69,7 @@ def dyn_case():
         assert out[i].asnumpy().shape == exepct_shapes[i]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_sparse_matrix_add_dyn():

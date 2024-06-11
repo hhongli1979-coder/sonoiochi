@@ -18,7 +18,7 @@ def find_npy_files(folder_path):
     return result
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -70,7 +70,7 @@ def test_net(dtype, mode):
     assert np.allclose(out, np.load(name2file["x"]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -112,7 +112,7 @@ def test_net_bool(mode):
     assert np.allclose(out, np.load(name2file["out"]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

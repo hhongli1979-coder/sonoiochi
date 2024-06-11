@@ -22,7 +22,7 @@ import mindspore as ms
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_multi_return():
@@ -43,7 +43,7 @@ def test_multi_return():
     assert out == 16
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_multi_return_in_control_flow():
@@ -69,7 +69,7 @@ def test_multi_return_in_control_flow():
     assert out == 16
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_break():
@@ -95,7 +95,7 @@ def test_break():
     assert out == 3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_continue():

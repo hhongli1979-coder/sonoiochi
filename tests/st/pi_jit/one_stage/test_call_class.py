@@ -24,7 +24,7 @@ cfg = {
 }
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_create_tensor():
@@ -48,7 +48,7 @@ def test_create_tensor():
     assert_executed_by_graph_mode(fn)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_create_tensor_list():

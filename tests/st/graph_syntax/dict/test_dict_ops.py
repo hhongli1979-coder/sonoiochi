@@ -20,7 +20,7 @@ from mindspore import context, jit
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dict_fromkeys_with_variable():
@@ -40,7 +40,7 @@ def test_dict_fromkeys_with_variable():
     assert ret == {"1": Tensor([1]), "2": Tensor([1]), "3": Tensor([1])}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dict_fromkeys_with_variable_2():

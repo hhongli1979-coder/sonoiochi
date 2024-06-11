@@ -46,7 +46,7 @@ def clamp_backward_func(x, min_, max_):
     return ops.grad(clamp_forward_func, (0, 1, 2))(x, min_, max_)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -66,7 +66,7 @@ def test_ops_clamp_forward0(context_mode):
     assert output.asnumpy().shape == (2, 3, 4, 5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -86,7 +86,7 @@ def test_ops_clamp_forward1(context_mode):
     assert output.asnumpy().shape == (2, 3, 4, 5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -106,7 +106,7 @@ def test_ops_clamp_forward2(context_mode):
     assert output.asnumpy().shape == (2, 3, 4, 5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -126,7 +126,7 @@ def test_ops_clamp_backward0(context_mode):
     assert output.asnumpy().shape == (2, 3, 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -146,7 +146,7 @@ def test_ops_clamp_backward1(context_mode):
     assert output.asnumpy().shape == (2, 3, 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])

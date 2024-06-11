@@ -20,7 +20,7 @@ from mindspore import Tensor
 from mindspore import jit, context
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_mutable_with_scalar():

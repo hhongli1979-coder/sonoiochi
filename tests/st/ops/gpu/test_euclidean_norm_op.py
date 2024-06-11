@@ -31,7 +31,7 @@ class Net(nn.Cell):
 
 
 #euclideannorm op will be deleted soon since ops.norm has same functionality.
-#@pytest.mark.level0
+#@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type1", [
@@ -61,7 +61,7 @@ def test_euclideannorm_graph(data_type1, data_type2):
     assert np.allclose(output, expect, rtol=loss, atol=loss)
 
 
-#@pytest.mark.level0
+#@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type1", [
@@ -88,7 +88,7 @@ def test_euclideannorm_pynative(data_type1, data_type2):
     assert np.allclose(output, expect, rtol=loss, atol=loss)
 
 
-#@pytest.mark.level0
+#@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type1", [np.complex64, np.complex128])
@@ -113,7 +113,7 @@ def test_euclideannorm_complex_keep_dims(data_type1, data_type2):
     assert np.allclose(output, expect, rtol=loss, atol=loss)
 
 
-#@pytest.mark.level0
+#@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_euclideannorm_same_axes_with_input():

@@ -52,7 +52,7 @@ def full_backward_func(size, fill_value, dtype=None):
     return size_grad, value_grad
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -78,7 +78,7 @@ def test_full_forward(mode):
     np.testing.assert_allclose(y.asnumpy(), expect_y, rtol=1e-5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -106,7 +106,7 @@ def test_full_backward(mode):
     assert value_grad.shape == ()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -133,7 +133,7 @@ def test_full_dynamic_shape():
             disable_yaml_check=True, disable_grad=True)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

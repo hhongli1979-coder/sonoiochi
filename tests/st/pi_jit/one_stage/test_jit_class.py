@@ -39,7 +39,7 @@ class UserDefinedNet:
         return self.val + x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_create_jit_class_instance():
@@ -58,7 +58,7 @@ def test_create_jit_class_instance():
     assert ret == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_create_jit_class_instance_2():
@@ -77,7 +77,7 @@ def test_create_jit_class_instance_2():
     assert ret == (1, 2, 3, 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_create_jit_class_instance_3():
@@ -97,7 +97,7 @@ def test_create_jit_class_instance_3():
 
 
 @pytest.mark.skip(reason="Fix after adjust guard for getattr")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_call_jit_class_method():
@@ -116,7 +116,7 @@ def test_call_jit_class_method():
     assert ret == 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_call_jit_class_method_2():
@@ -135,7 +135,7 @@ def test_call_jit_class_method_2():
     assert np.all(ret.asnumpy() == np.array([2, 2, 2]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_create_jit_class_in_subgraph():
@@ -157,7 +157,7 @@ def test_create_jit_class_in_subgraph():
     assert ret == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_create_jit_class_in_subgraph_2():
@@ -186,7 +186,7 @@ class UserDefinedTuple(tuple):
 
 
 @pytest.mark.skip(reason="Jit handle instance with subclass of tuple wrong, fix later")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_create_subclass_tuple_jit_class():
@@ -204,7 +204,7 @@ def test_create_subclass_tuple_jit_class():
     assert foo()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_create_subclass_tuple_jit_class_2():

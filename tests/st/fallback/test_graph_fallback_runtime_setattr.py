@@ -189,7 +189,7 @@ def test_setattr_self_non_param_not_used():
     assert test_net.data == 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -215,7 +215,7 @@ def test_setattr_self_non_param_used_in_operator():
     assert np.all(test_net.data.asnumpy() == np.array([1, 2, 3, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -958,7 +958,7 @@ def test_setattr_in_loop():
     assert res == 6
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -990,7 +990,7 @@ def test_type_of_getattr_after_setattr():
     assert np.all(res.asnumpy() == np.array([[1, 2, 8, 4, 8]]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

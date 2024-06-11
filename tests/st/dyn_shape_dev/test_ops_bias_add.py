@@ -21,7 +21,7 @@ from mindspore.common.api import _pynative_executor
 from tests.st.utils import test_utils
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 #@pytest.mark.platform_arm_ascend_training
@@ -196,7 +196,7 @@ def test_bias_add_vmap(mode):
     assert np.allclose(output.asnumpy(), expect_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
@@ -222,7 +222,7 @@ def test_bias_add_ncdhw(mode):
     assert np.all(output.asnumpy() == expect_output), "bias_add execute failed, please check current code commit"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard

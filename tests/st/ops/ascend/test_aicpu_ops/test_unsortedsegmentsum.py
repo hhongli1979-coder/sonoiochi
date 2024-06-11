@@ -27,7 +27,7 @@ def forward_func(input_x, segment_ids, num_segments):
     return ops.unsorted_segment_sum(input_x, segment_ids, num_segments)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.parametrize("context_mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])

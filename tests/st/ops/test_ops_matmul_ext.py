@@ -45,7 +45,7 @@ class MatMulGradCell(Cell):
         return self.matmul_grad(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -149,7 +149,7 @@ def test_ops_dynamic():
     TEST_OP(matmul, [[x1, y1], [x2, y2]], '', disable_yaml_check=True)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 def test_mix_dynamic_shape():

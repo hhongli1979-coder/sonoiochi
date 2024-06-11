@@ -31,7 +31,7 @@ def nan_to_num_backward_func(x, nan, posinf, neginf):
     return ops.grad(nan_to_num_forward_func, (0,))(x, nan, posinf, neginf)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
@@ -48,7 +48,7 @@ def test_nan_to_num_forward(mode):
     assert np.allclose(out.asnumpy(), expect_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])

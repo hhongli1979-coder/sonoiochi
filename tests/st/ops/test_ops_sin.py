@@ -48,7 +48,7 @@ def sin_vmap_func(x):
     return ops.vmap(sin_forward_func)(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

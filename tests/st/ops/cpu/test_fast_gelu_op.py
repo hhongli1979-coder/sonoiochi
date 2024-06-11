@@ -50,7 +50,7 @@ def np_all_close_with_loss(out, expect):
     return np.allclose(out, expect, 0.005, 0.005, equal_nan=True)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('shape', [(2,), (4, 5), (3, 4, 5, 6)])

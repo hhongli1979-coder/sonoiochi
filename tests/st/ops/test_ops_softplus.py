@@ -47,7 +47,7 @@ def softplusinv_vmap_func(x, beta=1, threshold=20):
     return ops.vmap(softplus_forward_func)(x, beta, threshold)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -115,7 +115,7 @@ def test_ops_softplus_backward(context_mode):
     del os.environ['GRAPH_OP_RUN']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 def test_softplus_dynamic_shape():

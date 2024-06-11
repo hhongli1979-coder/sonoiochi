@@ -59,7 +59,7 @@ def test_not_equal(mode):
     np.testing.assert_array_equal(output_ms_case_2.asnumpy(), expect_output_case_2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training

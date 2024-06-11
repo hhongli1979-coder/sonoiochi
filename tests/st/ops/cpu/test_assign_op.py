@@ -37,7 +37,7 @@ class Assign(nn.Cell):
         return self.y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_bool():
@@ -51,7 +51,7 @@ def test_assign_bool():
     assert np.all(output == output_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_int8():
@@ -65,7 +65,7 @@ def test_assign_int8():
     assert np.all(output == output_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_uint8():
@@ -79,7 +79,7 @@ def test_assign_uint8():
     assert np.all(output == output_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_int16():
@@ -93,7 +93,7 @@ def test_assign_int16():
     assert np.all(output == output_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_uint16():
@@ -107,7 +107,7 @@ def test_assign_uint16():
     assert np.all(output == output_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_int32():
@@ -121,7 +121,7 @@ def test_assign_int32():
     assert np.all(output == output_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_uint32():
@@ -135,7 +135,7 @@ def test_assign_uint32():
     assert np.all(output == output_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_int64():
@@ -149,7 +149,7 @@ def test_assign_int64():
     assert np.all(output == output_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_uint64():
@@ -163,7 +163,7 @@ def test_assign_uint64():
     assert np.all(output == output_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_float16():
@@ -183,7 +183,7 @@ def test_assign_float16():
     assert np.all(output - output_expect < 1e-6)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_float32():
@@ -203,7 +203,7 @@ def test_assign_float32():
     assert np.all(output - output_expect < 1e-6)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_assign_float64():

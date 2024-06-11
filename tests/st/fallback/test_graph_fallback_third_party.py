@@ -32,7 +32,7 @@ from . import utils
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tensor_asnumpy():
@@ -198,7 +198,7 @@ def test_scipy_linalg_qr():
     assert out[0].shape == (2, 2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_env_ms_jit():
@@ -221,7 +221,7 @@ def test_env_ms_jit():
     del os.environ['MS_JIT']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_env_ms_jit_modules():
@@ -245,7 +245,7 @@ def test_env_ms_jit_modules():
     del os.environ['MS_JIT_IGNORE_MODULES']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_env_fallback_dump_node():

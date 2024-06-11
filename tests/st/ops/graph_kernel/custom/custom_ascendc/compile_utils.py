@@ -43,7 +43,7 @@ def compile_custom_run(workspace_dir):
     with open(os.path.join(dst_compiler_path, 'CMakePresetsDefault.json'), 'r', encoding='utf-8') as f:
         data = json.load(f)
 
-    data['configurePresets'][0]["cacheVariables"]["ENABLE_BINARY_PACKAGE"]["value"] = False
+    # data['configurePresets'][0]["cacheVariables"]["ENABLE_BINARY_PACKAGE"]["value"] = False
 
     with open(os.path.join(dst_compiler_path, 'CMakePresetsDefault.json'), 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=4)

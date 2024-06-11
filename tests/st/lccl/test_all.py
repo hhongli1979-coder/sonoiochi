@@ -17,7 +17,7 @@ import pytest
 from mindspore import context
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_single
 def test_lccl_allreduce():

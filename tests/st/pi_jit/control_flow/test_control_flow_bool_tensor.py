@@ -28,7 +28,7 @@ class Net1(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_tensor_bool():
@@ -60,7 +60,7 @@ class Net2(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_tensor_bool_with_x():

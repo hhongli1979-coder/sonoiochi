@@ -19,7 +19,7 @@ import mindspore as ms
 
 
 @pytest.mark.skip(reason="empty list used as PyExecute input is not supported yet")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_list_extend_tensor():

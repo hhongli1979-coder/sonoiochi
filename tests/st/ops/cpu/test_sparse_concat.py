@@ -280,7 +280,7 @@ def test_coo_concat_error_case():
     error_case_wrong_axis()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_coo_concat_default_value():

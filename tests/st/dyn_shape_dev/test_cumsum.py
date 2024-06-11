@@ -217,7 +217,7 @@ def test_cumsum_backward_dynamic_rank(context_mode):
 
 
 @pytest.mark.skip(reason="Probabilistic failure on CI.")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

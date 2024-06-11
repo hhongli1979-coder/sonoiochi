@@ -33,7 +33,7 @@ def scatter_add_ext_backward_func(x, dim, index, src):
     return ops.grad(scatter_add_ext_forward_func, (0, 3))(x, dim, index, src)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])

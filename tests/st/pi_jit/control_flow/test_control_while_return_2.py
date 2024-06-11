@@ -26,7 +26,7 @@ class CtrlWhile2ElifReturnInIf(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_2elif_return_in_if():

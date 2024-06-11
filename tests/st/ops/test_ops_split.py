@@ -34,7 +34,7 @@ def split_backward_func(x, axis, output_num):
 def split_dyn_shape_func(x, axis=0, output_num=2):
     return ops.Split(axis, output_num)(x)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
@@ -72,7 +72,7 @@ def test_split_ext_int_backward(mode):
     expect_shape = x.shape
     assert grads.asnumpy().shape == expect_shape
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
@@ -113,7 +113,7 @@ def test_f_split_ext_list_backward(mode):
     expect_shape = logits.shape
     assert grads.asnumpy().shape == expect_shape
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training

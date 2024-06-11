@@ -111,7 +111,7 @@ def test_grid_sampler_2d_grad_forward(mode):
     assert (expect_out2 == out[1].asnumpy()).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

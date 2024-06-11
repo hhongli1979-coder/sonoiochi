@@ -249,7 +249,7 @@ def test_net2_graph_mode():
     grad_case(bprop)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 def test_net2_pynative_mode():
     """
@@ -304,7 +304,7 @@ def bprop1():
     return custom_bprop
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 def test_net2_bprop1_graph_mode():
     """

@@ -31,7 +31,7 @@ def assign_backward_func(x, y):
     return ops.grad(assign_forward_func, (0, 1))(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -51,7 +51,7 @@ def test_assign_forward(mode):
     np.testing.assert_allclose(output.asnumpy(), expect_output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

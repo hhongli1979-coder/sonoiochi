@@ -47,7 +47,7 @@ def layer_norm_grad_grad_dyn_shape_func(x, dy, variance, mean, gamma, d_dx, d_dg
                                                                     )
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -88,7 +88,7 @@ def test_layer_norm_grad_grad_forward(mode):
                        atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

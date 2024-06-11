@@ -30,7 +30,7 @@ def gather_nd_backward_func(input_x, indices):
     return ops.grad(gather_nd_forward_func, (0,))(input_x, indices)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -68,7 +68,7 @@ def test_gather_nd_backward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training
@@ -87,7 +87,7 @@ def test_gather_nd_backward_1d(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_gather_nd_vmap(mode):

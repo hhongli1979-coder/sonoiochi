@@ -17,7 +17,7 @@ from tests.st.fallback.cases_register import case_register
 from mindspore import context
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -31,7 +31,7 @@ def test_level0_ascend_cases():
     case_register.check_and_run("Ascend", 0)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_level0_gpu_cases():
@@ -44,7 +44,7 @@ def test_level0_gpu_cases():
     case_register.check_and_run("GPU", 0)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_level0_cpu_cases():

@@ -192,7 +192,7 @@ def test_dot_010():
     assert (ms_result_np.asnumpy() == expect_result).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dot_011():

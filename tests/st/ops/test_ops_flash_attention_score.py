@@ -131,7 +131,7 @@ def generate_inputs(B, N1, N2, S1, S2, D, input_layout, dtype, return_tensor=Tru
         Tensor(attn_mask, dtype=mstype.uint8), prefix
     return query, key, value, real_shift, attn_mask, prefix
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
@@ -267,7 +267,7 @@ def test_ops_flash_attention_score(mode, dtype):
     del os.environ["GRAPH_OP_RUN"]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('input_layout', ["BSH", "BNSD", "SBH", "BSND", "TND"])
@@ -318,7 +318,7 @@ def generate_unpad_full_attn_mask(batch, seq_len, actual_seq_qlen, actual_seq_kv
     return Tensor(attn_mask)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])

@@ -85,7 +85,7 @@ def test_dictcomp_with_multiple_generator():
         ex.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dictcomp_with_pyexecute_input():
@@ -104,7 +104,7 @@ def test_dictcomp_with_pyexecute_input():
     assert out == {'a': 5, 'b': 7, 'c': 3, 'd': 6}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_list_comprehension_with_iterator_input():

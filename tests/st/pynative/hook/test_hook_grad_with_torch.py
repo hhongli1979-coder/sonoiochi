@@ -165,7 +165,7 @@ class MENet2(nn.Cell):
         return output
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_bprop_compara_with_pytorch():
@@ -197,7 +197,7 @@ def test_bprop_compara_with_pytorch():
         assert np.allclose(inputs.grad, input_grad.asnumpy(), 0.001, 0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_bprop_with_weight():

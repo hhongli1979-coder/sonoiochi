@@ -19,7 +19,7 @@ from mindspore import jit
 from mindspore._c_expression import get_code_extra
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_listcomp():
@@ -42,7 +42,7 @@ def test_listcomp():
     assert isinstance(x[1], types.GeneratorType)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("x", [(1, 2, 3), (1, 1, 1, 1)])

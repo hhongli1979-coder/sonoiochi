@@ -97,7 +97,7 @@ def test_4d_no_transpose_vec():
     judge_result_correct(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_4d_no_transpose():
@@ -122,7 +122,7 @@ def test_4d_no_transpose():
     judge_result_correct(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_4d_transpose_a():
@@ -147,7 +147,7 @@ def test_4d_transpose_a():
     judge_result_correct(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_4d_transpose_b():
@@ -172,7 +172,7 @@ def test_4d_transpose_b():
     judge_result_correct(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_4d_transpose_ab():
@@ -210,7 +210,7 @@ def test_bmm_forward_tensor_api(nptype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_bmm_forward_float32_tensor_api():
@@ -238,7 +238,7 @@ def test_bmm_forward_functional_api(nptype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_bmm_forward_float32_functional_api():
@@ -642,7 +642,7 @@ def test_batchmatmul_type_complex128():
     assert str(out.dtype) == "Complex128"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_batchmatmul_default_transpose():

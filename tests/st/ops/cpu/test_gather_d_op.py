@@ -38,7 +38,7 @@ class NetGatherD(nn.Cell):
         return self.gatherd(x, self.dim, index)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherd_fp32():
@@ -59,7 +59,7 @@ def test_gatherd_fp32():
     assert np.all(np.abs(output.asnumpy() - expect) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherd_fp16():
@@ -80,7 +80,7 @@ def test_gatherd_fp16():
     assert np.all(np.abs(output.asnumpy() - expect) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherd_int32():
@@ -100,7 +100,7 @@ def test_gatherd_int32():
     assert np.all(output.asnumpy() == expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherd_bool():
@@ -121,7 +121,7 @@ def test_gatherd_bool():
     assert np.all(output.asnumpy() == expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherd_cpu_dynamic_shape():

@@ -61,7 +61,7 @@ class TestWithContext_2:
         test_value += 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_1():
@@ -85,7 +85,7 @@ def test_with_case_1():
     assert jcr["code"]["call_count_"] > 0
     assert expected == res
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_2():
@@ -113,7 +113,7 @@ def test_with_case_2():
     assert flag
     assert expected == res
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_3():
@@ -136,7 +136,7 @@ def test_with_case_3():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_4():
@@ -159,7 +159,7 @@ def test_with_case_4():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_5():
@@ -185,7 +185,7 @@ def test_with_case_5():
     assert jcr["code"]["call_count_"] > 0
     assert expected == res
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_6():
@@ -216,7 +216,7 @@ def test_with_case_6():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_7():
@@ -244,7 +244,7 @@ def test_with_case_7():
     assert jcr["code"]["call_count_"] > 0
     assert expected == res
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_8():
@@ -274,7 +274,7 @@ def test_with_case_8():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_9():
@@ -308,7 +308,7 @@ def test_with_case_9():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_case_10():

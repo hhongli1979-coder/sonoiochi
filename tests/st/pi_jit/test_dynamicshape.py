@@ -45,7 +45,7 @@ def signature_tuple_test(a, b):
 def dynamic_shape_test(a, b):
     return a + b
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -74,7 +74,7 @@ def test_dynamic_shape_case():
     assert all(c == expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard

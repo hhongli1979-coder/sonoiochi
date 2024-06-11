@@ -21,7 +21,7 @@ from mindspore.common.tensor import Tensor
 import mindspore.ops as ops
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cross_entropy_ops_input_float64():
@@ -36,7 +36,7 @@ def test_cross_entropy_ops_input_float64():
     ops.cross_entropy(input_data, target_data, weight_data)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cross_entropy_ops_weight_float64():
@@ -51,7 +51,7 @@ def test_cross_entropy_ops_weight_float64():
     ops.cross_entropy(input_data, target_data, weight_data)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cross_entropy_ops_target_int64():

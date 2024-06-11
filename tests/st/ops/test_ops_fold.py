@@ -35,7 +35,7 @@ def fold_backward_func(input_tensor, output_size, kernel_size, dilation=1, paddi
     return ops.grad(fold_forward_func, (0,))(input_tensor, output_size, kernel_size, dilation, padding, stride)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])

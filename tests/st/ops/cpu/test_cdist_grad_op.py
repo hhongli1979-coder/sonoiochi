@@ -34,7 +34,7 @@ class CdistGradTEST(nn.Cell):
         return self.cdist_grad(grad, x1, x2, dist)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_CdistGradP0_float32():
@@ -55,7 +55,7 @@ def test_CdistGradP0_float32():
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_vmap():

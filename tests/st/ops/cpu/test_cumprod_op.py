@@ -35,7 +35,7 @@ class Net(nn.Cell):
         return self.op(x, 0)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cumprod_dshape():
@@ -81,7 +81,7 @@ def test_cumprod_tensor_api():
     np.testing.assert_array_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cumprod_functional_tensor_modes():

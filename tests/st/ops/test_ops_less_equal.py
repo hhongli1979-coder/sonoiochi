@@ -45,7 +45,7 @@ def less_equal_vmap_func(x, other):
     return ops.vmap(less_equal_forward_func)(x, other)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

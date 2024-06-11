@@ -25,7 +25,7 @@ def forward_func(x):
     return ops.matrix_band_part(x, 2, 1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

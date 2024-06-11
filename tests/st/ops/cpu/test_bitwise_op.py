@@ -380,7 +380,7 @@ class NetBitwise(nn.Cell):
         return out_and, out_or, out_xor
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode_cpu', mode_list)

@@ -1298,7 +1298,7 @@ class MatMulNet(nn.Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_varargs_single_call():
@@ -1325,7 +1325,7 @@ def test_grad_varargs_single_call():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_varargs_single_call_need_unpack():
@@ -1352,7 +1352,7 @@ def test_grad_varargs_single_call_need_unpack():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_varargs_grad_inited():
@@ -1377,7 +1377,7 @@ def test_grad_varargs_grad_inited():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_varargs_double_call():
@@ -1408,7 +1408,7 @@ def test_grad_varargs_double_call():
 
 
 @pytest.mark.skip(reason="Func grad node not match GradOperation")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_func_grad_varargs_single_call():

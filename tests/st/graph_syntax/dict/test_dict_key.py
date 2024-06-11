@@ -19,7 +19,7 @@ from mindspore import context, jit
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_dict_key_is_type():
@@ -36,7 +36,7 @@ def test_dict_key_is_type():
     assert str(out) == "<class 'numpy.float32'>"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_dict_key_is_none():

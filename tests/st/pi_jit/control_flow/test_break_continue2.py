@@ -30,7 +30,7 @@ class CtrlWhileBC(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_break_continue():
@@ -70,7 +70,7 @@ class CtrlWhileBR(Cell):
         return y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_break_return():
@@ -110,7 +110,7 @@ class CtrlWhileCR(Cell):
         return y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_continue_return():
@@ -152,7 +152,7 @@ class CtrlWhileBCR(Cell):
         return y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_continue_return_break():
@@ -193,7 +193,7 @@ class CtrlForBC(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_break_continue():
@@ -238,7 +238,7 @@ class CtrlForCR(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_continue_return():
@@ -285,7 +285,7 @@ class CtrlForBCR(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_continue_break_return():

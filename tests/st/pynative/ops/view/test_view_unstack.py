@@ -20,7 +20,7 @@ from mindspore import Tensor
 from mindspore import ops
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
@@ -55,7 +55,7 @@ def test_unstack_single_op():
     for expect_grad, grad in zip(expect_grad_tuple, grad_tuple):
         np.testing.assert_allclose(expect_grad[0].asnumpy(), grad[0].asnumpy(), 0.00001, 0.00001)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
