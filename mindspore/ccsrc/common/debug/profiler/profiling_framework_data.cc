@@ -40,7 +40,7 @@ uint64_t GetClockMonotonicRawNs() {
   return static_cast<uint64_t>(ts.tv_sec) * 1000000000 +
          static_cast<uint64_t>(ts.tv_nsec);  // 1000000000为秒转换为纳秒的倍数
 }
-#elif
+#else
 uint64_t GetClockMonotonicRawNs() {
   MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
 }
