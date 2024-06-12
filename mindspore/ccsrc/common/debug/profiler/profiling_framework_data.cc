@@ -101,7 +101,7 @@ void OpRangeData::preprocess() {
     stack.erase(stack.begin());
     size_t nPos = all_stack.find(delim.c_str());
     while (nPos != std::string::npos) {
-      std::string temp = all_stack.substr(0, nPos);
+      std::string temp = all_stack.substr(0, nPos + 1);
       if (temp.find(remove_ms.c_str()) == std::string::npos) {
         stack.push_back(temp);
       }
@@ -144,6 +144,7 @@ std::vector<uint8_t> OpRangeData::encode() {
   return resultTLV;
 }
 
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
 void ProfilingFrameworkData::RecordLaunchGETaskBegin(const std::string &scope_name) {
   auto ascend_profiler = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(ascend_profiler);
@@ -151,13 +152,8 @@ void ProfilingFrameworkData::RecordLaunchGETaskBegin(const std::string &scope_na
     return;
   }
 
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   int64_t start_ns = GetClockSyscnt();
   auto tid = syscall(SYS_gettid);
-#else
-  auto tid = 0;
-  int64_t start_ns = 0;
-#endif
   kernel_launch_begin_[std::to_string(tid) + "_" + scope_name] = start_ns;
 }
 
@@ -168,22 +164,14 @@ void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
     return;
   }
 
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   auto tid = syscall(SYS_gettid);
-#else
-  auto tid = 0;
-#endif
   auto iter = kernel_launch_begin_.find(std::to_string(tid) + "_" + scope_name);
   if (iter == kernel_launch_begin_.end()) {
     MS_LOG(WARNING) << "Do not find op info: " << scope_name;
     return;
   }
   int64_t start_ns = iter->second;
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   int64_t end_ns = GetClockSyscnt();
-#else
-  int64_t end_ns = 0;
-#endif
   int64_t sequence_number = 0;
   uint64_t process_id = 0;
   uint64_t start_thread_id = static_cast<uint64_t>(tid);
@@ -220,6 +208,19 @@ void ProfilingFrameworkData::RecordHostStack(std::shared_ptr<ProfilerData> data)
                                    op_name, std::move(stack_vec), data->flow_id_, ProfilingFrameworkData::Device_Id);
   ProfilingDataDumper::GetInstance().Report(std::make_unique<OpRangeData>(report));
 }
+#else
+void ProfilingFrameworkData::RecordLaunchGETaskBegin(const std::string &scope_name) {
+  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
+}
+
+void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
+  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
+}
+
+void ProfilingFrameworkData::RecordHostStack(std::shared_ptr<ProfilerData> data) {
+  MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
+}
+#endif
 }  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore
