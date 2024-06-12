@@ -123,7 +123,7 @@ Status ReceiveBridgeOp::operator()() {
 
   // Get msg from the independent dataset process by msg_queue_
   receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kBeginReceiveMsg;
-  RETURN_IF_NOT_OK(msg_queue_.MsgRcv(777));
+  RETURN_IF_NOT_OK(msg_queue_.MsgRcv(kWorkerSendDataMsg));
   receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kAfterReceiveMsg;
 
   TensorRow new_row;
@@ -145,21 +145,12 @@ Status ReceiveBridgeOp::operator()() {
 
       // Send msg to the independent dataset process by msg_queue_
       receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kBeginSendMsg;
-      RETURN_IF_NOT_OK(msg_queue_.MsgSnd(999));
+      RETURN_IF_NOT_OK(msg_queue_.MsgSnd(kMasterSendDataMsg));
       receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kAfterSendMsg;
 
       receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kBeginReceiveMsg;
       // Get msg from the independent dataset process by msg_queue_
-      RETURN_IF_NOT_OK(msg_queue_.MsgRcv(777));
-      /*
-      auto ret = msg_queue_.MsgRcv(777);
-      if (ret != Status::OK()) {
-        if (msg_queue_.state_ != MessageQueue::State::kReleased) {
-          return ret;
-        } else {
-          return Status::OK();
-        }
-      }*/
+      RETURN_IF_NOT_OK(msg_queue_.MsgRcv(kWorkerSendDataMsg));
       receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kAfterReceiveMsg;
 
       RETURN_IF_NOT_OK(receive_queue_.ToTensorRow(&new_row, msg_queue_.shm_id_, msg_queue_.shm_size_));
@@ -173,12 +164,12 @@ Status ReceiveBridgeOp::operator()() {
 
     // Send msg to the independent dataset process by msg_queue_
     receive_info_.eoe_row_.row_step_ = ReceiveBridgeOp::RowStep::kBeginSendMsg;
-    RETURN_IF_NOT_OK(msg_queue_.MsgSnd(999));
+    RETURN_IF_NOT_OK(msg_queue_.MsgSnd(kMasterSendDataMsg));
     receive_info_.eoe_row_.row_step_ = ReceiveBridgeOp::RowStep::kAfterSendMsg;
 
     // Get msg from the independent dataset process by msg_queue_
     receive_info_.eoe_row_.row_step_ = ReceiveBridgeOp::RowStep::kBeginReceiveMsg;
-    RETURN_IF_NOT_OK(msg_queue_.MsgRcv(777));
+    RETURN_IF_NOT_OK(msg_queue_.MsgRcv(kWorkerSendDataMsg));
     receive_info_.eoe_row_.row_step_ = ReceiveBridgeOp::RowStep::kAfterReceiveMsg;
 
     RETURN_IF_NOT_OK(receive_queue_.ToTensorRow(&new_row, msg_queue_.shm_id_, msg_queue_.shm_size_));
