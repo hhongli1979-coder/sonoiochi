@@ -95,6 +95,7 @@ inline void EncodeStrArrayData(const uint16_t type, const std::vector<std::strin
 
 void OpRangeData::preprocess() {
   const std::string delim = "|";
+  //remove mindspore inner stack
   const std::string remove_ms = "site-packages/mindspore";
   if (stack.size() > 0 && !stack[0].empty()) {
     std::string all_stack = stack[0];
