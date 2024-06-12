@@ -118,8 +118,8 @@ class AdjustBrightness(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If shape of the input image is not <H, W, C>.
 
     Supported Platforms:
-        - `CPU`
-        - `Ascend`
+        - ``CPU``
+        - ``Ascend``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -195,7 +195,8 @@ class AdjustContrast(ImageTensorOperation, PyTensorOperation):
     Adjust the contrast of the input image.
 
     Args:
-        contrast_factor (float): How much adjust the contrast, must be non negative.
+        contrast_factor (float): How much adjust the contrast, 
+            must be non-negative.
 
             - `0` gives a solid gray image, 
             - `1` gives the original image,
@@ -207,8 +208,8 @@ class AdjustContrast(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If shape of the input image is not <H, W, C>.
 
     Supported Platforms:
-        - `CPU`
-        - `Ascend`
+        - ``CPU``
+        - ``Ascend``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -235,16 +236,16 @@ class AdjustContrast(ImageTensorOperation, PyTensorOperation):
         Set the device for the current operator execution.
 
         Args:
-            device_target (str, optional): The operator will be executed on this device. Currently supports
-            `CPU`. 
-            Default: `CPU` .
+            device_target (str, optional): The operator will be executed on 
+                this device. Currently supports ``CPU``. 
+            Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
             ValueError: If `device_target` is not ``CPU`` .
 
         Supported Platforms:
-            `CPU`
+            ``CPU``
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -279,7 +280,8 @@ class AdjustContrast(ImageTensorOperation, PyTensorOperation):
 
 class AdjustGamma(ImageTensorOperation, PyTensorOperation):
     r"""
-    Apply gamma correction on input image. Input image is expected to be in <..., H, W, C> or <H, W> format.
+    Apply gamma correction on input image. Input image is expected to be in 
+        <..., H, W, C> or <H, W> format.
 
     .. math::
         I_{\text{out}} = 255 \times \text{gain} \times \left(\frac{I_{\text{in}}}{255}\right)^{\gamma}
@@ -346,7 +348,8 @@ class AdjustHue(ImageTensorOperation, PyTensorOperation):
     Adjust the hue of the input image.
 
     Args:
-        hue_factor (float): How much to add to the hue channel, must be in range of [-0.5, 0.5].
+        hue_factor (float): How much to add to the hue channel, must be in 
+            range of [-0.5, 0.5].
 
     Raises:
         TypeError: If `hue_factor` is not of type float.
@@ -354,8 +357,8 @@ class AdjustHue(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If shape of the input image is not <H, W, C>.
 
     Supported Platforms:
-        - `CPU`
-        - `Ascend`
+        - ``CPU``
+        - ``Ascend``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -382,8 +385,8 @@ class AdjustHue(ImageTensorOperation, PyTensorOperation):
         Set the device for the current operator execution.
 
         Args:
-            device_target (str, optional): The operator will be executed on this device. Currently supports
-            `CPU`. 
+            device_target (str, optional): The operator will be executed on 
+                this device. Currently supports `CPU`. 
                 Default: ``CPU`` .
 
         Raises:
@@ -391,7 +394,7 @@ class AdjustHue(ImageTensorOperation, PyTensorOperation):
             ValueError: If `device_target` is not `CPU`.
 
         Supported Platforms:
-            `CPU`
+            ``CPU``
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -442,8 +445,8 @@ class AdjustSaturation(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If channel of the input image is not 3.
 
     Supported Platforms:
-        - `CPU` 
-        - `Ascend`
+        - ``CPU`` 
+        - ``Ascend``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -470,13 +473,13 @@ class AdjustSaturation(ImageTensorOperation, PyTensorOperation):
         Set the device for the current operator execution.
 
         Args:
-            device_target (str, optional): The operator will be executed on this device. Currently supports
-            `CPU`. 
-                Default: `CPU` .
+            device_target (str, optional): The operator will be executed on 
+                this device. Currently supports ``CPU``. 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
-            ValueError: If `device_target` is not `CPU` .
+            ValueError: If `device_target` is not ``CPU`` .
 
         Supported Platforms:
             ``CPU``
@@ -529,7 +532,7 @@ class AdjustSharpness(ImageTensorOperation):
         RuntimeError: If shape of the input image is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -560,19 +563,26 @@ class Affine(ImageTensorOperation):
     Apply Affine transformation to the input image, keeping the center of the image unchanged.
 
     Args:
-        degrees (float): Rotation angle in degrees between -180 and 180, clockwise direction.
-        translate (Sequence[float, float]): The horizontal and vertical translations, must be a sequence of size 2.
+        degrees (float): Rotation angle in degrees between -180 and 180, 
+            clockwise direction.
+
+        translate (Sequence[float, float]): The horizontal and vertical 
+            translations, must be a sequence of size 2.
+
         scale (float): Scaling factor, which must be positive.
-        shear (Union[float, Sequence[float, float]]): Shear angle value in degrees between -180 to 180.
+
+        shear (Union[float, Sequence[float, float]]): Shear angle value in 
+            degrees between -180 to 180.
 
             - If float is provided, shear along the x axis with this value, without shearing along the y axis;
             - If Sequence[float, float] is provided, shear along the x axis and y axis with these two values separately.
 
-        resample (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
+        resample (Inter, optional): Image interpolation method defined by 
+            :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
 
-        fill_value (Union[int, tuple[int, int, int]], optional): Optional `fill_value` to fill the area
-        outside the transform in the output image. 
+        fill_value (Union[int, tuple[int, int, int]], optional): Fills the area
+            outside the transform in the output image. 
 
             There must be three elements in tuple and the value of single element is [0, 255]. 
             Default: ``0``.
@@ -588,7 +598,7 @@ class Affine(ImageTensorOperation):
         RuntimeError: If shape of the input image is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -639,20 +649,19 @@ class AutoAugment(ImageTensorOperation):
 
     Args:
         policy (AutoAugmentPolicy, optional): AutoAugment policies learned on different datasets.
-            Default: ``AutoAugmentPolicy.IMAGENET``.
             It can be ``AutoAugmentPolicy.IMAGENET``, ``AutoAugmentPolicy.CIFAR10``, ``AutoAugmentPolicy.SVHN``.
             Randomly apply 2 operations from a candidate set. See auto augmentation details in AutoAugmentPolicy.
 
             - ``AutoAugmentPolicy.IMAGENET``, means to apply AutoAugment learned on ImageNet dataset.
-
             - ``AutoAugmentPolicy.CIFAR10``, means to apply AutoAugment learned on Cifar10 dataset.
-
             - ``AutoAugmentPolicy.SVHN``, means to apply AutoAugment learned on SVHN dataset.
+            Default: ``AutoAugmentPolicy.IMAGENET``.
 
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
 
-        fill_value (Union[int, tuple[int]], optional): Pixel fill value for the area outside the transformed image.
+        fill_value (Union[int, tuple[int]], optional): Pixel fill value for the area outside 
+            the transformed image.
 
             - If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255].
             - If it is a 3-tuple, it is used to fill R, G, B channels respectively.
@@ -665,7 +674,7 @@ class AutoAugment(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W, C>.
 
     Supported Platforms:
-        `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -707,7 +716,7 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
 
     Args:
         cutoff (float, optional): Percent of lightest and darkest pixels to cut off from
-        the histogram of input image. 
+            the histogram of input image. 
         The value must be in the range [0.0, 50.0]. Default: ``0.0``.
 
         ignore (Union[int, sequence], optional): The background pixel values to ignore.
@@ -721,7 +730,7 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -766,19 +775,21 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
 
 class BoundingBoxAugment(ImageTensorOperation):
     """
-    Apply a given image processing operation on a random selection of bounding box regions of a given image.
+    Applies a specified image processing operation to a random selection of bounding box regions in a given image.
 
     Args:
-        transform (TensorOperation): Transformation operation to be applied on random selection
-            of bounding box regions of a given image.
+        transform (TensorOperation): The transformation operation to be applied 
+            on random selection of bounding box regions of a given image.
+
         ratio (float, optional): Ratio of bounding boxes to apply augmentation on.
-            Range: [0.0, 1.0]. Default: ``0.3``.
+            Must be within the range: [0.0, 1.0]. 
+            Default: ``0.3``.
 
     Raises:
-        TypeError: If `transform` is an image processing operation in `mindspore.dataset.vision` .
+        TypeError: If `transform` is not an image processing operation from `mindspore.dataset.vision` .
         TypeError: If `ratio` is not of type float.
         ValueError: If `ratio` is not in range [0.0, 1.0].
-        RuntimeError: If given bounding box is invalid.
+        RuntimeError: If the provided bounding box is invalid.
 
     Supported Platforms:
         ``CPU``
@@ -825,9 +836,7 @@ class CenterCrop(ImageTensorOperation, PyTensorOperation):
 
             - If `int` is provided, the image will be cropped to square with dimensions (size, size).
             - If sequence of two integers is provided, it should be specify (height, width).
-            
-            Note:
-                All size values must be positive integers
+            All size values must be positive integers
 
     Raises:
         TypeError: If `size` is not integer or sequence.
@@ -835,7 +844,7 @@ class CenterCrop(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
-        - `CPU`
+        - ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -929,11 +938,11 @@ class ConvertColor(ImageTensorOperation):
             - ConvertMode.COLOR_RGBA2GRAY, Convert RGBA image to GRAY image.
 
     Raises:
-        TypeError: If `convert_mode` is not of type :class:`mindspore.dataset.vision.ConvertMode` .
+        TypeError: If `convert_mode` is not of type :class:`mindspore.dataset.vision.ConvertMode`.
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -970,12 +979,14 @@ class Crop(ImageTensorOperation):
     Crop the input image at a specific location.
 
     Args:
-        coordinates(sequence): Coordinates of the upper left corner of the cropping image. Must be a sequence of two
-            values, in the form of (top, left).
+        coordinates(sequence): Coordinates of the upper left corner of the cropping image. 
+            Must be a sequence of two values, in the form of (top, left).
+
         size (Union[int, sequence]): The output size of the cropped image.
-            If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
-            The size value(s) must be larger than 0.
+
+            - If size is an integer, a square crop of size (size, size) is returned.
+            - If size is a sequence of length 2, it should be (height, width).
+            The value(s) must be positive.
 
     Raises:
         TypeError: If `coordinates` is not of type sequence.
@@ -1024,14 +1035,17 @@ class CutMixBatch(ImageTensorOperation):
     Args:
         image_batch_format (ImageBatchFormat): The method of padding. Can be any of
             [ImageBatchFormat.NHWC, ImageBatchFormat.NCHW].
-        alpha (float, optional): Hyperparameter of beta distribution, must be larger than 0. Default: ``1.0``.
+            
+        alpha (float, optional): Hyperparameter of beta distribution, must be larger than 0. 
+            Default: ``1.0``.
+
         prob (float, optional): The probability by which CutMix is applied to each image,
-            which must be in range: [0.0, 1.0]. Default: ``1.0``.
+            which must be in range: [0.0, 1.0]. 
+            Default: ``1.0``.
 
     Raises:
         TypeError: If `image_batch_format` is not of type :class:`mindspore.dataset.vision.ImageBatchFormat` .
-        TypeError: If `alpha` is not of type float.
-        TypeError: If `prob` is not of type float.
+        TypeError: If `alpha` or `prob` is not of type float.
         ValueError: If `alpha` is less than or equal 0.
         ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W, C>.
@@ -1077,14 +1091,16 @@ class CutOut(ImageTensorOperation):
 
     Args:
         length (int): The side length of each square patch, must be larger than 0.
-        num_patches (int, optional): Number of patches to be cut out of an image, must be larger than 0. Default: ``1``.
+
+        num_patches (int, optional): Number of patches to be cut out of an image, must be larger than 0. 
+            Default: ``1``.
+
         is_hwc (bool, optional): Whether the input image is in HWC format.
             ``True`` - HWC format, ``False`` - CHW format. Default: ``True``.
 
     Raises:
-        TypeError: If `length` is not of type integer.
+        TypeError: If `length` or `num_patches` is not of type integer.
         TypeError: If `is_hwc` is not of type bool.
-        TypeError: If `num_patches` is not of type integer.
         ValueError: If `length` is less than or equal 0.
         ValueError: If `num_patches` is less than or equal 0.
         RuntimeError: If given tensor shape is not <H, W, C>.
@@ -1122,12 +1138,13 @@ class CutOut(ImageTensorOperation):
 class Decode(ImageTensorOperation, PyTensorOperation):
     """
     Decode the input image in RGB mode.
-    Supported image formats: JPEG, BMP, PNG, TIFF, GIF(need `to_pil=True` ), WEBP(need `to_pil=True` ).
+    Supported image formats: JPEG, BMP, PNG, TIFF, GIF(need `to_pil=True`), WEBP(need `to_pil=True`).
 
     Args:
-        to_pil (bool, optional): Whether to decode the image to the PIL data type. If ``True``,
-            the image will be decoded to the PIL data type, otherwise it will be decoded to the
-            NumPy data type. Default: ``False``.
+        to_pil (bool, optional): Whether to decode the image to the PIL data type. 
+            If ``True``,the image will be decoded to the PIL data type, 
+                otherwise it will be decoded to the NumPy data type. 
+            Default: ``False``.
 
     Raises:
         RuntimeError: If given tensor is not a 1D sequence.
@@ -1135,7 +1152,8 @@ class Decode(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If the input image is already decoded.
 
     Supported Platforms:
-        ``CPU`` ``Ascend``
+        - ``CPU`` 
+        - ``Ascend``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -1187,8 +1205,9 @@ class Decode(ImageTensorOperation, PyTensorOperation):
         Set the device for the current operator execution.
 
         Args:
-            device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` . Default: ``CPU`` .
+            device_target (str, optional): The operator will be executed on this device. 
+                Currently supports ``CPU`` . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -1283,12 +1302,19 @@ class Erase(ImageTensorOperation):
 
     Args:
         top (int): Vertical ordinate of the upper left corner of erased region.
+
         left (int): Horizontal ordinate of the upper left corner of erased region.
+
         height (int): Height of erased region.
+
         width (int): Width of erased region.
+
         value (Union[int, Sequence[int, int, int]], optional): Pixel value used to pad the erased area.
-            Default: ``0``. If int is provided, it will be used for all RGB channels.
-            If Sequence[int, int, int] is provided, it will be used for R, G, B channels respectively.
+
+            - If int is provided, it will be used for all RGB channels.
+            - If Sequence[int, int, int] is provided, it will be used for R, G, B channels respectively.
+            Default: ``0``.
+
         inplace (bool, optional): Whether to apply erasing inplace. Default: ``False``.
 
     Raises:
@@ -1353,7 +1379,7 @@ class FiveCrop(PyTensorOperation):
         ValueError: If `size` is not a positive value.
 
     Supported Platforms:
-        - `CPU`
+        - ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -2464,7 +2490,7 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -2820,7 +2846,7 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
-        `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -3434,7 +3460,7 @@ class RandomPerspective(PyTensorOperation):
         ValueError: If `distortion_scale` or `prob`  is not in range of [0.0, 1.0].
 
     Supported Platforms:
-        - `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -3571,7 +3597,7 @@ class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
         ValueError: If `ratio` is negative.
 
     Supported Platforms:
-        `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -3839,7 +3865,7 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not in the format <H, W> or <H, W, C>.
 
     Supported Platforms:
-        - `CPU`
+        ``CPU``
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -4215,8 +4241,8 @@ class Resize(ImageTensorOperation, PyTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        - `CPU` 
-        - `Ascend`
+        - ``CPU``
+        - ``Ascend``
 
     Examples:
         >>> import mindspore.dataset as ds
