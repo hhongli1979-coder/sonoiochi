@@ -18,6 +18,8 @@ import json
 import os
 import subprocess
 import shutil
+
+env_vars = os.environ.copy()
 from mindspore import log as logger
 
 
@@ -177,14 +179,14 @@ class CustomOOC():
 
         command = ['bash', 'build.sh']
         result = subprocess.run(command,
-                                stdout=open("build.log", 'w'),
+                                stdout=open("build.log", 'w'), env=env_vars,
                                 stderr=subprocess.STDOUT)
         if result.returncode == 0:
             logger.info("Compile custom op successfully!")
         else:
             with open('build.log', 'r') as file:
                 for line in file:
-                    logger.debug(line.strip())
+                    logger.error(line.strip())
             raise RuntimeError("Compile failed! Please see build.log in current directory for detail info.")
 
     def compile(self):

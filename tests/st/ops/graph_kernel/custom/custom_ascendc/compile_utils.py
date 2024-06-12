@@ -14,21 +14,24 @@
 # ============================================================================
 """utils for custom op"""
 import os
-import mindspore as ms
 import shutil
 import glob
 import subprocess
 import json
 
+env_vars = os.environ.copy()
+
+import mindspore as ms
+
 
 def compile_custom_run(workspace_dir):
     if "PATH" in os.environ:
-        current_value = os.environ["PATH"]
+        current_value = env_vars["PATH"]
         new_value = current_value + ':/usr/local/Ascend/latest/compiler/bin'
 
     else:
         new_value = '/usr/local/Ascend/latest/compiler/bin'
-    os.environ["PATH"] = new_value
+    env_vars["PATH"] = new_value
     ms_path = ms.__file__
     ms_dir_path, _ = os.path.split(ms_path)
     custom_compiler_path = os.path.join(ms_dir_path, "custom_compiler")
@@ -40,20 +43,20 @@ def compile_custom_run(workspace_dir):
         shutil.rmtree(dst_compiler_path)
         shutil.copytree(custom_compiler_path, dst_compiler_path)
 
-    with open(os.path.join(dst_compiler_path, 'CMakePresetsDefault.json'), 'r', encoding='utf-8') as f:
-        data = json.load(f)
-
-    data['configurePresets'][0]["cacheVariables"]["ENABLE_BINARY_PACKAGE"]["value"] = False
-
-    with open(os.path.join(dst_compiler_path, 'CMakePresetsDefault.json'), 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=4)
+    # with open(os.path.join(dst_compiler_path, 'CMakePresetsDefault.json'), 'r', encoding='utf-8') as f:
+    #     data = json.load(f)
+    #
+    # data['configurePresets'][0]["cacheVariables"]["ENABLE_BINARY_PACKAGE"]["value"] = False
+    #
+    # with open(os.path.join(dst_compiler_path, 'CMakePresetsDefault.json'), 'w', encoding='utf-8') as f:
+    #     json.dump(data, f, ensure_ascii=False, indent=4)
 
     op_path, _ = os.path.split(__file__)
     op_host_path = os.path.join(op_path, 'op_host')
     op_kernel_path = os.path.join(op_path, 'op_kernel')
     command = [
         'cd ' + dst_compiler_path + '; python setup.py -o' + op_host_path + ' -k' + op_kernel_path]
-    result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+    result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT, env=env_vars)
     run_files = glob.glob(workspace_dir + '/custom_compiler/build_out/*.run')
     assert result.returncode == 0
     assert len(run_files) == 1
