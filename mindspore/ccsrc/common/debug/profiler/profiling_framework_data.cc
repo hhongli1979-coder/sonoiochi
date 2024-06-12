@@ -178,11 +178,7 @@ void ProfilingFrameworkData::RecordGETask(const std::string &scope_name) {
   uint64_t end_thread_id = start_thread_id;
   uint64_t forward_thread_id = start_thread_id;
   bool is_async = false;
-
   std::vector<std::string> stack_vec;
-  stack_vec.push_back(scope_name + ":50");
-  stack_vec.push_back(scope_name + ":60");
-  uint32_t flow_id = 10;
 
   OpRangeData report =
     OpRangeData(start_ns, end_ns, sequence_number, process_id, start_thread_id, end_thread_id, forward_thread_id,
