@@ -18,6 +18,7 @@
 #include <set>
 #include <unordered_map>
 #include "ops/array_ops.h"
+#include "ops/nn_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -651,6 +652,11 @@ void AddCseAttr(const FuncGraphPtr &root, bool changed) {
   }
 }
 
+bool CanNotSetRecomputed(const PrimitivePtr &prim) {
+  static PrimitiveSet can_not_recomputed_op_list{prim::kPrimDropoutGenMask, prim::kPrimDropout};
+  return can_not_recomputed_op_list.find(prim) != can_not_recomputed_op_list.end()
+}
+
 AnfNodePtr GetPrimal(const FuncGraphPtr &k_fg, bool *recompute_cell) {
   auto primal_iter = k_fg->transforms().find("primal");
   if (primal_iter == k_fg->transforms().end()) {
@@ -664,6 +670,10 @@ AnfNodePtr GetPrimal(const FuncGraphPtr &k_fg, bool *recompute_cell) {
   } else {
     auto primal_primitive = primal_iter->second.primitive();
     if (primal_primitive != nullptr) {
+      if (CanNotSetRecomputed(primal_primitive)) {
+        MS_LOG(EXCEPTION) << "The primitive[" << primal_primitive->name()
+                          << "] can not be set recomputed, which will affect the accuracy";
+      }
       primal = NewValueNode(primal_primitive);
     }
   }
