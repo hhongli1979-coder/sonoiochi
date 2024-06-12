@@ -262,7 +262,8 @@ bool GraphJitConfig::ShouldAutoJit(PyFrameObject *f) {
 GraphJitConfig::GraphJitConfig(const py::object &c) {
   *this = kPIJitConfigDefault;
   (void)c.cast<py::dict>();
-  PyObject *key, *value;
+  PyObject *key;
+  PyObject *value;
   Py_ssize_t pos = 0;
   while (PyDict_Next(c.ptr(), &pos, &key, &value)) {
     if (PyUnicode_Check(key)) {
@@ -301,7 +302,7 @@ void GraphJitConfig::ApplyAutoJitCell() {
     PyObject *construct = PyObject_GetAttrString(self, "construct");
     py::object handle = py::reinterpret_steal<py::object>(construct);
     if (construct != nullptr) {
-      (void)pi_jit_should_compile(handle, py::dict());
+      (void)pi_jit_should_compile(handle, py::dict(), py::none());
     } else {
       PyErr_Clear();
     }

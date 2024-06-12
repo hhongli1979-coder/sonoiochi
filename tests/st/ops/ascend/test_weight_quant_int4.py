@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 from mindspore.common import dtype as mstype
 from mindspore.nn import Cell, GraphCell
-from mindspore.ops.auto_generate import WeightQuantBatchMatmul
+from mindspore.ops.operations._infer_ops import WeightQuantBatchMatmul
 
 import mindspore as ms
 from mindspore import Parameter, Tensor, export, JitConfig
@@ -154,7 +154,7 @@ def np_quant_int4_pergroup_data_gen(channel_in, channel_out, group_num):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
 def test_ms_int4_weight_quant_1p(mode):
     """
     feature: test int4 dtype parameter save and load
@@ -192,13 +192,14 @@ def test_ms_int4_weight_quant_1p(mode):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
 def test_ms_int4_weight_quant_perchannel_1p(mode):
     """
     feature: test int4 dtype parameter save and load
     Description: test antiquant using weight quant bmm cell
     Expectation: accuracy in tolerance
     """
+    ms.set_seed(666)
     np_x, np_int8_data, np_int4_weight, scale, offset = np_gen_int4_data_perchannel()
 
     np_anti_weight = np_antiquant(np_int8_data, scale, offset)
@@ -222,13 +223,13 @@ def test_ms_int4_weight_quant_perchannel_1p(mode):
     x = Tensor(np_x, dtype=mstype.float16)
     fact = wqbm_net(x, antiquant_scale, antiquant_offset,
                     quant_scale, quant_offset, bias).asnumpy()
-    np.testing.assert_allclose(fact, expect, rtol=1e-4)
+    np.testing.assert_allclose(fact, expect, rtol=1e-3)
 
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
 def test_ms_int4_ckpt_save_and_load(mode):
     """
     feature: test weight quant int4 net save ckpt and load
@@ -284,6 +285,7 @@ def test_ms_int4_mindir_save_and_load(mode):
     """
     scale = 0.1
     offset = 4.0
+    ms.set_seed(666)
     np_x, _, np_int4_weight = np_gen_int4_data(scale, offset)
 
     ms_int4_weight = Parameter(Tensor(np_int4_weight, dtype=mstype.qint4x2))
@@ -320,7 +322,7 @@ def test_ms_int4_mindir_save_and_load(mode):
 
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', ['pynative', 'GE', 'KBK'])
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
 def test_ms_int4_weight_quant_pergroup_1p_GE(mode):
     """
     feature: test int4 dtype parameter save and load

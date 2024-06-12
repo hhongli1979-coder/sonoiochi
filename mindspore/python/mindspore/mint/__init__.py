@@ -23,6 +23,7 @@ from mindspore.ops.function.math_func import linspace_ext as linspace
 from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
+from mindspore.ops.function.array_func import unique_ext as unique
 from mindspore.ops.auto_generate import abs
 # 1
 from mindspore.ops.function.math_func import divide, div
@@ -41,6 +42,7 @@ from mindspore.ops.auto_generate import stack_ext as stack
 # 7
 
 # 8
+from mindspore.ops.auto_generate import cat
 
 # 9
 
@@ -51,13 +53,16 @@ from mindspore.ops.function.math_func import ne
 # 12
 from mindspore.ops.function.array_func import repeat_interleave_ext as repeat_interleave
 # 13
-
+from mindspore.ops.functional import flip
 # 14
 
 # 15
 from mindspore.ops.auto_generate import flatten_ext as flatten
 # 16
 from mindspore.ops.functional import matmul
+from mindspore.ops.auto_generate import bmm_ext as bmm
+from mindspore.ops.auto_generate import add_ext as add
+from mindspore.ops.auto_generate import sub_ext as sub
 # 17
 
 # 18
@@ -119,9 +124,9 @@ from mindspore.ops.functional import cos
 # 46
 
 # 47
-
+from mindspore.ops.extend import max
 # 48
-
+from mindspore.ops.extend import min
 # 49
 
 # 50
@@ -192,11 +197,11 @@ from mindspore.ops.function.array_func import index_select_ext as index_select
 # 82
 
 # 83
-
+from mindspore.ops.function.array_func import narrow_ext as narrow
 # 84
 
 # 85
-
+from mindspore.mint import nn, optim
 # 86
 
 # 87
@@ -227,6 +232,13 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+# 176
+from mindspore.ops.function.math_func import atan2_ext as atan2
+from mindspore.ops.function.math_func import arctan2_ext as arctan2
+
+# 178
+from mindspore.ops import rand_ext as rand
+from mindspore.ops import rand_like_ext as rand_like
 # 208
 from mindspore.ops.function.array_func import eye
 
@@ -234,6 +246,7 @@ from mindspore.ops.function.array_func import eye
 from mindspore.ops.auto_generate import floor
 # 232
 from mindspore.ops.function.math_func import isclose
+
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
@@ -241,6 +254,7 @@ __all__ = [
     'full',
     'ones_like',
     'zeros_like',
+    'abs',
     'erf',
     'where',
     'linspace',
@@ -261,6 +275,7 @@ __all__ = [
     # 7
 
     # 8
+    'cat',
 
     # 9
 
@@ -271,6 +286,7 @@ __all__ = [
     # 12
     "repeat_interleave",
     # 13
+    "flip",
 
     # 14
 
@@ -340,9 +356,9 @@ __all__ = [
     # 46
 
     # 47
-
+    'max',
     # 48
-
+    'min',
     # 49
 
     # 50
@@ -416,7 +432,7 @@ __all__ = [
     # 82
 
     # 83
-
+    'narrow',
     # 84
 
     # 85
@@ -451,11 +467,17 @@ __all__ = [
 
     # 100
 
+    # 176
+    'atan2',
+    'arctan2',
     # 208
     'eye',
 
     # 210
     'floor',
+    # 158
+    'rand',
+    'rand_like',
     # 232
     'isclose',
     # 285
@@ -469,3 +491,5 @@ __all__.extend(array_func.__all__)
 __all__.extend(math_func.__all__)
 __all__.extend(nn_func.__all__)
 __all__.extend(functional.__all__)
+__all__.extend(nn.__all__)
+__all__.extend(optim.__all__)

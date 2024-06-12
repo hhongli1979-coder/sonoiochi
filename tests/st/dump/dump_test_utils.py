@@ -1,4 +1,4 @@
-# Copyright 2021-2024 Huawei Technologies Co., Ltd
+ # Copyright 2021-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -135,6 +135,20 @@ async_dump_dict_acl = {
     }
 }
 
+async_dump_dict_acl_assign_ops_by_regex = {
+    "common_dump_settings": {
+        "dump_mode": 1,
+        "path": "",
+        "net_name": "Net",
+        "iteration": "0",
+        "input_output": 0,
+        "kernels": ["name-regex(.+Add.*)"],
+        "support_device": [0, 1, 2, 3, 4, 5, 6, 7],
+        "op_debug_mode": 0
+    }
+}
+
+
 def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
     """
     Util function to generate dump configuration json file.
@@ -163,10 +177,23 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
         data = async_dump_dict
         data["common_dump_settings"]["path"] = dump_path
         data["common_dump_settings"]["file_format"] = "bin"
-    elif test_key == "test_e2e_dump_trans_true":
+    elif test_key in ["test_e2e_dump_trans_true", "test_e2e_dump_lenet", "test_e2e_dump_dynamic_shape"]:
         data = e2e_dump_dict
         data["common_dump_settings"]["path"] = dump_path
         data["e2e_dump_settings"]["trans_flag"] = True
+    elif test_key == "test_e2e_dump_trans_true_op_debug_mode":
+        data = e2e_dump_dict
+        data["common_dump_settings"]["path"] = dump_path
+        data["e2e_dump_settings"]["trans_flag"] = True
+        data["common_dump_settings"]["op_debug_mode"] = 3
+    elif test_key == "test_e2e_dump_save_kernel_args_true":
+        data = e2e_dump_dict
+        data["common_dump_settings"]["path"] = dump_path
+        data["e2e_dump_settings"]["save_kernel_args"] = True
+    elif test_key == "test_e2e_dump_save_kernel_args_true":
+        data = e2e_dump_dict
+        data["common_dump_settings"]["path"] = dump_path
+        data["e2e_dump_settings"]["save_kernel_args"] = True
     elif test_key == "test_async_dump_net_multi_layer_mode1_npy":
         data = async_dump_dict_2
         data["common_dump_settings"]["path"] = dump_path
@@ -198,6 +225,9 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
         data["common_dump_settings"]["path"] = dump_path
         data["common_dump_settings"]["op_debug_mode"] = 4
         data["e2e_dump_settings"]["trans_flag"] = True
+    elif test_key == "test_acl_dump_assign_ops_by_regex":
+        data = async_dump_dict_acl_assign_ops_by_regex
+        data["common_dump_settings"]["path"] = dump_path
     else:
         raise ValueError(
             "Failed to generate dump json file. The test name value " + test_key + " is invalid.")
@@ -232,12 +262,13 @@ def generate_dump_json_with_overflow(dump_path, json_file_name, test_key, op):
         json.dump(data, f)
 
 
-def generate_statistic_dump_json(dump_path, json_file_name, test_key, saved_data, net_name='Net'):
+def generate_statistic_dump_json(dump_path, json_file_name, test_key, saved_data, net_name='Net',
+                                 statistic_category=None):
     """
     Util function to generate dump configuration json file for statistic dump.
     """
     data = {}
-    if test_key == "test_gpu_e2e_dump":
+    if test_key in ["test_gpu_e2e_dump", "test_e2e_dump_dynamic_shape_custom_statistic"]:
         data = e2e_dump_dict
     elif test_key == "test_async_dump" or test_key == "test_ge_dump":
         data = async_dump_dict
@@ -252,6 +283,8 @@ def generate_statistic_dump_json(dump_path, json_file_name, test_key, saved_data
     data["common_dump_settings"]["path"] = dump_path
     data["common_dump_settings"]["saved_data"] = saved_data
     data["common_dump_settings"]["net_name"] = net_name
+    if statistic_category:
+        data["common_dump_settings"]["statistic_category"] = statistic_category
     with open(json_file_name, 'w') as f:
         json.dump(data, f)
 
@@ -342,15 +375,15 @@ def check_statistic_dump(dump_file_path):
             if tensor['IO'] == 'input' and tensor['Slot'] == '0':
                 assert tensor['Min Value'] == '1'
                 assert tensor['Max Value'] == '6'
-                assert tensor['MD5'] == 'fa85978152c7dfb5f1322082915cb050'
+                assert tensor['L2Norm Value'] == '9.53939'
             elif tensor['IO'] == 'input' and tensor['Slot'] == '1':
                 assert tensor['Min Value'] == '7'
                 assert tensor['Max Value'] == '12'
-                assert tensor['MD5'] == '9fd3b07ba2cfea7833f1da3a2960aadd'
+                assert tensor['L2Norm Value'] == '23.6432'
             elif tensor['IO'] == 'output' and tensor['Slot'] == '0':
                 assert tensor['Min Value'] == '8'
                 assert tensor['Max Value'] == '18'
-                assert tensor['MD5'] == '72bb57525231b5c8d3176bc5497f8aa0'
+                assert tensor['L2Norm Value'] == '32.9242'
 
 
 def check_data_dump(dump_file_path, is_ge=False):

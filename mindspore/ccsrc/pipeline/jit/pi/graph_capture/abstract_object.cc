@@ -57,8 +57,8 @@ namespace pijit {
 
 // mindspore graph can accept these value
 static const std::set<AObject::Type> kMsSupportedType = {
-  AObject::kTypeInt,    AObject::kTypeBool,   AObject::kTypeFloat,     AObject::kTypeNone,
-  AObject::kTypeString, AObject::kTypeTensor,
+  AObject::kTypeInt,  AObject::kTypeBool,   AObject::kTypeFloat,
+  AObject::kTypeNone, AObject::kTypeString, AObject::kTypeTensor,
 };
 
 MemPool<AbstractObjectBase> AbstractObjectBase::aobject_mem_pool_(__FILE__, __LINE__, "AObject");
@@ -108,7 +108,7 @@ static const std::unordered_map<PyObject *, AObject::Type> const_object_type_map
 static const std::vector<std::pair<PyTypeObject *, AObject::Type>> sub_type_map = {
   {&PyModule_Type, AObject::kTypeModule}, {&PyCFunction_Type, AObject::kTypeCFunction}};
 
-static const int fast_type_mask = Py_TPFLAGS_LONG_SUBCLASS | Py_TPFLAGS_LIST_SUBCLASS | Py_TPFLAGS_TUPLE_SUBCLASS |
+constexpr size_t fast_type_mask = Py_TPFLAGS_LONG_SUBCLASS | Py_TPFLAGS_LIST_SUBCLASS | Py_TPFLAGS_TUPLE_SUBCLASS |
                                   Py_TPFLAGS_UNICODE_SUBCLASS | Py_TPFLAGS_DICT_SUBCLASS | Py_TPFLAGS_TYPE_SUBCLASS;
 
 const char *AbstractObjectBase::GetTypeDesc(AObject::Type type) {
@@ -1080,7 +1080,9 @@ AObject *AbstractTuple::GetItem(AObject *k) {
     }
     AObject *resultTuple = AObject::MakeAObject(this->type_);
     PyObject *slicePyObject = k->GetPyObject().ptr();
-    Py_ssize_t start, stop, step;
+    Py_ssize_t start;
+    Py_ssize_t stop;
+    Py_ssize_t step;
     if (PySlice_Unpack(slicePyObject, &start, &stop, &step) < 0) {
       return AObject::MakeAObject(kTypeAnyValue);
     }
@@ -1332,7 +1334,8 @@ bool AbstractDict::Update() {
   this->write_cache_.clear();
   // copy it
   value_ = py::dict();
-  PyObject *k, *v;
+  PyObject *k;
+  PyObject *v;
   Py_ssize_t p = 0;
   bool init_element_type = false;
   while (PyDict_Next(dict_.ptr(), &p, &k, &v)) {
@@ -1392,16 +1395,6 @@ py::object AbstractTensor::GetTensor(bool sync) {
   CHECK_PYTHON_EXCEPTION(res);
   attrs_[attr_key] = AObject::Convert(res);
   return py::reinterpret_steal<py::object>(res);
-}
-
-static bool CheckAdapterTensor(py::object tensor) {
-  bool is_adapter = false;
-  if (IsStubTensor(tensor)) {
-    is_adapter = py::hasattr(tensor, "adapter_flag") && py::cast<bool>(py::getattr(tensor, "adapter_flag"));
-  } else {
-    is_adapter = py::cast<mindspore::tensor::TensorPtr>(tensor.ptr())->is_adapter();
-  }
-  return is_adapter;
 }
 
 AbstractBasePtr PyObjectToAbstract(const py::object &arg) {
@@ -1472,7 +1465,6 @@ mindspore::abstract::AbstractTensorPtr InferWithPrim(const AbstractBasePtr &left
 
 py::object TensorInferBinary(const AbstractBasePtr &left, const AbstractBasePtr &right, int opcode) {
   mindspore::abstract::AbstractTensorPtr abs;
-  auto left_tensor = dyn_cast_ptr<mindspore::abstract::AbstractTensor>(left);
   if (right->isa<mindspore::abstract::AbstractTensor>()) {
     abs = InferWithPrim(left, right, opcode);
   } else if (right->isa<mindspore::abstract::AbstractScalar>()) {
@@ -1489,10 +1481,7 @@ py::object TensorInferBinary(const AbstractBasePtr &left, const AbstractBasePtr 
   auto shape = shape_ptr->cast<mindspore::abstract::ShapePtr>()->shape();
   auto dtype = dtype_ptr->type_id();
   auto tensor = std::make_shared<mindspore::tensor::Tensor>(dtype, shape);
-  auto res = py::cast(tensor);
-  tensor->set_adapter_flag(left_tensor->is_adapter());
-  py::object func = Utils::GetModuleAttr("mindspore.common.api", "_convert_python_data", false, true);
-  return func(res);
+  return py::cast(tensor);
 }
 
 AObject *AbstractTensor::Binary(AObject *other, int op) {
@@ -1528,6 +1517,11 @@ AObject *AbstractTensor::Binary(AObject *other, int op) {
     right = PyObjectToAbstract(other->GetPyObject());
   }
   auto res = TensorInferBinary(left, right, op);
+  if (CheckAdapterTensor(value_)) {
+    res = ConvertToAdapterTensor(res);
+  } else {
+    res = ConvertToMsTensor(res);
+  }
   return Convert(res);
 }
 
@@ -1542,28 +1536,13 @@ AObject *AbstractTensor::GetItem(AObject *key) {
   } else {
     return MakeAObject(kTypeAnyValue);
   }
-  py::object py_t = py::reinterpret_steal<py::object>(t);
-  if (CheckAdapterTensor(value_) && !CheckAdapterTensor(py_t)) {
-    if (mindspore::IsStubTensor(py_t)) {
-      mindspore::abstract::AbstractTensorPtr abs =
-        dyn_cast<mindspore::abstract::AbstractTensor>(PyObjectToAbstract(py_t));
-      auto dtype_ptr = abs->element()->BuildType();
-      MS_EXCEPTION_IF_NULL(dtype_ptr);
-      auto shape_ptr = abs->BuildShape();
-      MS_EXCEPTION_IF_NULL(shape_ptr);
-      auto shape = shape_ptr->cast<mindspore::abstract::ShapePtr>()->shape();
-      auto dtype = dtype_ptr->type_id();
-      auto tensor = std::make_shared<mindspore::tensor::Tensor>(dtype, shape);
-      tensor->set_adapter_flag(true);
-      py_t = py::cast(tensor);
-    } else {
-      auto tensor = py::cast<mindspore::tensor::TensorPtr>(t);
-      tensor->set_adapter_flag(true);
-    }
-    py::object func = Utils::GetModuleAttr("mindspore.common.api", "_convert_python_data", false, true);
-    py_t = func(py_t);
+  py::object res = py::reinterpret_steal<py::object>(t);
+  if (CheckAdapterTensor(value_)) {
+    res = ConvertToAdapterTensor(res);
+  } else {
+    res = ConvertToMsTensor(res);
   }
-  return Convert(py_t);
+  return Convert(res);
 }
 
 AObject *AbstractTensor::Unary(int op) const {
@@ -1690,7 +1669,8 @@ AObject *AbstractTensor::GetAttr(const std::string &name) {
 
 std::string AbstractTensor::ToString() const {
   std::stringstream s;
-  py::object dtype, shape;
+  py::object dtype;
+  py::object shape;
   std::stringstream extra_info;
   if (value_.ptr()) {
     dtype = value_.attr("dtype");

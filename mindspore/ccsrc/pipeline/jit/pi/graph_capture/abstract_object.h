@@ -69,6 +69,7 @@ class AbstractObjectBase {
   virtual ~AbstractObjectBase() {}
 
   void SetTypeObject(PyTypeObject *tp) { type_object_ = tp; }
+  static void SetTraceFlag(bool trace_flag) { trace_flag_ = trace_flag; }
   PyTypeObject *GetTypeObject() const { return type_object_; }
   Type GetType() const { return type_; }
 
@@ -89,10 +90,10 @@ class AbstractObjectBase {
   virtual bool IsMindSporeSupportedType();
   virtual std::string ToString() const;
 
-  void SetMsFlag(MindsporeFlag flag) { ms_flag_ |= flag; }
-  void ClearMsFlag(int flag) { ms_flag_ &= ~flag; }
-  bool HasMsFlag(MindsporeFlag flag) { return ms_flag_ & flag; }
-  bool TestMsFlag(int flag) { return ms_flag_ & flag; }
+  void SetMsFlag(MindsporeFlag flag) { ms_flag_ |= SizeToInt(flag); }
+  void ClearMsFlag(int flag) { ms_flag_ &= SizeToInt(~flag); }
+  bool HasMsFlag(MindsporeFlag flag) { return ms_flag_ & SizeToInt(flag); }
+  bool TestMsFlag(int flag) { return ms_flag_ & SizeToInt(flag); }
 
   static Type GetPyType(PyObject *op);
   static Type GetPyType(PyTypeObject *tp);

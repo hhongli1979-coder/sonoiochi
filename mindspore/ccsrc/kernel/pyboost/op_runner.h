@@ -30,6 +30,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "kernel/pyboost/pyboost_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore {
 namespace tensor {
@@ -37,7 +38,6 @@ using BaseTensorPtr = tensor::BaseTensorPtr;
 }
 namespace kernel {
 namespace pyboost {
-
 using BaseTensorPtr = tensor::BaseTensorPtr;
 // OpRunner is a base class for operators.
 // OpRunner records the operator's input abstract,
@@ -75,16 +75,22 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   }
 
   // For view op used
-  void SetOutputAbstract() { output_abs_ = AbstractConvertFunc::ConvertAbstract(output(kIndex0)); }
+  void SetOutputAbstract() { output_abs_ = kAbstractConverter.ConvertAbstract(output(kIndex0)); }
 
   // For view op used
   void SetOutputTupleAbstract() {
     AbstractBasePtrList abs_list;
     for (const auto &output : outputs_) {
-      const auto &abs = AbstractConvertFunc::ConvertAbstract(output);
+      const auto &abs = kAbstractConverter.ConvertAbstract(output);
       (void)abs_list.emplace_back(abs);
     }
     output_abs_ = std::make_shared<abstract::AbstractTuple>(abs_list);
+  }
+
+  template <typename... T>
+  void GenerateInputAbstract(T &... args) {
+    input_abs_.clear();
+    (input_abs_.emplace_back(kAbstractConverter.ConvertAbstract(args)), ...);
   }
 
   // Member function for Infer and creating output tensors.
@@ -99,18 +105,28 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
       return;
     }
 
-    (input_abs_.emplace_back(AbstractConvertFunc::ConvertAbstract(args)), ...);
+    GenerateInputAbstract(args...);
     output_abs_ = PyBoostUtils::InferByOpDef(primitive_, input_abs_);
     MS_EXCEPTION_IF_NULL(output_abs_);
     MS_LOG(DEBUG) << "PyBoost infer by abstract, get output " << output_abs_->ToString();
     PyBoostUtils::CreateOutputTensor(output_abs_, &outputs_);
-    AbstractConvertFunc::CacheAbstract(output_abs_);
+    kAbstractConverter.CacheAbstract(output_abs_);
   }
 
   // A static function used for the "customize" operator to generate the operator's output Tensor.
   template <typename... T>
   static void InferOpOutput(const std::shared_ptr<OpRunner> &op, T &... args) {
     op->InferOutput(args...);
+  }
+
+  void ProfileMemoryInfo() {
+    if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM)) {
+      return;
+    }
+
+    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_]() {
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", primitive->name(), "");
+    }));
   }
 
  protected:
@@ -127,6 +143,7 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   // Op stream id
   size_t stream_id_{kDefaultStreamIndex};
   ValueSimpleInfoPtr output_value_simple_info_;
+  inline static pynative::AbstractConverter kAbstractConverter;
 };
 using OpPtr = std::shared_ptr<OpRunner>;
 }  // namespace pyboost

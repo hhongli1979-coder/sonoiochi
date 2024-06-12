@@ -27,33 +27,16 @@
 #include "runtime/device/device_address_utils.h"
 #include "kernel/pyboost/pyboost_kernel_extra_func.h"
 #include "mindspore/core/utils/simple_info.h"
-#include "kernel/pyboost/ring_buffer.h"
+#include "include/common/pynative/abstract_converter.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+using AbstractConverter = pynative::AbstractConverter;
 using AddressInfoPair = std::pair<std::vector<kernel::KernelTensor *>, device::DeviceAddressPtrList>;
 using BaseTensor = tensor::BaseTensor;
 using BaseTensorPtr = tensor::BaseTensorPtr;
 AbstractBasePtr BACKEND_EXPORT ToAbstractNoValue(const BaseTensorPtr &tensor);
-
-// For get abstract from value and cache abstract
-class BACKEND_EXPORT AbstractConvertFunc {
- public:
-  static void CacheAbstract(const AbstractBasePtr &abstract);
-  static AbstractBasePtr ConvertAbstract(const ValuePtr &t);
-  // Tensor is held by Abstract, may lead to memory leak.
-  static AbstractBasePtr ConvertAbstract(const BaseTensorPtr &t);
-  static AbstractBasePtr ConvertAbstract(const ValueTuplePtr &t);
-
-  template <typename T>
-  static AbstractBasePtr ConvertAbstract(const std::optional<T> &t) {
-    if (!t.has_value()) {
-      return kNone->ToAbstract();
-    }
-    return ConvertAbstract(t.value());
-  }
-};
 
 class BACKEND_EXPORT PyBoostUtils {
  public:
@@ -198,6 +181,7 @@ class BACKEND_EXPORT PyBoostUtils {
 
   // Check kernel mod is reg
   static bool IsKernelModRegistered(const std::string &device_name, const std::string &op_name);
+  static bool IsPyBoostCustomRegistered(const std::string &device_name, const std::string &op_name);
 
   static kernel::KernelModPtr CreateKernelMod(const PrimitivePtr &prim, const std::string &op_name,
                                               const DeviceContext *device_context,
@@ -218,12 +202,13 @@ class BACKEND_EXPORT PyBoostUtils {
   static std::vector<tensor::BaseTensorPtr> CastTensor(const std::vector<tensor::BaseTensorPtr> &tensors,
                                                        TypeId type_id, const std::string &device_target);
   template <typename... T>
-  static std::pair<bool, KernelAttr> SelectKernel(const DeviceContext *device_context, const std::string &op_name,
+  static std::pair<bool, KernelAttr> SelectKernel(AbstractConverter *converter, const DeviceContext *device_context,
+                                                  const std::string &op_name,
                                                   const ValueSimpleInfoPtr &output_value_simple_info,
                                                   const T &... args) {
     // Get inputs abstract
     std::vector<AbstractBasePtr> input_abs;
-    ((void)input_abs.emplace_back(AbstractConvertFunc::ConvertAbstract(args)), ...);
+    ((void)input_abs.emplace_back(converter->ConvertAbstract(args)), ...);
 
     // Get output abstract
     auto output_abs = TransformValueSimpleInfoToAbstract(*output_value_simple_info);
@@ -239,6 +224,14 @@ class BACKEND_EXPORT PyBoostUtils {
     return result;
   }
   static BaseTensorPtr ScalarToTensor(const ScalarPtr &scalar);
+
+  static uint32_t cur_stream_id() { return cur_stream_id_; }
+
+  // Set current stream for CREATE_PYBOOST_OP in front queue.
+  static void set_cur_stream_id(uint32_t cur_stream_id) { cur_stream_id_ = cur_stream_id; }
+
+ private:
+  inline static uint32_t cur_stream_id_ = kDefaultStreamIndex;
 };
 
 template <typename T>
@@ -277,6 +270,14 @@ class BACKEND_EXPORT PyboostKernelExtraFuncFactory {
       return true;
     }
     return iter->second->IsKernelModRegistered(op_name);
+  }
+
+  bool IsPyBoostCustomRegistered(const std::string &device_name, const std::string &op_name) {
+    auto iter = kernel_func_map_.find(device_name);
+    if (iter == kernel_func_map_.end()) {
+      return true;
+    }
+    return iter->second->IsPyBoostCustomRegistered(op_name);
   }
 
   bool IsEnableProfiler(const std::string &device_name) {

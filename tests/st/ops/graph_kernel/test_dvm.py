@@ -14,7 +14,6 @@
 # ============================================================================
 
 import numpy as np
-import os
 import pytest
 import mindspore.context as context
 from mindspore import Tensor, nn, JitConfig
@@ -59,7 +58,8 @@ class ComplexNet(nn.Cell):
 
 
 def get_output(net, args, args_dyn=None, enable_graph_kernel=False):
-    context.set_context(enable_graph_kernel=enable_graph_kernel)
+    jit_level = "O1" if enable_graph_kernel else "O0"
+    context.set_context(jit_config={"jit_level": jit_level})
     with AssertGKEnable(enable_graph_kernel):
         net_obj = net()
         if args_dyn:
@@ -98,10 +98,8 @@ def test_easy_fuse_dvm(shape1, shape2, dtype):
     Description: ascend test case, use graph_kernel execute ops.
     Expectation: the result match with close graph_kernel result
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     fuse(shape1, shape2, dtype)
-    del os.environ["GRAPH_OP_RUN"]
 
 
 class Net(nn.Cell):
@@ -162,7 +160,7 @@ def test_dvm_multiple_run():
     """
     np.random.seed(1)
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    context.set_context(enable_graph_kernel=True,
+    context.set_context(jit_config={"jit_level": "O1"},
                         graph_kernel_flags="--enable_cluster_ops=Reshape")
     x0_dyn = Tensor(shape=(None,), dtype=ms.float16)
     x1_dyn = Tensor(shape=(None,), dtype=ms.float16)
@@ -206,7 +204,7 @@ def test_dvm_transpose():
     np.random.seed(1)
     enable_graph_kernel = True
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    context.set_context(enable_graph_kernel=enable_graph_kernel,
+    context.set_context(jit_config={"jit_level": "O1"},
                         graph_kernel_flags="--enable_cluster_ops=Transpose")
     x0 = np.random.normal(0, 1, (16, 32, 16)).astype(np.float16)
     trans = [(1, 0, 2), (0, 2, 1)]
@@ -216,4 +214,42 @@ def test_dvm_transpose():
         output = net(Tensor(x0))
         output = output.asnumpy()
     expect = np.transpose(np.transpose(x0, trans[0]), trans[1])
+    assert np.allclose(expect, output, 1e-3, 1e-3)
+
+
+class NetBool(nn.Cell):
+    def __init__(self):
+        super(NetBool, self).__init__()
+        self.cond = Tensor(np.array(False))
+
+    def construct(self, x0, x1, x2, x3, x4):
+        y0 = ops.Select()(self.cond, x0, x1)
+        y1 = ops.BroadcastTo((3, 1, 1, 1))(x2)
+        y2 = ops.Select()(y1, x3, x4)
+        y3 = ops.Mul()(y0, y2)
+        return y3
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_dvm_bool():
+    """
+    Feature: Boolean type test case
+    Description: test dvm boolean data type
+    Expectation: the result match with expect
+    """
+    np.random.seed(1)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(jit_config={"jit_level": "O1"})
+    x0 = np.random.normal(0, 1, (3, 1, 1, 1)).astype(np.float16)
+    x1 = np.random.normal(0, 1, (3, 1, 1, 1)).astype(np.float16)
+    x2 = np.array(True)
+    x3 = np.random.normal(0, 1, (3, 1, 1, 1)).astype(np.float16)
+    x4 = np.random.normal(0, 1, (3, 1, 1, 1)).astype(np.float16)
+    with AssertGKEnable(True):
+        net = NetBool()
+        output = net(Tensor(x0), Tensor(x1), Tensor(x2), Tensor(x3), Tensor(x4))
+        output = output.asnumpy()
+    expect = x1 * x3
     assert np.allclose(expect, output, 1e-3, 1e-3)

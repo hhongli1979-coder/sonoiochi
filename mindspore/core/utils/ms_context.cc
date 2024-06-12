@@ -38,6 +38,28 @@ std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior}, 
                                                      {"ge_only", kMsBackendGeOnly}, {"vm_prior", kMsBackendVmPrior}};
 
 constexpr auto kDeviceTargetSize2 = 2;
+
+bool DisableVMM() {
+  std::string alloc_conf = common::GetEnv("MS_ALLOC_CONF");
+  if (alloc_conf.empty()) {
+    return false;
+  }
+
+  std::stringstream ss(alloc_conf);
+  std::string item;
+  while (std::getline(ss, item, ',')) {
+    std::size_t delimiterPos = item.find(':');
+    if (delimiterPos != std::string::npos) {
+      std::string key = item.substr(0, delimiterPos);
+      if (key != "enable_vmm") {
+        continue;
+      }
+      std::string value = item.substr(delimiterPos + 1);
+      return value == "False" || value == "false";
+    }
+  }
+  return false;
+}
 }  // namespace
 std::atomic<bool> thread_1_must_end(false);
 
@@ -62,92 +84,15 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   int_params_[MS_CTX_SAVE_GRAPHS_FLAG - MS_CTX_TYPE_BOOL_BEGIN] = 0;
   string_params_[MS_CTX_SAVE_GRAPHS_PATH - MS_CTX_TYPE_STRING_BEGIN] = ".";
 #endif
-  set_param<std::string>(MS_CTX_PYTHON_EXE_PATH, "python");
-  set_param<std::string>(MS_CTX_KERNEL_BUILD_SERVER_DIR, "");
-  set_param<bool>(MS_CTX_ENABLE_DUMP, false);
-  set_param<std::string>(MS_CTX_SAVE_DUMP_PATH, ".");
-  set_param<std::string>(MS_CTX_DETERMINISTIC, "OFF");
-  set_param<std::string>(MS_CTX_ENV_CONFIG_PATH, "");
-  set_param<std::string>(MS_CTX_TUNE_MODE, "NO_TUNE");
-  set_param<std::string>(MS_CTX_AOE_TUNE_MODE, "");
-  set_param<std::string>(MS_CTX_AOE_JOB_TYPE, "2");
-  set_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS, "");
-  set_param<std::string>(MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD, "");
-  set_param<std::string>(MS_CTX_ENABLE_EXCEPTION_DUMP, "2");
-
-  set_param<uint32_t>(MS_CTX_TSD_REF, 0);
-  set_param<uint32_t>(MS_CTX_GE_REF, 0);
-
-  set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-  set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
-  set_param<bool>(MS_CTX_ENABLE_REDUCE_PRECISION, true);
+  set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, target == kAscendDevice || target == kDavinciDevice);
+  InitBoolTypeDefaultValue();
+  InitStringTypeDefaultValue();
+  InitDigitalTypeDefaultValue();
   MsContext::SetDeviceId();
 
-  set_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH, MAX_CALL_DEPTH_DEFAULT);
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = target;
-  set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
-  set_param<bool>(MS_CTX_ENABLE_TASK_SINK, true);
-  set_param<bool>(MS_CTX_IR_FUSION_FLAG, true);
-  set_param<bool>(MS_CTX_ENABLE_HCCL, false);
-  set_param<bool>(MS_CTX_ENABLE_GPU_SUMMARY, true);
-  set_param<bool>(MS_CTX_PRECOMPILE_ONLY, false);
-  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
-  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_HOOK, false);
-  set_param<bool>(MS_CTX_ENABLE_DYNAMIC_MEM_POOL, true);
-  set_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE, "0");
-  set_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE, "0");
-  set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, target == kAscendDevice || target == kDavinciDevice);
-  set_param<bool>(MS_CTX_ENABLE_PROFILING, false);
-  set_param<std::string>(MS_CTX_PROFILING_OPTIONS, "training_trace");
-  set_param<bool>(MS_CTX_CHECK_BPROP_FLAG, false);
-  set_param<float>(MS_CTX_MAX_DEVICE_MEMORY, kDefaultMaxDeviceMemory);
-  set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, kDefaultMempoolBlockSize);
-  set_param<std::string>(MS_CTX_PRINT_FILE_PATH, "");
-  set_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL, false);
-  set_param<bool>(MS_CTX_ENABLE_PARALLEL_SPLIT, false);
-  set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
-  set_param<bool>(MS_CTX_GRAD_FOR_SCALAR, false);
-  set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
-  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
-  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
-  set_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD, false);
-  set_param<bool>(MS_CTX_ENABLE_RECOVERY, false);
-  set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
-  set_param<bool>(MS_CTX_DISABLE_FORMAT_TRANSFORM, false);
-  set_param<bool>(MS_CTX_RECOMPUTE_COMM_OVERLAP, false);
-  set_param<bool>(MS_CTX_GRAD_COMM_OVERLAP, false);
-  set_param<bool>(MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD, false);
-  set_param<bool>(MS_CTX_ENABLE_OPT_SHARD_COMM_OPT, false);
-  set_param<bool>(MS_CTX_ENABLE_TASK_OPT, false);
-  set_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT, false);
-  set_param<bool>(MS_CTX_INTERLEAVED_MATMUL_COMM, false);
-  set_param<bool>(MS_CTX_INTERLEAVED_LAYERNORM_COMM, false);
-  set_param<bool>(MS_CTX_BIAS_ADD_COMM_SWAP, false);
-  set_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT, false);
-  set_param<bool>(MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT, false);
-  set_param<uint32_t>(MS_CTX_OP_TIMEOUT, kOpTimeout);
-  set_param<int>(MS_CTX_JIT_SYNTAX_LEVEL, kLax);
-  set_param<std::string>(MS_CTX_CONV_FPROP_ALGO, "normal");
-  set_param<std::string>(MS_CTX_CONV_DGRAD_ALGO, "normal");
-  set_param<std::string>(MS_CTX_CONV_WGRAD_ALGO, "normal");
-  set_param<bool>(MS_CTX_CONV_ALLOW_TF32, true);
-  set_param<bool>(MS_CTX_MATMUL_ALLOW_TF32, false);
-  set_param<std::string>(MS_CTX_JIT_LEVEL, "");
-  set_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL, 0);
-  set_param<int>(MS_CTX_DEBUG_LEVEL, kLevelRelease);
-  set_param<bool>(MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE, false);
-
-  uint32_t kDefaultInterOpParallelThreads = 0;
-  uint32_t kDefaultRuntimeNumThreads = 30;
-  uint32_t cpu_core_num = std::thread::hardware_concurrency();
-  uint32_t runtime_num_threads_default = std::min(cpu_core_num, kDefaultRuntimeNumThreads);
-  uint32_t inter_op_parallel_num_default = std::min(cpu_core_num, kDefaultInterOpParallelThreads);
-  set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, runtime_num_threads_default);
-  set_param<uint32_t>(MS_CTX_INTER_OP_PARALLEL_NUM, inter_op_parallel_num_default);
-
   backend_policy_ = kPolicyMap[policy];
   ascend_soc_version_ = "";
-
   params_read_status_ = std::vector<bool>(
     static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
                         MsCtxParam::NUM_FLOAT_PARAMS + MsCtxParam::NUM_STRING_PARAMS),
@@ -379,11 +324,8 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
     MS_LOG(INFO) << "ms set context device target:" << device_target;
     seter_(device_target);
   }
-  if (device_target == "Ascend" && !CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
-    MS_LOG(INFO) << "Set memory_optimize_level to O1 as default on ascend";
-    int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO1;
-  } else if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
-    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default on other device";
+  if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
+    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default.";
     int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
   }
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
@@ -522,59 +464,80 @@ bool MsContext::EnableAoeOffline() const {
   return aoe_tune_mode == "offline";
 }
 
-bool MsContext::IsKByKExecutorMode() const {
-  // Get jit level.
+namespace {
+void PrintJitLevelAndExecMode(bool is_jit_level_changed, const std::string &jit_level, const std::string &exec_mode) {
+  if (!is_jit_level_changed) {
+    return;
+  }
+
+  MS_LOG(INFO) << "The jit_level is: " << jit_level << ", and " << exec_mode;
+  if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {
+    std::cout << "[MS_RUNTIME_PROF]The jit_level is: " << jit_level << ", and " << exec_mode << std::endl;
+  }
+}
+}  // namespace
+
+std::string MsContext::GetJitLevel() const {
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string jit_level = "";
-  static std::string jit_level_log = "";
-  bool is_jit_level_changed = false;
   auto iter = jit_config.find("jit_level");
   if (iter != jit_config.end()) {
     jit_level = iter->second;
   }
-
+  auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
   auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (jit_level.empty()) {
-    auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (mode == kGraphMode && device_target == kAscendDevice) {
-      jit_level = kAttrJitLevelO2;
+    if (!global_jit_level.empty()) {
+      jit_level = global_jit_level;
+    } else if (mode == kGraphMode && device_target == kAscendDevice) {
+      jit_level = (this->ascend_soc_version() == "ascend910" ? kAttrJitLevelO2 : kAttrJitLevelO0);
     } else {
-      jit_level = kAttrJitLevelO1;
+      jit_level = kAttrJitLevelO0;
     }
+  }
+  return jit_level;
+}
+
+bool MsContext::IsKByKExecutorMode() const {
+  // Get jit level.
+  std::string jit_level = GetJitLevel();
+  static std::string jit_level_log = "";
+  bool is_jit_level_changed = false;
+  auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
+  auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  static bool disable_vmm = DisableVMM();
+  static std::string first_jit_level = jit_level;
+  if (!global_jit_level.empty() && device_target == kAscendDevice && !disable_vmm &&
+      first_jit_level != kAttrJitLevelO2 && jit_level == kAttrJitLevelO2) {
+    MS_LOG(EXCEPTION) << "Cannot change jit_level from O0/O1 to O2 because the device virtual memory enable.";
   }
   if (jit_level_log != jit_level) {
     is_jit_level_changed = true;
     jit_level_log = jit_level;
-    MS_LOG(INFO) << "The jit level is: " << jit_level_log;
   }
+
   if (get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    MS_LOG(INFO) << "Enable kbyk executor mode by mem offload.";
+    PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor by mem offload.");
     return true;
   }
 
   if (mode == kPynativeMode) {
-    if (jit_level == "O2") {
-      if (is_jit_level_changed) {
-        MS_LOG(INFO) << "The pynative mode enable ge executor mode by JitLevelO2.";
-      }
+    if (jit_level == kAttrJitLevelO2) {
+      PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable graph_sink executor in the PYNATIVE mode.");
       return false;
     }
-    if (is_jit_level_changed) {
-      MS_LOG(INFO) << "The pynative mode enable kbyk executor mode.";
-    }
+    PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor in the PYNATIVE mode.");
     return true;
   }
 
   if (mode == kGraphMode) {
-    if (common::GetEnv("GRAPH_OP_RUN") == "1" || jit_level == "O0" || jit_level == "O1") {
-      if (is_jit_level_changed) {
-        MS_LOG(INFO) << "The graph mode enable kbyk executor mode by JitConfig.";
-      }
+    if (jit_level == kAttrJitLevelO0 || jit_level == kAttrJitLevelO1) {
+      PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor in the GRAPH mode.");
       return true;
     }
-    if (is_jit_level_changed) {
-      MS_LOG(INFO) << "The graph mode enable ge executor mode.";
-    }
+    PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable graph_sink executor in the GRAPH mode.");
     return false;
   }
 
@@ -591,6 +554,98 @@ void MsContext::SetAscendConfig() {
   set_param<std::string>(MS_CTX_OP_PRECISION_MODE, "");
   set_param<std::string>(MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD, "");
   set_param<std::string>(MS_CTX_GE_OPTIONS, "");
+}
+
+void MsContext::InitBoolTypeDefaultValue() {
+  set_param<bool>(MS_CTX_ENABLE_DUMP, false);
+  set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
+  set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
+  set_param<bool>(MS_CTX_ENABLE_REDUCE_PRECISION, true);
+  set_param<bool>(MS_CTX_ENABLE_TASK_SINK, true);
+  set_param<bool>(MS_CTX_IR_FUSION_FLAG, true);
+  set_param<bool>(MS_CTX_ENABLE_HCCL, false);
+  set_param<bool>(MS_CTX_ENABLE_GPU_SUMMARY, true);
+  set_param<bool>(MS_CTX_PRECOMPILE_ONLY, false);
+  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
+  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_HOOK, false);
+  set_param<bool>(MS_CTX_ENABLE_DYNAMIC_MEM_POOL, true);
+  set_param<bool>(MS_CTX_ENABLE_PROFILING, false);
+  set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
+  set_param<bool>(MS_CTX_CHECK_BPROP_FLAG, false);
+  set_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL, false);
+  set_param<bool>(MS_CTX_ENABLE_PARALLEL_SPLIT, false);
+  set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
+  set_param<bool>(MS_CTX_GRAD_FOR_SCALAR, false);
+  set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
+  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
+  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
+  set_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD, false);
+  set_param<bool>(MS_CTX_ENABLE_RECOVERY, false);
+  set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
+  set_param<bool>(MS_CTX_DISABLE_FORMAT_TRANSFORM, false);
+  set_param<bool>(MS_CTX_RECOMPUTE_COMM_OVERLAP, false);
+  set_param<bool>(MS_CTX_GRAD_COMM_OVERLAP, false);
+  set_param<bool>(MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD, false);
+  set_param<bool>(MS_CTX_ENABLE_OPT_SHARD_COMM_OPT, false);
+  set_param<bool>(MS_CTX_ENABLE_TASK_OPT, false);
+  set_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT, false);
+  set_param<bool>(MS_CTX_INTERLEAVED_MATMUL_COMM, false);
+  set_param<bool>(MS_CTX_INTERLEAVED_LAYERNORM_COMM, false);
+  set_param<bool>(MS_CTX_BIAS_ADD_COMM_SWAP, false);
+  set_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT, false);
+  set_param<bool>(MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT, false);
+  set_param<bool>(MS_CTX_CONV_ALLOW_TF32, true);
+  set_param<bool>(MS_CTX_MATMUL_ALLOW_TF32, false);
+  set_param<bool>(MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE, false);
+  set_param<bool>(MS_CTX_NEED_CKPT, false);
+}
+
+void MsContext::InitStringTypeDefaultValue() {
+  set_param<std::string>(MS_CTX_PYTHON_EXE_PATH, "python");
+  set_param<std::string>(MS_CTX_KERNEL_BUILD_SERVER_DIR, "");
+  set_param<std::string>(MS_CTX_SAVE_DUMP_PATH, ".");
+  set_param<std::string>(MS_CTX_DETERMINISTIC, "OFF");
+  set_param<std::string>(MS_CTX_ENV_CONFIG_PATH, "");
+  set_param<std::string>(MS_CTX_TUNE_MODE, "NO_TUNE");
+  set_param<std::string>(MS_CTX_AOE_TUNE_MODE, "");
+  set_param<std::string>(MS_CTX_AOE_JOB_TYPE, "2");
+  set_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS, "");
+  set_param<std::string>(MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD, "");
+  set_param<std::string>(MS_CTX_ENABLE_EXCEPTION_DUMP, "2");
+  set_param<std::string>(MS_CTX_PROFILING_OPTIONS, "training_trace");
+  set_param<std::string>(MS_CTX_PRINT_FILE_PATH, "");
+  set_param<std::string>(MS_CTX_CONV_FPROP_ALGO, "normal");
+  set_param<std::string>(MS_CTX_CONV_DGRAD_ALGO, "normal");
+  set_param<std::string>(MS_CTX_CONV_WGRAD_ALGO, "normal");
+  set_param<std::string>(MS_CTX_JIT_LEVEL, "");
+  set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, "");
+  set_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE, "0");
+  set_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE, "0");
+}
+
+void MsContext::InitDigitalTypeDefaultValue() {
+  set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
+  set_param<int>(MS_CTX_JIT_SYNTAX_LEVEL, kLax);
+  set_param<int>(MS_CTX_CUR_STEP_NUM, 0);
+  set_param<int>(MS_CTX_SAVE_CKPT_STEPS, 0);
+  set_param<int>(MS_CTX_LAST_TRIGGERED_STEP, 0);
+  set_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL, 0);
+  set_param<int>(MS_CTX_DEBUG_LEVEL, kLevelRelease);
+  set_param<float>(MS_CTX_MAX_DEVICE_MEMORY, kDefaultMaxDeviceMemory);
+  set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, kDefaultMempoolBlockSize);
+  //
+  uint32_t kDefaultInterOpParallelThreads = 0;
+  uint32_t kDefaultRuntimeNumThreads = 30;
+  uint32_t cpu_core_num = std::thread::hardware_concurrency();
+  uint32_t runtime_num_threads_default = std::min(cpu_core_num, kDefaultRuntimeNumThreads);
+  uint32_t inter_op_parallel_num_default = std::min(cpu_core_num, kDefaultInterOpParallelThreads);
+  set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, runtime_num_threads_default);
+  set_param<uint32_t>(MS_CTX_INTER_OP_PARALLEL_NUM, inter_op_parallel_num_default);
+  //
+  set_param<uint32_t>(MS_CTX_TSD_REF, 0);
+  set_param<uint32_t>(MS_CTX_GE_REF, 0);
+  set_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH, MAX_CALL_DEPTH_DEFAULT);
+  set_param<uint32_t>(MS_CTX_OP_TIMEOUT, kOpTimeout);
 }
 
 inline void SplitString(const std::string &str, char delim, std::set<std::string> *output_list) {

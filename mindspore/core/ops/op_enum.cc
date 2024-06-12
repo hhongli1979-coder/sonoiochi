@@ -82,7 +82,10 @@ inline std::unordered_map<std::string, int64_t> GetStringToFormatMap() {
 REG_STRING_TO_ENUM_COMMON(format, GetStringToFormatMap())
 
 // RoundingMode
-StrToEnumMap StrToRoundingModeMap = {{"FLOOR", RoundingMode::FLOOR}, {"TRUNC", RoundingMode::TRUNC}};
+StrToEnumMap StrToRoundingModeMap = {{"ROUND", RoundingMode::ROUND},
+                                     {"TRUNC", RoundingMode::TRUNC},
+                                     {"FLOOR", RoundingMode::FLOOR},
+                                     {"CEIL", RoundingMode::CEIL}};
 REG_STRING_TO_ENUM_COMMON(rounding_mode, StrToRoundingModeMap)
 
 // PadMode
@@ -177,6 +180,12 @@ REG_STRING_TO_ENUM_COMMON(fas_input_layout_mode, StrToEnumMap{{"BSH", FASInputLa
                                                               {"SBH", FASInputLayoutMode::SBH},
                                                               {"BSND", FASInputLayoutMode::BSND},
                                                               {"TND", FASInputLayoutMode::TND}})
+
+// DriverName
+REG_STRING_TO_ENUM_COMMON(driver_name, StrToEnumMap{{"GELS", DriverName::GELS},
+                                                    {"GELSY", DriverName::GELSY},
+                                                    {"GELSD", DriverName::GELSD},
+                                                    {"GELSS", DriverName::GELSS}})
 
 // InitializerMode
 StrToEnumMap StrToInitializerModeMap = {{"", InitializerMode::DEFAULT_MODE},

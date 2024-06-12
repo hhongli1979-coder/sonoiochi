@@ -143,7 +143,7 @@ static bool IsSideEffect(ValueNode *v) {
   static const std::set<std::string> funcs = {"assign", "Assign"};
   static const std::set<int> unsupported_op = {
     STORE_DEREF,  DELETE_DEREF,  STORE_GLOBAL, DELETE_GLOBAL, STORE_ATTR, DELETE_ATTR,
-    STORE_SUBSCR, DELETE_SUBSCR, IMPORT_STAR,  RAISE_VARARGS, RERAISE,
+    STORE_SUBSCR, DELETE_SUBSCR, IMPORT_STAR,  RAISE_VARARGS, RERAISE,    FORMAT_VALUE,
   };
   Opcode opcode(v->GetOpcode());
   if (opcode.MayDelete()) {
@@ -680,8 +680,8 @@ void MindGraphAnalyzer::CollectCapturedInputs() {
   const FrameStates &enter_frame = graph_->GetFrame(0);
   PyCodeObject *co = graph_->GetCodeObj();
   int argc = co->co_argcount + co->co_kwonlyargcount;
-  argc += SizeToInt(co->co_flags & CO_VARARGS) ? 1 : 0;
-  argc += SizeToInt(co->co_flags & CO_VARKEYWORDS) ? 1 : 0;
+  argc += SizeToInt(IntToSize(co->co_flags) & CO_VARARGS) ? 1 : 0;
+  argc += SizeToInt(IntToSize(co->co_flags) & CO_VARKEYWORDS) ? 1 : 0;
   for (Py_ssize_t m = 0; m < argc; ++m) {
     const auto &local = enter_frame.Local(m);
     if (local == &ValueNode::kUnboundLocal) {
@@ -692,6 +692,8 @@ void MindGraphAnalyzer::CollectCapturedInputs() {
 }
 
 void MindGraphAnalyzer::Analyze() {
+  OptimizeSideEffectRecord();
+
   auto origin_stop_bci = graph_->GetStopTraceBci();
   UseDefAnalyze();
 
@@ -712,11 +714,15 @@ void MindGraphAnalyzer::Analyze() {
       AddToEscaped(traced_node);
     }
     graph_->StopTraceAt(origin_stop_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+    ResetSideEffectRecord();
+
     need_interpret_ = true;
     GetCaptureInfo().captured_.clear();
     CollectCapturedAndInterpret();
     return;
   }
+  ResetSideEffectRecord();
+
   CollectCapturedAndInterpret();
   CollectGraphInputs();
 
@@ -728,7 +734,7 @@ void MindGraphAnalyzer::Analyze() {
   if (!support_ret) {
     return;
   }
-  need_interpret_ = false;
+  need_interpret_ = !graph_->GetSideEffect()->IsEmpty();
 }
 
 bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
@@ -806,6 +812,13 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
 
   GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
   GetCaptureInfo().interpret_.outputs = std::move(alive_nodes);
+
+  // remove side-effect node
+  auto is_remove = [this](ValueNode *node) { return this->graph_->GetSideEffect()->IsRecord(node); };
+  auto *ops = &GetCaptureInfo().captured_.operations;
+  ops->erase(std::remove_if(ops->begin(), ops->end(), is_remove), ops->end());
+  ops = &GetCaptureInfo().interpret_.operations;
+  ops->erase(std::remove_if(ops->begin(), ops->end(), is_remove), ops->end());
 }
 
 void MindGraphAnalyzer::UseDefAnalyze() {

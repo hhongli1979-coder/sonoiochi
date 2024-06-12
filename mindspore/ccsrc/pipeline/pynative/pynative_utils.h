@@ -62,7 +62,10 @@ struct Common {
   static tensor::BaseTensorPtr ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad);
   static std::optional<tensor::BaseTensorPtr> ConvertStubNodeToTensor(const std::optional<ValuePtr> &v,
                                                                       bool need_contiguous, bool requires_grad);
-  static ValueTuplePtr ConvertStubNodeToValueTuple(const ValuePtr &v, bool need_contiguous, bool requires_grad);
+  static ValueTuplePtr ConvertStubNodeToValueTuple(const ValueListPtr &v, bool need_contiguous, bool requires_grad);
+  static ValueTuplePtr ConvertStubNodeToValueTuple(const ValueTuplePtr &v, bool need_contiguous, bool requires_grad);
+  static std::optional<ValueTuplePtr> ConvertStubNodeToValueTuple(const std::optional<ValueTuplePtr> &v,
+                                                                  bool need_contiguous, bool requires_grad);
   static void GetConstInputToAttr(const PrimitivePtr &op_prim, const std::string &op_name,
                                   const std::string &device_target, bool is_dynamic_shape,
                                   mindspore::HashSet<size_t> *input_to_attr_index);
@@ -71,6 +74,9 @@ struct Common {
   static tensor::TensorPtr CreateFakeTensorWithoutDeviceAddress(const tensor::TensorPtr &tensor);
   static inline bool IsParam(InputType grad_type) {
     return grad_type == InputType::kParameter || grad_type == InputType::kInput;
+  }
+  static inline bool IsParamRequiresGrad(const tensor::BaseTensorPtr &tensor) {
+    return tensor->param_info() != nullptr && tensor->param_info()->requires_grad();
   }
   static void ClearDeviceAddress(const ValuePtr &value);
   static inline bool IsConstant(InputType grad_type) { return grad_type == InputType::kConstant; }
@@ -85,8 +91,6 @@ struct Common {
   static ValuePtr ConvertToContiguousValue(const ValuePtr &v, bool requires_grad);
   static size_t GetValueSize(const ValuePtr &v);
   static ValuePtr CreateTensorByConstantValue(const ValuePtr &value);
-  static void CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info);
-  static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
 
   template <typename T>
   static std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header = "",
@@ -168,6 +172,7 @@ struct PyBoost {
   static void MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const kernel::pyboost::OpPtr &op);
   static void DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPtr &op_run_info,
                      ValuePtrList &&op_inputs);
+  static void SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op);
   static void UpdateStubOutput(const FrontendOpRunInfoPtr &op_run_info, const AbstractBasePtr &abstract,
                                const kernel::pyboost::OpPtr &op);
   static void UpdateOpRunInfo(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPtr &op_run_info);
@@ -234,6 +239,8 @@ struct AutoGrad {
   static PrimitivePyPtr BuildBpropCutPrim(const PrimitivePtr &prim, bool is_need_recompute = false);
   static void CheckRecomputeInputs(const GradParamPtr &grad_param);
   static void ClearAutoGradStaticCache();
+  static void CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info);
+  static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
 };
 
 // Some common functions used in both jit and PackFunc grad

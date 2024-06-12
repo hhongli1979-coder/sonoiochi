@@ -196,6 +196,10 @@ void AllocateMemForTensor(const tensor::BaseTensorPtr &tensor, DeviceContext *de
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
 
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "ContiguousAllocMem", "");
+  auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kConstantValue;
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
+                                                 device_address.get());
   if ((device_address->GetPtr() == nullptr) &&
       (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
@@ -814,7 +818,8 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
         const auto &primitive = common::AnfAlgo::GetCNodePrimitive(kernel);
         MS_EXCEPTION_IF_NULL(primitive);
         if (runtime::PyBoostOpExecute::GetInstance().IsPyBoostOpRegistered(primitive->name()) &&
-            kernel::pyboost::PyBoostUtils::IsKernelModRegistered(device_target, primitive->name())) {
+            (kernel::pyboost::PyBoostUtils::IsKernelModRegistered(device_target, primitive->name()) ||
+             kernel::pyboost::PyBoostUtils::IsPyBoostCustomRegistered(device_target, primitive->name()))) {
           MS_LOG(DEBUG) << "Run " << primitive->name() << " by pyboost";
           graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index], true,
                                                    &input_info);
@@ -1076,6 +1081,9 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   UpdateOutputDynamic(op_run_info, op_compiler_info, device_address_list, outputs);
   UpdateOutputAbstract(*outputs, op_run_info);
   ClearOpInputOutput(op_compiler_info);
+  if (op_compiler_info->need_erase_) {
+    EraseSingleOpCache(op_compiler_info->graph_info_);
+  }
 }
 
 void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {

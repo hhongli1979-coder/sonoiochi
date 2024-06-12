@@ -26,7 +26,8 @@ from . import (
     nn_func,
     linalg_func,
     clip_func,
-    fft_func
+    fft_func,
+    reshard_func
 )
 from .array_func import (
     unique,
@@ -465,6 +466,7 @@ from .nn_func import (
     max_pool2d,
     max_pool3d,
     batch_norm,
+    batch_norm_ext,
     bidense,
     celu,
     bias_add,
@@ -621,6 +623,8 @@ from .random_func import (
     multinomial,
     rand,
     rand_like,
+    rand_ext,
+    rand_like_ext,
     randn,
     randn_like,
     randint,
@@ -742,10 +746,23 @@ from .fft_func import (
     ifftshift,
     rfft,
     irfft,
+    rfft2,
+    irfft2,
+    rfftn,
+    irfftn,
+    hfft,
+    ihfft,
+    hfft2,
+    ihfft2,
+    hfftn,
+    ihfftn,
 )
 from .other_func import (
     depend,
     partial,
+)
+from .reshard_func import (
+    reshard,
 )
 
 from ..operations.manually_defined import (rank, scalar_cast)
@@ -767,4 +784,5 @@ __all__.extend(sparse_unary_func.__all__)
 __all__.extend(clip_func.__all__)
 __all__.extend(fft_func.__all__)
 __all__.extend(other_func.__all__)
+__all__.extend(reshard_func.__all__)
 __all__.sort()

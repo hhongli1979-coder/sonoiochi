@@ -73,6 +73,7 @@
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/task/kernel_task.h"
 #include "runtime/device/move_to.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore {
 namespace device {
@@ -305,6 +306,7 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t
 
   address->set_ptr(device_ptr);
   address->set_from_mem_pool(true);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
   return true;
 }
 
@@ -325,6 +327,58 @@ std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vec
     return swap_manager_->AllocDeviceContinuousMem(align_size_list, stream_id);
   }
   return mem_manager_->MallocContinuousMemFromMemPool(align_size_list, stream_id);
+}
+
+// Relevant function to manage memory statistics
+size_t GPUDeviceResManager::GetTotalMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalMemStatistics();
+}
+size_t GPUDeviceResManager::GetTotalUsedMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalUsedMemStatistics();
+}
+size_t GPUDeviceResManager::GetTotalIdleMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalIdleMemStatistics();
+}
+size_t GPUDeviceResManager::GetTotalEagerFreeMemStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalEagerFreeMemStatistics();
+}
+size_t GPUDeviceResManager::GetUsedMemPeakStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetUsedMemPeakStatistics();
+}
+size_t GPUDeviceResManager::GetReservedMemPeakStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetReservedMemPeakStatistics();
+}
+std::unordered_map<std::string, std::size_t> GPUDeviceResManager::GetBlockCountsStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetBlockCountsStatistics();
+}
+std::unordered_map<std::string, std::size_t> GPUDeviceResManager::GetBlockUnitSizeStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetBlockUnitSizeStatistics();
+}
+std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+GPUDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetCommonMemBlocksInfoStatistics();
+}
+std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+GPUDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetPersistentMemBlocksInfoStatistics();
+}
+void GPUDeviceResManager::ResetMaxMemoryReserved() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->ResetMaxMemoryReserved();
+}
+void GPUDeviceResManager::ResetMaxMemoryAllocated() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->ResetMaxMemoryAllocated();
 }
 
 namespace {

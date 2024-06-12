@@ -76,8 +76,8 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
 void SetCallbackForInputTensor(const std::vector<ValuePtr> &input_values) {
   for (auto &input : input_values) {
     MS_EXCEPTION_IF_NULL(input);
-    if (input->isa<tensor::Tensor>()) {
-      auto tensor = input->cast<tensor::TensorPtr>();
+    if (input->isa<tensor::BaseTensor>()) {
+      auto tensor = input->cast<tensor::BaseTensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       tensor->set_need_pipeline_sync(true);
     }
@@ -237,6 +237,8 @@ py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad,
 }
 
 void PyNativeExecutor::NewGraph(const py::object &obj, const py::args &args) const {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeNewGraph,
+                                     runtime::ProfilerRecorder::kNoName, false);
   forward_executor()->ProcessBeforeNewGraph(obj, args);
 
   if (!grad_executor()->RequiresGrad()) {
@@ -248,6 +250,8 @@ void PyNativeExecutor::NewGraph(const py::object &obj, const py::args &args) con
 }
 
 void PyNativeExecutor::EndGraph(const py::object &obj, const py::object &out, const py::args &args) const {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeEndGraph,
+                                     runtime::ProfilerRecorder::kNoName, false);
   bool is_cell = py::isinstance<Cell>(obj);
   forward_executor()->ProcessBeforeEndGraph(obj, is_cell);
 

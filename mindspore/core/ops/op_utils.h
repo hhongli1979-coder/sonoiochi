@@ -191,6 +191,7 @@ std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, cons
                                        const std::string &op_y_name = "input2");
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
                                        const std::vector<abstract::AbstractBasePtr> &input_args);
+ShapeVector BroadCastInferShape(const std::string &op_name, const ValuePtrList &input_values);
 BaseShapePtr EltwiseGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 TypePtr EltwiseGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 TypePtrList EltwiseGradSimpleInferType(const PrimitivePtr &primitive, const ValuePtrList &input_values);
@@ -210,6 +211,8 @@ abstract::ShapePtr ReduceExtInferShape(const PrimitivePtr &primitive, const std:
 TypePtr ReduceExtInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args);
 
 BaseShapePtr SetPadShape(const ShapeVector &x_shape, const ArrayValue<int64_t> &paddings);
+BaseShapePtr PadInferShapeBase(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
+                               const size_t pad_dim);
 
 template <typename T>
 api::SharedPtr<T> GetOperator(const AnfNodePtr &node) {

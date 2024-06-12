@@ -107,6 +107,8 @@ static TypeId GetDataType(const py::buffer_info &buf) {
         break;
       case '?':
         return TypeId::kNumberTypeBool;
+      case 'T':
+        return TypeId::kNumberTypeBFloat16;
       default:
         break;
     }
@@ -128,6 +130,8 @@ static std::string GetPyTypeFormat(TypeId data_type) {
   switch (data_type) {
     case TypeId::kNumberTypeFloat16:
       return "e";
+    case TypeId::kNumberTypeBFloat16:
+      return "T";
     case TypeId::kNumberTypeFloat32:
       return py::format_descriptor<float>::format();
     case TypeId::kNumberTypeFloat64:
@@ -224,7 +228,9 @@ class TensorDataNumpy : public TensorData {
   /// py::array object. by default, use py::str() as the dummy owner to prevent data copy.
   py::array py_array(const py::handle &owner = py::str()) const {
     py::gil_scoped_acquire acquire;
-    return py::array(py::dtype(*buffer()), buffer()->shape, buffer()->strides, buffer()->ptr, owner);
+    py::dtype np_dtype =
+      (buffer()->format == "T") ? py::detail::npy_format_descriptor<bfloat16>::dtype() : py::dtype(*buffer());
+    return py::array(np_dtype, buffer()->shape, buffer()->strides, buffer()->ptr, owner);
   }
 
  private:
@@ -276,10 +282,31 @@ class PersistentTensorDataNumpy : public TensorDataNumpy {
   int slice_num_{1};
 };
 
+py::buffer_info TensorPy::GetPyBufferFromPyArray(const py::array &input) {
+  py::buffer_info buf;
+  auto descr = py::detail::array_descriptor_proxy(py::detail::array_proxy(input.ptr())->descr);
+  // For bfloat16, modify descr->type_num to support acquiring buffer_info from numpy.
+  if (descr->type == 'T') {
+    // convert descr->type_num from T(NPY_BFLOAT16) to H(NPY_USHORT)
+    const int NPY_USHORT = 4;
+    int orig_type_num = descr->type_num;
+    descr->type_num = NPY_USHORT;
+    // acquire buffer_info with type of NPY_USHORT
+    buf = input.request();
+    // convert buffer_info.format from H(NPY_USHORT) to T(NPY_BFLOAT16)
+    buf.format = "T";
+    // change back descr->type_num
+    descr->type_num = orig_type_num;
+  } else {
+    buf = input.request();
+  }
+  return buf;
+}
+
 TensorPtr TensorPy::MakeTensor(const py::array &input, const TypePtr &type_ptr) {
   py::gil_scoped_acquire acquire;
   // Get input buffer info.
-  py::buffer_info buf = input.request();
+  py::buffer_info buf = TensorPy::GetPyBufferFromPyArray(input);
   // Check data types.
   auto data_type = type_ptr ? type_ptr->type_id() : TypeId::kTypeUnknown;
   auto buf_type = GetDataType(buf);
@@ -326,7 +353,7 @@ TensorPtr TensorPy::MakeTensorOfNumpy(const py::array &input) {
     MS_LOG(EXCEPTION) << "Array should be C contiguous.";
   }
   // Get input buffer info.
-  py::buffer_info buf = input.request();
+  py::buffer_info buf = TensorPy::GetPyBufferFromPyArray(input);
   // Get tensor dtype and check it.
   auto dtype = GetDataType(buf);
   if (dtype == TypeId::kTypeUnknown) {
@@ -347,7 +374,7 @@ TensorPtr TensorPy::MakePersistentDataTensorOfNumpy(const py::array &input, cons
     MS_LOG(EXCEPTION) << "Array should be C contiguous.";
   }
   // Get input buffer info.
-  py::buffer_info buf = input.request();
+  py::buffer_info buf = TensorPy::GetPyBufferFromPyArray(input);
   // Get tensor dtype and check it.
   auto dtype = GetDataType(buf);
   if (dtype == TypeId::kTypeUnknown) {
@@ -465,6 +492,10 @@ void TensorPy::FlushFromCache(const Tensor &tensor) {
 
 py::bytes TensorPy::GetBytes(const Tensor &tensor) {
   py::gil_scoped_acquire acquire;
+  if (tensor.get_copy_done_flag()) {
+    const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+    return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+  }
   tensor.data_sync();
   return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
 }
@@ -520,17 +551,28 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
   {
     py::gil_scoped_release gil_release;
+
+    // BFloat16 may not be supported in numpy.
+    std::string numpy_version = np_dtypes::GetNumpyVersion();
+    std::string minimum_numpy_version = np_dtypes::GetMinimumSupportedNumpyVersion();
+    if (tensor.data_type() == kNumberTypeBFloat16 && !np_dtypes::NumpyVersionValid(numpy_version)) {
+      MS_EXCEPTION(TypeError) << "For asnumpy, the numpy bfloat16 data type is supported in Numpy versions "
+                              << minimum_numpy_version << " to 1.26, but got " << numpy_version
+                              << ", please upgrade numpy version.";
+    }
+
+    if (tensor.get_copy_done_flag()) {
+      const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+      if (tensor.need_release_device_mem()) {
+        const_cast<Tensor &>(tensor).set_device_address(nullptr);
+      }
+      return AsNumpy(tensor);
+    }
     tensor.data_sync();
 
     // Release device address of graph output tensor.
     if (tensor.need_release_device_mem()) {
       const_cast<Tensor &>(tensor).set_device_address(nullptr);
-    }
-
-    // BFloat16 is not supported in numpy.
-    if (tensor.data_type() == kNumberTypeBFloat16) {
-      MS_EXCEPTION(TypeError) << "For asnumpy, the type of tensor cannot be BFloat16, but got "
-                              << TypeIdLabel(tensor.data_type());
     }
   }
   return AsNumpy(tensor);
@@ -549,7 +591,10 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   }
   // Otherwise, create numpy array by buffer protocol.
   auto info = GetPyBufferInfo(tensor);
-  return py::array(py::dtype(info), info.shape, info.strides, info.ptr, owner);
+  py::dtype np_dtype = (tensor.data_type() == kNumberTypeBFloat16)
+                         ? py::detail::npy_format_descriptor<bfloat16>::dtype()
+                         : py::dtype(info);
+  return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 
 void TensorPy::Offload(const Tensor &tensor) {
@@ -558,6 +603,40 @@ void TensorPy::Offload(const Tensor &tensor) {
 
   // Release device address of graph output tensor.
   const_cast<Tensor &>(tensor).set_device_address(nullptr);
+}
+
+void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const ShapeVector &shape,
+                                const TypePtr type_ptr) {
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    MS_LOG(EXCEPTION) << "set_device_address now only support Ascend backend!";
+  }
+  if (type_ptr == nullptr) {
+    MS_LOG(EXCEPTION) << "Dtype to be set is nullptr.";
+  }
+  TypeId data_type = type_ptr->type_id();
+
+  if (data_type != tensor.data_type()) {
+    MS_LOG(EXCEPTION) << "Dtype to be set is not euqal with the tensor's, then tensor's dtype is" << tensor.data_type();
+  }
+
+  if (shape != tensor.shape()) {
+    MS_LOG(EXCEPTION) << "Shape to be set is not euqal with the tensor's, then tensor's shape is" << tensor.shape();
+  }
+
+  void *data = reinterpret_cast<void *>(addr);
+  ssize_t elem_num = 1;
+  for (size_t i = 0; i < shape.size(); ++i) {
+    elem_num *= shape[i];
+  }
+  auto data_size = elem_num * GetDataTypeSize(data_type);
+  auto device_sync_ = tensor.device_address();
+  if (device_sync_ == nullptr) {
+    auto device_address = std::make_shared<device::MbufDeviceAddress>(data, data_size);
+    const_cast<Tensor &>(tensor).set_device_address(device_address);
+  } else {
+    auto device_address = std::dynamic_pointer_cast<device::MbufDeviceAddress>(device_sync_);
+    device_address->SetData(data);
+  }
 }
 
 TensorPtr TensorPy::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
@@ -941,6 +1020,7 @@ void RegMetaTensor(const py::module *m) {
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
+    .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
     .def(py::pickle(
       [](const Tensor &t) {  // __getstate__
         /* Return a tuple that fully encodes the state of the object */

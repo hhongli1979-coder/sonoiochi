@@ -243,6 +243,9 @@ TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_d
     case AbstractNode::Type::Param:
     case AbstractNode::Type::CellVar: /* fall-through */
     case AbstractNode::Type::FreeVar:
+      if (oparg == -1) {
+        return nullptr;
+      }
       ret = std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
       break;
     case AbstractNode::Type::kUnbound:
@@ -295,7 +298,14 @@ std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids,
   }
   // alive locals must be original node
   result.insert(result.end(), side_effect_->GetRequiredNodes().begin(), side_effect_->GetRequiredNodes().end());
-  std::transform(result.begin(), result.end(), result.begin(), [this](auto i) { return side_effect_->GetSource(i); });
+  for (auto &node : result) {
+    auto new_node = this->GetSideEffect()->GetSource(node);
+    if (new_node->GetOpcode() == LOAD_ATTR) {  // transform the alive attribute source
+      auto &attr_source = new_node->getInputs()[0];
+      attr_source = this->GetSideEffect()->GetSource(attr_source);
+    }
+    node = new_node;
+  }
   return result;
 }
 
@@ -406,7 +416,7 @@ bool Graph::GuardInlinedFunc(CallNode *call_node) {
 }
 
 static std::string TraceInferFailed(ValueNode *node, int depth = 0) {
-  std::string prefix(depth << 1, ' ');
+  std::string prefix(IntToSize(depth) << 1, ' ');
   std::stringstream s;
   s << prefix << node << " ";
   switch (node->GetType()) {

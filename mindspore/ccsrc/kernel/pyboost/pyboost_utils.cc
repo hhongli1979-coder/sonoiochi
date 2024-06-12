@@ -44,7 +44,7 @@ void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, const Ab
 }
 
 void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
-  auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(type->type_id(), shape_vector);
   output_tensor->set_need_pipeline_sync(true);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
@@ -139,6 +139,10 @@ void PyBoostUtils::CreateOutputTensor(const ValueSimpleInfoPtr &output_value_sim
 
 bool PyBoostUtils::IsKernelModRegistered(const std::string &device_name, const std::string &op_name) {
   return PyboostKernelExtraFuncFactory::GetInstance().IsKernelModRegistered(device_name, op_name);
+}
+
+bool PyBoostUtils::IsPyBoostCustomRegistered(const std::string &device_name, const std::string &op_name) {
+  return PyboostKernelExtraFuncFactory::GetInstance().IsPyBoostCustomRegistered(device_name, op_name);
 }
 
 kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, const std::string &op_name,
@@ -243,29 +247,19 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
   MS_EXCEPTION_IF_NULL(prim);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferByOpDef,
                                      prim->name(), false);
-  auto frontend_func_impl = mindspore::ops::GetOpFrontendFuncImplPtr(prim->name());
-  AbstractBasePtr output_abs = nullptr;
-  if (frontend_func_impl) {
-    output_abs = frontend_func_impl->InferAbstract(prim, input_abs);
-    if (output_abs != nullptr) {
-      MS_LOG(DEBUG) << "Pynative Infer by InferAbstract, got abstract: " << output_abs->ToString();
-      return output_abs;
-    }
-  }
-
   auto op_def = mindspore::ops::GetOpDef(prim->name());
   if (op_def) {
     (void)op_def->func_impl_.CheckValidation(prim, input_abs);
     auto shape = op_def->func_impl_.InferShape(prim, input_abs);
     auto type = op_def->func_impl_.InferType(prim, input_abs);
-    output_abs = mindspore::abstract::MakeAbstract(shape, type);
+    auto output_abs = mindspore::abstract::MakeAbstract(shape, type);
     MS_LOG(DEBUG) << "Pynative Infer " << prim->name() << " by OpDef, got abstract: " << output_abs->ToString();
     return output_abs;
   } else {
     const auto &infer_map = abstract::GetPrimitiveInferMapPtr();
     const auto &iter = infer_map->find(prim);
     if (iter != infer_map->end()) {
-      output_abs = iter->second.InferShapeAndType(nullptr, prim, input_abs);
+      auto output_abs = iter->second.InferShapeAndType(nullptr, prim, input_abs);
       MS_LOG(DEBUG) << "Pynative Infer " << prim->name()
                     << " by C++ PrimitiveInferMap, got abstract: " << output_abs->ToString();
       return output_abs;
@@ -617,41 +611,6 @@ std::vector<tensor::BaseTensorPtr> PyBoostUtils::CastTensor(const std::vector<te
     (void)output_tensors.emplace_back(output);
   }
   return output_tensors;
-}
-
-namespace {
-constexpr size_t kAbstractCacheSize = 8192;
-using AbstractCache = RingBuffer<AbstractBasePtr, kAbstractCacheSize>;
-AbstractCache kAbstractCache;
-}  // namespace
-
-void AbstractConvertFunc::CacheAbstract(const AbstractBasePtr &abstract) { kAbstractCache.Push(abstract); }
-
-AbstractBasePtr AbstractConvertFunc::ConvertAbstract(const ValuePtr &t) { return t->ToAbstract(); }
-
-// Tensor is held by Abstract, may lead to memory leak.
-AbstractBasePtr AbstractConvertFunc::ConvertAbstract(const BaseTensorPtr &t) {
-  auto abs = t->ToAbstract();
-  abs->set_value(kValueAny);
-  t->set_abstract(abs);
-  kAbstractCache.Push(abs);
-  return abs;
-}
-
-AbstractBasePtr AbstractConvertFunc::ConvertAbstract(const ValueTuplePtr &t) {
-  AbstractBasePtrList abs_list(t->value().size());
-  for (size_t i = 0; i < t->value().size(); ++i) {
-    auto &val = t->value()[i];
-    auto abs = val->ToAbstract();
-    if (val->isa<tensor::BaseTensor>()) {
-      abs->set_value(kValueAny);
-      auto tensor = val->cast<tensor::BaseTensorPtr>();
-      tensor->set_abstract(abs);
-      kAbstractCache.Push(abs);
-    }
-    abs_list[i] = abs;
-  }
-  return std::make_shared<abstract::AbstractTuple>(abs_list);
 }
 }  // namespace pyboost
 }  // namespace kernel

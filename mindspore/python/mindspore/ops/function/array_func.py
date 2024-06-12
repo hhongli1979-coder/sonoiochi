@@ -31,8 +31,9 @@ from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
-from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk
-from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
+from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim,\
+    Unique2
+from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, slice_ext_op
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleave
 
 from mindspore.ops.operations.array_ops import (
@@ -133,6 +134,8 @@ fill_tensor_ = FillTensor()
 arange_ = Arange()
 chunk_ = Chunk()
 repeat_interleave_ = RepeatInterleave()
+unique_dim_ = UniqueDim()
+unique2_ = Unique2()
 
 
 @_primexpr
@@ -1073,7 +1076,9 @@ def zeros_like(input, *, dtype=None):
 
 def ones_like_ext(input, *, dtype=None):
     """
-    Returns a Tensor with a value of 1 and its shape is the same as the input.
+    Creates a tensor filled with 1, with the same shape as input, and its data type is determined by the given dtype.
+
+    If `dtype = None`, the tensor will have the same dtype as input `input`.
 
     Args:
         input (Tensor): Tensor of any dimension.
@@ -1095,7 +1100,7 @@ def ones_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))
-        >>> output = ops.mint.ones_like(x)
+        >>> output = ops.ones_like_ext(x)
         >>> print(output)
         [[1 1]
          [1 1]]
@@ -1105,7 +1110,7 @@ def ones_like_ext(input, *, dtype=None):
 
 def zeros_like_ext(input, *, dtype=None):
     r"""
-    Creates a tensor filled with 0, with the same size as input, and the given dtype.
+    Creates a tensor filled with 0, with the same size as input. Its data type is determined by the given dtype.
 
     If `dtype = None`, the tensor will have the same dtype as input `input`.
 
@@ -1130,7 +1135,7 @@ def zeros_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(4).reshape(2, 2))
-        >>> output = ops.mint.zeros_like(x, dtype=mindspore.float32)
+        >>> output = ops.zeros_like_ext(x, dtype=mindspore.float32)
         >>> print(output)
         [[0. 0.]
          [0. 0.]]
@@ -1195,6 +1200,74 @@ def unique(input):
     y, idx = unique_(input)
     idx = reshape_(idx, shape_x)
     return y, idx
+
+
+def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, dim=None):
+    """
+    Returns the unique elements of input tensor.
+
+    when `return_inverse=True`, also return a tensor containing the index of each value of input
+    tensor corresponding to the output unique tensor.
+    when `return_counts=True`, also return a tensor containing the number of occurrences for each
+    unique value or tensor
+
+    Args:
+        input (Tensor): The input tensor.
+        sorted(bool): Whether to sort the unique elements in ascending order before returning as output.
+            Default: ``True`` .
+        return_inverse(bool): Whether to also return the indices for where elements in the original input ended up in
+            the returned unique list. Default: ``False`` .
+        return_counts(bool): Whether to also return the counts for each unique element. Default: ``False`` .
+        dim(int): the dimension to operate upon. If ``None``, the unique of the flattened input is returned.
+            Otherwise, each of the tensors indexed by the given dimension is treated as one of the elements to apply the
+            unique operation upon. Default: ``None`` .
+
+
+    Returns:
+        A tensor or a tuple of tensors containing some of tensor objects (`output`, `inverse_indices`, `counts`).
+
+        - output(Tensor) - The output tensor including the unique elements of input tensor, it has same dtype as input.
+        - inverse_indices(Tensor) - Return when ``return_inverse`` is True. It represents the indices for where
+          elements in the original input map to in the output. When ``dim`` is ``None``, it has same shape as input,
+          otherwise, the shape is input.shape[dim].
+        - counts(Tensor) - Return when ``return_counts`` is True. It represents the number of occurrences for each
+          unique value or tensor.  When ``dim`` is ``None``, it has same shape as output, otherwise, the shape is
+          output.shape(dim).
+
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn
+        >>> from mindspore import ops
+        >>> x = Tensor(np.array([1, 2, 5, 2]), mindspore.int32)
+        >>> output = ops.unique_ext(x, return_inverse=True)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int32, value= [1, 2, 5]), Tensor(shape=[4], dtype=Int32, value= [0, 1, 2, 1]))
+        >>> y = output[0]
+        >>> print(y)
+        [1 2 5]
+        >>> idx = output[1]
+        >>> print(idx)
+        [0 1 2 1]
+    """
+    if dim is None:
+        y, inverse, counts = unique2_(input, sorted, return_inverse, return_counts)
+    else:
+        y, inverse, counts = unique_dim_(input, sorted, return_inverse, dim)
+    if return_inverse and return_counts:
+        return y, inverse, counts
+    if return_inverse:
+        return y, inverse
+    if return_counts:
+        return y, counts
+    return y
 
 
 def unique_with_pad(x, pad_num):
@@ -3188,8 +3261,8 @@ def scatter(input, axis, index, src):
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
         index (Tensor): The index to do update operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor): The tensor doing the update operation with `input` , has the same type as `input` ,
-            and the shape of `src` should be equal to the shape of `index` .
+        src (Tensor, float): The data to be updated to `input`. It should be a Tensor which has the same data type as
+            `input` and same shape as `index`, or a float number to scatter.
 
     Returns:
         Tensor, has the same shape and type as `input` .
@@ -3241,29 +3314,40 @@ def scatter(input, axis, index, src):
 
 def scatter_add_ext(input, dim, index, src):
     """
-    Update the value in `src` to `input` according to the specified index.
+    Add all elements in `src` to the index specified by `index` to `input` along dimension specified by `dim`.
+    It takes three inputs `input`, `src` and `index` of the same rank r >= 1.
+
+    For a 3-D tensor, the operation updates input as follows:
+
+    .. code-block::
+
+        input[index[i][j][k]][j][k] += src[i][j][k]  # if dim == 0
+
+        input[i][index[i][j][k]][k] += src[i][j][k]  # if dim == 1
+
+        input[i][j][index[i][j][k]] += src[i][j][k]  # if dim == 2
 
     Args:
-        input (Tensor): The target tensor. The rank of `input` must be at least 1.
-        dim (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
-        index (Tensor): The index to do update operation whose data type must be mindspore.int32 or
-            mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor): The tensor doing the update operation with `input` , has the same type as `input` ,
-            and the shape of `src` should be equal to the shape of `index` .
+        input (Tensor): The target tensor. The rank must be at least 1.
+        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(input). Default: ``0``.
+        index (Tensor): The index of `input` to do scatter operation whose data type must be mindspore.int32 or
+            mindspore.int64. Same rank as `input`. Except for the dimension specified by `dim`,
+            the size of each dimension of index must be less than or equal to the size of
+            the corresponding dimension of input.
+        src (Tensor): The tensor doing the scatter operation with `input`, has the same type as `input` as `index` and
+            the size of each dimension must be greater than or equal to that of `index`.
 
     Returns:
-        Tensor, has the same shape and type as `input` .
+        Tensor, has the same shape and type as `input`.
 
     Raises:
         TypeError: If `index` is neither int32 nor int64.
-        ValueError: If anyone of the rank among `input` , `index` and `src` less than 1.
-        ValueError: If the shape of `src` is not equal to the shape of `index` .
-        ValueError: If the rank of `src` is not equal to the rank of `input` .
-        RuntimeError: If the data type of `input` and `src` conversion of Parameter
-            is required when data type conversion of Parameter is not supported.
+        ValueError: If anyone of the rank among `input`, `index` and `src` less than 1.
+        ValueError: If the shape of `src` is not equal to the shape of `index`.
+        ValueError: If the rank of `src` is not equal to the rank of `input`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -3274,7 +3358,7 @@ def scatter_add_ext(input, dim, index, src):
         >>> index = Tensor(np.array([[2, 4]]), dtype=ms.int64)
         >>> out = ops.scatter_add_ext(input=input, dim=1, index=index, src=src)
         >>> print(out)
-        [[1. 2. 8. 4. 8.]]
+        [[1. 2. 11. 4. 13.]]
         >>> input = Tensor(np.zeros((5, 5)), dtype=ms.float32)
         >>> src = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), dtype=ms.float32)
         >>> index = Tensor(np.array([[0, 0, 0], [2, 2, 2], [4, 4, 4]]), dtype=ms.int64)
@@ -5381,12 +5465,52 @@ def narrow(input, axis, start, length):
     validator.check_axis_in_range(axis, input.ndim)
     validator.check_int_range(start, 0, input.shape[axis], validator.INC_LEFT)
     validator.check_int_range(length, 1, input.shape[axis] - start, validator.INC_BOTH)
-
     begins = [0] * input.ndim
     begins[axis] = start
     sizes = list(input.shape)
     sizes[axis] = length
     return tensor_slice(input, begins, sizes)
+
+
+def narrow_ext(input, dim, start, length):
+    """
+    Returns a narrowed tensor from input tensor, and
+    the dimension axis is input from start to start + length.
+
+    Args:
+        input (Tensor): the tensor to narrow.
+        dim (int): dimension  along which to narrow.
+        start (int): the starting dimension.
+        length (int): the distance to the ending dimension.
+
+    Returns:
+        Tensor.
+
+        - output (Tensors) - The narrowed tensor.
+
+    Raises:
+        TypeError: If the input is not a tensor or tuple or list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> from mindspore import Tensor
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
+        >>> output = ops.narrow(x, 0, 0, 2)
+        >>> print(output)
+        [[ 1 2 3]
+         [ 4 5 6]]
+        >>> output = ops.narrow(x, 1, 1, 2)
+        >>> print(output)
+        [[ 2 3]
+         [ 5 6]
+         [ 8 9]]
+    """
+    validator.check_value_type("input", input, Tensor, "narrow")
+    return slice_ext_op(input, dim, start, start+length, 1)
 
 
 def topk(input, k, dim=None, largest=True, sorted=True):
@@ -6153,7 +6277,6 @@ def swapaxes(input, axis0, axis1):
     '''
     if not isinstance(input, Tensor):
         raise TypeError(f'For ops.swapaxes, parameter `input` must be Tensor, but got {type(input)}')
-
     axis0, axis1 = _check_swapaxes_axis((axis0, axis1), input.ndim)
     if axis0 == axis1:
         return input

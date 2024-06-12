@@ -100,6 +100,10 @@ bool TensorArgMutable(const py::object &obj, const ValuePtr &value) {
   return !py::hasattr(obj, const_arg_attr) || !py::cast<bool>(py::getattr(obj, const_arg_attr));
 }
 
+bool NeedBroaden(const py::object &obj, const ValuePtr &value) {
+  return TensorArgMutable(obj, value) || Mutable(obj, value) || value->isa<tensor::MetaSparseTensor>();
+}
+
 TypeId GetTypeIdFromClassName(const std::string &class_name) {
   static HashMap<std::string, TypeId> class_name_to_type_ids = {
     {"Tensor", kObjectTypeTensorType},  {"list", kObjectTypeList},
@@ -142,7 +146,15 @@ ValuePtr MaybeMakeEmptyTensor(const AbstractBasePtr &abs) {
     auto abs_tensor = abs->cast<abstract::AbstractTensorPtr>();
     TypePtr tensor_type_ptr = abs_tensor->element()->BuildType();
     ShapeVector tensor_shape = abs_tensor->shape()->shape();
-    return std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
+    auto tensor = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
+    if (abs->isa<abstract::AbstractRefTensor>()) {
+      auto abs_ref_tensor = abs->cast<abstract::AbstractRefPtr>();
+      // We only need the parameter name, it was used to find the python Parameter object later
+      auto param_info = std::make_shared<ParamInfo>();
+      param_info->set_name(abs_ref_tensor->ref_key_value()->ToString());
+      tensor->set_param_info(param_info);
+    }
+    return tensor;
   }
   return build_value;
 }
@@ -155,33 +167,49 @@ bool FunctionShouldBeParseInAst(const py::object &obj) {
   return func_names.find(py::cast<std::string>(obj.attr("__name__"))) != func_names.end();
 }
 
-py::object ConvertToPythonTensor(const py::object &obj) {
+py::object ConvertToPythonTensor(const py::object &obj,
+                                 const FuncGraphBuilder::PyTensorConverter &tensor_convert_func) {
   constexpr auto ms_class_attr = "__ms_class__";
   if (py::hasattr(obj, ms_class_attr) && py::cast<bool>(py::getattr(obj, ms_class_attr))) {
     return obj;
   }
   if (py::isinstance<tensor::Tensor>(obj)) {
-    bool is_adapter_tensor = py::hasattr(obj, kAdapterFlag) && py::cast<bool>(py::getattr(obj, kAdapterFlag));
-    py::module mod = python_adapter::GetPyModule(kTensorModule);
-    auto py_tensor = python_adapter::CallPyModFn(mod, "Tensor", obj, py::none(), py::none(), py::none(), true);
-    if (is_adapter_tensor) {
-      mod = python_adapter::GetPyModule(kInnerOpsModule);
-      py_tensor = python_adapter::CallPyModFn(mod, "convert_to_adapter_tensor", py_tensor);
-    }
-    return py_tensor;
+    return tensor_convert_func(obj);
   }
   if (py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj)) {
     auto obj_tuple = py::cast<py::tuple>(obj);
     py::tuple ret(obj_tuple.size());
     for (size_t i = 0; i < obj_tuple.size(); ++i) {
-      ret[i] = ConvertToPythonTensor(obj_tuple[i]);
+      ret[i] = ConvertToPythonTensor(obj_tuple[i], tensor_convert_func);
     }
     if (py::isinstance<py::list>(obj)) {
       return ret.cast<py::list>();
     }
     return ret;
   }
+  if (py::isinstance<py::dict>(obj)) {
+    auto obj_dict = py::cast<py::dict>(obj);
+    for (auto item : obj_dict) {
+      obj_dict[item.first] = ConvertToPythonTensor(py::cast<py::object>(item.second), tensor_convert_func);
+    }
+    return obj_dict;
+  }
   return obj;
+}
+
+py::object ConvertCppTensorToPyTensor(const py::object &cpp_tensor) {
+  if (cpp_tensor.ptr() == nullptr || !py::isinstance<tensor::Tensor>(cpp_tensor)) {
+    return py::object();
+  }
+  bool is_adapter_tensor =
+    py::hasattr(cpp_tensor, kAdapterFlag) && py::cast<bool>(py::getattr(cpp_tensor, kAdapterFlag));
+  py::module mod = python_adapter::GetPyModule(kTensorModule);
+  auto py_tensor = python_adapter::CallPyModFn(mod, "Tensor", cpp_tensor, py::none(), py::none(), py::none(), true);
+  if (is_adapter_tensor) {
+    mod = python_adapter::GetPyModule(kInnerOpsModule);
+    py_tensor = python_adapter::CallPyModFn(mod, "convert_to_adapter_tensor", py_tensor);
+  }
+  return py_tensor;
 }
 }  // namespace
 
@@ -191,6 +219,7 @@ ValuePtr FuncGraphBuilder::ConvertPyObjToValue(const py::object &obj) {
   }
   ValuePtr ret = nullptr;
   try {
+    MS_LOG_TRY_CATCH_SCOPE;
     if (!parse::ConvertData(obj, &ret)) {
       return nullptr;
     }
@@ -202,6 +231,11 @@ ValuePtr FuncGraphBuilder::ConvertPyObjToValue(const py::object &obj) {
 }
 
 py::object FuncGraphBuilder::ConvertToPyObj(const AbstractBasePtr &abs) {
+  static auto convert_func = [](const py::object &tensor) { return ConvertCppTensorToPyTensor(tensor); };
+  return FuncGraphBuilder::ConvertToPyObj(abs, convert_func);
+}
+
+py::object FuncGraphBuilder::ConvertToPyObj(const AbstractBasePtr &abs, const PyTensorConverter &tensor_convert_func) {
   if (abs->isa<abstract::AbstractNone>()) {
     return py::none();
   }
@@ -214,7 +248,7 @@ py::object FuncGraphBuilder::ConvertToPyObj(const AbstractBasePtr &abs) {
   }
 
   if (pijit::kPIJitConfigDefault.GetBoolConfig(pijit::GraphJitConfig::kTraceFlag)) {
-    return ConvertToPythonTensor(py_obj);
+    return ConvertToPythonTensor(py_obj, tensor_convert_func);
   }
 
   return py_obj;
@@ -241,6 +275,7 @@ AbstractBasePtr FuncGraphBuilder::EvalValue(const ValuePtr &value, const Abstrac
     return nullptr;
   }
   try {
+    MS_LOG_TRY_CATCH_SCOPE;
     if (value->isa<Primitive>()) {
       auto prim = value->cast<PrimitivePtr>();
       auto eval_res = abstract::EvalOnePrim(prim, inputs_abs_list);
@@ -286,6 +321,30 @@ bool FuncGraphBuilder::CheckGraphOutput(const AbstractBasePtr &abs) {
          abs->isa<abstract::AbstractMapTensor>();
 }
 
+bool FuncGraphBuilder::AddLocalVariable(const py::object &obj) {
+  if (obj.ptr() == nullptr) {
+    MS_LOG(INFO) << "Failed to add local variable, py object is null";
+    return false;
+  }
+
+  auto iter = py_obj_to_node_.find(obj.ptr());
+  if (iter != py_obj_to_node_.end()) {
+    MS_LOG(INFO) << "Py object already in map, no need to add. Associated node: "
+                 << ((iter->second != nullptr) ? iter->second->DebugString() : "NULL");
+    return true;
+  }
+
+  auto node = ConvertObjToNode(obj);
+  if (node == nullptr) {
+    MS_LOG(INFO) << "Failed to add local variable, convert python object to anf node failed";
+    return false;
+  }
+
+  node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(obj));
+  (void)py_obj_to_node_.emplace(obj.ptr(), node);
+  return true;
+}
+
 AnfNodePtr FuncGraphBuilder::ReadLocalVariable(const py::object &obj) {
   auto iter = py_obj_to_node_.find(obj.ptr());
   if (iter == py_obj_to_node_.end()) {
@@ -319,31 +378,185 @@ AnfNodePtr FuncGraphBuilder::GetNodeByObject(const py::object &obj) {
   return nullptr;
 }
 
-py::object FuncGraphBuilder::AddInput(const py::object &obj) {
-  bool is_top = prev_builders_.empty();
+bool FuncGraphBuilder::AddTopGraphArgsInputs(const py::object &object) {
+  // args object should always be list object.
+  if (object.ptr() == nullptr || !py::isinstance<py::list>(object)) {
+    MS_LOG(INFO) << "Get top graph args failed.";
+    return false;
+  }
+  auto args = object.cast<py::list>();
+  for (size_t i = 0; i < args.size(); ++i) {
+    auto arg = args[i].cast<py::object>();
+    if (arg.ptr() == nullptr) {
+      return false;
+    }
+    auto value = ConvertPyObjToValue(arg);
+    if (value == nullptr) {
+      return false;
+    }
+    bool broaden = NeedBroaden(arg, value);
+    AbstractBasePtr abs = abstract::ToAbstract(value, nullptr, nullptr);
+    if (broaden) {
+      abs = AbstractBroaden(abs);
+    }
+    if (abs == nullptr) {
+      MS_LOG(INFO) << "Failed to add input for python object: " << std::string(py::str(arg)) << "  " << arg.ptr();
+      return false;
+    }
+    auto para = graph_->add_parameter();
+    para->set_abstract(abs);
+    para->set_is_top_graph_param(true);
+    MS_LOG(INFO) << "Add top arg input success, python object: " << py::str(arg) << ", node: " << para->DebugString()
+                 << ", abstract: " << abs->ToString();
+    (void)py_obj_to_node_.emplace(arg.ptr(), para);
+    para->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(arg));
+  }
+  return true;
+}
+
+bool FuncGraphBuilder::AddTopGraphVargsInputs(const py::object &vargs) {
+  if (vargs.ptr() == nullptr) {
+    MS_LOG(INFO) << "Top graph has no vargs input.";
+    return true;
+  }
+  auto vargs_tuple = vargs.cast<py::tuple>();
+  if (vargs_tuple.ptr() == nullptr) {
+    MS_LOG(INFO) << "Vargs object should be tuple but got: " << py::str(vargs) << ", add top graph vargs failed.";
+    return false;
+  }
+  auto value = ConvertPyObjToValue(vargs);
+  if (value == nullptr || !value->isa<ValueTuple>()) {
+    MS_LOG(INFO) << "Convert vargs to value failed, vargs: " << py::str(vargs);
+    return false;
+  }
+  auto value_tuple = value->cast<ValueTuplePtr>();
+  const auto &elements = value_tuple->value();
+  if (elements.size() != vargs_tuple.size()) {
+    MS_LOG(INFO) << "For top graph vargs, converted value element size is " << elements.size()
+                 << ", python tuple element size is " << vargs_tuple.size() << ". Size not matched.";
+    return false;
+  }
+  std::vector<AbstractBasePtr> new_elements;
+  for (size_t i = 0; i < elements.size(); ++i) {
+    auto cur_obj = vargs_tuple[i].cast<py::object>();
+    auto cur_val = elements[i];
+    bool broaden = NeedBroaden(cur_obj, cur_val);
+    auto cur_abs = abstract::ToAbstract(cur_val, nullptr, nullptr);
+    if (broaden) {
+      cur_abs = AbstractBroaden(cur_abs);
+    }
+    if (cur_abs == nullptr) {
+      MS_LOG(INFO) << "Fail to convert args element " << cur_val->ToString();
+      return false;
+    }
+    new_elements.push_back(cur_abs);
+  }
+  auto new_vargs_abs = std::make_shared<abstract::AbstractTuple>(new_elements);
+  auto para = graph_->add_parameter();
+  para->set_abstract(new_vargs_abs);
+  para->set_is_top_graph_param(true);
+  MS_LOG(INFO) << "Add top vargs input success, python object: " << py::str(vargs) << ", node: " << para->DebugString()
+               << ", abstract: " << new_vargs_abs->ToString();
+  (void)py_obj_to_node_.emplace(vargs.ptr(), para);
+  para->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(vargs));
+  return true;
+}
+
+bool FuncGraphBuilder::AddTopGraphKwargsInputs(const py::object &kwargs) {
+  if (kwargs.ptr() == nullptr) {
+    MS_LOG(INFO) << "Top graph has no kwargs input.";
+    return true;
+  }
+  auto kwargs_dict = kwargs.cast<py::dict>();
+  if (kwargs_dict.ptr() == nullptr) {
+    MS_LOG(INFO) << "Kwargs object should be tuple but got: " << py::str(kwargs) << ", add top graph kwargs failed.";
+    return false;
+  }
+  auto value = ConvertPyObjToValue(kwargs);
+  if (value == nullptr || !value->isa<ValueDictionary>()) {
+    MS_LOG(INFO) << "Convert kwargs to value failed, kwargs: " << py::str(kwargs);
+    return false;
+  }
+  auto value_dict = value->cast<ValueDictionaryPtr>();
+  const auto &elements = value_dict->value();
+  if (elements.size() != kwargs_dict.size()) {
+    MS_LOG(INFO) << "Kwargs dict size is " << kwargs_dict.size() << " and corresponding value dict size is "
+                 << elements.size() << ". Size not matched.";
+  }
+  std::vector<abstract::AbstractElementPair> new_key_values;
+  for (size_t i = 0; i < elements.size(); ++i) {
+    auto cur_key_val = elements[i].first;
+    auto cur_val = elements[i].second;
+    auto cur_key_obj = ValueToPyData(cur_key_val);
+    if (!kwargs_dict.contains(cur_key_obj)) {
+      return false;
+    }
+    auto cur_val_obj = kwargs_dict[cur_key_obj];
+    auto cur_value_abs = abstract::ToAbstract(cur_val, nullptr, nullptr);
+    bool broaden = NeedBroaden(cur_val_obj, cur_val);
+    if (broaden) {
+      cur_value_abs = AbstractBroaden(cur_value_abs);
+    }
+    if (cur_value_abs == nullptr) {
+      MS_LOG(INFO) << "Fail to convert kwargs value element " << cur_val->ToString();
+      return false;
+    }
+    auto cur_key_abs = abstract::ToAbstract(cur_key_val, nullptr, nullptr);
+    new_key_values.push_back(abstract::AbstractElementPair{cur_key_abs, cur_value_abs});
+  }
+  auto new_kwargs_abs = std::make_shared<abstract::AbstractDictionary>(new_key_values);
+  auto para = graph_->add_parameter();
+  para->set_abstract(new_kwargs_abs);
+  para->set_is_top_graph_param(true);
+  MS_LOG(INFO) << "Add top kwargs input success, python object: " << py::str(kwargs)
+               << ", node: " << para->DebugString() << ", abstract: " << new_kwargs_abs->ToString();
+  (void)py_obj_to_node_.emplace(kwargs.ptr(), para);
+  para->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(kwargs));
+  return true;
+}
+
+bool FuncGraphBuilder::AddTopGraphInputs(std::vector<py::object> packed_inputs) {
+  constexpr size_t args_index = 0;
+  constexpr size_t vargs_index = 1;
+  constexpr size_t kwargs_index = 2;
+  constexpr size_t packed_inputs_size = 3;
+  if (!prev_builders_.empty()) {
+    MS_LOG(INFO) << "Current builder has prev builder, add top graph parameter failed.";
+    return false;
+  }
+  if (packed_inputs.size() != packed_inputs_size) {
+    MS_LOG(INFO) << "Top graph packed inputs size is not three but " << packed_inputs.size()
+                 << ", add top graph parameter failed.";
+    return false;
+  }
+  if (!AddTopGraphArgsInputs(packed_inputs[args_index])) {
+    MS_LOG(INFO) << "Add top graph args inputs failed.";
+    return false;
+  }
+  if (!AddTopGraphVargsInputs(packed_inputs[vargs_index])) {
+    MS_LOG(INFO) << "Add top graph vargs inputs failed";
+    return false;
+  }
+  if (!AddTopGraphKwargsInputs(packed_inputs[kwargs_index])) {
+    MS_LOG(INFO) << "Add top graph kwargs inputs failed";
+    return false;
+  }
+  MS_LOG(INFO) << "Add top graph inputs success.";
+  return true;
+}
+
+py::object FuncGraphBuilder::AddSubGraphInput(const py::object &obj) {
+  MS_LOG(INFO) << "Try add sub graph parameter for object: " << std::string(py::str(obj)) << "  " << obj.ptr();
   AbstractBasePtr abs = nullptr;
-  if (!is_top) {
-    MS_LOG(INFO) << "Try add sub graph parameter for object: " << std::string(py::str(obj)) << "  " << obj.ptr();
-    auto node = GetNodeByObject(obj);
-    if (node != nullptr) {
-      abs = node->abstract();
-    }
-    // Handle constant subgraph input.
-    if (abs == nullptr && IsConstant(obj)) {
-      auto value = ConvertPyObjToValue(obj);
-      if (value != nullptr) {
-        abs = abstract::ToAbstract(value, nullptr, nullptr);
-      }
-    }
-  } else {
-    MS_LOG(INFO) << "Try add top graph parameter for object: " << std::string(py::str(obj));
+  auto node = GetNodeByObject(obj);
+  if (node != nullptr) {
+    abs = node->abstract();
+  }
+  // Handle constant subgraph input.
+  if (abs == nullptr && IsConstant(obj)) {
     auto value = ConvertPyObjToValue(obj);
     if (value != nullptr) {
-      bool broaden = TensorArgMutable(obj, value) || Mutable(obj, value) || value->isa<tensor::MetaSparseTensor>();
       abs = abstract::ToAbstract(value, nullptr, nullptr);
-      if (broaden) {
-        abs = AbstractBroaden(abs);
-      }
     }
   }
   if (abs == nullptr) {
@@ -352,7 +565,7 @@ py::object FuncGraphBuilder::AddInput(const py::object &obj) {
   }
   auto para = graph_->add_parameter();
   para->set_abstract(abs);
-  para->set_is_top_graph_param(is_top);
+  para->set_is_top_graph_param(false);
   MS_LOG(INFO) << "Add input success, node: " << para->DebugString() << " obj: " << py::str(obj) << "  " << obj.ptr();
   (void)py_obj_to_node_.emplace(obj.ptr(), para);
   para->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(obj));
@@ -437,6 +650,7 @@ CNodePtr FuncGraphBuilder::DoPrimitiveInferAndCheck(const PrimitivePtr &primitiv
                                                     const AnfNodePtrList &input_node_list,
                                                     const AbstractBasePtrList &args_abs_list) {
   try {
+    MS_LOG_TRY_CATCH_SCOPE;
     const CNodePtr &new_node = AddPrimitiveCNode(primitive, input_node_list, args_abs_list);
     if (new_node == nullptr) {
       MS_LOG(INFO) << "Failed to add CNode for Primitive: " << primitive->name();
@@ -577,12 +791,12 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
     }
     output_py_obj = obj->cast_ptr<parse::PyObjectWrapper>()->obj();
   } else {
-    output_py_obj = ConvertToPyObj(abs);
+    auto convert_func = [this](const py::object &tensor) { return ConvertToPyTensorOrParameter(tensor); };
+    output_py_obj = ConvertToPyObj(abs, convert_func);
     if (output_py_obj.ptr() == nullptr) {
-      MS_LOG(DEBUG) << "Convert abs " << abs->ToString() << " to python object failed.";
+      MS_LOG(INFO) << "Convert abs " << abs->ToString() << " to python object failed.";
       return py::object();
     }
-    output_py_obj = ConvertToPythonTensor(output_py_obj);
   }
 
   new_node->set_abstract(abs);
@@ -590,6 +804,32 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
   (void)py_obj_to_node_.emplace(output_py_obj.ptr(), new_node);
   new_node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(output_py_obj));
   return output_py_obj;
+}
+
+py::object FuncGraphBuilder::ConvertToPyTensorOrParameter(const py::object &cpp_tensor) {
+  if (cpp_tensor.ptr() == nullptr || !py::isinstance<tensor::Tensor>(cpp_tensor)) {
+    return py::object();
+  }
+  auto tensor = py::cast<tensor::TensorPtr>(cpp_tensor);
+  if (tensor->is_parameter()) {
+    const std::string &name = tensor->param_info()->name();
+    for (auto &it : py_obj_to_node_) {
+      if (it.second == nullptr) {
+        continue;
+      }
+      const AbstractBasePtr &abs = it.second->abstract();
+      if (abs != nullptr && abs->isa<abstract::AbstractRefTensor>()) {
+        auto abs_ref_tensor = abs->cast<abstract::AbstractRefPtr>();
+        if (abs_ref_tensor->ref_key_value()->ToString() == name) {
+          return py::reinterpret_borrow<py::object>(it.first);
+        }
+      }
+    }
+    MS_LOG(INFO) << "Python Parameter not found: " << name;
+    return py::object();
+  }
+
+  return ConvertCppTensorToPyTensor(cpp_tensor);
 }
 
 py::object FuncGraphBuilder::AddNode(const ValuePtr &callable_value, const std::vector<py::object> &inputs_obj) {
@@ -639,6 +879,12 @@ FuncGraphPtr FuncGraphBuilder::graph() {
   }
   if (output_nodes_.empty()) {
     MS_LOG(DEBUG) << "The graph " << graph_->ToString() << " has not been set output.";
+    return nullptr;
+  }
+  bool all_value_node = std::any_of(output_nodes_.begin(), output_nodes_.end(),
+                                    [](const AnfNodePtr &node) { return node->isa<ValueNode>(); });
+  if (all_value_node) {
+    MS_LOG(INFO) << "All graph output is value node, no need to run graph.";
     return nullptr;
   }
   // Single output case.

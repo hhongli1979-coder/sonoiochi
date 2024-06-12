@@ -7,6 +7,7 @@ Pow: 'aclnnPowTensorTensor'
 Embedding: 'aclnnEmbedding'
 EmbeddingDenseGrad: 'aclnnEmbeddingDenseGrad'
 MatMulExt: 'aclnnMatmul'
+GroupedMatmul: 'aclnnGroupedMatmulV3'
 MaskedFill: 'aclnnInplaceMaskedFillTensor'
 GreaterEqual: 'aclnnGeTensor'
 UniformExt: 'aclnnInplaceUniform'
@@ -32,6 +33,7 @@ ArgMaxExt: 'aclnnArgMax'
 Equal: 'aclnnEqTensor'
 Greater: 'aclnnGtTensor'
 ArgMaxWithValue: 'aclnnMaxDim'
+AntiQuant: 'aclnnAscendAntiQuant'
 ArgMinWithValue: 'aclnnMinDim'
 ConstantPadND: 'aclnnConstantPadNd'
 ReflectionPad1D: 'aclnnReflectionPad1d'
@@ -270,3 +272,6 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 # 99
 
 # 100
+
+# 176
+Atan2Ext: 'aclnnAtan2'

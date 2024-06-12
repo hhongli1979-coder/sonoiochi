@@ -19,7 +19,9 @@
 #include <vector>
 #include <nlohmann/json.hpp>
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
@@ -50,6 +52,8 @@ std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization"
                                                         {"MemoryUB", ACL_AICORE_MEMORY_UB},
                                                         {"L2Cache", ACL_AICORE_L2_CACHE},
                                                         {"None", ACL_AICORE_NONE}};
+
+std::map<std::string, uint64_t> profLevelMap{{"Level0", Level0}, {"Level1", Level1}, {"Level2", Level2}};
 
 std::shared_ptr<AscendProfiler> AscendProfiler::GetInstance() {
   auto instance = Profiler::GetInstance(kAscendDevice);
@@ -95,12 +99,19 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
     MS_LOG(EXCEPTION) << "Failed to call aclprofInit function. error_code : " << static_cast<int>(aclRet);
   }
 
-  if (options["hbm_ddr"] == "on") {
+  if (options["hbm_ddr"] == "on" || options["profile_memory"] == "on") {
     const char *hbmFreq = "100";
     aclError hbmRet = aclprofSetConfig(ACL_PROF_SYS_HARDWARE_MEM_FREQ, hbmFreq, strlen(hbmFreq));
     if (hbmRet != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Failed to set hbm profiling config. error_code : " << static_cast<int>(hbmRet);
     }
+  }
+
+  if (options["profile_memory"] == "on") {
+    MS_LOG(INFO) << "profile_memory is on, profile_data_path:" << profile_data_path_;
+    enable_prof_mem_ = true;
+    auto ms_context = MsContext::GetInstance();
+    ms_context->set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, profile_data_path_);
   }
 
   if (options["pcie"] == "on") {
@@ -142,18 +153,29 @@ uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const 
     mask |= ACL_PROF_TASK_TIME;
   }
 
+  if (options_json["aicpu"] == "on") {
+    mask |= ACL_PROF_AICPU;
+  }
+
+  if (options_json["hccl"] == "on") {
+    mask |= ACL_PROF_HCCL_TRACE;
+  }
+
+  if (options_json["profiler_level"] != "off" &&
+      profLevelMap.find(options_json["profiler_level"]) != profLevelMap.end()) {
+    mask = ACL_PROF_ACL_API;  // reset mask
+    mask |= profLevelMap[options_json["profiler_level"]];
+  }
+
   if (options_json["training_trace"] == "on") {
     mask |= ACL_PROF_TRAINING_TRACE;
   }
 
-  if (options_json["aicpu"] == "on") {
-    mask |= ACL_PROF_AICPU;
-  }
-  if (options_json["hccl"] == "on") {
-    mask |= ACL_PROF_HCCL_TRACE;
-  }
   if (options_json["l2_cache"] == "on") {
     mask |= ACL_PROF_L2CACHE;
+  }
+  if (options_json["profile_memory"] == "on") {
+    mask |= ACL_PROF_TASK_MEMORY;
   }
   return mask;
 }
@@ -183,6 +205,11 @@ void AscendProfiler::Start() {
   }
 
   MemoryProfiling::GetInstance().StartMemoryProfiling();
+  if (enable_prof_mem_) {
+    auto ms_context = MsContext::GetInstance();
+    MS_LOG(INFO) << "Enable profiling memory.";
+    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, true);
+  }
 
   profiler::ascend::ParallelStrategy::GetInstance()->SaveParallelStrategyToFile();
   std::string op_range_dir = profile_data_path_ + "/FRAMEWORK";
@@ -218,6 +245,16 @@ void AscendProfiler::Stop() {
   }
 
   MemoryProfiling::GetInstance().StopMemoryProfiling();
+
+  if (enable_prof_mem_) {
+    std::string csvPrefix = "operator_memory";
+    device::tracker::MemTrackerManager::GetInstance().DumpProfilingMemInfo(profile_data_path_, csvPrefix);
+    device::tracker::MemTrackerManager::GetInstance().Dump();
+
+    MS_LOG(INFO) << "Disable profiling memory.";
+    auto ms_context = MsContext::GetInstance();
+    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
+  }
 
   StepProfilingEnable(false);
 }

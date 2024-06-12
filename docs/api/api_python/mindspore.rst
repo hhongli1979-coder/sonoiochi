@@ -33,6 +33,7 @@ mindspore
     :toctree: mindspore
 
     mindspore.dtype
+    mindspore.np_dtype
     mindspore.dtype_to_nptype
     mindspore.dtype_to_pytype
     mindspore.pytype_to_dtype
@@ -68,6 +69,19 @@ mindspore
 
     mindspore.set_seed
     mindspore.get_seed
+
+随机状态管理
+--------------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.get_rng_state
+    mindspore.Generator
+    mindspore.initial_seed
+    mindspore.manual_seed
+    mindspore.seed
+    mindspore.set_rng_state
 
 序列化
 -------
@@ -149,6 +163,7 @@ mindspore
     mindspore.mutable
     mindspore.constexpr
     mindspore.lazy_inline
+    mindspore.no_inline
 
 工具
 -----

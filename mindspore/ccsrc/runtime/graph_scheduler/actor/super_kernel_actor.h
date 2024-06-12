@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,6 +52,7 @@ class SuperKernelActor : public DebugAwareActor {
     (void)device_contexts_.emplace_back(device_context);
     input_device_tensors_.resize(graph->input_nodes().size());
     enable_kbk_sub_graph_execute_ = EnableKbkSubGraphExecute();
+    enable_trace_memory_ = EnableTraceMemory();
     kernel_async_infer_aid_ = KernelAsyncInferActor::GetInstance()->GetAID();
     kernel_async_resize_aid_ = KernelAsyncResizeActor::GetInstance()->GetAID();
     kernel_async_launch_aid_ = KernelAsyncLaunchActor::GetInstance()->GetAID();
@@ -71,6 +72,8 @@ class SuperKernelActor : public DebugAwareActor {
   // The input may come from the control actor, so need free the input memory by the dynamic ref count.
   void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
   bool CopyInputData(const OpContext<DeviceTensor> *context, const KernelGraphPtr &graph);
+  void UpdateShape(const AnfNodePtr &input_node, const DeviceTensorPtr &node_device_tensor,
+                   DeviceTensor *input_device_tensor);
 
   const KernelGraphPtr &graph() const { return graph_; }
 
@@ -90,6 +93,9 @@ class SuperKernelActor : public DebugAwareActor {
   bool CopyInputDataPersistedHandle(const DeviceContext *device_context, DeviceTensor *input_device_tensor,
                                     const DeviceTensorPtr &node_device_tensor, size_t i);
   void RunGraphKernelByKernel(OpContext<DeviceTensor> *const context);
+
+  void UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *const context);
+  void SetTraceMemoryForKernel(const KernelActorPtr &kernel_actor);
 
   void FetchPersistentDeviceTensor();
 
@@ -126,6 +132,8 @@ class SuperKernelActor : public DebugAwareActor {
   AID kernel_async_infer_aid_;
   AID kernel_async_resize_aid_;
   AID kernel_async_launch_aid_;
+
+  bool enable_trace_memory_;
 };
 
 using SuperKernelActorPtr = std::shared_ptr<SuperKernelActor>;

@@ -181,6 +181,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
         get_cube_math_type = ''
         real_output = ', ' + converter.op_outputs
         proto_operator_name = op_proto.operator_name
+        register_custom_kernel = ''
         if is_ascend and op_proto.ascend != 'default':
             call_impl = cus_tpl.replace(call_args=converter.call_args,
                                         return_values=converter.call_func_outputs,
@@ -195,6 +196,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
                                         )
             customize_include = "#include \"plugin/device/cpu/kernel/pyboost/customize/{}.h\"".format(
                 operator_name.lower())
+            register_custom_kernel = "MS_REG_PYBOOST_CPU_CUSTOM_KERNEL({});".format(op_name_str)
         elif is_gpu and op_proto.gpu != 'default':
             call_impl = cus_tpl.replace(call_args=converter.call_args,
                                         return_values=converter.call_func_outputs,
@@ -202,6 +204,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
                                         )
             customize_include = "#include \"plugin/device/gpu/kernel/pyboost/customize/{}.h\"".format(
                 operator_name.lower())
+            register_custom_kernel = "MS_REG_PYBOOST_GPU_CUSTOM_KERNEL({});".format(op_name_str)
         elif op_proto.is_view:
             set_output_abs = "SetOutputAbstract();"
             if converter.call_func_outputs == "outputs_":
@@ -251,7 +254,8 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
                                                 call_args_with_type=converter.call_args_with_types,
                                                 return_type=converter.cpp_func_return,
                                                 customize_include=customize_include,
-                                                call_impl=call_impl)
+                                                call_impl=call_impl,
+                                                register_custom_kernel=register_custom_kernel)
         op_header_dir_path = os.path.join(work_path, gen_path)
         tmp_op_source_file_path = os.path.join(op_header_dir_path, "tmp_" + operator_name.lower() + ".cc")
         dst_op_source_file_path = os.path.join(op_header_dir_path, operator_name.lower() + ".cc")
@@ -456,13 +460,29 @@ def generate_pyboost_functions(work_path, yaml_data):
                     grad_arg = cast_str + convert_stub_output_name
                     cast_arg = grad_arg
             elif pyboost_utils.is_tensor_list(op_arg):
-                convert_stub_output_name = op_arg.arg_name + "_tensor_list"
-                convert_stub_str += convert_to_tensor_list_template.replace(input=op_arg.arg_name,
-                                                                            output=convert_stub_output_name,
-                                                                            need_contiguous=need_contiguous)
-                call_arg = convert_stub_output_name
-                grad_arg = cast_str + convert_stub_output_name
-                cast_arg = grad_arg
+                if is_optional_param(op_arg):
+                    # to adapt the cases that TensorList is optional.
+                    convert_stub_output_name = op_arg.arg_name + '_optional'
+                    convert_stub_str += convert_to_tensor_list_template.replace(output=convert_stub_output_name,
+                                                                                input=op_arg.arg_name,
+                                                                                need_contiguous=need_contiguous)
+                    cast_output = cast_str + convert_stub_output_name
+
+                    convert_optional_to_value_name = op_arg.arg_name + "_value"
+                    optional_to_value_str += \
+                        convert_optional_to_value_template.replace(input=cast_output,
+                                                                   output=convert_optional_to_value_name)
+                    call_arg = convert_stub_output_name
+                    grad_arg = convert_optional_to_value_name
+                    cast_arg = cast_output
+                else:
+                    convert_stub_output_name = op_arg.arg_name + "_tensor_list"
+                    convert_stub_str += convert_to_tensor_list_template.replace(input=op_arg.arg_name,
+                                                                                output=convert_stub_output_name,
+                                                                                need_contiguous=need_contiguous)
+                    call_arg = convert_stub_output_name
+                    grad_arg = cast_str + convert_stub_output_name
+                    cast_arg = grad_arg
             else:
                 call_arg = op_arg.arg_name
                 grad_arg = cast_str + op_arg.arg_name

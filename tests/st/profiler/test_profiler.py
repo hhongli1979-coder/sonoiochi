@@ -204,12 +204,11 @@ class TestProfiler:
     @pytest.mark.env_onecard
     @security_off_wrap
     def test_ascend_kbyk_profiler(self):
-        os.environ['GRAPH_OP_RUN'] = "1"
+        context.set_context(jit_config={"jit_level": "O0"})
         self._train_with_profiler(device_target="Ascend", profile_memory=False)
         self._check_d_profiling_file()
         self._check_host_profiling_file()
         self._check_kbyk_profiling_file()
-        del os.environ['GRAPH_OP_RUN']
 
     def _check_kbyk_profiling_file(self):
         op_range_file = os.path.join(self.profiler_path, "FRAMEWORK/op_range_0")
@@ -224,10 +223,10 @@ class TestProfiler:
         if only_profile_host:
             profiler = Profiler(output_path=self.data_path, op_time=False,
                                 parallel_strategy=False, aicore_metrics=-1, data_process=False,
-                                profile_framework=profile_framework)
+                                profile_framework=profile_framework, data_simplification=False)
         else:
             profiler = Profiler(profile_memory=profile_memory, output_path=self.data_path,
-                                profile_framework=profile_framework)
+                                profile_framework=profile_framework, data_simplification=False)
         profiler_name = 'profiler/'
         self.profiler_path = os.path.join(self.data_path, profiler_name)
         lenet = LeNet5()

@@ -52,7 +52,7 @@ from mindspore.ops.function.nn_func import dropout_ext as dropout
 # 16
 
 # 17
-
+from mindspore.ops.function.nn_func import binary_cross_entropy
 # 18
 
 # 19
@@ -87,7 +87,7 @@ from mindspore.ops.functional import softmax_ext as softmax
 # 33
 
 # 34
-
+from mindspore.ops.function.nn_func import batch_norm_ext as batch_norm
 # 35
 
 # 36
@@ -95,7 +95,7 @@ from mindspore.ops.functional import gelu
 # 37
 
 # 38
-
+from mindspore.ops.functional import dense as linear
 # 39
 from mindspore.ops.functional import group_norm
 # 40
@@ -260,7 +260,7 @@ __all__ = [
     # 18
 
     # 19
-
+    'binary_cross_entropy',
     # 20
 
     # 21
@@ -290,7 +290,7 @@ __all__ = [
     # 33
 
     # 34
-
+    'batch_norm',
     # 35
 
     # 36
@@ -298,7 +298,7 @@ __all__ = [
     # 37
 
     # 38
-
+    'linear',
     # 39
     'group_norm',
     # 40

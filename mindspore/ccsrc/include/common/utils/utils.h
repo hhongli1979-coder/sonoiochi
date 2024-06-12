@@ -27,7 +27,9 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <sstream>
 #include <vector>
+#include <tuple>
 
 #include "include/common/visible.h"
 #include "include/common/utils/stream_util.h"
@@ -321,6 +323,7 @@ constexpr auto kAttrWithRelu = "with_relu";
 constexpr auto kAttrNeedGradFlagOfInputs = "need_grad_flag_of_inputs";
 constexpr auto kAttrIsCNodeNeedGrad = "is_cnode_need_grad";
 constexpr auto kAttrJitLevel = "jit_level";
+constexpr auto kAttrJitLevelO0 = "O0";
 constexpr auto kAttrJitLevelO1 = "O1";
 constexpr auto kAttrJitLevelO2 = "O2";
 constexpr auto kAttrCellJitConfigDict = "_jit_config_dict";
@@ -428,6 +431,9 @@ constexpr auto kCustomTypeHybrid = "hybrid";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
+constexpr auto kPrimalAttrMicro = "micro";
+constexpr auto kPrimalAttrChunk = "chunk";
+constexpr auto kPrimalAttrPipelineParam = "pipeline_param";
 constexpr auto kPrimalAttrBackwardMicroEnd = "backward_micro_end";
 constexpr auto kPrimalAttrForwardEnd = "forward_end";
 constexpr auto kPrimalAttrSegmentMax = "segment_max";
@@ -551,6 +557,11 @@ constexpr size_t kIndex20 = 20;
 constexpr size_t kIndex21 = 21;
 constexpr size_t kIndex22 = 22;
 constexpr size_t kIndex23 = 23;
+constexpr size_t kIndex24 = 24;
+constexpr size_t kIndex25 = 25;
+constexpr size_t kIndex26 = 26;
+constexpr size_t kIndex27 = 27;
+constexpr size_t kIndex28 = 28;
 // dim of shape
 constexpr size_t kDim0 = 0;
 constexpr size_t kDim1 = 1;
@@ -676,6 +687,8 @@ constexpr auto kSummaryNodeExist = "summary_node_exist";
 constexpr auto kGeCache = "ge_cache";
 constexpr auto kGeGraphKey = "ge.graph_key";
 constexpr auto kGeGraphCompilerCacheDir = "ge.graph_compiler_cache_dir";
+constexpr auto kIsRefGraph = "is_ref_graph";
+constexpr auto kFromRefGraph = "from_ref_graph";
 
 // recompute and parallel
 constexpr auto kRecomputeInsert = "recompute_insert";
@@ -729,6 +742,15 @@ COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
 COMMON_EXPORT bool IsEnableRefMode();
 COMMON_EXPORT bool IsMemoryPoolRecycle();
 
+// copy once flag, and reset copy flag when step end
+COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);
+// only sync once flag
+COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
+
+// Return vec<filename, line number, function name>
+COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
+COMMON_EXPORT std::string GetPythonStackStr();
+
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.
 using OutputInputRefMap = std::map<size_t, size_t>;
@@ -742,11 +764,16 @@ static inline double GetCurrentUSec() {
 }
 
 #define PROF_START(stage) double start_usec_##stage = mindspore::GetCurrentUSec()
-#define PROF_END(stage)                                                                           \
-  do {                                                                                            \
-    double end_usec_##stage = mindspore::GetCurrentUSec();                                        \
-    MS_LOG(INFO) << "[PROF]" << #stage << " costs "                                               \
-                 << (end_usec_##stage - start_usec_##stage) / kBasicTimeTransferUnit << " msec."; \
+#define PROF_END(stage)                                                                                        \
+  do {                                                                                                         \
+    double end_usec_##stage = mindspore::GetCurrentUSec();                                                     \
+    std::ostringstream oss;                                                                                    \
+    oss << "[PROF]" << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / kBasicTimeTransferUnit \
+        << " msec.";                                                                                           \
+    if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {                                          \
+      std::cout << oss.str() << std::endl;                                                                     \
+    }                                                                                                          \
+    MS_LOG(INFO) << oss.str();                                                                                 \
   } while (0)
 
 #define PROF_MULTI_DEFINE(stage)       \

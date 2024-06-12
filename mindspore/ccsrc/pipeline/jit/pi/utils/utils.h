@@ -30,6 +30,10 @@ namespace pijit {
 
 namespace py = pybind11;
 
+constexpr auto kTwo = 2;
+constexpr auto kThree = 3;
+constexpr auto kFive = 5;
+
 enum StopTraceReason : uint8_t {
 #define STOP_TRACE_REASON_KIND(kind, description) k##kind,
 #include "stop_trace_reason.def"
@@ -157,6 +161,10 @@ bool IsTensorPyObject(PyObject *obj);
 bool IsMsClass(PyObject *obj);
 bool IsNumpyObject(PyObject *obj);
 const char *GetFuncName(const py::object &handle);
+
+bool CheckAdapterTensor(const py::object &tensor);
+py::object ConvertToMsTensor(const py::object &tensor);
+py::object ConvertToAdapterTensor(const py::object &tensor);
 
 std::string GetTopModule(const py::object &o);
 py::object GetPyCodeObject(const py::object &any, bool exact_func = false);
