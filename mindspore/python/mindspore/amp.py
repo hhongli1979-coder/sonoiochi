@@ -20,6 +20,7 @@ from abc import ABC, abstractmethod
 from mindspore.common import mutable
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
+from mindspore.ops.operations.nn_ops import AllFinite
 from mindspore import _checkparam as validator
 from mindspore._c_expression import MSContext
 from .common import dtype as mstype
@@ -58,6 +59,22 @@ def _gpu_target():
     return context.get_context("device_target") == "GPU"
 
 
+@constexpr
+def _enable_all_finite():
+    """check whether enable all finite"""
+    runtime_conf = os.environ.get('MS_DEV_RUNTIME_CONF')
+    global_jit_config = context.get_jit_config()
+    if runtime_conf is not None and ("all_finite:True" in runtime_conf or "all_finite:true" in runtime_conf):
+        return True
+
+    if runtime_conf is not None and ("all_finite:False" in runtime_conf or "all_finite:false" in runtime_conf):
+        return False
+
+    if global_jit_config:
+        return global_jit_config["jit_level"] == "O0"
+    return False
+
+
 def _grad_unscale(scale, grad):
     return grad * ops.Reciprocal()(scale).astype(grad.dtype)
 
@@ -84,7 +101,7 @@ def _overflow(inputs):
 
 
 @jit
-def _all_finite(inputs, check_overflow_mode):
+def _all_finite(inputs, check_overflow_mode, enable_allfinite):
     """all finite check"""
     if _ascend_target():
         if (_ascend_910a_target()) or \
@@ -98,9 +115,13 @@ def _all_finite(inputs, check_overflow_mode):
             status_finite = get_status.equal(Tensor(0, mstype.int32)).all()
             return status_finite
 
-    outputs = _hypermap(_partial(_overflow), inputs)
-    flag_sum = ops.addn(outputs).reshape(())
-    status_finite = ops.less(flag_sum, 1)
+    status_finite = False
+    if enable_allfinite:
+        status_finite = ~AllFinite()(inputs)  # pylint: disable=invalid-unary-operand-type
+    else:
+        outputs = _hypermap(_partial(_overflow), inputs)
+        flag_sum = ops.addn(outputs).reshape(())
+        status_finite = ops.less(flag_sum, 1)
     return status_finite
 
 
@@ -136,7 +157,7 @@ def all_finite(inputs):
     """
     inputs = mutable(inputs)
     _check_overflow_mode = os.environ.get('MS_ASCEND_CHECK_OVERFLOW_MODE')
-    return _all_finite(inputs, _check_overflow_mode)
+    return _all_finite(inputs, _check_overflow_mode, _enable_all_finite())
 
 
 @jit_class

@@ -411,7 +411,7 @@ bool NeedCheckMultiTarget(const FuncGraphPtr &func_graph, int ms_execution_mode)
   return (run_in_dynamic && is_call_graph) || is_control_flow;
 }
 
-void UnifyIR(const CNodePtr &cnode) {
+void UnifyIR(const CNodePtr &cnode, bool enable_run_graph_by_single_op) {
   MS_EXCEPTION_IF_NULL(cnode);
   static const std::map<std::string, std::string> kOpListToTupleNames = {
     {mindspore::kMakeListNewOpName, mindspore::kMakeTupleOpName},
@@ -431,7 +431,8 @@ void UnifyIR(const CNodePtr &cnode) {
   }
 
   // TupleGetItem --> RealTupleGetItem.
-  if (op_name == mindspore::kTupleGetItemOpName && NeedConvertToRealTupleGetItem(cnode)) {
+  if (!enable_run_graph_by_single_op && op_name == mindspore::kTupleGetItemOpName &&
+      NeedConvertToRealTupleGetItem(cnode)) {
     common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), cnode);
     cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(mindspore::kRealTupleGetItemOpName)));
     // Reset full scope name.
@@ -493,6 +494,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   // Current only ascend do need do checkout in PartitionGraph
   bool all_support = device_context->PartitionGraph(func_graph);
+  PROF_START(CompileSubGraph);
   if (all_support) {
     auto run_mode = device_context->GetRunMode(func_graph);
     if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
@@ -507,6 +509,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     }
     CompileSubGraph(func_graph);
   }
+  PROF_END(CompileSubGraph);
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
@@ -515,10 +518,12 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
        (ms_execution_mode_ == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
       ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
     MS_LOG(DEBUG) << "Start transform";
+    PROF_START(GraphScheduler);
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
     runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+    PROF_END(GraphScheduler);
   }
   const ActorInfo &actor_info = graph_compiler_info->name_;
   (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));
@@ -556,17 +561,38 @@ void DoUnifyMindIRPass(const FuncGraphPtr &graph, const std::shared_ptr<opt::Gra
   }
 #endif
 }
+
+bool HasSwitchNode(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return false;
+  }
+  const auto &nodes = TopoSort(func_graph->get_return());
+  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    return node != nullptr && node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch);
+  });
+}
+
 bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
-  static const auto is_enable_switch_inline = (common::GetEnv("MS_ENABLE_SWITCH_INLINE") == "1");
-  if (!is_enable_switch_inline) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (std::any_of(
+        graph->func_graphs_used_total().cbegin(), graph->func_graphs_used_total().cend(), [](const auto &sub_graph) {
+          return sub_graph != nullptr && sub_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE) && HasSwitchNode(sub_graph);
+        })) {
+    MS_LOG(INFO) << "Set reuse level from:" << context->CellReuseLevel() << " to:" << CellReuseLevel::kNoInline;
+    context->SetCellReuseLevel(CellReuseLevel::kNoInline);
+  }
+
+  static const auto is_disable_switch_inline = common::IsDisableRuntimeConfig(common::kRuntimeSwitchInline);
+  if (is_disable_switch_inline) {
+    MS_LOG(INFO) << "Disable switch inline by runtime config.";
     return false;
   }
 
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
   // Only support ge backend, kernel by kernel mode and multi-funcgraph.
   static const bool is_enable_ge = (context->backend_policy() == "ge");
   if (!is_enable_ge || !context->IsKByKExecutorMode() || graph->func_graphs_used_total().empty()) {
+    MS_LOG(INFO) << "Disable switch inline, executor mode:" << context->IsKByKExecutorMode();
     return false;
   }
 
@@ -574,6 +600,7 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
   // Not support recursive.
   if (std::any_of(graph->func_graphs_used_total().cbegin(), graph->func_graphs_used_total().cend(),
                   [](const auto &sub_graph) { return sub_graph->recursive(); })) {
+    MS_LOG(INFO) << "Disable switch inline for recursive.";
     return false;
   }
 
@@ -593,13 +620,16 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
       return false;
     };
     if (is_include_no_switch_call(graph)) {
+      MS_LOG(INFO) << "Disable switch inline for unsupported call node.";
       return false;
     }
     if (std::any_of(graph->func_graphs_used_total().begin(), graph->func_graphs_used_total().end(),
                     is_include_no_switch_call)) {
+      MS_LOG(INFO) << "Disable switch inline for unsupported call node.";
       return false;
     }
   }
+  MS_LOG(INFO) << "Enable switch inline.";
   return true;
 }
 }  // namespace
@@ -621,6 +651,7 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
       }
     }
   }
+  bool enable_run_graph_by_single_op = root_graph->has_flag(kFlagEnableRunGraphBySingleOp);
   const auto &graphs = root_graph->manager()->func_graphs();
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
@@ -639,7 +670,7 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
 
       const auto &cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
-      UnifyIR(cnode);
+      UnifyIR(cnode, enable_run_graph_by_single_op);
       for (auto &input : cnode->inputs()) {
         MS_EXCEPTION_IF_NULL(input);
         if (input->seen_ == seen || !input->isa<CNode>()) {
@@ -1210,7 +1241,7 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "ConstructOutputByTupleTensor", "", "");
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "ConstructOutputByTupleTensor",
                                                    device::tracker::MemType::kOther, split_device_tensor->GetSize(),
-                                                   split_device_tensor->kernel_tensor().get());
+                                                   split_device_tensor.get());
     if (!device_context->device_res_manager_->AllocateMemory(split_device_tensor.get())) {
       MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_context->device_context_key().device_id_
                         << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
@@ -1422,8 +1453,8 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   };
 
   return std::make_shared<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
-                                             root_graph->parameters(), parser, outputs_order, outputs_num, name, false,
-                                             strategy, compile_func);
+                                             root_graph->parameters(), parser, outputs_order, outputs_num,
+                                             root_graph->GetPositionalArgsCount(), name, false, strategy, compile_func);
 }
 
 void MindRTBackendBase::ParseControlNodes(const GraphCompilerInfo &graph_compile_info) {

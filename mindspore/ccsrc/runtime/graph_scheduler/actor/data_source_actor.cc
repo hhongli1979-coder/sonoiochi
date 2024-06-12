@@ -24,6 +24,7 @@
 #include "utils/log_adapter.h"
 #include "kernel/common_utils.h"
 #include "mindspore/core/utils/ms_context.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore {
 namespace runtime {
@@ -39,6 +40,7 @@ void DataSourceActor::Init() {
 void DataSourceActor::FetchData(OpContext<DeviceTensor> *const context) {
   MS_LOG(INFO) << "Data source actor(" << GetAID().Name() << ") fetches data.";
   MS_EXCEPTION_IF_NULL(context);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "", "");
   // Pop the data of last time.
   if (!buffers_.empty()) {
     buffers_.pop();
@@ -174,6 +176,11 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
     }
   }
 
+  if (debug_aid_ != nullptr) {
+    ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPreLaunch, data_kernel_, std::vector<DeviceTensor *>(),
+                              device_tensors, device_contexts_[0], context, &GetAID());
+  }
+
   // Copy data from device queue by data kernel launching.
   MS_EXCEPTION_IF_NULL(kernel_info_);
   try {
@@ -203,8 +210,8 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
 }
 
 void DeviceQueueDataSourceActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
-  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::Debug, data_kernel_, &mem_info_, device_contexts_[0], context,
-                            &GetAID());
+  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPostLaunch, data_kernel_, std::vector<DeviceTensor *>(),
+                            buffers_.back(), device_contexts_[0], context, &GetAID());
   OnDebugFinish(context);
 }
 

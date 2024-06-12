@@ -38,6 +38,7 @@
 #include "mindrt/include/async/async.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/parallel_context.h"
 #include "include/backend/optimizer/helper.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/config_manager.h"
@@ -465,6 +466,16 @@ void GraphScheduler::Initialize() {
   MS_LOG(INFO) << "The actor thread number: " << actor_thread_num
                << ", the kernel thread number: " << (actor_and_kernel_thread_num - actor_thread_num);
 
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (default_actor_thread_num_ <= kAsyncLaunchThreadNum && EnableRuntimePipeline() &&
+      context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS) == static_cast<uint32_t>(1)) {
+    MS_LOG(WARNING)
+      << "The number of actor threads is only: " << default_actor_thread_num_
+      << ", and pipelined runtime optimization is not enabled, the performance may not reach the optimal level. Please "
+         "increase the value of `runtime_num_threads` in context or not set `runtime_num_threads`.";
+  }
+
 #ifdef ENABLE_RPC_ACTOR
   // Create and initialize RpcNodeScheduler.
   rpc_node_scheduler_ = std::make_unique<RpcNodeScheduler>();
@@ -596,18 +607,15 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageLink, 1, 0, 0);
   Link(actor_set.get(), graph_compiler_info);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageLink, 1, 0, 1);
-  inline_control_flow_scheduler_.Link(actor_set.get(), graph_compiler_info);
   DumpActor(actor_set.get(), graph_compiler_info);
   if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline) {
     SchedulerHelper::CheckActorValid(actor_set.get());
   }
 
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimize, 1, 0, 0);
-  Optimize(actor_set);
+  Optimize(actor_set, graph_compiler_info);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimize, 1, 0, 1);
-  if (graph_compiler_info.control_node_parser_ != nullptr && (!graph_compiler_info.control_node_parser_->IsInited())) {
-    DumpFinalActor(actor_set.get(), graph_compiler_info);
-  }
+  DumpFinalActor(actor_set.get(), graph_compiler_info);
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
 
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -1137,7 +1145,6 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   std::string default_group_name = "";
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
-
   for (const auto &graph : graph_compiler_info.graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->execution_order().empty()) {
@@ -1178,9 +1185,15 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   rpc_node_scheduler_->Link(actor_set);
 #endif
+  inline_control_flow_scheduler_.Link(
+    actor_set, graph_compiler_info,
+    execution_order_running_ || std::find_if(group_name_to_communication_nodes.begin(),
+                                             group_name_to_communication_nodes.end(), [](const auto &pair) {
+                                               return !pair.second.first.empty();
+                                             }) != group_name_to_communication_nodes.end());
 }
 
-void GraphScheduler::Optimize(const ActorSetPtr &actor_set) const {
+void GraphScheduler::Optimize(const ActorSetPtr &actor_set, const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(actor_set);
 
   auto optimizer = std::make_shared<ActorSetOptimizer>();
@@ -1201,6 +1214,7 @@ void GraphScheduler::Optimize(const ActorSetPtr &actor_set) const {
   }
   optimizer->AddPass(std::make_shared<BatchDataArrowFusion>());
   optimizer->Optimize(actor_set);
+  control_node_scheduler_.Optimize(actor_set, graph_compiler_info);
   any_type_graph_scheduler_.Optimize(actor_set, graph_output_to_actor_);
 }
 
@@ -1292,6 +1306,9 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
 
 std::vector<CustomActorPtr> GraphScheduler::BuildCustomActor(const GraphCompilerInfo &graph_compiler_info) {
   std::vector<CustomActorPtr> custom_actors;
+  if (!is_enable_custom_actor) {
+    return custom_actors;
+  }
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &device_context = graph_compiler_info.device_contexts_[i];
     const auto &graph = graph_compiler_info.graphs_[i];
@@ -1749,6 +1766,30 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const 
   }
 }
 
+namespace {
+bool IsNeedLinkControlArrowByMonad(const KernelGraphPtr &graph) {
+  // Collect communication ops.
+  if (EnableKbkSubGraphExecute() || graph->is_graph_run_mode() || graph->is_any_type_input() ||
+      graph->execution_order().empty()) {
+    return false;
+  }
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+    return false;
+  }
+
+  for (const auto &kernel : graph->execution_order()) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName) {
+      return false;
+    }
+  }
+  return true;
+}
+}  // namespace
+
 void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
                                                 const GraphCompilerInfo &graph_compiler_info,
                                                 std::vector<AbstractActor *> *const auto_monad_actors,
@@ -1757,15 +1798,18 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   MS_EXCEPTION_IF_NULL(auto_monad_actors);
   MS_EXCEPTION_IF_NULL(communication_nodes);
 
-  // Collect all the depend updatestate nodes of the kernels for linking control arrow.
-  mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> cnode_to_monad_inputs;
-  MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " start.";
-  GetAllCNodeUInputByGraph(graph, &cnode_to_monad_inputs);
-  MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " end.";
-
   if (EnableKbkSubGraphExecute()) {
     return;
   }
+
+  // Collect all the depend updatestate nodes of the kernels for linking control arrow.
+  mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> cnode_to_monad_inputs;
+  MS_LOG(INFO) << "Get all monad input of cnode in graph:" << graph->ToString() << " start.";
+  bool is_need_auto_monad_link = IsNeedLinkControlArrowByMonad(graph);
+  if (is_need_auto_monad_link) {
+    GetAllCNodeUInputByGraph(graph, &cnode_to_monad_inputs);
+  }
+  MS_LOG(INFO) << "Get all monad input of cnode in graph:" << graph->ToString() << " end.";
 
   auto &execution_order = graph->execution_order();
   // Foreach the execution order to link the actors.
@@ -1786,7 +1830,7 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
     for (size_t i = 0; i < common::AnfAlgo::GetInputNum(kernel); ++i) {
       auto input_node = common::AnfAlgo::GetInputNode(kernel, i);
       // Link the control arrows of kernel actor by the auto monad, the inputs include monad node.
-      if (SchedulerHelper::HasMonadControl(input_node, graph)) {
+      if (is_need_auto_monad_link && SchedulerHelper::HasMonadControl(input_node, graph)) {
         std::set<AnfNodePtr> checked_nodes;
         LinkControlArrowByAutoMonad(kernel_actor, input_node, graph, graph_compiler_info.control_node_parser_,
                                     cnode_to_monad_inputs, &checked_nodes);
@@ -2134,8 +2178,11 @@ void GraphScheduler::LinkControlArrowByAutoMonad(
   if (checked_nodes != nullptr) {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
-    if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0 &&
-        context_ptr->CellReuseLevel() == CellReuseLevel::kLazyInline && context_ptr->IsKByKExecutorMode()) {
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(parallel_context);
+    auto stages = parallel_context->pipeline_stage_split_num();
+    if (stages > 1 && context_ptr->CellReuseLevel() == CellReuseLevel::kLazyInline &&
+        context_ptr->IsKByKExecutorMode()) {
       return;
     }
     if (checked_nodes->find(input_cnode) != checked_nodes->end()) {
@@ -2301,7 +2348,11 @@ void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set,
   // Link the control arrow by the execution order.
   if (execution_order_running_) {
     for (const auto &graph : graph_compiler_info.graphs_) {
-      LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
+      if (graph->inline_sub_graph_kernels().empty()) {
+        LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
+      } else {
+        inline_control_flow_scheduler_.LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
+      }
     }
   }
 
@@ -2315,8 +2366,10 @@ void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set,
   LinkDeviceTensorStoreForAutoMonadActor(auto_monad_actors);
 
   // Link arrows for custom actor.
-  LinkDataArrowForCustomActor(actor_set, graph_compiler_info);
-  LinkControlArrowForCustomActor(actor_set, graph_compiler_info);
+  if (is_enable_custom_actor) {
+    LinkDataArrowForCustomActor(actor_set, graph_compiler_info);
+    LinkControlArrowForCustomActor(actor_set, graph_compiler_info);
+  }
 
   // BuildNoInputKernelActor depends on whether kernel actors have input, so must be behind the link of kernel actors.
   actor_set->no_input_kernel_actors_ = BuildNoInputKernelActor(actor_set, graph_compiler_info.strategy_);
@@ -2577,7 +2630,11 @@ void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNode
   // Using the multi stream to optimize the performance in the future.
   if (!execution_order_running_) {
     for (const auto &graph : graphs) {
-      LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
+      if (graph->inline_sub_graph_kernels().empty()) {
+        LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
+      } else {
+        inline_control_flow_scheduler_.LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
+      }
     }
   }
 }
@@ -3180,8 +3237,7 @@ bool GraphScheduler::HaveRpcActors(const ActorSet *actor_set) const {
 #endif
 
 bool GraphScheduler::EnableRuntimePipeline() {
-  static const char kEnableRuntimePipeline[] = "MS_ENABLE_RUNTIME_PIPELINE";
-  static bool disable = common::GetEnv(kEnableRuntimePipeline) == "0";
+  static bool disable = common::IsDisableRuntimeConfig(common::kRuntimePipeline);
   if (disable) {
     return false;
   }
@@ -3197,10 +3253,6 @@ bool GraphScheduler::EnableRuntimePipeline() {
   }
 
   if (distributed::recovery::RecoveryContext::GetInstance()->enable_recovery()) {
-    return false;
-  }
-
-  if (debug_aid_ != nullptr) {
     return false;
   }
 

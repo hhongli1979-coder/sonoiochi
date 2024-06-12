@@ -126,8 +126,8 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (IsDynamicShapeFuncGraph(func_graph)) {
-    if (common::GetEnv("GRAPH_OP_RUN") == "0") {
-      MS_LOG(INFO) << "dynamic shape default RunMode::kGraphMode";
+    if (context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "O2") {
+      MS_LOG(INFO) << "set dynamic shape RunMode::kGraphMode";
       return RunMode::kGraphMode;
     }
     MS_LOG(INFO) << "dynamic shape default RunMode::kKernelMode";
@@ -328,13 +328,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   (*ge_options)["ge.exec.jobId"] = "0";
   MS_LOG(INFO) << "Set ge.exec.jobId to default value 0";
 
-  if (CompileCacheEnable()) {
-    auto ge_cache_path = Common::GetCompilerCachePath() + kGeCache;
-    (void)FileUtils::CreateNotExistDirs(ge_cache_path, true);
-    (*ge_options)[kGeGraphCompilerCacheDir] = ge_cache_path;
-    MS_LOG(INFO) << "Use GE graph compile cache, GE graph compile cache dir:" << ge_cache_path;
-  }
-
   auto proto_lib_path = common::GetEnv("OPTION_PROTO_LIB_PATH");
   if (!proto_lib_path.empty()) {
     char real_path[PATH_MAX] = {0};
@@ -489,7 +482,12 @@ void GeDeviceContext::InitDump() const {
     return;
   }
   if (dump_parser.FileFormatIsNpy()) {
+    if (dump_parser.IsCallbackRegistered()) {
+      MS_LOG(INFO) << "DumpDataCallback already registered, no need to register again.";
+      return;
+    }
     (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
+    dump_parser.SetCallbackRegistered();
   }
 }
 

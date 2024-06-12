@@ -338,7 +338,7 @@ bool AscendKernelRuntime::Init() {
                       << "2. You can set NotifyWaitTimeout via environment variable HCCL_EXEC_TIMEOUT. ";
     }
     // 310P does not contain the following interfaces
-    if (ms_context->ascend_soc_version() != "ascend310p" || ms_context->ascend_soc_version() != "ascend310b") {
+    if (ms_context->ascend_soc_version() != "ascend310p" && ms_context->ascend_soc_version() != "ascend310b") {
       const uint32_t reserve_time = 180;
       uint32_t op_wait_timeout = notify_wait_timeout + reserve_time;
       auto acl_ret = CALL_ASCEND_API(aclrtSetOpWaitTimeout, op_wait_timeout);
@@ -619,10 +619,12 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
   }
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream);
-  if (ACL_ERROR_NONE !=
-      CALL_ASCEND_API(aclrtMemcpyAsync, dst, size, src, size, static_cast<aclrtMemcpyKind>(kind), stream)) {
-    MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
-    return false;
+  if (!common::IsNeedProfileMemory()) {
+    if (ACL_ERROR_NONE !=
+        CALL_ASCEND_API(aclrtMemcpyAsync, dst, size, src, size, static_cast<aclrtMemcpyKind>(kind), stream)) {
+      MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
+      return false;
+    }
   }
   return true;
 }

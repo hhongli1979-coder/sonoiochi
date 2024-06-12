@@ -88,6 +88,7 @@ KernelDeviceInfo::KernelDeviceInfo(const KernelDeviceInfo &other) {
   device_id_ = other.device_id_;
   stream_id_ = other.stream_id_;
   task_id_on_stream_ = other.task_id_on_stream_;
+  managed_by_somas_ = other.managed_by_somas_;
 }
 
 KernelHostInfo::KernelHostInfo(const KernelHostInfo &other) {
@@ -545,8 +546,6 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
 
   void *device_ptr = this->device_ptr();
   if (device_ptr == nullptr) {
-    MS_LOG(ERROR) << "Not malloc device memory yet, sync data from device to host side failed, size: "
-                  << device_info_->size_;
     return false;
   }
 

@@ -507,6 +507,7 @@ constexpr const char kNamePromptFlashAttention[] = "PromptFlashAttention";
 constexpr const char kNameIncreFlashAttention[] = "IncreFlashAttention";
 constexpr const char kNameFlashAttentionScore[] = "FlashAttentionScore";
 constexpr const char kNameFlashAttentionScoreGrad[] = "FlashAttentionScoreGrad";
+constexpr const char kNameFusedInferAttentionScore[] = "FusedInferAttentionScore";
 constexpr const char kNameEnvironCreate[] = "EnvironCreate";
 constexpr const char kNameEnvironDestroyAll[] = "EnvironDestroyAll";
 constexpr const char kNameEnvironGet[] = "EnvironGet";
@@ -531,6 +532,7 @@ constexpr const char kNameAllGatherMatmul[] = "AllGatherMatmul";
 constexpr const char kNameMoeFinalizeRouting[] = "MoeFinalizeRouting";
 constexpr const char kSilentCheck[] = "SilentCheck";
 constexpr const char kNameUniformCandidateSampler[] = "UniformCandidateSampler";
+constexpr const char kNameAllFinite[] = "AllFinite";
 
 class OpAdapterDesc;
 

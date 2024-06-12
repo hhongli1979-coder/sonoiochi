@@ -137,8 +137,8 @@ class ItemData {
     if (tp_ == ItemType::PyNull) {
       return "(null)";
     } else {
-      return std::string("(type:") + std::to_string(static_cast<int>(tp_)) +
-             ",specialize:" + std::to_string(specialized_) + ",recurse:" + std::to_string(recurseDepth_) + ")";
+      return std::string("(type:") + std::to_string(SizeToInt(tp_)) + ",specialize:" + std::to_string(specialized_) +
+             ",recurse:" + std::to_string(recurseDepth_) + ")";
     }
   }
 
@@ -200,8 +200,7 @@ class FloatData : public ItemData {
   }
 
   bool operator==(const ItemData &obj) const override {
-    return ItemData::operator==(obj) &&
-           (!specialized_ || ((static_cast<const FloatData &>(obj)).floatVar_ == floatVar_));
+    return ItemData::operator==(obj) && (!specialized_ || (static_cast<const FloatData &>(obj)).floatVar_ == floatVar_);
   }
 
   std::string ToString() override { return DESC_STRING(floatVar_) + DESC_END; }
@@ -310,11 +309,10 @@ class ListData : public ItemData {
 
   bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
-      const ListData &list = (const ListData &)obj;
+      const ListData &list = static_cast<const ListData &>(obj);
       if (list.listVar_.size() == listVar_.size()) {
         return CompareList(list);
       }
-      return true;
     }
     return false;
   }
@@ -467,7 +465,9 @@ class SliceData : public ItemData {
  public:
   SliceData(PyObject *obj, bool needSpecialize, int recurseDepth)
       : ItemData(ItemType::PySlice, needSpecialize, recurseDepth) {
-    Py_ssize_t start = 0, stop = 0, step = 0;
+    Py_ssize_t start = 0;
+    Py_ssize_t stop = 0;
+    Py_ssize_t step = 0;
     if (needSpecialize) {
       PySlice_Unpack(obj, &start, &stop, &step);
       sliceVar_.push_back((int64_t)start);
@@ -511,21 +511,23 @@ class DictData : public ItemData {
       : ItemData(ItemType::PyDict, needSpecialize, recurseDepth) {
     if (PyDictKeys_Check(obj)) {
       dt_ = DictType::DtKeys;
-      obj = PyObject_CallOneArg(reinterpret_cast<PyObject *>(&PyList_Type), obj);
+      obj = PyObject_Vectorcall(reinterpret_cast<PyObject *>(&PyList_Type), &obj, 1, nullptr);
     } else if (PyDictValues_Check(obj)) {
       dt_ = DictType::DtValues;
-      obj = PyObject_CallOneArg(reinterpret_cast<PyObject *>(&PyList_Type), obj);
+      obj = PyObject_Vectorcall(reinterpret_cast<PyObject *>(&PyList_Type), &obj, 1, nullptr);
     } else if (PyDictItems_Check(obj)) {
       dt_ = DictType::DtItems;
-      obj = PyObject_CallOneArg(reinterpret_cast<PyObject *>(&PyDict_Type), obj);
+      obj = PyObject_Vectorcall(reinterpret_cast<PyObject *>(&PyDict_Type), &obj, 1, nullptr);
     } else {
       dt_ = DictType::DtDict;
     }
     Py_ssize_t pos = 0;
-    PyObject *key, *val;
+    PyObject *key;
+    PyObject *val;
     if (dt_ == DictType::DtItems || dt_ == DictType::DtDict) {
       while (PyDict_Next(obj, &pos, &key, &val)) {
-        ItemDataPtr k, v;
+        ItemDataPtr k;
+        ItemDataPtr v;
         if (recurseDepth > 0 || needSpecialize) {
           k = CreateItem(key, needSpecialize, recurseDepth);
           v = CreateItem(val, needSpecialize, recurseDepth);
@@ -1188,7 +1190,7 @@ class TensorData : public MetaTensorData {
       return false;
     }
     bool ret = MetaTensorData::operator==(obj);
-    const TensorData &other = (const TensorData &)obj;
+    const TensorData &other = static_cast<const TensorData &>(obj);
     if (is_stubtensor_ || other.is_stubtensor_) {
       return ret;
     }
@@ -1364,7 +1366,7 @@ class MapTensorData : public TensorData {
     if (!ItemData::operator==(obj)) {
       return false;
     }
-    const MapTensorData &other = (const MapTensorData &)obj;
+    const MapTensorData &other = dynamic_cast<const MapTensorData &>(obj);
     bool ret = TensorData::operator==(obj);
     return ret && other.key_dtype_ == key_dtype_ && other.key_shape_ == key_shape_ && IsDefaultValue(other) &&
            IsPermitFilterValue(other) && IsEvictFilterValue(other) && value_shape_ == other.value_shape_ &&
@@ -1569,9 +1571,11 @@ class PrimitiveData : public ItemData {
     py::dict pd = data->GetAttrDict();
     auto dct = pd.ptr();
     Py_ssize_t pos = 0;
-    PyObject *key, *val;
+    PyObject *key;
+    PyObject *val;
     while (PyDict_Next(dct, &pos, &key, &val)) {
-      ItemDataPtr k, v;
+      ItemDataPtr k;
+      ItemDataPtr v;
       if (recurseDepth > 0 || needSpecialize) {
         k = CreateItem(key, needSpecialize, recurseDepth);
         v = CreateItem(val, needSpecialize, recurseDepth);
@@ -1650,7 +1654,8 @@ class CellData : public ItemData {
       }
       PyObject *key = PySequence_Fast_GET_ITEM(it, 0);
       PyObject *val = PySequence_Fast_GET_ITEM(it, 1);
-      ItemDataPtr k, v;
+      ItemDataPtr k;
+      ItemDataPtr v;
       if (recurseDepth > 0 || needSpecialize) {
         k = CreateItem(key, needSpecialize, recurseDepth);
         v = CreateItem(val, needSpecialize, recurseDepth);
@@ -2162,14 +2167,21 @@ class ReprGuard : public GuardItem {
     }
     PyObject *repr_flag = GetAttrReprCacheStr();
     PyObject *repr;
+    bool from_cache = false;
     if (PyObject_HasAttr(obj, repr_flag)) {
+      from_cache = true;
       repr = PyObject_GetAttr(obj, repr_flag);
     } else {
       repr = PyObject_Repr(obj);
       PyObject_SetAttr(obj, repr_flag, repr);
     }
     if (PyUnicode_Compare(repr, refRepr_)) {
-      ret = false;
+      // Inplace operation may change the object without clearing the cache of guard.
+      if (from_cache && !PyUnicode_Compare(PyObject_Repr(obj), refRepr_)) {
+        ret = true;
+      } else {
+        ret = false;
+      }
     } else {
       ret = true;
     }
