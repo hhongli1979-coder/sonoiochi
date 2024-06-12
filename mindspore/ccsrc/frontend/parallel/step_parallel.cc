@@ -3490,14 +3490,16 @@ static void RecordFlopsOriginShape(const FuncGraphManagerPtr &mng) {
     for (const auto &node : origin_nodes_topological) {
       if (IsPrimitiveCNode(node, prim::kPrimConv2D) || IsPrimitiveCNode(node, prim::kPrimBatchMatMul) ||
           IsPrimitiveCNode(node, prim::kPrimMatMul)) {
-        node->AddPrimalAttr("origin_output_shape", MakeValue(node->abstract()->GetShapeTrack()->GetShapeVector()));
-        node->AddPrimalAttr("origin_input_shapes", MakeValue<std::vector<ShapeVector>>(
-                                                     {node->input(1)->abstract()->GetShapeTrack()->GetShapeVector(),
-                                                      node->input(2)->abstract()->GetShapeTrack()->GetShapeVector()}));
+        node->AddPrimalAttr(kAttrOriginOutputShape, MakeValue(node->abstract()->GetShapeTrack()->GetShapeVector()));
+        node->AddPrimalAttr(
+          kAttrOriginInputShapes,
+          MakeValue<std::vector<ShapeVector>>({node->input(kIndex1)->abstract()->GetShapeTrack()->GetShapeVector(),
+                                               node->input(kIndex2)->abstract()->GetShapeTrack()->GetShapeVector()}));
       } else if (IsPrimitiveCNode(node, prim::kPrimFlashAttentionScore)) {
-        node->AddPrimalAttr("origin_input_shapes", MakeValue<std::vector<ShapeVector>>(
-                                                     {node->input(1)->abstract()->GetShapeTrack()->GetShapeVector(),
-                                                      node->input(2)->abstract()->GetShapeTrack()->GetShapeVector()}));
+        node->AddPrimalAttr(
+          kAttrOriginInputShapes,
+          MakeValue<std::vector<ShapeVector>>({node->input(kIndex1)->abstract()->GetShapeTrack()->GetShapeVector(),
+                                               node->input(kIndex2)->abstract()->GetShapeTrack()->GetShapeVector()}));
       }
     }
   }

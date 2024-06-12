@@ -218,9 +218,9 @@ def test_batch_matmul_flops():
 
     set_auto_parallel_context(device_num=16, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    strategy = ((2, 2, 2), (2, 2, 2))
+    strategy = ((1, 2, 2, 2), (2, 2, 2))
     net = GradWrap(NetWithLoss(Net(strategy)))
-    x = Tensor(np.ones([2, 128, 32]), dtype=ms.float32)
+    x = Tensor(np.ones([1, 2, 128, 32]), dtype=ms.float32)
     y = Tensor(np.ones([2, 32, 128]), dtype=ms.float32)
     compile_net(net, x, y)
     full_mfu, full_hfu, shard_mfu, shard_hfu, _ = flops_collection(net.current_phase)
