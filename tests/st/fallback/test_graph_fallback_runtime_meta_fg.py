@@ -302,7 +302,7 @@ def test_fallback_compare_meta():
     assert not ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -1188,7 +1188,7 @@ def test_multitype_with_cache():
     assert np.allclose(ret.asnumpy(), np.array([4.0, 8.0, 12.0]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -1215,7 +1215,7 @@ def test_multitype_as_input_hyper_map():
         net(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -1238,7 +1238,7 @@ def test_multitype_generated_by_inner_method_1():
     assert res == [0, 0]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -1261,7 +1261,7 @@ def test_multitype_generated_by_inner_method_2():
     assert np.allclose(res.asnumpy(), np.array([0, 1, 2, 2]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -1289,7 +1289,7 @@ def test_multitype_funcgraph_with_slice_in_tuple():
     assert np.allclose(res.asnumpy(), np.array([0, 1, 2, 2]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

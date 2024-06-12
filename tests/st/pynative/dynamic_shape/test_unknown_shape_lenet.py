@@ -190,7 +190,7 @@ class CustomCallback(Callback):
         assert np.allclose(self.except_loss[cb_params.cur_step_num - 1], loss)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_set_inputs_cell_before_top_cell_unknown_shape():
@@ -223,7 +223,7 @@ def test_set_inputs_cell_before_top_cell_unknown_shape():
     model.train(1, ds_train, callbacks=[CustomCallback()], dataset_sink_mode=True)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_set_inputs_cell_after_top_cell_unknown_shape():

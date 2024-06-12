@@ -35,7 +35,7 @@ class OpNetWrapper(nn.Cell):
         return self.op(*inputs)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_case1_basic_func():
@@ -50,7 +50,7 @@ def test_case1_basic_func():
     assert np.allclose(outputs.asnumpy(), np.array(expected))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_case2_indices_to_matrix():
@@ -65,7 +65,7 @@ def test_case2_indices_to_matrix():
     assert np.allclose(outputs.asnumpy(), np.array(expected))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_case3_indices_to_3d_tensor():
@@ -81,7 +81,7 @@ def test_case3_indices_to_3d_tensor():
     assert np.allclose(outputs.asnumpy(), np.array(expected))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_case4():
@@ -97,7 +97,7 @@ def test_case4():
     assert np.allclose(outputs.asnumpy(), np.array(expected))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_case5():
@@ -113,7 +113,7 @@ def test_case5():
     assert np.allclose(outputs.asnumpy(), np.array(expected))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_case6():
@@ -129,7 +129,7 @@ def test_case6():
     assert np.allclose(outputs.asnumpy(), np.array(expected))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_case7():
@@ -145,7 +145,7 @@ def test_case7():
     assert np.allclose(outputs.asnumpy(), np.array(expected))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_case8():
@@ -161,7 +161,7 @@ def test_case8():
     assert np.allclose(outputs.asnumpy(), np.array(expected))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_case9():

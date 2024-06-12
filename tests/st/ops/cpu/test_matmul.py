@@ -39,7 +39,7 @@ def judge_result_correct(result, expect):
     assert np.allclose(result, expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
@@ -67,7 +67,7 @@ def np_matmul(a: np.ndarray, b: np.ndarray, trans_a: bool, trans_b: bool):
     return np.matmul(a, b)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('trans_a', [True, False])
@@ -95,7 +95,7 @@ def test_matmul_matrix(trans_a, trans_b, dtype):
     judge_result_correct(output, expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
@@ -118,7 +118,7 @@ def test_matmul_tensor_api_modes(mode):
     np.testing.assert_array_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_matmul_dtypes():

@@ -33,7 +33,7 @@ class Net(nn.Cell):
         return ops.deformable_conv2d(x, weight, offsets, (kh, kw), strides, padding, bias, dilations)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_deformable_conv2d():
@@ -60,7 +60,7 @@ def test_deformable_conv2d():
     assert np.allclose(out.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_required_inputs():
@@ -116,7 +116,7 @@ def test_required_inputs():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_bias():
@@ -173,7 +173,7 @@ def test_with_bias():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_strides():
@@ -219,7 +219,7 @@ def test_with_strides():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_padding():
@@ -295,7 +295,7 @@ def test_with_padding():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_dilations():
@@ -361,7 +361,7 @@ def test_vmap():
     assert np.allclose(out1.asnumpy(), out2.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_deformable_conv2d_dynamic_shape():

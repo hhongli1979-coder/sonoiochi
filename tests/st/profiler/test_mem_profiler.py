@@ -38,7 +38,7 @@ class Net(nn.Cell):
 x = np.random.randn(1, 3, 3, 4).astype(np.float32)
 y = np.random.randn(1, 3, 3, 4).astype(np.float32)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

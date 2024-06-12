@@ -85,7 +85,7 @@ class StridedSliceNet(Cell):
         out = self.strided_slice(input_x, begin, end, strides)
         return op.add(out, out)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_strided_slice_insert_cast_for_tuple_input():

@@ -31,7 +31,7 @@ def backward_func(x, indices):
     return ops.grad(forward_func, (0))(x, indices)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -55,7 +55,7 @@ def test_maxunpool3d_float32(context_mode):
     np.testing.assert_allclose(output.asnumpy(), expected, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

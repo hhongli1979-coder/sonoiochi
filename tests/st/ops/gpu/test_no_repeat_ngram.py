@@ -50,7 +50,7 @@ base_expect_log_probs[1, 3, 5] = -FLT_MAX
 base_expect_log_probs[1, 4, 8] = -FLT_MAX
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_net():
@@ -69,7 +69,7 @@ def test_net():
     assert np.array_equal(expect_log_probs, output.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_net_dynamic_shape():

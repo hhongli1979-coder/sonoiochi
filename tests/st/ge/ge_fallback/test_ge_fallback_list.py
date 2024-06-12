@@ -16,7 +16,7 @@ import pytest
 import tests.st.ge.ge_test_utils as utils
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -29,7 +29,7 @@ def test_return_constant_list():
     utils.run_testcase('ge_fallback_list', 'test_return_constant_list')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -43,7 +43,7 @@ def test_return_constant_list_2():
 
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -56,7 +56,7 @@ def test_return_constant_list_3():
     utils.run_testcase('ge_fallback_list', 'test_return_constant_list_3')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -69,7 +69,7 @@ def test_return_make_list_node():
     utils.run_testcase('ge_fallback_list', 'test_return_make_list_node')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -82,7 +82,7 @@ def test_return_list_with_nest():
     utils.run_testcase('ge_fallback_list', 'test_return_list_with_nest')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -95,7 +95,7 @@ def test_return_make_list_with_nest():
     utils.run_testcase('ge_fallback_list', 'test_return_make_list_with_nest')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -108,7 +108,7 @@ def test_return_buildin_list_func():
     utils.run_testcase('ge_fallback_list', 'test_return_buildin_list_func')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

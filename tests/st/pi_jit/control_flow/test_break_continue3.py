@@ -9,7 +9,7 @@ import mindspore.ops.operations as P
 from ..share.utils import match_array
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_for_multi_if_break_nested_002():
@@ -48,7 +48,7 @@ def test_control_for_multi_if_break_nested_002():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_for_multi_if_break_nested_003():
@@ -89,7 +89,7 @@ def test_control_for_multi_if_break_nested_003():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_for_multi_if_break_concatenation():
@@ -135,7 +135,7 @@ def test_control_for_multi_if_break_concatenation():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_for_multi_if_continue_concatenation():
@@ -181,7 +181,7 @@ def test_control_for_multi_if_continue_concatenation():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_combine_break_continue_001():
@@ -229,7 +229,7 @@ def test_control_while_for_if_combine_break_continue_001():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_combine_break_continue_002():
@@ -277,7 +277,7 @@ def test_control_while_for_if_combine_break_continue_002():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_combine_break_continue_003():
@@ -325,7 +325,7 @@ def test_control_while_for_if_combine_break_continue_003():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_combine_break_continue_004():
@@ -375,7 +375,7 @@ def test_control_while_for_if_combine_break_continue_004():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_combine_break_continue_005():
@@ -428,7 +428,7 @@ def test_control_while_for_if_combine_break_continue_005():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_break_return_001():
@@ -470,7 +470,7 @@ def test_control_while_for_if_break_return_001():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_break_return_002():
@@ -513,7 +513,7 @@ def test_control_while_for_if_break_return_002():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_condition_define_in_init():
@@ -549,7 +549,7 @@ def test_control_while_for_if_condition_define_in_init():
     match_array(ps_net(z), pi_net(z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_break_parameter():
@@ -592,7 +592,7 @@ def test_control_while_for_if_break_parameter():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_while_for_if_break_plus_continue():

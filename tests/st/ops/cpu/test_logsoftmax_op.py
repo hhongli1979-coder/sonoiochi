@@ -43,7 +43,7 @@ class Grad(nn.Cell):
         return gout
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('axis', [-1, 0, 2])
@@ -63,7 +63,7 @@ def test_logsoftmax(axis, dtype, error):
     assert np.allclose(output.asnumpy(), expect, atol=error, rtol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('axis', [-1, 0, 2])
@@ -91,7 +91,7 @@ def test_logsoftmax_vmap(axis, dtype, error):
     assert np.allclose(output.asnumpy(), expect, atol=error, rtol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_logsoftmax_dynamic_shape():
@@ -116,7 +116,7 @@ def test_logsoftmax_dynamic_shape():
     assert np.allclose(output.asnumpy(), expect, atol=error, rtol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_logsoftmax_positive_result():
@@ -143,7 +143,7 @@ def test_logsoftmax_positive_result():
     assert y.max() <= 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_logsoftmaxgrad():
@@ -191,7 +191,7 @@ def test_logsoftmaxgrad():
     assert np.all(diff < err)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_logsoftmaxgrad1():

@@ -71,7 +71,7 @@ def test_enumerate_string():
     assert ret == (6, "abcd")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_enumerate_check_start():

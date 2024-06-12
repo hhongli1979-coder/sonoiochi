@@ -81,7 +81,7 @@ def test_reduce_mean_vmap(mode):
     assert np.allclose(out.asnumpy(), expect_out.asnumpy(), rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_reduce_mean_with_mutable_axis():

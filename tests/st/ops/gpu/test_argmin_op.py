@@ -106,7 +106,7 @@ def test_argmin_high_dims():
             assert (ms_output.asnumpy() == np_output).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_argmin_functional():
@@ -131,7 +131,7 @@ def test_argmin_functional():
     assert np.all(out_dim_1_keepdim.asnumpy() == np.array([[1], [0], [1]]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_argmin_tensor():

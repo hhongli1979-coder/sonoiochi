@@ -30,7 +30,7 @@ def nllloss_backward_func(logits, labels, weight):
     return ops.grad(nllloss_forward_func, (0,))(logits, labels, weight)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -56,7 +56,7 @@ def test_nllloss_forward(mode, data_type):
     assert np.allclose(actual_output[1].asnumpy(), expect_total_weight)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])

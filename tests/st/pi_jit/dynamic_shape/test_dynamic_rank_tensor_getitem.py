@@ -63,7 +63,7 @@ class Net1(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_ellipsis():
@@ -94,7 +94,7 @@ class Net4(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_none():
@@ -125,7 +125,7 @@ class Net6(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_int():
@@ -157,7 +157,7 @@ class Net7(Cell):
         return out * self.n
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_shape():
@@ -190,7 +190,7 @@ class Net8(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_tensor_int():
@@ -213,7 +213,7 @@ def test_dynamic_rank_getitem_tensor_int():
     fact.compare_forward_grad(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_tensor_bool():
@@ -247,7 +247,7 @@ class Net9(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_slice_int():
@@ -280,7 +280,7 @@ class Net10(Cell):
 
 
 @pytest.mark.skip(reason="AssertionError, result not match")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_slice_shape():
@@ -313,7 +313,7 @@ class Net13(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_list_int():
@@ -344,7 +344,7 @@ class Net14(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_list_bool():
@@ -376,7 +376,7 @@ class Net15(Cell):
 
 
 @pytest.mark.skip(reason="runtime error in mstorch-infer-r2.3")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_list_mutable():
@@ -407,7 +407,7 @@ class Net16(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_empty_tuple():
@@ -438,7 +438,7 @@ class Net17(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_tuple_basic():
@@ -469,7 +469,7 @@ class Net19(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_tuple_complex():
@@ -503,7 +503,7 @@ class Net20(Cell):
 
 
 @pytest.mark.skip(reason="result not match in mstorch-infer-r2.3")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_tuple_tensor():

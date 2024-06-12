@@ -54,7 +54,7 @@ def dropout_net(*args, is_dynamic=False):
     print("input shape: ", x.shape)
     print("output shape: ", out[0].shape)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_dropout_bf16():

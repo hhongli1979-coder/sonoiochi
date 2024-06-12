@@ -21,7 +21,7 @@ import pytest
 
 
 @pytest.mark.skip
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_fallback_tuple_with_mindspore_function():
@@ -45,7 +45,7 @@ def test_fallback_tuple_with_mindspore_function():
     assert foo()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_prune_if_in_while():

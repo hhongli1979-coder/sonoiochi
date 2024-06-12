@@ -20,7 +20,7 @@ from mindspore import jit
 from mindspore import context
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_generate_mutable_sequence_with_dynamic_length_with_jit():
@@ -43,7 +43,7 @@ def test_generate_mutable_sequence_with_dynamic_length_with_jit():
     assert ret[2] == [(1, 2, 3), (2, 3, 4), (3, 4, 5)]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_generate_mutable_sequence_with_dynamic_length_and_shape__with_jit():
@@ -68,7 +68,7 @@ def test_generate_mutable_sequence_with_dynamic_length_and_shape__with_jit():
     assert ret[1] == [(1,), (2, 3), (4, 5, 6)]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_mutable_dynamic_len_with_any():
@@ -89,7 +89,7 @@ def test_mutable_dynamic_len_with_any():
     assert ret == [[(1, 2), 2, 2.], [(1, 2), 2, 2.]]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_mutable_dynamic_len_with_any_2():
@@ -110,7 +110,7 @@ def test_mutable_dynamic_len_with_any_2():
     assert ret == [[(1, 2), 2, 2.], [(1, 2), 2, 2.]]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_mutable_dynamic_len_with_any_3():

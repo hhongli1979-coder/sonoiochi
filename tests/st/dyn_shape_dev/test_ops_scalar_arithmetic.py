@@ -29,7 +29,7 @@ def teardown_module():
     context.set_context(grad_for_scalar=False)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -71,7 +71,7 @@ def test_scalar_add(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -110,7 +110,7 @@ def test_scalar_sub(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -148,7 +148,7 @@ def test_scalar_mul(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -186,7 +186,7 @@ def test_scalar_div(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -224,7 +224,7 @@ def test_scalar_mod(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -262,7 +262,7 @@ def test_scalar_floordiv(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -300,7 +300,7 @@ def test_scalar_eq(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -338,7 +338,7 @@ def test_scalar_ge(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -376,7 +376,7 @@ def test_scalar_gt(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -414,7 +414,7 @@ def test_scalar_le(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -451,7 +451,7 @@ def test_scalar_lt(mode):
         teardown_module()
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training

@@ -85,7 +85,7 @@ def read_visual_pyav(filename: str):
     return total_video_array
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 def test_acc_read_video():
@@ -101,7 +101,7 @@ def test_acc_read_video():
     check_mindspore_opencv_data(mindspore_output, [cv_video_output_, cv_audio_output])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 def test_acc_decode_video():

@@ -127,7 +127,7 @@ def test_inplace_add_1d(shape, indice, dtype):
     np.allclose(result.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('shape, indice_len', [((10, 4, 3, 2), 4), ((5, 2, 4, 6), 3)])
@@ -150,7 +150,7 @@ def test_inplace_sub(shape, indice_len, dtype):
     np.allclose(result.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('shape', [(10, 4, 3, 2), (5, 2, 4, 6)])
@@ -172,7 +172,7 @@ def test_inplace_sub_same_indice(shape, dtype):
     np.allclose(result.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('shape, indice', [((10, 4, 3, 2), 4), ((5, 2, 4, 6), 3)])
@@ -192,7 +192,7 @@ def test_inplace_sub_1d(shape, indice, dtype):
     np.allclose(result.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('shape, indice_len', [((10, 4, 3, 2), 4), ((5, 2, 4, 6), 3)])
@@ -289,7 +289,7 @@ def test_vmap_inplace_sub(shape, indice_len, dtype):
     np.allclose(result.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('op', ['add', 'sub', 'update'])

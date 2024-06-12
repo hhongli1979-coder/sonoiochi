@@ -174,7 +174,7 @@ class DequantBMMCell(Cell):
         return self.dbmm(x1, x2, self.scale, self.offset, bias)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
@@ -204,7 +204,7 @@ def test_weight_quant_bmm_cell_as_antiquant_1p(mode):
     np.testing.assert_allclose(fact, expect, rtol=3e-2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])

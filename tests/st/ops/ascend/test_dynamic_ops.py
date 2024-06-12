@@ -241,7 +241,7 @@ def test_dynamic_layernorm():
     common_func(dynamic_range, input_shape, data_type, net)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -387,7 +387,7 @@ def test_dynamic_add2():
 
 
 @pytest.mark.skip(reason='Operator Shape is not support in backend yet.')
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -428,7 +428,7 @@ def test_dynamic_softmax():
 
 
 @pytest.mark.skip(reason="his bug")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

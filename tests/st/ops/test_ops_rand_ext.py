@@ -19,7 +19,7 @@ def run_randlike(tensor, dtype=None):
     return rand_like_ext(tensor, dtype=dtype)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', ['pynative', 'kbk'])

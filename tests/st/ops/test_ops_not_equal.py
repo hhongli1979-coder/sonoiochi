@@ -73,7 +73,7 @@ def test_f_not_equal_api_bfloat16(mode):
     np.testing.assert_array_equal(tensor_output.asnumpy(), tensor_expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

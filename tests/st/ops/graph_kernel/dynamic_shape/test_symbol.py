@@ -21,7 +21,7 @@ from mindspore.common.api import jit
 import pytest
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_symbol_graphmode_setinputs():
@@ -63,7 +63,7 @@ def test_symbol_graphmode_setinputs():
     assert net(x, x).shape == (16, 8, 8)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_symbol_pynativemode_setinputs():
@@ -97,7 +97,7 @@ def test_symbol_pynativemode_setinputs():
     assert net(x, x).shape == (16, 8)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_symbol_pynativemode_signature():

@@ -56,7 +56,7 @@ def check_valid_modes(nptype):
     assert np.array_equal(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_check_valid_float32():
@@ -68,7 +68,7 @@ def test_check_valid_float32():
     check_valid_modes(np.float32)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_check_valid_float16():
@@ -80,7 +80,7 @@ def test_check_valid_float16():
     check_valid_modes(np.float16)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_check_valid_int16():
@@ -92,7 +92,7 @@ def test_check_valid_int16():
     check_valid_modes(np.int16)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_check_valid_uint8():
@@ -131,7 +131,7 @@ def test_check_valid_functional():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_check_valid_functional_modes():

@@ -32,7 +32,7 @@ def test_cholesky_inverse_functional():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cholesky_inverse_functional_modes():

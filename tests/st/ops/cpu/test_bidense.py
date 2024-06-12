@@ -85,7 +85,7 @@ def test_net_1d():
     assert output.shape == (40,)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_int8_inputs():

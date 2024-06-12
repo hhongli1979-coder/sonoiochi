@@ -32,7 +32,7 @@ class Net_l1_regularizer(nn.Cell):
         return self.l1_regularizer(weights)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l1_regularizer01():
@@ -47,7 +47,7 @@ def test_l1_regularizer01():
     assert np.all(output.asnumpy() == expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l1_regularizer08():
@@ -60,7 +60,7 @@ def test_l1_regularizer08():
     assert np.all(output.asnumpy() == expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l1_regularizer_input_int():
@@ -74,7 +74,7 @@ def test_l1_regularizer_input_int():
         assert True
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l1_regularizer_input_tuple():

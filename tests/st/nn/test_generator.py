@@ -42,7 +42,7 @@ def assert_state_same(seed1, offset1, seed2, offset2):
     assert int(offset1) == int(offset2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -64,7 +64,7 @@ def test_offset_inc(mode):
     assert_state(seed2, offset2, 1, 1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training

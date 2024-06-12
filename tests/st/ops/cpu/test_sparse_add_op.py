@@ -123,7 +123,7 @@ def sparse_add_no_same_indices(value_type, thresh_type, np_type, thresh_value):
     assert np.allclose(sum_shape.asnumpy(), ground_truth_shape)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_sparse_add_dynamic_shape():

@@ -36,7 +36,7 @@ def diag_vmap_func(x):
     return ops.vmap(diag_forward_func, in_axes=0, out_axes=0)(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -57,7 +57,7 @@ def test_diag_forward(mode):
     assert (out.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -77,7 +77,7 @@ def test_diag_backward(mode):
     assert (out.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 # @pytest.mark.platform_x86_cpu CPU不支持batch_rank, 进而不支持vmap
 @pytest.mark.platform_x86_gpu_training

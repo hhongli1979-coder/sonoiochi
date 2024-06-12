@@ -39,7 +39,7 @@ def check_output(vlog_v, expect_output, is_expect=True):
         assert not matched, '`VLOG_v={vlog_v}` unexpected `{expect_output}` fail'
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

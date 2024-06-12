@@ -412,7 +412,7 @@ def test_pynative_hook_diff_hook_ascend():
     pynative_hook_diff_hook()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_pynative_hook_diff_hook_gpu():
@@ -622,7 +622,7 @@ def hook_wrapper():
     return hook_fn
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_hookbackward_should_two_zero():

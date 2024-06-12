@@ -23,7 +23,7 @@ from mindspore import nn
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_kwargs_has_side_effect():
@@ -56,7 +56,7 @@ def test_kwargs_has_side_effect():
 
 
 @pytest.mark.skip("the key in kwargs is any")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_kwargs_key_value_both_is_custom_class_attr():
@@ -91,7 +91,7 @@ def test_kwargs_key_value_both_is_custom_class_attr():
     assert output == 6
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_useless_kwargs():
@@ -114,7 +114,7 @@ def test_useless_kwargs():
     assert np.allclose(res.asnumpy(), np.array([1, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_use_partial_kwargs():

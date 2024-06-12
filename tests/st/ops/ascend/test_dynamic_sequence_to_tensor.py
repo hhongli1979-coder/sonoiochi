@@ -32,7 +32,7 @@ class Net(nn.Cell):
     def construct(self, x, y):
         return self.tuple_to_tensor(x), self.scalar_to_tensor(y)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -51,7 +51,7 @@ def test_seq_to_tensor0():
     assert np.allclose(res_x.asnumpy(), expect_x0, 1.e-4, 1.e-4, equal_nan=True)
     assert np.allclose(res_y.asnumpy(), expect_y0, 1.e-4, 1.e-4, equal_nan=True)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -79,7 +79,7 @@ class Net1(nn.Cell):
     def construct(self, x, y):
         return self.tuple_to_tensor(x, mstype.int64), self.scalar_to_tensor(y, mstype.int64)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -107,7 +107,7 @@ class Net2(nn.Cell):
     def construct(self, x, y):
         return self.tuple_to_tensor(x, mstype.float32), self.scalar_to_tensor(y, mstype.float32)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

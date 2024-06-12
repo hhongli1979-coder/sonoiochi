@@ -23,7 +23,7 @@ class CtrlForContinueRange1(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_range_1_10_3_continue():
@@ -58,7 +58,7 @@ class CtrlForContinueRange2(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_range_4_n8_n4_continue():
@@ -93,7 +93,7 @@ class CtrlForContinueRange3(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_range_n5_5_2_continue():
@@ -128,7 +128,7 @@ class CtrlForContinueRange4(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_range_n2_n8_n2_continue():
@@ -169,7 +169,7 @@ class CtrlForEnumerateIfContinue(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_enumerate_if_continue():
@@ -217,7 +217,7 @@ class CtrlForContinueElifElse(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_for_continue_in_elif_else():

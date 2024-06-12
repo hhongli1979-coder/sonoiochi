@@ -45,7 +45,7 @@ def test_if_branch_have_two_return():
     assert "return 0" in str(ex.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_branch_has_one_return():

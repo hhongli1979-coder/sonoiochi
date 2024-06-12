@@ -16,7 +16,7 @@ import pytest
 import os
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_single
 @pytest.mark.platform_arm_ascend910b_training
 def test_ops_flash_attention_score_tnd():

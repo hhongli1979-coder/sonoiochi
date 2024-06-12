@@ -49,7 +49,7 @@ def isfinite_vmap_func(x, in_axes=0):
     return ops.vmap(isfinite_forward_func, in_axes, out_axes=0)(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -74,7 +74,7 @@ def test_isfinite_forward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

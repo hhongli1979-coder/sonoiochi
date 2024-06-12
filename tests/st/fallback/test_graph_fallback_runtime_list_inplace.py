@@ -539,7 +539,7 @@ def test_list_inplace_pop_2():
     assert id(out[1]) == id(global_list_for_pop_2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -754,7 +754,7 @@ def test_list_inplace_insert_local_list():
 
 
 @pytest.mark.skip(reason="When index input is variable, insert will run dynamic shape ListInsert operator.")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1021,7 +1021,7 @@ def test_list_in_joined_str_4():
 
 
 @pytest.mark.skip(reason="PyExecute handle list user data failed.")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1042,7 +1042,7 @@ def test_list_in_joined_str_5():
            in str(raise_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1162,7 +1162,7 @@ def test_list_inplace_with_graph_input_6():
     assert x == ([4, 3, 2, 1], 2, 3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1240,7 +1240,7 @@ def test_list_inplace_with_attribute_3():
 
 
 @pytest.mark.skip(reason="SetItem with AbstractAny input can not convert to pyexecute")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1266,7 +1266,7 @@ def test_list_inplace_with_attribute_4():
     assert id(x[0]) == id(ret)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1358,7 +1358,7 @@ def test_list_inplace_with_attribute_of_jit_class_3():
     assert id(x) == id(ret)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1386,7 +1386,7 @@ def test_list_inplace_with_attribute_of_jit_class_4():
 
 
 @pytest.mark.skip(reason="The pop operation is not converted to inplace operation")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1413,7 +1413,7 @@ def test_list_inplace_with_attribute_of_jit_class_5():
     assert id(ret2) == id(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1441,7 +1441,7 @@ def test_list_inplace_with_stub_tensor():
     context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1462,7 +1462,7 @@ def test_list_inplace_with_any_input():
     assert ret == [[2], [3], [4], 2]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1490,7 +1490,7 @@ def test_list_inplace_with_any_input_2():
 empty_global_list_1 = []
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1512,7 +1512,7 @@ def test_list_inplace_with_empty_list():
 empty_global_list_2 = []
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1535,7 +1535,7 @@ def test_list_inplace_with_empty_list_2():
 empty_global_list_3 = []
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1589,7 +1589,7 @@ def test_list_inplace_with_same_value_list():
     assert id(ret2) == id(z)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -1620,7 +1620,7 @@ def test_list_inplace_mixed():
         assert out[i] == exp[i]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_list_inplace_with_attribute_get_twice():
@@ -1650,7 +1650,7 @@ def test_list_inplace_with_attribute_get_twice():
     assert output == 11
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

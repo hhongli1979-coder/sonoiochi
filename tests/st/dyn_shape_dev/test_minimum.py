@@ -169,7 +169,7 @@ def test_minimum_op_dynamic_shape(context_mode):
     np.testing.assert_allclose(out_2.asnumpy(), expect_out_2, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -201,7 +201,7 @@ def test_minimum_op_dynamic_rank(context_mode):
 
 # 反向动态shape有公共问题，待解决后再放开用例
 @pytest.mark.skip
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -234,7 +234,7 @@ def test_minimum_op_dynamic_backward_shape(context_mode):
 
 # 反向动态shape有公共问题，待解决后再放开用例
 @pytest.mark.skip
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

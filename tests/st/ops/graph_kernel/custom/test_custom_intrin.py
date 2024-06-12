@@ -185,7 +185,7 @@ def ms_kernel_bin_inputs_test(dtype, kernel_fn):
         raise ValueError("Precision error, compare result: {}".format(compare_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 def test_ms_kernel_ascend_scheduling_intrin():
     """

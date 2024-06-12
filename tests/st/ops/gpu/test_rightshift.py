@@ -32,7 +32,7 @@ class NetRightShift(nn.Cell):
         return self.rightshift(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_rightshift_dyn():

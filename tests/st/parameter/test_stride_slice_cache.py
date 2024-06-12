@@ -38,7 +38,7 @@ def stride_slice_numpy(device_np, begin_np, end_np, dst_index_np, batch_index_np
     return device_np
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

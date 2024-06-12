@@ -48,7 +48,7 @@ def quant_forward_func(data, scale, offset, sqrt_mode, round_mode, out_type):
     return net(data, scale, offset)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.platform_x86_ascend910b_training
@@ -83,7 +83,7 @@ def test_quant_static_shape(mode, rounding, support_type):
     assert np.allclose(ms_out.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.platform_x86_ascend910b_training

@@ -25,7 +25,7 @@ def angle_forward_func(x):
     return P.Angle()(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.parametrize("data_type", [np.complex64, np.complex128])

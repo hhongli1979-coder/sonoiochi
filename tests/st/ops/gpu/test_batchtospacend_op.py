@@ -60,7 +60,7 @@ def test_batch_to_space_nd_graph():
     batch_to_space_nd_test_case(np.float32)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_batch_to_space_nd_pynative():

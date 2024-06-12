@@ -32,7 +32,7 @@ class Net(nn.Cell):
         return self.gamma(self.shape, alpha, beta)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -54,7 +54,7 @@ def test_net_1D(context_mode):
     assert output.shape == (3, 2, 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

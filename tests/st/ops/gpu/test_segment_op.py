@@ -180,7 +180,7 @@ def test_segment_prod_fp():
     np.testing.assert_almost_equal(output_py, expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_segment_max_dyn():
@@ -206,7 +206,7 @@ def test_segment_max_dyn():
     assert expect_shape == output.asnumpy().shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_segment_min_dyn():
@@ -232,7 +232,7 @@ def test_segment_min_dyn():
     assert expect_shape == output.asnumpy().shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_segment_sum_dyn():
@@ -258,7 +258,7 @@ def test_segment_sum_dyn():
     assert expect_shape == output.asnumpy().shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_segment_mean_dyn():
@@ -284,7 +284,7 @@ def test_segment_mean_dyn():
     assert expect_shape == output.asnumpy().shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_segment_prod_dyn():

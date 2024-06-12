@@ -96,7 +96,7 @@ def test_ops_slice_scatter_error(mode):
         net(1., 2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training

@@ -146,7 +146,7 @@ def test_layernormgrad2():
     assert np.allclose(db_ms.asnumpy(), db_np, rtol=1e-4, atol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_layernormgrad3():
@@ -172,7 +172,7 @@ def test_layernormgrad3():
     assert np.allclose(db_ms.asnumpy(), db_np, rtol=1e-4, atol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_layernormgrad4():
@@ -198,7 +198,7 @@ def test_layernormgrad4():
     assert np.allclose(db_ms.asnumpy(), db_np, rtol=1e-4, atol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_layernormgrad5():
@@ -371,7 +371,7 @@ def test_layernormgrad_vmap_begin_params_axis_zero():
     assert np.allclose(dg_ms.asnumpy(), dg_np, rtol=1e-4, atol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_layernormgrad_dynamic_shape():
