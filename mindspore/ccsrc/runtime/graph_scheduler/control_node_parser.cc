@@ -1133,7 +1133,8 @@ void ControlNodeParser::ParseDynamicLenFormalParameterByCallNode(const AnfNodePt
     if (!return_sequence_indexes.empty()) {
       return_to_call_with_dynamic_sequence_index_[func_graph->return_node()][node] = return_sequence_indexes;
     }
-    Check the consistency of arguments and parameters.if (cnode->inputs().empty()) {
+    // Check the consistency of arguments and parameters.
+    if (cnode->inputs().empty()) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Invalid cnode:" << cnode->DebugString();
     }
     size_t args_num = cnode->size() - 1;
