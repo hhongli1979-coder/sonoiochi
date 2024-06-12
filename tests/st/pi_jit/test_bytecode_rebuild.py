@@ -11,7 +11,7 @@ config = {
 }
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_try_block():
@@ -43,7 +43,7 @@ def test_try_block():
     assert a == b
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_block():
@@ -91,7 +91,7 @@ def test_with_block():
     assert a == b
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_kw_inline():
@@ -123,7 +123,7 @@ def test_kw_inline():
     assert a == b
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cell_free():
@@ -156,7 +156,7 @@ def test_cell_free():
     assert res1 == res2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_branch():
@@ -194,7 +194,7 @@ def test_branch():
     assert r4 is None
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('a', [1])
@@ -226,7 +226,7 @@ def test_break_at_loop(a):
     assert r1 == r2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('a', [numpy.rand(10)])
@@ -253,7 +253,7 @@ def test_toy_example(a, b):
     match_array(r1, r2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('param', [int, 1, print])
@@ -290,7 +290,7 @@ def test_stack_restore(param):
 
 
 @pytest.mark.skip(reason="guard fix later")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('c', [(1, 2), [1, 2], "12", {'a': 1, 'b': 2}, Tensor([[1], [2]])])
@@ -315,7 +315,7 @@ def test_unpack(c):
     assert r1 == r2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_unpack2():

@@ -33,7 +33,7 @@ class Erfinv(nn.Cell):
         return self.erfinv(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_erfinv_graph_mode():
@@ -58,7 +58,7 @@ def test_erfinv_graph_mode():
     assert (np.abs(z_out_ms.asnumpy() - z_out_sc) < 1e-5).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_erfinv_pynative_mode():
@@ -107,7 +107,7 @@ def test_erfinv_tensor_api():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected, decimal=4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_erfinv_functional_tensor_modes():

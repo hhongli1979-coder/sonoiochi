@@ -33,7 +33,7 @@ context.set_context(mode=context.GRAPH_MODE)
 grad_all = C.GradOperation(get_all=True)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_custom_vjp_mul_add():
@@ -116,7 +116,7 @@ def test_custom_vjp_with_no_bprop():
     assert grads[1] == Tensor(1, dtype=ms.int32)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_custom_vjp_bprop_in_fn_2():

@@ -19,7 +19,7 @@ import mindspore.ops.operations._rl_inner_ops as rl_ops
 from mindspore import context, Tensor
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gru():

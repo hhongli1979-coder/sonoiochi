@@ -385,7 +385,7 @@ class GradWrap(Cell):
         return grad_by_list(self.network, weights)(x, label)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_pynative_resnet50_recompute_with_hook_and_mixed_precision():
@@ -460,7 +460,7 @@ class Block(Cell):
         return transpose4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_net_normal_recompute():
@@ -500,7 +500,7 @@ class OuterBlock(Cell):
         return self.block(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_net_normal_recompute_function():
@@ -533,7 +533,7 @@ def test_net_normal_recompute_function():
     grad_net(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_net_normal_recompute_sequential_cell():
@@ -559,7 +559,7 @@ def test_net_normal_recompute_sequential_cell():
     grad_net(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_net_normal_recompute_not_tensor_input():
@@ -587,7 +587,7 @@ def test_net_normal_recompute_not_tensor_input():
     grad_net(x, None, (y, z))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_net_recompute_not_tensor_input():

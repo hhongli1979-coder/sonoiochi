@@ -17,7 +17,7 @@ class Net1(Cell):
         return out * self.n
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_setitem_ellipsis():

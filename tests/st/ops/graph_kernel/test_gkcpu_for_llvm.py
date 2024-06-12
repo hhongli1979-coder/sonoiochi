@@ -64,7 +64,7 @@ def test_gkcpu_for_llvm():
     gktest_for_llvm()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_gkgpu_for_llvm():

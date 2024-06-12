@@ -27,7 +27,7 @@ class Net(Cell):
         return x + y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tuple_getitem_err():

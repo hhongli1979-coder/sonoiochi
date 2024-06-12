@@ -35,7 +35,7 @@ def batch_norm_grad_backward_func(dout, x, scale, mean, variance, reserve):
                                                      variance, reserve)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -58,7 +58,7 @@ def test_bn_grad_forward(mode):
                                           reserve)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

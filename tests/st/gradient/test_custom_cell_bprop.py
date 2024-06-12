@@ -41,7 +41,7 @@ class MulAdd(nn.Cell):
         return 2 * dout, 2 * y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_mul_add():
@@ -61,7 +61,7 @@ class InlineMulADD(nn.Cell):
         return self.mul_add(x, y) + x + self.param * y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_inline_mul_add():
@@ -85,7 +85,7 @@ class WithParameter(nn.Cell):
         return self.param1 * self.param2 * dout, 2 * y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_with_param():
@@ -99,7 +99,7 @@ class WithNoBprop(nn.Cell):
         return 2 * x + y
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_with_no_bprop():
@@ -109,7 +109,7 @@ def test_with_no_bprop():
     assert grad_all(with_no_bprop)(x, y) == (2, 1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_in_bprop_1():
@@ -148,7 +148,7 @@ def test_grad_in_bprop_1():
     assert (grads[1].asnumpy() == np.zeros([2, 2]).astype(np.float32)).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_in_bprop_2():
@@ -190,7 +190,7 @@ def test_grad_in_bprop_2():
     assert (grads[1].asnumpy() == np.array([[2, 2], [2, 2]]).astype(np.float32)).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_in_bprop_3():
@@ -244,7 +244,7 @@ class OneInputBprop(nn.Cell):
         return (5 * x,)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_one_input_bprop():
@@ -272,7 +272,7 @@ class InlineBpropTwoInput(nn.Cell):
         return grads[0] * 2, grads[1] * 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_inline_bprop_two_input():
@@ -334,7 +334,7 @@ class InlineMutilTwoInputParameterCell(nn.Cell):
         return output
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_inline_bprop_multi_input():
@@ -358,7 +358,7 @@ class MulAddWithParam(nn.Cell):
         return self.mul_add(self.param, x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_refkey_bprop():
@@ -390,7 +390,7 @@ class MulAddWithWrongOutputNum(nn.Cell):
         return (2 * dout,)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_mul_add_with_wrong_output_num():
@@ -408,7 +408,7 @@ class MulAddWithWrongOutputType(nn.Cell):
         return 2 * dout, 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_mul_add_with_wrong_output_type():
@@ -430,7 +430,7 @@ class MulAddWithWrongOutputShape(nn.Cell):
         return 2, self.ones
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_grad_mul_add_with_wrong_output_shape():

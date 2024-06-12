@@ -56,7 +56,7 @@ def num_to_asterisk(data):
     return re.sub(r'\d|\+|\-', '*', data.group())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

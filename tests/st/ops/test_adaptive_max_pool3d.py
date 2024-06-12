@@ -19,7 +19,7 @@ from mindspore import Tensor
 from mindspore import ops
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -38,7 +38,7 @@ def test_nn_adaptivemaxpool3d_with_int_oputput_size():
     assert np.allclose(output.asnumpy(), expected_result)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training

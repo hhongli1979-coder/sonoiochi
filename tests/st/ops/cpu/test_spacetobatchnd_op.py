@@ -94,7 +94,7 @@ def test_space_to_batch_nd_pynative():
     space_to_batch_nd_all_dtype()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_space_to_batch_nd_function():

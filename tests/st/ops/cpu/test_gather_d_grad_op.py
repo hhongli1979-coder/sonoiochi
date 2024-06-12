@@ -99,7 +99,7 @@ def test_gatherd_grad_int32():
     print(output_grad.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherd_grad_checkresult():
@@ -119,7 +119,7 @@ def test_gatherd_grad_checkresult():
     assert np.all(np.abs(output.asnumpy() - expect) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherd_grad_dynamic_shape():

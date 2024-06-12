@@ -23,7 +23,7 @@ context.set_context(mode=context.GRAPH_MODE)
 
 
 @pytest.mark.skip(reason="Removed Pre-Lift action.")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_map_lambda_with_fv():
@@ -45,7 +45,7 @@ def test_map_lambda_with_fv():
     assert res == (15,)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_lambda_location():
@@ -71,7 +71,7 @@ def test_lambda_location():
     assert "An error occurred while parsing the positional information of the lambda expression." in str(info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_lambda_location_2():
@@ -98,7 +98,7 @@ def test_lambda_location_2():
     assert "Parse Lambda Function Fail." in str(info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_lambda_location_3():

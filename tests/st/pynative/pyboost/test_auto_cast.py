@@ -19,7 +19,7 @@ from mindspore import Tensor
 import numpy as np
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_implicit_cast_float16_float32():
@@ -39,7 +39,7 @@ def test_implicit_cast_float16_float32():
     assert output_b.dtype == mindspore.float32
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_auto_lifting_cast_float16_float32():

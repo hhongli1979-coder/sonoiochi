@@ -357,7 +357,7 @@ class AddNet(ms.nn.Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
@@ -388,7 +388,7 @@ class TestAmpNet(ms.nn.Cell):
         x = self.relu(x)
         return x
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('amp_level', ["O1", "O2", "O3"])
@@ -417,7 +417,7 @@ def test_amp_bfloat16(amp_level):
     allclose_nparray(out_graph.asnumpy(), out_pynative.asnumpy(), 0.001, 0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_custom_mixed_precision_bfloat16():

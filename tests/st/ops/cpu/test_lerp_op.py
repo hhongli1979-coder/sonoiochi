@@ -117,7 +117,7 @@ def lerp_np_bencmark(start, end, weight):
     return result
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("data_shape", [(4,), (3, 4), (4, 5, 7)])

@@ -21,7 +21,7 @@ ms.set_context(mode=ms.GRAPH_MODE)
 
 
 @pytest.mark.skip(reason="No support yet.")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_list_pop():
@@ -43,7 +43,7 @@ def test_list_pop():
 
 
 @pytest.mark.skip(reason="No support yet.")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_list_pop_tensor():

@@ -53,7 +53,7 @@ def expect_func(var, indices, updates, axis):
     return output
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 def test_kvcachescatterupdate_forward_mode():
@@ -76,7 +76,7 @@ def test_kvcachescatterupdate_forward_mode():
     assert np.allclose(output.shape, expect_shape)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 def test_scatter_value():

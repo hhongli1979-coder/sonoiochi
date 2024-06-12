@@ -53,7 +53,7 @@ def my_approximate_equal(x1, x2, tol=1e-5):
     return abs(x1 - x2) < tol
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_approxmiate_equal():
@@ -69,7 +69,7 @@ def test_approxmiate_equal():
     assert(output.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_approxmiate_equal_docs():
@@ -87,7 +87,7 @@ def test_approxmiate_equal_docs():
     assert(output.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_approxmiate_equal_different_shape():
@@ -105,7 +105,7 @@ def test_approxmiate_equal_different_shape():
         _pynative_executor.sync()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_approxmiate_equal_tol_not_float():
@@ -122,7 +122,7 @@ def test_approxmiate_equal_tol_not_float():
         approx_equal.change_xy(Tensor(x1), Tensor(x2))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_approxmiate_equal_max_rank():
@@ -142,7 +142,7 @@ def test_approxmiate_equal_max_rank():
         _pynative_executor.sync()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_approxmiate_equal_diff_dtype():
@@ -161,7 +161,7 @@ def test_approxmiate_equal_diff_dtype():
     assert(output.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_approxmiate_equal_tensor_api():
@@ -187,7 +187,7 @@ def test_approxmiate_equal_tensor_api():
     assert(output.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_approxmiate_equal_functional_api():

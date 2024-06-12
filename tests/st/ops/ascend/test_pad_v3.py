@@ -33,7 +33,7 @@ class PadV3Net(nn.Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -69,7 +69,7 @@ def test_padv3_constant_shape_3d(x_data_type, mode, ms_mode):
     np.testing.assert_almost_equal(expect, out.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -177,7 +177,7 @@ def test_padv3_constant_shape_4d(x_data_type, mode, ms_mode):
     np.testing.assert_almost_equal(expect, out.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

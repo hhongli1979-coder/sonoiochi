@@ -32,7 +32,7 @@ class NetIOU(nn.Cell):
         return self.encode(anchor, groundtruth)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type", [np.float32, np.float64])
@@ -64,7 +64,7 @@ def test_iou_cpu(data_type):
     assert np.all(abs(diff) < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_iou_cpu_dynamic_shape():

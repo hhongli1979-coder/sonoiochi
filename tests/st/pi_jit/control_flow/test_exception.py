@@ -18,7 +18,7 @@ def fibonacci():
 GEN = fibonacci()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_1():
@@ -48,7 +48,7 @@ def test_exception_case_1():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_2():
@@ -80,7 +80,7 @@ def test_exception_case_2():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_3():
@@ -112,7 +112,7 @@ def test_exception_case_3():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_4():
@@ -144,7 +144,7 @@ def test_exception_case_4():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_5():
@@ -176,7 +176,7 @@ def test_exception_case_5():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_6():
@@ -214,7 +214,7 @@ def test_exception_case_6():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_7():
@@ -254,7 +254,7 @@ def test_exception_case_7():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_8():
@@ -313,7 +313,7 @@ class TestWithContext:
         test_value = test_value - 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_9():
@@ -346,7 +346,7 @@ def test_exception_case_9():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_10():
@@ -381,7 +381,7 @@ def test_exception_case_10():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_11():
@@ -415,7 +415,7 @@ def test_exception_case_11():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_12():
@@ -450,7 +450,7 @@ def test_exception_case_12():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_13():
@@ -489,7 +489,7 @@ def test_exception_case_13():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_14():
@@ -531,7 +531,7 @@ def test_exception_case_14():
     assert expected == res
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exception_case_15():

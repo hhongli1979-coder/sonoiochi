@@ -58,7 +58,7 @@ class Net1(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_set_inputs():
@@ -95,7 +95,7 @@ def test_dynamic_rank_set_inputs():
     fact.grad_cmp(x, y, sens=s)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_rank_not_set_inputs():
@@ -145,7 +145,7 @@ class Net4(Cell):
         return r, s1, s2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_shape_op_all_dtypes():
@@ -188,7 +188,7 @@ class Net5(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_shape_same_prim_twice():
@@ -236,7 +236,7 @@ class Net7(Cell):
 
 
 @pytest.mark.skip(reason="mindspore/ccsrc/pipeline/jit/ps/validator.cc:216 CheckDeadNodeInOutputRecursively")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_shape_frontend_optimize():

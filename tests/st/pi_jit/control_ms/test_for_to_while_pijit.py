@@ -11,7 +11,7 @@ grad_all = C.GradOperation(get_all=True)
 
 
 # Although we don't transform for to while any more, we keep this test case.
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_single_for_01():

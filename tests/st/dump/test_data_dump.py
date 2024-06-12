@@ -89,7 +89,7 @@ def run_e2e_dump(test_key="test_e2e_dump"):
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @security_off_wrap
@@ -133,7 +133,7 @@ def test_gpu_e2e_dump_with_hccl_set():
     del os.environ['RANK_ID']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -149,7 +149,7 @@ def test_kbk_e2e_set_dump():
     run_e2e_dump(test_key="test_kbk_e2e_set_dump")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

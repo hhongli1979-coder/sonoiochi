@@ -143,7 +143,7 @@ def test_matmul_tensor_api_modes(mode):
     np.testing.assert_array_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
@@ -173,7 +173,7 @@ def test_matmul_tensor_core(mode):
     assert np.abs(out_ms_fp32 - out_ms_tf32).mean() < 0.005
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_matmul_dtypes():
@@ -209,7 +209,7 @@ def test_matmul_dtypes():
         del os.environ['MS_DISABLE_KERNEL_BACKOFF']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_matmul_fp16():

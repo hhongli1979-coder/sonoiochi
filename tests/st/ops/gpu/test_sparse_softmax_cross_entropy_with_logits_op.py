@@ -42,7 +42,7 @@ class Net(nn.Cell):
         return self.loss(logits, labels)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_sparse_softmax_cross_entropy_with_logits_dyn():

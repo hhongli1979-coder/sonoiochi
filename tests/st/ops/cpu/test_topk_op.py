@@ -83,7 +83,7 @@ def test_topk():
     assert np.allclose(ms_output[0].asnumpy(), x_np)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_top_k_functional():
@@ -117,7 +117,7 @@ def test_top_k_functional():
     assert np.allclose(ms_output[0].asnumpy(), np_output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_top_k_tensor():

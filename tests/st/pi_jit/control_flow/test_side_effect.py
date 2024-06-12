@@ -32,7 +32,7 @@ class NetAssign0002(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_store_subscr_side_effect_1():
@@ -57,7 +57,7 @@ def test_store_subscr_side_effect_1():
     assert jcr["break_count_"] == 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_store_subscr_side_effect_2():
@@ -75,7 +75,7 @@ def test_store_subscr_side_effect_2():
     context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_del_subscr_side_effect_3():
@@ -98,7 +98,7 @@ def test_del_subscr_side_effect_3():
     context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dict_pop_side_effect_4():
@@ -116,7 +116,7 @@ def test_dict_pop_side_effect_4():
     context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dict_pop_side_effect_5():
@@ -133,7 +133,7 @@ def test_dict_pop_side_effect_5():
     context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_store_global_side_effect_6():
@@ -153,7 +153,7 @@ def test_store_global_side_effect_6():
     assert jcr["break_count_"] == 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_del_global_side_effect_7():
@@ -175,7 +175,7 @@ def test_del_global_side_effect_7():
     context.set_context(mode=context.PYNATIVE_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_fix_bug_store_subscr_side_effect_1():
@@ -198,7 +198,7 @@ def test_fix_bug_store_subscr_side_effect_1():
     assert (result[1] == Tensor([5, 6])).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('test_optimize', [True, False])
@@ -227,7 +227,7 @@ def test_modify_mix1(test_optimize):
     assert str(excepted) == str(result)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_modify_mix2():
@@ -253,7 +253,7 @@ def test_modify_mix2():
     assert x1 == x2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_global_modified_cross_module():
@@ -287,7 +287,7 @@ def test_global_modified_cross_module():
     assert Tensor([5]) == result == excepted
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_object_consistency():
@@ -318,7 +318,7 @@ def test_object_consistency():
     assert y.list[0] == 0 and y.test is x and x.f is y.get
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_object_consistency2():

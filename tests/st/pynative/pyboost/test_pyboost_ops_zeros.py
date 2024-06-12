@@ -31,7 +31,7 @@ def zeros_backward_func(size, dtype):
     return ops.grad(zeros_forward_func, (0,))(size, dtype)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -52,7 +52,7 @@ def test_zeros_tensor_api(mode):
     assert np.allclose(zeros_output.asnumpy(), expect_output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training

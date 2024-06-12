@@ -136,7 +136,7 @@ def test_ascend_kernel_by_kernel_trans_false():
     del os.environ['GRAPH_OP_RUN']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @security_off_wrap
 def test_ascend_a_plus_m_conversion():

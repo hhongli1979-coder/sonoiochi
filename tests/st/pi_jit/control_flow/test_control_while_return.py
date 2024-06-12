@@ -24,7 +24,7 @@ class CtrlWhileIfReturn(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_if_return_not_relevant_gt():
@@ -62,7 +62,7 @@ class CtrlWhileReturnIn(Cell):
         return s
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_in_return():
@@ -94,7 +94,7 @@ class CtrlWhileCast(Cell):
         return loop
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_return_cast():
@@ -128,7 +128,7 @@ class CtrlOnceReturn(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_once_return():
@@ -162,7 +162,7 @@ class CtrlWhileReturnInIf(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_return_in_if():
@@ -197,7 +197,7 @@ class CtrlWhileReturnInElif(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_return_in_elif():
@@ -234,7 +234,7 @@ class CtrlElifReturnOnce(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_once_elif_return():
@@ -272,7 +272,7 @@ class CtrlIfReturnElse(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_else_return_in_if():
@@ -312,7 +312,7 @@ class CtrlWhileElseReturnInElif(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_else_elif_return():
@@ -358,7 +358,7 @@ class CtrlWhileReturnInIfElif(Cell):
         return self.square(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_return_func():
@@ -397,7 +397,7 @@ class CtrlWhileReturnInIfElse(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_return_in_if_else():
@@ -436,7 +436,7 @@ class CtrlWhileReturnInElifElse(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_return_in_elif_else():
@@ -477,7 +477,7 @@ class CtrlWhile2ElifReturnInElif(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_2elif_return_in_elif():
@@ -518,7 +518,7 @@ class CtrlWhile2ElifReturnInElse(Cell):
         return t
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_2elif_return_in_else():
@@ -559,7 +559,7 @@ class CtrlWhile2ElifBInIfElif(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_2elif_return_in_ifelif():
@@ -601,7 +601,7 @@ class CtrlWhile2ElifReturnIfElif(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_2elif_return_in_if_elif_usef():
@@ -641,7 +641,7 @@ class CtrlWhile2ElifReturnInIfElse(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_2elif_return_in_if_else():
@@ -681,7 +681,7 @@ class CtrlWhile2ElifReturnInElifElse(Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_2elif_return_in_elif_else():

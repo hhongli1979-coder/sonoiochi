@@ -129,7 +129,7 @@ def test_network_with_dict_output():
     assert np.allclose(x, grad_out.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_jit_network_with_dict_output():
@@ -165,7 +165,7 @@ def test_jit_network_with_dict_output():
     assert np.allclose(x, grad_out.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_pynative_synchronize():
@@ -194,7 +194,7 @@ def test_pynative_synchronize():
         context.set_context(pynative_synchronize=False)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_pynative_multi_grad():
@@ -344,7 +344,7 @@ class GradFactory:
                 back_net2(*second_ms_input)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_forward_value_and_grad_0():
@@ -377,7 +377,7 @@ def test_forward_value_and_grad_0():
     fact.first_forward_second_backnet(first_input, second_input)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_forward_value_and_grad_1():
@@ -430,7 +430,7 @@ class CustomNet(nn.Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_pynative_requires_grad():
@@ -445,7 +445,7 @@ def test_pynative_requires_grad():
     assert (output[1][0].asnumpy() == np.array([1.0], dtype=np.float32)).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_pynative_requires_grad_use_grad_operation():
@@ -464,7 +464,7 @@ def test_pynative_requires_grad_use_grad_operation():
     assert (output[1][2].asnumpy() == np.array([1.0], dtype=np.float32)).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_pynative_requires_grad_without_params():
@@ -483,7 +483,7 @@ def test_pynative_requires_grad_without_params():
     assert (output[1][2].asnumpy() == np.array([1.0], dtype=np.float32)).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_pynative_requires_grad_case2():

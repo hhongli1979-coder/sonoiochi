@@ -52,7 +52,7 @@ def numpy_apply_ftrl(var, accum, linear, grad, lr=0.001, l1=0.0, l2=0.0, lr_powe
     return expected_out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type", [np.float32, np.float16])
@@ -102,7 +102,7 @@ class FtrlNetVmap(nn.Cell):
         return self.vmap_ftrl(self.var, self.accum, self.linear, grad, lr, l1, l2, lr_power)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_apply_ftrl_op_vmap():

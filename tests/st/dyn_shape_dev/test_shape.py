@@ -23,7 +23,7 @@ from mindspore import ops
 def shape_forward_func(x):
     return ops.operations.manually_defined.shape_(x)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -41,7 +41,7 @@ def test_shape_forward(mode):
     out = shape_forward_func(x)
     assert expect_out == out
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

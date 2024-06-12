@@ -32,7 +32,7 @@ def randperm_v2_backward_func(n):
     return ops.grad(randperm_v2_forward_func, (0))(n)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training
@@ -50,7 +50,7 @@ def test_randperm_v2_forward(mode):
     np.testing.assert_equal(output.dtype, mstype.float16)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training
@@ -66,7 +66,7 @@ def test_randperm_v2_backward(mode):
     output = randperm_v2_backward_func(4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training

@@ -52,7 +52,7 @@ def judge_result_correct(result, expect):
     assert np.allclose(result, expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_sparse_tensor_dense_mul_dyn():

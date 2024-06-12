@@ -134,7 +134,7 @@ def grad_return_ids_pos_weight(class_name):
     return jit_grad, pijit_grad
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos0])
@@ -161,7 +161,7 @@ def test_grad_return_ids_pos0_pynative(func):
     match_array(jit_grad2, pijit_grad2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos01])
@@ -188,7 +188,7 @@ def test_grad_return_ids_pos01_pynative(func):
     match_array(jit_grad2, pijit_grad2)
 
 @pytest.mark.skip
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_weight_w])
@@ -215,7 +215,7 @@ def test_grad_return_ids_weight_w_pynative(func):
     match_array(jit_grad2, pijit_grad2)
 
 @pytest.mark.skip
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_weight_wb])
@@ -242,7 +242,7 @@ def test_grad_return_ids_weight_wb_pynative(func):
     match_array(jit_grad2, pijit_grad2)
 
 @pytest.mark.skip
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos_weight])

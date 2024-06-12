@@ -82,7 +82,7 @@ c = [Tensor(np.array([[6, 6, 6, 6], [6, 6, 6, 6]]), ms.float32),
      Tensor(np.array([[6], [6]]), ms.int32),
      Tensor(np.array([[6, 6, 6, 6], [6, 6, 6, 6]]), ms.float32)]
 
-@ pytest.mark.level0
+@ pytest.mark.level1
 @ pytest.mark.platform_x86_cpu
 @ pytest.mark.env_onecard
 def test_BufferSample():
@@ -93,7 +93,7 @@ def test_BufferSample():
     print(ss, aa, rr, ss_)
 
 
-@ pytest.mark.level0
+@ pytest.mark.level1
 @ pytest.mark.platform_x86_cpu
 @ pytest.mark.env_onecard
 def test_BufferGet():
@@ -111,7 +111,7 @@ def test_BufferGet():
     np.testing.assert_almost_equal(ss_.asnumpy(), expect_s_)
 
 
-@ pytest.mark.level0
+@ pytest.mark.level1
 @ pytest.mark.platform_x86_cpu
 @ pytest.mark.env_onecard
 def test_BufferAppend():

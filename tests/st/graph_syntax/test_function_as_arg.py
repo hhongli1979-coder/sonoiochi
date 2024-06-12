@@ -37,7 +37,7 @@ class MyClass:
         return args[0]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_call_interpret_obj_in_jit_function():
@@ -55,7 +55,7 @@ def test_call_interpret_obj_in_jit_function():
     assert a == ms.int64
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_function_input_a_callable_in_unpack_args():
@@ -74,7 +74,7 @@ def test_jit_function_input_a_callable_in_unpack_args():
     assert a == ms.int64
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_function_input_a_callable_obj():
@@ -95,7 +95,7 @@ def test_jit_function_input_a_callable_obj():
     assert a == ms.int64
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_function_input_a_callable_obj_1():
@@ -115,7 +115,7 @@ def test_jit_function_input_a_callable_obj_1():
     assert np.allclose(a.asnumpy(), np.array([1, 2]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_function_input_a_callable_obj_2():
@@ -137,7 +137,7 @@ def test_jit_function_input_a_callable_obj_2():
 
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_function_input_a_primitive():
@@ -156,7 +156,7 @@ def test_jit_function_input_a_primitive():
     assert np.allclose(a.asnumpy(), np.array([1, 2]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_function_input_a_cannot_compile_func():
@@ -176,7 +176,7 @@ def test_jit_function_input_a_cannot_compile_func():
     assert np.allclose(a.asnumpy(), np.array([1, 2]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_function_input_a_func_with_fallback():
@@ -200,7 +200,7 @@ def test_jit_function_input_a_func_with_fallback():
     assert np.allclose(a.asnumpy(), np.array([2, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_function_input_a_user_def_func():

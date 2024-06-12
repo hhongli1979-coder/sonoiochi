@@ -26,7 +26,7 @@ class ControlOneWhileOneAddn(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_while_addn_true():
@@ -56,7 +56,7 @@ def test_ctrl_while_addn_true():
     match_array(ps_grad[2], pi_grad[2])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_while_addn_false():
@@ -100,7 +100,7 @@ class ControlOneWhileOneAddnOneAddn(Cell):
         return out_me
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_while_addn_addn_true():
@@ -130,7 +130,7 @@ def test_ctrl_while_addn_addn_true():
     match_array(ps_grad[2], pi_grad[2])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_while_addn_addn_false():
@@ -175,7 +175,7 @@ class ControlOneWhileOnePara(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_while_para_true():
@@ -199,7 +199,7 @@ def test_ctrl_while_para_true():
     match_array(out_pi.asnumpy(), out_ps.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_while_para_false():
@@ -236,7 +236,7 @@ class ControlOneBoolWhileOneAddn(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_bool_while_addn_true():

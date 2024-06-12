@@ -154,7 +154,7 @@ class TestBreakpointTraining:
                 for index, loss in enumerate(retrain_loss):
                     np.testing.assert_array_equal(np.array(loss), expected_loss[index + skip_loss_count])
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.platform_x86_cpu
     @pytest.mark.env_onecard
     @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
@@ -170,7 +170,7 @@ class TestBreakpointTraining:
         dataset_size = 20
         self.validate_retrain_loss_equal_to_normal_train(mode, "CPU", sink_mode, dataset_size, init_step)
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.platform_x86_gpu_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.env_onecard
@@ -188,7 +188,7 @@ class TestBreakpointTraining:
         sink_mode, sink_size = sink_mode_and_size
         self.validate_retrain_loss_equal_to_normal_train(mode, "DEVICE", sink_mode, dataset_size, init_step, sink_size)
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.platform_x86_cpu
     @pytest.mark.env_onecard
     @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
@@ -205,7 +205,7 @@ class TestBreakpointTraining:
         dataset_size = 20
         self.validate_retrain_loss_equal_to_normal_train(mode, "CPU", sink_mode, dataset_size, init_step)
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.platform_x86_gpu_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.env_onecard

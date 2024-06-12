@@ -24,7 +24,7 @@ from tests.st.ms_adapter._register.utils import convert_to_ms_tensor, convert_to
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_attr():
@@ -41,7 +41,7 @@ def test_tensor_attr():
     assert func(x) == 10
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_method():
@@ -58,7 +58,7 @@ def test_tensor_method():
     assert func(x) == 20
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_parameter_attr():
@@ -75,7 +75,7 @@ def test_parameter_attr():
     assert func(x) == 10
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_parameter_method():
@@ -92,7 +92,7 @@ def test_parameter_method():
     assert func(x) == 20
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_convert_type():
@@ -119,7 +119,7 @@ def test_tensor_convert_type():
     assert out[2] == (3, 3, 3, 3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.skip("skip testcase")
@@ -136,7 +136,7 @@ def test_convert_to_ms_tensor():
     out = func(Tensor([1, 2, 3]))
     assert type(out) is ms.Tensor
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_isinstance():
@@ -159,7 +159,7 @@ def test_tensor_isinstance():
     assert out[0] and not out[1] and out[2]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_parameter_isinstance():
@@ -181,7 +181,7 @@ def test_parameter_isinstance():
     assert not out[0] and out[1] and out[2]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_create_instance():
@@ -197,7 +197,7 @@ def test_tensor_create_instance():
     out = func()
     assert out == 1
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adapter_tensor_size():
@@ -215,7 +215,7 @@ def test_adapter_tensor_size():
     assert out == (4,)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adapter_tensor_size_2():
@@ -244,7 +244,7 @@ def test_adapter_tensor_size_2():
     assert out_size == (3,)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_create_instance_2():

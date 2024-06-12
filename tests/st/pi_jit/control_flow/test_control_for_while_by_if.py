@@ -31,7 +31,7 @@ class CtrlWhilebyIfBR(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_by_if_break_return():
@@ -78,7 +78,7 @@ class CtrlWhilebyIfCR(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_control_flow_while_by_if_continue_return():

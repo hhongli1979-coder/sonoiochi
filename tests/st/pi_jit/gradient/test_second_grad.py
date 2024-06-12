@@ -17,7 +17,7 @@ class Net(nn.Cell):
         return out1, out2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('x_train', [Tensor(np.array([3.1415926]), dtype=ms.float32)])

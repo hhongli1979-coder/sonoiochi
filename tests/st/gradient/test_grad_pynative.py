@@ -101,7 +101,7 @@ def grad_wrap_with_msfunction(x, y, z):
     return output
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_single_input_single_output_cell_pynative():
@@ -263,7 +263,7 @@ def test_grad_with_grad_position_twice_pynative():
     assert isinstance(out2, tuple)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_with_weights_twice_pynative():
@@ -902,7 +902,7 @@ def test_grad_with_only_input():
     np.testing.assert_almost_equal(gradients[0].asnumpy(), expect_grad.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_with_only_parameter():

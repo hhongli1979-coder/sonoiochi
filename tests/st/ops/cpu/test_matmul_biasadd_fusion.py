@@ -43,7 +43,7 @@ def numpy_func(x, y, b):
     return bias_add
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_matmul_biasadd_fusion():

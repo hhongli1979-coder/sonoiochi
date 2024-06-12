@@ -97,7 +97,7 @@ class Net4Inputs(nn.Cell):
         return self.addn((x, y, m, n))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_four_tensors_add():
@@ -120,7 +120,7 @@ def test_four_tensors_add():
         assert np.array_equal(output.asnumpy(), expect_result)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_addn_support_type():

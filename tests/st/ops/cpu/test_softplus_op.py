@@ -37,7 +37,7 @@ def SoftplusCompute(x):
     return np.log(1 + np.exp(x))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_softplus_0d_fp32():
@@ -56,7 +56,7 @@ def test_softplus_0d_fp32():
     assert np.allclose(y_np, y_ms.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_softplus_1d_fp32():
@@ -75,7 +75,7 @@ def test_softplus_1d_fp32():
     assert np.allclose(y_np, y_ms.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_softplus_2d_fp32():

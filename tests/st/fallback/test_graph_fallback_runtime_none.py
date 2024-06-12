@@ -220,7 +220,7 @@ def test_none_is_default_value_of_parameter():
 
 
 @pytest.mark.skip(reason="print pyexecute list will change the print format")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_none_is_default_value_of_parameter_2():
@@ -672,7 +672,7 @@ def test_none_is_return_raise():
         assert out == data
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_raise_none_with_variable_control_flow3():
@@ -715,7 +715,7 @@ def test_raise_none_with_variable_control_flow3():
     assert "ddddd, [" in str(control.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_none_in_value_list_tuple_dict():
@@ -732,7 +732,7 @@ def test_none_in_value_list_tuple_dict():
     assert out == [1, "a", None, [1, "a", None], {"y": 1, "u": None}]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_none_in_nest_tuple():
@@ -820,7 +820,7 @@ def test_parser_fallback_none_control_flow_is_not():
     assert res == 11
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_return_tuple_none_control_flow():
@@ -840,7 +840,7 @@ def test_return_tuple_none_control_flow():
     assert out == (None, 10, {"1": 10})
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_none_in_nest_tuple_list_control_flow():
@@ -860,7 +860,7 @@ def test_none_in_nest_tuple_list_control_flow():
     assert out == (None, (None, [x, None]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_grad_with_return_none():
@@ -878,7 +878,7 @@ def test_grad_with_return_none():
     assert out == Tensor([0])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_grad_with_return_none_2():

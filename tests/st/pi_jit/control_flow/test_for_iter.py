@@ -62,7 +62,7 @@ def for_mix_with_sideeffect(x):
     return list(z)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [for_range, for_enumerate, for_mix, for_zip])
@@ -83,7 +83,7 @@ def test_for_iter_unrolling(func, param):
     assert excepted == result
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [for_mix_with_sideeffect])

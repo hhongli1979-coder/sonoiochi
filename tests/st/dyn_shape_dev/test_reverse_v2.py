@@ -89,7 +89,7 @@ def test_reverse_v2_vmap(mode):
     assert (out.asnumpy() == expect_out).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_reverse_v2_axis_incorrect():

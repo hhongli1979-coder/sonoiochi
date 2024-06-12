@@ -40,7 +40,7 @@ def cast_vmap_func(x, dtype):
     return ops.vmap(cast_forward_func, in_axes=(0, None), out_axes=0)(x, dtype)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -60,7 +60,7 @@ def test_ops_cast_forward(context_mode):
     assert output.asnumpy().shape == (2, 3, 4, 5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

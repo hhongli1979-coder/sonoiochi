@@ -50,7 +50,7 @@ def stack_fwd_data_prepare(shape, axis=2):
     return tensor_inputs, expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
