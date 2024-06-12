@@ -175,9 +175,10 @@ class CustomOOC():
                 if file_extension == ".sh":
                     os.chmod(os.path.join(root, f), 0o700)
 
-        command = ['bash', 'build.sh']
+        command = ['export ASCEND_CUSTOM_OPP_PATH="" ; bash build.sh']
         result = subprocess.run(command,
                                 stdout=open("build.log", 'w'),
+                                shell=True,
                                 stderr=subprocess.STDOUT)
         if result.returncode == 0:
             logger.info("Compile custom op successfully!")
