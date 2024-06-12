@@ -78,6 +78,7 @@ def test_recompute_op_recompute1():
     run_testcase("test_recompute_op_recompute1", 45)
 
 
+@pytest.mark.skip(reason="Dropout can not be recomputed.")
 @pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training

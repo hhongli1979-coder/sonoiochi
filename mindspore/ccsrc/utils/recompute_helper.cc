@@ -30,12 +30,20 @@
 namespace mindspore {
 constexpr auto kGradientsFlag = "Gradients";
 const int64_t fusion_id_increasement_size = 2000;
-bool CanNotRecomputed(const CNodePtr &node) {
-  static mindspore::HashSet<PrimitivePtr> not_recomputed_op_list{
-    prim::kPrimDropoutGenMask, prim::kPrimLoad, prim::kPrimTupleGetItem, prim::kPrimSend, prim::kPrimReceive};
+bool IgnoreRecomputed(const CNodePtr &node) {
+  static mindspore::HashSet<PrimitivePtr> not_recomputed_op_list{prim::kPrimLoad, prim::kPrimTupleGetItem,
+                                                                 prim::kPrimSend, prim::kPrimReceive};
 
   return std::any_of(not_recomputed_op_list.begin(), not_recomputed_op_list.end(),
                      [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+}
+
+void CheckCanNotRecomputeNode(const CNodePtr &node) {
+  static PrimitiveSet can_not_recomputed_op_list{prim::kPrimDropoutGenMask, prim::kPrimDropout};
+  if (IsOneOfPrimitiveCNode(node, can_not_recomputed_op_list)) {
+    MS_LOG(EXCEPTION) << "The node " << node->DebugString()
+                      << " can not be set recomputed, which will affect the accuracy";
+  }
 }
 
 bool IsBpropNode(const AnfNodePtr &node) {
@@ -448,7 +456,7 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
       continue;
     }
     // Filter some unrecomputable operators.
-    if (CanNotRecomputed(node)) {
+    if (IgnoreRecomputed(node)) {
       SetCkptOffloadAttr(node);
       continue;
     }
@@ -475,6 +483,7 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
       SetCkptOffloadAttr(node);
       continue;
     }
+    CheckCanNotRecomputeNode(node);
     // Set attr for the tuple_getitem outputs.
     std::vector<AnfNodePtr> tuple_getitem_output_nodes;
     GetTupleGetItemOutputNodes(mng, node, &tuple_getitem_output_nodes);
