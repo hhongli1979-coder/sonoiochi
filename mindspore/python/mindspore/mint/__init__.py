@@ -244,7 +244,8 @@ from mindspore.ops.function.array_func import eye
 
 # 210
 from mindspore.ops.auto_generate import floor
-
+# 232
+from mindspore.ops.function.math_func import isclose
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
@@ -473,6 +474,8 @@ __all__ = [
 
     # 210
     'floor',
+    # 232
+    'isclose',
     # 158
     'rand',
     'rand_like',
