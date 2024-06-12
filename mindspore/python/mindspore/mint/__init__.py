@@ -52,7 +52,7 @@ from mindspore.ops.function.math_func import ne
 # 12
 from mindspore.ops.function.array_func import repeat_interleave_ext as repeat_interleave
 # 13
-
+from mindspore.ops.functional import flip
 # 14
 
 # 15
@@ -120,9 +120,9 @@ from mindspore.ops.functional import cos
 # 46
 
 # 47
-
+from mindspore.ops.extend import max
 # 48
-
+from mindspore.ops.extend import min
 # 49
 
 # 50
@@ -193,7 +193,7 @@ from mindspore.ops.function.array_func import index_select_ext as index_select
 # 82
 
 # 83
-from mindspore.ops.extend import narrow
+from mindspore.ops.function.array_func import narrow_ext as narrow
 # 84
 
 # 85
@@ -248,6 +248,7 @@ __all__ = [
     'full',
     'ones_like',
     'zeros_like',
+    'abs',
     'erf',
     'where',
     'linspace',
@@ -279,6 +280,7 @@ __all__ = [
     # 12
     "repeat_interleave",
     # 13
+    "flip",
 
     # 14
 
@@ -348,9 +350,9 @@ __all__ = [
     # 46
 
     # 47
-
+    'max',
     # 48
-
+    'min',
     # 49
 
     # 50

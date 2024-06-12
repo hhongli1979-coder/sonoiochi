@@ -16,7 +16,6 @@
 
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include <fstream>
-#include <tuple>
 #include "frontend/parallel/group_manager.h"
 #include "utils/ms_context.h"
 #include "include/common/debug/common.h"
@@ -25,11 +24,6 @@
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
-
-#if !defined(BUILD_LITE)
-#include "pybind11/pybind11.h"
-namespace py = pybind11;
-#endif
 
 namespace mindspore {
 namespace device {
@@ -71,50 +65,6 @@ AllocatorType GetAllocatorType(MemType mem_type) {
     return AllocatorType::kOther;
   }
   return iter->second;
-}
-
-std::vector<std::tuple<std::string, int, std::string>> GetPythonStack() {
-  std::vector<std::tuple<std::string, int, std::string>> all_stacks;
-#if !defined(BUILD_LITE)
-  try {
-    const size_t func_name_index = 2;
-    const size_t min_frame_info_size = 3;
-    py::gil_scoped_acquire gil_acquire;
-    py::module traceback_module = py::module::import("traceback");
-    py::list extracted_stack = traceback_module.attr("extract_stack")();
-
-    for (size_t i = 0; i < extracted_stack.size(); ++i) {
-      py::tuple frame_info = extracted_stack[i].cast<py::tuple>();
-
-      if (frame_info.size() < min_frame_info_size) {
-        MS_LOG(ERROR) << "frame_info size is invalid, frame_info size:" << frame_info.size();
-        continue;
-      }
-
-      // frame_info: (filename, line number, function name, code_context)
-      std::string file_name = frame_info[0].cast<std::string>();
-      int line_number = frame_info[1].cast<int>();
-      std::string func_name = frame_info[func_name_index].cast<std::string>();
-      (void)all_stacks.emplace_back(std::tuple(file_name, line_number, func_name));
-    }
-  } catch (const std::exception &e) {
-    MS_LOG(ERROR) << "Error while accessing Python stack: " << e.what();
-  }
-#endif
-
-  return all_stacks;
-}
-
-std::string GetPythonStackStr() {
-  const auto &stacks = GetPythonStack();
-  const size_t func_name_index = 2;
-
-  std::stringstream ss;
-  for (const auto &stack_info : stacks) {
-    ss << "File:" << std::get<0>(stack_info) << ";Line:" << std::get<1>(stack_info)
-       << ";Function:" << std::get<func_name_index>(stack_info) << '|';
-  }
-  return ss.str();
 }
 }  // namespace
 
@@ -396,7 +346,8 @@ void MemoryTrackerEnabled::UseMemBlock(const std::string &task_name, DeviceMemPt
 
 namespace {
 constexpr size_t kKBToByte = 1024;
-static const int kPrecisionDigits = 1;
+constexpr size_t kMBToKB = 1024;
+static const int kPrecisionDigits = 20;
 
 auto task_list_to_str = [](const std::vector<TaskInfoPtr> &task_list) -> std::string {
   std::stringstream ss;
@@ -516,21 +467,21 @@ const std::vector<std::pair<std::string, std::function<void(const MemBlockInfoPt
        oss << (mem_block->real_end_time - mem_block->real_start_time);
      }
    }},
-  {"Allocation Total Allocated(KB)",
+  {"Allocation Total Allocated(MB)",
    [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) {
-     oss << (static_cast<float>(mem_block->alloc_in_used_size) / kKBToByte);
+     oss << (static_cast<float>(mem_block->alloc_in_used_size) / kKBToByte / kMBToKB);
    }},
-  {"Allocation Total Reserved(KB)",
+  {"Allocation Total Reserved(MB)",
    [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) {
-     oss << (static_cast<float>(mem_block->alloc_total_size) / kKBToByte);
+     oss << (static_cast<float>(mem_block->alloc_total_size) / kKBToByte / kMBToKB);
    }},
-  {"Release Total Allocated(KB)",
+  {"Release Total Allocated(MB)",
    [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) {
-     oss << (static_cast<float>(mem_block->release_in_used_size) / kKBToByte);
+     oss << (static_cast<float>(mem_block->release_in_used_size) / kKBToByte / kMBToKB);
    }},
-  {"Release Total Reserved(KB)",
+  {"Release Total Reserved(MB)",
    [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) {
-     oss << (static_cast<float>(mem_block->release_total_size) / kKBToByte);
+     oss << (static_cast<float>(mem_block->release_total_size) / kKBToByte / kMBToKB);
    }},
   {"Device", [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->pool_name; }},
 };
@@ -616,21 +567,24 @@ void MemoryTrackerEnabled::DumpProfilingMemInfo(const std::string &path, const s
 
   auto csv_path = path + "/" + file_name + "_" + GetRankID() + ".csv";
   Common::CreatePrefixPath(csv_path);
-  MS_LOG(INFO) << "MemoryTracker DumpProfilingMemInfo start, last_profiling_time_stamp:" << last_profiling_time_stamp_;
+  MS_LOG(INFO) << "MemoryTracker DumpProfilingMemInfo start, last_profiling_pos:" << last_profiling_pos_;
 
   std::ofstream block_file(csv_path);
-  block_file << std::fixed << std::setprecision(kPrecisionDigits);
+  block_file.unsetf(std::ios_base::floatfield);
+  block_file.precision(kPrecisionDigits);
   for (const auto &csv : prof_csv) {
     block_file << csv.first << ",";
   }
 
   block_file << "\n";
-  for (auto &mem_block : mem_block_list_) {
-    if (mem_block->pool_name == "CPU") {
+
+  for (size_t i = 0; i < mem_block_list_.size(); i++) {
+    const auto &mem_block = mem_block_list_[i];
+    if (i < last_profiling_pos_) {
       continue;
     }
 
-    if (mem_block->start_time_stamp <= last_profiling_time_stamp_) {
+    if (mem_block->pool_name == "CPU") {
       continue;
     }
     for (const auto &csv : prof_csv) {
@@ -642,10 +596,8 @@ void MemoryTrackerEnabled::DumpProfilingMemInfo(const std::string &path, const s
   block_file.close();
 
   // record the last time stamp
-  if (!mem_block_list_.empty()) {
-    last_profiling_time_stamp_ = mem_block_list_.back()->start_time_stamp;
-  }
-  MS_LOG(INFO) << "MemoryTracker DumpProfilingMemInfo end, last_profiling_time_stamp:" << last_profiling_time_stamp_;
+  last_profiling_pos_ = mem_block_list_.size();
+  MS_LOG(INFO) << "MemoryTracker DumpProfilingMemInfo end, last_profiling_pos:" << last_profiling_pos_;
 }
 
 }  // namespace tracker

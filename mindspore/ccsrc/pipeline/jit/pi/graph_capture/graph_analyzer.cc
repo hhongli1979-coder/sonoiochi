@@ -143,7 +143,7 @@ static bool IsSideEffect(ValueNode *v) {
   static const std::set<std::string> funcs = {"assign", "Assign"};
   static const std::set<int> unsupported_op = {
     STORE_DEREF,  DELETE_DEREF,  STORE_GLOBAL, DELETE_GLOBAL, STORE_ATTR, DELETE_ATTR,
-    STORE_SUBSCR, DELETE_SUBSCR, IMPORT_STAR,  RAISE_VARARGS, RERAISE,
+    STORE_SUBSCR, DELETE_SUBSCR, IMPORT_STAR,  RAISE_VARARGS, RERAISE,    FORMAT_VALUE,
   };
   Opcode opcode(v->GetOpcode());
   if (opcode.MayDelete()) {
@@ -680,8 +680,8 @@ void MindGraphAnalyzer::CollectCapturedInputs() {
   const FrameStates &enter_frame = graph_->GetFrame(0);
   PyCodeObject *co = graph_->GetCodeObj();
   int argc = co->co_argcount + co->co_kwonlyargcount;
-  argc += SizeToInt(co->co_flags & CO_VARARGS) ? 1 : 0;
-  argc += SizeToInt(co->co_flags & CO_VARKEYWORDS) ? 1 : 0;
+  argc += SizeToInt(IntToSize(co->co_flags) & CO_VARARGS) ? 1 : 0;
+  argc += SizeToInt(IntToSize(co->co_flags) & CO_VARKEYWORDS) ? 1 : 0;
   for (Py_ssize_t m = 0; m < argc; ++m) {
     const auto &local = enter_frame.Local(m);
     if (local == &ValueNode::kUnboundLocal) {

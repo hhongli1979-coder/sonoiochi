@@ -174,7 +174,7 @@ static bool IsRealKernelNode(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
       IsPrimitiveCNode(node, prim::kPrimCast) || IsPrimitiveCNode(node, prim::kPrimVirtualDiv) ||
       IsPrimitiveCNode(node, prim::kPrimReceive) || IsPrimitiveCNode(node, prim::kPrimMicroStepAllGather) ||
-      IsPrimitiveCNode(node, prim::kPrimSend)) {
+      IsPrimitiveCNode(node, prim::kPrimSend) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf)) {
     return false;
   }
   return true;
@@ -185,13 +185,15 @@ std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t
   if (!IsRealKernelNode(node)) {
     return GetRealKernelNode(node->cast<CNodePtr>()->input(1), get_item_index, call_node, ignore_get_item);
   }
-  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem) && ignore_get_item) {
+  if ((IsPrimitiveCNode(node, prim::kPrimTupleGetItem) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf)) &&
+      ignore_get_item) {
     auto cnode = node->cast<CNodePtr>();
     auto cur_get_item_index = LongToInt(GetTupleGetItemIndex(cnode));
     auto tuple_getitem_input = cnode->input(1);
     return GetRealKernelNode(tuple_getitem_input, cur_get_item_index, call_node, ignore_get_item);
   }
-  if (get_item_index != -1 && IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+  if (get_item_index != -1 &&
+      (IsPrimitiveCNode(node, prim::kPrimMakeTuple) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf))) {
     auto make_tuple_cnode = node->cast<CNodePtr>();
     auto make_tuple_input = make_tuple_cnode->input(LongToSize(get_item_index + 1));
     return GetRealKernelNode(make_tuple_input, -1, call_node, ignore_get_item);
@@ -1268,8 +1270,10 @@ static Shapes GetRefKeyNodeShape(const AnfNodePtr &node, const FuncGraphPtr &fun
 
 std::pair<std::vector<NewShapes>, std::vector<Symbols>> ExtractNewShapeAndSymbol(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  NewShapes shape_inputs, shape_outputs;
-  Symbols symbol_inputs, symbol_outputs;
+  NewShapes shape_inputs;
+  NewShapes shape_outputs;
+  Symbols symbol_inputs;
+  Symbols symbol_outputs;
   std::vector<NewShapes> shape_all;
   std::vector<Symbols> symbol_all;
   std::vector<AnfNodePtr> all_inputs = node->inputs();
@@ -1823,8 +1827,12 @@ static ValuePtr GetMakeTupleValue(const AnfNodePtr &node) {
 bool HasSupportedValueSequence(const CNodePtr &node) {
   const auto &all_inputs = node->inputs();
   return std::any_of(all_inputs.begin() + 1, all_inputs.end(), [&node](const AnfNodePtr &input) {
-    return (input->abstract()->isa<abstract::AbstractSequence>() || IsValueSequence(input)) &&
-           IsSomePrimitiveList(node, SUPPORT_NEW_SHAPEBASE_OPS);
+    bool is_abs_seq = false;
+    auto abs = input->abstract();
+    if (abs != nullptr) {
+      is_abs_seq = abs->isa<abstract::AbstractSequence>();
+    }
+    return (is_abs_seq || IsValueSequence(input)) && IsSomePrimitiveList(node, SUPPORT_NEW_SHAPEBASE_OPS);
   });
 }
 
@@ -2043,11 +2051,11 @@ bool IsPynativeParallel() {
 bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
   // compile graph order:
   // 1, ParallelParameterContextRestoreShape
-  // 2, PynativeShard: find 'shard' node and set 'pynative_shard' flag for root graph
-  // 3, PipelineSplit: insert virtual dataset
-  // 4, StepAutoParallel
-  // 5, StepParallel
-  // if IsPynativeParallel() is true, it maybe has some graphs that we no care, so need to check 'pynative_shard' flag
+  // 2, PipelineSplit: insert virtual dataset
+  // 3, StepAutoParallel
+  // 4, StepParallel
+  // if IsParallel() is true, it maybe has some graphs that we now care, so need to check
+  // 'sharded' or 'has_shard' flag
   MS_EXCEPTION_IF_NULL(func_graph);
   if (func_graph->has_flag(kSkipAutoParallelCompile)) {
     return false;
@@ -2059,7 +2067,7 @@ bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
     return false;
   }
 
-  if (IsPynativeParallel() && !func_graph->has_flag(kPynativeShard)) {
+  if (IsPynativeParallel() && !func_graph->has_flag(kHasShard) && !(func_graph->has_flag(kSharded))) {
     return false;
   }
   return true;
@@ -3096,13 +3104,27 @@ bool IsDuplicatedVirtualConverterBegin(const CNodePtr &virtual_converter_begin) 
   return true;
 }
 
+bool GetOrderOfTwoAnode(const std::pair<AnfNodePtr, int> &pair1, const std::pair<AnfNodePtr, int> &pair2) {
+  int number1 = pair1.second;
+  int number2 = pair2.second;
+  auto pair1_input_node = pair1.first->cast<CNodePtr>()->input(pair1.second);
+  auto pair2_input_node = pair2.first->cast<CNodePtr>()->input(pair2.second);
+  if (IsPrimitiveCNode(pair1_input_node, prim::kPrimTupleGetItem)) {
+    number1 = LongToInt(GetTupleGetItemIndex(pair1_input_node->cast<CNodePtr>()));
+  }
+  if (IsPrimitiveCNode(pair2_input_node, prim::kPrimTupleGetItem)) {
+    number2 = LongToInt(GetTupleGetItemIndex(pair2_input_node->cast<CNodePtr>()));
+  }
+  return number1 < number2;
+}
+
 std::vector<CNodePtr> DoSplitForNotParallelCareOpsInterleaved(const FuncGraphManagerPtr &manager,
                                                               const CNodePtr &virtual_converter_begin) {
   auto virtual_converter_begin_input = virtual_converter_begin->input(kSizeOne);
   auto virtual_converter_begin_users = GetOutputNodesWithFilter(
     virtual_converter_begin, [&](const AnfNodePtr &anode) { return IsPrimitiveCNode(anode, prim::kPrimTupleGetItem); });
   std::sort(virtual_converter_begin_users.begin(), virtual_converter_begin_users.end(),
-            [](const auto &pair1, const auto &pair2) { return pair1.second < pair2.second; });
+            [](const auto &pair1, const auto &pair2) { return GetOrderOfTwoAnode(pair1, pair2); });
   auto virtual_converter_begin_input_cnode = virtual_converter_begin_input->cast<CNodePtr>();
   std::vector<AnfNodePtr> new_inputs;
   std::vector<CNodePtr> new_virtual_converter_begin_vector;

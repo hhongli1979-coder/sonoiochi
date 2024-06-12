@@ -1388,9 +1388,6 @@ def infer_value_for_Cast(x, dst_type_enum=None):
     if isinstance(x, (int, float)):
         value = Tensor(np.array(x).astype(np_dst_type), dtype=dst_type)
     else:
-        if x.dtype == mstype.bfloat16:
-            cpu_cast = Cast().set_device("CPU")
-            x = cpu_cast(x, mstype.float32)
         value = Tensor_(x.asnumpy().astype(np_dst_type), dtype=dst_type)
     return value
 
@@ -1646,7 +1643,7 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
 
     .. math::
         \begin{array}{ll} \\
-            y = Dropout(Softmax(Mask(scale_value \mul (real_shift + query * key), attn_mask), -1), keep_prob) \\
+            y = Dropout(Softmax(Mask(scale\_value \mul (real\_shift + query * key), attn\_mask), -1), keep\_prob) \\
             \mul value \\
         \end{array}
 

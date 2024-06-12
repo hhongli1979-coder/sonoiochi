@@ -608,8 +608,9 @@ CNodePtr FlattenConditionGatherNodeInput(const CNodePtr &kernel, const KernelGra
   ValuePtr abstract_construct_index = nullptr;
   AbstractBasePtrList new_abstract_list = CollectAbstract(kernel->abstract());
   auto front_abs = kernel->abstract();
-  const auto &switch_iter = graph->condition_gather_to_switch().find(kernel);
-  if (switch_iter == graph->condition_gather_to_switch().end() || switch_iter->second == nullptr) {
+  auto gather_to_switch = graph->condition_gather_to_switch();
+  const auto &switch_iter = gather_to_switch.find(kernel);
+  if (switch_iter == gather_to_switch.end() || switch_iter->second == nullptr) {
     MS_LOG(WARNING) << "Failed to get condition switch node by condition gather:" << kernel->DebugString();
   } else {
     const auto &front_call = graph->GetFrontAnfByBackendAnf(switch_iter->second);
@@ -648,6 +649,7 @@ CNodePtr FlattenConditionGatherNodeInput(const CNodePtr &kernel, const KernelGra
   for (size_t i = 0; i < output_num; ++i) {
     auto get_item = graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTupleGetItem->name())),
                                      new_kernel, NewValueNode(MakeValue<int64_t>(i))});
+    MS_EXCEPTION_IF_NULL(get_item);
     get_item_list.emplace_back(get_item);
     get_item->set_abstract(new_abstract_list[i]);
   }
@@ -695,16 +697,18 @@ void FlattenConditionNodeInput(const KernelGraphPtr &graph) {
     }
     const auto &new_kernel = FlattenConditionGatherNodeInput(kernel, graph);
     MS_EXCEPTION_IF_NULL(new_kernel);
-    const auto &iter = graph->condition_gather_to_switch().find(kernel);
-    if (iter == graph->condition_gather_to_switch().end()) {
-      MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Failed to get condition switch node for gather:" << kernel->DebugString();
+    auto gather_to_switch = graph->condition_gather_to_switch();
+    const auto &iter = gather_to_switch.find(kernel);
+    if (iter == gather_to_switch.end()) {
+      MS_LOG(EXCEPTION) << "Failed to get condition switch node for gather:" << kernel->DebugString();
     }
     MS_EXCEPTION_IF_NULL(iter->second);
     const auto &inline_iter = graph->inline_sub_graph_kernels().find(kernel);
     if (inline_iter != graph->inline_sub_graph_kernels().end()) {
-      graph->AddInlineSubgraphKernel(new_kernel, inline_iter->second);
+      auto subgraph_name = inline_iter->second;
+      graph->AddInlineSubgraphKernel(new_kernel, subgraph_name);
       MS_LOG(INFO) << "Add new condition gather node:" << new_kernel->fullname_with_scope()
-                   << " subgraph name:" << inline_iter->second << " to graph:" << graph->ToString();
+                   << " subgraph name:" << subgraph_name << " to graph:" << graph->ToString();
     }
     graph->AddConditionGatherSwitchPair(new_kernel, iter->second);
     graph->RemoveConditionGatherSwitchPair(kernel);
@@ -712,7 +716,7 @@ void FlattenConditionNodeInput(const KernelGraphPtr &graph) {
                  << " to replace node:" << kernel->fullname_with_scope() << " branch name:"
                  << (kernel->HasAttr(kAttrBranchGraphName) ? new_kernel->GetAttr(kAttrBranchGraphName)->ToString()
                                                            : " null")
-                 << " for switch node:" << iter->second->fullname_with_scope() << " in graph:" << graph->ToString();
+                 << " in graph:" << graph->ToString();
   }
 
 #ifdef ENABLE_DUMP_IR
@@ -1054,6 +1058,11 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(DEBUG) << "Status record: start optimize execution order. graph id: " << kernel_graph->graph_id();
   auto execution_order = kernel_graph->execution_order();
+  if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {
+    const auto &nodes = TopoSort(graph->get_return());
+    std::cout << "The size of execution order: " << execution_order.size() << std::endl;
+    std::cout << "The size of all node: " << nodes.size() << std::endl;
+  }
   kernel_graph->EnableRuntimeCache();
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   kernel_graph->DisableRuntimeCache();
@@ -1141,13 +1150,13 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   MS_EXCEPTION_IF_NULL(ms_context);
   auto env = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC");
   int execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!env.empty() && ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && (execution_mode != kPynativeMode)) {
+  if (env == "1" && ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && (execution_mode != kPynativeMode)) {
     auto kg = std::dynamic_pointer_cast<session::KernelGraph>(kernel->func_graph());
     auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
     auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
     auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
-    MS_LOG(INFO) << "cur_step:" << cur_step << ", save_steps: " << save_steps
-                 << ", last_triggered_step:" << last_triggered_step;
+    MS_LOG(DEBUG) << "cur_step:" << cur_step << ", save_steps: " << save_steps
+                  << ", last_triggered_step:" << last_triggered_step;
     if (cur_step >= (last_triggered_step + save_steps) && kg != nullptr) {
       if (SkipOrResetCopyAction()) {
         MS_LOG(INFO) << "Enable async d2h copy";

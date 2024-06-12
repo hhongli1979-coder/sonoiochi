@@ -78,7 +78,9 @@ const std::map<ProtoDataType, mindspore::TypeId> kDataTypetoMSTypeMap = {
   {ProtoDataType::DT_BOOL, mindspore::TypeId::kNumberTypeBool},
   {ProtoDataType::DT_DOUBLE, mindspore::TypeId::kNumberTypeFloat64},
   {ProtoDataType::DT_STRING, mindspore::TypeId::kObjectTypeString},
-  {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16}};
+  {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16},
+  {ProtoDataType::DT_COMPLEX64, mindspore::TypeId::kNumberTypeComplex64},
+  {ProtoDataType::DT_COMPLEX128, mindspore::TypeId::kNumberTypeComplex128}};
 
 inline uint64_t UnpackUint64Value(const char *ptr) {
 #if defined(__APPLE__)
@@ -277,7 +279,11 @@ bool AscendAsyncDump::DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_inf
     trans_buf = std::make_shared<tensor::Tensor>(*bfloat16_tensor, TypeId::kNumberTypeFloat32);
   }
   if (trans_buf) {
-    data->SetByteSize(trans_buf->Size());
+    if (dump_tensor_info.data_type == TypeId::kNumberTypeBFloat16) {
+      data->SetByteSize(dump_tensor_info.data_size);
+    } else {
+      data->SetByteSize(trans_buf->Size());
+    }
     data->SetDataPtr(static_cast<char *>(trans_buf->data_c()));
     data->SetType(static_cast<TypeId>(trans_buf->data_type_c()));
   } else {

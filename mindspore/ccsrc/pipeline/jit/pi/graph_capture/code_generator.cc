@@ -240,7 +240,8 @@ static py::tuple ConstsMapToTuple(const py::dict &consts) {
   const Py_ssize_t size = PyDict_GET_SIZE(consts.ptr());
   py::tuple co_consts(size);
 
-  PyObject *key, *val;
+  PyObject *key;
+  PyObject *val;
   Py_ssize_t pos = 0;
   while (PyDict_Next(consts.ptr(), &pos, &key, &val)) {
     Py_ssize_t index = PyLong_AsLong(val);
@@ -1258,6 +1259,18 @@ static int FindLoopEnd(int start, const CFG *cfg) {
 
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
 
+static size_t FindTryBlockEnd(int start_bci, const CFG *cfg) {
+  const auto &list = cfg->instr_pool();
+  size_t block_end = list[start_bci]->extra_jump()->bci();
+  for (; block_end < list.size() && list[block_end]->op() != END_FINALLY; ++block_end) {
+  }
+  if (list[block_end - 1]->extra_jump()) {
+    size_t jump = list[block_end - 1]->extra_jump()->bci();
+    block_end = std::max(block_end, jump);
+  }
+  return block_end;
+}
+
 static bool FindBlock(int start_bci, const CFG *cfg, int *end_bci, int *stack_effect) {
   const auto &list = cfg->instr_pool();
   size_t block_end = 0;
@@ -1268,9 +1281,7 @@ static bool FindBlock(int start_bci, const CFG *cfg, int *end_bci, int *stack_ef
 
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
   } else if (opcode == SETUP_EXCEPT) {
-    block_end = list[start_bci]->extra_jump()->bci();
-    for (; block_end < list.size() && list[block_end]->op() != END_FINALLY; ++block_end) {
-    }
+    block_end = FindTryBlockEnd(start_bci, cfg);
   } else if (opcode == SETUP_LOOP) {
     block_end = list[start_bci]->extra_jump()->bci() - 1;
   } else if (opcode == FOR_ITER) {
@@ -1288,9 +1299,7 @@ static bool FindBlock(int start_bci, const CFG *cfg, int *end_bci, int *stack_ef
     if (opcode == SETUP_WITH) {
       *stack_effect = -1;
     }
-    block_end = list[start_bci]->extra_jump()->bci();
-    for (; block_end < list.size() && list[block_end]->op() != END_FINALLY; ++block_end) {
-    }
+    block_end = FindTryBlockEnd(start_bci, cfg);
   } else {
     block_end = FindLoopEnd(start_bci, cfg);
   }

@@ -41,6 +41,14 @@ namespace runtime {
 void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
   std::string env_enable_str = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
   std::string dump_enable_str = common::GetEnv("MINDSPORE_DUMP_CONFIG");
+
+  std::vector<std::string> all_kernel_names;
+  for (const auto &graph : graphs) {
+    auto all_kernels = graph->execution_order();
+    std::for_each(all_kernels.begin(), all_kernels.end(),
+                  [&](const auto &k) { all_kernel_names.push_back(k->fullname_with_scope()); });
+  }
+
   auto step_count_num = 0;
   step_count_num = step_count;
   if (step_count == 1 && is_dataset_sink == 1) {
@@ -69,10 +77,20 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
     auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
     if (registered_dumper != nullptr) {
       registered_dumper->Initialize();
-      registered_dumper->EnableDump(device_id, step_count_num, is_init);
+      registered_dumper->EnableDump(device_id, step_count_num, is_init, all_kernel_names);
     }
   }
 }
+
+void DebugActor::DebugPreLaunch(const AnfNodePtr &node, const std::vector<DeviceTensor *> &input_device_tensors,
+                                const std::vector<DeviceTensor *> &output_device_tensors,
+                                const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
+                                const AID *) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(op_context);
+}
+
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: GPU.
@@ -80,9 +98,10 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
  * Description: Load and read data for the given node if needed. Dump the node if dump is enabled and free the loaded
  * memory after the dump (for GPU and ascend kernel-by-kernel).
  */
-void DebugActor::Debug(const AnfNodePtr &node, const std::vector<DeviceTensor *> &input_device_tensors,
-                       const std::vector<DeviceTensor *> &output_device_tensors, const DeviceContext *device_context,
-                       OpContext<DeviceTensor> *const op_context, const AID *) {
+void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<DeviceTensor *> &input_device_tensors,
+                                 const std::vector<DeviceTensor *> &output_device_tensors,
+                                 const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
+                                 const AID *) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
@@ -150,18 +169,23 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTe
     MS_EXCEPTION_IF_NULL(kernel_graph);
     debugger->InsertExecutedGraph(kernel_graph);
     debugger->SetAscendKernelByKernelFlag(true);
+    auto &dump_json_parser = DumpJsonParser::GetInstance();
+    bool e2e_dump_enabled = dump_json_parser.e2e_dump_enabled();
+    int op_debug_mode = dump_json_parser.op_debug_mode();
+    bool abnormal_dump = false;
     bool sync_ok = true;
     bool read_data = false;
-    bool abnormal_dump = false;
-    auto &dump_json_parser = DumpJsonParser::GetInstance();
-    if (dump_json_parser.e2e_dump_enabled() &&
-        dump_json_parser.op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
+    if (!e2e_dump_enabled) {
+      exec_order_ += 1;
+      return;
+    }
+    if (op_debug_mode == DumpJsonParser::DUMP_LITE_EXCEPTION) {
       abnormal_dump = true;
       sync_ok = device_ctx_->device_res_manager_->SyncAllStreams();
       if (!sync_ok) {
         MS_LOG(ERROR) << "Sync stream error! The node input will be dumped";
       }
-    } else if (dump_json_parser.op_debug_mode() == DumpJsonParser::DUMP_BOTH_OVERFLOW) {
+    } else if (op_debug_mode == DumpJsonParser::DUMP_BOTH_OVERFLOW && dump_json_parser.DumpEnabledForIter()) {
       auto is_overflow = CheckOverflow(device_context, output_device_tensors);
       if (is_overflow) {
         read_data = CheckReadData(cnode);
@@ -169,7 +193,7 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTe
     } else {
       read_data = CheckReadData(cnode);
     }
-    if ((read_data && dump_json_parser.e2e_dump_enabled()) || !sync_ok) {
+    if ((read_data && e2e_dump_enabled) || !sync_ok) {
       ReadDataAndDump(cnode, input_device_tensors, output_device_tensors, exec_order_, device_context, abnormal_dump);
       if (!sync_ok) {
         MS_LOG(EXCEPTION) << "Sync stream error!";
@@ -338,7 +362,8 @@ bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::v
 
   // 2. Get output kernel tensor for AllFinite kernel.
   MS_EXCEPTION_IF_NULL(check_kernel_tensors[0]);
-  const auto &stream_id = check_kernel_tensors[0]->stream_id();
+  const auto &stream_id =
+    check_kernel_tensors[0]->managed_by_somas() ? kDefaultStreamIndex : check_kernel_tensors[0]->stream_id();
   auto &stream_id_to_output_device_address = finite_output_device_addresses_[device_context];
   if (stream_id_to_output_device_address.find(stream_id) == stream_id_to_output_device_address.end()) {
     auto finite_output_addr = device_context->device_res_manager_->AllocateMemory(1, stream_id);

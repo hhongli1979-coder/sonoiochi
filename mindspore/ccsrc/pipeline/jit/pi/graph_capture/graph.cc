@@ -243,6 +243,9 @@ TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_d
     case AbstractNode::Type::Param:
     case AbstractNode::Type::CellVar: /* fall-through */
     case AbstractNode::Type::FreeVar:
+      if (oparg == -1) {
+        return nullptr;
+      }
       ret = std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
       break;
     case AbstractNode::Type::kUnbound:
@@ -413,7 +416,7 @@ bool Graph::GuardInlinedFunc(CallNode *call_node) {
 }
 
 static std::string TraceInferFailed(ValueNode *node, int depth = 0) {
-  std::string prefix(depth << 1, ' ');
+  std::string prefix(IntToSize(depth) << 1, ' ');
   std::stringstream s;
   s << prefix << node << " ";
   switch (node->GetType()) {

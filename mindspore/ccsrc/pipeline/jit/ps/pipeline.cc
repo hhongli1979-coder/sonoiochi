@@ -41,9 +41,11 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/graph_util/get_parallel_info.h"
+#include "frontend/parallel/graph_util/flops_collection.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "frontend/parallel/pass/handle_group_info.h"
 #include "frontend/parallel/step_assigned_parallel.h"
@@ -765,6 +767,11 @@ py::dict GraphExecutorPy::GetParameterLayout(const std::string &phase) {
   return mindspore::parallel::GetParameterLayoutFromGraph(graph);
 }
 
+py::tuple GraphExecutorPy::FlopsCollection(const std::string &phase) {
+  auto graph = GetFuncGraph(phase);
+  return mindspore::parallel::FlopsCollection(graph);
+}
+
 py::dict GraphExecutorPy::GetCNodeStrategy(const std::string &phase) {
   MS_LOG(DEBUG) << "GetCNodeStrategy!";
   return stra_dict_[phase];
@@ -970,6 +977,14 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   ad::DFunctor::Clear();
   ReclaimOptimizer();
   resource->Clean();
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  if (parallel_context->hccl_test_available()) {
+    parallel::g_device_manager = nullptr;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphs();
   (void)profiler::CollectHostInfo(kCompiler, kPipelineClean, kPipelineClean, 0, 0, 1);
   ProcessStatus::GetInstance().RecordEnd();
@@ -1636,11 +1651,12 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) 
 
 #ifdef WITH_BACKEND
 void GraphExecutorPy::GeFirstInitParams() {
-  if (phase_cache_.find(phase_) == phase_cache_.end()) {
+  static bool inited = false;
+  if (!inited) {
     MS_LOG(INFO) << "Start init params.";
     const auto &init_params = GetParams(phase_);
     InitParams(init_params, phase_);
-    phase_cache_.insert(phase_);
+    inited = true;
   }
 }
 #endif
@@ -1669,6 +1685,10 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   PhaseManager::GetInstance().set_phase(phase);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    PhaseManager::GetInstance().set_phase(phase);
+  }
 #ifdef WITH_BACKEND
   if (ms_context->backend_policy() == "ge") {
     if (!IsEnableRefMode()) {
@@ -2605,6 +2625,37 @@ void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, c
       device_addr->CopyDeviceToHost(host_ptr + dst_block_offset, device_ptr + src_block_offset, block_size_in_bytes);
     } else {
       device_addr->CopyHostToDevice(device_ptr + dst_block_offset, host_ptr + src_block_offset, block_size_in_bytes);
+    }
+  }
+}
+
+void StrideSliceCache(const tensor::TensorPtr &device, const tensor::TensorPtr &begin, const tensor::TensorPtr &end,
+                      const tensor::TensorPtr &dst_index, const tensor::TensorPtr &batch_index) {
+  auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device->device_address());
+  MS_EXCEPTION_IF_NULL(device_addr);
+  uint8_t *device_ptr = reinterpret_cast<uint8_t *>(const_cast<void *>(device_addr->GetPtr()));
+  MS_EXCEPTION_IF_NULL(device_ptr);
+  auto in_shape = device->shape();
+  if (in_shape.size() != 4) {
+    MS_LOG_EXCEPTION << "The shape size of Cache input mapping tensor should be 4, but got: " << in_shape.size();
+  }
+
+  auto type_byte = GetTypeByte(TypeIdToType(device->data_type()));
+
+  auto begin_data = reinterpret_cast<int64_t *>(begin->data_c())[0];
+  auto end_data = reinterpret_cast<int64_t *>(end->data_c())[0];
+  auto dst_index_data = reinterpret_cast<int64_t *>(dst_index->data_c())[0];
+  auto batch_index_data = reinterpret_cast<int64_t *>(batch_index->data_c())[0];
+
+  auto shape_1 = batch_index_data * in_shape[1] * in_shape[2] * in_shape[3];
+  auto shape_2 = in_shape[2] * in_shape[3];
+  for (int64_t i = 0; i < in_shape[1]; i++) {
+    for (int64_t j = begin_data; j < end_data; j++) {
+      size_t src_offset = LongToSize((shape_1 + i * shape_2 + j * in_shape[3]) * type_byte);
+      size_t dst_offset =
+        LongToSize((shape_1 + i * shape_2 + (j - begin_data + dst_index_data) * in_shape[3]) * type_byte);
+      size_t block_size = LongToSize(in_shape[3] * type_byte);
+      device_addr->AsyncCopyDeviceToDevice(device_ptr + dst_offset, device_ptr + src_offset, block_size);
     }
   }
 }

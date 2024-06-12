@@ -17,6 +17,7 @@
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
 
 #include <mutex>
+#include <algorithm>
 
 #include "runtime/device/multi_stream_controller.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
@@ -227,6 +228,9 @@ void KernelActor::InitOutputInfo() {
       output_need_somas = true;
     } else {
       (void)memory_alloc_list_.emplace_back(output_address.get());
+      if (output_address->original_ref_count() == SIZE_MAX) {
+        max_ref_cnt_output_list_.emplace_back(output_address.get());
+      }
       (void)memory_free_list_.emplace_back(output_address.get());
     }
   }
@@ -492,6 +496,26 @@ void *KernelActor::GetSomasDevicePtr(size_t offset) const {
   return AddressOffset(real_base_address, real_offset);
 }
 
+void KernelActor::TraceDynamicMemory() {
+  for (size_t i = 0; i < output_kernel_tensors_.size(); i++) {
+    if (output_device_tensors_[i]->original_ref_count() != SIZE_MAX) {
+      const auto &kernel_tensor = output_kernel_tensors_[i];
+      MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(
+        std::make_shared<KernelMemoryTraceBlock>(kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(),
+                                                 kOutputMem, i),
+        device_contexts_[0]);
+    }
+  }
+
+  for (size_t i = 0; i < workspace_kernel_tensors_.size(); i++) {
+    const auto &kernel_tensor = workspace_kernel_tensors_[i];
+    MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(
+      std::make_shared<KernelMemoryTraceBlock>(kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(),
+                                               kWorkspaceMem, i),
+      device_contexts_[0]);
+  }
+}
+
 void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   if (device_contexts_[0]->device_res_manager_->swap_manager() != nullptr) {
     device_contexts_[0]->device_res_manager_->swap_manager()->SetSwappableBeforeMemAllocate(input_device_tensors_,
@@ -513,6 +537,13 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   }
 
   MemoryManagerActor::GetInstance()->AllocateMemory(&memory_alloc_list_, device_contexts_[0], context, GetAID());
+
+  if (ActorDispatcher::enable_trace_dynamic_memory()) {
+    if (IsRunningFailed(context)) {
+      return;
+    }
+    TraceDynamicMemory();
+  }
 }
 
 void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
@@ -537,6 +568,11 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   }
   PreLaunchKernel(context);
 
+  if (debug_aid_ != nullptr) {
+    ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPreLaunch, kernel_, input_device_tensors_,
+                              output_device_tensors_, device_contexts_[0], context, &GetAID());
+  }
+
   bool skip_launch = CollectiveManager::instance()->need_reinit() || IsSkippedLaunch(kernel_, nullptr);
   if (!skip_launch && !LaunchKernel(context)) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
@@ -551,8 +587,8 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr) {
-    ActorDispatcher::SendSync(*debug_aid_, &DebugActor::Debug, kernel_, input_device_tensors_, output_device_tensors_,
-                              device_contexts_[0], context, &GetAID());
+    ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPostLaunch, kernel_, input_device_tensors_,
+                              output_device_tensors_, device_contexts_[0], context, &GetAID());
   }
 
   PostLaunchKernel(context);
@@ -761,7 +797,7 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
 void KernelActor::ExecuteInferShapeTask(OpContext<DeviceTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelInfer, GetAID().Name());
   if (IsRunningFailed(context)) {
-    MS_LOG(INFO) << "Run failed and early stop infer shape for kernel: " << kernel_->fullname_with_scope();
+    MS_LOG(DEBUG) << "Run failed and early stop infer shape for kernel: " << kernel_->fullname_with_scope();
     return;
   }
 
@@ -777,7 +813,7 @@ void KernelActor::ExecuteInferShapeTask(OpContext<DeviceTensor> *const context) 
 void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelResize, GetAID().Name());
   if (IsRunningFailed(context)) {
-    MS_LOG(INFO) << "Run failed and early stop resize for kernel: " << kernel_->fullname_with_scope();
+    MS_LOG(DEBUG) << "Run failed and early stop resize for kernel: " << kernel_->fullname_with_scope();
     return;
   }
 
@@ -796,16 +832,22 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
 
 void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context) {
   if (IsRunningFailed(context)) {
-    MS_LOG(INFO) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
+    MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
   }
   // 1. Allocate memory.
-  if (!memory_alloc_list_.empty()) {
-    SendMemoryAllocReq(context);
+  if (!ActorDispatcher::enable_use_trace_memory()) {
+    if (!memory_alloc_list_.empty()) {
+      SendMemoryAllocReq(context);
+    }
+  } else if (!max_ref_cnt_output_list_.empty()) {
+    // Allocate dynamic memory for graph output.
+    MemoryManagerActor::GetInstance()->AllocateMemory(&max_ref_cnt_output_list_, device_contexts_[0], context,
+                                                      GetAID());
   }
 
   if (IsRunningFailed(context)) {
-    MS_LOG(INFO) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
+    MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
   }
   // For performance, Only kernel need user data (such as PyExecute op) need call 'PreLaunchKernel', the
@@ -816,6 +858,12 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
 
   // 2. Launch kernel if need.
   device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
+
+  if (debug_aid_ != nullptr) {
+    ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPreLaunch, kernel_, input_device_tensors_,
+                              output_device_tensors_, device_contexts_[0], context, &GetAID());
+  }
+
   if (!IsSkippedLaunch(kernel_, nullptr) && !LaunchKernel(context)) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
                                               kernel_->fullname_with_scope()
@@ -826,8 +874,8 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
     SetMemInfoForDebugAndRdr();
 
     if (debug_aid_ != nullptr) {
-      ActorDispatcher::SendSync(*debug_aid_, &DebugActor::Debug, kernel_, input_device_tensors_, output_device_tensors_,
-                                device_contexts_[0], context, &GetAID());
+      ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPostLaunch, kernel_, input_device_tensors_,
+                                output_device_tensors_, device_contexts_[0], context, &GetAID());
     }
     if (recorder_aid_ != nullptr) {
       ActorDispatcher::Send(*recorder_aid_, &RecorderActor::RecordInfo, kernel_->fullname_with_scope(), &mem_info_,
@@ -849,8 +897,10 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
   }
 
   // 3. Free memory.
-  if (memory_free_list_.size() > 0) {
-    SendMemoryFreeReq(context);
+  if (!ActorDispatcher::enable_use_trace_memory()) {
+    if (memory_free_list_.size() > 0) {
+      SendMemoryFreeReq(context);
+    }
   }
 }
 

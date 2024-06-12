@@ -38,6 +38,7 @@
 #include "pipeline/jit/pi/utils/utils.h"
 #include "pipeline/jit/pi/graph_guard/guard.h"
 #include "pipeline/jit/pi/graph_guard/strategy.h"
+#include "pipeline/jit/pi/graph_guard/shape_ctx.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "runtime/pynative/op_executor.h"
@@ -156,6 +157,8 @@ static void PrintLabel(std::stringstream &os, const std::string &str, int distan
 }
 
 std::string Tracebackes::Dump(bool is_all) const {
+  constexpr auto width = 10;
+
   std::stringstream os;
   std::string cur_name = tbs_.empty() ? "" : tbs_.back().func_name_;
   if (is_all) {
@@ -175,28 +178,27 @@ std::string Tracebackes::Dump(bool is_all) const {
   }
   // dump traceback list head
   int name_length = FindMaxNameLength(candidates);
-  os << std::left << std::setw(name_length) << "func_name:"
-     << "  -->  " << std::left << std::setw(name_length) << "changed_func:" << std::left << std::setw(10)
-     << "run_mode:" << std::left << std::setw(30) << "stop_trace:" << std::left << std::setw(10)
-     << "code_size:" << std::endl;
+  os << std::left << std::setw(name_length) << "func_name:  -->  " << std::left << std::setw(name_length)
+     << "changed_func:" << std::left << std::setw(width) << "run_mode:" << std::left << std::setw(kThree * width)
+     << "stop_trace:" << std::left << std::setw(width) << "code_size:" << std::endl;
   os << "--------------------------------------------------------------------------------------\n";
   // dump traceback list content
   for (const auto &tb : candidates) {
     os << std::left << std::setw(name_length) << tb.func_name_ << "  -->  ";
     os << std::left << std::setw(name_length) << tb.changed_func_;
     if (tb.is_graph_mode_) {
-      os << std::left << std::setw(10) << "[GRAPH]";
+      os << std::left << std::setw(width) << "[GRAPH]";
     } else {
-      os << std::left << std::setw(10) << "PYNATIVE";
+      os << std::left << std::setw(width) << "PYNATIVE";
     }
     // dump stop trace reason
     auto it_trace = stop_trace_res_.find(tb.func_name_);
     if (it_trace != stop_trace_res_.cend()) {
-      os << std::left << std::setw(30) << GetStopTraceReasonDesc(it_trace->second);
+      os << std::left << std::setw(kThree * width) << GetStopTraceReasonDesc(it_trace->second);
     } else {
-      os << std::left << std::setw(30) << "unknown";
+      os << std::left << std::setw(kThree * width) << "unknown";
     }
-    os << std::left << std::setw(10) << tb.code_size_ << " =====>\n";
+    os << std::left << std::setw(width) << tb.code_size_ << " =====>\n";
     // dump inline info
     DumpInlineInfo(os, tb.func_name_);
   }
@@ -213,7 +215,7 @@ void Tracebackes::DumpInlineInfo(std::stringstream &os, const std::string &func_
     return;
   }
   for (const auto &info : it->second) {
-    std::string space((info.depth + 1) * 2, ' ');
+    std::string space((info.depth + 1) * kTwo, ' ');
     os << space << "| inline_info:" << GetInlineReasonDesc(info.res) << " line:" << info.line;
     if (!info.inline_name_.empty()) {
       os << " func_name:" << info.inline_name_;
@@ -287,13 +289,14 @@ std::string Tracebackes::DumpSummary() const {
 }
 
 int Tracebackes::FindMaxNameLength(const std::list<Tracebacke> &tbs) const {
+  constexpr auto name_length = kFive * (kTwo + kFive);
   int max_length = 15;
   for (const auto &tb : tbs) {
     int len1 = SizeToInt(tb.func_name_.length());
     int len2 = SizeToInt(tb.changed_func_.length());
-    max_length = std::max(max_length, std::max(len1, len2)) + 2;
+    max_length = std::max(max_length, std::max(len1, len2)) + kTwo;
   }
-  max_length = std::min(max_length, 35);
+  max_length = std::min(max_length, name_length);
   return max_length;
 }
 
@@ -329,6 +332,7 @@ static JitCompileResults *allocJitCompileResults() {
   c->codehub = std::make_shared<OptCodeHub>();
   c->conf = std::make_shared<GraphJitConfig>();
   c->break_count_ = 0;
+  c->signature_ = nullptr;
   return c;
 }
 
@@ -499,15 +503,15 @@ static void MarkBreak(Graph *g) {
 
 std::vector<py::object> GetAllArgs(JitCompileResults *jcr) {
   auto all_args = PackArgs(jcr->origin_frame_);
-  int argIndex = 0;
-  auto args = py::cast<py::list>(all_args[argIndex]);
-  argIndex = 1;
-  if (all_args[argIndex].ptr() != nullptr) {
-    PyList_Append(args.ptr(), all_args[argIndex].ptr());  // args + vargs
+  constexpr size_t arg_index = 0;
+  constexpr size_t vargs_index = 1;
+  constexpr size_t kwargs_index = 2;
+  auto args = py::cast<py::list>(all_args[arg_index]);
+  if (all_args[vargs_index].ptr() != nullptr) {
+    PyList_Append(args.ptr(), all_args[vargs_index].ptr());  // args + vargs
   }
-  argIndex = 2;
-  if (all_args[argIndex].ptr() != nullptr) {
-    PyList_Append(args.ptr(), all_args[argIndex].ptr());  // args + kwargs
+  if (all_args[kwargs_index].ptr() != nullptr) {
+    PyList_Append(args.ptr(), all_args[kwargs_index].ptr());  // args + kwargs
   }
   return args.cast<std::vector<py::object>>();
 }
@@ -740,7 +744,7 @@ void AddGuardForGlobals(const PyFrameObject *f, OptGuardPtr guard, bool detach) 
   for (int bci = 0; bci < size; ++bci) {
     int opcode = _Py_OPCODE(bytecodes[bci]);
     int oparg = (exarg << 8) | _Py_OPARG(bytecodes[bci]);
-    exarg = (opcode == EXTENDED_ARG) ? oparg : 0;
+    exarg = static_cast<unsigned>((opcode == EXTENDED_ARG) ? oparg : 0);
     if (opcode != LOAD_GLOBAL) {
       continue;
     }
@@ -906,6 +910,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     return false;
   }
 
+  ShapeContext sc(c->origin_frame_, c->signature_);
   std::string code_str = py::str(reinterpret_cast<PyObject *>(c->origin_frame_->f_code));
   MS_LOG(DEBUG) << "---start compile " << code_str << "---";
 
@@ -1376,6 +1381,9 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, PyFrameO
         c->origin_frame_ = nullptr;
         return CallCompiledResults(tstate, frame, c);
       }
+      if (c->stat == JitCompileResults::NEVER_COMPILE) {
+        break;
+      }
       if (!just_compiled) {
         c->stat = JitCompileResults::GRAPH_CANDIDATE;
         return CodeHook(tstate, c, frame);
@@ -1410,7 +1418,7 @@ static void ApplyAutoJit(PyFrameObject *f) {
   if (!kPIJitConfigDefault.ShouldAutoJit(f)) {
     return;
   }
-  (void)pi_jit_should_compile(py::cast<py::object>(code), py::dict());
+  (void)pi_jit_should_compile(py::cast<py::object>(code), py::dict(), py::none());
 }
 
 py::list CollectGradientArguments(const PyFrameObject &frame) {
@@ -1532,7 +1540,7 @@ py::bool_ pi_jit_disable() {
   return true;
 }
 
-py::bool_ pi_jit_should_compile(const py::object &funcHandle, const py::object &tag) {
+py::bool_ pi_jit_should_compile(const py::object &funcHandle, const py::object &tag, const py::object &signature) {
   PyObject *func = funcHandle.ptr();
   PyObject *code = NULL;
   if (PyFunction_Check(func)) {
@@ -1548,6 +1556,11 @@ py::bool_ pi_jit_should_compile(const py::object &funcHandle, const py::object &
   mindspore::pijit::JitCompileResults *c = mindspore::pijit::getJitCompileResults(code);
   if (c == nullptr) {
     return false;
+  }
+  PyObject *sig = signature.ptr();
+  if (sig != nullptr && sig != Py_None) {
+    c->signature_ = sig;
+    Py_INCREF(sig);
   }
   auto new_config = mindspore::pijit::GraphJitConfig(tag);
   // When switching between one-stage and two-stage, reset the config.
@@ -1586,7 +1599,9 @@ py::bool_ pi_jit_enable() {
   return py::bool_(false);
 }
 py::bool_ pi_jit_disable() { return py::bool_(false); }
-py::bool_ pi_jit_should_compile(const py::object &func, const py::object &tag) { return py::bool_(false); }
+py::bool_ pi_jit_should_compile(const py::object &func, const py::object &tag, const py::object &signature) {
+  return py::bool_(false);
+}
 
 #endif
 
@@ -1640,6 +1655,13 @@ py::object get_code_extra(const py::object &func) {
 }
 
 size_t FunctionId(const py::object &callable) {
+  // filter special cpp function
+  auto py_cfunction_filter = [](PyObject *op) -> void * {
+    // pybind11::cpp_function::dispatcher;
+    static PyCFunction pybind_dispatcher = PyCFunction_GET_FUNCTION(py::cpp_function([]() {}).ptr());
+    PyCFunction result = PyCFunction_GET_FUNCTION(op);
+    return result == pybind_dispatcher ? op : reinterpret_cast<void *>(result);
+  };
   PyObject *op = callable.ptr();
   if (PyMethod_Check(op)) {
     op = PyMethod_GET_FUNCTION(op);
@@ -1650,8 +1672,7 @@ size_t FunctionId(const py::object &callable) {
   void *result = op;
   if (PyCFunction_Check(op)) {
     // types.BuiltinFunctionType = type(len) same as types.BuiltinMethodType = type(list().append)
-    PyCFunction func = PyCFunction_GET_FUNCTION(op);
-    result = reinterpret_cast<void *>(func);
+    result = py_cfunction_filter(op);
   } else if (Py_IS_TYPE(op, &PyMethodDescr_Type)) {
     // types.MethodDescriptorType = type(list.append)
     PyCFunction func = reinterpret_cast<PyMethodDescrObject *>(op)->d_method->ml_meth;

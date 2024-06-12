@@ -44,7 +44,7 @@ void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, const Ab
 }
 
 void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
-  auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(type->type_id(), shape_vector);
   output_tensor->set_need_pipeline_sync(true);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
@@ -139,6 +139,10 @@ void PyBoostUtils::CreateOutputTensor(const ValueSimpleInfoPtr &output_value_sim
 
 bool PyBoostUtils::IsKernelModRegistered(const std::string &device_name, const std::string &op_name) {
   return PyboostKernelExtraFuncFactory::GetInstance().IsKernelModRegistered(device_name, op_name);
+}
+
+bool PyBoostUtils::IsPyBoostCustomRegistered(const std::string &device_name, const std::string &op_name) {
+  return PyboostKernelExtraFuncFactory::GetInstance().IsPyBoostCustomRegistered(device_name, op_name);
 }
 
 kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, const std::string &op_name,

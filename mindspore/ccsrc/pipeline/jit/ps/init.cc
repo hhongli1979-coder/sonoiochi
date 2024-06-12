@@ -55,6 +55,7 @@
 #include "include/common/profiler.h"
 
 #include "pipeline/jit/pi/external.h"
+#include "include/common/np_dtype/np_dtypes.h"
 
 namespace py = pybind11;
 using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
@@ -161,6 +162,7 @@ void RegModule(py::module *m) {
   RegMsContext(m);
   RegSecurity(m);
   RegForkUtils(m);
+  RegNumpyTypes(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
   mindspore::hal::RegMemory(m);
@@ -220,6 +222,8 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("params"), "Fetch the inputs of Conv or Matmul for quant export.")
     .def("get_parameter_layout", &GraphExecutorPy::GetParameterLayout, py::arg("phase") = py::str("train"),
          "Get Parameter Tensor Layout Dictionary.")
+    .def("flops_collection", &GraphExecutorPy::FlopsCollection, py::arg("phase") = py::str("train"),
+         "Get model flops information.")
     .def("get_parallel_graph_info", &GraphExecutorPy::GetParallelGraphInfo, py::arg("phase") = py::str("train"),
          "Get graph info in step_parallel stage.")
     .def("get_parallel_parameter_name_list", &GraphExecutorPy::GetParallelParameterNameList,
@@ -692,4 +696,6 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("_bind_device_ctx", &mindspore::pipeline::BindDeviceCtx, "Bind device context to current thread");
   (void)m.def("swap_cache", &mindspore::pipeline::SwapCache, py::arg("host"), py::arg("device"),
               py::arg("block_mapping"), py::arg("is_device_to_host"), "Swap Cache for PageAttention.");
+  (void)m.def("stride_slice_cache", &mindspore::pipeline::StrideSliceCache, py::arg("device"), py::arg("begin"),
+              py::arg("end"), py::arg("dst_index"), py::arg("batch_index"), "Stride Slice KV Cache.");
 }

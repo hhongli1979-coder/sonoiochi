@@ -46,7 +46,7 @@ from mindspore.ops.auto_generate import log_softmax, dense, prelu, celu, relu, f
 from mindspore.ops.auto_generate import GroupNorm, batch_norm_ext_op
 from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op,
                                          replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
-                                         constant_pad_nd_op, dropout_ext_op)
+                                         constant_pad_nd_op, dropout_ext_op, reverse_v2_impl)
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
 from mindspore.common.generator import default_generator
 
@@ -747,9 +747,14 @@ def adaptive_max_pool1d(input, output_size):
     if x_in_shape[2] % output_size != 0:
         raise ValueError(f"For adaptive_max_pool1d input's last dimension must be divisible by "
                          f"output size {output_size}, but got {x_in_shape[2]}.")
-    if x_dtype not in [mstype.float16, mstype.float32]:
-        raise TypeError(f"For adaptive_max_pool1d, the input dtype must be float16 or float32, "
-                        f"but got {x_dtype}.")
+    if is_ascend_backend():
+        if x_dtype not in [mstype.float16]:
+            raise TypeError(f"For adaptive_max_pool1d in Ascend platform, the input dtype must be float16, "
+                            f"but got {x_dtype}.")
+    else:
+        if x_dtype not in [mstype.float16, mstype.float32]:
+            raise TypeError(f"For adaptive_max_pool1d, the input dtype must be float16 or float32, "
+                            f"but got {x_dtype}.")
 
     squeeze_ = _get_cache_prim(P.Squeeze)(2)
     width = x_in_shape[2]
@@ -1463,8 +1468,6 @@ def dropout1d(input, p=0.5, training=True):
         return input
     dropout_2d_op = NN_OPS.Dropout2D(1.0 - p)
 
-    if not F.isconstant(len(input.shape)):
-        raise ValueError("For dropout1d, dynamic rank is not support now.")
     if len(input.shape) == 2:
         input = input.expand_dims(0)
         input = input.expand_dims(-1)
@@ -2044,10 +2047,10 @@ def flip(input, dims):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> import mindspore
+        >>> from mindspore import ops
         >>> import numpy as np
-        >>> input = ms.Tensor(np.arange(1, 9).reshape((2, 2, 2)))
+        >>> input = mindspore.Tensor(np.arange(1, 9).reshape((2, 2, 2)))
         >>> output = ops.flip(input, (0, 2))
         >>> print(output)
         [[[6 5]
@@ -2055,7 +2058,7 @@ def flip(input, dims):
          [[2 1]
           [4 3]]]
     """
-    res = _get_cache_prim(ops.ReverseV2)(axis=dims)(input)
+    res = reverse_v2_impl(input, dims)
     return res
 
 
@@ -3465,6 +3468,7 @@ def bidense(input1, input2, weight, bias=None):
     _check_is_tensor("bias", bias, "bidense")
     input1_shape = input1.shape
     input2_shape = input2.shape
+    check_dense_inputs_same_shape(input1_shape, input2_shape, "bidense")
 
     if len(input1_shape) != 2:
         input1 = input1.reshape((-1, input1_shape[-1]))
@@ -6107,13 +6111,21 @@ def adaptive_avg_pool1d(input, output_size):
         (1, 3, 2)
     """
     def _check(x, output_size):
+        x_in_shape = x.shape
         x_dtype = dtype_(x)
         if not isinstance(x, (Tensor, Tensor_)):
             raise TypeError("For adaptive_avg_pool1d, the input input must be tensor")
 
         _check_adaptive_avg_pool1d_output_size(output_size)
 
-
+        if len(x_in_shape) != 3:
+            raise ValueError(f"For adaptive_avg_pool1d input must have 3 dim, but got {len(x_in_shape)}.")
+        if x_in_shape[2] < output_size:
+            raise ValueError(f"For adaptive_avg_pool1d input's last dimension must be greater or equal to " \
+                             f"output size {output_size}, but got {x_in_shape[2]}.")
+        if x_in_shape[2] % output_size != 0:
+            raise ValueError(f"For adaptive_avg_pool1d input's last dimension must be divisible by "
+                             f"output size {output_size}, but got {x_in_shape[2]}.")
         if x_dtype not in [mstype.float16, mstype.float32]:
             raise TypeError(f"For adaptive_avg_pool1d, the input dtype must be float16 or float32, " \
                             f"but got {x_dtype}.")
@@ -6206,7 +6218,7 @@ def group_norm(input, num_groups, weight=None, bias=None, eps=1e-5):
     where :math:`\gamma` is `weight`, :math:`\beta` is `bias`, :math:`\epsilon` is `eps`.
 
     Args:
-        input (Tensor) : The input feature with shape :math:`(N, C, *)` where :math:`*` means, any number of
+        input (Tensor): The input feature with shape :math:`(N, C, *)` where :math:`*` means, any number of
             additional dimensions.
         num_groups (int): The number of groups to be divided along the channel dimension.
         weight (Tensor, optional): The shape :math:`(C,)`, Default: ``None``, has the same data type with `input`.
@@ -6228,9 +6240,9 @@ def group_norm(input, num_groups, weight=None, bias=None, eps=1e-5):
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np
-        >>> from mindspore.ops import group_norm
+        >>> from mindspore import ops
         >>> x = ms.Tensor(np.ones([1, 2, 4, 4], np.float32))
-        >>> output = group_norm(x, 2)
+        >>> output = ops.group_norm(x, 2)
         >>> print(output)
         [[[[0. 0. 0. 0.]
            [0. 0. 0. 0.]

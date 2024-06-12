@@ -1006,7 +1006,7 @@ class SideEffectFinder {
       return {EffectInfo::kDetected, false, false, false, func_info.back_mem};
     }
     // Rare case.
-    MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(recursive_level);
+    MS_LOG(INFO) << "Tuple untraceable from: " << cnode->DebugString(recursive_level);
     return {EffectInfo::kDetected, false, false, false};
   }
 

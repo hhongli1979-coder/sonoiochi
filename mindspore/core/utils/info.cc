@@ -361,15 +361,19 @@ void UpdateInlineCNodeDebugInfo(const AnfNodePtr &caller, const AnfNodePtr &call
   }
   int64_t pos = -1;
   for (size_t i = 0; i < caller_debug_infos.size() && i < callee_debug_infos.size(); ++i) {
-    const auto &caller_locaton = caller_debug_infos[caller_debug_infos.size() - i - 1]->location();
-    const auto &callee_locaton = callee_debug_infos[callee_debug_infos.size() - i - 1]->location();
+    const auto &cur_caller_debug_info = caller_debug_infos[caller_debug_infos.size() - i - 1];
+    const auto &cur_callee_debug_info = callee_debug_infos[callee_debug_infos.size() - i - 1];
+    if (cur_caller_debug_info == cur_callee_debug_info) {
+      continue;
+    }
+    const auto &caller_locaton = cur_caller_debug_info->location();
+    const auto &callee_locaton = cur_callee_debug_info->location();
     if (caller_locaton == nullptr || callee_locaton == nullptr) {
-      MS_LOG(DEBUG) << "i: " << i << ", caller_locaton: " << caller_locaton << ", callee_locaton: " << callee_locaton;
       SyncShadowDebugInfo(caller_debug_info, callee_debug_info);
       return;
     }
     if (caller_locaton != callee_locaton) {
-      pos = i;
+      pos = SizeToLong(i);
       break;
     }
   }
@@ -382,14 +386,14 @@ void UpdateInlineCNodeDebugInfo(const AnfNodePtr &caller, const AnfNodePtr &call
                 << ", callee_debug_info: " << callee_debug_info << "/"
                 << trace::GetDebugInfoStr(callee_debug_info, "", kSourceLineTipNextLine, true);
   // Change the parse func debug info with call func debug info.
-  const int64_t callee_reverse_pos = callee_debug_infos.size() - pos - 1;
+  const int64_t callee_reverse_pos = SizeToLong(callee_debug_infos.size()) - pos - 1;
   if (callee_reverse_pos < 0) {
     DumpNodesDebugInfos(caller, callee);
     MS_LOG(INTERNAL_EXCEPTION) << "Wrong index for callee.";
   }
   auto parse_def_debug_info = callee_debug_infos[callee_reverse_pos];
   MS_EXCEPTION_IF_NULL(parse_def_debug_info);
-  const int64_t caller_reverse_pos = caller_debug_infos.size() - pos - 1;
+  const int64_t caller_reverse_pos = SizeToLong(caller_debug_infos.size()) - pos - 1;
   if (caller_reverse_pos < 0) {
     DumpNodesDebugInfos(caller, callee);
     MS_LOG(INTERNAL_EXCEPTION) << "Wrong index for caller.";
