@@ -1294,7 +1294,7 @@ void SetRunMode(const ResourcePtr &resource) {
                                << ", but you're launching job using 'ranktable', which "
                                   "does not support 'kernelbykernel' mode.\n Please refer to link: "
                                   "https://www.mindspore.cn/tutorials/experts/en/master/parallel/startup_method.html "
-                                  "and use 'Dynamic cluster'(suggested) or 'mpirun' to launch your job.";
+                                  "and use 'Dynamic cluster'(suggested) or 'mpirun' to launch your job. ";
   }
 }
 
