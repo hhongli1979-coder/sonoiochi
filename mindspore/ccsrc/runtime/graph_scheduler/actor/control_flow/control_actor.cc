@@ -38,12 +38,17 @@ void ControlActor::Init() {
   }
 
   size_t output_data_index = 0;
-  for (auto &data_arrow : output_data_arrows_) {
+  for (size_t i = 0; i < output_data_arrows_.size(); ++i) {
+    const auto &data_arrow = output_data_arrows_[i];
     auto data = output_data_[output_data_index].first.get();
     MS_EXCEPTION_IF_NULL(data);
     MS_EXCEPTION_IF_NULL(data_arrow);
     if (IntToSize(data_arrow->from_output_index_) >= output_data_by_output_index_.size()) {
       MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID();
+    }
+    if (i < need_disable_dynamic_ref_counts_.size() && need_disable_dynamic_ref_counts_[i] && data->data_ != nullptr) {
+      data->data_->UpdateFlag(device::kDeviceAddressFlagNullptr);
+      MS_LOG(WARNING) << "Add null flag for device address:" << data->data_ << " in actor:" << GetAID();
     }
     (void)output_data_by_output_index_[IntToSize(data_arrow->from_output_index_)].emplace_back(data);
     ++output_data_index;
@@ -313,6 +318,12 @@ void ControlActor::IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const conte
                                " to actor:" + output_data_[i].first->op_id_.Name() +
                                " index:" + std::to_string(output_data_[i].first->index_);
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+    if (i < need_disable_dynamic_ref_counts_.size() && need_disable_dynamic_ref_counts_[i]) {
+      MS_LOG(WARNING) << "Disable dynamic ref count for device address:" << output_data_[i].first->data_
+                      << " ptr:" << output_data_[i].first->data_->GetPtr() << " for actor:" << GetAID();
+      output_data_[i].first->data_->UpdateFlag(device::kDeviceAddressFlagNullptr);
+      continue;
     }
     IncreaseDynamicRefCount(output_data_[i].first.get());
   }

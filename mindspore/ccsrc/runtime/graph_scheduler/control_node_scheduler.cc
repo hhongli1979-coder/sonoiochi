@@ -940,6 +940,55 @@ void ControlNodeScheduler::Optimize(const ActorSetPtr &actor_set, const GraphCom
       }
     }
   }
+
+  std::vector<ControlActor *> pre_check_invalid_ref_count_actor;
+
+  (void)std::transform(
+    actor_set->control_actors_->entrance_actors_.begin(), actor_set->control_actors_->entrance_actors_.end(),
+    std::back_inserter(pre_check_invalid_ref_count_actor), [](const auto &actor) { return actor.get(); });
+  (void)std::transform(
+    actor_set->control_actors_->stack_actors_.begin(), actor_set->control_actors_->stack_actors_.end(),
+    std::back_inserter(pre_check_invalid_ref_count_actor), [](const auto &actor) { return actor.get(); });
+  for (const auto &control_actor : pre_check_invalid_ref_count_actor) {
+    MS_EXCEPTION_IF_NULL(control_actor);
+    control_actor->need_disable_dynamic_ref_counts_.resize(control_actor->output_data_arrows_.size());
+    for (size_t i = 0; i < control_actor->output_data_arrows().size(); ++i) {
+      const auto &data_arrow = control_actor->output_data_arrows()[i];
+      MS_EXCEPTION_IF_NULL(data_arrow);
+      const auto &to_aid = data_arrow->to_op_id_;
+      size_t from_index = data_arrow->from_output_index_;
+      size_t to_index = data_arrow->to_input_index_;
+      const auto &actor = FetchActor(to_aid.Name());
+      if (actor == nullptr || actor->type() != KernelTransformType::kKernelActor) {
+        continue;
+      }
+      const auto &kernel_actor = dynamic_cast<KernelActor *>(actor);
+      MS_EXCEPTION_IF_NULL(kernel_actor);
+      const auto &kernel = kernel_actor->kernel();
+      if (kernel == nullptr) {
+        continue;
+      }
+      const auto &only_depend_shape_attr = common::AnfAlgo::GetCNodePrimitiveAttr(kernel, kAttrOnlyDependShape);
+      if (only_depend_shape_attr == nullptr) {
+        continue;
+      }
+      auto only_depend_shape = GetValue<std::vector<bool>>(only_depend_shape_attr);
+      if (to_index >= only_depend_shape.size() ||
+          from_index >= control_actor->need_disable_dynamic_ref_counts_.size()) {
+        MS_LOG(ERROR) << "To index:" << to_index
+                      << " is out of range, only_depend_shape size:" << only_depend_shape.size()
+                      << " or from index:" << from_index
+                      << " is out of range:" << control_actor->need_disable_dynamic_ref_counts_.size() << " for actor"
+                      << control_actor->GetAID() << " to actor:" << kernel_actor->GetAID();
+        continue;
+      }
+      if (only_depend_shape[to_index]) {
+        control_actor->need_disable_dynamic_ref_counts_[i] = true;
+        MS_LOG(WARNING) << "Set invalid dynamic ref count for actor:" << control_actor->GetAID()
+                        << " from index:" << from_index << " to actor:" << to_aid << " to index:" << to_index;
+      }
+    }
+  }
 }
 
 void ControlNodeScheduler::LinkArrowForControlActor(ControlActorSet *const control_actor_set,
