@@ -46,7 +46,7 @@ def aoe_online():
     assert out0 == Tensor(20, mstype.float32)
     assert out1 == Tensor(30, mstype.float32)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_arm_ascend910b_training

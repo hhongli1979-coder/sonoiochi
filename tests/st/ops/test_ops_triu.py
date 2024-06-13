@@ -45,7 +45,7 @@ def triu_vmap_func(x, k):
     return ms.ops.vmap(triu_forward_func, in_axes=(0, None), out_axes=(0,))(x, k)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

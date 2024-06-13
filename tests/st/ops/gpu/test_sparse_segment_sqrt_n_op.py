@@ -96,7 +96,7 @@ def test_sparse_segment_sqrt_n_pynative_float64_int64_int64():
     sparse_segment_sqrt_n_pynative(loss=1.0e-5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_sparse_segment_sqrt_n_dyn():

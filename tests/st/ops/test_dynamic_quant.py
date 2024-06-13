@@ -29,7 +29,7 @@ def get_expect(x, smooth_scales):
     return output, scale
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
@@ -42,7 +42,7 @@ def test_dynamic_quant_f16(mode):
     run_dynamic_quant(mindspore.float16, mode)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
@@ -74,7 +74,7 @@ def run_dynamic_quant(dtype, mode):
     np.testing.assert_allclose(scale.asnumpy(), scale_expect, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 def test_op():

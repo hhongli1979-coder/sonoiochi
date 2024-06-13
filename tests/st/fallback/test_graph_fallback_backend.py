@@ -114,7 +114,7 @@ def test_fallback_return_tuple():
     assert ret2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fallback_if():
@@ -176,7 +176,7 @@ def test_fallback_while():
     assert ret2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fallback_input_value_node():
@@ -197,7 +197,7 @@ def test_fallback_input_value_node():
     assert ret
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fallback_heter():

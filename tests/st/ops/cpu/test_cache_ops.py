@@ -35,7 +35,7 @@ class UpdateCacheNet(nn.Cell):
         return self.ops(self.x, indices, update, self.max_num)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_update_cache():

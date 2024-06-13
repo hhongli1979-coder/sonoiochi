@@ -22,7 +22,7 @@ class ControlOneIfOneAddnOneAddn(Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_if_addn_addn_true():
@@ -53,7 +53,7 @@ def test_ctrl_if_addn_addn_true():
     match_array(ps_grad[3], pi_grad[3])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_if_addn_addn_false():
@@ -98,7 +98,7 @@ class ControlOneIfOneAddnOneAddnOneAddn(Cell):
         return out_me
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_if_addn_addn_addn_true():
@@ -129,7 +129,7 @@ def test_ctrl_if_addn_addn_addn_true():
     match_array(ps_grad[3], pi_grad[3])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_ctrl_if_addn_addn_addn_false():

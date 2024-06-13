@@ -57,7 +57,7 @@ def binary_cross_entropy_backward_func(inputx, target, weight=None, reduction="m
     return grad_op(inputx, target, weight, reduction)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -85,7 +85,7 @@ def test_ops_binary_cross_entropy_forward(mode, reduction):
         output_value = binary_cross_entropy_forward_func(inputx, target, weight, reduction)
     np.testing.assert_allclose(output_value.asnumpy(), expect_value, rtol=1e-3)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

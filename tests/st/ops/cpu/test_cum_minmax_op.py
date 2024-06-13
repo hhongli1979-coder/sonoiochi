@@ -54,7 +54,7 @@ def cum_minmax_compare(op, x, expected, axis, data_type):
     assert np.allclose(output[1].asnumpy(), expected[1])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("data_type", [np.uint8, np.int8, np.int32, np.float16, np.float32])
@@ -79,7 +79,7 @@ def test_cummin_multi_dims(data_type):
     cum_minmax_compare(op, x, cummin_output, axis, data_type)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("data_type", [np.uint8, np.uint32, np.int8, np.int32, np.int64, np.float16, np.float32])

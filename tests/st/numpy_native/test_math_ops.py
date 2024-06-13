@@ -1729,7 +1729,7 @@ def onp_convolve(mode):
     return a, b, c, d, e
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_convolve():
@@ -2294,7 +2294,7 @@ def onp_matrix_power(x):
     return a, b, c, d
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training

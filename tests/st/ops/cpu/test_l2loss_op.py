@@ -33,7 +33,7 @@ class L2LossNet(nn.Cell):
         return self.l2_loss(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2loss_pynative_fp32_2x2():
@@ -46,7 +46,7 @@ def test_l2loss_pynative_fp32_2x2():
     assert np.all(diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2loss_pynative_fp16_2x2():
@@ -59,7 +59,7 @@ def test_l2loss_pynative_fp16_2x2():
     assert np.all(diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2loss_pynative_fp32_1x4():
@@ -72,7 +72,7 @@ def test_l2loss_pynative_fp32_1x4():
     assert np.all(diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2loss_pynative_fp16_1x4():
@@ -85,7 +85,7 @@ def test_l2loss_pynative_fp16_1x4():
     assert np.all(diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2loss_graph_fp32_1x4():
@@ -99,7 +99,7 @@ def test_l2loss_graph_fp32_1x4():
     assert np.all(diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2loss_graph_fp16_1x4():
@@ -124,7 +124,7 @@ class GradNet(nn.Cell):
         return gradient_function(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2loss_grad_fp32():
@@ -138,7 +138,7 @@ def test_l2loss_grad_fp32():
     assert np.all(diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2loss_grad_fp16():
@@ -152,7 +152,7 @@ def test_l2loss_grad_fp16():
     assert np.all(diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2loss_cpu_dynamic_shape():

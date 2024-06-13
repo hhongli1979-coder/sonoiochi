@@ -30,7 +30,7 @@ class AssertTEST(nn.Cell):
     def construct(self, cond, x):
         return self.assert1(cond, x)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_assert_op():

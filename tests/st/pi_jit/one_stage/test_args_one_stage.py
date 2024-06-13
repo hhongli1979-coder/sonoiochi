@@ -451,7 +451,7 @@ def ms_parser_key_value_not_tensor():
                 err_msg=str("ms_parser_key_value_not_tensor match failed"))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [sum_args])
@@ -469,7 +469,7 @@ def test_arg1(func, ms_func, a):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [sum_args])
@@ -488,7 +488,7 @@ def test_arg2(func, ms_func, a, b):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [sum_args_vargs])
@@ -508,7 +508,7 @@ def test_arg_vargs(func, ms_func, a, b, c):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [sum_args_vargs_kwargs])
@@ -529,7 +529,7 @@ def test_arg_vargs_kwargs(func, ms_func, a, b, c, d):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [default_scalar_arg])
@@ -550,7 +550,7 @@ def test_default_scalar_arg(func, ms_func, a, b):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [default_tuple_arg])
@@ -571,7 +571,7 @@ def test_default_tuple_arg(func, ms_func, a, b):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [default_scalar_arg_relu])
@@ -592,7 +592,7 @@ def test_default_scalar_arg_relu(func, ms_func, a, b):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [default_none_arg])
@@ -613,7 +613,7 @@ def test_default_none_arg(func, ms_func, a, b):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_key_value_unsed])
@@ -632,7 +632,7 @@ def test_parser_key_value_unsed(func, ms_func, a):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_one_default_arg_scalar_in_subnet])
@@ -650,7 +650,7 @@ def test_parser_arg_scalar_subnet(func, ms_func):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_one_default_arg_scalar_use])
@@ -668,7 +668,7 @@ TEST_SUMMARY:define a scalar default arg, use it in outside network
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_one_default_arg_tensor_tuple])
@@ -687,7 +687,7 @@ def test_parser_arg_tensor_subnet(func, ms_func):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_three_default_mixed_args_subnet])
@@ -704,7 +704,7 @@ def test_parser_three_default_arg_tensor_subnet(func, ms_func):
     ms_func()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_key_value_not_tensor])
@@ -721,7 +721,7 @@ def test_parser_key_value1(func, ms_func):
     ms_func()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_args_var_kwargs_empty])
@@ -736,7 +736,7 @@ def test_parser_key_value2(func):
     func()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_args_var_kwargs_add])
@@ -751,7 +751,7 @@ def test_parser_key_value3(func):
     func()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_args_var_mixed_001])
@@ -767,7 +767,7 @@ def test_parser_key_value4(func):
 
 
 @pytest.mark.skip(reason="unimplement CFunction error occurs")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [parser_args_var_mixed_002])

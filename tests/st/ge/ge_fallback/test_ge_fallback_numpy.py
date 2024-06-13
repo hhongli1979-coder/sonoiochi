@@ -16,7 +16,7 @@ import pytest
 import tests.st.ge.ge_test_utils as utils
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -29,7 +29,7 @@ def test_fallback_np():
     utils.run_testcase('ge_fallback_numpy', 'test_fallback_np')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -42,7 +42,7 @@ def test_fallback_np_asnumpy():
     utils.run_testcase('ge_fallback_numpy', 'test_fallback_np_asnumpy')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -55,7 +55,7 @@ def test_tensor_asnumpy():
     utils.run_testcase('ge_fallback_numpy', 'test_tensor_asnumpy')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

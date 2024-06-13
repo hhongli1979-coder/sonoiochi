@@ -32,7 +32,7 @@ class NetGatherV2_axis0(nn.Cell):
     def construct(self, params, indices):
         return self.gatherv2(params, indices, 0)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherv2_axis0():
@@ -58,7 +58,7 @@ class NetGatherV2_axis1(nn.Cell):
     def construct(self, params, indices):
         return self.gatherv2(params, indices, 1)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherv2_axis1():
@@ -84,7 +84,7 @@ class NetGatherV2_axisN1(nn.Cell):
     def construct(self, params, indices):
         return self.gatherv2(params, indices, -1)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_gatherv2_axisN1():
@@ -281,7 +281,7 @@ def test_gather_vmap_nested():
     assert np.allclose(outputs.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type", [np.uint64, np.uint16, np.int64, np.complex64, np.complex128])
@@ -313,7 +313,7 @@ def test_gather_tensor(data_type):
     np.allclose(out.asnumpy(), y_expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type", [np.uint64, np.uint16, np.int64, np.complex64, np.complex128])
@@ -333,7 +333,7 @@ def test_gather_tensor_out_of_bound(data_type):
     assert "For 'Gather', the 'input_indices' should be in the range" in str(info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type", [np.uint64, np.uint16, np.int64, np.complex64, np.complex128])

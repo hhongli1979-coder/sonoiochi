@@ -191,7 +191,7 @@ def test_on_request_exit_callback():
     shutil.rmtree(directory)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_flops_callback():

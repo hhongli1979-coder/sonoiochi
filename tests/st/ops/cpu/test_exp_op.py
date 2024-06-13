@@ -32,7 +32,7 @@ class NetExp(nn.Cell):
         return self.exp(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exp():
@@ -56,7 +56,7 @@ def test_exp():
     assert np.all(diff1 < error1)
     assert output1.shape == expect1.shape
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_exp_dyn():

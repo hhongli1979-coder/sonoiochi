@@ -52,7 +52,7 @@ class AvgPoolGrad(nn.Cell):
         return self.grad(self.forward)(x, sens)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_avgpool2d_valid():
@@ -87,7 +87,7 @@ def test_avgpool2d_valid():
     assert (actual_grad[0].asnumpy() == expect_grad).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_avgpool2d_same():
@@ -218,7 +218,7 @@ def test_avgpool3d_2():
     assert (actual_grad[0].asnumpy() == expect_grad).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_avgpool3d_3():
@@ -261,7 +261,7 @@ def test_avgpool3d_3():
     assert (actual_grad[0].asnumpy() == expect_grad).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_avgpool3d_4():
@@ -332,7 +332,7 @@ def avg_pool1d_forward_functional(nptype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_avg_pool1d_forward_float32_functional():
@@ -359,7 +359,7 @@ def avg_pool2d_forward_functional(nptype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_avg_pool2d_forward_float32_functional():
@@ -386,7 +386,7 @@ def avg_pool3d_forward_functional(nptype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("dtype", [np.float32, np.float16, np.float64])
@@ -402,7 +402,7 @@ def test_avg_pool3d_forward_float32_functional(dtype):
     avg_pool3d_forward_functional(dtype)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_avgpool_cpu_dynamic_shape():

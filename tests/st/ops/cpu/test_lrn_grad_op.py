@@ -54,7 +54,7 @@ class LrnGradVMapNet(nn.Cell):
         return vmap(self.net, self.in_axes, self.out_axes)(dy, x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("data_type", [np.float32, np.float16])

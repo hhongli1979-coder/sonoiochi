@@ -23,7 +23,7 @@ from mindspore import jit, Tensor, context, ops, nn
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -380,7 +380,7 @@ def test_str_format_using_cell_in_init():
     assert "Unsupported parameter type for python primitive, the parameter value is DeadNode" in str(err.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_str_format_indentation():
@@ -404,7 +404,7 @@ def test_str_format_indentation():
            "but got <class 'mindspore.common.tensor.Tensor'>." in str(err.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_str_format_indentation_2():
@@ -428,7 +428,7 @@ def test_str_format_indentation_2():
            "but got <class 'mindspore.common.tensor.Tensor'>." in str(err.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_str_format_indentation_3():
@@ -452,7 +452,7 @@ def test_str_format_indentation_3():
            "but got <class 'mindspore.common.tensor.Tensor'>." in str(err.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_str_format_indentation_4():
@@ -476,7 +476,7 @@ def test_str_format_indentation_4():
            "but got <class 'mindspore.common.tensor.Tensor'>." in str(err.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_str_format_indentation_5():
@@ -501,7 +501,7 @@ def test_str_format_indentation_5():
            "but got <class 'mindspore.common.tensor.Tensor'>.Please check it." in str(err.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_str_format_indentation_6():

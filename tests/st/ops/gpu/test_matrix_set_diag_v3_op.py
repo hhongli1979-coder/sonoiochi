@@ -42,7 +42,7 @@ def get_dy_shape(real_shape):
     return part_shape_list
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu
 def test_matrix_set_diag_v3_dynamic_shape_v2():

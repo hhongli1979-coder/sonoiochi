@@ -36,7 +36,7 @@ class NetP(nn.Cell):
         return self.adaptive_max_pool2d(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adaptivemaxpool2d_cpu_net_normal():
@@ -52,7 +52,7 @@ def test_adaptivemaxpool2d_cpu_net_normal():
     assert output.asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adaptivemaxpool2d_cpu_net_h_none():
@@ -68,7 +68,7 @@ def test_adaptivemaxpool2d_cpu_net_h_none():
     assert output.asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adaptivemaxpool2d_cpu_net_hxh():
@@ -94,7 +94,7 @@ class NetWithIndices(nn.Cell):
         return self.adaptive_max_pool2d(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adaptivemaxpool2d_cpu_net_with_indices():
@@ -110,7 +110,7 @@ def test_adaptivemaxpool2d_cpu_net_with_indices():
     assert output[1].asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adaptivemaxpool2d_cpu_net_f():
@@ -135,7 +135,7 @@ class Netnn(nn.Cell):
         return self.adaptive_max_pool2d(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adaptivemaxpool2d_cpu_net_nn():
@@ -151,7 +151,7 @@ def test_adaptivemaxpool2d_cpu_net_nn():
     assert output.asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adaptivemaxpool2d_cpu_dynamic_shape():
@@ -170,7 +170,7 @@ def test_adaptivemaxpool2d_cpu_dynamic_shape():
     assert output.asnumpy().shape == expect_shape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adaptivemaxpool2d_cpu_vmap():

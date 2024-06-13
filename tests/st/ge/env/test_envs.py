@@ -16,7 +16,7 @@ import pytest
 import tests.st.ge.ge_test_utils as utils
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -32,7 +32,7 @@ def test_ms_format_mode():
                                      "GE option: ge.exec.formatMode, value: 1")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -50,7 +50,7 @@ def test_ms_disable_ref_mode():
     utils.run_testcase("test_ms_disable_ref_mode", "test_ms_disable_ref_mode_1_pynative_mode")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_ms_ascend_check_overflow_mode():
@@ -67,7 +67,7 @@ def test_ms_ascend_check_overflow_mode():
                                      "The current overflow detection mode is INFNAN")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

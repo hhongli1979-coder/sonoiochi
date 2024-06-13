@@ -82,7 +82,7 @@ class ShapeAdd(Cell):
         return x.shape + y.shape + self.eps
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_shape_jit_shape_add():
@@ -214,7 +214,7 @@ class ListInsert(Cell):
         return xshape
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_set_inputs_shape_list_insert():
@@ -331,7 +331,7 @@ class TupleIndex(Cell):
         return idx
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_set_inputs_shape_tuple_index():
@@ -387,7 +387,7 @@ class GetItemNeg(Cell):
         return xshape[self.n]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_set_inputs_shape_getitem_neg():

@@ -57,7 +57,7 @@ def bbox2delta(proposals, gt, means, stds):
     return deltas
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_boundingbox_encode():
@@ -97,7 +97,7 @@ def test_bounding_box_encode_functional():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected, decimal=4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_bounding_box_encode_functional_modes():
@@ -112,7 +112,7 @@ def test_bounding_box_encode_functional_modes():
     test_bounding_box_encode_functional()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dynamic_shape_boundingbox_encode():

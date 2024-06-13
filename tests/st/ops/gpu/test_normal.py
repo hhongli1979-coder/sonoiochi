@@ -33,7 +33,7 @@ class Net(nn.Cell):
     def construct(self, mean, stddev):
         return C.normal(self.shape, mean, stddev, self.seed)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_net_normal_1D_numpy():
@@ -52,7 +52,7 @@ def test_net_normal_1D_numpy():
     assert output.shape == (3, 2, 4)
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_net_normal_1D():
@@ -69,7 +69,7 @@ def test_net_normal_1D():
     output = net(mean, stddev)
     assert output.shape == (3, 2, 4)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_net_normal_ND():

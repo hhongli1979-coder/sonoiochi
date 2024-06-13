@@ -30,7 +30,7 @@ class Net(nn.Cell):
         return self.ops(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_single
 def test_hal_device_gpu():
@@ -66,7 +66,7 @@ def test_hal_device_gpu():
     assert not get_arch_list("CPU")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
@@ -97,7 +97,7 @@ def test_hal_device_ascend():
     print("Device name is", get_device_name(dev_cnt - 1))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_hal_device_cpu():

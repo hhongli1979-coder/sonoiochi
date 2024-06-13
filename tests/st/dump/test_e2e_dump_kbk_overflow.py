@@ -66,7 +66,7 @@ def run_trans_flag(test_name):
             assert np.array_equal(output, expect)
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @security_off_wrap

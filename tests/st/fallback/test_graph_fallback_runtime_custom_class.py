@@ -474,7 +474,7 @@ def test_getattr_cust_class_const():
     assert out == 198
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_custom_class_jit():
@@ -519,7 +519,7 @@ def test_custom_class_jit():
     assert "Nested execution during JIT execution for 'InnerNet.construct' is not supported" in str(err.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_kwargs_is_custom_class_attr():

@@ -33,7 +33,7 @@ class RandomChoiceWithMaskNet(nn.Cell):
 
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -57,7 +57,7 @@ def test_random_choice_with_mask_check_value(mode):
     assert np.all(mask.asnumpy() == expect_mask)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

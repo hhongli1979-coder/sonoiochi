@@ -28,7 +28,7 @@ class Net(nn.Cell):
     def construct(self):
         return self.cauchy()
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_arm_ascend_training

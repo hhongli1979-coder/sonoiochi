@@ -42,7 +42,7 @@ class NetSoftplusGradGrad(nn.Cell):
         backward_net = self.gradOps(self.forward_net)
         return backward_net(grad, x, dout)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type", [np.float32, np.float64])

@@ -49,7 +49,7 @@ class NetEqualCount2(nn.Cell):
         return self.equalcount(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_equalcount():
@@ -61,7 +61,7 @@ def test_equalcount():
     assert (output.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_equalcount_dynamic():

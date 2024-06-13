@@ -44,7 +44,7 @@ def greater_vmap_func(x, y):
     return ops.vmap(greater_forward_func, in_axes=0, out_axes=0)(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training

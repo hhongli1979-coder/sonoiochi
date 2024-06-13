@@ -30,7 +30,7 @@ cfg = {
 }
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_make_tuple():
@@ -55,7 +55,7 @@ def test_make_tuple():
     assert ret[2] == Tensor([3])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_make_list():
@@ -80,7 +80,7 @@ def test_make_list():
     assert ret[2] == Tensor([3])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_return_add_result_tuple():
@@ -102,7 +102,7 @@ def test_return_add_result_tuple():
     assert ret == (1, 2, 3, 4, 5, 6)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_return_add_result_list():
@@ -124,7 +124,7 @@ def test_return_add_result_list():
     assert ret == [1, 2, 3, 4, 5, 6]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_empty_tuple_input():
@@ -149,7 +149,7 @@ def test_empty_tuple_input():
     assert np.all(ret.asnumpy() == np.array([2, 3, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_empty_list_input():
@@ -174,7 +174,7 @@ def test_empty_list_input():
     assert np.all(ret.asnumpy() == np.array([2, 3, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_empty_dict_input():
@@ -199,7 +199,7 @@ def test_empty_dict_input():
     assert np.all(ret.asnumpy() == np.array([2, 3, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tuple_slice():
@@ -224,7 +224,7 @@ def test_tuple_slice():
     assert ret[1] == Tensor([2])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_list_slice():
@@ -249,7 +249,7 @@ def test_list_slice():
     assert ret[1] == Tensor([2])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_list_slice_with_default_parameter():
@@ -274,7 +274,7 @@ def test_list_slice_with_default_parameter():
     assert ret[1] == Tensor([2])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_list_slice_with_default_parameter_2():
@@ -300,7 +300,7 @@ def test_list_slice_with_default_parameter_2():
     assert ret[2] == Tensor([3])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_list_slice_with_default_parameter_3():
@@ -326,7 +326,7 @@ def test_list_slice_with_default_parameter_3():
     assert ret[2] == Tensor([3])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_make_dict():
@@ -348,7 +348,7 @@ def test_make_dict():
     assert ret == Tensor([1])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_make_dict_2():
@@ -371,7 +371,7 @@ def test_make_dict_2():
     assert ret == Tensor([1])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_make_dict_3():
@@ -393,7 +393,7 @@ def test_make_dict_3():
     assert ret == Tensor([2])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tuple_input():
@@ -416,7 +416,7 @@ def test_tuple_input():
     assert np.allclose(ret.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_list_input():
@@ -439,7 +439,7 @@ def test_list_input():
     assert np.allclose(ret.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_handle_constant():
@@ -461,7 +461,7 @@ def test_handle_constant():
     assert ret == (1, 2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_handle_constant_2():
@@ -483,7 +483,7 @@ def test_handle_constant_2():
     assert ret == (1, 2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_handle_mutable_kwargs_args():
@@ -503,7 +503,7 @@ def test_handle_mutable_kwargs_args():
     assert ret == 1012
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_handle_mutable_kwargs_args_2():
@@ -523,7 +523,7 @@ def test_handle_mutable_kwargs_args_2():
     assert ret == 12
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_use_free_variable():
@@ -547,7 +547,7 @@ def test_use_free_variable():
 
 
 @pytest.mark.skip(reason="When disable loop_unrolling, check guard failed.")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_use_free_variable_2():
@@ -570,7 +570,7 @@ def test_use_free_variable_2():
     assert not net(input2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_guard_for_getattr():
@@ -597,7 +597,7 @@ def test_guard_for_getattr():
     assert ret2 == 4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_guard_for_getattr_2():
@@ -624,7 +624,7 @@ def test_guard_for_getattr_2():
     assert ret2 == 3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_cycle_container_structure():
@@ -646,7 +646,7 @@ def test_cycle_container_structure():
     assert ret == a
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_cycle_container_structure_2():
@@ -668,7 +668,7 @@ def test_cycle_container_structure_2():
     assert ret == a
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_cycle_container_structure_3():

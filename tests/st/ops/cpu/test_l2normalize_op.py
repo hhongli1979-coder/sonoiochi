@@ -34,7 +34,7 @@ class Net(Cell):
         return self.norm(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2normalize_float32():
@@ -50,7 +50,7 @@ def test_l2normalize_float32():
     assert np.all(-diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2normalize_float16():
@@ -66,7 +66,7 @@ def test_l2normalize_float16():
     assert np.all(-diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2normalize_axis():
@@ -83,7 +83,7 @@ def test_l2normalize_axis():
     assert np.all(-diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2normalize_epsilon():
@@ -101,7 +101,7 @@ def test_l2normalize_epsilon():
     assert np.all(-diff < error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_l2normalize_dynamic_shape_float32():

@@ -98,7 +98,7 @@ def test_priority_replay_buffer_ops():
     prb.destroy()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_priority_replay_buffer_with_priority_ops():

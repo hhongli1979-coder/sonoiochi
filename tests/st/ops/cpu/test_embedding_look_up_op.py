@@ -32,7 +32,7 @@ class Net(nn.Cell):
         return self.embedding(param, index, offset)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_embedding_look_up0():
@@ -47,7 +47,7 @@ def test_embedding_look_up0():
     assert (out.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_embedding_look_up1():
@@ -60,7 +60,7 @@ def test_embedding_look_up1():
     assert (out.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_embedding_look_up2():
@@ -75,7 +75,7 @@ def test_embedding_look_up2():
     assert (out.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_embedding_look_up3():

@@ -30,7 +30,7 @@ def not_mutable():
 
 
 @pytest.mark.skip(reason="pynative mode and graph mode, results is not equal")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('fun', [is_mutable])
@@ -47,7 +47,7 @@ def test_mutable_case1(fun):
 
 
 @pytest.mark.skip(reason="pynative mode and graph mode, results is not equal")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('fun', [not_mutable])

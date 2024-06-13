@@ -39,7 +39,7 @@ class Net(nn.Cell):
         return self.apply_adagrad(self.var, self.accum, lr, grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_apply_adagrad():

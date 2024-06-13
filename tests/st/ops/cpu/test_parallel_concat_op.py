@@ -71,7 +71,7 @@ def test_sparse_segment_sqrt_n_grad_graph_float32_int32_int32():
     parallel_concat(loss=1.0e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sparse_segment_sqrt_n_grad_pynative_float64_int64_int64():

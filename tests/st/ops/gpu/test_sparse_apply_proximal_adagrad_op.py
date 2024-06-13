@@ -48,7 +48,7 @@ def add_testcase(var, accum, lr, l1, l2, grad, indices):
     return net(grad, indices)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_dyn_shape():

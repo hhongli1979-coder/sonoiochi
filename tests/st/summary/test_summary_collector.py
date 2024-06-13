@@ -227,7 +227,7 @@ class TestSummary:
         return tags
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -257,7 +257,7 @@ def test_summary_with_sink_mode_false():
             assert value == summary_tag_count
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -283,7 +283,7 @@ def test_summarycollector_user_defind():
     assert set(expected_files) == set(file_list)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -319,7 +319,7 @@ def test_summary_collector_landscape():
     assert np.allclose(tag_list_landscape[1], 2.28, atol=0.03)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_gpu_training

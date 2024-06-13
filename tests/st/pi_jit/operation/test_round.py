@@ -26,7 +26,7 @@ test_data = [
 ]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(fallback_round, jit_fallback_round)])
@@ -53,7 +53,7 @@ class VmapRound(nn.Cell):
         return self.round(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_512x12():
@@ -67,7 +67,7 @@ def test_p_round_input_512x12():
     fact.grad_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_512():
@@ -81,7 +81,7 @@ def test_p_round_input_512():
     fact.grad_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_64x128x1():
@@ -95,7 +95,7 @@ def test_p_round_input_64x128x1():
     fact.grad_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_64x128x1x512():
@@ -109,7 +109,7 @@ def test_p_round_input_64x128x1x512():
     fact.grad_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_2048():
@@ -123,7 +123,7 @@ def test_p_round_input_2048():
     fact.grad_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_16x1024():
@@ -137,7 +137,7 @@ def test_p_round_input_16x1024():
     fact.grad_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_20x48_fp64():
@@ -151,7 +151,7 @@ def test_p_round_input_20x48_fp64():
     fact.grad_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_5x12x4_fp64():
@@ -165,7 +165,7 @@ def test_p_round_input_5x12x4_fp64():
     fact.grad_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_32x16x128x8_int64():
@@ -179,7 +179,7 @@ def test_p_round_input_32x16x128x8_int64():
     fact.grad_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_p_round_input_32x4x28x8x6_int64():

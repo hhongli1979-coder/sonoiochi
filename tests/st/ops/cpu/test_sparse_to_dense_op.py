@@ -116,7 +116,7 @@ def sparse_to_dense_1D(i_type, v_type):
 indices_types = (np.int32, np.int64)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_sparse_to_dense_dyn():

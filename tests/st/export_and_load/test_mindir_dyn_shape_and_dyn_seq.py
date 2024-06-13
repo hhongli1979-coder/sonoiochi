@@ -28,7 +28,7 @@ from mindspore import context
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_dynamic_shape_tuple():
@@ -76,7 +76,7 @@ class Net(nn.Cell):
         return self.relu(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_mutable_tuple():
@@ -101,7 +101,7 @@ def test_mutable_tuple():
     os.remove(verify_name)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
 def test_mutable_dynamic_tuple():

@@ -196,7 +196,7 @@ def test_primitive_avgpool():
     test_inner(net1, net2, input_1, kernel_size, strides, int_type, bool_type, none_type, output_grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -261,7 +261,7 @@ class CumProdTest():
         return input_grad.asnumpy()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -277,7 +277,7 @@ def test_cumprod_with_acl():
     fact.grad_mindspore_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_single_ops():
@@ -337,7 +337,7 @@ def test_jit_graph_has_no_parameter():
     GradNetWrtX(net)(*inputx, ms_output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_pyboost_cache():
