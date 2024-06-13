@@ -532,7 +532,7 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const Nod
 
   auto out = Emit(kShapeCalcOpName, inputs,
                   {{kAttrFunctor, functor},
-                   {ops::kAttrValueDepend, MakeValue(is_value_depend)},
+                   {kAttrValueDepend, MakeValue(is_value_depend)},
                    {kAttrInputIsDynamicShape, MakeValue(true)}});
   MS_EXCEPTION_IF_NULL(out);
   auto abs = out->abstract();
