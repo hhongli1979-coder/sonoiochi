@@ -680,9 +680,12 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
     SplitString(kDefaultEnabledOpList, ',', &ms_internal_enable_custom_kernel_list_);
   }
 
-  std::string env = common::GetEnv("MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST");
-  if (!env.empty()) {
-    SplitString(env, ',', &ms_internal_enable_custom_kernel_list_);
+  std::string addition_enable_op_list = "MatMulAllReduce,InferenceMultiMatmul";
+  if (std::getenv("MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST") != nullptr) {
+    addition_enable_op_list = common::GetEnv("MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST");
+  }
+  if (!addition_enable_op_list.empty()) {
+    SplitString(addition_enable_op_list, ',', &ms_internal_enable_custom_kernel_list_);
   }
 
   MS_LOG(INFO) << "Enable internal kernel list: " << SetToString(ms_internal_enable_custom_kernel_list_);
