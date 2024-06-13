@@ -275,3 +275,5 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 
 # 176
 Atan2Ext: 'aclnnAtan2'
+# 238
+L1LossExt: 'aclnnL1Loss'
