@@ -458,19 +458,29 @@ void PrintJitLevelAndExecMode(bool is_jit_level_changed, const std::string &jit_
 }  // namespace
 
 std::string MsContext::GetJitLevel() const {
+  auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
+  auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (mode == kPynativeMode) {
+    if (global_jit_level.empty()) {
+      return kAttrJitLevelO0;
+    } else if (global_jit_level == kAttrJitLevelO2) {
+      MS_LOG(INFO) << "In PyNative mode, can not set jit_level to `O2`, use `O0` instead.";
+      return kAttrJitLevelO0;
+    }
+    return global_jit_level;
+  }
+
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string jit_level = "";
   auto iter = jit_config.find("jit_level");
   if (iter != jit_config.end()) {
     jit_level = iter->second;
   }
-  auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
-  auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
   auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (jit_level.empty()) {
     if (!global_jit_level.empty()) {
       jit_level = global_jit_level;
-    } else if (mode == kGraphMode && device_target == kAscendDevice) {
+    } else if (device_target == kAscendDevice) {
       jit_level = (this->ascend_soc_version() == "ascend910" ? kAttrJitLevelO2 : kAttrJitLevelO0);
     } else {
       jit_level = kAttrJitLevelO0;

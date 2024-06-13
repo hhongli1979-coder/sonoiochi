@@ -68,7 +68,8 @@ def test_nllloss_forward_ascend(mode, data_type):
     Description: test op nllloss.
     Expectation: expect correct result.
     """
-    ms.context.set_context(mode=mode)
+    ms.set_context(mode=mode)
+    ms.set_context(jit_config={"jit_level": "O0"})
     logits = ms.Tensor(np.array([[-1.3739, -2.2700, -3.2333, -2.4589, -0.6566],
                                  [-1.2156, -2.6026, -1.2200, -1.8731, -1.7119],
                                  [-0.7130, -3.3672, -1.5368, -1.8289, -2.3058]]).astype(data_type))

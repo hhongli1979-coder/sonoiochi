@@ -1678,7 +1678,8 @@ def set_context(**kwargs):
             When both exist simultaneously, the global jit config will not overwrite the local network's jit config.
 
             - jit_level (str): Used to control the compilation optimization level. Default: ``""`` , The framework
-              automatically selects the execution method. The value range is as follows:
+              automatically selects the execution method. Now the framework selects ``"O2"`` on Atlas training series
+              products, and ``"O0"`` on other hardwares. The value range is as follows:
 
               - ``"O0"``: Except for optimizations that may affect functionality, all other optimizations are turned
                 off, adopt KernelByKernel execution mode.

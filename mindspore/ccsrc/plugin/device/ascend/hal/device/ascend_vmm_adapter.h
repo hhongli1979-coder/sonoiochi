@@ -65,10 +65,14 @@ class AscendVmmAdapter {
   size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
 
   static const bool IsEnabled() {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    if (ms_context->get_param<std::string>(MS_CTX_JIT_LEVEL) == kAttrJitLevelO2 ||
-        ms_context->get_param<std::string>(MS_CTX_JIT_LEVEL).empty()) {
+    auto ctx = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ctx);
+    if (ctx->GetJitLevel() == kAttrJitLevelO2) {
+      return false;
+    }
+
+    const auto &soc_version = ctx->ascend_soc_version();
+    if (!(soc_version == "ascend910b" || soc_version == "ascend910c")) {
       return false;
     }
 
