@@ -167,31 +167,6 @@ class PrimToPrimPyDecorator : public ExpanderDecorator {
   }
 };
 
-AnfNodePtr TryExpandCNodeFE(const AnfNodePtr &node) {
-  if (!graphkernel::CanExpandFallback(node)) {
-    return nullptr;
-  }
-  auto primitive = GetCNodePrimitive(node);
-  if (primitive == nullptr) {
-    return nullptr;
-  }
-  auto expander = graphkernel::GetExpander(node);
-  expander = PrimToPrimPyDecorator::Creator(expander);
-  auto new_node = expander->Run(node);
-  auto expand_fg = GetCNodeFuncGraph(new_node);
-  if (expand_fg == nullptr) {
-    return nullptr;
-  }
-#ifdef ENABLE_DUMP_IR
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kIntroductory)) {
-    DumpIR("expand_fe_" + GetCNodeFuncName(node->cast<CNodePtr>()) + ".ir", expand_fg);
-  }
-#endif
-  return new_node;
-}
-
 void ClearAllCache() { bprop::ClearBpropOpGraphMap(); }
 }  // namespace expander
 }  // namespace mindspore
