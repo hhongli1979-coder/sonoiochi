@@ -67,7 +67,16 @@ BaseShapePtr UniformIntInferShape(const PrimitivePtr &primitive,
                              << maxval_shape->ToString();
   }
 
-  auto shape_v = GetArrayValue<int64_t>(input_args[kInputIndex0]);
+  auto shape_abs = input_args[kInputIndex0];
+  auto shape_v = GetArrayValue<int64_t>(shape_abs);
+  auto shape_value = shape_abs->GetValue();
+  if (IsValueKnown(shape_value)) {
+    auto out_shape =
+      CheckAndConvertUtils::IsTensor(shape_abs)
+        ? CheckAndConvertUtils::CheckTensorIntValue("input[shape]", shape_value, op_name, shape_abs->GetType())
+        : CheckAndConvertUtils::CheckTupleInt("input[shape]", shape_value, op_name);
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
   if (!shape_v.has_value()) {
     ShapeVector dyn_output{abstract::TensorShape::kShapeRankAny};
     return std::make_shared<abstract::TensorShape>(dyn_output);
