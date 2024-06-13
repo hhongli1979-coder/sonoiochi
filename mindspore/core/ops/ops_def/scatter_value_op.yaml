@@ -1,0 +1,21 @@
+# operator: ScatterValue
+scatter_value:
+    args:
+        input:
+            dtype: tensor
+        dim:
+            dtype: int
+        index:
+            dtype: tensor
+        src:
+            dtype: number
+        reduce:
+            dtype: int
+            default: 0
+    returns:
+        out:
+            dtype: tensor
+    dispatch:
+        enable: True
+    function:
+        disable: True

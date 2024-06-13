@@ -25,6 +25,7 @@ Array Operation
     mindspore.mint.scatter_add
     mindspore.mint.tile
     mindspore.mint.topk
+    mindspore.mint.sort
     mindspore.mint.stack
     mindspore.mint.unique
     mindspore.mint.where
@@ -51,7 +52,7 @@ Element-wise Operation
     :template: classtemplate.rst
 
     mindspore.mint.add
-    mindpsore.mint.div
+    mindspore.mint.div
     mindspore.mint.divide
     mindspore.mint.ceil
     mindspore.mint.clamp
@@ -121,7 +122,7 @@ Linear Algebraic Functions
 mindspore.mint.nn
 ------------------
 
-Dropout Layer
+Dropout Layers
 ^^^^^^^^^^^^^^^
 
 .. msplatformautosummary::
@@ -130,6 +131,17 @@ Dropout Layer
     :template: classtemplate.rst
 
     mindspore.mint.nn.Dropout
+
+Convolution Layers
+^^^^^^^^^^^^^^^^^^^
+
+.. msplatformautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.Fold
+    mindspore.mint.nn.Unfold
 
 
 mindspore.mint.nn.functional
@@ -154,6 +166,14 @@ Neural Network Layer Functions
 
 Convolution functions
 ^^^^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.functional.fold
+    mindspore.mint.nn.functional.unfold
 
 
 Pooling functions
@@ -239,8 +259,6 @@ Vision functions
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.mint.nn.functional.unfold
-    mindspore.mint.nn.functional.fold
     mindspore.mint.nn.functional.pad
 
 
