@@ -11,6 +11,7 @@ scatter:
             dtype: tensor
         reduce:
             dtype: int
+            default: 0
     returns:
         out:
             dtype: tensor
