@@ -101,9 +101,12 @@ class ClusterMonitor(Callback):
         self.data_time_start = None
         self.data_time_end = None
         self.frame_work = "MindSpore"
-        self.ms_sched_host = os.getenv("MS_SCHED_HOST", "127.0.0.1")
-        self.ms_sched_port = os.getenv("MS_SCHED_PORT", "8888")
-        self.uuid_value = self.ms_sched_host + "_" + self.ms_sched_port
+        ms_sched_host = os.getenv("MS_SCHED_HOST")
+        ms_sched_port = os.getenv("MS_SCHED_PORT")
+        if ms_sched_host is None or ms_sched_port is None:
+            self.uuid_value = "127.0.0.1_8888"
+        else:
+            self.uuid_value = ms_sched_host + "_" + ms_sched_port
         self.global_rank = get_rank()
         self.process_id = os.getpid()
         self.device_id = get_local_rank()
