@@ -61,7 +61,7 @@ def test_grad_addn_with_list():
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_net_bfloat16(mode):
     """
     Feature: Test functional AddN operator. Support input is bfloat16 tensor.
