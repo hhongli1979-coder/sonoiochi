@@ -48,16 +48,14 @@ transform::aclIntArray *GetAdaptedMultiples(KernelTensor *x_tensor, KernelTensor
 }  // namespace
 void TileAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
-  auto dims = GetAdaptedMultiples(inputs[kIndex0], inputs[kIndex1]);
-  GetWorkspaceForResize(inputs[kIndex0], dims, outputs[kIndex0]);
+  dims_ = GetAdaptedMultiples(inputs[kIndex0], inputs[kIndex1]);
+  GetWorkspaceForResize(inputs[kIndex0], dims_, outputs[kIndex0]);
 }
 
 bool TileAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto dims = GetAdaptedMultiples(inputs[kIndex0], inputs[kIndex1]);
-  ParseGenExecutor(GEN_EXECUTOR(op_type_, inputs[kIndex0], dims, outputs[kIndex0]));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], dims_, outputs[kIndex0]);
   return true;
 }
 

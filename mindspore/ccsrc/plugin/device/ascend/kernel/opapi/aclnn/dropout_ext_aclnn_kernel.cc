@@ -26,9 +26,6 @@ void DropoutExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
   seed_value_ = inputs[kIndex2]->GetValueWithCheck<int64_t>();
   offset_value_ = inputs[kIndex3]->GetValueWithCheck<int64_t>();
   dtype_value_ = inputs[kIndex0]->dtype_id();
-
-  MS_LOG(DEBUG) << primitive_->name() << " got a (" + TypeIdToString(inputs[kIndex1]->dtype_id()) + ")p = " << p_value_;
-
   GetWorkspaceForResize(inputs[kIndex0], p_value_, seed_value_, offset_value_, dtype_value_, outputs[kIndex0],
                         outputs[kIndex1]);
 }
@@ -36,13 +33,8 @@ void DropoutExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
 bool DropoutExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  ParseGenExecutor(GEN_EXECUTOR_BOOST(dropout_gen_mask_, gen_mask_hash_id_, inputs[kIndex0]->GetShapeVector(), p_value_,
-                                      seed_value_, offset_value_, dtype_value_, outputs[kIndex1]));
-  RunOp(stream_ptr, workspace);
-
-  ParseGenExecutor(GEN_EXECUTOR_BOOST(dropout_do_mask_, do_mask_hash_id_, inputs[kIndex0], outputs[kIndex1], p_value_,
-                                      outputs[kIndex0]));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], p_value_, seed_value_, offset_value_, dtype_value_, outputs[kIndex0],
+        outputs[kIndex1]);
   return true;
 }
 

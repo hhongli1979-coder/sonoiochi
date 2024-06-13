@@ -38,6 +38,8 @@ class SplitTensorAscend : public AclnnKernelMod {
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
   int64_t GetDimValue(KernelTensor *axis_ptr) const noexcept;
+  int64_t split_;
+  int64_t axis_;
 };
 }  // namespace kernel
 }  // namespace mindspore

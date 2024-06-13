@@ -36,18 +36,15 @@ int64_t SplitTensorAscend::GetDimValue(KernelTensor *axis_ptr) const noexcept {
 
 void SplitTensorAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
-  auto split_int = GetDimValue(inputs[kIndex1]);
-  auto axis = GetDimValue(inputs[kIndex2]);
-  GetWorkspaceForResize(inputs[kIndex0], split_int, axis, outputs);
+  split_ = GetDimValue(inputs[kIndex1]);
+  axis_ = GetDimValue(inputs[kIndex2]);
+  GetWorkspaceForResize(inputs[kIndex0], split_, axis_, outputs);
 }
 
 bool SplitTensorAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto split_int = GetDimValue(inputs[kIndex1]);
-  auto axis = GetDimValue(inputs[kIndex2]);
-  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], split_int, axis, outputs));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], split_, axis_, outputs);
   return true;
 }
 
