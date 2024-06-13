@@ -387,7 +387,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   GetFileKernelName(NOT_NULL(&node_name));
 
   std::string dump_name = node_name;
-  const std::string cst_prefix = "Default--";
+  const std::string cst_prefix = "Default_";
   if (anf_node->isa<ValueNode>()) {
     if (dump_name.find(cst_prefix) == std::string::npos) {
       MS_LOG(INFO) << "Incorrect constant format: " << dump_name;
@@ -419,8 +419,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
       DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, 0);
     }
   } else {
-    // On Ascend, saving statistic data is only supported npy format.
-    if (dump_json_parser.IsStatisticDump() && dump_json_parser.IsNpyFormat()) {
+    if (dump_json_parser.IsStatisticDump()) {
       // On Ascend kernel by kernel mode, load tensor data into debugger first.
       auto format = kOpFormat_DEFAULT;
       std::string tensor_name = node_name + ":0";
@@ -610,14 +609,7 @@ void E2eDump::UpdateIterMindRTDump() {
  */
 void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
   auto &json_parser = DumpJsonParser::GetInstance();
-  if (!(json_parser.async_dump_enabled() || json_parser.e2e_dump_enabled())) {
-    return;
-  }
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  std::string backend = context->backend_policy();
-  if (backend == "ge") {
-    MS_LOG(INFO) << "On 910B or 910C platform, execution_order is not support to dump.";
+  if (!json_parser.e2e_dump_enabled()) {
     return;
   }
   bool sink_mode =
