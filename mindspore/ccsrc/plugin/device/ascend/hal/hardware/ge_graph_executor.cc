@@ -208,8 +208,8 @@ void UpdateOutputNodeShape(const AnfNodePtr &node, size_t index, TypeId output_t
   }
   size_t total_output_num = AnfAlgo::GetOutputElementNum(node);
   if (index >= total_output_num) {
-    MS_LOG(EXCEPTION) << "Invalid output index " << index << ", node " << node->fullname_with_scope() << " has "
-                      << total_output_num << " outputs.";
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid output index " << index << ", node " << node->fullname_with_scope()
+                                      << " has " << total_output_num << " outputs.";
   }
   std::vector<TypeId> types = {};
   std::vector<ShapeVector> shapes = {};
@@ -1174,8 +1174,8 @@ void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
                           << ", bytes not aligned with expected.";
       }
       if (me_types[i] == TypeId::kObjectTypeString) {
-        MS_LOG(EXCEPTION) << "It is not supported that Output node " << output_node->DebugString()
-                          << "'s output data type is string now.";
+        MS_LOG_WITH_NODE(EXCEPTION, output_node) << "It is not supported that Output node "
+                                                 << output_node->DebugString() << "'s output data type is string now.";
       }
       MS_LOG(DEBUG) << "Zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data) << " as aligned with "
                     << kTensorAlignBytes << " types.";
@@ -1185,8 +1185,8 @@ void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
       output_addr->set_ptr(ge_data);
       output_addr->SetSize(tensor->GetSize());
     } else {
-      MS_LOG(EXCEPTION) << "It is not supported that Output node " << output_node->DebugString()
-                        << "'s output data's placement is device now.";
+      MS_LOG_WITH_NODE(EXCEPTIONt, output_node) << "It is not supported that Output node " << output_node->DebugString()
+                                                << "'s output data's placement is device now.";
     }
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
     UpdateOutputNodeShape(output_node, idx, me_types[i], actual_shapes);
@@ -1558,8 +1558,8 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
                     device::tracker::MemType::kOther);
     }
     if (kv.second >= ge_inputs.size()) {
-      MS_LOG(EXCEPTION) << input_node->DebugString() << ", index: " << kv.second << " is greater than "
-                        << ge_inputs.size();
+      MS_LOG_WITH_NODE(EXCEPTION, input_node)
+        << input_node->DebugString() << ", index: " << kv.second << " is greater than " << ge_inputs.size();
     }
     MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update input "
                  << input_node->DebugString() << " address to " << output_addr->GetMutablePtr()
@@ -1603,11 +1603,11 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
     auto output_device_addr = AnfAlgo::GetMutableOutputAddr(output_node, index, false);
     MS_LOG(INFO) << "Output addr " << output_device_addr->GetMutablePtr();
     if (output_device_addr->GetMutablePtr() == nullptr) {
-      MS_LOG(EXCEPTION) << "Output " << output_node->fullname_with_scope() << ", index: " << index
-                        << " address is nullptr, kernel graph: " << kernel_graph->ToString()
-                        << ", addr memory size: " << output_device_addr->GetSize()
-                        << "\n Maybe memory is not enough, memory statistics:"
-                        << AscendMemAdapter::GetInstance().DevMemStatistics();
+      MS_LOG_WITH_NODE(EXCEPTION, output_node)
+        << "Output " << output_node->fullname_with_scope() << ", index: " << index
+        << " address is nullptr, kernel graph: " << kernel_graph->ToString()
+        << ", addr memory size: " << output_device_addr->GetSize()
+        << "\n Maybe memory is not enough, memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
     }
     MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update output "
                  << output_node->DebugString() << " out_idx " << index << " address to "
