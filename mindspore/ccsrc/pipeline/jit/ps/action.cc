@@ -1299,9 +1299,6 @@ void SetRunMode(const ResourcePtr &resource) {
   }
   if ((!is_task_sink || common::AnfAlgo::IsDynamicGraph(resource->func_graph())) && mode == kGraphMode && enable_hccl &&
       (!common::UseHostCollective() || using_cm) && common::GetEnv(kSimulationLevel).empty()) {
-    if (common::AnfAlgo::IsDynamicGraph(resource->func_graph() && is_task_sink && kbk_reason.empty())) {
-      kbk_reason = "Run graph mode with kernel by kernel by dynamic shape.";
-    }
     MS_LOG(INTERNAL_EXCEPTION) << "Current execution mode is 'kernelbykernel', reason: " << kbk_reason
                                << ", but you're launching job using 'ranktable', which "
                                   "does not support 'kernelbykernel' mode.\n Please refer to link: "
