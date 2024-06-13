@@ -32,6 +32,7 @@ class EyeNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_eye_dynamic():
     """
@@ -46,3 +47,5 @@ def test_eye_dynamic():
     out = net(x).asnumpy()
     error = 1.0e-6
     assert np.allclose(out, np.eye(3), error, error)
+
+    np.testing.assert_allclose(ops.eye(3).asnumpy(), np.eye(3))
