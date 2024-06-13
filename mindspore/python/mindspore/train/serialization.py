@@ -252,10 +252,14 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
     """Execute the process of saving checkpoint into file."""
     try:
         with _ckpt_mutex:
+            tmp_name = ckpt_file_name.replace(".ckpt", ".tmp")
             if os.path.exists(ckpt_file_name):
                 os.chmod(ckpt_file_name, stat.S_IWUSR)
                 os.remove(ckpt_file_name)
-            with _ckpt_fs.create(ckpt_file_name, *_ckpt_fs.create_args) as f:
+            if os.path.exists(tmp_name):
+                os.chmod(tmp_name, stat.S_IWUSR)
+                os.remove(tmp_name)
+            with _ckpt_fs.create(tmp_name, *_ckpt_fs.create_args) as f:
                 plain_data = None
                 if enc_key is not None:
                     plain_data = BytesIO()
@@ -293,6 +297,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                         f.write(_encrypt(block_data, len(block_data), enc_key, len(enc_key), enc_mode))
                         block_data = plain_data.read(max_block_size)
 
+            os.rename(tmp_name, ckpt_file_name)
             os.chmod(ckpt_file_name, stat.S_IRUSR)
 
     except BaseException as e:
