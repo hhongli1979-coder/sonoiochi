@@ -120,6 +120,96 @@ def create_dataset(data_path, batch_size=32, repeat_size=1, num_parallel_workers
     return mnist_ds
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ascend_pynative_profiler():
+    """
+    Feature: profiler support Ascend pynative mode.
+    Description: timeline support pynative host profiling.
+    Expectation: No exception.
+    """
+
+    rank_id = int(os.getenv('RANK_ID')) if os.getenv('RANK_ID') else 0
+    mnist_path = '/home/workspace/mindspore_dataset/mnist'
+    cleanup()
+    data_path = tempfile.mkdtemp(prefix='profiler_data', dir='/tmp')
+
+    context.set_context(mode=context.PYNATIVE_MODE, device_target='Ascend')
+    ds_train = create_dataset(os.path.join(mnist_path, "train"))
+    if ds_train.get_dataset_size() == 0:
+        raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
+
+    profiler = Profiler(profile_memory=False, output_path=data_path,
+                        profile_framework='all', data_simplification=False,
+                        host_stack=True)
+
+    lenet = LeNet5()
+    loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
+    optim = Momentum(lenet.trainable_params(), learning_rate=0.1, momentum=0.9)
+    model = Model(lenet, loss_fn=loss, optimizer=optim, metrics={'acc': Accuracy()})
+
+    model.train(1, ds_train, dataset_sink_mode=True)
+    profiler.analyse()
+
+    check_pynative_timeline_host_data(data_path, rank_id)
+
+
+def check_pynative_timeline_host_data(data_path, rank_id):
+    profiler_name = 'profiler/'
+    profiler_path = os.path.join(data_path, profiler_name)
+
+    timeline_display_file = os.path.join(profiler_path, f'ascend_timeline_display_{rank_id}.json')
+    assert os.path.isfile(timeline_display_file)
+    with open(timeline_display_file, 'r') as fr:
+        data = json.load(fr)
+    async_ms_dict, async_npu_dict, host_to_device_dict = defaultdict(int), defaultdict(int), defaultdict(int)
+    RunOp_set, FrontendTask_set, DeviceTask_set, LaunchTask_set, KernelLaunch_set \
+        = set(), set(), set(), set(), set()
+
+    for d in data:
+        ph = d.get('ph')
+        cat = d.get('cat')
+        name = d.get('name')
+        if ph in ('s', 'f'):
+            if cat == 'async_mindspore':
+                async_ms_dict[d.get('id')] += 1
+            elif cat == 'async_npu':
+                async_npu_dict[d.get('id')] += 1
+            elif cat == 'HostToDevice':
+                host_to_device_dict[d.get('id')] += 1
+        elif ph == 'X':
+            if 'RunOp' in name:
+                assert d.get('args', {}).get('Call stack')
+                RunOp_set.add(name)
+            elif 'FrontendTask' in name:
+                FrontendTask_set.add(name)
+            elif 'DeviceTask' in name:
+                DeviceTask_set.add(name)
+            elif 'LaunchTask' in name:
+                LaunchTask_set.add(name)
+            elif 'KernelLaunch' in name:
+                KernelLaunch_set.add(name)
+
+    assert RunOp_set
+    assert FrontendTask_set
+    assert DeviceTask_set
+    assert LaunchTask_set
+    assert KernelLaunch_set
+    for v in async_ms_dict.values():
+        assert v == 2
+    for v in async_npu_dict.values():
+        assert v == 2
+    for v in host_to_device_dict.values():
+        assert v == 2
+
+    cleanup()
+    if os.path.exists(data_path):
+        shutil.rmtree(data_path)
+
+
 def cleanup():
     kernel_meta_path = os.path.join(os.getcwd(), "kernel_data")
     cache_path = os.path.join(os.getcwd(), "__pycache__")
@@ -295,58 +385,3 @@ class TestProfiler:
                               'custom_info', 'memory_usage(kB)', 'time_stamp(us)']
             for row in f_reader:
                 assert len(row) == 11
-
-    @pytest.mark.level1
-    @pytest.mark.platform_arm_ascend_training
-    @pytest.mark.platform_x86_ascend_training
-    @pytest.mark.env_onecard
-    @security_off_wrap
-    def test_ascend_pynative_profiler(self):
-        self._train_with_profiler(device_target='Ascend', profile_memory=False,
-                                  context_mode=context.PYNATIVE_MODE, host_stack=True)
-        self._check_pynative_timeline_host_data()
-
-    def _check_pynative_timeline_host_data(self):
-        timeline_display_file = os.path.join(self.profiler_path, f'ascend_timeline_display_{self.rank_id}.json')
-        assert os.path.isfile(timeline_display_file)
-        with open(timeline_display_file, 'r') as fr:
-            data = json.load(fr)
-        async_ms_dict, async_npu_dict, host_to_device_dict = defaultdict(int), defaultdict(int), defaultdict(int)
-        RunOp_set, FrontendTask_set, DeviceTask_set, LaunchTask_set, KernelLaunch_set \
-            = set(), set(), set(), set(), set()
-
-        for d in data:
-            ph = d.get('ph')
-            cat = d.get('cat')
-            name = d.get('name')
-            if ph in ('s', 'f'):
-                if cat == 'async_mindspore':
-                    async_ms_dict[d.get('id')] += 1
-                elif cat == 'async_npu':
-                    async_npu_dict[d.get('id')] += 1
-                elif cat == 'HostToDevice':
-                    host_to_device_dict[d.get('id')] += 1
-            elif ph == 'X':
-                if 'RunOp' in name:
-                    assert d.get('args', {}).get('Call stack')
-                    RunOp_set.add(name)
-                elif 'FrontendTask' in name:
-                    FrontendTask_set.add(name)
-                elif 'DeviceTask' in name:
-                    DeviceTask_set.add(name)
-                elif 'LaunchTask' in name:
-                    LaunchTask_set.add(name)
-                elif 'KernelLaunch' in name:
-                    KernelLaunch_set.add(name)
-
-        assert RunOp_set
-        assert FrontendTask_set
-        assert DeviceTask_set
-        assert LaunchTask_set
-        assert KernelLaunch_set
-        for v in async_ms_dict.values():
-            assert v == 2
-        for v in async_npu_dict.values():
-            assert v == 2
-        for v in host_to_device_dict.values():
-            assert v == 2
