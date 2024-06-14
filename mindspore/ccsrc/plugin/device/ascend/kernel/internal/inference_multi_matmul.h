@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_QKV_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_QKV_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INFERENCE_MULTI_MATMUL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INFERENCE_MULTI_MATMUL_H_
 
 #include <vector>
 
@@ -22,17 +22,17 @@
 
 namespace mindspore {
 namespace kernel {
-class InternalMatmulQkv : public InternalKernelMod {
+class InternalInferenceMultiMatmulBase : public InternalKernelMod {
  public:
-  InternalMatmulQkv() : InternalKernelMod("MatmulQkv") {}
-  ~InternalMatmulQkv() = default;
+  explicit InternalInferenceMultiMatmulBase(std::string &&op_type) : InternalKernelMod(std::move(op_type)) {}
+  ~InternalInferenceMultiMatmulBase() = default;
 
  protected:
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override;
+  virtual uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
+                             const std::vector<KernelTensor *> &outputs) = 0;
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_QKV_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INFERENCE_MULTI_MATMUL_H_
