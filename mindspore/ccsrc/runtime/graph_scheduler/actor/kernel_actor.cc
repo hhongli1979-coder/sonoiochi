@@ -545,13 +545,6 @@ void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
     std::vector<DeviceTensor *> free_list;
     for (size_t i = 0; i < memory_free_list_.size(); i++) {
       const auto device_tensor = memory_free_list_[i];
-      // Dynamic ref count does not support shape depend currently.
-      if (device_tensor->dynamic_ref_count() != INT32_MAX && i < depend_shape_input_list_.size() &&
-          depend_shape_input_list_[i]) {
-        MS_LOG(EXCEPTION) << "Illegal device tensor status for kernel : " << kernel_->fullname_with_scope()
-                          << ", index : " << i << ", dynamic ref count : " << device_tensor->dynamic_ref_count()
-                          << ", device address : " << memory_free_list_[i] << ".";
-      }
       if (device_tensor->dynamic_ref_count() == INT32_MAX && device_tensor->ref_count() != SIZE_MAX &&
           i < depend_shape_input_list_.size() && depend_shape_input_list_[i]) {
         MS_LOG(DEBUG) << "Skip memory free for kernel actor : " << kernel_->fullname_with_scope() << " index : " << i
