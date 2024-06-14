@@ -221,6 +221,9 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+# 238
+from mindspore.ops.extend import l1_loss_ext as l1_loss
+
 def one_hot(tensor, num_classes=-1):
     return one_hot_ext(tensor, num_classes)
 
@@ -432,6 +435,9 @@ __all__ = [
     # 99
 
     # 100
+
+    # 238
+    'l1_loss',
 
     # 323
 
