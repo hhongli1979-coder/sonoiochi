@@ -203,7 +203,7 @@ class Reduce(PrimitiveWithInfer):
 
     Note:
         Only process with destination rank receives the reduced output.
-        Support Pynative mode and Graph mode, but Graph mode only supports scenes with a graph compilation level of O0.
+        Support PyNative mode and Graph mode, but Graph mode only supports scenes with a graph compilation level of O0.
         Other processes only get a tensor with shape [1], which has no mathematical meaning.
 
     Args:
@@ -226,7 +226,7 @@ class Reduce(PrimitiveWithInfer):
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-    ``Ascend`` ``GPU``
+    ``Ascend``
 
     Examples:
         .. note::
@@ -899,7 +899,7 @@ class AlltoAll(PrimitiveWithInfer):
         TypeError: If group is not a string.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -1219,7 +1219,7 @@ class CollectiveGather(Primitive):
                     is larger than the group's rank size.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -1293,7 +1293,7 @@ class Barrier(PrimitiveWithInfer):
                     is larger than the group's rank size.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -1655,6 +1655,40 @@ class _VirtualAssignAdd(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype, y_dtype):
         return x_dtype
+
+
+class _VirtualConverterEnd(PrimitiveWithInfer):
+    """
+    Auto parallel virtual operator.
+    """
+
+    @prim_attr_register
+    def __init__(self, input_nums):
+        """Initialize _VirtualConverterEnd."""
+        self.input_nums = input_nums
+
+    def infer_shape(self, *args):
+        return (args[0][0] * self.input_nums,) + tuple(args[0][1:])
+
+    def infer_dtype(self, *args):
+        return args[0]
+
+class _VirtualConverterBegin(PrimitiveWithInfer):
+    """
+    Auto parallel virtual operator.
+    """
+
+    @prim_attr_register
+    def __init__(self, output_nums):
+        """Initialize _VirtualConverterBegin."""
+        self.output_nums = output_nums
+
+    def infer_shape(self, arg):
+        new_arg = (arg[0] / self.output_nums,) + tuple(arg[1:])
+        return (new_arg,) * self.output_nums
+
+    def infer_dtype(self, arg):
+        return (arg,) * self.output_nums
 
 
 virtual_assign_add = _VirtualAssignAdd()

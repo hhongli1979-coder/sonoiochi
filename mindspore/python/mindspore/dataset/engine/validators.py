@@ -1021,7 +1021,8 @@ def check_minddataset(method):
         dataset_file = param_dict.get('dataset_files')
         if isinstance(dataset_file, list):
             if len(dataset_file) > 4096:
-                log.warning("The number of MindRecord files greater than 4096 may cause slow dataset initialization.")
+                logger.warning("The number of MindRecord files greater than 4096"
+                               "may cause slow dataset initialization.")
             for f in dataset_file:
                 check_file(f)
         else:
@@ -1113,7 +1114,8 @@ def check_generatordataset(method):
         nreq_param_bool = ["shuffle", "python_multiprocessing"]
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
-        check_pos_int32(param_dict.get("max_rowsize"), "max_rowsize")
+        if param_dict.get("max_rowsize") != -1:
+            check_pos_int32(param_dict.get("max_rowsize"), "max_rowsize")
         num_shards = param_dict.get("num_shards")
         shard_id = param_dict.get("shard_id")
         check_dataset_num_shards_shard_id(num_shards, shard_id)
@@ -1408,11 +1410,13 @@ def check_max_rowsize(max_rowsize):
     type_check(max_rowsize, (int, list), "max_rowsize")
     if isinstance(max_rowsize, int):
         type_check(max_rowsize, (int,), "max_rowsize")
-        check_pos_int32(max_rowsize, "max_rowsize")
+        if max_rowsize != -1:
+            check_pos_int32(max_rowsize, "max_rowsize")
     elif isinstance(max_rowsize, list) and len(max_rowsize) == 2:
         for index, value in enumerate(max_rowsize):
             type_check(value, (int,), "max_rowsize[{}]".format(index))
-            check_pos_int32(value, "max_rowsizei[{}]".format(index))
+            if value != -1:
+                check_pos_int32(value, "max_rowsizei[{}]".format(index))
     else:
         raise TypeError("max_rowsize should be a single integer or a list[in_rowsize, out_rowsize] of length 2.")
 

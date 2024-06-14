@@ -118,6 +118,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
   MS_CTX_RECOMPUTE_COMM_OVERLAP,
   MS_CTX_GRAD_COMM_OVERLAP,
+  MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD,
   MS_CTX_ENABLE_TASK_OPT,
   MS_CTX_ENABLE_GRAD_COMM_OPT,
   MS_CTX_ENABLE_OPT_SHARD_COMM_OPT,
@@ -284,6 +285,7 @@ class MS_CORE_API MsContext {
   void SetCellReuseLevel(const CellReuseLevel &level) { cell_reuse_level_ = level; }
   enum CellReuseLevel CellReuseLevel() const { return cell_reuse_level_; }
 
+  std::string GetJitLevel() const;
   bool IsKByKExecutorMode() const;
 
   std::string GetLoadPluginErrorStr() const { return load_plugin_error_(); }

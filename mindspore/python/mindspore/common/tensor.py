@@ -3243,6 +3243,35 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_is_int(batch_dims, "batch_dims")
         return tensor_operator_registry.get('gather')(self, input_indices, axis, batch_dims)
 
+    def uniform(self, from_=0., to=1., generator=None):
+        r"""
+        Generates random numbers in the half-open interval [from_, to).
+
+        Args:
+            from_ (number): The lower bound of the interval.
+            to (number): The upper bound of the interval.
+            generator (Generator, optional): The random seed. Default: None.
+
+        Raises:
+            TypeError: If `from_` is larger than `to`.
+
+        Returns:
+            Tensor, with the same shape as tensor.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore
+            >>> x = mindspore.ops.ones((4, 2))
+            >>> generator = mindspore.Generator()
+            >>> generator.manual_seed(100)
+            >>> output = x.uniform(1., 2., generator)
+            >>> print(output.shape)
+            (4, 2)
+        """
+        return tensor_operator_registry.get('uniform')(self, from_, to, generator)
+
     def var(self, axis=None, ddof=0, keepdims=False):
         """
         Compute the variance along the specified axis.
@@ -4724,6 +4753,42 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return _index_put(self, values, indices)
 
 
+    def move_to(self, to, blocking=True):
+        r"""
+        Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
+
+        Args:
+            to (str): a string type value, one of ``"Ascend"``, ``"GPU"``, ``"CPU"``.
+            blocking (bool): a bool type value, using synchronous copy or asynchronous copy.
+                Default: ``True`` , synchronous copy.
+
+        Returns:
+            New Tensor, storged on target device which with the same type and shape as the "self Tensor".
+
+        Raises:
+            ValueError: If the type of `blocking` is not bool type.
+            ValueError: If the value of `to` is not one of ``"Ascend"``, ``"GPU"``, ``"CPU"``.
+            ValueError: If the run mode is not PyNative mode.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = ms.Tensor([1, 2, 3], ms.int64)
+            >>> new_tensor = x.move_to("CPU")
+        """
+        if not isinstance(blocking, bool):
+            raise ValueError(f"The type of 'blocking' must be bool, but got {blocking}")
+        if to not in ("Ascend", "GPU", "CPU"):
+            raise ValueError(f"The value of 'to' must be one of ['Ascend', 'GPU', 'CPU'], but got {to}")
+        mode = context.get_context("mode")
+        if mode != context.PYNATIVE_MODE:
+            raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
+        return Tensor(Tensor_.move_to(self, to, blocking))
+
+
     def _offload(self):
         r"""
         Offload tensor parameter to host. Currently, only support for pynative mode.
@@ -4819,4 +4884,4 @@ def _check_astype_and_convert(dtype):
     return dtype
 
 
-tensor_operator_registry.register('vm_compare', _vm_compare)
+setattr(tensor_operator_registry, 'vm_compare', _vm_compare)

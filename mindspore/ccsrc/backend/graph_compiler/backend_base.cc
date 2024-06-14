@@ -494,6 +494,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   // Current only ascend do need do checkout in PartitionGraph
   bool all_support = device_context->PartitionGraph(func_graph);
+  PROF_START(CompileSubGraph);
   if (all_support) {
     auto run_mode = device_context->GetRunMode(func_graph);
     if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
@@ -508,6 +509,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     }
     CompileSubGraph(func_graph);
   }
+  PROF_END(CompileSubGraph);
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
@@ -516,10 +518,12 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
        (ms_execution_mode_ == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
       ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
     MS_LOG(DEBUG) << "Start transform";
+    PROF_START(GraphScheduler);
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
     runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+    PROF_END(GraphScheduler);
   }
   const ActorInfo &actor_info = graph_compiler_info->name_;
   (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));
@@ -557,17 +561,38 @@ void DoUnifyMindIRPass(const FuncGraphPtr &graph, const std::shared_ptr<opt::Gra
   }
 #endif
 }
+
+bool HasSwitchNode(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return false;
+  }
+  const auto &nodes = TopoSort(func_graph->get_return());
+  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    return node != nullptr && node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch);
+  });
+}
+
 bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
-  static const auto is_disable_switch_inline = (common::GetEnv("MS_DISABLE_SWITCH_INLINE") != "0");
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (std::any_of(
+        graph->func_graphs_used_total().cbegin(), graph->func_graphs_used_total().cend(), [](const auto &sub_graph) {
+          return sub_graph != nullptr && sub_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE) && HasSwitchNode(sub_graph);
+        })) {
+    MS_LOG(INFO) << "Set reuse level from:" << context->CellReuseLevel() << " to:" << CellReuseLevel::kNoInline;
+    context->SetCellReuseLevel(CellReuseLevel::kNoInline);
+  }
+
+  static const auto is_disable_switch_inline = common::IsDisableRuntimeConfig(common::kRuntimeSwitchInline);
   if (is_disable_switch_inline) {
+    MS_LOG(INFO) << "Disable switch inline by runtime config.";
     return false;
   }
 
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
   // Only support ge backend, kernel by kernel mode and multi-funcgraph.
   static const bool is_enable_ge = (context->backend_policy() == "ge");
   if (!is_enable_ge || !context->IsKByKExecutorMode() || graph->func_graphs_used_total().empty()) {
+    MS_LOG(INFO) << "Disable switch inline, executor mode:" << context->IsKByKExecutorMode();
     return false;
   }
 
@@ -575,6 +600,7 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
   // Not support recursive.
   if (std::any_of(graph->func_graphs_used_total().cbegin(), graph->func_graphs_used_total().cend(),
                   [](const auto &sub_graph) { return sub_graph->recursive(); })) {
+    MS_LOG(INFO) << "Disable switch inline for recursive.";
     return false;
   }
 
@@ -594,13 +620,16 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
       return false;
     };
     if (is_include_no_switch_call(graph)) {
+      MS_LOG(INFO) << "Disable switch inline for unsupported call node.";
       return false;
     }
     if (std::any_of(graph->func_graphs_used_total().begin(), graph->func_graphs_used_total().end(),
                     is_include_no_switch_call)) {
+      MS_LOG(INFO) << "Disable switch inline for unsupported call node.";
       return false;
     }
   }
+  MS_LOG(INFO) << "Enable switch inline.";
   return true;
 }
 }  // namespace
@@ -943,8 +972,8 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
 
 void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info) {
   for (const auto &arg : args) {
-    if (utils::isa<tensor::TensorPtr>(arg)) {
-      auto value = utils::cast<tensor::TensorPtr>(arg);
+    if (utils::isa<tensor::BaseTensorPtr>(arg)) {
+      auto value = utils::cast<tensor::BaseTensorPtr>(arg);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
@@ -956,10 +985,10 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
       MS_EXCEPTION_IF_NULL(value_tuple);
       auto tuple_value = value_tuple->value();
       for (const auto &v : tuple_value) {
-        if (!v->isa<tensor::Tensor>()) {
+        if (!v->isa<tensor::BaseTensor>()) {
           continue;
         }
-        auto t = v->cast<tensor::TensorPtr>();
+        auto t = v->cast<tensor::BaseTensorPtr>();
         runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
       }
     }
@@ -1022,9 +1051,11 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
     input_tensors = GetRunGraphInputs(graph_compiler_info, args);
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
+    // Single ops(run in pynative mode) output to net(context is graph mode) input.
     (void)std::for_each(input_tensors.begin(), input_tensors.end(), [this](const auto &tensor_vec) {
       (void)std::for_each(tensor_vec.begin(), tensor_vec.end(), [](const tensor::TensorPtr &t) {
         runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
+        runtime::DeviceAddressUtils::CreateKernelTensor(t);
       });
     });
   }

@@ -132,15 +132,15 @@ std::string PrintKernelFormatAndType(const std::string &fmt, const TypeId &type,
   }
 } callback_register;
 
-tensor::TensorPtr GetForwardOutputTensor(const AnfNodePtr &node) {
+tensor::BaseTensorPtr GetForwardOutputTensor(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<ValueNode>()) {
     auto value_node = node->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
     auto value = value_node->value();
     MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<tensor::Tensor>()) {
-      auto tensor = value->cast<tensor::TensorPtr>();
+    if (value->isa<tensor::BaseTensor>()) {
+      auto tensor = value->cast<tensor::BaseTensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       // If output used as sens, output will create(clone) a fake tensor with device address is nullptr for memory
       // usage. It has is_forward_output flag, which will be used for tensor input mask, and affect single op graph
@@ -654,6 +654,21 @@ ShapeVector AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, si
   return trans::TransShapeToDevice(infer_shape, format, node, output_idx, dtype);
 }
 
+ShapeVector AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx,
+                                                      ShapeVector real_shape) {
+  auto format = GetOutputFormat(node, output_idx);
+  if (real_shape.empty()) {
+    return real_shape;
+  }
+
+  // if format is default_format or NC1KHKWHWC0,device shape = original shape
+  if (trans::IsNeedPadding(format, real_shape)) {
+    real_shape = trans::PaddingShape(real_shape, format, GetOutputReshapeType(node, output_idx), node);
+  }
+  auto dtype = GetOutputDeviceDataType(node, output_idx);
+  return trans::TransShapeToDevice(real_shape, format, node, output_idx, dtype);
+}
+
 std::vector<int64_t> AnfRuntimeAlgorithm::GetInputDeviceShapeForTbeBuild(const AnfNodePtr &node, size_t input_idx,
                                                                          const std::string &format) {
   auto output_shape = AnfAlgo::GetPrevNodeOutputDetailShape(node, input_idx);
@@ -982,10 +997,6 @@ const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreateOutputKernelTensor(const 
   // Get output kernel tensor in device address if exists.
   if (kernel_info->OutputAddrExist(output_idx)) {
     const auto &kt = kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
-    if (!kt->host_info_exist()) {
-      auto [shape, type, value] = GetAbstractInfo(node, output_idx);
-      kt->SetHostInfo(shape, type, value);
-    }
     return kt;
   }
 
@@ -1329,7 +1340,7 @@ bool AnfRuntimeAlgorithm::IsFeatureMapOutput(const AnfNodePtr &node) {
     auto value_node = node->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
     ValuePtr value = value_node->value();
-    std::vector<tensor::TensorPtr> tensors;
+    std::vector<tensor::BaseTensorPtr> tensors;
     TensorValueToTensor(value, &tensors);
     auto ret = false;
     if (!tensors.empty()) {
@@ -2216,19 +2227,19 @@ tensor::TensorPtr AnfRuntimeAlgorithm::SequenceToTensor(const ValuePtr &value) {
     tensor->set_base_shape(base_shape);
     return tensor;
   }
-  if (values[0] == nullptr || ((!values[0]->isa<Scalar>()) && (!values[0]->isa<tensor::Tensor>()))) {
+  if (values[0] == nullptr || ((!values[0]->isa<Scalar>()) && (!values[0]->isa<tensor::BaseTensor>()))) {
     MS_LOG(WARNING) << "Empty sequence in sequence value:" << value->ToString();
     return std::make_shared<tensor::Tensor>();
   }
 
   ShapeVector shape_vector{SizeToLong(values.size())};
-  if (values[0]->isa<tensor::Tensor>()) {
+  if (values[0]->isa<tensor::BaseTensor>()) {
     MS_LOG(DEBUG) << "Check dynamic tuple tensor";
     if (!CheckValidTensorTuple(values)) {
       MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid dynamic sequence tuple:"
                                  << value->ToString();
     }
-    const auto &tensor = values[0]->cast<tensor::TensorPtr>();
+    const auto &tensor = values[0]->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     size_t size = tensor->Size();
     const auto &type_id = tensor->data_type();
@@ -2309,6 +2320,8 @@ void AnfRuntimeAlgorithm::FlattenInputArg(const BaseRef &arg, const AnfNodePtr &
 
   if (utils::isa<tensor::Tensor>(arg)) {
     (void)flatten_tensors->emplace_back(utils::cast<tensor::TensorPtr>(arg));
+  } else if (utils::isa<tensor::BaseTensor>(arg)) {
+    (void)flatten_tensors->emplace_back(std::make_shared<tensor::Tensor>(*utils::cast<tensor::BaseTensorPtr>(arg)));
   } else if (utils::isa<Scalar>(arg)) {
     (void)flatten_tensors->emplace_back(ScalarToTensor(utils::cast<ScalarPtr>(arg)));
   } else if (utils::isa<Monad>(arg)) {

@@ -537,7 +537,74 @@ Status OperatorInfo::InferMirrorOpsByLayout() {
   return SUCCESS;
 }
 
+TensorInfoBasePtr CreateTensorInfo(const Shape &device_matrix, const ShapeBasePtr &inputs_shape,
+                                   const ShapeBasePtr &inputs_tensor_map) {
+  TensorInfoBasePtr out_tensor_info;
+  if (inputs_shape->is_list()) {
+    std::vector<TensorInfoBasePtr> tensor_info_list;
+    for (int64_t i = 0; i < SizeToLong(inputs_shape->size()); ++i) {
+      auto tensor_map = inputs_tensor_map->GetElement(i);
+      auto shape = inputs_shape->GetElement(i);
+      auto input_tensor_info = CreateTensorInfo(device_matrix, shape, tensor_map);
+      tensor_info_list.emplace_back(input_tensor_info);
+    }
+    out_tensor_info = std::make_shared<TensorInfoList>(tensor_info_list);
+  } else {
+    TensorLayout input_layout;
+    input_layout.InitFromVector(device_matrix, inputs_tensor_map->GetValue(), inputs_shape->GetValue());
+    TensorInfo input_tensor_info(input_layout);
+    out_tensor_info = std::make_shared<TensorInfoValue>(input_tensor_info);
+  }
+  return out_tensor_info;
+}
+
+Status OperatorInfo::InferTensorInfoNew() {
+  size_t real_input_index = 0;
+  for (size_t i = 0; i < inputs_tensor_map_new_.size(); ++i) {
+    // Insert placeholder TensorInfo for optional input
+    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+           input_value_[real_input_index]->isa<None>()) {
+      (void)inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
+      ++real_input_index;
+    }
+    auto input_tensor_info = CreateTensorInfo(dev_matrix_shape_, inputs_shape_new_[i], inputs_tensor_map_new_[i]);
+    inputs_tensor_info_new_.emplace_back(input_tensor_info);
+    ++real_input_index;
+  }
+
+  for (size_t i = 0; i < outputs_tensor_map_new_.size(); ++i) {
+    auto output_tensor_info = CreateTensorInfo(dev_matrix_shape_, outputs_shape_new_[i], outputs_tensor_map_new_[i]);
+    outputs_tensor_info_new_.emplace_back(output_tensor_info);
+  }
+  return SUCCESS;
+}
+
+void OperatorInfo::UpdateOutputTensorInfoForInterleaved() {
+  if (!std::any_of(inputs_tensor_info_.begin(), inputs_tensor_info_.end(), [](const TensorInfo &input_tensor_info) {
+        return input_tensor_info.tensor_layout().IsInterleavedParallel();
+      })) {
+    return;
+  }
+  if (std::any_of(outputs_tensor_info_.begin(), outputs_tensor_info_.end(), [](const TensorInfo &output_tensor_info) {
+        return output_tensor_info.tensor_layout().IsInterleavedParallel();
+      })) {
+    return;
+  }
+  auto interleaved_num = ParallelContext::GetInstance()->fine_grained_micro_interleaved_size();
+  auto output_dev_matrix = outputs_tensor_info_[kIndex0].tensor_layout().device_arrangement_origin().array();
+  output_dev_matrix[output_dev_matrix.size() - 1] = interleaved_num;
+  Arrangement out_device_arrangement_interleaved;
+  out_device_arrangement_interleaved.Init(output_dev_matrix);
+  auto new_tensor_layout = outputs_tensor_info_[kIndex0].tensor_layout();
+  new_tensor_layout.set_device_arrangement_interleaved(out_device_arrangement_interleaved);
+  TensorInfo new_output_tensor_info(new_tensor_layout);
+  outputs_tensor_info_[kIndex0] = new_output_tensor_info;
+}
+
 Status OperatorInfo::InferTensorInfo() {
+  if (!inputs_shape_new_.empty()) {
+    return InferTensorInfoNew();
+  }
   if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
     MS_LOG(ERROR) << name_ << ": Invalid args";
     return FAILED;
@@ -1035,6 +1102,9 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
   auto integrated_save = ParallelContext::GetInstance()->optimizer_weight_shard_aggregated_save();
   if (!integrated_save) {
     tensor_layout->set_opt_weight_shard_size(LongToInt(optimizer_weight_shard_size));
+    if (optimizer_weight_shard_size > 0 && group_devices.size() != LongToSize(optimizer_weight_shard_size)) {
+      tensor_layout->set_opt_weight_shard_size(SizeToInt(group_devices.size()));
+    }
     MS_EXCEPTION_IF_ZERO("SizeToLong(group_devices.size()) - 1", SizeToLong(group_devices.size()) - 1);
     int64_t opt_weight_shard_step =
       (group_devices.back() - group_devices.front()) / (SizeToLong(group_devices.size()) - 1);
@@ -1315,6 +1385,14 @@ Status OperatorInfo::InitWithAutoRepeatCalc(const StrategyPtr &in_strategy, cons
 
   InferReplaceOps();
   return SUCCESS;
+}
+
+Status OperatorInfo::CheckInputLayout() {
+  MS_LOG(ERROR) << "Current op " << name_
+                << " does not support config layout. Please check "
+                   "https://www.mindspore.cn/docs/zh-CN/r2.3.0rc2/note/operator_list_parallel.html to get limitation "
+                   "and more details";
+  return FAILED;
 }
 
 Status OperatorInfo::InitWithTensorLayout(const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
@@ -2290,7 +2368,10 @@ Status OperatorInfo::InferAsLossDivisor() {
     as_loss_divisor_ = 1;
     return SUCCESS;
   }
-
+  if (!inputs_shape_new_.empty()) {
+    MS_LOG(ERROR) << name_ << ": For Tuple input ops, please override this function";
+    return FAILED;
+  }
   if (outputs_tensor_map_.empty()) {
     MS_LOG(ERROR) << name_ << ": The outputs tensor map is empty.";
     return FAILED;

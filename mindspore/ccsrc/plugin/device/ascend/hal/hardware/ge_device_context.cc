@@ -328,13 +328,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   (*ge_options)["ge.exec.jobId"] = "0";
   MS_LOG(INFO) << "Set ge.exec.jobId to default value 0";
 
-  if (CompileCacheEnable()) {
-    auto ge_cache_path = Common::GetCompilerCachePath() + kGeCache;
-    (void)FileUtils::CreateNotExistDirs(ge_cache_path, true);
-    (*ge_options)[kGeGraphCompilerCacheDir] = ge_cache_path;
-    MS_LOG(INFO) << "Use GE graph compile cache, GE graph compile cache dir:" << ge_cache_path;
-  }
-
   auto proto_lib_path = common::GetEnv("OPTION_PROTO_LIB_PATH");
   if (!proto_lib_path.empty()) {
     char real_path[PATH_MAX] = {0};
@@ -432,9 +425,15 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
   auto env_device_id = std::to_string(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
   auto enable_hccl = inst_context->get_param<bool>(MS_CTX_ENABLE_HCCL);
+  auto escluster_config_path = common::GetEnv("ESCLUSTER_CONFIG_PATH");
+
+  MS_LOG(INFO) << "Values for hccl options: env_table_file[" << env_table_file << "], simulation_level["
+               << simulation_level << "], env_rank_id[" << env_rank_id << "], env_device_id[" << env_device_id
+               << "], enable_hccl[" << enable_hccl << "], UseDynamicCluster[" << common::UseDynamicCluster() << "].";
   if (enable_hccl &&
       (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty()) ||
-       hccl::HcclAdapter::GetInstance().UseHcclCM())) {
+       hccl::HcclAdapter::GetInstance().UseHcclCM()) &&
+      !(common::UseDynamicCluster() && !env_table_file.empty())) {
     MS_LOG(INFO) << "Initialize Ge for distribute parameter";
     if (!env_table_file.empty()) {
       MS_LOG(INFO) << "Use hccl, make sure hccl lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
@@ -447,6 +446,10 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
     (*ge_options)["ge.exec.deviceId"] = env_device_id;
     (*ge_options)["ge.exec.rankId"] = env_rank_id;
     (*ge_options)["ge.exec.podName"] = env_rank_id;
+  } else if (!escluster_config_path.empty()) {
+    (*ge_options)["ge.exec.deviceId"] = env_device_id;
+    (*ge_options)["ge.exec.rankTableFile"] = env_table_file;
+    (*ge_options)["ge.exec.rankId"] = env_rank_id;
   } else {
     // device id is still needed for non-distribute case
     (*ge_options)["ge.exec.deviceId"] = env_device_id;
@@ -489,7 +492,12 @@ void GeDeviceContext::InitDump() const {
     return;
   }
   if (dump_parser.FileFormatIsNpy()) {
+    if (dump_parser.IsCallbackRegistered()) {
+      MS_LOG(INFO) << "DumpDataCallback already registered, no need to register again.";
+      return;
+    }
     (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
+    dump_parser.SetCallbackRegistered();
   }
 }
 
@@ -551,8 +559,8 @@ void SetContextSocVersion(MsContext *ctx) {
     {"Ascend910ProA", "ascend910"}, {"Ascend910ProB", "ascend910"}, {"Ascend910B1", "ascend910b"},
     {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
     {"Ascend910B4", "ascend910b"},  {"Ascend910C1", "ascend910c"},  {"Ascend910C2", "ascend910c"},
-    {"Ascend910C3", "ascend910c"},  {"Ascend310P", "ascend310p"},   {"Ascend310P3", "ascend310p"},
-    {"Ascend310B4", "ascend310b"},  {"Ascend310B1", "ascend310b"}};
+    {"Ascend910C3", "ascend910c"},  {"Ascend910C4", "ascend910c"},  {"Ascend310P", "ascend310p"},
+    {"Ascend310P3", "ascend310p"},  {"Ascend310B4", "ascend310b"},  {"Ascend310B1", "ascend310b"}};
   const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
   if (soc_name_c == nullptr) {
     MS_LOG(ERROR) << "Get soc name failed.";

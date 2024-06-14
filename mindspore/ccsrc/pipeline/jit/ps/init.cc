@@ -45,6 +45,7 @@
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
 #include "runtime/hardware/device_context_manager.h"
+#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
 
 #include "pybind_api/gil_scoped_long_running.h"
@@ -149,6 +150,7 @@ void RegModule(py::module *m) {
   RegPrimitive(m);
   RegPrimitiveFunction(m);
   RegSignatureEnumRW(m);
+  RegRandomSeededGenerator(m);
   mindspore::tensor::RegMetaTensor(m);
   mindspore::tensor::RegCSRTensor(m);
   mindspore::tensor::RegCOOTensor(m);
@@ -161,6 +163,7 @@ void RegModule(py::module *m) {
   RegForkUtils(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
+  mindspore::hal::RegMemory(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
   mindspore::pijit::RegPIJitInterface(m);
@@ -361,6 +364,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_pipeline_stage_split_num", &ParallelContext::set_pipeline_stage_split_num,
          "Set pipeline stage split num.")
     .def("get_pipeline_stage_split_num", &ParallelContext::pipeline_stage_split_num, "Get pipeline stage split num.")
+    .def("set_auto_pipeline", &ParallelContext::set_auto_pipeline, "Set the pipeline stage number to automatic.")
+    .def("get_auto_pipeline", &ParallelContext::auto_pipeline, "Get whether the pipeline stage number is automatic.")
     .def("set_pipeline_result_broadcast", &ParallelContext::set_pipeline_result_broadcast,
          "Set pipeline result broadcast")
     .def("get_pipeline_result_broadcast", &ParallelContext::pipeline_result_broadcast, "Get pipeline result broadcast")

@@ -49,7 +49,13 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
       : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
     SetDevicePtrDeleter();
   }
+  GPUDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
+                   const std::string &device_name, uint32_t device_id, uint32_t stream_id)
+      : LoadableDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
+    SetDevicePtrDeleter();
+  }
   ~GPUDeviceAddress() override;
+  void DeviceSynchronizerInit() override;
 
   bool SyncDeviceToHost(size_t size, void *host_ptr) const override;
   bool SyncHostToDevice(size_t size, const void *host_ptr) const override;
@@ -68,7 +74,7 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
 #ifdef ENABLE_DEBUGGER
   bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
-                     uint32_t root_graph_id, bool force_update, bool trans_flag) const override;
+                     uint32_t root_graph_id, bool force_update, bool trans_flag, bool async_copy = true) const override;
 #endif
 
   // Asynchronously copy host memory to device side.
@@ -77,6 +83,11 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
 
   // Asynchronously copy device memory to host side.
   bool AsyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr, size_t stream_id) const override;
+
+  bool AsyncHostToDevice(size_t size, const void *host_ptr) const override;
+
+  bool AsyncDeviceToHost(size_t size, void *host_ptr) const override;
+
   void ClearUserData() override;
 
  protected:

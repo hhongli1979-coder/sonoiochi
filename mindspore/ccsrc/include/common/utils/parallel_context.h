@@ -218,8 +218,16 @@ class COMMON_EXPORT ParallelContext {
   void set_enable_fine_grained_micro_interleaved(const bool);
   bool enable_fine_grained_micro_interleaved() const { return enable_fine_grained_micro_interleaved_; }
 
+  void set_fine_grained_micro_interleaved_size(const int64_t fine_grained_micro_interleaved_size) {
+    fine_grained_micro_interleaved_size_ = fine_grained_micro_interleaved_size;
+  }
+  int64_t fine_grained_micro_interleaved_size() const { return fine_grained_micro_interleaved_size_; }
+
   void set_pipeline_micro_size(const size_t);
   size_t pipeline_micro_size() const { return pipeline_micro_size_; }
+
+  void set_auto_pipeline(const bool);
+  bool auto_pipeline() const { return auto_pipeline_; }
 
   void set_do_transform(const bool);
   bool do_transform() const { return do_transform_; }
@@ -250,6 +258,7 @@ class COMMON_EXPORT ParallelContext {
   bool pipeline_interleave_;
   std::string pipeline_scheduler_;
   size_t pipeline_micro_size_;
+  bool auto_pipeline_;
   bool parameter_broadcast_;
   bool device_num_is_set_;
   bool fusion_threshold_is_set_;
@@ -283,6 +292,7 @@ class COMMON_EXPORT ParallelContext {
   bool sharding_propagation_;
   bool enable_micro_interleaved_ = false;
   bool enable_fine_grained_micro_interleaved_ = false;
+  int64_t fine_grained_micro_interleaved_size_ = -1;
   bool do_transform_ = false;
   bool stra_file_only_trainable_params_ = true;
   std::string fusion_mode_;

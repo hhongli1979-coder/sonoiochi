@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -64,6 +64,8 @@ const std::set<std::string> kIgnoreGEShapeOps = {kSoftMarginLossOpName};
 mindspore::HashMap<std::string, size_t> feature_memorys;
 mindspore::HashMap<std::string, size_t> streams;
 constexpr size_t kNeedRecycleOutput = 5;
+constexpr int kCollectHostInfoStart = 0;
+constexpr int kCollectHostInfoEnd = 1;
 
 void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me_types) {
   MS_EXCEPTION_IF_NULL(cnode_data);
@@ -545,11 +547,29 @@ void UpdateFMTracker(size_t feature_memory_size, const std::string &graph_name) 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "RunGeGraph", feature_memory_size, 0,
                                                  device::tracker::MemType::kGeFeatureMemory);
 }
+
+bool CacheFileExists(const std::string &name) {
+  auto &compile_cache_context = CompileCacheContext::GetInstance();
+  auto dep_files_hash = compile_cache_context.CompileCacheDepFilesHash();
+  auto ge_graph_key = name;
+  if (!dep_files_hash.empty()) {
+    ge_graph_key = dep_files_hash + "_" + ge_graph_key;
+  }
+  auto ge_cache_path = Common::GetCompilerCachePath() + kGeCache;
+  ge_graph_key = NormalizeString(ge_graph_key);
+  auto cache_idx_file = ge_cache_path + "/" + ge_graph_key + ".idx";
+  struct stat buffer;
+  bool ret = stat(cache_idx_file.c_str(), &buffer) == 0;
+  MS_LOG(INFO) << "Cached index file name: " << cache_idx_file << " exists: " << ret;
+  return ret;
+}
+
 }  // namespace
 
 void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   const auto &inputs = kernel_graph->inputs();
+  auto device_id = device_context_->device_context_key().device_id_;
   for (const auto &input : inputs) {
     auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
     builder->SetOutputsFormat({kOpFormat_DEFAULT});
@@ -574,9 +594,10 @@ void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) c
       tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
     }
 
-    auto device_id = device_context_->device_context_key().device_id_;
-    auto device_address_ptr = std::make_shared<GeHostAddress>(nullptr, tensor_size, kOpFormat_DEFAULT, output_type_id,
-                                                              kAscendDevice, device_id);
+    auto input_with_index = std::make_pair(input_node, 0);
+    const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
+      input_with_index, nullptr, tensor_size, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
+    auto device_address_ptr = std::make_shared<GeHostAddress>(kernel_tensor);
     device_address_ptr->set_is_ptr_persisted(false);
     AnfAlgo::SetOutputAddr(device_address_ptr, 0, input_node.get());
   }
@@ -585,6 +606,7 @@ void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) c
 void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
+  auto device_id = device_context_->device_context_key().device_id_;
   for (const auto &output : outputs) {
     const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
     auto &output_node = output_with_index.first;
@@ -598,11 +620,8 @@ void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) 
 
     auto i = output_with_index.second;
     TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(output_node, i);
-
-    auto device_id = device_context_->device_context_key().device_id_;
     const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       output_with_index, nullptr, 0, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
-
     auto output_device_addr = std::make_shared<GeHostAddress>(kernel_tensor);
     AnfAlgo::SetOutputAddr(output_device_addr, i, output_node.get());
 
@@ -935,7 +954,9 @@ bool GeGraphExecutor::BuildGraph(const KernelGraphPtr &graph, const transform::T
   GEGraphOptimization::GetInstance().OptimizeGEGraph(graph, &memo);
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   auto use_compile_cache = compile_cache_context.UseCompileCache();
-  if (use_compile_cache) {
+  auto name = GetGraphName(graph);
+  bool has_cache = CacheFileExists(name);
+  if (use_compile_cache && has_cache) {
     MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
     if (!BuildFakeGraph(graph)) {
       return false;
@@ -963,7 +984,9 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   auto use_compile_cache = compile_cache_context.UseCompileCache();
   std::map<std::string, ShapeVector> origin_shape;
   const auto &tensor_order_map = GetDefaultParams(graph, &origin_shape);
-  if (use_compile_cache) {
+  auto name = GetGraphName(graph);
+  bool has_cache = CacheFileExists(name);
+  if (use_compile_cache && has_cache) {
     MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
     std::set<KernelGraphPtr> memo;
     GEGraphOptimization::GetInstance().OptimizeGEGraph(graph, &memo);
@@ -1081,12 +1104,18 @@ void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
 
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
   MS_EXCEPTION_IF_NULL(graph);
+
+  auto graph_name = GetGraphName(graph);
+  profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, 1, 0, kCollectHostInfoStart);
+
   // cppcheck-suppress unreadVariable
   ContextReset reset_context(device_context_);
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   MS_EXCEPTION_IF_NULL(kg);
   if (IsEnableRefMode()) {
-    return CompileGraph(kg, compile_options);
+    auto ret = CompileGraph(kg, compile_options);
+    profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
+    return ret;
   } else {
     // delete SetCPUMemManager when delete env MS_DISABLE_REF_MODE
     ResManager()->SetCPUMemManager();
@@ -1099,6 +1128,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
       std::set<KernelGraphPtr> memo;
       GEGraphOptimization::GetInstance().OptimizeGEGraph(kg, &memo);
       if (!BuildFakeGraph(kg)) {
+        profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
         return false;
       }
     } else {
@@ -1114,6 +1144,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     // copy init weight to device
     RunGEInitGraph(kg);
     RevertOriginShape(kg, origin_shape);
+    profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
     return true;
   }
 }
@@ -1310,10 +1341,10 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                                const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
-  profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 0);
+  profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoStart);
   if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {
-      profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 1);
+      profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
       return false;
     }
   } else {
@@ -1362,30 +1393,33 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
       MS_LOG(DEBUG) << "Run graph finish, outputs size is: " << ge_outputs.size();
       if (ret == transform::Status::NOT_FOUND) {
         MS_LOG(WARNING) << "The Graph[" << graph_name << "] is not found, skip run it.";
-        profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 1);
+        profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
         return true;
       } else if (ret != transform::Status::SUCCESS) {
         MS_LOG(EXCEPTION) << "Exec graph failed";
       }
     }
-    if (me_types.size() != ge_outputs.size()) {
-      MS_LOG(EXCEPTION) << "Invalid output size, me_type's size " << me_types.size() << " tensor size "
-                        << ge_outputs.size();
+    auto no_output = common::AnfAlgo::IsNoOuputNode(output);
+    if (!no_output) {
+      if (me_types.size() != ge_outputs.size()) {
+        MS_LOG(EXCEPTION) << "Invalid output size, me_type's size " << me_types.size() << " tensor size "
+                          << ge_outputs.size();
+      }
+      // copy output from host to device
+      auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+      if (graph_outputs.size() != ge_outputs.size()) {
+        MS_LOG(EXCEPTION) << "Invalid output size, graph's size " << graph_outputs.size() << " tensor size "
+                          << ge_outputs.size();
+      }
+      SetOutputs(graph_outputs, ge_outputs, me_types);
     }
-    // copy output from host to device
-    auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
-    if (graph_outputs.size() != ge_outputs.size()) {
-      MS_LOG(EXCEPTION) << "Invalid output size, graph's size " << graph_outputs.size() << " tensor size "
-                        << ge_outputs.size();
-    }
-    SetOutputs(graph_outputs, ge_outputs, me_types);
   }
   if (graph->has_flag(transform::kGraphFlagHasGetNext)) {
     MS_LOG(DEBUG) << "Reset ConfigManager, graph: " << graph_name;
     ConfigManager::GetInstance().ResetConfig();
     ConfigManager::GetInstance().ResetIterNum();
   }
-  profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 1);
+  profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
   MS_LOG(INFO) << "GE run graph end.";
   return true;
 }

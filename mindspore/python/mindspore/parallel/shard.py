@@ -33,6 +33,9 @@ class Layout():
     Args:
         device_matrix (tuple): Describe the shape of devices arrangement, its element type is int.
         alias_name (tuple): The alias name for each axis of device_matrix, its length shoits element type is string.
+                            When using "interleaved_parallel" as an alias name, the tensor would be split into multiple
+                            copies on the corresponding partition dimension on a single card. The corresponding value
+                            of "interleaved_parallel" in device_matrix must be 2.
 
     Raises:
         TypeError: `device_matrix` is not a tuple type.
@@ -50,6 +53,9 @@ class Layout():
         >>> layout0 = layout("dp", "mp")
         >>> print(layout0.to_dict())
         {"device_matrix": (2, 2, 2), "tensor_map": (2, 0)}
+        >>> # Total device num is 4, but split the tensor in local device into two copies.
+        >>> layout = Layout((2, 2, 2), ("dp", "sp", "interleaved_parallel"))
+        >>> layout1 = layout(("dp", "interleaved_parallel"), "sp")
     """
 
     def __init__(self, device_matrix, alias_name):
@@ -71,6 +77,12 @@ class Layout():
                 raise ValueError(f"The element of alias_name can not set 'None', because 'None' means no sharding.")
         if len(set(alias_name)) != len(alias_name):
             raise ValueError(f'Each element of alias_name {alias_name} should be different')
+        if "interleaved_parallel" in alias_name and alias_name.index("interleaved_parallel") != len(alias_name) - 1:
+            raise ValueError(f"When alias_name {alias_name} contains keyword 'interleaved_parallel',"
+                             f" it should be at the last dim of alias_name, which means the virtual sharding.")
+        if "interleaved_parallel" in alias_name and device_matrix[alias_name.index("interleaved_parallel")] != 2:
+            raise ValueError(f"When alias_name {alias_name} contains keyword 'interleaved_parallel',"
+                             f" the corresponding dim of device_matrix should be 2.")
         self._device_shape = device_matrix
         self._alias_name = alias_name
         self._tensor_map = None
@@ -112,7 +124,9 @@ class Layout():
             raise ValueError("The device_shape of layout is None")
         if self._tensor_map is None:
             raise ValueError("The tensor_map of layout is None")
-        return {"device_matrix": self._device_shape, "tensor_map": self._tensor_map}
+        interleaved_parallel = "interleaved_parallel" in self._alias_name
+        return {"device_matrix": self._device_shape, "tensor_map": self._tensor_map,
+                "interleaved_parallel": interleaved_parallel}
 
 
 

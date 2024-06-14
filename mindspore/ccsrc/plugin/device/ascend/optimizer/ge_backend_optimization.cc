@@ -51,6 +51,7 @@
 #include "plugin/device/ascend/optimizer/ge/add_cast_for_ge.h"
 #include "plugin/device/ascend/optimizer/ge/scalar_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/tuple_unify_mindir.h"
+#include "plugin/device/ascend/optimizer/ge/add_noop_to_es_grad.h"
 #include "plugin/device/ascend/optimizer/ir_fission/seed_adapter.h"
 #include "plugin/device/ascend/optimizer/ir_fission/ascend_convert_tuple_input_to_dynamic_input.h"
 #include "plugin/device/ascend/optimizer/backend_common_unify_mindir.h"
@@ -98,6 +99,8 @@ void GEBackendOptimization(const KernelGraphPtr &kernel_graph) {
   opt_ge_pm->AddPass(std::make_shared<opt::UnfoldNestedOutput>("unfold_nested_output"));
   opt_ge_pm->AddPass(std::make_shared<opt::UnfoldMaketuple>("unfold_nested_maketuple"));
   opt_ge_pm->AddPass(std::make_shared<opt::BroadCastForSelect>());
+  opt_ge_pm->AddPass(std::make_shared<opt::AddNoOpToESGrad>());
+
   optimizer->AddPassManager(opt_ge_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -127,7 +130,12 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto opt_acl_pm = std::make_shared<PassManager>("opt_acl_pm");
   opt_acl_pm->AddPass(std::make_shared<SeedAdapter>());
-  opt_acl_pm->AddPass(std::make_shared<InsertTensorMoveForCommunication>());
+
+  if (common::IsEnableRuntimeConfig(common::kRuntimeInsertTensorMove)) {
+    opt_acl_pm->AddPass(std::make_shared<opt::InsertTensorMoveForHcclOpGe>());
+  } else {
+    opt_acl_pm->AddPass(std::make_shared<InsertTensorMoveForCommunication>());
+  }
   opt_acl_pm->AddPass(std::make_shared<opt::TransDependValueToInt32>());
   opt_acl_pm->AddPass(std::make_shared<opt::ProcessCallInline>());
   opt_acl_pm->AddPass(std::make_shared<opt::ProcessPartialInline>());

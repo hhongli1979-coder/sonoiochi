@@ -739,7 +739,7 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
 
 EvalResultPtr Evaluator::EvalUndeterminedArgs(const AbstractBasePtrList &args_abs_list) {
   auto is_undetermined = std::any_of(args_abs_list.begin(), args_abs_list.end(), [](auto &arg) -> bool {
-    return arg->BuildType()->type_id() == kObjectTypeUndeterminedType;
+    return arg->IsSameTypeId(AbstractUndetermined::kTypeId);
   });
   if (is_undetermined) {
     MS_LOG(DEBUG) << "Eval " << identifier_ << " return undetermined abstract result";
@@ -776,7 +776,12 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
     }
     res = std::make_shared<EvalResult>(any_abstract, std::make_shared<AttrValueMap>());
   } else {
-    res = EvalPrim(engine, args_abs_list);
+    try {
+      res = EvalPrim(engine, args_abs_list);
+    } catch (std::exception &e) {
+      MS_LOG(ERROR) << "Primitive: <" << ToString() << "> infer failed, failed info: " << e.what();
+      std::rethrow_exception(std::current_exception());
+    }
   }
   MS_EXCEPTION_IF_NULL(res);
   // Update the input abstract for inplace primitive.

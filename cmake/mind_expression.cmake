@@ -72,6 +72,9 @@ if(ENABLE_MINDDATA)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/cppjieba.cmake)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/sentencepiece.cmake)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/jemalloc.cmake)
+    if(ENABLE_FFMPEG)
+        include(${CMAKE_SOURCE_DIR}/cmake/external_libs/ffmpeg.cmake)
+    endif()
 endif()
 
 if(ENABLE_MINDDATA)
@@ -80,6 +83,7 @@ endif()
 
 if(ENABLE_TESTCASES OR ENABLE_CPP_ST)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/gtest.cmake)
+    include(${CMAKE_SOURCE_DIR}/cmake/external_libs/mockcpp.cmake)
 endif()
 
 set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS_F})
