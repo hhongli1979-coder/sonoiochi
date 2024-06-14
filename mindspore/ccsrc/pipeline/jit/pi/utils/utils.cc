@@ -33,6 +33,7 @@ static const char kMutableAttr[] = "__ms_mutable__";
 static const char kConstArgAttr[] = "const_arg";
 static const char kDynamicLengthAttr[] = "__ms_dynamic_len__";
 static const char kMsClassAttr[] = "__ms_class__";
+static const int DefaultPercision = 6;
 
 std::string GetStopTraceReasonDesc(StopTraceReason res) {
 #define STOP_TRACE_REASON_KIND(kind, description) \
@@ -554,7 +555,7 @@ std::string TimeRecorder::TimeData::ToString() {
   };
 
   std::stringstream s;
-  s.precision(6);
+  s.precision(DefaultPercision);
   s.setf(std::ios::fixed);
   s << "============= TimeRecorder =============" << std::endl;
   s << Fmt << "type" << Fmt << "times" << Fmt << "seconds" << std::endl;
