@@ -5547,8 +5547,6 @@ def narrow_ext(input, dim, start, length):
     Returns:
         Tensor.
 
-        - output (Tensors) - The narrowed tensor.
-
     Raises:
         TypeError: If the input is not a tensor or tuple or list of tensors.
 

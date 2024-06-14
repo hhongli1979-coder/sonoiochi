@@ -30,6 +30,7 @@ mindspore.mint
 
     mindspore.mint.cat
     mindspore.mint.index_select
+    mindspore.mint.narrow
     mindspore.mint.nonzero
     mindspore.mint.scatter_add
     mindspore.mint.stack
