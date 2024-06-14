@@ -24,6 +24,9 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr TanhFuncImpl::InferShape(const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) const {
+  const std::string op_name = primitive->name();
+  (void)CheckAndConvertUtils::CheckInteger("input_number", SizeToLong(input_args.size()), kEqual, kSize1, op_name);
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto x_shape = input_args[kInputIndex0]->GetShape();
   return x_shape->Clone();
 }
