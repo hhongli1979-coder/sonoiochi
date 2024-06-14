@@ -66,7 +66,7 @@ __all__ = [
 ]
 
 __all__.extend([
-    "tensor", "Tensor", "RowTensor", "SparseTensor", "COOTensor", "CSRTensor", # tensor
+    "tensor", "Tensor", "RowTensor", "SparseTensor", "COOTensor", "CSRTensor",  # tensor
     "ms_function", "ms_class", 'jit', 'jit_class', '_no_grad',  # api
     "Parameter", "ParameterTuple",  # parameter
     "dtype",
@@ -76,6 +76,6 @@ __all__.extend([
     "mutable", "JitConfig",
     "lazy_inline", "load_mindir", "save_mindir",
     "Symbol",
-    "recompute"
+    "recompute",
 ])
 __all__.extend(generator.__all__)
