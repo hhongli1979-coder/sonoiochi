@@ -220,6 +220,10 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 from mindspore.ops.function import binary_cross_entropy_with_logits as bce_with_logits
+
+# 238
+from mindspore.ops.extend import l1_loss_ext as l1_loss
+
 def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean', pos_weight=None):
     r"""
     Adds sigmoid activation function to `input` as logits, and uses this logits to compute binary cross entropy
@@ -313,7 +317,6 @@ def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean
         0.3463612
     """
     return bce_with_logits(input, target, weight, pos_weight, reduction)
-
 
 # 323
 
@@ -524,6 +527,9 @@ __all__ = [
     # 99
 
     # 100
+
+    # 238
+    'l1_loss',
 
     # 323
 
