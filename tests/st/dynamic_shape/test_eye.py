@@ -17,8 +17,6 @@ import pytest
 import mindspore as ms
 from mindspore import Tensor, nn, ops
 
-ms.set_context(mode=ms.PYNATIVE_MODE, device_target="Ascend")
-
 
 class EyeNet(nn.Cell):
     def __init__(self, dtype=ms.int32):
@@ -35,6 +33,7 @@ class EyeNet(nn.Cell):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_eye_dynamic():
+    ms.set_context(mode=ms.PYNATIVE_MODE)
     """
     Feature: Test operator Eye with dynamic input in PyNative mode
     Description:  Test operator Eye with dynamic input in ACL mode
