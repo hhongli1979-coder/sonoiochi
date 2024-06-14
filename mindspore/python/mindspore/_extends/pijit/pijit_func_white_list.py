@@ -32,6 +32,8 @@ from mindspore._c_expression import MetaFuncGraph_, function_id, Primitive_, Pri
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._extends.parse.resources import convert_object_map
 from mindspore import _checkparam as validator
+from mindspore import Parameter, ParameterTuple
+from mindspore.common.initializer import Zero
 
 
 def _get_after_grad_code():
@@ -275,3 +277,51 @@ for const_code in _get_pijit_constexpr_code():
 
 GUARD_KEY_RELAX_FUNC = 1
 _guard_func_map = dict()
+
+
+def infer_after_grad(inputs: tuple[Tensor], outputs, grad_position, weights, has_aux, return_ids, get_value):
+    if has_aux and len(inputs) <= 1:
+        return None
+
+    if grad_position is None and weights is None:
+        return None
+
+    if return_ids and grad_position is None:
+        return None
+
+    input_grads = []
+    if isinstance(grad_position, tuple):
+        for pos in grad_position:
+            if return_ids:
+                input_grads.append((pos, inputs[pos]))
+            else:
+                input_grads.append(inputs[pos])
+    elif isinstance(grad_position, int):
+        if return_ids:
+            input_grads.append((grad_position, inputs[grad_position]))
+        else:
+            input_grads.append(inputs[grad_position])
+
+    param_grads = []
+    if isinstance(weights, Parameter):
+        param_grads.append(Tensor(dtype=weights.dtype, shape=weights.shape, init=Zero()))
+    elif isinstance(weights, ParameterTuple) or isinstance(weights, list):
+        for weight in weights:
+            param_grads.append(Tensor(dtype=weight.dtype, shape=weight.shape, init=Zero()))
+
+    grads_output = None
+    if len(input_grads) > 0 and len(param_grads) > 0:
+        grads_output = (tuple(input_grads), tuple(param_grads))
+    elif len(input_grads) > 0:
+        grads_output = tuple(input_grads)
+    elif len(param_grads) > 0:
+        grads_output = tuple(param_grads)
+
+    if get_value:
+        return outputs, grads_output
+
+    if has_aux:
+        aux_output = tuple(list(inputs)[1:])
+        return grads_output, aux_output
+    else:
+        return grads_output
