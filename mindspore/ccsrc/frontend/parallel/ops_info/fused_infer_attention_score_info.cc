@@ -17,6 +17,8 @@
 #include <memory>
 #include <utility>
 #include <vector>
+#include <map>
+#include <tuple>
 
 #include "frontend/parallel/ops_info/fused_infer_attention_score_info.h"
 #include "ir/value.h"
@@ -65,6 +67,11 @@ enum OpAttrUpdateMode : int64_t {
   kLeftUpToRightDown = 1,
   kRightDownToRightDown = 2,
 };
+
+const std::map<int64_t, int64_t> opAttrUpdateMap = {{kSparseDefaultMask, kLeftUpToLeftUp},
+                                                    {kSparseLeftUpCausal, kLeftUpToRightDown},
+                                                    {kSparseRightDownCausal, kRightDownToRightDown},
+                                                    {kSparseBand, kRightDownToRightDown}};
 
 const std::vector<int64_t> needCompressAttnMask = {kSparseLeftUpCausal, kSparseRightDownCausal, kSparseBand};
 }  // namespace
@@ -295,24 +302,6 @@ Status FusedInferAttentionScoreInfo::InferDevMatrixShape() {
   return SUCCESS;
 }
 
-int64_t LongAddNew(int64_t base, int64_t shift) {
-  int64_t result;
-  if (shift > 0) {
-    if (base > INT_MAX - shift) {
-      result = INT_MAX;
-    } else {
-      result = base + shift;
-    }
-  } else {
-    if (base < INT_MIN - shift) {
-      result = INT_MIN;
-    } else {
-      result = base + shift;
-    }
-  }
-  return result;
-}
-
 void FusedInferAttentionScoreInfo::InferOptionalTensorMap() {
   if (is_ifa_) {  // IFA
     if (atten_mask_rank_ == kRank2) {
@@ -324,11 +313,6 @@ void FusedInferAttentionScoreInfo::InferOptionalTensorMap() {
     } else if (atten_mask_rank_ == kRank4) {
       optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex][0] = dev_matrix_batch_dim_;
       optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex][3] = dev_matrix_s1_dim_;
-    }
-    if (padding_mask_rank_ == kRank4) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex][0] = dev_matrix_batch_dim_;
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex][1] = dev_matrix_n1_dim_;
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex][3] = dev_matrix_s1_dim_;
     }
   } else {
     int32_t pos_s = 0;
@@ -357,25 +341,113 @@ void FusedInferAttentionScoreInfo::InferOptionalTensorMap() {
       optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {2, pos_s, -1};
       optional_op_strategies_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {2, 0, 0};
     }
+    if (padding_mask_rank_ == kRank4) {
+      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex][0] = dev_matrix_batch_dim_;
+      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex][1] = dev_matrix_n1_dim_;
+      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex][3] = dev_matrix_s1_dim_;
+    }
   }
 
   for (auto index = static_cast<size_t>(ops::kFusedInferAttentionScoreInputPseShiftIndex);
        index < optional_inputs_.size(); index++) {
     if (optional_inputs_[index]) {
-      if (index == ops::kFusedInferAttentionScoreInputAntiquantScaleIndex ||
-          index == ops::kFusedInferAttentionScoreInputAntiquantOffsetIndex) {
-        if (input_layout_ == FASInputLayoutMode::BSH) {  // (2, D) D=H/N
-          (void)inputs_tensor_map_.emplace_back(Shape{-1, 0});
-          continue;
-        } else if (input_layout_ == FASInputLayoutMode::BNSD ||  // (2, N, 1, D)
-                   input_layout_ == FASInputLayoutMode::BSND) {
-          (void)inputs_tensor_map_.emplace_back(Shape{-1, 0, -1, -1});
-          continue;
-        }
-      }
       (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(optional_tensor_map_[index]));
     }
   }
+}
+
+int64_t FusedInferAttentionScoreInfo::GetSplitIdAndRank() {
+  CheckGlobalDeviceManager();
+  int64_t rank = g_device_manager->global_rank();
+  DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
+  RankList group_devices;
+  int64_t seq_dim = SizeToLong(dev_matrix_shape_.size()) - dev_matrix_s1_dim_ - 1;
+  if (dev_matrix.GetDevicesAlongDim(seq_dim, &group_devices) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << " get group devices along dim " << seq_dim << " failed.";
+  }
+  auto iter = std::find(group_devices.begin(), group_devices.end(), rank);
+  if (iter == group_devices.end()) {
+    MS_LOG(EXCEPTION) << "PromptFlashAttention S1 sequence parallel get split id failed. "
+                      << "rank " << rank << " not in group " << group_devices;
+  }
+  int64_t split_id = iter - group_devices.begin();
+  return split_id;
+}
+
+int64_t LongAddNew(int64_t base, int64_t shift) {
+  int64_t result;
+  if (shift > 0) {
+    if (base > INT_MAX - shift) {
+      result = INT_MAX;
+    } else {
+      result = base + shift;
+    }
+  } else {
+    if (base < INT_MIN - shift) {
+      result = INT_MIN;
+    } else {
+      result = base + shift;
+    }
+  }
+  return result;
+}
+
+std::tuple<int64_t, int64_t> FusedInferAttentionScoreInfo::GetAttentionMaskAttrs(const int64_t split_id,
+                                                                                 const int64_t split_num) {
+  int64_t kv_seq_length;
+  int64_t q_seq_length;
+  switch (input_layout_) {
+    case FASInputLayoutMode::BSH:
+      kv_seq_length =
+        inputs_shape_new_[ops::kFusedInferAttentionScoreInputKeyIndex]->GetElement(0)->GetValue()[kInputQuerySeqDimBSH];
+      q_seq_length = inputs_shape_new_[ops::kFusedInferAttentionScoreInputQueryIndex]
+                       ->GetElement(0)
+                       ->GetValue()[kInputQuerySeqDimBSH];
+      break;
+    case FASInputLayoutMode::BSND:
+      kv_seq_length = inputs_shape_new_[ops::kFusedInferAttentionScoreInputKeyIndex]
+                        ->GetElement(0)
+                        ->GetValue()[kInputQuerySeqDimBSND];
+      q_seq_length = inputs_shape_new_[ops::kFusedInferAttentionScoreInputQueryIndex]
+                       ->GetElement(0)
+                       ->GetValue()[kInputQuerySeqDimBSND];
+      break;
+    default:
+      kv_seq_length = inputs_shape_new_[ops::kFusedInferAttentionScoreInputKeyIndex]
+                        ->GetElement(0)
+                        ->GetValue()[kInputQuerySeqDimBNSD];
+      q_seq_length = inputs_shape_new_[ops::kFusedInferAttentionScoreInputQueryIndex]
+                       ->GetElement(0)
+                       ->GetValue()[kInputQuerySeqDimBNSD];
+      break;
+  }
+  int64_t q_len_each_split = q_seq_length / split_num;
+  int64_t new_pre_tokens;
+  if (sparse_mode_ == kSparseDefaultMask || sparse_mode_ == kSparseBand) {
+    new_pre_tokens = pre_tokens_;
+  } else if (sparse_mode_ == kSparseLeftUpCausal) {
+    new_pre_tokens = q_seq_length;
+  } else {
+    new_pre_tokens = kv_seq_length;
+  }
+  int64_t new_next_tokens = (sparse_mode_ == kSparseDefaultMask || sparse_mode_ == kSparseBand) ? next_tokens_ : 0;
+  switch (opAttrUpdateMap.at(sparse_mode_)) {
+    case kLeftUpToLeftUp:
+      new_pre_tokens = LongAddNew(new_pre_tokens, -split_id * q_len_each_split);
+      new_next_tokens = LongAddNew(new_next_tokens, split_id * q_len_each_split);
+      break;
+    case kLeftUpToRightDown:
+      new_pre_tokens = LongAddNew(new_pre_tokens, (kv_seq_length - (split_id + 1) * q_len_each_split));
+      new_next_tokens = LongAddNew(new_next_tokens, -(kv_seq_length - (split_id + 1) * q_len_each_split));
+      break;
+    case kRightDownToRightDown:
+      new_pre_tokens = LongAddNew(new_pre_tokens, (split_num - split_id - 1) * (q_seq_length / split_num));
+      new_next_tokens = LongAddNew(new_next_tokens, -(split_num - split_id - 1) * (q_seq_length / split_num));
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "Invalid sparse mode " << sparse_mode_ << ", sparse mode should be one of [0, 2, 3, 4].";
+  }
+  return std::make_tuple(new_pre_tokens, new_next_tokens);
 }
 
 Status FusedInferAttentionScoreInfo::InferTensorMap() {
@@ -497,6 +569,15 @@ void FusedInferAttentionScoreInfo::ReplaceNodeInputOrAttrs() {
     SetValueInputToCNode<int64_t>(cnode, ops::kFusedInferAttentionScoreInputNumHeadsIndex + 1, head_num_ / mp_);
     SetValueInputToCNode<int64_t>(cnode, ops::kFusedInferAttentionScoreInputNumKeyValueHeadsIndex + 1,
                                   kv_head_num_ / mp_);
+    if (sp_ > 1 && need_update_op_attrs_mode_) {
+      int64_t split_id = GetSplitIdAndRank();
+      int64_t new_pre_tokens, new_next_tokens;
+      std::tie(new_pre_tokens, new_next_tokens) = GetAttentionMaskAttrs(split_id, sp_);
+      int64_t new_sparse_mode = is_attn_mask_compressed_ ? kSparseBand : sparse_mode_;
+      SetValueInputToCNode<int64_t>(cnode, ops::kFusedInferAttentionScoreInputSparseModeIndex + 1, new_sparse_mode);
+      SetValueInputToCNode<int64_t>(cnode, ops::kFusedInferAttentionScoreInputPreTokensIndex + 1, new_pre_tokens);
+      SetValueInputToCNode<int64_t>(cnode, ops::kFusedInferAttentionScoreInputNextTokensIndex + 1, new_next_tokens);
+    }
     cnode->set_input(0, NewValueNode(clone_prim)->cast<AnfNodePtr>());
   }
 }
