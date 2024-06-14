@@ -305,7 +305,7 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
     {matmul_cnode_dtype, all_gather_cnode_dtype},
     {std::make_shared<abstract::Shape>(matmul_cnode_shape), std::make_shared<abstract::Shape>(all_gather_cnode_shape)},
     all_gather_matmul_cnode.get());
-  all_gather_matmul_cnode->set_fullname_with_scope(matmul_cnode->fullname_with_scope() + "_all_gather_matmul_scatter");
+  all_gather_matmul_cnode->set_fullname_with_scope(matmul_cnode->fullname_with_scope() + "_all_gather_matmul");
 
   // Extract process for node
   auto manager = all_gather_cnode->func_graph()->manager();
