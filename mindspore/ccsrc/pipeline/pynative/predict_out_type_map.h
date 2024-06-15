@@ -309,6 +309,7 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"Matmula8w8SplitOut2", kTupleTensor2},
                                                        {"Matmula8w8SplitOut3", kTupleTensor3},
                                                        {"Matmula8w8SplitSiluOut2", kTupleTensor2},
+                                                       {"Matmula8w8", kTupleTensor1},
                                                        {"BatchISendIRecv", kTuple}};
 
 TypePtr PredictOutTypeByName(const std::string &op_name);
