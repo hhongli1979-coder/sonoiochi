@@ -558,6 +558,7 @@ from .nn_func import (
     dropout_ext,
     softmax_ext,
     avg_pool2d_ext,
+    softplus_ext,
 )
 from .linalg_func import (
     cond,
