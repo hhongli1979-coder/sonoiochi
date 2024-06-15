@@ -64,11 +64,11 @@ BaseShapePtr ConstantPadNDFuncImpl::InferShape(const PrimitivePtr &primitive,
   }
   for (size_t i = 0; i < paddings.size() / kScaleNum; ++i) {
     auto pad_idx = paddings.size() - ((i + 1) * 2);
-    if (x_shape[l_diff + i] == abstract::Shape::kShapeDimAny) {
+    if (x_shape[l_diff + i] == abstract::Shape::kShapeDimAny || paddings.IsValueUnknown(pad_idx) ||
+        paddings.IsValueUnknown(pad_idx + 1)) {
       (void)out_shape.emplace_back(abstract::Shape::kShapeDimAny);
     } else {
       auto new_dim = x_shape[l_diff + i] + paddings[pad_idx] + paddings[pad_idx + 1];
-      (void)CheckAndConvertUtils::CheckInteger("output size", new_dim, kGreaterThan, 0, primitive->name());
       (void)out_shape.emplace_back(new_dim);
     }
   }
