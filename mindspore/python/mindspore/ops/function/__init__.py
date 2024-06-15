@@ -140,6 +140,7 @@ from .array_func import (
     index_select_ext,
     max,
     min,
+    min_ex,
     population_count,
     topk,
     expand,
