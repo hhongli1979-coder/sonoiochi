@@ -145,13 +145,13 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
     csv.WriteToCsv(stat.avg_value);
   }
   csv.WriteToCsv(stat.count);
-  csv.WriteToCsv(stat.neg_zero_count);
-  csv.WriteToCsv(stat.pos_zero_count);
-  csv.WriteToCsv(stat.nan_count);
-  csv.WriteToCsv(stat.neg_inf_count);
-  csv.WriteToCsv(stat.pos_inf_count);
-  csv.WriteToCsv(stat.zero_count);
-  csv.WriteToCsv(stat.md5, true);
+//  csv.WriteToCsv(stat.neg_zero_count);
+//  csv.WriteToCsv(stat.pos_zero_count);
+//  csv.WriteToCsv(stat.nan_count);
+//  csv.WriteToCsv(stat.neg_inf_count);
+//  csv.WriteToCsv(stat.pos_inf_count);
+//  csv.WriteToCsv(stat.zero_count);
+//  csv.WriteToCsv(stat.md5, true);
   csv.CloseFile();
   return true;
 }

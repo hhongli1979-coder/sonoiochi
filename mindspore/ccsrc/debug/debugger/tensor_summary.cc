@@ -213,13 +213,13 @@ void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
     max_ = std::max(max_, cur_summary.max_);
     double avg_delta = cur_summary.avg_ - avg_;
     avg_ += avg_delta * (cur_summary.num_elements_ / num_elements_);
-    neg_zero_count_ += cur_summary.neg_zero_count_;
-    pos_zero_count_ += cur_summary.pos_zero_count_;
-    neg_inf_count_ += cur_summary.neg_inf_count_;
-    pos_inf_count_ += cur_summary.pos_inf_count_;
-    inf_count_ += cur_summary.inf_count_;
-    nan_count_ += cur_summary.nan_count_;
-    zero_count_ += cur_summary.zero_count_;
+//    neg_zero_count_ += cur_summary.neg_zero_count_;
+//    pos_zero_count_ += cur_summary.pos_zero_count_;
+//    neg_inf_count_ += cur_summary.neg_inf_count_;
+//    pos_inf_count_ += cur_summary.pos_inf_count_;
+//    inf_count_ += cur_summary.inf_count_;
+//    nan_count_ += cur_summary.nan_count_;
+//    zero_count_ += cur_summary.zero_count_;
   }
 }
 
@@ -234,26 +234,26 @@ void TensorSummary<T>::TensorStatisticsSingleThread() {
   MeanCalculator mean_calc = MeanCalculator();
   for (size_t i = 0; i < num_elements_; ++i) {
     auto current_value = static_cast<double>(current_tensor_ptr_[i]);
-    if (std::isinf(current_value)) {
-      if (current_value > 0) {
-        pos_inf_count_ += 1;
-      } else {
-        neg_inf_count_ += 1;
-      }
-    }
-    if (current_value == 0.0) {
-      zero_count_ += 1;
-    }
-    if (std::isnan(current_value)) {
-      nan_count_ += 1;
-    }
+//    if (std::isinf(current_value)) {
+//      if (current_value > 0) {
+//        pos_inf_count_ += 1;
+//      } else {
+//        neg_inf_count_ += 1;
+//      }
+//    }
+//    if (current_value == 0.0) {
+//      zero_count_ += 1;
+//    }
+//    if (std::isnan(current_value)) {
+//      nan_count_ += 1;
+//    }
     if (!(std::isnan(current_value) || std::isinf(current_value))) {
-      // only considering tensor elements with value
-      if (std::signbit(current_value) && !(current_value == 0.0)) {
-        neg_zero_count_ += 1;
-      } else if (!(current_value == 0.0)) {
-        pos_zero_count_ += 1;
-      }
+//      // only considering tensor elements with value
+//      if (std::signbit(current_value) && !(current_value == 0.0)) {
+//        neg_zero_count_ += 1;
+//      } else if (!(current_value == 0.0)) {
+//        pos_zero_count_ += 1;
+//      }
       max_ = std::max(max_, current_value);
       min_ = std::min(min_, current_value);
       mean_calc.ProcessElement(current_value);
