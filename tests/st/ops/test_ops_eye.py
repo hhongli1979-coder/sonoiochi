@@ -29,7 +29,7 @@ def eye_forward_func(n, m, dtype=ms.float32):
     return mint.eye(n, m, dtype)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -66,3 +66,4 @@ def test_eye_dynamic():
     """
 
     TEST_OP(eye_forward_func, [[3, 3], [4, 5]], '', disable_yaml_check=True)
+
