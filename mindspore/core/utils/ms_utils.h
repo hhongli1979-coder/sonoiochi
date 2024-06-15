@@ -85,11 +85,11 @@ MS_CORE_API std::string GetRuntimeConfigValue(const std::string &runtime_config)
 MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
 MS_CORE_API bool IsDisableRuntimeConfig(const std::string &runtime_config);
 
-static inline std::string GetEnv(const std::string &envvar) {
+static inline std::string GetEnv(const std::string &envvar, const std::string &default_value = "") {
   const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
-    return std::string();
+    return default_value;
   }
 
   return std::string(value);
