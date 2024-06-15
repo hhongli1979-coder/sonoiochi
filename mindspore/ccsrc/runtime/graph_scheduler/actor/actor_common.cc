@@ -23,6 +23,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
+#include "utils/phase.h"
 #ifndef BUILD_LITE
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
@@ -500,6 +501,11 @@ std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &cnode, const Kern
 
 bool is_embedding_cache_server() {
   return ps::PSContext::instance()->cache_enable() && ps::PSContext::instance()->is_server();
+}
+
+bool IsTwoPhaseInfer() {
+  const auto &phase = PhaseManager::GetInstance().phase();
+  return phase.find("prefill") != std::string::npos || phase.find("increment") != std::string::npos;
 }
 }  // namespace runtime
 }  // namespace mindspore
