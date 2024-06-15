@@ -179,11 +179,14 @@ REG_STRING_TO_ENUM_COMMON(grid_sampler_padding_mode, StrToGridSamplerPaddingMode
 REG_STRING_TO_ENUM_COMMON(k_v_cache_align_mode,
                           StrToEnumMap{{"LEFT", KVCacheAlignMode::LEFT}, {"RIGHT", KVCacheAlignMode::RIGHT}})
 
+// FAS input_layout
 REG_STRING_TO_ENUM_COMMON(fas_input_layout_mode, StrToEnumMap{{"BSH", FASInputLayoutMode::BSH},
                                                               {"BNSD", FASInputLayoutMode::BNSD},
                                                               {"SBH", FASInputLayoutMode::SBH},
                                                               {"BSND", FASInputLayoutMode::BSND},
-                                                              {"TND", FASInputLayoutMode::TND}})
+                                                              {"TND", FASInputLayoutMode::TND},
+                                                              {"NSD", FASInputLayoutMode::NSD},
+                                                              {"SH", FASInputLayoutMode::SH}})
 
 // DriverName
 REG_STRING_TO_ENUM_COMMON(driver_name, StrToEnumMap{{"GELS", DriverName::GELS},
