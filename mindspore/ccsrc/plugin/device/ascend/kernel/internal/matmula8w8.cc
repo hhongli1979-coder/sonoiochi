@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr InternalMatmula8w8::CreateOpParam(const std::vector<KernelTensor *> &inputs,
-                                                             const std::vector<KernelTensor *> &outputs) {
+                                                       const std::vector<KernelTensor *> &outputs) {
   auto param_ptr = std::make_shared<internal::OpParam>();
   param_ptr->opId = internal::OpId::MatMul;
   bool transpose_x1 = false;
@@ -39,14 +39,13 @@ internal::OpParamPtr InternalMatmula8w8::CreateOpParam(const std::vector<KernelT
 }
 
 uint64_t InternalMatmula8w8::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                                                     const std::vector<KernelTensor *> &outputs) {
+                                               const std::vector<KernelTensor *> &outputs) {
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
   return TilingCacheMgr::GetInstance().GenTilingCacheKey(
     kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
     inputs[kIndex1]->dtype_id(), inputs[kIndex2]->GetShapeVector(), inputs[kIndex2]->dtype_id(),
     inputs[kIndex3]->GetShapeVector(), inputs[kIndex3]->dtype_id(), inputs[kIndex4]->GetShapeVector(),
-    inputs[kIndex4]->dtype_id(), inputs[kIndex5]->GetShapeVector(),
-    inputs[kIndex5]->dtype_id());
+    inputs[kIndex4]->dtype_id(), inputs[kIndex5]->GetShapeVector(), inputs[kIndex5]->dtype_id());
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(Matmula8w8, InternalMatmula8w8);

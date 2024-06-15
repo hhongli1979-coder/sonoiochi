@@ -33,7 +33,7 @@ constexpr size_t kMmA8w8InputTransposeX1 = 4;
 constexpr size_t kMmA8w8InputTransposeX2 = 5;
 }  // namespace
 BaseShapePtr Matmula8w8FuncImpl::InferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) const {
+                                            const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x1_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kMmA8w8InputX1]->GetShape());
@@ -70,7 +70,7 @@ BaseShapePtr Matmula8w8FuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr Matmula8w8FuncImpl::InferType(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) const {
+                                      const std::vector<AbstractBasePtr> &input_args) const {
   std::map<std::string, TypePtr> types;
   MS_EXCEPTION_IF_NULL(input_args[kMmA8w8InputX1]);
   TypePtr x1_type = input_args[kMmA8w8InputX1]->GetType();
@@ -86,7 +86,6 @@ TypePtr Matmula8w8FuncImpl::InferType(const PrimitivePtr &primitive,
   (void)types.emplace("scale", scale_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kUInt64, kInt64}, primitive->name());
 
-
   MS_EXCEPTION_IF_NULL(input_args[kMmA8w8InputBias]);
   if (!input_args[kMmA8w8InputBias]->GetType()->isa<TypeNone>()) {
     types.clear();
@@ -97,7 +96,7 @@ TypePtr Matmula8w8FuncImpl::InferType(const PrimitivePtr &primitive,
 }
 
 void Matmula8w8FuncImpl::BatchMatMulMakeShape(ShapeVector *output, const ShapeVector xshp, const ShapeVector yshp,
-                                                    bool transpose_x1, bool transpose_x2, size_t offset) const {
+                                              bool transpose_x1, bool transpose_x2, size_t offset) const {
   if (xshp.empty() || yshp.empty()) {
     return;
   }
@@ -121,7 +120,7 @@ void Matmula8w8FuncImpl::BatchMatMulMakeShape(ShapeVector *output, const ShapeVe
 }
 
 void Matmula8w8FuncImpl::CheckBatchMatmulInputSize(const std::string &op_name, const std::string &input_name,
-                                                         const ShapeVector &shape) const {
+                                                   const ShapeVector &shape) const {
   constexpr size_t dim_limit = 2;
   if (shape.size() < dim_limit) {
     MS_EXCEPTION(ValueError) << "For '" << op_name << "', the input '" << input_name

@@ -19,7 +19,7 @@
 namespace mindspore {
 namespace ops {
 BaseShapePtr MatmulFusionUtils::InferenceMultiMatmulInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+                                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShape())[kShape];
@@ -30,8 +30,9 @@ BaseShapePtr MatmulFusionUtils::InferenceMultiMatmulInferShape(const PrimitivePt
   }
   const size_t x_rank = x_shape.size();
   const size_t w_rank = w_shape.size();
-  MS_CHECK_VALUE(x_rank != 0 && x_rank == w_rank,
-                 CheckAndConvertUtils::FormatCommMsg("For '" + primitive->name() + "', all inputs must have the same rank."));
+  MS_CHECK_VALUE(
+    x_rank != 0 && x_rank == w_rank,
+    CheckAndConvertUtils::FormatCommMsg("For '" + primitive->name() + "', all inputs must have the same rank."));
 
   auto m = x_shape[0];
   auto k = x_shape[1];
@@ -43,12 +44,13 @@ BaseShapePtr MatmulFusionUtils::InferenceMultiMatmulInferShape(const PrimitivePt
                  CheckAndConvertUtils::FormatCommMsg("For '" + primitive->name() + "', op must have attr 'n_lens'."));
 
   std::vector<int64_t> n_len_list = GetValue<std::vector<int64_t>>(primitive->GetAttr("n_lens"));
-  MS_CHECK_VALUE((n_len_list.size() == 2 || n_len_list.size() == 3),
-          CheckAndConvertUtils::FormatCommMsg("For '" + primitive->name() + "', attr 'n_lens' must have 2 or 3 value."));
+  MS_CHECK_VALUE(
+    (n_len_list.size() == 2 || n_len_list.size() == 3),
+    CheckAndConvertUtils::FormatCommMsg("For '" + primitive->name() + "', attr 'n_lens' must have 2 or 3 value."));
 
   ShapeVector output_0_shape = {m, n_len_list[0]};
   ShapeVector output_1_shape = {m, n_len_list[1]};
-  
+
   std::vector<BaseShapePtr> shape_lists;
   (void)shape_lists.emplace_back(std::make_shared<abstract::TensorShape>(output_0_shape));
   (void)shape_lists.emplace_back(std::make_shared<abstract::TensorShape>(output_1_shape));
@@ -59,7 +61,8 @@ BaseShapePtr MatmulFusionUtils::InferenceMultiMatmulInferShape(const PrimitivePt
   return std::make_shared<abstract::TupleShape>(shape_lists);
 }
 
-TuplePtr MatmulFusionUtils::InferenceMultiMatmulInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TuplePtr MatmulFusionUtils::InferenceMultiMatmulInferType(const PrimitivePtr &primitive,
+                                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_type = input_args[kInputIndex0]->GetType();
   if (x_type == kInt8 && input_args[kInputIndex1]->GetType() == kInt8) {

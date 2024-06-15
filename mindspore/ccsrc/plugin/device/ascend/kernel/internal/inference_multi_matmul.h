@@ -31,7 +31,7 @@ class InternalInferenceMultiMatmulBase : public InternalKernelMod {
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
   virtual uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) = 0;
+                                     const std::vector<KernelTensor *> &outputs) = 0;
 };
 }  // namespace kernel
 }  // namespace mindspore

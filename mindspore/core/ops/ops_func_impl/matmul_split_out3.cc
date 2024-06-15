@@ -33,12 +33,12 @@ namespace ops {
 
 // MatmulSplitOut3
 BaseShapePtr MatmulSplitOut3FuncImpl::InferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) const {
+                                                 const std::vector<AbstractBasePtr> &input_args) const {
   return MatmulFusionUtils::InferenceMultiMatmulInferShape(primitive, input_args);
 }
 
 TypePtr MatmulSplitOut3FuncImpl::InferType(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) const {
+                                           const std::vector<AbstractBasePtr> &input_args) const {
   return MatmulFusionUtils::InferenceMultiMatmulInferType(primitive, input_args);
 }
 
