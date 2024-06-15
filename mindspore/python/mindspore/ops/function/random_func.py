@@ -676,12 +676,12 @@ def normal_ext(mean, std, size=None, generator=None):
     Args:
         mean (Union[float, Tensor]): Mean value of each element.
         std (Union[float, Tensor]): Standard deviation for each element.
-        size (tuple, optional): output size, where 'mean' and 'std' are constants.
-        generator (Generator, optional): Mindspore generator.
+        size (tuple): output size, where 'mean' and 'std' are constants, default: ``None``.
+        generator (generator): MindSpore generator, default: ``None``.
 
     Returns:
-        output (Tensor): Outputs a tensor with the same shape as 'mean',
-        or where 'mean' and 'std' are constants and shape is specified as 'size'.
+        Outputs a tensor with the same shape as 'mean',
+        or when 'mean' and 'std' are constants and shape is specified as 'size'.
 
     Raises:
         TypeError: If `mean` or `std` is not Union[float, Tensor].
