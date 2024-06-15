@@ -1801,7 +1801,11 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   if (EnableKbkSubGraphExecute()) {
     return;
   }
-
+  auto manager = graph->manager();
+  if (manager == nullptr) {
+    manager = Manage(graph, true);
+    graph->set_manager(manager);
+  }
   // Collect all the depend updatestate nodes of the kernels for linking control arrow.
   mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> cnode_to_monad_inputs;
   MS_LOG(INFO) << "Get all monad input of cnode in graph:" << graph->ToString() << " start.";
