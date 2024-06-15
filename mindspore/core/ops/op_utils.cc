@@ -505,10 +505,13 @@ BaseShapePtr SetPadShape(const ShapeVector &x_shape, const ArrayValue<int64_t> &
   auto x_rank = x_shape.size();
   for (size_t i = 0; i < paddings.size() / kNum2; i++) {
     auto pad_idx = i * kNum2;
-    if (out_shape[x_rank - i - 1] != abstract::Shape::kShapeDimAny) {
+    if (out_shape[x_rank - i - 1] != abstract::Shape::kShapeDimAny && !paddings.IsValueUnknown(pad_idx) &&
+        !paddings.IsValueUnknown(pad_idx + kIndex1)) {
       auto paddings_l = paddings[pad_idx];
       auto paddings_r = paddings[pad_idx + kIndex1];
       out_shape[x_rank - i - kIndex1] = out_shape[x_rank - i - kIndex1] + paddings_l + paddings_r;
+    } else {
+      out_shape[x_rank - i - kIndex1] = abstract::Shape::kShapeDimAny;
     }
   }
   return std::make_shared<abstract::Shape>(out_shape);
