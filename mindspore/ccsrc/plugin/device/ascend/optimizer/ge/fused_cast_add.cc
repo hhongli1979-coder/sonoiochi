@@ -34,15 +34,14 @@ constexpr auto kAdd32 = "add_fp32";
 constexpr auto kVar16 = "bf16_fp16_var";
 constexpr auto kAddWithoutCast = "add_without_cast";
 constexpr auto kVar32 = "fp32_var";
-constexpr auto kV = "generic_var";
-
+constexpr auto kVar = "generic_var";
 }  // namespace
+
 bool FusedCastAdd::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &graph, const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   auto ms_context = MsContext::GetInstance();
-  bool is_enable_fused_cast_add = ms_context->get_param<bool>(MS_CTX_ENABLE_FUSED_CAST_ADD_OPT);
-  return is_enable_fused_cast_add;
+  return ms_context->get_param<bool>(MS_CTX_ENABLE_FUSED_CAST_ADD_OPT);
 }
 
 AnfNodePtr SelectAddInput(const PatternMap &m, const AnfNodePtr &default_node) {
@@ -61,53 +60,55 @@ AnfNodePtr SelectAddInput(const PatternMap &m, const AnfNodePtr &default_node) {
 }
 
 bool checking_type_16(const BaseRef &node) {
-  if (utils::isa<AnfNodePtr>(node)) {
-    AnfNodePtr anf_node = utils::cast<AnfNodePtr>(node);
-    MS_EXCEPTION_IF_NULL(anf_node);
-    TypePtr data_type;
-    if (anf_node->isa<Parameter>()) {
-      ParameterPtr para_node = anf_node->cast<ParameterPtr>();
-      data_type = para_node->Type();
-    } else if (anf_node->isa<CNode>()) {
-      CNodePtr cnode = anf_node->cast<CNodePtr>();
-      data_type = cnode->Type();
-    } else {
-      return false;
-    }
-    MS_EXCEPTION_IF_NULL(data_type);
-    if (data_type->isa<TensorType>()) {
-      data_type = data_type->cast<TensorTypePtr>()->element();
-    }
-    auto type_id = data_type->type_id();
-    if (type_id == kNumberTypeFloat16 || type_id == kNumberTypeBFloat16) {
-      return true;
-    }
+  if (!utils::isa<AnfNodePtr>(node)) {
+    return false;
+  }
+  AnfNodePtr anf_node = utils::cast<AnfNodePtr>(node);
+  MS_EXCEPTION_IF_NULL(anf_node);
+  TypePtr data_type;
+  if (anf_node->isa<Parameter>()) {
+    ParameterPtr para_node = anf_node->cast<ParameterPtr>();
+    data_type = para_node->Type();
+  } else if (anf_node->isa<CNode>()) {
+    CNodePtr cnode = anf_node->cast<CNodePtr>();
+    data_type = cnode->Type();
+  } else {
+    return false;
+  }
+  MS_EXCEPTION_IF_NULL(data_type);
+  if (data_type->isa<TensorType>()) {
+    data_type = data_type->cast<TensorTypePtr>()->element();
+  }
+  auto type_id = data_type->type_id();
+  if (type_id == kNumberTypeFloat16 || type_id == kNumberTypeBFloat16) {
+    return true;
   }
   return false;
 }
 
 bool checking_type_32(const BaseRef &node) {
-  if (utils::isa<AnfNodePtr>(node)) {
-    AnfNodePtr anf_node = utils::cast<AnfNodePtr>(node);
-    MS_EXCEPTION_IF_NULL(anf_node);
-    TypePtr data_type;
-    if (anf_node->isa<Parameter>()) {
-      ParameterPtr para_node = anf_node->cast<ParameterPtr>();
-      data_type = para_node->Type();
-    } else if (anf_node->isa<CNode>()) {
-      CNodePtr cnode = anf_node->cast<CNodePtr>();
-      data_type = cnode->Type();
-    } else {
-      return false;
-    }
-    MS_EXCEPTION_IF_NULL(data_type);
-    if (data_type->isa<TensorType>()) {
-      data_type = data_type->cast<TensorTypePtr>()->element();
-    }
-    auto type_id = data_type->type_id();
-    if (type_id == kNumberTypeFloat32) {
-      return true;
-    }
+  if (!utils::isa<AnfNodePtr>(node)) {
+    return false;
+  }
+  AnfNodePtr anf_node = utils::cast<AnfNodePtr>(node);
+  MS_EXCEPTION_IF_NULL(anf_node);
+  TypePtr data_type;
+  if (anf_node->isa<Parameter>()) {
+    ParameterPtr para_node = anf_node->cast<ParameterPtr>();
+    data_type = para_node->Type();
+  } else if (anf_node->isa<CNode>()) {
+    CNodePtr cnode = anf_node->cast<CNodePtr>();
+    data_type = cnode->Type();
+  } else {
+    return false;
+  }
+  MS_EXCEPTION_IF_NULL(data_type);
+  if (data_type->isa<TensorType>()) {
+    data_type = data_type->cast<TensorTypePtr>()->element();
+  }
+  auto type_id = data_type->type_id();
+  if (type_id == kNumberTypeFloat32) {
+    return true;
   }
   return false;
 }
@@ -115,8 +116,8 @@ void FusedCastAdd::DefineSrcPattern(SrcPattern *src_pattern) {
   (void)(*src_pattern)
     .AddVar(kVar16, checking_type_16)
     .AddVar(kVar32, checking_type_32)
-    .AddVar(kV)
-    .AddCNode(kCast16, {prim::kPrimCast, kVar16, kV})
+    .AddVar(kVar)
+    .AddCNode(kCast16, {prim::kPrimCast, kVar16, kVar})
     .AddCNode(kAdd32, {prim::kPrimAdd, kVar32, kCast16});
 }
 
