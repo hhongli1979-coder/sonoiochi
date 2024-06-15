@@ -103,6 +103,16 @@ void KernelActor::Init() {
     ++output_data_index;
   }
 
+  auto device_context = device_contexts_[0];
+  // cpu kernel does not need multi stream process, and gpu kernel has not adapt it currently.
+  if (device_context->GetDeviceType() == device::DeviceType::kCPU ||
+      device_context->GetDeviceType() == device::DeviceType::kGPU) {
+    MS_LOG(DEBUG) << "kernel : " << cnode->DebugString() << " device type is " << device_context->GetDeviceType()
+                  << ", will skip multi stream process.";
+    is_multi_stream_process_skipped_ = true;
+    return;
+  }
+
   // Share pointer of task id on stream with output kernel tensor.
   for (auto &output_kernel_tensor : output_kernel_tensors_) {
     output_kernel_tensor->set_task_id_on_stream(task_id_on_stream_);
@@ -119,16 +129,6 @@ void KernelActor::Init() {
   auto input0 = cnode->input(kAnfPrimitiveIndex);
   if (IsValueNode<FuncGraph>(input0)) {
     MS_LOG(INFO) << "cnode is not a func graph value node : " << kernel_->DebugString() << ".";
-    return;
-  }
-
-  auto device_context = device_contexts_[0];
-  // cpu kernel does not need multi stream process, and gpu kernel has not adapt it currently.
-  if (device_context->GetDeviceType() == device::DeviceType::kCPU ||
-      device_context->GetDeviceType() == device::DeviceType::kGPU) {
-    MS_LOG(DEBUG) << "kernel : " << cnode->DebugString() << " device type is " << device_context->GetDeviceType()
-                  << ", will skip multi stream process.";
-    is_multi_stream_process_skipped_ = true;
     return;
   }
 
