@@ -23,6 +23,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "ops/math_op_name.h"
+#include "ops/nn_op_name.h"
 #include "utils/ms_context.h"
 #include "transform/symbol/acl_base_symbol.h"
 #include "transform/symbol/acl_compiler_symbol.h"
@@ -89,6 +90,79 @@ aclCubeMathType OpApiUtil::GetCubeMathType(bool use_hf32) {
   return AclUtil::KeepOriginDType() ? KEEP_DTYPE : ALLOW_FP32_DOWN_PRECISION;
 }
 
+void OpApiUtil::GetValidKernelBuildInfo1(const AnfNodePtr &node, std::vector<std::string> *input_formats,
+                                        std::vector<std::string> *output_formats,
+                                        std::vector<std::string> *input_reshape_types,
+                                        std::vector<std::string> *output_reshape_types) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input_formats);
+  MS_EXCEPTION_IF_NULL(output_formats);
+  MS_EXCEPTION_IF_NULL(input_reshape_types);
+  MS_EXCEPTION_IF_NULL(output_reshape_types);
+
+  input_formats->clear();
+  output_formats->clear();
+  input_reshape_types->clear();
+  output_reshape_types->clear();
+
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  size_t output_num = AnfUtils::GetOutputTensorNum(node);
+
+  static std::unordered_set<std::string> matmul_ops = {kMatMulOpName, kMatMulV2OpName, kPagedAttentionOpName, kPagedAttentionMaskOpName, kFlashAttentionScoreOpName};
+  //std::unordered_set<std::string> matmul_ops = {};
+  auto input_proto_format = kOpFormat_DEFAULT;
+  auto output_proto_format = kOpFormat_DEFAULT;
+  if(matmul_ops.find(AnfUtils::GetCNodeName(node)) != matmul_ops.end()) {
+    input_proto_format =  kOpFormat_FRAC_NZ;
+    output_proto_format =  kOpFormat_FRAC_NZ;
+  }
+  input_formats->assign(input_num, kOpFormat_DEFAULT);
+  output_formats->assign(output_num, kOpFormat_DEFAULT);
+  if(matmul_ops.find(AnfUtils::GetCNodeName(node)) != matmul_ops.end()) {
+      input_formats->at(0) = input_proto_format;
+      input_formats->at(1) = input_proto_format;
+      output_formats->at(0) = output_proto_format;
+  }
+  if(AnfUtils::GetCNodeName(node) == kFlashAttentionScoreOpName) {
+      input_formats->at(2) = input_proto_format;
+      input_formats->at(6) = input_proto_format;
+    common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue<std::string>(kFlashAttentionScoreOpName), node);
+      output_formats->at(3) = output_proto_format;
+  }
+  if(AnfUtils::GetCNodeName(node) == kPagedAttentionOpName) {
+      input_formats->at(2) = input_proto_format;
+    common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue<std::string>(kPagedAttentionOpName), node);
+  }
+
+  if(AnfUtils::GetCNodeName(node) == kReshapeAndCacheOpName) {
+      input_formats->at(2) = kOpFormat_FRAC_NZ;
+      input_formats->at(3) = kOpFormat_FRAC_NZ;
+    input_proto_format =  kOpFormat_FRAC_NZ;
+  }
+
+  input_reshape_types->assign(input_num, "");
+  output_reshape_types->assign(output_num, "");
+
+  std::vector<size_t> special_inputs;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
+    std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+    MS_LOG(WARNING) << "node is " <<node->fullname_with_scope()<< " i = " << i << " input format = " << input_format << " proto format = " << input_formats->at(i);
+    if ((!AclHelper::CheckDefaultSupportFormat(input_format) || !AclHelper::CheckDefaultSupportFormat(input_formats->at(i)))
+        && input_format != input_formats->at(i)) {
+      (void)special_inputs.emplace_back(i);
+      if (kernel_with_index.first->isa<CNode>() &&
+          (AnfUtils::GetCNodeName(kernel_with_index.first) == kFlashAttentionScoreOpName) ||
+          (AnfUtils::GetCNodeName(kernel_with_index.first) == kPagedAttentionOpName)) {
+        common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue<std::string>(AnfUtils::GetCNodeName(kernel_with_index.first)), node);
+      }
+    }
+  }
+  if (!special_inputs.empty()) {
+    common::AnfAlgo::SetNodeAttr(kAttrAclSpecialInputFormat, MakeValue(special_inputs), node);
+  }
+}
+
 void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
                                         std::vector<std::string> *output_formats,
                                         std::vector<std::string> *input_reshape_types,
@@ -103,20 +177,22 @@ void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   output_formats->clear();
   input_reshape_types->clear();
   output_reshape_types->clear();
+
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   size_t output_num = AnfUtils::GetOutputTensorNum(node);
+
   input_formats->assign(input_num, kOpFormat_DEFAULT);
   output_formats->assign(output_num, kOpFormat_DEFAULT);
+
   input_reshape_types->assign(input_num, "");
   output_reshape_types->assign(output_num, "");
 
   std::vector<size_t> special_inputs;
-  std::unordered_set<std::string> matmul_ops = {kMatMulOpName, kMatMulV2OpName, kBatchMatMulOpName};
   for (size_t i = 0; i < input_num; ++i) {
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
     std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
-    if (!AclHelper::CheckDefaultSupportFormat(input_format) &&
-        matmul_ops.find(AnfUtils::GetCNodeName(kernel_with_index.first)) == matmul_ops.end()) {
+    MS_LOG(WARNING) << "node is " <<node->fullname_with_scope()<< " i = " << i << " input format = " << input_format << " proto format = " << input_formats->at(i);
+    if (!AclHelper::CheckDefaultSupportFormat(input_format) && input_format != input_formats->at(i)) {
       (void)special_inputs.emplace_back(i);
     }
   }

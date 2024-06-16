@@ -516,6 +516,7 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
                        ? GET_DEFAULT_FORMAT(prev_shape)
                        : input_format;
       (void)input_formats->emplace_back(input_format);
+      MS_LOG(WARNING) << "node is " <<node->fullname_with_scope()<< " i = " << i << " format = " << input_format;
       if (input_special_flag) {
         (void)special_inputs.emplace_back(i);
       }
