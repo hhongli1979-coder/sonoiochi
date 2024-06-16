@@ -17,6 +17,7 @@ from __future__ import absolute_import
 
 import time
 import os
+import stat
 import hashlib
 
 from math import floor
@@ -49,28 +50,22 @@ class AllReduceNet(nn.Cell):
 
 class FlopsUtilizationCollector(Callback):
     """
-    FlopsUtilizationCollector can help you to collect MFU(model flops Utilization)
-    and HFU(hardware flops Utilization).
-
-    Note:
-        1. FlopsUtilizationCollector only counts the flops information of the
-        following operators(including the corresponding backpropagation operators):
-        MatMul, BatchMatMul, FlashAttentionScore, Conv2D
-        2. Only support GRAPH_MODE.
-        3. Not support Dynamic shape.
+    The FlopsUtilizationCollector interface counts the model utilization information MFU
+    and the hardware utilization information HFU.
+    Currently, the API counts only the forward and backward flops of MatMul,
+    BatchMatMul, FlashAttentionScore, and Conv2D operators.
+    Only used in graph mode with static shape.
 
     Args:
         data_size (int): How many steps are the intervals between print information each time.
-        computility (int): Whether to sow the average time of fetching data in Host.
-            Note that data fetch and network compute are processed sequentially in non dataset sink mode, while
-            they are asynchronous in dataset sink mode. Default: ``False`` .
-        full_flops(bool): Whether to collect full model flops. If set full_flops to False,
-            FlopsUtilizationCollector would collect shard model flops in each device. Default: ``True`` .
+        computility (int): The peak flops of each compute card. Default: ``1`` .
+        full_flops(bool): Whether to count the full model flops. If set full_flops to False,
+            FlopsUtilizationCollector would count the shard model flops in each device. Default: ``True`` .
 
     Raises:
         TypeError: If data_size is not positive int.
         TypeError: If full_flops is not bool.
-        AssertionError: If execute mode is not GRAPH_MODE.
+        AssertionError: If execute mode is not GRAPH_MODE  or is not static shape.
 
     Examples:
         >>> import numpy as np
@@ -182,18 +177,16 @@ class FlopsUtilizationCollector(Callback):
                         shard_mf_dir, "flops_rank_" + str(get_rank())) + ".txt"
                     self.time_step_path = os.path.join(
                         shard_mf_dir, "time_step_rank_" + str(get_rank())) + ".txt"
-                if os.path.exists(flops_path):
-                    os.remove(flops_path)
                 time_stamp = time.time()
                 model_flops_log = "flops{{type=\"model_flops\"}} {} {}\n".\
                     format(shard_model_flops, int(round(time_stamp * 1000)))
                 hardware_flops_log = "flops{{type=\"hardware_flops\"}} {} {}\n".\
                     format(shard_hardware_flops, int(round(time_stamp * 1000)))
-                with open(flops_path, 'a+') as f:
+                flags = os.O_WRONLY | os.O_CREAT
+                modes = stat.S_IWUSR | stat.S_IRUSR
+                with os.fdopen(os.open(flops_path, flags, modes), 'w') as f:
                     f.write(model_flops_log)
                     f.write(hardware_flops_log)
-                if os.path.exists(self.time_step_path):
-                    os.remove(self.time_step_path)
             if self.verbose:
                 flops_log = f"Full model flops is {full_model_flops}, Full hardware flops is {full_hardware_flops}," \
                             f"Shard model flops is {shard_model_flops}, Shard hardware flops is {shard_hardware_flops}."
@@ -224,11 +217,14 @@ class FlopsUtilizationCollector(Callback):
         time_stamp = time.time()
         train_log = "time_monitor{{type=\"per_step_time\"}} {} {}".format(step_seconds, int(round(time_stamp * 1000)))
         if self.ma:
-            with open(self.time_step_path, 'w') as f:
+            flags = os.O_WRONLY | os.O_CREAT
+            modes = stat.S_IWUSR | stat.S_IRUSR
+            with os.fdopen(os.open(self.time_step_path, flags, modes), 'w') as f:
                 f.write(train_log + '\n')
         if self.verbose:
             mfu = 1000 * self.full_mfu / step_seconds
             hfu = 1000 * self.full_hfu / step_seconds
+
             def floored_percentage(index, val, digits):
                 val *= 10 ** (digits + 2)
                 return index + '{1:.{0}f}%'.format(digits, floor(val) / 10 ** digits)
