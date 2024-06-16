@@ -337,11 +337,7 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
     """
     if end is None:
         start, end = 0, start
-
-    out = arange_(start, end, step)
-    if dtype is not None:
-        out = cast_(out, dtype)
-    return out
+    return arange_(start, end, step, dtype)
 
 
 def concat(tensors, axis=0):
