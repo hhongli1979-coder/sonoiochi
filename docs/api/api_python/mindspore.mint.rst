@@ -89,6 +89,7 @@ Reduction运算
     mindspore.mint.prod
     mindspore.mint.sum
     mindspore.mint.unique
+    mindspore.mint.cumsum
 
 比较运算
 ^^^^^^^^^^
