@@ -100,7 +100,7 @@ def compile_net(net, *inputs):
 
 class Net(nn.Cell):
     def __init__(self, head_num, keep_prob=0.9, input_layout="BSH", sparse_mode=0, use_mqa=False,
-                 with_real_shift=True, dp=None, mp=None, sp=1):
+                 with_real_shift=True, dp=None, mp=None, sp=1, use_layout=False):
         super(Net, self).__init__()
         self.reshape = P.Reshape()
         self.drop_gen_mask = P.DropoutGenMask()
@@ -117,41 +117,44 @@ class Net(nn.Cell):
                                          input_layout=input_layout,
                                          sparse_mode=sparse_mode)
         if dp is not None and mp is not None:
-            kv_head_stra = 1 if use_mqa else mp
-            if input_layout == "BSH":
-                stra = ((dp, sp, mp), (dp, 1, kv_head_stra), (dp, 1, kv_head_stra))
-            elif input_layout == "SBH":
-                stra = ((sp, dp, mp), (1, dp, kv_head_stra), (1, dp, kv_head_stra))
-            elif input_layout == "BNSD":
-                stra = ((dp, mp, sp, 1), (dp, kv_head_stra, 1, 1), (dp, kv_head_stra, 1, 1))
-            elif input_layout == "BSND":
-                stra = ((dp, sp, mp, 1), (dp, 1, kv_head_stra, 1), (dp, 1, kv_head_stra, 1))
-            elif input_layout == "TND":
-                stra = ((dp * sp, mp, 1), (dp, kv_head_stra, 1), (dp, kv_head_stra, 1))
+            if use_layout:
+                if input_layout == "TND":
+                    layout = Layout(device_matrix=(dp, sp, mp), alias_name=("dp", "sp", "mp"))
+                    kv_head_map_name = "None" if use_mqa else "sp"
+                    self.fa_op.shard(in_strategy=(layout(("dp", "sp"), "mp", "None"),
+                                                  layout("dp", kv_head_map_name, "None"),
+                                                  layout("dp", kv_head_map_name, "None"),
+                                                  layout("None", "None"),
+                                                  layout("dp"),
+                                                  layout("dp")))
+                else:
+                    raise ValueError("Only TND can be config by layout.")
             else:
-                raise ValueError(f"input_layout is invalid.")
-            if with_real_shift:
-                stra += ((dp, mp, sp, 1),)
-            if keep_prob < 1.0:
-                stra += ((dp, mp, sp, 1),)
-            if sparse_mode not in compressed_mask_mode:
-                stra += ((dp, 1, sp, 1),)
-            else:
-                stra += ((1, 1),)
-            if input_layout == "TND":
-                stra += ((dp * sp,),)
-                stra += ((dp,),)
-            self.fa_op.shard(stra)
-
-            if input_layout == "TND":
-                layout = Layout(device_matrix=(dp, sp, mp), alias_name=("dp", "sp", "mp"))
-                kv_head_map_name = "None" if use_mqa else "sp"
-                self.fa_op.shard(in_strategy=(layout(("dp", "sp"), "mp", "None"),
-                                              layout("dp", kv_head_map_name, "None"),
-                                              layout("dp", kv_head_map_name, "None"),
-                                              layout("None", "None"),
-                                              layout("dp"),
-                                              layout("dp")))
+                kv_head_stra = 1 if use_mqa else mp
+                if input_layout == "BSH":
+                    stra = ((dp, sp, mp), (dp, 1, kv_head_stra), (dp, 1, kv_head_stra))
+                elif input_layout == "SBH":
+                    stra = ((sp, dp, mp), (1, dp, kv_head_stra), (1, dp, kv_head_stra))
+                elif input_layout == "BNSD":
+                    stra = ((dp, mp, sp, 1), (dp, kv_head_stra, 1, 1), (dp, kv_head_stra, 1, 1))
+                elif input_layout == "BSND":
+                    stra = ((dp, sp, mp, 1), (dp, 1, kv_head_stra, 1), (dp, 1, kv_head_stra, 1))
+                elif input_layout == "TND":
+                    stra = ((dp * sp, mp, 1), (dp, kv_head_stra, 1), (dp, kv_head_stra, 1))
+                else:
+                    raise ValueError(f"input_layout is invalid.")
+                if with_real_shift:
+                    stra += ((dp, mp, sp, 1),)
+                if keep_prob < 1.0:
+                    stra += ((dp, mp, sp, 1),)
+                if sparse_mode not in compressed_mask_mode:
+                    stra += ((dp, 1, sp, 1),)
+                else:
+                    stra += ((1, 1),)
+                if input_layout == "TND":
+                    stra += ((dp,),)
+                    stra += ((dp,),)
+                self.fa_op.shard(stra)
 
     def construct(self, query, key, value, real_shift, attn_mask, actual_seq_qlen=None, actual_seq_kvlen=None):
         drop_mask_bits = None
@@ -429,30 +432,40 @@ def test_flash_attention_dynamic_shape_constraint(keep_prob):
         compile_net(net, *inputs)
 
 
-@pytest.mark.parametrize('input_layout', ["TND"])
-@pytest.mark.parametrize('sparse_mode', [3])
-@pytest.mark.parametrize('use_mqa', [0])
-def test_flash_attention_tnd(input_layout, sparse_mode, use_mqa):
+@pytest.mark.parametrize('is_actual_tuple', [True, False])
+@pytest.mark.parametrize('dp_sp_mp', [(2, 2, 2), (4, 1, 2), (1, 4, 2)])
+@pytest.mark.parametrize('use_layout', [True, False])
+def test_flash_attention_tnd(is_actual_tuple, dp_sp_mp, use_layout):
     """
     Features: test FlashAttentionScoreInfo FlashAttentionScore
-    Description: semi_auto_parallel with strategy
-    Expectation: compile success
+    Description: Test for TND layout
+    Expectation: compile success if use_layout else raise RuntimeError
     """
     set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode='semi_auto_parallel')
-    dp = 2
-    mp = 2
-    sp = 2
+    dp, sp, mp = dp_sp_mp
     B, N, S, D = 8, 16, 1024, 128
+    input_layout = "TND"
+    sparse_mode = 3
     query, key, value, real_shift, attn_mask = generate_inputs(B, N, S, D,
                                                                input_layout,
-                                                               use_mqa,
+                                                               use_mqa=False,
                                                                sparse_mode=sparse_mode,
                                                                with_real_shift=False
                                                                )
-    inter = 1024
-    actual_seq_qlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
-    actual_seq_kvlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
-    net = Net(N, input_layout=input_layout, use_mqa=use_mqa, keep_prob=1.0, sparse_mode=sparse_mode, dp=dp, mp=mp,
-              sp=sp)
-    compile_net(net, query, key, value, real_shift, attn_mask, actual_seq_qlen, actual_seq_kvlen)
+    inter = 512
+    if is_actual_tuple:
+        actual_seq_qlen = tuple(range(inter, B * S + 1, inter))
+        actual_seq_kvlen = tuple(range(inter, B * S + 1, inter))
+    else:
+        actual_seq_qlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
+        actual_seq_kvlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
+    net = Net(N, input_layout=input_layout, use_mqa=False, keep_prob=1.0, sparse_mode=sparse_mode,
+              with_real_shift=False, dp=dp, mp=mp, sp=sp, use_layout=use_layout)
+
+    if sp > 1 and not use_layout:
+        # Cannot slice seq-dim if config by strategy
+        with pytest.raises(RuntimeError):
+            compile_net(net, query, key, value, real_shift, attn_mask, actual_seq_qlen, actual_seq_kvlen)
+    else:
+        compile_net(net, query, key, value, real_shift, attn_mask, actual_seq_qlen, actual_seq_kvlen)
