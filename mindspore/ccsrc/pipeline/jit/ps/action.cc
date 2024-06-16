@@ -1567,7 +1567,8 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
 
 static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   std::vector<ActionItem> actions;
-  // Resolve the python func
+  const bool disable_boost_infer = common::GetCompileConfig("BOOST_INFER") == "0";
+  const bool use_bootstrap = common::GetCompileConfig("BOOTSTRAP") == "1";
   static const bool enable_resolve_action =
     (common::GetCompileConfig("GREED_PARSE") != "1") && (common::GetEnv("MS_DEV_BOOST_INFER") != "1");
 
