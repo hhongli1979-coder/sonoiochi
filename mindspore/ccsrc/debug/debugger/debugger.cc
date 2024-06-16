@@ -580,8 +580,9 @@ void Debugger::DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
  * Description: Load and dump parameters and constant data, call postExecute and update dump iter.
  */
 void Debugger::PostExecuteGraphDebugger() {
-  if (device_target_ == kAscendDevice) {
-    MS_LOG(DEBUG) << "On Ascend, parameters and constant data is not dumped here.";
+  if (device_target_ == kAscendDevice && !DumpJsonParser::GetInstance().e2e_dump_enabled()) {
+    MS_LOG(DEBUG) << "On Ascend, parameters, constant data, and ms_global_execution_order_graph only dumped when "
+                     "e2e_dump is enabled.";
     return;
   }
   // On CPU, update dump iteration， Parameters and consts are not dumped here
