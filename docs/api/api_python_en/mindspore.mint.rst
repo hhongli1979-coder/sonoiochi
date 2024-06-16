@@ -89,6 +89,7 @@ Reduction Operations
     mindspore.mint.prod
     mindspore.mint.sum
     mindspore.mint.unique
+    mindspore.mint.cumsum
 
 Comparison Operations
 ^^^^^^^^^^^^^^^^^^^^^^
