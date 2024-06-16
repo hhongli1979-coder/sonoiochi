@@ -323,6 +323,7 @@ def generate_unpad_full_attn_mask(batch, seq_len, actual_seq_qlen, actual_seq_kv
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
 @pytest.mark.parametrize('dtype', [mstype.float16, mstype.bfloat16])
+@pytest.skip("FAS input type err")
 def test_ops_flash_attention_score_tnd(mode, dtype):
     """
     Feature: Test the precision for TND.

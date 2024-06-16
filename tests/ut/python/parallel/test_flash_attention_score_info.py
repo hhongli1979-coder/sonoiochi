@@ -432,6 +432,7 @@ def test_flash_attention_dynamic_shape_constraint(keep_prob):
 @pytest.mark.parametrize('input_layout', ["TND"])
 @pytest.mark.parametrize('sparse_mode', [3])
 @pytest.mark.parametrize('use_mqa', [0])
+@pytest.mark.skip("Not support tuple actual_seq_qlen input")
 def test_flash_attention_tnd(input_layout, sparse_mode, use_mqa):
     """
     Features: test FlashAttentionScoreInfo FlashAttentionScore

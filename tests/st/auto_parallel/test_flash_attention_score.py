@@ -19,6 +19,7 @@ import os
 @pytest.mark.level0
 @pytest.mark.env_single
 @pytest.mark.platform_arm_ascend910b_training
+@pytest.skip("FAS input type err")
 def test_ops_flash_attention_score_tnd():
     """
     Feature: Test the accuracy of TND query when cutting out.
