@@ -72,6 +72,11 @@ void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
   if (is_enable_ge) {
     return;
   }
+
+  const auto &soc_version = context->ascend_soc_version();
+  if (soc_version == "ascend910b") {
+    return;
+  }
   if (parallel::g_device_manager == nullptr) {
     MS_LOG(INFO) << "parallel::g_device_manager is not initialized.";
     return;
