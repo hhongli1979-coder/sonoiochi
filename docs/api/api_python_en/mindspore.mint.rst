@@ -80,7 +80,7 @@ Reduction Operations
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst
-    
+
     mindspore.mint.all
     mindspore.mint.any
     mindspore.mint.argmax
@@ -154,6 +154,16 @@ Dropout Layers
 
     mindspore.mint.nn.Dropout
 
+Loss functions
+^^^^^^^^^^^^^^^
+
+.. msplatformautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.BCEWithLogitsLoss
+
 mindspore.mint.nn.functional
 ------------------------------
 
@@ -206,7 +216,7 @@ Linear Functions
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst
-    
+
     mindspore.mint.nn.functional.linear
 
 Dropout Functions
@@ -218,6 +228,16 @@ Dropout Functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.dropout
+
+Loss functions
+^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.functional.binary_cross_entropy_with_logits
 
 Sparse Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
