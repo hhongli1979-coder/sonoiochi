@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import numpy as np
-import pytest
 
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
@@ -28,10 +27,10 @@ def setup_function():
 class QuantNet(Cell):
     def __init__(self, strategy):
         super().__init__()
-        self.anti_quant = QuantV2(False, "ROUND", ms.int8).shard(strategy)
+        self.anti_quant = QuantV2().shard(strategy)
 
     def construct(self, data, scale, offset):
-        out = self.anti_quant(data, scale, offset)
+        out = self.anti_quant(data, scale, offset, False, "ROUND", ms.int8)
         return out
 
 
@@ -43,13 +42,13 @@ def test_quant_1D():
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
 
-    strategy = ((4,), (1,), (1,))
+    strategy = ((4,), (4,), (4,))
 
     net = QuantNet(strategy)
 
     data = Parameter(Tensor(np.ones([4096]), dtype=ms.int8), "data")
-    scale = Parameter(Tensor(np.ones([1]), dtype=ms.float32), "scale")
-    offset = Parameter(Tensor(np.ones([1]), dtype=ms.float32), "offset")
+    scale = Parameter(Tensor(np.ones([4096]), dtype=ms.float32), "scale")
+    offset = Parameter(Tensor(np.ones([4096]), dtype=ms.float32), "offset")
 
     net.set_inputs(data, scale, offset)
 
@@ -57,11 +56,10 @@ def test_quant_1D():
     validator = ParallelValidator(net, phase)
 
     assert validator.check_parameter_shape("data", [1024])
-    assert validator.check_parameter_shape("scale", [1])
-    assert validator.check_parameter_shape("offset", [1])
+    assert validator.check_parameter_shape("scale", [1024])
+    assert validator.check_parameter_shape("offset", [1024])
 
 
-@pytest.mark.skip(reason="random failures")
 def test_quant_2D():
     """
     Feature: test quant ops
@@ -87,8 +85,6 @@ def test_quant_2D():
     assert validator.check_parameter_shape("scale", [512])
     assert validator.check_parameter_shape("offset", [512])
 
-
-@pytest.mark.skip(reason="fail")
 def test_quant_3D():
     """
     Feature: test quant ops
@@ -97,22 +93,22 @@ def test_quant_3D():
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
 
-    strategy = ((2, 1, 2), (2,), (2,))
+    strategy = ((2, 2, 1), (1,), (1,))
 
     net = QuantNet(strategy)
 
-    data = Parameter(Tensor(np.ones([4096, 512, 512]), dtype=ms.int8), "data")
-    scale = Parameter(Tensor(np.ones([512]), dtype=ms.float32), "scale")
-    offset = Parameter(Tensor(np.ones([512]), dtype=ms.float32), "offset")
+    data = Parameter(Tensor(np.ones([128, 32, 32]), dtype=ms.int8), "data")
+    scale = Parameter(Tensor(np.ones([32]), dtype=ms.float32), "scale")
+    offset = Parameter(Tensor(np.ones([32]), dtype=ms.float32), "offset")
 
     net.set_inputs(data, scale, offset)
 
     phase = compile_net(net, data, scale, offset)
     validator = ParallelValidator(net, phase)
 
-    assert validator.check_parameter_shape("data", [2048, 512, 256])
-    assert validator.check_parameter_shape("scale", [256])
-    assert validator.check_parameter_shape("offset", [256])
+    assert validator.check_parameter_shape("data", [64, 16, 32])
+    assert validator.check_parameter_shape("scale", [32])
+    assert validator.check_parameter_shape("offset", [32])
 
 def test_quant_4D():
     """
