@@ -28,5 +28,10 @@ bmm_ext:
         >>> a = Tensor(np.ones(shape=[2, 3, 4]), mindspore.float32)
         >>> b = Tensor(np.ones(shape=[2, 4, 5]), mindspore.float32)
         >>> output = ops.auto_generate.bmm_ext(a, b)
-        >>> print(output.shape)
-        (2, 3, 5)
+        >>> print(output)
+        [[[4. 4. 4. 4. 4.]
+          [4. 4. 4. 4. 4.]
+          [4. 4. 4. 4. 4.]]
+         [[4. 4. 4. 4. 4.]
+          [4. 4. 4. 4. 4.]
+          [4. 4. 4. 4. 4.]]]
