@@ -1376,7 +1376,8 @@ def dropout_ext(input, p=0.5, training=True):
         input (Tensor): The input Tensor of shape :math:`(*, N)`.
         p (float): The dropping rate of input neurons, between 0 and 1, e.g. `p` = 0.1,
             means dropping out 10% of input neurons. Default: ``0.5`` .
-        training (bool): Apply dropout if is True. Default: ``True``.
+        training (bool): Apply dropout if is ``True`` , if is ``False`` , the input is returned directly,
+            and `p` is invalid. Default: ``True``.
 
     Returns:
         - **output** (Tensor) - Zeroed tensor, with the same shape and data type as `input`.
