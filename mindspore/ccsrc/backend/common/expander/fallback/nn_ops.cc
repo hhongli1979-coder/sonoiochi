@@ -93,6 +93,21 @@ REG_FALLBACK_BUILDER("ArgMaxExt").SetBody(BODYFUNC(ib) {
   return {res};
 });
 
+REG_FALLBACK_BUILDER("SoftmaxExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  auto is_dim_none = ib->GetDtype(dim)->isa<TypeNone>();
+  auto is_dtype_none = ib->GetDtype(dtype)->isa<TypeNone>();
+  NodePtr new_input = input;
+  if (!is_dtype_none){
+    new_input = ib->Cast(input, dtype);
+  }
+  auto new_dim = is_dim_none ? ib->Value({-1}) : ib->MakeTuple({dim});
+  auto out = ib->Emit("Softmax", {new_input, new_dim});
+  return out;
+});
+
 REG_FALLBACK_BUILDER("SiLU").SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto s = ib->Emit("Sigmoid", {ib->GetInput(kIndex0)});

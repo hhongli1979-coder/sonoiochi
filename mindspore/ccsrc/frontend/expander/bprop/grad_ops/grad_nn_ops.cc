@@ -2017,6 +2017,17 @@ REG_BPROP_BUILDER("Softmax").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(axis)};
 });
 
+REG_BPROP_BUILDER("SoftmaxExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx_ = ib->Emit("SoftmaxBackward", {dout, out, dim});
+  auto dx = ib->Cast(dx_, ib->GetType(x));
+  return {dx, ib->OutZeros(dim), ib->OutZeros(dtype)};
+});
+
 REG_BPROP_BUILDER("SoftmaxBackward").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto grad_output = ib->GetInput(kIndex0);
   auto output = ib->GetInput(kIndex1);
