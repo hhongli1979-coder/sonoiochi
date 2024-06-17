@@ -1639,6 +1639,8 @@ static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair
     }
   }
   Shape slice_shape = tensor_layout.base_slice_shape().array();
+  MS_LOG(ERROR) << "Tensor layout is " << tensor_layout.ToString() << ", its slice_shape is "
+                << tensor_layout.base_slice_shape().array();
 
   // generate shard group
   std::string opt_shard_group;
@@ -1674,6 +1676,8 @@ static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair
     MS_LOG(EXCEPTION) << "parameter " << parameter->ToString() << " can not set to interleaved parallel";
   }
   parameter_ptr->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_layout));
+  MS_LOG(ERROR) << "ParallelContext::GetInstance()->direct_split() " << ParallelContext::GetInstance()->direct_split()
+                << ", parameter_ptr->has_default() " << parameter_ptr->has_default();
   if (ParallelContext::GetInstance()->direct_split() && parameter_ptr->has_default()) {
     auto layout = parameter_ptr->user_data<TensorLayout>();
     MS_LOG(INFO) << "parameter: " << parameter->ToString() << parameter->Shape()->ToString()
@@ -1703,6 +1707,7 @@ static void CoverSliceShape(const FuncGraphPtr &root) {
   const auto &node_users_map = manager->node_users();
   for (auto &parameter : parameters) {
     MS_EXCEPTION_IF_NULL(parameter->Shape());
+    MS_LOG(ERROR) << "Parameter " << parameter->ToString() << " shape " << parameter->Shape()->ToString();
     auto iter = g_RefMap.find(parameter);
     if (iter != g_RefMap.cend()) {
       auto node_set = node_users_map.at(g_RefMap[parameter].first);
