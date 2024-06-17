@@ -70,8 +70,8 @@ class COMMON_EXPORT Emitter {
   NodePtr ScalarDiv(const NodePtr &lhs, const NodePtr &rhs) { return Emit(ops::kNameScalarDiv, {lhs, rhs}); }
   NodePtr ScalarFloorDiv(const NodePtr &lhs, const NodePtr &rhs) { return Emit(ops::kNameScalarFloorDiv, {lhs, rhs}); }
   NodePtr ScalarNeg(const NodePtr &node) { return Emit(ops::kNameScalarUsub, {node}); }
+  NodePtr Cast(const NodePtr &node, TypeId type_id);
   NodePtr Cast(const NodePtr &node, const TypePtr &type);
-  NodePtr Cast(const NodePtr &node, TypeId type_id) { return Cast(node, TypeIdToType(type_id)); }
 
   NodePtr Reshape(const NodePtr &node, const NodePtr &shape);
   NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) { return Reshape(node, Value(shape)); }

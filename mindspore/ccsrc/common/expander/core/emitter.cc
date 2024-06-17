@@ -143,14 +143,18 @@ NodePtr Emitter::Log(const NodePtr &x) {
                {"cust_aicpu", MakeValue(kLogOpName)}});
 }
 
-NodePtr Emitter::Cast(const NodePtr &node, const TypePtr &type) {
+NodePtr Emitter::Cast(const NodePtr &node, TypeId type_id) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(type);
   // do not emit a node when the dst type is the same as src type
-  if (node->dtype()->type_id() == type->type_id()) {
+  if (node->dtype()->type_id() == type_id) {
     return node;
   }
-  return Emit("Cast", {node, Value(static_cast<int64_t>(type->type_id()))});
+  return Emit("Cast", {node, Value(static_cast<int64_t>(type_id))});
+}
+
+NodePtr Emitter::Cast(const NodePtr &node, const TypePtr &type) {
+  MS_EXCEPTION_IF_NULL(type);
+  return Cast(node, type->type_id());
 }
 
 NodePtr Emitter::Reshape(const NodePtr &node, const NodePtr &shape) {
