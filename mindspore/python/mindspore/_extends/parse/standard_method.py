@@ -45,7 +45,7 @@ from ...ops.operations import _map_tensor_ops
 from ...ops.operations._sequence_ops import TensorToScalar
 from ...ops.primitive import constexpr, _primexpr
 from ...common import dtype as mstype
-from ...ops.operations._sequence_ops import ListAppend, ListInsert, SequenceMax, SequenceMin, \
+from ...ops.operations._sequence_ops import ListInsert, SequenceMax, SequenceMin, \
     SequenceIndex
 
 __all__ = ['MultitypeFuncGraph', 'env_get',
@@ -3481,8 +3481,8 @@ def dict_next(xs):
 
 def list_append(self_, list_item):
     """Append into list"""
-    if F.is_sequence_shape_unknown(self_):
-        return ListAppend()(self_, list_item)
+    # if F.is_sequence_shape_unknown(self_):
+    #     return ListAppend()(self_, list_item)
     return _append(self_, list_item)
 
 

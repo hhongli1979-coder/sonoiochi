@@ -28,6 +28,18 @@
 namespace mindspore {
 // namespace to support composite operators definition
 namespace prim {
+bool IsSequenceShapeUnknown(const AbstractBasePtrList &args_list) {
+  auto abs = args_list[0];
+  // if (abs->isa<abstract::AbstractAny>()) {
+  //   return std::make_shared<abstract::AbstractAny>();
+  // }
+  if (!abs->isa<abstract::AbstractSequence>()) {
+    MS_EXCEPTION(TypeError) << "The input should be tuple but got " << abs->ToString();
+  }
+  auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
+  return abs_seq->dynamic_len();
+}
+
 FuncGraphPtr ListAppend::GenerateFuncGraph(const abstract::AbstractBasePtrList &args_list) {
   constexpr size_t list_append_size_expect = 2;
   abstract::CheckArgsSize("ListAppend", args_list, list_append_size_expect);
@@ -42,15 +54,25 @@ FuncGraphPtr ListAppend::GenerateFuncGraph(const abstract::AbstractBasePtrList &
   AnfNodePtr arg0_node = ret->add_parameter();
   AnfNodePtr arg1_node = ret->add_parameter();
 
-  std::vector<AnfNodePtr> elems;
-  elems.push_back(NewValueNode(prim::kPrimMakeList));
-  size_t arg0_length = arg0_list->size();
-  for (size_t i = 0; i < arg0_length; ++i) {
-    elems.push_back(ret->NewCNode({NewValueNode(prim::kPrimListGetItem), arg0_node, NewValueNode(SizeToLong(i))}));
+  CNodePtr out = nullptr;
+  if (IsSequenceShapeUnknown(args_list)) {
+    std::vector<AnfNodePtr> elems;
+    elems.push_back(NewValueNode(prim::kPrimListAppend));
+    elems.push_back(arg0_node);
+    elems.push_back(arg1_node);
+    out = ret->NewCNode(elems);
+  } else {
+    std::vector<AnfNodePtr> elems;
+    elems.push_back(NewValueNode(prim::kPrimMakeList));
+    size_t arg0_length = arg0_list->size();
+    for (size_t i = 0; i < arg0_length; ++i) {
+      elems.push_back(ret->NewCNode({NewValueNode(prim::kPrimListGetItem), arg0_node, NewValueNode(SizeToLong(i))}));
+    }
+    elems.push_back(arg1_node);
+    out = ret->NewCNode(elems);
   }
-  elems.push_back(arg1_node);
 
-  ret->set_output(ret->NewCNode(elems));
+  ret->set_output(out);
   return ret;
 }
 
