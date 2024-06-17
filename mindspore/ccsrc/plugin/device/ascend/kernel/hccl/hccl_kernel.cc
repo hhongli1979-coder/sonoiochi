@@ -138,7 +138,13 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
 
   if (common::GetEnv(kSimulationLevel).empty() && !common::IsNeedProfileMemory()) {
 #ifdef ENABLE_INTERNAL_KERNELS
-    if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    std::string enable_lccl = "off";
+    if (MsContext::GetInstance()->IsEnableInferBoost()) {
+      enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "on");
+    } else {
+      enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "off");
+    }
+    if (enable_lccl == "on") {
       LoadLcclLibrary();
     } else {
       LoadHcclLibrary();
