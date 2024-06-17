@@ -59,6 +59,7 @@ const AnfNodePtr AddLayernormFusion::Process(const FuncGraphPtr &graph, const An
 #include "include/common/utils/utils.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/optimizer.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -86,18 +87,6 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(CNodePtr node) {
   builder.SetOutputsFormat(outputs_format);
   return builder.Build();
 }
-
-std::vector<std::string> SplitString(const std::string &str, char delim) {
-  std::stringstream ss(str);
-  std::string item;
-  std::vector<std::string> elems;
-  while (std::getline(ss, item, delim)) {
-    if (!item.empty()) {
-      elems.emplace_back(item);
-    }
-  }
-  return elems;
-}
 }  // namespace
 
 const BaseRef AddLayernormFusion::DefinePattern() const {
@@ -121,7 +110,8 @@ const AnfNodePtr AddLayernormFusion::Process(const FuncGraphPtr &graph, const An
   if (!enable_add_layernorm) {
     return nullptr;
   }
-  std::vector<std::string> disable_kernel_list = SplitString(common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST"), ',');
+  std::vector<std::string> disable_kernel_list =
+    device::ascend::SplitString(common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST"), ',');
   bool enable_aclnn_kernel = std::any_of(disable_kernel_list.begin(), disable_kernel_list.end(),
                                          [&fusion_op_name](const std::string &name) { return name == fusion_op_name; });
 

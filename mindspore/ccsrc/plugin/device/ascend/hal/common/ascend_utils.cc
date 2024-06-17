@@ -201,6 +201,18 @@ std::string GetFormatMode() {
   }
   return format_mode;
 }
+
+std::vector<std::string> SplitString(const std::string &str, char delim) {
+  std::stringstream ss(str);
+  std::string item;
+  std::vector<std::string> elems;
+  while (std::getline(ss, item, delim)) {
+    if (!item.empty()) {
+      elems.emplace_back(item);
+    }
+  }
+  return elems;
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
