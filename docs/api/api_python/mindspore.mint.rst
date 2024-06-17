@@ -80,7 +80,7 @@ Reduction运算
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst
-    
+
     mindspore.mint.all
     mindspore.mint.any
     mindspore.mint.argmax
@@ -154,6 +154,16 @@ Dropout层
 
     mindspore.mint.nn.Dropout
 
+损失函数
+^^^^^^^^
+
+.. mscnplatformautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.BCEWithLogitsLoss
+
 mindspore.mint.nn.functional
 --------------------------------
 
@@ -206,7 +216,7 @@ mindspore.mint.nn.functional
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst
-    
+
     mindspore.mint.nn.functional.linear
 
 Dropout函数
@@ -218,6 +228,16 @@ Dropout函数
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.dropout
+
+损失函数
+^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.functional.binary_cross_entropy_with_logits
 
 稀疏函数
 ^^^^^^^^^^^^^^^
