@@ -7,7 +7,7 @@ mindspore.Profiler
 
     参数：
         - **output_path** (str, 可选) - 表示输出数据的路径。默认值： ``"./data"`` 。
-        - **profiler_level** (ProfilerLevel枚举, 可选) -（仅限Ascend）表示采集性能数据级别。默认值：``None`` 。
+        - **profiler_level** (ProfilerLevel, 可选) -（仅限Ascend）表示采集性能数据级别。默认值：``None`` 。
 
           - Profiler.Level0: 最精简的采集性能数据级别，采集计算类算子的耗时数据和通信类大算子的基础数据。
           - Profiler.Level1: 在Level0的基础上额外采集CANN层中AscendCL数据、AICORE性能数据以及通信类小算子数据。
