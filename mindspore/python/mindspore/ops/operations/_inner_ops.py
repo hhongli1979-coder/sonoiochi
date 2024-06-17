@@ -2460,3 +2460,15 @@ class _MirrorSilentCheck(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype, pre_dtype, min_dtype, max_dtype, n_dtype, loss_scale_dtype):
         return x_dtype
+
+class MatmulAddRmsNorm(Primitive):
+    r"""
+        Internal fused op combining matmul, add and rmsnorm
+    """
+
+    @prim_attr_register
+    def __init__(self, trans_a=False, trans_b=True, eps=1e-6):
+        self.init_prim_io_names(inputs=['x', 'y', 'z', 'gamma'], outputs=['mm_result', 'output', 'rstd'])
+        self.add_prim_attr('trans_a', trans_a)
+        self.add_prim_attr('trans_b', trans_b)
+        self.add_prim_attr('eps', eps)
