@@ -300,7 +300,8 @@ BaseShapePtr FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primiti
         MS_LOG(ERROR) << "enable_ring_attention should be bool";
       }
     }
-    if (!enable_ring_attention) {
+    if (!enable_ring_attention ||
+        !IsFlashAttentionScoreOptionalInputNotPass(input_args[kFlashAttentionScoreInputAttnMaskIndex])) {
       CheckFlashAttentionScoreAttnMaskShape(input_args[kFlashAttentionScoreInputAttnMaskIndex], op_name, sparse_mode,
                                             batch_size, q_head_num, q_seq_len, kv_seq_len);
     }
