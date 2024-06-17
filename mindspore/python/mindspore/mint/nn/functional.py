@@ -224,6 +224,7 @@ def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean
     r"""
     Adds sigmoid activation function to `input` as logits, and uses this logits to compute binary cross entropy
     between the logits and the target.
+    Consistent with the function of `mindspore.ops.binary_cross_entropy_with_logits` .
 
     Sets input `input` as :math:`X`, input `target` as :math:`Y`, input `weight` as :math:`W`, output as :math:`L`.
     Then,
@@ -289,7 +290,7 @@ def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean
 
     Returns:
         Tensor or Scalar, if `reduction` is ``'none'``, it's a tensor with the same shape and type as input `input`.
-        Otherwise, the output is a scalar.
+        Otherwise, the output is a Scalar.
 
     Raises:
         TypeError: If input `input`, `target`, `weight`, `pos_weight` is not Tensor.
@@ -303,12 +304,12 @@ def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor, ops
+        >>> from mindspore import Tensor, mint
         >>> input = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]), mindspore.float32)
         >>> target = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
         >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
         >>> pos_weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
-        >>> output = ops.binary_cross_entropy_with_logits(input, target, weight, pos_weight)
+        >>> output = mint.nn.functional.binary_cross_entropy_with_logits(input, target, weight, pos_weight)
         >>> print(output)
         0.3463612
     """
