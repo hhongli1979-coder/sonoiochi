@@ -30,6 +30,7 @@ mindspore.mint
     mindspore.mint.nonzero
     mindspore.mint.normal
     mindspore.mint.scatter_add
+    mindspore.mint.searchsorted
     mindspore.mint.stack
     mindspore.mint.tile
     mindspore.mint.where
