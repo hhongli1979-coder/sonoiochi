@@ -91,16 +91,16 @@ int64_t CalBMMFlops(const std::vector<ShapeVector> &input_shapes, bool transpose
                                            "BMM");
   auto a_shape = input_shapes[0];
   auto b_shape = input_shapes[1];
-  (void)CheckAndConvertUtils::CheckInteger("rank of 'two batchmatmul inputs'", a_shape.size(), kEqual, b_shape.size(),
-                                           "BMM");
   auto a_dim_index = a_shape.size() - kIndex2;
   auto b_dim_index = a_shape.size() - 1;
   int64_t flops = 1;
-  for (size_t i = 0; i < a_shape.size() - kIndex2; i++) {
-    flops *= a_shape[i];
+  auto pre_shape = a_shape.size() > b_shape.size() ? a_shape : b_shape;
+  for (size_t i = 0; i < pre_shape.size() - kIndex2; i++) {
+    flops *= pre_shape[i];
   }
-  flops *= transpose_b ? k_double_expand_ratio * a_shape[a_dim_index] * a_shape[b_dim_index] * b_shape[a_dim_index]
-                       : k_double_expand_ratio * a_shape[a_dim_index] * a_shape[b_dim_index] * b_shape[b_dim_index];
+  // [N, C]*[C, M]
+  auto M = transpose_b ? *(b_shape.end() - 2) : *(b_shape.end() - 1);
+  flops *= k_double_expand_ratio * a_shape[a_dim_index] * a_shape[b_dim_index] * M;
   return flops;
 }
 
@@ -221,8 +221,8 @@ OpInfoPtr GetBpNodeInfo(const CNodePtr &node, std::unordered_map<std::string, Op
     auto forward_unique_id_list = GetValue<std::vector<std::string>>(forward_unique_id_list_ptr);
     op_info->origin_input_shapes = fwd_info->origin_input_shapes;
     op_info->shard_input_shapes = fwd_info->shard_input_shapes;
-    op_info->shard_flops = fwd_info->shard_flops * forward_unique_id_list.size();
-    op_info->full_flops = fwd_info->full_flops * forward_unique_id_list.size();
+    op_info->shard_flops = fwd_info->shard_flops * SizeToLong(forward_unique_id_list.size());
+    op_info->full_flops = fwd_info->full_flops * SizeToLong(forward_unique_id_list.size());
   }
   return op_info;
 }
