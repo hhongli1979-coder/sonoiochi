@@ -144,6 +144,7 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     std::string opname = common::AnfAlgo::GetCNodeName(kernel);
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
     auto kernel_type = AnfAlgo::GetKernelType(kernel);
+    MS_LOG(WARNING) << ">>>start kernel opname:" << opname << ", kernel type:" << GetKernelTypeStr(kernel_type);
     if (kernel_type == KernelType::ACL_KERNEL) {
       kernel_mod_ptr = kernel::AclOpBuild(kernel);
     } else if (kernel_type == KernelType::HOST_KERNEL) {
