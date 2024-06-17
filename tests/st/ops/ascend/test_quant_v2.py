@@ -25,6 +25,7 @@ from tests.st.utils import test_utils
 
 
 def generate_random_input(shape, dtype, tensor_type):
+    np.random.seed(0)
     return Tensor(np.random.randn(*shape).astype(dtype), dtype=tensor_type)
 
 
@@ -44,15 +45,15 @@ def generate_expect_output(data, scale, offset, round_mode):
 
 @test_utils.run_with_cell
 def quant_forward_func(data, scale, offset, sqrt_mode, round_mode, out_type):
-    net = QuantV2(sqrt_mode, round_mode, out_type)
-    return net(data, scale, offset)
+    net = QuantV2()
+    return net(data, scale, offset, sqrt_mode, round_mode, out_type)
 
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.platform_x86_ascend910b_training
-@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
+@pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
 @pytest.mark.parametrize('rounding', ['ROUND', 'FLOOR', 'CEIL', 'TRUNC'])
 @pytest.mark.parametrize('support_type', [mstype.float32, mstype.float16, mstype.bfloat16])
 def test_quant_static_shape(mode, rounding, support_type):
@@ -80,7 +81,7 @@ def test_quant_static_shape(mode, rounding, support_type):
             generate_expect_output(x.float().asnumpy(), scale.float().asnumpy(), offset.float().asnumpy(), rounding)
     else:
         expect = generate_expect_output(x.asnumpy(), scale.asnumpy(), offset.asnumpy(), rounding)
-    assert np.allclose(ms_out.asnumpy(), expect)
+    np.testing.assert_allclose(ms_out.asnumpy(), expect)
 
 
 @pytest.mark.level0
@@ -108,4 +109,4 @@ def test_quant_dynamic_shape(rounding):
     ms_out = test_cell(x, scale, offset, False, rounding, mstype.int8)
 
     expect = generate_expect_output(x.asnumpy(), scale.asnumpy(), offset.asnumpy(), rounding)
-    assert np.allclose(ms_out.asnumpy(), expect)
+    np.testing.assert_allclose(ms_out.asnumpy(), expect)
