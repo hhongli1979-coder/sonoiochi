@@ -66,6 +66,7 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/shape_reshape_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/matmul_allreduce_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/matmul_elemwise_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/matmul_split_fusion.h"
 
 namespace mindspore {
 namespace opt {
@@ -152,6 +153,7 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemBiasaddFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemReluFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemGeluFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulSplitFusion>());
 #endif  // ENABLE_INTERNAL_KERNELS
 }
 
