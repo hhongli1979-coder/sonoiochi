@@ -36,10 +36,10 @@ from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, F
 from mindspore.ops.auto_generate import Scatter, ScatterValue, SortExt
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, slice_ext_op
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleave
+from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim
 
 from mindspore.ops.operations.array_ops import (
     UniqueConsecutive,
-    SearchSorted,
     MatrixDiagV3,
     MatrixDiagPartV3,
     MatrixSetDiagV3,
@@ -103,6 +103,7 @@ scatter_min_ = P.ScatterMin()
 scatter_mul_ = P.ScatterMul()
 scatter_nd_ = P.ScatterNd()
 scatter_update_ = P.ScatterUpdate()
+search_sorted_ = _PyboostSearchSortedPrim()
 shape_ = P.Shape()
 split_tensor = SplitTensor()
 split_with_size = SplitWithSize()
@@ -1430,16 +1431,13 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False, side=
          [1 2 4]]
     """
 
-    validator.check_value_type("out_int32", out_int32, [bool], "search_sorted")
-    validator.check_value_type("right", right, [bool], "search_sorted")
     dtype = mstype.int32 if bool(out_int32) else mstype.int64
     if (side == "left" and right is True):
         raise ValueError(f"For 'searchsorted', side and right can't be set to opposites,"
                          f"got side of left while right was True.")
     if side == "right":
         right = True
-    search_sorted_ = SearchSorted(dtype, right)
-    return search_sorted_(sorted_sequence, values, sorter)
+    return search_sorted_(sorted_sequence, values, sorter, dtype, right)
 
 
 def ger(input, vec2):
