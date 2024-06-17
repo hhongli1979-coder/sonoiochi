@@ -734,19 +734,12 @@ class _MindsporeFunctionExecutor:
             if len(compile_args) != len(args_list):
                 raise ValueError(f"The number of actual input tensors: {len(args_list)} is not equal to the number of "
                                  f"dynamic shape tensors: {len(compile_args)}.")
-            for i, elem in enumerate(compile_args):
-                if isinstance(elem, PythonTensor):
-                    Validator.check_dynamic_shape(compile_args[i], args_list[i], i)
             Validator.check_symbolic_shape(compile_args, args_list)
 
         # Case: If dynamic shape tensors have been assigned to `input_signature`, they are preferred as compile args.
         if self.input_signature is not None:
             compile_args = list(generate_dyn_compile_args(args_list, self.input_signature))
-            dyn_shape = False
-            for i, elem in enumerate(compile_args):
-                if isinstance(elem, PythonTensor) and is_shape_unknown(elem.shape):
-                    Validator.check_dynamic_shape(compile_args[i], args_list[i], i)
-                    dyn_shape = True
+            dyn_shape = any([is_shape_unknown(elem.shape) for elem in compile_args if isinstance(elem, PythonTensor)])
             Validator.check_symbolic_shape(self.input_signature, args_list)
             if dyn_shape:
                 # Checkout whether the `sens` has been added to args_list.
@@ -756,6 +749,7 @@ class _MindsporeFunctionExecutor:
                                    f"be 'sens' and added it to compile args.")
                     compile_args.append(args_list[-1])
                 compile_args = tuple(compile_args)
+                Validator.check_compile_consistency(compile_args, args_list, "input_signature")
                 if self.obj is not None:
                     _pynative_executor.set_dynamic_input(self.obj, *compile_args)
                 else:
