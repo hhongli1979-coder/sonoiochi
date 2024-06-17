@@ -53,7 +53,7 @@ mindspore.mint.nn.functional.binary_cross_entropy_with_logits
 
 
     返回：
-        Tensor，如果 `reduction` 为 ``'none'`` ，则为shape和数据类型与输入 `target` 相同的Tensor。否则，输出shape为1。
+        Tensor或Scalar，如果 `reduction` 为 ``'none'`` ，则为shape和数据类型与输入 `target` 相同的Tensor。否则，输出为Scalar。
 
     异常：
         - **TypeError** - 输入 `input` ， `target` ， `weight` ， `pos_weight` 不为Tensor。
