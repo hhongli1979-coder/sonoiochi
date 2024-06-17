@@ -125,8 +125,10 @@ class AdjustBrightness(ImageTensorOperation, PyTensorOperation):
 
     Args:
         brightness_factor (float): How much to adjust the brightness, must be non negative.
-            ``0`` gives a black image, ``1`` gives the original image,
-            while ``2`` increases the brightness by a factor of 2.
+
+            - ``0`` results in a black image. 
+            - ``1`` gives the original image brightness.
+            - ``2`` increases the brightness by a factor of 2.
 
     Raises:
         TypeError: If `brightness_factor` is not of type float.
@@ -177,7 +179,8 @@ class AdjustBrightness(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend``. 
+                Default: ``CPU``.
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -239,8 +242,10 @@ class AdjustContrast(ImageTensorOperation, PyTensorOperation):
 
     Args:
         contrast_factor (float): How much to adjust the contrast, must be non negative.
-            ``0`` gives a solid gray image, ``1`` gives the original image,
-            while ``2`` increases the contrast by a factor of 2.
+
+            - ``0`` gives a solid gray image.
+            - ``1`` gives the original image.
+            - ``2`` increases the contrast by a factor of 2.
 
     Raises:
         TypeError: If `contrast_factor` is not of type float.
@@ -477,7 +482,8 @@ class AdjustHue(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend``. 
+                Default: ``CPU``.
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -538,8 +544,10 @@ class AdjustSaturation(ImageTensorOperation, PyTensorOperation):
 
     Args:
         saturation_factor (float): How much to adjust the saturation, must be non negative.
-            ``0`` gives a black image, ``1`` gives the original image
-            while ``2`` increases the saturation by a factor of 2.
+
+            - ``0`` gives a black image.
+            - ``1`` gives the original image.
+            - ``2`` increases the saturation by a factor of 2.
 
     Raises:
         TypeError: If `saturation_factor` is not of type float.
@@ -590,7 +598,8 @@ class AdjustSaturation(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -650,9 +659,11 @@ class AdjustSharpness(ImageTensorOperation):
     Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
 
     Args:
-        sharpness_factor (float): How much to adjust the sharpness, must be
-            non negative. ``0`` gives a blurred image, ``1`` gives the
-            original image while ``2`` increases the sharpness by a factor of 2.
+        sharpness_factor (float): How much to adjust the sharpness, must be non negative. 
+        
+            - ``0`` gives a blurred image.
+            - ``1`` gives the original image.
+            - ``2`` increases the sharpness by a factor of 2.
 
     Raises:
         TypeError: If `sharpness_factor` is not of type float.
@@ -755,17 +766,23 @@ class Affine(ImageTensorOperation):
 
     Args:
         degrees (float): Rotation angle in degrees between -180 and 180, clockwise direction.
+
         translate (Sequence[float, float]): The horizontal and vertical translations, must be a sequence of size 2
             and value between -1 and 1.
+
         scale (float): Scaling factor, which must be positive.
+
         shear (Union[float, Sequence[float, float]]): Shear angle value in degrees between -180 to 180.
-            If float is provided, shear along the x axis with this value, without shearing along the y axis;
-            If Sequence[float, float] is provided, shear along the x axis and y axis with these two values separately.
+
+            - If float is provided, shear along the x axis with this value, without shearing along the y axis.
+            - If Sequence[float, float] is provided, shear along the x axis and y axis with these two values separately.
+
         resample (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
-        fill_value (Union[int, tuple[int, int, int]], optional): Optional `fill_value` to fill the area
-            outside the transform in the output image. There must be three elements in tuple and the value
-            of single element is [0, 255]. Default: ``0``.
+
+        fill_value (Union[int, tuple[int, int, int]], optional): Fills the area outside the transform in the output image. 
+        There must be three elements in tuple and the value of single element is [0, 255]. 
+            Default: ``0``.
 
     Raises:
         TypeError: If `degrees` is not of type float.
@@ -836,7 +853,8 @@ class Affine(ImageTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend``.
+                Default: ``CPU``.
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -903,9 +921,11 @@ class AutoAugment(ImageTensorOperation):
 
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
+
         fill_value (Union[int, tuple[int]], optional): Pixel fill value for the area outside the transformed image.
-            It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255].
+
+            - It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
+            - If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255].
             Default: ``0``.
 
     Raises:
@@ -970,9 +990,12 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
 
     Args:
         cutoff (float, optional): Percent of lightest and darkest pixels to cut off from
-            the histogram of input image. The value must be in the range [0.0, 50.0]. Default: ``0.0``.
+            the histogram of input image. The value must be in the range [0.0, 50.0]. 
+            Default: ``0.0``.
+
         ignore (Union[int, sequence], optional): The background pixel values to ignore,
-            The ignore values must be in range [0, 255]. Default: ``None``.
+            The ignore values must be in range [0, 255]. 
+            Default: ``None``.
 
     Raises:
         TypeError: If `cutoff` is not of type float.
@@ -1032,7 +1055,8 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend``. 
+                Default: ``CPU``.
 
         Raises:
             TypeError: If `device_target` is not of type str.
