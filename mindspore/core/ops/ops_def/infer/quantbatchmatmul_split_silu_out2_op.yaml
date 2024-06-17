@@ -1,0 +1,21 @@
+#operator QuantbatchmatmulSplitSiluOut2
+quantbatchmatmul_split_silu_out2:
+  args:
+    input:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    reshape:
+      dtype: tuple[int]
+      type_cast: tensor, list[int]
+    bias:
+      dtype: tensor
+    scale:
+      dtype: tensor
+  function:
+    disable: True
+  returns:
+    output0:
+      dtype: tensor
+    output1:
+      dtype: tensor
