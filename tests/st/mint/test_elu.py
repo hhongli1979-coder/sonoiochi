@@ -66,6 +66,28 @@ def test_elu_forward(mode):
 
 
 
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.parametrize("mode", [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
+def test_elu_backward_alpha_neg(mode):
+    """
+    Feature: test elu operator
+    Description: test elu run by pyboost
+    Expectation: success
+    """
+    context.set_context(mode=mode)
+
+    alpha = np.random.uniform(-0.5, -2)
+    x_np = generate_random_input((2, 3, 4), np.float32)
+    x_tensor = Tensor(x_np, ms.float32)
+    output = elu_backward_func(x_tensor, alpha)
+    expect = generate_expect_backward_output(x_np, alpha, np.float32)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-4, atol=1e-4)
+
+
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training

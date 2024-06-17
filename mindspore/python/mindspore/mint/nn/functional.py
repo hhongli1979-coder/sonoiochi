@@ -319,7 +319,7 @@ def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean
 # 323
 
 # 324
-from mindspore.ops.function.nn_func import elu # pylint: disable=C0413
+from mindspore.ops.function.nn_func import elu_ext as elu # pylint: disable=C0413
 # 325
 
 
