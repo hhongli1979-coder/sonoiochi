@@ -186,6 +186,7 @@ Non-linear activation Functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.batch_norm
+    mindspore.mint.nn.functional.binary_cross_entropy
     mindspore.mint.nn.functional.elu
     mindspore.mint.nn.functional.gelu
     mindspore.mint.nn.functional.group_norm
