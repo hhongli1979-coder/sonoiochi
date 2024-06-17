@@ -8,5 +8,5 @@ mindspore.no_inline
     参数:
         - **fn** (function): - python 函数。如果是cell的方法，请参考 :func:`mindspore.lazy_inline`。
 
-    返回:
+    返回：
         function，原始函数。
