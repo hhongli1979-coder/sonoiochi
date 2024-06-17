@@ -89,6 +89,8 @@ using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
 void InitializeAcl();
 
 std::string GetFormatMode();
+
+std::vector<std::string> SplitString(const std::string &str, char delim);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
