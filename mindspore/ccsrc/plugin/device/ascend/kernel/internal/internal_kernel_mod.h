@@ -60,9 +60,17 @@ static std::map<std::string, int> ms_op_key_to_internel_op_id = {
   {"FusedMatMulElemBinary", internal::OpId::MatMul},
   {"FusedMatMulElemUnary", internal::OpId::MatMul},
   {"MatMul", internal::OpId::MatMul},
-  {"QuantBatchMatmul", internal::OpId::MatMul},
-  {"MatmulFfn", internal::OpId::MatmulQkv},
-  {"MatmulQkv", internal::OpId::MatmulQkv}};
+  {"Matmula8w8", internal::OpId::MatMul},
+  {"MatmulSplitOut2", internal::OpId::MatmulQkv},
+  {"MatmulSplitOut3", internal::OpId::MatmulQkv},
+  {"MatmulBiasSplitOut2", internal::OpId::MatmulQkv},
+  {"MatmulBiasSplitOut3", internal::OpId::MatmulQkv},
+  {"MatmulBiasSplitSiluOut2", internal::OpId::MatmulQkv},
+  {"MatmulSplitSiluOut2", internal::OpId::MatmulQkv},
+  {"Matmula8w8SplitOut2", internal::OpId::MatmulQkv},
+  {"Matmula8w8SplitOut3", internal::OpId::MatmulQkv},
+  {"Matmula8w8SplitSiluOut2", internal::OpId::MatmulQkv},
+};
 
 class InternalKernelMod : public KernelMod {
  public:

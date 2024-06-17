@@ -1,0 +1,26 @@
+#operator Matmula8w8
+matmula8w8:
+  args:
+    x1:
+      dtype: tensor
+    x2:
+      dtype: tensor
+    bias:
+      dtype: tensor
+    scale:
+      dtype: tensor
+    transpose_x1:
+      dtype: bool
+      default: False
+      prim_init: True
+    transpose_x2:
+      dtype: bool
+      default: False
+      prim_init: True
+  function:
+    name: matmula8w8
+  class:
+      name: Matmula8w8
+  returns:
+    output:
+      dtype: tensor

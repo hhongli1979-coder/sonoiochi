@@ -300,8 +300,16 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"SplitTensor", kTypeAny},
                                                        {"SplitWithSize", kTypeAny},
                                                        {"SilentCheck", kTupleTensor5},
-                                                       {"MatmulQkv", kTupleTensor3},
-                                                       {"MatmulFfn", kTupleTensor2},
+                                                       {"MatmulSplitOut2", kTupleTensor2},
+                                                       {"MatmulSplitOut3", kTupleTensor3},
+                                                       {"MatmulBiasSplitOut2", kTupleTensor2},
+                                                       {"MatmulBiasSplitOut3", kTupleTensor3},
+                                                       {"MatmulBiasSplitSiluOut2", kTupleTensor2},
+                                                       {"MatmulSplitSiluOut2", kTupleTensor2},
+                                                       {"Matmula8w8SplitOut2", kTupleTensor2},
+                                                       {"Matmula8w8SplitOut3", kTupleTensor3},
+                                                       {"Matmula8w8SplitSiluOut2", kTupleTensor2},
+                                                       {"Matmula8w8", kTupleTensor1},
                                                        {"BatchISendIRecv", kTuple}};
 
 TypePtr PredictOutTypeByName(const std::string &op_name);

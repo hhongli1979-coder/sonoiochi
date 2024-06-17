@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_QKV_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_QKV_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMULA8W8_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMULA8W8_H_
 
 #include <vector>
 
@@ -22,10 +22,10 @@
 
 namespace mindspore {
 namespace kernel {
-class InternalMatmulQkv : public InternalKernelMod {
+class InternalMatmula8w8 : public InternalKernelMod {
  public:
-  InternalMatmulQkv() : InternalKernelMod("MatmulQkv") {}
-  ~InternalMatmulQkv() = default;
+  InternalMatmula8w8() : InternalKernelMod("Matmula8w8") {}
+  ~InternalMatmula8w8() = default;
 
  protected:
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
@@ -35,4 +35,4 @@ class InternalMatmulQkv : public InternalKernelMod {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_QKV_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMULA8W8_H_

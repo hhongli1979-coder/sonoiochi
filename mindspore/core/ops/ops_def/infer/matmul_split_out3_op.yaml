@@ -1,0 +1,16 @@
+#operator MatmulSplitOut3
+matmul_split_out3:
+  args:
+    input:
+      dtype: tensor
+    weight:
+      dtype: tensor
+  function:
+    disable: True
+  returns:
+    output0:
+      dtype: tensor
+    output1:
+      dtype: tensor
+    output2:
+      dtype: tensor

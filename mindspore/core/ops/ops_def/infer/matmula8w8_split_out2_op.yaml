@@ -1,0 +1,18 @@
+#operator Matmula8w8SplitOut2
+matmula8w8_split_out2:
+  args:
+    input:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    bias:
+      dtype: tensor
+    scale:
+      dtype: tensor
+  function:
+    disable: True
+  returns:
+    output0:
+      dtype: tensor
+    output1:
+      dtype: tensor
