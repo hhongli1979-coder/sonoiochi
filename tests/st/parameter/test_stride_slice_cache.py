@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 import mindspore as ms
 import mindspore.common.dtype as mstype
-from mindspore._c_expression import stride_slice_cache
+from mindspore.common.inference import stride_slice_cache
 from mindspore.common.api import jit
 from mindspore.ops import operations as P
 
