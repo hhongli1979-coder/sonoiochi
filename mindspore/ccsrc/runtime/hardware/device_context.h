@@ -198,8 +198,8 @@ class BACKEND_EXPORT DeviceResManager {
   GetPersistentMemBlocksInfoStatistics() const {
     return {};
   }
-  virtual void ResetMaxMemoryReserved() const {};
-  virtual void ResetMaxMemoryAllocated() const {};
+  virtual void ResetMaxMemoryReserved(){};
+  virtual void ResetMaxMemoryAllocated(){};
 
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {

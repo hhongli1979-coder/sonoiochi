@@ -131,8 +131,8 @@ class BACKEND_EXPORT MemoryManager {
   GetPersistentMemBlocksInfoStatistics() const {
     return {};
   }
-  virtual void ResetMaxMemoryReserved() const {}
-  virtual void ResetMaxMemoryAllocated() const {}
+  virtual void ResetMaxMemoryReserved() {}
+  virtual void ResetMaxMemoryAllocated() {}
 
  protected:
   virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) = 0;

@@ -1199,7 +1199,7 @@ std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>
 DynamicMemPoolBestFit::PersistentMemBlocksInfoStatistics() const {
   return ExtractBlocksListInfo(persistent_mem_);
 }
-void DynamicMemPoolBestFit::ResetMaxMemReserved() const {
+void DynamicMemPoolBestFit::ResetMaxMemReserved() {
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else
@@ -1208,7 +1208,7 @@ void DynamicMemPoolBestFit::ResetMaxMemReserved() const {
   common_mem_->mps_.reserved_mem_peak_size_ = 0;
   persistent_mem_->mps_.reserved_mem_peak_size_ = 0;
 }
-void DynamicMemPoolBestFit::ResetMaxMemAllocated() const {
+void DynamicMemPoolBestFit::ResetMaxMemAllocated() {
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else

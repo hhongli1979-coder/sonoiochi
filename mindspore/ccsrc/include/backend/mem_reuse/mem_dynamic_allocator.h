@@ -132,8 +132,8 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
     const;
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
     const;
-  void ResetMaxMemReserved() const;
-  void ResetMaxMemAllocated() const;
+  void ResetMaxMemReserved();
+  void ResetMaxMemAllocated();
 
   // Display the brief state information of memory block and memory buf.
   void DumpDynamicMemPoolStateInfo();
