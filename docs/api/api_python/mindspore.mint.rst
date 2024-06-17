@@ -157,7 +157,7 @@ Dropout层
 损失函数
 ^^^^^^^^
 
-.. mscnplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst

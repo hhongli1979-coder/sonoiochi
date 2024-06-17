@@ -154,10 +154,10 @@ Dropout Layers
 
     mindspore.mint.nn.Dropout
 
-Loss functions
+Loss Functions
 ^^^^^^^^^^^^^^^
 
-.. msplatformautosummary::
+.. msplatwarnautosummary::
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst
@@ -229,7 +229,7 @@ Dropout Functions
 
     mindspore.mint.nn.functional.dropout
 
-Loss functions
+Loss Functions
 ^^^^^^^^^^^^^^^^
 
 .. msplatwarnautosummary::
