@@ -7,8 +7,8 @@ mindspore.mint.nn.functional.dropout
 
     参数：
         - **input** (Tensor) - 输入Tensor，shape为 :math:`(*, N)` 。
-        - **p** (float) - 输入神经元丢弃概率，数值范围在0到1之间。例如，`p` =0.1，删除10%的神经元。默认值： ``0.5`` 。
-        - **training** (bool) - 若为True则启用dropout功能。默认值： ``True`` 。
+        - **p** (float) - 输入神经元丢弃概率，数值范围在0到1之间。例如， `p` =0.1，删除10%的神经元。默认值： ``0.5`` 。
+        - **training** (bool) - 若为 ``True`` 则启用dropout功能，若为 ``False`` 则直接返回输入，并且 `p` 无效。默认值： ``True`` 。
 
     返回：
         - **output** (Tensor) - 归零后的Tensor，shape和数据类型与 `input` 相同。
