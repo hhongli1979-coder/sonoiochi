@@ -220,6 +220,9 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+# 238
+from mindspore.ops.extend import l1_loss_ext as l1_loss
+
 # 323
 
 # 324
@@ -430,6 +433,12 @@ __all__ = [
 
     # 100
 
+<<<<<<< HEAD
+=======
+    # 238
+    'l1_loss',
+
+>>>>>>> 7d715a3f694 (Add Aclnn L1LossExt)
     # 323
 
     # 324
