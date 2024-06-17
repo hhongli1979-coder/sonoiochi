@@ -81,7 +81,8 @@ void TopCellInfo::ClearDeviceMemory() const {
     if (!device_address->from_persistent_mem() && !tensor->is_parameter() && !IsOutputTensor(tensor)) {
       // Parameters can not be cleaned up. In the case of Parameter(Tensor(xxx).view(xxx), requires_grad=False),
       // the param will be converted to value node into bprop graph. Tensor will be zero after cleaning.
-      MS_LOG(DEBUG) << "Clear device address for tensor: " << tensor->id() << ", device address " << device_address;
+      MS_LOG(DEBUG) << "Clear device address for tensor: " << tensor->id() << ", device address " << device_address
+                    << ", device ptr " << device_address->GetPtr();
       tensor->set_device_address(nullptr);
     }
   }
