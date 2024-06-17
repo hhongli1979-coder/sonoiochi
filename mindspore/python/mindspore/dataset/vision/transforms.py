@@ -1116,8 +1116,10 @@ class BoundingBoxAugment(ImageTensorOperation):
     Args:
         transform (TensorOperation): Transformation operation to be applied on random selection
             of bounding box regions of a given image.
+
         ratio (float, optional): Ratio of bounding boxes to apply augmentation on.
-            Range: [0.0, 1.0]. Default: ``0.3``.
+            Range: [0.0, 1.0]. 
+            Default: ``0.3``.
 
     Raises:
         TypeError: If `transform` is an image processing operation in `mindspore.dataset.vision` .
@@ -1186,14 +1188,15 @@ class BoundingBoxAugment(ImageTensorOperation):
 
 class CenterCrop(ImageTensorOperation, PyTensorOperation):
     """
-    Crop the input image at the center to the given size. If input image size is smaller than output size,
-    input image will be padded with 0 before cropping.
+    Crops the center of an image to a specified size. If the original image is smaller than the  specified size, 
+    the image will be zero-padded to accommodate the size requirement before cropping.
 
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
-            If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
-            The size value(s) must be larger than 0.
+
+            - If size is an integer, the image will be cropped to square with dimensions (size, size).
+            - If  sequence of two integers is provided, it should be specify (height, width).
+            The size value(s) must be positive integers.
 
     Raises:
         TypeError: If `size` is not of type integer or sequence.
@@ -1372,7 +1375,8 @@ class ConvertColor(ImageTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -1422,9 +1426,11 @@ class Crop(ImageTensorOperation):
     Args:
         coordinates(sequence): Coordinates of the upper left corner of the cropping image. Must be a sequence of two
             values, in the form of (top, left).
+
         size (Union[int, sequence]): The output size of the cropped image.
-            If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
+
+            - If size is an integer, a square crop of size (size, size) is returned.
+            - If size is a sequence of length 2, it should be (height, width).
             The size value(s) must be larger than 0.
 
     Raises:
@@ -1482,7 +1488,8 @@ class Crop(ImageTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend``. 
+                Default: ``CPU``.
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -1532,9 +1539,13 @@ class CutMixBatch(ImageTensorOperation):
     Args:
         image_batch_format (ImageBatchFormat): The method of padding. Can be any of
             [ImageBatchFormat.NHWC, ImageBatchFormat.NCHW].
-        alpha (float, optional): Hyperparameter of beta distribution, must be larger than 0. Default: ``1.0``.
+
+        alpha (float, optional): Hyperparameter of beta distribution, must be larger than 0. 
+            Default: ``1.0``.
+
         prob (float, optional): The probability by which CutMix is applied to each image,
-            which must be in range: [0.0, 1.0]. Default: ``1.0``.
+            which must be in range: [0.0, 1.0]. 
+            Default: ``1.0``.
 
     Raises:
         TypeError: If `image_batch_format` is not of type :class:`mindspore.dataset.vision.ImageBatchFormat` .
@@ -1606,9 +1617,13 @@ class CutOut(ImageTensorOperation):
 
     Args:
         length (int): The side length of each square patch, must be larger than 0.
+
         num_patches (int, optional): Number of patches to be cut out of an image, must be larger than 0. Default: ``1``.
+
         is_hwc (bool, optional): Whether the input image is in HWC format.
-            ``True`` - HWC format, ``False`` - CHW format. Default: ``True``.
+            - ``True`` - HWC format.
+            - ``False`` - CHW format. 
+            Default: ``True``.
 
     Raises:
         TypeError: If `length` is not of type integer.
@@ -1668,9 +1683,9 @@ class Decode(ImageTensorOperation, PyTensorOperation):
     Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
 
     Args:
-        to_pil (bool, optional): Whether to decode the image to the PIL data type. If ``True``,
-            the image will be decoded to the PIL data type, otherwise it will be decoded to the
-            NumPy data type. Default: ``False``.
+        to_pil (bool, optional): Whether to decode the image to the PIL data type. 
+        If ``True``, the image will be decoded to the PIL data type, otherwise it will be decoded to the NumPy data type. 
+            Default: ``False``.
 
     Raises:
         RuntimeError: If given tensor is not a 1D sequence.
@@ -1761,7 +1776,8 @@ class Decode(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend``. 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -1947,7 +1963,8 @@ class Equalize(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend``. 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -2009,13 +2026,20 @@ class Erase(ImageTensorOperation):
 
     Args:
         top (int): Vertical ordinate of the upper left corner of erased region.
+
         left (int): Horizontal ordinate of the upper left corner of erased region.
+
         height (int): Height of erased region.
+
         width (int): Width of erased region.
+
         value (Union[float, Sequence[float, float, float]], optional): Pixel value used to pad the erased area.
-            Default: ``0``. If float is provided, it will be used for all RGB channels.
-            If Sequence[float, float, float] is provided, it will be used for R, G, B channels respectively.
-        inplace (bool, optional): Whether to apply erasing inplace. Default: ``False``.
+            - If float is provided, it will be used for all RGB channels.
+            - If Sequence[float, float, float] is provided, it will be used for R, G, B channels respectively.
+            Default: ``0``. 
+
+        inplace (bool, optional): Whether to apply erasing inplace. 
+            Default: ``False``.
 
     Raises:
         TypeError: If `top` is not of type int.
@@ -2083,7 +2107,8 @@ class Erase(ImageTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend``  . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -2131,8 +2156,9 @@ class FiveCrop(PyTensorOperation):
 
     Args:
         size (Union[int, Sequence[int, int]]): The size of the cropped image.
-            If a single integer is provided, a square of size (size, size) will be cropped with this value.
-            If a Sequence of length 2 is provided, an image of size (height, width) will be cropped.
+
+            - If a single integer is provided, it specifies the side length of the square crop (size, size).
+            - If a sequence of two integers is provided, it specifies the dimensions of the crop as (height, width).
 
     Raises:
         TypeError: If `size` is not of type integer or Sequence of integer.
@@ -2298,7 +2324,8 @@ class GaussianBlur(ImageTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -3192,34 +3219,38 @@ class NormalizePad(ImageTensorOperation):
 
 class Pad(ImageTensorOperation, PyTensorOperation):
     """
-    Pad the image according to padding parameters.
+    Pad an image based on given padding parameters.
 
     Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
 
     Args:
         padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): The number of pixels
-            to pad each border of the image.
-            If a single number is provided, it pads all borders with this value.
-            If a tuple or lists of 2 values are provided, it pads the (left and right)
-            with the first value and (top and bottom) with the second value.
-            If 4 values are provided as a list or tuple, it pads the left, top, right and bottom respectively.
+            to pad each border of the image. Sequence can be list or tuple.
+
+            - If a single number is provided, pads all borders with the given value.
+            - If a tuple or lists of 2 values are provided, pads the left and right with the first value, top and bottom with the second value.
+            - If 4 values are provided as a list or tuple, it pads the left, top, right and bottom respectively.
             The pad values must be non-negative.
+
         fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders, only valid for
-            `padding_mode` ``Border.CONSTANT``. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255]. Default: ``0``.
-        padding_mode (Border, optional): The method of padding. Default: ``Border.CONSTANT``. Can be
+            `padding_mode` ``Border.CONSTANT``. 
+
+            - If it is an integer, uses the same value for all RGB channels.
+            - If tuple of containing three integers is provided, uses the values for R, G, B channels respectively. 
+            The fill_value values must be in range [0, 255]. 
+            Default: ``0``.
+
+        padding_mode (Border, optional): The method of padding. Can be
             ``Border.CONSTANT``, ``Border.EDGE``, ``Border.REFLECT``, ``Border.SYMMETRIC``.
 
-            - ``Border.CONSTANT`` , means it fills the border with constant values.
+            - ``Border.CONSTANT`` : Fills borders with constant values.
 
-            - ``Border.EDGE`` , means it pads with the last value on the edge.
+            - ``Border.EDGE`` : Pads using the last value on the edge.
 
-            - ``Border.REFLECT`` , means it reflects the values on the edge omitting the last
-              value of edge.
+            - ``Border.REFLECT`` : Reflects the values on the edge omitting the last value of edge.
 
-            - ``Border.SYMMETRIC`` , means it reflects the values on the edge repeating the last
-              value of edge.
+            - ``Border.SYMMETRIC`` : Reflects the values on the edge repeating the last value of edge.
+            Default: ``Border.CONSTANT``. 
 
     Raises:
         TypeError: If `padding` is not of type int or Sequence[int, int], Sequence[int, int, int, int].
@@ -3278,7 +3309,8 @@ class Pad(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -3800,31 +3832,44 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
 
     Args:
         degrees (Union[int, float, sequence]): Range of the rotation degrees.
-            If `degrees` is a number, the range will be (-degrees, degrees).
-            If `degrees` is a sequence, it should be (min, max).
+            
+            - If a single value (int or float) is provided, the range is specified as (-degrees, degrees).
+            - If a sequence is provided, it should be (min, max).
+
         translate (sequence, optional): Sequence (tx_min, tx_max, ty_min, ty_max) of minimum/maximum translation in
-            x(horizontal) and y(vertical) directions, range [-1.0, 1.0]. Default: ``None``.
+            x(horizontal) and y(vertical) directions, range [-1.0, 1.0].
             The horizontal and vertical shift is selected randomly from the range:
             (tx_min*width, tx_max*width) and (ty_min*height, ty_max*height), respectively.
+
             If a tuple or list of size 2, then a translate parallel to the X axis in the range of
             (translate[0], translate[1]) is applied.
+
             If a tuple or list of size 4, then a translate parallel to the X axis in the range of
             (translate[0], translate[1]) and a translate parallel to the Y axis in the range of
             (translate[2], translate[3]) are applied.
+
             If ``None``, no translation is applied.
+            Default: ``None``.
+
         scale (sequence, optional): Scaling factor interval, which must be non negative.
             Default: ``None``, original scale is used.
+
         shear (Union[float, Sequence[float, float], Sequence[float, float, float, float]], optional):
             Range of shear factor to select from.
+
             If float is provided, a shearing parallel to X axis with a factor selected from
             ( `-shear` , `shear` ) will be applied.
             If Sequence[float, float] is provided, a shearing parallel to X axis with a factor selected
             from ( `shear` [0], `shear` [1]) will be applied.
+
             If Sequence[float, float, float, float] is provided, a shearing parallel to X axis with a factor selected
             from ( `shear` [0], `shear` [1]) and a shearing parallel to Y axis with a factor selected from
-            ( `shear` [2], `shear` [3]) will be applied. Default: ``None``, means no shearing.
+            ( `shear` [2], `shear` [3]) will be applied. 
+            Default: ``None``, means no shearing.
+
         resample (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
+
         fill_value (Union[int, tuple[int]], optional): Optional fill_value to fill the area outside the transform
             in the output image. There must be three elements in tuple and the value of single element is [0, 255].
             Default: ``0``, filling is performed.
@@ -4191,39 +4236,47 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
     input image will be padded before cropping.
 
     Note:
-        If the input image is more than one, then make sure that the image size is the same.
+        If multiple input images are provided, ensure they are of the same size.
 
 
     Args:
         size (Union[int, Sequence[int]]): The output size of the cropped image. The size value(s) must be positive.
-            If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, an image of size (height, width) will be cropped.
+
+            - If an integer is provided, a square crop of size (size, size) is returned.
+            - If a sequence of two integers is provided, it specifies the height and width for the crop.
+
         padding (Union[int, Sequence[int]], optional): The number of pixels to pad each border of the image.
-            The padding value(s) must be non-negative. Default: ``None``.
-            If `padding` is not ``None``, pad image first with padding values.
-            If a single number is provided, pad all borders with this value.
-            If a tuple or lists of 2 values are provided, pad the (left and right)
-            with the first value and (top and bottom) with the second value.
-            If 4 values are provided as a list or tuple,
-            pad the left, top, right and bottom respectively.
+            The padding value(s) must be non-negative.
+
+            - If `padding` is not ``None``, pad image first with padding values.
+            - If a single number is provided, all borders padded equally with this value.
+            - If a tuple or lists of 2 values are provided, it pads the (left and right) with the first value and (top and bottom) with the second value.
+            - If 4 values are provided as a list or tuple, pad the left, top, right and bottom respectively.
+            Default: ``None``.
+
         pad_if_needed (bool, optional): Pad the image if either side is smaller than
-            the given output size. Default: ``False``.
-        fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders, only valid for
-            padding_mode Border.CONSTANT. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255]. Default: ``0``.
-        padding_mode (Border, optional): The method of padding. Default: ``Border.CONSTANT``. It can be any of
+            the given output size. 
+            Default: ``False``.
+
+        fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders, applicable only when
+            padding_mode is Border.CONSTANT. 
+
+            - If it is a 3-tuple, it is used to fill R, G, B channels respectively.
+            - If it is an integer, it is used for all RGB channels.
+            The fill_value values must be in range [0, 255].
+            Default: ``0``.
+
+        padding_mode (Border, optional): The method of padding.It can be any of
             ``Border.CONSTANT``, ``Border.EDGE``, ``Border.REFLECT``, ``Border.SYMMETRIC``.
 
-            - ``Border.CONSTANT`` , means it fills the border with constant values.
+            - ``Border.CONSTANT`` : Fill the borders with constant values.
 
-            - ``Border.EDGE`` , means it pads with the last value on the edge.
+            - ``Border.EDGE`` : Pads using the last value on the edge.
 
-            - ``Border.REFLECT`` , means it reflects the values on the edge omitting the last
-              value of edge.
+            - ``Border.REFLECT`` : Reflects the values on the edge omitting the last value of edge.
 
-            - ``Border.SYMMETRIC`` , means it reflects the values on the edge repeating the last
-              value of edge.
+            - ``Border.SYMMETRIC`` : Reflects the values on the edge repeating the last value of edge.
+            Default: ``Border.CONSTANT``. 
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
@@ -5025,9 +5078,13 @@ class RandomPerspective(PyTensorOperation):
     Randomly apply perspective transformation to the input PIL Image with a given probability.
 
     Args:
-        distortion_scale (float, optional): Scale of distortion, in range of [0.0, 1.0]. Default: ``0.5``.
+        distortion_scale (float, optional): Scale of distortion, in range of [0.0, 1.0]. 
+            Default: ``0.5``.
+
         prob (float, optional): Probability of performing perspective transformation, which
-            must be in range of [0.0, 1.0]. Default: ``0.5``.
+            must be in range of [0.0, 1.0]. 
+            Default: ``0.5``.
+
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.BICUBIC``.
 
@@ -5185,7 +5242,7 @@ class RandomPosterize(ImageTensorOperation):
 
 class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
     """
-    This operation will crop the input image randomly,
+    Performs a random resized crop on input image
     and resize the cropped image using a selected interpolation mode :class:`~.vision.Inter` .
 
     Note:
@@ -5193,16 +5250,24 @@ class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
 
     Args:
         size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
-            If size is an integer, a square of size (size, size) will be cropped with this value.
-            If size is a sequence of length 2, an image of size (height, width) will be cropped.
-        scale (Union[list, tuple], optional): Range [min, max) of respective size of the original
-            size to be cropped, which must be non-negative. Default: ``(0.08, 1.0)``.
-        ratio (Union[list, tuple], optional): Range [min, max) of aspect ratio to be
-            cropped, which must be non-negative. Default: ``(3. / 4., 4. / 3.)``.
+
+            - If an integer is provided, a square crop of (size, size) is performed.
+            - If sequence of two integers is provided, the crop will match the specified (height, width).
+
+        scale (Union[list, tuple], optional): A non negative range [min, max) representing the size 
+            of the original image size to be cropped.
+            Default: ``(0.08, 1.0)``.
+
+        ratio (Union[list, tuple], optional): A non negative range [min, max) representing the fraction
+            of the original image size to be cropped 
+            Default: ``(3. / 4., 4. / 3.)``.
+
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.BILINEAR``.
-        max_attempts (int, optional): The maximum number of attempts to propose a valid
-            crop_area. Default: ``10``. If exceeded, fall back to use center_crop instead.
+
+        max_attempts (int, optional): The maximum number of attempts to propose a valid crop_area. 
+            Default: ``10``. 
+            If exceeded, fall back to use center_crop instead.
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
@@ -5531,20 +5596,31 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
 
     Args:
         degrees (Union[int, float, sequence]): Range of random rotation degrees.
-            If `degrees` is a number, the range will be converted to (-degrees, degrees).
-            If `degrees` is a sequence, it should be (min, max).
-        resample (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
+
+            - If a single value (int or float) is provided, the range interpreted as (-degrees, degrees).
+            - If `degrees` is a sequence, it should be specified as (min, max).
+
+        resample (Inter, optional): Image interpolation method used to resample image, defined by :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
-        expand (bool, optional):  Optional expansion flag. Default: ``False``. If set to ``True``,
-            expand the output image to make it large enough to hold the entire rotated image.
-            If set to ``False`` or omitted, make the output image the same size as the input.
+
+        expand (bool, optional):  Optional expansion flag. 
+
+            - If set to ``True``, expand the output image to make it large enough to hold the entire rotated image.
+            - If set to ``False`` or omitted, make the output image the same size as the input.
+            Default: ``False``.
+
             Note that the expand flag assumes rotation around the center and no translation.
-        center (tuple, optional): Optional center of rotation (a 2-tuple). Default: ``None``.
-            Origin is the top left corner. ``None`` sets to the center of the image.
-        fill_value (Union[int, tuple[int]], optional): Optional fill color for the area outside the rotated image.
-            If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255]. Default: ``0``.
+
+        center (tuple, optional): Optional center of rotation (a 2-tuple). Origin is the top left corner. 
+            ``None`` sets to the center of the image.
+            Default: ``None``.
+
+        fill_value (Union[int, tuple[int]], optional): Fill color for the area outside the rotated image.
+
+            - If it is an integer, it is used for all RGB channels.
+            - If it is a 3-tuple, it is used to fill R, G, B channels respectively.
+            The fill_value values must be in range [0, 255]. 
+            Default: ``0``.
 
     Raises:
         TypeError: If `degrees` is not of type integer, float or sequence.
@@ -6011,15 +6087,17 @@ class Rescale(ImageTensorOperation):
 
 class Resize(ImageTensorOperation, PyTensorOperation):
     """
-    Resize the input image to the given size with a given interpolation mode :class:`~.vision.Inter` .
+    Resize the input image to the specified size with a given inpterpolation mode :class:`~.vision.Inter` .
 
     Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
 
     Args:
-        size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
-            If size is an integer, the smaller edge of the image will be resized to this value with
-            the same image aspect ratio.
-            If size is a sequence of length 2, it should be (height, width).
+        size (Union[int, Sequence[int]]): The output size of the resized image. 
+
+            - If an integer is porvided, the smaller edge of the image will be resized to this value with the same image aspect ratio.
+            - If size is a sequence of length 2, it should be (height, width). 
+            Value(s) must be positive.
+
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.LINEAR``.
 
@@ -6083,7 +6161,8 @@ class Resize(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -6152,13 +6231,18 @@ class ResizedCrop(ImageTensorOperation):
 
     Args:
         top (int): Horizontal ordinate of the upper left corner of the crop region.
+
         left (int): Vertical ordinate of the upper left corner of the crop region.
+
         height (int): Height of the crop region.
+
         width (int): Width of the cropp region.
+
         size (Union[int, Sequence[int, int]]): The size of the output image.
-            If int is provided, the smaller edge of the image will be resized to this value,
-            keeping the image aspect ratio the same.
-            If Sequence[int, int] is provided, it should be (height, width).
+
+            - If int is provided, the smaller edge of the image will be resized to this value, keeping the image aspect ratio the same.
+            - If Sequence[int, int] is provided, it should be (height, width).
+
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.BILINEAR``.
 
@@ -6231,7 +6315,8 @@ class ResizedCrop(ImageTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
