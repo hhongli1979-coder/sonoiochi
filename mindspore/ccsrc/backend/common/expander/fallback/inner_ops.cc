@@ -91,6 +91,22 @@ REG_FALLBACK_BUILDER("FFNExt").SetBody(BODYFUNC(ib) {
   return {out};
 });
 
+REG_FALLBACK_BUILDER("AntiQuantV2").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto scale = ib->GetInput(kIndex1);
+  auto offset = ib->GetInput(kIndex2);
+  auto sqrt_mode = ib->GetInput(kIndex3);
+  auto sqrt_mode_ptr = sqrt_mode->BuildValue();
+  auto sqrt_mode_val = ops::GetValueWithCheck<bool>(sqrt_mode_ptr);
+  auto dtype = ib->GetInput(kIndex4);
+  auto dtype_ptr = dtype->BuildValue();
+  auto dtype_val = ops::GetValueWithCheck<int64_t>(dtype_ptr);
+  auto dst_type = TypeIdToType(static_cast<TypeId>(dtype_val));
+  auto out = ib->Emit("AntiQuant", {x, scale, offset},
+                      {{"sqrt_mode", MakeValue<bool>(sqrt_mode_val)}, {"dtype", dst_type}});
+  return {out};
+});
+
 REG_FALLBACK_BUILDER("VmapUnstackAssign").SetBody(BODYFUNC(ib) {
   constexpr const size_t kInputLowerLimit = 4;
   auto &inputs = ib->GetInputs();

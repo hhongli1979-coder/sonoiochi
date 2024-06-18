@@ -200,6 +200,11 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "padding_mode",
      "align_corners",
    }},
+  {"AntiQuantV2",
+   {
+     "sqrt_mode",
+     "dtype",
+   }},
   {"QuantV2",
    {
      "sqrt_mode",
