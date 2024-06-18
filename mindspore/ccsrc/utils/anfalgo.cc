@@ -34,6 +34,7 @@
 #include "ops/framework_ops.h"
 #include "ops/op_utils.h"
 #include "ops/op_def.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "include/common/utils/utils.h"
@@ -1029,6 +1030,19 @@ void AnfAlgo::SetOutputTypeAndDetailShape(const std::vector<TypeId> &types,
   }
 }
 
+void AnfAlgo::SetSingleOutputTypeAndDetailShape(const std::vector<TypeId> &types,
+                                                const std::vector<abstract::BaseShapePtr> &shapes, AnfNode *node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_ptr = node->cast<AnfNodePtr>();
+  MS_EXCEPTION_IF_NULL(node_ptr);
+  if (types.size() != shapes.size()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Types size " << types.size() << "should be same with shapes size " << shapes.size()
+                               << " for node " << node->fullname_with_scope() << "." << trace::DumpSourceLines(node);
+  }
+  auto abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]), shapes[0]);
+  node->set_abstract(abstract);
+}
+
 namespace {
 void DeleteDynamicLen(AnfNode *node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -1224,21 +1238,11 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
 }
 
 bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
-  static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,
-                                                              kAllGatherOpName,
-                                                              kBroadcastOpName,
-                                                              kReduceScatterOpName,
-                                                              kSendOpName,
-                                                              kReceiveOpName,
-                                                              kAllToAllvOpName,
-                                                              kMuxReceiveOpName,
-                                                              kMuxSendOpName,
-                                                              kReduceOpName,
-                                                              kBarrierOpName,
-                                                              kCollectiveScatterOpName,
-                                                              kCollectiveGatherOpName,
-                                                              kMatMulAllReduceOpName,
-                                                              kBatchISendIRecvOpName};
+  static const std::set<std::string> kCommunicationOpNames = {
+    kAllReduceOpName,       kAllGatherOpName,       kBroadcastOpName, kReduceScatterOpName,     kSendOpName,
+    kReceiveOpName,         kAlltoAllOpName,        kAllToAllOpName,  kAllToAllvOpName,         kMuxReceiveOpName,
+    kMuxSendOpName,         kReduceOpName,          kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
+    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName};
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
@@ -2116,7 +2120,7 @@ TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx) {
                              << node->abstract()->ToString();
 }
 
-std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
+std::string AnfAlgo::GetTensorValueString(const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto dtype = tensor->Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
@@ -2472,7 +2476,14 @@ std::string AnfAlgo::GetInputName(const CNodePtr &origin_op, size_t input_index)
 
 bool AnfAlgo::IsNoOuputNode(const AnfNodePtr &node) {
   const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> no_output_prims = {
-    prim::kPrimSend, prim::kPrimNPUClearFloatStatusV2};
+    prim::kPrimSend,
+    prim::kPrimNPUClearFloatStatusV2,
+    prim::kPrimInitPartitionMap,
+    prim::kPrimInitEmbeddingHashmap,
+    prim::kPrimEmbeddingTableImport,
+    prim::kPrimEmbeddingComputeVarExport,
+    prim::kPrimEmbeddingComputeVarImport,
+    prim::kPrimEmbeddingTableExport};
   if (IsOneOfPrimitiveCNode(node, no_output_prims)) {
     return true;
   }
@@ -2524,8 +2535,8 @@ namespace {
 void IterateFindTensor(ValuePtrList *value_list, const VectorRef &ref_list) {
   MS_EXCEPTION_IF_NULL(value_list);
   for (size_t i = 0; i < ref_list.size(); ++i) {
-    if (utils::isa<tensor::TensorPtr>(ref_list[i])) {
-      auto tensor_ptr = utils::cast<std::shared_ptr<tensor::Tensor>>(ref_list[i]);
+    if (utils::isa<tensor::BaseTensorPtr>(ref_list[i])) {
+      auto tensor_ptr = utils::cast<std::shared_ptr<tensor::BaseTensor>>(ref_list[i]);
       MS_EXCEPTION_IF_NULL(tensor_ptr);
       (void)value_list->emplace_back(tensor_ptr);
     } else if (utils::isa<VectorRef>(ref_list[i])) {

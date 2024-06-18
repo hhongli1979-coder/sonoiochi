@@ -23,6 +23,7 @@
 #include "include/common/utils/stub_tensor.h"
 #include "pipeline/jit/pi/graph_guard/strategy.h"
 #include "pipeline/jit/pi/graph_guard/guard.h"
+#include "pipeline/jit/pi/graph_guard/infer.h"
 
 namespace mindspore {
 namespace pijit {
@@ -294,18 +295,7 @@ class StringData : public ItemData {
 
 class ListData : public ItemData {
  public:
-  ListData(PyObject *obj, bool needSpecialize, int recurseDepth)
-      : ItemData(ItemType::PyList, needSpecialize, recurseDepth) {
-    if (PyList_Check(obj)) {
-      InitList(obj, needSpecialize, recurseDepth);
-    } else if (PyTuple_Check(obj)) {
-      InitTuple(obj, needSpecialize, recurseDepth);
-    } else if (PySet_Check(obj)) {
-      InitSet(obj, needSpecialize, recurseDepth);
-    } else if (PyFrozenSet_Check(obj)) {
-      InitFrozenSet(obj, needSpecialize, recurseDepth);
-    }
-  }
+  ListData(PyObject *obj, bool needSpecialize, int recurseDepth);
 
   bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
@@ -465,7 +455,9 @@ class SliceData : public ItemData {
  public:
   SliceData(PyObject *obj, bool needSpecialize, int recurseDepth)
       : ItemData(ItemType::PySlice, needSpecialize, recurseDepth) {
-    Py_ssize_t start = 0, stop = 0, step = 0;
+    Py_ssize_t start = 0;
+    Py_ssize_t stop = 0;
+    Py_ssize_t step = 0;
     if (needSpecialize) {
       PySlice_Unpack(obj, &start, &stop, &step);
       sliceVar_.push_back((int64_t)start);
@@ -520,10 +512,12 @@ class DictData : public ItemData {
       dt_ = DictType::DtDict;
     }
     Py_ssize_t pos = 0;
-    PyObject *key, *val;
+    PyObject *key;
+    PyObject *val;
     if (dt_ == DictType::DtItems || dt_ == DictType::DtDict) {
       while (PyDict_Next(obj, &pos, &key, &val)) {
-        ItemDataPtr k, v;
+        ItemDataPtr k;
+        ItemDataPtr v;
         if (recurseDepth > 0 || needSpecialize) {
           k = CreateItem(key, needSpecialize, recurseDepth);
           v = CreateItem(val, needSpecialize, recurseDepth);
@@ -757,6 +751,17 @@ class TypeData : public ItemData {
   TypeData(PyObject *obj, bool needSpecialize, int recurseDepth)
       : ItemData(ItemType::PyType, needSpecialize, recurseDepth) {
     refType_ = reinterpret_cast<PyTypeObject *>(obj);
+    is_adapter_tensor_type_ = false;
+    ambiguous_tensor_type_ = false;
+  }
+
+  void set_ambiguous_tensor_type(bool value) {
+    if (value && (IsTensorType<true>(refType_) || IsStubTensorType<true>(refType_))) {
+      ambiguous_tensor_type_ = true;
+      PyObject *obj = reinterpret_cast<PyObject *>(refType_);
+      py::object registry = Utils::GetModuleAttr("mindspore.common._register_for_adapter", "ms_adapter_registry");
+      is_adapter_tensor_type_ = registry.ptr() != nullptr && obj == py::getattr(registry, "tensor", nullptr).ptr();
+    }
   }
 
   bool operator==(const ItemData &obj) const override {
@@ -765,6 +770,11 @@ class TypeData : public ItemData {
       bool ret = refType_ == otherType;
       if (!ret) {
         ret = PyType_IsSubtype(refType_, otherType) || PyType_IsSubtype(otherType, refType_);
+      }
+      // adapter tensor type must be check exactly
+      // if exactly type check failed, check ambiguous tensor type if necessary
+      if (!is_adapter_tensor_type_ && !ret && ambiguous_tensor_type_) {
+        ret = IsTensorType<true>(otherType) || IsStubTensorType<true>(otherType);
       }
       return ret;
     }
@@ -779,6 +789,13 @@ class TypeData : public ItemData {
  protected:
   void SubInfo(InfoPack *info) override { (*info) << refType_->tp_name; }
   PyTypeObject *refType_;
+
+  // this flag is checked only if tensor type is ambiguous
+  bool is_adapter_tensor_type_;
+
+  // mix the tensor type.
+  // only set true if _c_expression.Tensor type, common.Tensor type, StubTensor type and all subtype of them
+  bool ambiguous_tensor_type_;
 };
 
 class NumpyData : public ItemData {
@@ -1007,8 +1024,7 @@ class MetaTensorData : public ItemData {
       if (is_stubtensor_ || other.is_stubtensor_) {
         ret = CheckShape(shape_, other.shape_) && CheckDataType(other);
       } else {
-        ret = tid_ == other.tid_ && CheckShape(shape_, other.shape_) && format_.compare(other.format_) == 0 &&
-              host_format_.compare(other.host_format_) == 0 && is_parameter_ == other.is_parameter_ &&
+        ret = tid_ == other.tid_ && CheckShape(shape_, other.shape_) && is_parameter_ == other.is_parameter_ &&
               CheckDataType(other);
       }
       if (ret) {
@@ -1067,8 +1083,8 @@ class MetaTensorData : public ItemData {
       shape += DESC_INDEX_V(shape_, i);
     }
     std::string is_stubtensor = is_stubtensor_ ? "true" : "false";
-    return DESC_STRING(tid_) + DESC(format_) + DESC(host_format_) + DESC_TOSTRING(data_type_) +
-           DESC_STRING(is_parameter_) + DESC(param_desc) + DESC(shape) + DESC(is_stubtensor);
+    return DESC_STRING(tid_) + DESC_TOSTRING(data_type_) + DESC_STRING(is_parameter_) + DESC(param_desc) + DESC(shape) +
+           DESC(is_stubtensor);
   }
 
   bool CheckDataType(const MetaTensorData &other) const {
@@ -1079,9 +1095,6 @@ class MetaTensorData : public ItemData {
   void StoreTensor(mindspore::tensor::MetaTensorPtr tensor_ptr) {
     tid_ = tensor_ptr->data_type();
     shape_ = tensor_ptr->shape();
-    mindspore::tensor::DeviceInfo info = tensor_ptr->device_info();
-    format_ = info.format_;
-    host_format_ = info.host_format_;
     data_type_ = tensor_ptr->Dtype();
     is_parameter_ = tensor_ptr->is_parameter();
     param_ = tensor_ptr->param_info();
@@ -1104,14 +1117,12 @@ class MetaTensorData : public ItemData {
   }
 
   void SubInfo(InfoPack *info) override {
-    (*info) << uint8_t(tid_) << format_ << host_format_ << data_type_ << is_parameter_ << shape_ << is_stubtensor_;
+    (*info) << uint8_t(tid_) << data_type_ << is_parameter_ << shape_ << is_stubtensor_;
     ParamInfoData::SubInfo(info, param_);
   }
 
   mindspore::TypeId tid_ = TypeId::kTypeUnknown;
   ShapeVector shape_;
-  std::string format_;
-  std::string host_format_;
   TypePtr data_type_;
   bool is_parameter_ = false;
   bool is_stubtensor_ = false;
@@ -1186,7 +1197,7 @@ class TensorData : public MetaTensorData {
       return false;
     }
     bool ret = MetaTensorData::operator==(obj);
-    const TensorData &other = (const TensorData &)obj;
+    const TensorData &other = static_cast<const TensorData &>(obj);
     if (is_stubtensor_ || other.is_stubtensor_) {
       return ret;
     }
@@ -1362,7 +1373,7 @@ class MapTensorData : public TensorData {
     if (!ItemData::operator==(obj)) {
       return false;
     }
-    const MapTensorData &other = (const MapTensorData &)obj;
+    const MapTensorData &other = dynamic_cast<const MapTensorData &>(obj);
     bool ret = TensorData::operator==(obj);
     return ret && other.key_dtype_ == key_dtype_ && other.key_shape_ == key_shape_ && IsDefaultValue(other) &&
            IsPermitFilterValue(other) && IsEvictFilterValue(other) && value_shape_ == other.value_shape_ &&
@@ -1567,9 +1578,11 @@ class PrimitiveData : public ItemData {
     py::dict pd = data->GetAttrDict();
     auto dct = pd.ptr();
     Py_ssize_t pos = 0;
-    PyObject *key, *val;
+    PyObject *key;
+    PyObject *val;
     while (PyDict_Next(dct, &pos, &key, &val)) {
-      ItemDataPtr k, v;
+      ItemDataPtr k;
+      ItemDataPtr v;
       if (recurseDepth > 0 || needSpecialize) {
         k = CreateItem(key, needSpecialize, recurseDepth);
         v = CreateItem(val, needSpecialize, recurseDepth);
@@ -1648,7 +1661,8 @@ class CellData : public ItemData {
       }
       PyObject *key = PySequence_Fast_GET_ITEM(it, 0);
       PyObject *val = PySequence_Fast_GET_ITEM(it, 1);
-      ItemDataPtr k, v;
+      ItemDataPtr k;
+      ItemDataPtr v;
       if (recurseDepth > 0 || needSpecialize) {
         k = CreateItem(key, needSpecialize, recurseDepth);
         v = CreateItem(val, needSpecialize, recurseDepth);
@@ -1726,6 +1740,27 @@ class UnknownData : public ItemData {
  protected:
   PyObject *refId_;
 };
+
+ListData::ListData(PyObject *obj, bool needSpecialize, int recurseDepth)
+    : ItemData(ItemType::PyList, needSpecialize, recurseDepth) {
+  if (PyList_Check(obj)) {
+    InitList(obj, needSpecialize, recurseDepth);
+  } else if (PyTuple_Check(obj)) {
+    InitTuple(obj, needSpecialize, recurseDepth);
+  } else if (PySet_Check(obj)) {
+    InitSet(obj, needSpecialize, recurseDepth);
+  } else if (PyFrozenSet_Check(obj)) {
+    InitFrozenSet(obj, needSpecialize, recurseDepth);
+  }
+  if (needSpecialize) {
+    return;  // value check exactly
+  }
+  for (const auto &data : listVar_) {
+    if (data->GetItemType() == ItemType::PyType) {
+      static_cast<TypeData *>(data.get())->set_ambiguous_tensor_type(true);
+    }
+  }
+}
 
 using CheckPyObjectFunc = bool (*)(PyObject *obj);
 using CreatePyObjectFunc = ItemDataPtr (*)(PyObject *obj, bool need_specialize, int recurse_depth);

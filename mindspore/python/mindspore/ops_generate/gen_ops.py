@@ -22,7 +22,7 @@ import pathlib
 import logging
 import gen_utils
 from gen_utils import (py_licence_str, cc_license_str, check_change_and_replace_file, merge_files,
-                       safe_load_yaml, convert_dtype_str, write_file)
+                       merge_files_append, safe_load_yaml, convert_dtype_str, write_file)
 from pyboost_utils import get_pyboost_name, is_pyboost_enable, AclnnUtils, get_dtypes
 import template
 from template import CppTemplate
@@ -707,8 +707,14 @@ namespace mindspore::ops {
             dtype = get_dtype(arg_info)
             if dtype == "str":
                 dtype = "std::string"
-            if dtype == "tuple[int]":
+            if dtype == "tuple[str]" or dtype == "list[str]":
+                dtype = "std::vector<std::string>"
+            if dtype == "tuple[int]" or dtype == "list[int]":
                 dtype = "std::vector<int64_t>"
+            if dtype == "tuple[float]" or dtype == "list[float]":
+                dtype = "std::vector<float>"
+            if dtype == "tuple[bool]" or dtype == "list[bool]":
+                dtype = "std::vector<bool>"
             if dtype == "int":
                 dtype = "int64_t"
             lite_ops_h_gen += f"""  void set_{arg_name}(const {dtype} &{arg_name});\n"""
@@ -954,6 +960,11 @@ def generate_create_instance_helper_file(work_path, yaml_str):
 
 def generate_aclnn_reg_code(yaml_data):
     """generate aclnn register code"""
+    current_path = os.path.dirname(os.path.abspath(__file__))
+    work_path = os.path.join(current_path, '../../../../')
+    ops_yaml_path = os.path.join(work_path, 'mindspore/python/mindspore/ops_generate/ops.yaml')
+    yaml_str = gen_utils.safe_load_yaml(ops_yaml_path)
+
     reg_code = f"""
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_mod.h"
 
@@ -969,7 +980,7 @@ namespace kernel {{
             continue
         _, _, none_tensor_exist = get_dtypes(operator_data)
         if none_tensor_exist:
-            gen_aclnn_kernel(operator_name, auto=True)
+            gen_aclnn_kernel(operator_name, yaml_str, auto=True)
             continue
         class_name = ''.join(word.capitalize() for word in operator_name.split('_'))
         op_class = operator_data.get("class")
@@ -1026,8 +1037,10 @@ def main():
     doc_yaml_path = os.path.join(work_path, 'mindspore/python/mindspore/ops_generate/ops_doc.yaml')
 
     ops_yaml_dir_path = os.path.join(work_path, 'mindspore/core/ops/ops_def/')
+    infer_ops_yaml_dir_path = os.path.join(work_path, 'mindspore/core/ops/ops_def/infer/')
     doc_yaml_dir_path = os.path.join(work_path, 'mindspore/core/ops/ops_def/doc/')
     merge_files(ops_yaml_dir_path, ops_yaml_path, '*op.yaml')
+    merge_files_append(infer_ops_yaml_dir_path, ops_yaml_path, '*op.yaml')
     merge_files(doc_yaml_dir_path, doc_yaml_path, '*doc.yaml')
 
     # make auto_generate dir

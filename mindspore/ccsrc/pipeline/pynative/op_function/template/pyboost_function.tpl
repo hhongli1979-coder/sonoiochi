@@ -16,15 +16,14 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
       std::make_shared<FrontendTask>(
         [${op_args}](const FrontendOpRunInfoPtr &op_run_info) {
           MS_LOG(DEBUG) << "Run frontend task ${func_name} start";
+          auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
+          kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
+
           // stub tensor to tensor.
           ${convert_stub}
 
           // Create op
           auto op = CREATE_PYBOOST_OP(${op_name}, op_run_info->base_op_run_info.device_target);
-          if (op_run_info->requires_grad) {
-            op->set_grad_func([op_run_info]() { PyNativeAlgo::PyBoost::DoGrad(op_run_info); });
-          }
-          op->set_stream_id(op_run_info->base_op_run_info.stream_id);
 
           // Do mixed precision and implicit cast
           static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
@@ -33,15 +32,18 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
           // Run op
           (void)op->Call(${cast_args});
           ${optional_to_value}
-          vector<ValuePtr> op_inputs = {${grad_args}};
-          PyNativeAlgo::PyBoost::DataSyncForGraph(op, op_inputs);
+
+          // Data sync in mix mode(Graph and PyNative)
+          PyNativeAlgo::PyBoost::DataSyncForGraph(op, {${grad_args}});
+
           // Update op and op_run_info by op outputs
-          PyNativeAlgo::PyBoost::UpdateOpRunInfo(op, op_inputs, op_run_info);
+          PyNativeAlgo::PyBoost::UpdateOpRunInfo(op, op_run_info);
 
           // Do auto grad
           if (op_run_info->requires_grad) {
-            op->DoGrad();
+            PyNativeAlgo::PyBoost::DoGrad(op, op_run_info, {${grad_args}});
           }
+          kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
           MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
         },
@@ -56,12 +58,13 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 }
 
 py::object ${func_name}(const py::args &args) {
-  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
   if (args.size() != kIndex2) {
     MS_LOG(EXCEPTION) << "Two args are needed by RunOp"
                       << ", but got " << args.size();
   }
   const auto &prim = PyNativeAlgo::PyBoost::ConvertPrimitive(args[0]);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
+                                     prim->name(), false, true);
   return ${func_name}_Base(prim, args[1]);
 }
 
@@ -71,7 +74,8 @@ class ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
    ~${class_name}PrimAdapter() = default;
    std::string name() override { return "${class_name}"; }
    py::object Call(const py::args &args) {
-     runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
+     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
+                                        "${class_name}", false, true);
      return ${func_name}_Base(prim::kPrim${class_name}, args);
    }
 };

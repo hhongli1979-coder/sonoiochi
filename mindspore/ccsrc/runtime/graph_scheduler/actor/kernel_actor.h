@@ -159,6 +159,10 @@ class KernelActor : public DebugAwareActor {
   // Update input_device_tensors by input op data.
   void UpdateInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
 
+  // Record the output and workspace memory pointer and size to optimize memory allocate/free performance in next step.
+  // Note: only use in inference case.
+  void TraceDynamicMemory();
+
   // The info of kernel.
   CNodePtr kernel_;
   bool is_dynamic_shape_;
@@ -178,6 +182,8 @@ class KernelActor : public DebugAwareActor {
   std::vector<DeviceTensor *> output_device_tensors_;
   std::vector<DeviceTensor *> workspace_device_tensors_;
 
+  std::vector<DeviceTensor *> max_ref_cnt_output_list_;
+
   // The input kernel tensors for infer shape.
   std::vector<abstract::AbstractBasePtr> input_kernel_tensors_for_infer_;
   // The kernel tensors for resize and launch.
@@ -196,6 +202,8 @@ class KernelActor : public DebugAwareActor {
   std::vector<DeviceTensor *> memory_alloc_list_;
   // input + output + workspace
   std::vector<DeviceTensor *> memory_free_list_;
+  // depend shape input list
+  std::vector<bool> depend_shape_input_list_;
   // The device tensor of external reference is not the real data of this kernel, but need add to the
   // memory_free_list_.
   std::vector<DeviceTensor *> external_reference_tensors_;
@@ -227,6 +235,7 @@ class KernelActor : public DebugAwareActor {
   void InitInputInfo();
   void InitOutputInfo();
   void InitWorkspaceInfo();
+  void InitShapeDependInfo();
 
   // Fetch the device tensor for launch.
   void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
@@ -281,6 +290,8 @@ class KernelActor : public DebugAwareActor {
   // RealMakeTuple --> ShapeCalc pattern: if ShapeCalc is not value depend for one input RealMakeTuple op, we can skip
   // launch this RealMakeTuple.
   bool skip_launch_shape_related_op_{false};
+
+  bool is_output_kernel_{false};
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

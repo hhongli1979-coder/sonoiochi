@@ -1,10 +1,21 @@
 mindspore.mint
 ===============
 
-mindspore.mint
+Tensor
 ---------------
-Array操作
-^^^^^^^^^^^^^^^^
+
+创建运算
+^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.eye
+
+索引、切分、连接、突变运算
+^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. mscnplatwarnautosummary::
     :toctree: mint
@@ -13,9 +24,18 @@ Array操作
 
     mindspore.mint.index_select
 
-逐元素运算
-^^^^^^^^^^^^^^^^
+数学运算
+-----------------
 
+逐元素运算
+^^^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.abs
 
 mindspore.mint.nn
 ------------------
@@ -109,5 +129,4 @@ Dropout函数
 
 mindspore.mint.optim
 ---------------------
-
 

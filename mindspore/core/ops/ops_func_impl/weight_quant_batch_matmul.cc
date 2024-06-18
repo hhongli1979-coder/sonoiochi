@@ -23,6 +23,7 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
 constexpr size_t kMatSize = 2;
 constexpr size_t kInputX = 0;
 constexpr size_t kInputWeight = 1;
@@ -34,6 +35,8 @@ constexpr size_t kInputBias = 6;
 constexpr size_t kInputTransposeX = 7;
 constexpr size_t kInputTransposeWeight = 8;
 constexpr size_t kInputGroupSize = 9;
+constexpr int kInt4ShapeMul = 2;
+}  // namespace
 
 BaseShapePtr WeightQuantBatchMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                         const std::vector<AbstractBasePtr> &input_args) const {
@@ -85,7 +88,7 @@ BaseShapePtr WeightQuantBatchMatmulFuncImpl::InferShape(const PrimitivePtr &prim
   ShapeVector ret_shape;
   BatchMatMulMakeShape(&ret_shape, x_shp, weight_shp, transpose_x, transpose_weight, kMatSize);
   if (input_type->type_id() == TypeId::kNumberTypeInt4 && !transpose_weight) {
-    ret_shape[ret_shape.size() - 1] *= 2;
+    ret_shape[ret_shape.size() - 1] *= kInt4ShapeMul;
   }
   return std::make_shared<abstract::Shape>(ret_shape);
 }

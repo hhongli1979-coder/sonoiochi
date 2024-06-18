@@ -189,7 +189,19 @@ class OpAdapter : public BaseOpAdapter {
       if (common::AnfAlgo::CheckPrimitiveType(anf, prim::kPrimReturn)) {
         auto cnode = anf->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(cnode);
-        judge_node = cnode->inputs()[1];
+        auto input_node = cnode->inputs()[1];
+        if (common::AnfAlgo::CheckPrimitiveType(judge_node, prim::kPrimMakeTuple)) {
+          judge_node = input_node;
+        }
+        auto judge_cnode = judge_node->cast<CNodePtr>();
+        if (judge_cnode != nullptr) {
+          auto inputs = judge_cnode->inputs();
+          for (const auto &input : inputs) {
+            if (common::AnfAlgo::IsNoOuputNode(input)) {
+              --num;
+            }
+          }
+        }
       }
 
       if (common::AnfAlgo::CheckPrimitiveType(judge_node, prim::kPrimMakeTuple)) {
@@ -652,11 +664,19 @@ class OpAdapter : public BaseOpAdapter {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<AscendQuantRoundMode> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
   static std::string ConvertAny(const ValuePtr &value, const AnyTraits<FASInputLayoutMode> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
   static std::string ConvertAny(const ValuePtr &value, const AnyTraits<FFNActivationMode> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<ScatterReduceMode> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
@@ -830,12 +850,22 @@ class OpAdapter : public BaseOpAdapter {
     return ret;
   }
 
+  static std::string GetAttrType(const AnyTraits<AscendQuantRoundMode> anyTraitsGE) {
+    std::string ret{};
+    return ret;
+  }
+
   static std::string GetAttrType(const AnyTraits<FASInputLayoutMode> anyTraitsGE) {
     std::string ret{};
     return ret;
   }
 
   static std::string GetAttrType(const AnyTraits<FFNActivationMode> anyTraitsGE) {
+    std::string ret{};
+    return ret;
+  }
+
+  static std::string GetAttrType(const AnyTraits<ScatterReduceMode> anyTraitsGE) {
     std::string ret{};
     return ret;
   }

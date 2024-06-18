@@ -85,9 +85,11 @@ def get_convert_type_str(dtype: str, optional):
         'tuple[int]': 'ToIntListOptional<py::tuple>',
         'tuple[float]': 'ToFloatListOptional<py::tuple>',
         'tuple[bool]': 'ToBoolListOptional<py::tuple>',
+        'tuple[tensor]': 'ToTensorListOptional<py::tuple>',
         'list[int]': 'ToIntListOptional<py::list>',
         'list[float]': 'ToFloatListOptional<py::list>',
         'list[bool]': 'ToBoolListOptional<py::list>',
+        'list[tensor]': 'ToTensorListOptional<py::list>',
     }
     if optional:
         if dtype in optional_type_convert:
@@ -179,7 +181,7 @@ def get_input_dtype(dtype: str, optional):
         'bool': 'BoolImmPtr',
         'number': 'ScalarPtr',
         'str': 'StringImmPtr',
-        'tensor': 'TensorPtr',
+        'tensor': 'BaseTensorPtr',
         'tuple[int]': value_tuple,
         'tuple[float]': value_tuple,
         'tuple[bool]': value_tuple,
@@ -196,10 +198,11 @@ def get_input_dtype(dtype: str, optional):
         'bool': 'std::optional<BoolImmPtr>',
         'number': 'std::optional<ScalarPtr>',
         'str': 'std::optional<StringImmPtr>',
-        'tensor': 'std::optional<TensorPtr>',
+        'tensor': 'std::optional<BaseTensorPtr>',
         'tuple[int]': value_tuple_optional,
         'tuple[float]': value_tuple_optional,
         'tuple[bool]': value_tuple_optional,
+        'tuple[tensor]': value_tuple_optional,
     }
     if optional:
         if dtype in optional_type_convert:
@@ -281,6 +284,8 @@ def get_tuple_input_convert(arg_name, arg_type):
     :return:
     """
     cpp_type = tuple_input_to_cpp_type(arg_type)
+    if cpp_type == "TensorPtr":
+        cpp_type = "BaseTensorPtr"
     return f"std::vector<{cpp_type}> {arg_name}_vector = ConvertValueTupleToVector<{cpp_type}>({arg_name});\n"
 
 

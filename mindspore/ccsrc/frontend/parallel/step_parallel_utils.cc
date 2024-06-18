@@ -959,6 +959,9 @@ AnfNodePtr GetChildCastNode(const AnfNodePtr &node_ptr, const NodeUsersMap &node
 // computation node. This function is used to find the target type for CreateFP16Cast. Only returns the target type if
 // it is float16, and the source node is float32. If the situation is not matched, then return the nullptr.
 TypePtr FindChildCastWithFP32ToFP16(const std::pair<AnfNodePtr, int> &res, const NodeUsersMap &node_users_map) {
+  if (ParallelContext::GetInstance()->pipeline_stage_split_num() <= 1) {
+    return nullptr;
+  }
   auto cnode_ptr = res.first->cast<CNodePtr>();
   if (!cnode_ptr) {
     return nullptr;
@@ -1091,8 +1094,9 @@ bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
     {MATMUL, TRANSPOSE, GELU, FAST_GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
+     BATCH_MATMUL_EXT, MATMUL_EXT,
      FLOORDIV, L2_NORMALIZE, ADD, MAXPOOL, AVGPOOL, MAXPOOLV2, VIRTUAL_DATA_SET, RELU, ONEHOT, DROPOUT_DO_MASK,
-     REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, CONV2D, FUSE_BATCH_NORM, POOLING,
+     REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, CONV2D, FUSE_BATCH_NORM, POOLING, STACK_EXT,
      MAX_POOL_WITH_ARGMAX, SIMPLE_MEAN, FLATTEN, BATCH_NORM, LAYER_NORM, BIAS_ADD, ASSIGN_SUB, COS, ACOS, EXP, STACK,
      LOG, REDUCE_MEAN, REAL_DIV, SIGMOID, POW, MAXIMUM, MINIMUM, EQUAL, NOT_EQUAL, LOGICALNOT, GATHERV2, SQRT, CONCAT,
      STRIDEDSLICE, GET_NEXT, CAST, NEG, SQUARE, BATCH_MATMUL, EXPAND_DIMS, SQUEEZE, SPARSE_GATHERV2, TILE, DROPOUT,
@@ -1101,8 +1105,8 @@ bool IsSplittableOperator(const std::string &op_name) {
      EXPM1, LOG1P, SIN, SINH, TAN, RSQRT, INV, RECIPROCAL, ROUND, FLOOR, SIGN, ERF, ERFC, ZEROSLIKE, ONESLIKE,
      BESSELI0E, BESSELI1E, FLOORMOD, ASSIGN, ASSIGN_ADD, ATAN2, DIVNONAN, LOGICALAND, LOGICALOR, ELU, RELU6,
      SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
-     UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SELECT, GATHERD,
-     UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, SCATTER_ND_UPDATE, SCATTER_ND_ADD, SCATTER_ND_SUB,
+     UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SLICE_EXT, SELECT,
+     GATHERD, UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, SCATTER_ND_UPDATE, SCATTER_ND_ADD, SCATTER_ND_SUB,
      TENSOR_SCATTER_UPDATE, TENSOR_SCATTER_ADD, TENSOR_SCATTER_SUB, TENSOR_SCATTER_MAX, TENSOR_SCATTER_MIN, WKV,
      TENSOR_SCATTER_MUL, TENSOR_SCATTER_DIV, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE, SORT, PAD_V3,
      MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, STANDARD_NORMAL, RESIZE_BILINEAR_V2, RESIZE_NEAREST_NEIGHBOR, FAST_GELU, IOU,
@@ -1115,9 +1119,9 @@ bool IsSplittableOperator(const std::string &op_name) {
      CHECK_VALID, INVERT, SCATTER_ADD, SCATTER_DIV, SCATTER_MUL, SCATTER_MAX, SCATTER_MIN, SCATTER_SUB, UNIQUE_WITH_PAD,
      POPULATION_COUNT, IDENTITY, BESSELI0, BESSELI1, BESSELJ0, BESSELJ1, CUM_MAX, CUM_MIN, HYPOT, IGAMMA, IGAMMAC,
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
-     AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER,
+     AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER, ASCEND_QUANTV2,
      MIN_MAX_UPDATE_PER_CHANNEL, FFN, FLASH_ATTENTION_SCORE, ASCEND_QUANT, ASCEND_DEQUANT, GRID_SAMPLER_2D, ANTI_QUANT,
-     CONVOLUTION};
+     CONVOLUTION, LIN_SPACE_EXT, ONEHOTEXT};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -1219,7 +1223,13 @@ OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveA
 OperatorInfoPtr OperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs &attrs,
                                  const std::vector<Shapes> &shape_list) {
   MS_EXCEPTION_IF_NULL(prim);
-  OperatorInfoPtr op_info = OperatorInstanceByName(prim->name(), attrs, shape_list);
+  OperatorInfoPtr op_info;
+  if (prim->HasAttr(SELF_DEFINE_SHARD) && GetValue<bool>(prim->GetAttr(SELF_DEFINE_SHARD))) {
+    op_info = OperatorInstanceByName(SELF_DEFINE_SHARD_OP, attrs, shape_list);
+    MS_LOG(INFO) << "Operator " << prim->name() << " has self_define_shard attribute. Create SelfDefineShardInfo";
+    return op_info;
+  }
+  op_info = OperatorInstanceByName(prim->name(), attrs, shape_list);
   if (op_info) {
     return op_info;
   }
@@ -2049,11 +2059,11 @@ bool IsPynativeParallel() {
 bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
   // compile graph order:
   // 1, ParallelParameterContextRestoreShape
-  // 2, PynativeShard: find 'shard' node and set 'pynative_shard' flag for root graph
-  // 3, PipelineSplit: insert virtual dataset
-  // 4, StepAutoParallel
-  // 5, StepParallel
-  // if IsPynativeParallel() is true, it maybe has some graphs that we no care, so need to check 'pynative_shard' flag
+  // 2, PipelineSplit: insert virtual dataset
+  // 3, StepAutoParallel
+  // 4, StepParallel
+  // if IsParallel() is true, it maybe has some graphs that we now care, so need to check
+  // 'sharded' or 'has_shard' flag
   MS_EXCEPTION_IF_NULL(func_graph);
   if (func_graph->has_flag(kSkipAutoParallelCompile)) {
     return false;
@@ -2065,7 +2075,7 @@ bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
     return false;
   }
 
-  if (IsPynativeParallel() && !func_graph->has_flag(kPynativeShard)) {
+  if (IsPynativeParallel() && !func_graph->has_flag(kHasShard) && !(func_graph->has_flag(kSharded))) {
     return false;
   }
   return true;
@@ -3279,8 +3289,22 @@ size_t GetDeviceCapacity() {
     MS_LOG(DEBUG) << "variable_memory_max_size(GB):" << gb_var;
     size_from_context = gb_var * kGBToByte;
   }
-
   return size_from_context;
+}
+
+abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, const AnfNodePtrList &input_list) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  std::vector<AbstractBasePtr> input_args;
+  (void)std::for_each(input_list.begin(), input_list.end(),
+                      [&input_args](const auto &input) { (void)input_args.emplace_back(input->abstract()); });
+  auto abs_opt = abstract::TryInferAbstract(primitive, input_args);
+  if (!abs_opt.has_value()) {
+    MS_LOG(EXCEPTION) << primitive->name() << " infer is not registered.";
+  }
+  auto abs = abs_opt.value();
+  MS_EXCEPTION_IF_NULL(abs);
+  MS_LOG(DEBUG) << "Abstract for " << primitive->name() << " is " << abs->ToString();
+  return abs;
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -680,8 +680,8 @@ void MindGraphAnalyzer::CollectCapturedInputs() {
   const FrameStates &enter_frame = graph_->GetFrame(0);
   PyCodeObject *co = graph_->GetCodeObj();
   int argc = co->co_argcount + co->co_kwonlyargcount;
-  argc += SizeToInt(co->co_flags & CO_VARARGS) ? 1 : 0;
-  argc += SizeToInt(co->co_flags & CO_VARKEYWORDS) ? 1 : 0;
+  argc += SizeToInt(IntToSize(co->co_flags) & CO_VARARGS) ? 1 : 0;
+  argc += SizeToInt(IntToSize(co->co_flags) & CO_VARKEYWORDS) ? 1 : 0;
   for (Py_ssize_t m = 0; m < argc; ++m) {
     const auto &local = enter_frame.Local(m);
     if (local == &ValueNode::kUnboundLocal) {
@@ -850,7 +850,7 @@ void MindGraphAnalyzer::CollectGraphInputs() {
   ValueNode *vargs = nullptr;
   ValueNode *kwargs = nullptr;
   int arg_index = co_->co_argcount + co_->co_kwonlyargcount;
-  if ((co_->co_flags & CO_VARARGS) && interpret_.inputs[arg_index] != &ValueNode::kUnboundLocal) {
+  if ((IntToSize(co_->co_flags) & CO_VARARGS) && interpret_.inputs[arg_index] != &ValueNode::kUnboundLocal) {
     vargs = interpret_.inputs[arg_index];
   }
   arg_index += (IntToSize(co_->co_flags) & CO_VARARGS) != 0;

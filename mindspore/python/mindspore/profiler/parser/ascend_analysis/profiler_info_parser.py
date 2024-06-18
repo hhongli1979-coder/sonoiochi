@@ -28,7 +28,6 @@ from mindspore.profiler.parser.profiler_info import ProfilerInfo
 class ProfilerInfoParser:
     """Parse files that record information, such as profiler_info.json"""
 
-    _localtime_diff = Decimal(0)
     _freq = 100.0
     _time_offset = 0
     _start_cnt = 0
@@ -50,7 +49,7 @@ class ProfilerInfoParser:
         cls._source_prof_path = prof_path
 
     @classmethod
-    def init_rank_id(cls, rank_id):
+    def init_rank_id(cls, rank_id: int):
         """initialize the rank id."""
         cls._rank_id = rank_id
 
@@ -77,8 +76,9 @@ class ProfilerInfoParser:
             profiler_info_path = os.path.join(cls._source_prof_path, os.path.pardir,
                                               f"profiler_info_{cls._rank_id}.json")
             if not os.path.isfile(profiler_info_path):
-                raise RuntimeError(f"Can`t find the file {profiler_info_path}, please check!")
-            with os.fdopen(os.open(profiler_info_path, os.O_RDONLY, 0o600), 'r') as fr:
+                raise RuntimeError(f"Can`t find the file {profiler_info_path}, please check !")
+            with os.fdopen(os.open(profiler_info_path, os.O_RDONLY, 0o600),
+                           'r') as fr:
                 profiler_info_data = json.load(fr)
             cls._start_cnt = profiler_info_data.get('system_cnt')
             cls._time_offset = profiler_info_data.get('system_time')
@@ -86,7 +86,7 @@ class ProfilerInfoParser:
             ProfilerInfo.set_system_cnt(cls._start_cnt)
             cls._loaded_frequency = True
         start_ns = cls.__get_timestamp(syscnt)
-        start_us = Decimal(start_ns) / Constant.NS_TO_US
+        start_us = Decimal(start_ns * Constant.NS_TO_US)
         return start_us
 
     @classmethod

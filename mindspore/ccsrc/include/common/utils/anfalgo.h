@@ -72,6 +72,11 @@ class COMMON_EXPORT AnfAlgo {
   static AnfNodePtr GetCNodePrimitiveNode(const CNodePtr &node);
   static void SetNodeInput(const CNodePtr &node, const AnfNodePtr &input_node, size_t index);
   static PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
+  // Get cnode primitive attr.
+  static ValuePtr GetCNodePrimitiveAttr(const AnfNodePtr &node, const std::string &key) {
+    const auto &primitive = GetCNodePrimitive(node);
+    return primitive != nullptr ? primitive->GetAttr(key) : nullptr;
+  }
   // check whether anf node is a node of 'primitive_type',such as make_tuple is a cnode of kPrimMakeTuple
   static bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type);
   // get cnode primitive
@@ -146,6 +151,10 @@ class COMMON_EXPORT AnfAlgo {
   // set output shape ptr
   static void SetOutputTypeAndDetailShape(const std::vector<TypeId> &types,
                                           const std::vector<abstract::BaseShapePtr> &shapes, AnfNode *node);
+
+  static void SetSingleOutputTypeAndDetailShape(const std::vector<TypeId> &types,
+                                                const std::vector<abstract::BaseShapePtr> &shapes, AnfNode *node);
+
   static void CopyAbstract(const AnfNodePtr &from_node, AnfNode *to_node);
   // checkout whether the anf node is a graph kernel.
   static bool IsGraphKernel(const AnfNodePtr &node);
@@ -297,7 +306,7 @@ class COMMON_EXPORT AnfAlgo {
   static bool CheckAbsSparseTensor(const abstract::AbstractBasePtr &abs);
   static TypeId GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx);
 
-  static std::string GetTensorValueString(const tensor::TensorPtr &tensor);
+  static std::string GetTensorValueString(const tensor::BaseTensorPtr &tensor);
   static abstract::AbstractBasePtr FrontendGetNodeAbstractByIndex(const AnfNodePtr &node, size_t index);
 
   // Get jit level from func_graph

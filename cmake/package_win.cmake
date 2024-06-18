@@ -64,7 +64,7 @@ install(
 )
 
 install(
-  TARGETS mindspore_core mindspore_common mindspore_backend
+  TARGETS mindspore_core mindspore_common mindspore_backend mindspore_np_dtype
   DESTINATION ${INSTALL_LIB_DIR}
   COMPONENT mindspore
 )
@@ -84,6 +84,12 @@ if(MSVC AND DEBUG_MODE)
 
   install(
     FILES  $<TARGET_PDB_FILE:mindspore_core> $<TARGET_PDB_FILE:mindspore_common> $<TARGET_PDB_FILE:mindspore_backend>
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+  )
+
+  install(
+    FILES  $<TARGET_PDB_FILE:mindspore_np_dtype>
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )
@@ -138,6 +144,18 @@ if(ENABLE_MINDDATA)
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )
+
+  if(MSVC)
+    if(ENABLE_FFMPEG)
+      set(ffmpeg_LIB_PATH ${CMAKE_SOURCE_DIR}/build/mindspore/ffmpeg_lib)
+      file(GLOB FFMPEG_LIB_LIST ${ffmpeg_LIB_PATH}/bin/*.dll)
+      install(
+        FILES ${FFMPEG_LIB_LIST}
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+      )
+    endif()
+  endif()
 
   if(MSVC)
       if(DEBUG_MODE)

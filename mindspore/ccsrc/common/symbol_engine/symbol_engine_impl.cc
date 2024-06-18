@@ -243,6 +243,20 @@ void SymbolEngineImpl::PreBuildSpecialNode(const CNodePtr &cnode) {
   helper->SetDependStatus(&depend_status_map_);
 }
 
+void SymbolEngineImpl::SetInputDependStatus(const CNodePtr &cnode, bool depend_value) {
+  auto prim = GetCNodePrimitive(cnode);
+  MS_EXCEPTION_IF_NULL(prim);
+  size_t input_num = cnode->size() - 1;
+  auto depends = depend_value ? GetValueDepends(prim, input_num) : GetShapeDepends(prim, input_num);
+  for (size_t i = 0; i < depends.size(); i++) {
+    if (depends[i] == DependOn::kValue) {
+      depend_status_map_[cnode->input(i + 1)].value = true;
+    } else if (depends[i] == DependOn::kShape) {
+      depend_status_map_[cnode->input(i + 1)].shape = true;
+    }
+  }
+}
+
 void SymbolEngineImpl::PreBuildQueryDependStatus(const AnfNodePtrList &cnodes) {
   for (auto iter = cnodes.rbegin(); iter != cnodes.rend(); ++iter) {
     auto cnode = (*iter)->cast<CNodePtr>();
@@ -264,40 +278,15 @@ void SymbolEngineImpl::PreBuildQueryDependStatus(const AnfNodePtrList &cnodes) {
       PreBuildQuerySubgraphDependStatus(cnode, subfg_with_index.first, subfg_with_index.second);
       continue;
     }
-    // the normal CNode, get the depend status from operation builder info.
-    auto *info = OperationBuilderInfoRegistry::GetBuildInfo(AnfUtils::GetCNodeName(cnode));
-    if (info == nullptr) {
+    // the normal CNode, check the depend status from operation builder info.
+    if (!OperationBuilderInfoRegistry::HasOp(AnfUtils::GetCNodeName(cnode))) {
       continue;
     }
-    auto prim = GetCNodePrimitive(cnode);
-    auto set_prev_node_func = [this, &cnode, info](const PrimitivePtr &prim, bool depend_value) {
-      auto depends = info->GetDepends(prim, cnode->size() - 1, depend_value);
-      for (size_t i = 0; i + 1 < cnode->size(); i++) {
-        DependOn input_depend;
-        if (depends.empty()) {
-          // if the depend status is not set in build_info, set the output depend status to inputs.
-          input_depend = depend_value ? DependOn::kValue : DependOn::kShape;
-        } else {
-          // if the depend status is set in build_info, use the config status.
-          // and if the size of config is less than input size, skip post inputs (depend nothing).
-          // e.g. like BiasAdd, set "{kShape, kNone}" is equivalent to "{kShape}".
-          if (i >= depends.size()) {
-            break;
-          }
-          input_depend = depends[i];
-        }
-        if (input_depend == DependOn::kValue) {
-          depend_status_map_[cnode->input(i + 1)].value = true;
-        } else if (input_depend == DependOn::kShape) {
-          depend_status_map_[cnode->input(i + 1)].shape = true;
-        }
-      }
-    };
     if (depend_status.shape) {
-      set_prev_node_func(prim, false);
+      SetInputDependStatus(cnode, false);
     }
     if (depend_status.value) {
-      set_prev_node_func(prim, true);
+      SetInputDependStatus(cnode, true);
     }
   }
 }
@@ -454,7 +443,7 @@ SymbolPtr SymbolEngineImpl::BuildCNodeSymbolicShape(OperationBuilder *builder, c
                                                     const CNodePtr &cnode) {
   auto digital_shape = abstract->GetShape();
   MS_EXCEPTION_IF_NULL(digital_shape);
-  if (!digital_shape->IsDynamic()) {
+  if (common::GetEnv("MS_DEV_FORCE_BUILD_SYMBOL") != "on" && !digital_shape->IsDynamic()) {
     auto static_shape = digital_shape->BuildSymbolicShape();
     MS_LOG(DEBUG) << "Node " << cnode->fullname_with_scope() << " is static shape: " << digital_shape->ToString();
     return static_shape;
@@ -469,7 +458,8 @@ SymbolPtr SymbolEngineImpl::BuildCNodeSymbolicShape(OperationBuilder *builder, c
     MS_LOG_TRY_CATCH_SCOPE;
     s = builder->BuildShape(prim, inputs, abstract);
   } catch (std::exception &e) {
-    MS_LOG(DEBUG) << "Failed to build shape for " << cnode->fullname_with_scope() << ": " << e.what();
+    MS_LOG(INFO) << "Failed to build symbolic shape for " << cnode->fullname_with_scope() << " with inputs: " << inputs
+                 << ". error msg: " << e.what();
     s = nullptr;
   }
   if (s == nullptr) {
@@ -493,7 +483,8 @@ SymbolPtr SymbolEngineImpl::BuildCNodeSymbolicValue(OperationBuilder *builder, c
     MS_LOG_TRY_CATCH_SCOPE;
     s = builder->BuildValue(prim, inputs, abstract);
   } catch (std::exception &e) {
-    MS_LOG(DEBUG) << "Failed to build value for " << cnode->fullname_with_scope() << ": " << e.what();
+    MS_LOG(INFO) << "Failed to build symbolic value for " << cnode->fullname_with_scope() << " with inputs: " << inputs
+                 << ". error msg: " << e.what();
     s = nullptr;
   }
   if (s == nullptr) {
@@ -510,9 +501,26 @@ AbstractBasePtrList SymbolEngineImpl::ExtractInputsAbstract(const CNodePtr &cnod
   (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(abs_list),
                        [](const AnfNodePtr &node) {
                          MS_EXCEPTION_IF_NULL(node);
-                         return node->abstract();
+                         auto abs = node->abstract();
+                         if (abs == nullptr) {
+                           if (node->isa<ValueNode>()) {
+                             abs = node->cast_ptr<ValueNode>()->value()->ToAbstract();
+                             node->set_abstract(abs);
+                             MS_LOG(DEBUG) << "Set new abstract for input node " << node->DebugString();
+                           } else {
+                             // Do not raise exception here, this input may not be used by operation.
+                             MS_LOG(INFO) << "The input " << node->DebugString() << " has null abstract.";
+                           }
+                         }
+                         return abs;
                        });
   return abs_list;
+}
+
+bool SymbolEngineImpl::HasAbstractAny(const AbstractBasePtrList &inputs, const AbstractBasePtr &output) {
+  return output->isa<abstract::AbstractAny>() ||
+         std::any_of(inputs.begin(), inputs.end(),
+                     [](const AbstractBasePtr &abs) { return abs->isa<abstract::AbstractAny>(); });
 }
 
 void SymbolEngineImpl::BuildCNodeSymbol(const CNodePtr &cnode) {
@@ -534,10 +542,15 @@ void SymbolEngineImpl::BuildCNodeSymbol(const CNodePtr &cnode) {
     }
     inputs = ExtractInputsAbstract(cnode);
   }
-  auto builder = OperationBuilderInfoRegistry::GetBuilder(prim->name(), emitter_.get());
   auto abstract = CloneAbstractIfSymbolExists(cnode);
   MS_EXCEPTION_IF_NULL(abstract);
+  if (HasAbstractAny(inputs, abstract)) {
+    MS_LOG(DEBUG) << "The input or output of " << cnode->fullname_with_scope()
+                  << " has AbstractAny, which is not supported by symbol engine. node: " << cnode->DebugString();
+    return;
+  }
 
+  auto builder = OperationBuilderInfoRegistry::GetBuilder(prim->name(), emitter_.get());
   // theoretically, it's possible that both shape and value are required for a same node.
   const auto &depend_status = depend_status_map_[cnode];
   if (depend_status.value) {

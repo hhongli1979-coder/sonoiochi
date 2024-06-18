@@ -23,6 +23,7 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "backend/common/session/kernel_graph_mgr.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
+#include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
@@ -60,7 +61,6 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
 #include "include/backend/debug/profiler/profiling.h"
-#include "plugin/device/ascend/hal/profiler/profiling_framework_data.h"
 #include "utils/anf_utils.h"
 #endif
 
@@ -106,7 +106,7 @@ kernel::KernelModPtr CreateKernelPacketKernelMod(const CNodePtr &kernel) {
   // when the kernel is inlined, multiple kernels may share a Primitive, so clone an object.
   prim = prim->Clone();
   kernel->set_input(0, NewValueNode(prim));
-  auto name = GetValue<std::string>(prim->GetAttr("kernel_packet_node"));
+  auto name = GetValue<std::string>(prim->GetAttr(kAttrKernelPacketNode));
   auto infer_func = std::make_shared<kernel::KernelPacketInfer>(name, real_kernel->func_graph(), kp_kernelmod.get());
   prim->set_attr("infer_shape_functor", infer_func);
   auto real_kernel_info = dynamic_cast<device::KernelInfo *>(real_kernel->kernel_info());
@@ -114,15 +114,15 @@ kernel::KernelModPtr CreateKernelPacketKernelMod(const CNodePtr &kernel) {
   if (!kp_kernelmod->KernelMod::Init(prim, input_kernel_tensors, output_kernel_tensors) ||
       !kernel::KernelPacketInitializer::InitKernel(real_kernel, real_kernel_info->GetKernelMod(), kp_kernelmod.get(),
                                                    infer_func.get())) {
-    MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize kernel op[" << real_kernel->fullname_with_scope()
-                      << "] failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, real_kernel)
+      << "#dmsg#Kernel build failed:#dmsg#Initialize kernel op[" << real_kernel->fullname_with_scope() << "] failed.";
   }
   real_kernel_info->set_kernel_mod(nullptr);
   return kp_kernelmod;
 }
 
 kernel::KernelModPtr GenerateAkgKernelMod(const CNodePtr &kernel) {
-  if (IsPrimitiveCNode(kernel, prim::kPrimKernelPacket)) {
+  if (common::AnfAlgo::HasNodeAttr(kAttrKernelPacketNode, kernel)) {
     return CreateKernelPacketKernelMod(kernel);
   }
 #ifdef ENABLE_DVM
@@ -159,8 +159,9 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     } else if (kernel_type == KernelType::INTERNAL_KERNEL) {
       kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
     } else {
-      MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope() << " kernel build failed, kernel type: "
-                        << kernel::KernelTypeLabel(AnfAlgo::GetKernelType(kernel));
+      MS_LOG_WITH_NODE(EXCEPTION, kernel)
+        << "The kernel: " << kernel->fullname_with_scope()
+        << " kernel build failed, kernel type: " << kernel::KernelTypeLabel(AnfAlgo::GetKernelType(kernel));
     }
     MS_LOG(INFO) << "kernel opname:" << opname << ", kernel type:" << GetKernelTypeStr(kernel_type);
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
@@ -177,6 +178,18 @@ bool GraphWithNoRealKernel(const KernelGraphPtr &kernel_graph) {
     }
   }
   return true;
+}
+
+void SetAclDebugKernel() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto op_debug_option = ms_context->get_param<std::string>(MS_CTX_OP_DEBUG_OPTION);
+  if (op_debug_option == "oom") {
+    auto ret = CALL_ASCEND_API(aclrtCtxSetSysParamOpt, aclSysParamOpt::ACL_OPT_ENABLE_DEBUG_KERNEL, 1);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Acl enable debug kernel failed! Error flag is " << ret;
+    }
+  }
 }
 
 void SetAclOpPrecisionMode() {
@@ -360,8 +373,9 @@ CNodePtr GetBranchNode(const KernelGraphPtr &graph, const CNodePtr &old_branch_n
     if (branch_tuple_getitem.find(input) != branch_tuple_getitem.end()) {
       branch_inputs.push_back(branch_tuple_getitem.at(input));
     } else {
-      MS_LOG(EXCEPTION) << "Invalid input of branch node: " << old_branch_node->fullname_with_scope() << ", " << i
-                        << ", " << input->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, old_branch_node)
+        << "Invalid input of branch node: " << old_branch_node->fullname_with_scope() << ", " << i << ", "
+        << input->fullname_with_scope();
     }
   }
   auto branch_node = graph->NewCNode(branch_inputs);
@@ -546,7 +560,7 @@ AnfNodePtrList CreateTupleGetItemForTupleOutput(const AnfNodePtr &node, const Ke
   MS_EXCEPTION_IF_NULL(node);
   const auto &abstract = node->abstract();
   if (abstract == nullptr) {
-    MS_LOG(EXCEPTION) << "Invalid abstract for node:" << node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Invalid abstract for node:" << node->DebugString();
   }
 
   if (!abstract->isa<abstract::AbstractSequence>()) {
@@ -592,8 +606,8 @@ CNodePtr FlattenConditionGatherNodeInput(const CNodePtr &kernel, const KernelGra
     AnfNodePtrList outputs = CreateTupleGetItemForTupleOutput(input, graph);
     // All input branch should have same output num.
     if (output_num != SIZE_MAX && output_num != outputs.size()) {
-      MS_LOG(EXCEPTION) << "Invalid output size:" << output_num << " and " << outputs.size()
-                        << " for kernel:" << kernel->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Invalid output size:" << output_num << " and " << outputs.size()
+                                          << " for kernel:" << kernel->fullname_with_scope();
     }
     output_num = outputs.size();
     new_inputs.insert(new_inputs.end(), outputs.begin(), outputs.end());
@@ -625,14 +639,16 @@ CNodePtr FlattenConditionGatherNodeInput(const CNodePtr &kernel, const KernelGra
   MS_LOG(INFO) << "Abstract construct index:" << abstract_construct_index->ToString()
                << " for rebuild the abstract of kernel:" << new_kernel->DebugString();
   if (new_abstract_list.size() != output_num || output_num != index_num) {
-    MS_LOG(EXCEPTION) << "Invalid abstract list size:" << new_abstract_list.size() << " and output size:" << output_num
-                      << " output index size:" << index_num << " for kernel:" << kernel->DebugString()
-                      << " abstract:" << kernel->abstract()->ToString();
+    MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Invalid abstract list size:" << new_abstract_list.size()
+                                        << " and output size:" << output_num << " output index size:" << index_num
+                                        << " for kernel:" << kernel->DebugString()
+                                        << " abstract:" << kernel->abstract()->ToString();
   }
   new_kernel->set_abstract(std::make_shared<abstract::AbstractTuple>(new_abstract_list));
   SelectKernelInfo(graph, new_kernel);
   if (output_num == SIZE_MAX) {
-    MS_LOG(EXCEPTION) << "Invalid output size:" << output_num << " for kernel:" << kernel->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Invalid output size:" << output_num
+                                        << " for kernel:" << kernel->fullname_with_scope();
   }
   new_kernel->AddAttr(kAttrBranchOutputNum, MakeValue<size_t>(output_num));
   if (kernel->HasAttr(kAttrBranchGraphName)) {
@@ -774,7 +790,7 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
       }
       InlineSubGraph(graph, inline_subgraph, kernel_cnode, nullptr, true);
     } else {
-      MS_LOG(EXCEPTION) << "Invalid node type, node: " << kernel_cnode->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, kernel_cnode) << "Invalid node type, node: " << kernel_cnode->fullname_with_scope();
     }
   }
   FlattenConditionNodeInput(graph);
@@ -818,9 +834,9 @@ void FixExecutionOrderForInlineControlFlowGraph(const KernelGraphPtr &graph) {
       }
       if (*iter == condition_node_pair.first) {
         if (!is_get_switch) {
-          MS_LOG(EXCEPTION) << "Condition gather:" << condition_node_pair.first->fullname_with_scope()
-                            << " is in front of condition switch: "
-                            << condition_node_pair.second->fullname_with_scope();
+          MS_LOG_WITH_NODE(EXCEPTION, condition_node_pair.first)
+            << "Condition gather:" << condition_node_pair.first->fullname_with_scope()
+            << " is in front of condition switch: " << condition_node_pair.second->fullname_with_scope();
         }
         new_order.emplace_back(condition_node_pair.second->cast<CNodePtr>());
         new_order.insert(new_order.end(), new_order_after_switch.begin(), new_order_after_switch.end());
@@ -851,6 +867,7 @@ void GeKernelExecutor::Initialize() {
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
   graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
+  SetAclDebugKernel();
   // not check graph executor, may use in ascend device context
   SetAclOpPrecisionMode();
   transform::AclUtil::SetDeterministic();
@@ -1053,6 +1070,11 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(DEBUG) << "Status record: start optimize execution order. graph id: " << kernel_graph->graph_id();
   auto execution_order = kernel_graph->execution_order();
+  if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {
+    const auto &nodes = TopoSort(graph->get_return());
+    std::cout << "The size of execution order: " << execution_order.size() << std::endl;
+    std::cout << "The size of all node: " << nodes.size() << std::endl;
+  }
   kernel_graph->EnableRuntimeCache();
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   kernel_graph->DisableRuntimeCache();
@@ -1134,13 +1156,40 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Kernel
   return true;
 }
 
+void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto env = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC");
+  int execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (env == "1" && ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && (execution_mode != kPynativeMode)) {
+    auto kg = std::dynamic_pointer_cast<session::KernelGraph>(kernel->func_graph());
+    auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+    auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
+    auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+    MS_LOG(DEBUG) << "cur_step:" << cur_step << ", save_steps: " << save_steps
+                  << ", last_triggered_step:" << last_triggered_step;
+    if (cur_step >= (last_triggered_step + save_steps) && kg != nullptr) {
+      if (SkipOrResetCopyAction()) {
+        MS_LOG(INFO) << "Enable async d2h copy";
+        SavePrevStepWeight(kg->GetRootWeights(), AscendStreamMng::GetInstance().GetCopyStream());
+      }
+      if (common::AnfAlgo::HasNodeAttr(kFromRefGraph, kernel) &&
+          common::AnfAlgo::GetNodeAttr<bool>(kernel, kFromRefGraph) && SkipOrResetSyncAction()) {
+        MS_LOG(INFO) << "Ref op sync once action";
+        SyncCopyStream(AscendStreamMng::GetInstance().GetCopyStream());
+      }
+    }
+  }
+}
+
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     KernelMod *kernel_mod, void *stream) const {
-  profiler::ascend::ProfilingFrameworkData::RecordLaunchGETaskBegin(kernel->fullname_with_scope());
   // launch kernel
   uint64_t start_time = 0;
   PROFILER_START(start_time);
+  DoAsyncCkpt(kernel);
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
     if (!MemoryCopyAsync(kernel, inputs, outputs)) {
       MS_LOG(ERROR) << "Memory copy failed for kernel " << kernel->fullname_with_scope();
@@ -1156,7 +1205,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       return false;
     }
   }
-  profiler::ascend::ProfilingFrameworkData::RecordGETask(kernel->fullname_with_scope());
   // for PyNative Sync Run mode
   auto ret = PySyncRuning(stream);
   if (!ret) {

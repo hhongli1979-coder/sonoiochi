@@ -35,6 +35,7 @@
 
 namespace mindspore {
 namespace pijit {
+constexpr const size_t MoveEightBits = 8;
 
 class GraphParameterBuilder {
  public:
@@ -184,7 +185,7 @@ std::pair<py::bytes, py::bytes> CodeGenerator::ConvertToCodeBytes(const std::vec
       line = i->line();
     }
     int oparg = i->arg();
-    for (unsigned c = 0, exa = IntToSize(oparg) >> 8; exa > 0; exa >>= 8, ++c) {
+    for (unsigned c = 0, exa = IntToSize(oparg) >> MoveEightBits; exa > 0; exa >>= MoveEightBits, ++c) {
       co_code.insert(co_code.end() - c, PY_MAKECODEUNIT(EXTENDED_ARG, exa & 0xff));
     }
     co_code.push_back(PY_MAKECODEUNIT(i->op(), (signed)oparg & 0xff));
@@ -240,7 +241,8 @@ static py::tuple ConstsMapToTuple(const py::dict &consts) {
   const Py_ssize_t size = PyDict_GET_SIZE(consts.ptr());
   py::tuple co_consts(size);
 
-  PyObject *key, *val;
+  PyObject *key;
+  PyObject *val;
   Py_ssize_t pos = 0;
   while (PyDict_Next(consts.ptr(), &pos, &key, &val)) {
     Py_ssize_t index = PyLong_AsLong(val);
@@ -963,7 +965,7 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
     BreakAtIf(code_gen);
     return;
   }
-  if (start_op != JUMP_ABSOLUTE && start_op != JUMP_FORWARD && start_op != UNPACK_SEQUENCE && start_op != UNPACK_EX) {
+  if (start_op != JUMP_ABSOLUTE && start_op != JUMP_FORWARD) {
     MS_EXCEPTION_IF_CHECK_FAIL(list[start_bci]->extra_jump() == nullptr, "unexpected jump instruction");
     // break at unsupported bytecode
     untracked_stack_effect = PyCompile_OpcodeStackEffect(start_op, list[start_bci]->arg());

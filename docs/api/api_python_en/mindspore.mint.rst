@@ -1,10 +1,21 @@
 mindspore.mint
 ===============
 
-mindspore.mint
+Tensor
 ---------------
-Array Operation
-^^^^^^^^^^^^^^^
+
+Creation Operations
+^^^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.eye
+
+Indexing, Slicing, Joining, Mutating Operations
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. msplatwarnautosummary::
     :toctree: mint
@@ -13,9 +24,18 @@ Array Operation
 
     mindspore.mint.index_select
 
-Element-wise Operation
-^^^^^^^^^^^^^^^^^^^^^^^^^
+Math Operations
+-----------------
 
+Pointwise Operations
+^^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.abs
 
 mindspore.mint.nn
 ------------------
@@ -109,5 +129,4 @@ Vision functions
 
 mindspore.mint.optim
 ---------------------
-
 

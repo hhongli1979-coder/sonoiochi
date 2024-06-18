@@ -141,6 +141,10 @@ bool DvmSupported(const AnfNodePtr &node) {
                   [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
     return node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeBFloat16;
   }
+  if (IsPrimitiveCNode(node, prim::kPrimTranspose)) {
+    // for bf16, extra cast will be inserted, to do: move ConvertBFloat16 after garph kernel split
+    return node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeFloat32;
+  }
   // other op
   return dvm_float_types.find(node_output_type) != dvm_float_types.end();
 }
@@ -309,6 +313,15 @@ std::vector<PrimitivePtr> StaticShapeCluster::GetClusterOps() {
 
 std::vector<PrimitivePtr> StaticShapeCluster::GetClusterableOpList() { return StaticShapeCluster::GetClusterOps(); }
 
+bool SkipHostInputNode(const AnfNodePtr &node, bool is_dvm) {
+  if (is_dvm && GraphKernelFlags::GetInstance().IsEnableKernelPacket()) {
+    auto cnode = node->cast<CNodePtr>();
+    return cnode != nullptr &&
+           std::any_of(cnode->inputs().begin() + 1, cnode->inputs().end(), AnfAlgo::IsKernelSelectBackoffOp);
+  }
+  return false;
+}
+
 bool StaticShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
   if (AnfUtils::IsGraphKernel(node)) {
     auto sub_graph = GetCNodeFuncGraph(node);
@@ -366,6 +379,11 @@ bool StaticShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
   if (!ValueDependOpUtils::IsConstInput(node)) {
     return false;
   }
+  if (SkipHostInputNode(node, is_dvm)) {
+    // this node can be fused with input host ops by kernelpacket
+    return false;
+  }
+
   return true;
 }
 

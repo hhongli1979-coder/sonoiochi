@@ -227,6 +227,7 @@
     mindspore.Tensor.mm
     mindspore.Tensor.movedim
     mindspore.Tensor.moveaxis
+    mindspore.Tensor.move_to
     mindspore.Tensor.msort
     mindspore.Tensor.mT
     mindspore.Tensor.mul
@@ -342,6 +343,7 @@
     mindspore.Tensor.type_as
     mindspore.Tensor.unbind
     mindspore.Tensor.unfold
+    mindspore.Tensor.uniform
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max
