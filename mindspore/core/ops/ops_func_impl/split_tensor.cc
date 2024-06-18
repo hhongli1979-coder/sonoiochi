@@ -21,16 +21,13 @@
 namespace mindspore {
 namespace ops {
 namespace {
-int64_t CaculateSplitAxis(const AbstractBasePtr &input_abs) {
-  auto axis_value = input_abs->GetValue();
-  auto axis = GetScalarValue<int64_t>(axis_value).value();
-  return axis;
-}
-
 int64_t CaculateSplitSections(const AbstractBasePtr &input_abs) {
   auto split_size_value = input_abs->GetValue();
-  auto split_size = GetScalarValue<int64_t>(split_size_value).value();
-  return split_size;
+  auto split_size = GetScalarValue<int64_t>(split_size_value);
+  if (MS_UNLIKELY(!split_size.has_value())) {
+    MS_LOG(EXCEPTION) << "split_size's value is valueany";
+  }
+  return split_size.value();
 }
 }  // namespace
 BaseShapePtr SplitTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
@@ -38,8 +35,12 @@ BaseShapePtr SplitTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto input_shape_ptr = input_args[kIndex0]->GetShape();
   auto input_shape = input_shape_ptr->GetShapeVector();
-  auto axis = CaculateSplitAxis(input_args[kIndex2]);
+  auto axis_value = GetScalarValue<int64_t>(input_args[kIndex2]->GetValue());
+  if (MS_UNLIKELY(!axis_value.has_value())) {
+    MS_LOG(EXCEPTION) << "split_size's value is valueany";
+  }
 
+  auto axis = axis_value.value();
   std::vector<abstract::BaseShapePtr> output_list;
   auto split_sections = CaculateSplitSections(input_args[kIndex1]);
   auto rank = SizeToLong(input_shape.size());
@@ -69,8 +70,12 @@ TypePtr SplitTensorFuncImpl::InferType(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
   auto input_shape_ptr = input_args[kIndex0]->GetShape();
   auto input_shape = input_shape_ptr->GetShapeVector();
-  auto axis = CaculateSplitAxis(input_args[kIndex2]);
+  auto axis_value = GetScalarValue<int64_t>(input_args[kIndex2]->GetValue());
+  if (MS_UNLIKELY(!axis_value.has_value())) {
+    MS_LOG(EXCEPTION) << "axis's value is valueany";
+  }
 
+  auto axis = axis_value.value();
   auto rank = SizeToLong(input_shape.size());
   if (axis < 0) {
     axis += rank;
@@ -97,7 +102,11 @@ int32_t SplitTensorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   auto input_shape = input_args[kIndex0]->GetShape()->GetShapeVector();
   auto rank = SizeToLong(input_shape.size());
   MS_CHECK_VALUE(rank > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("rank", rank, kGreaterEqual, 1, primitive));
-  auto axis = CaculateSplitAxis(input_args[kIndex2]);
+  auto axis_value = GetScalarValue<int64_t>(input_args[kIndex2]->GetValue());
+  if (MS_UNLIKELY(!axis_value.has_value())) {
+    return OP_CHECK_RETRY;
+  }
+  auto axis = axis_value.value();
   MS_CHECK_VALUE(axis >= -rank && axis < rank,
                  CheckAndConvertUtils::FormatCheckInRangeMsg("axis", axis, kIncludeLeft, {-rank, rank}, primitive));
   if (!input_args[kInputIndex1]->GetType()->isa<TypeNone>()) {
