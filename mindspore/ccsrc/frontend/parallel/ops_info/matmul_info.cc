@@ -644,17 +644,23 @@ TensorLayout MatMul::InferNDTPOutputLayout() {
     }
   }
 
+  // get the unchange dims output_extended_tensor_map
+  for (size_t i = 0; i < input_layout0.tensor_shape_before().array().size() - kIndex2; ++i) {
+    output_extended_tensor_map.push_back(input_layout0.tensor_map_before()[i]);
+  }
+
   if (!transpose_b_) {
     output_tensor_shape.push_back(
       input_layout1.tensor_shape_before().GetDimByIdx(inputs_shape_[kIndex1].size() - kIndex1));
-    output_extended_tensor_map = input_layout1.tensor_map_before();
+    // output_extended_tensor_map = input_layout1.tensor_map_before();
+    output_extended_tensor_map.push_back(
+      input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex2]);
+    output_extended_tensor_map.push_back(
+      input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex1]);
   } else {
     output_tensor_shape.push_back(
       input_layout1.tensor_shape_before().GetDimByIdx(inputs_shape_[kIndex1].size() - kIndex2));
     // the last two dims output_extended_tensor_map swap position and others unchange
-    for (size_t i = 0; i < input_layout1.tensor_shape_before().array().size() - kIndex2; ++i) {
-      output_extended_tensor_map.push_back(input_layout1.tensor_map_before()[i]);
-    }
     output_extended_tensor_map.push_back(
       input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex1]);
     output_extended_tensor_map.push_back(
