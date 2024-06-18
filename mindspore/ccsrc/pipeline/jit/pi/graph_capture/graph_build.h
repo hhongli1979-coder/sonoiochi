@@ -23,7 +23,6 @@
 #include <string>
 #include "pipeline/jit/pi/graph_capture/graph.h"
 #include "pipeline/jit/pi/graph_build/func_graph_builder.h"
-#include "pipeline/jit/pi/graph_capture/special_func_infer.h"
 #include "utils/convert_utils_base.h"
 
 namespace mindspore {
@@ -86,15 +85,6 @@ class GraphBuilder {
   int StackSize() { return tryBlockStacks_.size(); }
   std::vector<TryBlock> &GetTryBlockStacks() { return tryBlockStacks_; }
   TryBlock &PopStack();
-
- protected:
-  GraphBuilder *root_;
-  GraphBuilder *parent_;
-  Graph *graph_;
-  FrameStates frame_;
-  Block *current_block_;
-  int cur_bci_;
-  std::vector<TryBlock> tryBlockStacks_{};
 
   // loop analyze
   void HandleLoop();
@@ -178,15 +168,6 @@ class GraphBuilder {
   bool PackKwParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame,
                     std::vector<ValueNode *> *kwvargs);
 
-  /**
-   * handle store subscr side effect
-   * Set parameters to frame
-   * \param[in] instr The function of call target
-   * \param[in] p This calling stack
-   * \return false if parameters is illegal
-   */
-  bool DoSideEffect(const Instr &instr, const std::vector<ValueNode *> &p);
-
   bool CheckAndSetDefaultParams(const py::object &func, FrameStates *frame, int pargc);
 
   /**
@@ -220,6 +201,12 @@ class GraphBuilder {
 
   bool DoSetItem(ValueNode *map, ValueNode *key, ValueNode *val);
 
+  // transform dict set item to make a new dict
+  ValueNode *TransformDictSetItem(ValueNode *map, ValueNode *key, ValueNode *val, bool ignore_key_error);
+
+  // transform list set item to make a new list
+  ValueNode *TransformListSetItem(ValueNode *list, ValueNode *key, ValueNode *val);
+
   ValueNode *ReplaceMergeOp(int opcode, const std::vector<ValueNode *> &inputs);
 
   bool ClassInstantiationFold(CallNode *, AObject::Type);
@@ -239,7 +226,7 @@ class GraphBuilder {
   ValueNode *NewValueNode(AObject *o, const Instr &, const std::vector<ValueNode *> &p = {});
   Graph *NewGraph(PyCodeObject *co, PyObject *f_globals);
 
-  bool ReplaceAll(ValueNode *old_node, ValueNode *new_node);
+  bool ReplaceAll(ValueNode *old_node, ValueNode *new_node, bool *referenced = nullptr);
 
   bool TraceRunForIterSequence(int jump_bci);
   bool TraceRunForIterEnumerate(int jump_bci);
@@ -258,7 +245,7 @@ class GraphBuilder {
   bool DoAttrAccess(const Instr &instr);
   virtual ValueNode *HandleGetattr(ValueNode *target_node, const Instr &instr);
   virtual bool DoGetItem(const Instr &instr);
-  bool DoItemAccess(const Instr &instr);
+  virtual bool DoItemAccess(const Instr &instr);
   bool DoStackOp(const Instr &instr);
   bool DoLoadConst(const Instr &instr);
   bool DoListToTuple(const Instr &instr);
@@ -283,9 +270,20 @@ class GraphBuilder {
   bool DoOtherBytecode(const Instr &instr);
   bool NotImplementBytecode(const Instr &instr);
 
+  const auto &root() const { return root_; }
+  const auto &frame() const { return frame_; }
+
+ protected:
+  GraphBuilder *root_;
+  GraphBuilder *parent_;
+  Graph *graph_;
+  FrameStates frame_;
+  Block *current_block_;
+  int cur_bci_;
+  std::vector<TryBlock> tryBlockStacks_{};
+
   static const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> bytecode_meth_map_;
 
-  bool HandleSideEffectOfFuncInWhiteList(CallNode *call_node, InferFunc);
   ValueNode *GetCallFunctionNode(ValueNode *node, PyObject *dst_dtype);
   bool DoMixedPrecisionLocalAccess(const Instr &instr, ValueNode *node);
   ValueNode *DoMixedPrecisionAttrAccess(const Instr &instr, ValueNode *node, ValueNode *attr);
@@ -299,6 +297,7 @@ class MindGraphBuilder : public GraphBuilder {
     std::vector<std::string> comments;
     auto location = std::make_shared<Location>(py::cast<std::string>(co->co_filename), co->co_firstlineno, 0,
                                                co->co_firstlineno, 0, "", std::move(comments));
+    MS_EXCEPTION_IF_NULL(location);
     TraceGuard trace_guard(location);
     fg_builder_ = std::make_shared<FuncGraphBuilder>();
   }
@@ -317,6 +316,7 @@ class MindGraphBuilder : public GraphBuilder {
 
  protected:
   bool DoGetItem(const Instr &instr) override;
+  bool DoItemAccess(const Instr &instr) override;
   bool DoUnary(const Instr &instr) override;
   bool DoBinary(const Instr &instr) override;
   bool DoIsOp(const Instr &instr) override;

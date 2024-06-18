@@ -31,7 +31,7 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, Scatter,\
-    ScatterValue, UniqueDim, Unique2, SortExt
+    ScatterValue, UniqueDim, Unique2, SortExt, NonZero, NonZeroExt
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleave
 from mindspore.ops.operations.array_ops import (
@@ -61,8 +61,8 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
-    non_zero, flip, transpose, tril, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, non_zero_ext, index_select_ext
+    flip, transpose, tril, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, \
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, index_select_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 
@@ -136,6 +136,8 @@ repeat_interleave_ = RepeatInterleave()
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
 sort_ext_ = SortExt()
+non_zero_ = NonZero()
+non_zero_ext_ = NonZeroExt()
 
 
 def get_x_shape(x_shape):
@@ -1076,7 +1078,9 @@ def zeros_like(input, *, dtype=None):
 
 def ones_like_ext(input, *, dtype=None):
     """
-    Returns a Tensor with a value of 1 and its shape is the same as the input.
+    Creates a tensor filled with 1, with the same shape as input, and its data type is determined by the given dtype.
+
+    If `dtype = None`, the tensor will have the same dtype as input `input`.
 
     Args:
         input (Tensor): Tensor of any dimension.
@@ -1098,7 +1102,7 @@ def ones_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))
-        >>> output = ops.mint.ones_like(x)
+        >>> output = ops.ones_like_ext(x)
         >>> print(output)
         [[1 1]
          [1 1]]
@@ -1108,7 +1112,7 @@ def ones_like_ext(input, *, dtype=None):
 
 def zeros_like_ext(input, *, dtype=None):
     r"""
-    Creates a tensor filled with 0, with the same size as input, and the given dtype.
+    Creates a tensor filled with 0, with the same size as input. Its data type is determined by the given dtype.
 
     If `dtype = None`, the tensor will have the same dtype as input `input`.
 
@@ -1133,7 +1137,7 @@ def zeros_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(4).reshape(2, 2))
-        >>> output = ops.mint.zeros_like(x, dtype=mindspore.float32)
+        >>> output = ops.zeros_like_ext(x, dtype=mindspore.float32)
         >>> print(output)
         [[0. 0.]
          [0. 0.]]
@@ -2871,13 +2875,16 @@ def sort_ext(input, *, dim=-1, descending=False, stable=False):
     r"""
     Sorts the elements of the input tensor along the given dimension in the specified order.
 
+    .. warning::
+        Currently, the data types of float16, uint8, int8, int16, int32, int64 are well supported.
+        If use float32, it may cause loss of accuracy.
+
     Args:
         input(Tensor): The input tensor to sort.
             The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Keyword Args:
         dim (int, optional): The dimension to sort along. Default: ``-1``, means the last dimension.
-            The Ascend backend only supports sorting the last dimension.
         descending (bool, optional): Controls the sort order. If `descending` is True, the elements
             are sorted in descending order, or else sorted in ascending order. Default: ``False`` .
         stable (bool, optional): Controls the sort order. If stable is True then the sorting routine
@@ -2909,7 +2916,7 @@ def sort_ext(input, *, dim=-1, descending=False, stable=False):
         (Tensor(shape=[3, 3], dtype=Float16, value=
         [[ 1.0000e+00,  2.0000e+00,  8.0000e+00],
         [ 3.0000e+00,  5.0000e+00,  9.0000e+00],
-        [ 4.0000e+00,  6.0000e+00,  7.0000e+00]]), Tensor(shape=[3, 3], dtype=Int32, value=
+        [ 4.0000e+00,  6.0000e+00,  7.0000e+00]]), Tensor(shape=[3, 3], dtype=Int64, value=
         [[2, 1, 0],
         [2, 0, 1],
         [0, 1, 2]]))
@@ -3338,8 +3345,8 @@ def scatter(input, axis, index, src):
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
         index (Tensor): The index to do update operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor, float): The tensor doing the update operation with `input` , has the same data type as
-            `input` ,and the shape of `src` should be equal to the shape of `index`, or the float number to scatter.
+        src (Tensor, float): The data to be updated to `input`. It should be a Tensor which has the same data type as
+            `input` and same shape as `index`, or a float number to scatter.
 
     Returns:
         Tensor, has the same shape and type as `input` .
@@ -6122,18 +6129,18 @@ def nonzero(input, as_tuple=False):
 
     Args:
         input (Tensor): The input Tensor, its rank should be greater than or eaqual to 1.
-        as_tuple (Bool):
+        as_tuple (bool, optional): Whether the output is tuple.
             If ``False`` , return Tensor. Default: ``False`` .
-            If ``True`` , return Tuple of Tensor, Only support``Ascend``.
+            If ``True`` , return Tuple of Tensor, Only support ``Ascend``.
 
 
     Returns:
-        If `as_tuple` is ``False``, return the Tensor, a 2-D Tensor whose data type is int64,
-                                    containing the positions of all non-zero values of the input.
-        If `as_tuple` is ``True``, return the Tuple of Tensor and data type is int64.
-                                    The Tuple length is the dimension of the input tensor,
-                                    and each element is the 1D tensor of the subscript of all non-zero elements of
-                                    the input tensor in that dimension.
+        - If `as_tuple` is ``False``, return the Tensor, a 2-D Tensor whose data type is int64,
+          containing the positions of all non-zero values of the input.
+        - If `as_tuple` is ``True``, return the Tuple of Tensor and data type is int64.
+          The Tuple length is the dimension of the input tensor,
+          and each element is the 1D tensor of the subscript of all non-zero elements of
+          the input tensor in that dimension.
 
     Raises:
         TypeError: If `input` is not Tensor.
@@ -6171,8 +6178,8 @@ def nonzero(input, as_tuple=False):
         (Tensor(shape=[3], dtype=Int64, value=[0, 2, 4]), )
     """
     if as_tuple:
-        return non_zero_ext(input)
-    return non_zero(input)
+        return non_zero_ext_(input)
+    return non_zero_(input)
 
 
 def argwhere(input):
