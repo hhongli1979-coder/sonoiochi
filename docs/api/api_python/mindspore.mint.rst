@@ -164,6 +164,16 @@ mindspore.mint.nn
     mindspore.mint.nn.Fold
     mindspore.mint.nn.Unfold
 
+损失函数
+^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.L1Loss
+
 Dropout层
 ^^^^^^^^^^^^^^^
 
@@ -207,6 +217,16 @@ mindspore.mint.nn.functional
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.max_pool2d
+
+损失函数
+^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.functional.l1_loss
 
 非线性激活函数
 ^^^^^^^^^^^^^^^

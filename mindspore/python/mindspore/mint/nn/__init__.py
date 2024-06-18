@@ -223,6 +223,10 @@ from mindspore.nn.layer.basic import DropoutExt as Dropout
 
 # 100
 from mindspore.ops.auto_generate import BCEWithLogitsLoss as BCEWithLogitsLoss_prim
+
+# 238
+from mindspore.ops.operations.nn_ops import L1LossExt as L1Loss
+
 class BCEWithLogitsLoss(Cell):
     r"""
     Adds sigmoid activation function to `input` as logits, and uses this logits to compute binary cross entropy
@@ -301,6 +305,7 @@ class BCEWithLogitsLoss(Cell):
     def construct(self, input, target):
         out = self.bce_with_logits(input, target, self.weight, self.pos_weight)
         return out
+
 
 __all__ = [
     'MaxPool2d',
@@ -503,6 +508,9 @@ __all__ = [
     # 99
 
     # 100
+
+    # 238
+    'L1Loss',
 ]
 
 __all__.extend(basic.__all__)
