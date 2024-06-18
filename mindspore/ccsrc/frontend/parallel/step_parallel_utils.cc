@@ -1096,10 +1096,16 @@ OperatorInfoPtr OperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs 
                                  const std::vector<Shapes> &shape_list) {
   MS_EXCEPTION_IF_NULL(prim);
   OperatorInfoPtr op_info;
-  if (prim->HasAttr(SELF_DEFINE_SHARD) && GetValue<bool>(prim->GetAttr(SELF_DEFINE_SHARD))) {
-    op_info = OperatorInstanceByName(SELF_DEFINE_SHARD_OP, attrs, shape_list);
-    MS_LOG(INFO) << "Operator " << prim->name() << " has self_define_shard attribute. Create SelfDefineShardInfo";
-    return op_info;
+  if (prim->HasAttr(SELF_DEFINE_SHARD)) {
+    auto self_define_shard_attr = prim->GetAttr(SELF_DEFINE_SHARD);
+    if (self_define_shard_attr->cast_ptr<BoolImm>() == nullptr) {
+      MS_LOG(EXCEPTION) << "SELF_DEFINE_SHARD attribute is not a bool";
+    }
+    if (GetValue<bool>(self_define_shard_attr)) {
+      op_info = OperatorInstanceByName(SELF_DEFINE_SHARD_OP, attrs, shape_list);
+      MS_LOG(INFO) << "Operator " << prim->name() << " has self_define_shard attribute. Create SelfDefineShardInfo";
+      return op_info;
+    }
   }
   op_info = OperatorInstanceByName(prim->name(), attrs, shape_list);
   if (op_info) {
