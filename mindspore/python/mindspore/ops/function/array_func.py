@@ -6102,8 +6102,7 @@ def nonzero(input, as_tuple=False):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[[1,  0], [-5, 0]]]), mindspore.int32)
         >>> output = ops.nonzero(x)
         >>> print(output)
