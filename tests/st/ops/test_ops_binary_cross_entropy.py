@@ -40,10 +40,17 @@ def get_output_forward(reduction):
     return output[reduction]
 
 def get_output_backward(reduction):
-    output_sum = np.array([[-5.8785, 0.1493, 0.406], [0.1282, 0.32, -3.9683], [0.2045, -1.5325, 1.3793]])
-    output_mean = np.array([[-0.6532, 0.0166, 0.0451], [0.01425, 0.03555, -0.4409], [0.0227, -0.1703, 0.1533]])
-    output_none = np.array([[-5.8785, 0.1493, 0.406], [0.1282, 0.32, -3.9683], [0.2045, -1.5325, 1.3793]])
-    output = {"mean": output_mean, "sum": output_sum, "none": output_none}
+    input_grad_sum = np.array([[-5.8785, 0.1493, 0.406], [0.1282, 0.32, -3.9683], [0.2045, -1.5325, 1.3793]])
+    input_grad_mean = np.array([[-0.6532, 0.0166, 0.0451], [0.01425, 0.03555, -0.4409], [0.0227, -0.1703, 0.1533]])
+    input_grad_none = np.array([[-5.8785, 0.1493, 0.406], [0.1282, 0.32, -3.9683], [0.2045, -1.5325, 1.3793]])
+    target_grad_sum = np.array([[1.5394, 0.0707, -0.1118], [0.1266, -0.0788, 1.1038], [-0.00436, -0.3175, -0.2549]])
+    target_grad_mean = np.array([[0.171, 0.00786, -0.01243],
+                                 [0.01406, -0.00876, 0.1226],
+                                 [-0.000485, -0.0353, -0.0283]])
+    target_grad_none = np.array([[1.539, 0.0707, -0.1118], [0.1266, -0.0788, 1.1038], [-0.00436, -0.3175, -0.2549]])
+    output = {"mean": [input_grad_mean, target_grad_mean],
+              "sum": [input_grad_sum, target_grad_sum],
+              "none": [input_grad_none, target_grad_none]}
     return output[reduction]
 
 @test_utils.run_with_cell
@@ -89,7 +96,8 @@ def test_ops_binary_cross_entropy_normal(mode, reduction):
         output_forward = binary_cross_entropy_forward_func(inputx, target, weight, reduction)
         output_backward = binary_cross_entropy_backward_func(inputx, target, weight, reduction)
     np.testing.assert_allclose(output_forward.asnumpy(), expect_forward, rtol=1e-3)
-    np.testing.assert_allclose(output_backward[0].asnumpy(), expect_backward, rtol=1e-3)
+    np.testing.assert_allclose(output_backward[0].asnumpy(), expect_backward[0], rtol=1e-3)
+    np.testing.assert_allclose(output_backward[1].asnumpy(), expect_backward[1], rtol=1e-3)
 
 
 @pytest.mark.level1

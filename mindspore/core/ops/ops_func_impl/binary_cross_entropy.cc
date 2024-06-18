@@ -28,17 +28,21 @@ namespace mindspore {
 namespace ops {
 TypePtr BinaryCrossEntropyFuncImpl::InferType(const PrimitivePtr &primitive,
                                               const std::vector<abstract::AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   auto input_type = input_args[kInputIndex0]->GetType();
   return input_type;
 }
 
 BaseShapePtr BinaryCrossEntropyFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                     const std::vector<abstract::AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex3]);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   auto input_shape_ptr = input_args[kInputIndex0]->GetShape();
   auto reduction = GetScalarValue<int64_t>(input_args[kInputIndex3]->GetValue());
+
   if (reduction.has_value() && static_cast<Reduction>(reduction.value()) == Reduction::NONE) {
     return input_shape_ptr->Clone();
   }
