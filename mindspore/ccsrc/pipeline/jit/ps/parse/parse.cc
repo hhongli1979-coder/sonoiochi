@@ -3092,8 +3092,11 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   py::object orelse_obj = python_adapter::GetPyObjAttr(node, "orelse");
   if (py::len_hint(orelse_obj) != 0) {
     TraceGuard trace_guard(GetLocation(orelse_obj));
-    MS_LOG(EXCEPTION) << "The 'while...else...' statement is not supported now.";
+    FunctionBlockPtr after_end = ParseStatements(after_block, orelse_obj);
+    MS_EXCEPTION_IF_NULL(after_end->func_graph());
+    after_end->UpdateGlobalPyParam(block->global_py_params());
   }
+
   auto &end_block = loop_context.EndBlock();
   // end_block exists if we encounter 'break' in loop body.
   if (end_block) {
