@@ -3619,7 +3619,7 @@ def pad_ext(input, pad, mode='constant', value=0.0):
     Pads the input tensor according to the pad.
 
     .. warning::
-        The performance is poor when the mode is `circular` in Ascend.
+        `circular` mode has poor performance and is not recommended.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of additional dimensions.
@@ -3662,7 +3662,7 @@ def pad_ext(input, pad, mode='constant', value=0.0):
 
         value (Union[int, float, None], optional): Valid only in ``'constant'`` mode.
             Set the padding value in ``'constant'`` mode. If the value is None, 0 is used as the default padding value.
-            Default: ``0`` .
+            Default: ``0.0`` .
 
     Returns:
         Tensor, the tensor after padding.
