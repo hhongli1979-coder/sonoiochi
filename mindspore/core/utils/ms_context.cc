@@ -624,6 +624,7 @@ void MsContext::InitDigitalTypeDefaultValue() {
   set_param<uint32_t>(MS_CTX_GE_REF, 0);
   set_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH, MAX_CALL_DEPTH_DEFAULT);
   set_param<uint32_t>(MS_CTX_OP_TIMEOUT, kOpTimeout);
+  set_param<uint32_t>(MS_CTX_MAX_STACK_DEPTH, MAX_STACK_DEPTH_DEFAULT);
 }
 
 inline void SplitString(const std::string &str, char delim, std::set<std::string> *output_list) {

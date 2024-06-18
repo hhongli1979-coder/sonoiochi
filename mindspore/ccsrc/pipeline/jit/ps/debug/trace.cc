@@ -684,9 +684,25 @@ void GetEvalStackInfo(std::ostringstream &oss) {
   }
 
   oss << "\n";
-  int index = 0;
   std::string last_location_info = "";
+  const uint32_t max_stack_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_STACK_DEPTH);
+  bool print_ellipsis = false;
+  const size_t half = 2;
+  if (stack.size() > max_stack_depth) {
+    oss << "The depth of the current stack is " << stack.size() << ".\n"
+        << "You can call 'context.set_context(max_stack_depth=value)' "
+           "to set a larger stack depth value to view the call stack information.\n\n";
+  }
   for (size_t i = 0; i < stack.size(); ++i) {
+    bool need_print_ellipsis = (stack.size() > max_stack_depth) && (i > max_stack_depth / half) &&
+                               (i < (max_stack_depth / half + stack.size() - max_stack_depth));
+    if (need_print_ellipsis) {
+      if (!print_ellipsis) {
+        print_ellipsis = true;
+        oss << "......\n\n";
+      }
+      continue;
+    }
     auto node_config = stack[i];
     MS_EXCEPTION_IF_NULL(node_config);
     auto cnode = dyn_cast<CNode>(node_config->node());
@@ -702,7 +718,7 @@ void GetEvalStackInfo(std::ostringstream &oss) {
     }
 
     last_location_info = this_location_info;
-    oss << "# " << index++ << " " << this_location_info;
+    oss << "# " << i << " " << this_location_info;
   }
   bool empty_stack_info = oss.str() == "\n";
 
