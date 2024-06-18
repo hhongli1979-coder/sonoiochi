@@ -1,0 +1,29 @@
+#operator GeGlu
+geglu:
+  args:
+    x:
+      dtype: tensor
+    dim:
+      dtype: int
+      default: -1
+      prim_init: True
+    approximate:
+      dtype: int
+      default: "'tanh'"
+      prim_init: True
+      arg_handler: str_to_enum
+    activate_left:
+      dtype: bool
+      default: False
+      prim_init: True
+  returns:
+    y:
+      dtype: tensor
+    gelu:
+      dtype: tensor
+  function:
+    disable: True
+  class:
+    name: GeGlu
+  dispatch:
+    enable: True
