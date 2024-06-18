@@ -124,6 +124,14 @@ class AntiQuantInfo : public ArithmeticBase {
   Status InferTensorMap() override;
 };
 
+class AntiQuantV2Info : public AntiQuantInfo {
+ public:
+  AntiQuantV2Info(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                  const PrimitiveAttrs &attrs)
+      : AntiQuantInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~AntiQuantV2Info() override = default;
+};
+
 class QuantInfo : public QuantInfoBase {
  public:
   QuantInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,

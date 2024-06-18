@@ -545,6 +545,7 @@ Status AntiQuantInfo::InferTensorMap() {
 }
 
 REGISTER(AntiQuantInfo);
+REGISTER(AntiQuantV2Info);
 REGISTER(FakeQuantPerLayerInfo);
 REGISTER(FakeQuantPerChannelInfo);
 REGISTER(MinMaxUpdatePerLayerInfo);
