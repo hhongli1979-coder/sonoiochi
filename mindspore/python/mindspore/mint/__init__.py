@@ -484,6 +484,8 @@ __all__ = [
     # 158
     'rand',
     'rand_like',
+    # 238
+    'l1_loss',
     # 285
     'scatter_add',
     # 304

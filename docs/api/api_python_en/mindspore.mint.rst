@@ -164,6 +164,16 @@ Convolution Layers
     mindspore.mint.nn.Fold
     mindspore.mint.nn.Unfold
 
+Loss Functions
+^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.L1Loss
+
 Dropout Layers
 ^^^^^^^^^^^^^^^
 
@@ -238,6 +248,16 @@ Linear Functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.functional.linear
+
+Loss Functions
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.functional.l1_loss
 
 Dropout Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
