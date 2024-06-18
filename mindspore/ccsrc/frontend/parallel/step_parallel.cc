@@ -1609,6 +1609,7 @@ static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair
   MS_EXCEPTION_IF_NULL(cnode);
 
   // get slice_shape
+  MS_LOG(ERROR) << "cnode name is " << cnode->DebugString();
   OperatorInfoPtr distribute_operator = cnode->user_data<OperatorInfo>();
   if (distribute_operator == nullptr) {
     MS_LOG(EXCEPTION) << "node " << cnode->ToString() << " 's distribute_operator is nullptr";
@@ -1951,6 +1952,7 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
   }
   std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
   std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
+  MS_LOG(ERROR) << "cnode name is " << cnode->DebugString();
   if (ExtractUserConfigLayout(attrs, op_info->inputs_shape(), op_info->outputs_shape(), &in_tensor_layouts,
                               &out_tensor_layouts) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " extract configured layout failed"

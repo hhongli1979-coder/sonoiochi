@@ -1322,9 +1322,13 @@ Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out
                           const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
                           const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts) {
   if (!in_tensor_layouts.empty()) {
+    for (const auto &layout : in_tensor_layouts) {
+      MS_LOG(ERROR) << name_ << ", layout is " << layout->ToString();
+    }
     return InitWithTensorLayout(in_tensor_layouts, out_tensor_layouts);
   }
 
+  MS_LOG(ERROR) << name_ << " in_strategy is " << in_strategy->ToString();
   if (InitWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
     MS_LOG(ERROR) << name_ << " : Init failed.";
     return FAILED;
