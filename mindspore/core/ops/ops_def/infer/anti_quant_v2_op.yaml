@@ -1,0 +1,27 @@
+#operator anti_quant_v2
+anti_quant_v2:
+  args:
+    x:
+      dtype: tensor
+    scale:
+      dtype: tensor
+    offset:
+      dtype: tensor
+      default: None
+    sqrt_mode:
+      dtype: bool
+      default: False
+      prim_init: True
+    dtype:
+      dtype: TypeId
+      default: mstype.float16
+      arg_handler: dtype_to_type_id
+      prim_init: True
+  returns:
+    y:
+      dtype: tensor
+  class:
+    name: AntiQuantV2
+  dispatch:
+    enable: True
+    Ascend: AntiQuantV2Ascend
