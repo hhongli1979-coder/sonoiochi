@@ -67,11 +67,24 @@ mindspore.mint
     mindspore.mint.div
     mindspore.mint.divide
     mindspore.mint.erf
+    mindspore.mint.erfinv
+    mindspore.mint.exp
     mindspore.mint.floor
     mindspore.mint.log
-    mindspore.mint.tanh
+    mindspore.mint.logical_and
+    mindspore.mint.logical_not
+    mindspore.mint.logical_or
+    mindspore.mint.mul
+    mindspore.mint.neg
+    mindspore.mint.negative
+    mindspore.mint.pow
+    mindspore.mint.reciprocal
+    mindspore.mint.rsqrt
+    mindspore.mint.sin
+    mindspore.mint.sqrt
     mindspore.mint.square
     mindspore.mint.sub
+    mindspore.mint.tanh
 
 Reduction运算
 ^^^^^^^^^^^^^^^
@@ -100,9 +113,16 @@ Reduction运算
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.eq
+    mindspore.mint.greater
     mindspore.mint.greater_equal
+    mindspore.mint.gt
     mindspore.mint.isclose
     mindspore.mint.isfinite
+    mindspore.mint.le
+    mindspore.mint.less
+    mindspore.mint.less_equal
+    mindspore.mint.lt
     mindspore.mint.maximum
     mindspore.mint.minimum
     mindspore.mint.sort
