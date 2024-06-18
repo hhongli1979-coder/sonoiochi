@@ -230,6 +230,9 @@ from mindspore.ops.function.math_func import tanh
 # 208
 from mindspore.ops.function.array_func import eye
 
+# 210
+from mindspore.ops.auto_generate import floor
+
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
@@ -450,6 +453,9 @@ __all__ = [
 
     # 208
     'eye',
+    
+    # 210
+    'floor',
 
     # 285
     'scatter_add',
