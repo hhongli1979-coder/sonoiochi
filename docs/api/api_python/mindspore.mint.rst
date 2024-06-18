@@ -138,6 +138,7 @@ BLAS和LAPACK运算
 
     mindspore.mint.bmm
     mindspore.mint.matmul
+    mindspore.mint.inverse
 
 其他运算
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -284,3 +285,15 @@ mindspore.mint.optim
 -----------------------
 
 
+mindspore.mint.linalg
+----------------------
+
+逆数
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.linalg.inv

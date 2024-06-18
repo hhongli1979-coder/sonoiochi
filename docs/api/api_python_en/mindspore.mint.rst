@@ -138,6 +138,7 @@ BLAS and LAPACK Operations
 
     mindspore.mint.bmm
     mindspore.mint.matmul
+    mindspore.mint.inverse
 
 Other Operations
 ^^^^^^^^^^^^^^^^^^^^^
@@ -284,3 +285,15 @@ mindspore.mint.optim
 ----------------------
 
 
+mindspore.mint.linalg
+----------------------
+
+Inverses
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.linalg.inv
