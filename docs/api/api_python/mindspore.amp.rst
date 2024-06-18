@@ -1,7 +1,7 @@
 mindspore.amp
 ================
 
-æ¢¯åº¦ç¼©æ”¾
+Ìİ¶ÈËõ·Å
 -----------
 
 .. mscnautosummary::
@@ -16,7 +16,7 @@ mindspore.amp
     mindspore.amp.DynamicLossScaleManager
     mindspore.amp.FixedLossScaleManager
 
-æ•°æ®ç±»å‹è‡ªåŠ¨è½¬æ¢
+Êı¾İÀàĞÍ×Ô¶¯×ª»»
 ----------------
 
 .. mscnautosummary::
@@ -30,7 +30,7 @@ mindspore.amp
     mindspore.amp.get_black_list
     mindspore.amp.get_white_list
 
-æº¢å‡ºæ£€æµ‹
+Òç³ö¼ì²â
 -----------
 
 .. mscnautosummary::

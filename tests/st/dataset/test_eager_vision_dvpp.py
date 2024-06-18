@@ -187,7 +187,7 @@ def test_eager_resize_dvpp():
     logger.info("Image.type: {}, Image.shape: {}".format(type(img_resize4), img_resize4.shape))
     assert img_resize4.shape == (64, 32, 3)
 
-    # check the result
+    # check the result¹ú±ê
     check_img4 = cv2.imread(os.path.join(result_data_dir, "apple_dvpp_resize_BICUBIC.png"))
     check_img4 = cv2.cvtColor(check_img4, cv2.COLOR_BGR2RGB)
     assert (img_resize4 == check_img4).all()
