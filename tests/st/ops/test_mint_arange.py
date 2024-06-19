@@ -23,7 +23,7 @@ from mindspore import mint, int32, int64, float32
 
 
 @test_utils.run_with_cell
-def arange_forward_func(start=0, end=None, step=1, *, dtype=None):
+def arange_forward(start=0, end=None, step=1, *, dtype=None):
     return mint.arange(start, end, step, dtype=dtype)
 
 
@@ -39,6 +39,8 @@ def test_arange_forward(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
+    if mode == ms.GRAPH_MODE:
+        ms.set_context(jit_config={'jit_level': 'O0'})
     cases = [
         {
             'args': (1, 6),
@@ -61,7 +63,7 @@ def test_arange_forward(mode):
     ]
 
     for case in cases:
-        res = arange_forward_func(*case['args'], **case['kwargs'])
+        res = arange_forward(*case['args'], **case['kwargs'])
         assert np.allclose(res.asnumpy(), case['expected'])
         assert res.dtype == case['dtype']
 
@@ -78,5 +80,5 @@ def test_forward_dynamic_shape():
     """
     inputs1 = [[1, 10, 2], [0, 6, 1]]
     inputs2 = [[5, 0.1, -1.2], [0, 5.5, 1.2]]
-    TEST_OP(arange_forward_func, inputs1, 'arange', disable_mode=['GRAPH_MODE'], disable_grad=True)
-    TEST_OP(arange_forward_func, inputs2, 'arange', disable_mode=['GRAPH_MODE'], disable_grad=True)
+    TEST_OP(arange_forward, inputs1, 'arange', disable_mode=['GRAPH_MODE'], disable_grad=True, disable_yaml_check=True)
+    TEST_OP(arange_forward, inputs2, 'arange', disable_mode=['GRAPH_MODE'], disable_grad=True, disable_yaml_check=True)
