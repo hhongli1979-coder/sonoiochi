@@ -8,6 +8,11 @@ from mindspore._extends.parse import compile_config
 ms.set_context(mode=ms.GRAPH_MODE)
 
 def test_while_else_basic_without_half_unroll():
+    """
+    Feature: while else.
+    Description: test while else.
+    Expectation: No exception.
+    """
     compile_config.FOR_HALF_UNROLL = " "
     class WhileLoopBasic(Cell):
         def __init__(self):
@@ -29,9 +34,13 @@ def test_while_else_basic_without_half_unroll():
     x = 1
     output = net(x)
     assert output == 1+1+1+1+4
-    print("pass")
     
 def test_while_else_basic_with_half_unroll():
+    """
+    Feature: while else.
+    Description: test while else.
+    Expectation: No exception.
+    """
     compile_config.FOR_HALF_UNROLL = 1
     class WhileLoopBasic(Cell):
         def __init__(self):
@@ -53,16 +62,19 @@ def test_while_else_basic_with_half_unroll():
     x = 1
     output = net(x)
     assert output == 1+1+1+1+4
-    print("pass")
     
 def test_while_else_basic_without_half_unroll_with_break():
+    """
+    Feature: while else.
+    Description: test while else.
+    Expectation: No exception.
+    """
     compile_config.FOR_HALF_UNROLL = ' '
     class WhileLoopBasicAndBreak(Cell):
         def __init__(self):
             super().__init__()
             # self.array = (Tensor(np.array(2).astype(np.int32)), Tensor(np.array(3).astype(np.int32)))
             self.i = 3
-
 
         def construct(self, x):
             output = x
@@ -78,16 +90,19 @@ def test_while_else_basic_without_half_unroll_with_break():
     x = Tensor(np.array(1).astype(np.int32))
     output = net(x)
     assert output.asnumpy() == 1
-    print("pass")
     
 def test_while_else_basic_with_half_unroll_with_break():
+    """
+    Feature: while else.
+    Description: test while else.
+    Expectation: No exception.
+    """
     compile_config.FOR_HALF_UNROLL = 1
     class WhileLoopBasicAndBreak(Cell):
         def __init__(self):
             super().__init__()
             # self.array = (Tensor(np.array(2).astype(np.int32)), Tensor(np.array(3).astype(np.int32)))
             self.i = 3
-
 
         def construct(self, x):
             output = x
@@ -103,9 +118,13 @@ def test_while_else_basic_with_half_unroll_with_break():
     x = Tensor(np.array(1).astype(np.int32))
     output = net(x)
     assert output.asnumpy() == 1
-    print("pass")
         
 def test_while_else_basic_without_half_unroll_with_continue():
+    """
+    Feature: while else.
+    Description: test while else.
+    Expectation: No exception.
+    """
     compile_config.FOR_HALF_UNROLL = ' '
     class WhileLoopBasicAndContinue(Cell):
         def __init__(self):
@@ -123,15 +142,17 @@ def test_while_else_basic_without_half_unroll_with_continue():
                 output += Tensor(np.array(4).astype(np.int32))
             return output
         
-
     net = WhileLoopBasicAndContinue()
     x = Tensor(np.array(1).astype(np.int32))
     output = net(x)
     assert output.asnumpy() == 1+1+1+4
-    print("pass" + "108")
-
 
 def test_while_else_basic_with_half_unroll_with_continue():
+    """
+    Feature: while else.
+    Description: test while else.
+    Expectation: No exception.
+    """
     compile_config.FOR_HALF_UNROLL = 1
     class WhileLoopBasicAndContinue(Cell):
         def __init__(self):
@@ -149,14 +170,17 @@ def test_while_else_basic_with_half_unroll_with_continue():
                 output += Tensor(np.array(4).astype(np.int32))
             return output
         
-
     net = WhileLoopBasicAndContinue()
     x = Tensor(np.array(1).astype(np.int32))
     output = net(x)
     assert output.asnumpy() == 1+1+1+4
-    print("pass" + "134")   
     
 def test_while_else_basic_without_half_unroll_with_nested_while():
+    """
+    Feature: while else.
+    Description: test while else.
+    Expectation: No exception.
+    """
     compile_config.FOR_HALF_UNROLL = ' '
     class WhileLoopBasicAndNestedWhile(Cell):
         def __init__(self):
@@ -166,7 +190,6 @@ def test_while_else_basic_without_half_unroll_with_nested_while():
 
         def construct(self, x):
             output = x
-            # j = 1
             x = self.i
             while x>1:
                 j = 1
@@ -184,9 +207,13 @@ def test_while_else_basic_without_half_unroll_with_nested_while():
     x = Tensor(np.array(1).astype(np.int32))
     output = net(x)
     assert output.asnumpy() == 1+1*3+2*3+4+1*2+4+4
-    print("pass" + "159")
     
 def test_while_else_basic_with_half_unroll_with_nested_while():
+    """
+    Feature: while else.
+    Description: test while else.
+    Expectation: No exception.
+    """
     compile_config.FOR_HALF_UNROLL = 1
     class WhileLoopBasicAndNestedWhile(Cell):
         def __init__(self):
@@ -214,16 +241,15 @@ def test_while_else_basic_with_half_unroll_with_nested_while():
     x = Tensor(np.array(1).astype(np.int32))
     output = net(x)
     assert output.asnumpy() == 1+1*3+2*3+4+1*2+4+4
-    print("pass" + "186")
     
     
-if __name__ == "__main__":
-    test_while_else_basic_without_half_unroll()
-    test_while_else_basic_with_half_unroll()
-    test_while_else_basic_without_half_unroll_with_break()
-    test_while_else_basic_with_half_unroll_with_break()
-    test_while_else_basic_without_half_unroll_with_continue()
-    test_while_else_basic_with_half_unroll_with_continue()
-    test_while_else_basic_without_half_unroll_with_nested_while()
-    test_while_else_basic_with_half_unroll_with_nested_while()
+# if __name__ == "__main__":
+#     test_while_else_basic_without_half_unroll()
+#     test_while_else_basic_with_half_unroll()
+#     test_while_else_basic_without_half_unroll_with_break()
+#     test_while_else_basic_with_half_unroll_with_break()
+#     test_while_else_basic_without_half_unroll_with_continue()
+#     test_while_else_basic_with_half_unroll_with_continue()
+#     test_while_else_basic_without_half_unroll_with_nested_while()
+#     test_while_else_basic_with_half_unroll_with_nested_while()
     
