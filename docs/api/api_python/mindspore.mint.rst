@@ -3,6 +3,7 @@ mindspore.mint
 
 mindspore.mint
 ---------------
+
 Array操作
 ^^^^^^^^^^^^^^^^
 
@@ -11,14 +12,15 @@ Array操作
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.mint.ones
-    mindspore.mint.zeros
-    mindspore.mint.ones_like
-    mindspore.mint.zeros_like
     mindspore.mint.index_select
+    mindspore.mint.ones
+    mindspore.mint.ones_like
+    mindspore.mint.nonzero
     mindspore.mint.scatter_add
     mindspore.mint.sort
     mindspore.mint.stack
+    mindspore.mint.zeros
+    mindspore.mint.zeros_like
 
 Tensor创建
 ^^^^^^^^^^^^^^^
@@ -59,6 +61,17 @@ mindspore.mint.nn
 
 mindspore.mint.nn.functional
 -----------------------------
+
+神经网络层函数
+^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.functional.batch_norm
+
 
 卷积函数
 ^^^^^^^^^^
