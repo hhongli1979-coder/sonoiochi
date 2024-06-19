@@ -74,10 +74,10 @@ size_t AscendMemoryManager::GetTotalEagerFreeMemStatistics() const {
   return AscendMemoryPool::GetInstance().TotalEagerFreeMemStatistics();
 }
 size_t AscendMemoryManager::GetUsedMemPeakStatistics() const {
-  return AscendMemoryPool::GetInstance().UsedMemPeakStatistics();
+  return AscendMemoryPool::GetInstance().MaxMemAllocatedStatistics();
 }
 size_t AscendMemoryManager::GetReservedMemPeakStatistics() const {
-  return AscendMemoryPool::GetInstance().ReservedMemPeakStatistics();
+  return AscendMemoryPool::GetInstance().MaxMemReservedStatistics();
 }
 std::unordered_map<std::string, std::size_t> AscendMemoryManager::GetBlockCountsStatistics() const {
   return AscendMemoryPool::GetInstance().BlockCountsStatistics();
@@ -85,11 +85,11 @@ std::unordered_map<std::string, std::size_t> AscendMemoryManager::GetBlockCounts
 std::unordered_map<std::string, std::size_t> AscendMemoryManager::GetBlockUnitSizeStatistics() const {
   return AscendMemoryPool::GetInstance().BlockUnitSizeStatistics();
 }
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+std::unordered_map<size_t, std::unordered_map<std::string, size_t>>
 AscendMemoryManager::GetCommonMemBlocksInfoStatistics() const {
   return AscendMemoryPool::GetInstance().CommonMemBlocksInfoStatistics();
 }
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+std::unordered_map<size_t, std::unordered_map<std::string, size_t>>
 AscendMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
   return AscendMemoryPool::GetInstance().PersistentMemBlocksInfoStatistics();
 }
