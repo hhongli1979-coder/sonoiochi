@@ -219,11 +219,11 @@ GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetPersistentMemBlocksInfoStatistics();
 }
-void GeDeviceResManager::ResetMaxMemoryReserved() const {
+void GeDeviceResManager::ResetMaxMemoryReserved() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetMaxMemoryReserved();
 }
-void GeDeviceResManager::ResetMaxMemoryAllocated() const {
+void GeDeviceResManager::ResetMaxMemoryAllocated() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetMaxMemoryAllocated();
 }

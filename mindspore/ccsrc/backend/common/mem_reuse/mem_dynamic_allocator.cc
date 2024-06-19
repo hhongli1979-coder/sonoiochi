@@ -124,12 +124,26 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
     DumpDynamicMemPoolStateInfo();
   }
 
+<<<<<<< HEAD
 // report memory data to profiler
 #ifdef ENABLE_DEBUGGER
   auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
   profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(), TotalUsedByEventMemStatistics());
 #endif
+=======
+  // ==============================test peak size======================================
+  MS_LOG(DEBUG) << "++++++++++++++++++++++++++++peak commom allocated before: " << common_mem_->mps_.used_mem_peak_size_
+                << " peak persistent allocated before: " << persistent_mem_->mps_.used_mem_peak_size_
+                << " peak commom reserved before: " << common_mem_->mps_.reserved_mem_peak_size_
+                << " peak persistent reserved before: " << persistent_mem_->mps_.reserved_mem_peak_size_;
+  common_mem_->mps_.UpdatePeakSize();
+  persistent_mem_->mps_.UpdatePeakSize();
+  MS_LOG(DEBUG) << "++++++++++++++++++++++++++++peak commom allocated after: " << common_mem_->mps_.used_mem_peak_size_
+                << " peak persistent allocated after: " << persistent_mem_->mps_.used_mem_peak_size_
+                << " peak commom reserved after: " << common_mem_->mps_.reserved_mem_peak_size_
+                << " peak persistent reserved after: " << persistent_mem_->mps_.reserved_mem_peak_size_;
+>>>>>>> a88296a1e4ac359c9652e92a401e2b56c61e35e4
 
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool alloc, total mem: " << TotalMemStatistics()
@@ -1151,7 +1165,11 @@ std::unordered_map<size_t, std::unordered_map<std::string, size_t>> DynamicMemPo
   for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
     block_info[kBlockMemorySize] = (*iter)->size();
     block_info[kBlockStreamId] = (*iter)->stream_id_;
+<<<<<<< HEAD
     blocks_list_info[reinterpret_cast<size_t>(*iter)->device_addr()] = block_info;
+=======
+    blocks_list_info[reinterpret_cast<std::string *>((*iter)->device_addr())] = block_info;
+>>>>>>> a88296a1e4ac359c9652e92a401e2b56c61e35e4
   }
   return blocks_list_info;
 }
@@ -1209,6 +1227,7 @@ std::unordered_map<size_t, std::unordered_map<std::string, size_t>>
 DynamicMemPoolBestFit::PersistentMemBlocksInfoStatistics() const {
   return ExtractBlocksListInfo(persistent_mem_);
 }
+<<<<<<< HEAD
 void DynamicMemPoolBestFit::ResetMaxMemReserved() const {
   common_mem_->mps_.temp_total_mem_size_ = common_mem_->mps_.total_mem_size_;
   persistent_mem_->mps_.temp_total_mem_size_ = persistent_mem_->mps_.total_mem_size_;
@@ -1218,6 +1237,25 @@ void DynamicMemPoolBestFit::ResetMaxMemAllocated() const {
   persistent_mem_->mps_.temp_total_used_by_event_mem_size_ = persistent_mem_->mps_.total_used_by_event_mem_size_;
   common_mem_->mps_.temp_used_mem_peak_size_ = 0;
   persistent_mem_->mps_.temp_used_mem_peak_size_ = 0;
+=======
+void DynamicMemPoolBestFit::ResetMaxMemReserved() {
+#ifdef __APPLE__
+  std::lock_guard<SpinLock> spin_lock(spin_lock_);
+#else
+  std::lock_guard<std::mutex> locker(mutex_);
+#endif
+  common_mem_->mps_.reserved_mem_peak_size_ = 0;
+  persistent_mem_->mps_.reserved_mem_peak_size_ = 0;
+}
+void DynamicMemPoolBestFit::ResetMaxMemAllocated() {
+#ifdef __APPLE__
+  std::lock_guard<SpinLock> spin_lock(spin_lock_);
+#else
+  std::lock_guard<std::mutex> locker(mutex_);
+#endif
+  common_mem_->mps_.used_mem_peak_size_ = 0;
+  persistent_mem_->mps_.used_mem_peak_size_ = 0;
+>>>>>>> a88296a1e4ac359c9652e92a401e2b56c61e35e4
 }
 
 size_t MemStatusManager::CalActualPeak() {

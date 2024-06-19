@@ -52,8 +52,15 @@ class GPUMemoryManager : public MemoryManager {
   std::unordered_map<size_t, std::unordered_map<std::string, size_t>> GetCommonMemBlocksInfoStatistics() const override;
   std::unordered_map<size_t, std::unordered_map<std::string, size_t>> GetPersistentMemBlocksInfoStatistics()
     const override;
+<<<<<<< HEAD
   void ResetMaxMemoryReserved() const override;
   void ResetMaxMemoryAllocated() const override;
+=======
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  GetPersistentMemBlocksInfoStatistics() const override;
+  void ResetMaxMemoryReserved() override;
+  void ResetMaxMemoryAllocated() override;
+>>>>>>> a88296a1e4ac359c9652e92a401e2b56c61e35e4
 
  protected:
   uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) override;

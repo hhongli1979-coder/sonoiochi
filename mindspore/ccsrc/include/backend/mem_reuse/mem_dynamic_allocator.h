@@ -129,10 +129,19 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t ActualPeakStatistics() const;
   std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const;
   std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const;
+<<<<<<< HEAD
   std::unordered_map<size_t, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics() const;
   std::unordered_map<size_t, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics() const;
   void ResetMaxMemReserved() const;
   void ResetMaxMemAllocated() const;
+=======
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
+    const;
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
+    const;
+  void ResetMaxMemReserved();
+  void ResetMaxMemAllocated();
+>>>>>>> a88296a1e4ac359c9652e92a401e2b56c61e35e4
 
   // Display the brief state information of memory block and memory buf.
   void DumpDynamicMemPoolStateInfo();
