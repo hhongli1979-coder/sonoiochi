@@ -402,9 +402,9 @@ static AbstractBasePtrList ChangeAbstractArgList(PrimitivePtr prim, std::vector<
                                                  int *monad_count) {
   std::vector<std::string> prim_cast_ops = {"Div"};
   py::object handle;
+  auto tensor_type = py::reinterpret_borrow<py::object>(GetMsTensorType());
   if (std::find(prim_cast_ops.begin(), prim_cast_ops.end(), prim->name()) != prim_cast_ops.end() &&
       args.size() == ArgsSizeTwo) {
-    auto tensor_type = py::reinterpret_borrow<py::object>(GetMsTensorType());
     if (py::isinstance<mindspore::tensor::Tensor>(args[0]) && CheckScalar(args[1])) {
       py::object dtype = py::reinterpret_borrow<py::object>(args[0]).attr("dtype");
       py::object arg1 = py::reinterpret_borrow<py::object>(args[1]);
@@ -414,6 +414,16 @@ static AbstractBasePtrList ChangeAbstractArgList(PrimitivePtr prim, std::vector<
       py::object dtype = py::reinterpret_borrow<py::object>(args[1]).attr("dtype");
       py::object arg0 = py::reinterpret_borrow<py::object>(args[0]);
       handle = tensor_type(arg0, dtype);
+      args[0] = handle.ptr();
+    }
+  }
+  // cast first arg of prim 'select' to bool
+  if (prim->name() == "Select" && py::isinstance<mindspore::tensor::Tensor>(args[0])) {
+    py::object tensor = py::reinterpret_borrow<py::object>(args[0]);
+    py::object dtype = tensor.attr("dtype");
+    py::object dtype_bool = Utils::GetModuleAttr("mindspore.common.dtype", "bool_");
+    if (dtype.ptr() != dtype_bool.ptr()) {
+      handle = tensor_type(tensor, dtype_bool);
       args[0] = handle.ptr();
     }
   }
