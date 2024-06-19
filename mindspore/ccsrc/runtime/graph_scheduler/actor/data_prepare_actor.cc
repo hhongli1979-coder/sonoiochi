@@ -929,10 +929,6 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
   auto tensor = node_value->cast<TensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->is_forward_output()) {
-    auto device_tensor = tensor->device_address();
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    CopyDataFromDeviceTensorStore(front_node, node, std::dynamic_pointer_cast<device::DeviceAddress>(device_tensor),
-                                  device_context, context);
     return;
   }
 
