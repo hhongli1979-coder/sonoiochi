@@ -2247,21 +2247,26 @@ class FiveCrop(PyTensorOperation):
 
 class GaussianBlur(ImageTensorOperation):
     r"""
-    Blur input image with the specified Gaussian kernel.
+    Applies a Gaussian blur to the input image using specified kernel size and standard deviation.
 
     Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
 
     Args:
         kernel_size (Union[int, Sequence[int, int]]): The size of the Gaussian kernel. Must be positive and odd.
-            If the input type is int, the value will be used as both the width and height of the Gaussian kernel.
-            If the input type is Sequence[int, int], the two elements will be used as the width and height of the
+
+            - If the input type is int, the value will be used as both the width and height of the Gaussian kernel.
+            - If the input type is Sequence[int, int], the two elements will be used as the width and height of the
             Gaussian kernel respectively.
+
         sigma (Union[float, Sequence[float, float]], optional): The standard deviation of the Gaussian kernel.
             Must be positive.
-            If the input type is float, the value will be used as the standard deviation of both the width and
+
+            - If the input type is float, the value will be used as the standard deviation of both the width and
             height of the Gaussian kernel.
-            If the input type is Sequence[float, float], the two elements will be used as the standard deviation
+
+            - If the input type is Sequence[float, float], the two elements will be used as the standard deviation
             of the width and height of the Gaussian kernel respectively.
+
             Default: ``None`` , the standard deviation of the Gaussian kernel will be obtained by the
             formula :math:`((kernel\_size - 1) * 0.5 - 1) * 0.3 + 0.8` .
 
@@ -2373,11 +2378,15 @@ class GaussianBlur(ImageTensorOperation):
 
 class Grayscale(PyTensorOperation):
     """
-    Convert the input PIL Image to grayscale.
+    Converts the input PIL Image to grayscale. It can produce either a single-channel or a three-channel
+    image where all three channels are identical. 
 
     Args:
         num_output_channels (int): The number of channels desired for the output image, must be ``1`` or ``3``.
-            If ``3`` is provided, the returned image will have 3 identical RGB channels. Default: ``1``.
+
+            - 1: Output a single-channel grayscale image.
+            - 3: Output a three-channel grayscale image, with all RGB channels identical.
+            Default: ``1``.
 
     Raises:
         TypeError: If `num_output_channels` is not of type integer.
@@ -3045,10 +3054,14 @@ class Normalize(ImageTensorOperation):
     Args:
         mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
             The mean values must be in range [0.0, 255.0].
+
         std (sequence): List or tuple of standard deviations for each channel, with respect to channel order.
             The standard deviation values must be in range (0.0, 255.0].
+
         is_hwc (bool, optional): Whether the input image is HWC.
-            ``True`` - HWC format, ``False`` - CHW format. Default: ``True``.
+            ``True`` - HWC format, 
+            ``False`` - CHW format. 
+            Default: ``True``.
 
     Raises:
         TypeError: If `mean` is not of type sequence.
@@ -3108,7 +3121,8 @@ class Normalize(ImageTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -3160,11 +3174,15 @@ class NormalizePad(ImageTensorOperation):
     Args:
         mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
             The mean values must be in range (0.0, 255.0].
+
         std (sequence): List or tuple of standard deviations for each channel, with respect to channel order.
             The standard deviation values must be in range (0.0, 255.0].
+
         dtype (str, optional): Set the output data type of normalized image. Default: ``"float32"``.
         is_hwc (bool, optional): Specify the format of input image.
-            ``True`` - HW(C) format, ``False`` - CHW format. Default: ``True``.
+            ``True`` - HW(C) format, 
+            ``False`` - CHW format. 
+            Default: ``True``.
 
     Raises:
         TypeError: If `mean` is not of type sequence.
@@ -3453,9 +3471,11 @@ class Perspective(ImageTensorOperation, PyTensorOperation):
         start_points (Sequence[Sequence[int, int]]): Sequence of the starting point coordinates, containing four
             two-element subsequences, corresponding to [top-left, top-right, bottom-right, bottom-left] of the
             quadrilateral in the original image.
+
         end_points (Sequence[Sequence[int, int]]): Sequence of the ending point coordinates, containing four
             two-element subsequences, corresponding to [top-left, top-right, bottom-right, bottom-left] of the
             quadrilateral in the target image.
+
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.BILINEAR``.
 
@@ -3523,7 +3543,8 @@ class Perspective(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . 
+                Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
@@ -3697,17 +3718,26 @@ class RandAugment(ImageTensorOperation):
     Only support 3-channel RGB image.
 
     Args:
-        num_ops (int, optional): Number of augmentation transformations to apply sequentially. Default: ``2``.
+        num_ops (int, optional): Number of augmentation transformations to apply sequentially. 
+            Default: ``2``.
+
         magnitude (int, optional): Magnitude for all the transformations, must be smaller than
-            `num_magnitude_bins`. Default: ``9``.
+            `num_magnitude_bins`. 
+            Default: ``9``.
+
         num_magnitude_bins (int, optional): The number of different magnitude values,
-            must be no less than 2. Default: ``31``.
+            must be no less than 2. 
+            Default: ``31``.
+
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
+
         fill_value (Union[int, tuple[int, int, int]], optional): Pixel fill value for the area outside the
-            transformed image, must be in range of [0, 255]. Default: ``0``.
-            If int is provided, pad all RGB channels with this value.
-            If tuple[int, int, int] is provided, pad R, G, B channels respectively.
+            transformed image, must be in range of [0, 255].
+
+            - If int is provided, pad all RGB channels with this value.
+            - If tuple[int, int, int] is provided, pad R, G, B channels respectively.
+            Default: ``0``.
 
     Raises:
         TypeError: If `num_ops` is not of type int.
@@ -3770,14 +3800,18 @@ class RandAugment(ImageTensorOperation):
 
 class RandomAdjustSharpness(ImageTensorOperation):
     """
-    Randomly adjust the sharpness of the input image with a given probability.
+    Randomly adjust the sharpness of the input image based on a specified degree and probability.
 
     Args:
         degree (float): Sharpness adjustment degree, which must be non negative.
-            Degree of ``0.0`` gives a blurred image, degree of ``1.0`` gives the original image,
-            and degree of ``2.0`` increases the sharpness by a factor of 2.
+
+            - Degree of ``0.0`` gives a blurred image. 
+            - Degree of ``1.0`` gives the original image.
+            - Degree of ``2.0`` increases the sharpness by a factor of 2.
+
         prob (float, optional): Probability of the image being sharpness adjusted, which
-            must be in range of [0.0, 1.0]. Default: ``0.5``.
+            must be in range of [0.0, 1.0]. 
+            Default: ``0.5``.
 
     Raises:
         TypeError: If `degree` is not of type float.
@@ -3993,15 +4027,20 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
 
 class RandomAutoContrast(ImageTensorOperation):
     """
-    Automatically adjust the contrast of the image with a given probability.
+    Apply automatic contrast adjustment to an image with a specified probability. 
 
     Args:
         cutoff (float, optional): Percent of the lightest and darkest pixels to be cut off from
-            the histogram of the input image. The value must be in range of [0.0, 50.0]. Default: ``0.0``.
+            the histogram of the input image. The value must be in range of [0.0, 50.0]. 
+            Default: ``0.0``.
+
         ignore (Union[int, sequence], optional): The background pixel values to be ignored, each of
-            which must be in range of [0, 255]. Default: ``None``.
+            which must be in range of [0, 255]. Can be a single value or a sequence of values.
+            Default: ``None``.
+
         prob (float, optional): Probability of the image being automatically contrasted, which
-            must be in range of [0.0, 1.0]. Default: ``0.5``.
+            must be in range of [0.0, 1.0]. 
+            Default: ``0.5``.
 
     Raises:
         TypeError: If `cutoff` is not of type float.
@@ -4065,7 +4104,8 @@ class RandomColor(ImageTensorOperation, PyTensorOperation):
     Args:
          degrees (Sequence[float], optional): Range of random color adjustment degrees, which must be non-negative.
             It should be in (min, max) format. If min=max, then it is a
-            single fixed magnitude operation. Default: ``(0.1, 1.9)``.
+            single fixed magnitude operation. 
+            Default: ``(0.1, 1.9)``.
 
     Raises:
         TypeError: If `degrees` is not of type Sequence[float].
@@ -4132,21 +4172,31 @@ class RandomColorAdjust(ImageTensorOperation, PyTensorOperation):
         to be executed on the GPU or Ascend via heterogeneous acceleration.
 
     Args:
-        brightness (Union[float, Sequence[float]], optional): Brightness adjustment factor. Default: ``(1, 1)``.
+        brightness (Union[float, Sequence[float]], optional): Brightness adjustment factor. 
             Cannot be negative.
-            If it is a float, the factor is uniformly chosen from the range [max(0, 1-brightness), 1+brightness].
-            If it is a sequence, it should be [min, max] for the range.
-        contrast (Union[float, Sequence[float]], optional): Contrast adjustment factor. Default: ``(1, 1)``.
+
+            - If it is a float, the factor is uniformly chosen from the range [max(0, 1-brightness), 1+brightness].
+            - If it is a sequence, it should be [min, max] for the range.
+            Default: ``(1, 1)``.
+
+        contrast (Union[float, Sequence[float]], optional): Contrast adjustment factor. 
             Cannot be negative.
-            If it is a float, the factor is uniformly chosen from the range [max(0, 1-contrast), 1+contrast].
-            If it is a sequence, it should be [min, max] for the range.
-        saturation (Union[float, Sequence[float]], optional): Saturation adjustment factor. Default: ``(1, 1)``.
+
+            - If it is a float, the factor is uniformly chosen from the range [max(0, 1-contrast), 1+contrast].
+            - If it is a sequence, it should be [min, max] for the range.
+            Default: ``(1, 1)``.
+
+        saturation (Union[float, Sequence[float]], optional): Saturation adjustment factor.
             Cannot be negative.
-            If it is a float, the factor is uniformly chosen from the range [max(0, 1-saturation), 1+saturation].
-            If it is a sequence, it should be [min, max] for the range.
-        hue (Union[float, Sequence[float]], optional): Hue adjustment factor. Default: ``(0, 0)``.
-            If it is a float, the range will be [-hue, hue]. Value should be 0 <= hue <= 0.5.
-            If it is a sequence, it should be [min, max] where -0.5 <= min <= max <= 0.5.
+
+            - If it is a float, the factor is uniformly chosen from the range [max(0, 1-saturation), 1+saturation].
+            - If it is a sequence, it should be [min, max] for the range.
+            Default: ``(1, 1)``.
+
+        hue (Union[float, Sequence[float]], optional): Hue adjustment factor. 
+            - If it is a float, the range will be [-hue, hue]. Value should be 0 <= hue <= 0.5.
+            - If it is a sequence, it should be [min, max] where -0.5 <= min <= max <= 0.5.
+            Default: ``(0, 0)``.
 
     Raises:
         TypeError: If `brightness` is not of type float or Sequence[float].
@@ -4590,8 +4640,8 @@ class RandomEqualize(ImageTensorOperation):
     Apply histogram equalization on the input image with a given probability.
 
     Args:
-        prob (float, optional): Probability of the image being equalized, which
-            must be in range of [0.0, 1.0]. Default: ``0.5``.
+        prob (float, optional): Probability of the image being equalized, which must be in range of [0.0, 1.0]. 
+            Default: ``0.5``.
 
     Raises:
         TypeError: If `prob` is not of type float.
@@ -4740,7 +4790,8 @@ class RandomGrayscale(PyTensorOperation):
 
     Args:
         prob (float, optional): Probability of performing grayscale conversion,
-            which must be in range of [0.0, 1.0]. Default: ``0.1``.
+            which must be in range of [0.0, 1.0]. 
+            Default: ``0.1``.
 
     Raises:
         TypeError: If `prob` is not of type float.
@@ -4837,7 +4888,8 @@ class RandomHorizontalFlip(ImageTensorOperation, PyTensorOperation):
 
     Args:
         prob (float, optional): Probability of the image being flipped,
-            which must be in range of [0.0, 1.0]. Default: ``0.5``.
+            which must be in range of [0.0, 1.0]. 
+            Default: ``0.5``.
 
     Raises:
         TypeError: If `prob` is not of type float.
@@ -4900,7 +4952,8 @@ class RandomHorizontalFlipWithBBox(ImageTensorOperation):
 
     Args:
         prob (float, optional): Probability of the image being flipped,
-            which must be in range of [0.0, 1.0]. Default: ``0.5``.
+            which must be in range of [0.0, 1.0]. 
+            Default: ``0.5``.
 
     Raises:
         TypeError: If `prob` is not of type float.
@@ -4963,7 +5016,8 @@ class RandomInvert(ImageTensorOperation):
 
     Args:
         prob (float, optional): Probability of the image being inverted,
-            which must be in range of [0.0, 1.0]. Default: ``0.5``.
+            which must be in range of [0.0, 1.0]. 
+            Default: ``0.5``.
 
     Raises:
         TypeError: If `prob` is not of type float.
@@ -5191,7 +5245,8 @@ class RandomPosterize(ImageTensorOperation):
             Bits values must be in range of [1,8], and include at
             least one integer value in the given range. It must be in
             (min, max) or integer format. If min=max, then it is a single fixed
-            magnitude operation. Default: ``(8, 8)``.
+            magnitude operation. 
+            Default: ``(8, 8)``.
 
     Raises:
         TypeError: If `bits` is not of type integer or sequence of integer.
@@ -5854,12 +5909,11 @@ class RandomSolarize(ImageTensorOperation):
     the subrange to (255 - pixel).
 
     Args:
-        threshold (tuple, optional): Range of random solarize threshold. Default: ``(0, 255)``.
-            Threshold values should always be in (min, max) format,
-            where min and max are integers in the range [0, 255], and min <= max. The pixel values
-            belonging to the [min, max] range will be inverted.
+        threshold (tuple, optional): Range of random solarize threshold. Threshold values should always
+            be in (min, max) format, where min and max are integers in the range [0, 255], and min <= max. 
+            The pixel values belonging to the [min, max] range will be inverted.
             If min=max, then invert all pixel values greater than or equal min(max).
-
+            Default: ``(0, 255)``.
     Raises:
         TypeError : If `threshold` is not of type tuple.
         ValueError: If `threshold` is not in range of [0, 255].
