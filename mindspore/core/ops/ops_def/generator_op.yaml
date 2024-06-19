@@ -6,8 +6,12 @@ generator:
         inputs:
             dtype: tuple[tensor]
     returns:
-        outputs: 
-            dtype: tuple[tensor]
+        seed: 
+            dtype: tensor
+        offset: 
+            dtype: tensor
+        state: 
+            dtype: tensor
     labels:
         side_effect_mem: True
     function:

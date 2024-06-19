@@ -38,77 +38,20 @@ int64_t GetCmd(ValuePtr cmd) {
 }
 
 static std::unordered_map<int64_t, std::vector<TypePtr>> kGeneratorInputFormat{
-  {STEP, {ParamType, ParamType, ParamType}},         // step, seed, offset
+  {STEP, {ParamType, ParamType, ParamType}},         // seed, offset, step
   {SEED, {ParamType, ParamType}},                    // seed, offset
   {GET_STATE, {ParamType, ParamType}},               // seed, offset
   {SET_STATE, {ParamType, ParamType, StateType}},    // seed, offset, state
   {MANUAL_SEED, {ParamType, ParamType, ParamType}},  // seed, offset, new_seed
-  {INITIAL_SEED, {ParamType}},                       // seed
+  {INITIAL_SEED, {ParamType, ParamType}},            // seed, offset
 };
-
-std::vector<ShapeVector> GeneratorInferShapeFunc(int64_t cmd) {
-  std::vector<ShapeVector> infer_shapes{};
-  switch (cmd) {
-    case STEP:
-      infer_shapes = {{1}, {1}};
-      break;
-    case SEED:
-      infer_shapes = {{1}};
-      break;
-    case GET_STATE:
-      infer_shapes = {{sizeof(param_type) * 2}};
-      break;
-    case SET_STATE:
-      infer_shapes = {{1}};
-      break;
-    case MANUAL_SEED:
-      infer_shapes = {{1}};
-      break;
-    case INITIAL_SEED:
-      infer_shapes = {{1}};
-      break;
-    default:
-      MS_LOG(EXCEPTION) << "Unknown cmd: " << cmd;
-  }
-  return infer_shapes;
-}
-
-TypePtrList GeneratorInferTypeFunc(int64_t cmd) {
-  TypePtrList infer_types{};
-  switch (cmd) {
-    case STEP:
-      infer_types = {ParamType, ParamType};
-      break;
-    case SEED:
-      infer_types = {ParamType};
-      break;
-    case GET_STATE:
-      infer_types = {StateType};
-      break;
-    case SET_STATE:
-      infer_types = {kInt64};  // dummy output, not used
-      break;
-    case MANUAL_SEED:
-      infer_types = {kInt64};
-      break;
-    case INITIAL_SEED:
-      infer_types = {ParamType};
-      break;
-    default:
-      MS_LOG(EXCEPTION) << "Unknown cmd: " << cmd;
-  }
-  return infer_types;
-}
-
 }  // namespace
 ShapeArray GeneratorFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  int64_t cmd = GetCmd(input_values[kCmdIndex]);
-  return GeneratorInferShapeFunc(cmd);
+  return {{1}, {1}, {sizeof(param_type) * 2}};
 }
 
 TypePtrList GeneratorFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  int64_t cmd = GetCmd(input_values[kCmdIndex]);
-  return GeneratorInferTypeFunc(cmd);
+  return {ParamType, ParamType, StateType};
 }
 
 int32_t GeneratorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
@@ -135,8 +78,7 @@ int32_t GeneratorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
 
 BaseShapePtr GeneratorFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
-  int64_t cmd = GetCmd(input_args[kCmdIndex]->GetValue());
-  auto infer_shapes = GeneratorInferShapeFunc(cmd);
+  ShapeArray infer_shapes = {{1}, {1}, {sizeof(param_type) * 2}};
   std::vector<abstract::BaseShapePtr> infer_shape_ptrs(infer_shapes.size());
   std::transform(infer_shapes.begin(), infer_shapes.end(), infer_shape_ptrs.begin(),
                  [](ShapeVector &v) { return std::make_shared<abstract::Shape>(v); });
@@ -144,8 +86,7 @@ BaseShapePtr GeneratorFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr GeneratorFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
-  int64_t cmd = GetCmd(input_args[kCmdIndex]->GetValue());
-  const auto infer_types = GeneratorInferTypeFunc(cmd);
+  const auto infer_types = {ParamType, ParamType, StateType};
   return std::make_shared<Tuple>(infer_types);
 }
 
