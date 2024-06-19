@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,6 +40,13 @@
 namespace mindspore {
 namespace dataset {
 #if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+
+const int kMsgQueuePermission = 0600;
+const int kMsgQueueClosed = 2;
+
+const int kWorkerSendDataMsg = 777;
+const int kMasterSendDataMsg = 999;
+
 class DATASET_API MessageQueue {
  public:
   enum State {

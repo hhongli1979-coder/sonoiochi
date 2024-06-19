@@ -535,8 +535,9 @@ Status TreeAdapter::Launch() {
       launched_ = true;
 
       // The the subprocess should be alive
+      const int main_thread_log_interval = 10;
       while (true && !tree_->isFinished()) {
-        sleep(10);
+        sleep(main_thread_log_interval);
         MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
                      << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid
                      << " is alive. Its status is normal.";
@@ -561,6 +562,16 @@ Status TreeAdapter::Launch() {
       }
     }
   }
+#endif
+
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
+  int32_t thread_num = get_nprocs();
+  if (thread_num == 0) {
+    std::string err_msg = "Invalid thread number, got 0.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  constexpr int32_t max_cv_threads_cnt = 8;
+  cv::setNumThreads(thread_num > max_cv_threads_cnt ? max_cv_threads_cnt : thread_num);
 #endif
 
   RETURN_IF_NOT_OK(tree_->Launch());
