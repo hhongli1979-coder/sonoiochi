@@ -21,9 +21,126 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+static const char k310PKey[] = "Ascend310P";
+
+// unordered_map value vector<vector<size_t>> mean:
+// the first vector is input_idx, the second is output_idx
+static const std::unordered_map<std::string, std::vector<std::vector<size_t>>> kNzFormatOpsList = {
+  {kMatMulOpName, {{0, 1}, {0}}}, {kPagedAttentionOpName, {{0, 1, 2}, {0}}},
+  {kFlashAttentionScoreOpName, {{0, 1, 2, 6}, {3}}}, {kReshapeAndCacheOpName, {{2, 3}, {}}}};
+
+// unordered_map mean:
+// key is input_idx, value is special_format value
+// ATTENTION_INPUT_QKV: ms_nd_shape{b, s, h} need convert to {b * s, h}, then transform nz format
+// ATTENTION_INPUT_MASK: ms_nd_shape{b, 1, s, s} need convert to {b, 1, s, s}, then transform nz format
+static const std::unordered_map<std::string, std::unordered_map<size_t, int64_t>> kSpecialNzFormatOpsList = {
+  {kPagedAttentionOpName, {{0, internal::TransDataParam::ATTENTION_INPUT_QKV}}},
+  {kFlashAttentionScoreOpName, {{0, internal::TransDataParam::ATTENTION_INPUT_QKV},
+    {1, internal::TransDataParam::ATTENTION_INPUT_QKV},
+    {2, internal::TransDataParam::ATTENTION_INPUT_QKV},
+    {6, internal::TransDataParam::ATTENTION_INPUT_MASK}}}};
+
+bool IsAscend310PSoc() {
+  const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
+  if (soc_name_c == nullptr) {
+    return false;
+  }
+  std::string soc_name(soc_name_c);
+  if (soc_name.find(k310PKey) == std::string::npos) {
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
+void InternalKernelUtils::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
+                                                  std::vector<std::string> *output_formats,
+                                                  std::vector<std::string> *input_reshape_types,
+                                                  std::vector<std::string> *output_reshape_types) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input_formats);
+  MS_EXCEPTION_IF_NULL(output_formats);
+  MS_EXCEPTION_IF_NULL(input_reshape_types);
+  MS_EXCEPTION_IF_NULL(output_reshape_types);
+
+  input_formats->clear();
+  output_formats->clear();
+  input_reshape_types->clear();
+  output_reshape_types->clear();
+
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  size_t output_num = AnfUtils::GetOutputTensorNum(node);
+
+  auto input_proto_format = kOpFormat_DEFAULT;
+  auto output_proto_format = kOpFormat_DEFAULT;
+  input_formats->assign(input_num, kOpFormat_DEFAULT);
+  output_formats->assign(output_num, kOpFormat_DEFAULT);
+  input_reshape_types->assign(input_num, "");
+  output_reshape_types->assign(output_num, "");
+  bool is_310p = IsAscend310PSoc();
+  if (!is_310p) {
+    return;
+  }
+
+  auto format_idx_iter = kNzFormatOpsList.find(AnfUtils::GetCNodeName(node));
+  if (format_idx_iter != kNzFormatOpsList.end()) {
+    auto input_nz_format_idx = format_idx_iter->second[0];
+    auto output_nz_format_idx = format_idx_iter->second[1];
+    for (size_t i = 0; i < input_nz_format_idx.size(); ++i) {
+    for (const auto &input_idx : input_nz_format_idx) {
+      input_formats->at(input_idx) = kOpFormat_FRAC_NZ;
+    }
+    for (const auto &output_idx : output_nz_format_idx) {
+      output_formats->at(output_idx) = kOpFormat_FRAC_NZ;
+    }
+  }
+
+  std::vector<size_t> special_inputs;
+  std::vector<int64_t> special_format_inputs;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
+    std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+    if ((!AclHelper::CheckDefaultSupportFormat(input_format) || !AclHelper::CheckDefaultSupportFormat(input_formats->at(i)))
+        && input_format != input_formats->at(i)) {
+      (void)special_inputs.emplace_back(i);
+      // cur cnode has special format input 
+      auto special_format_iter = kSpecialNzFormatOpsList.find(AnfUtils::GetCNodeName(node));
+      if (special_format_iter != kSpecialNzFormatOpsList.end()) {
+        auto iter = special_format_iter.second.find(i);
+        if (iter != special_format_iter.second.end()) {
+          (void)special_format_inputs.emplace_back(iter.second);
+        } else {
+          (void)special_format_inputs.emplace_back(internal::TransDataParam::NORMAL);
+        }
+      }
+
+      // input cnode has special format output: pa & fa output format is nz
+      if (kernel_with_index.first->isa<CNode>()) {
+        auto special_iter = kSpecialNzFormatOpsList.find(AnfUtils::GetCNodeName(kernel_with_index.first));
+        if (special_iter != kSpecialNzFormatOpsList.end()) {
+          (void)special_format_inputs.emplace_back(internal::TransDataParam::ATTENTION_INPUT_QKV);
+        }
+      }
+    }
+  }
+  if (!special_inputs.empty()) {
+    common::AnfAlgo::SetNodeAttr(kAttrAclSpecialInputFormat, MakeValue(special_inputs), node);
+    if (!special_format_inputs.empty()) {
+      common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue(special_format_inputs), node);
+    }
+  }
+}
+
 internal::TensorFormat InternalKernelUtils::ToInternalFormat(Format format) {
-  // some op not support NCHW, NHWC, ... format, current return ND format
-  return internal::TensorFormat::TENSOR_FORMAT_ND;
+  switch (format) {
+    case FRACTAL_NZ:
+      return internal::TensorFormat::TENSOR_FORMAT_FRACTAL_NZ;
+    default:
+      // some op not support NCHW, NHWC, ... format, current return ND format
+      return internal::TensorFormat::TENSOR_FORMAT_ND;
+  }
+
 }
 
 int InternalKernelUtils::ToInternalOpId(std::string name) {

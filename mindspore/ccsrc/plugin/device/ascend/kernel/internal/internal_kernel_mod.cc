@@ -19,6 +19,7 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
+#include "runtime/device/ms_device_shape_transfer.h"
 #include "acl/acl_rt.h"
 
 namespace mindspore {
@@ -139,6 +140,21 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     MS_LOG(ERROR) << "op " << op_type_ << " invoke resize failed";
     return KRET_RESIZE_FAILED;
   }
+  // update output_size_list_
+  for (size_t i = 0; i < output_size_list_.size(); ++i) {
+    if (outputs[i]->GetStringFormat() == "FRACTAL_NZ") {
+      auto &output = outputs[i];
+      MS_EXCEPTION_IF_NULL(output);
+      auto shape = output->GetShapeVector();
+      auto dev_shape = trans::TransShapeToDevice(shape, output->GetStringFormat(), output->dtype_id());
+      auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
+      auto tensor_size = dev_shape.empty()
+                ? std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>())
+                : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
+      output_size_list_[i] = tensor_size;
+    }
+  }
+
   if (impl_ == nullptr) {
     ret = Build(inputs, outputs);
     if (ret != 0) {
