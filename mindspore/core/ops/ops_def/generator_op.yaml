@@ -5,7 +5,6 @@ generator:
             dtype: int
         inputs:
             dtype: tuple[tensor]
-            arg_handler: generator_handler
     returns:
         outputs: 
             dtype: tuple[tensor]

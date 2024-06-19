@@ -127,6 +127,7 @@ class Generator:
         Returns:
             Generator, the generator instance.
         """
+        seed = Tensor(seed, mstype.int64)
         self._generator(MANUAL_SEED, (self._seed, self._offset, seed))
         return self
 
@@ -146,7 +147,7 @@ class Generator:
         Return current seed and offset, and update offset for the next call.
 
         Args:
-            step (int, Tensor): Update offset by step.
+            step (Tensor): Update offset by step.
 
         Returns:
             Current seed and offset.
