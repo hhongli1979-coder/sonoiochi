@@ -30,6 +30,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/device_manager.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "mindspore/core/ops/framework_ops.h"
@@ -38,6 +39,21 @@
 namespace mindspore {
 namespace parallel {
 namespace {
+
+std::string GetGroupNameByIndex(const RankList &ranks) {
+  static std::map<std::string, size_t> group_name_dict;
+  std::string origin_group_name = g_device_manager->GenerateGroupNameByRanks(ranks);
+  if (group_name_dict.find(origin_group_name) == group_name_dict.end()) {
+    group_name_dict[origin_group_name] = 0;
+  } else {
+    group_name_dict[origin_group_name] += 1;
+  }
+
+  auto count = group_name_dict[origin_group_name];
+  auto group_name = std::to_string(count / 4) + "-" + origin_group_name;
+  return group_name;
+}
+
 struct InStrategyValueRegister {
   InStrategyValueRegister() noexcept {
     AnfDumpHandler::SetInStrategyValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
@@ -463,7 +479,8 @@ Status OperatorInfo::InferMirrorOps() {
   bool group_is_empty = true;
   for (size_t i = 0; i < inputs_tensor_map_.size(); ++i) {
     std::vector<Group> group;
-    if (CreateGroupByTensorMap(inputs_tensor_map_[i], &group) != SUCCESS) {
+    //    if (CreateGroupByTensorMap(inputs_tensor_map_[i], &group) != SUCCESS) {
+    if (CreateGroupByTensorMapAndName(inputs_tensor_map_[i], &group) != SUCCESS) {
       ReportError(name_ + ": Create group failed, the input index is " + std::to_string(i));
       mirror_ops_.clear();
       return FAILED;
@@ -931,6 +948,46 @@ Status OperatorInfo::CreateGroupByTensorMap(const Shape &tensor_map, std::vector
 
   Group g;
   if (g_device_manager->CreateGroup(group_devices, &g) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Create communication group by tensor_map failed, the rank_list is: " << group_devices
+                  << ", the input strategy is " << strategy_->GetInputDim()
+                  << ", the full_name of node is: " << cnode_->fullname_with_scope();
+    return FAILED;
+  }
+  group->push_back(g);
+  return SUCCESS;
+}
+
+Status OperatorInfo::CreateGroupByTensorMapAndName(const Shape &tensor_map, std::vector<Group> *group) {
+  if (group == nullptr) {
+    MS_LOG(ERROR) << name_ << ": The group is null.";
+    return FAILED;
+  }
+  CheckGlobalDeviceManager();
+  int64_t rank = g_device_manager->global_rank();
+  DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
+  RankList group_devices;
+  if (dev_matrix.GetDevicesByTensorMap(tensor_map, &group_devices) != SUCCESS) {
+    return FAILED;
+  }
+
+  if (group_devices.size() == 1) {
+    MS_LOG(INFO) << name_ << ": The dev size is 1, no need to create group.";
+    return SUCCESS;
+  }
+  if (is_auto_parallel_) {
+    if (g_device_manager->CheckDeviceList(group_devices) != SUCCESS) {
+      MS_LOG(INFO) << name_ << ": Try to create communication group : " << group_devices
+                   << " failed in auto parallel mode, "
+                      "this error can be ignored in parallel strategies searching step";
+      return FAILED;
+    }
+    return SUCCESS;
+  }
+
+  Group g;
+  auto group_name = GetGroupNameByIndex(group_devices);
+  auto dev_list = g_device_manager->CreateDeviceListByRankList(group_devices);
+  if (g_device_manager->CreateGroup(group_name, dev_list, &g) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": Create communication group by tensor_map failed, the rank_list is: " << group_devices
                   << ", the input strategy is " << strategy_->GetInputDim()
                   << ", the full_name of node is: " << cnode_->fullname_with_scope();
