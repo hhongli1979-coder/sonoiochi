@@ -18,13 +18,14 @@
 #include "utils/check_convert_utils.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
 BaseShapePtr L1LossExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
+  const auto &prim_name = primitive->name();
 
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex2]);
   auto reduction = GetScalarValue<int64_t>(input_args[kInputIndex2]->BuildValue());
@@ -38,8 +39,45 @@ BaseShapePtr L1LossExtFuncImpl::InferShape(const PrimitivePtr &primitive,
 TypePtr L1LossExtFuncImpl::InferType(const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) const {
   auto input_type = input_args[kInputIndex0]->GetType();
-  return input_type;
+  auto target_type = input_args[kInputIndex1]->GetType();
+  if (input_type == kInt64) {
+    if (target_type == kInt64) {
+      return kInt64;
+    } else {
+      return target_type;
+    }
+  } else {
+    return input_type;
+  }
 }
 
+TypePtrList L1LossExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  auto input_type = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>()->Dtype();
+  auto target_type = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>()->Dtype();
+  if (input_type == kInt64) {
+    if (target_type == kInt64) {
+      return {kInt64};
+    } else {
+      return {target_type};
+    }
+  } else {
+    return {input_type};
+  }
+}
+
+ShapeArray L1LossExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const auto &prim_name = primitive->name();
+
+  MS_EXCEPTION_IF_NULL(input_values[kInputIndex2]);
+  auto reduction = GetScalarValue<int64_t>(input_values[kInputIndex2]);
+  if (reduction.has_value() && static_cast<Reduction>(reduction.value()) == Reduction::NONE) {
+    return {BroadCastInferShape(prim_name, input_values)};
+  }
+
+  return {ShapeVector{}};
+}
+
+REGISTER_SIMPLE_INFER(kNameL1LossExt, L1LossExtFuncImpl)
 }  // namespace ops
 }  // namespace mindspore
