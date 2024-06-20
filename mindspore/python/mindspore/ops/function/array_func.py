@@ -24,6 +24,7 @@ import numpy as np
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.primitive import _primexpr
 import mindspore.ops as ops
@@ -31,9 +32,10 @@ from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
-from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk
+from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim,\
+    Unique2, SortExt
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
-from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleave
+from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
 
 from mindspore.ops.operations.array_ops import (
     UniqueConsecutive,
@@ -65,7 +67,7 @@ from mindspore.ops._utils.utils import ms_arrange
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     nonzero, flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, \
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, index_select_ext
-from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op
+from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, slice_ext_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 
 arg_max_with_value_ = ArgMaxWithValue()
@@ -130,9 +132,13 @@ ones_like_ext_ = OnesLikeExt()
 zeros_like_ext_ = ZerosLikeExt()
 fill_scalar_ = FillScalar()
 fill_tensor_ = FillTensor()
+sort_ext_ = SortExt()
 arange_ = Arange()
 chunk_ = Chunk()
-repeat_interleave_ = RepeatInterleave()
+repeat_interleave_int_ = RepeatInterleaveInt()
+repeat_interleave_tensor_ = RepeatInterleaveTensor()
+unique_dim_ = UniqueDim()
+unique2_ = Unique2()
 
 
 @_primexpr
@@ -1199,6 +1205,77 @@ def unique(input):
     y, idx = unique_(input)
     idx = reshape_(idx, shape_x)
     return y, idx
+
+
+def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, dim=None):
+    """
+    Returns the unique elements of input tensor.
+
+    when `return_inverse=True`, also return a tensor containing the index of each value of input
+    tensor corresponding to the output unique tensor.
+    when `return_counts=True`, also return a tensor containing the number of occurrences for each
+    unique value or tensor
+
+    Args:
+        input (Tensor): The input tensor.
+        sorted(bool): Whether to sort the unique elements in ascending order before returning as output.
+            Default: ``True`` .
+        return_inverse(bool): Whether to also return the indices for where elements in the original input ended up in
+            the returned unique list. Default: ``False`` .
+        return_counts(bool): Whether to also return the counts for each unique element. Default: ``False`` .
+        dim(int): the dimension to operate upon. If ``None``, the unique of the flattened input is returned.
+            Otherwise, each of the tensors indexed by the given dimension is treated as one of the elements to apply the
+            unique operation upon. Default: ``None`` .
+
+
+    Returns:
+        A tensor or a tuple of tensors containing some of tensor objects (`output`, `inverse_indices`, `counts`).
+
+        - output(Tensor) - The output tensor including the unique elements of input tensor, it has same dtype as input.
+        - inverse_indices(Tensor) - Return when ``return_inverse`` is True. It represents the indices for where
+          elements in the original input map to in the output. When ``dim`` is ``None``, it has same shape as input,
+          otherwise, the shape is input.shape[dim].
+        - counts(Tensor) - Return when ``return_counts`` is True. It represents the number of occurrences for each
+          unique value or tensor.  When ``dim`` is ``None``, it has same shape as output, otherwise, the shape is
+          output.shape(dim).
+
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn
+        >>> from mindspore import ops
+        >>> x = Tensor(np.array([1, 2, 5, 2]), mindspore.int32)
+        >>> output = ops.unique_ext(x, return_inverse=True)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int32, value= [1, 2, 5]), Tensor(shape=[4], dtype=Int64, value= [0, 1, 2, 1]))
+        >>> y = output[0]
+        >>> print(y)
+        [1 2 5]
+        >>> idx = output[1]
+        >>> print(idx)
+        [0 1 2 1]
+    """
+    if not F.isconstant(return_inverse) or not F.isconstant(return_counts):
+        raise ValueError(f"For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
+    if dim is None:
+        y, inverse, counts = unique2_(input, sorted, return_inverse, return_counts)
+    else:
+        validator.check_value_type("return_counts", return_counts, [bool], "unique_ext")
+        y, inverse, counts = unique_dim_(input, sorted, return_inverse, dim)
+    if return_inverse and return_counts:
+        return y, inverse, counts
+    if return_inverse:
+        return y, inverse
+    if return_counts:
+        return y, counts
+    return y
 
 
 def unique_with_pad(x, pad_num):
@@ -2780,6 +2857,59 @@ def sort(input_x, axis=-1, descending=False):
     return _sort(input_x)
 
 
+def sort_ext(input, *, dim=-1, descending=False, stable=False):
+    r"""
+    Sorts the elements of the input tensor along the given dimension in the specified order.
+
+    .. warning::
+        Currently, the data types of float16, uint8, int8, int16, int32, int64 are well supported.
+        If use float32, it may cause loss of accuracy.
+
+    Args:
+        input(Tensor): The input tensor to sort.
+            The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Keyword Args:
+        dim (int, optional): The dimension to sort along. Default: ``-1``, means the last dimension.
+        descending (bool, optional): Controls the sort order. If `descending` is True, the elements
+            are sorted in descending order, or else sorted in ascending order. Default: ``False`` .
+        stable (bool, optional): Controls the sort order. If stable is True then the sorting routine
+            becomes stable, preserving the order of equivalent elements. Default: ``False`` .
+
+    Returns:
+        - y1, a tensor whose values are the sorted values, with the same shape and data type as input.
+        - y2, a tensor that consists of the indices of the elements in the original input tensor.
+          Data type is int64.
+
+    Raises:
+        TypeError: If `dim` is not an int.
+        TypeError: If `descending` is not a bool.
+        TypeError: If `input` not in float16, float32, uint8, int8, int16, int32, int64, bfloat16
+        TypeError: If `stable` is not a bool.
+        ValueError: If `dim` is not in range of [-len(input_x.shape), len(input_x.shape)).
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
+        >>> output = ops.sort_ext(x)
+        >>> # The output below is based on the Ascend platform.
+        >>> print(output)
+        (Tensor(shape=[3, 3], dtype=Float16, value=
+        [[ 1.0000e+00,  2.0000e+00,  8.0000e+00],
+        [ 3.0000e+00,  5.0000e+00,  9.0000e+00],
+        [ 4.0000e+00,  6.0000e+00,  7.0000e+00]]), Tensor(shape=[3, 3], dtype=Int64, value=
+        [[2, 1, 0],
+        [2, 0, 1],
+        [0, 1, 2]]))
+    """
+    return sort_ext_(input, dim, descending, stable)
+
+
 def argsort(input, axis=-1, descending=False):
     r"""
     Sorts the input tensor along the given dimension in specified order and return the sorted indices.
@@ -3245,29 +3375,40 @@ def scatter(input, axis, index, src):
 
 def scatter_add_ext(input, dim, index, src):
     """
-    Update the value in `src` to `input` according to the specified index.
+    Add all elements in `src` to the index specified by `index` to `input` along dimension specified by `dim`.
+    It takes three inputs `input`, `src` and `index` of the same rank r >= 1.
+
+    For a 3-D tensor, the operation updates input as follows:
+
+    .. code-block::
+
+        input[index[i][j][k]][j][k] += src[i][j][k]  # if dim == 0
+
+        input[i][index[i][j][k]][k] += src[i][j][k]  # if dim == 1
+
+        input[i][j][index[i][j][k]] += src[i][j][k]  # if dim == 2
 
     Args:
-        input (Tensor): The target tensor. The rank of `input` must be at least 1.
-        dim (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
-        index (Tensor): The index to do update operation whose data type must be mindspore.int32 or
-            mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor): The tensor doing the update operation with `input` , has the same type as `input` ,
-            and the shape of `src` should be equal to the shape of `index` .
+        input (Tensor): The target tensor. The rank must be at least 1.
+        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(input). Default: ``0``.
+        index (Tensor): The index of `input` to do scatter operation whose data type must be mindspore.int32 or
+            mindspore.int64. Same rank as `input`. Except for the dimension specified by `dim`,
+            the size of each dimension of index must be less than or equal to the size of
+            the corresponding dimension of input.
+        src (Tensor): The tensor doing the scatter operation with `input`, has the same type as `input` as `index` and
+            the size of each dimension must be greater than or equal to that of `index`.
 
     Returns:
-        Tensor, has the same shape and type as `input` .
+        Tensor, has the same shape and type as `input`.
 
     Raises:
         TypeError: If `index` is neither int32 nor int64.
-        ValueError: If anyone of the rank among `input` , `index` and `src` less than 1.
-        ValueError: If the shape of `src` is not equal to the shape of `index` .
-        ValueError: If the rank of `src` is not equal to the rank of `input` .
-        RuntimeError: If the data type of `input` and `src` conversion of Parameter
-            is required when data type conversion of Parameter is not supported.
+        ValueError: If anyone of the rank among `input`, `index` and `src` less than 1.
+        ValueError: If the shape of `src` is not equal to the shape of `index`.
+        ValueError: If the rank of `src` is not equal to the rank of `input`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import numpy as np
@@ -3278,7 +3419,7 @@ def scatter_add_ext(input, dim, index, src):
         >>> index = Tensor(np.array([[2, 4]]), dtype=ms.int64)
         >>> out = ops.scatter_add_ext(input=input, dim=1, index=index, src=src)
         >>> print(out)
-        [[1. 2. 8. 4. 8.]]
+        [[1. 2. 11. 4. 13.]]
         >>> input = Tensor(np.zeros((5, 5)), dtype=ms.float32)
         >>> src = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), dtype=ms.float32)
         >>> index = Tensor(np.array([[0, 0, 0], [2, 2, 2], [4, 4, 4]]), dtype=ms.int64)
@@ -3831,7 +3972,7 @@ def meshgrid(*inputs, indexing='xy'):
     Examples:
         >>> import numpy as np
         >>> from mindspore import Tensor
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> x = Tensor(np.array([1, 2, 3, 4]).astype(np.int32))
         >>> y = Tensor(np.array([5, 6, 7]).astype(np.int32))
         >>> z = Tensor(np.array([8, 9, 0, 1, 2]).astype(np.int32))
@@ -3914,7 +4055,7 @@ def affine_grid(theta, size, align_corners=False):
     Examples:
         >>> import mindspore
         >>> from mindspore import Tensor
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
         >>> out_size = (1, 3, 2, 3)
         >>> output = ops.affine_grid(theta, out_size, False)
@@ -4107,7 +4248,7 @@ def index_fill(x, axis, index, value):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32))
         >>> index = Tensor([0, 2], mindspore.int32)
@@ -5393,6 +5534,45 @@ def narrow(input, axis, start, length):
     return tensor_slice(input, begins, sizes)
 
 
+def narrow_ext(input, dim, start, length):
+    """
+    Returns a narrowed tensor from input tensor, and
+    the dimension axis is input from start to start + length.
+
+    Args:
+        input (Tensor): the tensor to narrow.
+        dim (int): dimension  along which to narrow.
+        start (int): the starting dimension.
+        length (int): the distance to the ending dimension.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If the input is not a tensor or tuple or list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> from mindspore import Tensor
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
+        >>> output = ops.narrow(x, 0, 0, 2)
+        >>> print(output)
+        [[ 1 2 3]
+         [ 4 5 6]]
+        >>> output = ops.narrow(x, 1, 1, 2)
+        >>> print(output)
+        [[ 2 3]
+         [ 5 6]
+         [ 8 9]]
+    """
+    validator.check_value_type("input", input, Tensor, "narrow")
+    return slice_ext_op(input, dim, start, start+length, 1)
+
+
 def topk(input, k, dim=None, largest=True, sorted=True):
     r"""
     Finds values and indices of the `k` largest or smallest entries along a given dimension.
@@ -5482,80 +5662,6 @@ def topk(input, k, dim=None, largest=True, sorted=True):
     else:
         res = (values, indices)
     return res
-
-
-def topk_ext(input, k, dim=-1, largest=True, sorted=True):
-    r"""
-    Finds values and indices of the `k` largest or smallest entries along a given dimension.
-
-    .. warning::
-        - If sorted is set to False, it will use the aicpu operator, the performance may be reduced. In addition, due to
-          different memory layout and traversal methods on different platforms, the display order of calculation results
-          may be inconsistent when `sorted` is False.
-
-    If the `input` is a one-dimensional Tensor, finds the `k` largest  or smallest entries in the Tensor,
-    and outputs its value and index as a Tensor. values[`k`] is the `k` largest item in `input`,
-    and its index is indices [`k`].
-
-    For a multi-dimensional matrix,
-    calculates the first or last `k` entries in a given dimension, therefore:
-
-    .. math::
-
-        values.shape = indices.shape
-
-    If the two compared elements are the same, the one with the smaller index value is returned first.
-
-    Args:
-        input (Tensor): Input to be computed, data type must be float16, float32 or int32.
-        k (int): The number of top or bottom elements to be computed along the last dimension.
-        dim (int, optional): The dimension to sort along. Default: ``-1`` .
-        largest (bool, optional): If largest is ``False``  then the k smallest elements are returned.
-            Default: ``True`` .
-        sorted (bool, optional): If ``True`` , the obtained elements will be sorted by the values in descending order.
-            If ``False`` , the obtained elements will not be sorted. Default: ``True`` .
-
-    Returns:
-        A tuple consisting of `values` and `indexes`.
-
-        - values (Tensor): The `k` largest or smallest elements in each slice of the given dimension.
-        - indices (Tensor): The indices of values within the last dimension of input.
-
-    Raises:
-        TypeError: If `sorted` is not a bool.
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `k` is not an int.
-        TypeError: If dtype of `input` is not one of the following: float16, float32 or int32.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import ops
-        >>> x = ms.Tensor([[0.5368, 0.2447, 0.4302, 0.9673],
-        ...                [0.4388, 0.6525, 0.4685, 0.1868],
-        ...                [0.3563, 0.5152, 0.9675, 0.8230]], dtype=ms.float32)
-        >>> output = ops.topk_ext(x, 2, dim=1)
-        >>> print(output)
-        (Tensor(shape=[3, 2], dtype=Float32, value=
-        [[ 9.67299998e-01,  5.36800027e-01],
-         [ 6.52499974e-01,  4.68499988e-01],
-         [ 9.67499971e-01,  8.23000014e-01]]), Tensor(shape=[3, 2], dtype=Int32, value=
-        [[3, 0],
-         [1, 2],
-         [2, 3]]))
-        >>> output2 = ops.topk(x, 2, dim=1, largest=False)
-        >>> print(output2)
-        (Tensor(shape=[3, 2], dtype=Float32, value=
-        [[ 2.44700000e-01,  4.30200011e-01],
-         [ 1.86800003e-01,  4.38800007e-01],
-         [ 3.56299996e-01,  5.15200019e-01]]), Tensor(shape=[3, 2], dtype=Int32, value=
-        [[1, 2],
-         [3, 0],
-         [0, 1]]))
-    """
-    return _get_cache_prim(ops.auto_generate.TopkExt)()(input, k, dim, largest, sorted)
 
 
 def expand(input_x, size):
@@ -6222,7 +6328,7 @@ def swapaxes(input, axis0, axis1):
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> input = Tensor(np.ones((2,3,4), dtype=np.float32))
         >>> output = ops.swapaxes(input, 0, 2)
@@ -6272,7 +6378,7 @@ def swapdims(input, dim0, dim1):
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> input = Tensor(np.ones((2,3,4), dtype=np.float32))
         >>> output = ops.swapdims(input, 0, 2)
@@ -6354,15 +6460,15 @@ def repeat_interleave(input, repeats, axis=None):
     return output
 
 
-def repeat_interleave_ext(tensor, repeats, axis=None, output_size=None):
+def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
     r"""
     Repeat elements of a tensor.
 
     Args:
-        tensor (Tensor): the input tensor.
+        input (Tensor): the input tensor.
         repeats (Union[int, list, tuple, Tensor]) the number of repetitions for each element
-        axis (int, optional) the axis along wich to repeat, if None, defaults to 0.
-        output_size (int, optional): Calculated output size along specified axis.
+        dim (int, optional) the dim along wich to repeat, if None, defaults to 0.
+        output_size (int, optional): Calculated output size along specified dim.
 
     Returns:
         Tensor, one-hot tensor.
@@ -6377,28 +6483,17 @@ def repeat_interleave_ext(tensor, repeats, axis=None, output_size=None):
         >>> from mindspore import Tensor
         >>> tensor = Tensor(np.array([0, 1, 2], [3, 4, 5]), mindspore.int32)
         >>> repeats = 2
-        >>> axis = 0
-        >>> output = mint.repeat_interleave(tensor, repeats, axis)
+        >>> dim = 0
+        >>> output = mint.repeat_interleave(tensor, repeats, dim)
         >>> print(output)
         [[0. 1. 2.]
         [0. 1. 2.]
         [3. 4. 5.]
         [3. 4. 5.]]
     """
-    if axis is None:
-        tensor = tensor.ravel()
-        axis = 0
-
-    size = tensor.shape[axis]
-    if output_size is None:
-        if isinstance(repeats, int):
-            output_size = size*repeats
-        elif len(repeats) == 1:
-            output_size = size*repeats[0]
-        else:
-            output_size = sum(repeats)
-
-    return repeat_interleave_(tensor, repeats, axis, output_size)
+    if isinstance(repeats, int):
+        return repeat_interleave_int_(input, repeats, dim, output_size)
+    return repeat_interleave_tensor_(input, repeats, dim, output_size)
 
 
 def repeat_elements(x, rep, axis=0):
@@ -6670,6 +6765,7 @@ __all__ = [
     'moveaxis',
     'aminmax',
     'sort',
+    'sort_ext',
     'top_k',
     'deepcopy',
     'flip'

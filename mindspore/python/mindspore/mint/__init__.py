@@ -18,15 +18,17 @@ from mindspore.ops.extend import *
 from mindspore.ops.extend import array_func, math_func, nn_func
 from mindspore.mint.nn.functional import *
 from mindspore.mint.nn import functional
+from mindspore.mint import linalg
 from mindspore.ops import erf, where, triu
 from mindspore.ops.function.math_func import linspace_ext as linspace
 from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
+from mindspore.ops.function.array_func import unique_ext as unique
 from mindspore.ops.auto_generate import abs
 # 1
 from mindspore.ops.function.math_func import divide, div
-from mindspore.ops.function.array_func import topk_ext as topk
+from mindspore.ops.auto_generate import topk_ext as topk
 # 2
 from mindspore.ops.function.math_func import sin
 # 3
@@ -34,7 +36,7 @@ from mindspore.ops.function.clip_func import clamp
 # 4
 
 # 5
-
+from mindspore.ops.auto_generate import cumsum_ext as cumsum
 # 6
 from mindspore.ops.auto_generate import stack_ext as stack
 
@@ -51,7 +53,7 @@ from mindspore.ops.function.math_func import ne
 # 12
 from mindspore.ops.function.array_func import repeat_interleave_ext as repeat_interleave
 # 13
-
+from mindspore.ops.functional import flip
 # 14
 
 # 15
@@ -174,7 +176,7 @@ from mindspore.ops.functional import isfinite
 # 73
 from mindspore.ops.functional import ceil
 # 74
-
+from mindspore.ops.function.array_func import sort_ext as sort
 # 75
 from mindspore.ops.functional import less, lt
 # 76
@@ -192,11 +194,11 @@ from mindspore.ops.function.array_func import index_select_ext as index_select
 # 82
 
 # 83
-
+from mindspore.ops.function.array_func import narrow_ext as narrow
 # 84
 
 # 85
-
+from mindspore.mint import nn, optim
 # 86
 
 # 87
@@ -227,6 +229,12 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+# 208
+from mindspore.ops.function.array_func import eye
+
+# 231
+from mindspore.ops.function.math_func import inverse_ext as inverse
+
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
@@ -249,7 +257,7 @@ __all__ = [
     # 4
 
     # 5
-
+    'cumsum',
     # 6
     'stack',
     # 7
@@ -265,6 +273,7 @@ __all__ = [
     # 12
     "repeat_interleave",
     # 13
+    "flip",
 
     # 14
 
@@ -390,7 +399,7 @@ __all__ = [
     # 73
     'ceil',
     # 74
-
+    'sort',
     # 75
     'less',
     'lt',
@@ -445,6 +454,11 @@ __all__ = [
 
     # 100
 
+    # 208
+    'eye',
+
+    # 231
+    'inverse',
     # 285
     'scatter_add',
     # 304
@@ -456,3 +470,6 @@ __all__.extend(array_func.__all__)
 __all__.extend(math_func.__all__)
 __all__.extend(nn_func.__all__)
 __all__.extend(functional.__all__)
+__all__.extend(nn.__all__)
+__all__.extend(optim.__all__)
+__all__.extend(linalg.__all__)

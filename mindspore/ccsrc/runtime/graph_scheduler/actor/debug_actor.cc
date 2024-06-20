@@ -41,6 +41,14 @@ namespace runtime {
 void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
   std::string env_enable_str = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
   std::string dump_enable_str = common::GetEnv("MINDSPORE_DUMP_CONFIG");
+
+  std::vector<std::string> all_kernel_names;
+  for (const auto &graph : graphs) {
+    auto all_kernels = graph->execution_order();
+    std::for_each(all_kernels.begin(), all_kernels.end(),
+                  [&](const auto &k) { all_kernel_names.push_back(k->fullname_with_scope()); });
+  }
+
   auto step_count_num = 0;
   step_count_num = step_count;
   if (step_count == 1 && is_dataset_sink == 1) {
@@ -69,7 +77,7 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
     auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
     if (registered_dumper != nullptr) {
       registered_dumper->Initialize();
-      registered_dumper->EnableDump(device_id, step_count_num, is_init);
+      registered_dumper->EnableDump(device_id, step_count_num, is_init, all_kernel_names);
     }
   }
 }
@@ -161,19 +169,23 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTe
     MS_EXCEPTION_IF_NULL(kernel_graph);
     debugger->InsertExecutedGraph(kernel_graph);
     debugger->SetAscendKernelByKernelFlag(true);
+    auto &dump_json_parser = DumpJsonParser::GetInstance();
+    bool e2e_dump_enabled = dump_json_parser.e2e_dump_enabled();
+    uint32_t op_debug_mode = dump_json_parser.op_debug_mode();
+    bool abnormal_dump = false;
     bool sync_ok = true;
     bool read_data = false;
-    bool abnormal_dump = false;
-    auto &dump_json_parser = DumpJsonParser::GetInstance();
-    if (dump_json_parser.e2e_dump_enabled() &&
-        dump_json_parser.op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
+    if (!e2e_dump_enabled) {
+      exec_order_ += 1;
+      return;
+    }
+    if (op_debug_mode == DumpJsonParser::DUMP_LITE_EXCEPTION) {
       abnormal_dump = true;
       sync_ok = device_ctx_->device_res_manager_->SyncAllStreams();
       if (!sync_ok) {
         MS_LOG(ERROR) << "Sync stream error! The node input will be dumped";
       }
-    } else if (dump_json_parser.e2e_dump_enabled() &&
-               dump_json_parser.op_debug_mode() == DumpJsonParser::DUMP_BOTH_OVERFLOW) {
+    } else if (op_debug_mode == DumpJsonParser::DUMP_BOTH_OVERFLOW && dump_json_parser.DumpEnabledForIter()) {
       auto is_overflow = CheckOverflow(device_context, output_device_tensors);
       if (is_overflow) {
         read_data = CheckReadData(cnode);
@@ -181,7 +193,7 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTe
     } else {
       read_data = CheckReadData(cnode);
     }
-    if ((read_data && dump_json_parser.e2e_dump_enabled()) || !sync_ok) {
+    if ((read_data && e2e_dump_enabled) || !sync_ok) {
       ReadDataAndDump(cnode, input_device_tensors, output_device_tensors, exec_order_, device_context, abnormal_dump);
       if (!sync_ok) {
         MS_LOG(EXCEPTION) << "Sync stream error!";
@@ -275,7 +287,7 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
  * Description: Dump parameters and constants and update dump iter for CPU. Call PostExecuteGraph Debugger for GPU and
  * Ascend and update step number of online debugger GPU.
  */
-void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *, int total_running_count_) {
+void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int total_running_count_) {
   MS_LOG(INFO) << "Debug on step end. total_running_count is: " << total_running_count_;
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -289,12 +301,7 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
     }
     dump_flag = false;
   }
-  auto is_kbk = context->IsKByKExecutorMode();
   device_ctx_->device_res_manager_->SyncAllStreams();
-  if (backend == "ge" && !is_kbk) {
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(op_context);
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
 #ifndef ENABLE_SECURITY
@@ -307,6 +314,10 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
 #ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
   if (debugger != nullptr) {
+    if (backend == "ge" && !debugger->GetAscendKernelByKernelFlag()) {
+      MS_LOG(INFO) << "Not kernel mode, skip post actions.";
+      return;
+    }
     // Reset exec_order for the next step
     exec_order_ = 0;
     debugger->Debugger::PostExecuteGraphDebugger();

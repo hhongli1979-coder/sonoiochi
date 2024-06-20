@@ -156,7 +156,7 @@ class AllReduce(Primitive):
         >>> from mindspore import Tensor
         >>> from mindspore.ops import ReduceOp
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>>
         >>> init()
         >>> class Net(nn.Cell):
@@ -226,21 +226,21 @@ class Reduce(PrimitiveWithInfer):
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-    ``Ascend``
+        ``Ascend``
 
     Examples:
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
-                without any third-party or configuration file dependencies.
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method without any third-party
+            or configuration file dependencies.
             Please see the `msrun start up
             <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
 
             This example should be run with 4 devices.
 
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
@@ -270,7 +270,9 @@ class Reduce(PrimitiveWithInfer):
         validator.check_value_type('op', op, (type(ReduceOp.SUM),), self.name)
         self.dest_rank = dest_rank
         self.op = op
-        self.group = group
+        self.group = _get_group(group)
+        self.add_prim_attr('group', _get_group(group))
+        self.add_prim_attr('dest_rank', dest_rank)
 
     def infer_shape(self, x_shape):
         # The process with dest_rank returns the reduced output.
@@ -324,7 +326,7 @@ class AllGather(PrimitiveWithInfer):
 
         >>> import numpy as np
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
@@ -549,7 +551,7 @@ class ReduceScatter(Primitive):
         >>> from mindspore.communication import init
         >>> from mindspore.ops import ReduceOp
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>>
         >>> ms.set_context(mode=ms.GRAPH_MODE)
@@ -687,7 +689,7 @@ class Broadcast(PrimitiveWithInfer):
         >>> from mindspore import Tensor
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>>
         >>> ms.set_context(mode=ms.GRAPH_MODE)
@@ -820,7 +822,7 @@ class NeighborExchange(Primitive):
         >>> from mindspore import Tensor
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -920,7 +922,7 @@ class AlltoAll(PrimitiveWithInfer):
         >>> from mindspore import Tensor
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -964,11 +966,14 @@ class AlltoAll(PrimitiveWithInfer):
         if self.split_count != rank_size:
             raise ValueError(f"For '{self.name}', the 'split_count' must be equal to 'rank_size', "
                              f"but got 'split_count': {self.split_count}, 'rank_size': {rank_size}.")
-        if x_shape[self.split_dim] % self.split_count != 0:
-            raise ValueError(f"For '{self.name}', the 'split_count' must be divisible by 'rank_size', "
-                             f"but got 'split_count' {self.split_count}, 'rank_size' {x_shape[self.split_dim]}.")
-        x_shape[self.concat_dim] = x_shape[self.concat_dim] * self.split_count
-        x_shape[self.split_dim] = int(x_shape[self.split_dim] / self.split_count)
+        if x_shape[self.split_dim] >= 0 and x_shape[self.split_dim] % self.split_count != 0:
+            raise ValueError(f"For '{self.name}', the 'x_shape[self.split_dim]' must be divisible by 'split_count', "
+                             f"but got 'x_shape[self.split_dim]' {x_shape[self.split_dim]}, "
+                             f"'split_count' {self.split_count}.")
+        if x_shape[self.concat_dim] >= 0:
+            x_shape[self.concat_dim] = x_shape[self.concat_dim] * self.split_count
+        if x_shape[self.split_dim] >= 0:
+            x_shape[self.split_dim] = int(x_shape[self.split_dim] / self.split_count)
         return x_shape
 
     def infer_dtype(self, x_dtype):
@@ -1040,7 +1045,7 @@ class NeighborExchangeV2(Primitive):
         >>> import mindspore as ms
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>>
         >>> class Net0(nn.Cell):
@@ -1113,11 +1118,12 @@ class NeighborExchangeV2(Primitive):
 
 
 class CollectiveScatter(Primitive):
-    """
+    r"""
     Scatter tensor evently across the processes in the specified communication group.
 
     Note:
-        Only the tensor in process `src`(global rank) will do scatter.
+        The interface behavior only support Tensor input and scatter evenly.
+        Only the tensor in process `src_rank`(global rank) will do scatter.
 
     Args:
         src_rank (int, optional): Specifies the rank of the process that send the tensor.
@@ -1128,16 +1134,17 @@ class CollectiveScatter(Primitive):
         - **input_x** (Tensor) - The input tensor to be scattered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
-        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to
-            the dimension of input tensor divided by `src`, and the other dimension keep the same.
+        Tensor, the shape of output is :math:`(x_1/src\_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to
+        the dimension of input tensor divided by `src`, and the other dimension keep the same.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
-                    is larger than the group's rank size.
+            is larger than the group's rank size.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -1152,11 +1159,12 @@ class CollectiveScatter(Primitive):
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
+
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor
         >>> from mindspore.communication.management import init, get_rank
-        >>> from mindspore.ops as ops
+        >>> from mindspore import ops
         >>> # Launch 2 processes.
         >>> init()
         >>> class CollectiveScatterNet(nn.Cell):
@@ -1175,6 +1183,7 @@ class CollectiveScatter(Primitive):
                               [2. 3.]]
         Process with rank 1: [[4. 5.],
                               [6. 7.]]
+
     Tutorial Examples:
         - `Distributed Set Communication Primitives - CollectiveScatter
           <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#reducescatter>`_
@@ -1195,13 +1204,13 @@ class CollectiveScatter(Primitive):
 
 
 class CollectiveGather(Primitive):
-    """
+    r"""
     Gathers tensors from the specified communication group. The operation will gather the tensor
-        from processes according to dimension 0.
+    from processes according to dimension 0.
 
     Note:
-        Only the tensor in process `dst`(global rank) will keep the gathered tensor. The other process
-            will keep a tensor with shape [1], which has no mathematical meaning.
+        Only the tensor in process `dest_rank`(global rank) will keep the gathered tensor. The other process
+        will keep a tensor with shape [1], which has no mathematical meaning.
 
     Args:
         dest_rank(int): Specifies the rank of the process that receive the tensor.
@@ -1212,11 +1221,12 @@ class CollectiveGather(Primitive):
         - **input_x** (Tensor) - The tensor to be gathered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
-       Tensor, the shape of output is :math:`(sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
+       Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
             sum of the dimension of input tensor, and the other dimension keep the same.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1242,7 +1252,7 @@ class CollectiveGather(Primitive):
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
-        >>> from mindspore.ops as ops
+        >>> from mindspore import ops
         >>> # Launch 2 processes.
         >>>
         >>> ms.set_context(mode=ms.GRAPH_MODE)
@@ -1264,6 +1274,11 @@ class CollectiveGather(Primitive):
                               [0. 1.],
                               [2. 3.]]
         Process with rank 1: [0.]
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - CollectiveGather
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#collectivegather>`_
+
     """
 
     @prim_attr_register
@@ -1283,14 +1298,15 @@ class CollectiveGather(Primitive):
 class Barrier(PrimitiveWithInfer):
     """
     Synchronizes all processes in the specified group. Once the process call this operation, it will be blocked until
-        all processes call this operation. After all processes finish calling the operations, the blocked processes
-        will be weaken and continue their task.
+    all processes call this operation. After all processes finish calling the operations, the blocked processes
+    will be waken and continue their task.
 
     Args:
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1310,11 +1326,12 @@ class Barrier(PrimitiveWithInfer):
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
+
         >>> import numpy as np
-        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>> # Launch 4 processes.
         >>> init()
         >>> class BarrierNet(nn.Cell):
@@ -1326,6 +1343,11 @@ class Barrier(PrimitiveWithInfer):
         >>>         self.barrier()
         >>> net = BarrierNet()
         >>> net()
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - Barrier
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#barrier>`_
+
     """
 
     @prim_attr_register
@@ -1351,13 +1373,15 @@ class Send(PrimitiveWithInfer):
         sr_tag (int): The tag to identify the send/recv message. The message will
                       be received by the Receive op with the same "sr_tag".
         dest_rank (int): A required integer identifying the destination rank.
-        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+        group_back (str, optional): The communication group for backpropagation.
+                                    Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1377,11 +1401,12 @@ class Send(PrimitiveWithInfer):
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
+
         >>> import numpy as np
-        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>>
         >>> init()
         >>> class SendNet(nn.Cell):
@@ -1397,6 +1422,11 @@ class Send(PrimitiveWithInfer):
         >>> input_ = Tensor(np.ones([2, 8]).astype(np.float32))
         >>> net = Net()
         >>> output = net(input_)
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - Send
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#send>`_
+
     """
 
     @prim_attr_register
@@ -1427,11 +1457,17 @@ class Receive(PrimitiveWithInfer):
         src_rank (int): A required integer identifying the source rank.
         shape (list[int]): A required list identifying the shape of the tensor to be received.
         dtype (Type): A required Type identifying the type of the tensor to be received. The supported types:
-                       int8, int16, int32, float16, float32.
+                       int8/int16/int32/float16/float32.
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+        group_back (str, optional): The communication group for backpropagation.
+                                    Default: ``GlobalComm.WORLD_COMM_GROUP``.
+
+    Outputs:
+        Tensor, output has the same shape as the Tensor sent by `Send` operation.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1451,11 +1487,12 @@ class Receive(PrimitiveWithInfer):
             <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 2 devices.
+
         >>> import numpy as np
-        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>>
         >>> init()
         >>> class ReceiveNet(nn.Cell):
@@ -1470,6 +1507,11 @@ class Receive(PrimitiveWithInfer):
         >>>
         >>> net = Net()
         >>> output = net()
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - Receive
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#receive>`_
+
     """
 
     @prim_attr_register
@@ -1838,7 +1880,7 @@ class BatchISendIRecv(PrimitiveWithInfer):
 
         >>> import numpy as np
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init, get_rank
         >>> from mindspore import Tensor
@@ -1873,13 +1915,14 @@ class BatchISendIRecv(PrimitiveWithInfer):
           <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#allgather>`_
 
     """
+
     @prim_attr_register
     def __init__(self, op_types, remote_ranks, receive_shapes=None,
                  receive_dtypes=None, group=GlobalComm.WORLD_COMM_GROUP):
         if receive_shapes is None:
             receive_shapes = ()
         else:
-            validator.check_value_type("op_types", op_types, [tuple, list], self.name)
+            validator.check_value_type("receive_shapes", receive_shapes, [tuple, list], self.name)
 
         if receive_dtypes is None:
             receive_dtypes = ()
@@ -1905,3 +1948,88 @@ class BatchISendIRecv(PrimitiveWithInfer):
         self.add_prim_attr('receive_shapes', receive_shapes)
         self.add_prim_attr('receive_dtypes', receive_dtypes)
         self.add_prim_attr('no_eliminate', True)
+
+
+class AlltoAllV(PrimitiveWithInfer):
+    """
+    AllToAll which support uneven split.
+
+    Note:
+        - Only support flatten tensor as input. input tensor should be flattened and
+          concatenated before call this primitive.
+
+    Args:
+        send_numel_list(Union[tuple[int], list[int]]): split numel to scatter to different remote rank.
+        recv_numel_list(Union[tuple[int], list[int]]): split numel to gather from different remote rank.
+        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``, which
+          means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
+
+    Inputs:
+        - **input_x** (Tensor) - flatten tensor to scatter. The shape of tensor is :math:`(x_1)`.
+
+    Outputs:
+        Tensor. flattened and concatenated tensor gather from remote ranks.
+        If gather result is empty, it will return a Tensor with value 0, which has no actual meaning.
+
+    Raises:
+        TypeError: If 'send_numel_list'  or 'recv_numel_list' is not type of tuple and list.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
+            for more details.
+
+            This example should be run with 2 devices.
+
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> from mindspore import ops
+        >>> import mindspore.nn as nn
+        >>> from mindspore.communication import init, get_rank
+        >>> from mindspore import Tensor
+        >>>
+        >>> init()
+        >>> rank = get_rank()
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         if rank == 0:
+        ...             self.all_to_all = ops.AlltoAllV([1, 2], [1, 2])
+        ...         else:
+        ...             self.all_to_all = ops.AlltoAllV([2, 1], [2, 1])
+        ...
+        ...     def construct(self, x):
+        ...         return self.all_to_all(x)
+        ...
+        >>> if rank == 0:
+        >>>    send_tensor = Tensor([0, 1, 2.])
+        >>> elif rank == 1:
+        >>>    send_tensor = Tensor([3, 4, 5.])
+        >>> net = Net()
+        >>> output = net(send_tensor)
+        >>> print(output)
+        rank 0:
+        [0. 3. 4]
+        rank 1:
+        [1. 2. 5]
+
+    """
+
+    @prim_attr_register
+    def __init__(self, send_numel_list, recv_numel_list, group=None):
+        validator.check_value_type("send_numel_list", send_numel_list, [tuple, list], self.name)
+        validator.check_value_type("recv_numel_list", recv_numel_list, [tuple, list], self.name)
+        if group is None:
+            group = GlobalComm.WORLD_COMM_GROUP
+        self.add_prim_attr('group', group)
+        self.add_prim_attr('send_numel_list', send_numel_list)
+        self.add_prim_attr('recv_numel_list', recv_numel_list)

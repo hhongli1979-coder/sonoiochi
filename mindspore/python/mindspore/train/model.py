@@ -35,7 +35,8 @@ from mindspore.common.tensor import Tensor
 from mindspore.train.metrics import get_metrics, get_metric_fn
 from mindspore._checkparam import check_input_data, check_output_data
 from mindspore import _checkparam as Validator
-from mindspore.train.callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor
+from mindspore.train.callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor,\
+    FlopsUtilizationCollector, MindIOTTPAdapter
 from mindspore.train.callback import __all__ as internal_cb_names
 from mindspore.train.callback._cluster_monitor import ClusterMonitor
 from mindspore import context
@@ -496,7 +497,6 @@ class Model:
                                  f" optional, and then you can set `eval_network` or `loss_fn`. For the latter case,"
                                  f" framework will automatically build an evaluation network with `network` and"
                                  f" `loss_fn`.")
-
             net_inputs = self._network.get_inputs()
             if self._loss_fn.get_inputs() and net_inputs:
                 loss_inputs = _process_loss_inputs(self._loss_fn.get_inputs())
@@ -787,6 +787,10 @@ class Model:
         cb_params.list_callback = self._transform_callbacks(callbacks)
         valid_infos = (valid_dataset, valid_frequency, valid_dataset_sink_mode)
         cb_params.list_callback.insert(0, _FrameworkProfilerCallback())
+        if os.environ.get("ENABLE_FLOPS_UTILIZATION_COLLECTOR") == "1" and \
+            FlopsUtilizationCollector not in cb_params.list_callback:
+            cb_params.list_callback.insert(0, FlopsUtilizationCollector(
+                cb_params.batch_num, full_flops=False))
         if context.get_context("mode") == context.PYNATIVE_MODE:
             cb_params.list_callback.insert(0, _StepSync())
         callbacks = cb_params.list_callback
@@ -845,6 +849,7 @@ class Model:
             dataset_sink_num = math.ceil(epoch * sink_size / dataset_size)
             train_dataset.__total_batch__ = epoch * sink_size
 
+        cb_params.sink_size = sink_size
         cb_params.cur_step_num = 0
         cb_params.dataset_sink_mode = True
 
@@ -1145,6 +1150,28 @@ class Model:
 
         list_callback.on_train_end(run_context)
 
+    def _wrapper_train(self, callbacks):
+        """
+            This method used to wrap train function with ttp wrapper which will do event notify when
+        Args:
+            callbacks (function): callbacks pass by train method
+        """
+        if not callbacks:
+            return self._train
+        cbs = callbacks if isinstance(callbacks, list) else [callbacks]
+        obj = None
+        _train_wrapper = None
+        for item in cbs:
+            if isinstance(item, MindIOTTPAdapter):
+                obj = item
+
+        if (obj is not None) and (obj.enable is True):
+            logger.info("MindIO TTP is enable, so we wrapper ttp exception handdler for self train method.")
+            _train_wrapper = obj.wrapper_ttp_persist(self._train)
+
+        return self._train if not _train_wrapper else _train_wrapper
+
+
     def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=False, sink_size=-1, initial_epoch=0):
         """
         Training API.
@@ -1253,16 +1280,16 @@ class Model:
         _device_number_check(self._parallel_mode, self._device_number)
 
         callbacks = _append_ccae(callbacks)
-
+        _train_wrapper = None
         if callbacks:
             self._check_methods_for_custom_callbacks(callbacks, "train")
-
-        self._train(epoch,
-                    train_dataset,
-                    callbacks=callbacks,
-                    dataset_sink_mode=dataset_sink_mode,
-                    sink_size=sink_size,
-                    initial_epoch=initial_epoch)
+        _train_wrapper = self._wrapper_train(callbacks)
+        _train_wrapper(epoch,
+                       train_dataset,
+                       callbacks=callbacks,
+                       dataset_sink_mode=dataset_sink_mode,
+                       sink_size=sink_size,
+                       initial_epoch=initial_epoch)
 
         # When it's distributed training and using MindRT,
         # the node id should be reset to start from 0.
@@ -1653,6 +1680,10 @@ class Model:
         cb_params.mode = "eval"
         cb_params.cur_step_num = 0
         cb_params.list_callback = self._transform_callbacks(callbacks)
+        if os.environ.get("ENABLE_FLOPS_UTILIZATION_COLLECTOR") == "1" and \
+            FlopsUtilizationCollector not in cb_params.list_callback:
+            cb_params.list_callback.insert(0, FlopsUtilizationCollector(
+                cb_params.batch_num, full_flops=False))
         cb_params.network = self._network
 
         self._clear_metrics()
@@ -1899,8 +1930,25 @@ class Model:
                 self._lite_infer = False
                 logger.warning(f"Lite inference failed, {e.__str__()}, fallback to original inference!")
 
+        def _check_input_data():
+            """Input data check."""
+            for item in predict_data:
+                if item is None:
+                    continue
+                if isinstance(item, Tensor):
+                    if item.size == 0:
+                        msg = "The input data can not be empty."
+                        logger.critical(msg)
+                        raise ValueError(msg)
+                    continue
+                if not isinstance(item, (int, float, str)):
+                    data_class_str = "Tensor, None, int, float, str"
+                    raise TypeError(f'The types of input data must be in the Union({data_class_str}, ' \
+                                    f'tuple[{data_class_str}], list[{data_class_str}], dict[{data_class_str}]), ' \
+                                    f'but got type {item if item is None else type(item).__name__}.')
+
         self._check_network_mode(self._predict_network, False)
-        check_input_data(*predict_data, data_class=(int, float, str, None, Tensor))
+        _check_input_data()
         _parallel_predict_check()
         result = self._predict_network(*predict_data)
 

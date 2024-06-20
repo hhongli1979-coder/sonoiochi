@@ -360,6 +360,10 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
   }
 
   auto symbol_name = info[symbol_index].cast<std::string>();
+  if (symbol_name == "Shard") {
+    MS_LOG(EXCEPTION) << "Cell.shard or ms.shard not supported in jit syntax, please use shard out of jit"
+                      << " or construct scope.";
+  }
   AddGlobalPyParam(symbol_name, py_obj);
   MS_LOG(INFO) << "[" << func_graph()->ToString() << "] Added global python symbol: {" << symbol_name << " : "
                << py::str(py_obj) << "}";
@@ -619,7 +623,9 @@ std::set<AnfNodePtr> FunctionBlock::SearchAllArgsOfPhiNode(const std::string &va
 
   if (not_defined_branch.second != nullptr) {
     if (!defined_branch.empty()) {
-      TraceGuard trace_guard(phi->debug_info()->location());
+      auto locaction = trace::GetSourceCodeDebugInfo(phi->debug_info())->location();
+      MS_EXCEPTION_IF_NULL(locaction);
+      TraceGuard trace_guard(locaction);
       CheckVariableNotDefined(not_defined_branch, var);
     }
     MS_EXCEPTION(NameError) << "The name '" << var << "' is not defined, or not supported in graph mode.";

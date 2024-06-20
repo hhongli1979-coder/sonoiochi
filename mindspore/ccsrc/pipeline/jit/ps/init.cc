@@ -33,7 +33,6 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/offload_context.h"
 #include "frontend/parallel/costmodel_context.h"
-#include "frontend/optimizer/ad/bprop_utils.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "include/backend/distributed/ps/util.h"
 #endif
@@ -56,6 +55,7 @@
 #include "include/common/profiler.h"
 
 #include "pipeline/jit/pi/external.h"
+#include "include/common/np_dtype/np_dtypes.h"
 
 namespace py = pybind11;
 using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
@@ -94,7 +94,8 @@ void RegProfiler(const py::module *m) {
     .def("data_process_enable", &Profiler::DataProcessEnable, py::arg("enable_flag"))
     .def("step_profiling_enable", &Profiler::StepProfilingEnable, py::arg("enable_flag"),
          "enable or disable step profiling")
-    .def("enable_op_time", &Profiler::EnableOpTime, "Enable op_time.");
+    .def("enable_op_time", &Profiler::EnableOpTime, "Enable op_time.")
+    .def("enable_profile_memory", &Profiler::EnableProfileMemory, "Enable profile_memory.");
 }
 void RegProfilerManager(const py::module *m) {
   (void)py::class_<ProfilerManager, std::shared_ptr<ProfilerManager>>(*m, "ProfilerManager")
@@ -123,7 +124,8 @@ void RegFrameworkProfiler(py::module *m) {
       "_framework_profiler_step_end", []() { runtime::ProfilerAnalyzer::GetInstance().EndStep(); }, "Profiler step end")
     .def(
       "_framework_profiler_clear", []() { runtime::ProfilerAnalyzer::GetInstance().Clear(); },
-      "Dump json and clear data");
+      "Dump json and clear data")
+    .def("_framework_profiler_enable_mi", []() { runtime::ProfilerAnalyzer::GetInstance().EnableMiProfile(); });
 }
 
 void RegFrameworkPythonProfileRecorder(py::module *m) {
@@ -161,6 +163,7 @@ void RegModule(py::module *m) {
   RegMsContext(m);
   RegSecurity(m);
   RegForkUtils(m);
+  RegNumpyTypes(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
   mindspore::hal::RegMemory(m);
@@ -220,6 +223,8 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("params"), "Fetch the inputs of Conv or Matmul for quant export.")
     .def("get_parameter_layout", &GraphExecutorPy::GetParameterLayout, py::arg("phase") = py::str("train"),
          "Get Parameter Tensor Layout Dictionary.")
+    .def("flops_collection", &GraphExecutorPy::FlopsCollection, py::arg("phase") = py::str("train"),
+         "Get model flops information.")
     .def("get_parallel_graph_info", &GraphExecutorPy::GetParallelGraphInfo, py::arg("phase") = py::str("train"),
          "Get graph info in step_parallel stage.")
     .def("get_parallel_parameter_name_list", &GraphExecutorPy::GetParallelParameterNameList,

@@ -138,13 +138,15 @@ void RegMsContext(const py::module *m) {
     .value("bias_add_comm_swap", MsCtxParam::MS_CTX_BIAS_ADD_COMM_SWAP)
     .value("enable_begin_end_inline_opt", MsCtxParam::MS_CTX_ENABLE_BEGIN_END_INLINE_OPT)
     .value("enable_concat_eliminate_opt", MsCtxParam::MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT)
+    .value("enable_fused_cast_add_opt", MsCtxParam::MS_CTX_ENABLE_FUSED_CAST_ADD_OPT)
     .value("host_scheduling_max_threshold", MsCtxParam::MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD)
     .value("topo_order", MsCtxParam::MS_CTX_TOPO_ORDER)
     .value("cur_step_num", MsCtxParam::MS_CTX_CUR_STEP_NUM)
     .value("need_ckpt", MsCtxParam::MS_CTX_NEED_CKPT)
     .value("save_checkpoint_steps", MsCtxParam::MS_CTX_SAVE_CKPT_STEPS)
     .value("last_triggered_step", MsCtxParam::MS_CTX_LAST_TRIGGERED_STEP)
-    .value("enable_flash_attention_load_balance", MsCtxParam::MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE);
+    .value("enable_flash_attention_load_balance", MsCtxParam::MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE)
+    .value("op_debug_option", MsCtxParam::MS_CTX_OP_DEBUG_OPTION);
   (void)py::class_<mindspore::MsContext, std::shared_ptr<mindspore::MsContext>>(*m, "MSContext")
     .def_static("get_instance", &mindspore::MsContext::GetInstance, "Get ms context instance.")
     .def("get_param", &mindspore::MsCtxGetParameter, "Get value of specified parameter.")

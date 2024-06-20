@@ -106,6 +106,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_IS_PYNATIVE_GE_INIT,
   MS_CTX_PRECOMPILE_ONLY,
   MS_CTX_ENABLE_PROFILING,
+  MS_CTX_ENABLE_PROF_MEM,
   MS_CTX_ENABLE_PARALLEL_SPLIT,
   MS_CTX_ENABLE_INFER_OPT,
   MS_CTX_GRAD_FOR_SCALAR,
@@ -131,6 +132,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_BEGIN_END_INLINE_OPT,
   MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT,
   MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE,
+  MS_CTX_ENABLE_FUSED_CAST_ADD_OPT,
   MS_CTX_NEED_CKPT,
   MS_CTX_TYPE_BOOL_END,
 
@@ -193,10 +195,12 @@ enum MsCtxParam : unsigned {
   MS_CTX_CONV_FPROP_ALGO,
   MS_CTX_CONV_DGRAD_ALGO,
   MS_CTX_CONV_WGRAD_ALGO,
+  MS_CTX_PROF_MEM_OUTPUT_PATH,
   MS_CTX_JIT_LEVEL,
   MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD,
   MS_CTX_ENABLE_EXCEPTION_DUMP,
   MS_CTX_TOPO_ORDER,
+  MS_CTX_OP_DEBUG_OPTION,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type
@@ -289,6 +293,7 @@ class MS_CORE_API MsContext {
   void SetCellReuseLevel(const CellReuseLevel &level) { cell_reuse_level_ = level; }
   enum CellReuseLevel CellReuseLevel() const { return cell_reuse_level_; }
 
+  void SetJitLevel(const std::string &jit_level) const;
   std::string GetJitLevel() const;
   bool IsKByKExecutorMode() const;
 

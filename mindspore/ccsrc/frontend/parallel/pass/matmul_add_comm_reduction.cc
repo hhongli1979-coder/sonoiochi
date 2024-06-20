@@ -30,6 +30,7 @@
 namespace mindspore {
 namespace parallel {
 namespace {
+constexpr size_t kCommReductionValidCommOpsNum = 2;
 constexpr auto MATMUL_ADD_COMM_BEGIN = "matmul_add_comm_begin";
 constexpr auto MATMUL_ADD_COMM_END = "matmul_add_comm_end";
 constexpr auto MATMUL_ADD_COMM_MUL = "matmul_add_comm_mul";
@@ -95,7 +96,7 @@ AnfNodePtr FindPullDownNode(const AnfNodePtr &anode) {
       // cur prim must in ALLREDUCE_PULL_DOWN_WHITE_LIST and input_prim is not marked or marked false
       bool filter =
         (ALLREDUCE_PULL_DOWN_WHITE_LIST.find(prim->name()) != ALLREDUCE_PULL_DOWN_WHITE_LIST.end() ||
-         prim->name() == MATMUL) &&
+         prim->name() == MATMUL || prim->name() == BATCH_MATMUL) &&
         (!input_prim->HasAttr(MATMUL_ADD_COMM_BEGIN) ||
          (input_prim->HasAttr(MATMUL_ADD_COMM_BEGIN) && !GetValue<bool>(input_prim->GetAttr(MATMUL_ADD_COMM_BEGIN))));
       return std::make_pair(filter, i);
@@ -157,7 +158,7 @@ AnfNodePtr FindBiasAdd(const AnfNodePtr &comm_node, const AnfNodePtr &add_node_i
     }
     // find add node, current ops must lie in ALLREDUCE_PULL_DOWN_WHITE_LIST, cannot be add node or equal to comm node
     bool filter = (ALLREDUCE_PULL_DOWN_WHITE_LIST.find(prim->name()) != ALLREDUCE_PULL_DOWN_WHITE_LIST.end() ||
-                   prim->name() == MATMUL) &&
+                   prim->name() == MATMUL || prim->name() == BATCH_MATMUL) &&
                   prim->name() != ADD && anode != comm_node;
     return std::make_pair(filter, 1);
   });
@@ -282,7 +283,7 @@ void HandleNodePullDown(const AnfNodePtr &add_node, const AnfNodePtr &comm_node)
 void HandleAddNode(const HashMap<AnfNodePtr, std::vector<AnfNodePtr>> &pull_down_node_map) {
   HashMap<AnfNodePtr, AnfNodePtr> comm_node_map;
   for (auto &each_pull_down_node : pull_down_node_map) {
-    if (each_pull_down_node.second.size() < 2) {
+    if (each_pull_down_node.second.size() < kCommReductionValidCommOpsNum) {
       MS_LOG(WARNING) << "For comm reduction, cur node cannot find match structure, skip it. current node is "
                       << each_pull_down_node.first->DebugString();
       continue;

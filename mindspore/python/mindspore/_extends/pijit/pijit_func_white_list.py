@@ -19,6 +19,7 @@
 import collections
 import types
 import math
+import os
 import numpy
 from mindspore.nn import GraphCell, Cell
 from mindspore.ops.primitive import Primitive, constexpr, _primexpr
@@ -30,6 +31,7 @@ from mindspore.common._register_for_tensor import Registry, tensor_operator_regi
 from mindspore._c_expression import MetaFuncGraph_, function_id, Primitive_, PrimitiveFunction_
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._extends.parse.resources import convert_object_map
+from mindspore import _checkparam as validator
 
 
 def _get_after_grad_code():
@@ -42,23 +44,17 @@ def _get_after_grad_code():
     for cnst in _Grad.__call__.__code__.co_consts:
         if isinstance(cnst, types.CodeType) and cnst.co_name == name:
             codes.append(cnst)
-    assert codes, "check GradOperation, can't find 'after_grad'"
+    if not codes:
+        raise RuntimeError("check GradOperation, can't find the code of 'after_grad'")
     return codes
 
 
 def _get_psjit_code():
     """Get the code object of 'staging_specialize'"""
-    code = jit.__code__
-    for cnst in code.co_consts:
-        if isinstance(cnst, types.CodeType) and cnst.co_name == "wrap_mindspore":
-            code = cnst
-            break
-    for cnst in code.co_consts:
-        if isinstance(cnst, types.CodeType) and cnst.co_name == "staging_specialize":
-            code = cnst
-            break
-    assert code is not jit.__code__, "check mindspore.api.jit, can't find 'staging_specialize'"
-    return code
+    @jit
+    def inner():
+        pass
+    return inner.__code__
 
 
 def _get_constexpr_code():
@@ -68,8 +64,8 @@ def _get_constexpr_code():
         pass
     code = inner.__call__.__code__
     # check it before c++ use it
-    assert isinstance(inner, Primitive)
-    assert code is not Primitive.__call__.__code__
+    if not isinstance(inner, Primitive) or code is Primitive.__call__.__code__:
+        raise RuntimeError("@constexpr not isinstance(inner, Primitive) or code is Primitive.__call__.__code__")
     return code
 
 
@@ -80,14 +76,20 @@ def _get_primexpr_code():
         pass
     code = inner.__call__.__code__
     # check it before c++ use it
-    assert isinstance(inner, Primitive)
-    assert code is not Primitive.__call__.__code__
+    if not isinstance(inner, Primitive) or code is Primitive.__call__.__code__:
+        raise RuntimeError("@_primexpr not isinstance(inner, Primitive) or code is Primitive.__call__.__code__")
     return code
 
 
 def _pijit_constexpr():
     """Placeholder for uniqure id"""
 
+def _get_pijit_constexpr_code():
+    codes = []
+    for cnst in validator.check_transpose_axis.__code__.co_consts:
+        if isinstance(cnst, types.CodeType) and cnst.co_name == "_check_dim":
+            codes.append(cnst)
+    return codes
 
 def _get_ms_api():
     """Get ms api"""
@@ -119,11 +121,14 @@ meta_func_graph_key = id(MetaFuncGraph_)
 pijit_forbidden_key = id(NotImplemented)
 pijit_constexpr_key = id(_pijit_constexpr)
 
-assert function_id(tuple.__getitem__) == function_id(tuple().__getitem__), "check WrapperDescriptor failed"
-assert function_id(list.__getitem__) == function_id(list().__getitem__), "check MethodDescriptor failed"
-assert function_id(Tensor_.from_numpy) == function_id(Tensor_(1).from_numpy), "check instancemethod failed"
-assert function_id(Tensor.astype) == function_id(Tensor(1).astype) == id(Tensor.astype), "check function id failed"
-assert function_id(Primitive) == function_id(Primitive) == id(Primitive), "check user defined object id failed"
+
+# check WrapperDescriptor: function_id(tuple.__getitem__) == function_id(tuple().__getitem__)
+# check MethodDescriptor: function_id(list.__getitem__) == function_id(list().__getitem__)
+# check instancemethod: function_id(Tensor_.from_numpy) == function_id(Tensor_(1).from_numpy)
+# check cfunction filter: function_id(Tensor_.from_numpy) != function_id(Tensor_._is_test_stub)
+# check function id: function_id(Tensor.astype) == function_id(Tensor(1).astype) == id(Tensor.astype)
+# check user defined object id: function_id(Primitive) == function_id(Primitive) == id(Primitive)
+
 
 FUNC_KEY_EMPTY = 0  # ""
 FUNC_KEY_PIJIT_CONSTEXPR = 1  # "pijit.constexpr"
@@ -251,6 +256,12 @@ _func_map = {
     function_id(numpy.isnan): FUNC_KEY_BUILTIN_FUNC,
     function_id(numpy.abs): FUNC_KEY_BUILTIN_FUNC,
     function_id(numpy.log): FUNC_KEY_BUILTIN_FUNC,
+
+    # const function
+    function_id(os.getenv): FUNC_KEY_PIJIT_CONSTEXPR,
+    function_id(validator.check_number_range): FUNC_KEY_PIJIT_CONSTEXPR,
+    function_id(validator.check_is_int): FUNC_KEY_PIJIT_CONSTEXPR,
+    function_id(validator.check_is_number): FUNC_KEY_PIJIT_CONSTEXPR,
 }
 
 for after_grad in _get_after_grad_code():
@@ -262,6 +273,9 @@ for k, v in convert_object_map.items():
         if key is print:
             continue
         _func_map[key] = FUNC_KEY_PSJIT_CONVERTMAP
+
+for const_code in _get_pijit_constexpr_code():
+    _func_map[id(const_code)] = FUNC_KEY_PIJIT_CONSTEXPR
 
 GUARD_KEY_RELAX_FUNC = 1
 _guard_func_map = dict()

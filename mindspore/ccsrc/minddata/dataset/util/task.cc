@@ -45,6 +45,12 @@ void Task::operator()() {
   native_handle_ = pthread_self();
   thread_id_ = syscall(SYS_gettid);
 #endif
+
+#if defined(_WIN32) || defined(_WIN64)
+  process_id_ = GetCurrentProcessId();
+#else
+  process_id_ = getpid();
+#endif
   try {
     // Previously there is a timing hole where the thread is spawn but hit error immediately before we can set
     // the TaskGroup pointer and register. We move the registration logic to here (after we spawn) so we can
@@ -156,7 +162,9 @@ Status Task::Join(WaitFlag blocking) {
   RETURN_UNEXPECTED_IF_NULL(MsContext::GetInstance());
   std::string device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 #endif
-  if (running_) {
+  // If the current process is subprocess of map or batch, the getpid() != process_id_.
+  // And no need to join WatchDog.
+  if (running_ && getpid() == process_id_ && my_name_.find("WatchDog") == std::string::npos) {
     RETURN_UNEXPECTED_IF_NULL(MyTaskGroup());
     auto interrupt_svc = MyTaskGroup()->GetIntrpService();
     try {

@@ -29,6 +29,7 @@
 #include <string>
 #include <sstream>
 #include <vector>
+#include <tuple>
 
 #include "include/common/visible.h"
 #include "include/common/utils/stream_util.h"
@@ -341,6 +342,7 @@ constexpr auto kAttrKernelBackoffWithFailureType = "kernel_backoff_with_failure_
 constexpr auto kAttrKernelGraph = "kernel_graph";
 constexpr auto kAttrPreKernelGraph = "pre_kernel_graph";
 constexpr auto kAttrKernelGraphBoundary = "kernel_graph_boundary";
+constexpr auto kAttrKernelPacketNode = "kernel_packet_node";
 constexpr auto kAttrNeedInline = "need_inline";
 constexpr auto kAttrOriFusionName = "ori_fusion_name";
 constexpr auto kAttrDynamicLenName = "is_dynamic_len";
@@ -404,7 +406,11 @@ constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
 constexpr char kAttrBpropAutoMonadLevel[] = "bprop_auto_monad_level";
 constexpr char kAttrSideEffectBpropAppPropagate[] = "side_effect_bprop_app_propagate";
 constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
+constexpr auto kAttrOriginOutputShape = "origin_output_shape";
+constexpr auto kAttrOriginInputShapes = "origin_input_shapes";
 constexpr char kAttrNotRemove[] = "not_remove";
+constexpr const char kAttrValueDepend[] = "value_depend";
+constexpr const char kAttrOnlyDependShape[] = "only_depend_shape";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -431,6 +437,9 @@ constexpr auto kCustomTypeHybrid = "hybrid";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
+constexpr auto kPrimalAttrMicro = "micro";
+constexpr auto kPrimalAttrChunk = "chunk";
+constexpr auto kPrimalAttrPipelineParam = "pipeline_param";
 constexpr auto kPrimalAttrBackwardMicroEnd = "backward_micro_end";
 constexpr auto kPrimalAttrForwardEnd = "forward_end";
 constexpr auto kPrimalAttrSegmentMax = "segment_max";
@@ -717,6 +726,10 @@ enum class InputType {
   kUnkown,
 };
 
+// Return vec<filename, line number, function name>
+COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();
+COMMON_EXPORT std::string GetPythonStackStr_();
+
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
 COMMON_EXPORT bool IsOneOfOperator(const std::string &name);
 COMMON_EXPORT bool IsOneOfNotSupportedTransFormat(const std::string &format);
@@ -743,6 +756,9 @@ COMMON_EXPORT bool IsMemoryPoolRecycle();
 COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);
 // only sync once flag
 COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
+// Return vec<filename, line number, function name>
+COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
+COMMON_EXPORT std::string GetPythonStackStr();
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

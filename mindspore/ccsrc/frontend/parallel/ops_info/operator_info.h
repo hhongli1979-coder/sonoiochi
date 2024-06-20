@@ -358,8 +358,10 @@ class OperatorInfo {
   void DynamicShapeCheckStrategyLog();
   void SetRepeatedCalcDevMatrix();
   void ResetTensorMapIfRepeatedCalc();
+  void ResetTupleTensorMapIfRepeatedCalc(NewTensorMaps *tensor_map_new);
   void ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tuple_index);
   Status CreateGroupByDim(size_t axis, std::vector<Group> *group);
+  Status CreateGroupByDimWithDevMatrix(DeviceMatrix *dev_matrix, size_t axis, std::vector<Group> *group);
   Status InferAttrs();
   void ResetQueueMember();
   Status InitWithAutoRepeatCalc(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy);
@@ -371,6 +373,7 @@ class OperatorInfo {
   Status InferVirtualDivOpsByLayout();
   bool IsDynamicShape();
   bool IsDynamicRank();
+  bool IsSelfDefineShard();
 
   // Calculate the number of repeated calculations for the output by the number of devices and the output tensor map.
   // The tensor map of Outputs[0] is used by default. If there are multiple outputs, need to identify which output
@@ -478,6 +481,7 @@ class OperatorInfo {
   bool repeated_num_in_dev_matrix_right_ = true;
   // Whether the list of available strategies is exact or approximate
   bool is_strategy_cost_exact_ = true;
+  bool self_define_shard_;
 
  private:
   OperatorCostPtr operator_cost_;
@@ -496,6 +500,8 @@ Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &
 Operator CreateAllGatherOp(const std::string &group);
 Operator CreateCastOp(TypePtr type);
 Operator CreateDivOp(float scale);
+Operator CreateScalarDivOp(int64_t div_num);
+Operator CreateScalarCastOp(TypePtr type);
 Operator CreateScalarFloorDivOp(int64_t div_num);
 Operator CreateScalarMulOp(int64_t scalar);
 void AddCNodePrimAttr(const CNodePtr &comm_node, const std::string &attr_name, const ValuePtr &attr_val);

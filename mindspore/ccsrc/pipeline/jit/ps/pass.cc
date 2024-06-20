@@ -49,7 +49,8 @@
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
 #include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
-#include "frontend/parallel/pynative_shard/pynative_shard.h"
+#include "frontend/parallel/shard/shard.h"
+#include "frontend/parallel/pass/optimize_parallel_allgather_comm.h"
 #include "frontend/parallel/pass/label_micro_interleaved_index.h"
 #include "frontend/parallel/pass/label_fine_grained_interleaved_index.h"
 #include "frontend/parallel/pass/reorder_send_recv_between_fp_bp.h"
@@ -441,6 +442,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     },
     false, true);
 
+  opt::OptPassConfig before_grad = opt::OptPassConfig({irpass.j_node_and_user_rematch_});
+
   opt::OptPassConfig a_after_grad = opt::OptPassConfig({irpass.inline_without_move_, irpass.stack_unstack_eliminate_});
 
   opt::OptPassConfig a_3 = opt::OptPassConfig(
@@ -491,7 +494,9 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
                          {"a_2", a_2},
                          {"accelerated_algorithm", accelerated_algorithm},
-                         {"pynative_shard", opt::OptPassConfig(parallel::PynativeShard)},
+                         {"shard", opt::OptPassConfig(parallel::Shard)},
+                         {"meta_shard_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaShardFg())},
+                         {"shard_inline", opt::OptPassConfig({irpass.inline_})},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"flash_sp", opt::OptPassConfig(FlashSPFrontPass)},
@@ -504,6 +509,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"merge_forward", opt::OptPassConfig(ad::MergeForward)},
                          {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::AddRecomputeNodes)},
                          {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
+                         {"before_grad", before_grad},
                          {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
                          {"receive_attached", opt::OptPassConfig(parallel::IsolatedNodeAttach)},
                          {"after_resolve", after_resolve_pass},
@@ -645,13 +651,6 @@ OptPassGroupMap GetOptPynativeGradEpiloguePhases(const opt::irpass::OptimizeIRPa
   return map;
 }
 
-OptPassGroupMap GetMetaUnpackPreparePhases() {
-  opt::irpass::MetaUnpackPrepareLib irpass;
-  auto meta_unpack_prepare = opt::OptPassConfig({irpass.meta_unpack_prepare_});
-  opt::OptPassGroupMap prepare_map({{"meta_unpack_prepare", meta_unpack_prepare}});
-  return prepare_map;
-}
-
 OptPassGroupMap GetGradPartialTransformPhases() {
   opt::irpass::GradPartialPassLib irpass;
   auto grad_partial_transform = opt::OptPassConfig({irpass.grad_partial_transform_});
@@ -787,6 +786,12 @@ bool LabelMicroInterleavedIndexPass(const ResourcePtr &resource) {
 bool OverlapRecomputeAllGatherAndFlashAttentionGradPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::OverlapRecomputeAllGatherAndFlashAttentionGrad(resource->func_graph());
+  return true;
+}
+
+bool OptimizeParallelAllGatherCommPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OptimizeParallelAllGatherComm(resource->func_graph());
   return true;
 }
 
@@ -1071,16 +1076,6 @@ bool ValidatePass(const ResourcePtr &resource) {
   return true;
 }
 
-bool MetaUnpackPreparePass(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  FuncGraphPtr func_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto prepare_map = GetMetaUnpackPreparePhases();
-  auto infer_opt_prepare = opt::Optimizer::MakeOptimizer("meta_unpack_prepare", resource, prepare_map);
-  (void)infer_opt_prepare->step(func_graph, false);
-  return true;
-}
-
 bool GradPartialTransformPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
@@ -1216,6 +1211,7 @@ std::vector<PassItem> kVmPasses = {
   {"convert_after_rewriter", ConvertAfterRewriterPass},
   {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
   {"opt_b", OptPassBGroup},
+  {"optimize_parallel_all_gather_comm", OptimizeParallelAllGatherCommPass},
   {"cconv", CconvPass},
   {"opt_after_cconv", OptPassAfterCconvGroup},
   {"remove_dup_value", RemoveValueNodeDuplicationsPass},

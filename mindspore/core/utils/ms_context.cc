@@ -15,6 +15,7 @@
  */
 
 #include "utils/ms_context.h"
+#include <string>
 #include <thread>
 #include <atomic>
 #include <fstream>
@@ -303,11 +304,8 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
     MS_LOG(INFO) << "ms set context device target:" << device_target;
     seter_(device_target);
   }
-  if (device_target == "Ascend" && !CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
-    MS_LOG(INFO) << "Set memory_optimize_level to O1 as default on ascend";
-    int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO1;
-  } else if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
-    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default on other device";
+  if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
+    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default.";
     int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
   }
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
@@ -460,6 +458,15 @@ void PrintJitLevelAndExecMode(bool is_jit_level_changed, const std::string &jit_
 }
 }  // namespace
 
+void MsContext::SetJitLevel(const std::string &jit_level) const {
+  if (jit_level.empty()) {
+    return;
+  }
+  std::map<std::string, std::string> jit_config = PhaseManager::GetInstance().jit_config();
+  jit_config["jit_level"] = jit_level;
+  PhaseManager::GetInstance().set_jit_config(jit_config);
+}
+
 std::string MsContext::GetJitLevel() const {
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string jit_level = "";
@@ -474,11 +481,16 @@ std::string MsContext::GetJitLevel() const {
   if (jit_level.empty()) {
     if (!global_jit_level.empty()) {
       jit_level = global_jit_level;
-    } else if (mode == kGraphMode && device_target == kAscendDevice) {
+    } else if (device_target == kAscendDevice && mode == kGraphMode) {
       jit_level = kAttrJitLevelO2;
     } else {
       jit_level = kAttrJitLevelO0;
     }
+  }
+
+  if (mode == kPynativeMode && jit_level == kAttrJitLevelO2) {
+    MS_LOG(WARNING) << "Pynative mode can not set jit_level to O2, use O0 instead.";
+    return kAttrJitLevelO0;
   }
   return jit_level;
 }
@@ -493,13 +505,14 @@ bool MsContext::IsKByKExecutorMode() const {
     is_jit_level_changed = true;
     jit_level_log = jit_level;
   }
+
   if (get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor by mem offload.");
     return true;
   }
 
   if (mode == kPynativeMode) {
-    if (jit_level == "O2") {
+    if (jit_level == kAttrJitLevelO2) {
       PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable graph_sink executor in the PYNATIVE mode.");
       return false;
     }
@@ -508,7 +521,7 @@ bool MsContext::IsKByKExecutorMode() const {
   }
 
   if (mode == kGraphMode) {
-    if (common::GetEnv("GRAPH_OP_RUN") == "1" || jit_level == "O0" || jit_level == "O1") {
+    if (common::GetEnv("GRAPH_OP_RUN") == "1" || jit_level == kAttrJitLevelO0 || jit_level == kAttrJitLevelO1) {
       PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor in the GRAPH mode.");
       return true;
     }
@@ -552,6 +565,7 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
   set_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD, false);
+  set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
   set_param<bool>(MS_CTX_ENABLE_RECOVERY, false);
   set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
   set_param<bool>(MS_CTX_DISABLE_FORMAT_TRANSFORM, false);
@@ -565,6 +579,7 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_BIAS_ADD_COMM_SWAP, false);
   set_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT, false);
   set_param<bool>(MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT, false);
+  set_param<bool>(MS_CTX_ENABLE_FUSED_CAST_ADD_OPT, false);
   set_param<bool>(MS_CTX_ENABLE_PROFILING, false);
   set_param<bool>(MS_CTX_CHECK_BPROP_FLAG, false);
   set_param<bool>(MS_CTX_CONV_ALLOW_TF32, true);
@@ -594,6 +609,7 @@ void MsContext::InitStringTypeDefaultValue() {
   set_param<std::string>(MS_CTX_CONV_DGRAD_ALGO, "normal");
   set_param<std::string>(MS_CTX_CONV_WGRAD_ALGO, "normal");
   set_param<std::string>(MS_CTX_JIT_LEVEL, "");
+  set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, "");
 }
 
 void MsContext::InitDigitalTypeDefaultValue() {

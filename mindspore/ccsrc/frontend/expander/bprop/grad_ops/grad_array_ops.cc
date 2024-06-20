@@ -1020,6 +1020,17 @@ REG_BPROP_BUILDER("Sort").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return NodePtrList{dx};
 });
 
+REG_BPROP_BUILDER("SortExt").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+
+  auto indices = ib->TupleGetItem(ib->GetInput(kIndex4), kIndex1);
+  auto dout0 = ib->TupleGetItem(ib->GetInput(kIndex5), kIndex0);
+  auto zeros = ib->Emit("ZerosLikeExt", {input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout0)))});
+  auto res = ib->Emit("Scatter", {zeros, dim, indices, dout0, ib->EmitValue(MakeValue<int64_t>(0))});
+  return {res, ib->OutZeros(dim), ib->OutZeros(ib->GetInput(kIndex2)), ib->OutZeros(ib->GetInput(kIndex3))};
+});
+
 REG_BPROP_BUILDER("Identity").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   return {dout};
@@ -1653,7 +1664,7 @@ REG_BPROP_BUILDER("NormalExt").SetUnusedInputs({i0, i1, i2, i3, i4, i5}).SetBody
 
 REG_BPROP_BUILDER("UniformExt").SetUnusedInputs({i0, i1, i2, i3, i4, i5}).SetBody(ReturnZeros);
 
-REG_BPROP_BUILDER("ScatterAddExt").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("ScatterAddExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
   auto indices = ib->GetInput(kIndex2);
@@ -2625,39 +2636,59 @@ REG_BPROP_BUILDER("Min").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("RepeatInterleave").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+DEF_PURE_SHAPE_CALC(g_repeat_interleave_shape)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto shape_out = inputs.at(kIndex0);
+    auto repeats = inputs.at(kIndex1)[0];
+    auto axis = inputs.at(kIndex2)[0];
+    axis = axis < 0 ? axis + SizeToLong(shape_out.size()) : axis;
+    if (repeats == 0) {
+      MS_EXCEPTION(RuntimeError) << "repeats must be not zero";
+    }
+    shape_out[axis] = shape_out[axis] / repeats;
+    shape_out.insert(shape_out.begin() + axis, repeats);
+    return {shape_out, {axis}};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
+    auto shape_out = inputs.at(kIndex0);
+    if (IsDynamicRank(shape_out)) {
+      return {-1, 1};
+    }
+    return {SizeToLong(shape_out.size()) + 1, 1};
+  });
+
+REG_BPROP_BUILDER("RepeatInterleaveInt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto repeats = ib->GetInput(kIndex1);
   auto axis = ib->GetInput(kIndex2);
   auto output_size = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex5);
-  auto axis_ptr = axis->BuildValue();
-  auto axis_value = GetValue<int64_t>(axis_ptr);
-  auto repeats_ptr = repeats->BuildValue();
-  auto repeats_values = GetIntList(repeats_ptr);
-  NodePtr result;
-  if (repeats_values.size() == 1) {
-    auto shape_out = ib->GetShape(dout);
-    shape_out[axis_value] = shape_out[axis_value] / repeats_values[0];
-    shape_out.insert(shape_out.begin() + axis_value, repeats_values[0]);
-    auto reshape = ib->Reshape(dout, shape_out);
-    result = ib->ReduceSum(reshape, {axis_value});
-  } else {
-    int idx = 0;
-    NodePtrList to_merge;
-    for (size_t i = 0; i < repeats_values.size(); i++) {
-      std::map<int64_t, std::vector<int64_t>> slices;
-      (void)slices.emplace(axis_value, std::vector<int64_t>{idx, idx + repeats_values[i]});
-      auto dx = ib->StridedSlice(dout, slices);
-      NodePtr rs = ib->ReduceSum(dx, {axis_value});
-      auto rs_shape = rs->shape();
-      rs_shape.insert(rs_shape.begin() + axis_value, 1);
-      NodePtr rsh = ib->Reshape(rs, rs_shape);
-      to_merge.push_back(rsh);
-      idx += repeats_values[i];
-    }
-    result = ib->Concat(to_merge, axis_value);
+  auto x_shape = ib->Shape(x);
+  auto axis_node = axis->BuildValue();
+  if (axis_node->isa<None>()) {
+    axis = ib->Value(static_cast<int64_t>(-1));
   }
+  auto shape_array = ib->ShapeCalc(g_repeat_interleave_shape, {dout, repeats, axis}, {1, 2});
+  auto new_shape = shape_array[0];
+  auto new_axis = shape_array[1];
+  auto reshape = ib->Reshape(dout, new_shape);
+  auto result = ib->Reshape(ib->ReduceSum(reshape, new_axis), x_shape);
+  return {result, ib->OutZeros(repeats), ib->OutZeros(axis), ib->OutZeros(output_size)};
+});
+
+REG_BPROP_BUILDER("RepeatInterleaveTensor").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto repeats = ib->GetInput(kIndex1);
+  auto axis = ib->GetInput(kIndex2);
+  auto output_size = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto x_shape = ib->Shape(x);
+  auto axis_node = axis->BuildValue();
+  if (axis_node->isa<None>()) {
+    axis = ib->Value(static_cast<int64_t>(-1));
+  }
+  auto grad = ib->Emit("RepeatInterleaveGrad", {dout, repeats, axis});
+  auto result = ib->Reshape(grad, x_shape);
   return {result, ib->OutZeros(repeats), ib->OutZeros(axis), ib->OutZeros(output_size)};
 });
 
