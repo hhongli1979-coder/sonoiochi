@@ -3,7 +3,7 @@ mindspore.mint.ones_like
 
 .. py:function:: mindspore.mint.ones_like(input, *, dtype=None)
 
-    创建一个数值全为0的Tensor，shape和 `input` 相同，dtype由 `dtype` 决定。
+    创建一个数值全为1的Tensor，shape和 `input` 相同，dtype由 `dtype` 决定。
 
     如果 `dtype = None`, 输出Tensor的数据类型会和 `input` 一致。
 
