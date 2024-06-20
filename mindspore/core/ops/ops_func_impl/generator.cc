@@ -86,7 +86,7 @@ BaseShapePtr GeneratorFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr GeneratorFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
-  const auto infer_types = {ParamType, ParamType, StateType};
+  const TypePtrList infer_types = {ParamType, ParamType, StateType};
   return std::make_shared<Tuple>(infer_types);
 }
 

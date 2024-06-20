@@ -7,13 +7,9 @@ dropout_ext:
             dtype: float
             default: 0.5
         seed:
-            dtype: int
-            type_cast: tensor
-            default: 0
+            dtype: tensor
         offset:
-            dtype: int
-            type_cast: tensor
-            default: 0
+            dtype: tensor
     labels:
         side_effect_hidden: True
     returns:

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
+#include <thread>
+#include <future>
 #include "transform/acl_ir/op_api_util.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/pipeline/task/device_task.h"
@@ -22,6 +24,18 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 int8_t GetCubeMathType() { return transform::OpApiUtil::GetCubeMathType(); }
+
+std::pair<int64_t, int64_t> UpdateGeneratorState(const tensor::BaseTensorPtr &seed, const tensor::BaseTensorPtr &offset,
+                                                 int64_t step) {
+  seed->data_sync();
+  auto seed_value = *static_cast<int64_t *>(seed->data_c());
+  offset->data_sync();
+  offset->set_device_address(nullptr);
+  auto offset_ptr = static_cast<int64_t *>(offset->data_c());
+  auto offset_value = *offset_ptr;
+  *offset_ptr += step;
+  return {seed_value, offset_value};
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

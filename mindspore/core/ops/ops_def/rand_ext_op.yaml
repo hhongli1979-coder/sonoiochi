@@ -8,13 +8,9 @@ rand_ext:
             arg_handler: dtype_to_type_id
             default: None
         seed:
-            dtype: int
-            type_cast: Tensor
-            default: 0
+            dtype: tensor
         offset:
-            dtype: int
-            type_cast: Tensor
-            default: 0
+            dtype: tensor
     returns:
         output:
             dtype: tensor
