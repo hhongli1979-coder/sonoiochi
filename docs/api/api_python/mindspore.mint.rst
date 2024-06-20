@@ -32,6 +32,7 @@ mindspore.mint
     mindspore.mint.scatter_add
     mindspore.mint.searchsorted
     mindspore.mint.stack
+    mindspore.mint.split
     mindspore.mint.tile
     mindspore.mint.where
 
