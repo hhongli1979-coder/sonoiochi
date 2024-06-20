@@ -101,7 +101,8 @@ bool TensorArgMutable(const py::object &obj, const ValuePtr &value) {
 }
 
 bool NeedBroaden(const py::object &obj, const ValuePtr &value) {
-  return TensorArgMutable(obj, value) || Mutable(obj, value) || value->isa<tensor::MetaSparseTensor>();
+  return TensorArgMutable(obj, value) || Mutable(obj, value) || value->isa<tensor::MetaSparseTensor>() ||
+         py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj) || py::isinstance<py::dict>(obj);
 }
 
 TypeId GetTypeIdFromClassName(const std::string &class_name) {
