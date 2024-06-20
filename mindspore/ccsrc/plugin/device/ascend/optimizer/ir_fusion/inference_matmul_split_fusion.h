@@ -46,9 +46,10 @@ class InferenceMatmulSplitFusion : public Pass {
  private:
   std::string GetFusionPatternName(const CNodePtr &cnode) const;
   std::string GetSplitFusionPatternName(const CNodePtr &cnode) const;
-  int64_t GetSplitSizeLen(const CNodePtr &split_cnode) const;
+  bool CheckMatMulDataFormat(const CNodePtr &matmul_cnode) const;
+  size_t GetSplitSizeLen(const CNodePtr &split_cnode) const;
   PrimitivePtr CreateMatmulSplitPrim(const CNodePtr &split_cnode,
-                                    int64_t split_size_len, const std::string &) const;
+                                    size_t split_size_len, const std::string &) const;
   CNodePtr CreateMatmulSplitNode(const FuncGraphPtr &func_graph,
                                 const AnfNodePtr &node, const std::string &) const;
   CNodePtr CreateMatmulBiasAddSplitNode(const FuncGraphPtr &func_graph,
@@ -61,7 +62,7 @@ class InferenceMatmulSplitFusion : public Pass {
                                 const AnfNodePtr &node, const std::string &) const;
   CNodePtr CreateQuantBatchMatMulSplitSiluNode(const FuncGraphPtr &func_graph,
                                 const AnfNodePtr &node, const std::string &) const;
-  bool _enable_fusion_silu = false;
+  bool enable_fusion_silu = false;
 
  protected:
   AnfNodePtr Process(const std::string &pattern_name, const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
@@ -82,8 +83,8 @@ class InferenceMatmulSplitFusion : public Pass {
   const std::string kPatternNameQuantBatchMatmulSplit = "QuantBatchMatmulSplit";
   const std::string kPatternNameQuantBatchMatmulSplitSilu = "QuantBatchMatmulSplitSilu";
 
-  std::map<int64_t, std::map<std::string, std::string>> PatternPrimMap = {
-    {kMatmulQkvSplitSizeLen, 
+  std::map<size_t, std::map<std::string, std::string>> PatternPrimMap = {
+    {kMatmulQkvSplitSizeLen,
       {
         {kPatternNameMatMulSplit,        kPrimNameMatmulSplitOut3},
         {kPatternNameMatMulBiasAddSplit, kPrimNameMatmulBiasSplitOut3},

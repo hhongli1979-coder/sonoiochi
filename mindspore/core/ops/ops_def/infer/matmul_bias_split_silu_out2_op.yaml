@@ -7,9 +7,10 @@ matmul_bias_split_silu_out2:
       dtype: tensor
     reshape:
       dtype: tuple[int]
-      type_cast: tensor, list[int]
     bias:
       dtype: tensor
+  class:
+    disable: True
   function:
     disable: True
   returns:

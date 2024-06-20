@@ -15,13 +15,11 @@
  */
 
 #include "ops/ops_func_impl/quantbatchmatmul_split_out3.h"
-#include "ops/ops_func_impl/matmul_fusion_utils.h"
-
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
-
+#include "ops/ops_func_impl/matmul_fusion_utils.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
@@ -40,6 +38,5 @@ TypePtr QuantbatchmatmulSplitOut3FuncImpl::InferType(const PrimitivePtr &primiti
                                                const std::vector<AbstractBasePtr> &input_args) const {
   return MatmulFusionUtils::InferenceMultiMatmulInferType(primitive, input_args);
 }
-
 }  // namespace ops
 }  // namespace mindspore

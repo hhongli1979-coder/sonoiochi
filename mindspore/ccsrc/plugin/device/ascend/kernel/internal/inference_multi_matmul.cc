@@ -37,7 +37,8 @@ internal::OpParamPtr InternalInferenceMultiMatmulBase::CreateOpParam(const std::
     n_list.push_back(0);
   }
   bool with_bias = primitive_->HasAttr("with_bias") ? GetValue<bool>(primitive_->GetAttr("with_bias")) : false;
-  int32_t silu_position = primitive_->HasAttr("silu_position") ? GetValue<int32_t>(primitive_->GetAttr("silu_position")) : -1;
+  int32_t silu_position = primitive_->HasAttr("silu_position") ?
+                            GetValue<int32_t>(primitive_->GetAttr("silu_position")) : -1;
   const auto n_input_zero = 0;
   const auto n_input_one = 1;
   const auto n_input_two = 2;
@@ -55,14 +56,6 @@ class InternalMatmulSplitOut3 : public InternalInferenceMultiMatmulBase {
  public:
   InternalMatmulSplitOut3() : InternalInferenceMultiMatmulBase("InternalMatmulSplitOut3") {}
   ~InternalMatmulSplitOut3() = default;
-
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override {
-    // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-    return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-      kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
-      inputs[kIndex1]->dtype_id());
-  }
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulSplitOut3, InternalMatmulSplitOut3);
@@ -74,14 +67,6 @@ class InternalMatmulSplitOut2 : public InternalInferenceMultiMatmulBase {
  public:
   InternalMatmulSplitOut2() : InternalInferenceMultiMatmulBase("InternalMatmulSplitOut2") {}
   ~InternalMatmulSplitOut2() = default;
-
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override {
-    // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-    return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-      kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
-      inputs[kIndex1]->dtype_id());
-  }
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulSplitOut2, InternalMatmulSplitOut2);
@@ -93,15 +78,6 @@ class InternalQuantBatchMatmulSplitOut3 : public InternalInferenceMultiMatmulBas
  public:
   InternalQuantBatchMatmulSplitOut3() : InternalInferenceMultiMatmulBase("InternalQuantBatchMatmulSplitOut3") {}
   ~InternalQuantBatchMatmulSplitOut3() = default;
-
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override {
-    // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-    return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-      kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
-      inputs[kIndex1]->dtype_id(), inputs[kIndex2]->GetShapeVector(), inputs[kIndex2]->dtype_id(),
-      inputs[kIndex3]->GetShapeVector(), inputs[kIndex3]->dtype_id());
-  }
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(QuantBatchMatmulSplitOut3, InternalQuantBatchMatmulSplitOut3);
@@ -113,14 +89,6 @@ class InternalMatmulBiasSplitOut2 : public InternalInferenceMultiMatmulBase {
  public:
   InternalMatmulBiasSplitOut2() : InternalInferenceMultiMatmulBase("InternalMatmulBiasSplitOut2") {}
   ~InternalMatmulBiasSplitOut2() = default;
-
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override {
-    // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-    return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-      kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
-      inputs[kIndex1]->dtype_id(), inputs[kIndex2]->GetShapeVector(), inputs[kIndex2]->dtype_id());
-  }
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulBiasSplitOut2, InternalMatmulBiasSplitOut2);
@@ -132,14 +100,6 @@ class InternalMatmulBiasSplitSiluOut2 : public InternalInferenceMultiMatmulBase 
  public:
   InternalMatmulBiasSplitSiluOut2() : InternalInferenceMultiMatmulBase("InternalMatmulBiasSplitSiluOut2") {}
   ~InternalMatmulBiasSplitSiluOut2() = default;
-
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override {
-    // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-    return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-      kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
-      inputs[kIndex1]->dtype_id(), inputs[kIndex2]->GetShapeVector(), inputs[kIndex2]->dtype_id());
-  }
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulBiasSplitSiluOut2, InternalMatmulBiasSplitSiluOut2);
@@ -151,15 +111,6 @@ class InternalQuantBatchMatmulSplitOut2 : public InternalInferenceMultiMatmulBas
  public:
   InternalQuantBatchMatmulSplitOut2() : InternalInferenceMultiMatmulBase("InternalQuantBatchMatmulSplitOut2") {}
   ~InternalQuantBatchMatmulSplitOut2() = default;
-
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override {
-    // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-    return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-      kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
-      inputs[kIndex1]->dtype_id(), inputs[kIndex2]->GetShapeVector(), inputs[kIndex2]->dtype_id(),
-      inputs[kIndex3]->GetShapeVector(), inputs[kIndex3]->dtype_id());
-  }
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(QuantBatchMatmulSplitOut2, InternalQuantBatchMatmulSplitOut2);
@@ -171,15 +122,6 @@ class InternalQuantBatchMatmulSplitSiluOut2 : public InternalInferenceMultiMatmu
  public:
   InternalQuantBatchMatmulSplitSiluOut2() : InternalInferenceMultiMatmulBase("InternalQuantBatchMatmulSplitSiluOut2") {}
   ~InternalQuantBatchMatmulSplitSiluOut2() = default;
-
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override {
-    // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-    return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-      kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
-      inputs[kIndex1]->dtype_id(), inputs[kIndex2]->GetShapeVector(), inputs[kIndex2]->dtype_id(),
-      inputs[kIndex3]->GetShapeVector(), inputs[kIndex3]->dtype_id());
-  }
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(QuantBatchMatmulSplitSiluOut2, InternalQuantBatchMatmulSplitSiluOut2);
@@ -191,14 +133,6 @@ class InternalMatmulBiasSplitOut3 : public InternalInferenceMultiMatmulBase {
  public:
   InternalMatmulBiasSplitOut3() : InternalInferenceMultiMatmulBase("InternalMatmulBiasSplitOut3") {}
   ~InternalMatmulBiasSplitOut3() = default;
-
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override {
-    // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-    return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-      kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
-      inputs[kIndex1]->dtype_id(), inputs[kIndex2]->GetShapeVector(), inputs[kIndex2]->dtype_id());
-  }
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulBiasSplitOut3, InternalMatmulBiasSplitOut3);
@@ -210,14 +144,6 @@ class InternalMatmulSplitSiluOut2 : public InternalInferenceMultiMatmulBase {
  public:
   InternalMatmulSplitSiluOut2() : InternalInferenceMultiMatmulBase("InternalMatmulSplitSiluOut2") {}
   ~InternalMatmulSplitSiluOut2() = default;
-
-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                             const std::vector<KernelTensor *> &outputs) override {
-    // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-    return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-      kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
-      inputs[kIndex1]->dtype_id());
-  }
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulSplitSiluOut2, InternalMatmulSplitSiluOut2);

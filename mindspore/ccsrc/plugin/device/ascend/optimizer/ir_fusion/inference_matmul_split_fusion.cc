@@ -38,18 +38,10 @@ bool InferenceMatmulSplitFusion::Run(const FuncGraphPtr &graph) {
   if (!ms_context->IsEnableInferBoost()) {
     return false;
   }
-
-  constexpr auto kInferenceMatmulSplitName = "InferenceMatmulSplit";
   constexpr auto kInferenceMatmulSplitSiluName = "InferenceMatmulSplitSilu";
   auto enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
-  bool enable_opt =
-    (std::find(enable_op_list.begin(), enable_op_list.end(), kInferenceMatmulSplitName) != enable_op_list.end());
-  if (!enable_opt) {
-    return false;
-  }
-
-  _enable_fusion_silu =
-    (std::find(enable_op_list.begin(), enable_op_list.end(), kInferenceMatmulSplitSiluName) != enable_op_list.end());
+  enable_fusion_silu = (std::find(enable_op_list.begin(), enable_op_list.end(),
+                                  kInferenceMatmulSplitSiluName) != enable_op_list.end());
 
   std::string pattern_name = "";
   auto node_list = TopoSort(graph->output());
@@ -60,13 +52,13 @@ bool InferenceMatmulSplitFusion::Run(const FuncGraphPtr &graph) {
     auto cnode = node->cast<CNodePtr>();
     auto node_name = common::AnfAlgo::GetCNodeName(cnode);
     if (node_name != prim::kPrimSplitWithSize->name() && node_name != prim::kPrimSiLU->name()) {
-      MS_LOG(DEBUG) << "node name is: " << node_name;
       continue;
     }
     pattern_name = GetFusionPatternName(cnode);
+    MS_LOG(DEBUG) << "fusion pattern is : " << pattern_name;
     if (!pattern_name.empty()) {
       auto new_node = Process(pattern_name, graph, node);
-      changed |= new_node != nullptr ? true : false;
+      changed |= new_node != nullptr;
     }
   }
   return changed;
@@ -80,6 +72,7 @@ std::string InferenceMatmulSplitFusion::GetSplitFusionPatternName(const CNodePtr
   }
   auto reshape_node_name = common::AnfAlgo::GetCNodeName(reshape_node);
   if (reshape_node_name != prim::kPrimReshape->name()) {
+    MS_LOG(DEBUG) << "reshape node name is: " << reshape_node_name;
     return "";
   }
   auto reshape_cnode = reshape_node->cast<CNodePtr>();
@@ -87,16 +80,16 @@ std::string InferenceMatmulSplitFusion::GetSplitFusionPatternName(const CNodePtr
   if (reshape_input_node != nullptr && reshape_input_node->isa<CNode>()) {
     auto reshape_input_name = common::AnfAlgo::GetCNodeName(reshape_input_node);
     if (reshape_input_name == prim::kPrimMatMul->name()) {
-      MS_LOG(DEBUG) << "process matmul split";
+      MS_LOG(DEBUG) << "process matmul reshape split fusion";
       pattern_name = kPatternNameMatMulSplit;
     } else if (reshape_input_name == prim::kPrimQuantBatchMatmul->name()) {
-      MS_LOG(DEBUG) << "process matmul qbmm split";
+      MS_LOG(DEBUG) << "process quant_batch_matmul reshape split fusion";
       pattern_name = kPatternNameQuantBatchMatmulSplit;
     } else if (reshape_input_name == prim::kPrimAdd->name()) {
       auto bias_add_cnode = reshape_input_node->cast<CNodePtr>();
       auto bias_input_node = common::AnfAlgo::GetInputNode(bias_add_cnode, kIndex0);
       if (bias_input_node->isa<CNode>() && common::AnfAlgo::GetCNodeName(bias_input_node) == prim::kPrimMatMul->name()) {
-        MS_LOG(DEBUG) << "process matmul biasadd split";
+        MS_LOG(DEBUG) << "process matmul biasadd reshape split fusion";
         pattern_name = kPatternNameMatMulBiasAddSplit;
       }
     }
@@ -108,7 +101,8 @@ std::string InferenceMatmulSplitFusion::GetFusionPatternName(const CNodePtr &cno
   std::string pattern_name = "";
   auto cnode_name = common::AnfAlgo::GetCNodeName(cnode);
   if (cnode_name == prim::kPrimSiLU->name()) {
-    if (!_enable_fusion_silu) {
+    if (!enable_fusion_silu) {
+      MS_LOG(DEBUG) << "disable matmul split silu fusion";
       return "";
     }
     auto silu_input_node = common::AnfAlgo::GetInputNode(cnode, kIndex0);
@@ -131,26 +125,55 @@ std::string InferenceMatmulSplitFusion::GetFusionPatternName(const CNodePtr &cno
   return pattern_name;
 }
 
-int64_t InferenceMatmulSplitFusion::GetSplitSizeLen(const CNodePtr &split_cnode) const {
+bool InferenceMatmulSplitFusion::CheckMatMulDataFormat(const CNodePtr &matmul_cnode) const {
+  MS_CHECK_TRUE_RET(matmul_cnode != nullptr, false);
+  size_t trans_a_index = 0;
+  size_t trans_b_index = 0;
+  auto cnode_name = common::AnfAlgo::GetCNodeName(matmul_cnode);
+  if (cnode_name == prim::kPrimQuantBatchMatmul->name()) {
+    trans_a_index = kIndex6;
+    trans_b_index = kIndex7;
+  } else if (cnode_name == prim::kPrimMatMul->name()) {
+    trans_a_index = kIndex3;
+    trans_b_index = kIndex4;
+  }
+  auto trans_a = matmul_cnode->input(trans_a_index)->cast<ValueNodePtr>();
+  MS_CHECK_TRUE_RET(trans_a != nullptr, false);
+  auto trans_b = matmul_cnode->input(trans_b_index)->cast<ValueNodePtr>();
+  MS_CHECK_TRUE_RET(trans_b != nullptr, false);
+  bool is_trans_a = GetValue<bool>(trans_a->value());
+  bool is_trans_b = GetValue<bool>(trans_b->value());
+  if (!is_trans_a && is_trans_b) {
+    return true;
+  }
+  return false;
+}
+
+size_t InferenceMatmulSplitFusion::GetSplitSizeLen(const CNodePtr &split_cnode) const {
   auto split_size = split_cnode->input(kIndex2)->cast<ValueNodePtr>();
+  if (split_size == nullptr || !split_size->isa<ValueNode>()) {
+    MS_LOG(DEBUG) << "split size node is nullptr";
+    return 0;
+  }
   auto split_size_shape = GetValue<std::vector<int64_t>>(split_size->value());
-  int64_t split_size_len = split_size_shape.size();
+  size_t split_size_len = split_size_shape.size();
   return split_size_len;
 }
 
 PrimitivePtr InferenceMatmulSplitFusion::CreateMatmulSplitPrim(const CNodePtr &split_cnode,
-                                                int64_t split_size_len, const std::string &pattern_name) const {
+                                                size_t split_size_len, const std::string &pattern_name) const {
   PrimitivePtr matmul_split_prim = nullptr;
-  std::string kPrimName = "";
+  std::string prim_name = "";
   auto iter = PatternPrimMap.find(split_size_len);
   if (iter != PatternPrimMap.end()) {
     auto iter_n = iter->second.find(pattern_name);
     if (iter_n != iter->second.end()) {
-      kPrimName = iter_n->second;
+      prim_name = iter_n->second;
     }
   }
-  matmul_split_prim = std::make_shared<Primitive>(kPrimName);
-  MS_CHECK_TRUE_RET(matmul_split_prim, {});
+  MS_CHECK_TRUE_RET(!prim_name.empty(), nullptr);
+  matmul_split_prim = std::make_shared<Primitive>(prim_name);
+  MS_CHECK_TRUE_RET(matmul_split_prim != nullptr, nullptr);
   auto split_size = split_cnode->input(kIndex2)->cast<ValueNodePtr>();
   matmul_split_prim->AddAttr("n_lens", split_size->value());
   return matmul_split_prim;
@@ -177,17 +200,17 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulSplitNode(const FuncGraphPtr &f
   auto input_w = matmul_cnode->input(kIndex2);
   MS_CHECK_TRUE_RET(input_w != nullptr, nullptr);
   const std::set<TypeId> support_dtype = {kNumberTypeFloat16, kNumberTypeBFloat16};
-  if (!CheckSupportDataType(input_x, support_dtype)) {
+  if (!CheckSupportDataType(input_x, support_dtype) || !CheckMatMulDataFormat(matmul_cnode)) {
     return nullptr;
   }
 
-  int64_t split_size_len = GetSplitSizeLen(split_cnode);
+  size_t split_size_len = GetSplitSizeLen(split_cnode);
   auto matmul_split_prim = CreateMatmulSplitPrim(split_cnode, split_size_len, pattern_name);
   std::vector<AnfNodePtr> matmul_split_inputs = {input_x, input_w, reshape_tuple};
   auto matmul_split_cnode = func_graph->NewCNode(matmul_split_prim, matmul_split_inputs);
   MS_EXCEPTION_IF_NULL(matmul_split_cnode);
 
-  matmul_split_cnode->set_fullname_with_scope(split_cnode->fullname_with_scope() + "_matmul_split");
+  matmul_split_cnode->set_fullname_with_scope(matmul_cnode->fullname_with_scope() + "-SplitWithSize");
   if (node->abstract() != nullptr) {
     matmul_split_cnode->set_abstract(split_cnode->abstract()->Clone());
   }
@@ -209,7 +232,6 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulBiasAddSplitNode(const FuncGrap
 
   auto biasAdd_cnode = reshape_cnode->input(kIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(biasAdd_cnode != nullptr, nullptr);
-
   auto matmul_cnode = biasAdd_cnode->input(kIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(matmul_cnode != nullptr, nullptr);
   MS_CHECK_TRUE_RET(matmul_cnode->func_graph() == split_cnode->func_graph(), {});
@@ -221,17 +243,17 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulBiasAddSplitNode(const FuncGrap
   auto input_bias = biasAdd_cnode->input(kIndex2);
   MS_EXCEPTION_IF_NULL(input_bias);
   const std::set<TypeId> support_dtype = {kNumberTypeFloat16};
-  if (!CheckSupportDataType(input_x, support_dtype)) {
+  if (!CheckSupportDataType(input_x, support_dtype) || !CheckMatMulDataFormat(matmul_cnode)) {
     return nullptr;
   }
-  int64_t split_size_len = GetSplitSizeLen(split_cnode);
+  size_t split_size_len = GetSplitSizeLen(split_cnode);
   auto matmul_split_prim = CreateMatmulSplitPrim(split_cnode, split_size_len, pattern_name);
   matmul_split_prim->AddAttr("with_bias", MakeValue<bool>(true));
   std::vector<AnfNodePtr> matmul_split_inputs = {input_x, input_w, reshape_tuple, input_bias};
   auto matmul_split_cnode = func_graph->NewCNode(matmul_split_prim, matmul_split_inputs);
   MS_EXCEPTION_IF_NULL(matmul_split_cnode);
 
-  matmul_split_cnode->set_fullname_with_scope(split_cnode->fullname_with_scope() + "_matmul_biasAdd_split");
+  matmul_split_cnode->set_fullname_with_scope(matmul_cnode->fullname_with_scope() + "-BiasAddSplitWithSize");
   if (node->abstract() != nullptr) {
     matmul_split_cnode->set_abstract(split_cnode->abstract()->Clone());
   }
@@ -250,7 +272,6 @@ CNodePtr InferenceMatmulSplitFusion::CreateQuantBatchMatMulSplitNode(const FuncG
   MS_CHECK_TRUE_RET(reshape_cnode != nullptr, nullptr);
   auto reshape_tuple = reshape_cnode->input(kIndex2);
   MS_CHECK_TRUE_RET(reshape_tuple != nullptr, nullptr);
-
   auto qbmm_cnode = reshape_cnode->input(kIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(qbmm_cnode != nullptr, nullptr);
   MS_CHECK_TRUE_RET(qbmm_cnode->func_graph() == split_cnode->func_graph(), nullptr);
@@ -264,17 +285,17 @@ CNodePtr InferenceMatmulSplitFusion::CreateQuantBatchMatMulSplitNode(const FuncG
   auto input_scale = qbmm_cnode->input(kIndex3);
   MS_EXCEPTION_IF_NULL(input_scale);
   const std::set<TypeId> support_dtype = {kNumberTypeInt8};
-  if (!CheckSupportDataType(input_x, support_dtype)) {
+  if (!CheckSupportDataType(input_x, support_dtype) || !CheckMatMulDataFormat(qbmm_cnode)) {
     return nullptr;
   }
 
-  int64_t split_size_len = GetSplitSizeLen(split_cnode);
+  size_t split_size_len = GetSplitSizeLen(split_cnode);
   auto qbmm_split_prim = CreateMatmulSplitPrim(split_cnode, split_size_len, pattern_name);
   std::vector<AnfNodePtr> qbmm_split_inputs = {input_x, input_w, reshape_tuple, input_bias, input_scale};
   auto qbmm_split_cnode = func_graph->NewCNode(qbmm_split_prim, qbmm_split_inputs);
   MS_EXCEPTION_IF_NULL(qbmm_split_cnode);
 
-  qbmm_split_cnode->set_fullname_with_scope(split_cnode->fullname_with_scope() + "_qbmm_split");
+  qbmm_split_cnode->set_fullname_with_scope(qbmm_cnode->fullname_with_scope() + "-SplitWithSize");
   if (node->abstract() != nullptr) {
     qbmm_split_cnode->set_abstract(split_cnode->abstract()->Clone());
   }
@@ -297,7 +318,6 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulSplitSiluNode(const FuncGraphPt
   MS_CHECK_TRUE_RET(reshape_cnode != nullptr, nullptr);
   auto reshape_tuple = reshape_cnode->input(kIndex2);
   MS_CHECK_TRUE_RET(reshape_tuple != nullptr, nullptr);
-
   auto matmul_cnode = reshape_cnode->input(kIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(matmul_cnode != nullptr, nullptr);
   MS_CHECK_TRUE_RET(matmul_cnode->func_graph() == split_cnode->func_graph(), nullptr);
@@ -307,10 +327,10 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulSplitSiluNode(const FuncGraphPt
   auto input_w = matmul_cnode->input(kIndex2);
   MS_EXCEPTION_IF_NULL(input_w);
   const std::set<TypeId> support_dtype = {kNumberTypeFloat16, kNumberTypeBFloat16};
-  if (!CheckSupportDataType(input_x, support_dtype)) {
+  if (!CheckSupportDataType(input_x, support_dtype) || !CheckMatMulDataFormat(matmul_cnode)) {
     return nullptr;
   }
-  int64_t split_size_len = GetSplitSizeLen(split_cnode);
+  size_t split_size_len = GetSplitSizeLen(split_cnode);
   auto matmul_split_prim = CreateMatmulSplitPrim(split_cnode, split_size_len, pattern_name);
   size_t output_index = common::AnfAlgo::GetTupleGetItemOutIndex(item_cnode);
   matmul_split_prim->AddAttr("silu_position", MakeValue<int32_t>(output_index));
@@ -318,7 +338,7 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulSplitSiluNode(const FuncGraphPt
   auto matmul_split_cnode = func_graph->NewCNode(matmul_split_prim, matmul_split_inputs);
   MS_EXCEPTION_IF_NULL(matmul_split_cnode);
 
-  matmul_split_cnode->set_fullname_with_scope(split_cnode->fullname_with_scope() + "_matmul_split_silu");
+  matmul_split_cnode->set_fullname_with_scope(matmul_cnode->fullname_with_scope() + "-SplitWithSizeSilu");
   if (node->abstract() != nullptr) {
     matmul_split_cnode->set_abstract(split_cnode->abstract()->Clone());
   }
@@ -341,7 +361,6 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulBiasAddSplitSiluNode(const Func
   MS_CHECK_TRUE_RET(reshape_cnode != nullptr, nullptr);
   auto reshape_tuple = reshape_cnode->input(kIndex2);
   MS_CHECK_TRUE_RET(reshape_tuple != nullptr, nullptr);
-
   auto biasAdd_cnode = reshape_cnode->input(kIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(biasAdd_cnode != nullptr, nullptr);
 
@@ -356,11 +375,10 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulBiasAddSplitSiluNode(const Func
   auto input_bias = biasAdd_cnode->input(kIndex2);
   MS_EXCEPTION_IF_NULL(input_bias);
   const std::set<TypeId> support_dtype = {kNumberTypeFloat16};
-  if (!CheckSupportDataType(input_x, support_dtype)) {
+  if (!CheckSupportDataType(input_x, support_dtype) || !CheckMatMulDataFormat(matmul_cnode)) {
     return nullptr;
   }
-
-  int64_t split_size_len = GetSplitSizeLen(split_cnode);
+  size_t split_size_len = GetSplitSizeLen(split_cnode);
   auto matmul_split_prim = CreateMatmulSplitPrim(split_cnode, split_size_len, pattern_name);
   size_t output_index = common::AnfAlgo::GetTupleGetItemOutIndex(item_cnode);
   matmul_split_prim->AddAttr("silu_position", MakeValue<int32_t>(output_index));
@@ -369,7 +387,7 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulBiasAddSplitSiluNode(const Func
   auto matmul_split_cnode = func_graph->NewCNode(matmul_split_prim, matmul_split_inputs);
   MS_EXCEPTION_IF_NULL(matmul_split_cnode);
 
-  matmul_split_cnode->set_fullname_with_scope(split_cnode->fullname_with_scope() + "_matmul_biasAdd_split_silu");
+  matmul_split_cnode->set_fullname_with_scope(matmul_cnode->fullname_with_scope() + "-BiasAddSplitWithSizeSilu");
   if (node->abstract() != nullptr) {
     matmul_split_cnode->set_abstract(split_cnode->abstract()->Clone());
   }
@@ -392,7 +410,6 @@ CNodePtr InferenceMatmulSplitFusion::CreateQuantBatchMatMulSplitSiluNode(const F
   MS_CHECK_TRUE_RET(reshape_cnode != nullptr, nullptr);
   auto reshape_tuple = reshape_cnode->input(kIndex2);
   MS_CHECK_TRUE_RET(reshape_tuple != nullptr, nullptr);
-
   auto qbmm_cnode = reshape_cnode->input(kIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(qbmm_cnode != nullptr, nullptr);
   MS_CHECK_TRUE_RET(qbmm_cnode->func_graph() == split_cnode->func_graph(), nullptr);
@@ -406,11 +423,10 @@ CNodePtr InferenceMatmulSplitFusion::CreateQuantBatchMatMulSplitSiluNode(const F
   auto input_scale = qbmm_cnode->input(kIndex3);
   MS_EXCEPTION_IF_NULL(input_scale);
   const std::set<TypeId> support_dtype = {kNumberTypeInt8};
-  if (!CheckSupportDataType(input_x, support_dtype)) {
+  if (!CheckSupportDataType(input_x, support_dtype) || !CheckMatMulDataFormat(qbmm_cnode)) {
     return nullptr;
   }
-
-  int64_t split_size_len = GetSplitSizeLen(split_cnode);
+  size_t split_size_len = GetSplitSizeLen(split_cnode);
   auto qbmm_split_prim = CreateMatmulSplitPrim(split_cnode, split_size_len, pattern_name);
   size_t output_index = common::AnfAlgo::GetTupleGetItemOutIndex(item_cnode);
   qbmm_split_prim->AddAttr("silu_position", MakeValue<int32_t>(output_index));
@@ -418,7 +434,7 @@ CNodePtr InferenceMatmulSplitFusion::CreateQuantBatchMatMulSplitSiluNode(const F
   auto qbmm_split_cnode = func_graph->NewCNode(qbmm_split_prim, qbmm_split_inputs);
   MS_EXCEPTION_IF_NULL(qbmm_split_cnode);
 
-  qbmm_split_cnode->set_fullname_with_scope(split_cnode->fullname_with_scope() + "_qbmm_split_silu");
+  qbmm_split_cnode->set_fullname_with_scope(qbmm_cnode->fullname_with_scope() + "-SplitWithSizeSilu");
   if (node->abstract() != nullptr) {
     qbmm_split_cnode->set_abstract(split_cnode->abstract()->Clone());
   }

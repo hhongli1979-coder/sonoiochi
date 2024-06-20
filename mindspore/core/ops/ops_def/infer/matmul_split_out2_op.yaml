@@ -7,7 +7,8 @@ matmul_split_out2:
       dtype: tensor
     reshape:
       dtype: tuple[int]
-      type_cast: tensor, list[int]
+  class:
+    disable: True
   function:
     disable: True
   returns:

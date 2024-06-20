@@ -17,6 +17,8 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INFERENCE_MULTI_MATMUL_H_
 
 #include <vector>
+#include <utility>
+#include <string>
 
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
 
@@ -30,8 +32,6 @@ class InternalInferenceMultiMatmulBase : public InternalKernelMod {
  protected:
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
-  virtual uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                                     const std::vector<KernelTensor *> &outputs) = 0;
 };
 }  // namespace kernel
 }  // namespace mindspore

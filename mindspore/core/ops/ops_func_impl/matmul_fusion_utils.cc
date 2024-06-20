@@ -89,7 +89,6 @@ TuplePtr MatmulFusionUtils::InferenceMultiMatmulInferType(const PrimitivePtr &pr
   } else {
     MS_EXCEPTION(ValueError) << "n_lens's size must be 2 or 3 but got " << n_len_list.size();
   }
-  return nullptr;
 }
 
 }  // namespace ops
