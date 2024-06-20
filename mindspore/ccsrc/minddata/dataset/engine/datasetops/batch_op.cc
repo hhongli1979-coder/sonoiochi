@@ -310,7 +310,11 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
   while (table_pair.second.ctrl_ != BatchCtrl::kQuit) {
     if (table_pair.second.ctrl_ == BatchCtrl::kNoCtrl) {
       TensorRow batched_tensor_row;
-      RETURN_IF_NOT_OK(MakeBatchedRow(std::move(table_pair), &batched_tensor_row));
+      auto ret = MakeBatchedRow(std::move(table_pair), &batched_tensor_row);
+      if (ret != Status::OK()) {
+        tree_->SetFinished();
+        return ret;
+      }
       RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess",
                                         {{"TensorRowFlags", TensorRow(TensorRow::kFlagNone).FlagName()}}));
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(std::move(batched_tensor_row)));

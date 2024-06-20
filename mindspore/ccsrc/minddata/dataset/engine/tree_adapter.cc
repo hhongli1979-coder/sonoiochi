@@ -264,49 +264,31 @@ Status TreeAdapter::SplitBySendReceiveOp() {
   // part2. receive -> iter / data_queue
   receive_tree_ = std::make_unique<ExecutionTree>();
   send_tree_ = std::make_unique<ExecutionTree>();
-  bool receive_tree_flag = true;
 
   // dis-assign the root from tree_ and assign the root to the receive tree
   std::shared_ptr<DatasetOp> op = tree_->root();
-  RETURN_IF_NOT_OK(tree_->root()->Remove());
-  RETURN_IF_NOT_OK(receive_tree_->AssociateNode(op));
-  RETURN_IF_NOT_OK(receive_tree_->AssignRoot(op));
+  RETURN_IF_NOT_OK(tree_->root()->Remove());           // del the head from tree_
+  RETURN_IF_NOT_OK(receive_tree_->AssociateNode(op));  // add the head to receive_tree_
+  RETURN_IF_NOT_OK(receive_tree_->AssignRoot(op));     // assign the receive_tree_ root
 
-  // current op
+  // current op in receive_tree_
   std::shared_ptr<DatasetOp> receive_op = receive_tree_->root();
-  std::shared_ptr<DatasetOp> send_op = nullptr;
 
   while (tree_ != nullptr && tree_->root() && tree_->root()->Children().size() != 0) {
+    // move the last tree to send_tree_
     if (tree_->root()->Name() == kSendBridgeOp) {
-      receive_tree_flag = false;  // change to the send tree
-      op = tree_->root();
-      RETURN_IF_NOT_OK(tree_->root()->Remove());
-      RETURN_IF_NOT_OK(send_tree_->AssociateNode(op));
-      RETURN_IF_NOT_OK(send_tree_->AssignRoot(op));
-      send_op = send_tree_->root();
-      continue;
+      send_tree_ = std::move(tree_);
+      break;
     }
 
     op = tree_->root();
     RETURN_IF_NOT_OK(tree_->root()->Remove());
-    if (receive_tree_flag) {
-      // continue add the op to the receive tree
-      RETURN_IF_NOT_OK(receive_tree_->AssociateNode(op));
-      RETURN_IF_NOT_OK(receive_op->AddChild(op));
-      receive_op = op;
-    } else {
-      // continue add the op to the send tree
-      RETURN_IF_NOT_OK(send_tree_->AssociateNode(op));
-      RETURN_IF_NOT_OK(send_op->AddChild(op));
-      send_op = op;
-    }
-  }
 
-  // add the last op to the send tree
-  op = tree_->root();
-  RETURN_IF_NOT_OK(tree_->root()->Remove());
-  RETURN_IF_NOT_OK(send_tree_->AssociateNode(op));
-  RETURN_IF_NOT_OK(send_op->AddChild(op));
+    // continue add the op to the receive tree
+    RETURN_IF_NOT_OK(receive_tree_->AssociateNode(op));
+    RETURN_IF_NOT_OK(receive_op->AddChild(op));
+    receive_op = op;
+  }
 
   return Status::OK();
 }
@@ -439,8 +421,22 @@ Status TreeAdapter::AdjustReset(const int64_t epoch_num) {
   return Status::OK();
 }
 
+Status TreeAdapter::CheckTreeIfNull() {
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+  if (tree_ == nullptr && (send_tree_ == nullptr || receive_tree_ == nullptr)) {
+    RETURN_STATUS_UNEXPECTED("Tree tree_ && (send_tree_ || receive_tree_) is a nullptr.");
+  }
+#else
+  if (tree_ == nullptr) {
+    RETURN_STATUS_UNEXPECTED("Tree tree_ is a nullptr.");
+  }
+#endif
+  return Status::OK();
+}
+
 Status TreeAdapter::GetNext(TensorRow *row) {
-  RETURN_UNEXPECTED_IF_NULL(tree_);
+  RETURN_IF_NOT_OK(CheckTreeIfNull());
   RETURN_UNEXPECTED_IF_NULL(row);
   RETURN_IF_NOT_OK(CollectPipelineInfoStart("Pipeline", "GetNext"));
   row->clear();  // make sure row is empty
@@ -449,6 +445,15 @@ Status TreeAdapter::GetNext(TensorRow *row) {
   if (!launched_) {
     RETURN_IF_NOT_OK(Launch());
   }
+
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+  // it's dataset independent process
+  if (send_tree_ != nullptr && tree_->isFinished()) {
+    return Status::OK();
+  }
+#endif
+
   // Record profiling info
 #ifndef ENABLE_SECURITY
   uint64_t start_time = 0;
@@ -494,7 +499,7 @@ Status TreeAdapter::GetNext(TensorRow *row) {
 }
 
 Status TreeAdapter::Launch() {
-  CHECK_FAIL_RETURN_UNEXPECTED(tree_ != nullptr, "Tree is a nullptr.");
+  RETURN_IF_NOT_OK(CheckTreeIfNull());
 
 #if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
   !defined(ANDROID)
@@ -530,13 +535,15 @@ Status TreeAdapter::Launch() {
       auto ret = tree_->Launch();
       if (ret != Status::OK()) {
         // here should prompt error because it's in subprocess
-        MS_LOG(ERROR) << "[Independent Dataset Process] Process pid: " << std::to_string(pid) << ", launch failed.";
+        std::string err_msg = "[Independent Dataset Process] Process pid: " + std::to_string(pid) + ", launch failed.";
+        MS_LOG(ERROR) << err_msg;
+        RETURN_STATUS_UNEXPECTED(err_msg);
       }
       launched_ = true;
 
       // The the subprocess should be alive
       const int main_thread_log_interval = 10;
-      while (true && !tree_->isFinished()) {
+      while (!tree_->isFinished()) {
         sleep(main_thread_log_interval);
         MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
                      << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid
@@ -544,7 +551,7 @@ Status TreeAdapter::Launch() {
       }
       MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
                    << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid << " exit.";
-      exit(0);
+      return Status::OK();
     }
     // In the main thread
     MS_LOG(INFO) << "[Main Dataset Process] Process pid: " << std::to_string(getpid())
@@ -565,6 +572,7 @@ Status TreeAdapter::Launch() {
 #endif
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
+  // set num threads of opencv only for main process
   int32_t thread_num = get_nprocs();
   if (thread_num == 0) {
     std::string err_msg = "Invalid thread number, got 0.";

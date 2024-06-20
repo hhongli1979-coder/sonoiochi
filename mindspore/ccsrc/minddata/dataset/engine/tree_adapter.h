@@ -126,6 +126,8 @@ class TreeAdapter {
   Status SplitBySendReceiveOp();
 #endif
 
+  Status CheckTreeIfNull();
+
   // Build an Execution tree
   Status Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t init_epoch = 0);
 
