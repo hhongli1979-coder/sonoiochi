@@ -909,7 +909,6 @@ class AutoAugment(ImageTensorOperation):
 
     Args:
         policy (AutoAugmentPolicy, optional): AutoAugment policies learned on different datasets.
-            Default: ``AutoAugmentPolicy.IMAGENET``.
             It can be ``AutoAugmentPolicy.IMAGENET``, ``AutoAugmentPolicy.CIFAR10``, ``AutoAugmentPolicy.SVHN``.
             Randomly apply 2 operations from a candidate set. See auto augmentation details in AutoAugmentPolicy.
 
@@ -918,14 +917,17 @@ class AutoAugment(ImageTensorOperation):
             - ``AutoAugmentPolicy.CIFAR10``, means to apply AutoAugment learned on Cifar10 dataset.
 
             - ``AutoAugmentPolicy.SVHN``, means to apply AutoAugment learned on SVHN dataset.
+            Default: ``AutoAugmentPolicy.IMAGENET``.
 
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
 
         fill_value (Union[int, tuple[int]], optional): Pixel fill value for the area outside the transformed image.
+            It can be an int or a 3-tuple. 
 
-            - It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            - If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255].
+            - If it is an integer, it is used for all RGB channels. 
+            - If it is a 3-tuple, it is used to fill R, G, B channels respectively.
+            The fill_value values must be in range [0, 255].
             Default: ``0``.
 
     Raises:
@@ -3721,7 +3723,7 @@ class RandAugment(ImageTensorOperation):
         num_ops (int, optional): Number of augmentation transformations to apply sequentially. 
             Default: ``2``.
 
-        magnitude (int, optional): Magnitude for all the transformations, must be smaller than
+        magnitude (int, optional): Magnitude for all transformations, which must be smaller than
             `num_magnitude_bins`. 
             Default: ``9``.
 
@@ -5963,7 +5965,8 @@ class RandomVerticalFlip(ImageTensorOperation, PyTensorOperation):
 
     Args:
         prob (float, optional): Probability of the image being flipped, which
-            must be in range of [0.0, 1.0]. Default: ``0.5``.
+            must be in range of [0.0, 1.0]. 
+            Default: ``0.5``.
 
     Raises:
         TypeError: If `prob` is not of type float.
@@ -6026,7 +6029,8 @@ class RandomVerticalFlipWithBBox(ImageTensorOperation):
 
     Args:
         prob (float, optional): Probability of the image being flipped,
-            which must be in range of [0.0, 1.0]. Default: ``0.5``.
+            which must be in range of [0.0, 1.0]. 
+            Default: ``0.5``.
 
     Raises:
         TypeError: If `prob` is not of type float.
@@ -7201,6 +7205,7 @@ class TrivialAugmentWide(ImageTensorOperation):
     """
     Apply TrivialAugmentWide data augmentation method on the input image.
 
+
     Refer to
     `TrivialAugmentWide: Tuning-free Yet State-of-the-Art Data Augmentation <https://arxiv.org/abs/2103.10158>`_ .
 
@@ -7208,13 +7213,18 @@ class TrivialAugmentWide(ImageTensorOperation):
 
     Args:
         num_magnitude_bins (int, optional): The number of different magnitude values,
-            must be greater than or equal to 2. Default: ``31``.
+            must be greater than or equal to 2. 
+            Default: ``31``.
+
         interpolation (Inter, optional): Image interpolation method defined by :class:`~.vision.Inter` .
             Default: ``Inter.NEAREST``.
+
         fill_value (Union[int, tuple[int, int, int]], optional): Pixel fill value for the area outside the
-            transformed image, must be in range of [0, 255]. Default: ``0``.
-            If int is provided, pad all RGB channels with this value.
-            If tuple[int, int, int] is provided, pad R, G, B channels respectively.
+            transformed image, must be in range of [0, 255].
+
+            - If int is provided, pad all RGB channels with this value.
+            - If tuple[int, int, int] is provided, pad R, G, B channels respectively.
+            Default: ``0``.
 
     Raises:
         TypeError: If `num_magnitude_bins` is not of type int.
