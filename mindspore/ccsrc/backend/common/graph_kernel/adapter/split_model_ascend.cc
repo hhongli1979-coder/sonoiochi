@@ -180,6 +180,27 @@ class FuseReduceFwd : public FusePattern {
   FuseType fuse_type_;
   size_t size_limit_;
 };
+
+class FuseMatMul : public FusePattern {
+ public:
+  FuseMatMul() : FusePattern("matmul_depth") { direction_ = FuseDirection::BACKWARD; }
+  ~FuseMatMul() = default;
+
+ protected:
+  bool Check(const AreaPtr &dom) override {
+    return dom->dom()->op() == kMatMulOpName || dom->dom()->op() == kBatchMatMulOpName;
+  }
+  bool Match(const AreaPtr &dom) override {
+    for (auto &a : dom->users()) {
+      bool fuse_flag = (dom->dom()->op() == kMatMulOpName && a->pattern() <= NodePattern::BROADCAST) ||
+                       (dom->dom()->op() == kBatchMatMulOpName && a->pattern() < NodePattern::BROADCAST);
+      if (fuse_flag && !HasCircle(dom, a)) {
+        (void)fused_areas_.emplace_back(a);
+      }
+    }
+    return !fused_areas_.empty();
+  }
+};
 }  // namespace dvm
 
 void SplitModelAscend::InitFusePatterns() {
@@ -196,6 +217,9 @@ void SplitModelAscend::InitFusePatterns() {
     AddPattern(FuseElemwiseBroadcastBwd::CreateWidthMatcher(inner::ascend::kBroadcastFusionDepth), true);
     AddPattern(std::make_shared<inner::ascend::FuseElemAny>(), true);
     AddPattern(std::make_shared<inner::ascend::FuseSlice>(), true);
+    if (!graphkernel::GraphKernelFlags::GetInstance().disable_matmul_post_fusion) {
+      AddPattern(std::make_shared<inner::dvm::FuseMatMul>(), true);
+    }
   } else {
     // fuse pattern for akg
     AddPattern(std::make_shared<FuseVirtualNode>(), true);
