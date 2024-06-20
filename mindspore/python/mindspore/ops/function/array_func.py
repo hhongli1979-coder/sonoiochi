@@ -3330,8 +3330,8 @@ def scatter(input, axis, index, src):
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
         index (Tensor): The index to do update operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor, float): The tensor doing the update operation with `input` , has the same data type as
-            `input` ,and the shape of `src` should be equal to the shape of `index`, or the float number to scatter.
+        src (Tensor, float): The data to be updated to `input`. It should be a Tensor which has the same data type as
+            `input` and same shape as `index`, or a float number to scatter.
 
     Returns:
         Tensor, has the same shape and type as `input` .
