@@ -151,6 +151,7 @@ Status TensorRedistribution::CalculateFromTensorShape(Shape *from_shape, const A
   int64_t to_layout_added_factor = GetLeastFactorWithoutConstDims(to_shape, to_factors);
   int64_t to_layout_const_size = GetTensorSize(to_shape);
   int64_t from_layout_const_size = GetTensorSize(*from_shape);
+  int64_t to_dyn_axis_cnt = std::count(to_shape.begin(), to_shape.end(), -1);
   if (to_layout_const_size > from_layout_const_size && to_layout_const_size % from_layout_const_size == 0) {
     to_layout_added_factor *= (to_layout_const_size / from_layout_const_size);
   }
@@ -167,6 +168,9 @@ Status TensorRedistribution::CalculateFromTensorShape(Shape *from_shape, const A
       to_layout_added_factor = -1;
     }
   }
+  MS_LOG(ERROR) << "from_shape=" << (*from_shape) << ", from_factors=" << from_factors.array()
+                << ", to_shape=" << to_shape << ", to_factors=" << to_factors.array()
+                << ", to_layout_added_factor=" << to_layout_added_factor;
   bool strict_mode = UseStrictMode(*from_shape, to_shape);
   std::vector<int64_t> known_dims;
   (void)std::copy_if(from_shape->begin(), from_shape->end(), std::back_inserter(known_dims),
@@ -207,7 +211,11 @@ Status TensorRedistribution::CalculateFromTensorShape(Shape *from_shape, const A
       }
     }
     if (i == last_dyn_dim && to_layout_added_factor > 0) {
-      if (from_shape->at(i) % to_layout_added_factor != 0) {
+      MS_LOG(ERROR) << "from_shape=" << (*from_shape) << ", to_layout_added_factor=" << to_layout_added_factor;
+      if (to_dyn_axis_cnt == 1 && GetTensorSize(*from_shape) % to_layout_added_factor == 0) {
+        to_layout_added_factor = -1;
+      }
+      if (to_layout_added_factor > 0 && from_shape->at(i) % to_layout_added_factor != 0) {
         (*from_shape)[i] *= to_layout_added_factor;
       }
       to_layout_added_factor = -1;
@@ -311,7 +319,25 @@ Status TensorRedistribution::CalculateToTensorShapeUsingEnumeration(const Shape 
 
 Status TensorRedistribution::CalculateToTensorShape(const Shape &from_shape, const Shape &origin_to_shape,
                                                     const Array &to_in_factors, Shape *to_shape) {
+  MS_LOG(ERROR) << "from_shape=" << from_shape << ", origin_to_shape=" << origin_to_shape
+                << ", to_in_factors=" << to_in_factors.array();
   // Use forward and backward matching first, if failed, turn to enumeration.
+  //  if (std::count(origin_to_shape.begin(), origin_to_shape.end(), -1) == 1) {
+  //    int64_t from_shape_size = GetTensorSize(from_shape);
+  //    size_t dynamic_index = 0;
+  //    MS_LOG(ERROR) << "from_shape_size=" << from_shape_size;
+  //    for (size_t i = 0; i < origin_to_shape.size(); ++i) {
+  //      (*to_shape)[i] = origin_to_shape[i];
+  //      if (origin_to_shape[i] == -1) {
+  //        dynamic_index = i;
+  //        continue;
+  //      }
+  //      from_shape_size = from_shape_size / origin_to_shape[i];
+  //    }
+  //    (*to_shape)[dynamic_index] = from_shape_size;
+  //    MS_LOG(ERROR) << "to_shape=" << (*to_shape);
+  //    return Status::SUCCESS;
+  //  }
   bool flag_forward_match = ForwardMatching(from_shape, origin_to_shape, to_shape, to_in_factors);
   if (!flag_forward_match && !BackwardMatching(origin_to_shape, to_shape, to_in_factors)) {
     MS_LOG(DEBUG) << "Backward matching failed.";
@@ -650,7 +676,7 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
     auto prim_tuple_get_item = std::make_shared<Primitive>(TUPLE_GETITEM_OP);
     AnfNodePtrList inputs{NewValueNode(prim_tuple_get_item), shape_cnode, NewValueNode(MakeValue(dim))};
     auto tuple_get_item_cnode = func_graph->NewCNode(inputs);
-    tuple_get_item_cnode->set_fullname_with_scope("tuple_getitem_for_value_" + std::to_string(replacement));
+    tuple_get_item_cnode->set_fullname_with_scope(std::string(REDISTRIBUTION_OP) + "_getitem");
     prim_tuple_get_item->set_instance_name(instance_name + "_getitem");
     this->dynamic_dim_mapping_.insert({replacement, {iter.first, tuple_get_item_cnode}});
     MS_LOG(INFO) << "Create TupleGetItem for dim=" << dim << " to replace value=" << replacement;

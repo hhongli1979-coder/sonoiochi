@@ -162,7 +162,28 @@ void IntroduceConstraints(const Shape &expected_tgt_shape, Shape *tgt_shape) {
         }
         (*tgt_shape)[i] = expected_tgt_shape[i];
       } else {
-        MS_LOG(ERROR) << "Can't be divided.";
+        MS_LOG(ERROR) << "Can't be divided: i=" << i << ", tgt_shape=" << (*tgt_shape)
+                      << ", expected_tgt_shape=" << expected_tgt_shape;
+        bool changed = false;
+        for (size_t k = 0; k < dynamic_dim_index.size() && k < i; ++k) {
+          size_t dyn_axis = dynamic_dim_index[k];
+          if (tgt_shape->at(dyn_axis) % expected_tgt_shape[i] == 0) {
+            // Switch current axis with dynamic axis.
+            // For example, tgt_shape=[2, 10, 2, 3], expected_tgt_shape=[2, -1, 2, 2],
+            // after switching tgt_shape=[2, 15, 2, 2].
+            // TODO(liuchongming): Should borrow from each dynamic axis with gcd.
+            (*tgt_shape)[dyn_axis] = tgt_shape->at(dyn_axis) / expected_tgt_shape[i] * tgt_shape->at(i);
+            (*tgt_shape)[i] = expected_tgt_shape[i];
+            changed = true;
+          }
+        }
+        if (!changed) {
+          MS_LOG(ERROR) << "Can't be divided: i=" << i << ", tgt_shape=" << (*tgt_shape)
+                        << ", expected_tgt_shape=" << expected_tgt_shape;
+        } else {
+          MS_LOG(ERROR) << "After switch with dynamic axis, tgt_shape=" << (*tgt_shape)
+                        << ", expected_tgt_shape=" << expected_tgt_shape;
+        }
       }
     } else {
       if (expected_tgt_shape[i] % tgt_shape->at(i) == 0) {
@@ -213,6 +234,7 @@ bool ForwardMatching(const Shape &src_shape, const Shape &expected_tgt_shape, Sh
   // Borrow the size from right dim, then borrow the size from left dim.
   // tgt_shape must be inited with value 1 and has fixed size.
   InitShapeVec(src_shape, tgt_shape);
+  MS_LOG(ERROR) << "tgt_shape=" << (*tgt_shape) << ", expected_tgt_shape=" << expected_tgt_shape;
   IntroduceConstraints(expected_tgt_shape, tgt_shape);
   int64_t tensor_size = GetTensorSize(*tgt_shape);
   size_t src_size = tgt_shape->size();
