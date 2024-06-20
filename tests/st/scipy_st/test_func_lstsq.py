@@ -22,6 +22,7 @@ from mindspore import ops, Tensor, jit, JitConfig, context
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
 
+np.random.seed(0)
 
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)

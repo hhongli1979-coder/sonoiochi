@@ -20,6 +20,7 @@ import mindspore.ops as ops
 import mindspore.nn as nn
 import scipy
 
+np.random.seed(0)
 
 class SolveTriangularNet(nn.Cell):
     def __init__(self, trans=0, lower=False, unit_diagonal=False):
