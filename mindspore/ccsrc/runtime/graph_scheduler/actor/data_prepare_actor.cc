@@ -194,6 +194,7 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
   (*size_list).clear();
   *total_size = 0;
 
+  auto continuous_device_addresses = std::make_shared<std::vector<std::weak_ptr<DeviceAddress>>>();
   if (is_input) {
     const auto &intput_sizes = AnfAlgo::GetNodeInputSizeList(node);
     for (size_t i = 0; i < intput_sizes.size(); ++i) {
@@ -202,8 +203,11 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
       *total_size += intput_sizes[i];
       (void)size_list->emplace_back(intput_sizes[i]);
       (void)addr_list->emplace_back(device_tensor);
+      device_tensor->set_continuous_device_addresses(continuous_device_addresses);
+      continuous_device_addresses->emplace_back(std::weak_ptr<DeviceAddress>(device_tensor));
     }
-  } else {
+  }
+  else {
     const auto &kernel_mod = AnfAlgo::GetKernelMod(node);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     const auto &output_sizes = kernel_mod->GetOutputSizeList();
@@ -213,6 +217,8 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
       *total_size += output_sizes[i];
       (void)size_list->emplace_back(output_sizes[i]);
       (void)addr_list->emplace_back(device_tensor);
+      device_tensor->set_continuous_device_addresses(continuous_device_addresses);
+      continuous_device_addresses->emplace_back(std::weak_ptr<DeviceAddress>(device_tensor));
     }
   }
 }
@@ -371,6 +377,7 @@ void DataPrepareActor::Init() {
   has_parameter_input_ = graph_compiler_info_->inputs_num_ > host_data_size;
   MS_LOG(INFO) << graph_compiler_info_->name_
                << " has the parameter input num: " << graph_compiler_info_->inputs_num_ - host_data_size;
+  MS_LOG(ERROR) << "TEST : continuous_memory_nodes_ " << continuous_memory_nodes_.size();
 
   for (const auto &graph : graph_compiler_info_->graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
@@ -387,6 +394,7 @@ void DataPrepareActor::Init() {
     // Inputs need continuous memory.
     if (iter.second.first) {
       const auto &cnode = iter.first.first;
+      MS_LOG(ERROR) << "TEST : continuous_memory_nodes_ cnode " << cnode->fullname_with_scope();
       FetchContinuousMemoryInfo(cnode, &addr_list, &size_list, &total_size, true);
       (void)continuous_memory_alloc_list_list_.emplace_back(addr_list);
       (void)size_list_list_.emplace_back(size_list);
@@ -398,6 +406,7 @@ void DataPrepareActor::Init() {
     // Outputs need continuous memory.
     if (iter.second.second) {
       const auto &cnode = iter.first.first;
+      MS_LOG(ERROR) << "TEST : continuous_memory_nodes_ cnode " << cnode->fullname_with_scope();
       FetchContinuousMemoryInfo(cnode, &addr_list, &size_list, &total_size, false);
       (void)continuous_memory_alloc_list_list_.emplace_back(addr_list);
       (void)size_list_list_.emplace_back(size_list);
@@ -574,7 +583,8 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
                false);
 
   // Allocate continuous memory and send output to trigger the step running.
-  if (continuous_memory_alloc_list_list_.size() > 0) {
+  if (common::GetEnv("ms_base") == "1" && continuous_memory_alloc_list_list_.size() > 0) {
+    MS_LOG(ERROR) << "TEST malloc for continuous memory.";
     SendMemoryAllocReq(context);
   } else {
     PostRun(context);
@@ -599,7 +609,8 @@ void DataPrepareActor::SendProfilerReq(OpContext<DeviceTensor> *const context) {
 
 void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  if (continuous_memory_alloc_list_list_.size() > 0) {
+  if (common::GetEnv("ms_base") == "1" && continuous_memory_alloc_list_list_.size() > 0) {
+    MS_LOG(ERROR) << "TEST : malloc continuous memory.";
     SendMemoryAllocReq(context);
   } else {
     PostRun(context);

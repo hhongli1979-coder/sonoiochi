@@ -117,7 +117,8 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
                       << ", type name in context:" << device_context_->device_context_key().device_name_;
   }
 
-  if (address->GetPtr() != nullptr) {
+  if (address->GetPtr() != nullptr && address->continuous_device_addresses() != nullptr &&
+      common::GetEnv("ms_base") == "1") {
     MS_LOG(ERROR) << "Memory leak detected!";
     return false;
   }
@@ -133,20 +134,49 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
     stream_id = address->stream_id();
   }
 
-  if (swap_manager_ != nullptr) {
-    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), stream_id);
-  } else {
-    device_ptr =
-      mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem(), address->need_recycle(), stream_id);
-  }
+  if (address->continuous_device_addresses() == nullptr || common::GetEnv("ms_base") == "1") {
+    if (swap_manager_ != nullptr) {
+      device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), stream_id);
+    } else {
+      device_ptr =
+        mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem(), address->need_recycle(), stream_id);
+    }
 
-  if (!device_ptr) {
-    return false;
-  }
+    if (!device_ptr) {
+      return false;
+    }
 
-  address->set_ptr(device_ptr);
-  address->set_from_mem_pool(true);
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
+    address->set_ptr(device_ptr);
+    address->set_from_mem_pool(true);
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
+
+    return true;
+  }
+  return AllocateWithContinuousMemory(address, stream_id);
+}
+
+bool GeDeviceResManager::AllocateWithContinuousMemory(DeviceAddress *const &address, uint32_t stream_id) const {
+  std::vector<size_t> size_list;
+  const auto &continuous_device_addresses = address->continuous_device_addresses();
+  for (const auto &device_address_wpr : *continuous_device_addresses) {
+    const auto &device_address = device_address_wpr.lock();
+    if (swap_manager_ != nullptr) {
+      (void)size_list.emplace_back(device::MemoryManager::GetCommonAlignSize(device_address->GetSize()));
+    } else {
+      auto size = device_address->type_id() == kObjectTypeString ? device_address->GetSize() + sizeof(ge::StringHead)
+                                                                 : device_address->GetSize();
+      (void)size_list.emplace_back(device::MemoryManager::GetCommonAlignSize(size));
+    }
+  }
+  const auto &device_addresses = AllocateContinuousMemory(size_list, stream_id);
+  for (size_t i = 0, end = (*continuous_device_addresses).size(); i < end; ++i) {
+    const auto &device_address = (*(continuous_device_addresses))[i].lock();
+    MS_EXCEPTION_IF_NULL(device_address);
+    device_address->set_ptr(device_addresses[i]);
+    device_address->set_from_mem_pool(true);
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, device_address.get(), device_addresses[i]);
+  }
+  MS_LOG(WARNING) << "AllocateWithContinuousMemory, device address : " << address;
   return true;
 }
 
