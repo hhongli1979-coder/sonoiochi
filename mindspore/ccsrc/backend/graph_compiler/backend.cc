@@ -197,7 +197,7 @@ void AllocateMemForTensor(const tensor::BaseTensorPtr &tensor, DeviceContext *de
   MS_EXCEPTION_IF_NULL(device_address);
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "ContiguousAllocMem", "");
-  auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kConstantValue;
+  auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                  device_address.get());
   if ((device_address->GetPtr() == nullptr) &&
@@ -1081,6 +1081,9 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   UpdateOutputDynamic(op_run_info, op_compiler_info, device_address_list, outputs);
   UpdateOutputAbstract(*outputs, op_run_info);
   ClearOpInputOutput(op_compiler_info);
+  if (op_compiler_info->need_erase_) {
+    EraseSingleOpCache(op_compiler_info->graph_info_);
+  }
 }
 
 void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
