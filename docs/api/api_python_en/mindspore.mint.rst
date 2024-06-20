@@ -27,6 +27,7 @@ Indexing, Slicing, Joining, Mutating Operations
 
     mindspore.mint.cat
     mindspore.mint.index_select
+    mindspore.mint.narrow
     mindspore.mint.nonzero
     mindspore.mint.normal
     mindspore.mint.scatter_add
