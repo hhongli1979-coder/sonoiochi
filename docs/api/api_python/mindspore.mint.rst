@@ -40,6 +40,7 @@ Tensor
     :template: classtemplate.rst
 
     mindspore.mint.abs
+    mindspore.mint.floor
     mindspore.mint.unique
     mindspore.mint.div
     mindspore.mint.divide
