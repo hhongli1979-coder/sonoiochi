@@ -28,6 +28,17 @@ Tensor
     mindspore.mint.topk
     mindspore.mint.sort
 
+Array操作
+^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.repeat_interleave
+    mindspore.mint.stack
+
 数学运算
 -----------------
 

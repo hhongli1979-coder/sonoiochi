@@ -28,6 +28,17 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.topk
     mindspore.mint.sort
 
+Array Operation
+^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.repeat_interleave
+    mindspore.mint.stack
+
 Math Operations
 -----------------
 
