@@ -225,7 +225,6 @@ def test_while_else_basic_with_half_unroll_with_nested_while():
             else:
                 output+=Tensor(np.array(4).astype(np.int32))
             return output
-
     net=WhileLoopBasicAndNestedWhile()
     x=Tensor(np.array(1).astype(np.int32))
     output=net(x)
