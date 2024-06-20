@@ -31,6 +31,7 @@
 #include "runtime/pipeline/async_hqueue.h"
 #include "ops/view/view_strides_calculator.h"
 #include "runtime/pipeline/async_rqueue.h"
+#include "include/common/pynative/abstract_converter.h"
 
 namespace mindspore {
 namespace pynative {
@@ -149,6 +150,7 @@ class ForwardExecutor {
   void CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const tensor::BaseTensorPtr &view_input_tensor,
                            runtime::KernelTaskType task_type, const TensorStorageInfoPtrList &storage_infos,
                            bool is_tuple_output);
+  void SetTensorAbstractCache(const std::string &op_name, const AbstractBasePtr &abstract, const VectorRef &outputs);
 
  private:
   bool init_{false};
@@ -163,6 +165,7 @@ class ForwardExecutor {
   InferOperationPtr infer_operation_;
   MindrtBackendMap mindrt_backends_;
   mindspore::HashMap<std::string, PrimitivePtr> slice_prim_cache_;
+  AbstractConverter abstract_converter_;
 };
 }  // namespace pynative
 }  // namespace mindspore
