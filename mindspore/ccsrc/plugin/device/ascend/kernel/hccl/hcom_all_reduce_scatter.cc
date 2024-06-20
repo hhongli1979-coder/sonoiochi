@@ -19,6 +19,7 @@
 #include <string>
 
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -29,12 +30,7 @@ bool HcomAllReduceScatterKernel::Init(const std::vector<KernelTensor *> &inputs,
     MS_LOG(EXCEPTION) << "Failed to init HcomAllBroadCastKernel";
   }
 #ifdef ENABLE_INTERNAL_KERNELS
-  std::string enable_lccl = "off";
-  if (MsContext::GetInstance()->IsEnableInferBoost()) {
-    enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "on");
-  } else {
-    enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "off");
-  }
+  std::string enable_lccl = device::ascend::EnableLcclEnv();
   if (enable_lccl == "on") {
     lccl_reduce_scatter_func_ = DlsymFuncObj(ReduceScatter, lowlatency_comm_lib_handle_);
     MS_EXCEPTION_IF_NULL(lccl_reduce_scatter_func_);

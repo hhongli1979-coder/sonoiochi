@@ -342,12 +342,7 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
     return true;
   }
   // Ascend backend supports HCCL and LCCL collective communication libraries.
-  std::string enable_lccl = "off";
-  if (MsContext::GetInstance()->IsEnableInferBoost()) {
-    enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "on");
-  } else {
-    enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "off");
-  }
+  std::string enable_lccl = EnableLcclEnv();
   if (enable_lccl == "on") {
     std::string lowlatency_comm_lib_name = GetCurrentDir() + "/ascend/liblowlatency_collective.so";
     auto loader = std::make_shared<CollectiveCommLibLoader>(lowlatency_comm_lib_name);
