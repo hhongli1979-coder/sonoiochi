@@ -244,7 +244,13 @@ if(ENABLE_D OR ENABLE_ACL)
         set(ASCEND_PATH /usr/local/Ascend)
     endif()
     set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
-
+    if(DEFINED ENV{ATB_MODEL_HOME_PATH})
+        install(
+            TARGETS ms_atb_boost
+            DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+            COMPONENT mindspore
+        )
+    endif()
     if(ENABLE_D)
         install(
           TARGETS hccl_plugin

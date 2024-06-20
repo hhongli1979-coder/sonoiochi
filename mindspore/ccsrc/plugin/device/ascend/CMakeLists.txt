@@ -81,6 +81,7 @@ set(ASCEND_SUB_COMP
         hal/hardware
         kernel
         optimizer
+        transformer_boost
         )
 
 foreach(a_comp ${ASCEND_SUB_COMP})
