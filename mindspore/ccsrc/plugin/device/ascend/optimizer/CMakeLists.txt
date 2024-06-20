@@ -18,6 +18,7 @@ file(GLOB_RECURSE MS_OPTIMIZER_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./mindir/*.cc"
         "./ge/*.cc"
         "./ge_backend_optimization.cc"
+        "./boost_model_atb.cc"
         "./ge_optimization.cc"
         "./get_value_helper.cc"
         "./backend_common_unify_mindir.cc"

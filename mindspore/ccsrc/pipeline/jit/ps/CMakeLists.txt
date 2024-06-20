@@ -1,5 +1,6 @@
 file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "pipeline.cc"
+    "transformer_boost.cc"
     "resource.cc"
     "pass.cc"
     "action.cc"
