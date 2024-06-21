@@ -261,6 +261,7 @@ void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const value
 // The device address of input ref node may be modified by input tensor, so need update the device address of ref node.
 void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs,
                                        const std::set<AnfNode *> &modified_input_nodes) {
+  MS_LOG(ERROR) << "UpdateDeviceAddressByRefInputNode start "
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     // The DeviceAddress of the graph parameter has been updated.
@@ -306,6 +307,7 @@ void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs
       ref_node_output_addr->ResetRefCount();
     }
   }
+  MS_LOG(ERROR) << "UpdateDeviceAddressByRefInputNode end "
 }
 
 bool IsNeedSync(const TensorPtr &tensor) {
@@ -708,6 +710,7 @@ size_t DataPrepareActor::FetchInputTensorIndex(const KernelWithIndex &front_node
 
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                        const VectorRef &args, OpContext<DeviceTensor> *const context) {
+  MS_LOG(ERROR) << "PrepareDataForDeviceTensorStore (PrepareStoreData) start "
   MS_LOG(INFO) << "Prepare store data, input tensor size: " << input_tensors.size() << ", arg size: " << args.size();
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "PrepareStoreData", true);
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
@@ -764,10 +767,13 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
 
   std::vector<TensorPtr> control_input = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors.back();
   PrepareDeviceTensorStoreForControlNode(parser, control_input, args, context);
+  MS_LOG(ERROR) << "PrepareDataForDeviceTensorStore (PrepareStoreData)  end "
+
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                      const VectorRef &args, OpContext<DeviceTensor> *const context) {
+  MS_LOG(ERROR) << "PrepareDataForHostTensorQueue(PrepareHostData) start"
   MS_LOG(INFO) << "Prepare host data, input tensor size: " << input_tensors.size() << ", arg size: " << args.size();
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "PrepareHostData", true);
   MS_EXCEPTION_IF_NULL(context);
@@ -825,6 +831,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
   PrepareHostTensorQueueForControlNode(input_tensors.back(), &host_tensors, context);
 
   host_tensor_queue_->Push(host_tensors);
+  MS_LOG(ERROR) << "PrepareDataForHostTensorQueue(PrepareHostData)  end"
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, OpContext<DeviceTensor> *const context) {
@@ -1155,6 +1162,7 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
 void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const AnfNodePtr &front_node,
                                                const DeviceContext *device_context,
                                                OpContext<DeviceTensor> *const context) const {
+  MS_LOG(ERROR) << "PrepareDataForValueNode start "
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(front_node);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -1173,12 +1181,14 @@ void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const A
   } else {
     MS_LOG(WARNING) << "Not support the value type: " << node->fullname_with_scope();
   }
+  MS_LOG(ERROR) << "PrepareDataForValueNode end "
 }
 
 void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_node, const AnfNodePtr &backend_node,
                                                      const device::DeviceAddressPtr &host_tensor_address,
                                                      const DeviceContext *device_context,
                                                      OpContext<DeviceTensor> *context) const {
+  MS_LOG(ERROR) << "CopyDataFromDeviceTensorStore start "
   MS_EXCEPTION_IF_NULL(backend_node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
@@ -1224,12 +1234,14 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
     }
   }
+  MS_LOG(ERROR) << "CopyDataFromDeviceTensorStore end "
 }
 
 // Prepare the device data for persistent device tensor of weight node from host tensor.
 void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, const AnfNodePtr &front_node,
                                                 const TensorPtr &tensor, const DeviceContext *device_context,
                                                 OpContext<DeviceTensor> *const context) {
+  MS_LOG(ERROR) << "PrepareDataForWeightNode start "
   MS_EXCEPTION_IF_NULL(backend_node);
   MS_EXCEPTION_IF_NULL(front_node);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -1324,12 +1336,14 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
 
   // Allocate another device memory and copy data from host tensor to another device(if exist).
   CopyDataFromDeviceTensorStore(front_node, backend_node, host_tensor_address, device_context, context);
+  MS_LOG(ERROR) << "PrepareDataForWeightNode end "
 }
 
 void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
                                                               const std::vector<TensorPtr> &tensors,
                                                               const VectorRef &args,
                                                               OpContext<DeviceTensor> *const context) const {
+  MS_LOG(ERROR) << "PrepareDeviceTensorStoreForControlNode start"
   MS_EXCEPTION_IF_NULL(control_node_parser);
   if (!control_node_parser->IsInited()) {
     return;
@@ -1393,11 +1407,14 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
       DeviceTensorStore::GetInstance().Insert(front_parameter.get(), host_tensor_address);
     }
   }
+  MS_LOG(ERROR) << "PrepareDeviceTensorStoreForControlNode start"
+
 }
 
 void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<TensorPtr> &tensors,
                                                             std::vector<TensorPtr> *const host_tensors,
                                                             OpContext<DeviceTensor> *const context) {
+  MS_LOG(ERROR) << "PrepareHostTensorQueueForControlNode start"
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   MS_EXCEPTION_IF_NULL(graph_compiler_info_->control_node_parser_);
   MS_EXCEPTION_IF_NULL(host_data_source_actor_);
@@ -1434,6 +1451,8 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
     // be directly set to the input control node, which may be a passthrough node. The device 'ptr_' is re-malloced
     // and device to device copy by input tensor address in data source process.
   }
+  MS_LOG(ERROR) << "PrepareHostTensorQueueForControlNode end"
+
 }
 
 void DataPrepareActor::PreprocessBeforePrepareData() const {
