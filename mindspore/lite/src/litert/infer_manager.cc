@@ -231,7 +231,8 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
         return tensor_ret;
       }
     } else {
-      if (out_tensors.at(i)->data_ != nullptr) {
+      if (out_tensors.at(i)->data_ != nullptr && outputs.at(i)->allocator() != nullptr &&
+          outputs.at(i)->ref_count() != 0) {
         outputs.at(i)->set_own_data(true);
         outputs.at(i)->set_category(CONST_TENSOR);
       }
