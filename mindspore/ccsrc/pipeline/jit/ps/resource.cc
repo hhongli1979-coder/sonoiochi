@@ -289,6 +289,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"fill", std::string("fill")},                                      // P.fill()
        {"fills", std::string("fills")},                                    // P.fills
        {"fill_diagonal", std::string("fill_diagonal")},                    // P.FillDiagonal()
+       {"uniform", std::string("uniform")},                                // P.UniformExt()
        {"ptp", std::string("ptp")},                                        // P.reduce_max() - P.reduce_min()
        {"clamp", std::string("clamp")},                                    // clamp()
        {"clip", std::string("clamp")},                                     // clamp()
@@ -695,7 +696,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
     }
     context.set_init_compile_cache(true);
     compile_cache_manager_->InitCompileCacheHash(compile_cache_dep_files);
-    *compile_cache_consistent = compile_cache_manager_->CheckDepFilesHashConsistency();
+    *compile_cache_consistent = compile_cache_manager_->CanLoadCache();
     if (!*compile_cache_consistent) {
       MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
       return;
@@ -720,6 +721,7 @@ void Resource::Clean() {
   }
   // AbstractTensor->elements() will be saved in AbstractBasePtrList
   args_abs_.clear();
+  arguments_.clear();
   source_input_ = py::none();
   // Context with AbstractBasePtrList may be saved in GraphEvaluator
   // some Evaluator like ResolveEvaluator may save Python object in cache,

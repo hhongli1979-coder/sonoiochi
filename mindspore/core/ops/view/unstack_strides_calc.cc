@@ -23,12 +23,12 @@
 
 namespace mindspore::ops {
 constexpr size_t kUnstackCalcInputsNum = 1;
-TensorStorageInfoPtrList UnstackCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
-  if (CheckInputsNull(inputs, kUnstackCalcInputsNum) || !inputs[0]->isa<tensor::Tensor>()) {
+MS_CORE_API TensorStorageInfoPtrList UnstackCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  if (CheckInputsNull(inputs, kUnstackCalcInputsNum) || !inputs[0]->isa<tensor::BaseTensor>()) {
     return {};
   }
 
-  auto tensor = inputs[0]->cast<tensor::TensorPtr>();
+  auto tensor = inputs[0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
   auto type = tensor->Dtype();
   (void)CheckAndConvertUtils::CheckTypeValid("input_x", type, common_valid_types_with_complex_and_bool, "Unstack");
@@ -46,7 +46,7 @@ TensorStorageInfoPtrList UnstackCalc(const PrimitivePtr &prim, const std::vector
   CheckAndConvertUtils::CheckInRange("axis value", dim, kIncludeLeft, {-ndims, ndims}, "Unstack");
   dim = DynamicDimWrap(dim, ndims);
   int64_t size = oldShape[dim];
-  (void)CheckAndConvertUtils::CheckInteger("output_num", size, kGreaterThan, 0, "Unstack");
+  (void)CheckAndConvertUtils::CheckInteger("output_num", size, kGreaterEqual, 0, "Unstack");
 
   std::vector<TensorStorageInfoPtr> res_storage_info(size);
   for (int64_t d = 0; d < size; d++) {

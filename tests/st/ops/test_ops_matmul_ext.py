@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 
 import numpy as np
 import pytest
@@ -22,6 +21,7 @@ from mindspore import ops
 from mindspore.nn import Cell
 from mindspore.ops import matmul
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.pynative.utils import allclose_nparray
 
 rtol = 1e-3
 
@@ -82,6 +82,57 @@ def test_ops(context_mode, shape1, shape2, output_shape1, output_shape2):
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
+@pytest.mark.parametrize("shape1, shape2", [
+    [[231, 768], [768, 2304]],
+    [[2048, 2048], [2048, 768]],
+])
+def test_ops_f16(context_mode, shape1, shape2):
+    """
+    Feature: ops.matmul
+    Description: static f16
+    Expectation: expect correct shape result.
+    """
+    ms.set_context(mode=context_mode)
+
+    matmul_cell = MatMulCell()
+    x = random_input(shape1, np.float16)
+    y = random_input(shape2, np.float16)
+
+    output = matmul_cell(ms.tensor(x), ms.tensor(y))
+
+    allclose_nparray(output.asnumpy(), np.matmul(x, y), 1e-3, 1e-3)
+
+
+@pytest.mark.level1
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
+@pytest.mark.parametrize("shape1, shape2", [
+    [[12288, 320], [320, 2560]],
+    [[3, 1280], [1280, 320]],
+])
+def test_ops_bf16(context_mode, shape1, shape2):
+    """
+    Feature: ops.matmul
+    Description: static bf16
+    Expectation: expect correct shape result.
+    """
+    ms.set_context(mode=context_mode)
+
+    matmul_cell = MatMulCell()
+    x = ms.ops.randn(shape1, dtype=ms.bfloat16).float().asnumpy()
+    y = ms.ops.randn(shape2, dtype=ms.bfloat16).float().asnumpy()
+
+    output = matmul_cell(ms.tensor(x, ms.bfloat16), ms.tensor(y, ms.bfloat16))
+    allclose_nparray(output.float().asnumpy(), np.matmul(x, y), 4e-3, 4e-3)
+
+
+@pytest.mark.level1
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training
 def test_ops_dynamic():
     """
@@ -94,7 +145,7 @@ def test_ops_dynamic():
     x2 = ms.Tensor(random_input([4, 2, 5, 6]))
     y2 = ms.Tensor(random_input([3, 4, 2, 6, 5]))
 
-    TEST_OP(matmul, [[x1, y1], [x2, y2]], dump_ir=True, custom_flag='2')
+    TEST_OP(matmul, [[x1, y1], [x2, y2]], '', disable_yaml_check=True)
 
 
 @pytest.mark.level0
@@ -106,7 +157,7 @@ def test_mix_dynamic_shape():
     Description: mix dynamic shape
     Expectation: success
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    ms.set_context(jit_level='O0')
     shape1, shape2 = [1, 10, 20, 64], [1, 10, 64, 77]
     ms.set_context(mode=ms.GRAPH_MODE)
 
@@ -123,7 +174,6 @@ def test_mix_dynamic_shape():
         ms.tensor(shape=[1, 10, None, 77], dtype=ms.float32),
     )
     _, _ = grad_matmul_cell(ms.tensor(x), ms.tensor(y))
-    del os.environ['GRAPH_OP_RUN']
 
 
 def random_input(shape, dtype=np.float32):

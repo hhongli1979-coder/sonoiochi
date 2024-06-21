@@ -65,11 +65,43 @@ namespace common {
 inline const char *SafeCStr(const std::string &str) { return str.c_str(); }
 MS_CORE_API const char *SafeCStr(const std::string &&str);
 
-static inline std::string GetEnv(const std::string &envvar) {
+// Memory dev config.
+const char kAllocConf[] = "MS_ALLOC_CONF";
+const char kAllocEnableVmm[] = "enable_vmm";
+const char kAllocVmmAlignSize[] = "vmm_align_size";
+const char kAllocMemoryRecycle[] = "memory_recycle";
+const char kAllocMemoryTracker[] = "memory_tracker";
+
+// Runtime dev config.
+const char kRuntimeConf[] = "MS_DEV_RUNTIME_CONF";
+const char kRuntimeInline[] = "inline";
+const char kRuntimeSwitchInline[] = "switch_inline";
+const char kRuntimeMultiStream[] = "multi_stream";
+const char kRuntimePipeline[] = "pipeline";
+const char kRuntimeView[] = "view";
+const char kRuntimeInsertTensorMove[] = "insert_tensormove";
+const char kRuntimeAllfinite[] = "all_finite";
+const char kRuntimeParalletAssignAddOpt[] = "parallel_assignadd_opt";
+// Runtime debug config.
+const char kRuntimeSynchronize[] = "synchronize";
+const char kRuntimeMemoryTrack[] = "memory_track";
+const char kRuntimeMemoryStat[] = "memory_statistics";
+const char kRuntimeCompileStat[] = "compile_statistics";
+const char kRuntimePerformanceStat[] = "performance_statistics";
+const char kRuntimePerformanceStatTopNum[] = "performance_statistics_top_num";
+MS_CORE_API void ResetConfig(const std::string &config);
+MS_CORE_API std::string GetConfigValue(const std::string &config, const std::string &config_key);
+MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
+MS_CORE_API bool IsDisableRuntimeConfig(const std::string &runtime_config);
+MS_CORE_API std::string GetAllocConfigValue(const std::string &alloc_config);
+MS_CORE_API bool IsEnableAlllocConfig(const std::string &alloc_config);
+MS_CORE_API bool IsDisableAlllocConfig(const std::string &alloc_config);
+
+static inline std::string GetEnv(const std::string &envvar, const std::string &default_value = "") {
   const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
-    return std::string();
+    return default_value;
   }
 
   return std::string(value);
@@ -196,9 +228,8 @@ inline bool IsNeedProfileMemory() {
   static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
   static const auto simulation_level = common::GetEnv(kSimulationLevel);
   static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || !simulation_level.empty());
-  return skip_launch && IsNeedMemoryStatistic();
+  return skip_launch;
 }
-
 }  // namespace common
 }  // namespace mindspore
 

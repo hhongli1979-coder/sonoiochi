@@ -44,6 +44,9 @@ class FFNInfo : public OperatorInfo {
   Status InferForwardCommunication() override;
   Status InferTensorMap() override;
   Status InferDevMatrixShape() override;
+  Status SetAntiquantTensorMap(int64_t antiquant_index, const Shape &antiquant_tensor_map,
+                               const Shape &antiquant_group_tensor_map);
+  Status InferAntiQuantTensorMap(int64_t expert_pos);
   void InitInputsExist();
   bool IsInputExist(size_t index);
   size_t GetStrategyRealIndex(size_t index);
@@ -51,6 +54,14 @@ class FFNInfo : public OperatorInfo {
  private:
   Shape origin_dev_matrix_shape_;
   std::vector<bool> inputs_exist_;
+};
+
+class FFNExtInfo : public FFNInfo {
+ public:
+  FFNExtInfo(const std::string &operator_name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+             const PrimitiveAttrs &attrs)
+      : FFNInfo(operator_name, inputs_shape, outputs_shape, attrs) {}
+  ~FFNExtInfo() override = default;
 };
 }  // namespace parallel
 }  // namespace mindspore

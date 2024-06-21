@@ -82,8 +82,8 @@ struct BACKEND_EXPORT GraphCompilerInfo {
                     const std::vector<std::vector<TensorPtr> *> &input_tensors,
                     const std::vector<AnfNodePtr> &control_nodes,
                     const std::vector<AnfNodePtr> &origin_parameters_order, const ControlNodeParserPtr &parser,
-                    const KernelMapPosition &origin_outputs_order, const size_t outputs_num, const std::string &name,
-                    bool need_erase, GraphExecutionStrategy strategy, CompileFunc compile_func)
+                    const KernelMapPosition &origin_outputs_order, size_t outputs_num, size_t inputs_num,
+                    const std::string &name, bool need_erase, GraphExecutionStrategy strategy, CompileFunc compile_func)
       : graphs_(graphs),
         device_contexts_(device_contexts),
         tensors_mask_(tensors_mask),
@@ -93,6 +93,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         origin_parameters_order_(origin_parameters_order),
         origin_outputs_order_(origin_outputs_order),
         outputs_num_(outputs_num),
+        inputs_num_(inputs_num),
         name_(name),
         need_erase_(need_erase),
         exist_flatten_concat_(false),
@@ -110,6 +111,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
     origin_parameters_to_backend_parameters_;
   KernelMapPosition origin_outputs_order_;
   size_t outputs_num_;
+  size_t inputs_num_;
   std::string name_;
   bool need_erase_;
   mutable bool exist_flatten_concat_;
@@ -153,15 +155,17 @@ class GraphCompiler {
 
   // Get input tensors for single op compile and run, input tensors may convert from value node and parameter in graph
   // and prev kernel node's output.
-  void GetSingleOpInputTensors(const CNodePtr &kernel, const std::map<KernelWithIndex, TensorPtr> &op_output,
+  void GetSingleOpInputTensors(const CNodePtr &kernel,
+                               const std::map<KernelWithIndex, tensor::BaseTensorPtr> &op_output,
                                const std::map<AnfNodePtr, size_t> &parameter_index,
                                const std::vector<TensorPtr> &graph_inputs, bool is_run_pyboost,
                                InputInfo *const input_info);
   // Get one input tensor for single control op, such as bprop_cut.
-  TensorPtr GetSingleOpInputTensorByIndex(const CNodePtr &kernel, const std::map<KernelWithIndex, TensorPtr> &op_output,
-                                          const std::map<AnfNodePtr, size_t> &parameter_index,
-                                          const std::vector<TensorPtr> &graph_inputs, InputInfo *const input_info,
-                                          size_t input_index);
+  tensor::BaseTensorPtr GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
+                                                      const std::map<KernelWithIndex, tensor::BaseTensorPtr> &op_output,
+                                                      const std::map<AnfNodePtr, size_t> &parameter_index,
+                                                      const std::vector<TensorPtr> &graph_inputs,
+                                                      InputInfo *const input_info, size_t input_index);
 
   // Get OpRunInfo and GraphInfo for single op compile and run.
   void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputInfo &input_info,
@@ -179,7 +183,7 @@ class GraphCompiler {
   // Update ref count of PyNative back propagation operators.
   void UpdateRefCount(const std::set<KernelWithIndex> &input_kernels_with_index,
                       std::map<KernelWithIndex, size_t> *ref_count,
-                      std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map) const;
+                      std::map<KernelWithIndex, tensor::BaseTensorPtr> *op_output_map) const;
 
   // Update forward op output ref count of PyNative back graph.
   void UpdateForwardOpOutputRefCount(const std::vector<ValuePtr> &input_values,
@@ -188,7 +192,7 @@ class GraphCompiler {
   // Handle single op output tensor and recover output of original complete kernel graph.
   void RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef &op_outputs,
                           const std::map<KernelWithIndex, size_t> &ref_count,
-                          std::map<KernelWithIndex, TensorPtr> *op_output_map,
+                          std::map<KernelWithIndex, tensor::BaseTensorPtr> *op_output_map,
                           GraphOutputInfo *const graph_output_info) const;
 
   // Register a summary callback function, which is called in the final stages of summary.

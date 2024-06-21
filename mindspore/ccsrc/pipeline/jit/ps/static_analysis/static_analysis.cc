@@ -44,6 +44,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/ps/static_analysis/async_eval_result.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "frontend/operator/composite/composite.h"
 #include "ops/op_def.h"
 
 namespace mindspore {
@@ -235,7 +236,8 @@ void BuildPossibleSpecs(const AbstractBasePtr &first_result,
   }
 }
 
-EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
+EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfigPtr &conf,
+                                       const AnfNodePtr &func_node = nullptr) {
   auto fg = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
   auto out_node = conf->node();
@@ -249,7 +251,11 @@ EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfi
   constexpr size_t call_func_index = 0;
   script_buffer << call_func_str << "(";
   (void)local_key_inputs.emplace_back(NewValueNode(call_func_str));
-  (void)local_value_inputs.emplace_back(cnode->input(call_func_index));
+  if (func_node == nullptr) {
+    (void)local_value_inputs.emplace_back(cnode->input(call_func_index));
+  } else {
+    (void)local_value_inputs.emplace_back(func_node);
+  }
 
   // Handle inputs.
   const std::string call_prefix = "__input_";
@@ -297,18 +303,18 @@ EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfi
 }
 
 EvalResultPtr ParsePyObjToFunc(const py::object &py_fn, const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
-  FuncGraphPtr list_func_fg = nullptr;
+  FuncGraphPtr func_fg = nullptr;
   {
     MS_LOG_TRY_CATCH_SCOPE;
-    list_func_fg = parse::ParsePythonCode(py_fn);
+    func_fg = parse::ParsePythonCode(py_fn);
   }
-  if (list_func_fg != nullptr) {
+  if (func_fg != nullptr) {
     auto fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
-    list_func_fg->set_manager(fg->manager());
+    func_fg->set_manager(fg->manager());
 
     std::vector<AnfNodePtr> new_cnode_inputs;
-    (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
+    (void)new_cnode_inputs.emplace_back(NewValueNode(func_fg));
     for (std::size_t i = 1; i < cnode->size(); ++i) {
       (void)new_cnode_inputs.emplace_back(cnode->input(i));
     }
@@ -386,6 +392,12 @@ bool CheckFuncSideEffect(const AbstractFunctionPtr &func) {
       MS_EXCEPTION_IF_NULL(meta_func_graph_abs->meta_func_graph());
       return meta_func_graph_abs->meta_func_graph()->has_side_effect_node();
     }
+    if (func->isa<abstract::PartialAbstractClosure>()) {
+      const auto &abstract_partial_func = func->cast<abstract::PartialAbstractClosurePtr>();
+      const auto &abstract_fn = abstract_partial_func->fn();
+      MS_EXCEPTION_IF_NULL(abstract_fn);
+      return CheckFuncSideEffect(abstract_fn);
+    }
   }
   return false;
 }
@@ -401,6 +413,128 @@ AbstractFuncAtomPtr GetRealFuncAtom(const AbstractFuncAtomPtr &possible_func) {
     MS_LOG(DEBUG) << "Real AsyncAbstractFuncAtom is: " << real_atom->ToString();
   }
   return real_atom;
+}
+
+template <typename T>
+bool Match(const ValuePtr &prim) {
+  return prim->isa<T>();
+}
+using MetaFgMatchFunc = std::function<bool(const ValuePtr &)>;
+
+bool MatchMetaFg(const ValuePtr &prim) {
+  static const std::vector<MetaFgMatchFunc> meta_fg_ops{
+    Match<prim::GradOperation>,
+    Match<prim::VmapOperation>,
+    Match<prim::Shard>,
+  };
+  return std::any_of(meta_fg_ops.cbegin(), meta_fg_ops.cend(),
+                     [&prim](const MetaFgMatchFunc &match_func) { return match_func(prim); });
+}
+
+void RemoveSequenceFromOrderList(const CNodePtr &origin_cnode) {
+  constexpr size_t sequence_input_pos = 2;
+  if (origin_cnode->size() <= sequence_input_pos) {
+    return;
+  }
+  auto seq_node = origin_cnode->input(sequence_input_pos);
+  auto prim = GetCNodePrimitiveWithoutDoSignature(seq_node);
+  if (prim != nullptr &&
+      (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList))) {
+    auto seq_cnode = dyn_cast<CNode>(seq_node);
+    MS_EXCEPTION_IF_NULL(seq_cnode);
+    seq_cnode->func_graph()->EraseUnusedNodeInOrder(seq_cnode);
+  }
+}
+
+AbstractBasePtr GetEvalResult(const AnfNodePtr &node, const AnalysisEnginePtr &engine, const AnfNodeConfigPtr &conf) {
+  AnfNodeConfigPtr func_conf = std::make_shared<AnfNodeConfig>(engine, node, conf->context(), conf->func_graph());
+  auto possible_func_eval_result = func_conf->ObtainEvalResult();
+  MS_EXCEPTION_IF_NULL(possible_func_eval_result);
+  return possible_func_eval_result->abstract();
+}
+
+bool IsFuncGraphAbstractInput(const CNodePtr &origin_cnode, const AnalysisEnginePtr &engine,
+                              const AnfNodeConfigPtr &conf) {
+  auto possible_func = GetEvalResult(origin_cnode->input(1), engine, conf);
+  if (possible_func == nullptr || !possible_func->isa<FuncGraphAbstractClosure>()) {
+    return false;
+  }
+  // Check whether it is a high order scene such as GradOperation(GradOperation(net)), the meta_unpack_prepare doesn't
+  // handle before. To handle this later.
+  if (!origin_cnode->input(1)->isa<CNode>()) {
+    return true;
+  }
+  auto input1_cnode = origin_cnode->input(1)->cast<CNodePtr>();
+  auto possible_prim = GetEvalResult(input1_cnode->input(0), engine, conf);
+  if (possible_prim == nullptr || !possible_prim->isa<PrimitiveAbstractClosure>()) {
+    return true;
+  }
+  auto value = GetValueWithoutDoSignature(possible_prim->cast<PrimitiveAbstractClosurePtr>()->prim());
+  return !MatchMetaFg(value);
+}
+
+// {{meta_fg, g, w}, Ys} => {{meta_fg, {UnpackGraph, g, Ys}, w}, Ys}
+// {UnpackCall, {meta_fg, g, w}, Ys} => {UnpackCall, {meta_fg, {UnpackGraph, g, Ys}, w}, Ys}
+AnfNodePtr InsertUnpackGraph(const CNodePtr &origin_cnode, const ValuePtr &value, const AnfNodeConfigPtr &conf,
+                             const AnalysisEnginePtr &engine) {
+  // origin_cnode is {meta_fg, g, ...}
+  const size_t inputs_x_minimum_size = 2;
+  if (origin_cnode->size() < inputs_x_minimum_size) {
+    return nullptr;
+  }
+
+  if (value == nullptr || !MatchMetaFg(value)) {
+    return nullptr;
+  }
+
+  if (!IsFuncGraphAbstractInput(origin_cnode, engine, conf)) {
+    return nullptr;
+  }
+
+  auto manager = conf->engine()->func_graph_manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto node_users = manager->node_users()[origin_cnode];
+  if (node_users.empty()) {
+    return nullptr;
+  }
+  auto meta_user = node_users.begin()->first->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(meta_user);
+  int index = node_users.begin()->second;
+  if (index != 0 && index != 1) {
+    return nullptr;
+  }
+
+  bool need_unpack_args = false;
+  if (index == 1) {
+    // The meta_fg user node should be UnpackCall.
+    auto input0_value = GetValueWithoutDoSignature(meta_user->input(0));
+    if (input0_value == nullptr || !input0_value->isa<prim::UnpackCall>()) {
+      return nullptr;
+    }
+    need_unpack_args = true;
+  }
+  // Create UnpackGraph node.
+  bool sens_param = false;
+  if (value->isa<prim::GradOperation>()) {
+    sens_param = value->cast<prim::GradOperationPtr>()->sens_param();
+    RemoveSequenceFromOrderList(origin_cnode);
+  }
+  auto unpack_graph = std::make_shared<prim::UnpackGraphPrimitive>(sens_param, need_unpack_args);
+  std::vector<AnfNodePtr> unpack_graph_inputs{NewValueNode(unpack_graph), origin_cnode->input(1)};
+  const auto &meta_user_inputs = meta_user->inputs();
+  constexpr int64_t unpack_inputs_begin_index = 2;
+  int64_t offset = (need_unpack_args ? unpack_inputs_begin_index : 1);
+  (void)std::transform(meta_user_inputs.begin() + offset, meta_user_inputs.end(),
+                       std::back_inserter(unpack_graph_inputs),
+                       [](const AnfNodePtr &node) -> AnfNodePtr { return node; });
+  auto fg = origin_cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto unpack_graph_node = fg->NewCNodeBefore(meta_user, unpack_graph_inputs);
+  // Create new call_node.
+  auto new_cnode_inputs = origin_cnode->inputs();
+  new_cnode_inputs[1] = unpack_graph_node;
+  auto new_cnode = fg->NewCNodeBefore(meta_user, new_cnode_inputs);
+  return new_cnode;
 }
 }  // namespace
 
@@ -673,8 +807,8 @@ EvalResultPtr AnalysisEngine::InterpretedNodeCall(const CNodePtr &cnode, const A
   MS_LOG(DEBUG) << "Current CNode: " << cnode->DebugString(recursive_level)
                 << ", func_node: " << func_node->DebugString(recursive_level);
   auto prim = GetCNodePrimitiveWithoutDoSignature(func_node);
-  if (!IsPrimitiveEquals(prim, prim::kPrimGetAttr) && !IsPrimitiveEquals(prim, prim::kPrimPyExecute) &&
-      !IsPrimitiveEquals(prim, prim::kPrimPyInterpret)) {
+  if (!IsPrimitiveEquals(prim, prim::kPrimResolve) && !IsPrimitiveEquals(prim, prim::kPrimGetAttr) &&
+      !IsPrimitiveEquals(prim, prim::kPrimPyExecute) && !IsPrimitiveEquals(prim, prim::kPrimPyInterpret)) {
     // Optimize the performance.
     return nullptr;
   }
@@ -686,6 +820,9 @@ EvalResultPtr AnalysisEngine::InterpretedNodeCall(const CNodePtr &cnode, const A
     return nullptr;
   }
 
+  if (IsPrimitiveEquals(prim, prim::kPrimResolve)) {
+    return ConvertToPyInterpretCall(cnode, conf, forwarded_conf->node());
+  }
   // Forward getattr CNode call to PyInterpreted CNode.
   return ConvertToPyInterpretCall(cnode, conf);
 }
@@ -739,20 +876,30 @@ EvalResultPtr AnalysisEngine::ConvertClassTypeToFunc(const CNodePtr &cnode, cons
   auto class_val = dyn_cast_ptr<parse::ClassType>(val);
   MS_EXCEPTION_IF_NULL(class_val);
   const auto &class_name = class_val->name();
-  auto class_obj = class_val->obj();
-  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  auto py_fn =
-    python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CONVERT_CLASS_TO_FUNCTION, py::str(class_name), class_obj);
-  if (py::isinstance<py::none>(py_fn)) {
-    return ConvertToPyInterpretCall(cnode, conf);
-  }
-  auto list_func_fg = parse::ParsePythonCode(py_fn);
-  MS_EXCEPTION_IF_NULL(list_func_fg);
+  std::vector<AnfNodePtr> new_cnode_inputs;
   auto fg = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
-  list_func_fg->set_manager(fg->manager());
-  std::vector<AnfNodePtr> new_cnode_inputs;
-  (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
+
+  std::map<std::string, ValueNodePtr> list_or_tuple_func_map = {
+    {"class 'list'", NewValueNode(std::make_shared<prim::ListFunc>("list_func"))},
+    {"class 'tuple'", NewValueNode(std::make_shared<prim::TupleFunc>("tuple_func"))}};
+  auto iter = list_or_tuple_func_map.find(class_name);
+  if (iter != list_or_tuple_func_map.end()) {
+    (void)new_cnode_inputs.emplace_back(iter->second);
+  } else {
+    auto class_obj = class_val->obj();
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    auto py_fn =
+      python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CONVERT_CLASS_TO_FUNCTION, py::str(class_name), class_obj);
+    if (py::isinstance<py::none>(py_fn)) {
+      return ConvertToPyInterpretCall(cnode, conf);
+    }
+    auto func_fg = parse::ParsePythonCode(py_fn);
+    MS_EXCEPTION_IF_NULL(func_fg);
+    func_fg->set_manager(fg->manager());
+    (void)new_cnode_inputs.emplace_back(NewValueNode(func_fg));
+  }
+
   for (std::size_t i = 1; i < cnode->size(); ++i) {
     (void)new_cnode_inputs.emplace_back(cnode->input(i));
   }
@@ -776,7 +923,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
 
   AbstractBasePtr possible_func = GetCNodeOperatorAbstract(cnode, conf->context(), conf->func_graph());
   MS_EXCEPTION_IF_NULL(possible_func->BuildType());
-  if (possible_func->BuildType()->type_id() == kObjectTypeUndeterminedType) {
+  if (possible_func->IsSameTypeId(AbstractUndetermined::kTypeId)) {
     MS_LOG(DEBUG) << "EvalCNode eval Undetermined";
     return std::make_shared<EvalResult>(possible_func->Clone(), std::make_shared<AttrValueMap>());
   }
@@ -798,6 +945,17 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
 
   if (possible_func->isa<AbstractAny>()) {
     return ConvertToPyInterpretCall(cnode, conf);
+  }
+
+  if (possible_func->isa<PrimitiveAbstractClosure>()) {
+    auto value = GetValueWithoutDoSignature(possible_func->cast<PrimitiveAbstractClosurePtr>()->prim());
+    auto new_cnode = InsertUnpackGraph(cnode, value, conf, shared_from_this());
+    if (new_cnode != nullptr) {
+      AnalysisEnginePtr eng = conf->engine();
+      MS_EXCEPTION_IF_NULL(eng);
+      AnfNodeConfigPtr new_conf = eng->MakeConfig(new_cnode, conf->context(), conf->func_graph());
+      return eng->ForwardConfig(conf, new_conf);
+    }
   }
 
   auto func = dyn_cast_ptr<AbstractFunction>(possible_func);

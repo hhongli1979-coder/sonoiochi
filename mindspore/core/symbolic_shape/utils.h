@@ -35,8 +35,6 @@ MS_CORE_API SymbolPtr BuildSymbolicValue(const AbstractBasePtr &abstract);
 MS_CORE_API ShapeVector ToShape(const Symbol *symbol);
 inline ShapeVector ToShape(const SymbolPtr &symbol) { return ToShape(symbol.get()); }
 
-MS_CORE_API ValuePtr SymbolToValue(const Symbol *symbol);
-
 MS_CORE_API SymbolPtr ShapeVector2Symbol(const ShapeVector &shape, const OpPtr &op = nullptr);
 
 MS_CORE_API SymbolPtr IntValues2Symbol(const std::vector<int64_t> &shape, const OpPtr &op = nullptr);
@@ -46,11 +44,7 @@ MS_CORE_API int64_t AsInt(const Symbol *s);
 inline int64_t AsInt(const SymbolPtr &s) { return AsInt(s.get()); }
 
 // get bool value from symbol
-inline bool AsBool(const Symbol *s) {
-  auto v = s->as<BoolSymbol>();
-  MS_EXCEPTION_IF_NULL(v);
-  return v->value();
-}
+inline bool AsBool(const Symbol *s) { return s->as<BoolSymbol>()->value(); }
 inline bool AsBool(const SymbolPtr &s) { return AsBool(s.get()); }
 
 inline int64_t NormAxis(int64_t axis, size_t rank) { return axis >= 0 ? axis : axis + static_cast<int64_t>(rank); }

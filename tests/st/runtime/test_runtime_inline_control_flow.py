@@ -12,11 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from mindspore import context, Tensor, jit, ops, mutable
+from mindspore import Tensor, jit, ops, mutable, nn, lazy_inline
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
-context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path='./log/')
+from mindspore.nn import Cell
+import mindspore.ops.operations as P
+import numpy as np
+import pytest
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_single_if():
     """
     Feature: Contrtol flow inline.
@@ -39,6 +46,10 @@ def test_single_if():
     assert ret2
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_return_parameter():
     """
     Feature: Contrtol flow inline.
@@ -58,6 +69,39 @@ def test_return_parameter():
     assert ret1
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_return_param_untail_call():
+    """
+    Feature: Contrtol flow inline.
+    Description: Control flow if.
+    Expectation: AttributeError.
+    """
+    param_a = Parameter(Tensor(5))
+    param_b = Parameter(Tensor(6))
+
+    @jit
+    def foo(x, param_a, param_b):
+        if x < 3:
+            z = param_a
+        else:
+            z = param_b
+        z = z + 1
+        z = z - 2
+        z = z * 3
+        z = z / 4
+        return z
+
+    ret1 = foo(Tensor(1), param_a, param_b)
+    assert ret1
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_return_valuenode():
     """
     Feature: Contrtol flow inline.
@@ -75,6 +119,10 @@ def test_return_valuenode():
     assert ret1
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_return_input():
     """
     Feature: Contrtol flow inline.
@@ -92,6 +140,10 @@ def test_return_input():
     assert ret1
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_value_node_output_in_single_branch():
     """
     Feature: Contrtol flow inline.
@@ -116,6 +168,10 @@ def test_value_node_output_in_single_branch():
     assert ret3
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_diff_ref_count_in_branch():
     """
     Feature: Contrtol flow inline.
@@ -147,6 +203,10 @@ def test_diff_ref_count_in_branch():
     assert ret2
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_branch_kernel_backoff():
     """
     Feature: Contrtol flow inline.
@@ -173,6 +233,10 @@ def test_branch_kernel_backoff():
     assert ret3[0][0]
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_update_parameter():
     """
     Feature: Contrtol flow inline.
@@ -199,6 +263,10 @@ def test_update_parameter():
     assert ret3
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_update_and_return_parameter():
     """
     Feature: Contrtol flow inline.
@@ -228,6 +296,10 @@ def test_update_and_return_parameter():
     assert ret3
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_return_switch_input_in_branch():
     """
     Feature: Contrtol flow inline.
@@ -257,6 +329,10 @@ def test_return_switch_input_in_branch():
     assert ret3
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_return_switch_input():
     """
     Feature: Contrtol flow inline.
@@ -286,6 +362,10 @@ def test_return_switch_input():
     assert ret3
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_tuple_args_to_dynamic_tuple_para():
     """
     Feature: Contrtol flow inline.
@@ -310,6 +390,10 @@ def test_tuple_args_to_dynamic_tuple_para():
     assert ret3
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_tuple_input_to_switch():
     """
     Feature: Contrtol flow inline.
@@ -336,6 +420,10 @@ def test_tuple_input_to_switch():
     assert ret3[0]
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_dynamic_tuple_input_to_switch():
     """
     Feature: Contrtol flow inline.
@@ -359,6 +447,10 @@ def test_dynamic_tuple_input_to_switch():
     assert ret3
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_return_condition():
     """
     Feature: Contrtol flow inline.
@@ -382,6 +474,10 @@ def test_return_condition():
     assert ret3
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_return_include_other_output():
     """
     Feature: Contrtol flow inline.
@@ -410,7 +506,11 @@ def test_return_include_other_output():
     assert ret3
 
 
-def test_branch_output_include_refnode():
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_branch_output_include_refnode_with_dynamic_shape():
     """
     Feature: Contrtol flow inline.
     Description: Control flow if.
@@ -434,6 +534,132 @@ def test_branch_output_include_refnode():
     assert ret3[0][0]
 
 
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_branch_output_include_refnode_true():
+    """
+    Feature: Contrtol flow inline.
+    Description: Control flow if.
+    Expectation: AttributeError.
+    """
+
+    @jit
+    def foo(x, y):
+        if x < 3:
+            y = ops.expand_dims(y, 1)
+            y = ops.flatten(y)
+            y = y + Tensor([[6, 12], [18, 24], [30, 36]])
+        return y
+
+    ret1 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    ret2 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    ret3 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    assert ret1.shape
+    assert ret2.shape
+    assert ret3.shape
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_branch_output_include_refnode_false():
+    """
+    Feature: Contrtol flow inline.
+    Description: Control flow if.
+    Expectation: AttributeError.
+    """
+
+    @jit
+    def foo(x, y):
+        if x > 3:
+            y = ops.expand_dims(y, 1)
+            y = ops.flatten(y)
+            y = y + Tensor([[6, 12], [18, 24], [30, 36]])
+        else:
+            z = y + Tensor([[36, 30], [24, 18], [12, 6]])
+            y = y + Tensor([[36, 30], [24, 18], [12, 36]])
+            y = z + y
+        return y * 2
+
+    ret1 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    ret2 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    ret3 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    assert ret1.shape
+    assert ret2.shape
+    assert ret3.shape
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_branch_output_include_refnode_output_ref():
+    """
+    Feature: Contrtol flow inline.
+    Description: Control flow if.
+    Expectation: AttributeError.
+    """
+
+    @jit
+    def foo(x, y):
+        if x > 3:
+            y = ops.expand_dims(y, 1)
+            y = ops.flatten(y)
+        else:
+            z = y + Tensor([[36, 30], [24, 18], [12, 6]])
+            y = y + Tensor([[36, 30], [24, 18], [12, 36]])
+            y = z + y
+        return y * 2
+
+    ret1 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    ret2 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    ret3 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    assert ret1.shape
+    assert ret2.shape
+    assert ret3.shape
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_branch_output_include_refnode_twice():
+    """
+    Feature: Contrtol flow inline.
+    Description: Control flow if.
+    Expectation: AttributeError.
+    """
+
+    @jit
+    def foo(x, y):
+        if x > 3:
+            y = ops.expand_dims(y, 1)
+            z1 = ops.flatten(y)
+            z2 = ops.reshape(y, (3, 2))
+            z3 = z2 * 2
+            z4 = z2 * 3
+            y = z1 + z2 + z3 + z4
+        else:
+            z = y + Tensor([[36, 30], [24, 18], [12, 6]])
+            y = y + Tensor([[36, 30], [24, 18], [12, 36]])
+            y = z + y
+        return y * 2
+
+    ret1 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    ret2 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    ret3 = foo(Tensor(1), Tensor([[6, 12], [18, 24], [30, 36]]))
+    assert ret1.shape
+    assert ret2.shape
+    assert ret3.shape
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_include_dynamic_shape():
     """
     Feature: Contrtol flow inline.
@@ -457,12 +683,15 @@ def test_include_dynamic_shape():
     ret1 = foo(Tensor(1), Tensor([[6, 12, 18], [24, 30, 36], [6, 18, 36]]))
     ret2 = foo(Tensor(1), Tensor([[6, 12, 18], [24, 30, 36], [12, 18, 30], [18, 24, 36]]))
     ret3 = foo(Tensor(1), Tensor([[6, 12, 18], [24, 30, 36]]))
-    print("*********************************", ret1)
     assert ret1[0]
     assert ret2[0]
     assert ret3[0]
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_control_arrow_from_switch_to_gather():
     """
     Feature: Contrtol flow inline.
@@ -490,6 +719,10 @@ def test_control_arrow_from_switch_to_gather():
     assert ret3
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_branch_only_u_input():
     """
     Feature: Contrtol flow inline.
@@ -511,6 +744,10 @@ def test_branch_only_u_input():
     assert ret1
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_branch_u_input_and_input():
     """
     Feature: Contrtol flow inline.
@@ -532,6 +769,10 @@ def test_branch_u_input_and_input():
     assert ret1
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_branch_output_real_tuple():
     """
     Feature: Contrtol flow inline.
@@ -557,6 +798,10 @@ def test_branch_output_real_tuple():
     assert ret2
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_branch_output_dynamic_tuple():
     """
     Feature: Contrtol flow inline.
@@ -579,6 +824,10 @@ def test_branch_output_dynamic_tuple():
     assert ret1[0]
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_if_after_if():
     """
     Feature: Contrtol flow inline.
@@ -603,6 +852,10 @@ def test_if_after_if():
     assert ret2
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_if_in_if():
     """
     Feature: Contrtol flow inline.
@@ -625,3 +878,163 @@ def test_if_in_if():
     ret2 = foo(x, x, param_a, param_b)
     assert ret1 == (Tensor(7, mstype.int32), Tensor(7, mstype.int32))
     assert ret2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_output_ref_of_parameter():
+    """
+    Feature: Contrtol flow inline.
+    Description: Inline switch node into kernel graph.
+    Expectation: Not throw exception.
+    """
+    param_a = Parameter(Tensor(5, mstype.int32), name='a')
+
+    @jit
+    def foo(x, y, param_a):
+        if x > y:
+            out = ops.addn([x, x, param_a])
+        else:
+            out = ops.assign(param_a, x)
+        return out
+
+    x = Tensor(2, mstype.int32)
+    y = Tensor(1, mstype.int32)
+    ret1 = foo(x, x, param_a)
+    ret2 = foo(x, y, param_a)
+    assert ret1
+    assert ret2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_gather_switch_gather_output():
+    """
+    Feature: Contrtol flow inline.
+    Description: Inline switch node into kernel graph.
+    Expectation: Not throw exception.
+    """
+    param_a = Parameter(Tensor(5, mstype.int32), name='a')
+
+    @jit
+    def foo(x, y, param_a):
+        if x > y:
+            out = param_a
+        else:
+            out = ops.addn([x, x, x])
+        if x > y:
+            out = ops.assign(param_a, x)
+        return out
+
+    x = Tensor(1, mstype.int32)
+    y = Tensor(1, mstype.int32)
+    ret1 = foo(x, y, param_a)
+    assert ret1
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_if_in_if_directly():
+    """
+    Feature: Contrtol flow inline.
+    Description: Inline switch node into kernel graph.
+    Expectation: Not throw exception.
+    """
+    param_a = Parameter(Tensor(5, mstype.int32), name='a')
+    param_b = Parameter(Tensor(4, mstype.int32), name='b')
+
+    @jit
+    def foo(x, y, param_a, param_b):
+        x = x + 2
+        if param_a > param_b:
+            if x > y:
+                x += 3
+            x = x + param_a
+        y = x + y
+        return y
+
+    x = Tensor(2, mstype.int32)
+    ret1 = foo(x, x, param_a, param_b)
+    ret2 = foo(x, x, param_a, param_b)
+    assert ret1
+    assert ret2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_lazy_inline():
+    """
+    Feature: Switch inline with lazy inline.
+    Description: All inline in single graph.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+    class Grad(Cell):
+        def __init__(self, net):
+            super(Grad, self).__init__()
+            self.grad = ops.GradOperation()
+            self.net = net
+
+        def construct(self, x):
+            grad_net = self.grad(self.net)
+            return grad_net(x)
+
+    class Block(Cell):
+        def __init__(self):
+            super(Block, self).__init__()
+            self.batch_matmul = P.BatchMatMul()
+            self.expand_dims = P.ExpandDims()
+            self.y = Parameter(Tensor(np.ones((8)).astype(np.float32)))
+
+        def construct(self, x):
+            z1 = self.batch_matmul(x, x)
+            z2 = self.expand_dims(self.y, 1)
+            return z1 + z2
+
+    class BaseBlock(Cell):
+        @lazy_inline
+        def __init__(self):
+            super(BaseBlock, self).__init__()
+            self.block = Block()
+
+        def construct(self, x):
+            return self.block(x)
+
+    class Net(Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.blocks = nn.CellList()
+            b = BaseBlock()
+            self.blocks.append(b)
+
+        def construct(self, x):
+            out = x
+            for i in range(1):
+                out = self.blocks[i](out)
+            return out
+    class GradNet(Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.grad_net = Grad(net)
+            self.a = Parameter(Tensor(np.ones((8)).astype(np.float32)))
+            self.b = Parameter(Tensor(np.ones((8)).astype(np.float32)))
+
+        def construct(self, x, y):
+            out = self.grad_net(x)
+            if y > 3:
+                return out * 2, self.a
+            return out, self.b
+
+    x = Tensor(np.ones((8, 8)).astype(np.float32))
+    y = Tensor(6)
+    net = Net()
+    grad_net = GradNet(net)
+    grad_net(x, y)
+    grad_net(x, y)

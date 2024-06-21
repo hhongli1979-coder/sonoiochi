@@ -139,15 +139,6 @@ PrimitivePtr CastBaseOperation::GetPrimByTypeId(const TypeId &type_id) const {
 #endif
 }
 
-const std::string &CastBaseOperation::TypeIdToMsTypeStr(const TypeId &type_id) const {
-  const auto &type_name = type_name_map().find(type_id);
-  if (type_name == type_name_map().cend()) {
-    MS_LOG(EXCEPTION) << "For implicit type conversion, not support convert to the type: "
-                      << TypeIdToType(type_id)->ToString();
-  }
-  return type_name->second;
-}
-
 bool CastBaseOperation::GetSignatureType(const std::vector<Signature> &signatures,
                                          std::vector<SignatureEnumDType> *dtypes) const {
   MS_EXCEPTION_IF_NULL(dtypes);
@@ -163,9 +154,10 @@ bool CastBaseOperation::GetSignatureType(const std::vector<Signature> &signature
   return has_sig_dtype;
 }
 
-tensor::TensorPtr CastBaseOperation::TensorToDstDtypeValue(const ValuePtr &src_value, const TypeId &dst_type_id) const {
+tensor::BaseTensorPtr CastBaseOperation::TensorToDstDtypeValue(const ValuePtr &src_value,
+                                                               const TypeId &dst_type_id) const {
   MS_EXCEPTION_IF_NULL(src_value);
-  auto src_tensor = src_value->cast<tensor::TensorPtr>();
+  auto src_tensor = src_value->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(src_tensor);
   (void)src_tensor->set_data_type(dst_type_id);
   return src_tensor;
@@ -178,7 +170,7 @@ ValuePtr CastBaseOperation::ScalarToDstDtypeValue(const ValuePtr &src_value,
                                                   const std::pair<TypeId, bool> &dst_type) const {
   MS_EXCEPTION_IF_NULL(src_value);
   // Tensor not do scalar cast
-  if (src_value->isa<tensor::Tensor>()) {
+  if (src_value->isa<tensor::BaseTensor>()) {
     return nullptr;
   } else if (src_value->isa<Int64Imm>()) {
     const auto &int64_v = src_value->cast<Int64ImmPtr>();

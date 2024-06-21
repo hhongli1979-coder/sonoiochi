@@ -27,7 +27,9 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <sstream>
 #include <vector>
+#include <tuple>
 
 #include "include/common/visible.h"
 #include "include/common/utils/stream_util.h"
@@ -136,6 +138,7 @@ constexpr auto kAttrLabelForInsertStreamActive = "label_for_insert_stream_active
 constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrCommInputDepend = "comm_input_depend";
+constexpr auto kAttrRecomputeCommDepend = "recompute_comm_depend";
 constexpr auto kAttrNotDelayFusion = "not_delay_fusion";
 constexpr auto kAttrGroup = "group";
 constexpr auto kAttrRankList = "rank_list";
@@ -166,6 +169,7 @@ constexpr auto kAttrNeedRecordEvent = "need_record_event";
 constexpr auto kAttrStreamId = "stream_id";
 constexpr auto kAttrRecomputeId = "recompute_id";
 constexpr auto kAttrRecordEvent = "record_event";
+constexpr auto kAttrAccumulatedAttention = "AccumulatedAttention";
 constexpr auto kAttrWaitEvent = "wait_event";
 constexpr auto kAttrRecordEventStream = "record_event_stream";
 constexpr auto kAttrWaitEventStream = "wait_event_stream";
@@ -176,6 +180,8 @@ constexpr auto kAttrIndex = "index";
 constexpr auto kAttrSplit = "split";
 constexpr auto kAttrSplitDim = "split_dim";
 constexpr auto kAttrNumSplit = "num_split";
+constexpr auto kAttrNumGroups = "num_groups";
+constexpr auto kAttrActivateSilu = "activate_silu";
 constexpr auto kAttrReduction = "reduction";
 constexpr auto kAttrOutputNum = "output_num";
 constexpr auto kAttrOutputSize = "output_size";
@@ -318,6 +324,7 @@ constexpr auto kAttrWithRelu = "with_relu";
 constexpr auto kAttrNeedGradFlagOfInputs = "need_grad_flag_of_inputs";
 constexpr auto kAttrIsCNodeNeedGrad = "is_cnode_need_grad";
 constexpr auto kAttrJitLevel = "jit_level";
+constexpr auto kAttrJitLevelO0 = "O0";
 constexpr auto kAttrJitLevelO1 = "O1";
 constexpr auto kAttrJitLevelO2 = "O2";
 constexpr auto kAttrCellJitConfigDict = "_jit_config_dict";
@@ -335,6 +342,7 @@ constexpr auto kAttrKernelBackoffWithFailureType = "kernel_backoff_with_failure_
 constexpr auto kAttrKernelGraph = "kernel_graph";
 constexpr auto kAttrPreKernelGraph = "pre_kernel_graph";
 constexpr auto kAttrKernelGraphBoundary = "kernel_graph_boundary";
+constexpr auto kAttrKernelPacketNode = "kernel_packet_node";
 constexpr auto kAttrNeedInline = "need_inline";
 constexpr auto kAttrOriFusionName = "ori_fusion_name";
 constexpr auto kAttrDynamicLenName = "is_dynamic_len";
@@ -395,6 +403,14 @@ constexpr char kAttrGatherIndex[] = "gather_index";
 constexpr char kAttrBranchOutputNum[] = "branch_output_num";
 constexpr char kAttrBranchGraphName[] = "branch_graph_name";
 constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
+constexpr char kAttrBpropAutoMonadLevel[] = "bprop_auto_monad_level";
+constexpr char kAttrSideEffectBpropAppPropagate[] = "side_effect_bprop_app_propagate";
+constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
+constexpr auto kAttrOriginOutputShape = "origin_output_shape";
+constexpr auto kAttrOriginInputShapes = "origin_input_shapes";
+constexpr char kAttrNotRemove[] = "not_remove";
+constexpr const char kAttrValueDepend[] = "value_depend";
+constexpr const char kAttrOnlyDependShape[] = "only_depend_shape";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -421,6 +437,9 @@ constexpr auto kCustomTypeHybrid = "hybrid";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
+constexpr auto kPrimalAttrMicro = "micro";
+constexpr auto kPrimalAttrChunk = "chunk";
+constexpr auto kPrimalAttrPipelineParam = "pipeline_param";
 constexpr auto kPrimalAttrBackwardMicroEnd = "backward_micro_end";
 constexpr auto kPrimalAttrForwardEnd = "forward_end";
 constexpr auto kPrimalAttrSegmentMax = "segment_max";
@@ -544,6 +563,11 @@ constexpr size_t kIndex20 = 20;
 constexpr size_t kIndex21 = 21;
 constexpr size_t kIndex22 = 22;
 constexpr size_t kIndex23 = 23;
+constexpr size_t kIndex24 = 24;
+constexpr size_t kIndex25 = 25;
+constexpr size_t kIndex26 = 26;
+constexpr size_t kIndex27 = 27;
+constexpr size_t kIndex28 = 28;
 // dim of shape
 constexpr size_t kDim0 = 0;
 constexpr size_t kDim1 = 1;
@@ -578,6 +602,7 @@ constexpr auto kOpFormat_FRACTAL_Z_3D = "FRACTAL_Z_3D";
 constexpr auto kOpFormat_FRACTAL_ZN_LSTM = "FRACTAL_ZN_LSTM";
 constexpr auto kOpFormat_FRACTAL_ZN_RNN = "FRACTAL_ZN_RNN";
 constexpr auto kOpFormat_ND_RNN_BIAS = "ND_RNN_BIAS";
+constexpr auto kOpFormat_NCL = "NCL";
 constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";
 constexpr auto kSliceStep = "step";
@@ -668,6 +693,8 @@ constexpr auto kSummaryNodeExist = "summary_node_exist";
 constexpr auto kGeCache = "ge_cache";
 constexpr auto kGeGraphKey = "ge.graph_key";
 constexpr auto kGeGraphCompilerCacheDir = "ge.graph_compiler_cache_dir";
+constexpr auto kIsRefGraph = "is_ref_graph";
+constexpr auto kFromRefGraph = "from_ref_graph";
 
 // recompute and parallel
 constexpr auto kRecomputeInsert = "recompute_insert";
@@ -699,6 +726,10 @@ enum class InputType {
   kUnkown,
 };
 
+// Return vec<filename, line number, function name>
+COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();
+COMMON_EXPORT std::string GetPythonStackStr_();
+
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
 COMMON_EXPORT bool IsOneOfOperator(const std::string &name);
 COMMON_EXPORT bool IsOneOfNotSupportedTransFormat(const std::string &format);
@@ -721,6 +752,14 @@ COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
 COMMON_EXPORT bool IsEnableRefMode();
 COMMON_EXPORT bool IsMemoryPoolRecycle();
 
+// copy once flag, and reset copy flag when step end
+COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);
+// only sync once flag
+COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
+// Return vec<filename, line number, function name>
+COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
+COMMON_EXPORT std::string GetPythonStackStr();
+
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.
 using OutputInputRefMap = std::map<size_t, size_t>;
@@ -734,11 +773,16 @@ static inline double GetCurrentUSec() {
 }
 
 #define PROF_START(stage) double start_usec_##stage = mindspore::GetCurrentUSec()
-#define PROF_END(stage)                                                                           \
-  do {                                                                                            \
-    double end_usec_##stage = mindspore::GetCurrentUSec();                                        \
-    MS_LOG(INFO) << "[PROF]" << #stage << " costs "                                               \
-                 << (end_usec_##stage - start_usec_##stage) / kBasicTimeTransferUnit << " msec."; \
+#define PROF_END(stage)                                                                                        \
+  do {                                                                                                         \
+    double end_usec_##stage = mindspore::GetCurrentUSec();                                                     \
+    std::ostringstream oss;                                                                                    \
+    oss << "[PROF]" << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / kBasicTimeTransferUnit \
+        << " msec.";                                                                                           \
+    if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {                                          \
+      std::cout << oss.str() << std::endl;                                                                     \
+    }                                                                                                          \
+    MS_LOG(INFO) << oss.str();                                                                                 \
   } while (0)
 
 #define PROF_MULTI_DEFINE(stage)       \

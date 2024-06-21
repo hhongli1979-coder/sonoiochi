@@ -27,6 +27,7 @@
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
+#include "plugin/device/ascend/mindio/mindio_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -45,9 +46,10 @@ class GeKernelExecutor : public KernelExecutor {
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
-  kernel::KernelModPtr CreateKernelMod(const std::string &op_name) const override {
-    MS_LOG(EXCEPTION) << "Ascend Unsupported";
-  };
+
+  // Generate 'KernelMod' by operator name.
+  // Note: Only support generage aclnn kernel mod current.
+  kernel::KernelModPtr CreateKernelMod(const std::string &op_name) const override;
 
   // Adjust kernel graph before run graph, used in Graph Mode.
   void PreprocessBeforeRun(const FuncGraphPtr &graph) const override;
@@ -76,6 +78,8 @@ class GeKernelExecutor : public KernelExecutor {
   bool MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
                        const vector<KernelTensor *> &outputs) const;
   bool PySyncRuning(void *stream) const;
+  void DoAsyncCkpt(const CNodePtr &kernel) const;
+  bool IsNeedNotifyTTP(const CNodePtr &kernel) const;
 
   mutable std::set<CNodePtr> nop_op_to_memcpy_;
   // Maybe AscendDeviceResManager and GEDeviceResManager now

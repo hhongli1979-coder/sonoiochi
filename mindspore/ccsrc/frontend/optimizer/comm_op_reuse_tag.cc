@@ -38,13 +38,15 @@ inline bool is_comm_ops(const AnfNodePtr &node) {
                                                                   prim::kPrimReduceScatter,
                                                                   prim::kPrimCollectiveScatter,
                                                                   prim::kPrimCollectiveGather,
-                                                                  prim::kPrimAllToAll,
+                                                                  prim::kPrimAlltoAll,
                                                                   prim::kPrimAllSwap,
                                                                   prim::kPrimAllToAllv,
                                                                   prim::kPrimNeighborExchange,
                                                                   prim::kPrimNeighborExchangeV2,
                                                                   prim::kPrimNeighborExchangeV2Grad,
-                                                                  prim::kPrimBarrier};
+                                                                  prim::kPrimBarrier,
+                                                                  prim::kPrimBatchISendIRecv,
+                                                                  prim::kPrimAlltoAllV};
 
   for (const auto &prim : kCommunicationOpsPrim) {
     if (IsPrimitiveCNode(node, prim)) {

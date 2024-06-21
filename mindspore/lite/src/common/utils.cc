@@ -30,6 +30,11 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
+constexpr int32_t kNum3 = 3;
+constexpr auto kNumberChars = "0123456789";
+}  // namespace
+
 uint64_t GetTimeUs() {
 #ifdef _MSC_VER
   const int sec_to_us = 1000000;
@@ -97,12 +102,12 @@ std::vector<std::string> StrSplit(const std::string &str, const std::string &del
 
 bool ParseShapeStr(const std::string &shape_str, std::vector<int64_t> *shape_ptr) {
   if (shape_ptr == nullptr) {
-    MS_LOG_ERROR << "Input argument shape_ptr is nullptr";
+    MS_LOG(ERROR) << "Input argument shape_ptr is nullptr";
     return false;
   }
   auto str_dims = lite::StrSplit(shape_str, ",");
   if (str_dims.empty()) {
-    MS_LOG_ERROR << "Invalid input shape dim, dims number cannot be 0";
+    MS_LOG(ERROR) << "Invalid input shape dim, dims number cannot be 0";
     return false;
   }
   auto &shape = *shape_ptr;
@@ -110,11 +115,11 @@ bool ParseShapeStr(const std::string &shape_str, std::vector<int64_t> *shape_ptr
   for (size_t i = 0; i != str_dims.size(); ++i) {
     int32_t dim = 0;
     if (!ConvertStrToInt(str_dims[i], &dim)) {
-      MS_LOG_ERROR << "Invalid input shape dim, dim value range or format is invalid: " << shape_str;
+      MS_LOG(ERROR) << "Invalid input shape dim, dim value range or format is invalid: " << shape_str;
       return false;
     }
     if (dim <= 0 && dim != -1) {
-      MS_LOG_ERROR << "Invalid input shape dim, dim can only be -1 when dim < 0： " << shape_str;
+      MS_LOG(ERROR) << "Invalid input shape dim, dim can only be -1 when dim < 0： " << shape_str;
       return false;
     }
     shape[i] = dim;
@@ -128,7 +133,7 @@ bool ParseShapeStr(const std::string &shape_str, std::vector<ShapeDim> *shape_pt
   }
   auto str_dims = lite::StrSplit(shape_str, ",");
   if (str_dims.empty()) {
-    MS_LOG_ERROR << "Invalid input shape dim, dims number cannot be 0: " << shape_str;
+    MS_LOG(ERROR) << "Invalid input shape dim, dims number cannot be 0: " << shape_str;
     return false;
   }
   auto &shape = *shape_ptr;
@@ -140,11 +145,11 @@ bool ParseShapeStr(const std::string &shape_str, std::vector<ShapeDim> *shape_pt
     if (dim_range.size() == range_value_size) {
       int32_t dim = 0;
       if (!ConvertStrToInt(str_dims[i], &dim)) {
-        MS_LOG_ERROR << "Invalid input shape dim, dim value range or format is invalid: " << shape_str;
+        MS_LOG(ERROR) << "Invalid input shape dim, dim value range or format is invalid: " << shape_str;
         return false;
       }
       if (dim <= 0 && dim != -1) {
-        MS_LOG_ERROR << "Invalid input shape dim, dim can only be -1 when dim < 0： " << shape_str;
+        MS_LOG(ERROR) << "Invalid input shape dim, dim can only be -1 when dim < 0： " << shape_str;
         return false;
       }
       shape[i].dim = dim;
@@ -153,23 +158,23 @@ bool ParseShapeStr(const std::string &shape_str, std::vector<ShapeDim> *shape_pt
     } else if (dim_range.size() == range_min_max_size) {
       int32_t left = 0;
       if (!ConvertStrToInt(dim_range[0], &left)) {
-        MS_LOG_ERROR << "Invalid input shape dim range, dim value range or format is invalid: " << shape_str;
+        MS_LOG(ERROR) << "Invalid input shape dim range, dim value range or format is invalid: " << shape_str;
         return false;
       }
       int32_t right = 0;
       if (!ConvertStrToInt(dim_range[1], &right)) {
-        MS_LOG_ERROR << "Invalid input shape dim range, dim value range or format is invalid: " << shape_str;
+        MS_LOG(ERROR) << "Invalid input shape dim range, dim value range or format is invalid: " << shape_str;
         return false;
       }
       if (left < 1 || right < 1 || left > right) {
-        MS_LOG_ERROR << "Invalid input shape dim range, dim value range or format is invalid: " << shape_str;
+        MS_LOG(ERROR) << "Invalid input shape dim range, dim value range or format is invalid: " << shape_str;
         return false;
       }
       shape[i].dim = -1;
       shape[i].min = left;
       shape[i].max = right;
     } else {
-      MS_LOG_ERROR << "Invalid input shape dim range, dim value range or format is invalid: " << shape_str;
+      MS_LOG(ERROR) << "Invalid input shape dim range, dim value range or format is invalid: " << shape_str;
       return false;
     }
   }
@@ -249,6 +254,37 @@ std::vector<std::string> Tokenize(const std::string &src, const std::string &del
     offset = delimiter;
   }
   return tokens;
+}
+
+std::string GetShortVersionStr(const std::string &str) {
+  size_t first_digit = str.find_first_of(kNumberChars);
+  if (first_digit == std::string::npos) {
+    return "";
+  }
+  auto str_splits = StrSplit(str.substr(first_digit), ".");
+  if (str_splits.size() < kNum3) {
+    return "";
+  }
+  auto str3 = str_splits[kNum3 - 1];
+  size_t last_digit = str3.find_first_not_of(kNumberChars);
+  if (last_digit != std::string::npos) {
+    str_splits[kNum3 - 1] = str3.substr(0, last_digit);
+  }
+  return str_splits[0] + "." + str_splits[1] + "." + str_splits[2];
+}
+
+bool IsVersionGreaterThan(const std::string &str1, const std::string &str2) {
+  auto str1_splits = StrSplit(str1, ".");
+  auto str2_splits = StrSplit(str2, ".");
+  size_t len1 = str1_splits.size();
+  size_t len2 = str2_splits.size();
+  size_t len = std::min(len1, len2);
+  for (size_t i = 0; i < len; ++i) {
+    if (str1_splits[i] != str2_splits[i]) {
+      return std::stoi(str1_splits[i]) > std::stoi(str2_splits[i]);
+    }
+  }
+  return len1 > len2;
 }
 
 #if defined(__ANDROID__) || defined(MS_COMPILE_OHOS)

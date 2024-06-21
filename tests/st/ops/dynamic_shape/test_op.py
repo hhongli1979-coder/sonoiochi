@@ -21,7 +21,7 @@ import numpy as np
 from .test_op_utils import TEST_OP
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_sum():
@@ -36,4 +36,4 @@ def test_sum():
     in2 = Tensor(np_data2)
 
     reducesum = ops.ReduceSum(keep_dims=True)
-    TEST_OP(reducesum, [[in1, [0]], [in2, [1]]], dump_ir=True, custom_flag='2')
+    TEST_OP(reducesum, [[in1, [0]], [in2, [1]]], '', disable_yaml_check=True)

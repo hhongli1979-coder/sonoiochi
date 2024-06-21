@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 
 import numpy as np
 import pytest
@@ -48,7 +47,7 @@ def test_basic(context_mode):
     Description: UniformExt
     Expectation: Success
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    mindspore.set_context(jit_level='O0')
     mindspore.set_context(mode=context_mode)
 
     uniform_cell = UniformExtCell()
@@ -89,20 +88,17 @@ def test_basic(context_mode):
 
     assert not np.allclose(output1, output2, rtol=rtol)
     assert not np.allclose(expect1, expect2, rtol=rtol)
-    del os.environ['GRAPH_OP_RUN']
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('jit_level', ["O0", "O2"])
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-def test_op(jit_level):
+def test_op():
     """
     Feature: TEST_OP
     Description: TEST_OP
     Expectation: Success
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
     x1 = random_input((10, 10))
     x2 = random_input((10, 10, 10))
 
@@ -118,9 +114,7 @@ def test_op(jit_level):
     TEST_OP(UniformExtCell(), [
         [mindspore.Tensor(x1), from_, to, seed1, offset1],
         [mindspore.Tensor(x2), from_, to, seed2, offset2],
-    ], grad=False, jit_level=jit_level)
-
-    del os.environ['GRAPH_OP_RUN']
+    ], 'uniform_ext', disable_input_check=True, disable_mode=['GRAPH_MODE'], disable_grad=True)
 
 
 def random_input(shape):

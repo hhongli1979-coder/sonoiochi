@@ -28,6 +28,7 @@ from mindspore.common.initializer import initializer, HeUniform, Uniform
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.function.nn_func import interpolate_ext
+from mindspore.ops.function.array_func import unfold_ext
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import constexpr, Primitive, _primexpr
 from mindspore.common.parameter import Parameter
@@ -36,8 +37,8 @@ from mindspore import _checkparam as Validator
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 from mindspore.common._decorator import deprecated
-from mindspore.ops.auto_generate import dropout_ext_op
-from mindspore.nn.generator import default_generator
+from mindspore.ops.auto_generate import dropout_ext_op, fold_ext
+from mindspore.common.generator import default_generator
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
            'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout1d',
@@ -221,20 +222,20 @@ class DropoutExt(Cell):
 
     Note:
         - Each channel will be zeroed out independently on every construct call.
-          Parameter `p` means the probability of the element of the input tensor to be zeroed.
+        - Parameter `p` means the probability of the element of the input tensor to be zeroed.
 
     Args:
-        p (float): The dropout rate, greater than or equal to 0 and less than 1.
-            E.g. rate=0.9, dropping out 90% of input neurons. Default: ``0.5`` .
+        p (float): The dropout rate of input neurons, E.g. `p` =0.9, dropping out 90% of input neurons.
+            Default: ``0.5`` .
 
     Inputs:
-        - **x** (Tensor) - The input of Dropout with data type of float16 or float32.
+        - **x** (Tensor) - The input of Dropout.
 
     Outputs:
         Tensor, output tensor with the same shape as the `x`.
 
     Raises:
-        ValueError: If `p` is not in range [0, 1).
+        TypeError: If the dtype of `p` is not float.
         ValueError: If length of shape of `x` is less than 1.
 
     Supported Platforms:
@@ -255,16 +256,14 @@ class DropoutExt(Cell):
     def __init__(self, p=0.5):
         """Initialize DropoutExt."""
         super(DropoutExt, self).__init__()
-        self.generator = default_generator()
-        self.dropout = dropout_ext_op
         self.p = p
 
     def construct(self, x):
         if not self.training or self.p == 0:
             return x
 
-        seed, offset = self.generator(1)
-        out, _ = self.dropout(x, self.p, seed, offset)
+        seed, offset = default_generator._step(1)  # pylint: disable=protected-access
+        out, _ = dropout_ext_op(x, self.p, seed, offset)
         return out
 
 
@@ -477,16 +476,16 @@ class Upsample(Cell):
 
 class UpsampleExt(Cell):
     r"""
-    For details, please refer to :func:`mindspore.mint.interpolate`.
+    For details, please refer to :func:`mindspore.mint.nn.functional.interpolate`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import mindspore as ms
-        >>> from mindspore import mint
+        >>> from mindspore import nn
         >>> x = ms.Tensor([[[[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]]]])
-        >>> upsample = mint.Upsample(size=(5, 5))
+        >>> upsample = nn.UpsampleExt(size=(5, 5))
         >>> out = upsample(x)
         >>> print(x.asnumpy())
         [[[[1. 2. 3. 4.]
@@ -535,7 +534,8 @@ class Flatten(Cell):
         TypeError: If `x` is not a Tensor.
         TypeError: If `start_dim` or `end_dim` is not int.
         ValueError: If `start_dim` is greater than `end_dim` after canonicalized.
-        ValueError: If `start_dim` or `end_dim` is not in range of [-x.dim, x.dim-1].
+        ValueError: If `start_dim` or `end_dim` is not in range of [-x.dim, x.dim-1]. For example, the default values
+                    are used for the args and the input is a 0-dimensional or 1-dimensional Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1128,6 +1128,68 @@ class Unfold(Cell):
     def construct(self, input_x):
         result = self.extract_image_patches(input_x)
         return result
+
+
+class UnfoldExt(Cell):
+    r"""
+    Extracts sliding local blocks from a batched input tensor.
+
+    For details, please refer to :func:`mindspore.mint.nn.functional.unfold`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn
+        >>> input = Tensor(np.random.rand(4, 4, 32, 32), mindspore.float64)
+        >>> unfold = nn.UnfoldExt(kernel_size=3, dilation=1, stride=1)
+        >>> output = unfold(input)
+        >>> print(output.shape)
+        (4, 36, 900)
+    """
+    def __init__(self, kernel_size, dilation=1, padding=0, stride=1):
+        super(UnfoldExt, self).__init__()
+        self.kernel_size = kernel_size
+        self.dilation = dilation
+        self.padding = padding
+        self.stride = stride
+
+    def construct(self, input):
+        return unfold_ext(input, self.kernel_size, self.dilation, self.padding, self.stride)
+
+
+class Fold(Cell):
+    r"""
+    Combines an array of sliding local blocks into a large containing tensor.
+
+    For details, please refer to :func:`mindspore.mint.nn.functional.fold`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn
+        >>> from mindspore import dtype as mstype
+        >>> fold = nn.Fold([8, 8], [2, 2], [2, 2], [2, 2], [2, 2])
+        >>> input = Tensor(input_data=np.random.rand(16, 64, 25), dtype=mstype.float32)
+        >>> output = fold(input)
+        >>> print(output.shape)
+        (16, 16, 8, 8)
+    """
+    def __init__(self, output_size, kernel_size, dilation=1, padding=0, stride=1):
+        super(Fold, self).__init__()
+        self.output_size = output_size
+        self.kernel_size = kernel_size
+        self.dilation = dilation
+        self.padding = padding
+        self.stride = stride
+
+    def construct(self, input):
+        return fold_ext(input, self.output_size, self.kernel_size,
+                        self.dilation, self.padding, self.stride)
 
 
 @_primexpr

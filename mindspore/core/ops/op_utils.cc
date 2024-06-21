@@ -44,6 +44,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "ir/func_graph.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -109,6 +110,19 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
   return std::make_shared<abstract::Shape>(broadcast_shape);
 }
 
+ShapeVector BroadCastInferShape(const std::string &op_name, const ValuePtrList &input_values) {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &y_tensor = input_values[kIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  MS_EXCEPTION_IF_NULL(y_tensor);
+
+  auto x_shape = x_tensor->shape();
+  auto y_shape = y_tensor->shape();
+
+  auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name);
+  return broadcast_shape;
+}
+
 BaseShapePtr EltwiseGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(input_args[0]);
   MS_EXCEPTION_IF_NULL(input_args[1]);
@@ -152,6 +166,49 @@ TypePtr EltwiseGradInferType(const PrimitivePtr &primitive, const std::vector<Ab
                      << " and x_type: " << x_type->ToString();
   }
   return grad_type->Clone();
+}
+
+ShapeArray EltwiseGradSimpleInferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const auto &prim_name = primitive->name();
+  const auto &dout_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(dout_tensor);
+  const auto &y_tensor = input_values[kIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(y_tensor);
+
+  const auto &dout_shape = dout_tensor->shape();
+  const auto &y_shape = y_tensor->shape();
+
+  if (dout_shape.size() != y_shape.size()) {
+    MS_EXCEPTION(ValueError) << "Rank of x(" << y_shape.size() << ") and dout(" << dout_shape.size()
+                             << ") not equal, primitive name: " << prim_name << ".";
+  }
+
+  for (size_t i = 0; i < y_shape.size(); i++) {
+    if (y_shape[i] != dout_shape[i]) {
+      MS_EXCEPTION(ValueError) << "The " << i << "th dim of x(" << y_shape[i] << ") and dout(" << dout_shape[i]
+                               << ") not equal, primitive name: " << prim_name << ".";
+    }
+  }
+  return {dout_shape};
+}
+
+TypePtrList EltwiseGradSimpleInferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const auto &dout_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(dout_tensor);
+  const auto &y_tensor = input_values[kIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(y_tensor);
+
+  const auto &dout_type = dout_tensor->Dtype();
+  const auto &y_type = y_tensor->Dtype();
+
+  if (dout_type->type_id() != y_type->type_id()) {
+    MS_LOG_EXCEPTION << "For " << primitive->name()
+                     << ", the grad type must be same as input type, but got grad_type: " << dout_type->ToString()
+                     << " and x_type: " << y_type->ToString();
+  }
+  return {dout_type};
 }
 
 void ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, std::vector<int64_t> *axis, const size_t dim) {
@@ -224,7 +281,7 @@ void CheckAndGetAxisValueFromAttr(const PrimitivePtr &primitive, std::vector<int
   auto op_name = primitive->name();
   auto axis_ptr = primitive->GetAttr("axis");
   MS_EXCEPTION_IF_NULL(axis_ptr);
-  if (axis_ptr->isa<tensor::Tensor>()) {
+  if (axis_ptr->isa<tensor::BaseTensor>()) {
     *axis_value = CheckAndConvertUtils::CheckTensorIntValue("axis", axis_ptr, op_name);
   } else {
     *axis_value = CheckAndConvertUtils::CheckIntOrTupleInt("axis", axis_ptr, op_name);
@@ -268,7 +325,7 @@ bool CheckAndGetAxisValueFromTensor(const std::vector<abstract::AbstractBasePtr>
   bool is_dynamic = false;
   (void)CheckAndConvertUtils::CheckTensorTypeValid("axis", input_args[kInputIndex1]->GetType(), {kInt32, kInt64},
                                                    op_name);
-  if (input_value->isa<tensor::Tensor>()) {
+  if (input_value->isa<tensor::BaseTensor>()) {
     *axis_value = CheckAndConvertUtils::CheckTensorIntValue("axis", input_value, op_name);
     if (axis_value->empty()) {
       *axis_shape_v = 0;
@@ -448,13 +505,54 @@ BaseShapePtr SetPadShape(const ShapeVector &x_shape, const ArrayValue<int64_t> &
   auto x_rank = x_shape.size();
   for (size_t i = 0; i < paddings.size() / kNum2; i++) {
     auto pad_idx = i * kNum2;
-    if (out_shape[x_rank - i - 1] != abstract::Shape::kShapeDimAny) {
+    if (out_shape[x_rank - i - 1] != abstract::Shape::kShapeDimAny && !paddings.IsValueUnknown(pad_idx) &&
+        !paddings.IsValueUnknown(pad_idx + kIndex1)) {
       auto paddings_l = paddings[pad_idx];
       auto paddings_r = paddings[pad_idx + kIndex1];
       out_shape[x_rank - i - kIndex1] = out_shape[x_rank - i - kIndex1] + paddings_l + paddings_r;
+    } else {
+      out_shape[x_rank - i - kIndex1] = abstract::Shape::kShapeDimAny;
     }
   }
   return std::make_shared<abstract::Shape>(out_shape);
+}
+
+BaseShapePtr PadInferShapeBase(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
+                               const size_t pad_dim) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto x_base_shape = input_args[kInputIndex0]->GetShape();
+  auto x_shape = x_base_shape->GetShapeVector();
+  // input x dynamic rank
+  MS_EXCEPTION_IF_NULL(x_base_shape);
+  if (x_base_shape->IsDimUnknown()) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+  }
+  // input x dynamic shape
+  auto x_rank = x_shape.size();
+  constexpr size_t minValidDim = 1;
+  constexpr size_t maxValidDim = 2;
+  if (x_rank != pad_dim + minValidDim && x_rank != pad_dim + maxValidDim) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', input should be " << pad_dim + minValidDim
+                             << "D or " << pad_dim + maxValidDim << "D, but got " << x_rank;
+  }
+  // padding
+  auto paddings_opt = GetArrayValue<int64_t>(input_args[kInputIndex1]);
+  if (!paddings_opt.has_value()) {
+    ShapeVector out_shape = x_shape;
+    for (size_t dim = 1; dim <= pad_dim; ++dim) {
+      out_shape[x_rank - dim] = abstract::Shape::kShapeDimAny;
+    }
+    return std::make_shared<abstract::Shape>(std::move(out_shape));
+  }
+  constexpr size_t kScaleNum = 2;
+  auto paddings = paddings_opt.value();
+  if (paddings.size() != pad_dim * kScaleNum) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the padding length should be "
+                             << pad_dim * kScaleNum << ", but got " << paddings.size();
+  }
+
+  auto out_shape = SetPadShape(x_shape, paddings);
+  return out_shape;
 }
 
 bool ObscureShapeEqual(const ShapeVector &lhs, const ShapeVector &rhs) {
@@ -1052,9 +1150,9 @@ std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value) {
         array_data.push_back(GetValue<T>(element));
       }
     }
-  } else if (value->isa<tensor::Tensor>()) {
+  } else if (value->isa<tensor::BaseTensor>()) {
     // Tensor structure: Data is stored continuously.
-    auto tensor = value->cast<tensor::TensorPtr>();
+    auto tensor = value->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     size_t element_size = tensor->DataSize();
     T *data = reinterpret_cast<T *>(tensor->data_c());
@@ -1130,5 +1228,19 @@ template MS_CORE_API std::optional<ArrayValue<bool>> GetArrayValue(const Abstrac
 template MS_CORE_API std::optional<ArrayValue<std::string>> GetArrayValue(const AbstractBasePtr &abs_base);
 template MS_CORE_API std::optional<ArrayValue<float16>> GetArrayValue(const AbstractBasePtr &abs_base);
 template MS_CORE_API std::optional<ArrayValue<bfloat16>> GetArrayValue(const AbstractBasePtr &abs_base);
+
+void CheckTensorScalarRank(const PrimitivePtr &primitive, const AbstractBasePtr input_arg,
+                           const std::string &arg_name) {
+  MS_EXCEPTION_IF_NULL(input_arg);
+  auto shape_ptr = input_arg->GetShape();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  const auto &input_shape = shape_ptr->GetShapeVector();
+  const int64_t kDimZero = 0;
+  if (MS_LIKELY(!IsDynamic(input_shape))) {
+    MS_CHECK_VALUE(input_shape.size() == LongToSize(kDimZero),
+                   CheckAndConvertUtils::FormatCheckIntegerMsg("rank of " + arg_name, SizeToLong(input_shape.size()),
+                                                               kEqual, kDimZero, primitive));
+  }
+}
 }  // namespace ops
 }  // namespace mindspore

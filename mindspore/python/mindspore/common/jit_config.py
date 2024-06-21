@@ -14,7 +14,6 @@
 # ============================================================================
 """JitConfig for compile."""
 
-
 class JitConfig:
     """
     Jit config for compile.

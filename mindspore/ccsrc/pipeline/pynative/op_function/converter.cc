@@ -59,12 +59,12 @@ FP32ImmPtr ConvertFloat(const py::object &obj) {
 }
 
 ScalarPtr ConvertNumber(const py::object &obj) {
-  if (py::isinstance<py::int_>(obj)) {
-    return std::make_shared<Int64Imm>(py::cast<int64_t>(obj));
-  } else if (py::isinstance<py::float_>(obj)) {
+  if (py::isinstance<py::float_>(obj)) {
     return std::make_shared<FP32Imm>(py::cast<double>(obj));
   } else if (py::isinstance<py::bool_>(obj)) {
     return std::make_shared<BoolImm>(py::cast<bool>(obj));
+  } else if (py::isinstance<py::int_>(obj)) {
+    return std::make_shared<Int64Imm>(py::cast<int64_t>(obj));
   }
   return nullptr;
 }
@@ -146,15 +146,15 @@ ValuePtr Converter::ToTensor(const py::list &python_args, size_t i) {
   source_type_[i] = OP_DTYPE::DT_BEGIN;
   auto tensor = parse::ConvertTensor(obj);
   if (tensor != nullptr) {
-    if (tensor->isa<tensor::Tensor>()) {
-      tensor->cast<tensor::TensorPtr>()->set_need_pipeline_sync(true);
+    if (tensor->isa<tensor::BaseTensor>()) {
+      tensor->cast<tensor::BaseTensorPtr>()->set_need_pipeline_sync(true);
     }
     return tensor;
   }
   if (!op_arg.cast_dtype_.empty()) {
     auto convert = ConvertByCastDtype(obj, op_arg, i);
-    if (convert != nullptr && convert->isa<tensor::Tensor>()) {
-      return convert->cast<tensor::TensorPtr>();
+    if (convert != nullptr && convert->isa<tensor::BaseTensor>()) {
+      return convert->cast<tensor::BaseTensorPtr>();
     }
   }
 
@@ -180,6 +180,15 @@ ValueTuplePtr Converter::ToTensorList(const py::list &python_args, size_t i) {
     return val_seq->cast<ValueTuplePtr>();
   }
   return ConvertValueTupleByCastDtype(python_args, op_arg, i);
+}
+
+template <typename T>
+std::optional<ValueTuplePtr> Converter::ToTensorListOptional(const py::list &python_args, size_t i) {
+  const py::object &obj = (python_args)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
+  }
+  return std::make_optional(ToTensorList<T>(python_args, i));
 }
 
 Int64ImmPtr Converter::ToInt(const py::list &python_args, size_t i) {
@@ -332,7 +341,7 @@ ScalarPtr Converter::ToScalar(const py::list &python_args, size_t i) {
     return convert;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    auto convert_value = ConvertByCastDtype(obj, op_arg, i)->cast<ScalarPtr>();
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i);
     if (convert_value != nullptr && convert_value->isa<Scalar>()) {
       return convert_value->cast<ScalarPtr>();
     }
@@ -430,6 +439,8 @@ ValueTuplePtr Converter::ConvertValueTupleByCastDtype(const py::list &python_arg
 // Declare template to compile corresponding method.
 template ValueTuplePtr Converter::ToTensorList<py::tuple>(const py::list &python_args, size_t i);
 template ValueTuplePtr Converter::ToTensorList<py::list>(const py::list &python_args, size_t i);
+template std::optional<ValueTuplePtr> Converter::ToTensorListOptional<py::tuple>(const py::list &python_args, size_t i);
+template std::optional<ValueTuplePtr> Converter::ToTensorListOptional<py::list>(const py::list &python_args, size_t i);
 template std::optional<ValueTuplePtr> Converter::ToIntListOptional<py::tuple>(const py::list &python_args, size_t i);
 template std::optional<ValueTuplePtr> Converter::ToIntListOptional<py::list>(const py::list &python_args, size_t i);
 template std::optional<ValueTuplePtr> Converter::ToBoolListOptional<py::tuple>(const py::list &python_args, size_t i);

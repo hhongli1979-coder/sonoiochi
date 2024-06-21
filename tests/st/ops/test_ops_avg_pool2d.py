@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 import pytest
-import os
 import numpy as np
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -21,7 +20,7 @@ import mindspore as ms
 from mindspore import Tensor
 from mindspore import ops, context, mint
 
-os.environ["GRAPH_OP_RUN"] = "1"
+ms.set_context(jit_level='O0')
 
 @test_utils.run_with_cell
 def avg_pool2d_forward_func(image, kernel_size, stride=None, padding=0,
@@ -106,8 +105,7 @@ def test_avg_pool2d_double_backward(mode):
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_avg_pool2d_dynamic(mode):
+def test_avg_pool2d_dynamic():
     """
     Feature: test dynamic by TEST_OP.
     Description: test op AvgPool2D and AvgPool2DGrad.
@@ -124,6 +122,5 @@ def test_avg_pool2d_dynamic(mode):
             [input_case1, 4, (2, 2), (1,), False, True, 1],
             [input_case2, 6, (1, 1), (2,), True, False, 2],
         ],
-        mode=mode,
-        grad=True,
+        'avg_pool2d', disable_input_check=True
     )

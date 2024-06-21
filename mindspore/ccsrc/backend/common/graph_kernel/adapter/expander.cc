@@ -65,6 +65,7 @@ ExpanderPtr GetExpander(const AnfNodePtr &node, const ExpanderPtr &init) {
   constexpr size_t kApplyMomentumInputIdx = 1;
   std::map<std::string, ExpanderCreatorFuncList> creators = {
     {prim::kPrimAssignAdd->name(), {OpUMonadExpanderDeco::GetCreator(kAssignInputIdx)}},
+    {prim::kPrimAdamApplyOneWithDecayAssign->name(), {OpUMonadExpanderDeco::GetCreator(kIndex2)}},
     {prim::kLambApplyOptimizerAssign->name(), {OpUMonadExpanderDeco::GetCreator(kLambOptimizerInputIdx)}},
     {prim::kLambApplyWeightAssign->name(), {OpUMonadExpanderDeco::GetCreator(kLambWeightInputIdx)}},
     {prim::kPrimStandardNormal->name(), {OpUMonadExpanderDeco::GetCreator(kRandomInputIdx)}},
@@ -370,7 +371,7 @@ void InlineExpandFuncGraph(const AnfNodePtr &expanding_node, const FuncGraphPtr 
   auto cnode = expanding_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   AnfNodePtrList inp(cnode->inputs().begin() + 1, cnode->inputs().end());
-  auto out = InlineClone(expanded_graph, main_graph, inp, cnode->input(0)->scope(), cnode->debug_info());
+  auto out = InlineClone(expanded_graph, main_graph, inp, cnode);
   (void)mng->Replace(expanding_node, out);
 }
 

@@ -114,7 +114,7 @@ class PtrListRefIterator {
 
   PtrListRefIterator() = default;
 
-  explicit PtrListRefIterator(pointer PtrListRefIteratorPtr_) : ptr(PtrListRefIteratorPtr_) {}
+  explicit PtrListRefIterator(pointer list_ref_iterator_ptr) : ptr(list_ref_iterator_ptr) {}
 
   template <typename U, typename = std::enable_if_t<std::is_same<U, std::remove_const_t<T>>::value>>
   PtrListRefIterator(const PtrListRefIterator<U> &ListIter_) : ptr(ListIter_.d()) {}
@@ -174,7 +174,7 @@ class PtrListRef {
   using const_reverse_iterator = ReversePtrListRefIterator<const_iterator>;
 
   PtrListRef() = default;
-  explicit PtrListRef(pointer ListValue_) : first(ListValue_), last(ListValue_) {}
+  explicit PtrListRef(pointer list_value) : first(list_value), last(list_value) {}
 
   PtrListRef(pointer FirstList_, pointer LastList_)
       : first(FirstList_), last(LastList_ == nullptr ? FirstList_ : LastList_) {}
@@ -221,25 +221,25 @@ class PtrListRef {
 
   bool empty() const { return first == nullptr; }
 
-  void update_front(pointer ListValue_) {
-    if (ListValue_ != nullptr) {
-      ListValue_->SetPrev(nullptr);
+  void update_front(pointer list_value) {
+    if (list_value != nullptr) {
+      list_value->SetPrev(nullptr);
     }
-    this->first = ListValue_;
+    this->first = list_value;
   }
 
-  void push_front(pointer ListValue_) {
+  void push_front(pointer list_value) {
     if (this->last == nullptr) {
-      this->first = ListValue_;
-      this->last = ListValue_;
-      ListValue_->SetPrev(nullptr);
-      ListValue_->SetNext(nullptr);
+      this->first = list_value;
+      this->last = list_value;
+      list_value->SetPrev(nullptr);
+      list_value->SetNext(nullptr);
     } else {
       MS_ASSERT(this->first != nullptr);
-      this->first->SetPrev(ListValue_);
-      ListValue_->SetPrev(nullptr);
-      ListValue_->SetNext(this->first);
-      this->first = ListValue_;
+      this->first->SetPrev(list_value);
+      list_value->SetPrev(nullptr);
+      list_value->SetNext(this->first);
+      this->first = list_value;
     }
   }
 
@@ -254,24 +254,24 @@ class PtrListRef {
     }
   }
 
-  void update_back(pointer ListValue_) {
-    if (ListValue_ != nullptr) {
-      ListValue_->SetNext(nullptr);
+  void update_back(pointer list_value) {
+    if (list_value != nullptr) {
+      list_value->SetNext(nullptr);
     }
-    this->last = ListValue_;
+    this->last = list_value;
   }
 
-  void push_back(pointer ListValue_) {
+  void push_back(pointer list_value) {
     if (this->last == nullptr) {
-      this->first = ListValue_;
-      this->last = ListValue_;
-      ListValue_->SetPrev(nullptr);
+      this->first = list_value;
+      this->last = list_value;
+      list_value->SetPrev(nullptr);
     } else {
-      this->last->SetNext(ListValue_);
-      ListValue_->SetPrev(this->last);
-      this->last = ListValue_;
+      this->last->SetNext(list_value);
+      list_value->SetPrev(this->last);
+      this->last = list_value;
     }
-    ListValue_->SetNext(nullptr);
+    list_value->SetNext(nullptr);
   }
 
   void pop_back() {
@@ -288,108 +288,108 @@ class PtrListRef {
     }
   }
 
-  void insert(const_iterator ListWhere_, pointer ListValue_) {
-    if (ListWhere_ == const_iterator(this->first)) {
-      this->push_front(ListValue_);
-    } else if (ListWhere_ == this->cend()) {
-      this->push_back(ListValue_);
+  void insert(const_iterator list_where, pointer list_value) {
+    if (list_where == const_iterator(this->first)) {
+      this->push_front(list_value);
+    } else if (list_where == this->cend()) {
+      this->push_back(list_value);
     } else {
-      // `ListWhere_` stands for the position, however we made the data and node combined, so a const_cast is needed.
-      auto *ptr = const_cast<T *>(&*ListWhere_);
-      ListValue_->SetPrev(ptr->GetPrev());
-      ListValue_->SetNext(ptr);
-      ListValue_->GetPrev()->SetNext(ListValue_);
-      ptr->SetPrev(ListValue_);
+      // `list_where` stands for the position, however we made the data and node combined, so a const_cast is needed.
+      auto *ptr = const_cast<T *>(&*list_where);
+      list_value->SetPrev(ptr->GetPrev());
+      list_value->SetNext(ptr);
+      list_value->GetPrev()->SetNext(list_value);
+      ptr->SetPrev(list_value);
     }
   }
 
-  void insert(const_pointer ListWhere_, pointer ListValue_) { this->insert(const_iterator(ListWhere_), ListValue_); }
+  void insert(const_pointer list_where, pointer list_value) { this->insert(const_iterator(list_where), list_value); }
 
-  // cut list two half, ListWhere_ is head of second half
-  PtrListRef CutList(pointer ListWhere_) {
-    MS_ASSERT(!ListWhere_ || ListWhere_ == this->first || this->first == this->last);
-    PtrListRef _Other = {const_cast<T *>(ListWhere_), this->last};
-    this->last = ListWhere_->GetPrev();
-    _Other.front().SetPrev(nullptr);
+  // cut list two half, list_where is head of second half
+  PtrListRef CutList(pointer list_where) {
+    MS_ASSERT(!list_where || list_where == this->first || this->first == this->last);
+    PtrListRef other = {const_cast<T *>(list_where), this->last};
+    this->last = list_where->GetPrev();
+    other.front().SetPrev(nullptr);
     this->last->SetNext(nullptr);
-    return _Other;
+    return other;
   }
 
-  PtrListRef CutList(iterator ListWhere_) { return CutList(*ListWhere_); }
+  PtrListRef CutList(iterator list_where) { return CutList(*list_where); }
 
-  void insertAfter(const_iterator ListWhere_, pointer ListValue_) {
-    if (ListWhere_ == const_iterator(nullptr)) {
-      this->push_front(ListValue_);
-    } else if (ListWhere_ == const_iterator(this->last)) {
-      this->push_back(ListValue_);
+  void insertAfter(const_iterator list_where, pointer list_value) {
+    if (list_where == const_iterator(nullptr)) {
+      this->push_front(list_value);
+    } else if (list_where == const_iterator(this->last)) {
+      this->push_back(list_value);
     } else {
-      // `ListWhere_` stands for the position, however we made the data and node combined, so a const_cast is needed.
-      auto *ptr = const_cast<T *>(&*ListWhere_);
-      ListValue_->SetPrev(ptr);
-      ListValue_->SetNext(ptr->GetNext());
-      ListValue_->GetNext()->SetPrev(ListValue_);
-      ptr->SetNext(ListValue_);
+      // `list_where` stands for the position, however we made the data and node combined, so a const_cast is needed.
+      auto *ptr = const_cast<T *>(&*list_where);
+      list_value->SetPrev(ptr);
+      list_value->SetNext(ptr->GetNext());
+      list_value->GetNext()->SetPrev(list_value);
+      ptr->SetNext(list_value);
     }
   }
 
-  void insertAfter(const_pointer ListWhere_, pointer ListValue_) {
-    this->insertAfter(const_iterator(ListWhere_), ListValue_);
+  void insertAfter(const_pointer list_where, pointer list_value) {
+    this->insertAfter(const_iterator(list_where), list_value);
   }
 
-  // clear _Other
-  void splice(const_iterator ListWhere_, PtrListRef *_Other) {
-    if (_Other->empty()) {
+  // clear other
+  void splice(const_iterator list_where, PtrListRef *other) {
+    if (other->empty()) {
       return;
     }
-    MS_ASSERT(_Other->first && !_Other->first->GetPrev() && _Other->last && !_Other->last->GetNext());
+    MS_ASSERT(other->first && !other->first->GetPrev() && other->last && !other->last->GetNext());
     if (empty()) {
-      this->first = _Other->first;
-      this->last = _Other->last;
-      _Other->clear();
+      this->first = other->first;
+      this->last = other->last;
+      other->clear();
       return;
     }
-    if (ListWhere_ == this->end()) {
-      this->last->SetNext(_Other->first);
-      _Other->first->SetPrev(this->first);
-      this->last = _Other->last;
-      _Other->clear();
+    if (list_where == this->end()) {
+      this->last->SetNext(other->first);
+      other->first->SetPrev(this->first);
+      this->last = other->last;
+      other->clear();
       return;
     }
-    auto *ptr = const_cast<T *>(&*ListWhere_);
-    if (ListWhere_ == this->begin()) {
-      this->first = _Other->first;
+    auto *ptr = const_cast<T *>(&*list_where);
+    if (list_where == this->begin()) {
+      this->first = other->first;
     } else {
-      ListWhere_->GetPrev()->SetNext(_Other->first);
-      _Other->first->SetPrev(ListWhere_->GetPrev());
+      list_where->GetPrev()->SetNext(other->first);
+      other->first->SetPrev(list_where->GetPrev());
     }
-    ptr->SetPrev(_Other->last);
-    _Other->last->SetNext(ptr);
-    _Other->clear();
+    ptr->SetPrev(other->last);
+    other->last->SetNext(ptr);
+    other->clear();
   }
 
-  void splice(const_pointer ListWhere_, PtrListRef *_Other) { listSplice(const_iterator(ListWhere_), _Other); }
+  void splice(const_pointer list_where, PtrListRef *other) { listSplice(const_iterator(list_where), other); }
 
   void clear() {
     this->first = nullptr;
     this->last = nullptr;
   }
 
-  iterator erase(const_iterator ListWhere_) {
-    if (ListWhere_ == this->cbegin() && ListWhere_ == this->rbegin().base()) {
+  iterator erase(const_iterator list_where) {
+    if (list_where == this->cbegin() && list_where == this->rbegin().base()) {
       this->first = nullptr;
       this->last = nullptr;
-    } else if (ListWhere_ == this->cbegin()) {
-      // `ListWhere_` stands for the position, however we made the data and node combined, so a const_cast is needed.
-      auto *ptr = const_cast<T *>(&*ListWhere_);
+    } else if (list_where == this->cbegin()) {
+      // `list_where` stands for the position, however we made the data and node combined, so a const_cast is needed.
+      auto *ptr = const_cast<T *>(&*list_where);
       this->first = ptr->GetNext();
       MS_ASSERT(this->first != nullptr);
       this->first->SetPrev(nullptr);
-    } else if (ListWhere_ == this->rbegin().base()) {
+    } else if (list_where == this->rbegin().base()) {
       pop_back();
     } else {
-      MS_ASSERT(ListWhere_->GetPrev() != nullptr);
-      // `ListWhere_` stands for the position, however we made the data and node combined, so a const_cast is needed.
-      auto *ptr = const_cast<T *>(&*ListWhere_);
+      MS_ASSERT(list_where->GetPrev() != nullptr);
+      // `list_where` stands for the position, however we made the data and node combined, so a const_cast is needed.
+      auto *ptr = const_cast<T *>(&*list_where);
       ptr->GetPrev()->SetNext(ptr->GetNext());
       if (ptr->GetNext()) {
         ptr->GetNext()->SetPrev(ptr->GetPrev());
@@ -398,7 +398,7 @@ class PtrListRef {
     return iterator(nullptr);
   }
 
-  iterator erase(const_pointer ListWhere_) { return this->erase(const_iterator(ListWhere_)); }
+  iterator erase(const_pointer list_where) { return this->erase(const_iterator(list_where)); }
 
   void set_first(T *f) { this->first = f; }
 

@@ -38,6 +38,7 @@ mindspore
     mindspore.pytype_to_dtype
     mindspore.get_py_obj_dtype
     mindspore.QuantDtype
+    mindspore.common.np_dtype
 
 运行环境
 ---------
@@ -69,6 +70,19 @@ mindspore
     mindspore.set_seed
     mindspore.get_seed
 
+随机状态管理
+--------------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.get_rng_state
+    mindspore.Generator
+    mindspore.initial_seed
+    mindspore.manual_seed
+    mindspore.seed
+    mindspore.set_rng_state
+
 序列化
 -------
 
@@ -77,6 +91,7 @@ mindspore
 
     mindspore.async_ckpt_thread_status
     mindspore.build_searched_strategy
+    mindspore.check_checkpoint
     mindspore.convert_model
     mindspore.export
     mindspore.load
@@ -149,6 +164,7 @@ mindspore
     mindspore.mutable
     mindspore.constexpr
     mindspore.lazy_inline
+    mindspore.no_inline
 
 工具
 -----

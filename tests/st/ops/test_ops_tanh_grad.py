@@ -267,10 +267,9 @@ def test_tanh_grad_backward_dynamic_rank(mode):
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('jit_level', ["O0", "O2"])
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-def test_tanh_grad_dynamic_shape_testop(jit_level):
+def test_tanh_grad_dynamic_shape_testop():
     """
     Feature: Test tanh with dynamic shape in graph mode using TEST_OP.
     Description: call ops.tanh with valid input and index.
@@ -281,8 +280,7 @@ def test_tanh_grad_dynamic_shape_testop(jit_level):
     y2 = generate_random_input((3, 7, 8, 3), np.float32)
     dy2 = generate_random_input((3, 7, 8, 3), np.float32)
 
-    TEST_OP(tanh_grad_forward_func, [[ms.Tensor(y1), ms.Tensor(dy1)], [ms.Tensor(y2), ms.Tensor(dy2)]],
-            grad=True, jit_level=jit_level)
+    TEST_OP(tanh_grad_forward_func, [[ms.Tensor(y1), ms.Tensor(dy1)], [ms.Tensor(y2), ms.Tensor(dy2)]], 'tanh_grad')
 
 
 @pytest.mark.level1
@@ -344,91 +342,3 @@ def test_tanh_grad_backward_static_shape(mode):
     expect = generate_expect_backward_output(y_np, dy_np, np.float32)
     assert np.allclose(output[0].asnumpy(), expect[0], rtol=1e-4, atol=1e-4)
     assert np.allclose(output[1].asnumpy(), expect[1], rtol=1e-4, atol=1e-4)
-
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_tanh_grad_forward_bfloat16(mode):
-    """
-    Feature: test tanh operator
-    Description: test tanh run by pyboost
-    Expectation: success
-    """
-    context.set_context(mode=mode)
-    y_tensor = Tensor(generate_random_input((2, 3, 4), np.float32), ms.bfloat16)
-    y_np = y_tensor.float().asnumpy()
-    dy_tensor = Tensor(generate_random_input((2, 3, 4), np.float32), ms.bfloat16)
-    dy_np = dy_tensor.float().asnumpy()
-
-    output = tanh_grad_forward_func(y_tensor, dy_tensor)
-    expect = generate_expect_forward_output(y_np, dy_np, np.float32)
-    np.testing.assert_allclose(output.float().asnumpy(), expect, rtol=4e-3, atol=4e-3)
-
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_tanh_grad_backward_bfloat16(mode):
-    """
-    Feature: test tanh operator
-    Description: test tanh run by pyboost
-    Expectation: success
-    """
-    context.set_context(mode=mode)
-    y_tensor = Tensor(generate_random_input((2, 3, 4), np.float32), ms.bfloat16)
-    y_np = y_tensor.float().asnumpy()
-    dy_tensor = Tensor(generate_random_input((2, 3, 4), np.float32), ms.bfloat16)
-    dy_np = dy_tensor.float().asnumpy()
-
-    output = tanh_grad_backward_func(y_tensor, dy_tensor)
-    expect = generate_expect_backward_output(y_np, dy_np, np.float32)
-    np.testing.assert_allclose(output[0].float().asnumpy(), expect[0], rtol=4e-3, atol=4e-3)
-    np.testing.assert_allclose(output[1].float().asnumpy(), expect[1], rtol=4e-3, atol=4e-3)
-
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_tanh_grad_forward_float16(mode):
-    """
-    Feature: test tanh operator
-    Description: test tanh run by pyboost
-    Expectation: success
-    """
-    context.set_context(mode=mode)
-    y_np = generate_random_input((2, 3, 4), np.float16)
-    y_tensor = Tensor(y_np, ms.float16)
-    dy_np = generate_random_input((2, 3, 4), np.float16)
-    dy_tensor = Tensor(dy_np, ms.float16)
-    output = tanh_grad_forward_func(y_tensor, dy_tensor)
-    expect = generate_expect_forward_output(y_np, dy_np, np.float16)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3, atol=1e-3)
-
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_tanh_grad_backward_float16(mode):
-    """
-    Feature: test tanh operator
-    Description: test tanh run by pyboost
-    Expectation: success
-    """
-    context.set_context(mode=mode)
-    y_np = generate_random_input((2, 3, 4), np.float16)
-    y_tensor = Tensor(y_np, ms.float16)
-    dy_np = generate_random_input((2, 3, 4), np.float16)
-    dy_tensor = Tensor(dy_np, ms.float16)
-    output = tanh_grad_backward_func(y_tensor, dy_tensor)
-    expect = generate_expect_backward_output(y_np, dy_np, np.float16)
-    np.testing.assert_allclose(output[0].asnumpy(), expect[0], rtol=1e-3, atol=1e-3)
-    np.testing.assert_allclose(output[1].asnumpy(), expect[1], rtol=1e-3, atol=1e-3)

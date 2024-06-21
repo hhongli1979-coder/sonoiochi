@@ -48,10 +48,10 @@ OperatorVector ConstructOperator::SkipRedisReshapeOP(const Shape &shape) const {
   return opvector;
 }
 
-Status ConstructOperator::ReshapeOP(const Shape &shape) {
+Status ConstructOperator::ReshapeOP(const Shape &shape, bool use_origin_shape, enum ReshapeMode reshape_mode) {
   int64_t prod = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
   int64_t prod_expect = std::accumulate(tensor_shape_.begin(), tensor_shape_.end(), 1, std::multiplies<int64_t>());
-  if (!IsDynamicShape(shape) && !IsDynamicShape(tensor_shape_) > 0 && prod != prod_expect) {
+  if (!IsDynamicShape(shape) && !IsDynamicShape(tensor_shape_) && prod != prod_expect) {
     ValuePtr ptr = MakeValue(shape);
     MS_EXCEPTION_IF_NULL(ptr);
     MS_LOG(ERROR) << "Invalid tensor shape " << ptr->ToString()
@@ -63,6 +63,17 @@ Status ConstructOperator::ReshapeOP(const Shape &shape) {
   ValuePtr param_value = MakeValue(shape);
   Attr param = std::make_pair(SHAPE, param_value);
   OperatorParams params = {std::make_pair(param, 2)};
+  if (use_origin_shape) {
+    // Only user's reshape could be in this branch.
+    ValuePtr use_origin_shape_flag = MakeValue(use_origin_shape);
+    Attr use_origin_shape_param = std::make_pair(USE_ORIGIN_SHAPE, use_origin_shape_flag);
+    params.emplace_back(std::make_pair(use_origin_shape_param, -1));
+  }
+  if (reshape_mode != ReshapeMode::NO_RESHAPE) {
+    ValuePtr reshape_mode_flag = MakeValue(static_cast<int64_t>(reshape_mode));
+    Attr reshape_mode_param = std::make_pair(REDISTRIBUTION_RESHAPE_MODE, reshape_mode_flag);
+    params.emplace_back(std::make_pair(reshape_mode_param, -1));
+  }
   OperatorArgs args = std::make_pair(attrs, params);
   op_ = std::make_pair(RESHAPE, args);
   return Status::SUCCESS;
@@ -187,8 +198,14 @@ Status ConstructOperator::StridedSliceOP(const Args &args) {
 
   Group group = group_list[0];
   size_t rank;
-  if (group.GetIndex(&rank) == Status::FAILED) {
-    return Status::FAILED;
+  if (virtual_rank_ >= 0) {
+    if (group.GetIndexByRank(virtual_rank_, &rank) == Status::FAILED) {
+      return Status::FAILED;
+    }
+  } else {
+    if (group.GetIndex(&rank) == Status::FAILED) {
+      return Status::FAILED;
+    }
   }
   size_t size = tensor_shape_.size();
   Shape begin(size);
@@ -334,10 +351,10 @@ Status ConstructOperator::AlltoAllOP(const Args &args) {
 Status ConstructOperator::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
   MS_EXCEPTION_IF_NULL(group);
   auto rank = ParallelContext::GetInstance()->global_rank();
-  if (!ParallelContext::GetInstance()->do_transform()) {
+  if (check_group()) {
     CheckGlobalDeviceManager();
-    MS_EXCEPTION_IF_NULL(g_device_manager);
-    rank = g_device_manager->global_rank();
+  } else {
+    rank = virtual_rank_;
   }
   DeviceMatrix dev_matrix(rank, dev_list_, dev_matrix_shape_);
   RankList group_devices;
@@ -349,14 +366,14 @@ Status ConstructOperator::CreateGroupByDim(size_t axis, std::vector<Group> *grou
     MS_LOG(INFO) << "the group is empty";
     return SUCCESS;
   }
-  if (is_cost_model_ || ParallelContext::GetInstance()->do_transform()) {
+  if (is_cost_model_ || !check_group()) {
     Group g;
     std::vector<Device> dev_list;
     (void)std::transform(group_devices.begin(), group_devices.end(), std::back_inserter(dev_list),
                          [](auto &rank_id) { return Device(rank_id); });
-    (void)g.Init("fake_group", dev_list);
+    (void)g.Init(HCCL_WORLD_GROUP, dev_list);
     group->push_back(g);
-    if (ParallelContext::GetInstance()->do_transform()) {
+    if (!check_group()) {
       return SUCCESS;
     }
     return g_device_manager->CheckDeviceList(group_devices);

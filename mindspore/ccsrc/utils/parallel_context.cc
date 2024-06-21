@@ -83,9 +83,19 @@ void ParallelContext::Reset() {
   reducescatter_fusion_threshold_mb_ = kFusionThreshold;
   fusion_threshold_is_set_ = true;
   fusion_mode_ = kFusionAuto;
+  group_ckpt_save_file_ = "";
+  pipeline_micro_size_ = 1;
+  dataset_repeat_dim_right_ = false;
+  hccl_test_available_ = false;
+  enable_micro_interleaved_ = false;
+  enable_fine_grained_micro_interleaved_ = false;
+  do_transform_ = false;
+  direct_split_ = false;
+  pipeline_result_broadcast_ = false;
   stra_file_only_trainable_params_ = true;
   pipeline_interleave_ = false;
   pipeline_scheduler_ = kPipeline1F1B;
+  auto_pipeline_ = false;
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {
@@ -311,6 +321,8 @@ void ParallelContext::set_enable_fine_grained_micro_interleaved(const bool enabl
 void ParallelContext::set_pipeline_micro_size(const size_t pipeline_micro_size) {
   pipeline_micro_size_ = pipeline_micro_size;
 }
+
+void ParallelContext::set_auto_pipeline(const bool auto_pipeline) { auto_pipeline_ = auto_pipeline; }
 
 void ParallelContext::set_do_transform(const bool do_transform) { do_transform_ = do_transform; }
 

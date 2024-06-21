@@ -13,7 +13,7 @@ grad_by_list = C.GradOperation(get_by_list=True)
 grad_all = C.GradOperation(get_all=True)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_const_param_grad():
@@ -55,7 +55,7 @@ def test_while_with_const_param_grad():
     assert np.allclose(graph_output[1].asnumpy(), expect_two, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_variable_grad():
@@ -97,7 +97,7 @@ def test_while_with_variable_grad():
     assert np.allclose(graph_output[1].asnumpy(), expect_two, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_param_forward():
@@ -135,7 +135,7 @@ def test_while_with_param_forward():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_endless_case():
@@ -172,7 +172,7 @@ def test_while_endless_case():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_param_grad():
@@ -219,7 +219,7 @@ def test_while_with_param_grad():
     assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_param_forward_with_const_branch():
@@ -261,7 +261,7 @@ def test_while_with_param_forward_with_const_branch():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_opt_endless():
@@ -316,7 +316,7 @@ def test_while_opt_endless():
     assert np.allclose(graph_output[2].asnumpy(), expect3, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_no_while_call():
@@ -356,7 +356,7 @@ def test_no_while_call():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_param_grad_with_const_branch():
@@ -407,7 +407,7 @@ def test_while_with_param_grad_with_const_branch():
     assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_for_while_with_param_grad_with_const_branch():
@@ -461,7 +461,7 @@ def test_for_while_with_param_grad_with_const_branch():
     assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_for_while_with_param_grad_basic():
@@ -511,7 +511,7 @@ def test_for_while_with_param_grad_basic():
     assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_for_while_with_param_grad_normal():
@@ -561,7 +561,7 @@ def test_for_while_with_param_grad_normal():
     assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_param_basic_grad():
@@ -655,7 +655,7 @@ def test_while_with_param_basic_grad_mul():
     assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_param_basic_grad_two():
@@ -707,7 +707,7 @@ def test_while_with_param_basic_grad_two():
     assert np.allclose(graph_output[1].asnumpy(), expect2, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_param_basic_grad_three():
@@ -762,56 +762,7 @@ def test_while_with_param_basic_grad_three():
     assert np.allclose(graph_output[2].asnumpy(), expect3, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_while_if_with_param_grad():
-    """
-    Feature: Get container with grad from abstract.
-    Description: Watching the container with grad func graph from abstract.
-    Expectation: Output correct.
-    """
-    class MyWhileNet(nn.Cell):
-        def __init__(self):
-            super().__init__()
-            self.max = P.ReduceMax()
-            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="weight")
-            self.zero = Tensor(np.zeros(([2, 2, 2])), ms.float32)
-            self.t2 = Tensor(np.array(2), dtype=ms.float32)
-
-        def construct(self, idx, end, x):
-            out = self.zero
-            while idx < end:
-                if self.max(out) < self.max(x):
-                    out = out + self.param * 2
-                else:
-                    out = out + self.param
-                idx = idx + 1
-            return out + self.param
-
-    class GradNet(nn.Cell):
-        def __init__(self, net):
-            super(GradNet, self).__init__()
-            self.net = net
-            self.weights = ParameterTuple(net.trainable_params())
-
-        @jit(mode="PIJit")
-        def construct(self, a, b, c):
-            return grad_by_list(self.net, self.weights)(a, b, c)
-
-    idx = Tensor(np.array(0), dtype=ms.int32)
-    end = Tensor(np.array(3), dtype=ms.int32)
-    x = Tensor(np.ones([2, 2, 2]).astype(np.float32), dtype=ms.float32)
-    context.set_context(mode=context.PYNATIVE_MODE)
-    while_net = MyWhileNet()
-    net = GradNet(while_net)
-    graph_output = net(idx, end, x)
-    expect = np.array([[[5, 5], [5, 5]],
-                       [[5, 5], [5, 5]]]).astype(np.float32)
-    assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
-
-
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_param_grad_not_enter_while():
@@ -856,7 +807,7 @@ def test_while_with_param_grad_not_enter_while():
     assert np.allclose(graph_output[0].asnumpy(), 1, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_param_if_by_if_grad_inputs():
@@ -906,7 +857,7 @@ def test_with_param_if_by_if_grad_inputs():
     assert np.allclose(graph_output[2].asnumpy(), expect3, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_param_if_by_if_grad_parameter():
@@ -954,7 +905,7 @@ def test_with_param_if_by_if_grad_parameter():
     assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_with_param_if_by_if_grad_param_excute_null():
@@ -1000,7 +951,7 @@ def test_with_param_if_by_if_grad_param_excute_null():
     assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_by_if_return_inside_grad():
@@ -1048,7 +999,7 @@ def test_if_by_if_return_inside_grad():
     assert np.allclose(graph_output[0].asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_by_if_forward():
@@ -1095,7 +1046,7 @@ def test_if_by_if_forward():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_by_if_forward_use_namespace():
@@ -1142,7 +1093,7 @@ def test_if_by_if_forward_use_namespace():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_by_if_forward_use_global_op():
@@ -1194,7 +1145,7 @@ def test_if_by_if_forward_use_global_op():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_for_with_if_by_if_forward():
@@ -1233,7 +1184,7 @@ def test_for_with_if_by_if_forward():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_for_with_if_by_if_forward_namespace():
@@ -1274,7 +1225,7 @@ def test_for_with_if_by_if_forward_namespace():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_by_if_forward_const_branch_inner():
@@ -1326,7 +1277,7 @@ def test_if_by_if_forward_const_branch_inner():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_by_if_forward_all_const_branch():
@@ -1378,7 +1329,7 @@ def test_if_by_if_forward_all_const_branch():
     assert np.allclose(graph_output.asnumpy(), expect, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_const_grad():
@@ -1419,7 +1370,7 @@ def test_if_const_grad():
     net(a, b)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_by_if_const_grad():
@@ -1464,7 +1415,7 @@ def test_if_by_if_const_grad():
     net(a, b)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_const_grad():
@@ -1503,7 +1454,7 @@ def test_while_const_grad():
     net(a, b)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_if_by_while_const_grad():

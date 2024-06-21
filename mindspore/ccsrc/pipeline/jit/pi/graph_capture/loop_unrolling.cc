@@ -60,7 +60,8 @@ LoopUnrollingReason LoopUnrolling::ExecuteLoopUnroll(Block *header) {
 
 void LoopUnrolling::Run() {
   // check only one exit and one backedges in loop
-  if (loop_->exits().empty() || loop_->exits().size() >= 2 || loop_->backedges().size() >= 2) {
+  constexpr size_t max_size = 2;
+  if (loop_->exits().empty() || loop_->exits().size() >= max_size || loop_->backedges().size() >= max_size) {
     res_ = kCanNotSplitGoto;
     return;
   }
@@ -274,7 +275,7 @@ void LoopUnrolling::FixupInstr() {
     }
     int jump_bci = bb->GetJumpBB()->instrs().front().bci();
     Instr &curr_instr = bb->instrs().back();
-    int jump_arg = Utils::GetBranchDestArg(curr_instr.op(), jump_bci, curr_instr.bci());
+    int jump_arg = Opcode(curr_instr.op()).JumpOffset(curr_instr.bci(), jump_bci);
     curr_instr.set_arg(jump_arg);
   }
   // fixup deaded bb bci, because BuildGraph traverse instructions in bci order

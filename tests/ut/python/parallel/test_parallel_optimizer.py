@@ -13,10 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """ test adam """
+import subprocess
 import numpy as np
 import pytest
 
 import mindspore.nn as nn
+from mindspore import dtype as mstype
 from mindspore import Tensor, Parameter
 from mindspore.common.api import _cell_graph_executor
 from mindspore.nn import TrainOneStepCell, WithLossCell
@@ -24,6 +26,8 @@ from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
 from mindspore.nn.optim import Adam, AdamWeightDecay, Lamb, Momentum
 from mindspore.ops import operations as P
 from mindspore import context
+from mindspore.common.initializer import initializer
+from mindspore.train import Model
 
 
 def setup_function():
@@ -101,6 +105,29 @@ class Net4(nn.Cell):
     def construct(self, x, y):
         x = self.fc1(x, self.p1)
         x = self.fc2(x, self.p2)
+        return x - y
+
+
+class Net5(nn.Cell):
+    """Net definition"""
+
+    def __init__(self, strategy1, strategy2, param_init_type=mstype.float32, compute_dtype=mstype.float32):
+        super(Net5, self).__init__()
+        self.fc1 = P.MatMul().shard(strategy1)
+        self.fc2 = P.MatMul().shard(strategy2)
+        self.p1 = Parameter(Tensor(np.ones([48, 1152]), param_init_type), name="weight1")
+        self.p2 = Parameter(Tensor(np.ones([1152, 16]), param_init_type), name="weight2")
+        self.cast = P.Cast()
+        self.compute_dtype = compute_dtype
+
+    def construct(self, x, y):
+        ori_dtype = x.dtype
+        p1 = self.cast(self.p1, self.compute_dtype)
+        p2 = self.cast(self.p2, self.compute_dtype)
+        x = self.cast(x, self.compute_dtype)
+        x = self.fc1(x, p1)
+        x = self.fc2(x, p2)
+        x = self.cast(x, ori_dtype)
         return x - y
 
 
@@ -298,4 +325,102 @@ def test_edge_case():
     with pytest.raises(ValueError):
         context.set_auto_parallel_context(parallel_optimizer_config={"parallel_optimizer_threshold": -1})
         Lamb(net.trainable_params(), learning_rate=0.1)
+    context.reset_auto_parallel_context()
+
+
+class DatasetLenet():
+    def __init__(self, data, label, length=3):
+        self.data = data
+        self.label = label
+        self.index = 1
+        self.length = length
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.index >= self.length:
+            raise StopIteration
+        self.index += 1
+        return self.data, self.label
+
+    def reset(self):
+        self.index = 0
+
+    def get_dataset_size(self):
+        return 32
+
+    def get_repeat_count(self):
+        return 1
+
+    def get_batch_size(self):
+        return 32
+
+    def create_tuple_iterator(self, num_epochs=1, do_copy=True):
+        return self
+
+
+def test_repeat_size_large_than_shard_size():
+    """
+    Feature: semi-parallel-optimizer repeat size larger than shard size
+    Description: ckpt info bug fix
+    Expectation: compile success
+    """
+    class TestNet(nn.Cell):
+        def __init__(self, strategy):
+            super().__init__()
+            self.matmul = P.MatMul().shard(strategy)
+            self.param = Parameter(initializer(
+                "zeros", [64, 64]), name="param")
+
+        def construct(self, x):
+            out = self.matmul(x, self.param)
+            return out
+
+    context.set_auto_parallel_context(device_num=16, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", strategy_ckpt_save_file="./tmp.json",
+                                      parallel_optimizer_config={'parallel_optimizer_threshold': 0},
+                                      optimizer_weight_shard_size=4,
+                                      enable_parallel_optimizer=True)
+    strategy = ((2, 1), (1, 8))
+    network = TestNet(strategy)
+    net_loss = nn.BCELoss(weight=None, reduction='mean')
+    net_opt = nn.Momentum(network.trainable_params(), 0.01, 0.9)
+
+    model = Model(network, loss_fn=net_loss,
+                  optimizer=net_opt, metrics={'acc'})
+    data = Tensor(np.ones([32, 64]).astype(np.float32))
+    label = Tensor(np.ones([32, 64]).astype(np.float32))
+    ds_train = DatasetLenet(data, label, 3)
+    model.train(5, ds_train, dataset_sink_mode=False)
+    file = "tmp.json"
+    para = "\"opt_weight_shard_size\":2"
+    output = subprocess.check_output(
+        ["grep '%s' %s | wc -l" % (para, file)],
+        shell=True)
+    out = str(output, 'utf-8').strip()
+    context.reset_auto_parallel_context()
+    assert out == "1"
+
+
+@pytest.mark.parametrize('param_init_dtype', [mstype.float32, mstype.float16])
+@pytest.mark.parametrize('compute_dtype', [mstype.float32, mstype.float16])
+def test_parallel_optimizer_mix_precision(param_init_dtype, compute_dtype):
+    """
+    Feature: Test parallel optimize all_gather communication
+    Description: param_dtype: fp32, compute_dtype: bf16/fp16
+    Expectation: Execute AllGather with fp16/bf16 and ReduceScatter with fp32
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=32, enable_parallel_optimizer=True,
+                                      parallel_optimizer_config={"parallel_optimizer_threshold": 1})
+    inputs = Tensor(np.ones([32, 48]).astype(np.float32))
+    label = Tensor(np.zeros([32, 16]).astype(np.float32))
+    net = Net5(strategy1=((4, 8), (8, 1)), strategy2=((4, 4), (4, 2)), param_init_type=param_init_dtype,
+               compute_dtype=compute_dtype)
+    net = _VirtualDatasetCell(net)
+    optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    train_network = TrainOneStepCell(net, optimizer).set_comm_fusion(4)
+    train_network.set_train()
+    _cell_graph_executor.compile(train_network, inputs, label, phase="train")
     context.reset_auto_parallel_context()

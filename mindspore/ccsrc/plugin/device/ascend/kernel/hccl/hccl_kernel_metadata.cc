@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,12 +40,14 @@ std::string GetKernelFormat(const CNodePtr &kernel_node, size_t index) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto op_name = common::AnfAlgo::GetCNodeName(kernel_node);
   auto parallel_context_instance = parallel::ParallelContext::GetInstance();
+  static const std::set<std::string> kCommOpName = {kReceiveOpName,         kSendOpName,       kAllToAllvOpName,
+                                                    kAllToAllOpName,        kMuxReceiveOpName, kBarrierOpName,
+                                                    kBatchISendIRecvOpName, kAlltoAllVOpName};
   MS_EXCEPTION_IF_NULL(parallel_context_instance);
   if (parallel_context_instance->enable_parallel_optimizer() && op_name == kBroadcastOpName) {
     return kOpFormat_DEFAULT;
   }
-  if (op_name == kReceiveOpName || op_name == kSendOpName || op_name == kAllToAllvOpName ||
-      op_name == kMuxReceiveOpName || op_name == kBarrierOpName) {
+  if (kCommOpName.find(op_name) != kCommOpName.end()) {
     return kOpFormat_DEFAULT;
   }
   auto format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, index);
@@ -69,21 +71,13 @@ std::string GetKernelFormat(const CNodePtr &kernel_node, size_t index) {
 }
 }  // namespace
 
-bool IsNotHcclCommunicationOp(const std::string &op_name) {
-  static std::set<std::string> hccl_op = {
-    kAllGatherOpName, kAllReduceOpName,         kBroadcastOpName,        kReduceScatterOpName,  kSendOpName,
-    kReceiveOpName,   kAllToAllvOpName,         kMuxReceiveOpName,       kMuxSendOpName,        kReduceOpName,
-    kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName, kMatMulAllReduceOpName};
-  return hccl_op.find(op_name) == hccl_op.end();
-}
-
 void HcclMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
-  static const std::vector<TypeId> kHcclSupportTypes = {kNumberTypeInt8, kNumberTypeInt32, kNumberTypeFloat16,
+  static const std::vector<TypeId> kHcclSupportTypes = {kNumberTypeInt8,    kNumberTypeInt32, kNumberTypeFloat16,
                                                         kNumberTypeFloat32, kNumberTypeInt16, kNumberTypeBFloat16};
   MS_EXCEPTION_IF_NULL(kernel_info_list);
   MS_EXCEPTION_IF_NULL(kernel_node);
   std::string op_name = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (IsNotHcclCommunicationOp(op_name)) {
+  if (!common::AnfAlgo::IsCommunicationOp(kernel_node)) {
     MS_LOG(DEBUG) << "Hccl does not have op [" << op_name << "]";
     return;
   }

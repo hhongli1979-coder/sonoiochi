@@ -105,7 +105,7 @@ void SyncDeviceInfoToValueNode(const ValueNodePtr &value_node, std::vector<std::
   MS_EXCEPTION_IF_NULL(device_formats);
   MS_EXCEPTION_IF_NULL(device_types);
   ValuePtr value = value_node->value();
-  std::vector<tensor::TensorPtr> tensors;
+  std::vector<tensor::BaseTensorPtr> tensors;
   TensorValueToTensor(value, &tensors);
   if (!tensors.empty()) {
     device_formats->clear();
@@ -1177,7 +1177,7 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const AnfNodePtrList &bac
 kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto tuple_get_item = node->cast<CNodePtr>();
-  auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(tuple_get_item, 0);
+  auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(tuple_get_item, 0);
   auto input_node = kernel_with_index.first;
   MS_EXCEPTION_IF_NULL(input_node);
   auto output_idx = kernel_with_index.second;
@@ -1518,5 +1518,7 @@ void KernelGraph::InferType() {
     cnode->set_abstract(abstract);
   }
 }
+
+void KernelGraph::CacheRootWeight(const std::vector<AnfNodePtr> &weights) { root_weights_ = weights; }
 }  // namespace session
 }  // namespace mindspore

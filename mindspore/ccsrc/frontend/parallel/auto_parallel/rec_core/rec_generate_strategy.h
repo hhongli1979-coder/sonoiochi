@@ -30,7 +30,6 @@
 namespace mindspore {
 namespace parallel {
 static std::map<std::string, Dimensions> param_strategy_;
-constexpr char BATCH_DIMS[] = "batch_dims";
 class RecStrategyPropagator {
  public:
   typedef std::list<size_t> prop_list_t;
@@ -153,7 +152,7 @@ Strategies CheckDivisible(const std::shared_ptr<OperatorInfo> &op, const Dimensi
 Dimensions ModifyStrategyIfSqueezeOutgoing(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
                                            Dimensions strategy);
 Dimensions PrepareTransposeInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t i_ops,
-                                         size_t outgoing_op_index);
+                                         size_t outgoing_op_index, size_t iter_op_inputs);
 Dimensions CopyOutgoingOperatorInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t iter_ops,
                                              size_t outgoing_op_index, size_t iter_op_inputs, bool dyn_shape_tmp_fix);
 }  // namespace parallel

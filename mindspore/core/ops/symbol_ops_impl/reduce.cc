@@ -27,7 +27,7 @@ namespace ops {
 /// @param axis_set The set stores the values of axes
 /// @return if success
 bool Reduce::GetAxisSet(const SymbolPtr &axis, int64_t rank, bool skip_mode, HashSet<int64_t> *axis_set) const {
-  auto axis_list = axis->as<ListSymbol>();
+  auto axis_list = axis->as_noexcept<ListSymbol>();
   if (axis_list != nullptr) {
     if (axis_list->symbols().empty()) {
       if (skip_mode) {
@@ -64,7 +64,7 @@ SymbolPtr Reduce::DynEval(size_t rank, bool keep_dims, SymbolPtr axis) {
   if (keep_dims) {
     return GenVIntList(res_len);
   }
-  auto axis_list = axis->as<ListSymbol>();
+  auto axis_list = axis->as_noexcept<ListSymbol>();
   // axis_list may contain duplicate numbers
   if (axis_list == nullptr || axis_list->symbols().size() == 1) {
     MS_EXCEPTION_IF_CHECK_FAIL(rank >= 1, "input's rank is smaller than axis size");
@@ -80,7 +80,7 @@ SymbolPtr Reduce::Eval() {
   bool skip_mode = input_as<BoolSymbol>(kIndex3)->value();
   if (!data->HasData() || !axis->HasData()) {
     // for empty axis
-    auto axis_list = axis->as<ListSymbol>();
+    auto axis_list = axis->as_noexcept<ListSymbol>();
     if (axis_list != nullptr && axis_list->HasData() && axis_list->size() == 0) {
       if (skip_mode) {
         DoNotEvalOnRun();
@@ -134,6 +134,13 @@ SymbolPtr ReduceShapeBuilder(OperationBuilder *b) {
   return b->Emit(std::make_shared<Reduce>(input, axis, keep_dims, skip_mode));
 }
 
+SymbolPtr SumExtShapeBuilder(OperationBuilder *b) {
+  auto input = b->GetInputShape(kIndex0);
+  auto axis = b->GetInputValue(kIndex1);
+  auto keep_dims = b->GetInputValue(kIndex2);
+  return b->Emit(std::make_shared<Reduce>(input, axis, keep_dims, BoolSymbol::Make(false)));
+}
+
 SymbolPtr ArgMinMaxShapeBuilder(OperationBuilder *b) {
   auto input = b->GetInputShape(kIndex0);
   auto axis = b->GetInputValue(kIndex1);
@@ -167,6 +174,9 @@ REG_SYMBOL_OP_BUILDER("ReduceMin")
 REG_SYMBOL_OP_BUILDER("ReduceMean")
   .SetShapeDepend({DependOn::kShape, DependOn::kValue, DependOn::kValue})
   .SetShapeFunc(ReduceShapeBuilder);
+REG_SYMBOL_OP_BUILDER("ReduceAny")
+  .SetShapeDepend({DependOn::kShape, DependOn::kValue, DependOn::kValue})
+  .SetShapeFunc(ReduceShapeBuilder);
 
 REG_SYMBOL_OP_BUILDER("ArgMax")
   .SetShapeDepend({DependOn::kShape, DependOn::kValue})
@@ -180,6 +190,10 @@ REG_SYMBOL_OP_BUILDER("ArgMaxWithValue")
 REG_SYMBOL_OP_BUILDER("ArgMinWithValue")
   .SetShapeDepend({DependOn::kShape, DependOn::kValue, DependOn::kValue})
   .SetShapeFunc(ArgMinMaxWithValueShapeBuilder);
+
+REG_SYMBOL_OP_BUILDER("SumExt")
+  .SetShapeDepend({DependOn::kShape, DependOn::kValue, DependOn::kValue, DependOn::kNone})
+  .SetShapeFunc(SumExtShapeBuilder);
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

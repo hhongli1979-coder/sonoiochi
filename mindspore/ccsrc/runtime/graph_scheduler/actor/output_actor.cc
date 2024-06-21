@@ -228,7 +228,11 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
                 << " ref count:" << input_data->data_->ref_count()
                 << " origin ref count:" << input_data->data_->original_ref_count()
                 << " dynamic ref count:" << input_data->data_->dynamic_ref_count()
-                << " from memory pool:" << input_data->data_->from_mem_pool();
+                << " from memory pool:" << input_data->data_->from_mem_pool() << " output node:"
+                << (input_data->data_->GetNodeIndex().first == nullptr
+                      ? "null"
+                      : input_data->data_->GetNodeIndex().first->DebugString())
+                << " index:" << input_data->data_->GetNodeIndex().second;
   auto output_position = IntToSize(input_data->index_);
   if (output_position >= outputs_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
@@ -278,6 +282,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
 
     if (!WaitRuntimePipelineFinish(context, is_computed_depend_kernel)) {
       MS_LOG(INFO) << "Run graph failed and please check error log.";
+      return nullptr;
     }
   }
 
@@ -367,7 +372,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
   // need be set new device ptr, to avoid that the device ptr context of host tensor be rewritten in the next
   // step or next loop. But the graph output nodes corresponding to device tensor store need to be skipped, because
   // they are fixed addresses and persistent.
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "", "");
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "UpdateOutputDeviceAddress", "");
   for (size_t i = 0; i < output_nodes_.size(); ++i) {
     auto &output_node = output_nodes_[i].first;
     if (i >= output_device_tensors_.size()) {
@@ -411,19 +416,19 @@ void OutputActor::UpdateOutputDeviceAddress() {
     if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
-                                                     tensor_device_address->GetSize(),
-                                                     tensor_device_address->kernel_tensor().get());
-      if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get())) {
-        MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
-                          << ") memory isn't enough and alloc failed in output actor, kernel name: "
-                          << output_node->fullname_with_scope() << ", alloc size: " << tensor_device_address->GetSize()
-                          << "B.";
+                                                     tensor_device_address->GetSize(), tensor_device_address.get());
+      if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get(), kDefaultStreamIndex)) {
+        MS_LOG_WITH_NODE(EXCEPTION, output_node)
+          << "Device(id:" << device_context->device_context_key().device_id_
+          << ") memory isn't enough and alloc failed in output actor, kernel name: "
+          << output_node->fullname_with_scope() << ", alloc size: " << tensor_device_address->GetSize() << "B.";
       }
       MS_LOG(DEBUG) << "Sync device data from device tensor: " << device_tensor
                     << ", to device tensor: " << tensor_device_address << ", size: " << device_tensor->GetSize();
       if (!tensor_device_address->SyncDeviceToDevice(device_tensor)) {
-        MS_LOG(EXCEPTION) << "Sync device to device failed, device type: " << tensor_device_address->GetDeviceType()
-                          << ", output node: " << output_node->fullname_with_scope();
+        MS_LOG_WITH_NODE(EXCEPTION, output_node)
+          << "Sync device to device failed, device type: " << tensor_device_address->GetDeviceType()
+          << ", output node: " << output_node->fullname_with_scope();
       }
     } else {
       MS_LOG(DEBUG) << "Swap ptr:" << device_tensor->GetPtr() << " from device tensor:" << device_tensor

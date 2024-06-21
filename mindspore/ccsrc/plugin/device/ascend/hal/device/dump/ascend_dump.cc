@@ -60,7 +60,8 @@ const std::map<ProtoFormat, std::string> kFormatToStringMap = {
   {ProtoFormat::FORMAT_FRACTAL_Z_3D, kOpFormat_FRACTAL_Z_3D},
   {ProtoFormat::FORMAT_C1HWNCoC0, kOpFormat_C1HWNCoC0},
   {ProtoFormat::FORMAT_FRACTAL_NZ, kOpFormat_FRAC_NZ},
-  {ProtoFormat::FORMAT_FRACTAL_ZN_LSTM, kOpFormat_FRACTAL_ZN_LSTM}};
+  {ProtoFormat::FORMAT_FRACTAL_ZN_LSTM, kOpFormat_FRACTAL_ZN_LSTM},
+  {ProtoFormat::FORMAT_NCL, kOpFormat_NCL}};
 
 const std::map<ProtoDataType, mindspore::TypeId> kDataTypetoMSTypeMap = {
   {ProtoDataType::DT_UNDEFINED, mindspore::TypeId::kTypeUnknown},
@@ -77,7 +78,9 @@ const std::map<ProtoDataType, mindspore::TypeId> kDataTypetoMSTypeMap = {
   {ProtoDataType::DT_BOOL, mindspore::TypeId::kNumberTypeBool},
   {ProtoDataType::DT_DOUBLE, mindspore::TypeId::kNumberTypeFloat64},
   {ProtoDataType::DT_STRING, mindspore::TypeId::kObjectTypeString},
-  {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16}};
+  {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16},
+  {ProtoDataType::DT_COMPLEX64, mindspore::TypeId::kNumberTypeComplex64},
+  {ProtoDataType::DT_COMPLEX128, mindspore::TypeId::kNumberTypeComplex128}};
 
 inline uint64_t UnpackUint64Value(const char *ptr) {
 #if defined(__APPLE__)
@@ -265,15 +268,7 @@ bool AscendAsyncDump::DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_inf
   std::shared_ptr<tensor::Tensor> trans_buf = nullptr;
   if (dump_tensor_info.trans_buf) {
     src_data_type = static_cast<TypeId>(dump_tensor_info.trans_buf->data_type_c());
-    if (dump_tensor_info.trans_buf->data_type_c() == TypeId::kNumberTypeBFloat16) {
-      trans_buf = std::make_shared<tensor::Tensor>(*dump_tensor_info.trans_buf, TypeId::kNumberTypeFloat32);
-    } else {
-      trans_buf = dump_tensor_info.trans_buf;
-    }
-  } else if (dump_tensor_info.data_type == TypeId::kNumberTypeBFloat16) {
-    std::shared_ptr<tensor::Tensor> bfloat16_tensor = std::make_shared<tensor::Tensor>(
-      dump_tensor_info.data_type, dump_tensor_info.host_shape, dump_tensor_info.data_ptr, dump_tensor_info.data_size);
-    trans_buf = std::make_shared<tensor::Tensor>(*bfloat16_tensor, TypeId::kNumberTypeFloat32);
+    trans_buf = dump_tensor_info.trans_buf;
   }
   if (trans_buf) {
     data->SetByteSize(trans_buf->Size());

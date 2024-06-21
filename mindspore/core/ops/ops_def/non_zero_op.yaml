@@ -7,4 +7,9 @@ non_zero:
         output:
             dtype: tensor
     function:
-        name: nonzero
+        disable: True
+    dispatch:
+        enable: True
+        Ascend: NonZeroAscend
+        CPU: NonZeroCPU
+        GPU: NonZeroGPU

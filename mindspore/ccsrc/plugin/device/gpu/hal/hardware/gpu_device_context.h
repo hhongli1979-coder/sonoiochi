@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_deprecated_interface.h"
@@ -51,6 +52,12 @@ class GPUDeviceResManager : public DeviceResManager {
   size_t GetAvailableMemSize() const override { return mem_manager_->GetAvailableMemSize(); }
 
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const override;
+  DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
+                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
+                                       uint32_t stream_id) const override;
+
+  void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
+              bool blocking, bool *return_self) override;
 
   bool CreateStream(size_t *stream_id) const override;
   bool CreateStreamWithPriority(size_t *stream_id, int32_t priority) const override;
@@ -83,7 +90,23 @@ class GPUDeviceResManager : public DeviceResManager {
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
 
-  bool AllocateMemory(DeviceAddress *const &address) const override;
+  bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
+
+  // Relevant function to manage memory statistics
+  size_t GetTotalMemStatistics() const override;
+  size_t GetTotalUsedMemStatistics() const override;
+  size_t GetTotalIdleMemStatistics() const override;
+  size_t GetTotalEagerFreeMemStatistics() const override;
+  size_t GetUsedMemPeakStatistics() const override;
+  size_t GetReservedMemPeakStatistics() const override;
+  std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const override;
+  std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const override;
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> GetCommonMemBlocksInfoStatistics()
+    const override;
+  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  GetPersistentMemBlocksInfoStatistics() const override;
+  void ResetMaxMemoryReserved() const override;
+  void ResetMaxMemoryAllocated() const override;
 
  private:
   friend class GPUKernelExecutor;

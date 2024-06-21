@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "runtime/graph_scheduler/actor/actor_dump.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -53,6 +54,101 @@ void CollectControlActors(const ActorSet *actor_set, std::vector<AbstractActorPt
       MS_EXCEPTION_IF_NULL(stack_actor);
       (void)actors->emplace_back(static_cast<AbstractActorPtr>(stack_actor));
     }
+  }
+}
+
+bool IsSkipLaunchShapeRelatedOp(KernelActor *kernel_actor) {
+  MS_EXCEPTION_IF_NULL(kernel_actor);
+  if (kernel_actor->skip_launch_shape_related_op()) {
+    return true;
+  }
+
+  auto &kernel = kernel_actor->kernel();
+  MS_EXCEPTION_IF_NULL(kernel);
+
+  // RealMakeTuple --> ShapeCalc pattern:
+  // If ShapeCalc is not value depend for one input RealMakeTuple op, we can skip launch this RealMakeTuple.
+  if (IsPrimitiveCNode(kernel, prim::kPrimRealMakeTuple)) {
+    auto func_graph = kernel->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto manager = func_graph->manager();
+    if (manager == nullptr) {
+      manager = Manage(func_graph, true);
+      func_graph->set_manager(manager);
+    }
+
+    const auto &users_set = manager->node_users()[kernel];
+    bool can_skip_launch_real_make_tuple = true;
+    for (const auto &item : users_set) {
+      const auto &user_node = item.first;
+      if (!user_node->isa<CNode>()) {
+        can_skip_launch_real_make_tuple = false;
+        break;
+      }
+      auto user_cnode = user_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(user_cnode);
+      if (!IsPrimitiveCNode(user_cnode, prim::kPrimShapeCalc)) {
+        can_skip_launch_real_make_tuple = false;
+        break;
+      }
+
+      if (!common::AnfAlgo::HasNodeAttr(kAttrOnlyDependShape, user_cnode)) {
+        can_skip_launch_real_make_tuple = false;
+        break;
+      }
+      const auto &only_depend_shape = common::AnfAlgo::GetNodeAttr<std::vector<bool>>(user_cnode, kAttrOnlyDependShape);
+      auto user_input_index = item.second;
+      if (user_input_index < 1) {
+        MS_LOG(EXCEPTION) << "The input index should start from 1, but got: " << user_input_index;
+      }
+      if (IntToSize(user_input_index) > only_depend_shape.size()) {
+        MS_LOG(EXCEPTION) << "The input index[" << user_input_index
+                          << "] is out of range, input size: " << only_depend_shape.size();
+      }
+      if (!only_depend_shape[user_input_index - 1]) {
+        can_skip_launch_real_make_tuple = false;
+        break;
+      }
+    }
+
+    if (can_skip_launch_real_make_tuple) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+void UpdateDataArrowRefCount(AbstractActor *const to_actor, size_t to_input_index,
+                             const DeviceTensorPtr &device_tensor) {
+  MS_LOG(DEBUG) << "Process value depend attribute for actor : " << to_actor->GetAID().Name();
+  bool need_increase_ref_count = true;
+  auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor);
+  if (to_kernel_actor != nullptr) {
+    auto to_kernel = to_kernel_actor->kernel();
+    auto cnode = to_kernel->cast<CNodePtr>();
+    if (cnode != nullptr) {
+      MS_LOG(DEBUG) << "Process value depend attribute for cnode : " << cnode->fullname_with_scope();
+      const auto &only_depend_shape_attr = common::AnfAlgo::GetCNodePrimitiveAttr(cnode, kAttrOnlyDependShape);
+      if (only_depend_shape_attr != nullptr) {
+        auto only_depend_shape = GetValue<std::vector<bool>>(only_depend_shape_attr);
+        if (only_depend_shape.size() <= to_input_index) {
+          MS_LOG(DEBUG) << "to_input_index : " << to_input_index
+                        << " is out of range, only_depend_shape size : " << only_depend_shape.size();
+        } else {
+          auto is_shape_depend = only_depend_shape[to_input_index];
+          MS_LOG(DEBUG) << "value_depend[" << to_input_index << "] : " << is_shape_depend;
+          if (is_shape_depend) {
+            need_increase_ref_count = false;
+          }
+        }
+      }
+    }
+  }
+  if (need_increase_ref_count) {
+    UpdateRefCount(device_tensor.get(), false);
+  } else {
+    device_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
   }
 }
 }  // namespace
@@ -212,6 +308,12 @@ bool SchedulerHelper::IsIgnoredInputAddress(AbstractActor *const to_actor, size_
   auto kernel_actor = dynamic_cast<KernelActor *>(to_actor);
   auto &to_kernel = kernel_actor->kernel();
   MS_EXCEPTION_IF_NULL(to_kernel);
+
+  if (IsSkipLaunchShapeRelatedOp(kernel_actor)) {
+    kernel_actor->set_skip_launch_shape_related_op(true);
+    return true;
+  }
+
   auto kernel_mod = AnfAlgo::GetKernelMod(to_kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   const auto &ignored_address = kernel_mod->GetLaunchIgnoredInputAddressIdx();
@@ -256,6 +358,16 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
     MS_LOG(WARNING) << "Kernel actor:" << from_actor->GetAID().Name()
                     << " link data arrow to actor:" << to_actor->GetAID().Name() << " is not an exit actor.";
   }
+
+  if (from_actor->type() == KernelTransformType::kKernelActor &&
+      to_actor->type() == KernelTransformType::kKernelActor) {
+    auto from_kernel_actor = dynamic_cast<KernelActor *>(from_actor);
+    MS_EXCEPTION_IF_NULL(from_kernel_actor);
+    if (IsSkipLaunchShapeRelatedOp(from_kernel_actor)) {
+      from_kernel_actor->set_skip_launch_shape_related_op(true);
+    }
+  }
+
   // The continuous memory inpus need allocate memory in advance, so must be from the inside subgraph.
   if (to_actor->type() == KernelTransformType::kKernelActor) {
     auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor);
@@ -291,7 +403,7 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
       (to_actor->type_ == KernelTransformType::kSuperKernelActor)) {
     UpdateRefCount(device_tensor.get(), true);
   } else {
-    UpdateRefCount(device_tensor.get(), false);
+    UpdateDataArrowRefCount(to_actor, to_input_index, device_tensor);
   }
 
   if (IsControlFlowActor(to_actor->type())) {
@@ -315,8 +427,9 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
   }
 
   if (!AnfAlgo::OutputAddrExist(from_kernel, from_output_index, false)) {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << from_kernel->DebugString()
-                               << " index:" << from_output_index << " device address does not exist";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, from_kernel)
+      << "#dmsg#Runtime error info:#dmsg#" << from_kernel->DebugString() << " index:" << from_output_index
+      << " device address does not exist";
   }
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
@@ -1062,6 +1175,22 @@ void SchedulerHelper::DumpFormatActorSet(const ActorSet *actor_set, std::ofstrea
   MS_EXCEPTION_IF_NULL(actor_set);
   try {
     MS_LOG(DEBUG) << "Start dump format actor set:" << actor_set->name_;
+    if (actor_set->control_actors_ != nullptr) {
+      for (const auto &exit_actor : actor_set->control_actors_->exit_actors_) {
+        if (exit_actor->node() != nullptr) {
+          continue;
+        }
+        auto actors = TopoSortForActor(exit_actor.get());
+        ActorInfoMap actor_info;
+        ofs << "\n\nBase Block : "
+            << exit_actor->GetAID().Name().substr(0, exit_actor->GetAID().Name().find(kExitActorNameSuffix)) << "\n\n";
+        for (size_t i = 0; i < actors.size(); ++i) {
+          DumpActorInfo(actors[i], i, &actor_info, ofs);
+        }
+      }
+      return;
+    }
+
     auto actors = TopoSortForActor(actor_set->output_actor_.get());
     ActorInfoMap actor_info;
     for (size_t i = 0; i < actors.size(); ++i) {

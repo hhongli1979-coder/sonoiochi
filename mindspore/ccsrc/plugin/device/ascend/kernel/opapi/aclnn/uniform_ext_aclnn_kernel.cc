@@ -30,10 +30,29 @@
 
 namespace mindspore {
 namespace kernel {
+double GetDoubleFromTensor(KernelTensor *tensor) {
+  auto dtype_id = tensor->dtype_id();
+  switch (dtype_id) {
+    case kNumberTypeBool:
+      return static_cast<double>(tensor->GetValueWithCheck<bool>());
+    case kNumberTypeInt32:
+      return static_cast<double>(tensor->GetValueWithCheck<int32_t>());
+    case kNumberTypeInt64:
+      return static_cast<double>(tensor->GetValueWithCheck<int64_t>());
+    case kNumberTypeFloat32:
+      return static_cast<double>(tensor->GetValueWithCheck<float>());
+    case kNumberTypeFloat64:
+      return static_cast<double>(tensor->GetValueWithCheck<double>());
+    default:
+      MS_EXCEPTION(TypeError) << "Unsupported dtype_id: " << dtype_id;
+  }
+}
+
 void UniformExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  a_ = static_cast<double>(transform::ConvertKernelTensor<float>(inputs[kIndex1]));
-  b_ = static_cast<double>(transform::ConvertKernelTensor<float>(inputs[kIndex2]));
+  a_ = GetDoubleFromTensor(inputs[kIndex1]);
+  b_ = GetDoubleFromTensor(inputs[kIndex2]);
+
   seed_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]));
   offset_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]));
 
@@ -46,7 +65,7 @@ bool UniformExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const s
   auto status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(), inputs[0]->device_ptr(),
                                 inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
   if (status != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "MaskedFillAscend Launch and call rtMemcpyAsync failed, ret = 0x" << status;
+    MS_LOG(EXCEPTION) << "UniformExtAscend Launch and call rtMemcpyAsync failed, ret = 0x" << status;
   }
   ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, outputs[kIndex0], a_, b_, seed_, offset_));
   RunOp(stream_ptr, workspace);

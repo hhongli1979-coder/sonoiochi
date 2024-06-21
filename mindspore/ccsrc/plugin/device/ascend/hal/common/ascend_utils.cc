@@ -172,6 +172,16 @@ void *callback_thread_func(void *data) {
   return data;
 }
 
+std::string EnableLcclEnv() {
+  std::string enable_lccl = "off";
+  if (MsContext::GetInstance()->IsEnableInferBoost()) {
+    enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "on");
+  } else {
+    enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "off");
+  }
+  return enable_lccl;
+}
+
 void InitializeAcl() {
   std::lock_guard<std::mutex> lock(g_acl_init_mutex);
   if (g_acl_initialized) {
@@ -192,7 +202,8 @@ std::string GetFormatMode() {
     // default set "0" for 910a graph sink, otherwise "1"
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    if (ms_context->ascend_soc_version() == "ascend910" && ms_context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
+    if (ms_context->ascend_soc_version() == "ascend910" && ms_context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) &&
+        ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
       format_mode = "0";
     } else {
       format_mode = "1";

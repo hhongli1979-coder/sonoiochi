@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "ops/ops_func_impl/group_norm.h"
+#include <map>
+#include <string>
+#include <set>
 #include <memory>
 #include "abstract/dshape.h"
 #include "ops/op_name.h"
@@ -21,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -63,6 +67,10 @@ BaseShapePtr GroupNormFuncImpl::InferShape(const PrimitivePtr &primitive,
   }
   const int64_t N = x_shape[0];
   const int64_t channel = x_shape[1];
+  if (!IsDynamic(x_shape) && (channel % num_groups != 0)) {
+    MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", the 'num_channels' must be divided by 'num_groups', "
+                             << "but got 'num_channels': " << channel << " ,'num_groups': " << num_groups;
+  }
   if (!IsDynamic(x_shape) && !IsDynamic(weight_shape) && MS_UNLIKELY(weight_shape[kInputIndex0] != channel)) {
     MS_EXCEPTION(ValueError) << "For " << primitive->name()
                              << ", shape of weight and bias should be equal to input_x's channel dimension: " << channel
@@ -78,13 +86,48 @@ BaseShapePtr GroupNormFuncImpl::InferShape(const PrimitivePtr &primitive,
 TypePtr GroupNormFuncImpl::InferType(const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
-  auto x_type = input_args[kInputIndex0]->GetType();
-  MS_EXCEPTION_IF_NULL(x_type);
+  const auto &prim_name = primitive->name();
+  std::map<std::string, TypePtr> types;
+  const auto &x_type = input_args[kInputIndex0]->GetType();
+  const auto &weight_type = input_args[kInputIndex2]->GetType();
+  const auto &bias_type = input_args[kInputIndex3]->GetType();
+  (void)types.emplace("input", x_type);
+  (void)types.emplace("weight", weight_type);
+  (void)types.emplace("bias", bias_type);
+
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kBFloat16};
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
+
   std::vector<TypePtr> types_list;
   types_list = {x_type, x_type, x_type};
   return std::make_shared<Tuple>(types_list);
 }
 
+TypePtrList GroupNormFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  return {x_tensor->Dtype(), x_tensor->Dtype(), x_tensor->Dtype()};
+}
+
+ShapeArray GroupNormFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  const auto &x_shape = x_tensor->shape();
+  const auto &num_groups_value = input_values[kInputIndex1];
+  if (MS_UNLIKELY(IsDynamicRank(x_shape))) {
+    return {x_shape, x_shape, x_shape};
+  }
+  auto num_groups_opt = GetScalarValue<int64_t>(num_groups_value);
+  if (MS_UNLIKELY(!num_groups_opt.has_value())) {
+    ShapeVector dynamic_rank_shape{abstract::TensorShape::kShapeRankAny};
+    return {dynamic_rank_shape, dynamic_rank_shape, dynamic_rank_shape};
+  }
+  auto N = x_shape[0];
+  ShapeVector out_shape{N, num_groups_opt.value()};
+
+  return {x_shape, out_shape, out_shape};
+}
+
+REGISTER_SIMPLE_INFER(kNameGroupNorm, GroupNormFuncImpl)
 }  // namespace ops
 }  // namespace mindspore

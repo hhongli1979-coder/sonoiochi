@@ -16,6 +16,7 @@
 #include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel/getnext_kernel_mod.h"
+#include "plugin/device/ascend/kernel/acl/acl_kernel/custom_op_kernel_mod.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "transform/acl_ir/acl_helper.h"
@@ -33,6 +34,8 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
   auto kernel_mod_ptr = std::make_shared<AclKernelMod>();
   if (common::AnfAlgo::IsGetNextNode(anf_node)) {
     kernel_mod_ptr = std::make_shared<GetNextAclKernelMod>();
+  } else if (primitive->name() == "Custom") {
+    kernel_mod_ptr = std::make_shared<CustomOpAclKernelMod>();
   }
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
 
@@ -41,8 +44,9 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
 
   if (!std::static_pointer_cast<KernelMod>(kernel_mod_ptr)
          ->Init(primitive, input_kernel_tensors, output_kernel_tensors)) {
-    MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize acl kernel op[" << anf_node->fullname_with_scope()
-                      << "] failed." << trace::DumpSourceLines(anf_node);
+    MS_LOG_WITH_NODE(EXCEPTION, anf_node)
+      << "#dmsg#Kernel build failed:#dmsg#Initialize acl kernel op[" << anf_node->fullname_with_scope() << "] failed."
+      << trace::DumpSourceLines(anf_node);
   }
 
   auto build_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);

@@ -19,9 +19,12 @@
 #include <string>
 #include <utility>
 #include <unordered_map>
+#include <unordered_set>
 #include "plugin/device/ascend/kernel/dvm/dvm_kernel_mod.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "ops/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace kernel {
@@ -39,6 +42,7 @@ enum OpType {
   OP_ELEMENY,
   OP_REDUCE,
   OP_SLICE,
+  OP_MATMUL,
 };
 
 ShapeVector GetAxisList(const AnfNodePtr &axis_input) {
@@ -75,11 +79,11 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"Sub", {OP_BINARY, dvm::BinaryOpType::kSub}},
   {"Mul", {OP_BINARY, dvm::BinaryOpType::kMul}},
   {"Div", {OP_BINARY, dvm::BinaryOpType::kDiv}},
-  {"Pow", {OP_BINARY, dvm::BinaryOpType::kPow}},
   {"RealDiv", {OP_BINARY, dvm::BinaryOpType::kDiv}},
   {"Greater", {OP_BINARY, dvm::BinaryOpType::kGreater}},
   {"Maximum", {OP_BINARY, dvm::BinaryOpType::kMaximum}},
   {"Minimum", {OP_BINARY, dvm::BinaryOpType::kMinimum}},
+  {"Pow", {OP_BINARY, dvm::BinaryOpType::kPow}},
   {"BroadcastTo", {OP_BROADCAST, 0}},
   {"GreaterEqual", {OP_BINARY, dvm::BinaryOpType::kGreaterEqual}},
   {"Less", {OP_BINARY, dvm::BinaryOpType::kLess}},
@@ -98,7 +102,9 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"IsFinite", {OP_UNARY, dvm::UnaryOpType::kIsFinite}},
   {"ReduceSum", {OP_REDUCE, dvm::ReduceOpType::kSum}},
   {"Slice", {OP_SLICE, 0}},
-  {"StridedSlice", {OP_SLICE, 1}}};
+  {"StridedSlice", {OP_SLICE, 1}},
+  {ops::kNameMatMul, {OP_MATMUL, 0}},
+};
 
 TypeId GetValueNodeType(const AnfNodePtr &node) {
   auto valuenode = node->cast<ValueNodePtr>();
@@ -108,8 +114,8 @@ TypeId GetValueNodeType(const AnfNodePtr &node) {
   auto type_id = input_tensor->data_type();
   if (type_id != TypeId::kNumberTypeFloat32 && type_id != TypeId::kNumberTypeFloat16 &&
       type_id != TypeId::kNumberTypeInt32) {
-    MS_LOG(EXCEPTION) << "Data type of scalar value input only supports float, but got: " << TypeIdToString(type_id)
-                      << " node: " << node->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Data type of scalar value input only supports float, but got: "
+                                      << TypeIdToString(type_id) << " node: " << node->fullname_with_scope();
   }
   return type_id;
 }
@@ -118,7 +124,16 @@ template <typename T>
 T GetScalarFromNode(const AnfNodePtr &node) {
   auto valuenode = node->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(valuenode);
-  auto input_tensor = valuenode->value()->cast<tensor::TensorPtr>();
+  auto value_ptr = valuenode->value();
+  if (value_ptr->isa<Scalar>()) {
+    if constexpr (std::is_same_v<T, float16>) {
+      MS_LOG(EXCEPTION) << "The float16 type is not support!";
+    } else {
+      auto input_scalar = value_ptr->cast<ScalarPtr>();
+      return GetValue<T>(input_scalar);
+    }
+  }
+  auto input_tensor = value_ptr->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
   return TensorValueToVector<T>(input_tensor)[0];
 }
@@ -205,7 +220,8 @@ class OpBuilder {
           ops_map_[anf_node] = kernel_->Store(nullptr, input2);
           outputs_[anf_node] = ops_map_[anf_node];
         } else {
-          MS_LOG(EXCEPTION) << "AssignOp " << node->fullname_with_scope() << " is not in graph kernel 's outputs.";
+          MS_LOG_WITH_NODE(EXCEPTION, node)
+            << "AssignOp " << node->fullname_with_scope() << " is not in graph kernel 's outputs.";
         }
         break;
       }
@@ -223,6 +239,10 @@ class OpBuilder {
         HandlerSliceOp(node, op_type->second.second);
         break;
       }
+      case OP_MATMUL: {
+        HandlerMatMulOp(node, prim, prim_name);
+        break;
+      }
       default:
         MS_LOG(EXCEPTION) << op_type->second << " is unsupported op type.";
         break;
@@ -238,8 +258,9 @@ class OpBuilder {
       if (inputs[i]->isa<ValueNode>()) {
         scalar_index = i;
         if (size != 1) {
-          MS_LOG(EXCEPTION) << "In GraphKernel the input node " << inputs[i]->fullname_with_scope() << " of "
-                            << node->fullname_with_scope() << " should have a size of 1, but get " << size;
+          MS_LOG_WITH_NODE(EXCEPTION, node)
+            << "In GraphKernel the input node " << inputs[i]->fullname_with_scope() << " of "
+            << node->fullname_with_scope() << " should have a size of 1, but get " << size;
         }
       }
     }
@@ -287,7 +308,7 @@ class OpBuilder {
       MS_EXCEPTION_IF_NULL(skip_mode_attr);
       auto skip_mode = GetValue<bool>(skip_mode_attr);
       if (skip_mode == true) {
-        MS_LOG(EXCEPTION) << node->fullname_with_scope() << " skip_mode == True is unsupported.";
+        MS_LOG_WITH_NODE(EXCEPTION, node) << node->fullname_with_scope() << " skip_mode == True is unsupported.";
       }
     }
     auto shape_ref = CacheAxis(node, node->input(2));
@@ -310,12 +331,26 @@ class OpBuilder {
     }
   }
 
+  void HandlerMatMulOp(const CNodePtr &node, const PrimitivePtr &prim, const std::string &prim_name) {
+    // Input: (prim, a, b)
+    constexpr auto kMatMulInputNum = 3;
+    if (node->size() != kMatMulInputNum) {
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Input size of " << prim_name << " should be " << kMatMulInputNum
+                                        << " but got " << node->size();
+    }
+    auto transpose_a = GetValue<bool>(prim->GetAttr(kTransposeA));
+    auto transpose_b = GetValue<bool>(prim->GetAttr(kTransposeB));
+    auto op = kernel_->MatMul(GetInput(node->input(1)), GetInput(node->input(2)), transpose_a, transpose_b);
+    EmitOp(node, op);
+  }
+
   std::pair<dvm::ShapeRef *, dvm::DType> GetNodeShapeAndType(const AnfNodePtr &node) {
     // hit subgraph input
     auto type_id = AnfAlgo::GetOutputDeviceDataType(node, 0);
     auto iter = ms_type_map.find(type_id);
     if (iter == ms_type_map.end()) {
-      MS_LOG(EXCEPTION) << node->ToString() << " 's type " << TypeIdToString(type_id) << " is unsupported data type.";
+      MS_LOG_WITH_NODE(EXCEPTION, node) << node->ToString() << " 's type " << TypeIdToString(type_id)
+                                        << " is unsupported data type.";
     }
     auto shape = AnfAlgo::GetOutputDeviceShape(node, 0);
     shapes_ref_source_->push_back(shape);
@@ -336,7 +371,7 @@ class OpBuilder {
         op = kernel_->Load(nullptr, shape_ref, type);
         inputs_[node] = op;
       } else {
-        MS_LOG(EXCEPTION) << node->DebugString() << " is unsupported node type.";
+        MS_LOG_WITH_NODE(EXCEPTION, node) << node->DebugString() << " is unsupported node type.";
       }
       ops_map_[node] = op;
       return op;
@@ -353,7 +388,7 @@ class OpBuilder {
         op = kernel_->SliceLoad(nullptr, shape_ref, start, size, type);
         inputs_[node] = op;
       } else {
-        MS_LOG(EXCEPTION) << node->DebugString() << " is unsupported node type.";
+        MS_LOG_WITH_NODE(EXCEPTION, node) << node->DebugString() << " is unsupported node type.";
       }
       ops_map_[node] = op;
       return op;
@@ -370,7 +405,7 @@ class OpBuilder {
         op = kernel_->StridedSliceLoad(nullptr, shape_ref, start, end, step, type);
         inputs_[node] = op;
       } else {
-        MS_LOG(EXCEPTION) << node->DebugString() << " is unsupported node type.";
+        MS_LOG_WITH_NODE(EXCEPTION, node) << node->DebugString() << " is unsupported node type.";
       }
       ops_map_[node] = op;
       return op;
@@ -485,9 +520,24 @@ size_t GetSubGraphNums(FuncGraphPtr graph_kernel) {
   auto info = GetValue<std::vector<size_t>>(value);
   return info[0] + 1;
 }
+
+FuncGraphPtr GetNodeFuncGraph(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto func_graph = common::AnfAlgo::GetNodeAttr<FuncGraphPtr>(node, kAttrFuncGraph);
+  if (func_graph == nullptr) {
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Can not get dvm func graph from node[" << node->fullname_with_scope() << "] "
+                                      << node->DebugString();
+  }
+  return func_graph;
+}
+
 class DvmKernelBuilder {
  public:
-  DvmKernelBuilder(const AnfNodePtr &node, bool is_dynamic) : node_(node), is_dynamic_(is_dynamic) {}
+  DvmKernelBuilder(const AnfNodePtr &node, bool is_dynamic) : node_(node), is_dynamic_(is_dynamic) {
+    MS_EXCEPTION_IF_NULL(node_);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(node_);
+    kernel_full_name_ = node_->fullname_with_scope();
+  }
   ~DvmKernelBuilder() = default;
 
   virtual void BuildKernel(const FuncGraphPtr &graph, const CNodePtr &out_node,
@@ -517,10 +567,14 @@ class DvmKernelBuilder {
     auto cnode = node_->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto scope = cnode->fullname_with_scope();
-    MS_LOG(INFO) << "Start creating kernel module for node: " << scope;
     // FuncGraph --> Dvm Kernel
-    auto func_graph = GetCNodeFuncGraph(cnode);
+    auto func_graph = GetNodeFuncGraph(cnode);
     Construct(func_graph);
+    if (kernel_mod_->EnableDump()) {
+      kernel_mod_->DumpBuffer() << "[func graph] " << kernel_name_ << " " << kernel_full_name_ << "\n";
+      DumpIR(kernel_mod_->DumpBuffer(), func_graph, false);
+      kernel_mod_->DumpToFile();
+    }
     if (!is_dynamic_) {
       // Static shape need codegen
       std::vector<ShapeVector> inputs_shape(cnode->size() - 1);
@@ -540,12 +594,13 @@ class DvmKernelBuilder {
         MS_LOG(EXCEPTION) << "Initialize kernel module failed for node: " << scope;
       }
     }
-    MS_LOG(INFO) << "End creating kernel module for node: " << scope;
     return kernel_mod_;
   }
 
  protected:
   const AnfNodePtr node_;
+  std::string kernel_name_;
+  std::string kernel_full_name_;
   bool is_dynamic_;
   DvmKernelModPtr kernel_mod_;
 };
@@ -558,8 +613,12 @@ class SingleDvmKernelBuilder : public DvmKernelBuilder {
   void BuildKernel(const FuncGraphPtr &graph, const CNodePtr &out_node,
                    const std::vector<AnfNodePtr> &outputs) override {
     // Create kernel mod
-    auto kernel_type = is_dynamic_ ? dvm::KernelType::kDynShape : dvm::KernelType::kStaticShape;
-    kernel_mod_ = std::make_shared<SingleDvmKernelMod>(kernel_type);
+    auto nodes = TopoSort(out_node);
+    if (outputs.size() > 1) {
+      nodes.pop_back();  // exclude maketuple
+    }
+    auto kernel_type = GetKernelType(nodes);
+    kernel_mod_ = std::make_shared<SingleDvmKernelMod>(kernel_type, kernel_name_, kernel_full_name_);
     auto inputs_type = AnfAlgo::GetAllInputDeviceTypes(node_);
     auto outputs_type = AnfAlgo::GetAllOutputDeviceTypes(node_);
     kernel_mod_->Initialize(inputs_type, outputs_type);
@@ -567,10 +626,6 @@ class SingleDvmKernelBuilder : public DvmKernelBuilder {
     std::unordered_map<AnfNodePtr, ShapeRefPtr> shapes_ref;
     auto kernel_mod = std::static_pointer_cast<SingleDvmKernelMod>(kernel_mod_);
     OpBuilder builder(kernel_mod_->Kernel(), outputs, &shapes_ref, kernel_mod->ShapesSource(), params.empty());
-    auto nodes = TopoSort(out_node);
-    if (outputs.size() > 1) {
-      nodes.pop_back();  // exclude maketuple
-    }
     for (const auto &node : nodes) {
       if (node->isa<CNode>()) {
         builder.Emit(node);
@@ -595,6 +650,26 @@ class SingleDvmKernelBuilder : public DvmKernelBuilder {
     }
     kernel_mod->UpdateIO();
   }
+
+ private:
+  dvm::KernelType GetKernelType(const std::vector<AnfNodePtr> &nodes) {
+    std::unordered_set<std::string> cube_ops = {ops::kNameMatMul, ops::kNameBatchMatMul};
+    for (const auto &node : nodes) {
+      if (node->isa<CNode>()) {
+        auto cnode = node->cast<CNodePtr>();
+        auto prim = GetCNodePrimitive(cnode);
+        MS_EXCEPTION_IF_NULL(prim);
+        auto prim_name = prim->name();
+        if (cube_ops.find(prim_name) != cube_ops.end()) {
+          // dynamic shapes will be supported in the future
+          MS_EXCEPTION_IF_CHECK_FAIL(!is_dynamic_,
+                                     "Currently, dvm only supports static shape for for MatMul/BatchMatMul");
+          return dvm::KernelType::kStaticMix;
+        }
+      }
+    }
+    return is_dynamic_ ? dvm::KernelType::kDynShape : dvm::KernelType::kStaticShape;
+  }
 };
 
 class ParallelDvmKernelBuilder : public DvmKernelBuilder {
@@ -606,7 +681,8 @@ class ParallelDvmKernelBuilder : public DvmKernelBuilder {
   void BuildKernel(const FuncGraphPtr &graph, const CNodePtr &out_node,
                    const std::vector<AnfNodePtr> &outputs) override {
     // Create kernel mod
-    kernel_mod_ = std::make_shared<ParallelDvmKernelMod>(dvm::KernelType::kStaticParallel, sub_graph_count_);
+    kernel_mod_ = std::make_shared<ParallelDvmKernelMod>(dvm::KernelType::kStaticParallel, kernel_name_,
+                                                         kernel_full_name_, sub_graph_count_);
     auto inputs_type = AnfAlgo::GetAllInputDeviceTypes(node_);
     auto outputs_type = AnfAlgo::GetAllOutputDeviceTypes(node_);
     kernel_mod_->Initialize(inputs_type, outputs_type);
@@ -701,10 +777,9 @@ class ParallelDvmKernelBuilder : public DvmKernelBuilder {
 
 KernelModPtr DvmOpBuild(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto func_graph = GetCNodeFuncGraph(cnode);
-  MS_EXCEPTION_IF_NULL(func_graph);
+  auto scope = anf_node->fullname_with_scope();
+  MS_LOG(INFO) << "Start creating dvm kernel module for node: " << scope;
+  auto func_graph = GetNodeFuncGraph(anf_node);
   std::shared_ptr<DvmKernelBuilder> kernel_builder{nullptr};
   auto is_dynamic = common::AnfAlgo::IsDynamicShape(anf_node);
   if (func_graph->has_attr(kAttrCompositeType) &&
@@ -715,7 +790,9 @@ KernelModPtr DvmOpBuild(const AnfNodePtr &anf_node) {
   } else {
     kernel_builder = std::make_shared<SingleDvmKernelBuilder>(anf_node, is_dynamic);
   }
-  return kernel_builder->Create();
+  auto kernel = kernel_builder->Create();
+  MS_LOG(INFO) << "End creating dvm kernel module for node: " << scope;
+  return kernel;
 }
 }  // namespace kernel
 }  // namespace mindspore

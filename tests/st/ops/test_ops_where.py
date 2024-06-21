@@ -17,7 +17,6 @@
 """test where"""
 import numpy as np
 import pytest
-import os
 import mindspore.common.dtype as mstype
 
 from mindspore.ops import where
@@ -234,12 +233,11 @@ def test_where_ext_static_shape(mode):
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('jit_level', ["O0", "O2"])
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.platform_x86_gpu_training
-def test_where_ext_dynamic_shape(jit_level):
+def test_where_ext_dynamic_shape():
     """
     Feature: Test where with dynamic shape in graph mode.
     Description: call ops.where with valid input and index.
@@ -252,7 +250,7 @@ def test_where_ext_dynamic_shape(jit_level):
     x2 = generate_random_input((6, 7, 8), np.float32)
     y2 = generate_random_input((6, 7, 8), np.float32)
     cond2 = x2 > 0
-    TEST_OP(where_forward_func, [[cond1, x1, y1], [cond2, x2, y2]], grad=True, jit_level=jit_level)
+    TEST_OP(where_forward_func, [[cond1, x1, y1], [cond2, x2, y2]], '', disable_yaml_check=True)
 
 
 @pytest.mark.level0
@@ -261,8 +259,8 @@ def test_where_ext_dynamic_shape(jit_level):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.parametrize('graph_level', ["0", "1"])
-def test_where_vmap(graph_level):
+@pytest.mark.parametrize('param_jit_level', ["O2", "O0"])
+def test_where_vmap(param_jit_level):
     """
     Feature: Test where with vmap.
     Description: call ops.where with valid input and index.
@@ -283,7 +281,7 @@ def test_where_vmap(graph_level):
         out = ops.Stack()(out)
         return out
 
-    os.environ['GRAPH_OP_RUN'] = graph_level
+    context.set_context(jit_level=param_jit_level)
     x = generate_random_input((2, 3, 4, 5), np.float32)
     y = generate_random_input((2, 3, 4, 5), np.float32)
     cond = x > 0
@@ -298,7 +296,6 @@ def test_where_vmap(graph_level):
     expect = _foreach_run(cond, x, y, batch_axis)
     assert np.allclose(output.asnumpy(), expect.asnumpy(), rtol=1e-4)
 
-    del os.environ['GRAPH_OP_RUN']
 
 
 @pytest.mark.level0

@@ -175,9 +175,9 @@ class ExecutionTree {
   /// \param op_id - The id of corresponding operator, if not inherit from dataset op then it is -1.
   /// \return Status The status code returned
   Status LaunchWorkers(int32_t num_workers, std::function<Status(uint32_t)> func, std::vector<Task *> *worker_tasks,
-                       std::string name = "", int32_t operator_id = -1);
+                       std::string name, int32_t operator_id = -1);
 
-  Status LaunchWorkers(int32_t num_workers, std::function<Status(uint32_t)> func, std::string name = "",
+  Status LaunchWorkers(int32_t num_workers, std::function<Status(uint32_t)> func, std::string name,
                        int32_t operator_id = -1);
 
   /// \brief Getter method
@@ -234,7 +234,6 @@ class ExecutionTree {
   std::shared_ptr<DatasetOp> root_;  // The root node of the tree
   int32_t id_count_;                 // Counter for generating operator id's
   TreeState tree_state_;             // Tracking the current tree state
-  uint32_t prepare_flags_;           // Flags used during tree prepare
   std::string unique_id_;            // A unique identifier for the tree
 
 #ifdef WITH_BACKEND

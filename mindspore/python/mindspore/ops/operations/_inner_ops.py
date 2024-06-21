@@ -25,7 +25,6 @@ from mindspore.common._stub_tensor import StubTensor
 from mindspore.ops import composite as C
 from mindspore.ops.operations.array_ops import Cast
 from mindspore.ops.operations._scalar_ops import bit_or, bit_and
-from mindspore.ops.operations.comm_ops import ReduceOp
 from mindspore.ops import signature as sig
 from mindspore.ops.operations.math_ops import _infer_shape_reduce
 from mindspore.ops.primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive, \
@@ -39,8 +38,8 @@ from mindspore.communication.management import GlobalComm, get_rank, _get_group,
 from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore import ops
-from ..auto_generate import TensorCopySlices, SiLU, Cummin, ExtractImagePatches, DecoderKVCache, PromptKVCache, \
-    ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
+from ..auto_generate import TensorCopySlices, SiLU, Cummin, TopKRouter, ExtractImagePatches, DecoderKVCache, PromptKVCache, \
+    ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4, Generator
 
 # Bit operation
 bit_and = bit_and()
@@ -365,229 +364,6 @@ class MatrixDiagPart(PrimitiveWithInfer):
         else:
             out_shape = assist_shape[:-2] + assist_shape[-1:]
         return out_shape
-
-
-class Send(PrimitiveWithInfer):
-    """
-    Send tensors from src_rank to the specified dest_rank.
-
-    Note:
-        Send and Receive must be used in combination and have same sr_tag.
-        Send must be used between servers.
-
-    Args:
-        sr_tag (int): A required integer identifying the send/recv message tag. The message will
-                      will be received by the Receive op with the same "sr_tag".
-        dest_rank (int): A required integer identifying the destination rank.
-        group (str): The communication group to work on. Default: "hccl_world_group/nccl_world_group".
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-
-    Examples:
-        >>> import mindspore.ops as ops
-        >>> import mindspore.nn as nn
-        >>> from mindspore.communication import init
-        >>> from mindspore import Tensor
-        >>> import numpy as np
-        >>>
-        >>> init()
-        >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.depend = ops.Depend()
-        >>>         self.send = ops.Send(st_tag=0, dest_rank=8, group="hccl_world_group")
-        >>>
-        >>>     def construct(self, x):
-        >>>         out = self.depend(x, self.send(x))
-        >>>         return out
-        >>>
-        >>> input_ = Tensor(np.ones([2, 8]).astype(np.float32))
-        >>> net = Net()
-        >>> output = net(input_)
-    """
-
-    @prim_attr_register
-    def __init__(self, sr_tag, dest_rank, group=GlobalComm.WORLD_COMM_GROUP, group_back=GlobalComm.WORLD_COMM_GROUP):
-        self.rank = dest_rank
-        self.sr_tag = sr_tag
-        self.group = group
-        self.add_prim_attr("no_eliminate", True)
-
-    def infer_shape(self, x_shape):
-        self.add_prim_attr("shape", x_shape)
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        return x_dtype
-
-
-class Receive(PrimitiveWithInfer):
-    """
-    Receive tensors from src_rank.
-
-    Note:
-        Send and Receive must be used in combination and have same sr_tag.
-        Receive must be used between servers.
-
-    Args:
-        sr_tag (int): A required integer identifying the send/recv message tag. The message will
-                      will be send by the Send op with the same "sr_tag".
-        src_rank (int): A required integer identifying the source rank.
-        shape (list[int]): A required list identifying the shape of the tensor to be received.
-        dtype (Type): A required Type identifying the type of the tensor to be received. The supported types:
-                       int8, int16, int32, float16, float32.
-        group (str, optional): The communication group to work on.
-            Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-
-    Examples:
-        >>> import mindspore.ops as ops
-        >>> import mindspore.nn as nn
-        >>> from mindspore.communication import init
-        >>> from mindspore import Tensor
-        >>> import numpy as np
-        >>>
-        >>> init()
-        >>> class Net(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.recv = ops.Receive(st_tag=0, src_rank=0, shape=[2, 8], dtype=np.float32,
-        >>>                               group="hccl_world_group")
-        >>>
-        >>>     def construct(self):
-        >>>         out = self.recv()
-        >>>         return out
-        >>>
-        >>> net = Net()
-        >>> output = net()
-    """
-
-    @prim_attr_register
-    def __init__(self, sr_tag, src_rank, shape, dtype, group=GlobalComm.WORLD_COMM_GROUP,
-                 group_back=GlobalComm.WORLD_COMM_GROUP):
-        self.rank = src_rank
-        self.tag = sr_tag
-        self.shape = shape
-        self.dtype = dtype
-        self.group = group
-        self.add_prim_attr("no_eliminate", True)
-        valid_type = [mstype.float16, mstype.float32, mstype.float64, mstype.bfloat16,
-                      mstype.int8, mstype.int16, mstype.int32, mstype.int64,
-                      mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64]
-        args = {"dtype": dtype}
-        validator.check_scalar_or_tensor_types_same(args, valid_type, self.name)
-
-    def infer_shape(self, x_shape=None):
-        return self.get_attr_dict()['shape']
-
-    def infer_dtype(self, x_dtype=None):
-        return self.get_attr_dict()['dtype']
-
-
-class Reduce(PrimitiveWithInfer):
-    """
-    Reduces tensor across the processes in the specified communication group.
-
-    Note:
-        Only process with destination rank receives the reduced output.
-        Other processes only get a tensor with shape [1], which has no mathematical meaning.
-
-    Args:
-        dest_rank (int): Specifies the rank of the process that receives the reduced output.
-        op (str, optional): Specifies an operation used for element-wise reductions, like sum, prod, max, and min.
-                On the CPU, only 'sum' is supported. Default: ``ReduceOp.SUM`` .
-        group (str, optional): The communication group to work on.
-            Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-
-    Examples:
-        >>> import mindspore.ops as ops
-        >>> import mindspore.nn as nn
-        >>> from mindspore.communication import init
-        >>> from mindspore import Tensor
-        >>> import numpy as np
-        >>> # Launch 4 processes.
-        >>> init()
-        >>> class ReduceNet(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.reduce = ops.Reduce(dest_rank=1)
-        >>>
-        >>>     def construct(self, x):
-        >>>         out = self.reduce(x)
-        >>>         return out
-        >>> input = Tensor(np.ones([2, 8]).astype(np.float32))
-        >>> net = ReduceNet()
-        >>> output = net(input)
-        >>> print(output)
-        Process with rank 1: [[4. 4. 4. 4. 4. 4. 4. 4.]
-                             [4. 4. 4. 4. 4. 4. 4. 4.]],
-        Other proesses: [0.].
-    """
-
-    @prim_attr_register
-    def __init__(self, dest_rank, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
-        self.dest_rank = dest_rank
-        self.op = op
-        self.group = group
-
-    def infer_shape(self, x_shape):
-        # The process with dest_rank returns the reduced output.
-        # Other processes only gets a tensor with shape [1], which has no mathematical meaning.
-        if self.dest_rank == get_rank():
-            return x_shape
-        return [1]
-
-    def infer_dtype(self, x_dtype):
-        return x_dtype
-
-
-class Barrier(PrimitiveWithInfer):
-    """
-    Synchronizes all processes in the specified group.
-
-    Note:
-        After calling this collective operator,
-        this process will be blocked until all other processes in the group call this operator.
-
-    Args:
-        group (str, optional): The communication group to work on.
-            Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
-
-    Examples:
-        >>> import mindspore.ops as ops
-        >>> import mindspore.nn as nn
-        >>> from mindspore.communication import init
-        >>> from mindspore import Tensor
-        >>> import numpy as np
-        >>> # Launch 4 processes.
-        >>> init()
-        >>> class BarrierNet(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(Net, self).__init__()
-        >>>         self.barrier = ops.Barrier()
-        >>>
-        >>>     def construct(self):
-        >>>         self.barrier()
-        >>> net = BarrierNet()
-        >>> net()
-    """
-
-    @prim_attr_register
-    def __init__(self, group=GlobalComm.WORLD_COMM_GROUP):
-        self.group = group
-        self.add_prim_attr("side_effect_mem", True)
-
-    def infer_shape(self):
-        return [1]
-
-    def infer_dtype(self):
-        return mstype.float32
 
 
 class MatrixSetDiag(PrimitiveWithInfer):
@@ -2670,65 +2446,13 @@ class FFN(Primitive):
     def __init__(self, activation, inner_precise):
         """Initialize FFN."""
         self.init_prim_io_names(inputs=["x", "weight1", "weight2", "expert_tokens", "bias1",
-                                        "bias2", "scale", "offset", "deq_scale1", "deq_scale2"],
+                                        "bias2", "scale", "offset", "deq_scale1", "deq_scale2",
+                                        "antiquant_scale1", "antiquant_scale2",
+                                        "antiquant_offset1", "antiquant_offset2"],
                                 outputs=["y"])
         cls_name = self.name
         validator.check_value_type("activation", activation, [str], cls_name)
         validator.check_value_type("inner_precise", inner_precise, [int], cls_name)
-
-
-class CollectiveScatter(Primitive):
-    """
-    Scatter tensor across the processes in the specified communication group.
-
-    Note:
-        Collect communication domain scatter operation interface.
-        Distribute the tensors of the specified rank evenly to each rank.
-
-    Args:
-        src_rank (int): Specifies the rank of the process that send the tensor.
-        group (str, optional): The communication group to work on.
-            Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import mindspore.nn as nn
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore.communication.management import init, get_rank
-        >>> from mindspore.ops.operations import _inner_ops as inner_p
-        >>> # Launch 4 processes.
-        >>> init()
-        >>> class CollectiveScatterNet(nn.Cell):
-        >>>     def __init__(self):
-        >>>         super(self).__init__()
-        >>>         self.collective_scatter = inner_p.CollectiveScatter(src_rank=0)
-        >>>
-        >>>     def construct(self, x):
-        >>>         out = self.collective_scatter(x)
-        >>>         return out
-        >>> input = Tensor(np.ones([8, 8]).astype(np.float32))
-        >>> net = CollectiveScatterNet()
-        >>> output = net(input)
-        >>> print(output)
-        Process with all rank : [[1. 1. 1. 1. 1. 1. 1. 1.]
-                                [1. 1. 1. 1. 1. 1. 1. 1.]],
-    """
-
-    @prim_attr_register
-    def __init__(self, src_rank=0, group=GlobalComm.WORLD_COMM_GROUP):
-        validator.check_value_type('group', _get_group(group), (str,), self.name)
-        self.rank_size = get_group_size(_get_group(group))
-        self.src_rank = src_rank
-
-        self.add_prim_attr('src_rank', self.src_rank)
-        self.add_prim_attr('rank_size', self.rank_size)
-        self.add_prim_attr('group', _get_group(group))
 
 
 class _MirrorSilentCheck(PrimitiveWithInfer):
@@ -2783,88 +2507,3 @@ class _MirrorSilentCheck(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype, pre_dtype, min_dtype, max_dtype, n_dtype, loss_scale_dtype):
         return x_dtype
-
-
-class CollectiveGather(Primitive):
-    """
-    Gathers tensors from the specified communication group.
-
-    Note:
-        Implement the gatherer operation interface.
-        Combine all tensors of the rank in order of rank, and then send the results to the target rank.
-
-    Args:
-        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` , which
-            means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
-
-    Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-
-    Outputs:
-        Tensor. If the number of devices in the group is N,
-        then the shape of output is :math:`(N, x_1, x_2, ..., x_R)`.
-
-    Raises:
-        TypeError: If `group` is not a str.
-        ValueError: If the local rank id of the calling process in the group
-                    is larger than the group's rank size.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        .. note::
-            Before running the following examples, you need to configure the communication environment variables.
-
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
-            for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
-
-            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
-            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
-
-            This example should be run with 4 devices.
-
-        >>> import numpy as np
-        >>> import mindspore as ms
-        >>> import mindspore.nn as nn
-        >>> from mindspore.communication import init
-        >>> from mindspore import Tensor
-        >>> from mindspore.ops.operations import _inner_ops as inner_p
-        >>>
-        >>> ms.set_context(mode=ms.GRAPH_MODE)
-        >>> init()
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.collective_gather = inner_p.CollectiveGather(dest_rank=0)
-        ...
-        ...     def construct(self, x):
-        ...         return self.collective_gather(x)
-        ...
-        >>> input_x = Tensor(np.ones([1, 8]).astype(np.float32))
-        >>> net = Net()
-        >>> output = net(input_x)
-        >>> print(output)
-        [[1. 1. 1. 1. 1. 1. 1. 1.]
-         [1. 1. 1. 1. 1. 1. 1. 1.]
-         [1. 1. 1. 1. 1. 1. 1. 1.]
-         [1. 1. 1. 1. 1. 1. 1. 1.]]
-    """
-
-    @prim_attr_register
-    def __init__(self, dest_rank, group=GlobalComm.WORLD_COMM_GROUP):
-        """Initialize Gather."""
-        validator.check_value_type('group', _get_group(group), (str,), self.name)
-        self.rank_id = get_rank(_get_group(group))
-        self.dest_rank = dest_rank
-        self.rank_size = get_group_size(_get_group(group))
-        validator.check('rank', self.rank_id, 'rank_size', self.rank_size, validator.LT, self.name)
-        self.add_prim_attr('rank_size', self.rank_size)
-        self.add_prim_attr('group', _get_group(group))
-        self.add_prim_attr('dest_rank', self.dest_rank)
-        self.add_prim_attr('rank_id', self.rank_id)

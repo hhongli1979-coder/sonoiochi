@@ -30,6 +30,7 @@
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;
 namespace {
@@ -44,7 +45,10 @@ static std::map<std::string, std::string> kMsOpNameToHcomHcclType = {
   {mindspore::kSendOpName, mindspore::kHcomOpTypeSend},
   {mindspore::kReceiveOpName, mindspore::kHcomOpTypeReceive},
   {mindspore::kReduceScatterOpName, mindspore::kHcomOpTypeReduceScatter},
-  {mindspore::kBarrierOpName, mindspore::kHcomOpTypeBarrier}};
+  {mindspore::kBarrierOpName, mindspore::kHcomOpTypeBarrier},
+  {mindspore::kBatchISendIRecvOpName, mindspore::kHcomOpTypeBatchSendRecv},
+  {mindspore::kAlltoAllVOpName, mindspore::kHcomOpTypeAlltoAllV},
+};
 std::string MsOpNameToHcomOpType(const std::string &ms_op_type) {
   auto iter = kMsOpNameToHcomHcclType.find(ms_op_type);
   if (iter == kMsOpNameToHcomHcclType.end()) {
@@ -135,7 +139,8 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
 
   if (common::GetEnv(kSimulationLevel).empty() && !common::IsNeedProfileMemory()) {
 #ifdef ENABLE_INTERNAL_KERNELS
-    if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    std::string enable_lccl = device::ascend::EnableLcclEnv();
+    if (enable_lccl == "on") {
       LoadLcclLibrary();
     } else {
       LoadHcclLibrary();
@@ -174,7 +179,7 @@ void HcclKernel::CalLoopSize() {
   if (kernel_name_ == kReduceScatterOpName && fusion >= 1) {
     loop_size_ = hccl_kernel_output_shape_list_.size();
   }
-  if (kernel_name_ == kAllToAllvOpName) {
+  if (kernel_name_ == kAllToAllvOpName || kernel_name_ == kAllToAllOpName) {
     loop_size_ = hccl_kernel_output_shape_list_.size();
   }
   // For MatMulAllReduce, output number is 1.

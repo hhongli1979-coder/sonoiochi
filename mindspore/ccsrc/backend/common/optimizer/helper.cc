@@ -54,6 +54,12 @@ namespace {
 constexpr size_t kType32Len = 4;
 constexpr size_t kType64Len = 8;
 constexpr auto kNopNodeRealInputIndex = 1;
+const std::map<std::string, std::map<size_t, TypeId>> OpInputDtypeMap = {{prim::kPrimGroupedMatmul->name(),
+                                                                          {{2, TypeId::kNumberTypeFloat16},
+                                                                           {3, TypeId::kNumberTypeUInt64},
+                                                                           {4, TypeId::kNumberTypeFloat32},
+                                                                           {5, TypeId::kNumberTypeFloat16},
+                                                                           {6, TypeId::kNumberTypeFloat16}}}};
 
 void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
   MS_EXCEPTION_IF_NULL(node);
@@ -1451,6 +1457,82 @@ std::vector<int64_t> GenPrintAttrDynInputSizes(const CNodePtr &cnode) {
   return std::vector<int64_t>{-1, num_inputs - 1, -1};
 }
 
+bool InputArgTypeIsDynamicType(const mindspore::ops::OP_DTYPE input_arg_dtype) {
+  if (input_arg_dtype >= mindspore::ops::DT_TUPLE_BOOL && input_arg_dtype <= mindspore::ops::DT_LIST_ANY) {
+    return true;
+  }
+  return false;
+}
+
+void UseEmptyNodeReplaceNone(const FuncGraphPtr &graph, const std::string &cnode_name, const size_t input_idx,
+                             std::vector<int64_t> *dyn_input_sizes, std::vector<AnfNodePtr> *plant_inputs) {
+  MS_EXCEPTION_IF_NULL(dyn_input_sizes);
+  MS_EXCEPTION_IF_NULL(plant_inputs);
+  if (OpInputDtypeMap.at(cnode_name).find(input_idx) != OpInputDtypeMap.at(cnode_name).end()) {
+    // create empty tensor
+    auto tensor_type = OpInputDtypeMap.at(cnode_name).at(input_idx);
+    std::vector<int64_t> tensor_shape = {0};
+    auto empty_tensor = std::make_shared<tensor::Tensor>(tensor_type, tensor_shape);
+    // create node
+    auto empty_node = opt::CreateValueNodeWithKernelInfo(graph, empty_tensor);
+    ValueNodePtr empty_value_node = empty_node->cast<ValueNodePtr>();
+    // empty node size is 1
+    dyn_input_sizes->emplace_back(1);
+    plant_inputs->emplace_back(empty_value_node);
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid input index. The [" << input_idx << "] in op [" << cnode_name
+                      << "] is not in OpInputDtypeMap, cannot use new node replace None.";
+  }
+}
+
+void GetPlantInputsAndSize(const FuncGraphPtr &graph, const CNodePtr &cnode_ptr, std::vector<AnfNodePtr> *plant_inputs,
+                           std::vector<int64_t> *dyn_input_sizes) {
+  MS_EXCEPTION_IF_NULL(cnode_ptr);
+  auto cnode_name = common::AnfAlgo::GetCNodeName(cnode_ptr);
+  plant_inputs->push_back(common::AnfAlgo::GetCNodePrimitiveNode(cnode_ptr));
+  size_t input_num = cnode_ptr->size() - 1;
+  bool cnode_is_print = common::AnfAlgo::CheckPrimitiveType(cnode_ptr, prim::kPrimPrint);
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode_ptr, i);
+    MS_EXCEPTION_IF_NULL(input_node);
+    bool output_is_tuple = common::AnfAlgo::IsTupleOutput(input_node);
+    if (output_is_tuple && cnode_is_print) {
+      continue;
+    } else if (output_is_tuple) {
+      int64_t dyn_input_size;
+      if (IsNotSequenceOfTensor(input_node->abstract())) {
+        dyn_input_size = 0;
+      } else {
+        dyn_input_size = SplitTupleInputs(graph, input_node, plant_inputs);
+      }
+      if (dyn_input_size == 0) {
+        dyn_input_sizes->push_back(-1);
+        plant_inputs->push_back(input_node);
+      } else {
+        (void)dyn_input_sizes->emplace_back(dyn_input_size);
+      }
+    } else if (OpInputDtypeMap.find(cnode_name) != OpInputDtypeMap.end()) {
+      // Only op in OpInputDtypeMap can be replace None input.
+      auto opdef_ptr = mindspore::ops::GetOpDef(cnode_name);
+      MS_EXCEPTION_IF_NULL(opdef_ptr);
+      auto input_args = (opdef_ptr)->args_;
+      if (i >= input_args.size()) {
+        MS_LOG(EXCEPTION) << "The [" << i << "] in op [" << cnode_name << "] is out of op_def args range";
+      }
+      // When input[i] is None and input[i] type in op_yaml is dynamic type, do replace
+      if (common::AnfAlgo::IsNoneInput(cnode_ptr, i) && InputArgTypeIsDynamicType(input_args[i].arg_dtype_)) {
+        UseEmptyNodeReplaceNone(graph, cnode_name, i, dyn_input_sizes, plant_inputs);
+      } else {
+        dyn_input_sizes->push_back(-1);
+        plant_inputs->push_back(input_node);
+      }
+    } else {
+      dyn_input_sizes->push_back(-1);
+      plant_inputs->push_back(input_node);
+    }
+  }
+}
+
 AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const CNodePtr &cnode_ptr) {
   MS_EXCEPTION_IF_NULL(cnode_ptr);
   MS_EXCEPTION_IF_NULL(graph);
@@ -1465,35 +1547,10 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
                  << " has dynamic tuple input, can't convert. Node debug string:" << cnode_ptr->DebugString();
     return nullptr;
   }
-  bool cnode_is_print = common::AnfAlgo::CheckPrimitiveType(cnode_ptr, prim::kPrimPrint);
   std::vector<AnfNodePtr> plant_inputs;
   std::vector<int64_t> dyn_input_sizes;
-  plant_inputs.push_back(common::AnfAlgo::GetCNodePrimitiveNode(cnode_ptr));
-  size_t input_num = cnode_ptr->size() - 1;
-  for (size_t i = 0; i < input_num; ++i) {
-    auto input_node = common::AnfAlgo::GetInputNode(cnode_ptr, i);
-    MS_EXCEPTION_IF_NULL(input_node);
-    bool output_is_tuple = common::AnfAlgo::IsTupleOutput(input_node);
-    if (output_is_tuple && cnode_is_print) {
-      continue;
-    } else if (output_is_tuple) {
-      int64_t dyn_input_size;
-      if (IsNotSequenceOfTensor(input_node->abstract())) {
-        dyn_input_size = 0;
-      } else {
-        dyn_input_size = SplitTupleInputs(graph, input_node, &plant_inputs);
-      }
-      if (dyn_input_size == 0) {
-        dyn_input_sizes.push_back(-1);
-        plant_inputs.push_back(input_node);
-      } else {
-        (void)dyn_input_sizes.emplace_back(dyn_input_size);
-      }
-    } else {
-      dyn_input_sizes.push_back(-1);
-      plant_inputs.push_back(input_node);
-    }
-  }
+  GetPlantInputsAndSize(graph, cnode_ptr, &plant_inputs, &dyn_input_sizes);
+
   // If there is dynamic input, set the dyn_input_sizes as an attribute and update the inputs.
   if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
     auto new_cnode = NewCNode(plant_inputs, graph, {cnode_ptr});
@@ -1502,6 +1559,7 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
     new_cnode->set_scope(cnode_ptr->scope());
     new_cnode->set_primal_attrs(cnode_ptr->primal_attrs());
     new_cnode->set_attrs(cnode_ptr->attrs());
+    bool cnode_is_print = common::AnfAlgo::CheckPrimitiveType(cnode_ptr, prim::kPrimPrint);
     if (cnode_is_print) {
       dyn_input_sizes = GenPrintAttrDynInputSizes(new_cnode);
     }

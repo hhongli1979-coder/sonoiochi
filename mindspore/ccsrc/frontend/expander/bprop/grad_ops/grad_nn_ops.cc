@@ -24,14 +24,178 @@
 #include "ops/nn_op_name.h"
 #include "ops/nn_optimizer_op_name.h"
 #include "ops/op_utils.h"
+#include "ops/op_enum.h"
+#include "ops/ops_func_impl/embedding_table_find_and_init.h"
+#include "ops/ops_func_impl/fake_remote_lookup_uniqued.h"
 #include "utils/check_convert_utils.h"
 #include "ops/auto_generate/gen_ops_name.h"
 #include "utils/ms_context.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore::expander::bprop {
 namespace {
 const int kConstNumberTwo = 2;
 }  // namespace
+NodePtr ApplyAdam(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std::string &prim_name) {
+  auto &table_id = nodes[kIndex0];
+  auto &dout = nodes[kIndex1];
+  auto &keys = nodes[kIndex2];
+
+  auto grad_dtype = ib->GetDtype(dout);
+
+  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  assert(backward_float_params.size() == kIndex6);
+  auto beta1_power = ib->Tensor(backward_float_params[0], grad_dtype);
+  auto beta2_power = ib->Tensor(backward_float_params[1], grad_dtype);
+  auto lr = ib->Tensor(backward_float_params[2], grad_dtype);
+  auto beta1 = ib->Tensor(backward_float_params[3], grad_dtype);
+  auto beta2 = ib->Tensor(backward_float_params[4], grad_dtype);
+  auto epsilon = ib->Tensor(backward_float_params[5], grad_dtype);
+
+  auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
+  assert(backward_int_params.size() == kIndex4);
+  auto global_step = ib->Tensor(backward_int_params[0][0], kInt32);
+  const auto &mask_zero = backward_int_params[1];
+  const auto &padding_key = backward_int_params[2];
+  const auto &padding_key_mask = backward_int_params[3];
+
+  auto dx = ib->Emit("EmbeddingApplyAdam",
+                     {table_id, beta1_power, beta2_power, lr, beta1, beta2, epsilon, dout, keys, global_step},
+                     {{"embedding_dim", ib->GetAttr("embedding_dim")},
+                      {"mask_zero", MakeValue(mask_zero)},
+                      {"padding_key", MakeValue(padding_key)},
+                      {"padding_key_mask", MakeValue(padding_key_mask)},
+                      {"completion_key", ib->GetAttr("completion_key")},
+                      {"completion_key_mask", ib->GetAttr("completion_key_mask")},
+                      {"_embedding_dim", ib->GetAttr("_embedding_dim")},
+                      {"_max_key_num", ib->GetAttr("_max_key_num")},
+                      {"_process_node_engine_id", MakeValue("PS")}});
+  return dx;
+}
+
+NodePtr ApplyFtrl(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std::string &prim_name) {
+  auto &table_id = nodes[kIndex0];
+  auto &dout = nodes[kIndex1];
+  auto &keys = nodes[kIndex2];
+
+  auto grad_dtype = ib->GetDtype(dout);
+
+  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  assert(backward_float_params.size() == kIndex4);
+  auto lr = ib->Tensor(backward_float_params[0], grad_dtype);
+  auto lr_power = ib->Tensor(backward_float_params[1], grad_dtype);
+  auto lambda1 = ib->Tensor(backward_float_params[2], grad_dtype);
+  auto lambda2 = ib->Tensor(backward_float_params[3], grad_dtype);
+
+  auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
+  assert(backward_int_params.size() == kIndex4);
+  auto global_step = ib->Tensor(backward_int_params[0][0], kInt32);
+  const auto &mask_zero = backward_int_params[1];
+  const auto &padding_key = backward_int_params[2];
+  const auto &padding_key_mask = backward_int_params[3];
+
+  auto dx = ib->Emit("EmbeddingApplyFtrl", {table_id, lr, lr_power, lambda1, lambda2, dout, keys, global_step},
+                     {{"embedding_dim", ib->GetAttr("embedding_dim")},
+                      {"mask_zero", MakeValue(mask_zero)},
+                      {"padding_key", MakeValue(padding_key)},
+                      {"padding_key_mask", MakeValue(padding_key_mask)},
+                      {"completion_key", ib->GetAttr("completion_key")},
+                      {"completion_key_mask", ib->GetAttr("completion_key_mask")},
+                      {"_embedding_dim", ib->GetAttr("_embedding_dim")},
+                      {"_max_key_num", ib->GetAttr("_max_key_num")},
+                      {"_process_node_engine_id", MakeValue("PS")}});
+  return dx;
+}
+
+NodePtr ApplyAdamW(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std::string &prim_name) {
+  auto &table_id = nodes[kIndex0];
+  auto &dout = nodes[kIndex1];
+  auto &keys = nodes[kIndex2];
+  auto &max_grad_norm = nodes[kIndex3];
+
+  auto grad_dtype = ib->GetDtype(dout);
+
+  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  assert(backward_float_params.size() == kIndex7);
+  auto beta1_power = ib->Tensor(backward_float_params[0], grad_dtype);
+  auto beta2_power = ib->Tensor(backward_float_params[1], grad_dtype);
+  auto lr = ib->Tensor(backward_float_params[2], grad_dtype);
+  auto weight_decay = ib->Tensor(backward_float_params[3], grad_dtype);
+  auto beta1 = ib->Tensor(backward_float_params[4], grad_dtype);
+  auto beta2 = ib->Tensor(backward_float_params[5], grad_dtype);
+  auto epsilon = ib->Tensor(backward_float_params[6], grad_dtype);
+
+  auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
+  assert(backward_int_params.size() == kIndex6);
+  auto global_step = ib->Tensor(backward_int_params[0][0], kInt32);
+  const auto &amsgrad = backward_int_params[1];
+  const auto &maximize = backward_int_params[2];
+  const auto &mask_zero = backward_int_params[3];
+  const auto &padding_key = backward_int_params[4];
+  const auto &padding_key_mask = backward_int_params[5];
+
+  auto dx = ib->Emit("EmbeddingApplyAdamW",
+                     {table_id, beta1_power, beta2_power, lr, weight_decay, beta1, beta2, epsilon, dout, keys,
+                      max_grad_norm, global_step},
+                     {{"embedding_dim", ib->GetAttr("embedding_dim")},
+                      {"amsgrad", MakeValue(amsgrad)},
+                      {"maximize", MakeValue(maximize)},
+                      {"mask_zero", MakeValue(mask_zero)},
+                      {"padding_key", MakeValue(padding_key)},
+                      {"padding_key_mask", MakeValue(padding_key_mask)},
+                      {"completion_key", ib->GetAttr("completion_key")},
+                      {"completion_key_mask", ib->GetAttr("completion_key_mask")},
+                      {"_embedding_dim", ib->GetAttr("_embedding_dim")},
+                      {"_max_key_num", ib->GetAttr("_max_key_num")},
+                      {"_process_node_engine_id", MakeValue("PS")}});
+  return dx;
+}
+
+NodePtr ApplyAdaGrad(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std::string &prim_name) {
+  auto &table_id = nodes[kIndex0];
+  auto &dout = nodes[kIndex1];
+  auto &keys = nodes[kIndex2];
+
+  auto grad_dtype = ib->GetDtype(dout);
+
+  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  auto lr = ib->Tensor(backward_float_params.at(0), grad_dtype);
+
+  auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
+  assert(backward_int_params.size() == kIndex4);
+  auto global_step = ib->Tensor(backward_int_params[0][0], kInt32);
+  const auto &mask_zero = backward_int_params[1];
+  const auto &padding_key = backward_int_params[2];
+  const auto &padding_key_mask = backward_int_params[3];
+
+  auto dx = ib->Emit("EmbeddingApplyAdaGrad", {table_id, lr, dout, keys, global_step},
+                     {{"embedding_dim", ib->GetAttr("embedding_dim")},
+                      {"mask_zero", MakeValue(mask_zero)},
+                      {"padding_key", MakeValue(padding_key)},
+                      {"padding_key_mask", MakeValue(padding_key_mask)},
+                      {"completion_key", ib->GetAttr("completion_key")},
+                      {"completion_key_mask", ib->GetAttr("completion_key_mask")},
+                      {"_embedding_dim", ib->GetAttr("_embedding_dim")},
+                      {"_max_key_num", ib->GetAttr("_max_key_num")},
+                      {"_process_node_engine_id", MakeValue("PS")}});
+  return dx;
+}
+
+NodePtr FakeRemoteAndTableFindInitBackwardFunc(BpropBuilder *ib, const std::vector<NodePtr> &nodes,
+                                               const std::string &prim_name) {
+  using BackwardFunc = std::function<NodePtr(BpropBuilder *, const std::vector<NodePtr> &, const std::string &)>;
+  static std::unordered_map<std::string, BackwardFunc> backward_func_map = {
+    {"adam", ApplyAdam}, {"adamw", ApplyAdamW}, {"adagrad", ApplyAdaGrad}, {"ftrl", ApplyFtrl}};
+
+  const auto &backward_mode = GetValue<std::string>(ib->GetAttr("backward_mode"));
+  auto it = backward_func_map.find(backward_mode);
+  if (it == backward_func_map.end()) {
+    MS_LOG(EXCEPTION) << "For " << prim_name << ", backward_mode is invalid, which is " << backward_mode;
+  }
+  auto dx = it->second(ib, nodes, prim_name);
+  dx = ib->Cast(dx, kFloat32);
+  return dx;
+}
 
 NodePtrList Dropout2DBpropExpander(BpropBuilder *ib) {
   auto keep_prob = GetValue<float>(ib->GetAttr("keep_prob"));
@@ -554,8 +718,7 @@ REG_BPROP_BUILDER("TopkExt").SetUnusedInputs({i3, i4}).SetBody(BODYFUNC(ib) {
   auto indices = ib->TupleGetItem(out, kIndex1);
   auto dout0 = ib->TupleGetItem(dout, kIndex0);
   auto dim = ib->GetInput(kIndex2);
-  auto zeros = ib->ZerosLike(input_x);
-
+  auto zeros = ib->Emit("ZerosLikeExt", {input_x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input_x)))});
   auto dim_value = dim->BuildValue();
   MS_EXCEPTION_IF_CHECK_FAIL(dim_value != nullptr, "The input dim of 'Topk' must be constant.");
   MS_EXCEPTION_IF_CHECK_FAIL(!dim_value->isa<ValueAny>(), "The input dim of 'Topk' must be constant.");
@@ -897,7 +1060,7 @@ REG_BPROP_BUILDER("LayerNormExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   bool is_shape_mutable = true;
   if (normalized_shape_ptr != nullptr &&
       (normalized_shape_ptr->isa<ValueSequence>() || normalized_shape_ptr->isa<Scalar>() ||
-       normalized_shape_ptr->isa<tensor::Tensor>())) {
+       normalized_shape_ptr->isa<tensor::BaseTensor>())) {
     is_shape_mutable = false;
   }
   auto result = ib->Emit(
@@ -1559,6 +1722,14 @@ REG_BPROP_BUILDER("Elu").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(alpha)};
 });
 
+REG_BPROP_BUILDER("EluExt").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto alpha = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("EluGradExt", {dout, x, alpha});
+  return {dx, ib->OutZeros(alpha)};
+});
+
 REG_BPROP_BUILDER("Sigmoid").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
@@ -1680,8 +1851,8 @@ REG_BPROP_BUILDER("BatchNormExt").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto running_mean = ib->GetInput(kIndex3);
   auto running_var = ib->GetInput(kIndex4);
   auto training = ib->GetInput(kIndex5);
-  auto eps = ib->GetInput(kIndex6);
-  auto momentum = ib->GetInput(kIndex7);
+  auto eps = ib->GetInput(kIndex7);
+  auto momentum = ib->GetInput(kIndex6);
   auto out = ib->GetInput(kIndex8);
   auto dout = ib->GetInput(kIndex9);
   auto is_training_value_ptr = training->BuildValue();
@@ -2748,6 +2919,38 @@ REG_BPROP_BUILDER("AvgPool2DGrad").SetBody((BODYFUNC(ib) {
           ib->OutZeros(ceil_mode),
           ib->OutZeros(count_include_pad),
           ib->OutZeros(divisor_override)};
+}));
+
+REG_BPROP_BUILDER("EmbeddingTableFindAndInit").SetBody((BODYFUNC(ib) {
+  static std::string prim_name = "EmbeddingTableFindAndInit";
+  auto table_id = ib->GetInput(kIndex0);
+  auto keys = ib->GetInput(kIndex1);
+  auto max_grad_norm = ib->GetInput(kIndex2);
+  auto parameter = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto dx = FakeRemoteAndTableFindInitBackwardFunc(ib, {table_id, dout, keys, max_grad_norm}, prim_name);
+  return {ib->OutZeros(table_id), ib->OutZeros(keys), ib->OutZeros(max_grad_norm), dx};
+}));
+
+REG_BPROP_BUILDER("FakeRemoteLookupUniqued").SetBody((BODYFUNC(ib) {
+  static std::string prim_name = "FakeRemoteLookupUniqued";
+  auto table_id = ib->GetInput(kIndex0);
+  auto keys = ib->GetInput(kIndex1);
+  auto actual_keys_num = ib->GetInput(kIndex2);
+  auto unique_indices = ib->GetInput(kIndex3);
+  auto key_count = ib->GetInput(kIndex4);
+  auto max_grad_norm = ib->GetInput(kIndex5);
+  auto parameter = ib->GetInput(kIndex6);
+  auto dout = ib->GetInput(kIndex8);
+  auto keys_recovery = ib->Emit("Gather", {keys, unique_indices, ib->Value<int64_t>(0), ib->Value<int64_t>(0)});
+  auto dx = FakeRemoteAndTableFindInitBackwardFunc(ib, {table_id, dout, keys_recovery, max_grad_norm}, prim_name);
+  return {ib->OutZeros(table_id),
+          ib->OutZeros(keys),
+          ib->OutZeros(actual_keys_num),
+          ib->OutZeros(unique_indices),
+          ib->OutZeros(key_count),
+          ib->OutZeros(max_grad_norm),
+          dx};
 }));
 
 REG_BPROP_BUILDERS_END

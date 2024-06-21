@@ -17,8 +17,11 @@
 #include "plugin/device/ascend/kernel/internal/flash_attention_score.h"
 
 #include <memory>
+#include <string>
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "param/attention_param.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace kernel {
@@ -71,15 +74,31 @@ internal::OpParamPtr InternalFlashAttentionScore::CreateOpParam(const std::vecto
   return param_ptr;
 }
 
-void InternalFlashAttentionScore::SetInOutIdx() {
-  inputsIdxMap_[kIndex0] = kIndex0;
-  inputsIdxMap_[kIndex1] = kIndex1;
-  inputsIdxMap_[kIndex2] = kIndex2;
-  inputsIdxMap_[kIndex3] = kIndex3;
-  inputsIdxMap_[kIndex6] = kIndex4;
-  outputsIdxMap_[kIndex3] = kIndex0;
+bool InternalFlashAttentionScore::Init(const std::vector<KernelTensor *> &inputs,
+                                       const std::vector<KernelTensor *> &outputs) {
+  const std::string op_name = "FlashAttentionScore";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto &enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
+  enable_internal_fa_ = (std::find(enable_op_list.begin(), enable_op_list.end(), op_name) != enable_op_list.end());
+  return InternalKernelMod::Init(inputs, outputs);
+}
+
+int InternalFlashAttentionScore::Resize(const std::vector<KernelTensor *> &inputs,
+                                        const std::vector<KernelTensor *> &outputs) {
+  if (!enable_internal_fa_) {
+    impl_ = nullptr;
+  }
+  auto ret = InternalKernelMod::Resize(inputs, outputs);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "op " << op_type_ << " invoke resize failed";
+    return KRET_RESIZE_FAILED;
+  }
+  return 0;
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(FlashAttentionScore, InternalFlashAttentionScore);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(FlashAttentionScore, INPUT_NUM_5, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_6);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(FlashAttentionScore, OUTPUT_NUM_1, INDEX_3);
 }  // namespace kernel
 }  // namespace mindspore

@@ -23,6 +23,7 @@
 #include "utils/convert_utils_base.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
+#include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
@@ -99,7 +100,9 @@ bool AscendMemAdapter::Initialize() {
     }
   }
 
-  if (AscendGmemAdapter::GetInstance().is_eager_free_enabled()) {
+  if (AscendVmmAdapter::GetInstance().IsEnabled()) {
+    ms_used_hbm_size_ = SizeToLong(AscendVmmAdapter::GetInstance().GetRoundDownAlignSize(ms_used_hbm_size_));
+  } else if (AscendGmemAdapter::GetInstance().is_eager_free_enabled()) {
     ms_used_hbm_size_ = SizeToLong(AscendGmemAdapter::GetInstance().GetRoundDownAlignSize(ms_used_hbm_size_));
   } else {
     ms_used_hbm_size_ = SizeToLong(GetRoundDownAlignSize(ms_used_hbm_size_));
@@ -131,10 +134,17 @@ bool AscendMemAdapter::DeInitialize() {
 
   auto ret = FreeToRts(device_mem_base_addr_, ms_used_hbm_size_);
   if (ret) {
-    MS_LOG(INFO) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
+    std::ostringstream oss_buf;
+    oss_buf << "Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
+    MS_LOG(INFO) << oss_buf.str();
     if (common::IsNeedProfileMemory() || common::IsNeedMemoryStatistic()) {
-      MS_LOG(WARNING) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
+      MS_LOG(WARNING) << oss_buf.str();
     }
+    if (common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat) ||
+        common::IsEnableRuntimeConfig(common::kRuntimeMemoryTrack)) {
+      std::cout << "[MS_RUNTIME_PROF]" << oss_buf.str() << std::endl;
+    }
+
     device_hbm_total_size_ = 0;
     device_hbm_free_size_ = 0;
     max_available_ms_hbm_size_ = 0;
@@ -157,6 +167,11 @@ bool AscendMemAdapter::DeInitialize() {
 
 uint8_t *AscendMemAdapter::MallocStaticDevMem(size_t size, const std::string &tag) {
   std::lock_guard<std::mutex> locker(mutex_);
+  if (AscendVmmAdapter::GetInstance().IsEnabled()) {
+    MS_LOG(ERROR) << "The device virtual memory doesn't support the O2 jit level, please set "
+                     "MS_ALLOC_CONF=enable_vmm:False to disable the device virtual memory.";
+    return nullptr;
+  }
   size = GetRoundUpAlignSize(size);
   if (!common::IsNeedProfileMemory() && (static_mem_offset_ < static_cast<int64_t>(size) ||
                                          (static_mem_offset_ - static_cast<int64_t>(size)) < max_dynamic_mem_offset_)) {
@@ -175,6 +190,9 @@ uint8_t *AscendMemAdapter::MallocStaticDevMem(size_t size, const std::string &ta
 
 uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &tag) {
   std::lock_guard<std::mutex> locker(mutex_);
+  if (AscendVmmAdapter::GetInstance().IsEnabled()) {
+    MS_LOG(EXCEPTION) << "VMM is enabled, can not allocate dynamic memory.";
+  }
   size = GetRoundUpAlignSize(size);
   int64_t new_dynamic_offset = cur_dynamic_mem_offset_ + static_cast<int64_t>(size);
   if (!common::IsNeedProfileMemory() && new_dynamic_offset > static_mem_offset_) {
@@ -201,7 +219,9 @@ void AscendMemAdapter::ResetDynamicMemory() {
   if (IsMemoryPoolRecycle()) {
     max_dynamic_mem_offset_ = 0;
   }
-  if (AscendGmemAdapter::GetInstance().is_eager_free_enabled()) {
+  if (AscendVmmAdapter::GetInstance().IsEnabled()) {
+    AscendVmmAdapter::GetInstance().ClearAllMemory();
+  } else if (AscendGmemAdapter::GetInstance().is_eager_free_enabled()) {
     AscendGmemAdapter::GetInstance().EagerFreeDeviceMem(device_mem_base_addr_, ms_used_hbm_size_);
   }
 }
@@ -213,8 +233,10 @@ std::string AscendMemAdapter::DevMemStatistics() const {
   oss << "\nDevice HBM memory size: " << device_hbm_total_size_ / kMBToByte << "M";
   oss << "\nMindSpore Used memory size: " << ms_used_hbm_size_ / kMBToByte << "M";
   oss << "\nMindSpore memory base address: " << reinterpret_cast<void *>(device_mem_base_addr_);
-  oss << "\nTotal Static Memory size: " << (ms_used_hbm_size_ - static_mem_offset_) / kMBToByte << "M";
-  oss << "\nTotal Dynamic memory size: " << history_max_dynamic_mem_offset_ / kMBToByte << "M";
+  if (!context->IsKByKExecutorMode()) {
+    oss << "\nTotal Static Memory size: " << (ms_used_hbm_size_ - static_mem_offset_) / kMBToByte << "M";
+    oss << "\nTotal Dynamic memory size: " << history_max_dynamic_mem_offset_ / kMBToByte << "M";
+  }
   if (IsMemoryPoolRecycle()) {
     size_t max_actual = std::max(actual_peak_memory_, (ms_used_hbm_size_ - static_mem_offset_));
     oss << "\nActual peak memory usage: " << max_actual / kMBToByte << "M";
@@ -222,7 +244,9 @@ std::string AscendMemAdapter::DevMemStatistics() const {
     oss << "\nUsed peak memory usage (without fragments): " << used_peak_memory_ / kMBToByte << "M";
     oss << "\nActual peak memory usage (with fragments): " << actual_peak_memory_ / kMBToByte << "M";
   }
-  oss << "\nDynamic memory size of this graph: " << cur_dynamic_mem_offset_ / kMBToByte << "M";
+  if (!context->IsKByKExecutorMode()) {
+    oss << "\nDynamic memory size of this graph: " << cur_dynamic_mem_offset_ / kMBToByte << "M";
+  }
   oss << std::endl;
   return oss.str();
 }
@@ -277,6 +301,9 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
 
 uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
   uint8_t *ptr = nullptr;
+  if (AscendVmmAdapter::GetInstance().IsEnabled()) {
+    return nullptr;
+  }
   if (AscendGmemAdapter::GetInstance().is_eager_free_enabled()) {
     return AscendGmemAdapter::GetInstance().MmapMemory(size, reinterpret_cast<void *>(ptr));
   }

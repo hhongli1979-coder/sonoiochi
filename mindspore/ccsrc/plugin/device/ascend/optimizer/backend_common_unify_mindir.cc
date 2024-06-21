@@ -33,10 +33,10 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/batchnorm_to_bninfer.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/batchnormgrad_to_bninfergrad.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/histogram_fixed_width_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/inference_multi_matmul_with_split_fusion.h"
 #include "plugin/device/ascend/optimizer/mindir/renorm_split.h"
 #include "plugin/device/ascend/optimizer/mindir/optimizer_unify_output.h"
 #include "plugin/device/ascend/optimizer/mindir/space_batch_nd_attr_update.h"
-#include "plugin/device/ascend/optimizer/mindir/avg_pool_grad_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/bn_grad_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
@@ -56,14 +56,16 @@
 #include "plugin/device/ascend/optimizer/ge/getnext_for_ge.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/adaptive_max_pool2d_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/flash_attention_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/multi_matmuls_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/inference_multi_matmul_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/multi_weight_matmuls_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/add_layernorm_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/add_layer_norm_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/add_rms_norm_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/add_cast_rms_norm_cast_fusion.h"
 #include "plugin/device/ascend/optimizer/ge/avg_pool_grad_for_ge.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/mc2_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/shape_reshape_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/matmul_allreduce_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/matmul_elemwise_fusion.h"
 
 namespace mindspore {
 namespace opt {
@@ -79,7 +81,6 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::TensorArrayPrepare>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::SpaceToBatchNDAttrUpdate>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::BatchToSpaceNDAttrUpdate>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AvgPoolGradUnifyMindIR>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AdamWeightDecayUnifyMindIR>());
   (*unify_mindir_pm)->AddPass(std::make_shared<CdistFission>());
   (*unify_mindir_pm)->AddPass(std::make_shared<CdistGradFission>());
@@ -89,6 +90,7 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   bool graph_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
+  bool is_kbk_mode = ms_context->IsKByKExecutorMode();
   if (graph_mode) {
     (*unify_mindir_pm)->AddPass(std::make_shared<opt::GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR>());
     (*unify_mindir_pm)->AddPass(std::make_shared<opt::GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2>());
@@ -135,16 +137,24 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::FlashAttentionFusionV1>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::FlashAttentionFusionV2>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulReduceScatterFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AllGatherMatmulFusion>());
+  if (!is_kbk_mode) {
+    (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulReduceScatterFusion>());
+    (*unify_mindir_pm)->AddPass(std::make_shared<opt::AllGatherMatmulFusion>());
+  }
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::CentralizationMindIR>());
 #ifdef ENABLE_INTERNAL_KERNELS
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MultiMatmulsFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::InferenceMultiMatmulWithSplitFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::InferenceMultiMatmulFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::MultiWeightMatmulsFusion>());
+
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddLayernormFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::ShapeReshapeFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddRmsNormFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddCastRmsNormCastFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatMulAllReduceFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemBiasaddFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemReluFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemGeluFusion>());
 #endif  // ENABLE_INTERNAL_KERNELS
 }
 

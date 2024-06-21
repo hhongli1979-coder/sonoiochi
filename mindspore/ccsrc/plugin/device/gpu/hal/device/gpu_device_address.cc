@@ -33,18 +33,19 @@
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
+#include "plugin/device/gpu/hal/device/gpu_device_synchronizer.h"
 #endif
 
 namespace mindspore {
 namespace device {
 namespace gpu {
+void GPUDeviceAddress::DeviceSynchronizerInit() { set_device_synchronizer(std::make_shared<GPUDeviceSynchronizer>()); }
+
 void GPUDeviceAddress::SetDevicePtrDeleter() {
-  const auto &kernel_tensor = this->kernel_tensor();
-  if (!kernel_tensor) {
+  if (address_common_ == nullptr || address_common_->pointer_ref_count_ == nullptr) {
     return;
   }
-
-  kernel_tensor->set_deleter([](void *ptr, bool from_mem_pool) {
+  address_common_->pointer_ref_count_->set_deleter([](void *ptr, bool from_mem_pool) {
     if (ptr != nullptr && from_mem_pool) {
       GPUMemoryAllocator::GetInstance().FreeTensorMem(ptr);
     }
@@ -78,8 +79,8 @@ bool GPUDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {
   MoveToDevice(false);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (mem_offloaded()) {
-    MS_EXCEPTION_IF_NULL(offload_ptr_);
-    return GPUDeviceManager::GetInstance().CopyHostMemToHost(host_ptr, offload_ptr_, size);
+    MS_EXCEPTION_IF_NULL(loadable_mem_->offload_ptr_);
+    return GPUDeviceManager::GetInstance().CopyHostMemToHost(host_ptr, loadable_mem_->offload_ptr_, size);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     return GPUDeviceManager::GetInstance().CopyDeviceMemToHost(host_ptr, GetDevicePtr(), size);
@@ -115,8 +116,8 @@ bool GPUDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const
   MoveToDevice(false);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (mem_offloaded()) {
-    MS_EXCEPTION_IF_NULL(offload_ptr_);
-    return GPUDeviceManager::GetInstance().CopyHostMemToHost(offload_ptr_, host_ptr, size);
+    MS_EXCEPTION_IF_NULL(loadable_mem_->offload_ptr_);
+    return GPUDeviceManager::GetInstance().CopyHostMemToHost(loadable_mem_->offload_ptr_, host_ptr, size);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     auto stream = GPUDeviceManager::GetInstance().GetStream(this->stream_id());
@@ -162,7 +163,7 @@ bool SyncUserDataToDevice(const UserDataPtr &user_data, const void *host_ptr, si
 
 bool GPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
                                         const std::string &format) const {
-  if (user_data() != nullptr && user_data()->has(kUserDataType)) {
+  if (kernel_tensor() != nullptr && user_data() != nullptr && user_data()->has(kUserDataType)) {
     return SyncUserDataToDevice(user_data(), host_ptr, size);
   }
 
@@ -233,7 +234,7 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
   auto &stream = GPUDeviceManager::GetInstance().default_stream();
   MS_EXCEPTION_IF_NULL(stream);
   if (mem_offloaded()) {
-    if (!GPUDeviceManager::GetInstance().CopyDeviceMemToHostAsync(offload_ptr_, src_ptr, size, stream)) {
+    if (!GPUDeviceManager::GetInstance().CopyDeviceMemToHostAsync(loadable_mem_->offload_ptr_, src_ptr, size, stream)) {
       MS_LOG(ERROR) << "CopyDeviceMemToDeviceAsync failed";
       return false;
     }
@@ -242,6 +243,52 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
     return false;
   }
   return GPUDeviceManager::GetInstance().SyncStream(stream);
+}
+
+bool GPUDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr) const {
+  MS_ERROR_IF_NULL(host_ptr);
+  if (GetDevicePtr() == host_ptr) {
+    MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
+    return true;
+  }
+  auto device_context = GetDeviceContext();
+  MS_ERROR_IF_NULL(device_context);
+  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+    stream_id = kDefaultStreamIndex;
+  }
+  MS_ERROR_IF_NULL(stream);
+  if (GetDevicePtr() == nullptr) {
+    auto ptr = device_context->device_res_manager_->AllocateMemory(size, stream_id);
+    MS_EXCEPTION_IF_NULL(ptr);
+    SetDevicePtr(ptr);
+  }
+  CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyHostMemToDeviceAsync(GetDevicePtr(), host_ptr, size, stream),
+                              "CopyHostMemToDeviceAsync failed");
+
+  return true;
+}
+
+bool GPUDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
+  MS_ERROR_IF_NULL(host_ptr);
+  MS_ERROR_IF_NULL(GetDevicePtr());
+  if (GetDevicePtr() == host_ptr) {
+    MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
+    return true;
+  }
+  auto device_context = GetDeviceContext();
+  MS_ERROR_IF_NULL(device_context);
+  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+  }
+  MS_ERROR_IF_NULL(stream);
+  CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyDeviceMemToHostAsync(host_ptr, GetDevicePtr(), size, stream),
+                              "CopyHostMemToDeviceAsync failed");
+  return true;
 }
 
 bool GPUDeviceAddress::AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
@@ -272,11 +319,11 @@ bool GPUDeviceAddress::AsyncDeviceToHost(const ShapeVector &, size_t size, TypeI
 
 void GPUDeviceAddress::ClearDeviceMemory() {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-  if (offload_ptr_ != nullptr) {
+  if (loadable_mem_ != nullptr && loadable_mem_->offload_ptr_ != nullptr) {
     auto device_context = GetDeviceContext();
     MS_EXCEPTION_IF_NULL(device_context);
-    device_context->device_res_manager_->FreeOffloadMemory(offload_ptr_);
-    offload_ptr_ = nullptr;
+    device_context->device_res_manager_->FreeOffloadMemory(loadable_mem_->offload_ptr_);
+    loadable_mem_->offload_ptr_ = nullptr;
   }
   if (GetDevicePtr() != nullptr && from_mem_pool()) {
     GPUMemoryAllocator::GetInstance().FreeTensorMem(GetDevicePtr());
@@ -313,11 +360,11 @@ GPUDeviceAddress::~GPUDeviceAddress() {
   // Only release offload memory, release device memory when `kernel_tensor_` in base class destroyed, because maybe
   // multi GPUDeviceAddress objects use same device pointer in ref case.
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-  if (offload_ptr_ != nullptr) {
+  if (loadable_mem_ != nullptr && loadable_mem_->offload_ptr_ != nullptr) {
     auto device_context = GetDeviceContext();
     MS_EXCEPTION_IF_NULL(device_context);
-    device_context->device_res_manager_->FreeOffloadMemory(offload_ptr_);
-    offload_ptr_ = nullptr;
+    device_context->device_res_manager_->FreeOffloadMemory(loadable_mem_->offload_ptr_);
+    loadable_mem_->offload_ptr_ = nullptr;
   }
   LoadableDeviceAddress::ReleaseResource();
 }
@@ -339,7 +386,10 @@ bool GPUDeviceAddress::CopyBetweenHostDevice(void *dst, const void *src, size_t 
     auto record_event = std::make_shared<GpuEvent>();
     record_event->set_record_stream(stream);
     record_event->RecordEvent();
-    swap_event_.device_event_ = record_event;
+    if (loadable_mem_ == nullptr) {
+      loadable_mem_ = std::make_unique<LoadableMember>();
+    }
+    loadable_mem_->swap_event_.device_event_ = record_event;
   } else {
     GPUDeviceManager::GetInstance().SyncStream(stream);
   }
@@ -371,7 +421,7 @@ bool GPUDeviceAddress::CopyDeviceToHost(void *dst, const void *src, const size_t
 #ifdef ENABLE_DEBUGGER
 bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
-                                     uint32_t root_graph_id, bool force_update, bool) const {
+                                     uint32_t root_graph_id, bool force_update, bool, bool) const {
   bool ret = false;
   if (GetSize() == 0) {
     return true;
