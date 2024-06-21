@@ -874,7 +874,23 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameObject *frame) {
     backup = jcr->code->GetGuard()->ApplyDynamicShape(f);
     PyFrame_FastToLocals(f);
   }
+  // apply pijit jit_level
+  auto jit_level = jcr->conf->getJitLevel();
+  auto ms_context = MsContext::GetInstance();
+  auto prev_jit_level = ms_context->GetJitLevel();
+  auto prev_run_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto prev_task_sink = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  auto run_mode = jit_level == "O2" ? kGraphMode : kPynativeMode;
+  ms_context->set_param(MS_CTX_EXECUTION_MODE, run_mode);
+  ms_context->set_param(MS_CTX_JIT_LEVEL, jit_level);
+  ms_context->SetJitLevel(jit_level);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, true);
   std::string phase = CallGraphCompiler(jcr, func, frame);
+  // restore jit level
+  ms_context->set_param(MS_CTX_JIT_LEVEL, prev_jit_level);
+  ms_context->SetJitLevel(prev_jit_level);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, prev_task_sink);
+  ms_context->set_param(MS_CTX_EXECUTION_MODE, prev_run_mode);
   if (enable_dynamicshape) {
     jcr->code->GetGuard()->RevertDynamicShape(f, backup);
     PyFrame_FastToLocals(f);
