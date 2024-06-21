@@ -58,7 +58,8 @@ void AoeUtil::Initialize() {
       return;
     }
 
-    const std::vector<std::string> depend_libs = {"libopat.so", "libaoe_plugin.so", "libparser_common.so"};
+    const std::vector<std::string> depend_libs = {"libopat.so", "libaoe_plugin.so", "libparser_common.so",
+                                                  "libaoe_runner.so"};
     for (const auto &dep_lib : depend_libs) {
       auto dep_lip_path = ascend_path + "lib64/" + dep_lib;
       auto dep_handler = dlopen(dep_lip_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
