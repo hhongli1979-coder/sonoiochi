@@ -17,6 +17,7 @@ import os
 import numpy as np
 import mindspore as ms
 from mindspore import ops, nn, Tensor
+from tests.mark_utils import arg_mark
 import pytest
 
 
@@ -37,9 +38,7 @@ def helper(net_type, inputs_dyn, inputs):
         assert all(np.allclose(e.asnumpy(), o.asnumpy(), 1e-4, 1e-4) for e, o in zip(expect, output))
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_reshape():
     """
     Feature: KernelPacket
@@ -66,9 +65,7 @@ def test_reshape():
     helper(ReshapeNet, (x_dyn, y_dyn), (x, y))
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_reducesum():
     """
     Feature: KernelPacket
@@ -92,9 +89,7 @@ def test_reducesum():
     helper(ReduceSumNet, (x_dyn,), (x,))
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('data_type', [ms.float16, ms.float32])
 def test_shape_cast(data_type):
     """
@@ -112,9 +107,7 @@ def test_shape_cast(data_type):
     helper(Net, (dyn, dyn), (x, y))
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_stridedslice():
     """
     Feature: KernelPacket
@@ -150,9 +143,7 @@ class GradNet(nn.Cell):
         return self.grad(self.net)(*inputs)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_concat_grad():
     """
     Feature: KernelPacket
@@ -174,9 +165,7 @@ def test_concat_grad():
     helper(lambda: GradNet(Net()), (dyn, dyn), (x, y))
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_stridedslice_grad():
     """
     Feature: KernelPacket
