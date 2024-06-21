@@ -14,7 +14,6 @@ mindspore.jit
           - `PSJit <https://www.mindspore.cn/docs/zh-CN/r2.3/note/static_graph_syntax_support.html>`_ ：解析python的ast以构建静态图。
           - `PIJit <https://www.mindspore.cn/docs/zh-CN/r2.3/design/dynamic_graph_and_static_graph.html>`_ ：在运行时解析python字节码以构建静态图。
 
-          默认值： ``None`` 。
         - **hash_args** (Union[Object, List or Tuple of Objects]) - `fn` 里面用到的自由变量，比如外部函数或类对象，再次调用时若 `hash_args` 出现变化会触发重新编译。默认值： ``None`` 。
         - **jit_config** (JitConfig) - 编译时所使用的JitConfig配置项，详细可参考 :class:`mindspore.JitConfig`。默认值： ``None`` 。
         - **compile_once** (bool) - ``True``: 函数多次重新创建只编译一次，如果函数里面的自由变量有变化，设置True是有正确性风险； ``False``: 函数重新创建会触发重新编译。默认值： ``False`` 。
