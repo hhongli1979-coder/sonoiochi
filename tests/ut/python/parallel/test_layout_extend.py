@@ -282,7 +282,8 @@ def test_layout_extend_reduce_axis_multi_shard_reduce_scatter_including_reduce_a
     Description: dev_num is 8, reduce dim multi shard with None.
     Expectation: compile success
     """
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0,
+                                      strategy_ckpt_save_file="./layout_extend_stra.ckpt")
     layout = Layout((2, 2, 2), ("dp", "sp", "mp"))
     layout1 = (layout("dp", ("sp", "None")), layout(("sp", "None"), "mp"))
     out_layout = (layout(("dp", "sp", "None"), "mp"),)
