@@ -30,6 +30,8 @@ from mindspore.profiler.parser.ascend_analysis.constant import Constant
 class FwkCANNParser:
     """The top-level trace view parser."""
 
+    _time_padding_diff = 1000 # ns
+
     def __init__(self, source_path: str, msprof_data: List, rank_id: int):
         source_path = validate_and_normalize_path(source_path)
         ProfilerInfoParser.init_source_path(source_path)
@@ -83,11 +85,10 @@ class FwkCANNParser:
             logger.warning("Failed to create link between mindspore operator and kernels.")
 
         for device_tid in acl_to_npu_by_tid:
-            acl_sorted = sorted(acl_to_npu_by_tid.get(device_tid).items(), key=lambda x: x[0])
             host_data_sorted = sorted(op_data_by_tid.get(device_tid, []), key=lambda x: x.ts)
             op_idx = 0
 
-            for ts, device_data_list in acl_sorted:
+            for ts, device_data_list in sorted(acl_to_npu_by_tid.get(device_tid).items(), key=lambda x: x[0]):
                 op_idx, status = FwkCANNParser.__find_launch_op(ts, host_data_sorted, op_idx)
 
                 for device_data in device_data_list:
@@ -123,7 +124,7 @@ class FwkCANNParser:
         right = len(op_list) if (right is None or right < 0) else right
         # The data in range [left, right) is considered.
         while right > left:
-            if op_list[left].ts > ts:
+            if op_list[left].ts - FwkCANNParser._time_padding_diff > ts:
                 return left, False
             if op_list[left].end_us < ts:
                 left += 1

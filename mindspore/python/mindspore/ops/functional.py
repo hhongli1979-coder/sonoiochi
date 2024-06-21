@@ -20,7 +20,7 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.function.array_func import narrow, flatten
-from mindspore.ops.function.math_func import all, argmax
+from mindspore.ops.function.math_func import all, argmax_ext
 from mindspore.ops import operations as P
 from mindspore.ops.operations import array_ops
 from mindspore.ops.operations._sequence_ops import TensorToTuple
@@ -244,6 +244,7 @@ setattr(tensor_operator_registry, 'invert', invert)
 setattr(tensor_operator_registry, 'hardshrink', hardshrink)
 setattr(tensor_operator_registry, 'heaviside', heaviside)
 setattr(tensor_operator_registry, 'hypot', hypot)
+setattr(tensor_operator_registry, 'searchsorted', P.SearchSorted)
 setattr(tensor_operator_registry, 'soft_shrink', soft_shrink)
 setattr(tensor_operator_registry, 'svd', linalg_ops.Svd)
 setattr(tensor_operator_registry, 'diag', diag)

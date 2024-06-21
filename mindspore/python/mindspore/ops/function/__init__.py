@@ -140,6 +140,7 @@ from .array_func import (
     index_select,
     index_select_ext,
     max,
+    argmax,
     min,
     population_count,
     topk,
@@ -171,6 +172,8 @@ from .array_func import (
     zeros_like_ext,
     ones_like_ext,
     full_ext,
+    unfold_ext,
+    fold_ext,
 )
 from .parameter_func import (
     assign,
@@ -183,7 +186,7 @@ from .math_func import (
     addn,
     absolute,
     abs,
-    argmax,
+    argmax_ext,
     argmin,
     angle,
     bincount,
@@ -542,6 +545,7 @@ from .nn_func import (
     multilabel_margin_loss,
     multilabel_soft_margin_loss,
     elu,
+    elu_ext,
     gelu,
     hinge_embedding_loss,
     gaussian_nll_loss,
@@ -554,6 +558,8 @@ from .nn_func import (
     hardsigmoid,
     group_norm,
     dropout_ext,
+    softmax_ext,
+    avg_pool2d_ext,
 )
 from .linalg_func import (
     cond,

@@ -33,7 +33,7 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim,\
-    Unique2, SortExt
+    Unique2, SortExt, NonZero, NonZeroExt
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
 
@@ -54,6 +54,7 @@ from mindspore.ops.operations.array_ops import (
     Lstsq,
     Mvlgamma,
     Tril,
+    Argmax,
     ArgMaxWithValue,
     ArgMinWithValue
 )
@@ -65,8 +66,9 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
-    nonzero, flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, index_select_ext
+    flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, \
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, index_select_ext, \
+    fold_ext, unfold_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, slice_ext_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 
@@ -139,6 +141,8 @@ repeat_interleave_int_ = RepeatInterleaveInt()
 repeat_interleave_tensor_ = RepeatInterleaveTensor()
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
+non_zero_ = NonZero()
+non_zero_ext_ = NonZeroExt()
 
 
 @_primexpr
@@ -283,13 +287,10 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
     `step` up to but not including `end`.
 
     Args:
-        start (Union[float, int, Tensor], optional): The start of the interval.
-            If Tensor, the shape must be :math:`()` . Default: ``0`` .
-        end (Union[float, int, Tensor], optional): The end of the interval, exclusive.
-            If Tensor, the shape must be :math:`()`.
+        start (Union[float, int], optional): The start of the interval.
+        end (Union[float, int], optional): The end of the interval, exclusive.
             Default: ``None`` . If ``None`` , it defaults to the value of `start`, and 0 is used as the starting value.
-        step (Union[float, int, Tensor], optional): Number that increments `start`.
-            If Tensor, the shape must be :math:`()`. Default: ``1`` .
+        step (Union[float, int], optional): The step size with which the array element increments. Default: ``1`` .
 
     Keyword Args:
         dtype (mindspore.dtype, optional): The required data type of returned Tensor. Default: ``None`` .
@@ -300,11 +301,10 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
             If `start`, `end`, and `step` contain at least one floating-point number, the dtype of output is float32.
 
     Returns:
-        A 1-D Tensor, with the same type as the inputs.
+        A 1-D Tensor, cast to `dtype` if provided, may potentially lose precision due to casting.
 
     Raises:
-        TypeError: If `start`, `end` or `step` is not an int or a float or a TensorScalar(Special Tensor with shape ())
-                   in valid dtypes.
+        TypeError: If `start`, `end` or `step` are not of type int or float.
         ValueError: If `step` = 0.
         ValueError: If `start` >= `end` when `step` > 0.
         ValueError: If `start` <= `end` when `step` < 0.
@@ -314,23 +314,23 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
 
     Examples:
         >>> import mindspore as ms
-        >>> from mindspore import Tensor, mint
-        >>> output = mint.arange(1, 6)
+        >>> from mindspore import Tensor, ops
+        >>> output = ops.arange_ext(1, 6)
         >>> print(output)
         [1 2 3 4 5]
         >>> print(output.dtype)
         Int64
-        >>> output = mint.arange(0, 3, 1.2)
+        >>> output = ops.arange_ext(0, 3, 1.2)
         >>> print(output)
         [0.  1.2 2.4]
         >>> print(output.dtype)
         Float32
-        >>> output = mint.arange(7, 1, -2)
+        >>> output = ops.arange_ext(7, 1, -2)
         >>> print(output)
         [7 5 3]
         >>> print(output.dtype)
         Int64
-        >>> output = mint.arange(ms.Tensor(12.0, dtype=ms.float64), 2, ms.Tensor(-1.0, dtype=ms.float32))
+        >>> output = ops.arange_ext(ms.Tensor(12.0, dtype=ms.float64), 2, ms.Tensor(-1.0, dtype=ms.float32))
         >>> print(output)
         [12. 11. 10.  9.  8.  7.  6.  5.  4.  3.]
         >>> print(output.dtype)
@@ -338,11 +338,7 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
     """
     if end is None:
         start, end = 0, start
-
-    out = arange_(start, end, step)
-    if dtype is not None:
-        out = cast_(out, dtype)
-    return out
+    return arange_(start, end, step, dtype)
 
 
 def concat(tensors, axis=0):
@@ -1383,7 +1379,7 @@ def unique_consecutive(input, return_idx=False, return_counts=False, axis=None):
     return output
 
 
-def searchsorted(sorted_sequence, values, *, out_int32=False, right=False):
+def searchsorted(sorted_sequence, values, *, out_int32=False, right=False, side=None, sorter=None):
     """
     Return the position indices such that after inserting the values into the `sorted_sequence`, the order of innermost
     dimension of the `sorted_sequence` remains unchanged.
@@ -1398,6 +1394,12 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False):
             if ``False`` , the output datatype will be int64. Default: ``False`` .
         right (bool, optional): Search Strategy. If ``True`` , return the last suitable index found;
             if ``False`` , return the first such index. Default: ``False`` .
+        side (str, optional): the same as right but preferred. ``"left"`` corresponds to ``False`` for `right`
+            and ``"right"`` corresponds to ``True`` for `right`. An error will be reported if this parameter is
+            set to ``"left"`` while `right` is ``True``. Default: ``None`` .
+        sorter(Tensor, optional): if provided, a tensor matching the shape of the unsorted sorted_sequence
+            containing a sequence of indices that sort it in the ascending order on the innermost
+            dimension and type must be int64. Default: ``None`` .
 
     Returns:
         Tensor containing the indices from the innermost dimension of `sorted_sequence` such that,
@@ -1408,6 +1410,8 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False):
     Raises:
         ValueError: If the dimension of `sorted_sequence` isn't 1 and all dimensions except the last dimension of
             `sorted_sequence` and `values` are different.
+        ValueError: If `sorted_sequence` value is a scalar.
+        ValueError: If `values` is a scalar when `sorted_sequence` dimension is not 1.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1424,10 +1428,16 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False):
          [1 2 4]]
     """
 
-    _check_attr_dtype("out_int32", out_int32, [bool], "search_sorted")
-    dtype = mstype.int64 if not out_int32 else mstype.int32
+    validator.check_value_type("out_int32", out_int32, [bool], "search_sorted")
+    validator.check_value_type("right", right, [bool], "search_sorted")
+    dtype = mstype.int32 if bool(out_int32) else mstype.int64
+    if (side == "left" and right is True):
+        raise ValueError(f"For 'searchsorted', side and right can't be set to opposites,"
+                         f"got side of left while right was True.")
+    if side == "right":
+        right = True
     search_sorted_ = SearchSorted(dtype, right)
-    return search_sorted_(sorted_sequence, values)
+    return search_sorted_(sorted_sequence, values, sorter)
 
 
 def ger(input, vec2):
@@ -5350,6 +5360,52 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
     return values, indices
 
 
+def argmax(input, dim=None, keepdim=False):
+    """
+    Return the indices of the maximum values of a tensor across a dimension.
+
+    Args:
+        input (Tensor): Input tensor.
+        dim (Union[int, None], optional): The dimension to reduce. If `dim` is ``None`` , the indices of the maximum
+            value within the flattened input will be returned. Default: ``None`` .
+        keepdim (bool, optional): Whether the output tensor retains the specified
+            dimension. Ignored if `dim` is None. Default: ``False`` .
+
+    Returns:
+        Tensor, indices of the maximum values across a dimension.
+
+    Raises:
+        TypeError: If `keepdim` is not bool.
+        ValueError: If `dim` is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([[1, 20, 5], [67, 8, 9], [130, 24, 15]]).astype(np.float32))
+        >>> output = ops.argmax(x, dim=-1)
+        >>> print(output)
+        [1 0 0]
+    """
+    _check_attr_dtype("keepdim", keepdim, [bool], "argmax")
+    if not input.shape:
+        return Tensor(0)
+    if input.dtype == mstype.bool_:
+        input = input.astype(mstype.int32)
+    is_dim_none = False
+    if dim is None:
+        input = reshape_(input, (-1,))
+        dim = 0
+        is_dim_none = True
+    out = _get_cache_prim(Argmax)(dim, mstype.int64)(input)
+    if keepdim and not is_dim_none:
+        out = expand_dims(out, dim)
+    return out
+
+
+
 def min(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylint: disable=redefined-outer-name
     """
     Calculates the minimum value along with the given axis for the input tensor. It returns the minimum values and
@@ -6061,6 +6117,64 @@ def mvlgamma(input, p):
     return mvlgamma_op(input)
 
 
+def nonzero(input, as_tuple=False):
+    r"""
+    Return the positions of all non-zero values.
+
+    Args:
+        input (Tensor): The input Tensor, its rank should be greater than or eaqual to 1.
+        as_tuple (bool, optional): Whether the output is tuple.
+            If ``False`` , return Tensor. Default: ``False`` .
+            If ``True`` , return Tuple of Tensor, only support ``Ascend`` .
+
+
+    Returns:
+        - If `as_tuple` is ``False``, return the Tensor, a 2-D Tensor whose data type is int64,
+          containing the positions of all non-zero values of the input.
+        - If `as_tuple` is ``True``, return the Tuple of Tensor and data type is int64.
+          The Tuple length is the dimension of the input tensor,
+          and each element is the 1D tensor of the subscript of all non-zero elements of
+          the input tensor in that dimension.
+
+    Raises:
+        TypeError: If `input` is not Tensor.
+        TypeError: If `as_tuple` is not bool.
+        ValueError: If dim of `input` equals to 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([[[1,  0], [-5, 0]]]), mindspore.int32)
+        >>> output = ops.nonzero(x)
+        >>> print(output)
+        [[0 0 0]
+         [0 1 0]]
+        >>> x = Tensor(np.array([1, 0, 2, 0, 3]), mindspore.int32)
+        >>> output = ops.nonzero(x, False)
+        >>> print(output)
+        [[0]
+         [2]
+         [4]]
+        >>> x = Tensor(np.array([[[1,  0], [-5, 0]]]), mindspore.int32)
+        >>> output = ops.nonzero(x, True)
+        >>> print(output)
+        (Tensor(shape=[2], dtype=Int64, value=[0, 0]),
+         Tensor(shape=[2], dtype=Int64, value=[0, 1]),
+         Tensor(shape=[2], dtype=Int64, value=[0, 0]))
+        >>> x = Tensor(np.array([1, 0, 2, 0, 3]), mindspore.int32)
+        >>> output = ops.nonzero(x, True)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int64, value=[0, 2, 4]), )
+    """
+    if as_tuple:
+        return non_zero_ext_(input)
+    return non_zero_(input)
+
+
 def argwhere(input):
     """
     Return a Tensor of the positions of all non-zero values.
@@ -6740,6 +6854,7 @@ __all__ = [
     'index_select',
     'index_select_ext',
     'max',
+    'argmax',
     'min',
     'unsorted_segment_sum',
     'population_count',
@@ -6768,6 +6883,8 @@ __all__ = [
     'sort_ext',
     'top_k',
     'deepcopy',
-    'flip'
+    'flip',
+    'unfold_ext',
+    'fold_ext'
 ]
 __all__.sort()

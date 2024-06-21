@@ -30,9 +30,9 @@ from mindspore.ops.functional import (
 # 5
 from mindspore.ops.functional import pad_ext as pad
 # 6
-
+from mindspore.ops.function.array_func import unfold_ext as unfold
 # 7
-
+from mindspore.ops.function.array_func import fold_ext as fold
 # 8
 from mindspore.ops.functional import layer_norm
 # 9
@@ -80,6 +80,7 @@ from mindspore.ops.function.nn_func import dropout_ext as dropout
 # 30
 
 # 31
+from mindspore.ops.functional import softmax_ext as softmax
 
 # 32
 
@@ -146,6 +147,7 @@ from mindspore.ops.functional import embedding
 # 63
 
 # 64
+from mindspore.ops.extend import one_hot as one_hot_ext
 
 # 65
 
@@ -219,6 +221,15 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+def one_hot(tensor, num_classes=-1):
+    return one_hot_ext(tensor, num_classes)
+
+# 323
+
+# 324
+from mindspore.ops.function.nn_func import elu_ext as elu # pylint: disable=C0413
+# 325
+
 __all__ = [
     'conv_transpose2d',
     'max_pool2d',
@@ -233,9 +244,9 @@ __all__ = [
     # 5
     'pad',
     # 6
-
+    'unfold',
     # 7
-
+    'fold',
     # 8
     'layer_norm',
     # 9
@@ -283,7 +294,7 @@ __all__ = [
     # 30
 
     # 31
-
+    'softmax',
     # 32
 
     # 33
@@ -349,7 +360,7 @@ __all__ = [
     # 63
 
     # 64
-
+    'one_hot',
     # 65
 
     # 66
@@ -421,4 +432,10 @@ __all__ = [
     # 99
 
     # 100
+
+    # 323
+
+    # 324
+    'elu',
+    # 325
 ]

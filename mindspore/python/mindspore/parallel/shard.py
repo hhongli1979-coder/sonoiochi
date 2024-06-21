@@ -77,10 +77,11 @@ class Layout():
                 raise ValueError(f"The element of alias_name can not set 'None', because 'None' means no sharding.")
         if len(set(alias_name)) != len(alias_name):
             raise ValueError(f'Each element of alias_name {alias_name} should be different')
-        if "interleaved_parallel" in alias_name and alias_name.index("interleaved_parallel") != len(alias_name) - 1:
+        inter_key = "interleaved_parallel"
+        if inter_key in alias_name and alias_name.index(inter_key) != len(alias_name) - 1:
             raise ValueError(f"When alias_name {alias_name} contains keyword 'interleaved_parallel',"
                              f" it should be at the last dim of alias_name, which means the virtual sharding.")
-        if "interleaved_parallel" in alias_name and device_matrix[alias_name.index("interleaved_parallel")] != 2:
+        if inter_key in alias_name and device_matrix[alias_name.index(inter_key)] != 2:
             raise ValueError(f"When alias_name {alias_name} contains keyword 'interleaved_parallel',"
                              f" the corresponding dim of device_matrix should be 2.")
         self._device_shape = device_matrix
@@ -145,15 +146,17 @@ class Shard(Shard_):
         self.level = None
 
     def __call__(self, fn, in_strategy, out_strategy=None, parameter_plan=None, device="Ascend", level=0):
-        if ms.context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel", "semi_auto_parallel"]:
+        parallel_mode = ms.context.get_auto_parallel_context("parallel_mode")
+        if parallel_mode not in ["auto_parallel", "semi_auto_parallel"]:
             raise AssertionError(
                 f"Cell shard only supports auto parallel and semi auto parallel.")
         if ms.context.get_context("device_target") not in ["Ascend", "GPU"]:
             raise AssertionError(
                 f"'Shard' now only supports 'Ascend' and 'GPU'")
-        if ms.context.get_auto_parallel_context("search_mode") != "sharding_propagation":
-            raise AssertionError(
-                f"'search_mode' must be 'sharding_propagation' for 'Shard'")
+        if parallel_mode == "auto_parallel" and \
+            ms.context.get_auto_parallel_context("search_mode") != "sharding_propagation":
+            raise AssertionError(f"'search_mode' must be 'sharding_propagation' for 'Shard' when the "
+                                 f"'parallel_mode' is 'auto_parallel.'")
         if not isinstance(in_strategy, tuple):
             raise TypeError(
                 f"For 'Shard', the 'in_strategy' should be a tuple, but got {type(in_strategy).__name__}")

@@ -1060,7 +1060,7 @@ REG_BPROP_BUILDER("LayerNormExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   bool is_shape_mutable = true;
   if (normalized_shape_ptr != nullptr &&
       (normalized_shape_ptr->isa<ValueSequence>() || normalized_shape_ptr->isa<Scalar>() ||
-       normalized_shape_ptr->isa<tensor::Tensor>())) {
+       normalized_shape_ptr->isa<tensor::BaseTensor>())) {
     is_shape_mutable = false;
   }
   auto result = ib->Emit(
@@ -1719,6 +1719,14 @@ REG_BPROP_BUILDER("Elu").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
   auto dx = ib->Emit("EluGrad", {dout, out});
+  return {dx, ib->OutZeros(alpha)};
+});
+
+REG_BPROP_BUILDER("EluExt").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto alpha = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("EluGradExt", {dout, x, alpha});
   return {dx, ib->OutZeros(alpha)};
 });
 

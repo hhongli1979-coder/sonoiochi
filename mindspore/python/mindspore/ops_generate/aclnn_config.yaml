@@ -49,7 +49,10 @@ ReplicationPad2DGrad: 'aclnnReplicationPad2dBackward'
 ReplicationPad3DGrad: 'aclnnReplicationPad3dBackward'
 ReduceAny: 'aclnnAny'
 QuantBatchMatmul: 'aclnnQuantMatmulV3'
-NormalExt: 'aclnnNormalTensorTensor'
+NormalTensorTensor: 'aclnnNormalTensorTensor'
+NormalTensorFloat: 'aclnnNormalTensorFloat'
+NormalFloatTensor: 'aclnnNormalFloatTensor'
+NormalFloatFloat: 'aclnnNormalFloatFloat'
 FFNExt: 'aclnnFFN'
 GroupNormGrad: 'aclnnGroupNormBackward'
 BatchNormExt: 'aclnnBatchNorm'
@@ -83,7 +86,7 @@ WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 # 6
 CumsumExt: 'aclnnCumsum'
 # 7
-
+Col2ImGrad: 'aclnnIm2col'
 # 8
 
 # 9
@@ -131,7 +134,8 @@ CumsumExt: 'aclnnCumsum'
 # 30
 
 # 31
-
+Im2ColExt: 'aclnnIm2col'
+Col2ImExt: 'aclnnIm2colBackward'
 # 32
 
 # 33
@@ -143,7 +147,7 @@ CumsumExt: 'aclnnCumsum'
 # 36
 
 # 37
-
+NonZero: 'aclnnNonzero'
 # 38
 
 # 39
@@ -271,5 +275,7 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 
 # 100
 
+# 176
+Atan2Ext: 'aclnnAtan2'
 # 231
 MatrixInverseExt: 'aclnnInverse'
