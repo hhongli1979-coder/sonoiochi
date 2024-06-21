@@ -830,7 +830,23 @@ REG_BPROP_BUILDER("BinaryCrossEntropy").SetUnusedInputs({i4}).SetBody(BODYFUNC(i
   auto reduction = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex5);
   auto dx = ib->Emit("BinaryCrossEntropyGrad", {x, y, dout, weight, reduction});
-  return {dx, ib->OutZeros(y), ib->OutZeros(weight), ib->OutZeros(reduction)};
+  NodePtr dy;
+  if (y->need_compute_grad_out()) {
+    dy = ib->Mul(ib->Mul(ib->Sub(ib->Log(ib->Sub(ib->Tensor(1, ib->GetDtype(x)), x)), ib->Log(x)), dout), weight);
+    auto reduction_value = GetValue<int64_t>(reduction->BuildValue());
+    if (reduction_value == 1) {
+      if (IsDynamic(ib->GetShape(dx))) {
+        auto res = ib->DynSize(y, ib->GetDtype(dy));
+        dy = ib->RealDiv(dy, res);
+      } else {
+        dy = ib->RealDiv(dy, ib->Tensor(ib->GetSize(y), ib->GetDtype(y)));
+      }
+    }
+  } else {
+    dy = ib->OutZeros(y);
+  }
+
+  return {dx, dy, ib->OutZeros(weight), ib->OutZeros(reduction)};
 });
 
 REG_BPROP_BUILDER("DropoutGrad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
