@@ -52,7 +52,7 @@ from mindspore.nn.layer.basic import UpsampleExt as Upsample
 # 14
 from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 15
-
+from mindspore.nn.layer.conv import Conv2dExt as Conv2d
 # 16
 
 # 17
@@ -218,7 +218,7 @@ from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 97
 
 # 98
-
+from mindspore.nn.layer.conv import Conv2dTransposeExt as Conv2dTranspose
 # 99
 
 # 100
@@ -338,7 +338,7 @@ __all__ = [
     # 14
 
     # 15
-
+    'Conv2d'
     # 16
 
     # 17
@@ -502,7 +502,7 @@ __all__ = [
     # 96
 
     # 97
-
+    'Conv2dTranspose'
     # 98
 
     # 99
