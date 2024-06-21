@@ -184,6 +184,7 @@ class TestProfiler:
     @pytest.mark.env_onecard
     @security_off_wrap
     def test_ascend_profiler(self):
+        context.set_context(jit_level="O2")
         self._train_with_profiler(device_target="Ascend", profile_memory=True)
         self._check_d_profiling_file()
         self._check_d_profiling_step_trace_on_multisubgraph()
