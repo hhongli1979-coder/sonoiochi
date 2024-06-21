@@ -28,18 +28,6 @@ py::dict MemoryStats(const std::string &device_target) {
 
   // Memory statistics result to be returned.
   py::dict memory_stats;
-<<<<<<< HEAD
-  // Peak memory statistics.
-  py::dict max_mem_stats;
-  size_t max_used_mem_size = device_ctx->device_res_manager_->GetMaxUsedMemorySize();
-  max_mem_stats["max_used_mem_size"] = max_used_mem_size;
-  memory_stats["max_mem_stats"] = max_mem_stats;
-  return memory_stats;
-}
-
-void RegMemory(py::module *m) {
-  (void)m->def("_memory_stats", &mindspore::hal::MemoryStats, "Get memory pool's statistics.");
-=======
   py::dict commom_mem_pool_stats;
   py::dict persistent_mem_pool_stats;
   // Peak memory statistics.
@@ -101,7 +89,6 @@ void RegMemory(py::module *m) {
                "Reset the maximum recorded memory reserved.");
   (void)m->def("_reset_max_mem_allocated", &mindspore::hal::ResetMaxMemoryAllocated,
                "Reset the maximum recorded memory allocated.");
->>>>>>> d6a3012de21621c91daf04179dd75d0b6250f930
 }
 }  // namespace hal
 }  // namespace mindspore

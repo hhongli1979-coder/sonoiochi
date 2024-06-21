@@ -14,11 +14,7 @@
 # ============================================================================
 
 """Hardware memory interfaces."""
-<<<<<<< HEAD
-from mindspore._c_expression import _memory_stats
-=======
 from mindspore._c_expression import _memory_stats, _reset_max_mem_reserved, _reset_max_mem_allocated
->>>>>>> d6a3012de21621c91daf04179dd75d0b6250f930
 from mindspore import log as logger
 from .device import _check_inputs_validation, is_initialized
 
@@ -26,9 +22,6 @@ from .device import _check_inputs_validation, is_initialized
 @_check_inputs_validation
 def memory_stats(device_target=None):
     """
-<<<<<<< HEAD
-    Get memory pool's statistics.
-=======
     Returns status information queried from the memory pool.
 
     Note:
@@ -55,14 +48,11 @@ def memory_stats(device_target=None):
         'common_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 1, 'blocks_info':
         {<capsule object NULL at 0x7f7e8c27b030>: {'block_stream_id': 0, 'block_memory_size': 1073741824}}},
         'persistent_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 0, 'blocks_info': {}}}
->>>>>>> d6a3012de21621c91daf04179dd75d0b6250f930
     """
     if not is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return empty dict.")
         return {}
     return _memory_stats(device_target)
-<<<<<<< HEAD
-=======
 
 
 @_check_inputs_validation
@@ -334,4 +324,3 @@ def reset_max_memory_allocated(device_target=None):
         0
     """
     _reset_max_mem_allocated(device_target)
->>>>>>> d6a3012de21621c91daf04179dd75d0b6250f930
