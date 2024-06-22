@@ -23,7 +23,7 @@ def test_while_else_basic_without_half_unroll():
                 output += 1
                 self.i -= 1
             else:
-                output+=4
+                output += 4
             return output
 
     net = WhileLoopBasic()
@@ -80,7 +80,7 @@ def test_while_else_basic_without_half_unroll_with_break():
                 output += Tensor(np.array(4).astype(np.int32))
             return output
 
-    net=WhileLoopBasicAndBreak()
+    net = WhileLoopBasicAndBreak()
     x = Tensor(np.array(1).astype(np.int32))
     output = net(x)
     assert output.asnumpy() == 1
