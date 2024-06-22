@@ -1079,7 +1079,9 @@ def zeros_like(input, *, dtype=None):
 
 def ones_like_ext(input, *, dtype=None):
     """
-    Returns a Tensor with a value of 1 and its shape is the same as the input.
+    Creates a tensor filled with 1, with the same shape as input, and its data type is determined by the given dtype.
+
+    If `dtype = None`, the tensor will have the same dtype as input `input`.
 
     Args:
         input (Tensor): Tensor of any dimension.
@@ -1101,7 +1103,7 @@ def ones_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))
-        >>> output = ops.mint.ones_like(x)
+        >>> output = ops.ones_like_ext(x)
         >>> print(output)
         [[1 1]
          [1 1]]
@@ -1111,7 +1113,7 @@ def ones_like_ext(input, *, dtype=None):
 
 def zeros_like_ext(input, *, dtype=None):
     r"""
-    Creates a tensor filled with 0, with the same size as input, and the given dtype.
+    Creates a tensor filled with 0, with the same size as input. Its data type is determined by the given dtype.
 
     If `dtype = None`, the tensor will have the same dtype as input `input`.
 
@@ -1136,7 +1138,7 @@ def zeros_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(4).reshape(2, 2))
-        >>> output = ops.mint.zeros_like(x, dtype=mindspore.float32)
+        >>> output = ops.zeros_like_ext(x, dtype=mindspore.float32)
         >>> print(output)
         [[0. 0.]
          [0. 0.]]
@@ -6576,16 +6578,21 @@ def repeat_interleave(input, repeats, axis=None):
 
 def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
     r"""
-    Repeat elements of a tensor.
+    Repeat elements of a tensor along an axis, like `numpy.repeat`.
 
     Args:
-        input (Tensor): the input tensor.
-        repeats (Union[int, list, tuple, Tensor]) the number of repetitions for each element
-        dim (int, optional) the dim along wich to repeat, if None, defaults to 0.
-        output_size (int, optional): Calculated output size along specified dim.
+        input (Tensor): The tensor to repeat values for. Must be of type: float16,
+            float32, int8, uint8, int16, int32, or int64.
+        repeats (Union[int, tuple, list, Tensor]): The number of times to repeat, must be positive.
+        dim (int, optional): The dim along which to repeat, Default: ``None``. if dims is None,
+            the input Tensor will be flattened and the output will alse be flattened.
+        output_size (int, optional): Total output size for the given axis (e.g. sum of repeats),
+            Default: ``None``. 
 
     Returns:
-        Tensor, one-hot tensor.
+        One tensor with values repeated along the specified dim. If input has shape
+        :math:`(s1, s2, ..., sn)` and dim is i, the output will have shape :math:`(s1, s2, ...,
+        si * repeats, ..., sn)`. The output type will be the same as the type of `input`.
 
     Supported Platforms:
         ``Ascend``
@@ -6593,17 +6600,14 @@ def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import mint
-        >>> from mindspore import Tensor
-        >>> tensor = Tensor(np.array([0, 1, 2], [3, 4, 5]), mindspore.int32)
-        >>> repeats = 2
-        >>> dim = 0
-        >>> output = mint.repeat_interleave(tensor, repeats, dim)
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([[0, 1, 2], [3, 4, 5]]), mindspore.int32)
+        >>> output = ops.repeat_interleave_ext(input, repeats=2, dim=0)
         >>> print(output)
-        [[0. 1. 2.]
-        [0. 1. 2.]
-        [3. 4. 5.]
-        [3. 4. 5.]]
+        [[0 1 2]
+         [0 1 2]
+         [3 4 5]
+         [3 4 5]]
     """
     if isinstance(repeats, int):
         return repeat_interleave_int_(input, repeats, dim, output_size)
@@ -6873,6 +6877,7 @@ __all__ = [
     'sequence_mask',
     'repeat_elements',
     'repeat_interleave',
+    'repeat_interleave_ext',
     'argwhere',
     'column_stack',
     'hstack',

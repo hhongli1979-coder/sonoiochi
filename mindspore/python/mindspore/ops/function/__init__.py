@@ -157,6 +157,7 @@ from .array_func import (
     sequence_mask,
     repeat_elements,
     repeat_interleave,
+    repeat_interleave_ext,
     argwhere,
     column_stack,
     hstack,
@@ -559,6 +560,10 @@ from .nn_func import (
     group_norm,
     dropout_ext,
     softmax_ext,
+<<<<<<< HEAD
+=======
+    softplus_ext,
+>>>>>>> 230aa046bfc (Merging upstream)
     avg_pool2d_ext,
 )
 from .linalg_func import (

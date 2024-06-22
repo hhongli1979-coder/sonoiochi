@@ -24,7 +24,13 @@ Array操作
 
     mindspore.mint.eye
     mindspore.mint.ones
+<<<<<<< HEAD
     mindspore.mint.zeros
+=======
+    mindspore.mint.ones_like
+    mindspore.mint.zeros
+    mindspore.mint.zeros_like
+>>>>>>> 230aa046bfc (Merging upstream)
 
 索引、切分、连接、突变运算
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -41,9 +47,17 @@ Array操作
     mindspore.mint.normal
     mindspore.mint.topk
     mindspore.mint.sort
+    mindspore.mint.stack
 
 数学运算
 -----------------
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.repeat_interleave
 
 逐元素运算
 ^^^^^^^^^^^^^^^^^^^^^
@@ -61,6 +75,10 @@ Array操作
     mindspore.mint.unique
     mindspore.mint.div
     mindspore.mint.divide
+<<<<<<< HEAD
+=======
+    mindspore.mint.erf
+>>>>>>> 230aa046bfc (Merging upstream)
     mindspore.mint.floor
     mindspore.mint.sub
 
@@ -181,6 +199,10 @@ mindspore.mint.nn.functional
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
+<<<<<<< HEAD
+=======
+    mindspore.mint.nn.functional.softplus
+>>>>>>> 230aa046bfc (Merging upstream)
 
 
 
@@ -206,6 +228,12 @@ Dropout函数
 距离函数
 ^^^^^^^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.isclose
 
 
 

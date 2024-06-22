@@ -25,7 +25,13 @@ Creation Operations
 
     mindspore.mint.eye
     mindspore.mint.ones
+<<<<<<< HEAD
     mindspore.mint.zeros
+=======
+    mindspore.mint.ones_like
+    mindspore.mint.zeros
+    mindspore.mint.zeros_like
+>>>>>>> 230aa046bfc (Merging upstream)
 
 Indexing, Slicing, Joining, Mutating Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -42,9 +48,17 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.normal
     mindspore.mint.topk
     mindspore.mint.sort
+    mindspore.mint.stack
 
 Math Operations
 -----------------
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.repeat_interleave
 
 Pointwise Operations
 ^^^^^^^^^^^^^^^^^^^^^
@@ -62,6 +76,10 @@ Pointwise Operations
     mindspore.mint.unique
     mindspore.mint.div
     mindspore.mint.divide
+<<<<<<< HEAD
+=======
+    mindspore.mint.erf
+>>>>>>> 230aa046bfc (Merging upstream)
     mindspore.mint.floor
     mindspore.mint.sub
 
@@ -181,7 +199,11 @@ Non-linear activation functions
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
+<<<<<<< HEAD
 
+=======
+    mindspore.mint.nn.functional.softplus
+>>>>>>> 230aa046bfc (Merging upstream)
 
 
 
@@ -207,7 +229,12 @@ Dropout functions
 Distance functions
 ^^^^^^^^^^^^^^^^^^^
 
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
 
+    mindspore.mint.isclose
 
 
 
