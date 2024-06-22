@@ -408,7 +408,7 @@ class Profiler:
             - "time": Only record host timestamp.
             - "memory": Only record host memory usage.
             - None: Not record host information.
-        host_stack (bool, optional): (Ascend) Whether to collect frame host call stack data. When using this
+        host_stack (bool, optional): (Ascend) Whether to collect frame host call stack data. when using this
             parameter, `op_time` must be set to ``True`` . Default value: ``True`` .
 
     Raises:
