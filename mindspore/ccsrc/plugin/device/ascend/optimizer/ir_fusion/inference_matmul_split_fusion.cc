@@ -90,7 +90,7 @@ std::string InferenceMatmulSplitFusion::GetSplitFusionPatternName(const CNodePtr
       pattern_name = kPatternNameMatMulSplit;
     } else if (reshape_input_name == prim::kPrimQuantBatchMatmul->name()) {
       MS_LOG(DEBUG) << "process quant_batch_matmul reshape split fusion";
-      pattern_name = kPatternNameQuantBatchMatmulSplit;
+      pattern_name = kPatternNameQuantbatchmatmulSplit;
     } else if (reshape_input_name == prim::kPrimAdd->name()) {
       auto bias_add_cnode = reshape_input_node->cast<CNodePtr>();
       auto bias_input_node = common::AnfAlgo::GetInputNode(bias_add_cnode, kIndex0);
@@ -269,10 +269,10 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulBiasAddSplitNode(const FuncGrap
   return matmul_split_cnode;
 }
 
-CNodePtr InferenceMatmulSplitFusion::CreateQuantBatchMatMulSplitNode(const FuncGraphPtr &func_graph,
+CNodePtr InferenceMatmulSplitFusion::CreateQuantbatchmatmulSplitNode(const FuncGraphPtr &func_graph,
                                                                      const AnfNodePtr &node,
                                                                      const std::string &pattern_name) const {
-  MS_LOG(DEBUG) << "start create QuantBatchMatMulSplit node";
+  MS_LOG(DEBUG) << "start create QuantbatchmatmulSplit node";
   MS_ASSERT(func_graph != nullptr && node != nullptr);
   auto split_cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(split_cnode != nullptr, nullptr);
@@ -308,7 +308,7 @@ CNodePtr InferenceMatmulSplitFusion::CreateQuantBatchMatMulSplitNode(const FuncG
   if (node->abstract() != nullptr) {
     qbmm_split_cnode->set_abstract(split_cnode->abstract()->Clone());
   }
-  MS_LOG(DEBUG) << "create QuantBatchMatMulSplit node success.";
+  MS_LOG(DEBUG) << "create QuantbatchmatmulSplit node success.";
   return qbmm_split_cnode;
 }
 
@@ -405,10 +405,10 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulBiasAddSplitSiluNode(const Func
   return matmul_split_cnode;
 }
 
-CNodePtr InferenceMatmulSplitFusion::CreateQuantBatchMatMulSplitSiluNode(const FuncGraphPtr &func_graph,
+CNodePtr InferenceMatmulSplitFusion::CreateQuantbatchmatmulSplitSiluNode(const FuncGraphPtr &func_graph,
                                                                          const AnfNodePtr &node,
                                                                          const std::string &pattern_name) const {
-  MS_LOG(DEBUG) << "start create QuantBatchMatMulSplitSilu node";
+  MS_LOG(DEBUG) << "start create QuantbatchmatmulSplitSilu node";
   MS_ASSERT(func_graph != nullptr && node != nullptr);
   auto silu_cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(silu_cnode != nullptr, nullptr);
@@ -449,7 +449,7 @@ CNodePtr InferenceMatmulSplitFusion::CreateQuantBatchMatMulSplitSiluNode(const F
   if (node->abstract() != nullptr) {
     qbmm_split_cnode->set_abstract(split_cnode->abstract()->Clone());
   }
-  MS_LOG(DEBUG) << "create QuantBatchMatMulSplitSilu node success.";
+  MS_LOG(DEBUG) << "create QuantbatchmatmulSplitSilu node success.";
   return qbmm_split_cnode;
 }
 
@@ -470,8 +470,8 @@ AnfNodePtr InferenceMatmulSplitFusion::Process(const std::string &pattern_name, 
   if (pattern_name == kPatternNameMatMulBiasAddSplit) {
     matmul_split_cnode = CreateMatmulBiasAddSplitNode(func_graph, node, pattern_name);
   }
-  if (pattern_name == kPatternNameQuantBatchMatmulSplit) {
-    matmul_split_cnode = CreateQuantBatchMatMulSplitNode(func_graph, node, pattern_name);
+  if (pattern_name == kPatternNameQuantbatchmatmulSplit) {
+    matmul_split_cnode = CreateQuantbatchmatmulSplitNode(func_graph, node, pattern_name);
   }
 
   if (pattern_name == kPatternNameMatMulSplitSilu) {
@@ -480,8 +480,8 @@ AnfNodePtr InferenceMatmulSplitFusion::Process(const std::string &pattern_name, 
   if (pattern_name == kPatternNameMatMulBiasAddSplitSilu) {
     matmul_split_cnode = CreateMatmulBiasAddSplitSiluNode(func_graph, node, pattern_name);
   }
-  if (pattern_name == kPatternNameQuantBatchMatmulSplitSilu) {
-    matmul_split_cnode = CreateQuantBatchMatMulSplitSiluNode(func_graph, node, pattern_name);
+  if (pattern_name == kPatternNameQuantbatchmatmulSplitSilu) {
+    matmul_split_cnode = CreateQuantbatchmatmulSplitSiluNode(func_graph, node, pattern_name);
   }
   MS_CHECK_TRUE_RET(matmul_split_cnode != nullptr, nullptr);
 
