@@ -446,12 +446,15 @@ REG_BPROP_BUILDER("MaxPool").SetBody(BODYFUNC(ib) {
     kernel_size = PoolToNHWC(kernel_size);
     strides = PoolToNHWC(strides);
   }
-  auto dx = ib->Emit(kMaxPoolGradOpName, {x, out, dout},
-                     {{"kernel_size", MakeValue(kernel_size)},
-                      {"strides", MakeValue(strides)},
-                      {"pad_mode", ib->GetAttr("pad_mode")},
-                      {"data_format", ib->GetAttr("format")},
-                      {"format", ib->GetAttr("format")}});
+  auto dx = ib->Emit(
+    kMaxPoolGradOpName,
+    {ib->Transpose(x, ib->Value(ShapeVector{2, 0, 1, 3})), ib->Transpose(out, ib->Value(ShapeVector{2, 0, 1, 3})),
+     ib->Transpose(dout, ib->Value(ShapeVector{2, 0, 1, 3}))},
+    {{"kernel_size", MakeValue(kernel_size)},
+     {"strides", MakeValue(strides)},
+     {"pad_mode", ib->GetAttr("pad_mode")},
+     {"data_format", ib->GetAttr("format")},
+     {"format", ib->GetAttr("format")}});
   return {dx};
 });
 
