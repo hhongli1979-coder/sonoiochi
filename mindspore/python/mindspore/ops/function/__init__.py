@@ -157,6 +157,7 @@ from .array_func import (
     sequence_mask,
     repeat_elements,
     repeat_interleave,
+    repeat_interleave_ext,
     argwhere,
     column_stack,
     hstack,
@@ -469,6 +470,7 @@ from .nn_func import (
     max_pool3d,
     batch_norm,
     batch_norm_ext,
+    rms_norm,
     bidense,
     celu,
     bias_add,
@@ -559,6 +561,7 @@ from .nn_func import (
     group_norm,
     dropout_ext,
     softmax_ext,
+    softplus_ext,
     avg_pool2d_ext,
 )
 from .linalg_func import (
@@ -626,6 +629,8 @@ from .random_func import (
     multinomial,
     rand,
     rand_like,
+    rand_ext,
+    rand_like_ext,
     randn,
     randn_like,
     randint,

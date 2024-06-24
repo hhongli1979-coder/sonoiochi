@@ -836,6 +836,7 @@ void GeneralizeReusingGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &
   }
 
   // Update call nodes
+  auto no_inline_flag = reusing_graph->has_flag(FUNC_GRAPH_FLAG_NO_INLINE);
   auto cnodes_index = fg->func_graph_cnodes_index();
   for (auto &cnode_index : cnodes_index) {
     MS_EXCEPTION_IF_NULL(cnode_index.first);
@@ -844,6 +845,9 @@ void GeneralizeReusingGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &
     auto cell_func_graph = old_cnode->func_graph();
     MS_EXCEPTION_IF_NULL(cell_func_graph);
     UpdateCellFuncGraph(cell_func_graph, reusing_graph, top_func_graph);
+
+    // optimize FuncGraph::scope() performance
+    cell_func_graph->set_flag(FUNC_GRAPH_FLAG_NO_CHILD_GRAPH, no_inline_flag);
   }
 }
 
@@ -1551,17 +1555,9 @@ void SetRunMode(const ResourcePtr &resource) {
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
-  bool using_cm = common::UseDynamicCluster() && common::GetEnv("MS_HCCL_CM_INIT") == "1";
-  if (using_cm && context_ptr->IsKByKExecutorMode()) {
-    MS_LOG(INTERNAL_EXCEPTION)
-      << "You are setting 'MS_HCCL_CM_INIT' and 'jit_level' to 'O0/O1' at the same time, which will cause confilct "
-         "because 'MS_HCCL_CM_INIT' means running in sink mode, but 'O0/O1' of 'jit_level' means running kernel by "
-         "kernel. Please unset either of them and rerun the task.";
-  }
   if ((!is_task_sink ||
        (context_ptr->IsKByKExecutorMode() && common::AnfAlgo::IsDynamicGraph(resource->func_graph()))) &&
-      mode == kGraphMode && enable_hccl && (!common::UseHostCollective() || using_cm) &&
-      common::GetEnv(kSimulationLevel).empty()) {
+      mode == kGraphMode && enable_hccl && !common::UseHostCollective() && common::GetEnv(kSimulationLevel).empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Current execution mode is 'kernelbykernel', reason: " << kbk_reason
                                << ", but you're launching job using 'ranktable', which "
                                   "does not support 'kernelbykernel' mode.\n Please refer to link: "

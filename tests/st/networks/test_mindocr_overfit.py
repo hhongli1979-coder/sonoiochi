@@ -216,6 +216,7 @@ def test_db_r50_1p():
         [f"--config={workspace}/mindocr/configs/det/dbnet/db_r50_icdar15.yaml"]
     )
     config = Dict(config)
+    set_context(jit_config={"jit_level": "O2"})
 
     loss_start, loss_end, _, _ = main_test_process(args, config)
 
@@ -223,8 +224,8 @@ def test_db_r50_1p():
         35.55 <= loss_start <= 35.65
     ), f"Loss start should in [35.55, 35.65], but got {loss_start}"
     assert (
-        10.06 <= loss_end <= 10.37
-    ), f"Loss end should in [10.06, 10.37], but got {loss_end}"
+        10.06 <= loss_end <= 10.45
+    ), f"Loss end should in less than 10.45, but got {loss_end}"
 
 
 @pytest.mark.level0

@@ -25,6 +25,7 @@ from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
 from mindspore.ops.function.array_func import unique_ext as unique
+from mindspore.ops.function.math_func import isclose
 from mindspore.ops.auto_generate import abs
 # 1
 from mindspore.ops.function.math_func import divide, div
@@ -236,8 +237,12 @@ from mindspore.ops.function.math_func import tanh
 # 176
 from mindspore.ops.function.math_func import atan2_ext as atan2
 from mindspore.ops.function.math_func import arctan2_ext as arctan2
+
+
 # 208
 from mindspore.ops.function.array_func import eye
+from mindspore.ops import rand_ext as rand
+from mindspore.ops import rand_like_ext as rand_like
 # 210
 from mindspore.ops.auto_generate import floor
 # 231
@@ -245,6 +250,7 @@ from mindspore.ops.function.math_func import inverse_ext as inverse
 
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
+
 
 def add(input, other, *, alpha=1):
     r"""
@@ -313,6 +319,59 @@ def baddbmm(input, batch1, batch2, *, beta=1, alpha=1):
 
 
 def cat(tensors, dim=0):
+    r"""
+    Connect input tensors along with the given dimension.
+
+    The input data is a tuple or a list of tensors. These tensors have the same rank :math:`R`.
+    Set the given dimension as :math:`m`, and :math:`0 \le m < R`. Set the number of input tensors as :math:`N`.
+    For the :math:`i`-th tensor :math:`t_i`, it has the shape of :math:`(x_1, x_2, ..., x_{mi}, ..., x_R)`.
+    :math:`x_{mi}` is the :math:`m`-th dimension of the :math:`t_i`. Then, the shape of the output tensor is
+
+    .. math::
+
+        (x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)
+
+    Args:
+        tensors (Union[tuple, list]): A tuple or a list of input tensors.
+            Suppose there are two tensors in this tuple or list, namely t1 and t2.
+            To perform `concat` in the dimension 0 direction, except for the :math:`0`-th dimension,
+            all other dimensions should be equal, that is,
+            :math:`t1.shape[1] = t2.shape[1], t1.shape[2] = t2.shape[2], ..., t1.shape[R-1] = t2.shape[R-1]`,
+            where :math:`R` represents the rank of tensor.
+        dim (int): The specified dimension, whose value is in range :math:`[-R, R)`. Default: ``0`` .
+
+    Returns:
+        Tensor, the shape is :math:`(x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)`.
+        The data type is the same with `tensors`.
+
+    Raises:
+        TypeError: If `dim` is not an int.
+        ValueError: If `tensors` have different dimension of tensor.
+        ValueError: If `dim` not in range :math:`[-R, R)`.
+        ValueError: If tensor's shape in `tensors` except for `dim` are different.
+        ValueError: If `tensors` is an empty tuple or list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore import mint
+        >>> input_x1 = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
+        >>> input_x2 = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
+        >>> output = mint.cat((input_x1, input_x2))
+        >>> print(output)
+        [[0. 1.]
+         [2. 1.]
+         [0. 1.]
+         [2. 1.]]
+        >>> output = mint.cat((input_x1, input_x2), 1)
+        >>> print(output)
+        [[0. 1. 0. 1.]
+         [2. 1. 2. 1.]]
+    """
     return cat_ext(tensors, dim)
 
 
@@ -361,6 +420,34 @@ def permute(input, dims):
 
 
 def sqrt(input):
+    r"""
+    Returns sqrt of a tensor element-wise.
+
+        .. math::
+
+            out_{i} = \sqrt{x_{input}}
+
+        Args:
+            input (Tensor): The input tensor with a dtype of number.Number.
+
+        Returns:
+            Tensor, has the same shape as the `input`.
+
+        Raises:
+            TypeError: If `input` is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, mint
+            >>> input = Tensor(np.array([1.0, 4.0, 9.0]), mindspore.float32)
+            >>> output = mint.sqrt(input)
+            >>> print(output)
+            [1. 2. 3.]
+    """
     return sqrt_ext(input)
 
 
@@ -454,6 +541,7 @@ def zeros(size, *, dtype=None):
     """
     return zeros_ext(size, dtype)
 
+
 __all__ = [
     'full',
     'ones_like',
@@ -462,6 +550,7 @@ __all__ = [
     'erf',
     'where',
     'linspace',
+    'isclose',
     # 1
     'div',
     'divide',
@@ -672,8 +761,11 @@ __all__ = [
     # 176
     'atan2',
     'arctan2',
+
     # 208
     'eye',
+    'rand',
+    'rand_like',
     # 210
     'floor',
     # 231
