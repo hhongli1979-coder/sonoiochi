@@ -16,6 +16,7 @@
 
 #include "plugin/device/ascend/kernel/internal/acme/tiling_mem_mgr.h"
 
+#include <algorithm>
 #include "mindspore/core/utils/ms_context.h"
 #include "mindspore/ccsrc/runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
@@ -25,55 +26,141 @@ namespace mindspore {
 namespace kernel {
 size_t TilingMemPool::GetAlignedSize(size_t size) { return (size + block_size_ - 1) & ~(block_size_ - 1); }
 
+TilingMemPool::TilingMemPool(size_t block_size, size_t block_num) : block_size_(block_size), block_num_(block_num) {
+  total_size_ = block_size * block_num;
+  mem_slots_.emplace_back(Slot{0, total_size_});
+  head_ = 0;
+  tail_ = 1;
+}
+
 int TilingMemPool::Init() { return 0; }
 
-std::pair<MemoryType, void *> TilingMemPool::Malloc(size_t size) {
-  size = GetAlignedSize(size);
-  bool old_created_flag = pool_mem_created_;
-  if (mem_base_ptr_ == nullptr) {
-    if (pool_mem_created_.compare_exchange_strong(old_created_flag, true)) {
-      mem_base_ptr_ = static_cast<int8_t *>(MallocInner(block_size_ * block_num_));
-      MS_EXCEPTION_IF_NULL(mem_base_ptr_);
+void TilingMemPool::Rearrange() {
+  auto CompareFunc = [this](size_t first, size_t second) {
+    return mem_slots_[first].offset_ < mem_slots_[second].offset_;
+  };
+
+  if (head_ == tail_) {
+    return;
+  }
+
+  MS_LOG(DEBUG) << "Begin doing rearrange...";
+  std::vector<size_t> indices;
+  auto num = static_cast<int64_t>(head_ > tail_ ? tail_ + block_num_ - head_ : tail_ - head_);
+  for (auto i = 0; i < num; i++) {
+    indices.emplace_back(static_cast<size_t>((i + head_) % block_num_));
+  }
+
+  std::sort(indices.begin(), indices.end(), CompareFunc);
+  std::vector<Slot> new_slots{mem_slots_[indices[0]]};
+  size_t last_slot_idx = 0;
+  for (auto i = 1; i < num; i++) {
+    auto &last_slot = new_slots[last_slot_idx];
+    auto &cur_slot = mem_slots_[indices[static_cast<size_t>(i)]];
+    if (last_slot.offset_ + last_slot.length_ == cur_slot.offset_) {
+      // can merge
+      last_slot.length_ += cur_slot.length_;
     } else {
-      // wait other thread to init mem_base_ptr_
-      while (mem_base_ptr_ == nullptr) {
-      }
+      new_slots.push_back(cur_slot);
+      last_slot_idx++;
     }
   }
 
-  if (offset_ + size <= total_size_) {
-    size_t old_offset = offset_;
-    const size_t kMaxTrailCount = 100000;
-    size_t loop_count = 0;
-    while (!offset_.compare_exchange_strong(old_offset, old_offset + size)) {
-      loop_count++;
-      if (loop_count == kMaxTrailCount) {
-        MS_LOG(EXCEPTION) << "Trying too many times while allocing memory from TilingMemPool.";
-      }
-    }
-
-    if (old_offset + size > total_size_) {
-      // memory in pool is not enough
-      return MallocOneOffMem(size);
-    }
-
-    return std::make_pair(kMemoryCached, mem_base_ptr_ + old_offset);
-  }
-
-  // memory in pool is not enough
-  return MallocOneOffMem(size);
-}
-
-void TilingMemPool::Free(MemoryType mem_type, void *addr) {
-  if (mem_type == kMemoryOneOff) {
-    FreeInner(addr);
+  mem_slots_ = std::move(new_slots);
+  head_ = 0;
+  tail_ = last_slot_idx + 1;
+  MS_LOG(DEBUG) << "Complete doing rearrange!!! New size of mem_slots_: " << mem_slots_.size()
+                << ", new tail_: " << tail_;
+  for (size_t i = 0; i < mem_slots_.size(); i++) {
+    MS_LOG(DEBUG) << "idx: " << i << ", offset: " << mem_slots_[i].offset_ << ", len: " << mem_slots_[i].length_;
   }
 }
 
-void TilingMemPool::Free(void *addr) {
+void *TilingMemPool::Malloc(size_t size) {
+  auto aligned_size = GetAlignedSize(size);
+
+  if (mem_base_ptr_ == nullptr) {
+    mem_base_ptr_ = static_cast<int8_t *>(MallocInner(total_size_));
+    MS_LOG(INFO) << "Malloc base ptr: " << static_cast<const void *>(mem_base_ptr_) << ", size: " << total_size_;
+    MS_EXCEPTION_IF_NULL(mem_base_ptr_);
+  }
+
+  if (head_ == tail_) {
+    auto ret = MallocOneOffMem(aligned_size);
+    MS_LOG(DEBUG) << "Malloc one off memory because of empty slots, addr: " << ret << ", size: " << size
+                  << ", aligned_size: " << aligned_size;
+    return ret;
+  }
+
+  int8_t *ret_addr = nullptr;
+  for (auto i = head_; i < tail_; i++) {
+    auto &slot = mem_slots_[i];
+    if (slot.length_ < aligned_size) {
+      continue;
+    }
+
+    ret_addr = mem_base_ptr_ + slot.offset_;
+    if (slot.length_ == aligned_size) {
+      if (i == head_) {
+        // the head slot is totally malloced, so move the head_ to next one
+        head_ = RoundAdd(head_);
+        break;
+      } else if (i == tail_) {
+        // the tail slot is totally malloced, so move the tail the previous one
+        tail_ = RoundSub(tail_);
+      } else {
+        // the slot is in the middle of head and slot, move the head to this empty slot
+        mem_slots_[i] = mem_slots_[head_];
+        head_ = RoundAdd(head_);
+      }
+    } else {
+      Slot new_slot{slot.offset_ + aligned_size, slot.length_ - aligned_size};
+      mem_slots_[i] = new_slot;
+    }
+  }
+
+  if (ret_addr == nullptr) {
+    auto ret = MallocOneOffMem(aligned_size);
+    MS_LOG(DEBUG) << "Malloc one off memory because of not enough memory in slot, addr: " << ret << ", size: " << size
+                  << ", aligned_size: " << aligned_size;
+    return ret;
+  }
+
+  MS_LOG(DEBUG) << "Malloc cached memory ret_addr: " << static_cast<const void *>(ret_addr) << ", size: " << size
+                << ", aligned_size: " << aligned_size;
+  return ret_addr;
+}
+
+void TilingMemPool::Free(void *addr, size_t size) {
+  if (addr == nullptr || mem_base_ptr_ == nullptr || total_size_ == 0) {
+    return;
+  }
+
   if (addr < mem_base_ptr_ || addr >= mem_base_ptr_ + total_size_) {
-    // the addr is not in pool
+    MS_LOG(DEBUG) << "Free directly for one off memory, addr: " << addr;
     FreeInner(addr);
+    return;
+  }
+
+  auto offset = static_cast<size_t>(static_cast<int8_t *>(addr) - mem_base_ptr_);
+  auto aligned_size = GetAlignedSize(size);
+  bool merged = false;
+  for (auto i = head_; i < tail_; i++) {
+    auto &slot = mem_slots_[i];
+    if (offset + aligned_size == slot.offset_) {
+      slot.offset_ = offset;
+      slot.length_ += aligned_size;
+      merged = true;
+      MS_LOG(DEBUG) << "Merge slots, slot.offset_: " << slot.offset_ << ", slot.length_: " << slot.length_;
+      break;
+    }
+  }
+
+  if (!merged) {
+    mem_slots_[tail_] = Slot{offset, aligned_size};
+    tail_ = RoundAdd(tail_);
+    MS_LOG(DEBUG) << "Create new slot, offset: " << offset << ", aligned_size: " << aligned_size
+                  << ", new_tail_: " << tail_;
   }
 }
 
