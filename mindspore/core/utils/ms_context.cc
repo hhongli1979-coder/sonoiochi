@@ -498,7 +498,7 @@ std::string MsContext::GetJitLevel() const {
     if (!global_jit_level.empty()) {
       jit_level = global_jit_level;
     } else if (device_target == kAscendDevice && mode == kGraphMode) {
-      jit_level = ascend_soc_version() == kAscendVersion910 ? kAttrJitLevelO2 : kAttrJitLevelO0;
+      jit_level = kAttrJitLevelO0;
     } else {
       jit_level = kAttrJitLevelO0;
     }
