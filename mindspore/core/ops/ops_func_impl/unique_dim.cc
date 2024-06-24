@@ -16,6 +16,7 @@
 #include "ops/ops_func_impl/unique_dim.h"
 #include <vector>
 #include <memory>
+#include <algorithm>
 #include "utils/log_adapter.h"
 #include "ops/op_utils.h"
 #include "ops/ops_frontend_func_impl.h"
@@ -81,11 +82,28 @@ BaseShapePtr UniqueDimFuncImpl::InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(shape_x);
   auto x_shape_vector = shape_x->GetShapeVector();
 
+  if (x_shape_vector.empty()) {
+    MS_EXCEPTION(ValueError)
+      << "For '" << primitive->name()
+      << "', the input tensor has no dimensions, but got 'dim' value, you can set 'dim' to None and try again.";
+  }
+
   auto dim = GetScalarValue<int64_t>(input_args[kIndex3]->BuildValue());
   if (!dim.has_value()) {
-    MS_EXCEPTION(ValueError) << "For 'UniqueDim', the 'dim' value is needed.";
+    auto itr_max_dim_shape = std::max_element(x_shape_vector.begin(), x_shape_vector.end());
+    auto y_shape_max_ptr = shape_x->Clone();
+    auto indices_max_ptr = std::make_shared<abstract::Shape>(ShapeVector{*itr_max_dim_shape});
+    auto counts_max_ptr = std::make_shared<abstract::Shape>(ShapeVector{*itr_max_dim_shape});
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{y_shape_max_ptr, indices_max_ptr, counts_max_ptr});
   }
   auto dim_value = dim.value();
+  if (dim_value < -static_cast<int64_t>(x_shape_vector.size()) ||
+      dim_value >= static_cast<int64_t>(x_shape_vector.size())) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the value of 'dim' should be in ["
+                             << -static_cast<int64_t>(x_shape_vector.size()) << ", " << x_shape_vector.size()
+                             << "), but got " << dim_value;
+  }
   if (dim_value < 0) {
     dim_value += x_shape_vector.size();
   }
@@ -112,10 +130,21 @@ ShapeArray UniqueDimFuncImpl::InferShape(const PrimitivePtr &primitive, const Va
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   auto x_shape_vector = x_tensor->shape();
+  if (x_shape_vector.empty()) {
+    MS_EXCEPTION(ValueError)
+      << "For '" << primitive->name()
+      << "', the input tensor has no dimensions, but got 'dim' value, you can set 'dim' to None and try again.";
+  }
 
   const auto &dim = input_values[kIndex3]->cast<Int64ImmPtr>();
   MS_EXCEPTION_IF_NULL(dim);
   auto dim_value = dim->value();
+  if (dim_value < -static_cast<int64_t>(x_shape_vector.size()) ||
+      dim_value >= static_cast<int64_t>(x_shape_vector.size())) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the value of 'dim' should be in ["
+                             << -static_cast<int64_t>(x_shape_vector.size()) << ", " << x_shape_vector.size()
+                             << "), but got " << dim_value;
+  }
   if (dim_value < 0) {
     dim_value += x_shape_vector.size();
   }

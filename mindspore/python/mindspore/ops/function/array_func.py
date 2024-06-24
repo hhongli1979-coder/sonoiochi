@@ -24,6 +24,7 @@ import numpy as np
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.primitive import _primexpr
 import mindspore.ops as ops
@@ -1251,7 +1252,7 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
         >>> x = Tensor(np.array([1, 2, 5, 2]), mindspore.int32)
         >>> output = ops.unique_ext(x, return_inverse=True)
         >>> print(output)
-        (Tensor(shape=[3], dtype=Int32, value= [1, 2, 5]), Tensor(shape=[4], dtype=Int32, value= [0, 1, 2, 1]))
+        (Tensor(shape=[3], dtype=Int32, value= [1, 2, 5]), Tensor(shape=[4], dtype=Int64, value= [0, 1, 2, 1]))
         >>> y = output[0]
         >>> print(y)
         [1 2 5]
@@ -1259,9 +1260,12 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
         >>> print(idx)
         [0 1 2 1]
     """
+    if not F.isconstant(return_inverse) or not F.isconstant(return_counts):
+        raise ValueError(f"For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
     if dim is None:
         y, inverse, counts = unique2_(input, sorted, return_inverse, return_counts)
     else:
+        validator.check_value_type("return_counts", return_counts, [bool], "unique_ext")
         y, inverse, counts = unique_dim_(input, sorted, return_inverse, dim)
     if return_inverse and return_counts:
         return y, inverse, counts

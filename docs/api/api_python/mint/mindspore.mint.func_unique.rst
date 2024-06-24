@@ -10,7 +10,7 @@ mindspore.mint.unique
 
     参数：
         - **input** (Tensor) - 输入Tensor。
-        - **sorted** (bool) - 输出是否需要进行降序排序。默认值： ``True`` 。
+        - **sorted** (bool) - 输出是否需要进行升序排序。默认值： ``True`` 。
         - **return_inverse** (bool) - 是否输出 `input` 在 `output` 上对应的index。默认值： ``False`` 。
         - **return_counts** (bool) - 是否输出 `output` 中元素的数量。默认值： ``False`` 。
         - **dim** (int) - 做去重操作的维度，当设置为 ``None`` 的时候，对展开的输入做去重操作, 否则，将给定维度的Tensor视为一个元素去做去重操作。默认值：``None`` 。
