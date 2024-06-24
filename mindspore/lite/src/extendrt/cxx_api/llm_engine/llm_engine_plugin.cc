@@ -969,6 +969,10 @@ MSTensor LLMEnginePlugin::ConvertGeTensorNoCopy(::ge::Tensor *ge_tensor_ptr) {
   auto type_id = transform::TransformUtil::ConvertGeDataType(ge_tensor_desc.GetDataType());
   auto tensor = std::make_shared<tensor::Tensor>(type_id, me_shape, tensor_data);
   auto tensor_impl = std::make_shared<TensorTensorImpl>(tensor);
-  return MSTensor(tensor_impl);
+  auto ms_tensor = MSTensor(tensor_impl);
+  auto name = ge_tensor_desc.GetName();
+  MS_LOG(ERROR) << "llm_engine output_name: " << name;
+  ms_tensor.SetTensorName(name);
+  return ms_tensor;
 }
 }  // namespace mindspore
