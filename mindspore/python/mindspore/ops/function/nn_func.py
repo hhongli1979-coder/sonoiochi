@@ -45,7 +45,7 @@ from mindspore.ops.auto_generate import log_softmax, dense, prelu, celu, relu, f
 from mindspore.ops.auto_generate import group_norm_op, rms_norm, layer_norm_ext_op, batch_norm_ext_op
 from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op, # pylint: disable=W0611
                                          replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
-                                         constant_pad_nd_op, dropout_ext_op, reverse_v2_impl)
+                                         constant_pad_nd_op, dropout_ext_op, reverse_v2_impl, softmax_ext)
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
 from mindspore.common.generator import default_generator
 
@@ -3035,54 +3035,6 @@ def softmax(input, axis=-1, *, dtype=None):
     if dtype is not None:
         input = ops.cast(input, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(axis)
-    return softmax_(input)
-
-
-def softmax_ext(input, dim=None, dtype=None):
-    r"""
-    Applies the Softmax operation to the input tensor on the specified axis.
-    Suppose a slice in the given axis :math:`dim`, then for each element :math:`input_i`,
-    the Softmax function is shown as follows:
-
-    .. math::
-        \text{output}(input_i) = \frac{\exp(input_i)}{\sum_{j = 0}^{N-1}\exp(input_j)},
-
-    where :math:`N` is the length of the tensor.
-
-    Args:
-        input (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-            additional dimensions.
-        dim (int, optional): The dim to perform the Softmax operation. Default: ``None`` .
-
-    Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): When set, `input` will be converted to the specified type,
-            `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: ``None`` .
-
-    Returns:
-        Tensor, with the same type and shape as the `input`.
-
-    Raises:
-        TypeError: If `dim` is not an int.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
-        >>> output = ops.function.nn_func.softmax_ext(input)
-        >>> print(output)
-        [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
-    """
-    dim = -1 if dim is None else dim
-    if not isinstance(dim, int):
-        type_dim = type(dim).__name__
-        raise TypeError(f" the type of 'dim' must be 'int', but got '{dim}' with type '{type_dim}'.")
-    if dtype is not None:
-        input = ops.cast(input, dtype)
-    softmax_ = _get_cache_prim(P.Softmax)(dim)
     return softmax_(input)
 
 
