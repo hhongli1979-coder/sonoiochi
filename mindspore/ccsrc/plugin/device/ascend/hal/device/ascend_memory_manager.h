@@ -61,10 +61,10 @@ class AscendMemoryManager : public MemoryManager {
   size_t GetReservedMemPeakStatistics() const override;
   std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const override;
   std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> GetCommonMemBlocksInfoStatistics()
+  std::unordered_map<&(void(*)), std::unordered_map<std::string, size_t>> GetCommonMemBlocksInfoStatistics()
     const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-  GetPersistentMemBlocksInfoStatistics() const override;
+  std::unordered_map<&(void(*)), std::unordered_map<std::string, size_t>> GetPersistentMemBlocksInfoStatistics()
+    const override;
   void ResetMaxMemoryReserved() const override;
   void ResetMaxMemoryAllocated() const override;
 

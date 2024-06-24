@@ -114,7 +114,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   void SetMemAllocUintSize(size_t common_size, size_t persist_size = kDynamicMemAllocUnitSize);
 
   // Extract detailed block information
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> ExtractBlocksListInfo(
+  std::unordered_map<&(void(*)), std::unordered_map<std::string, size_t>> ExtractBlocksListInfo(
     const MemStatusManagerPtr &mem_mng) const;
 
   // The statistics information.
@@ -129,10 +129,8 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t ActualPeakStatistics() const;
   std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const;
   std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const;
+  std::unordered_map<&(void(*)), std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics() const;
+  std::unordered_map<&(void(*)), std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics() const;
   void ResetMaxMemReserved() const;
   void ResetMaxMemAllocated() const;
 
@@ -354,13 +352,12 @@ class DynamicMemBlock {
 struct DeviceState {
   // Update peak size.
   void UpdatePeakSize() {
-    used_mem_peak_size_ = std::max(used_mem_peak_size_, total_used_mem_size_ + total_used_by_event_mem_size_);
-    size_t mem_increment = ((total_used_mem_size_ + total_used_by_event_mem_size_) >
-                            (temp_total_used_mem_size_ + temp_total_used_by_event_mem_size_))
-                             ? (total_used_mem_size_ + total_used_by_event_mem_size_ - temp_total_used_mem_size_ -
-                                temp_total_used_by_event_mem_size_)
-                             : 0;
-    temp_used_mem_peak_size_ = std::max(temp_used_mem_peak_size_, mem_increment);
+    size_t total_used_size_ = total_used_mem_size_ + total_used_by_event_mem_size_;
+    size_t temp_used_size_ = temp_total_used_mem_size_ + temp_total_used_by_event_mem_size_;
+    used_mem_peak_size_ = std::max(used_mem_peak_size_, total_used_size_);
+    if (total_used_size_ > temp_used_size_) {
+      temp_used_mem_peak_size_ = std::max(temp_used_mem_peak_size_, total_used_size_ - temp_used_size_);
+    }
   }
 
   // Memory allocated from device
