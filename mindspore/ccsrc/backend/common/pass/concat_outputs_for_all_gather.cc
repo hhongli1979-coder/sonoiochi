@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/enhancer/concat_outputs_for_all_gather.h"
+#include "backend/common/pass/concat_outputs_for_all_gather.h"
 #include <utility>
 #include <algorithm>
 #include "op_def/other_op_name.h"
@@ -34,7 +34,6 @@ OutputInfo GetNodeOutputInfo(const AnfNodePtr &node) {
   std::vector<std::string> output_format;
   std::vector<TypeId> output_device_dtype;
   auto type_ptr = node->Type();
-  auto shape_ptr = node->Shape();
   size_t output_num = AnfAlgo::GetOutputTensorNum(node);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -42,7 +41,7 @@ OutputInfo GetNodeOutputInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(build_info);
   for (size_t i = 0; i < output_num; i++) {
     (void)output_infer_dtype.emplace_back(common::AnfAlgo::GetOutputInferDataType(type_ptr, i));
-    (void)output_infer_shape.emplace_back(common::AnfAlgo::GetOutputInferShape(node, shape_ptr, i));
+    (void)output_infer_shape.emplace_back(common::AnfAlgo::GetOutputInferShape(node, i));
     (void)output_format.emplace_back(build_info->GetOutputFormat(i));
     (void)output_device_dtype.emplace_back(build_info->GetOutputDeviceType(i));
   }
@@ -91,7 +90,7 @@ void GetInputNodeInfoForOneRank(const OutputInfo &output_info, const std::vector
 }
 
 kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const AnfNodePtr &concat, const OutputInfo &concat_input_info,
-                                                   size_t begin_index, size_t offset) {
+                                                   size_t begin_index, size_t offset, const AnfNodePtr &axis_node) {
   MS_EXCEPTION_IF_NULL(concat);
   std::vector<std::string> inputs_device_format;
   std::vector<std::string> outputs_device_format;
@@ -120,9 +119,12 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const AnfNodePtr &concat, con
   (void)outputs_device_format.emplace_back(*cmp_format);
   (void)outputs_device_type.emplace_back(*cmp_dtype);
 
+  // Add the last input(the axis) format and dtype.
+  inputs_device_format.push_back(AnfAlgo::GetSelectKernelBuildInfo(axis_node)->GetOutputFormat(kIndex0));
+  inputs_device_type.push_back(kNumberTypeInt64);
+
   builder.SetFusionType(kPatternOpaque);
-  builder.SetProcessor(kernel::Processor::AICORE);
-  builder.SetKernelType(TBE_KERNEL);
+  builder.SetKernelType(ACL_KERNEL);
   builder.SetInputsFormat(inputs_device_format);
   builder.SetOutputsFormat(outputs_device_format);
   builder.SetInputsDeviceType(inputs_device_type);
@@ -135,11 +137,20 @@ CNodePtr ConcatOutputsForAllGather::CreateNewConcat(const FuncGraphPtr &func_gra
                                                     const std::vector<AnfNodePtr> &concat_input_nodes,
                                                     const OutputInfo &concat_input_info, size_t begin_index,
                                                     int64_t offset) const {
-  std::vector<AnfNodePtr> concat_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimConcatD->name()))};
+  std::vector<AnfNodePtr> concat_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimConcat->name()))};
   size_t end_index = begin_index + static_cast<size_t>(offset);
   for (size_t i = begin_index; i < end_index; ++i) {
     concat_inputs.emplace_back(concat_input_nodes[i]);
   }
+
+  // Add axis value as the last input of concat node.
+  auto axis_abs = std::make_shared<abstract::AbstractScalar>(std::make_shared<Int64Imm>(kIndex0), kInt64);
+  ValueNodePtr axis_node = std::make_shared<ValueNode>(MakeValue<int64_t>(kIndex0));
+  axis_node->set_abstract(axis_abs);
+  axis_node = func_graph->cast<KernelGraphPtr>()->NewValueNode(axis_node);
+  func_graph->cast<KernelGraphPtr>()->AddValueNodeToGraph(axis_node);
+  concat_inputs.emplace_back(axis_node);
+
   CNodePtr concat = NewCNode(concat_inputs, func_graph);
   MS_EXCEPTION_IF_NULL(concat);
   const std::vector<TypeId> &dtypes = {std::get<kIndex0>(concat_input_info)[0]};
@@ -152,9 +163,10 @@ CNodePtr ConcatOutputsForAllGather::CreateNewConcat(const FuncGraphPtr &func_gra
   common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {shape}, concat.get());
   common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(static_cast<int64_t>(0)), concat);
   common::AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(offset), concat);
-  std::vector<int64_t> dyn_input_size{offset};
+  std::vector<int64_t> dyn_input_size{offset, -1};
   common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size), concat);
-  auto kernel_build_info = GenerateKernelBuildInfo(concat, concat_input_info, begin_index, static_cast<size_t>(offset));
+  auto kernel_build_info =
+    GenerateKernelBuildInfo(concat, concat_input_info, begin_index, static_cast<size_t>(offset), axis_node);
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info, concat.get());
   return concat;
 }
@@ -239,6 +251,7 @@ const AnfNodePtr ConcatOutputsForAllGather::Process(const FuncGraphPtr &func_gra
                                                  {AnfAlgo::GetOutputDetailShape(node, i)}, tuple_getitem.get());
     (void)new_outputs.emplace_back(std::move(tuple_getitem));
   }
+
   return InsertConcatForOutput(func_graph, node, output_info, new_outputs, rank_size);
 }
 }  // namespace mindspore::opt
