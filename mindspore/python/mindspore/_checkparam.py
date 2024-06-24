@@ -1145,21 +1145,80 @@ def check_coo_tensor_dtype(indices_dtype):
                         f"{indices_dtype}.")
 
 
-def check_dynamic_shape(dyn_elem, actual_input, i):
-    """Check the consistency of dynamic shape tensors and actual input tensors."""
-    if dyn_elem.dtype != actual_input.dtype:
-        raise TypeError(f"The data type of '{i}'th args in actual input tensors should be '{dyn_elem.dtype}', " \
-                        f"but got '{actual_input.dtype}'.")
-    if -2 in dyn_elem.shape:
-        return
-    if dyn_elem.ndim != actual_input.ndim:
-        raise ValueError(f"The dimension of '{i}'th args in actual input tensors should be '{dyn_elem.ndim}', " \
-                         f"but got '{actual_input.ndim}'.")
-    check_dyn_shape_value_equal(i, dyn_elem.shape, actual_input.shape)
+def _check_tensor_consistency(set_input, net_input, index, msg_target):
+    """
+    Check if tensor is correctly set for dynamic shape.
+
+    Args:
+        set_input (Tensor): Tensor set for dynamic shape.
+        net_input (Tensor): Input tensor of the Cell object.
+        index (int): Tensor index for set inputs.
+        msg_target (str): Target
+    """
+    if not isinstance(net_input, Tensor_):
+        raise TypeError(
+            f"For {msg_target} and tuple(list) in {msg_target}, the type of {index + 1}th input must be Tensor, "
+            f"but got {type(net_input)}.")
+    if set_input.dtype != net_input.dtype:
+        raise TypeError(
+            f"For {msg_target} and tuple(list) in {msg_target}, the dtype of {index + 1}th input must be the same "
+            f"as expected, but got expected: {set_input.dtype} and input: {net_input.dtype}.")
+    if -2 not in set_input.shape:
+        if net_input.dim() != 0 and set_input.dim() != net_input.dim():
+            raise ValueError(
+                f"For {msg_target} and tuple(list) in {msg_target}, the dims of {index + 1}th input must be the "
+                f"same as expected, but got expected: {set_input.dim()} and input: "
+                f"{net_input.dim()}.")
+        if not all([ele1 in (-1, ele2) for ele1, ele2 in zip(set_input.shape, net_input.shape)]):
+            raise ValueError(
+                f"For {msg_target} and tuple(list) in {msg_target}, the shape of {index + 1}th input must be the "
+                f"same as expected, but got expected: {set_input.shape} and input: "
+                f"{net_input.shape}.")
+
+
+def check_compile_consistency(set_inputs, net_inputs, msg_target="expected"):
+    """
+    Check if the actual inputs are consistent with the compilation.
+
+    Args:
+        set_inputs (tuple): The inputs used for compilation.
+        net_inputs (tuple): The actual inputs.
+    """
+    if not getattr(set_inputs, '__ms_dynamic_len__', False):
+        set_inputs_len = len(set_inputs)
+        net_inputs_len = len(net_inputs)
+        if set_inputs_len != net_inputs_len:
+            raise ValueError(f"For {msg_target} and tuple(list) in {msg_target}, the length of input must be equal "
+                             f"to expected one, but got expected: {set_inputs_len} and input: {net_inputs_len}.")
+    for index, (set_input, net_input) in enumerate(zip(set_inputs, net_inputs)):
+        if isinstance(set_input, Tensor_):
+            _check_tensor_consistency(set_input, net_input, index, msg_target)
+        elif isinstance(set_input, (tuple, list)):
+            if not isinstance(net_input, (tuple, list)):
+                raise TypeError(
+                    f"For {msg_target}, the {index + 1}th input must be tuple or list, but got {type(net_input)}.")
+            check_compile_consistency(set_input, net_input)
+        else:
+            if not getattr(set_input, "__ms_mutable__", False):
+                if set_input != net_input:
+                    raise ValueError(
+                        f"For {msg_target} and tuple(list) in {msg_target}, the value of {index + 1}th input must "
+                        f"be the same as network's input, but got {msg_target}: {set_input} and network's input: "
+                        f"{net_input}.")
+            else:
+                if not hasattr(set_input, "__ms_origin_object__"):
+                    raise RuntimeError(
+                        f"For {msg_target} and tuple(list) in {msg_target}, the {index + 1}th should have "
+                        f"\"__ms_origin_object__\", but loss.")
+                if type(set_input.__ms_origin_object__) != type(net_input):  # pylint: disable=unidiomatic-typecheck
+                    raise TypeError(
+                        f"For {msg_target} and tuple(list) in {msg_target}, the {index + 1}th input type of "
+                        f"{msg_target} or tuple(list) in {msg_target} must be equal, but got {msg_target}: "
+                        f"{type(set_input.__ms_origin_object__)} and network's input: {type(net_input)}.")
 
 
 def check_element_type_of_iterable(arg_name, arg_value, valid_types, prim_name=None):
-    """Check type of the element of a iterabel object, execpt dict."""
+    """Check type of the element of a iterabel object, except dict."""
     check_value_type(arg_name, arg_value, [list, tuple], prim_name)
     type_names = [t.__name__ if hasattr(t, '__name__') else str(t) for t in valid_types]
     num_types = len(valid_types)
@@ -1197,14 +1256,6 @@ def check_size_and_element_type_of_tuple(arg_name, arg_value, expect_size, expec
     check_value_type(arg_name, arg_value, [tuple], prim_name)
     check_equal_int(len(arg_value), expect_size, arg_name + ' size', prim_name)
     check_element_type_of_iterable('arg_name', arg_value, [expect_element_type], prim_name)
-
-
-def check_dyn_shape_value_equal(index, dyn_shape, actual_shape):
-    """Check the consistency of dynamic shape and actual input shape."""
-    for i, x in enumerate(dyn_shape):
-        if x not in (-1, actual_shape[i]):
-            raise ValueError(f"The {i}th shape value of `{index}`th actual input args should be `{x}`, but got " \
-                             f"`{actual_shape[i]}`.")
 
 
 def _check_symbol(dyn_input, net_input, index, symbolic_shape_data):
