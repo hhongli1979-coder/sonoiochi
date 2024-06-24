@@ -36,6 +36,7 @@ std::unordered_map<std::string, VectorRef> MatMulAllReduceFusion::DefinePatterns
   patterns[kPatternNameMatMulBiasAddAllReduce] = DefineMatMulBiasAddAllReducePattern();
   patterns[kPatternNameMatMulDequantAllReduce] = DefineMatMulDequantAllReducePattern();
   patterns[kPatternNameQuantBatchMatmulAllReduce] = DefineQuantBatchMatmulAllReducePattern();
+  patterns[kPatternNameAntiquantAddMulMatMulAllReduce] = DefineAntiquantAddMulMatMulAllReducePattern();
   return patterns;
 }
 
@@ -126,6 +127,42 @@ VectorRef MatMulAllReduceFusion::DefineQuantBatchMatmulAllReducePattern() const 
   MS_CHECK_TRUE_RET(is_allreduce != nullptr, {});
   auto allreduce = VectorRef({is_allreduce, quant_bmm});
   return allreduce;
+}
+
+VectorRef MatMulAllReduceFusion::DefineAntiquantAddMulMatMulAllReducePattern() const {
+  auto is_antiquant = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAntiQuant>);
+  auto weight = std::make_shared<Var>();
+  auto scale = std::make_shared<Var>();
+  auto offset = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(weight != nullptr, {});
+  MS_CHECK_TRUE_RET(scale != nullptr, {});
+  MS_CHECK_TRUE_RET(offset != nullptr, {});
+  auto is_antiquant = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAscendAntiQuant>);
+  MS_CHECK_TRUE_RET(is_antiquant != nullptr, {});
+  VectorRef antiquant_ref = VectorRef({is_antiquant, weight, scale, offset});
+
+  auto add_input_2 = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(add_input_2 != nullptr, {});
+  auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddV2>);
+  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  VectorRef add_ref = VectorRef({is_add, antiquant_ref, add_input_2});
+
+  auto mul_input_2 = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(mul_input_2 != nullptr, {});
+  auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMul>);
+  MS_CHECK_TRUE_RET(is_allreduce != nullptr, {});
+  VectorRef mul_ref = VectorRef({is_mul, add_ref, mul_input_2});
+
+  auto matmul_input_1 = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(matmul_input_1 != nullptr, {});
+  auto is_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMul>);
+  MS_CHECK_TRUE_RET(is_matmul != nullptr, {});
+  VectorRef matmul_ref = VectorRef({is_matmul, matmul_input_1, mul_ref});
+
+  auto is_allreduce = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAllReduce>);
+  MS_CHECK_TRUE_RET(is_allreduce != nullptr, {});
+  VectorRef pattern_ref = VectorRef({is_allreduce, matmul_ref});
+  return pattern_ref;
 }
 
 PrimitivePtr MatMulAllReduceFusion::CreateMatMulAllReducePrim(const PrimitivePtr &allreduce_prim,
@@ -356,6 +393,74 @@ CNodePtr MatMulAllReduceFusion::CreateQuantBatchMatmulAllReduceNode(const FuncGr
   return matmul_allreduce_cnode;
 }
 
+CNodePtr MatMulAllReduceFusion::CreateAntiquantAddMulMatMulAllReduceNode(const FuncGraphPtr &func_graph,
+                                                                         const AnfNodePtr &node) const {
+  MS_LOG(INFO) << "start create AntiquantAddMulMatMulAllReduce";
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(node);
+
+  auto allreduce_cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(allreduce_cnode);
+  auto mm_cnode = allreduce_cnode->input(kIndex1)->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(mm_cnode);
+  auto mul_cnode = mm_cnode->input(kIndex2)->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(mul_cnode);
+  auto add_cnode = mul_cnode->input(kIndex1)->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(add_cnode);
+  auto antiquant_cnode = add_cnode->input(kIndex1)->cast<CNodePtr>(); // 只是提供weight的吗，
+  MS_EXCEPTION_IF_NULL(antiquant_cnode);
+
+  auto input_x = mm_cnode->input(kIndex1);  // 0还是1?
+  MS_EXCEPTION_IF_NULL(input_x);
+  auto input_w = antiquant_cnode->input(kIndex2);
+  MS_EXCEPTION_IF_NULL(input_w);
+  auto input_antiquant_scale = mul_cnode->input(kIndex2);
+  MS_EXCEPTION_IF_NULL(input_antiquant_scale);
+  auto input_antiquant_offset = add_cnode->input(kIndex2);
+  MS_EXCEPTION_IF_NULL(input_antiquant_offset);
+
+  //
+  auto bias = mm_cnode?
+
+  // 这是啥？
+  auto matmul_cnode_users = qbmm_cnode->func_graph()->manager()->node_users()[qbmm_cnode];
+  MS_CHECK_TRUE_RET(matmul_cnode_users.size() == 1, {});
+
+  // create op
+  auto matmul_allreduce_prim = std::make_shared<Primitive>("MatMulAllReduce")->Clone();
+  MS_CHECK_TRUE_RET(matmul_allreduce_prim, {});
+
+  // add attr
+  auto allreduce_prim = GetCNodePrimitive(allreduce_cnode);
+  auto mm_prim = GetCNodePrimitive(mm_cnode);
+  matmul_allreduce_prim->AddAttr(kAttrNameCommRenuse, allreduce_prim->GetAttr(kAttrNameCommRenuse));
+  matmul_allreduce_prim->AddAttr(kAttrNameGroup, allreduce_prim->GetAttr(kAttrNameGroup));
+  matmul_allreduce_prim->AddAttr(kAttrNameFusion, allreduce_prim->GetAttr(kAttrNameFusion));
+  matmul_allreduce_prim->AddAttr(kAttrNameOp, allreduce_prim->GetAttr(kAttrNameOp));
+  matmul_allreduce_prim->AddAttr(kAttrNameTransposeA, mm_prim->GetAttr(kAttrTransposeX1));
+  matmul_allreduce_prim->AddAttr(kAttrNameTransposeB, mm_prim->GetAttr(kAttrTransposeX2));
+
+  // prepare None node
+  auto none = std::make_shared<None>();
+  auto none_node = NewValueNode(none);
+  MS_EXCEPTION_IF_NULL(none_node);
+  none_node->set_abstract(std::make_shared<abstract::AbstractNone>());
+  func_graph->NewCNode({none_node});
+
+  // insert newnode
+  auto matmul_allreduce_cnode =
+    func_graph->NewCNode({NewValueNode(matmul_allreduce_prim), input_x, input_w, bias/None, none_node, input_antiquant_scale,
+                          input_antiquant_offset, none_node});
+  if (matmul_allreduce_cnode == nullptr) {
+    MS_LOG(ERROR) << "New matmul_allreduce_cnode should not be null, but it is null.";
+    return nullptr;
+  }
+  matmul_allreduce_cnode->set_abstract(allreduce_cnode->abstract()->Clone());
+  matmul_allreduce_cnode->set_fullname_with_scope(allreduce_cnode->fullname_with_scope() + "_qbmm_allreduce_fusion");
+  MS_LOG(INFO) << "create AntiquantAddMulMatMulAllReduceNode success.";
+  return matmul_allreduce_cnode;
+}
+
 AnfNodePtr MatMulAllReduceFusion::Process(const std::string &pattern_name, const mindspore::FuncGraphPtr &func_graph,
                                           const mindspore::AnfNodePtr &node, const mindspore::EquivPtr &equiv) const {
   if (func_graph == nullptr || node == nullptr) {
@@ -378,6 +483,9 @@ AnfNodePtr MatMulAllReduceFusion::Process(const std::string &pattern_name, const
   }
   if (pattern_name == kPatternNameQuantBatchMatmulAllReduce) {
     matmul_allreduce_cnode = CreateQuantBatchMatmulAllReduceNode(func_graph, node);
+  }
+  if (pattern_name == kPatternNameAntiquantAddMulMatMulAllReduce) {
+    matmul_allreduce_cnode = CreateAntiquantAddMulMatMulAllReduceNode(func_graph, node);
   }
   MS_CHECK_TRUE_RET(matmul_allreduce_cnode != nullptr, nullptr);
 
