@@ -691,14 +691,14 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
   } else {
     MS_EXCEPTION_IF_NULL(compile_cache_consistent);
     if (!*compile_cache_consistent) {
-      MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
+      MS_LOG(INFO) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
       return;
     }
     context.set_init_compile_cache(true);
     compile_cache_manager_->InitCompileCacheHash(compile_cache_dep_files);
     *compile_cache_consistent = compile_cache_manager_->CanLoadCache();
     if (!*compile_cache_consistent) {
-      MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
+      MS_LOG(INFO) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
       return;
     }
   }

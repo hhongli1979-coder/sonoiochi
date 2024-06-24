@@ -8,6 +8,6 @@ file_name=$1
 cache_path=$2
 rank_table_path=$4
 export RANK_TABLE_FILE=$rank_table_path
-export GLOG_v=2
+export GLOG_v=1
 
 msrun --worker_num=8 --local_worker_num=8 python $file_name $cache_path
