@@ -90,6 +90,10 @@ SharedMem::SharedMem(const std::string &name, bool create, size_t size) {
     ::close(fd_);
   }
   auto file_size = static_cast<size_t>(file_stat.st_size);
+  if (file_size != size) {
+    MS_EXCEPTION(RuntimeError) << "SharedMemory: ftruncate a memory block of size: " << size
+                               << ", but only got: " << file_size;
+  }
   buf_ = mmap(nullptr, file_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, 0);
   if (buf_ == MAP_FAILED) {
     MS_EXCEPTION(RuntimeError) << "SharedMemory: mmap failed with errno: " << errno;
