@@ -525,8 +525,7 @@ bool MsContext::IsKByKExecutorMode() const {
 
   if (mode == kPynativeMode) {
     if (jit_level == kAttrJitLevelO2) {
-      PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable graph_sink executor in the PYNATIVE mode.");
-      return false;
+      MS_LOG(EXCEPTION) << "Pynative mode cannot set jit_level to O2";
     }
     PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor in the PYNATIVE mode.");
     return true;
