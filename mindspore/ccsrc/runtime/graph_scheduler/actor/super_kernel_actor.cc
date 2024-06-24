@@ -68,6 +68,14 @@ inline bool InputDataNoNeedCopy(const AnfNodePtr &input_node, DeviceTensor *inpu
 
 void UpdateRefCountWithOnlyDependShape(const CNodePtr &kernel, size_t input_index, const AnfNodePtr &node,
                                        size_t output_index) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost() && common::GetEnv("ms_skip_infer") == "1";
+  if (enable_infer_boost) {
+    UpdateRefCount(node, output_index, false);
+    return;
+  }
+
   // Shape depend kernel should not increase ref count.
   const auto &only_depend_shape_attr = common::AnfAlgo::GetCNodePrimitiveAttr(kernel, kAttrOnlyDependShape);
   if (only_depend_shape_attr != nullptr) {
@@ -946,6 +954,43 @@ void SuperKernelActor::CalcRefCount() {
         }
       } else if (IsPersistentDeviceTensor(input_node_with_idx.first)) {
         UpdateRefCount(input_node_with_idx.first, input_node_with_idx.second, true);
+      }
+    }
+  }
+
+  for (size_t i = 0; i < kernel_num; i++) {
+    const auto &kernel = execution_order[i];
+    if (!IsKernelActor(kernel, GraphExecutionStrategy::kPipeline) || IsSkippedKernelActor(kernel)) {
+      MS_LOG(WARNING) << "TEST : skip " << kernel->fullname_with_scope();
+      continue;
+    }
+    MS_LOG(WARNING) << "TEST : process " << kernel->fullname_with_scope();
+    auto input_num = common::AnfAlgo::GetInputTensorNum(kernel);
+    for (size_t j = 0; j < input_num; j++) {
+      auto input_node_with_idx = common::AnfAlgo::GetPrevNodeOutput(kernel, j, false);
+      MS_EXCEPTION_IF_NULL(input_node_with_idx.first);
+
+      if (input_node_with_idx.first->isa<CNode>()) {
+        if (IsSkippedKernelActor(input_node_with_idx.first)) {
+          const auto &real_input_node_with_idx =
+            common::AnfAlgo::GetPrevNodeOutput(input_node_with_idx.first, 0, false);
+          auto device_tensor =
+            AnfAlgo::GetMutableOutputAddr(real_input_node_with_idx.first, real_input_node_with_idx.second, false);
+          MS_LOG(WARNING) << "TEST : index " << j
+                          << ", input name : " << real_input_node_with_idx.first->fullname_with_scope()
+                          << ", static ref count : " << device_tensor->ref_count();
+        } else {
+          auto device_tensor =
+            AnfAlgo::GetMutableOutputAddr(input_node_with_idx.first, input_node_with_idx.second, false);
+          MS_LOG(WARNING) << "TEST : index " << j
+                          << ", input name : " << input_node_with_idx.first->fullname_with_scope()
+                          << ", static ref count : " << device_tensor->ref_count();
+        }
+      } else if (IsPersistentDeviceTensor(input_node_with_idx.first)) {
+        auto device_tensor =
+          AnfAlgo::GetMutableOutputAddr(input_node_with_idx.first, input_node_with_idx.second, false);
+        MS_LOG(WARNING) << "TEST : index " << j << ", input name : " << input_node_with_idx.first->fullname_with_scope()
+                        << ", static ref count : " << device_tensor->ref_count();
       }
     }
   }
