@@ -38,6 +38,7 @@ Tensor
 
     mindspore.mint.cat
     mindspore.mint.gather
+    mindspore.mint.flip
     mindspore.mint.index_select
     mindspore.mint.permute
     mindspore.mint.scatter_add
