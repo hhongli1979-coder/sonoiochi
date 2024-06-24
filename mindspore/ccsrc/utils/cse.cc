@@ -22,6 +22,7 @@
 #include <set>
 
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/other_ops.h"
 #include "ir/anf.h"
 #include "utils/hash_map.h"
 #include "abstract/abstract_function.h"
@@ -109,10 +110,16 @@ bool CSE::BuildOrderGroupForOneGraph(const FuncGraphPtr &fg) {
       if (IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
         continue;
       }
+
       ValueNodePtr value_node = node->cast<ValueNodePtr>();
       auto value = value_node->value();
       MS_EXCEPTION_IF_NULL(value);
-      h = hash_combine(value->hash(), (AbsOf(value_node, true)->hash()));
+      // We need to eliminate AllReduce with same input regardless of its attributes.
+      if (IsPrimitiveEquals(prim, prim::kPrimAllReduce)) {
+        h = prim::kPrimAllReduce->hash();
+      } else {
+        h = hash_combine(value->hash(), (AbsOf(value_node, true)->hash()));
+      }
     } else if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
       auto &inputs = cnode->inputs();
@@ -226,6 +233,10 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
   if (main->isa<ValueNode>() && node->isa<ValueNode>()) {
     auto main_value = GetValueNode(main);
     auto node_value = GetValueNode(node);
+    if (IsPrimitiveEquals(main_value->cast<PrimitivePtr>(), prim::kPrimAllReduce) ||
+        IsPrimitiveEquals(node_value->cast<PrimitivePtr>(), prim::kPrimAllReduce)) {
+      return true;
+    }
     return (AbsOf(main, true) == AbsOf(node, true)) && (*main_value == *node_value);
   } else if (main->isa<CNode>() && node->isa<CNode>()) {
     auto c_main = main->cast<CNodePtr>();

@@ -67,6 +67,8 @@
 #include "plugin/device/ascend/optimizer/ge/broadcast_for_select.h"
 #include "plugin/device/ascend/optimizer/ge/fa_alltoallv_parallel.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/shape_reshape_fusion.h"
+#include "backend/common/pass/communication_op_fusion.h"
+#include "backend/common/pass/concat_outputs_for_all_gather.h"
 
 namespace mindspore {
 namespace opt {
@@ -192,6 +194,9 @@ void GEBackendOptimizeACLAfterKernelSelect(const KernelGraphPtr &kernel_graph) {
     opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::ShapeReshapeFusion>());
     opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::ShapeReshapeDirectFusion>());
   }
+  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::AllReduceFusion>());
+  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::AllGatherFusion>());
+  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::ConcatOutputsForAllGather>());
 
   optimizer->AddPassManager(opt_acl_after_kernel_select_pm);
   (void)optimizer->Optimize(kernel_graph);
