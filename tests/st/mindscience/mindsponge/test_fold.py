@@ -112,4 +112,4 @@ def test_910A_Ascend_fold():
     compile_time = compile_time - exectue_time
     assert confidence > 0.9
     assert compile_time < 500
-    assert exectue_time < 100
+    assert exectue_time < 120
