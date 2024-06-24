@@ -287,7 +287,7 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
     `step` up to but not including `end`.
 
     Args:
-        start (Union[float, int], optional): The start of the interval.
+        start (Union[float, int], optional): The start of the interval. Default: ``0`` .
         end (Union[float, int], optional): The end of the interval, exclusive.
             Default: ``None`` . If ``None`` , it defaults to the value of `start`, and 0 is used as the starting value.
         step (Union[float, int], optional): The step size with which the array element increments. Default: ``1`` .
