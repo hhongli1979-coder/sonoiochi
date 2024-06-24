@@ -279,3 +279,5 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 Atan2Ext: 'aclnnAtan2'
 # 231
 MatrixInverseExt: 'aclnnInverse'
+# 238
+L1LossExt: 'aclnnL1Loss'

@@ -166,6 +166,16 @@ Reduction函数
 mindspore.mint.nn
 ------------------
 
+损失函数
+^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.L1Loss
+
 Dropout层
 ^^^^^^^^^^^
 
@@ -175,8 +185,6 @@ Dropout层
     :template: classtemplate.rst
 
     mindspore.mint.nn.Dropout
-
-
 
 卷积层
 ^^^^^^
@@ -188,7 +196,6 @@ Dropout层
 
     mindspore.mint.nn.Fold
     mindspore.mint.nn.Unfold
-
 
 mindspore.mint.nn.functional
 -----------------------------
@@ -303,11 +310,12 @@ Dropout函数
 损失函数
 ^^^^^^^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
 
-
-
-
-
+    mindspore.mint.nn.functional.l1_loss
 
 视觉函数
 ^^^^^^^^^^^^^^^^^^^

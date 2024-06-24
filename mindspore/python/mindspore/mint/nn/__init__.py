@@ -222,6 +222,9 @@ from mindspore.nn.layer.basic import DropoutExt as Dropout
 
 # 100
 
+# 238
+from mindspore.ops.operations.nn_ops import L1LossExt as L1Loss
+
 __all__ = [
     'MaxPool2d',
     # 1
@@ -423,6 +426,9 @@ __all__ = [
     # 99
 
     # 100
+
+    # 238
+    'L1Loss',
 ]
 
 __all__.extend(basic.__all__)

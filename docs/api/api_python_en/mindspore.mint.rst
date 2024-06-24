@@ -170,6 +170,16 @@ Reduction Functions
 mindspore.mint.nn
 ------------------
 
+Loss Functions
+^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.L1Loss
+
 Dropout Layers
 ^^^^^^^^^^^^^^^
 
@@ -180,9 +190,6 @@ Dropout Layers
 
     mindspore.mint.nn.Dropout
 
-
-
-
 Convolution Layers
 ^^^^^^^^^^^^^^^^^^
 .. msplatformautosummary::
@@ -192,8 +199,6 @@ Convolution Layers
 
     mindspore.mint.nn.Fold
     mindspore.mint.nn.Unfold
-
-
 
 mindspore.mint.nn.functional
 -----------------------------
@@ -306,11 +311,12 @@ Distance functions
 Loss functions
 ^^^^^^^^^^^^^^^^
 
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
 
-
-
-
-
+    mindspore.mint.nn.functional.l1_loss
 
 Vision functions
 ^^^^^^^^^^^^^^^^^^
