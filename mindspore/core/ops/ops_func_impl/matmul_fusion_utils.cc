@@ -21,6 +21,8 @@ namespace ops {
 BaseShapePtr MatmulFusionUtils::InferenceMultiMatmulInferShape(const PrimitivePtr &primitive,
                                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  const size_t kSizeNum2 = 2;
+  const size_t kSizeNum3 = 3;
   auto op_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShape())[kShape];
   auto w_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->GetShape())[kShape];
@@ -48,12 +50,12 @@ BaseShapePtr MatmulFusionUtils::InferenceMultiMatmulInferShape(const PrimitivePt
 
   std::vector<int64_t> n_len_list = GetValue<std::vector<int64_t>>(primitive->GetAttr("n_lens"));
   MS_CHECK_VALUE(
-    (n_len_list.size() == 2 || n_len_list.size() == 3),
+    (n_len_list.size() == kSizeNum2 || n_len_list.size() == kSizeNum3),
     CheckAndConvertUtils::FormatCommMsg("For '" + primitive->name() + "', attr 'n_lens' must have 2 or 3 value."));
 
   ShapeVector output_0_shape = {m, n_len_list[0]};
   ShapeVector output_1_shape = {m, n_len_list[1]};
-  if (shape_vec.size() == 3) {
+  if (shape_vec.size() == kSizeNum3) {
     output_0_shape = {shape_vec[0], shape_vec[1], n_len_list[0]};
     output_1_shape = {shape_vec[0], shape_vec[1], n_len_list[1]};
   }
@@ -61,9 +63,9 @@ BaseShapePtr MatmulFusionUtils::InferenceMultiMatmulInferShape(const PrimitivePt
   std::vector<BaseShapePtr> shape_lists;
   (void)shape_lists.emplace_back(std::make_shared<abstract::TensorShape>(output_0_shape));
   (void)shape_lists.emplace_back(std::make_shared<abstract::TensorShape>(output_1_shape));
-  if (n_len_list.size() == 3) {
+  if (n_len_list.size() == kSizeNum3) {
     ShapeVector output_2_shape = {m, n_len_list[2]};
-    if (shape_vec.size() == 3) {
+    if (shape_vec.size() == kSizeNum3) {
       output_2_shape = {shape_vec[0], shape_vec[1], n_len_list[2]};
     }
     (void)shape_lists.emplace_back(std::make_shared<abstract::TensorShape>(output_2_shape));
@@ -74,6 +76,8 @@ BaseShapePtr MatmulFusionUtils::InferenceMultiMatmulInferShape(const PrimitivePt
 TuplePtr MatmulFusionUtils::InferenceMultiMatmulInferType(const PrimitivePtr &primitive,
                                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  const size_t kSizeNum2 = 2;
+  const size_t kSizeNum3 = 3;
   auto x_type = input_args[kInputIndex0]->GetType();
   if (x_type == kInt8 && input_args[kInputIndex1]->GetType() == kInt8) {
     x_type = kFloat16;
@@ -82,9 +86,9 @@ TuplePtr MatmulFusionUtils::InferenceMultiMatmulInferType(const PrimitivePtr &pr
   MS_CHECK_VALUE(primitive->HasAttr("n_lens"),
                  CheckAndConvertUtils::FormatCommMsg("For '" + primitive->name() + "', op must have attr 'n_lens'."));
   std::vector<int64_t> n_len_list = GetValue<std::vector<int64_t>>(primitive->GetAttr("n_lens"));
-  if (n_len_list.size() == 3) {
+  if (n_len_list.size() == kSizeNum3) {
     return std::make_shared<Tuple>(std::vector<TypePtr>{x_type, x_type, x_type});
-  } else if (n_len_list.size() == 2) {
+  } else if (n_len_list.size() == kSizeNum2) {
     return std::make_shared<Tuple>(std::vector<TypePtr>{x_type, x_type});
   } else {
     MS_EXCEPTION(ValueError) << "n_lens's size must be 2 or 3 but got " << n_len_list.size();
