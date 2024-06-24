@@ -362,11 +362,8 @@ bool IsControlFlowNode(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   // func node
-  if (cnode->input(0)->isa<CNode>() && IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch)) {
-    return true;
+  return cnode->input(0)->isa<CNode>() && IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch);
   }
-  return false;
-}
 
 int64_t GetTupleGetItemIndex(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -383,7 +380,7 @@ int64_t GetTupleGetItemIndex(const CNodePtr &cnode) {
 }
 
 static bool IsNoNeedRedistribution(const CNodePtr &use_cnode, int use_index) {
-  return (IsPrimitiveCNode(use_cnode, prim::kPrimDepend) && use_index != 1) || use_cnode->input(0)->isa<CNode>() ||
+  return (IsPrimitiveCNode(use_cnode, prim::kPrimDepend) && use_index != 1) ||
          IsOneOfPrimitiveCNode(use_cnode, {prim::kPrimUpdateState, prim::kPrimSwitch, prim::kPrimShape,
                                            prim::kPrimTensorShape, prim::kPrimDType});
 }
@@ -436,11 +433,13 @@ void RedistributionNextNodeInMakeTuple(
     if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple)) {
       input_index.push_back(LongToInt((*make_tuple_index) + 1));
       next_nodes->push_back(std::make_pair(std::make_pair(real_node.first, input_index), modified_get_item_idx));
+      MS_LOG(INFO) << "kPrimMakeTuple, node: " << real_node.first->DebugString() << ", " << (*make_tuple_index) + 1 << ", " << get_item_index;
       *make_tuple_index = -1;
       return;
     }
   }
   auto modified_node_pair = std::make_pair(node_pair.first, input_index);
+  MS_LOG(INFO) << "not kPrimMakeTuple, node: " << node_pair.first->DebugString() << ", " << input_index << ", " << modified_get_item_idx;
   next_nodes->push_back(std::make_pair(modified_node_pair, modified_get_item_idx));
 }
 
@@ -456,24 +455,33 @@ void RedistributionNextNode(
   const std::vector<int> &get_item_index, int64_t make_tuple_index,
   std::vector<std::pair<std::pair<AnfNodePtr, std::vector<int>>, std::vector<int>>> *next_nodes) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(INFO) << "RedistributionNextNode for: " << node->DebugString();
   if (node_users_map.count(node) == 0) {
     return;
   }
   auto node_set = node_users_map.at(node);
+  MS_LOG(INFO) << "user node size: " << node_set.size();
   for (auto &node_pair : node_set) {
+    MS_LOG(INFO) << "----user node: " << node_pair.first->DebugString() << ", index: " << node_pair.second;
+  }
+  for (auto &node_pair : node_set) {
+    MS_LOG(INFO) << "user node: " << node_pair.first->DebugString() << ", index: " << node_pair.second;
     auto use_cnode = node_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(use_cnode);
     if (IsValueNode<FuncGraph>(use_cnode->input(0))) {
+      MS_LOG(INFO) << "Value node";
       auto cur_fg = use_cnode->func_graph();
       auto fg = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
       MS_EXCEPTION_IF_NULL(fg);
       if (IsWhileGraph(cur_fg, fg)) {
+        MS_LOG(INFO) << "while graph";
         continue;
       }
       auto fg_parameters = fg->parameters();
       auto param = fg_parameters[IntToSize(node_pair.second - 1)];
       MS_EXCEPTION_IF_NULL(param);
       if (param->has_user_data<OperatorInfo>()) {
+        MS_LOG(INFO) << "Add next node! " << get_item_index;
         std::vector<int> input_index = {node_pair.second};
         auto modified_node_pair = std::make_pair(node_pair.first, input_index);
         next_nodes->push_back(std::make_pair(modified_node_pair, RemovePlaceholderIdx(get_item_index)));
@@ -483,17 +491,19 @@ void RedistributionNextNode(
       SetAnfNode(param, next_nodes);
       continue;
     }
-    if (IsPrimitiveCNode(use_cnode, prim::kPrimMakeTuple)) {
+    if (IsPrimitiveCNode(use_cnode, prim::kPrimMakeTuple) || IsPrimitiveCNode(use_cnode, prim::kPrimMakeList)) {
+      MS_LOG(INFO) << "MakeTuple";
       make_tuple_index = node_pair.second - 1;
       RedistributionNextNode(use_cnode, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
       continue;
     }
     if (IsPrimitiveCNode(use_cnode, prim::kPrimTupleGetItem) || IsPrimitiveCNode(use_cnode, prim::kPrimListGetItem)) {
+      MS_LOG(INFO) << "GetItem";
       auto temp = LongToInt(GetTupleGetItemIndex(use_cnode));
       if (temp != make_tuple_index && make_tuple_index != -1) {
         continue;
       }
-      temp = make_tuple_index != -1 ? -1 : temp;
+      temp = make_tuple_index == -1 ? temp : -1;
       std::vector<int> new_get_item_index;
       std::copy(get_item_index.begin(), get_item_index.end(), std::back_inserter(new_get_item_index));
       new_get_item_index.push_back(temp);
@@ -501,36 +511,60 @@ void RedistributionNextNode(
       continue;
     }
     if (IsPrimitiveCNode(use_cnode, prim::kPrimReturn)) {
+      MS_LOG(INFO) << "Return";
       auto fg = use_cnode->func_graph();
       auto fg_map = fg->func_graph_cnodes_index();
       for (auto &fg_use : fg_map) {
+        MS_LOG(INFO) << "fg_use: " << fg_use.first->first->DebugString() << ", index " << fg_use.first->second;
         auto fg_node = fg_use.first->first->cast<CNodePtr>();
         constexpr int SWITCH_LAST_INPUT_INDEX = 3;
         if (IsWhileGraph(fg, fg) && fg_use.first->second != SWITCH_LAST_INPUT_INDEX) {
+          MS_LOG(INFO) << "while graph continue";
+          continue;
+        }
+        if (IsPrimitiveCNode(fg_node, prim::kPrimSwitch) && fg_use.first->second != SWITCH_LAST_INPUT_INDEX) {
+          MS_LOG(INFO) << "Switch continue, use index: " << fg_use.first->second;
+          continue;
+        }
+        if (IsPrimitiveCNode(fg_node, prim::kPrimJ)) {
+          MS_LOG(INFO) << "J continue";
           continue;
         }
         RedistributionNextNode(fg_node, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
       }
     }
-    // depend, auto monad and control flow op don't need to jump over
+    // depend, auto monad op don't need to jump over
     if (IsNoNeedRedistribution(use_cnode, node_pair.second)) {
+      MS_LOG(INFO) << "NoNeedRedistribution";
       continue;
     }
     if (IsParallelCareNode(use_cnode) && use_cnode->has_user_data<OperatorInfo>()) {
+      MS_LOG(INFO) << "RedistributionNextNodeInMakeTuple";
       RedistributionNextNodeInMakeTuple(use_cnode, node_pair, get_item_index, &make_tuple_index, next_nodes);
       continue;
     }
     // search recursively
+    MS_LOG(INFO) << "search recursively";
     RedistributionNextNode(use_cnode, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
   }
 }
 
 void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
                            std::vector<AnfNodePtr> *pre_nodes) {
+  MS_LOG(INFO) << "RedistributionPreNode for " << cnode->DebugString();
   if (IsValueNode<FuncGraph>(cnode->input(0))) {
+//    MS_LOG(INFO) << "Func graph";
+//    // extract true branch, false branch is usually also a control flow graph
+//    auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
+//    MS_EXCEPTION_IF_NULL(fg);
+//    auto fg_out = fg->output()->cast<CNodePtr>();
+//    MS_EXCEPTION_IF_NULL(fg_out);
+//    // control flow node, need enter graph to find redistribution pre node.
+//    RedistributionPreNode(fg_out, manager, pre_nodes);
     return;
   }
   if (IsControlFlowNode(cnode)) {
+    MS_LOG(INFO) << "Switch";
     auto switch_cnode = cnode->input(0)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(switch_cnode);
     // extract true branch, false branch is usually also a control flow graph
@@ -542,17 +576,21 @@ void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &man
     RedistributionPreNode(fg_out, manager, pre_nodes);
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
-      IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimAllReduce)) {
+      IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimAllReduce) || IsPrimitiveCNode(cnode, prim::kPrimInsertGradientOf)) {
+    MS_LOG(INFO) << "depend cast allreduce load InsertGradientOf";
     auto cnode_input = cnode->input(1)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode_input);
     RedistributionPreNode(cnode_input, manager, pre_nodes);
   }
+  MS_LOG(INFO) << "has operator info: " << cnode->has_user_data<OperatorInfo>();
   if (IsParallelCareNode(cnode) && cnode->has_user_data<OperatorInfo>()) {
+    MS_LOG(INFO) << "Add pre node!";
     pre_nodes->push_back(cnode);
   }
 }
 
 Shapes GetNodeShape(const AnfNodePtr &node) {
+  MS_LOG(ERROR) << "Input node is " << node->DebugString();
   MS_EXCEPTION_IF_NULL(node);
   Shapes shapes;
   if (IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
@@ -598,6 +636,7 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
       return shapes;
     }
     for (auto &shape : tuple_shape) {
+      MS_LOG(ERROR) << "shape in tuple_shape is " << shape->ToString();
       auto each_shape = dyn_cast<abstract::Shape>(shape);
       MS_EXCEPTION_IF_NULL(each_shape);
       shapes.push_back(each_shape->shape());
