@@ -634,7 +634,7 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
       if (candidate_groups.find(key) == candidate_groups.end()) {
         CommunicationOpInfo communication_op_info;
         candidate_groups[key] = communication_op_info;
-        communication_op_info.group_name = group_name;
+        candidate_groups[key].group_name = group_name;
       }
       candidate_groups[key].communication_op_nodes.push_back(node->cast<CNodePtr>());
       candidate_groups[key].input_grad_size.push_back(input_grad_size_num);
