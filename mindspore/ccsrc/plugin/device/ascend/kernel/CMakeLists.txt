@@ -8,6 +8,7 @@ file(GLOB_RECURSE D_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "acl/*.cc"
         "opapi/*.cc"
         "tbe/*.cc"
+        "ge/*.cc"
         "host/*.cc"
         "aicpu/*.cc"
         "rts/*.cc"
@@ -41,6 +42,7 @@ endif()
 
 file(GLOB_RECURSE SRC_IN_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "acl/*.cc"
+        "ge/*.cc"
         "host/*.cc"
         "hccl/*.cc"
         "opapi/*.cc"
