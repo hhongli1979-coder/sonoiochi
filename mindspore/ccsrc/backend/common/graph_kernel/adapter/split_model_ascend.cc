@@ -20,6 +20,7 @@
 #include "ops/math_op_name.h"
 #include "ops/nn_optimizer_op_name.h"
 #include "utils/ms_context.h"
+#include "utils/check_convert_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 
 namespace mindspore::graphkernel::inner {
@@ -180,6 +181,74 @@ class FuseReduceFwd : public FusePattern {
   FuseType fuse_type_;
   size_t size_limit_;
 };
+
+class FuseBroadcastHorizontal : public FusePattern {
+ public:
+  FuseBroadcastHorizontal() : FusePattern("broadcast_horizontal") { direction_ = FuseDirection::HORIZONTAL; }
+  ~FuseBroadcastHorizontal() = default;
+
+ protected:
+  bool Check(const AreaPtr &dom) override {
+    if (dom->input_num() > 1 || dom->input_num() == 0) return false;
+    if (dom->pattern() > NodePattern::BROADCAST) return false;
+    return dom->input(0)->user_num() > 1;
+  }
+  bool Match(const AreaPtr &dom) override {
+    for (auto &a : dom->input(0)->users()) {
+      if (a == dom) continue;
+      if (a->pattern() > NodePattern::BROADCAST) {
+        continue;
+      }
+      if (a->dom()->shape == dom->dom()->shape && !HasCircle(dom, a)) {
+        (void)fused_areas_.emplace_back(a);
+        break;
+      }
+    }
+    return !fused_areas_.empty();
+  }
+};
+
+class FuseReduceHorizontal : public FusePattern {
+ public:
+  FuseReduceHorizontal() : FusePattern("reduce_horizontal") { direction_ = FuseDirection::HORIZONTAL; }
+  ~FuseReduceHorizontal() = default;
+
+ protected:
+  bool is_reduce(const AreaPtr &dom) {
+    auto op_name = dom->dom()->op();
+    if (op_name == kReduceMaxOpName || op_name == kReduceMinOpName || op_name == kReduceSumOpName) return true;
+    return false;
+  }
+
+  bool Check(const AreaPtr &dom) override {
+    if (dom->input_num() > 1 || dom->input_num() == 0) return false;
+    if (dom->pattern() != NodePattern::REDUCE || !is_reduce(dom)) return false;
+    return dom->input(0)->user_num() > 1;
+  }
+
+  bool Match(const AreaPtr &dom) override {
+    for (auto &a : dom->input(0)->users()) {
+      if (a == dom) continue;
+      if (a->pattern() != NodePattern::REDUCE || !is_reduce(a)) {
+        continue;
+      }
+      auto dom_op = dom->dom();
+      auto op = a->dom();
+      auto reduce_axis0 = dom_op->input(1)->As<inner::ConstTensorNode>();
+      auto reduce_axis1 = op->input(1)->As<inner::ConstTensorNode>();
+      if (reduce_axis0 == nullptr || reduce_axis1 == nullptr) {
+        return false;
+      }
+      auto axis0 = CheckAndConvertUtils::CheckTensorIntValue("axis", reduce_axis0->data(), "Reduce");
+      auto axis1 = CheckAndConvertUtils::CheckTensorIntValue("axis", reduce_axis1->data(), "Reduce");
+      if (dom_op->input(0)->shape == op->input(0)->shape && axis0 == axis1 && !HasCircle(dom, a)) {
+        (void)fused_areas_.emplace_back(a);
+        break;
+      }
+    }
+    return !fused_areas_.empty();
+  }
+};
 }  // namespace dvm
 
 void SplitModelAscend::InitFusePatterns() {
@@ -194,6 +263,10 @@ void SplitModelAscend::InitFusePatterns() {
     AddPattern(inner::dvm::FuseReduceFwd::CreateWidthMatcher(inner::ascend::kReduceFusionDepth), true);
     AddPattern(FuseElemwiseBroadcastBwd::CreateDepthMatcher(inner::ascend::kBroadcastFusionDepth), true);
     AddPattern(FuseElemwiseBroadcastBwd::CreateWidthMatcher(inner::ascend::kBroadcastFusionDepth), true);
+    if (GraphKernelFlags::GetInstance().enable_horizontal_fusion) {
+      AddPattern(std::make_shared<inner::dvm::FuseBroadcastHorizontal>(), true);
+      AddPattern(std::make_shared<inner::dvm::FuseReduceHorizontal>(), true);
+    }
     AddPattern(std::make_shared<inner::ascend::FuseElemAny>(), true);
     AddPattern(std::make_shared<inner::ascend::FuseSlice>(), true);
   } else {

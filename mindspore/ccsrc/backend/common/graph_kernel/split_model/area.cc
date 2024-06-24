@@ -254,4 +254,38 @@ void Area::FuseInput(const AreaPtr &input_area) {
   input_area->inputs_with_relation_.clear();
   input_area->hd_->ClearInputs();
 }
+
+void Area::FuseHoriziontal(const AreaPtr &input_area) {
+  auto iter = std::find_if(inputs_with_relation_.begin(), inputs_with_relation_.end(),
+                           [&input_area](const AreaWithRelation &a) { return a.first == input_area->input(0); });
+  if (iter == inputs_with_relation_.end()) {
+    MS_LOG(EXCEPTION) << "The area " << input_area->ToString() << " should be the horizontal of area "
+                      << this->ToString();
+  }
+  if (input_area->is_output_) {
+    is_output_ = true;
+  }
+
+  // Update ops, and discard the input_area's ops.
+  // The dominant node is ops[0], keep the dominant with greater pattern.
+  if (pattern() < input_area->pattern()) {
+    ops_.swap(input_area->ops_);
+  }
+  (void)ops_.insert(ops_.cend(), input_area->ops_.cbegin(), input_area->ops_.cend());
+
+  // update area pattern
+  hd_->compute_type_ = std::max(pattern(), input_area->pattern());
+
+  // update inputs and relations
+  (void)inputs_with_relation_.erase(iter);
+  (void)inputs_with_relation_.insert(inputs_with_relation_.cend(), input_area->inputs_with_relation_.cbegin(),
+                                     input_area->inputs_with_relation_.cend());
+  MakeUniqueAndSyncInputs();
+  UpdateUsersRelation(input_area);
+
+  // clear the input_area.
+  input_area->ops_.clear();
+  input_area->inputs_with_relation_.clear();
+  input_area->hd_->ClearInputs();
+}
 }  // namespace mindspore::graphkernel::inner
