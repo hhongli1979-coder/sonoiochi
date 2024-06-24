@@ -1,5 +1,5 @@
-#operator anti_quant
-anti_quant:
+#operator anti_quant_v2
+anti_quant_v2:
   args:
     x:
       dtype: tensor
@@ -23,7 +23,7 @@ anti_quant:
     y:
       dtype: tensor
   class:
-    name: AntiQuant
+    name: AntiQuantV2
   dispatch:
     enable: True
-    Ascend: AntiQuantAscend
+    Ascend: AntiQuantV2Ascend

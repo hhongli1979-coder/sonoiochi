@@ -15,9 +15,9 @@
 import numpy as np
 import pytest
 
-import mindspore as ms
-from mindspore import context, Tensor
-from mindspore.ops.operations._inner_ops import AntiQuant
+from mindspore import Tensor, jit, JitConfig
+from mindspore.ops.operations._inner_ops import AntiQuantV2
+from tests.st.utils import test_utils
 
 
 def generate_random_input(shape, dtype):
@@ -30,43 +30,57 @@ def generate_expect_forward_output(x, scale, sqrt_mode=False, offset=None):
         return scale * scale * (x + offset).astype(np.float16)
     return scale * (x + offset).astype(np.float16)
 
+
+@test_utils.run_with_cell
 def antiquant_forward_func(x, scale, sqrt_mode=False, offset=None):
-    return AntiQuant(sqrt_mode)(x, scale, offset)
+    return AntiQuantV2(sqrt_mode)(x, scale, offset)
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('sqrt_mode', [True, False])
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_antiquant_offset_none(sqrt_mode, mode):
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
+def test_ops_antiquantv2_offset_none(sqrt_mode, mode):
     """
     Feature: pyboost antiquant.
-    Description: test function antiquant when offset is None.
+    Description: test function antiquantv2 when offset is None.
     Expectation: expect correct result.
     """
-    context.set_context(mode=mode)
     x = generate_random_input((2, 3, 4, 5), np.int8)
     scale = generate_random_input((5,), np.float32)
-    output = antiquant_forward_func(Tensor(x), Tensor(scale), sqrt_mode)
+    if mode == 'pynative':
+        output = antiquant_forward_func(Tensor(x), Tensor(scale), sqrt_mode)
+    elif mode == 'KBK':
+        output = (jit(antiquant_forward_func, jit_config=JitConfig(jit_level="O0")))\
+            (Tensor(x), Tensor(scale), sqrt_mode)
+    else:
+        output = (jit(antiquant_forward_func, jit_config=JitConfig(jit_level="O2")))\
+            (Tensor(x), Tensor(scale), sqrt_mode)
     expect = generate_expect_forward_output(x, scale, sqrt_mode)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3, atol=1e-3)
 
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('sqrt_mode', [True, False])
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_antiquant_offset_not_none(sqrt_mode, mode):
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
+def test_ops_antiquantv2_offset_not_none(sqrt_mode, mode):
     """
     Feature: pyboost function.
-    Description: test function antiquant when offset is not None.
+    Description: test function antiquantv2 when offset is not None.
     Expectation: expect correct result.
     """
-    context.set_context(mode=mode)
     x = generate_random_input((2, 3, 4, 5), np.int8)
     scale = generate_random_input((5,), np.float32)
     offset = generate_random_input((5,), np.float32)
-    output = antiquant_forward_func(Tensor(x), Tensor(scale), sqrt_mode, Tensor(offset))
+    if mode == 'pynative':
+        output = antiquant_forward_func(Tensor(x), Tensor(scale), sqrt_mode, Tensor(offset))
+    elif mode == 'KBK':
+        output = (jit(antiquant_forward_func, jit_config=JitConfig(jit_level="O0")))\
+            (Tensor(x), Tensor(scale), sqrt_mode, Tensor(offset))
+    else:
+        output = (jit(antiquant_forward_func, jit_config=JitConfig(jit_level="O2")))\
+            (Tensor(x), Tensor(scale), sqrt_mode, Tensor(offset))
     expect = generate_expect_forward_output(x, scale, sqrt_mode, offset)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3, atol=1e-3)

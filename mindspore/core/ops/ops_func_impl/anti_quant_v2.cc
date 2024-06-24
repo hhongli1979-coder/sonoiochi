@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/ops_func_impl/anti_quant.h"
+#include "ops/ops_func_impl/anti_quant_v2.h"
 #include <memory>
 #include "abstract/dshape.h"
 #include "ops/op_name.h"
@@ -24,8 +24,8 @@
 
 namespace mindspore {
 namespace ops {
-BaseShapePtr AntiQuantFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) const {
+BaseShapePtr AntiQuantV2FuncImpl::InferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) const {
   // Get input tensor shape.
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto x_shape = input_args[kInputIndex0]->GetShape();
@@ -34,11 +34,11 @@ BaseShapePtr AntiQuantFuncImpl::InferShape(const PrimitivePtr &primitive,
   return x_shape->Clone();
 }
 
-TypePtr AntiQuantFuncImpl::InferType(const PrimitivePtr &primitive,
-                                     const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr AntiQuantV2FuncImpl::InferType(const PrimitivePtr &primitive,
+                                       const std::vector<AbstractBasePtr> &input_args) const {
   auto dtype_ptr = GetScalarValue<int64_t>(input_args[kInputIndex4]->GetValue());
   auto type = TypeIdToType(static_cast<TypeId>(dtype_ptr.value()));
-  MS_CHECK_VALUE(type == kFloat16 || type == kBFloat16, primitive->name() + " error: dst_type should be " +
+  MS_CHECK_VALUE(type == kFloat16 || type == kBFloat16, primitive->name() + " error: dtype should be " +
                                                           kFloat16->ToString() + " or " + kBFloat16->ToString() +
                                                           " but got " + type->ToString());
   return std::make_shared<TensorType>(type);

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/kernel/opapi/aclnn/anti_quant_aclnn_kernel.h"
+#include "plugin/device/ascend/kernel/opapi/aclnn/anti_quant_v2_aclnn_kernel.h"
 #include <algorithm>
 #include <vector>
 #include <memory>
@@ -25,8 +25,8 @@
 
 namespace mindspore {
 namespace kernel {
-void AntiQuantAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
-                                       const std::vector<KernelTensor *> &outputs) {
+void AntiQuantV2Ascend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
+                                         const std::vector<KernelTensor *> &outputs) {
   auto sqrt_mode = transform::ConvertKernelTensor<bool>(inputs[kIndex3]);
   auto dtype = outputs[kIndex0]->dtype_id();
   if (dtype == kNumberTypeBFloat16) {
@@ -34,14 +34,15 @@ void AntiQuantAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs
   } else if (dtype == kNumberTypeFloat16) {
     dst_type_ = ACL_FLOAT16;
   } else {
-    MS_LOG(EXCEPTION) << "For AntiQuant, 'dtype' only support float16 and bfloat16, but got " << TypeIdToString(dtype);
+    MS_LOG(EXCEPTION) << "For AntiQuantV2, 'dtype' only support float16 and bfloat16, but got "
+                      << TypeIdToString(dtype);
   }
 
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], dst_type_, sqrt_mode, outputs[kIndex0]);
 }
 
-bool AntiQuantAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
-                             const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+bool AntiQuantV2Ascend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto sqrt_mode = transform::ConvertKernelTensor<bool>(inputs[kIndex3]);
 
@@ -51,6 +52,6 @@ bool AntiQuantAscend::Launch(const std::vector<KernelTensor *> &inputs, const st
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(AntiQuant, AntiQuantAscend);
+MS_ACLNN_KERNEL_FACTORY_REG(AntiQuantV2, AntiQuantV2Ascend);
 }  // namespace kernel
 }  // namespace mindspore

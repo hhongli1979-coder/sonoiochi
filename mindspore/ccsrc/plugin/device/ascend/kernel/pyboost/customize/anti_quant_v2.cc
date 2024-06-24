@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/pyboost/customize/anti_quant.h"
+#include "plugin/device/ascend/kernel/pyboost/customize/anti_quant_v2.h"
 #include <memory>
 #include <functional>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -24,10 +24,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void AntiQuantAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                              const BaseTensorPtr &scale_tensor, const std::optional<BaseTensorPtr> &offset_opt_tensor,
-                              const BoolImmPtr &sqrt_mode, const Int64ImmPtr &dtype) {
-  MS_LOG(DEBUG) << "Call AntiQuant start";
+void AntiQuantV2AscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                const BaseTensorPtr &scale_tensor,
+                                const std::optional<BaseTensorPtr> &offset_opt_tensor, const BoolImmPtr &sqrt_mode,
+                                const Int64ImmPtr &dtype) {
+  MS_LOG(DEBUG) << "Call AntiQuantV2 start";
   // Convert ValuePtr to c++ scalar
   OpRunner::InferOpOutput(op, x_tensor, scale_tensor, offset_opt_tensor, sqrt_mode, dtype);
 
@@ -48,7 +49,7 @@ void AntiQuantAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTen
 
       LAUNCH_ACLNN(aclnnAscendAntiQuant, device_context, op->stream_id(), x_tensor, scale_tensor, offset_opt_tensor,
                    dtype_imm, sqrt_mode_imm, outputs[kIndex0]);
-      MS_LOG(DEBUG) << "Launch AntiQuant end";
+      MS_LOG(DEBUG) << "Launch AntiQuantV2 end";
     }));
 }
 }  // namespace pyboost

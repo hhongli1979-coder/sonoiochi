@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_ANTI_QUANT_H_
-#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_ANTI_QUANT_H_
+#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_ANTI_QUANT_V2_H_
+#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_ANTI_QUANT_V2_H_
 
 #include <vector>
 #include <memory>
@@ -27,10 +27,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void AntiQuantAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                              const BaseTensorPtr &scale_tensor, const std::optional<BaseTensorPtr> &offset_opt_tensor,
-                              const BoolImmPtr &sqrt_mode, const Int64ImmPtr &dtype);
+void AntiQuantV2AscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                const BaseTensorPtr &scale_tensor,
+                                const std::optional<BaseTensorPtr> &offset_opt_tensor, const BoolImmPtr &sqrt_mode,
+                                const Int64ImmPtr &dtype);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_ANTI_QUANT_H_
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_ANTI_QUANT_V2_H_

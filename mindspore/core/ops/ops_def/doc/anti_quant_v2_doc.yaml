@@ -1,4 +1,4 @@
-anti_quant:
+anti_quant_v2:
   description: |
     Returns the antiquantized value of x.
 
@@ -27,8 +27,8 @@ anti_quant:
 
     Examples:
         >>> import mindspore as ms
-        >>> from mindspore.ops.auto_generate import AntiQuant
-        >>> antiquant = AntiQuant(False)
+        >>> from mindspore.ops.auto_generate import AntiQuantV2
+        >>> antiquant = AntiQuantV2(False)
         >>> x = Tensor([50.0, 20.0], ms.int8)
         >>> scale = Tensor([2.0], ms.float32)
         >>> offset = Tensor([1.0], ms.float32)
