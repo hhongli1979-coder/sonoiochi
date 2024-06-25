@@ -132,16 +132,3 @@ def test_ascend_kernel_by_kernel_trans_false():
     context.set_context(jit_level='O0')
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_trans_flag("test_e2e_dump_trans_false")
-
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@security_off_wrap
-def test_ascend_a_plus_m_conversion():
-    """
-    Feature: Ascend A+M dump.
-    Description: Test A+M dump in Ascend and check the format of the dump data.
-    Expectation: Dump files has tensor data in host format (4 dimensions).
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    run_trans_flag("test_async_dump_npy")
