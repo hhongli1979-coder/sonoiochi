@@ -27,8 +27,6 @@
 
 namespace mindspore {
 namespace kernel {
-bool GeKernelMod::is_dynamic_ = false;
-
 bool GeKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   MS_LOG(DEBUG) << "GeKernelMod Init";
   return true;

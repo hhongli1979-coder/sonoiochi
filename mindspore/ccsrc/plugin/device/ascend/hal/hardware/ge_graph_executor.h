@@ -63,7 +63,7 @@ class GeGraphExecutor : public GraphExecutor {
   std::vector<std::pair<uint32_t, uint32_t>> GetGraphRefIndexes(const KernelGraphPtr &graph) const;
   size_t GetGraphRefreshableMemory(const KernelGraphPtr &graph) const;
   void SetGraphRefreshableMemory(const KernelGraphPtr &graph, void *device_ptr, size_t size);
-  bool CompileGraphForKernel(const KernelGraphPtr &graph, const std::map<string, string> &compile_options);
+  bool CompileGraphForKernel(const KernelGraphPtr &graph);
   bool RunGraphRefModeForKernel(const FuncGraphPtr &graph, const std::vector<KernelTensor *> &inputs,
                                 const std::vector<KernelTensor *> &outputs, void *stream);
 

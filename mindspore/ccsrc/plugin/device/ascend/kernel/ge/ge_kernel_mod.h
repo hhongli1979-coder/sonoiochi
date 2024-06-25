@@ -23,16 +23,10 @@
 #include <unordered_set>
 #include <utility>
 #include "ops/base_operator.h"
-#include "ops/op_def.h"
 #include "kernel/kernel.h"
 #include "plugin/factory/ms_factory.h"
-#include "include/common/utils/utils.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
-#include "runtime/pynative/op_runtime_info.h"
-#include "transform/acl_ir/acl_convert.h"
-#include "transform/acl_ir/op_api_exec.h"
-#include "transform/acl_ir/op_api_util.h"
-#include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "include/common/utils/anfalgo.h"
+#include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
 
 namespace mindspore {
 namespace kernel {
