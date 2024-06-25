@@ -85,9 +85,9 @@ def run_twice_with_same_network(file_name, cache_path, log_file_name_first, log_
     assert not os.path.exists(log_file_name_second)
 
     # First run without compile cache
-    cmd_first = f"export GLOG_v=2; python " + file_name + " '" + cache_path + "' > " + log_file_name_first + " 2>&1"
+    cmd_first = f"export GLOG_v=1; python " + file_name + " '" + cache_path + "' > " + log_file_name_first + " 2>&1"
     if use_ge:
-        cmd_first = f"export GLOG_v=2; python " + \
+        cmd_first = f"export GLOG_v=1; python " + \
                     file_name + " '" + cache_path + "' > " + log_file_name_first + " 2>&1"
     subprocess.check_output(cmd_first, shell=True)
     assert os.path.exists(log_file_name_first)
@@ -193,7 +193,7 @@ def run_twice_with_different_networks(file_name_first, file_name_second, cache_p
     assert not os.path.exists(cache_path)
 
     # First run without compile cache
-    cmd_first = f"GLOG_v=2 python " + file_name_first + " '" + cache_path + "' > " + log_file_name_first + " 2>&1"
+    cmd_first = f"GLOG_v=1 python " + file_name_first + " '" + cache_path + "' > " + log_file_name_first + " 2>&1"
     subprocess.check_output(cmd_first, shell=True)
     assert os.path.exists(log_file_name_first)
     assert os.path.exists(cache_path)
@@ -205,7 +205,7 @@ def run_twice_with_different_networks(file_name_first, file_name_second, cache_p
     shutil.rmtree(ge_cache)
 
     # Second run with compile cache
-    cmd_second = f"GLOG_v=2 python " + file_name_second + " '" + cache_path + "' > " + log_file_name_second + " 2>&1"
+    cmd_second = f"GLOG_v=1 python " + file_name_second + " '" + cache_path + "' > " + log_file_name_second + " 2>&1"
     subprocess.check_output(cmd_second, shell=True)
     assert os.path.exists(log_file_name_second)
     with open(log_file_name_second, "r") as f_second:
@@ -225,7 +225,7 @@ def run_two_cells_networks_once(file_name, cache_path, log_file_name):
     assert not os.path.exists(cache_path)
 
     # First run without compile cache
-    cmd = f"GLOG_v=2 python " + file_name + " '" + cache_path + "' > " + log_file_name + " 2>&1"
+    cmd = f"GLOG_v=1 python " + file_name + " '" + cache_path + "' > " + log_file_name + " 2>&1"
     subprocess.check_output(cmd, shell=True)
     assert os.path.exists(log_file_name)
     assert os.path.exists(cache_path)
@@ -250,17 +250,17 @@ def start_ps_subprocess(script_path, cache_path, str_to_check, log_name):
     cwd = os.getcwd()
     # start sched first time.
     os.environ['MS_ROLE'] = 'MS_SCHED'
-    cmd_first = f"cd " + cwd + "/sched && GLOG_v=2 python ../" + script_path + " ../" + cache_path + " > " \
+    cmd_first = f"cd " + cwd + "/sched && GLOG_v=1 python ../" + script_path + " ../" + cache_path + " > " \
                 + log_name + " 2>&1"
     sched_process = subprocess.Popen(cmd_first, shell=True)
     # start server first time.
     os.environ['MS_ROLE'] = 'MS_PSERVER'
-    cmd_first = f"cd " + cwd + "/server && GLOG_v=2 python ../" + script_path + " ../" + cache_path + " > " \
+    cmd_first = f"cd " + cwd + "/server && GLOG_v=1 python ../" + script_path + " ../" + cache_path + " > " \
                 + log_name + " 2>&1"
     server_process = subprocess.Popen(cmd_first, shell=True)
     # start worker first time.
     os.environ['MS_ROLE'] = 'MS_WORKER'
-    cmd_first = f"cd " + cwd + "/worker && GLOG_v=2 python ../" + script_path + " ../" + cache_path + " > " \
+    cmd_first = f"cd " + cwd + "/worker && GLOG_v=1 python ../" + script_path + " ../" + cache_path + " > " \
                 + log_name + " 2>&1"
     subprocess.run(cmd_first, shell=True, check=True)
     os.chdir(cwd)
@@ -331,10 +331,10 @@ def run_network_once_with_force_use_compile_cache(file_name, cache_path, log_fil
     assert not os.path.exists(log_file_name_first)
 
     # First run without compile cache
-    cmd_first = f"export MS_DEV_FORCE_USE_COMPILE_CACHE=1; export GLOG_v=2; python " + file_name + " '" + \
+    cmd_first = f"export MS_DEV_FORCE_USE_COMPILE_CACHE=1; export GLOG_v=1; python " + file_name + " '" + \
                 cache_path + "' > " + log_file_name_first + " 2>&1"
     if use_ge:
-        cmd_first = f"export MS_DEV_FORCE_USE_COMPILE_CACHE=1; export GLOG_v=2; export MS_ENABLE_GE=1; python " + \
+        cmd_first = f"export MS_DEV_FORCE_USE_COMPILE_CACHE=1; export GLOG_v=1; export MS_ENABLE_GE=1; python " + \
                     file_name + " '" + cache_path + "' > " + log_file_name_first + " 2>&1"
     subprocess.check_output(cmd_first, shell=True)
     assert os.path.exists(log_file_name_first)
