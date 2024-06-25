@@ -577,9 +577,9 @@ std::vector<GeTensor> CreateNewGeTensorList(const std::vector<KernelTensor *> te
     MS_EXCEPTION_IF_NULL(ge_tensor_desc);
     ge_tensor_desc->SetPlacement(::ge::kPlacementDevice);
     GeTensor ge_tensor(*ge_tensor_desc);
-    if (ge_tensor.SetData(reinterpret_cast<uint8_t *>(input->device_ptr(), input->size(), [](void *) {})) !=
+    if (ge_tensor.SetData(reinterpret_cast<uint8_t *>(tensor->device_ptr(), tensor->size(), [](void *) {})) !=
         ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Set ge tensor addr failed! addr size is " << input->size();
+      MS_LOG(EXCEPTION) << "Set ge tensor addr failed! addr size is " << tensor->size();
     }
     new_tensors.emplace_back(std::move(ge_tensor));
   }
@@ -692,7 +692,7 @@ void GeGraphExecutor::AllocFixedMemory(const transform::RunOptions &options, con
   auto graph_runner = transform::GetGraphRunner();
   MS_EXCEPTION_IF_NULL(graph_runner);
   if (const_memory_size != 0) {
-    MS_LOG(INFO) << "Start AllocConstMemory, memory_size: " << memory_size;
+    MS_LOG(INFO) << "Start AllocConstMemory, memory_size: " << const_memory_size;
     auto memory = ResManager()->AllocateStaticMemory(const_memory_size);
     if (memory == nullptr) {
       MS_LOG(EXCEPTION) << "Allocate static memory failed, memory size:" << const_memory_size
@@ -714,7 +714,7 @@ void GeGraphExecutor::AllocFixedMemory(const transform::RunOptions &options, con
 
   // TODO(lqk): Fixed memory used to memory reuse.
   if (fixed_memory_size != 0) {
-    MS_LOG(INFO) << "Start AllocFixedMemory, memory_size: " << memory_size;
+    MS_LOG(INFO) << "Start AllocFixedMemory, memory_size: " << fixed_memory_size;
     auto memory = ResManager()->AllocateStaticMemory(fixed_memory_size);
     if (memory == nullptr) {
       MS_LOG(EXCEPTION) << "Allocate static memory failed, memory size:" << fixed_memory_size
