@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+from tests.mark_utils import arg_mark
 
 import numpy as np
 import pytest
@@ -52,9 +53,7 @@ def compare_with_numpy(a, b, rtol=1e-05, atol=1e-08, equal_nan=False):
     return np.array_equal(ms_result_graph, np_result) and np.array_equal(ms_result_pynative, np_result)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('equal_nan', [True, False])
 def test_net(equal_nan):
     """
@@ -92,9 +91,7 @@ class VmapNet(nn.Cell):
         return self.ops(a, b)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_vmap_net():
     """
     Feature: Support vmap for IsClose operator.
