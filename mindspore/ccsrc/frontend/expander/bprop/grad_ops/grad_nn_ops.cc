@@ -550,7 +550,7 @@ DEF_PURE_SHAPE_CALC(g_dense_shapecalc0)
     };
   });
 
-REG_BPROP_BUILDER("Dense").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Dense").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   auto b = ib->GetInput(kIndex2);
