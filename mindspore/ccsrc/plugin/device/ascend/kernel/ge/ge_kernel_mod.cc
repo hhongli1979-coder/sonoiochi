@@ -47,7 +47,7 @@ bool GeKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::v
     graph_executor_->SetGraphRefreshableMemory(graph_, workspace[0]->device_ptr(), workspace[0]->size());
   }
 
-  auto ret = graph_executor_->RunGraphRefModeForKernel(graph_, inputs, outputs);
+  auto ret = graph_executor_->RunGraphRefModeForKernel(graph_, inputs, outputs, stream_ptr);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Launch ge graph failed, graph id: " << std::to_string(graph_->graph_id());
   }

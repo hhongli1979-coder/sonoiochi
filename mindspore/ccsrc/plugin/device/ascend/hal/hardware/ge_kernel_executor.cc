@@ -119,7 +119,7 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels, GeGraphExecutor *gr
     } else if (kernel_type == KernelType::INTERNAL_KERNEL) {
       kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
     } else if (kernel_type == KernelType::GE_KERNEL) {
-      kernel_mod_ptr = kernel::GeOpBuild(kernel, graph_executor_);
+      kernel_mod_ptr = kernel::GeOpBuild(kernel, graph_executor);
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, kernel)
         << "The kernel: " << kernel->fullname_with_scope()

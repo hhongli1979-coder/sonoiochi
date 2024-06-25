@@ -24,7 +24,7 @@
 #include "ops/framework_ops.h"
 #include "ops/op_def.h"
 #include "plugin/device/ascend/optimizer/format_type/utils.h"
-#include "plugin/device/ascend/kernel/graph_kernel/ge_kernel_mod.h"
+#include "plugin/device/ascend/kernel/ge/ge_kernel_mod.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
 #include "kernel/oplib/oplib.h"
 #include "include/backend/anf_runtime_algorithm.h"
