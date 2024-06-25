@@ -31,7 +31,7 @@ from mindspore.ops.operations.comm_ops import (AllGather, _MiniStepAllGather, _H
                                                _GetTensorSlice, _MirrorOperator, _MirrorMiniStepOperator, ReduceOp,
                                                ReduceScatter, _HostReduceScatter, _VirtualDiv, _VirtualAdd, _AllSwap,
                                                _VirtualAssignAdd, _VirtualAccuGrad, _MirrorMicroStepOperator,
-                                               _MicroStepAllGather, Reduce, CollectiveGather, CollectiveScatter)
+                                               _MicroStepAllGather, CollectiveGather, CollectiveScatter)
 from mindspore.ops._grad_experimental.grad_base import bprop_getters
 from mindspore.ops.operations import _grad_ops as G
 
@@ -377,23 +377,6 @@ def get_bprop_reduce_scatter(self):
     def bprop(x, out, dout):
         dx = reduce_scatter_grad(dout)
         return (dx,)
-
-    return bprop
-
-
-@bprop_getters.register(Reduce)
-def get_bprop_reduce(self):
-    """Generate bprop for Reduce"""
-    dest_rank = self.get_attr_dict()["dest_rank"]
-    group = self.get_attr_dict()["group"]
-    reduce_grad = Broadcast(dest_rank, group)
-    if hasattr(self, "instance_name") and self.instance_name:
-        instance_name = "grad" + self.instance_name
-        reduce_grad.set_prim_instance_name(instance_name)
-
-    def bprop(x, out, dout):
-        dx = reduce_grad((dout,))
-        return (dx[0],)
 
     return bprop
 
