@@ -718,7 +718,7 @@ class MaxPool1d(_PoolNd):
             self.shape = F.shape
             self.reduce_mean = P.ReduceMean(keep_dims=True)
             self.expand = P.ExpandDims()
-            self.squeeze = P.Squeeze(2)
+            self.squeeze = P.Squeeze(0)
 
     def construct(self, x):
         expand_batch = False
@@ -734,7 +734,7 @@ class MaxPool1d(_PoolNd):
                 output = output.squeeze(3).squeeze(2)
         else:
             _shape_check(self.shape(x), self.cls_name)
-            x = self.expand(x, 2)
+            x = self.expand(x, 0)
             output = self.max_pool(x)
             output = self.squeeze(output)
         if expand_batch:
