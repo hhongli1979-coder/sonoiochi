@@ -89,13 +89,13 @@ KernelModPtr GeOpBuild(const AnfNodePtr &anf_node, device::ascend::GeGraphExecut
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (CheckResizeCondition(cnode)) {
-    if (kernel_ptr->Resize(input_kernel_tensors, output_kernel_tensors) == KRET_RESIZE_FAILED) {
+    if (kernel_mod_ptr->Resize(input_kernel_tensors, output_kernel_tensors) == KRET_RESIZE_FAILED) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "#dmsg#Kernel build failed:#dmsg#ge kernel op["
                                          << cnode->fullname_with_scope() << "] Resize failed.";
     }
-    auto dynamic_mem = graph_executor->GetGraphUsedMemory(inline_subgraph);
+    auto dynamic_mem = graph_executor->GetGraphRefreshableMemory(inline_subgraph);
     insert_func(dynamic_mem);
-    kernel_mod_ptr->SetWorkspacesSizeList(workspace_list);
+    kernel_mod_ptr->SetWorkspaceSizeList(workspace_list);
   }
 
   kernel_mod_ptr->set_io_indexes(graph_executor->GetGraphRefIndexes(inline_subgraph));

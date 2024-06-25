@@ -504,7 +504,7 @@ Status GraphRunner::UpdateRefreshableMemory(const RunOptions &options, const voi
   if (ret != Status::SUCCESS) {
     return ret;
   }
-  ge::Status ge_ret = sess_->UpdateRefreshableFeatureMemoryBase(static_cast<uint32_t>(wrap_ptr->id_), memory, size);
+  ge::Status ge_ret = sess_->UpdateGraphRefreshableFeatureMemoryBase(static_cast<uint32_t>(wrap_ptr->id_), memory, size);
   if (ge_ret != ge::GRAPH_SUCCESS) {
     MS_LOG(ERROR) << "Call GE UpdateRefreshableFeatureMemoryBase Failed, ret is: " << ge_ret;
     return Status::FAILED;

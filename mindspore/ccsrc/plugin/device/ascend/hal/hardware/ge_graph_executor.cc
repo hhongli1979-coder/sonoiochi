@@ -577,7 +577,7 @@ std::vector<GeTensor> CreateNewGeTensorList(const std::vector<KernelTensor *> te
     MS_EXCEPTION_IF_NULL(ge_tensor_desc);
     ge_tensor_desc->SetPlacement(::ge::kPlacementDevice);
     GeTensor ge_tensor(*ge_tensor_desc);
-    if (ge_tensor.SetData(reinterpret_cast<uint8_t *>(tensor->device_ptr(), tensor->size(), [](void *) {})) !=
+    if (ge_tensor.SetData(reinterpret_cast<uint8_t *>(tensor->device_ptr()), tensor->size(), [](void *) {}) !=
         ::ge::GRAPH_SUCCESS) {
       MS_LOG(EXCEPTION) << "Set ge tensor addr failed! addr size is " << tensor->size();
     }
@@ -1085,20 +1085,20 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
 
 std::vector<std::pair<uint32_t, uint32_t>> GeGraphExecutor::GetGraphRefIndexes(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  auto key = GetGraphName(graph);
+  const auto &key = GetGraphName(graph);
   if (io_indexes_.count(key) != 0) {
-    return io_indexes_[key];
+    return io_indexes_.at(key);
   }
   return {};
 }
 
 size_t GeGraphExecutor::GetGraphRefreshableMemory(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  auto key = GetGraphName(graph);
+  const auto &key = GetGraphName(graph);
   if (graph_use_memory_.count(key) != 0) {
-    return graph_use_memory_[key];
+    return graph_use_memory_.at(key);
   }
-  return {};
+  return 0;
 }
 
 void GeGraphExecutor::SetGraphRefreshableMemory(const KernelGraphPtr &graph, void *device_ptr, size_t size) {
@@ -1121,8 +1121,7 @@ void GeGraphExecutor::SetGraphRefreshableMemory(const KernelGraphPtr &graph, voi
   }
 }
 
-bool GeGraphExecutor::CompileGraphForKernel(const KernelGraphPtr &graph,
-                                            const std::map<string, string> & /* compile_options */) {
+bool GeGraphExecutor::CompileGraphForKernel(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "ge graph executor compile graph " << graph->ToString();
   auto &compile_cache_context = CompileCacheContext::GetInstance();

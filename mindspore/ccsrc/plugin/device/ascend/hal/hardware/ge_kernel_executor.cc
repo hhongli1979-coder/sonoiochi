@@ -90,8 +90,9 @@ std::string GetKernelTypeStr(const KernelType &kernel_type) {
   return type;
 }
 
-kernel::KernelModPtr GenerateAkgKernelMod(const CNodePtr &kernel, GeGraphExecutor *graph_executor = nullptr);
-bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
+kernel::KernelModPtr GenerateAkgKernelMod(const CNodePtr &kernel);
+
+bool GenerateKernelMod(const std::vector<CNodePtr> &kernels, GeGraphExecutor *graph_executor = nullptr) {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelMod(kernel)) {
@@ -118,7 +119,7 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     } else if (kernel_type == KernelType::INTERNAL_KERNEL) {
       kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
     } else if (kernel_type == KernelType::GE_KERNEL) {
-      kernel_mod_ptr = kernel::GeOpBuild(kernel, graph_executor);
+      kernel_mod_ptr = kernel::GeOpBuild(kernel, graph_executor_);
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, kernel)
         << "The kernel: " << kernel->fullname_with_scope()
@@ -1056,7 +1057,7 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   }
   // use GE
   if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
-    if (common::GetEnv("MS_DEV_GE_AS_KERNEL" == "1")) {
+    if (common::GetEnv("MS_DEV_GE_AS_KERNEL") == "1") {
       return;
     }
     if (GraphWithNoRealKernel(kernel_graph)) {
