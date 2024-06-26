@@ -946,7 +946,7 @@ std::vector<ActionItem> GetActions(const ResourcePtr &resource, const std::strin
 void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase) {
   // The compilation cache only support for training cell or functions decorated with 'jit' currently.
   // If enable compilation cache, it will get a non-empty dependent files list from python.
-  if (!CompileCacheEnable()) {
+  if (!CompileCacheContext::GetInstance().enable_compile_cache()) {
     return;
   }
   bool has_python_script = true;
@@ -1005,9 +1005,6 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   if (parallel_context->hccl_test_available()) {
     parallel::g_device_manager = nullptr;
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphs();
   (void)profiler::CollectHostInfo(kCompiler, kPipelineClean, kPipelineClean, 0, 0, 1);
   ProcessStatus::GetInstance().RecordEnd();
@@ -1018,6 +1015,9 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
 
 bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs,
                                    const std::string &phase, bool use_vm, bool trace_flag) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   PhaseManager::GetInstance().set_phase(phase);
   phase_ = phase;
 
@@ -1076,6 +1076,9 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
 
 bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                                    const py::object &phase, bool use_vm) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   // Check if the phase is valid.
   if ((!py::isinstance<py::str>(phase))) {
     MS_LOG(ERROR) << "The `phase` must be string.";
@@ -1148,8 +1151,6 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   if (is_parallel_mode) {
     ParallelPostProcess(phase_, use_compile_cache);
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
 #endif
@@ -1335,6 +1336,10 @@ bool GraphExecutorPy::Compile(const py::object &source, const py::tuple &args, c
     },
     [this, &phase]() { ReleaseResourceOnException(phase); }, [this, &phase]() { ReleaseResourceOnException(phase); });
   return res;
+}
+
+void GraphExecutorPy::set_enable_compile_cache(bool enable_compile_cache) {
+  CompileCacheContext::GetInstance().set_enable_compile_cache(enable_compile_cache);
 }
 
 void CacheFuncGraph(const ResourcePtr &resource) {

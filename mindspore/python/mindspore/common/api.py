@@ -438,7 +438,7 @@ def _process_dyn_args(fn, dyn_args):
     """
     if dyn_args is None:
         # nothing should be done for None.
-        return None
+        return dyn_args
 
     if isinstance(dyn_args, dict) and ARG_SPECIFIED in dyn_args:
         return dyn_args
@@ -800,6 +800,7 @@ class _MindsporeFunctionExecutor:
         if enable_compile_cache is None:
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if enable_compile_cache is True or enable_compile_cache == "1":
+            self._graph_executor.set_enable_compile_cache(True)
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
 
     def _generate_compile_args(self, args_list):
@@ -1850,6 +1851,7 @@ class _CellGraphExecutor:
         if enable_compile_cache is None:
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if enable_compile_cache is True or enable_compile_cache == "1":
+            self._graph_executor.set_enable_compile_cache(True)
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
 
     def compile(self, obj, *args, phase='predict', do_convert=True, jit_config_dict=None, **kwargs):

@@ -62,6 +62,7 @@ from mindspore.ops.functional import flip
 from mindspore.ops.auto_generate import flatten_ext as flatten
 # 16
 from mindspore.ops.functional import matmul
+from mindspore.ops.auto_generate import bmm_ext as bmm
 # 17
 from mindspore.ops.functional import mean_ext
 # 18
@@ -235,7 +236,7 @@ from mindspore.ops.function.math_func import tanh
 # 100
 
 # 122
-from mindspore.ops.extend import baddbmm as baddbmm_ext
+
 # 176
 from mindspore.ops.function.math_func import atan2_ext as atan2
 from mindspore.ops.function.math_func import arctan2_ext as arctan2
@@ -282,7 +283,7 @@ def add(input, other, *, alpha=1):
         alpha (number.Number): A scaling factor applied to `other`, default 1.
 
     Returns:
-        Tensor, the shape is the same as the one of the input `input`, `other` after broadcasting,
+        Tensor with a shape that is the same as the broadcasted shape of the input `input` and `other`,
         and the data type is the one with higher precision or higher digits among the two inputs and alpha.
 
     Raises:
@@ -313,11 +314,63 @@ def add(input, other, *, alpha=1):
 
 
 def any(input, dim=None, keepdim=False):
+    r"""
+    Reduces a dimension of `input` by the "logical OR" of all elements in the dimension, by default. And also can
+    reduce a dimension of `input` along the `dim`. Determine whether the dimensions of the output and input are the
+    same by controlling `keepdim`.
+
+    Note:
+        The `dim` with tensor type is only used for compatibility with older versions and is not recommended.
+
+    Args:
+        input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
+            any number of additional dimensions.
+        dim (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce.
+            Suppose the rank of `input` is r, `dim` must be in the range [-rank(input), rank(input)).
+            Default: ``None`` , all dimensions are reduced.
+        keepdim (bool, optional): If ``True`` , keep these reduced dimensions and the length is 1.
+            If ``False`` , don't keep these dimensions. Default : ``False`` .
+
+    Returns:
+        Tensor, the dtype is bool.
+
+        - If `dim` is ``None`` , and `keepdim` is ``False`` ,
+          the output is a 0-D Tensor representing the "logical OR" of all elements in the input Tensor.
+        - If `dim` is int, such as 2, and `keepdim` is ``False`` ,
+          the shape of output is :math:`(input_1, input_3, ..., input_R)`.
+        - If `dim` is tuple(int), such as (2, 3), and `keepdim` is ``False`` ,
+          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
+        - If `dim` is 1-D Tensor, such as [2, 3], and `keepdim` is ``False`` ,
+          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
+
+    Raises:
+        TypeError: If `keepdim` is not a bool.
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `dim` is not one of the following: int, tuple, list or Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> x = Tensor(np.array([[True, False], [True, True]]))
+        >>> # case 1: Reduces a dimension by the "logical OR" of all elements in the dimension.
+        >>> output = mint.any(x, keepdim=True)
+        >>> print(output)
+        [[ True]]
+        >>> print(output.shape)
+        (1, 1)
+        >>> # case 2: Reduces a dimension along dim 0.
+        >>> output = mint.any(x, dim=0)
+        >>> print(output)
+        [ True True]
+        >>> # case 3: Reduces a dimension along dim 1.
+        >>> output = mint.any(x, dim=1)
+        >>> print(output)
+        [ True True]
+    """
     return any_ext(input, dim, keepdim)
-
-
-def baddbmm(input, batch1, batch2, *, beta=1, alpha=1):
-    return baddbmm_ext(input, batch1, batch2, beta, alpha)
 
 
 def cat(tensors, dim=0):
@@ -378,6 +431,91 @@ def cat(tensors, dim=0):
 
 
 def mean(input, dim=None, keepdim=False, *, dtype=None):
+    r"""
+    Reduces all dimension of a tensor by averaging all elements in the dimension, by default.
+    And reduce a dimension of `input` along the specified `dim`. `keepdim`
+    determines whether the dimensions of the output and input are the same.
+
+    Note:
+        The `dim` with tensor type is only used for compatibility with older versions and is not recommended.
+
+    Args:
+        input (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
+            :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
+        dim (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce. Default: ``None`` ,
+            reduce all dimensions. Only constant value is allowed. Assume the rank of `input` is r,
+            and the value range is [-r,r).
+        keepdim (bool): If ``True`` , keep these reduced dimensions and the length is 1.
+            If ``False`` , don't keep these dimensions. Default: ``False`` .
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): The desired data type of returned Tensor. Default: ``None`` .
+
+    Returns:
+        Tensor, has the same data type as the `input`.
+
+        - If `dim` is ``None`` , and `keepdim` is ``False`` ,
+          the output is a 0-D tensor representing the product of all elements in the input tensor.
+        - If `dim` is int, set as 1, and `keepdim` is ``False`` ,
+          the shape of output is :math:`(input_0, input_2, ..., input_R)`.
+        - If `dim` is tuple(int), set as (1, 2), and `keepdim` is ``False`` ,
+          the shape of output is :math:`(input_0, input_3, ..., input_R)`.
+        - If `dim` is 1-D Tensor, set as [1, 2], and `keepdim` is ``False`` ,
+          the shape of output is :math:`(input_0, input_3, ..., input_R)`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `dim` is not one of the following: int, tuple, list or Tensor.
+        TypeError: If `keepdim` is not a bool.
+        ValueError: If `dim` is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> output = mint.mean(x, 1, keep_dims=True)
+        >>> result = output.shape
+        >>> print(result)
+        (3, 1, 5, 6)
+        >>> # case 1: Reduces a dimension by averaging all elements in the dimension.
+        >>> x = Tensor(np.array([[[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2]],
+        ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
+        ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
+        ... mindspore.float32)
+        >>> output = mint.mean(x)
+        >>> print(output)
+        5.0
+        >>> print(output.shape)
+        ()
+        >>> # case 2: Reduces a dimension along the axis 0
+        >>> output = mint.mean(x, 0, True)
+        >>> print(output)
+        [[[4. 4. 4. 4. 4. 4.]
+        [5. 5. 5. 5. 5. 5.]
+        [6. 6. 6. 6. 6. 6.]]]
+        >>> # case 3: Reduces a dimension along the axis 1
+        >>> output = mint.mean(x, 1, True)
+        >>> print(output)
+        [[[2. 2. 2. 2. 2. 2.]]
+        [[5. 5. 5. 5. 5. 5.]]
+        [[8. 8. 8. 8. 8. 8.]]]
+        >>> # case 4: Reduces a dimension along the axis 2
+        >>> output = mint.mean(x, 2, True)
+        >>> print(output)
+        [[[ 2.]
+        [ 2.]
+        [ 2.]]
+        [[ 4.]
+        [ 5.]
+        [ 6.]]
+        [[ 6.]
+        [ 8.]
+        [10.]]]
+        """
     return mean_ext(input, axis=dim, keep_dims=keepdim, dtype=dtype)
 
 
@@ -418,7 +556,9 @@ def ones(size, *, dtype=None):
 
 
 def permute(input, dims):
+    """permute"""
     return permute_ext(input, dims)
+
 
 def split(tensor, split_size_or_sections, dim=0):
     """
@@ -460,13 +600,14 @@ def split(tensor, split_size_or_sections, dim=0):
     """
     return split_ext(tensor, split_size_or_sections, dim)
 
+
 def sqrt(input):
     r"""
     Returns sqrt of a tensor element-wise.
 
     .. math::
 
-        out_{i} = \sqrt{x_{input}}
+        out_{i} = \sqrt{input_{i}}
 
     Args:
         input (Tensor): The input tensor with a dtype of number.Number.
@@ -520,7 +661,7 @@ def sub(input, other, *, alpha=1):
         alpha (number.Number): A scaling factor applied to `other`, default 1.
 
     Returns:
-        Tensor, the shape is the same as the one of the input `input`, `other` after broadcasting,
+        Tensor with a shape that is the same as the broadcasted shape of the input `input` and `other`,
         and the data type is the one with higher precision or higher digits among the two inputs and alpha.
 
     Raises:
@@ -626,6 +767,7 @@ __all__ = [
     'flatten',
     # 16
     'matmul',
+    'bmm',
     # 17
     'mean',
     # 18
@@ -639,7 +781,7 @@ __all__ = [
     # 22
 
     # 23
-    'mean',
+
     # 24
 
     # 25
@@ -764,7 +906,7 @@ __all__ = [
     # 82
 
     # 83
-
+    'narrow',
     # 84
 
     # 85

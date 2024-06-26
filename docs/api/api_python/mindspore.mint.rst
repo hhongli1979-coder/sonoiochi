@@ -1,6 +1,14 @@
 mindspore.mint
 ===============
 
+mindspore.mint提供了大量的functional、nn、优化器接口，API用法及功能等与业界主流用法一致，方便用户参考使用。
+
+模块导入方法如下：
+
+.. code-block::
+
+    from mindspore import mint
+
 Tensor
 ---------------
 
@@ -27,6 +35,7 @@ Tensor
     :template: classtemplate.rst
 
     mindspore.mint.arange
+    mindspore.mint.broadcast_to
     mindspore.mint.cat
     mindspore.mint.index_select
     mindspore.mint.scatter_add
@@ -72,6 +81,8 @@ Tensor
     mindspore.mint.cumsum
     mindspore.mint.atan2
     mindspore.mint.arctan2
+    mindspore.mint.ceil
+    mindspore.mint.cos
     mindspore.mint.unique
     mindspore.mint.div
     mindspore.mint.divide
@@ -93,6 +104,37 @@ Tensor
     mindspore.mint.sqrt
     mindspore.mint.sub
     mindspore.mint.tanh
+
+线性函数
+^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.bmm
+    mindspore.mint.matmul
+
+Reduction 函数
+^^^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.any
+
+比较函数
+^^^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.greater_equal
 
 
 Reduction运算
@@ -120,6 +162,7 @@ Reduction运算
     mindspore.mint.eq
     mindspore.mint.greater
     mindspore.mint.gt
+    mindspore.mint.isclose
     mindspore.mint.le
     mindspore.mint.less
     mindspore.mint.less_equal
@@ -209,6 +252,9 @@ mindspore.mint.nn.functional
     mindspore.mint.nn.functional.batch_norm
     mindspore.mint.nn.functional.dropout
     mindspore.mint.nn.functional.grid_sample
+    mindspore.mint.nn.functional.group_norm
+    mindspore.mint.nn.functional.layer_norm
+    mindspore.mint.nn.functional.linear
 
 卷积函数
 ^^^^^^^^^^
@@ -222,9 +268,15 @@ mindspore.mint.nn.functional
     mindspore.mint.nn.functional.unfold
 
 
+Tensor创建
+^^^^^^^^^^^^^^^^^^^^^^
 
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
 
-
+    mindspore.mint.nn.functional.one_hot
 
 
 
@@ -262,6 +314,7 @@ mindspore.mint.nn.functional
 
     mindspore.mint.nn.functional.binary_cross_entropy
     mindspore.mint.nn.functional.elu
+    mindspore.mint.nn.functional.gelu
     mindspore.mint.nn.functional.leaky_relu
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
@@ -292,14 +345,6 @@ Dropout函数
 
 距离函数
 ^^^^^^^^^^^^^^^^^^^
-
-.. mscnplatwarnautosummary::
-    :toctree: mint
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.mint.isclose
-
 
 
 
@@ -338,7 +383,7 @@ Dropout函数
 mindspore.mint.optim
 ---------------------
 
-.. msplatwarnautosummary::
+.. mscnplatwarnautosummary::
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst
