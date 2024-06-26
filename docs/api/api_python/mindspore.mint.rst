@@ -14,6 +14,7 @@ Array操作
 
     mindspore.mint.index_select
     mindspore.mint.ones
+    mindspore.mint.stack
     mindspore.mint.ones_like
     mindspore.mint.nonzero
     mindspore.mint.scatter_add
@@ -21,6 +22,7 @@ Array操作
     mindspore.mint.stack
     mindspore.mint.zeros
     mindspore.mint.zeros_like
+    mindspore.mint.zeros
 
 Tensor创建
 ^^^^^^^^^^^^^^^
