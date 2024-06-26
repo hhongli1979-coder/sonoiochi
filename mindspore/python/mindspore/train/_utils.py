@@ -71,6 +71,7 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
     queue_name = _cell_graph_executor.get_queue_name(phase)
     if queue_name is None:
         queue_name = str("")
+    logger.error(f"***lyq _exec_datagraph create_data_info_queue: {create_data_info_queue}")
     exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end,
                                            create_data_info_queue=create_data_info_queue, queue_name=queue_name)
     _cell_graph_executor.init_dataset(exec_dataset.queue_name,
