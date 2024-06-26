@@ -193,6 +193,19 @@ class NetWithAdd2(nn.Cell):
         return out
 
 
+class NetWithAdd3(nn.Cell):
+    def __init__(self, bias, add_in_layout):
+        super().__init__()
+        self.add = P.Add().shard(in_strategy=add_in_layout)
+        self.gelu = P.GeLU()
+        self.bias = Parameter(bias, "bias")
+
+    def construct(self, y):
+        out1 = self.add(y, self.bias)
+        out = self.gelu(out1)
+        return out
+
+
 class NetWithRmsNorm(nn.Cell):
     def __init__(self, weight, bias, gamma, matmul_in_layout, add_in_layout, relu_in_layout, rmsnorm_in_layout,
                  out_layout=None):
@@ -465,24 +478,6 @@ def test_interleaved_with_transpose():
     _ = compile_net(net, x)
 
 
-def test_interleaved_with_transpose_failed():
-    """
-    Feature: test micro interleaved when interleaved_parallel is not 2
-    Description: dev_num is 4.
-    Expectation: compile failed
-    """
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
-    with pytest.raises(ValueError):
-        layout = Layout((2, 2, 1, 1, 3), ("dp", "sp", "mp", "cp", "interleaved_parallel"))
-        in_strategy = (layout("dp", ("sp", "cp"), "mp", "interleaved_parallel"),)
-        out_strategy = (layout(("sp", "cp"), "interleaved_parallel", "dp", "mp"),)
-        x = Tensor(np.ones([64, 96, 16, 16]), dtype=ms.float32)
-        net = GradWrap(
-            NetWithLoss(
-                NetWithTranspose((64, 96, 16, 16), (1, 3, 0, 2), in_strategy, out_strategy)))
-        _ = compile_net(net, x)
-
-
 def test_interleaved_with_unsupported_ops():
     """
     Feature: test layout extend
@@ -499,3 +494,19 @@ def test_interleaved_with_unsupported_ops():
     update = Tensor(np.ones((2, 2, 3)).astype(np.float32))
     with pytest.raises(RuntimeError):
         compile_net_unsupported(net, input_x, indices, update)
+
+
+def test_interleaved_size4():
+    """
+    Feature: test micro interleaved in parameter
+    Description: dev_num is 16.
+    Expectation: compile ok
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+    layout = Layout((2, 1, 2, 4), ("dp", "sp", "mp", "interleaved_parallel"))
+    add_layout = (layout(("interleaved_parallel", "dp"), "mp"), layout("None", "mp"))
+    x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
+    bias = Tensor(np.ones([1, 1024]), dtype=ms.float32)
+    net = GradWrap(
+        NetWithLoss(NetWithAdd3(bias, add_layout)))
+    _ = compile_net(net, x)
