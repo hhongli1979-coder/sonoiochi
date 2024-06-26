@@ -310,7 +310,7 @@ bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::v
 
   // 2. Get output kernel tensor for AllFinite kernel.
   MS_EXCEPTION_IF_NULL(check_kernel_tensors[0]);
-  const auto &stream_id = check_kernel_tensors[0]->stream_id();
+  const auto &stream_id = check_kernel_tensors[0]->managed_by_somas() ? kDefaultStreamIndex : check_kernel_tensors[0]->stream_id();
   auto &stream_id_to_output_device_address = finite_output_device_addresses_[device_context];
   if (stream_id_to_output_device_address.find(stream_id) == stream_id_to_output_device_address.end()) {
     auto finite_output_addr = device_context->device_res_manager_->AllocateMemory(1, stream_id);
@@ -320,6 +320,7 @@ bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::v
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       finite_output_addr, 1, Format::DEFAULT_FORMAT, kNumberTypeBool, shape_vec,
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+
     kernel_tensor->set_stream_id(stream_id);
     kernel_tensor->SetType(std::make_shared<TensorType>(kBool));
     kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(shape_vec));
