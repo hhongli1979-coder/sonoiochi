@@ -177,6 +177,8 @@ class BACKEND_EXPORT MemTracker {
                                    const std::string &file_name, size_t line_num) = 0;
 
   virtual void Dump() = 0;
+  virtual size_t GetProfilingPos() { return 0; }
+  virtual void SetProfilingPos(size_t profiling_pos) {}
   virtual void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) = 0;
   virtual bool IsEnabled() = 0;
   virtual ~MemTracker() = default;
@@ -204,6 +206,8 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   void UpdateDevicePtrInfo(DeviceMemPtr device_ptr, MemType mem_type, const std::string &task_name,
                            const std::string &file_name, size_t line_num) override;
   void Dump() override;
+  size_t GetProfilingPos() override { return mem_info_list_.size(); }
+  void SetProfilingPos(size_t profiling_pos) override { last_profiling_pos_ = profiling_pos; }
   void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) override;
 
   bool IsEnabled() override { return true; }

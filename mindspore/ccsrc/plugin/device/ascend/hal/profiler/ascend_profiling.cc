@@ -110,8 +110,10 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   if (options["profile_memory"] == "on") {
     MS_LOG(INFO) << "profile_memory is on, profile_data_path:" << profile_data_path_;
     enable_prof_mem_ = true;
+    MS_LOG(INFO) << "Enable profiling memory.";
     auto ms_context = MsContext::GetInstance();
     ms_context->set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, profile_data_path_);
+    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, true);
   }
 
   if (options["pcie"] == "on") {
@@ -210,9 +212,8 @@ void AscendProfiler::Start() {
 
   MemoryProfiling::GetInstance().StartMemoryProfiling();
   if (enable_prof_mem_) {
-    auto ms_context = MsContext::GetInstance();
-    MS_LOG(INFO) << "Enable profiling memory.";
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, true);
+    auto &mem_tracker = device::tracker::MemTrackerManager::GetInstance();
+    mem_tracker.SetProfilingPos(mem_tracker.GetProfilingPos());
   }
 
   profiler::ascend::ParallelStrategy::GetInstance()->SaveParallelStrategyToFile();
@@ -254,10 +255,6 @@ void AscendProfiler::Stop() {
     std::string csvPrefix = "operator_memory";
     device::tracker::MemTrackerManager::GetInstance().DumpProfilingMemInfo(profile_data_path_, csvPrefix);
     device::tracker::MemTrackerManager::GetInstance().Dump();
-
-    MS_LOG(INFO) << "Disable profiling memory.";
-    auto ms_context = MsContext::GetInstance();
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
   }
 
   StepProfilingEnable(false);
