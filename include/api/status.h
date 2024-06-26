@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,13 +16,15 @@
 #ifndef MINDSPORE_INCLUDE_API_STATUS_H
 #define MINDSPORE_INCLUDE_API_STATUS_H
 
+#include <climits>
 #include <memory>
+#include <ostream>
 #include <string>
 #include <vector>
-#include <ostream>
-#include <climits>
+
 #include "include/api/dual_abi_helper.h"
 #include "include/api/visible.h"
+
 namespace mindspore {
 enum CompCode : uint32_t {
   kCore = 0x00000000u,
@@ -128,9 +130,13 @@ enum StatusCode : uint32_t {
 
 class MS_API Status {
  public:
-  Status();
+  Status() = default;
   inline Status(enum StatusCode status_code, const std::string &status_msg = "");  // NOLINT(runtime/explicit)
   inline Status(const StatusCode code, int line_of_code, const char *file_name, const std::string &extra = "");
+  Status(const Status &other);
+  Status(Status &&other) noexcept;
+  Status &operator=(const Status &other);
+  Status &operator=(Status &&other) noexcept;
 
   ~Status() = default;
 
@@ -171,9 +177,21 @@ class MS_API Status {
   std::vector<char> SetErrDescription(const std::vector<char> &err_description);
   void SetStatusMsgChar(const std::vector<char> &status_msg);
   static std::vector<char> CodeAsCString(enum StatusCode c);
+  static const std::vector<char> &empty_vector();
 
-  struct Data;
-  std::shared_ptr<Data> data_;
+  struct Data {
+    Data() = default;
+    ~Data() = default;
+    Data(const Data &) = default;
+    Data &operator=(const Data &) = default;
+    enum StatusCode status_code = kSuccess;
+    std::string status_msg;
+    int line_of_code = -1;
+    std::string file_name;
+    std::string err_description;
+  };
+
+  std::unique_ptr<Data> data_;
 };
 
 Status::Status(enum StatusCode status_code, const std::string &status_msg)
