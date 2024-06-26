@@ -52,5 +52,6 @@ if (kernel_attr_pair.first || op_name() == "Cast") {
   }
   const auto &real_output = PyBoostUtils::CastTensor(op->outputs(), output_types, "CPU");
   set_outputs(real_output);
+  get_op()->CreateOutputSimpleInfoForView();
   return ${return_values};
 }
