@@ -35,12 +35,28 @@ struct is_optional<std::optional<T>> : public std::true_type {};
 namespace mindspore {
 using device::DeviceContext;
 namespace runtime {
+using KernelTensorPtr = kernel::KernelTensorPtr;
+class BACKEND_EXPORT KernelTensorCache {
+ public:
+  static KernelTensorCache &GetInstance();
+  KernelTensorPtr GetKernelTensorByValueNode(const ValueNodePtr &value_node) const;
+  void SetKernelTensorByValueNode(const ValueNodePtr &value_node, const KernelTensorPtr &kernel_tensor);
+
+ private:
+  KernelTensorCache();
+  ~KernelTensorCache() = default;
+  DISABLE_COPY_AND_ASSIGN(KernelTensorCache);
+  mindspore::HashMap<ValueNodePtr, KernelTensorPtr> kernel_tensor_cache_info_;
+};
+using KernelTensorCachePtr = std::shared_ptr<KernelTensorCache>();
 // Extract the methods related to DeviceAddress in GraphCompiler to the DeviceAddressUtils class.
 class BACKEND_EXPORT DeviceAddressUtils {
  public:
   static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const tensor::BaseTensorPtr &tensor);
   static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const AbstractBasePtr &abs);
   static void CreateKernelTensor(const ValuePtr &input_value);
+  static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const tensor::BaseTensorPtr &tensor,
+                                 const ValueNodePtr &value_node);
   static void CopyNoneTensorDataToDevice(const device::DeviceContext *device_context,
                                          const device::DeviceAddressPtr &device_address, const ShapeVector &shape = {});
   static void CreateParameterDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);

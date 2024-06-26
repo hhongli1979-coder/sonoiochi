@@ -95,6 +95,22 @@ Format GetFormatByTensorShape(const DeviceContext *device_context, const ShapeVe
   }
 }
 }  // namespace
+KernelTensorCache &KernelTensorCache::GetInstance() {
+  static KernelTensorCache instance;
+  return instance;
+}
+KernelTensorPtr KernelTensorCache::GetKernelTensorByValueNode(const ValueNodePtr &value_node) const {
+  const auto &iter = kernel_tensor_cache_info_.find(value_node);
+  if (iter == kernel_tensor_cache_info_.end()) {
+    return nullptr;
+  }
+  return iter->second;
+}
+
+void KernelTensorCache::SetKernelTensorByValueNode(const ValueNodePtr &value_node,
+                                                   const KernelTensorPtr &kernel_tensor) {
+  kernel_tensor_cache_info_[value_node] = kernel_tensor;
+}
 
 bool DeviceAddressUtils::NodeDeviceAddressExist(const DeviceContext *device_context, const AnfNodePtr &node,
                                                 size_t index) {
@@ -947,6 +963,18 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
     std::make_shared<TensorType>(TypeIdToType(tensor->data_type())), nullptr, tensor->shape());
   device_address->set_kernel_tensor(real_kernel_tensor);
   device_address->DeviceSynchronizerInit();
+}
+
+void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
+                                            const tensor::BaseTensorPtr &tensor, const ValueNodePtr &value_node) {
+  auto &kernel_tensor_cache = KernelTensorCache::GetInstance();
+  auto cache_kernel_tensor = kernel_tensor_cache.GetKernelTensorByValueNode(value_node);
+  if (cache_kernel_tensor == nullptr) {
+    DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+    kernel_tensor_cache.SetKernelTensorByValueNode(value_node, device_address->kernel_tensor());
+    return;
+  }
+  device_address->set_kernel_tensor(cache_kernel_tensor);
 }
 
 void DeviceAddressUtils::CreateKernelTensor(const ValuePtr &input_value) {
