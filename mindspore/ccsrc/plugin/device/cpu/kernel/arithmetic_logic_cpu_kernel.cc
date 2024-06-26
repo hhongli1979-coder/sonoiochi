@@ -80,7 +80,9 @@ class ArithLogicCpuTypeFunc : public CpuKernelFunc {
                                    {kLess, &ArithLogicCpuTypeFunc<T>::Less},
                                    {kNotEqual, &ArithLogicCpuTypeFunc<T>::NotEqual}};
     } else {
-      arithmetic_logic_func_map = {{kNotEqual, &ArithLogicCpuTypeFunc<T>::NotEqual}};
+      arithmetic_logic_func_map = {{kNotEqual, &ArithLogicCpuTypeFunc<T>::NotEqual},
+                                   {kLogicalAnd, &ArithLogicCpuTypeFunc<T>::LogicalAnd},
+                                   {kLogicalOr, &ArithLogicCpuTypeFunc<T>::LogicalOr}};
     }
     if (arithmetic_logic_func_map.find(kernel_name_) == arithmetic_logic_func_map.end()) {
       MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in "
@@ -329,13 +331,31 @@ void ArithLogicCpuTypeFunc<T>::NotEqual(const T *input1, const T *input2, bool *
 }
 
 template <typename T>
+inline bool ComplexLogicalAnd(const T &a, const T &b) {
+  return (a.real() && b.real()) && (a.imag() && b.imag());
+}
+
+template <typename T>
 void ArithLogicCpuTypeFunc<T>::LogicalAnd(const T *input1, const T *input2, bool *out) {
-  BinaryOp(input1, input2, out, std::logical_and<T>());
+  if constexpr (!((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>))) {
+    BinaryOp(input1, input2, out, std::logical_and<T>());
+  } else {
+    BinaryOp(input1, input2, out, ComplexLogicalAnd<T>);
+  }
+}
+
+template <typename T>
+inline bool ComplexLogicalOr(const T &a, const T &b) {
+  return (a.real() || b.real()) || (a.imag() || b.imag());
 }
 
 template <typename T>
 void ArithLogicCpuTypeFunc<T>::LogicalOr(const T *input1, const T *input2, bool *out) {
-  BinaryOp(input1, input2, out, std::logical_or<T>());
+  if constexpr (!((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>))) {
+    BinaryOp(input1, input2, out, std::logical_or<T>());
+  } else {
+    BinaryOp(input1, input2, out, ComplexLogicalOr<T>);
+  }
 }
 
 template <typename T>
@@ -556,7 +576,14 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithLogicCpuFunc
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<double>}}},
+     SpecializeArithLogFunc<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<complex128>}}},
   {kLogicalOr,
    {{KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<bool>},
@@ -581,7 +608,14 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithLogicCpuFunc
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<double>}}},
+     SpecializeArithLogFunc<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<complex128>}}},
   {kLogicalXor,
    {{KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<bool>}}}};
