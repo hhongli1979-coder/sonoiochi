@@ -3481,8 +3481,6 @@ def dict_next(xs):
 
 def list_append(self_, list_item):
     """Append into list"""
-    # if F.is_sequence_shape_unknown(self_):
-    #     return ListAppend()(self_, list_item)
     return _append(self_, list_item)
 
 

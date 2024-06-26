@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test_list_extend """
+""" test_list_append """
 import pytest
 import numpy as np
 import mindspore as ms
@@ -24,8 +24,8 @@ import mindspore as ms
 @pytest.mark.env_onecard
 def test_list_append_tensor():
     """
-    Feature: list extend.
-    Description: support list extend.
+    Feature: list append.
+    Description: support list append.
     Expectation: No exception.
     """
 
