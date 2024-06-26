@@ -19,32 +19,47 @@
 
 #include <map>
 #include <vector>
-#include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
+#include <utility>
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
-class LogSoftmaxCpuKernelMod : public MKLCpuKernelMod {
+class LogSoftmaxCpuKernelMod : public NativeCpuKernelMod {
  public:
   LogSoftmaxCpuKernelMod() = default;
   ~LogSoftmaxCpuKernelMod() override = default;
 
-  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
-              const std::vector<KernelTensor *> &outputs) override;
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs) override {
+    return kernel_func_(this, inputs, workspace, outputs);
+  }
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-  std::vector<KernelAttr> GetOpSupport() override {
-    static std::vector<KernelAttr> support_list = {KernelAttr()
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-                                                     .AddOutputAttr(kNumberTypeFloat32)};
-    return support_list;
-  }
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
+  using LaunchFunc =
+    std::function<bool(LogSoftmaxCpuKernelMod *, const std::vector<KernelTensor *> &inputs,
+                       const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs)>;
+  static std::vector<std::pair<KernelAttr, LaunchFunc>> func_list_;
+  LaunchFunc kernel_func_;
+
+  template <typename T>
+  bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                    const std::vector<KernelTensor *> &outputs) noexcept;
+
   int64_t axis_{0};
+  int64_t input_dims_{0};
+  int64_t dim_axis_{0};
+  bool last_axis_{false};
+  std::vector<int64_t> input_shape_;
+  size_t inner_size_{0};
+  size_t input_elements_{0};
+  size_t output_elements_{0};
+  size_t unit_size_{0};
 };
 }  // namespace kernel
 }  // namespace mindspore
