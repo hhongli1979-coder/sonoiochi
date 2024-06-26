@@ -23,6 +23,7 @@
 #include "mindspore/core/ops/array_ops.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -474,9 +475,13 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
     const auto &info = transform::GeAdapterManager::GetInstance().GetInfo(name, true);
     auto adapter_output_num = info->GetNumStaticOutputsOfMsOpProto();
     process_tuple_output(kernel, true, adapter_output_num);
-  } else if (kernel_type == OPAPI_KERNEL || kernel_type == INTERNAL_KERNEL) {
+  } else if (kernel_type == OPAPI_KERNEL || kernel_type == HCCL_KERNEL) {
     transform::OpApiUtil::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
                                                   &output_reshape_types);
+    process_tuple_output(kernel, false, 1);
+  } else if (kernel_type == INTERNAL_KERNEL) {
+    kernel::InternalKernelUtils::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
+                                                         &output_reshape_types);
     process_tuple_output(kernel, false, 1);
   } else {
     auto cand_format = GetValidFormat(input_num, output_num);

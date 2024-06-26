@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_UTILS_H_
 
 #include <string>
+#include <vector>
 #include "kernel/kernel.h"
 #include "./internal_kernel.h"
 
@@ -30,6 +31,11 @@ class InternalKernelUtils {
   static void ToInternalTensor(internal::Tensor *internal_tensor, const KernelTensor *kernel_tensor);
 
   static internal::DeviceRawBuf ToDeviceRawBuf(const KernelTensor *kernel_tensor);
+
+  static void GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
+                                      std::vector<std::string> *output_formats,
+                                      std::vector<std::string> *input_reshape_types,
+                                      std::vector<std::string> *output_reshape_types);
 };
 }  // namespace kernel
 }  // namespace mindspore

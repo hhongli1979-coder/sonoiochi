@@ -16,6 +16,7 @@
 
 #ifndef ENABLE_INTERNAL_KERNELS
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
+#include "ops/array_op_name.h"
 
 namespace mindspore {
 namespace kernel {
@@ -99,6 +100,9 @@ bool IsRegisteredInternalKernel(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string opname = common::AnfAlgo::GetCNodeName(anf_node);
   if (Factory<InternalKernelMod>::Instance().IsRegistered(opname)) {
+    if (opname == kReshapeOpName) {
+      return true;
+    }
     internal::DtypesParamPtr check_param = std::make_shared<internal::DtypesParam>();
     check_param->op_id_ = InternalKernelUtils::ToInternalOpId(opname);
     if (check_param->op_id_ == -1) {
