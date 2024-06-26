@@ -71,9 +71,7 @@ MS_AMP_BY_REWRITE = False
 
 def amp_cast(value, dtype):
     """This function is used to insert cast operators for tensors during auto mixed precision."""
-    if isinstance(value, ms.Tensor) and value.dtype in mstype.float_type:
-        return P.Cast()(value, dtype)
-    return value
+    return F.mixed_precision_cast(dtype, value)
 
 _amp_cast_op = amp_cast
 
@@ -798,7 +796,7 @@ def _list_check(custom_list: list, list_name: str):
             raise TypeError(f"The subclass of element in {list_name} should be one of 'Cell' and 'Primitive', "
                             f"but got {elem}")
 
-        if list_name == "black_list" and not issubclass(elem, nn.Cell):
+        if list_name == "black_list" and not MS_AMP_BY_REWRITE and not issubclass(elem, nn.Cell):
             raise TypeError(f"The subclass of element in {list_name} should be one of 'Cell', but got {elem}")
 
     if list_name == 'black_list':
