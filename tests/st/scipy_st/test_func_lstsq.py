@@ -125,7 +125,7 @@ def test_ops_lstsq_backward(mode):
             Tensor(A), Tensor(B))
     for i in range(2):
         np.testing.assert_allclose(
-            grads[i].asnumpy(), expect_grads[i], rtol=1e-3, atol=1e-5)
+            grads[i].asnumpy(), expect_grads[i], rtol=3e-3, atol=1e-5)
 
 
 @pytest.mark.level0

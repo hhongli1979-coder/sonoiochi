@@ -283,10 +283,12 @@ CUST_OUTPUT_MAP(TraceGrad) = {{0, OUTPUT_DESC(x_grad)}};
 REG_ADPT_DESC(TraceGrad, prim::kPrimTraceGrad->name(), CUST_ADPT_DESC(TraceGrad));
 
 // TraceV2
-CUST_INPUT_MAP(TraceV2) = {
-  {1, INPUT_DESC(input)}, {2, INPUT_DESC(offset)}, {3, INPUT_DESC(axis1)}, {4, INPUT_DESC(axis2)}};
+CUST_INPUT_MAP(TraceV2) = {{1, INPUT_DESC(input)},
+                           {2, INPUT_DESC(offset)},
+                           {3, INPUT_DESC(axis1)},
+                           {4, INPUT_DESC(axis2)},
+                           {5, INPUT_DESC(dtype)}};
 CUST_ATTR_MAP(TraceV2) = EMPTY_ATTR_MAP;
-CUST_INPUT_ATTR_MAP(TraceV2) = {{5, ATTR_DESC(dtype, AnyTraits<GEType>())}};
 CUST_OUTPUT_MAP(TraceV2) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(TraceV2, prim::kPrimTraceV2->name(), CUST_ADPT_DESC(TraceV2));
 

@@ -40,6 +40,7 @@ bool CorrelateGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   kernel_func_ = func_list_[index].second;
   return true;
 }
+
 int CorrelateGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
   for (const auto &input : inputs) {
@@ -101,13 +102,13 @@ int CorrelateGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   return KRET_OK;
 }
 
-template <typename T_in, typename T_out>
+template <typename T_a, typename T_v, typename T_out>
 bool CorrelateGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &workspace,
                                          const std::vector<KernelTensor *> &outputs) {
   cudaStream_t stream = reinterpret_cast<cudaStream_t>(cuda_stream_);
-  T_in *a_array = GetDeviceAddress<T_in>(inputs, kIndex0);
-  T_in *v_array = GetDeviceAddress<T_in>(inputs, kIndex1);
+  T_a *a_array = GetDeviceAddress<T_a>(inputs, kIndex0);
+  T_v *v_array = GetDeviceAddress<T_v>(inputs, kIndex1);
   T_out *output_array = GetDeviceAddress<T_out>(outputs, kIndex0);
   MS_EXCEPTION_IF_NULL(a_array);
   MS_EXCEPTION_IF_NULL(v_array);
@@ -163,40 +164,47 @@ bool CorrelateGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
   return true;
 }
 
-template <typename T>
+template <typename T_a, typename T_v, typename T_out>
 bool CorrelateGpuKernelMod::LaunchKernelComplex(const std::vector<KernelTensor *> &inputs,
                                                 const std::vector<KernelTensor *> &workspace,
                                                 const std::vector<KernelTensor *> &outputs) {
   cudaStream_t stream = reinterpret_cast<cudaStream_t>(cuda_stream_);
-  T *a_array = GetDeviceAddress<T>(inputs, kIndex0);
-  T *v_array = GetDeviceAddress<T>(inputs, kIndex1);
-  T *output_array = GetDeviceAddress<T>(outputs, kIndex0);
+  T_a *a_array = GetDeviceAddress<T_a>(inputs, kIndex0);
+  T_v *v_array = GetDeviceAddress<T_v>(inputs, kIndex1);
+  T_out *output_array = GetDeviceAddress<T_out>(outputs, kIndex0);
   MS_EXCEPTION_IF_NULL(a_array);
   MS_EXCEPTION_IF_NULL(v_array);
   MS_EXCEPTION_IF_NULL(output_array);
 
-  T *v_conj_array = GetDeviceAddress<T>(workspace, kIndex1);
-  T *padded_long_array = GetDeviceAddress<T>(workspace, kIndex2);
-  T *reverse_out_array = GetDeviceAddress<T>(workspace, kIndex3);
+  T_out *casted_a_array = GetDeviceAddress<T_out>(workspace, kIndex0);
+  T_out *casted_v_array = GetDeviceAddress<T_out>(workspace, kIndex1);
+  T_out *v_conj_array = GetDeviceAddress<T_out>(workspace, kIndex5);
+  T_out *padded_long_array = GetDeviceAddress<T_out>(workspace, kIndex2);
+  T_out *reverse_out_array = GetDeviceAddress<T_out>(workspace, kIndex3);
+  MS_EXCEPTION_IF_NULL(casted_a_array);
   MS_EXCEPTION_IF_NULL(v_conj_array);
   MS_EXCEPTION_IF_NULL(padded_long_array);
   MS_EXCEPTION_IF_NULL(reverse_out_array);
+  auto status_cast_a = Cast(a_size_, a_array, casted_a_array, stream);
+  CHECK_CUDA_STATUS(status_cast_a, kernel_name_);
+  auto status_cast_v = Cast(v_size_, v_array, casted_v_array, stream);
+  CHECK_CUDA_STATUS(status_cast_v, kernel_name_);
 
-  auto status_conj = CalConj(v_array, v_conj_array, v_size_, device_id_, stream);
+  auto status_conj = CalConj(casted_v_array, v_conj_array, v_size_, device_id_, stream);
   CHECK_CUDA_STATUS(status_conj, kernel_name_);
 
-  T *long_array = a_array;
-  T *short_array = v_conj_array;
+  T_out *long_array = casted_a_array;
+  T_out *short_array = v_conj_array;
   if (!a_ge_v_) {
     long_array = v_conj_array;
-    short_array = a_array;
+    short_array = casted_a_array;
   }
 
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemsetAsync(padded_long_array, 0, padded_long_size_, stream),
                                      "Init padded long array with cudamemset failed");
 
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(padded_long_array + copy_start_idx_, long_array,
-                                                     sizeof(T) * long_size_, cudaMemcpyDeviceToDevice, stream),
+                                                     sizeof(T_out) * long_size_, cudaMemcpyDeviceToDevice, stream),
                                      "Copy long array to padded long array failed");
 
   auto status_conv = CorrelateCalc(padded_long_array, short_array, reverse_out_array, padded_long_size_, short_size_,
@@ -205,7 +213,7 @@ bool CorrelateGpuKernelMod::LaunchKernelComplex(const std::vector<KernelTensor *
 
   if (a_ge_v_) {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(output_array, reverse_out_array, sizeof(T) * out_size_, cudaMemcpyDeviceToDevice, stream),
+      cudaMemcpyAsync(output_array, reverse_out_array, sizeof(T_out) * out_size_, cudaMemcpyDeviceToDevice, stream),
       "Copy long array to padded long array failed");
   } else {
     size_t *out_size_device = GetDeviceAddress<size_t>(workspace, kIndex4);
@@ -220,63 +228,140 @@ bool CorrelateGpuKernelMod::LaunchKernelComplex(const std::vector<KernelTensor *
   }
   return true;
 }
-template <typename T>
-using Complex = mindspore::utils::Complex<T>;
+using complex64 = mindspore::utils::Complex<float>;
+using complex128 = mindspore::utils::Complex<double>;
+using float16 = half;
+
+#define CORRELATE_CPU_REG(T1, T2, T3, T4, T5, T6)                 \
+  KernelAttr()                                                    \
+    .AddInputAttr(T1)                                  /* a */    \
+    .AddInputAttr(T2)                                  /* v */    \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) /* mode */ \
+    .AddOutputAttr(T3),                                           \
+    &CorrelateGpuKernelMod::LaunchKernel<T4, T5, T6>
+
+#define CORRELATE_CPU_COMPLEX_REG(T1, T2, T3, T4, T5, T6)         \
+  KernelAttr()                                                    \
+    .AddInputAttr(T1)                                  /* a */    \
+    .AddInputAttr(T2)                                  /* v */    \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) /* mode */ \
+    .AddOutputAttr(T3),                                           \
+    &CorrelateGpuKernelMod::LaunchKernelComplex<T4, T5, T6>
+
 std::vector<std::pair<KernelAttr, CorrelateGpuKernelMod::CorrelateFunc>> CorrelateGpuKernelMod::func_list_ = {
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt8)
-     .AddInputAttr(kNumberTypeInt8)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat32),
-   &CorrelateGpuKernelMod::LaunchKernel<int8_t, float>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt16)
-     .AddInputAttr(kNumberTypeInt16)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat32),
-   &CorrelateGpuKernelMod::LaunchKernel<int16_t, float>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat32),
-   &CorrelateGpuKernelMod::LaunchKernel<int32_t, float>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat64),
-   &CorrelateGpuKernelMod::LaunchKernel<int64_t, double>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat16),
-   &CorrelateGpuKernelMod::LaunchKernel<half, half>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat32),
-   &CorrelateGpuKernelMod::LaunchKernel<float, float>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat64)
-     .AddInputAttr(kNumberTypeFloat64)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat64),
-   &CorrelateGpuKernelMod::LaunchKernel<double, double>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeComplex64)
-     .AddInputAttr(kNumberTypeComplex64)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeComplex64),
-   &CorrelateGpuKernelMod::LaunchKernelComplex<Complex<float>>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeComplex128)
-     .AddInputAttr(kNumberTypeComplex128)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeComplex128),
-   &CorrelateGpuKernelMod::LaunchKernelComplex<Complex<double>>},
+  {CORRELATE_CPU_REG(kNumberTypeFloat16, kNumberTypeFloat16, kNumberTypeFloat16, float16, float16, float16)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat32, float16, float, float)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat16, kNumberTypeFloat64, kNumberTypeFloat64, float16, double, double)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeFloat16, kNumberTypeComplex64, kNumberTypeComplex64, float16, complex64,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeFloat16, kNumberTypeComplex128, kNumberTypeComplex128, float16, complex128,
+                             complex128)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat16, kNumberTypeInt8, kNumberTypeFloat16, float16, int8_t, float16)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat16, kNumberTypeInt32, kNumberTypeFloat16, float16, int32_t, float16)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat16, kNumberTypeInt16, kNumberTypeFloat16, float16, int16_t, float16)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat16, kNumberTypeInt64, kNumberTypeFloat16, float16, int64_t, float16)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeFloat32, float, float16, float)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat32, kNumberTypeFloat32, kNumberTypeFloat32, float, float, float)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeFloat64, float, double, double)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeFloat32, kNumberTypeComplex64, kNumberTypeComplex64, float, complex64,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeFloat32, kNumberTypeComplex128, kNumberTypeComplex128, float, complex128,
+                             complex128)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat32, kNumberTypeInt8, kNumberTypeFloat32, float, int8_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, float, int32_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat32, kNumberTypeInt16, kNumberTypeFloat32, float, int16_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat32, kNumberTypeInt64, kNumberTypeFloat32, float, int64_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat64, kNumberTypeFloat16, kNumberTypeFloat64, double, float16, double)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat64, kNumberTypeFloat32, kNumberTypeFloat64, double, float, double)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat64, kNumberTypeFloat64, kNumberTypeFloat64, double, double, double)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeFloat64, kNumberTypeComplex64, kNumberTypeComplex128, double, complex64,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeFloat64, kNumberTypeComplex128, kNumberTypeComplex128, double, complex128,
+                             complex128)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat64, kNumberTypeInt8, kNumberTypeFloat64, double, int8_t, double)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeFloat64, double, int32_t, double)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat64, kNumberTypeInt16, kNumberTypeFloat64, double, int16_t, double)},
+  {CORRELATE_CPU_REG(kNumberTypeFloat64, kNumberTypeInt64, kNumberTypeFloat64, double, int64_t, double)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex64, kNumberTypeFloat16, kNumberTypeComplex64, complex64, float16,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex64, kNumberTypeFloat32, kNumberTypeComplex64, complex64, float,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex64, kNumberTypeFloat64, kNumberTypeComplex128, complex64, double,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex64, kNumberTypeComplex64, kNumberTypeComplex64, complex64, complex64,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex64, kNumberTypeComplex128, kNumberTypeComplex128, complex64, complex128,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex64, kNumberTypeInt8, kNumberTypeComplex64, complex64, int8_t,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex64, kNumberTypeInt32, kNumberTypeComplex64, complex64, int32_t,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex64, kNumberTypeInt16, kNumberTypeComplex64, complex64, int16_t,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex64, kNumberTypeInt64, kNumberTypeComplex64, complex64, int64_t,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex128, kNumberTypeFloat16, kNumberTypeComplex128, complex128, float16,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex128, kNumberTypeFloat32, kNumberTypeComplex128, complex128, float,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex128, kNumberTypeFloat64, kNumberTypeComplex128, complex128, double,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex128, kNumberTypeComplex64, kNumberTypeComplex128, complex128, complex64,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex128, kNumberTypeComplex128, kNumberTypeComplex128, complex128,
+                             complex128, complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex128, kNumberTypeInt8, kNumberTypeComplex128, complex128, int8_t,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex128, kNumberTypeInt32, kNumberTypeComplex128, complex128, int32_t,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex128, kNumberTypeInt16, kNumberTypeComplex128, complex128, int16_t,
+                             complex128)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeComplex128, kNumberTypeInt64, kNumberTypeComplex128, complex128, int64_t,
+                             complex128)},
+  {CORRELATE_CPU_REG(kNumberTypeInt8, kNumberTypeFloat16, kNumberTypeFloat16, int8_t, float16, float16)},
+  {CORRELATE_CPU_REG(kNumberTypeInt8, kNumberTypeFloat32, kNumberTypeFloat32, int8_t, float, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt8, kNumberTypeFloat64, kNumberTypeFloat64, int8_t, double, double)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeInt8, kNumberTypeComplex64, kNumberTypeComplex64, int8_t, complex64,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeInt8, kNumberTypeComplex128, kNumberTypeComplex128, int8_t, complex128,
+                             complex128)},
+  {CORRELATE_CPU_REG(kNumberTypeInt8, kNumberTypeInt8, kNumberTypeFloat32, int8_t, int8_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt8, kNumberTypeInt32, kNumberTypeFloat32, int8_t, int32_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt8, kNumberTypeInt16, kNumberTypeFloat32, int8_t, int16_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt8, kNumberTypeInt64, kNumberTypeFloat64, int8_t, int64_t, double)},
+  {CORRELATE_CPU_REG(kNumberTypeInt32, kNumberTypeFloat16, kNumberTypeFloat16, int32_t, float16, float16)},
+  {CORRELATE_CPU_REG(kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32, int32_t, float, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt32, kNumberTypeFloat64, kNumberTypeFloat64, int32_t, double, double)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeInt32, kNumberTypeComplex64, kNumberTypeComplex64, int32_t, complex64,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeInt32, kNumberTypeComplex128, kNumberTypeComplex128, int32_t, complex128,
+                             complex128)},
+  {CORRELATE_CPU_REG(kNumberTypeInt32, kNumberTypeInt8, kNumberTypeFloat32, int32_t, int8_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeFloat32, int32_t, int32_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt32, kNumberTypeInt16, kNumberTypeFloat32, int32_t, int16_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt32, kNumberTypeInt64, kNumberTypeFloat64, int32_t, int64_t, double)},
+  {CORRELATE_CPU_REG(kNumberTypeInt16, kNumberTypeFloat16, kNumberTypeFloat16, int16_t, float16, float16)},
+  {CORRELATE_CPU_REG(kNumberTypeInt16, kNumberTypeFloat32, kNumberTypeFloat32, int16_t, float, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt16, kNumberTypeFloat64, kNumberTypeFloat64, int16_t, double, double)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeInt16, kNumberTypeComplex64, kNumberTypeComplex64, int16_t, complex64,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeInt16, kNumberTypeComplex128, kNumberTypeComplex128, int16_t, complex128,
+                             complex128)},
+  {CORRELATE_CPU_REG(kNumberTypeInt16, kNumberTypeInt8, kNumberTypeFloat32, int16_t, int8_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt16, kNumberTypeInt32, kNumberTypeFloat32, int16_t, int32_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt16, kNumberTypeInt16, kNumberTypeFloat32, int16_t, int16_t, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt16, kNumberTypeInt64, kNumberTypeFloat64, int16_t, int64_t, double)},
+  {CORRELATE_CPU_REG(kNumberTypeInt64, kNumberTypeFloat16, kNumberTypeFloat16, int64_t, float16, float16)},
+  {CORRELATE_CPU_REG(kNumberTypeInt64, kNumberTypeFloat32, kNumberTypeFloat32, int64_t, float, float)},
+  {CORRELATE_CPU_REG(kNumberTypeInt64, kNumberTypeFloat64, kNumberTypeFloat64, int64_t, double, double)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeInt64, kNumberTypeComplex64, kNumberTypeComplex64, int64_t, complex64,
+                             complex64)},
+  {CORRELATE_CPU_COMPLEX_REG(kNumberTypeInt64, kNumberTypeComplex128, kNumberTypeComplex128, int64_t, complex128,
+                             complex128)},
+  {CORRELATE_CPU_REG(kNumberTypeInt64, kNumberTypeInt8, kNumberTypeFloat64, int64_t, int8_t, double)},
+  {CORRELATE_CPU_REG(kNumberTypeInt64, kNumberTypeInt32, kNumberTypeFloat64, int64_t, int32_t, double)},
+  {CORRELATE_CPU_REG(kNumberTypeInt64, kNumberTypeInt16, kNumberTypeFloat64, int64_t, int16_t, double)},
+  {CORRELATE_CPU_REG(kNumberTypeInt64, kNumberTypeInt64, kNumberTypeFloat64, int64_t, int64_t, double)},
 };
 
 std::vector<KernelAttr> CorrelateGpuKernelMod::GetOpSupport() {

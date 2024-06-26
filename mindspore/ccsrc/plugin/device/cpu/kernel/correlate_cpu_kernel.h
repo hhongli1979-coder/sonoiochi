@@ -36,31 +36,40 @@ class CorrelateCpuKernelMod : public NativeCpuKernelMod {
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs) override {
-    return kernel_func_(this, inputs, outputs);
+    return kernel_func_(this, inputs, workspace, outputs);
   }
   template <typename T>
   void CorrelatePad(T *source_array, T *paded_array, int64_t padded_array_size);
+
+  template <typename T_in, typename T_out>
+  void CastArray(T_in *array_in, T_out *array_out);
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  template <typename T_in, typename T_out>
-  bool LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+  template <typename T_a, typename T_v, typename T_out>
+  bool LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                     const std::vector<kernel::KernelTensor *> &outputs);
-  template <typename T>
+
+  template <typename T_a, typename T_v, typename T_out>
   bool LaunchComplexKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                           const std::vector<KernelTensor *> &workspace,
                            const std::vector<kernel::KernelTensor *> &outputs);
+
   using CorrelateFunc = std::function<bool(CorrelateCpuKernelMod *, const std::vector<KernelTensor *> &,
-                                           const std::vector<KernelTensor *> &)>;
+                                           const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &)>;
   static std::vector<std::pair<KernelAttr, CorrelateFunc>> func_list_;
   CorrelateFunc kernel_func_;
 
   int64_t a_size_;
   int64_t v_size_;
+  int64_t out_size_;
+  size_t data_unit_size_;
   bool a_ge_v_;
   int64_t long_size_;
   int64_t short_size_;
+  int64_t padded_long_size_;
   mindspore::PadMode mode_type_;
 };
 }  // namespace kernel

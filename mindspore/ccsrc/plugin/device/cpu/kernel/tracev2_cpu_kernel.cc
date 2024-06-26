@@ -20,7 +20,6 @@
 #include <utility>
 #include <memory>
 #include <complex>
-#include "utils/linalg_utils.h"
 
 namespace mindspore {
 namespace kernel {

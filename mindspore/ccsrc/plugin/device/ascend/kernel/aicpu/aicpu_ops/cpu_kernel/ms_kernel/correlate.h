@@ -24,17 +24,20 @@ class CorrelateCpuKernel : public CpuKernel {
   CorrelateCpuKernel() = default;
   ~CorrelateCpuKernel() override = default;
   template <typename T>
-  void CorrelatePad(T *source_array, T *padded_array, int64_t padded_array_size, int64_t long_size, int64_t short_size,
-                    std::string mode);
+  static void CorrelatePad(T *source_array, T *padded_array, int64_t padded_array_size, int64_t long_size,
+                           int64_t short_size, std::string mode);
 
  protected:
   uint32_t Compute(CpuKernelContext &ctx) override;
 
  private:
-  template <typename T_in, typename T_out>
-  uint32_t CorrelateCompute(CpuKernelContext &ctx);
-  template <typename T>
-  uint32_t CorrelateComputeComplex(CpuKernelContext &ctx);
+  template <typename T_a, typename T_v, typename T_out>
+  static uint32_t CorrelateCompute(CpuKernelContext &ctx);
+
+  template <typename T_a, typename T_v, typename T_out>
+  static uint32_t CorrelateComputeComplex(CpuKernelContext &ctx);
+
+  std::map<int, std::map<int, std::function<uint32_t(CpuKernelContext &)>>> calls_;
 };
 }  // namespace aicpu
 #endif
