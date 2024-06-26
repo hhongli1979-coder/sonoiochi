@@ -42,7 +42,7 @@ class GeneratorNode : public MappableSourceNode {
                 std::shared_ptr<SamplerObj> sampler, uint32_t num_parallel_workers);
 
   /// \brief Destructor
-  ~GeneratorNode() override = default;
+  ~GeneratorNode();
 
   /// \brief Node name getter
   /// \return Name of the current node
@@ -91,7 +91,6 @@ class GeneratorNode : public MappableSourceNode {
                         int64_t *dataset_size) override;
 
   /// \brief Getter functions
-  const py::function &GeneratorFunction() const { return generator_function_; }
   const std::vector<std::string> &ColumnNames() const { return column_names_; }
   const std::vector<DataType> &ColumnTypes() const { return column_types_; }
   const std::shared_ptr<SchemaObj> &Schema() const { return schema_; }

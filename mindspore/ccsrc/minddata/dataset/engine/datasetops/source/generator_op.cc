@@ -28,7 +28,7 @@ GeneratorOp::GeneratorOp(py::function generator_function, std::vector<std::strin
                          std::vector<DataType> column_types, int32_t prefetch_size, int32_t connector_size,
                          std::shared_ptr<SamplerRT> sampler, int32_t num_parallel_workers)
     : PipelineOp(connector_size, std::move(sampler)),
-      generator_function_(std::move(generator_function)),
+      generator_function_(generator_function),
       column_names_(std::move(column_names)),
       column_types_(std::move(column_types)),
       prefetch_size_(prefetch_size),
@@ -39,7 +39,8 @@ GeneratorOp::GeneratorOp(py::function generator_function, std::vector<std::strin
 GeneratorOp::~GeneratorOp() {
   // we need to acquire gil before release py::object
   py::gil_scoped_acquire gil_acquire;
-  (void)generator_.release();
+  generator_ = py::none();
+  generator_function_ = py::none();
 }
 
 void GeneratorOp::Print(std::ostream &out, bool show_all) const {

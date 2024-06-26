@@ -45,6 +45,12 @@ GeneratorNode::GeneratorNode(py::function generator_function, const std::shared_
       sampler_(std::move(sampler)),
       num_parallel_workers_(num_parallel_workers) {}
 
+GeneratorNode::~GeneratorNode() {
+  // we need to acquire gil before release py::object
+  py::gil_scoped_acquire gil_acquire;
+  generator_function_ = py::none();
+}
+
 std::shared_ptr<DatasetNode> GeneratorNode::Copy() {
   std::shared_ptr<GeneratorNode> node;
   if (schema_ == nullptr) {
