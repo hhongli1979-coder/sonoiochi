@@ -35,7 +35,7 @@ from mindspore.ops.operations.manually_defined._inner import ScalarCast
 from mindspore.ops_generate.gen_ops_inner_prim import DtypeToEnum
 from mindspore.common.initializer import Zero
 from mindspore.common.parameter import Parameter
-from mindspore.ops.auto_generate.gen_ops_prim import FlashAttentionScore
+from mindspore.ops.auto_generate.gen_ops_prim import FlashAttentionScore, LinSpace
 
 
 dtype_to_type_id = DtypeToEnum()
@@ -1711,3 +1711,56 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
                                                    inner_precise, input_layout, sparse_mode)
     return rank_op(query, key, value, real_shift, drop_mask, padding_mask, attn_mask, prefix, actual_seq_qlen,
                    actual_seq_kvlen)[3]
+
+
+def linspace(start, end, steps, dtype=None):
+    r"""
+    Returns a Tensor whose value is `steps` evenly spaced in the interval `start` and `end` (including `start` and
+    `end`), and the length of the output Tensor is `steps`.
+
+    .. math::
+        \begin{aligned}
+        &step = (end - start)/(steps - 1)\\
+        &output = [start, start+step, start+2*step, ... , end]
+        \end{aligned}
+
+    Args:
+        start (Union[Tensor, int, float]): Start value of interval. The tensor data type must be float32 or float64
+            and with shape of 0-D.
+        end (Union[Tensor, int, float]): Last value of interval. The tensor data type must be float32 or float64
+            and with shape of 0-D.
+        steps (Union[Tensor, int]): Number of ticks in the interval, inclusive of start and end.
+            Must be positive int number or 0D int32/int64 Tensor.
+        dtype (:class:`mindspore.dtype`, optional): The desired dtype of returned Tensor. If specified,
+            the output Tensor will be cast to `dtype` after the computation.
+            If not specified, stay the same as original Tensor. Default: ``None`` .
+        
+
+    Returns:
+        Tensor, has the same dtype as `start`, and the shape of :math:`(steps)`.
+
+    Raises:
+        TypeError: If `start` or `end` is not a Tensor.
+        TypeError: If dtype of `start` or dtype of `end` is not float32 or float64.
+        ValueError: If shape of `start` or shape of `end` is not 0-D.
+        TypeError: If `steps` is not int or 0D int32/int64 Tensor.
+        ValueError: If `steps` is not positive int number.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> start = Tensor(1, mindspore.float32)
+        >>> end = Tensor(10, mindspore.float32)
+        >>> steps = 5
+        >>> output = ops.linspace(start, end, steps)
+        >>> print(output)
+        [ 1.    3.25  5.5   7.75 10.  ]
+    """
+    lin_space_op = _get_cache_prim(LinSpace)()
+    out = lin_space_op(start, end, steps)
+    if dtype is not None:
+        out = cast_(doutata, dtype)
+    return out

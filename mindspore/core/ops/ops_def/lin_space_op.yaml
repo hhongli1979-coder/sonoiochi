@@ -3,8 +3,10 @@ lin_space:
   args:
     start:
       dtype: tensor
+      type_cast: number
     stop:
       dtype: tensor
+      type_cast: number
     num:
       dtype: int
       type_cast: tensor
@@ -13,3 +15,5 @@ lin_space:
       dtype: tensor
   function:
     disable: True
+  dispatch:
+    enable: True
