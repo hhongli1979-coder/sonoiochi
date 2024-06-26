@@ -35,6 +35,18 @@ def test_load_tensor():
     if expected_tensor.__str__() != tensor_slice.__str__():
         raise AssertionError
 
+    hccl.rank_id = 2
+    tensor_slice = _load_tensor(tensor, dev_mat, tensor_map, [6, 1])
+    expected_tensor = Tensor([[1], [2], [3]])
+    if expected_tensor.__str__() != tensor_slice.__str__():
+        raise AssertionError
+
+    hccl.rank_id = 2
+    tensor_slice = _load_tensor(tensor, dev_mat, tensor_map, full_shape=None)
+    expected_tensor = Tensor([[1, 2, 3]])
+    if expected_tensor.__str__() != tensor_slice.__str__():
+        raise AssertionError
+
     # set back to the default value
     hccl.rank_id = 0
 
