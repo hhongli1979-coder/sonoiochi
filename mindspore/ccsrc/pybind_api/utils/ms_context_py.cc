@@ -109,6 +109,7 @@ void RegMsContext(const py::module *m) {
     .value("aoe_tune_mode", MsCtxParam::MS_CTX_AOE_TUNE_MODE)
     .value("aoe_job_type", MsCtxParam::MS_CTX_AOE_JOB_TYPE)
     .value("max_call_depth", MsCtxParam::MS_CTX_MAX_CALL_DEPTH)
+    .value("max_stack_depth", MsCtxParam::MS_CTX_MAX_STACK_DEPTH)
     .value("env_config_path", MsCtxParam::MS_CTX_ENV_CONFIG_PATH)
     .value("graph_kernel_flags", MsCtxParam::MS_CTX_GRAPH_KERNEL_FLAGS)
     .value("grad_for_scalar", MsCtxParam::MS_CTX_GRAD_FOR_SCALAR)

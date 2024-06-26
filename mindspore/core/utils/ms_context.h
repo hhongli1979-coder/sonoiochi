@@ -73,6 +73,7 @@ const char kDavinciDevice[] = "Davinci";
 const char KNpuLog[] = "_npu_log";
 const char kTraining[] = "training";
 const unsigned int MAX_CALL_DEPTH_DEFAULT = 1000;
+const unsigned int MAX_STACK_DEPTH_DEFAULT = 50;
 const unsigned int kOpTimeout = 900;
 const int kOptimizeO0 = 0;
 const int kOptimizeO1 = 1;
@@ -156,6 +157,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_INTER_OP_PARALLEL_NUM,
   MS_CTX_GE_REF,
   MS_CTX_MAX_CALL_DEPTH,
+  MS_CTX_MAX_STACK_DEPTH,
   MS_CTX_TSD_REF,
   MS_CTX_OP_TIMEOUT,
   MS_CTX_TYPE_UINT32_END,
