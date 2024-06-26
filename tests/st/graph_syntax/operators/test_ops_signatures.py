@@ -75,6 +75,9 @@ def test_tensor_add_tensor_compare(mode):
         for key2 in ms_data.keys():
             if key1 == "bool" and key2 == "bool":
                 continue
+            # aclnnCast does not support bfloat16
+            if key1 == "bfloat16" or key2 == "bfloat16":
+                continue
             out_ms = Net()(ms_data[key1], ms_data[key2])
             out_torch = torch_data[key1] + torch_data[key2]
             dtype_ms = get_dtype(out_ms)
@@ -112,6 +115,30 @@ def test_tensor_add_scalar_compare(mode):
 
 
 @pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_tensor_mul_tensor_complex(mode):
+    """
+    Feature: Implicit type conversion.
+    Description: Prioritize matching torch.
+    Expectation: No exception.
+    """
+    class Net(ms.nn.Cell):
+        def construct(self, x, y):
+            return x * y
+
+    ms.context.set_context(mode=mode)
+    ms_x = torch.tensor(1, dtype=torch.complex64)
+    out_ms = Net()(ms_x, 1.0)
+    dtype_ms = get_dtype(out_ms)
+    torch_x = ms.Tensor(1, dtype=ms.complex64)
+    out_torch = torch_x * 1.0
+    dtype_torch = get_dtype(out_torch)
+    assert dtype_ms == dtype_torch, f"complex64 * float = {dtype_ms}, expect {dtype_torch}"
+
+
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -128,5 +155,6 @@ def test_assignadd_bfloat16_float16(mode):
             return x
 
     ms.context.set_context(mode=mode)
+    ms.set_context(jit_config={"jit_level": "O2"})
     out = Net()(ms.Parameter(ms_data["float16"], name="x"), ms_data["bfloat16"])
     assert out.dtype == ms.float16

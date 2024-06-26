@@ -269,7 +269,7 @@ bool IsEnableRefMode() {
 bool IsMemoryPoolRecycle() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  bool optimize_mem = context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0;
+  bool optimize_mem = !common::IsDisableRuntimeConfig("optimize_mem");
   bool enable_ref_mode = IsEnableRefMode();
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
@@ -370,7 +370,6 @@ std::vector<std::tuple<std::string, int, std::string>> GetPythonStack() {
     py::gil_scoped_acquire gil_acquire;
     py::module traceback_module = py::module::import("traceback");
     py::list extracted_stack = traceback_module.attr("extract_stack")();
-
     for (size_t i = 0; i < extracted_stack.size(); ++i) {
       py::tuple frame_info = extracted_stack[i].cast<py::tuple>();
 

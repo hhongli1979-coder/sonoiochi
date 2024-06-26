@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -151,6 +151,7 @@ constexpr char CROSS_BATCH[] = "cross_batch";
 constexpr char STEP_PARALLEL_BEGIN[] = "step_parallel_begin";
 constexpr char STEP_PARALLEL_END[] = "step_parallel_end";
 constexpr char STEP_AUTO_PARALLEL_BEGIN[] = "step_auto_parallel_begin";
+constexpr char STEP_SHARD_END[] = "step_shard_end";
 constexpr char REQUIRES_GRAD[] = "requires_grad";
 constexpr char PARAM_NAME[] = "name";
 constexpr char RESHAPEINFO[] = "ReshapeInfo";
@@ -180,6 +181,8 @@ constexpr char TRANSPOSE_A[] = "transpose_a";
 constexpr char TRANSPOSE_B[] = "transpose_b";
 constexpr char DIAGONAL[] = "diagonal";
 constexpr char SHAPE[] = "shape";
+constexpr char USE_ORIGIN_SHAPE[] = "USE_ORIGIN_SHAPE";
+constexpr char REDISTRIBUTION_RESHAPE_MODE[] = "REDISTRIBUTION_RESHAPE_MODE";
 constexpr char BEGIN_MASK[] = "begin_mask";
 constexpr char END_MASK[] = "end_mask";
 constexpr char ELLIPSIS_MASK[] = "ellipsis_mask";
@@ -342,6 +345,7 @@ constexpr char VIRTUAL_DIV[] = "_VirtualDiv";
 constexpr char GET_TENSOR_SLICE[] = "_GetTensorSlice";
 constexpr char SPLIT[] = "Split";
 constexpr char ALL_TO_ALL[] = "AlltoAll";
+constexpr char ALL_TO_ALLV[] = "AlltoAllV";
 constexpr char NEIGHBOREXCHANGE[] = "NeighborExchange";
 constexpr char NEIGHBOREXCHANGEV2[] = "NeighborExchangeV2";
 constexpr char PARALLEL_RESIZE_BILINEAR[] = "ParallelResizeBilinear";
@@ -402,6 +406,7 @@ constexpr char BIAS_ADD[] = "BiasAdd";
 constexpr char SUB[] = "Sub";
 constexpr char MUL[] = "Mul";
 constexpr char DIV[] = "Div";
+constexpr char SCALAR_CAST[] = "ScalarCast";
 constexpr char SCALAR_MUL[] = "ScalarMul";
 constexpr char SCALAR_DIV[] = "ScalarDiv";
 constexpr char REAL_DIV[] = "RealDiv";
@@ -581,6 +586,7 @@ constexpr char IOU[] = "IOU";
 constexpr char RANDOM_CHOICE_WITH_MASK[] = "RandomChoiceWithMask";
 constexpr char CROP_AND_RESIZE[] = "CropAndResize";
 constexpr char MASKED_FILL[] = "MaskedFill";
+constexpr char MAX[] = "Max";
 constexpr char ROI_ALIGN[] = "ROIAlign";
 constexpr char SQUARE_SUM_ALL[] = "SquareSumAll";
 constexpr char IS_FINITE[] = "IsFinite";
@@ -634,10 +640,38 @@ constexpr char KV_CACHE_MGR[] = "KVCacheMgr";
 constexpr char GROUPED_MATMUL[] = "GroupedMatmul";
 constexpr char TUPLE_GETITEM_OP[] = "TupleGetItem";
 constexpr char CONVOLUTION[] = "Convolution";
+constexpr char FFTSHIFT[] = "FFTShift";
+constexpr char IFFTSHIFT[] = "IFFTShift";
+constexpr char FFT[] = "FFT";
+constexpr char IFFT[] = "IFFT";
+constexpr char FFT2[] = "FFT2";
+constexpr char IFFT2[] = "IFFT2";
+constexpr char FFTN[] = "FFTN";
+constexpr char IFFTN[] = "IFFTN";
+constexpr char RFFT[] = "RFFT";
+constexpr char IRFFT[] = "IRFFT";
+constexpr char RFFT2[] = "RFFT2";
+constexpr char IRFFT2[] = "IRFFT2";
+constexpr char RFFTN[] = "RFFTN";
+constexpr char IRFFTN[] = "IRFFTN";
+constexpr char HFFT[] = "HFFT";
+constexpr char IHFFT[] = "IHFFT";
+constexpr char HFFT2[] = "HFFT2";
+constexpr char IHFFT2[] = "IHFFT2";
+constexpr char HFFTN[] = "HFFTN";
+constexpr char IHFFTN[] = "IHFFTN";
+constexpr char DCT[] = "DCT";
+constexpr char IDCT[] = "IDCT";
+constexpr char DCTN[] = "DCTN";
+constexpr char IDCTN[] = "IDCTN";
+constexpr char SOLVE_TRIANGULAR[] = "SolveTriangular";
+constexpr char TRACEV2[] = "TraceV2";
+constexpr char LSTSQV2[] = "LstsqV2";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
 constexpr char MICRO[] = "micro";
+constexpr char ENABLE_PIPELINE_MEMORY_OPTIMIZE[] = "ENABLE_PIPELINE_MEMORY_OPTIMIZE";
 constexpr char NO_UPDATE[] = "no_update";
 constexpr char HAS_ATTACHED[] = "has_attached";
 constexpr char CHUNK[] = "chunk";

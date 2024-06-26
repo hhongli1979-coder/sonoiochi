@@ -61,6 +61,10 @@
 #include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
 #include "frontend/parallel/parallel_optimizer/opt_param_mgr.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/ops_func_impl/flash_attention_score.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -512,9 +516,10 @@ static void Redistribution(const std::pair<AnfNodePtr, std::vector<int>> &node_p
   } else {
     next_distribute_operator = GetDistributeOperator(next_cnode);
   }
-  MS_EXCEPTION_IF_NULL(next_distribute_operator);
   MS_LOG(DEBUG) << "Redistribution for pre_node: " << pre_cnode->DebugString()
                 << " next_node: " << next_cnode->DebugString();
+  MS_EXCEPTION_IF_NULL(next_distribute_operator);
+
   auto tensor_redistribution = next_distribute_operator->CreateTensorRedistribution();
   tensor_redistribution->SetPreAndNextCNode(pre_cnode, next_cnode);
   MS_LOG(DEBUG) << "Redistribution for pre_node: " << pre_cnode->DebugString()
@@ -1741,24 +1746,71 @@ static void CoverSliceShape(const FuncGraphPtr &root) {
   g_RefMap.clear();
 }
 
-static void EliminateTensorToTupleForFlashAttentionScore(const FuncGraphPtr &root,
-                                                         const std::vector<AnfNodePtr> &all_nodes) {
+static void PreProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPtr &root,
+                                                              const std::vector<AnfNodePtr> &all_nodes) {
   auto manager = root->manager();
   MS_EXCEPTION_IF_NULL(manager);
   for (auto node : all_nodes) {
-    if (IsPrimitiveCNode(node, prim::kPrimTensorToTuple)) {
-      auto tensor_to_tuple_cnode = node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(tensor_to_tuple_cnode);
-      auto tensor_to_tuple_node_users = root->manager()->node_users()[tensor_to_tuple_cnode];
-      for (auto node_user : tensor_to_tuple_node_users) {
-        if (!(IsPrimitiveCNode(node_user.first, prim::kPrimFlashAttentionScore))) {
+    if (IsPrimitiveCNode(node, prim::kPrimFlashAttentionScore)) {
+      auto fa_cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(fa_cnode);
+      auto fa_inputs = fa_cnode->inputs();
+      for (size_t index = ops::kFlashAttentionScoreInputActualSeqQlenIndex;
+           index <= ops::kFlashAttentionScoreInputActualSeqKVlenIndex; ++index) {
+        auto input = fa_inputs.at(index + 1);
+        if (IsValueNode<None>(input)) {
           continue;
         }
-        auto flash_attention_score_cnode = node_user.first->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(flash_attention_score_cnode);
-        manager->SetEdge(flash_attention_score_cnode, node_user.second, tensor_to_tuple_cnode->input(kIndex1));
-        MS_LOG(DEBUG) << "Eliminate TensorToTuple for " << flash_attention_score_cnode->fullname_with_scope()
-                      << ", index is " << node_user.second;
+        // Transfer Tuple to Tensor
+        if (IsPrimitiveCNode(input, prim::kPrimTensorToTuple)) {
+          // Eliminate TensorToTuple
+          manager->SetEdge(fa_cnode, index + 1, input->cast<CNodePtr>()->input(kIndex1));
+          MS_LOG(DEBUG) << "Eliminate TensorToTuple for " << fa_cnode->fullname_with_scope() << ", index is "
+                        << index + 1;
+        } else {
+          auto dtype = NewValueNode(MakeValue<int64_t>(kInt64->type_id()));
+          dtype->set_abstract(abstract::FromValue((int64_t)(kInt64->type_id())));
+          auto tuple_to_tensor_cnode =
+            fa_cnode->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleToTensor), input, dtype});
+          auto abs = GenerateAbsByOpInfer(GetCNodePrimitive(tuple_to_tensor_cnode), {input, dtype});
+          tuple_to_tensor_cnode->set_abstract(abs);
+          manager->SetEdge(fa_cnode, index + 1, tuple_to_tensor_cnode);
+          MS_LOG(DEBUG) << "Insert TupleToTensor for " << fa_cnode->fullname_with_scope() << ", index is " << index + 1;
+        }
+      }
+    }
+  }
+}
+
+static void PostProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPtr &root,
+                                                               const std::vector<AnfNodePtr> &all_nodes) {
+  auto manager = root->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  for (auto node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimFlashAttentionScore)) {
+      auto fa_cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(fa_cnode);
+      auto fa_inputs = fa_cnode->inputs();
+      for (size_t index = ops::kFlashAttentionScoreInputActualSeqQlenIndex;
+           index <= ops::kFlashAttentionScoreInputActualSeqKVlenIndex; ++index) {
+        auto input = fa_inputs.at(index + 1);
+        auto input_abs = input->abstract();
+        if (IsValueNode<None>(input)) {
+          continue;
+        }
+
+        if (IsPrimitiveCNode(input, prim::kPrimTupleToTensor)) {
+          // Eliminate TupleToTensor
+          manager->SetEdge(fa_cnode, index + 1, input->cast<CNodePtr>()->input(kIndex1));
+          MS_LOG(DEBUG) << "Eliminate TensorToTuple for " << fa_cnode->fullname_with_scope() << ", index is "
+                        << index + 1;
+        } else {
+          // Transfer Tensor to Tuple
+          auto tensor_to_tuple_cnode =
+            fa_cnode->func_graph()->NewCNode({NewValueNode(prim::kPrimTensorToTuple), input});
+          manager->SetEdge(fa_cnode, index + 1, tensor_to_tuple_cnode);
+          MS_LOG(DEBUG) << "Insert TensorToTuple for " << fa_cnode->fullname_with_scope() << ", index is " << index + 1;
+        }
       }
     }
   }
@@ -3550,6 +3602,58 @@ static void BroadcastLastResult(const FuncGraphPtr &root, const FuncGraphManager
   return_node->input(1)->set_abstract(abstract);
 }
 
+static void RecordFlopsOriginShape(const FuncGraphManagerPtr &mng) {
+  for (const auto &each_graph : mng->func_graphs()) {
+    std::list<CNodePtr> graph_orders = each_graph->GetOrderedCnodes();
+    std::vector<CNodePtr> origin_nodes_topological(graph_orders.cbegin(), graph_orders.cend());
+    for (const auto &node : origin_nodes_topological) {
+      if (IsPrimitiveCNode(node, prim::kPrimConv2D) || IsPrimitiveCNode(node, prim::kPrimBatchMatMul) ||
+          IsPrimitiveCNode(node, prim::kPrimMatMul)) {
+        node->AddPrimalAttr(kAttrOriginOutputShape, MakeValue(node->abstract()->GetShapeTrack()->GetShapeVector()));
+        node->AddPrimalAttr(
+          kAttrOriginInputShapes,
+          MakeValue<std::vector<ShapeVector>>({node->input(kIndex1)->abstract()->GetShapeTrack()->GetShapeVector(),
+                                               node->input(kIndex2)->abstract()->GetShapeTrack()->GetShapeVector()}));
+      } else if (IsPrimitiveCNode(node, prim::kPrimFlashAttentionScore)) {
+        node->AddPrimalAttr(
+          kAttrOriginInputShapes,
+          MakeValue<std::vector<ShapeVector>>({node->input(kIndex1)->abstract()->GetShapeTrack()->GetShapeVector(),
+                                               node->input(kIndex2)->abstract()->GetShapeTrack()->GetShapeVector()}));
+      }
+    }
+  }
+}
+
+bool IsVirtualDatasetDynamicShape(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto all_nodes = TopoSort(func_graph->get_return());
+  for (const auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim == nullptr) {
+      continue;
+    }
+    MS_EXCEPTION_IF_NULL(prim);
+    if (prim->name() == VIRTUAL_DATA_SET) {
+      MS_LOG(INFO) << "VIRTUAL_DATA_SET: " << cnode->DebugString();
+      for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+        auto input_node = cnode->input(i);
+        auto base_shape = input_node->Shape();
+        MS_EXCEPTION_IF_NULL(base_shape);
+        std::vector<int64_t> shape_vec = base_shape->GetShapeVector();
+        MS_LOG(INFO) << "VIRTUAL_DATA_SET: " << node->fullname_with_scope() << ", shape:" << shape_vec;
+        if (std::find(shape_vec.begin(), shape_vec.end(), -1) != shape_vec.end()) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 static void HandleSilentCheck(const FuncGraphPtr &root, const FuncGraphManagerPtr &mng) {
   auto env = common::GetEnv(NPU_ASD_ENABLE);
   if (env != kSilentCheckEnvEnable) {
@@ -3577,9 +3681,6 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   CheckParameterSplit(all_nodes);
 
   HandleSymbolicKeyInstance(root, all_nodes);
-
-  // Eliminate TensorToTuple if satisfied TensorToTuple->FlashAttention
-  EliminateTensorToTupleForFlashAttentionScore(root, all_nodes);
 
   // cover Parallel shape
   CoverSliceShape(root);
@@ -3641,6 +3742,8 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
     MarkForwardCNode(root);
   }
   MergeMicroMirrorForSharedParameter(root);
+  // Insert TensorToTuple for FlashAttentionScore if input actual_seq_len is tensor
+  PostProcessActualSeqLenInputForFlashAttentionScore(root, all_nodes);
   return;
 }
 
@@ -3688,6 +3791,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MSLogTime msTime;
   msTime.Start();
   DumpGraph(root, std::string(STEP_PARALLEL_BEGIN));
+  RecordFlopsOriginShape(manager);
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
@@ -3699,6 +3803,10 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   if (pipeline_stages <= 1 && parallel_mode != kAutoParallel && ParallelInit() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Parallel init failed";
   }
+
+  // Insert TupleToTensor for FA if actual_seq_len input is tuple type.
+  PreProcessActualSeqLenInputForFlashAttentionScore(root, all_nodes);
+
   MicroBatchPreProcess(root, manager, all_nodes);
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);

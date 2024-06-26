@@ -35,6 +35,7 @@
 
 namespace mindspore {
 namespace pijit {
+static const size_t DictStep = 2;
 #define FIND_MAP_CACHE(map, target) \
   do {                              \
     auto iter = (map).find(target); \
@@ -57,8 +58,8 @@ namespace pijit {
 
 // mindspore graph can accept these value
 static const std::set<AObject::Type> kMsSupportedType = {
-  AObject::kTypeInt,    AObject::kTypeBool,   AObject::kTypeFloat,     AObject::kTypeNone,
-  AObject::kTypeString, AObject::kTypeTensor,
+  AObject::kTypeInt,  AObject::kTypeBool,   AObject::kTypeFloat,
+  AObject::kTypeNone, AObject::kTypeString, AObject::kTypeTensor,
 };
 
 MemPool<AbstractObjectBase> AbstractObjectBase::aobject_mem_pool_(__FILE__, __LINE__, "AObject");
@@ -108,7 +109,7 @@ static const std::unordered_map<PyObject *, AObject::Type> const_object_type_map
 static const std::vector<std::pair<PyTypeObject *, AObject::Type>> sub_type_map = {
   {&PyModule_Type, AObject::kTypeModule}, {&PyCFunction_Type, AObject::kTypeCFunction}};
 
-static const int fast_type_mask = Py_TPFLAGS_LONG_SUBCLASS | Py_TPFLAGS_LIST_SUBCLASS | Py_TPFLAGS_TUPLE_SUBCLASS |
+constexpr size_t fast_type_mask = Py_TPFLAGS_LONG_SUBCLASS | Py_TPFLAGS_LIST_SUBCLASS | Py_TPFLAGS_TUPLE_SUBCLASS |
                                   Py_TPFLAGS_UNICODE_SUBCLASS | Py_TPFLAGS_DICT_SUBCLASS | Py_TPFLAGS_TYPE_SUBCLASS;
 
 const char *AbstractObjectBase::GetTypeDesc(AObject::Type type) {
@@ -394,7 +395,7 @@ AObject *AbstractObjectBase::BuildOperations(const std::vector<AObject *> &input
     res = MakeAObject(kTypeDict);
     keys = inputs.back()->GetPyObject().ptr();
     err = static_cast<Py_ssize_t>(inputs.size() - 1) != PyTuple_GET_SIZE(keys);
-    for (Py_ssize_t i = IntToSize(inputs.size() - 2); !err && i >= 0; --i) {
+    for (Py_ssize_t i = IntToSize(inputs.size() - DictStep); !err && i >= 0; --i) {
       err = !static_cast<AbstractDict *>(res)->MapAdd(Convert(PyTuple_GET_ITEM(keys, i)), inputs[i]);
     }
   } else if (opcode == BUILD_MAP) {
@@ -654,6 +655,13 @@ static AObject::Type BinaryAdd(AObject::Type l, AObject::Type r) {
 
 static AObject::Type BinaryInferDefault(AObject::Type, AObject::Type) { return AObject::kTypeAnyValue; }
 
+static bool IsSameType(PyObject *a, PyObject *b) {
+  if (a != nullptr && b != nullptr && PyType_Check(a) && PyType_Check(b)) {
+    return a == b;
+  }
+  return false;
+}
+
 int AObject::BinaryIs(AObject *l, AObject *r) {
   PyObject *a = l ? l->GetPyObject().ptr() : nullptr;
   PyObject *b = r ? r->GetPyObject().ptr() : nullptr;
@@ -663,6 +671,9 @@ int AObject::BinaryIs(AObject *l, AObject *r) {
   // all is const object
   if (const_a && const_b) {
     return a == b;
+  }
+  if (IsSameType(a, b)) {
+    return true;
   }
   // a const object and a known object
   if ((const_a && b) || (const_b && a)) {
@@ -1080,7 +1091,9 @@ AObject *AbstractTuple::GetItem(AObject *k) {
     }
     AObject *resultTuple = AObject::MakeAObject(this->type_);
     PyObject *slicePyObject = k->GetPyObject().ptr();
-    Py_ssize_t start, stop, step;
+    Py_ssize_t start;
+    Py_ssize_t stop;
+    Py_ssize_t step;
     if (PySlice_Unpack(slicePyObject, &start, &stop, &step) < 0) {
       return AObject::MakeAObject(kTypeAnyValue);
     }
@@ -1332,7 +1345,8 @@ bool AbstractDict::Update() {
   this->write_cache_.clear();
   // copy it
   value_ = py::dict();
-  PyObject *k, *v;
+  PyObject *k;
+  PyObject *v;
   Py_ssize_t p = 0;
   bool init_element_type = false;
   while (PyDict_Next(dict_.ptr(), &p, &k, &v)) {
@@ -1666,7 +1680,8 @@ AObject *AbstractTensor::GetAttr(const std::string &name) {
 
 std::string AbstractTensor::ToString() const {
   std::stringstream s;
-  py::object dtype, shape;
+  py::object dtype;
+  py::object shape;
   std::stringstream extra_info;
   if (value_.ptr()) {
     dtype = value_.attr("dtype");

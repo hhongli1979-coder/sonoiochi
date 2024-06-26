@@ -22,23 +22,23 @@ from mindspore import log as logger
 
 def lazy_inline(fn=None, attrs=None, policy=None):
     """
-    Make the cell to be reusable. The corresponding sub graph will not be inline at first.
-    and will be inline with the policy
+    Make the cell to be reusable. The corresponding sub graph will not be inline at first
+    and will be inline with the policy.
     Registering the decorator of the built-in function `__init__` of a cell, the decorator
     will add the parameters of `__init__` according to the `attrs` as the attributes of this cell.
 
     .. warning::
         This feature is only supported on Ascend and is not supported on other hardwares.
         The construct parameters must be positional or key word arguments and have not default values.
+        The cell has not switch sub graph.
 
     Args:
         fn (function): `__init__` function of a cell.
         attrs (Union[list[string], string]): The attributes list to add for the cell.
-        policy:
-               None: The cell will be compiled to sub graph with no inline = true
-               "front": The cell will be compiled to sub graph first and will be inline
-               at front end.
-               default is None.
+        policy (Union[None, "front"]): The policy of inline. Default is None.
+
+            - ``None``: The cell will be compiled to sub graph and will not be inline.
+            - ``"front"``: The cell will be compiled to sub graph first and will be inline at front end.
 
     Returns:
         function, original function.

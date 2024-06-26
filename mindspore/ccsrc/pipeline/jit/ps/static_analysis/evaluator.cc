@@ -798,7 +798,8 @@ EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const Confi
     MS_LOG(INTERNAL_EXCEPTION) << "Size should be greater than 0, during running " << identifier_;
   }
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
-  EvalResultPtr res = EvalPrim(engine, args_abs_list, args_conf_list[0], out_conf);
+  ConfigPtr conf = args_conf_list.empty() ? nullptr : args_conf_list[0];
+  EvalResultPtr res = EvalPrim(engine, args_abs_list, conf, out_conf);
   MS_EXCEPTION_IF_NULL(res);
   // Update the input abstract for inplace primitive.
   if (inplace_prim() && !args_abs_list.empty() && args_abs_list[0] != res->abstract()) {
@@ -884,7 +885,14 @@ EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &arg
   auto current_node = out_conf->node();
   MS_EXCEPTION_IF_NULL(current_node);
   if (current_node->isa<CNode>()) {
-    bprop = std::make_shared<VirtualAbstractClosure>(SensitivityTransform(result->abstract()), bparams_final);
+    auto current_cnode = current_node->cast<CNodePtr>();
+    auto effect_info = current_cnode->GetEffectInfo();
+    if (current_cnode->IsEffectHandled() && effect_info.back_mem) {
+      AbstractBasePtrList bprop_inputs{SensitivityTransform(result->abstract()), kUMonad->ToAbstract()};
+      bprop = std::make_shared<VirtualAbstractClosure>(bprop_inputs, bparams_final);
+    } else {
+      bprop = std::make_shared<VirtualAbstractClosure>(SensitivityTransform(result->abstract()), bparams_final);
+    }
   } else {
     bprop = std::make_shared<VirtualAbstractClosure>(SensitivityTransform(result->abstract()), bparams_final);
   }

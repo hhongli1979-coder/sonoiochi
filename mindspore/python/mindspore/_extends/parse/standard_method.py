@@ -26,6 +26,7 @@ from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _r
     _extend, _dict_setitem, _dict_clear, _haskey, _update, _fromkeys
 from mindspore.ops.operations._sequence_ops import TensorToTuple
 from mindspore.ops_generate.gen_ops_inner_prim import ListToTuple, TupleToList
+from mindspore.ops.auto_generate import trace_v2_op
 
 from ... import _checkparam as validator
 from ..._checkparam import check_is_number, check_reshape_shp, check_axis_in_range, \
@@ -1413,6 +1414,10 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
         >>> print(output)
         [0 3]
     """
+    ndim = x.ndim
+    if ndim < 2:
+        const_utils.raise_value_error(
+            'diagonal requires an array of at least two dimensions')
     return F.diagonal(x, offset, axis1, axis2)
 
 
@@ -1594,17 +1599,7 @@ def trace(x, offset=0, axis1=0, axis2=1, dtype=None):
         >>> print(x.trace())
         3.0
     """
-    if offset == 0 and axis1 == 0 and axis2 == 1 and dtype is None:
-        return F.trace(x)
-    d = x.diagonal(offset, axis1=axis1, axis2=axis2)
-    shape = d.shape
-    if dtype is None:
-        dtype = d.dtype
-    dtype = check_astype_dtype_const(dtype)
-    if shape[-1] == 0:
-        return F.fill(dtype, shape[:-1], 0)
-    res = F.reduce_sum(d.astype(mstype.float32), -1)
-    return res.astype(dtype)
+    return trace_v2_op(x, offset, axis1, axis2, dtype)
 
 
 def take(x, indices, axis=None, mode='clip'):
@@ -1808,39 +1803,24 @@ def searchsorted(x, v, side='left', sorter=None):
         2
     """
 
-    def get_log2_size(size):
-        """Get log2 size"""
-        log2_res = F.log2(F.cast(size, mstype.float32))
-        ceil_res = F.ceil(log2_res)
-        cast_res = F.cast(ceil_res, mstype.int64)
-        return cast_res
-
     if side not in ('left', 'right'):
-        const_utils.raise_value_error('invalid value for keyword "side"')
-    a = x.astype(mstype.float32)
-    if not check_is_tensor(F.typeof(v)):
+        raise ValueError(f"For 'Tensor.searchsorted', the argument 'side' should be one of in "
+                            f"['left', 'right'], but got {side}.")
+    if not isinstance(v, Tensor):
         v = const_utils.make_tensor(v)
-    shape = v.shape
     if sorter is not None:
-        if sorter.ndim != 1 or sorter.size != a.size:
-            const_utils.raise_value_error(
-                'sorter must be 1-D array with the same size as `a`')
-        sorter = const_utils.make_tensor(sorter)
-        sorter = sorter.reshape(sorter.shape + (1,))
-        a = F.gather_nd(a, sorter)
-    less_op = F.tensor_le if side == 'left' else F.tensor_lt
-    i = F.fill(mstype.int32, shape, 0)
-    j = F.fill(mstype.int32, shape, a.size)
+        if not isinstance(sorter, (int, list, tuple, Tensor)):
+            raise TypeError("For Tensor.searchsorted, the type of the argument 'sorter' must be one of 'int', "
+                            "'list', 'tuple', 'Tensor', but got {}.".format(type(sorter)))
+        if not isinstance(sorter, Tensor):
+            sorter = const_utils.make_tensor(sorter)
+        if sorter.size != x.size:
+            raise ValueError('The size of sorter must be the same as the Tensor')
 
-    loop_num = get_log2_size(F.shape_mul(a.shape) + 1)
-    index = Tensor([0])
-    while index < loop_num:
-        mid = (i - F.neg(j)) // 2
-        mask = less_op(v, F.gather_nd(a, mid.reshape(mid.shape + (1,))))
-        i = F.select(mask, i, mid)
-        j = F.select(mask, mid, j)
-        index += 1
-    return j
+    dtype = mstype.int32
+    right = (side == 'right')
+    search_sorted_ = P.SearchSorted(dtype, right)
+    return search_sorted_(x, v, sorter)
 
 
 def fill(x, value):
@@ -2109,14 +2089,12 @@ def sum_to_size(input, *size):
     """
     Sum `input` to the `size`. `size` must be expandable to the Tensor size.
     """
-    if not F.isconstant(input.ndim) or not F.isconstant(input.shape):
-        raise ValueError("For `sum_to_size`, dynamic shape or dynamic rank is not support now.")
     if len(size) == 1 and isinstance(size[0], tuple):
         size = size[0]
     shape_input = input.shape
     _check_sum_to_size(size, input.ndim, shape_input)
     if len(size) < input.ndim:
-        pre_axis = tuple(range(input.ndim - len(size)))
+        pre_axis = tuple(axis for axis in range(input.ndim - len(size)))
         input = input.sum(pre_axis)
 
     axes = _count_axes(size, input.shape, shape_input)
@@ -2194,6 +2172,7 @@ def repeat(x, repeats, axis=None):
         axis = 0
     if not isinstance(axis, int):
         const_utils.raise_type_error('axes should be integers')
+    check_axis_in_range(axis, x.ndim)
     axis = axis + x.ndim if axis < 0 else axis
 
     if len(repeats) == 1:
@@ -2337,12 +2316,18 @@ def cast_to_bool(data):
 def bool_func(*data):
     """Implementation of `bool`."""
     data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("bool() requires 0 or 1 arguments.")
     if data_len == 0:
         return False
     data = data[0]
     if isinstance(data, (Tensor, Tensor_)):
-        data = F.cast(data, mstype.bool_)
-        return TensorToScalar()(data)
+        tensor_shape = F.shape(data)
+        tensor_shape_len = len(tensor_shape)
+        if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
+            data = F.cast(data, mstype.bool_)
+            return TensorToScalar()(data)
+        raise ValueError("The truth value of an array with more than one element is ambiguous.")
     if not F.isconstant(data):
         if hasattr(data, "__bool__"):
             return data.__bool__()
@@ -3069,11 +3054,11 @@ def negative(input):
     return F.neg(input)
 
 
-def nonzero(input):
+def nonzero(input, as_tuple=False):
     """
     Return a Tensor of the positions of all non-zero values.
     """
-    return F.nonzero(input)
+    return F.nonzero(input, as_tuple)
 
 
 def new_zeros(x, size, *, dtype=None):

@@ -41,6 +41,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/graph_util/get_parallel_info.h"
+#include "frontend/parallel/graph_util/flops_collection.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/step_parallel.h"
@@ -764,6 +765,11 @@ py::dict GraphExecutorPy::GetParameterLayout(const std::string &phase) {
     return mindspore::parallel::GetParameterLayoutFromResource(resource);
   }
   return mindspore::parallel::GetParameterLayoutFromGraph(graph);
+}
+
+py::tuple GraphExecutorPy::FlopsCollection(const std::string &phase) {
+  auto graph = GetFuncGraph(phase);
+  return mindspore::parallel::FlopsCollection(graph);
 }
 
 py::dict GraphExecutorPy::GetCNodeStrategy(const std::string &phase) {
@@ -1645,11 +1651,14 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) 
 
 #ifdef WITH_BACKEND
 void GraphExecutorPy::GeFirstInitParams() {
-  if (phase_cache_.find(phase_) == phase_cache_.end()) {
+  static bool inited = false;
+  if (!inited) {
     MS_LOG(INFO) << "Start init params.";
     const auto &init_params = GetParams(phase_);
-    InitParams(init_params, phase_);
-    phase_cache_.insert(phase_);
+    auto ret = InitParams(init_params, phase_);
+    if (ret) {
+      inited = true;
+    }
   }
 }
 #endif
@@ -1678,6 +1687,10 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   PhaseManager::GetInstance().set_phase(phase);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    PhaseManager::GetInstance().set_phase(phase);
+  }
 #ifdef WITH_BACKEND
   if (ms_context->backend_policy() == "ge") {
     if (!IsEnableRefMode()) {
@@ -1750,7 +1763,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   return res;
 }  // namespace pipeline
 
-void GraphExecutorPy::InitParams(const py::dict &init_params, const std::string &phase) const {
+bool GraphExecutorPy::InitParams(const py::dict &init_params, const std::string &phase) const {
   MS_LOG(INFO) << "Init params when ge backend, phase = " << phase;
   if (info_.count(phase) == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
@@ -1762,12 +1775,11 @@ void GraphExecutorPy::InitParams(const py::dict &init_params, const std::string 
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
   } catch (const std::exception &) {
-    return;
+    return false;
   }
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-  device_context->GetDeprecatedInterface()->RunInitGraph(info_.at(phase)->func_graph, init_params);
-  return;
+  return device_context->GetDeprecatedInterface()->RunInitGraph(info_.at(phase)->func_graph, init_params);
 }
 
 FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase) const {

@@ -59,8 +59,6 @@ def check_affine(method):
             check_value(shear, [-180, 180], "shear")
 
         type_check(resample, (Inter,), "resample")
-        if resample in [Inter.ANTIALIAS, Inter.PILCUBIC]:
-            raise RuntimeError("Unsupported interpolation, only NEAREST, LINEAR, CUBIC and AREA.")
 
         check_fill_value(fill_value)
 
@@ -296,7 +294,7 @@ def check_erase(method):
             for i, val in enumerate(value):
                 check_value(val, (UINT8_MIN, UINT8_MAX), "value[{}]".format(i))
         else:
-            raise TypeError("fill_value should be a single integer/float or a 3-tuple.")
+            raise TypeError("value should be a single integer/float or a 3-tuple.")
 
         return method(self, *args, **kwargs)
 

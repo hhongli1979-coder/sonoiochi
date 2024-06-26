@@ -428,7 +428,8 @@ void RedistributionNextNodeInMakeTuple(
   auto modified_get_item_idx = RemovePlaceholderIdx(get_item_index);
   std::vector<int> input_index = {node_pair.second};
   if (*make_tuple_index != -1) {
-    auto real_node = GetRealKernelNode(use_cnode->input(node_pair.second), -1, nullptr);
+    int node_pos = IsSomePrimitiveList(use_cnode, SUPPORT_NEW_SHAPEBASE_OPS) ? node_pair.second : 1;
+    auto real_node = GetRealKernelNode(use_cnode->input(node_pos), -1, nullptr);
     if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple)) {
       input_index.push_back(LongToInt((*make_tuple_index) + 1));
       next_nodes->push_back(std::make_pair(std::make_pair(real_node.first, input_index), modified_get_item_idx));
@@ -1158,7 +1159,8 @@ bool IsSplittableOperator(const std::string &op_name) {
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
      AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER, ASCEND_QUANTV2,
      MIN_MAX_UPDATE_PER_CHANNEL, FFN, FLASH_ATTENTION_SCORE, ASCEND_QUANT, ASCEND_DEQUANT, GRID_SAMPLER_2D, ANTI_QUANT,
-     CONVOLUTION};
+     CONVOLUTION, FFTSHIFT, IFFTSHIFT, FFT, IFFT, FFT2, IFFT2, FFTN, IFFTN, RFFT, IRFFT, RFFT2, IRFFT2, RFFTN, IRFFTN,
+     HFFT, IHFFT, HFFT2, IHFFT2, HFFTN, IHFFTN, DCT, IDCT, DCTN, IDCTN, SOLVE_TRIANGULAR, TRACEV2, LSTSQV2};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -1309,8 +1311,10 @@ static Shapes GetRefKeyNodeShape(const AnfNodePtr &node, const FuncGraphPtr &fun
 
 std::pair<std::vector<NewShapes>, std::vector<Symbols>> ExtractNewShapeAndSymbol(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  NewShapes shape_inputs, shape_outputs;
-  Symbols symbol_inputs, symbol_outputs;
+  NewShapes shape_inputs;
+  NewShapes shape_outputs;
+  Symbols symbol_inputs;
+  Symbols symbol_outputs;
   std::vector<NewShapes> shape_all;
   std::vector<Symbols> symbol_all;
   std::vector<AnfNodePtr> all_inputs = node->inputs();
@@ -2088,11 +2092,11 @@ bool IsPynativeParallel() {
 bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
   // compile graph order:
   // 1, ParallelParameterContextRestoreShape
-  // 2, PynativeShard: find 'shard' node and set 'pynative_shard' flag for root graph
-  // 3, PipelineSplit: insert virtual dataset
-  // 4, StepAutoParallel
-  // 5, StepParallel
-  // if IsPynativeParallel() is true, it maybe has some graphs that we no care, so need to check 'pynative_shard' flag
+  // 2, PipelineSplit: insert virtual dataset
+  // 3, StepAutoParallel
+  // 4, StepParallel
+  // if IsParallel() is true, it maybe has some graphs that we now care, so need to check
+  // 'sharded' or 'has_shard' flag
   MS_EXCEPTION_IF_NULL(func_graph);
   if (func_graph->has_flag(kSkipAutoParallelCompile)) {
     return false;
@@ -2104,7 +2108,7 @@ bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
     return false;
   }
 
-  if (IsPynativeParallel() && !func_graph->has_flag(kPynativeShard)) {
+  if (IsPynativeParallel() && !func_graph->has_flag(kHasShard) && !(func_graph->has_flag(kSharded))) {
     return false;
   }
   return true;
@@ -3141,13 +3145,27 @@ bool IsDuplicatedVirtualConverterBegin(const CNodePtr &virtual_converter_begin) 
   return true;
 }
 
+bool GetOrderOfTwoAnode(const std::pair<AnfNodePtr, int> &pair1, const std::pair<AnfNodePtr, int> &pair2) {
+  int number1 = pair1.second;
+  int number2 = pair2.second;
+  auto pair1_input_node = pair1.first->cast<CNodePtr>()->input(pair1.second);
+  auto pair2_input_node = pair2.first->cast<CNodePtr>()->input(pair2.second);
+  if (IsPrimitiveCNode(pair1_input_node, prim::kPrimTupleGetItem)) {
+    number1 = LongToInt(GetTupleGetItemIndex(pair1_input_node->cast<CNodePtr>()));
+  }
+  if (IsPrimitiveCNode(pair2_input_node, prim::kPrimTupleGetItem)) {
+    number2 = LongToInt(GetTupleGetItemIndex(pair2_input_node->cast<CNodePtr>()));
+  }
+  return number1 < number2;
+}
+
 std::vector<CNodePtr> DoSplitForNotParallelCareOpsInterleaved(const FuncGraphManagerPtr &manager,
                                                               const CNodePtr &virtual_converter_begin) {
   auto virtual_converter_begin_input = virtual_converter_begin->input(kSizeOne);
   auto virtual_converter_begin_users = GetOutputNodesWithFilter(
     virtual_converter_begin, [&](const AnfNodePtr &anode) { return IsPrimitiveCNode(anode, prim::kPrimTupleGetItem); });
   std::sort(virtual_converter_begin_users.begin(), virtual_converter_begin_users.end(),
-            [](const auto &pair1, const auto &pair2) { return pair1.second < pair2.second; });
+            [](const auto &pair1, const auto &pair2) { return GetOrderOfTwoAnode(pair1, pair2); });
   auto virtual_converter_begin_input_cnode = virtual_converter_begin_input->cast<CNodePtr>();
   std::vector<AnfNodePtr> new_inputs;
   std::vector<CNodePtr> new_virtual_converter_begin_vector;
@@ -3274,6 +3292,21 @@ std::string GetSerialNumberString(size_t number) {
   std::ostringstream oss;
   oss << number << suffix;
   return oss.str();
+}
+
+abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, const AnfNodePtrList &input_list) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  std::vector<AbstractBasePtr> input_args;
+  (void)std::for_each(input_list.begin(), input_list.end(),
+                      [&input_args](const auto &input) { (void)input_args.emplace_back(input->abstract()); });
+  auto abs_opt = abstract::TryInferAbstract(primitive, input_args);
+  if (!abs_opt.has_value()) {
+    MS_LOG(EXCEPTION) << primitive->name() << " infer is not registered.";
+  }
+  auto abs = abs_opt.value();
+  MS_EXCEPTION_IF_NULL(abs);
+  MS_LOG(DEBUG) << "Abstract for " << primitive->name() << " is " << abs->ToString();
+  return abs;
 }
 }  // namespace parallel
 }  // namespace mindspore

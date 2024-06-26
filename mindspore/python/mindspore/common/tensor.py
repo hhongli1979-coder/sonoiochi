@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -50,7 +50,8 @@ def _check_input_data_type(input_data):
     valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
                     np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
     if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes and \
-            input_data.dtype.kind != 'U' and input_data.dtype.kind != 'S':  # Support dtype np.str_
+            input_data.dtype.kind != 'U' and input_data.dtype.kind != 'S' and \
+            input_data.dtype.kind != 'T':  # Support dtype np.str_ and npy_bfloat16
         new_line = '\n'
         for index, x in np.ndenumerate(input_data):
             if np.array(x).dtype not in valid_dtypes:
@@ -343,10 +344,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return out
 
     def __bool__(self):
-        if self.dtype == mstype.bfloat16:
-            data = self.float().asnumpy()
-        else:
-            data = self.asnumpy()
+        data = self.asnumpy()
         if data.shape == ():
             return bool(data)
         if data.shape == (1,):
@@ -362,24 +360,15 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         raise ValueError(message)
 
     def __int__(self):
-        if self.dtype == mstype.bfloat16:
-            data = self.float().asnumpy()
-        else:
-            data = self.asnumpy()
+        data = self.asnumpy()
         return self._convert_scalar_(data, int, "Only one element tensors can be converted to Python scalars")
 
     def __float__(self):
-        if self.dtype == mstype.bfloat16:
-            data = self.float().asnumpy()
-        else:
-            data = self.asnumpy()
+        data = self.asnumpy()
         return self._convert_scalar_(data, float, "Only one element tensors can be converted to Python scalars")
 
     def __index__(self):
-        if self.dtype == mstype.bfloat16:
-            data = self.float().asnumpy()
-        else:
-            data = self.asnumpy()
+        data = self.asnumpy()
         if data.dtype not in ["int8", "int16", "int32", "int64", "bool"]:
             raise ValueError("Only integer tensors of a single element can be converted to an index.")
         return self._convert_scalar_(data, int,
@@ -516,8 +505,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __str__(self):
         if self.dtype == mstype.type_none:
             return "Unknown Tensor type!"
-        if self.dtype == mstype.bfloat16:
-            return str(self.float().asnumpy())
         return str(self.asnumpy())
 
     def __getstate__(self):
@@ -2854,12 +2841,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if slice_num_of_persistent_data > 1:
             self.assign_value(Tensor_.persistent_data_from_numpy(data, slice_num_of_persistent_data))
         else:
-            if self.dtype == mstype.bfloat16:
-                # The dtype of data is np.float32 when mstype is bfloat16,
-                # so we create tensor_ by init func instead of asnumpy
-                self.assign_value(Tensor_(data, self.dtype))
-            else:
-                self.assign_value(Tensor_.from_numpy(data))
+            self.assign_value(Tensor_.from_numpy(data))
         return self
 
     def resize(self, *new_shape):
@@ -3013,16 +2995,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(x.trace())
             3.0
         """
-        if offset == 0 and axis1 == 0 and axis2 == 1 and dtype is None:
-            return tensor_operator_registry.get('trace')(self)
-        d = self.diagonal(offset, axis1=axis1, axis2=axis2)
-        shape = d.shape
-        if dtype is None:
-            dtype = d.dtype
-        if shape[-1] == 0:
-            return tensor_operator_registry.get('fill')(dtype, shape[:-1], 0)
-        res = tensor_operator_registry.get('reduce_sum')(d.astype(mstype.float32), -1)
-        return res.astype(dtype)
+        return tensor_operator_registry.get('tracev2')(self, offset, axis1, axis2, dtype)
 
     def take(self, indices, axis=None, mode='clip'):
         """
@@ -3179,9 +3152,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 location found is given. If 'right', return the last such index. If there is
                 no suitable index, return either 0 or N (where N is the length of the tensor).
                 Default: ``left`` .
-            sorter (Union[int, float, bool, list, tuple, Tensor]): 1-D optional tensor of
-                integer indices that sort the tensor into ascending order. They are typically
-                the result of argsort. Default: ``None`` .
+            sorter (Union[int, list, tuple, Tensor]): optional tensor of
+                integer indices that sort the tensor into ascending order on the innermost dimension
+                and the type must be int64. They are typically the result of argsort. Default: ``None`` .
 
         Returns:
             Tensor, array of insertion points with the same shape as `v`.
@@ -3202,31 +3175,21 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if side not in ('left', 'right'):
             raise ValueError(f"For 'Tensor.searchsorted', the argument 'side' should be one of in "
                              f"['left', 'right'], but got {side}.")
-        a = self.astype(mstype.float32)
         if not isinstance(v, Tensor):
             v = tensor_operator_registry.get('make_tensor')(v)
-        shape = v.shape
         if sorter is not None:
-            if not isinstance(sorter, (int, float, bool, list, tuple, Tensor)):
+            if not isinstance(sorter, (int, list, tuple, Tensor)):
                 raise TypeError("For Tensor.searchsorted, the type of the argument 'sorter' must be one of 'int', "
-                                "'float', 'bool', 'list', 'tuple', 'Tensor', but got {}.".format(type(sorter)))
+                                "'list', 'tuple', 'Tensor', but got {}.".format(type(sorter)))
             if not isinstance(sorter, Tensor):
                 sorter = tensor_operator_registry.get('make_tensor')(sorter)
-            if sorter.ndim != 1 or sorter.size != a.size:
-                raise ValueError('sorter must be 1-D array with the same size as the Tensor')
-            sorter = sorter.reshape(sorter.shape + (1,))
-            a = tensor_operator_registry.get('gather_nd')(a, sorter)
-        less_op = tensor_operator_registry.get('__le__') if side == 'left' else tensor_operator_registry.get('__lt__')
-        i = tensor_operator_registry.get('fill')(mstype.int32, shape, 0)
-        j = tensor_operator_registry.get('fill')(mstype.int32, shape, a.size)
+            if sorter.size != self.size:
+                raise ValueError('The size of sorter must be the same as the Tensor')
 
-        sort_range = tuple(range(math.ceil(math.log2(tensor_operator_registry.get('shape_mul')(a.shape) + 1))))
-        for _ in sort_range:
-            mid = (i - -j) // 2
-            mask = less_op(v, tensor_operator_registry.get('gather_nd')(a, mid.reshape(mid.shape + (1,))))
-            i = tensor_operator_registry.get('select')(mask, i, mid)
-            j = tensor_operator_registry.get('select')(mask, mid, j)
-        return j
+        dtype = mstype.int32
+        right = (side == 'right')
+        search_sorted_ = tensor_operator_registry.get('searchsorted')(dtype, right)
+        return search_sorted_(self, v, sorter)
 
     def gather_nd(self, indices):
         r"""
@@ -3428,8 +3391,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if len(size) == 1 and isinstance(size[0], tuple):
             size = size[0]
         shape_x = x.shape
+        if len(size) > x.ndim:
+            raise ValueError(f"For sum_to_size, size {size} is not expandable to the tensor size {shape_x}.")
         if len(size) < x.ndim:
-            pre_axis = tuple(range(x.ndim - len(size)))
+            pre_axis = tuple([axis for axis in range(x.ndim - len(size))])
             x = x.sum(pre_axis)
         axes = []
         for i, element in enumerate(size):
@@ -3512,6 +3477,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             axis = 0
         if axis is not None and not isinstance(axis, int):
             raise TypeError(f"For 'Tensor.repeat', the argument 'axis' should be int, but got {type(axis)}.")
+        validator.check_axis_in_range(axis, input_x.ndim)
         axis = axis + input_x.ndim if axis < 0 else axis
 
         if len(repeats) == 1:
@@ -3564,11 +3530,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('index', index, (Tensor, Tensor_,), 'Tensor.gather_elements')
         return tensor_operator_registry.get('gather_elements')(self, dim, index)
 
-    def nonzero(self):
+    def nonzero(self, as_tuple=False):
         """
         For details, please refer to :func:`mindspore.ops.nonzero`.
         """
-        return tensor_operator_registry.get('nonzero')(self)
+        return tensor_operator_registry.get('nonzero')(self, as_tuple)
 
     def svd(self, full_matrices=False, compute_uv=True):
         """
@@ -4633,7 +4599,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('lu_solve')(self, LU_data, LU_pivots)
 
-
     def nextafter(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.nextafter`.
@@ -4647,14 +4612,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('some', some, bool, 'Tensor.qr')
         return tensor_operator_registry.get('qr')(self, 'reduced' if some else 'complete')
 
-
     def ormqr(self, input2, input3, left=True, transpose=False):
         r"""
         For details, please refer to :func:`mindspore.ops.ormqr`,
         Args `input2` and `input3` correspond to the args `tau` and `other` of :func:`mindspore.ops.ormqr`.
         """
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
-
 
     def masked_scatter(self, mask, x):
         r"""
@@ -4750,23 +4713,29 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def move_to(self, to, blocking=True):
         r"""
-        Copy tensor between host and device synchronously if blocking=True otherwise asynchronously.
-        if the arg `to`=`CPU`, means D2H copy; if the arg `to`=`GPU` or `to`=`ASCEND`, means H2D copy.
+        Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
 
         Args:
-            to (str): A string, "CPU" or "ASCEND" or "GPU".
-            blocking(bool): A bool type value, Default: ``True`` .
+            to (str): a string type value, one of ``"Ascend"``, ``"GPU"``, ``"CPU"``.
+            blocking (bool): a bool type value, using synchronous copy or asynchronous copy.
+                Default: ``True`` , synchronous copy.
 
         Returns:
-            Tensor, storged on CPU or DEVICE which with the same type and shape as the "self Tensor".
+            New Tensor, storged on target device which with the same type and shape as the "self Tensor".
+
+        Raises:
+            ValueError: If the type of `blocking` is not bool type.
+            ValueError: If the value of `to` is not one of ``"Ascend"``, ``"GPU"``, ``"CPU"``.
+            ValueError: If the run mode is not PyNative mode.
 
         Supported Platforms:
-            ``Ascend`` ``GPU``
+            ``Ascend`` ``GPU`` ``CPU``
+
         Examples:
             >>> import mindspore as ms
             >>> from mindspore import Tensor
             >>> x = ms.Tensor([1, 2, 3], ms.int64)
-            >>> x.move_to("CPU")
+            >>> new_tensor = x.move_to("CPU")
         """
         if not isinstance(blocking, bool):
             raise ValueError(f"The type of 'blocking' must be bool, but got {blocking}")

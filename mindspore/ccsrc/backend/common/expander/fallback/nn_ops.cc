@@ -192,6 +192,20 @@ REG_FALLBACK_BUILDER("Dense").SetBody(BODYFUNC(ib) {
   return {ret};
 });
 
+REG_FALLBACK_BUILDER("NonZeroExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto output_tensor = ib->Emit("NonZero", {input});
+  auto input_shape = input->shape();
+  if (IsDynamicRank(input_shape)) {
+    MS_EXCEPTION(ValueError) << "For `NonZero` op, when the `as_tuple` is True "
+                             << "would use unstack, the 'x' can not be empty.";
+  }
+  auto num = SizeToLong(input_shape.size());
+  auto output_tuple =
+    ib->Emit("Unstack", {output_tensor}, {{"num", MakeValue(num)}, {"axis", MakeValue<int64_t>(1LL)}});
+  return {output_tuple};
+});
+
 class SoftmaxShapeCalc : public ShapeCalcFunctor {
  public:
   SoftmaxShapeCalc() : ShapeCalcFunctor("ShapeCalc_Softmax") {}
@@ -633,10 +647,11 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   if (!ops::IsValueKnown(dim_val) || !ops::IsValueKnown(reduce_val)) {
     MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `dim` and `reduce` must currently be a constant!";
   }
-  std::unordered_map<int64_t, std::string> reduce_val_string{{0, "none"}, {1, "add"}};
+  std::unordered_map<int64_t, std::string> reduce_to_string{
+    {Reduce::REDUCE_NONE, "none"}, {Reduce::ADD, "add"}, {Reduce::MULTIPLY, "mul"}};
   auto reduce_val_int = GetValue<int64_t>(reduce_val);
-  const auto iter = reduce_val_string.find(reduce_val_int);
-  if (iter == reduce_val_string.end()) {
+  const auto iter = reduce_to_string.find(reduce_val_int);
+  if (iter == reduce_to_string.end()) {
     MS_EXCEPTION(ValueError) << "For `Scatter` op, fail to convert `reduce` val `" << reduce_val_int << "` to string!";
   }
   auto reduce_string = iter->second;
@@ -795,7 +810,6 @@ REG_FALLBACK_BUILDER("ReplicationPad2DGrad").SetBody(BODYFUNC(ib) { return PadGr
 REG_FALLBACK_BUILDER("ReplicationPad3DGrad").SetBody(BODYFUNC(ib) { return PadGradExpanderBase(ib, "edge"); });
 
 REG_FALLBACK_BUILDER("Embedding").SetBody(BODYFUNC(ib) {
-  MS_LOG(ERROR) << "ABCCC";
   auto input = ib->GetInput(kIndex0);
   auto weight = ib->GetInput(kIndex1);
   auto padding_idx = ib->GetInput(kIndex2);

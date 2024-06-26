@@ -104,7 +104,7 @@ class DeviceSupportParam(Enum):
     ASCEND = [
         'start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'profile_memory',
         'parallel_strategy', 'profile_communication', 'aicore_metrics', 'l2_cache', 'hbm_ddr', 'pcie', 'op_time',
-        'ascend_job_id', 'profile_framework', 'profiler_level', 'data_simplification'
+        'ascend_job_id', 'profile_framework', 'profiler_level', 'data_simplification', 'host_stack'
     ]
 
 
@@ -407,6 +407,12 @@ class Profiler:
             - "time": Only record host timestamp.
             - "memory": Only record host memory usage.
             - None: Not record host information.
+        data_simplification (bool, optional): (Ascend only) Whether to remove FRAMEWORK data and other redundant data.
+            If set to True, only the delivery of profiler and the original performance data in the PROF_XXX
+            directory are retained to save disk space.
+            Default value: ``True`` .
+        host_stack (bool, optional): (Ascend) Whether to collect frame host call stack data.
+            Default value: ``True`` .
 
     Raises:
         RuntimeError: When the version of CANN does not match the version of MindSpore,
@@ -511,6 +517,7 @@ class Profiler:
         self._pretty_json = False
         self._analyse_only = kwargs.get("analyse_only", False)
         self._data_simplification = kwargs.get("data_simplification", True)
+        self._host_stack = True
         if self._msprof_enable:
             return
         self._start_time = int(time.time() * 1e6)  # us
@@ -722,7 +729,7 @@ class Profiler:
                 return message
         return op_info
 
-    def analyse(self, offline_path=None, pretty=False, step_list=None, mode=ANALYSIS_SYNC_MODE):
+    def analyse(self, offline_path=None, pretty=False, step_list=None, mode="sync"):
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
 
@@ -733,8 +740,11 @@ class Profiler:
             pretty (bool, optional): Whether to pretty json files. Default: ``False``.
             step_list (list, optional): A list of steps that need to be analyzed. Default: ``None``.
                 By default, all steps will be analyzed.
-            mode (str, optional): Analysis mode. Whether to analyse data in subprocess. Default: ``sync``.
-                By default, analyse data in current process.
+            mode (str, optional): Analysis mode, it must be one of ["sync", "async"]. Default: ``sync``.
+
+                - sync: analyse data in current process, it will block the current process.
+                - async: analyse data in subprocess, it will not the current process.
+
         """
         try:
             if isinstance(pretty, bool):
@@ -1080,7 +1090,8 @@ class Profiler:
             "parallel_strategy": self.ENABLE_STATUS if self._parallel_strategy else self.DISABLE_STATUS,
             "op_time": self.ENABLE_STATUS if self._op_time else self.DISABLE_STATUS,
             "profile_framework": self._profile_framework,
-            "profiler_level": self.profiler_level.value if self.profiler_level else self.DISABLE_STATUS
+            "profiler_level": self.profiler_level.value if self.profiler_level else self.DISABLE_STATUS,
+            "host_stack": "on" if self._host_stack else "off"
         }
 
         return profiling_options
@@ -1396,6 +1407,19 @@ class Profiler:
         target_timeline_path = os.path.join(ascend_profiler_output_path, f"trace_view.json")
         shutil.copy(source_timeline_path, target_timeline_path)
 
+        src_op_mem_file = os.path.join(self._output_path, f"operator_memory_{dev_id}.csv")
+        if os.path.exists(src_op_mem_file):
+            dst_op_mem_file = os.path.join(ascend_profiler_output_path, f"operator_memory.csv")
+            shutil.copy(src_op_mem_file, dst_op_mem_file)
+
+        ms_output_path = os.path.abspath(
+            os.path.join(source_path, os.path.pardir, 'mindstudio_profiler_output'))
+        static_op_mem_path = os.path.join(ms_output_path, f"static_op_mem_*.csv")
+        src_static_op_mem_path = glob.glob(static_op_mem_path)
+        if src_static_op_mem_path:
+            dst_static_op_mem_file = os.path.join(ascend_profiler_output_path, f"static_op_mem.csv")
+            shutil.copy(src_static_op_mem_path[0], dst_static_op_mem_file)
+
         self._ascend_graph_cluster_analyse(source_path, ascend_profiler_output_path)
         self._ascend_graph_communicate_analyse(source_path, ascend_profiler_output_path)
         AscendIntegrateGenerator(source_path, ascend_profiler_output_path).parse()
@@ -1491,7 +1515,7 @@ class Profiler:
             return []
         kernel_map = {}
         for kernel in kernels:
-            key = kernel.name if kernel.is_comm_op else (kernel.name, str(kernel.ts))
+            key = kernel.name if kernel.name.startswith('hcom_') else (kernel.name, str(kernel.ts))
             kernel_map[key] = kernel.parent
         launch_ops = [None] * len(op_summary)
         for index, summary in enumerate(op_summary):
@@ -1964,6 +1988,12 @@ class Profiler:
             logger.warning(f"For '{self.__class__.__name__}', the parameter data_simplification must be bool, "
                            f"but got type {type(self._data_simplification)}, it will be set to True.")
             self._data_simplification = True
+        self._host_stack = kwargs.pop("host_stack", True)
+        if not isinstance(self._host_stack, bool):
+            logger.warning(f"For '{self.__class__.__name__}', the parameter host_stack must be bool, but got "
+                           f"type {type(self._host_stack)}, it will be set to True.")
+            self._host_stack = True
+
 
     def _host_info_analyse(self):
         """
@@ -1973,7 +2003,7 @@ class Profiler:
         host_dir = os.path.join(self._output_path, 'host_info')
         host_dir = validate_and_normalize_path(host_dir)
         if not os.path.exists(host_dir):
-            logger.error("Host info directory: %s not exist.", host_dir)
+            logger.warning("Host info directory: %s not exist.", host_dir)
             return
         csv_file_name = 'host_info_' + str(self._rank_id) + '.csv'
         json_file_name = 'timeline_' + str(self._rank_id) + '.json'

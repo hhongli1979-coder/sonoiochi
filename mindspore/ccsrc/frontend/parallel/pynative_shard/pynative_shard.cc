@@ -126,8 +126,8 @@ static Shapes ValueTuplePtrToShapes(const ValueTuplePtr &value_tuple_ptr) {
   return shapes;
 }
 
-AnfNodeIndexSet FindAnfNodeIndexSetToInsertStrategy(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                    const ExpectFunc &filter_func) {
+static AnfNodeIndexSet FindAnfNodeIndexSetToInsertStrategy(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                           const ExpectFunc &filter_func) {
   FuncGraphManagerPtr manager = func_graph->manager();
   AnfNodeIndexSet ret_set;
   auto node_users = manager->node_users()[node];
@@ -149,8 +149,8 @@ AnfNodeIndexSet FindAnfNodeIndexSetToInsertStrategy(const FuncGraphPtr &func_gra
   return ret_set;
 }
 
-bool IsSettingStrategyByInsertIdentity(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                       const std::string &param_name) {
+static bool IsSettingStrategyByInsertIdentity(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                              const std::string &param_name) {
   FuncGraphManagerPtr manager = func_graph->manager();
   auto node_users = manager->node_users()[cnode];
   for (const auto &user : node_users) {
@@ -169,7 +169,7 @@ bool IsSettingStrategyByInsertIdentity(const FuncGraphPtr &func_graph, const CNo
 }
 
 // New a primitive for cnode and set in_strategy to it.
-void SetStrategyToCNode(const CNodePtr &cnode, const Shapes &strategies) {
+static void SetStrategyToCNode(const CNodePtr &cnode, const Shapes &strategies) {
   auto strategy = ShapesToValueTuplePtr(strategies);
   PrimitivePtr prim = GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(prim);
@@ -192,7 +192,7 @@ void SetStrategyToCNode(const CNodePtr &cnode, const Shapes &strategies) {
   cnode->set_input(0, new_prim_anf_node);
 }
 
-void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_strategy, const int64_t device_num) {
+static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_strategy, const int64_t device_num) {
   auto in_strategy_tuple = in_strategy->cast<ValueNodePtr>();
   bool need_default_strategy = false;
   size_t in_strategy_size = 0;
@@ -263,7 +263,7 @@ void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_strateg
   }
 }
 
-void SetParameterLayout(const FuncGraphPtr &root, const FuncGraphPtr &func_graph) {
+static void SetParameterLayout(const FuncGraphPtr &root, const FuncGraphPtr &func_graph) {
   FuncGraphManagerPtr manager = func_graph->manager();
   auto root_parameters = root->parameters();
   for (const auto &param : root_parameters) {

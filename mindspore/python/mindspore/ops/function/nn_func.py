@@ -39,14 +39,14 @@ from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize, Fra
 from mindspore.ops.operations.nn_ops import PadV3
 from mindspore.ops.operations.nn_ops import ChannelShuffle
 from mindspore.ops.operations.nn_ops import TripletMarginLoss
-from mindspore.ops.operations.nn_ops import LayerNormExt
 from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple, ListToTensor
 from mindspore.common.api import _function_forbid_reuse
 from mindspore.ops.auto_generate import log_softmax, dense, prelu, celu, relu, fast_gelu, silu, elu, sigmoid, relu6
-from mindspore.ops.auto_generate import GroupNorm, batch_norm_ext_op
+from mindspore.ops.auto_generate import group_norm_op, rms_norm, layer_norm_ext_op, batch_norm_ext_op
+from mindspore.ops.auto_generate import elu_ext
 from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op,
                                          replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
-                                         constant_pad_nd_op, dropout_ext_op)
+                                         constant_pad_nd_op, dropout_ext_op, reverse_v2_impl, softplus_ext)
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
 from mindspore.common.generator import default_generator
 
@@ -747,9 +747,14 @@ def adaptive_max_pool1d(input, output_size):
     if x_in_shape[2] % output_size != 0:
         raise ValueError(f"For adaptive_max_pool1d input's last dimension must be divisible by "
                          f"output size {output_size}, but got {x_in_shape[2]}.")
-    if x_dtype not in [mstype.float16, mstype.float32]:
-        raise TypeError(f"For adaptive_max_pool1d, the input dtype must be float16 or float32, "
-                        f"but got {x_dtype}.")
+    if is_ascend_backend():
+        if x_dtype not in [mstype.float16]:
+            raise TypeError(f"For adaptive_max_pool1d in Ascend platform, the input dtype must be float16, "
+                            f"but got {x_dtype}.")
+    else:
+        if x_dtype not in [mstype.float16, mstype.float32]:
+            raise TypeError(f"For adaptive_max_pool1d, the input dtype must be float16 or float32, "
+                            f"but got {x_dtype}.")
 
     squeeze_ = _get_cache_prim(P.Squeeze)(2)
     width = x_in_shape[2]
@@ -1306,10 +1311,6 @@ def binary_cross_entropy_with_logits(logits, label, weight=None, pos_weight=None
         0.3463612
     """
 
-    if weight is None:
-        weight = ops.ones_like(logits)
-    if pos_weight is None:
-        pos_weight = ops.ones_like(logits)
     bce_with_logits_loss_op = _get_cache_prim(NN_OPS.BCEWithLogitsLoss)(reduction)
     return bce_with_logits_loss_op(logits, label, weight, pos_weight)
 
@@ -1361,27 +1362,25 @@ def dropout(input, p=0.5, training=True, seed=None):
 
 
 @_function_forbid_reuse
-def dropout_ext(input, p=0.5, training=True, seed=None):
+def dropout_ext(input, p=0.5, training=True):
     r"""
     During training, randomly zeroes some of the elements of the input tensor
     with probability `p` from a Bernoulli distribution. It plays the role of reducing neuron correlation and
     avoid overfitting. And the return will be multiplied by :math:`\frac{1}{1-p}` during training.
-    During the reasoning, this operation returns the same Tensor as the `x`.
+    During the reasoning, this operation returns the same Tensor as the `input`.
 
     Args:
-        input (Tensor): The input Tensor of shape :math:`(*, N)`, with data type of float16, float32 or float64.
-        p (float, optional): The dropping rate, between 0 and 1, e.g. p = 0.1,
-            means dropping out 10% of input units. Default: ``0.5`` .
-        training (bool): Apply dropout_ext if is True. Default: ``True``.
-        seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
-            Default: ``None`` , which will be treated as ``0`` .
+        input (Tensor): The input Tensor of shape :math:`(*, N)`.
+        p (float): The dropping rate of input neurons, between 0 and 1, e.g. `p` = 0.1,
+            means dropping out 10% of input neurons. Default: ``0.5`` .
+        training (bool): Apply dropout if it is ``True`` , if it is ``False`` , the input is returned directly,
+            and `p` is invalid. Default: ``True``.
 
     Returns:
         - **output** (Tensor) - Zeroed tensor, with the same shape and data type as `input`.
 
     Raises:
         TypeError: If `p` is not a float.
-        TypeError: If dtype of `input` is not float16, float32 or float64.
         TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
@@ -1463,8 +1462,6 @@ def dropout1d(input, p=0.5, training=True):
         return input
     dropout_2d_op = NN_OPS.Dropout2D(1.0 - p)
 
-    if not F.isconstant(len(input.shape)):
-        raise ValueError("For dropout1d, dynamic rank is not support now.")
     if len(input.shape) == 2:
         input = input.expand_dims(0)
         input = input.expand_dims(-1)
@@ -2044,10 +2041,10 @@ def flip(input, dims):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> import mindspore
+        >>> from mindspore import ops
         >>> import numpy as np
-        >>> input = ms.Tensor(np.arange(1, 9).reshape((2, 2, 2)))
+        >>> input = mindspore.Tensor(np.arange(1, 9).reshape((2, 2, 2)))
         >>> output = ops.flip(input, (0, 2))
         >>> print(output)
         [[[6 5]
@@ -2055,7 +2052,7 @@ def flip(input, dims):
          [[2 1]
           [4 3]]]
     """
-    res = _get_cache_prim(ops.ReverseV2)(axis=dims)(input)
+    res = reverse_v2_impl(input, dims)
     return res
 
 
@@ -2077,7 +2074,7 @@ def flipud(input):
 
     Examples:
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>> input = ms.Tensor(np.arange(1, 9).reshape((2, 2, 2)))
         >>> output = ops.flipud(input)
@@ -2108,7 +2105,7 @@ def fliplr(input):
 
     Examples:
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>> input = ms.Tensor(np.arange(1, 9).reshape((2, 2, 2)))
         >>> output = ops.fliplr(input)
@@ -2137,7 +2134,7 @@ def is_floating_point(input):
 
     Examples:
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> x = ms.Tensor([1, 2, 3], ms.float32)
         >>> y = ms.Tensor([1, 2, 3], ms.int64)
@@ -3243,51 +3240,6 @@ def softplus(input, beta=1, threshold=20): # pylint:disable=redefined-outer-name
     return ops.select(input * beta > threshold, input, op_output)
 
 
-def softplus_ext(input, beta=1, threshold=20): # pylint:disable=redefined-outer-name
-    r"""
-    Applies softplus function to `input` element-wise.
-
-    The softplus function is shown as follows, x is the element of `input` :
-
-    .. math::
-
-        \text{output} = \frac{1}{beta}\log(1 + \exp(\text{beta * x}))
-
-    When :math:`input * beta > threshold`, the implementation converts to the linear function
-    to ensure numerical stability.
-
-    Args:
-        input (Tensor) - Tensor of any dimension.
-            Supported dtypes:
-
-            - Ascend: float16, float32, bfloat16
-
-        beta (number, optional) - The :math:`\beta` value in softplus function. Default: ``1`` .
-        threshold (number, optional) - When :math:`input * beta > threshold`, converting softplus to a linear function.
-            Default: ``20`` .
-
-    Returns:
-        Tensor, with the same type and shape as the `input` .
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If the dtype of `input` is not float16, float32, bfloat16.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> input = Tensor(np.array([0.1, 0.2, 30, 25]), mindspore.float32)
-        >>> output = mint.softplus(input)
-        >>> print(output)
-        [0.74439657 0.7981388 30. 25.]
-    """
-    return _get_cache_prim(ops.auto_generate.SoftplusExt)()(input, beta, threshold)
-
-
 def selu(input_x):
     r"""
     Activation function SeLU (Scaled exponential Linear Unit).
@@ -3465,6 +3417,7 @@ def bidense(input1, input2, weight, bias=None):
     _check_is_tensor("bias", bias, "bidense")
     input1_shape = input1.shape
     input2_shape = input2.shape
+    check_dense_inputs_same_shape(input1_shape, input2_shape, "bidense")
 
     if len(input1_shape) != 2:
         input1 = input1.reshape((-1, input1_shape[-1]))
@@ -3624,7 +3577,10 @@ def pdist(input, p=2.0):
 
 def _circular_pad(input_x, padding):
     """circular pad"""
-    padding = scalar_to_tensor_(padding, const_arg=True)
+    if isinstance(padding, tuple):
+        padding = tuple_to_tensor_(padding, mstype.int64)
+    elif isinstance(padding, list):
+        padding = list_to_tensor_(padding, mstype.int64)
     is_expand = False
     if padding.shape[0] // 2 + 1 == input_x.ndim:
         input_x = input_x.expand_dims(0)
@@ -3659,9 +3615,12 @@ def _replication_pad(input, pad):
     return out
 
 
-def pad_ext(input, pad, mode='constant', value=None):
+def pad_ext(input, pad, mode='constant', value=0.0):
     r"""
     Pads the input tensor according to the pad.
+
+    .. warning::
+        `circular` mode has poor performance and is not recommended.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of additional dimensions.
@@ -3704,7 +3663,7 @@ def pad_ext(input, pad, mode='constant', value=None):
 
         value (Union[int, float, None], optional): Valid only in ``'constant'`` mode.
             Set the padding value in ``'constant'`` mode. If the value is None, 0 is used as the default padding value.
-            Default: ``None`` .
+            Default: ``0.0`` .
 
     Returns:
         Tensor, the tensor after padding.
@@ -3740,10 +3699,12 @@ def pad_ext(input, pad, mode='constant', value=None):
     if mode == "constant":
         value = 0 if value is None else value
         out = constant_pad_nd_op(input, pad, value)
-    elif mode == "circular":
-        out = _circular_pad(input, pad)
     else:
-        if mode == "reflect":
+        if value != 0.0:
+            raise ValueError(f"Padding mode {mode} doesn\'t take in value argument.")
+        if mode == "circular":
+            out = _circular_pad(input, pad)
+        elif mode == "reflect":
             out = _reflection_pad(input, pad)
         elif mode == "replicate":
             out = _replication_pad(input, pad)
@@ -3830,7 +3791,7 @@ def pad(input_x, padding, mode='constant', value=None):
 
     Examples:
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>> x = ms.Tensor(np.arange(1 * 2 * 2 * 2).reshape((1, 2, 2, 2)), dtype=ms.float64)
         >>> output = ops.pad(x, [1, 0, 0, 1], mode='constant', value=6.0)
@@ -5307,7 +5268,7 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
     Examples:
         >>> import numpy as np
         >>> import mindspore.common.dtype as mstype
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> arr1 = np.array([0.9, -1.2, 2, 0.8, 3.9, 2, 1, 0, -1]).reshape((3, 3))
         >>> arr2 = np.array([1, 1, -1, 1, -1, 1, -1, 1, 1]).reshape((3, 3))
@@ -6107,13 +6068,21 @@ def adaptive_avg_pool1d(input, output_size):
         (1, 3, 2)
     """
     def _check(x, output_size):
+        x_in_shape = x.shape
         x_dtype = dtype_(x)
         if not isinstance(x, (Tensor, Tensor_)):
             raise TypeError("For adaptive_avg_pool1d, the input input must be tensor")
 
         _check_adaptive_avg_pool1d_output_size(output_size)
 
-
+        if len(x_in_shape) != 3:
+            raise ValueError(f"For adaptive_avg_pool1d input must have 3 dim, but got {len(x_in_shape)}.")
+        if x_in_shape[2] < output_size:
+            raise ValueError(f"For adaptive_avg_pool1d input's last dimension must be greater or equal to " \
+                             f"output size {output_size}, but got {x_in_shape[2]}.")
+        if x_in_shape[2] % output_size != 0:
+            raise ValueError(f"For adaptive_avg_pool1d input's last dimension must be divisible by "
+                             f"output size {output_size}, but got {x_in_shape[2]}.")
         if x_dtype not in [mstype.float16, mstype.float32]:
             raise TypeError(f"For adaptive_avg_pool1d, the input dtype must be float16 or float32, " \
                             f"but got {x_dtype}.")
@@ -6185,7 +6154,6 @@ def layer_norm(input, normalized_shape, weight=None, bias=None, eps=1e-5):
         weight = ops.ones(normalized_shape, dtype=input.dtype)
     if bias is None:
         bias = ops.zeros(normalized_shape, dtype=input.dtype)
-    layer_norm_ext_op = LayerNormExt()
     return layer_norm_ext_op(input, normalized_shape, weight, bias, eps)[0]
 
 
@@ -6241,7 +6209,10 @@ def group_norm(input, num_groups, weight=None, bias=None, eps=1e-5):
            [0. 0. 0. 0.]
            [0. 0. 0. 0.]]]]
     """
-    group_norm_op = GroupNorm()
+    if weight is None:
+        weight = ops.ones([input.shape[1]], dtype=input.dtype)
+    if bias is None:
+        bias = ops.zeros([input.shape[1]], dtype=input.dtype)
     return group_norm_op(input, num_groups, weight, bias, eps)[0]
 
 
@@ -7068,8 +7039,6 @@ def gelu(input, approximate='none'):
     .. math::
         GELU(x_i) = 0.5 * x_i * (1 + \tanh(\sqrt(2 / \pi) * (x_i + 0.044715 * x_i^3)))
 
-    For the related GELU graph, refer to `GELU <https://en.wikipedia.org/wiki/Activation_function#/media/File:Activation_gelu.png>`_ .
-
     GELU Activation Function Graph:
 
     .. image:: ../images/GELU.png
@@ -7210,7 +7179,7 @@ def lp_pool1d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
 
     Examples:
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> import numpy as np
         >>> x = Tensor(np.arange(2 * 3 * 4).reshape((2, 3, 4)), dtype=ms.float32)
@@ -7295,7 +7264,7 @@ def lp_pool2d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
 
     Examples:
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> import numpy as np
         >>> x = Tensor(np.arange(2 * 3 * 4 * 5).reshape((2, 3, 4, 5)), dtype=ms.float32)
@@ -7421,7 +7390,7 @@ def msort(input):
 
     Examples:
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>> input = ms.Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), ms.float16)
         >>> output = ops.msort(input)
@@ -8183,6 +8152,7 @@ __all__ = [
     'multilabel_margin_loss',
     'multilabel_soft_margin_loss',
     'elu',
+    'elu_ext',
     'gelu',
     'hinge_embedding_loss',
     'gaussian_nll_loss',
@@ -8197,8 +8167,10 @@ __all__ = [
     'channel_shuffle',
     'hardsigmoid',
     'group_norm',
+    'rms_norm',
     'dropout_ext',
     'softmax_ext',
     'avg_pool2d_ext',
+    'softplus_ext'
 ]
 __all__.sort()

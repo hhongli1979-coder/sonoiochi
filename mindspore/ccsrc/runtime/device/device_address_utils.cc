@@ -890,8 +890,9 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
   }
 
   auto device_address = std::static_pointer_cast<device::DeviceAddress>(device_sync);
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeInput,
-                                                 device_address->GetSize(), device_address.get());
+  auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
+                                                 device_address.get());
   if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
@@ -959,6 +960,15 @@ void DeviceAddressUtils::CreateKernelTensor(const ValuePtr &input_value) {
       MS_EXCEPTION_IF_NULL(device_address);
       CreateKernelTensor(device_address, tensor);
     }
+  }
+}
+
+void DeviceAddressUtils::CreateKernelTensor(const tensor::TensorPtr &input_tensor) {
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  if (input_tensor->device_address() != nullptr) {
+    auto device_address = std::static_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
+    MS_EXCEPTION_IF_NULL(device_address);
+    CreateKernelTensor(device_address, input_tensor);
   }
 }
 

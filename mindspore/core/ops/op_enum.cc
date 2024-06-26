@@ -93,6 +93,10 @@ StrToEnumMap StrToPadModeMap = {
   {"PAD", PadMode::PAD}, {"SAME", PadMode::SAME}, {"VALID", PadMode::VALID}, {"FULL", PadMode::FULL}};
 REG_STRING_TO_ENUM_COMMON(pad_mode, StrToPadModeMap)
 
+// Reduce
+StrToEnumMap StrToReduceMap = {{"none", Reduce::REDUCE_NONE}, {"add", Reduce::ADD}, {"multiple", Reduce::MULTIPLY}};
+REG_STRING_TO_ENUM_COMMON(reduce, StrToReduceMap)
+
 // Reduction
 StrToEnumMap StrToReductionMap = {{"SUM", Reduction::REDUCTION_SUM},
                                   {"MEAN", Reduction::MEAN},
@@ -180,6 +184,12 @@ REG_STRING_TO_ENUM_COMMON(fas_input_layout_mode, StrToEnumMap{{"BSH", FASInputLa
                                                               {"SBH", FASInputLayoutMode::SBH},
                                                               {"BSND", FASInputLayoutMode::BSND},
                                                               {"TND", FASInputLayoutMode::TND}})
+
+// DriverName
+REG_STRING_TO_ENUM_COMMON(driver_name, StrToEnumMap{{"GELS", DriverName::GELS},
+                                                    {"GELSY", DriverName::GELSY},
+                                                    {"GELSD", DriverName::GELSD},
+                                                    {"GELSS", DriverName::GELSS}})
 
 // InitializerMode
 StrToEnumMap StrToInitializerModeMap = {{"", InitializerMode::DEFAULT_MODE},

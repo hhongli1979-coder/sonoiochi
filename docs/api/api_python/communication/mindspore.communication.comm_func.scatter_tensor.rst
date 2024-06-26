@@ -12,12 +12,12 @@ mindspore.communication.comm_func.scatter_tensor
 
     参数：
         - **tensor** (Tensor) - 输入待散射的Tensor。Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
-        - **src** (int，可选) - 表示发送源的进程编号。只有该进程会发送散射源张量。
+        - **src** (int，可选) - 表示发送源的进程编号。只有该进程会发送散射源张量。默认值：0。
         - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
 
     返回：
         Tensor，即 :math:`(x_1/src, x_2, ..., x_R)` 。
-        Tensor第0维等于输入数据第0维除以`src`，其他维度相同。
+        Tensor第0维等于输入数据第0维除以 `src` ，其他维度相同。
 
     异常：
         - **TypeError** - 首个输入的数据类型不为Tensor，`op` 或 `group` 不是str。

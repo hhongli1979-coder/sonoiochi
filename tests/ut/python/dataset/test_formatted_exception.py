@@ -15,6 +15,7 @@
 import numpy as np
 import mindspore.dataset as ds
 import mindspore.dataset.vision as vision
+import pytest
 
 
 def test_generator_single_worker_exception():

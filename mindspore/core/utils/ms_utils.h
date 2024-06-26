@@ -85,11 +85,11 @@ MS_CORE_API std::string GetRuntimeConfigValue(const std::string &runtime_config)
 MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
 MS_CORE_API bool IsDisableRuntimeConfig(const std::string &runtime_config);
 
-static inline std::string GetEnv(const std::string &envvar) {
+static inline std::string GetEnv(const std::string &envvar, const std::string &default_value = "") {
   const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
-    return std::string();
+    return default_value;
   }
 
   return std::string(value);
@@ -216,7 +216,7 @@ inline bool IsNeedProfileMemory() {
   static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
   static const auto simulation_level = common::GetEnv(kSimulationLevel);
   static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || !simulation_level.empty());
-  return skip_launch && IsNeedMemoryStatistic();
+  return skip_launch;
 }
 }  // namespace common
 }  // namespace mindspore

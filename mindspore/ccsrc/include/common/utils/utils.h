@@ -323,6 +323,7 @@ constexpr auto kAttrWithRelu = "with_relu";
 constexpr auto kAttrNeedGradFlagOfInputs = "need_grad_flag_of_inputs";
 constexpr auto kAttrIsCNodeNeedGrad = "is_cnode_need_grad";
 constexpr auto kAttrJitLevel = "jit_level";
+constexpr auto kAttrJitLevelO0 = "O0";
 constexpr auto kAttrJitLevelO1 = "O1";
 constexpr auto kAttrJitLevelO2 = "O2";
 constexpr auto kAttrCellJitConfigDict = "_jit_config_dict";
@@ -403,6 +404,8 @@ constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
 constexpr char kAttrBpropAutoMonadLevel[] = "bprop_auto_monad_level";
 constexpr char kAttrSideEffectBpropAppPropagate[] = "side_effect_bprop_app_propagate";
 constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
+constexpr auto kAttrOriginOutputShape = "origin_output_shape";
+constexpr auto kAttrOriginInputShapes = "origin_input_shapes";
 constexpr char kAttrNotRemove[] = "not_remove";
 
 // FuncGraph Flags
@@ -430,6 +433,9 @@ constexpr auto kCustomTypeHybrid = "hybrid";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
+constexpr auto kPrimalAttrMicro = "micro";
+constexpr auto kPrimalAttrChunk = "chunk";
+constexpr auto kPrimalAttrPipelineParam = "pipeline_param";
 constexpr auto kPrimalAttrBackwardMicroEnd = "backward_micro_end";
 constexpr auto kPrimalAttrForwardEnd = "forward_end";
 constexpr auto kPrimalAttrSegmentMax = "segment_max";

@@ -38,6 +38,28 @@ std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior}, 
                                                      {"ge_only", kMsBackendGeOnly}, {"vm_prior", kMsBackendVmPrior}};
 
 constexpr auto kDeviceTargetSize2 = 2;
+
+bool DisableVMM() {
+  std::string alloc_conf = common::GetEnv("MS_ALLOC_CONF");
+  if (alloc_conf.empty()) {
+    return false;
+  }
+
+  std::stringstream ss(alloc_conf);
+  std::string item;
+  while (std::getline(ss, item, ',')) {
+    std::size_t delimiterPos = item.find(':');
+    if (delimiterPos != std::string::npos) {
+      std::string key = item.substr(0, delimiterPos);
+      if (key != "enable_vmm") {
+        continue;
+      }
+      std::string value = item.substr(delimiterPos + 1);
+      return value == "False" || value == "false";
+    }
+  }
+  return false;
+}
 }  // namespace
 std::atomic<bool> thread_1_must_end(false);
 
@@ -302,11 +324,8 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
     MS_LOG(INFO) << "ms set context device target:" << device_target;
     seter_(device_target);
   }
-  if (device_target == "Ascend" && !CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
-    MS_LOG(INFO) << "Set memory_optimize_level to O1 as default on ascend";
-    int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO1;
-  } else if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
-    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default on other device";
+  if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
+    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default.";
     int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
   }
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
@@ -457,37 +476,55 @@ void PrintJitLevelAndExecMode(bool is_jit_level_changed, const std::string &jit_
   }
 }
 }  // namespace
-bool MsContext::IsKByKExecutorMode() const {
-  // Get jit level.
+
+std::string MsContext::GetJitLevel() const {
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string jit_level = "";
-  static std::string jit_level_log = "";
-  bool is_jit_level_changed = false;
   auto iter = jit_config.find("jit_level");
   if (iter != jit_config.end()) {
     jit_level = iter->second;
   }
-
+  auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
   auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (jit_level.empty()) {
-    auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (mode == kGraphMode && device_target == kAscendDevice) {
-      jit_level = kAttrJitLevelO2;
+    if (!global_jit_level.empty()) {
+      jit_level = global_jit_level;
+    } else if (mode == kGraphMode && device_target == kAscendDevice) {
+      jit_level = (this->ascend_soc_version() == "ascend910" ? kAttrJitLevelO2 : kAttrJitLevelO0);
     } else {
-      jit_level = kAttrJitLevelO1;
+      jit_level = kAttrJitLevelO0;
     }
+  }
+  return jit_level;
+}
+
+bool MsContext::IsKByKExecutorMode() const {
+  // Get jit level.
+  std::string jit_level = GetJitLevel();
+  static std::string jit_level_log = "";
+  bool is_jit_level_changed = false;
+  auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
+  auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  static bool disable_vmm = DisableVMM();
+  static std::string first_jit_level = jit_level;
+  if (!global_jit_level.empty() && device_target == kAscendDevice && !disable_vmm &&
+      first_jit_level != kAttrJitLevelO2 && jit_level == kAttrJitLevelO2) {
+    MS_LOG(EXCEPTION) << "Cannot change jit_level from O0/O1 to O2 because the device virtual memory enable.";
   }
   if (jit_level_log != jit_level) {
     is_jit_level_changed = true;
     jit_level_log = jit_level;
   }
+
   if (get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor by mem offload.");
     return true;
   }
 
   if (mode == kPynativeMode) {
-    if (jit_level == "O2") {
+    if (jit_level == kAttrJitLevelO2) {
       PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable graph_sink executor in the PYNATIVE mode.");
       return false;
     }
@@ -496,7 +533,7 @@ bool MsContext::IsKByKExecutorMode() const {
   }
 
   if (mode == kGraphMode) {
-    if (common::GetEnv("GRAPH_OP_RUN") == "1" || jit_level == "O0" || jit_level == "O1") {
+    if (jit_level == kAttrJitLevelO0 || jit_level == kAttrJitLevelO1) {
       PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor in the GRAPH mode.");
       return true;
     }

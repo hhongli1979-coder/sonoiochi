@@ -23,6 +23,7 @@ from mindspore.ops.function.math_func import linspace_ext as linspace
 from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
+from mindspore.ops.function.array_func import unique_ext as unique
 from mindspore.ops.auto_generate import abs
 # 1
 from mindspore.ops.function.math_func import divide, div
@@ -34,7 +35,7 @@ from mindspore.ops.function.clip_func import clamp
 # 4
 
 # 5
-
+from mindspore.ops.auto_generate import cumsum_ext as cumsum
 # 6
 from mindspore.ops.auto_generate import stack_ext as stack
 
@@ -59,6 +60,9 @@ from mindspore.ops.functional import flip
 from mindspore.ops.auto_generate import flatten_ext as flatten
 # 16
 from mindspore.ops.functional import matmul
+from mindspore.ops.auto_generate import bmm_ext as bmm
+from mindspore.ops.auto_generate import add_ext as add
+from mindspore.ops.auto_generate import sub_ext as sub
 # 17
 
 # 18
@@ -86,7 +90,7 @@ from mindspore.ops.functional import exp
 # 29
 from mindspore.ops.functional import sqrt
 # 30
-
+from mindspore.ops.functional import searchsorted
 # 31
 
 # 32
@@ -100,7 +104,7 @@ from mindspore.ops.functional import erfinv
 # 36
 from mindspore.ops.function.math_func import any
 # 37
-from mindspore.ops.function.math_func import greater_equal
+from mindspore.ops.function.array_func import nonzero
 # 38
 from mindspore.ops.extend import one_hot
 # 39
@@ -142,7 +146,7 @@ from mindspore.ops import normal_ext as normal
 # 57
 from mindspore.ops.functional import broadcast_to
 # 58
-
+from mindspore.ops.function.math_func import greater_equal
 # 59
 from mindspore.ops.functional import square
 # 60
@@ -175,7 +179,7 @@ from mindspore.ops.functional import isfinite
 # 73
 from mindspore.ops.functional import ceil
 # 74
-
+from mindspore.ops.function.array_func import sort_ext as sort
 # 75
 from mindspore.ops.functional import less, lt
 # 76
@@ -228,6 +232,9 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+# 157
+from mindspore.ops.function.array_func import scatter
+
 # 176
 from mindspore.ops.function.math_func import atan2_ext as atan2
 from mindspore.ops.function.math_func import arctan2_ext as arctan2
@@ -240,7 +247,8 @@ from mindspore.ops.function.array_func import eye
 
 # 210
 from mindspore.ops.auto_generate import floor
-
+# 232
+from mindspore.ops.function.math_func import isclose
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
@@ -248,6 +256,7 @@ __all__ = [
     'full',
     'ones_like',
     'zeros_like',
+    'abs',
     'erf',
     'where',
     'linspace',
@@ -262,7 +271,7 @@ __all__ = [
     # 4
 
     # 5
-
+    'cumsum',
     # 6
     'stack',
     # 7
@@ -315,7 +324,7 @@ __all__ = [
     # 29
     'sqrt',
     # 30
-
+    'searchsorted',
     # 31
 
     # 32
@@ -329,7 +338,7 @@ __all__ = [
     # 36
     'any',
     # 37
-    'greater_equal',
+    'nonzero',
     # 38
     'one_hot',
     # 39
@@ -371,7 +380,7 @@ __all__ = [
     # 57
     'broadcast_to',
     # 58
-
+    'greater_equal',
     # 59
     'square',
     # 60
@@ -405,7 +414,7 @@ __all__ = [
     # 73
     'ceil',
     # 74
-
+    'sort',
     # 75
     'less',
     'lt',
@@ -460,6 +469,8 @@ __all__ = [
 
     # 100
 
+    # 157
+    'scatter',
     # 176
     'atan2',
     'arctan2',
@@ -468,9 +479,13 @@ __all__ = [
 
     # 210
     'floor',
+    # 232
+    'isclose',
     # 158
     'rand',
     'rand_like',
+    # 238
+    'l1_loss',
     # 285
     'scatter_add',
     # 304

@@ -33,6 +33,7 @@ mindspore
     :toctree: mindspore
 
     mindspore.dtype
+    mindspore.np_dtype
     mindspore.dtype_to_nptype
     mindspore.dtype_to_pytype
     mindspore.pytype_to_dtype
@@ -90,6 +91,7 @@ mindspore
 
     mindspore.async_ckpt_thread_status
     mindspore.build_searched_strategy
+    mindspore.check_checkpoint
     mindspore.convert_model
     mindspore.export
     mindspore.load
@@ -162,6 +164,7 @@ mindspore
     mindspore.mutable
     mindspore.constexpr
     mindspore.lazy_inline
+    mindspore.no_inline
 
 工具
 -----

@@ -61,7 +61,6 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
 #include "include/backend/debug/profiler/profiling.h"
-#include "plugin/device/ascend/hal/profiler/profiling_framework_data.h"
 #include "utils/anf_utils.h"
 #endif
 
@@ -178,6 +177,18 @@ bool GraphWithNoRealKernel(const KernelGraphPtr &kernel_graph) {
     }
   }
   return true;
+}
+
+void SetAclDebugKernel() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto op_debug_option = ms_context->get_param<std::string>(MS_CTX_OP_DEBUG_OPTION);
+  if (op_debug_option == "oom") {
+    auto ret = CALL_ASCEND_API(aclrtCtxSetSysParamOpt, aclSysParamOpt::ACL_OPT_ENABLE_DEBUG_KERNEL, 1);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Acl enable debug kernel failed! Error flag is " << ret;
+    }
+  }
 }
 
 void SetAclOpPrecisionMode() {
@@ -606,8 +617,9 @@ CNodePtr FlattenConditionGatherNodeInput(const CNodePtr &kernel, const KernelGra
   ValuePtr abstract_construct_index = nullptr;
   AbstractBasePtrList new_abstract_list = CollectAbstract(kernel->abstract());
   auto front_abs = kernel->abstract();
-  const auto &switch_iter = graph->condition_gather_to_switch().find(kernel);
-  if (switch_iter == graph->condition_gather_to_switch().end() || switch_iter->second == nullptr) {
+  auto gather_to_switch = graph->condition_gather_to_switch();
+  const auto &switch_iter = gather_to_switch.find(kernel);
+  if (switch_iter == gather_to_switch.end() || switch_iter->second == nullptr) {
     MS_LOG(WARNING) << "Failed to get condition switch node by condition gather:" << kernel->DebugString();
   } else {
     const auto &front_call = graph->GetFrontAnfByBackendAnf(switch_iter->second);
@@ -692,8 +704,9 @@ void FlattenConditionNodeInput(const KernelGraphPtr &graph) {
     }
     const auto &new_kernel = FlattenConditionGatherNodeInput(kernel, graph);
     MS_EXCEPTION_IF_NULL(new_kernel);
-    const auto &iter = graph->condition_gather_to_switch().find(kernel);
-    if (iter == graph->condition_gather_to_switch().end()) {
+    auto gather_to_switch = graph->condition_gather_to_switch();
+    const auto &iter = gather_to_switch.find(kernel);
+    if (iter == gather_to_switch.end()) {
       MS_LOG(EXCEPTION) << "Failed to get condition switch node for gather:" << kernel->DebugString();
     }
     MS_EXCEPTION_IF_NULL(iter->second);
@@ -850,6 +863,7 @@ void GeKernelExecutor::Initialize() {
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
   graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
+  SetAclDebugKernel();
   // not check graph executor, may use in ascend device context
   SetAclOpPrecisionMode();
   transform::AclUtil::SetDeterministic();
@@ -1052,6 +1066,11 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(DEBUG) << "Status record: start optimize execution order. graph id: " << kernel_graph->graph_id();
   auto execution_order = kernel_graph->execution_order();
+  if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {
+    const auto &nodes = TopoSort(graph->get_return());
+    std::cout << "The size of execution order: " << execution_order.size() << std::endl;
+    std::cout << "The size of all node: " << nodes.size() << std::endl;
+  }
   kernel_graph->EnableRuntimeCache();
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   kernel_graph->DisableRuntimeCache();
@@ -1163,7 +1182,6 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     KernelMod *kernel_mod, void *stream) const {
-  profiler::ascend::ProfilingFrameworkData::RecordLaunchGETaskBegin(kernel->fullname_with_scope());
   // launch kernel
   uint64_t start_time = 0;
   PROFILER_START(start_time);
@@ -1183,7 +1201,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       return false;
     }
   }
-  profiler::ascend::ProfilingFrameworkData::RecordGETask(kernel->fullname_with_scope());
   // for PyNative Sync Run mode
   auto ret = PySyncRuning(stream);
   if (!ret) {

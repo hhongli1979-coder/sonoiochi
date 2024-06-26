@@ -13,9 +13,11 @@ mindspore.mint.arange
     关键字参数：
         - **dtype** (mindspore.dtype，可选) - 输出Tensor的dtype。默认值： ``None`` 。
 
-        当该参数未设置或为 ``None`` 时：
-        如果 `start` ， `end` 和 `step` 都是int，则输出Tensor的dtype为int64，
-        如果 `start` ， `end` 和 `step` 中包含float，则输出Tensor的dtype为float32。
+          当该参数未设置或为 ``None`` 时：
+
+          如果 `start` 、 `end` 和 `step` 都是int，则输出Tensor的dtype为int64。
+
+          如果 `start` 、 `end` 和 `step` 中包含float，则输出Tensor的dtype为float32。
 
     返回：
         一维张量，如果设置了 `dtype` 参数，则会被cast成该类型的Tensor，有可能因此损失精度。

@@ -28,7 +28,7 @@ namespace kernel {
 void AntiQuantAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &outputs) {
   auto sqrt_mode = transform::ConvertKernelTensor<bool>(inputs[kIndex3]);
-  auto dtype = transform::ConvertKernelTensor<TypeId>(inputs[kIndex4]);
+  auto dtype = outputs[kIndex0]->dtype_id();
   if (dtype == kNumberTypeBFloat16) {
     dst_type_ = ACL_BF16;
   } else if (dtype == kNumberTypeFloat16) {

@@ -29,9 +29,13 @@ from mindspore.ops.operations.random_ops import RandomShuffle, RandomChoiceWithM
 from mindspore.common.api import _function_forbid_reuse
 from mindspore.ops.auto_generate import randperm
 from mindspore.common.generator import default_generator
-from mindspore.ops.auto_generate import UniformExt, NormalExt
+from mindspore.ops.auto_generate import UniformExt, NormalTensorTensor,\
+     NormalTensorFloat, NormalFloatTensor, NormalFloatFloat, RandExt, RandLikeExt
 
-normal_ext_op = NormalExt()
+normal_tensor_tensor_op = NormalTensorTensor()
+normal_tensor_float_op = NormalTensorFloat()
+normal_float_tensor_op = NormalFloatTensor()
+normal_float_float_op = NormalFloatFloat()
 cast_ = P.Cast()
 log_ = P.Log()
 real_div_ = P.RealDiv()
@@ -39,6 +43,8 @@ reshape_ = P.Reshape()
 shape_ = P.Shape()
 top_k_ = P.TopK()
 uniform_ = UniformExt()
+rand_ext_ = RandExt()
+rand_like_ext_ = RandLikeExt()
 
 @constexpr
 def _set_prim_op_user_data(prim, key, value):
@@ -663,19 +669,19 @@ def is_cpu_backend():
     """Check if the CPU is used"""
     return context.get_context('device_target') == 'CPU'
 
-
-def normal_ext(mean, std, generator=None):
+def normal_ext(mean, std, size=None, generator=None):
     r"""
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
     Args:
-        - **mean** (Union[float, Tensor]) - The mean is a tensor with the mean of each output
-          element's normal distribution.
-        - **std** (Union[float, Tensor]) - The tensor of per-element standard deviations.
-        - **generator** (Generator, optional) - Mindspore generator.
+        mean (Union[float, Tensor]): Mean value of each element.
+        std (Union[float, Tensor]): Standard deviation for each element.
+        size (tuple): output size, where 'mean' and 'std' are constants, default: ``None``.
+        generator (generator): MindSpore generator, default: ``None``.
 
     Returns:
-        - **output** (Tensor) - With the same type and shape as the 'mean'.
+        Outputs a tensor with the same shape as 'mean',
+        or when 'mean' and 'std' are constants and shape is specified as 'size'.
 
     Raises:
         TypeError: If `mean` or `std` is not Union[float, Tensor].
@@ -686,7 +692,7 @@ def normal_ext(mean, std, generator=None):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> mean = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
         >>> std = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
@@ -697,7 +703,17 @@ def normal_ext(mean, std, generator=None):
     if generator is None:
         generator = default_generator
     seed, offset = generator._step(1)  # pylint: disable=protected-access
-    return normal_ext_op(mean, std, seed, offset)
+
+    is_mean_tensor = isinstance(mean, Tensor)
+    is_std_tensor = isinstance(std, Tensor)
+
+    if is_mean_tensor and is_std_tensor:
+        return normal_tensor_tensor_op(mean, std, seed, offset)
+    if is_mean_tensor and not is_std_tensor:
+        return normal_tensor_float_op(mean, std, seed, offset)
+    if not is_mean_tensor and is_std_tensor:
+        return normal_float_tensor_op(mean, std, seed, offset)
+    return normal_float_float_op(mean, std, size, seed, offset)
 
 
 @_function_forbid_reuse
@@ -940,7 +956,7 @@ def rand(*size, dtype=None, seed=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> print(ops.rand((2,3)))
         [[4.1702199e-01 9.9718481e-01 7.2032452e-01]
          [9.3255734e-01 1.1438108e-04 1.2812445e-01]]
@@ -1026,21 +1042,17 @@ def rand_ext(*size, dtype=None, generator=None):
         ValueError: If `dtype` is not a `mstype.float_type` type.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
-        >>> import mindspore.ops as ops
-        >>> print(ops.rand_ext((2,3)))
-        [[4.1702199e-01 9.9718481e-01 7.2032452e-01]
-         [9.3255734e-01 1.1438108e-04 1.2812445e-01]]
+        >>> from mindspore import ops
+        >>> print(ops.rand_ext((2, 3)).shape)
+        (2, 3)
     """
-    if dtype is None:
-        dtype = mstype.float32
-    elif dtype not in mstype.float_type:
-        raise ValueError(
-            f"For 'rand', the 'dtype' must be a float type, but got {dtype}.")
-    stub_tensor = F.zeros(size, dtype)
-    return uniform_ext(stub_tensor, 0., 1., generator)
+    if not generator:
+        generator = default_generator
+    seed, offset = generator._step(1)  # pylint: disable=protected-access
+    return rand_ext_(size, dtype, seed, offset)
 
 
 @_function_forbid_reuse
@@ -1064,26 +1076,17 @@ def rand_like_ext(input, *, dtype=None):
         ValueError: If `dtype` is not a `mstype.float_type` type.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import mindspore as ms
         >>> from mindspore import Tensor, ops
         >>> a = Tensor([[2, 3, 4], [1, 2, 3]])
-        >>> print(ops.rand_like_ext(a, dtype=ms.float32))
-        [[4.1702199e-01 9.9718481e-01 7.2032452e-01]
-         [9.3255734e-01 1.1438108e-04 1.2812445e-01]]
+        >>> print(ops.rand_like_ext(a, dtype=ms.float32).shape)
+        (2, 3)
     """
-    if not isinstance(input, Tensor):
-        raise TypeError(
-            f"For 'rand_like', the 'input' must be a Tensor, but got {type(input)}")
-    if dtype is None:
-        dtype = input.dtype
-    if dtype not in mstype.float_type:
-        raise ValueError(
-            f"For 'rand_like', the 'dtype' must be a float type, but got {dtype}.")
-    stub_tensor = F.zeros_like_ext(input, dtype=dtype)
-    return uniform_ext(stub_tensor, 0., 1.)
+    seed, offset = default_generator._step(1)  # pylint: disable=protected-access
+    return rand_like_ext_(input, dtype, seed, offset)
 
 
 @_function_forbid_reuse
@@ -1113,7 +1116,7 @@ def randn(*size, dtype=None, seed=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> print(ops.randn((2, 2)))
         [[ 0.30639967 -0.42438635]
          [-0.4287376   1.3054721 ]]
@@ -1207,7 +1210,7 @@ def randint(low, high, size, seed=None, *, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> print(ops.randint(1, 10, (2,3)))
         [[4 9 7]
          [9 1 2]]
@@ -1431,8 +1434,18 @@ def multinomial(input, num_samples, replacement=True, seed=None):
         >>> # [[0 0 0 0 0 0 0 0 1 0]
         >>> #  [1 1 1 1 1 0 1 1 1 1]]
     """
+    def _check_valid_dim(dim, name):
+        if dim not in (1, 2):
+            raise ValueError(f"For '{name}', the dimension of inputs must be 1d or 2d, but got {dim}.")
+
+    _check_valid_dim(len(shape_(input)), "multinomial")
     seed1, seed2 = _get_seed(seed, "multinomial")
     if not replacement:
+        if shape_(input)[-1] < num_samples:
+            const_utils.raise_value_error(f"For 'multinomial', the 'num_samples' must be less than "
+                                          f"the last dimension of input without 'replacement', "
+                                          f"but got 'num_samples': {num_samples} and "
+                                          f"'replacement': {replacement}")
         n_dist = 1
         if len(shape_(input)) > 1:
             n_dist = shape_(input)[-2]
