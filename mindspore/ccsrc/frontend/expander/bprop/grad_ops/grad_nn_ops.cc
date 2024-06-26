@@ -508,15 +508,21 @@ DEF_PURE_SHAPE_CALC(g_dense_shapecalc0)
     auto &w_shape = inputs.at(kIndex1);
     auto &b_shape = inputs.at(kIndex2);
     auto &dout_shape = inputs.at(kIndex3);
-    ShapeVector x_2d_shape = {-1, x_shape.back()};
-    ShapeVector w_2d_shape = {-1, w_shape.back()};
+    int x_batch_product = std::accumulate(x_shape.begin(), x_shape.end() - 1, 1, std::multiplies<int>());
+    ShapeVector x_2d_shape = {x_batch_product, x_shape.back()};
+    ShapeVector w_2d_shape;
+    if (w_shape.size() == 1) {
+      w_2d_shape = {1, w_shape.back()};
+    } else {
+      w_2d_shape = w_shape;
+    }
     ShapeVector dout_2d_shape;
     if (dout_shape.size() == 0) {
       dout_2d_shape = {1, 1};
     } else if (w_shape.size() == 1) {
-      dout_2d_shape = {-1, 1};
+      dout_2d_shape = {x_batch_product, 1};
     } else {
-      dout_2d_shape = {-1, dout_shape.back()};
+      dout_2d_shape = {x_batch_product, dout_shape.back()};
     }
     ShapeVector b_reduce_shape;
     if (b_shape.size() > 0) {
@@ -550,7 +556,7 @@ DEF_PURE_SHAPE_CALC(g_dense_shapecalc0)
     };
   });
 
-REG_BPROP_BUILDER("Dense").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Dense").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   auto b = ib->GetInput(kIndex2);
