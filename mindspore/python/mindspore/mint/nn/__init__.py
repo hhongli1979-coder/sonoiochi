@@ -224,6 +224,8 @@ from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 100
 from mindspore.ops.auto_generate import BCEWithLogitsLoss as BCEWithLogitsLoss_prim
 
+# 220
+from mindspore.ops.auto_generate import HShrink
 # 238
 from mindspore.ops.operations.nn_ops import L1LossExt as L1Loss
 
@@ -306,6 +308,64 @@ class BCEWithLogitsLoss(Cell):
         out = self.bce_with_logits(input, target, self.weight, self.pos_weight)
         return out
 
+
+class Hardshrink(Cell):
+    r"""
+    Applies Hard Shrink activation function element-wise.
+
+    The formula is defined as follows:
+
+    .. math::
+        \text{Hardshrink}(x) =
+        \begin{cases}
+        x, & \text{ if } x > \lambda \\
+        x, & \text{ if } x < -\lambda \\
+        0, & \text{ otherwise }
+        \end{cases}
+
+    HShrink Activation Function Graph:
+
+    .. image:: ../images/HShrink.png
+        :align: center
+
+    Args:
+        lambd (number, optional): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: ``0.5`` .
+
+    Inputs:
+        - **input** (Tensor) - `input` is :math:`x` in the preceding formula. Supported dtypes: 
+
+            - Ascend: float16, float32, bfloat16.
+            - CPU/GPU: float16, float32.
+
+    Outputs:
+        Tensor, the same shape and data type as the input.
+
+    Raises:
+        TypeError: If `lambd` is not a float16, float32 or bfloat16.
+        TypeError: If dtype of `input` is not float16, float32 or bfloat16.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
+        >>> input = Tensor(np.array([[ 0.5,  1,  2.0], [0.0533,0.0776,-2.1233]]), mindspore.float32)
+        >>> Hardshrink = nn.Hardshrink()
+        >>> output = Hardshrink(input)
+        >>> print(output)
+        [[ 0.      1.      2.    ]
+        [ 0.      0.     -2.1233]]
+    """
+
+    def __init__(self, lambd=0.5):
+        super(Hardshrink, self).__init__()
+        self.hshrink = HShrink(lambd)
+
+    def construct(self, input):
+        return self.hshrink(input)
+    
 
 __all__ = [
     'MaxPool2d',
@@ -509,6 +569,8 @@ __all__ = [
 
     # 100
 
+    # 220
+    'Hardshrink',
     # 238
     'L1Loss',
 ]
