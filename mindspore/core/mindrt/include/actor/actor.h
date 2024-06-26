@@ -39,6 +39,7 @@ constexpr uint32_t MAX_ACTOR_RECORD_SIZE = 3;
 class MS_CORE_API ActorBase {
  public:
   inline const AID &GetAID() const { return id; }
+  inline const int64_t actor_id() const { return id.actor_id(); }
 
   inline void AddMsgRecord(const std::string &msgName) {
     recordNextPoint++;

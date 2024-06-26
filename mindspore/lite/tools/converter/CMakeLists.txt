@@ -86,8 +86,6 @@ add_subdirectory(preprocess)
 add_subdirectory(config_parser)
 add_subdirectory(micro/coder)
 
-add_subdirectory(${CORE_DIR} mindspore_core)
-
 if(MSLITE_ENABLE_ACL)
     set(MODE_ASCEND_ACL ON)
     include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
@@ -265,7 +263,6 @@ if(MSLITE_ENABLE_MINDRT)
 
     set(LITE_SRC
             ${LITE_SRC}
-            ${MINDRT_SRC}
             ${SRC_DIR}/litert/lite_mindrt.cc
             ${SRC_DIR}/litert/parallel_lite_actor.cc
             ${SRC_DIR}/litert/mindrt_executor.cc
@@ -379,7 +376,6 @@ target_link_libraries(mindspore_converter
         proto_mid
         ${SECUREC_LIBRARY}
         mindspore::json
-        mindspore_core
         mslite_converter_plugin
         mindspore::glog
         mindspore::protobuf
@@ -388,6 +384,9 @@ target_link_libraries(mindspore_converter
         coder_mid
         mindir_serializer_mid
         )
+if(NOT (CMAKE_SYSTEM_NAME MATCHES "Windows" OR MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
+    target_link_libraries(mindspore_converter mindspore_core)
+endif()
 
 if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
     target_link_libraries(mindspore_converter decomposer_mid)

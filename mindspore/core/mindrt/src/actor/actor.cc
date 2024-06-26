@@ -17,15 +17,27 @@
 #include "actor/actor.h"
 #include "actor/actormgr.h"
 #include "actor/iomgr.h"
+#include "mindrt_util.h"
 
 namespace mindspore {
-ActorBase::ActorBase() : mailbox(nullptr), id("", ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}
+
+ActorBase::ActorBase()
+    : mailbox(nullptr), id("", ActorMgr::GetActorMgrRef()->GetUrl(), GenerateAutoIncrementId()), actionFunctions() {
+  MS_LOG(DEBUG) << "Construct ActorBase, id : " << id.actor_id();
+}
 
 ActorBase::ActorBase(const std::string &name)
-    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}
+    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl(), GenerateAutoIncrementId()), actionFunctions() {
+  MS_LOG(DEBUG) << "Construct ActorBase, id : " << id.actor_id();
+}
 
 ActorBase::ActorBase(const std::string &name, ActorThreadPool *pool)
-    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions(), pool_(pool) {}
+    : mailbox(nullptr),
+      id(name, ActorMgr::GetActorMgrRef()->GetUrl(), GenerateAutoIncrementId()),
+      actionFunctions(),
+      pool_(pool) {
+  MS_LOG(DEBUG) << "Construct ActorBase, id : " << id.actor_id();
+}
 
 ActorBase::~ActorBase() {}
 

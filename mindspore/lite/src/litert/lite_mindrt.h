@@ -38,6 +38,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
  public:
   explicit LiteOpActor(kernel::KernelExec *kernel, lite::InnerContext *ctx)
       : OpActor<lite::Tensor>(kernel->name()), kernel_(kernel), ctx_(ctx) {
+    MS_LOG(ERROR) << "Construct LiteOpActor, name : " << kernel->name();
     inputs_data_.resize(kernel_->in_tensors().size());
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
     CpuInfo cpu_info;

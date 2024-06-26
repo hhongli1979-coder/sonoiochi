@@ -15,6 +15,9 @@
  */
 
 #include "actor/aid.h"
+#include "mindrt_util.h"
+
+#include <atomic>
 
 namespace mindspore {
 constexpr int PORTMINNUMBER = 0;
@@ -41,6 +44,7 @@ AID::AID(const char *tmpName) {
     url = sName.substr(index + 1);
     SetUnfixUrl();
   }
+  actor_id_ = GenerateActorId();
 }
 
 AID::AID(const std::string &tmpName) {
@@ -53,6 +57,14 @@ AID::AID(const std::string &tmpName) {
     url = tmpName.substr(index + 1);
     SetUnfixUrl();
   }
+  actor_id_ = GenerateActorId();
+}
+
+AID::AID(const std::string &tmpName, const std::string &sUrl) {
+  name = tmpName;
+  url = sUrl;
+  SetUnfixUrl();
+  actor_id_ = GenerateActorId();
 }
 
 bool AID::OK() const {
@@ -66,10 +78,12 @@ bool AID::OK() const {
   bool portOK = port > PORTMINNUMBER && port < PORTMAXNUMBER;
   return protoOK && portOK && name != "";
 }
+
 AID &AID::operator=(const AID &id) {
   if (&id != this) {
     name = id.name;
     url = id.url;
+    actor_id_ = id.actor_id_;
   }
   return *this;
 }

@@ -78,7 +78,7 @@ void ParallelLiteActor::AddOutputDataCount() {
 }
 
 void ParallelLiteActor::DelKernelsActors() {
-  MS_LOG(INFO) << "start del KernelsActors.";
+  MS_LOG(INFO) << "start del KernelsActors, kernels_actors_ size : " << kernels_actors_.size();
   for (const auto &actor : kernels_actors_) {
     mindspore::Terminate(actor->GetAID(), get_actor_mgr());
   }
@@ -89,6 +89,7 @@ void ParallelLiteActor::DelKernelsActors() {
 ParallelLiteActor::~ParallelLiteActor() { DelKernelsActors(); }
 
 int ParallelLiteActor::KernelActorInit() {
+  MS_LOG(ERROR) << "KernelActorInit";
   if (results_tensor_index_.size() != results_index_.size()) {
     MS_LOG(ERROR) << "results_tensor_index_ size " << results_tensor_index_.size()
                   << " not equal to results_index_ size" << results_index_.size();
@@ -179,6 +180,7 @@ int ParallelLiteActor::KernelActorInit() {
     this->SetBeginReadlyIndexs(split_kernels.graph_input);
   }
 
+  MS_LOG(ERROR) << "KernelActorInit, kernels_actors_ size : " << kernels_actors_.size();
   return ret;
 }
 
