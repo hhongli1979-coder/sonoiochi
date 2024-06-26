@@ -56,7 +56,7 @@ using GraphInfoPtr = std::shared_ptr<PyNGraphInfo>;
 
 using MetaGradInfoMap = mindspore::OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr>;
 
-class TopCellInfo {
+class ME_EXPORT TopCellInfo {
  public:
   TopCellInfo() = default;
   ~TopCellInfo() = default;

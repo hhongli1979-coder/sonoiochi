@@ -32,7 +32,7 @@ class IrBprop;
 namespace bprop_pass {
 constexpr auto kIsKNode = "is_knode";
 
-struct IrPassForward {
+struct ME_EXPORT IrPassForward {
   explicit IrPassForward(autograd::IrBprop *ir_bprop, std::string &&device_target, bool grad_by_value)
       : ir_bprop_(ir_bprop), device_target_(std::move(device_target)), grad_by_value_(grad_by_value) {}
 

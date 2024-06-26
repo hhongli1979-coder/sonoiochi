@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace pynative {
-class Converter {
+class ME_EXPORT Converter {
  public:
   explicit Converter(ops::OpDef *op_def);
   void Parse(const py::list &python_args);

@@ -35,7 +35,7 @@
 namespace mindspore {
 namespace pynative {
 namespace autograd {
-class IrGrad : public AutoGrad {
+class ME_EXPORT IrGrad : public AutoGrad {
  public:
   IrGrad(const std::vector<ValuePtr> &input_param_values, const AbstractBasePtrList &abs_list,
          size_t op_num_in_bprop_graph, const runtime::AsyncHqueuePtr &assist_queue, bool grad_by_value,

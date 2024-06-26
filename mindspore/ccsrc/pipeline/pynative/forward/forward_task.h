@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace pynative {
-class FrontendTask : public runtime::AsyncTask {
+class ME_EXPORT FrontendTask : public runtime::AsyncTask {
  public:
   FrontendTask(std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func, FrontendOpRunInfoPtr op_run_info)
       : AsyncTask(runtime::kFrontendTask), run_func_(std::move(run_func)), op_run_info_(std::move(op_run_info)) {}
@@ -40,7 +40,7 @@ class FrontendTask : public runtime::AsyncTask {
   FrontendOpRunInfoPtr op_run_info_;
 };
 
-class PassthroughFrontendTask : public runtime::AsyncTask {
+class ME_EXPORT PassthroughFrontendTask : public runtime::AsyncTask {
  public:
   explicit PassthroughFrontendTask(std::function<void(void)> run_func)
       : AsyncTask(runtime::kFrontendTask), run_func_(std::move(run_func)) {}
@@ -51,7 +51,7 @@ class PassthroughFrontendTask : public runtime::AsyncTask {
   std::function<void(void)> run_func_;
 };
 
-class SliceOpFrontendTask : public runtime::AsyncTask {
+class ME_EXPORT SliceOpFrontendTask : public runtime::AsyncTask {
  public:
   SliceOpFrontendTask(
     std::function<void(const std::vector<ValuePtr> &input_values, const std::vector<SliceOpInfoPtr> &slice_op_infos,
@@ -80,7 +80,7 @@ class SliceOpFrontendTask : public runtime::AsyncTask {
 };
 
 using BackendOpRunInfoPtr = session::BackendOpRunInfoPtr;
-class BackendTask : public runtime::AsyncTask {
+class ME_EXPORT BackendTask : public runtime::AsyncTask {
  public:
   BackendTask(
     std::function<void(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info)>
@@ -100,7 +100,7 @@ class BackendTask : public runtime::AsyncTask {
   BackendOpRunInfoPtr backend_op_run_info_;
 };
 
-class ViewKernelBackendTask : public runtime::AsyncTask {
+class ME_EXPORT ViewKernelBackendTask : public runtime::AsyncTask {
  public:
   ViewKernelBackendTask(
     std::function<void(const FrontendOpRunInfoPtr &op_run_info, const runtime::KernelTaskType &task_type)> run_func,
@@ -118,7 +118,7 @@ class ViewKernelBackendTask : public runtime::AsyncTask {
   runtime::KernelTaskType task_type_;
 };
 
-class AllocViewMemBackendTask : public runtime::AsyncTask {
+class ME_EXPORT AllocViewMemBackendTask : public runtime::AsyncTask {
  public:
   AllocViewMemBackendTask(
     std::function<void(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
@@ -145,7 +145,7 @@ class AllocViewMemBackendTask : public runtime::AsyncTask {
   bool need_wait_{false};
 };
 
-class ContiguousBackendTask : public runtime::AsyncTask {
+class ME_EXPORT ContiguousBackendTask : public runtime::AsyncTask {
  public:
   ContiguousBackendTask(std::function<void(const tensor::TensorPtr &tensor)> run_func, const tensor::TensorPtr &tensor)
       : AsyncTask(runtime::kBackendTask), run_func_(std::move(run_func)), tensor_(tensor) {}

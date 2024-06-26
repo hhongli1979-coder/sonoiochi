@@ -40,7 +40,7 @@ using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
 
 using MindrtBackendMap = std::map<std::string, std::shared_ptr<compile::MindRTBackend>>;
 
-class ForwardExecutor {
+class ME_EXPORT ForwardExecutor {
  public:
   ForwardExecutor()
       : cast_operation_(std::make_shared<CastOperation>()),

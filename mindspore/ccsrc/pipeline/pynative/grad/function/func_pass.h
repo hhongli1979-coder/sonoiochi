@@ -34,7 +34,7 @@ namespace bprop_pass {
 using NodePtr = expander::NodePtr;
 using NodePtrList = expander::NodePtrList;
 
-struct FuncPassForward {
+struct ME_EXPORT FuncPassForward {
   explicit FuncPassForward(autograd::FuncBuilder *func_builder, std::string &&device_target)
       : func_builder_(func_builder), device_target_(std::move(device_target)) {}
 

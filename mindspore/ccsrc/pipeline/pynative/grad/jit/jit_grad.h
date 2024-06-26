@@ -37,7 +37,7 @@ struct JitCompileInfo {
   bool is_dynamic_shape_{false};
 };
 
-class Jit {
+class ME_EXPORT Jit {
  public:
   Jit() = default;
   ~Jit() = default;

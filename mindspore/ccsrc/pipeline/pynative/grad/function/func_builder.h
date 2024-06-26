@@ -30,7 +30,7 @@ using NodePtr = expander::NodePtr;
 using NodePtrList = expander::NodePtrList;
 using BpropBuilder = expander::bprop::BpropBuilder;
 
-class FuncBuilder : public BpropBuilder {
+class ME_EXPORT FuncBuilder : public BpropBuilder {
  public:
   FuncBuilder(const std::string &name, std::string device_target, const expander::ExpanderInferPtr &infer = nullptr)
       : BpropBuilder(name, infer), device_target_(device_target) {

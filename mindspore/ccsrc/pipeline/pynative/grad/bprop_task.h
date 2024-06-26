@@ -20,10 +20,11 @@
 #include <functional>
 #include <utility>
 #include "runtime/pipeline/task/task.h"
+#include "include/common/visible.h"
 
 namespace mindspore {
 namespace pynative {
-class BpropTask : public runtime::AsyncTask {
+class ME_EXPORT BpropTask : public runtime::AsyncTask {
  public:
   explicit BpropTask(const std::function<void(void)> &task) : AsyncTask(runtime::kBpropTask), run_task_(task) {}
   explicit BpropTask(std::function<void(void)> &&task) : AsyncTask(runtime::kBpropTask), run_task_(std::move(task)) {}

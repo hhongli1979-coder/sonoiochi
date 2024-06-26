@@ -32,7 +32,7 @@ namespace mindspore {
 namespace pynative {
 static constexpr auto kCast = "Cast";
 
-class PyBoostCastOperation : public CastBaseOperation {
+class ME_EXPORT PyBoostCastOperation : public CastBaseOperation {
  public:
   PyBoostCastOperation() = default;
   ~PyBoostCastOperation() = default;
