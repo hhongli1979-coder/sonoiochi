@@ -411,6 +411,9 @@ constexpr auto kAttrOriginInputShapes = "origin_input_shapes";
 constexpr char kAttrNotRemove[] = "not_remove";
 constexpr const char kAttrValueDepend[] = "value_depend";
 constexpr const char kAttrOnlyDependShape[] = "only_depend_shape";
+constexpr const char kAttrSwapKey[] = "swap_key";
+constexpr const char kAttrSwapTemporarily[] = "swap_temporarily";
+constexpr const char kAttrOffloadParameter[] = "offload_parameter";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
