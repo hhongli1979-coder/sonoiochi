@@ -42,3 +42,15 @@ def test_matmul_reduce_scatter_forward():
     ret = os.system("mpirun -n 8 -x HCCL_DETERMINISTIC=true "
                     "pytest -s mc2_fusion.py::test_matmul_reduce_scatter_forward")
     assert ret == 0
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_single
+def test_matmul_all_reduce_forward():
+    '''
+    Feature: MC2 fusion.
+    Description: Test matmul_all_reduce fusion in forward.
+    Expectation: Run success
+    '''
+    ret = os.system("mpirun -n 8 pytest -s mc2_fusion.py::test_matmul_all_reduce_forward")
+    assert ret == 0
