@@ -89,11 +89,12 @@ std::pair<std::string, std::string> MemoryTrackerEnabled::GetPath() {
 
 void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::string &node_name,
                                    const std::string &graph_name, const std::string &file_name, size_t line_num) {
+  MS_LOG(INFO) << "Add task, task name : " << task_name << ", node name : " << node_name
+               << ", graph name : " << graph_name << ", file name : " << file_name << ", line num : " << line_num;
   std::string python_stack;
   if (WithPythonStack()) {
     python_stack = GetPythonStackStr();
   }
-
   std::lock_guard lock(mutex_);
   time_stamp_++;
   auto task_info = std::make_shared<TaskInfo>();
@@ -145,6 +146,9 @@ void MemoryTrackerEnabled::AddMemInfoForKernelTensor(const std::string &task_nam
 
 void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type, size_t size,
                                       DeviceAddress *device_address, const std::string &file_name, size_t line_num) {
+  MS_LOG(INFO) << "Add mem info, task name : " << task_name << ", size : " << size
+               << ", device address : " << device_address << ", file name : " << file_name
+               << ", line num : " << line_num;
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetDeviceType() == DeviceType::kCPU) {
     return;
@@ -286,6 +290,10 @@ void MemoryTrackerEnabled::UpdateDevicePtrInfo(DeviceMemPtr device_ptr, MemType 
 void MemoryTrackerEnabled::AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name,
                                          size_t actual_peak_memory, size_t in_used_size, size_t total_size,
                                          uint32_t stream_id) {
+  MS_LOG(INFO) << "Alloc mem block, device addr : " << device_addr << ", size : " << size
+               << ", pool name : " << pool_name << ", actual peak memory : " << actual_peak_memory
+               << ", in used size : " << in_used_size << ", total size : " << total_size
+               << ", stream id : " << stream_id;
   std::lock_guard lock(mutex_);
   time_stamp_++;
   auto mem_block = std::make_shared<MemBlockInfo>();
