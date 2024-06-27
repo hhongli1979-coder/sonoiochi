@@ -132,7 +132,7 @@
 #define ACLLITE_LOG_ERROR(fmt, ...)                                             \
   do {                                                                          \
     aclAppLog(ACL_ERROR, __FUNCTION__, __FILE__, __LINE__, fmt, ##__VA_ARGS__); \
-    fprintf(stdout, "[ERROR]  " fmt "\n", ##__VA_ARGS__);                       \
+    fprintf(stdout, "[ERRORXXX1]  " fmt "\n", ##__VA_ARGS__);                   \
   } while (0)
 
 /**

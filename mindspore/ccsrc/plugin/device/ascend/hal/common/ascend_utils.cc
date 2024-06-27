@@ -129,6 +129,8 @@ std::string ErrorManagerAdapter::GetErrorMessage(bool add_title) {
   if (error_message.empty() || error_message.find(kUnknowErrorString) != string::npos) {
     return "";
   }
+
+  MS_LOG(WARNING) << "TEST ======================";
   if (add_title) {
     return "#umsg#Ascend Error Message:#umsg#" + error_message +
            "\n(Please search \"CANN Common Error Analysis\" at https://www.mindspore.cn for error code description)";
@@ -138,6 +140,7 @@ std::string ErrorManagerAdapter::GetErrorMessage(bool add_title) {
 
 void ErrorManagerAdapter::MessageHandler(std::ostringstream *oss) {
   const auto &error_message = GetErrorMessage(true);
+  MS_LOG(WARNING) << "SLLLLLLLL ";
   if (!error_message.empty()) {
     *oss << error_message;
   }

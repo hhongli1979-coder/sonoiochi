@@ -861,7 +861,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     ActorDispatcher::set_enable_runtime_multi_pipeline(false);
     ResetTraceMemoryStatus();
     // May set exception in the wait time, need throw the exception to avoid affecting the next execution.
-    MsException::Instance().CheckException();
+    // MsException::Instance().CheckException();
     MS_LOG(EXCEPTION) << op_context.error_info_;
   }
 

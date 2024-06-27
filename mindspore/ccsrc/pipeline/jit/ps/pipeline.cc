@@ -1824,6 +1824,7 @@ void GraphExecutorPy::ClearRunArgumentsResource(size_t input_arg_size, VectorRef
 }
 
 py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &phase_obj) {
+  MS_LOG(WARNING) << "RUNINNER ============1";
   if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
     py::int_ ret = 0;
     return ret;
@@ -1872,6 +1873,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   auto ret_val = std::make_shared<py::object>();
   if (info_.count(phase) != 0 && info_[phase]->func_graph != nullptr) {
     if (IsGraphOutputValueNodeOrParameter(info_[phase]->func_graph->output(), args, ret_val)) {
+      MS_LOG(WARNING) << "RUNINNER ============2";
       return *ret_val;
     }
   }
@@ -1879,6 +1881,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   if (ms_context->backend_policy() == "ge") {
     // Virtual output constructed for test cases.
     if (!args.empty()) {
+      MS_LOG(WARNING) << "RUNINNER ============3";
       return args[0];
     }
     return args;
@@ -1886,6 +1889,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
 #endif
   auto iter = info_.find(phase);
   if (iter == info_.end()) {
+    MS_LOG(WARNING) << "RUNINNER ============4";
     MS_LOG(INTERNAL_EXCEPTION) << "No executor info. found for phase: " << phase;
   }
   auto &execute_info = iter->second;
@@ -1897,10 +1901,11 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   // Start to run phase.
   compile::VmEvalFuncPtr run = GetVmEvalFunc(phase);
   if (run == nullptr) {
+    MS_LOG(WARNING) << "RUNINNER ============5";
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
   }
 
-  MS_LOG(DEBUG) << "Eval run " << ms_context->backend_policy();
+  MS_LOG(WARNING) << "Eval run " << ms_context->backend_policy();
   const auto &output = execute_info->func_graph->output();
   MS_EXCEPTION_IF_NULL(output);
   const auto &output_abs = output->abstract();
@@ -1910,12 +1915,13 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
                        distributed::recovery::RecoveryContext::GetInstance()->need_reset();
   if (need_recovery) {
     // In recovery scenario, the output value could be empty, do not transform return data.
+    MS_LOG(WARNING) << "RUNINNER ============6";
     return py::none();
   }
   py::object res = BaseRefToPyDataWithUserData(value, output_abs);
   ClearRunArgumentsResource(args.size(), &execute_info->arg_list);
   PhaseManager::GetInstance().ClearPhase();
-  MS_LOG(DEBUG) << "Run end";
+  MS_LOG(WARNING) << "Run end------";
   return res;
 }  // namespace pipeline
 

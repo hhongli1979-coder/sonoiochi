@@ -62,13 +62,13 @@ std::string MDLogAdapter::ConstructMsg(const enum StatusCode &status_code, const
   /// Summary Message
   ss << kSplitLine << "- Dataset Pipeline Error Message: \n" << kSplitLine;
   if (!user_err.empty()) {
-    ss << "[ERROR] " + user_err + "\n\n";
+    ss << "[ERRORXX2] " + user_err + "\n\n";
   } else {
     user_err = err_description;
     if (*user_err.rbegin() != '.') {
       user_err += '.';
     }
-    ss << "[ERROR] " + user_err + "\n\n";
+    ss << "[ERRORXX3] " + user_err + "\n\n";
   }
 
   /// C++ Stack
