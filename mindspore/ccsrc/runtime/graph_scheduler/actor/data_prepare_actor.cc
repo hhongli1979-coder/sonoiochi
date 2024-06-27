@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <set>
+#include <chrono>
 #include "runtime/graph_scheduler/actor/data_prepare_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
@@ -524,6 +525,7 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors, const VectorRef &args,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
   MS_LOG(WARNING) << "PrepareData start ";
+  auto start_time = std::chrono::high_resolution_clock::now();
   MS_EXCEPTION_IF_NULL(context);
   uint64_t start_time = 0;
   PROFILER_START(start_time);
@@ -592,7 +594,10 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   } else {
     PostRun(context);
   }
-  MS_LOG(WARNING) << "PrepareData end ";
+  
+  auto end_time = std::chrono::high_resolution_clock::now();
+  auto total_time = std::chrono::duration_cast<std::chrono::seconds>(end_time-start_time);
+  MS_LOG(WARNING) << "PrepareData end , time: " << total_time;
 }
 
 void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
@@ -723,6 +728,7 @@ size_t DataPrepareActor::FetchInputTensorIndex(const KernelWithIndex &front_node
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                        const VectorRef &args, OpContext<DeviceTensor> *const context) {
   MS_LOG(WARNING) << "PrepareDataForDeviceTensorStore(PrepareStoreData) start ";
+  auto start_time = std::chrono::high_resolution_clock::now();
   MS_LOG(INFO) << "Prepare store data, input tensor size: " << input_tensors.size() << ", arg size: " << args.size();
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "PrepareStoreData", true);
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
@@ -779,12 +785,15 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
 
   std::vector<TensorPtr> control_input = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors.back();
   PrepareDeviceTensorStoreForControlNode(parser, control_input, args, context);
-  MS_LOG(WARNING) << "PrepareDataForDeviceTensorStore(PrepareStoreData) end ";
+  auto end_time = std::chrono::high_resolution_clock::now();
+  auto total_time = std::chrono::duration_cast<std::chrono::seconds>(end_time-start_time);
+  MS_LOG(WARNING) << "PrepareDataForDeviceTensorStore(PrepareStoreData) end, time: " << total_time;
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                      const VectorRef &args, OpContext<DeviceTensor> *const context) {
   MS_LOG(WARNING) << "PrepareDataForHostTensorQueue(PrepareHostData) start ";
+  auto start_time = std::chrono::high_resolution_clock::now();
   MS_LOG(INFO) << "Prepare host data, input tensor size: " << input_tensors.size() << ", arg size: " << args.size();
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "PrepareHostData", true);
   MS_EXCEPTION_IF_NULL(context);
@@ -842,11 +851,14 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
   PrepareHostTensorQueueForControlNode(input_tensors.back(), &host_tensors, context);
 
   host_tensor_queue_->Push(host_tensors);
-  MS_LOG(WARNING) << "PrepareDataForHostTensorQueue(PrepareHostData) end ";
+  auto end_time = std::chrono::high_resolution_clock::now();
+  auto total_time = std::chrono::duration_cast<std::chrono::seconds>(end_time-start_time);
+  MS_LOG(WARNING) << "PrepareDataForHostTensorQueue(PrepareHostData) end time: " << total_time;
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, OpContext<DeviceTensor> *const context) {
   MS_LOG(WARNING) << "PrepareDataForHostTensorQueueNew start ";
+  auto start_time = std::chrono::high_resolution_clock::now();
   MS_EXCEPTION_IF_NULL(context);
   size_t host_data_size = host_data_source_actor_->data_nodes().size();
   size_t current_data_num = 0;
@@ -934,7 +946,9 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
     }
   }
   host_tensor_queue_->Push(host_tensors);
-  MS_LOG(WARNING) << "PrepareDataForHostTensorQueueNew end ";
+  auto end_time = std::chrono::high_resolution_clock::now();
+  auto total_time = std::chrono::duration_cast<std::chrono::seconds>(end_time-start_time);
+  MS_LOG(WARNING) << "PrepareDataForHostTensorQueueNew end time: "<< total_time;
 }
 
 //  The branch processing of PrepareDataForValueNode that value type is tensor.
@@ -942,6 +956,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
                                                      const AnfNodePtr &front_node, const DeviceContext *device_context,
                                                      OpContext<DeviceTensor> *const context) const {
   MS_LOG(WARNING) << "PrepareDataForValueNodeTensor start ";
+  auto start_time = std::chrono::high_resolution_clock::now();
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node_value);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -973,7 +988,9 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
   MS_LOG(DEBUG) << "Prepare device data for value node: " << node->DebugString() << ", output index: " << 0
                 << " device address:" << device_tensor << " ptr:" << device_tensor->GetPtr();
   CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
-  MS_LOG(WARNING) << "PrepareDataForValueNodeTensor end ";
+  auto end_time = std::chrono::high_resolution_clock::now();
+  auto total_time = std::chrono::duration_cast<std::chrono::seconds>(end_time-start_time);
+  MS_LOG(WARNING) << "PrepareDataForValueNodeTensor end time: " << total_time;
 }
 
 void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &node_with_index,
@@ -1210,6 +1227,7 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
                                                      const DeviceContext *device_context,
                                                      OpContext<DeviceTensor> *context) const {
   MS_LOG(WARNING) << "CopyDataFromDeviceTensorStore start ";
+  auto start_time = std::chrono::high_resolution_clock::now();
   MS_EXCEPTION_IF_NULL(backend_node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
@@ -1255,7 +1273,9 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
     }
   }
-  MS_LOG(WARNING) << "CopyDataFromDeviceTensorStore end ";
+  auto end_time = std::chrono::high_resolution_clock::now();
+  auto total_time = std::chrono::duration_cast<std::chrono::seconds>(end_time-start_time);
+  MS_LOG(WARNING) << "CopyDataFromDeviceTensorStore end time " << total_time;
 }
 
 // Prepare the device data for persistent device tensor of weight node from host tensor.

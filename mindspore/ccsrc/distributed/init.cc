@@ -18,6 +18,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+//#include <chrono>
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
@@ -49,6 +50,8 @@ bool Initialize() {
 
   // If this is a scheduler node, it does not need to execute other codes like graph compiling and running. We should
   // finalize it immediately.
+  MS_LOG(WARNING) << "cluster::ClusterContext::instance()->Finalize(UINT32_MAX) start ";
+  //auto start_time = std::chrono::high_resolution_clock::now();
   if (cluster::ClusterContext::instance()->initialized() &&
       cluster::ClusterContext::instance()->node_role() == kEnvRoleOfScheduler) {
     MS_LOG(INFO) << "Scheduler starts to wait for cluster to exit.";
@@ -57,8 +60,18 @@ bool Initialize() {
     exit(0);
     return true;
   }
+  //auto end_time = std::chrono::high_resolution_clock::now();
+  //auto total_time = std::chrono::duration_cast<std::chrono::seconds>(end_time-start_time);
+  MS_LOG(WARNING) << "cluster::ClusterContext::instance()->Finalize(UINT32_MAX) end ";
+  
+  MS_LOG(WARNING) << "MsException::Instance().CheckException() start ";
 
+  //auto start_time1 = std::chrono::high_resolution_clock::now();
   MsException::Instance().CheckException();
+  //auto end_time1 = std::chrono::high_resolution_clock::now();
+  //auto total_time1 = std::chrono::duration_cast<std::chrono::seconds>(end_time1-start_time1);
+  MS_LOG(WARNING) << "MsException::Instance().CheckException() end ";
+  
   return true;
 }
 
