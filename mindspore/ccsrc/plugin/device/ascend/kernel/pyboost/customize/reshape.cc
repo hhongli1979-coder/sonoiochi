@@ -37,6 +37,7 @@ tensor::BaseTensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op
     auto output_tensor = view_op->Call(input_tensor, shape);
     op->set_output_abs(view_op->output_abs());
     op->set_outputs(view_op->outputs());
+    op->GenerateInputAbstract(input_tensor, shape);
     return output_tensor;
   }
 
@@ -47,6 +48,7 @@ tensor::BaseTensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op
   auto output_tensor = view_op->Call(copy_tensor, shape);
   op->set_output_abs(view_op->output_abs());
   op->set_outputs(view_op->outputs());
+  op->GenerateInputAbstract(input_tensor, shape);
   return output_tensor;
 }
 }  // namespace pyboost
