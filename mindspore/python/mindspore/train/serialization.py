@@ -73,6 +73,8 @@ from mindspore.train._utils import read_proto
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
     split_mindir, split_dynamic_mindir
 from mindspore.common.generator import Generator
+from mindspore.train._utils import get_parameter_redundancy, remove_param_redundancy
+from mindspore.parallel.parameter_broadcast import parameter_broadcast
 from safetensors.numpy import save_file
 from safetensors import safe_open
 from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
@@ -1213,9 +1215,6 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
             that matches the custom condition will be loaded. If returns ``False`` , the Parameter that
             matches the custom condition will be removed. Default: ``None`` .
         crc_check (bool) : Whether to perform crc32 validation when loading checkpoint. Default: ``False`` .
-        remove_redundancy (bool): Whether to enable loading of checkpoint saved with redundancy removal.
-            Redundancy removal refers to eliminating redundant data in data parallelism mode. Default: ``False`` , means
-            redundant-free loading is not enabled.
         format (str): Format of the input file, can be "ckpt" or "safetensors". Default: "ckpt".
 
     Returns:
@@ -1266,7 +1265,6 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     dec_key = Validator.check_isinstance('dec_key', dec_key, (type(None), bytes))
     dec_mode = Validator.check_isinstance('dec_mode', dec_mode, str)
     crc_check = Validator.check_isinstance('crc_check', crc_check, bool)
-    remove_redundancy = Validator.check_isinstance('remove_redundancy', remove_redundancy, bool)
     _check_format_and_other_params(format, dec_key, dec_mode, crc_check)
     logger.info("Execute the process of loading checkpoint files.")
 
