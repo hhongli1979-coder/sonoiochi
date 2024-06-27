@@ -3,7 +3,7 @@ mindspore.numpy.arange
 
 .. py:function:: mindspore.numpy.arange(start, stop=None, step=None, dtype=None)
 
-    返回在给定间隔内返回均匀间隔的值。
+    返回给定区间内均匀间隔的值。
 
     参数：
 
