@@ -251,6 +251,10 @@ class Parser {
                               const py::object &node, const py::object &generator_node);
   // Process ListComp expression.
   AnfNodePtr ParseListComp(const FunctionBlockPtr &block, const py::object &node);
+  FunctionBlockPtr ParseListCompItersRecursive(const FunctionBlockPtr &block, const py::object &node,
+                                               const py::list &generators_node);
+  AnfNodePtr ParseListCompIfsRecursive(const FunctionBlockPtr &list_body_block, const ParameterPtr &list_param,
+                                       const py::object &node, const py::list &generators_node);
   FunctionBlockPtr ParseListCompIter(const FunctionBlockPtr &block, const py::object &node,
                                      const py::object &generator_node);
   AnfNodePtr ParseListCompIfs(const FunctionBlockPtr &list_body_block, const ParameterPtr &list_param,
