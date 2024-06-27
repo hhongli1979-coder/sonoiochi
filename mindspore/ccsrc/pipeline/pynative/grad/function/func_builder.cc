@@ -136,6 +136,8 @@ bool ParseCond(const NodePtr &cond) {
 }  // namespace
 
 NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kEmitOp,
+                                     name(), false);
   MS_LOG(DEBUG) << "Emit op " << prim->name();
   auto real_inputs = pass_forward_->PassForOpInput(prim, inputs);
   std::vector<ValuePtr> op_inputs;
@@ -198,6 +200,14 @@ NodePtr FuncBuilder::Stack(const NodePtrList &x, int64_t axis) {
   expander::DAttr attrs{std::make_pair(kAttrDynInputSizes, MakeValue(dyn_size)),
                         std::make_pair("axis", MakeValue(axis))};
   return Emit(kStackOpName, x, attrs);
+}
+
+NodePtr FuncBuilder::Reshape(const NodePtr &node, const NodePtr &shape) {
+  if (shape->Value()->isa<ValueSequence>()) {
+    return Emit(kReshapeOpName, {node, shape});
+  }
+  auto tuple_shape = TensorToTuple(shape);
+  return Emit(kReshapeOpName, {node, tuple_shape});
 }
 
 NodePtr FuncBuilder::BatchNormGrad(const NodePtrList &inputs, bool is_scale_or_bias_grad) {
@@ -263,7 +273,7 @@ ValuePtr FuncBuilder::Add(const ValuePtr &input, const ValuePtr &other) {
   auto other_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(other->ToAbstract());
   auto input_node = NewFuncNode(input, input_abs, InputType::kOpOutput);
   auto other_node = NewFuncNode(other, other_abs, InputType::kOpOutput);
-  return Emit(mindspore::kAddOpName, {input_node, other_node})->Value();
+  return EmitOp(prim::kPrimAdd, {input_node, other_node})->Value();
 }
 
 NodePtr FuncBuilder::TupleGetItem(const NodePtr &input, const NodePtr &index) {

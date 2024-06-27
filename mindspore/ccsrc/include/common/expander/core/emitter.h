@@ -73,7 +73,7 @@ class COMMON_EXPORT Emitter {
   NodePtr Cast(const NodePtr &node, const TypePtr &type);
   NodePtr Cast(const NodePtr &node, TypeId type_id) { return Cast(node, TypeIdToType(type_id)); }
 
-  NodePtr Reshape(const NodePtr &node, const NodePtr &shape);
+  virtual NodePtr Reshape(const NodePtr &node, const NodePtr &shape);
   NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) { return Reshape(node, Value(shape)); }
   NodePtr ExpandDims(const NodePtr &node, int64_t axis) { return Emit(kExpandDimsOpName, {node, Value(axis)}); }
   NodePtr Abs(const NodePtr &node) { return Emit(mindspore::kAbsOpName, {node}); }
