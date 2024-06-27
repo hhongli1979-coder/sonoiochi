@@ -25,16 +25,19 @@ from mindformers import Trainer, TrainingArguments
 import os
 import sys
 import argparse
+import glob
 import numpy as np
-
+import pandas as pd
 import mindspore as ms
+
 from mindspore import set_seed
 from mindspore.communication import init
 from mindspore.dataset import GeneratorDataset
+from mindspore import Profiler
 
 workspace = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(workspace, "mindformers"))
-print(workspace)
+sys.path.insert(0, os.path.join(workspace, "golden-stick"))
 
 ms.set_context(mode=ms.GRAPH_MODE)
 ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL,
@@ -47,6 +50,7 @@ EXPECT_RES_1 = "hello world Request){ rebels twe secretaryoper bet " \
                "recol've Mist collabor tendsocatemp arrests hawChoyear"
 EXPECT_RES_2 = "I love Beijing shop southwestFX Crossing tower deterayers.) " \
                "ReplyGS Schumer entert Albertrer modular catalogا"
+TOELERANCE = 0.1
 
 
 def generator_train():
@@ -67,27 +71,49 @@ def build_model(test_mode,
                 softmax_compute_type="float32",
                 layernorm_compute_type="float32",
                 rotary_dtype="float32",
-                param_init_type="float16"):
+                param_init_type="float16",
+                quant=None):
     """init task trainer."""
     set_seed(0)
     np.random.seed(0)
 
     args = TrainingArguments(
         batch_size=8, num_train_epochs=1, use_parallel=True)
-    model_config = LlamaConfig(num_layers=2,
-                               hidden_size=5120,
-                               num_heads=40,
-                               seq_length=4096,
-                               batch_size=8,
-                               use_flash_attention=True,
-                               use_past=True,
-                               is_dynamic=is_dynamic,
-                               compute_dtype=compute_dtype,
-                               layernorm_compute_type=layernorm_compute_type,
-                               softmax_compute_type=softmax_compute_type,
-                               rotary_dtype=rotary_dtype,
-                               param_init_type=param_init_type,
-                               do_sample=False)
+    if quant:
+        model_config = LlamaConfig(num_layers=2,
+                                   hidden_size=5120,
+                                   num_heads=40,
+                                   seq_length=4096,
+                                   batch_size=8,
+                                   use_flash_attention=True,
+                                   use_past=True,
+                                   is_dynamic=is_dynamic,
+                                   compute_dtype=compute_dtype,
+                                   layernorm_compute_type=layernorm_compute_type,
+                                   softmax_compute_type=softmax_compute_type,
+                                   rotary_dtype=rotary_dtype,
+                                   param_init_type=param_init_type,
+                                   do_sample=False,
+                                   block_size=32,
+                                   num_blocks=20,
+                                   quant=quant)
+    else:
+        model_config = LlamaConfig(num_layers=2,
+                                   hidden_size=5120,
+                                   num_heads=40,
+                                   seq_length=4096,
+                                   batch_size=8,
+                                   use_flash_attention=True,
+                                   use_past=True,
+                                   is_dynamic=is_dynamic,
+                                   compute_dtype=compute_dtype,
+                                   layernorm_compute_type=layernorm_compute_type,
+                                   softmax_compute_type=softmax_compute_type,
+                                   rotary_dtype=rotary_dtype,
+                                   param_init_type=param_init_type,
+                                   block_size=32,
+                                   num_blocks=20,
+                                   do_sample=False)
     model = LlamaForCausalLM(model_config)
 
     if test_mode == 'test_train' or 'test_train_cp':
@@ -166,7 +192,6 @@ def check_predict_result(outputs, expect_result):
 
 
 def run_llama_4p_predict():
-    """test msrun launch llama on 8p for Trainer.predict()."""
     task_trainer = build_model(
         'test_predict', True, "float16", "float16", "float16", "float16", "float16")
     task_trainer.set_parallel_config(
@@ -175,10 +200,25 @@ def run_llama_4p_predict():
     outputs = task_trainer.predict(input_data=predict_data, max_length=20,
                                    repetition_penalty=1, top_k=3, top_p=1, batch_size=8)
     assert check_predict_result(outputs, EXPECT_RES_1)
+
+    profiler_path = os.path.join(os.path.dirname(
+        os.path.abspath(__file__)), "predict_profiler")
+    os.system(f"rm -rf {profiler_path}")
+    profiler = Profiler(start_profile=False, output_path=profiler_path)
+    profiler.start()
     predict_data = ["I love Beijing"] * 8
     outputs = task_trainer.predict(input_data=predict_data, max_length=20,
                                    repetition_penalty=1, top_k=3, top_p=1, batch_size=8)
+    profiler.stop()
+    profiler.analyse()
     assert check_predict_result(outputs, EXPECT_RES_2)
+
+    profiler_file = glob.glob(os.path.join(os.path.join(
+        profiler_path, "**"), "op_statistic_*.csv"), recursive=True)[0]
+    expect_total_time = 23500
+    total_time = get_total_time_from_profiler_file(profiler_file)
+    print(f"total_time: {total_time}")
+    assert total_time <= expect_total_time * (1 + TOELERANCE)
 
     predict_data = ["hello world!"] * 16
     outputs = task_trainer.predict(input_data=predict_data, max_length=20,
@@ -187,7 +227,6 @@ def run_llama_4p_predict():
 
 
 def run_llama_4p_predict_bf16():
-    """test msrun launch llama on 8p for Trainer.predict()."""
     task_trainer = build_model(
         'test_predict_bf16', True, "bfloat16", "bfloat16", "bfloat16", "bfloat16", "bfloat16")
     predict_data = ["hello world!"] * 8
@@ -204,6 +243,32 @@ def run_llama_4p_predict_bf16():
                          repetition_penalty=1, top_k=3, top_p=1, batch_size=8)
 
 
+def run_llama_4p_predict_w8a16():
+    task_trainer = build_model(
+        'test_predict', True, "float16", "float16", "float16", "float16", "float16", "w8a16")
+    task_trainer.set_parallel_config(
+        data_parallel=1, model_parallel=4, pipeline_stage=1, micro_batch_num=1)
+    predict_data = ["hello world!"] * 8
+    task_trainer.predict(input_data=predict_data, max_length=20,
+                         repetition_penalty=1, top_k=3, top_p=1, batch_size=8)
+
+    predict_data = ["I love Beijing"] * 8
+    task_trainer.predict(input_data=predict_data, max_length=20,
+                         repetition_penalty=1, top_k=3, top_p=1, batch_size=8)
+
+    predict_data = ["hello world!"] * 16
+    task_trainer.predict(input_data=predict_data, max_length=20,
+                         repetition_penalty=1, top_k=3, top_p=1, batch_size=8)
+
+
+def get_total_time_from_profiler_file(file_path):
+    if not file_path:
+        raise FileExistsError(f"profiler file not exist")
+    df = pd.read_csv(file_path)
+    total_time = df['Total Time(us)'].sum()
+    return total_time
+
+
 def run_llama():
     """
     Feature: Trainer.train() Trainer.predict()
@@ -212,26 +277,19 @@ def run_llama():
     """
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        '--test_train', default=False, type=bool,
-        help='test msrun launch llama on train mode.')
-    parser.add_argument(
-        '--test_predict', default=False, type=bool,
-        help='test msrun launch llama on predict mode.')
-    parser.add_argument(
-        '--test_predict_bf16', default=False, type=bool,
-        help='test msrun launch llama on bfloat16 predict mode.')
-    parser.add_argument(
-        '--test_train_cp', default=False, type=bool,
-        help='test msrun launch llama on train mode.')
+        '--test_mode', default="", type=str,
+        help='test_mode.')
 
     args = parser.parse_args()
-    if args.test_train:
-        run_llama_8p_train()
-    elif args.test_predict:
+    if args.test_mode == "test_predict":
         run_llama_4p_predict()
-    elif args.test_predict_bf16:
+    elif args.test_mode == "test_predict_bf16":
         run_llama_4p_predict_bf16()
-    elif args.test_train_cp:
+    elif args.test_mode == "test_predict_w8a16":
+        run_llama_4p_predict_w8a16()
+    elif args.test_mode == "test_train":
+        run_llama_8p_train()
+    elif args.test_mode == "test_train_cp":
         run_llama_8p_train_cp()
 
 

@@ -14,13 +14,14 @@
 # limitations under the License.
 # ============================================================================
 set -e
-BASE_PATH=$(cd "$(dirname $0)"; pwd)
+BASE_PATH=$(
+  cd "$(dirname $0)"
+  pwd
+)
 USE_DEVICE_NUM=$1
 TEST_MODE=$2
 MF_PATH=${BASE_PATH}/../mindformers
-sed -i 's/numpy==1.26.4/numpy==1.20.0/' ${MF_PATH}/requirements.txt
 pip install -r ${MF_PATH}/requirements.txt
-
 
 export MS_FORMAT_MODE=1
 export MS_GE_TRAIN=1
@@ -30,6 +31,7 @@ export MS_DEV_CELL_REUSE=1
 export MS_GE_ATOMIC_CLEAN_POLICY=1
 
 export MS_MEMORY_POOL_RECYCLE=1
+export PATH=${ASCEND_HOME_PATH}/latest/tools/profiler/bin:$PATH
 
 mpirun --allow-run-as-root -n ${USE_DEVICE_NUM} \
-  python ${BASE_PATH}/parallel_llama.py --${TEST_MODE} True >${TEST_MODE}.log 2>&1
+  python ${BASE_PATH}/parallel_llama.py --test_mode ${TEST_MODE} >${BASE_PATH}/${TEST_MODE}.log 2>&1

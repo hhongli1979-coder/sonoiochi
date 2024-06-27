@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 import os
-
 import pytest
 
 TOKENIZER_PATH = "/home/workspace/mindspore_dataset/llama2/wiki4096/tokenizer.model"
@@ -22,7 +21,7 @@ cur_path = os.path.split(os.path.realpath(__file__))[0]
 TOELERANCE = 5e-2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_llama_single_inference():
@@ -37,7 +36,6 @@ def test_llama_single_inference():
     YAML_FILE = f"{cur_path}/configs/llama_dp.yaml"
     device_id = int(os.getenv('DEVICE_ID', '0'))
     os.system(f"rm -rf {cur_path}/log_infer_llama.log")
-    os.system(f"source {cur_path}/env.sh")
     res = os.system(f"python {cur_path}/infer_llama.py "
                     f"--checkpoint_path {MODEL_PATH} "
                     f"--yaml_file {YAML_FILE} "
@@ -50,7 +48,7 @@ def test_llama_single_inference():
     assert res == 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_llama_single_inference_bs8():
@@ -65,7 +63,6 @@ def test_llama_single_inference_bs8():
     YAML_FILE = f"{cur_path}/configs/llama_dp.yaml"
     device_id = int(os.getenv('DEVICE_ID', '0'))
     os.system(f"rm -rf {cur_path}/log_infer_llama_bs8.log")
-    os.system(f"source {cur_path}/env.sh")
     res = os.system(f"python {cur_path}/infer_llama.py "
                     f"--checkpoint_path {MODEL_PATH} "
                     f"--yaml_file {YAML_FILE} "
