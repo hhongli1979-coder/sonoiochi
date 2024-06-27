@@ -8,7 +8,7 @@ roll:
             shift (Union[list(int), tuple(int), int]): Specifies the number of places by which elements are shifted
                 positively (towards larger indices) along the specified dimension. Negative shifts will roll the elements
                 in the opposite direction.
-            axis (Union[list(int), tuple(int), int]): Specifies the dimension indexes of shape to be rolled.
+            axis (Union[list(int), tuple(int), int]): Specifies the dimension indexes of shape to be rolled. Default: ``None`` .
 
         Inputs:
             - **input_x** (Tensor) - Input tensor.
@@ -17,7 +17,7 @@ roll:
             Tensor, has the same shape and type as `input_x`.
 
         Supported Platforms:
-            ``GPU``
+            ``Ascend`` ``GPU``
 
         Examples:
             >>> input_x = Tensor(np.array([0, 1, 2, 3, 4]).astype(np.float32))

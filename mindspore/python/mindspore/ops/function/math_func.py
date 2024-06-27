@@ -8565,7 +8565,7 @@ def roll(input, shifts, dims=None):
         TypeError: If `dims` is not an int, a tuple or a list.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import numpy as np
@@ -8577,10 +8577,6 @@ def roll(input, shifts, dims=None):
         >>> print(output)
         [3. 4. 0. 1. 2.]
     """
-    _shape = input.shape
-    if dims is None:
-        flatten_x = input.reshape(-1)
-        return Roll(shifts, 0)(flatten_x).reshape(_shape)
     return Roll(shifts, dims)(input)
 
 

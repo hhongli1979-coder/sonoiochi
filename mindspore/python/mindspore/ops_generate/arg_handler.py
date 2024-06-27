@@ -177,6 +177,19 @@ def to_3d_paddings(op_name, arg_name, pad):
     raise ValueError(arg_invalid_info(op_name, arg_name, pad))
 
 
+def to_axis(op_name, arg_name, axis):
+    """
+    convert kernel_size: int/tuple[int*4] -> tuple[int*2].
+    """
+    if isinstance(axis, int):
+        return (axis,)
+    if isinstance(axis, (tuple)):
+        return axis
+    if isinstance(axis, (list)):
+        return tuple(axis)
+    raise ValueError(arg_invalid_info(op_name, arg_name, axis))
+
+
 def generator_handler(op_name, arg_name, inputs):
     """
     convert constant value in tuple to tensor
