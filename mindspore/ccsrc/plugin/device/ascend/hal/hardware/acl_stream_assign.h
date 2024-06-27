@@ -71,10 +71,10 @@ class AclStreamAssign {
                                     const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node,
                                     const mindspore::HashMap<AnfNodePtr, std::set<size_t>> &producer_streams);
 
-  void GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
-                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
-                              mindspore::HashMap<AnfNodePtr, std::set<size_t>> *producer_streams);
+  void GenEventsForNoDefaultStreamOp(const NotNull<KernelGraphPtr> &kernel_graph,
+                                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
+                                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
+                                     mindspore::HashMap<AnfNodePtr, std::set<size_t>> *producer_streams);
 
   void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph);
 

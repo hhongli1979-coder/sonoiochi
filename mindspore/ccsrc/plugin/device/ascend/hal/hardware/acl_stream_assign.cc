@@ -578,10 +578,10 @@ static std::tuple<std::vector<CNodePtr>, int64_t, int64_t> GetAllRecvs(const std
   return std::make_tuple(recv_ops, chunk_num, micro_size);
 }
 
-void AclStreamAssign::GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
-                                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
-                                             mindspore::HashMap<AnfNodePtr, std::set<size_t>> *producer_streams) {
+void AclStreamAssign::GenEventsForNoDefaultStreamOp(const NotNull<KernelGraphPtr> &kernel_graph,
+                                                    mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
+                                                    mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
+                                                    mindspore::HashMap<AnfNodePtr, std::set<size_t>> *producer_streams) {
   MS_LOG(DEBUG) << "Start GenEventsForParallelOp...";
   constexpr size_t INDEX_TWO = 2;
   auto exec_kernels = kernel_graph->execution_order();
@@ -618,7 +618,7 @@ void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &k
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_recv;
   mindspore::HashMap<AnfNodePtr, std::set<size_t>> producer_streams;
   AnfAlgo::SetStreamId(kDefaultStreamIndex, kernel_graph->output().get());
-  GenEventsForParallelOp(kernel_graph, &kernel_send, &kernel_recv, &producer_streams);
+  GenEventsForNoDefaultStreamOp(kernel_graph, &kernel_send, &kernel_recv, &producer_streams);
   UpdateEventsToExecutionOrder(kernel_graph, kernel_send, kernel_recv, producer_streams);
 }
 }  // namespace ascend
