@@ -145,6 +145,7 @@
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
 #include "tools/optimizer/fusion/groupnormsilu_fusion.h"
 #include "tools/optimizer/fusion/adjust_resize_dims_pass.h"
+#include "tools/optimizer/fusion/groupnorm_transpose_bmm_fusion_nd.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -829,6 +830,7 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"LayerNormV3Fusion", std::make_shared<opt::LayerNormV3Fusion>(), false},
     {"FFNFusion", std::make_shared<opt::FFNFusion>(), false},
     {"FuseAddAndLayernorm", std::make_shared<opt::FuseAddAndLayernorm>(), false},
+    {"GNBMMFusionND", std::make_shared<opt::GNBMMFusionND>(), false},
     {"AdjustMatmulPass", std::make_shared<opt::AdjustMatmulPass>(), false}};
   for (const auto &pass_info : pass_infos) {
     MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
