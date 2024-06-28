@@ -215,8 +215,6 @@ void AscendProfiler::Start() {
     MS_LOG(INFO) << "Start profiling memory.";
     auto &mem_tracker = device::tracker::MemTrackerManager::GetInstance();
     mem_tracker.UpdateProfilingPos();
-    auto &&ms_context = MsContext::GetInstance();
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, true);
   }
 
   profiler::ascend::ParallelStrategy::GetInstance()->SaveParallelStrategyToFile();
@@ -258,10 +256,7 @@ void AscendProfiler::Stop() {
     std::string csvPrefix = "operator_memory";
     device::tracker::MemTrackerManager::GetInstance().DumpProfilingMemInfo(profile_data_path_, csvPrefix);
     device::tracker::MemTrackerManager::GetInstance().Dump();
-
     MS_LOG(INFO) << "End profiling memory.";
-    auto &&ms_context = MsContext::GetInstance();
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
   }
 
   StepProfilingEnable(false);
