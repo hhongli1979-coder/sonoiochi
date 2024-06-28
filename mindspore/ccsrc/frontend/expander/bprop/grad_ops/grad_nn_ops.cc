@@ -419,8 +419,8 @@ REG_BPROP_BUILDER("Convolution").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {
   auto output_mask = ib->EmitValue(MakeValue(output_mask_vec));
 
   auto conv2d_grad_out =
-    ib->Emit(kConvolutionGradOpName, {ib->GetInput(kIndex10), x, w, bias, pad_value, stride_value, dilation_value,
-                                      transposed_value, output_padding_value, group_value, output_mask});
+    ib->ConvolutionGrad(ib->GetInput(kIndex10), x, w, bias, pad_value, stride_value, dilation_value, transposed_value,
+                        output_padding_value, group_value, output_mask);
   auto dx = ib->TupleGetItem(conv2d_grad_out, 0);
   auto dw = ib->TupleGetItem(conv2d_grad_out, 1);
   auto dbias = ib->TupleGetItem(conv2d_grad_out, 2);
@@ -607,12 +607,12 @@ REG_BPROP_BUILDER("Dense").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
 
   NodePtrList ret_shape = ib->ShapeCalc(g_dense_shapecalc0, {x, w, b, dout});
 
-  auto x_2d_shape = ret_shape[kIndex0];
-  auto w_2d_shape = ret_shape[kIndex1];
-  auto dout_2d_shape = ret_shape[kIndex2];
-  auto b_reduce_shape = ret_shape[kIndex3];
-  auto x_shape = ret_shape[kIndex4];
-  auto w_shape = ret_shape[kIndex5];
+  const auto &x_2d_shape = ret_shape[kIndex0];
+  const auto &w_2d_shape = ret_shape[kIndex1];
+  const auto &dout_2d_shape = ret_shape[kIndex2];
+  const auto &b_reduce_shape = ret_shape[kIndex3];
+  const auto &x_shape = ret_shape[kIndex4];
+  const auto &w_shape = ret_shape[kIndex5];
 
   dout = ib->Reshape(dout, dout_2d_shape);
   db = b->need_compute_grad_out() ? ib->SumExt(dout, b_reduce_shape, ib->Value(false)) : ib->OutZeros(b);
@@ -1054,11 +1054,9 @@ REG_BPROP_BUILDER("GroupNorm").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex6);
 
   auto result =
-    ib->Emit("GroupNormGrad",
-             {ib->TupleGetItem(dout, 0), x, ib->TupleGetItem(out, 1), ib->TupleGetItem(out, 2), gamma, num_groups,
-              ib->Value<bool>(x->need_compute_grad_out()), ib->Value<bool>(gamma->need_compute_grad_out()),
-              ib->Value<bool>(beta->need_compute_grad_out())},
-             {});
+    ib->GroupNormGrad(ib->TupleGetItem(dout, 0), x, ib->TupleGetItem(out, 1), ib->TupleGetItem(out, 2), gamma,
+                      num_groups, ib->Value<bool>(x->need_compute_grad_out()),
+                      ib->Value<bool>(gamma->need_compute_grad_out()), ib->Value<bool>(beta->need_compute_grad_out()));
 
   auto d_x = ib->TupleGetItem(result, 0);
   auto d_gamma = ib->TupleGetItem(result, 1);
@@ -1083,10 +1081,8 @@ REG_BPROP_BUILDER("LayerNormExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
        normalized_shape_ptr->isa<tensor::BaseTensor>())) {
     is_shape_mutable = false;
   }
-  auto result = ib->Emit(
-    "LayerNormGradExt",
-    {ib->TupleGetItem(dout, 0), x, normalized_shape, ib->TupleGetItem(out, 1), ib->TupleGetItem(out, 2), gamma, beta},
-    {});
+  auto result = ib->LayerNormGradExt(ib->TupleGetItem(dout, 0), x, normalized_shape, ib->TupleGetItem(out, 1),
+                                     ib->TupleGetItem(out, 2), gamma, beta);
   auto d_x = x->need_compute_grad_out() ? ib->TupleGetItem(result, 0) : ib->OutZeros(x);
   auto d_gamma = gamma->need_compute_grad_out() ? ib->TupleGetItem(result, 1) : ib->OutZeros(gamma);
   auto d_beta = beta->need_compute_grad_out() ? ib->TupleGetItem(result, 2) : ib->OutZeros(beta);
@@ -2037,7 +2033,7 @@ REG_BPROP_BUILDER("Softmax").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
   auto dim = ib->TupleGetItem(axis, 0);
-  auto dx = ib->Emit("SoftmaxBackward", {dout, out, dim});
+  auto dx = ib->SoftmaxBackward(dout, out, dim);
   return {dx, ib->OutZeros(axis)};
 });
 
@@ -2699,7 +2695,7 @@ REG_BPROP_BUILDER("SparseSoftmaxCrossEntropyWithLogitsV2").SetUnusedInputs({i1})
   grad_loss = ib->ExpandDims(grad_loss, -1);
   auto grad = ib->Mul(grad_loss, softmax_grad);
   if (ib->TupleGetItem(dout, 1) != nullptr) {
-    auto softmax = ib->Emit("Softmax", {logits, ib->Value<ShapeVector>({1})});
+    auto softmax = ib->Softmax(logits, ib->Value<ShapeVector>({1}));
     auto x = ib->ExpandDims(ib->TupleGetItem(dout, 1), 1);
     auto y = ib->ExpandDims(softmax, 2);
     auto matmul_tmp = ib->BatchMatMul(x, y);
@@ -2772,9 +2768,8 @@ REG_BPROP_BUILDER("ConstantPadND").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib
   }
 
   auto constant_values = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("ConstantPadND", {dout, neg_pad, ib->ZerosLike(constant_values)});
+  auto dx = ib->ConstantPadND(dout, neg_pad, ib->ZerosLike(constant_values));
   if (has_constant_values) {
-    auto constant_values = ib->GetInput(kIndex2);
     return {dx, ib->OutZeros(paddings), ib->OutZeros(constant_values)};
   } else {
     return {dx, ib->OutZeros(paddings)};
@@ -2874,12 +2869,10 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   auto attention_out = ib->TupleGetItem(out, kIndex3);
   auto dout = ib->GetInput(kIndex19);
   auto d_attention_out = ib->TupleGetItem(dout, kIndex3);
-  auto grad =
-    ib->Emit("FlashAttentionScoreGrad", {query,         key,           value,       d_attention_out, pse_shift,
-                                         drop_mask,     padding_mask,  attn_mask,   softmax_max,     softmax_sum,
-                                         softmax_out,   attention_out, prefix,      actual_seq_qlen, actual_seq_kvlen,
-                                         head_num,      keep_prob,     scale_value, pre_tokens,      next_tokens,
-                                         inner_precise, input_layout,  sparse_mode});
+  auto grad = ib->FlashAttentionScoreGrad(query, key, value, d_attention_out, pse_shift, drop_mask, padding_mask,
+                                          attn_mask, softmax_max, softmax_sum, softmax_out, attention_out, prefix,
+                                          actual_seq_qlen, actual_seq_kvlen, head_num, keep_prob, scale_value,
+                                          pre_tokens, next_tokens, inner_precise, input_layout, sparse_mode);
   auto g_query = ib->TupleGetItem(grad, kIndex0);
   auto g_key = ib->TupleGetItem(grad, kIndex1);
   auto g_value = ib->TupleGetItem(grad, kIndex2);

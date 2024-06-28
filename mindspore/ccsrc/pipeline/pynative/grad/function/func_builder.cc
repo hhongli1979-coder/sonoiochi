@@ -30,10 +30,59 @@
 #include "mindspore/core/ops/op_utils.h"
 #include "frontend/operator/cc_implementations.h"
 #include "mindspore/ccsrc/kernel/pyboost/op_register.h"
-#include "kernel/pyboost/auto_generate/cast.h"
+#include "pipeline/pynative/grad/function/auto_generate/pyboost_native_grad_functions.h"
 
 namespace mindspore::pynative::autograd {
 namespace {
+void FlattenShape(const NodePtr &input, ShapeArray *args, std::vector<std::vector<size_t>> *pos_idx) {
+  MS_EXCEPTION_IF_NULL(input);
+  // input[i]'s shape is used
+  const auto &abs = input->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (!abs->isa<abstract::AbstractSequence>()) {
+    auto input_shape = input->shape();
+    pos_idx->push_back({args->size()});
+    (void)args->emplace_back(input_shape);
+  } else {
+    const auto &sequence_abs = abs->cast<abstract::AbstractSequencePtr>();
+    (void)ops::TryGetShapeArg(sequence_abs, args, pos_idx);
+  }
+}
+
+template <typename T>
+std::vector<T> ConvertValueSeqToVector(const ValueSequencePtr &tuple) {
+  std::vector<T> result;
+  const auto &values = tuple->value();
+  for (const auto &value : values) {
+    (void)result.emplace_back(GetValue<T>(value));
+  }
+  MS_LOG(DEBUG) << "Convert ValueTuple to vector " << result;
+  return result;
+}
+
+std::vector<int64_t> GetIntList(const NodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  ValuePtr value_ptr = node->BuildValue();
+  if (value_ptr->isa<ValueSequence>()) {
+    const auto &seq = value_ptr->cast<ValueSequencePtr>();
+    return ConvertValueSeqToVector<int64_t>(seq);
+  }
+  if (value_ptr->isa<Int64Imm>()) {
+    return {GetValue<int64_t>(value_ptr)};
+  }
+  if (value_ptr->isa<Int32Imm>()) {
+    return {static_cast<int64_t>(GetValue<int64_t>(value_ptr))};
+  }
+  if (value_ptr->isa<tensor::BaseTensor>()) {
+    auto tensor = value_ptr->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    // In pynative mode, need data sync before get tensor value, otherwise the tensor value may be undefined.
+    tensor->data_sync();
+    return CheckAndConvertUtils::CheckTensorIntValue("value", value_ptr, "GetIntList");
+  }
+  return std::vector<int64_t>{};
+}
+
 template <typename T>
 std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header = "") {
   static constexpr size_t end_char_size = 2;
@@ -137,6 +186,12 @@ bool ParseCond(const NodePtr &cond) {
 }
 }  // namespace
 
+FuncBuilder::FuncBuilder(const std::string &name, std::string device_target, const expander::ExpanderInferPtr &infer)
+    : BpropBuilder(name, infer), device_target_(device_target) {
+  pass_forward_ = std::make_shared<bprop_pass::FuncPassForward>(this, std::move(device_target));
+  NativeFunc::set_device_target(device_target_);
+}
+
 NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kEmitOp, prim->name(),
                                      false);
@@ -191,6 +246,51 @@ NodePtr FuncBuilder::EmitValue(const ValuePtr &value) {
   return node;
 }
 
+NodePtrList FuncBuilder::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs) {
+  size_t input_size = inputs.size();
+  ShapeArray const_args;
+  const_args.reserve(input_size);
+  std::vector<std::vector<size_t>> pos_idx;
+  pos_idx.reserve(input_size);
+  for (size_t i = 0; i < input_size; ++i) {
+    FlattenShape(inputs[i], &const_args, &pos_idx);
+  }
+  NodePtrList res;
+  auto out = functor->Calc(const_args, pos_idx);
+  res.reserve(out.size());
+  (void)std::transform(out.begin(), out.end(), std::back_inserter(res),
+                       [this](const ShapeVector &sh) { return Value(sh); });
+  return res;
+}
+
+NodePtrList FuncBuilder::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs, const std::vector<int64_t> &value_depend) {
+  std::vector<bool> only_depend_shape(inputs.size(), true);
+  for (auto idx : value_depend) {
+    only_depend_shape[LongToSize(idx)] = false;
+  }
+  size_t input_size = inputs.size();
+  ShapeArray const_args;
+  const_args.reserve(input_size);
+  std::vector<std::vector<size_t>> pos_idx;
+  pos_idx.reserve(input_size);
+  for (size_t i = 0; i < input_size; ++i) {
+    if (!only_depend_shape[i]) {
+      // input[i]'s value is used
+      const auto shape =  GetIntList(inputs[i]);
+      pos_idx.push_back({const_args.size()});
+      const_args.push_back(shape);
+    } else {
+      FlattenShape(inputs[i], &const_args, &pos_idx);
+    }
+  }
+  NodePtrList res;
+  auto out = functor->Calc(const_args, pos_idx);
+  res.reserve(out.size());
+  (void)std::transform(out.begin(), out.end(), std::back_inserter(res),
+                       [this](const ShapeVector &sh) { return Value(sh); });
+  return res;
+}
+
 NodePtr FuncBuilder::Stack(const NodePtr &x, const ValuePtr &axis_value) {
   NodePtrList node_inputs = FlattenNode(x);
   int64_t axis = GetValue<int64_t>(axis_value);
@@ -202,6 +302,151 @@ NodePtr FuncBuilder::Stack(const NodePtrList &x, int64_t axis) {
   expander::DAttr attrs{std::make_pair(kAttrDynInputSizes, MakeValue(dyn_size)),
                         std::make_pair("axis", MakeValue(axis))};
   return Emit(kStackOpName, x, attrs);
+}
+
+NodePtr FuncBuilder::Cast(const NodePtr &node, const TypePtr &type) {
+  if (node->dtype()->type_id() == type->type_id()) {
+    return node;
+  }
+  return NativeFunc::Cast(node, Value(static_cast<int64_t>(type->type_id())));
+}
+
+NodePtr FuncBuilder::Reshape(const NodePtr &node, const NodePtr &shape) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(shape->Value());
+  if (!shape->Value()->isa<ValueSequence>()) {
+    MS_LOG(EXCEPTION) << "Reshape op second input should be vector<int> "
+                      << "but got" << shape->Value()->ToString();
+  }
+  const auto &seq = shape->Value()->cast<ValueSequencePtr>();
+  auto dst_shape = ConvertValueSeqToVector<int64_t>(seq);
+  auto node_shape = node->shape();
+  if (node_shape == dst_shape) {
+    return node;
+  }
+  return NativeFunc::Reshape(node, shape);
+}
+
+NodePtr FuncBuilder::Transpose(const NodePtr &node, const NodePtr &perm) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(perm);
+  MS_EXCEPTION_IF_NULL(perm->Value());
+  if (!perm->Value()->isa<ValueSequence>()) {
+    MS_LOG(EXCEPTION) << "Transpose op second input should be vector<int> "
+                      << "but got" << perm->Value()->ToString();
+  }
+  const auto &seq = perm->Value()->cast<ValueSequencePtr>();
+  auto perm_list = ConvertValueSeqToVector<int64_t>(seq);
+  // perm like [0, 1, 2, 3] does not need transpose.
+  auto n = SizeToLong(perm_list.size());
+  for (size_t i = 0; i < perm_list.size(); ++i) {
+    // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
+    auto perm_i = perm_list[i] < 0 ? (perm_list[i] + n) : perm_list[i];
+    if (perm_i != static_cast<int64_t>(i)) {
+      return NativeFunc::Transpose(node, perm);
+    }
+  }
+  return node;
+}
+
+NodePtr FuncBuilder::SumExt(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims) {
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(axis);
+  MS_EXCEPTION_IF_NULL(keep_dims);
+  auto input_dtype_id = input->dtype()->type_id();
+  auto dtype = Value(static_cast<int64_t>(input_dtype_id));
+  MS_EXCEPTION_IF_NULL(dtype);
+  return NativeFunc::SumExt(input, axis, keep_dims, dtype);
+}
+
+NodePtr FuncBuilder::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) {
+  return NativeFunc::MatMul(a, b, Value(transpose_a), Value(transpose_b));
+}
+
+NodePtr FuncBuilder::MatMulExt(const NodePtr &a, const NodePtr &b) {
+  auto [input, mat] = UnifyDtype2(a, b);
+  return NativeFunc::MatMulExt(input, mat);
+}
+
+NodePtr FuncBuilder::Add(const NodePtr &lhs, const NodePtr &rhs) {
+  auto [input, other] = UnifyDtype2(lhs, rhs);
+  return NativeFunc::Add(input, other);
+}
+NodePtr FuncBuilder::Sub(const NodePtr &lhs, const NodePtr &rhs) {
+  auto [input, other] = UnifyDtype2(lhs, rhs);
+  return NativeFunc::Sub(input, other);
+}
+NodePtr FuncBuilder::Mul(const NodePtr &lhs, const NodePtr &rhs) {
+  auto [input, other] = UnifyDtype2(lhs, rhs);
+  return NativeFunc::Mul(input, other);
+}
+NodePtr FuncBuilder::Div(const NodePtr &lhs, const NodePtr &rhs) {
+  auto [input, other] = UnifyDtype2(lhs, rhs);
+  return NativeFunc::Div(input, other);
+}
+
+NodePtr FuncBuilder::Neg(const NodePtr &node) { return NativeFunc::Neg(node); }
+
+NodePtr FuncBuilder::Reciprocal(const NodePtr &node) { return NativeFunc::Reciprocal(node); }
+
+NodePtr FuncBuilder::Square(const NodePtr &node) { return NativeFunc::Square(node); }
+
+NodePtr FuncBuilder::Pow(const NodePtr &lhs, const NodePtr &rhs) {
+  auto [input, exponent] = UnifyDtype2(lhs, rhs);
+  return NativeFunc::Pow(input, exponent);
+}
+
+NodePtr FuncBuilder::Exp(const NodePtr &node) { return NativeFunc::Exp(node); }
+
+NodePtr FuncBuilder::Softmax(const NodePtr &input, const NodePtr &axis) { return NativeFunc::Softmax(input, axis); }
+
+NodePtr FuncBuilder::SoftmaxBackward(const NodePtr &dout, const NodePtr &out, const NodePtr &dim) {
+  return NativeFunc::SoftmaxBackward(dout, out, dim);
+}
+
+NodePtr FuncBuilder::SiLUGrad(const NodePtr &dout, const NodePtr &x) { return NativeFunc::SiLUGrad(dout, x); }
+
+NodePtr FuncBuilder::ConstantPadND(const NodePtr &input, const NodePtr &padding, const NodePtr &value) {
+  return NativeFunc::ConstantPadND(input, padding, value);
+}
+
+NodePtr FuncBuilder::Concat(const NodePtr &tensors, const NodePtr &axis) {
+  tensors->SetValue(FillZeros(tensors->Value(), tensors->abstract()));
+  return NativeFunc::Concat(tensors, axis);
+}
+
+NodePtr FuncBuilder::LayerNormGradExt(const NodePtr &dy, const NodePtr &x, const NodePtr &normalized_shape,
+                                      const NodePtr &mean, const NodePtr &variance, const NodePtr &gamma,
+                                      const NodePtr &beta) {
+  return NativeFunc::LayerNormGradExt(dy, x, normalized_shape, mean, variance, gamma, beta);
+}
+
+NodePtr FuncBuilder::FlashAttentionScoreGrad(
+  const NodePtr &query, const NodePtr &key, const NodePtr &value, const NodePtr &dy, const NodePtr &pse_shift,
+  const NodePtr &drop_mask, const NodePtr &padding_mask, const NodePtr &atten_mask, const NodePtr &softmax_max,
+  const NodePtr &softmax_sum, const NodePtr &softmax_in, const NodePtr &attention_in, const NodePtr &prefix,
+  const NodePtr &actual_seq_qlen, const NodePtr &actual_seq_kvlen, const NodePtr &head_num, const NodePtr &keep_prob,
+  const NodePtr &scale_value, const NodePtr &pre_tokens, const NodePtr &next_tokens, const NodePtr &inner_precise,
+  const NodePtr &input_layout, const NodePtr &sparse_mode) {
+  return NativeFunc::FlashAttentionScoreGrad(query, key, value, dy, pse_shift, drop_mask, padding_mask, atten_mask,
+                                             softmax_max, softmax_sum, softmax_in, attention_in, prefix,
+                                             actual_seq_qlen, actual_seq_kvlen, head_num, keep_prob, scale_value,
+                                             pre_tokens, next_tokens, inner_precise, input_layout, sparse_mode);
+}
+
+NodePtr FuncBuilder::GroupNormGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &mean, const NodePtr &rstd,
+                                   const NodePtr &gamma_opt, const NodePtr &num_groups, const NodePtr &dx_is_require,
+                                   const NodePtr &dgamma_is_require, const NodePtr &dbeta_is_require) {
+  return NativeFunc::GroupNormGrad(dy, x, mean, rstd, gamma_opt, num_groups, dx_is_require, dgamma_is_require,
+                                   dbeta_is_require);
+}
+
+NodePtr FuncBuilder::ConvolutionGrad(const NodePtr &dout, const NodePtr &input, const NodePtr &weight,
+                                     const NodePtr &bias, const NodePtr &stride, const NodePtr &padding,
+                                     const NodePtr &dilation, const NodePtr &transposed, const NodePtr &output_padding,
+                                     const NodePtr &groups, const NodePtr &output_mask) {
+  return NativeFunc::ConvolutionGrad(dout, input, weight, bias, stride, padding, dilation, transposed, output_padding,
+                                     groups, output_mask);
 }
 
 NodePtr FuncBuilder::BatchNormGrad(const NodePtrList &inputs, bool is_scale_or_bias_grad) {
@@ -267,7 +512,7 @@ ValuePtr FuncBuilder::Add(const ValuePtr &input, const ValuePtr &other) {
   auto other_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(other->ToAbstract());
   auto input_node = NewFuncNode(input, input_abs, InputType::kOpOutput);
   auto other_node = NewFuncNode(other, other_abs, InputType::kOpOutput);
-  return EmitOp(prim::kPrimAdd, {input_node, other_node})->Value();
+  return Add(input_node, other_node)->Value();
 }
 
 NodePtr FuncBuilder::TupleGetItem(const NodePtr &input, const NodePtr &index) {

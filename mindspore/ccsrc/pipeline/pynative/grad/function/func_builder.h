@@ -32,16 +32,54 @@ using BpropBuilder = expander::bprop::BpropBuilder;
 
 class FuncBuilder : public BpropBuilder {
  public:
-  FuncBuilder(const std::string &name, std::string device_target, const expander::ExpanderInferPtr &infer = nullptr)
-      : BpropBuilder(name, infer), device_target_(device_target) {
-    pass_forward_ = std::make_shared<bprop_pass::FuncPassForward>(this, std::move(device_target));
-  }
+  FuncBuilder(const std::string &name, std::string device_target, const expander::ExpanderInferPtr &infer = nullptr);
   ~FuncBuilder() override = default;
   NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) override;
   NodePtr EmitValue(const ValuePtr &value) override;
+  NodePtrList ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs) override;
+  NodePtrList ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs, const std::vector<int64_t> &value_depend) override;
   // Override Stack to flatten tuple input.
   NodePtr Stack(const NodePtr &x, const ValuePtr &axis) override;
   NodePtr Stack(const NodePtrList &x, int64_t axis) override;
+  // Override to optimize performance.
+  NodePtr Cast(const NodePtr &node, const TypePtr &type) override;
+  NodePtr Reshape(const NodePtr &node, const NodePtr &shape) override;
+  NodePtr Transpose(const NodePtr &node, const NodePtr &perm) override;
+  NodePtr SumExt(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims) override;
+  NodePtr MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) override;
+  NodePtr MatMulExt(const NodePtr &a, const NodePtr &b) override;
+  NodePtr Add(const NodePtr &lhs, const NodePtr &rhs) override;
+  NodePtr Sub(const NodePtr &lhs, const NodePtr &rhs) override;
+  NodePtr Mul(const NodePtr &lhs, const NodePtr &rhs) override;
+  NodePtr Div(const NodePtr &lhs, const NodePtr &rhs) override;
+  NodePtr Neg(const NodePtr &node) override;
+  NodePtr Reciprocal(const NodePtr &node) override;
+  NodePtr Square(const NodePtr &node) override;
+  NodePtr Pow(const NodePtr &lhs, const NodePtr &rhs) override;
+  NodePtr Exp(const NodePtr &node) override;
+  NodePtr Softmax(const NodePtr &input, const NodePtr &axis) override;
+  NodePtr SoftmaxBackward(const NodePtr &dout, const NodePtr &out, const NodePtr &dim) override;
+  NodePtr SiLUGrad(const NodePtr &dout, const NodePtr &x) override;
+  NodePtr ConstantPadND(const NodePtr &input, const NodePtr &padding, const NodePtr &value) override;
+  NodePtr Concat(const NodePtr &tensors, const NodePtr &axis) override;
+  NodePtr LayerNormGradExt(const NodePtr &dy, const NodePtr &x, const NodePtr &normalized_shape, const NodePtr &mean,
+                           const NodePtr &variance, const NodePtr &gamma, const NodePtr &beta) override;
+  NodePtr FlashAttentionScoreGrad(const NodePtr &query, const NodePtr &key, const NodePtr &value, const NodePtr &dy,
+                                  const NodePtr &pse_shift, const NodePtr &drop_mask, const NodePtr &padding_mask,
+                                  const NodePtr &atten_mask, const NodePtr &softmax_max, const NodePtr &softmax_sum,
+                                  const NodePtr &softmax_in, const NodePtr &attention_in, const NodePtr &prefix,
+                                  const NodePtr &actual_seq_qlen, const NodePtr &actual_seq_kvlen,
+                                  const NodePtr &head_num, const NodePtr &keep_prob, const NodePtr &scale_value,
+                                  const NodePtr &pre_tokens, const NodePtr &next_tokens, const NodePtr &inner_precise,
+                                  const NodePtr &input_layout, const NodePtr &sparse_mode) override;
+  NodePtr GroupNormGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &mean, const NodePtr &rstd,
+                        const NodePtr &gamma_opt, const NodePtr &num_groups, const NodePtr &dx_is_require,
+                        const NodePtr &dgamma_is_require, const NodePtr &dbeta_is_require) override;
+  NodePtr ConvolutionGrad(const NodePtr &dout, const NodePtr &input, const NodePtr &weight, const NodePtr &bias,
+                          const NodePtr &stride, const NodePtr &padding, const NodePtr &dilation,
+                          const NodePtr &transposed, const NodePtr &output_padding, const NodePtr &groups,
+                          const NodePtr &output_mask) override;
+
   NodePtr BatchNormGrad(const NodePtrList &inputs, bool is_scale_or_bias_grad) override;
   NodePtr SparseSoftmaxCrossEntropyWithLogits(const NodePtrList &inputs, const expander::DAttr &attrs,
                                               const NodePtr &out, const NodePtr &dout, bool is_graph_mode) override;

@@ -1778,8 +1778,9 @@ REG_BPROP_BUILDER("Padding").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
 
 DEF_PURE_SHAPE_CALC(g_transpose)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
-    auto perm = inputs[0];
+    const auto &perm = inputs[0];
     std::vector<int64_t> new_perm;
+    new_perm.reserve(perm.size());
     (void)std::transform(perm.begin(), perm.end(), std::back_inserter(new_perm),
                          [&perm](const int64_t v) { return v >= 0 ? v : v + SizeToLong(perm.size()); });
     auto res_perm = InvertPermutation(new_perm);

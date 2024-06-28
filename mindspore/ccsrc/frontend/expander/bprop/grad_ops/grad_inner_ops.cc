@@ -230,7 +230,7 @@ REG_BPROP_BUILDER("DynamicBroadcastTo").SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("SiLU").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("SiLUGrad", {dout, x});
+  auto dx = ib->SiLUGrad(dout, x);
   return {dx};
 });
 

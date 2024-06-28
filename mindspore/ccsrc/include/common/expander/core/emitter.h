@@ -70,38 +70,45 @@ class COMMON_EXPORT Emitter {
   NodePtr ScalarDiv(const NodePtr &lhs, const NodePtr &rhs) { return Emit(ops::kNameScalarDiv, {lhs, rhs}); }
   NodePtr ScalarFloorDiv(const NodePtr &lhs, const NodePtr &rhs) { return Emit(ops::kNameScalarFloorDiv, {lhs, rhs}); }
   NodePtr ScalarNeg(const NodePtr &node) { return Emit(ops::kNameScalarUsub, {node}); }
-  NodePtr Cast(const NodePtr &node, const TypePtr &type);
+  virtual NodePtr Cast(const NodePtr &node, const TypePtr &type);
   NodePtr Cast(const NodePtr &node, TypeId type_id) { return Cast(node, TypeIdToType(type_id)); }
 
-  NodePtr Reshape(const NodePtr &node, const NodePtr &shape);
+  virtual NodePtr Reshape(const NodePtr &node, const NodePtr &shape);
   NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) { return Reshape(node, Value(shape)); }
   NodePtr ExpandDims(const NodePtr &node, int64_t axis) { return Emit(kExpandDimsOpName, {node, Value(axis)}); }
   NodePtr Abs(const NodePtr &node) { return Emit(mindspore::kAbsOpName, {node}); }
-  NodePtr Neg(const NodePtr &node) { return Emit(mindspore::kNegOpName, {node}); }
-  NodePtr Reciprocal(const NodePtr &node) { return Emit(mindspore::kReciprocalOpName, {node}); }
-  NodePtr Square(const NodePtr &node) { return Emit(mindspore::kSquareOpName, {node}); }
+  virtual NodePtr Neg(const NodePtr &node) { return Emit(mindspore::kNegOpName, {node}); }
+  virtual NodePtr Reciprocal(const NodePtr &node) { return Emit(mindspore::kReciprocalOpName, {node}); }
+  virtual NodePtr Square(const NodePtr &node) { return Emit(mindspore::kSquareOpName, {node}); }
   NodePtr Sign(const NodePtr &node) { return Emit(prim::kPrimSign->name(), {node}); }
-  NodePtr Exp(const NodePtr &x);
+  virtual NodePtr Exp(const NodePtr &x);
   NodePtr Log(const NodePtr &x);
-  NodePtr Transpose(const NodePtr &node, const NodePtr &perm);
+  virtual NodePtr Transpose(const NodePtr &node, const NodePtr &perm);
   NodePtr Transpose(const NodePtr &node, const ShapeVector &perm) { return Transpose(node, Value(perm)); }
   NodePtr Tile(const NodePtr &node, const NodePtr &dims);
   NodePtr Tile(const NodePtr &node, const ShapeVector &dims) { return Tile(node, Value(dims)); }
-  NodePtr Concat(const NodePtr &input, int64_t axis) { return Emit(kConcatOpName, {input, Value(axis)}); }
+  virtual NodePtr Concat(const NodePtr &input, const NodePtr &axis) { return Emit(kConcatOpName, {input, axis}); }
+  NodePtr Concat(const NodePtr &input, int64_t axis) { return Concat(input, Value(axis)); }
   NodePtr Concat(const NodePtrList &inputs, int64_t axis) {
     return Emit(kConcatOpName, {MakeTuple(inputs), Value(axis)});
   }
-  NodePtr Add(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(mindspore::kAddOpName, lhs, rhs); }
-  NodePtr Sub(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(mindspore::kSubOpName, lhs, rhs); }
-  NodePtr Mul(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(mindspore::kMulOpName, lhs, rhs); }
-  NodePtr Div(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kDivOpName, lhs, rhs); }
+  virtual NodePtr Add(const NodePtr &lhs, const NodePtr &rhs) {
+    return UnifyDtypeAndEmit(mindspore::kAddOpName, lhs, rhs);
+  }
+  virtual NodePtr Sub(const NodePtr &lhs, const NodePtr &rhs) {
+    return UnifyDtypeAndEmit(mindspore::kSubOpName, lhs, rhs);
+  }
+  virtual NodePtr Mul(const NodePtr &lhs, const NodePtr &rhs) {
+    return UnifyDtypeAndEmit(mindspore::kMulOpName, lhs, rhs);
+  }
+  virtual NodePtr Div(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kDivOpName, lhs, rhs); }
   NodePtr RealDiv(const NodePtr &lhs, const NodePtr &rhs) {
     return UnifyDtypeAndEmit(mindspore::kRealDivOpName, lhs, rhs);
   }
   NodePtr Mod(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Mod", lhs, rhs); }
-  NodePtr Pow(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kPowOpName, lhs, rhs); }
-  NodePtr MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false);
-  NodePtr MatMulExt(const NodePtr &a, const NodePtr &b);
+  virtual NodePtr Pow(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kPowOpName, lhs, rhs); }
+  virtual NodePtr MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false);
+  virtual NodePtr MatMulExt(const NodePtr &a, const NodePtr &b);
   NodePtr BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false);
   NodePtr Maximum(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kMaximumOpName, lhs, rhs); }
   NodePtr Minimum(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kMinimumOpName, lhs, rhs); }
@@ -180,6 +187,45 @@ class COMMON_EXPORT Emitter {
   NodePtr LinSpace(const NodePtr &start, const NodePtr &stop, const NodePtr &num) {
     return Emit("LinSpace", {start, stop, num});
   }
+  virtual NodePtr Softmax(const NodePtr &input, const NodePtr &axis) { return Emit("Softmax", {input, axis}); }
+  virtual NodePtr SoftmaxBackward(const NodePtr &dout, const NodePtr &out, const NodePtr &dim) {
+    return Emit("SoftmaxBackward", {dout, out, dim});
+  }
+  virtual NodePtr SiLUGrad(const NodePtr &dout, const NodePtr &x) { return Emit("SiLUGrad", {dout, x}); }
+  virtual NodePtr ConstantPadND(const NodePtr &input, const NodePtr &padding, const NodePtr &value) {
+    return Emit("ConstantPadND", {input, padding, value});
+  }
+  virtual NodePtr LayerNormGradExt(const NodePtr &dy, const NodePtr &x, const NodePtr &normalized_shape,
+                                   const NodePtr &mean, const NodePtr &variance, const NodePtr &gamma,
+                                   const NodePtr &beta) {
+    return Emit("LayerNormGradExt", {dy, x, normalized_shape, mean, variance, gamma, beta});
+  }
+  virtual NodePtr FlashAttentionScoreGrad(
+    const NodePtr &query, const NodePtr &key, const NodePtr &value, const NodePtr &dy, const NodePtr &pse_shift,
+    const NodePtr &drop_mask, const NodePtr &padding_mask, const NodePtr &atten_mask, const NodePtr &softmax_max,
+    const NodePtr &softmax_sum, const NodePtr &softmax_in, const NodePtr &attention_in, const NodePtr &prefix,
+    const NodePtr &actual_seq_qlen, const NodePtr &actual_seq_kvlen, const NodePtr &head_num, const NodePtr &keep_prob,
+    const NodePtr &scale_value, const NodePtr &pre_tokens, const NodePtr &next_tokens, const NodePtr &inner_precise,
+    const NodePtr &input_layout, const NodePtr &sparse_mode) {
+    return Emit(
+      "FlashAttentionScoreGrad",
+      {query,       key,         value,      dy,           pse_shift,     drop_mask,       padding_mask,     atten_mask,
+       softmax_max, softmax_sum, softmax_in, attention_in, prefix,        actual_seq_qlen, actual_seq_kvlen, head_num,
+       keep_prob,   scale_value, pre_tokens, next_tokens,  inner_precise, input_layout,    sparse_mode});
+  }
+  virtual NodePtr GroupNormGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &mean, const NodePtr &rstd,
+                                const NodePtr &gamma_opt, const NodePtr &num_groups, const NodePtr &dx_is_require,
+                                const NodePtr &dgamma_is_require, const NodePtr &dbeta_is_require) {
+    return Emit("GroupNormGrad",
+                {dy, x, mean, rstd, gamma_opt, num_groups, dx_is_require, dgamma_is_require, dbeta_is_require});
+  }
+  virtual NodePtr ConvolutionGrad(const NodePtr &dout, const NodePtr &input, const NodePtr &weight, const NodePtr &bias,
+                                  const NodePtr &stride, const NodePtr &padding, const NodePtr &dilation,
+                                  const NodePtr &transposed, const NodePtr &output_padding, const NodePtr &groups,
+                                  const NodePtr &output_mask) {
+    return Emit("ConvolutionGrad", {dout, input, weight, bias, stride, padding, dilation, transposed, output_padding,
+                                    groups, output_mask});
+  }
 
   // complex
   NodePtr Conj(const NodePtr &input) {
@@ -213,7 +259,7 @@ class COMMON_EXPORT Emitter {
   std::pair<bool, NodePtr> NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim, bool skip_mode = false);
   NodePtr ReduceSum(const NodePtr &x, const NodePtr &axis, bool keep_dims = false, bool skip_mode = false);
   NodePtr ReduceSum(const NodePtr &x, const ShapeVector &axis = {}, bool keep_dims = false);
-  NodePtr SumExt(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims);
+  virtual NodePtr SumExt(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims);
   NodePtr BroadcastTo(const NodePtr &x, const NodePtr &y);
 
   NodePtr ZerosLike(const NodePtr &node);
@@ -253,7 +299,6 @@ class COMMON_EXPORT Emitter {
   }
   virtual NodePtr SparseSoftmaxCrossEntropyWithLogits(const NodePtrList &inputs, const DAttr &attrs, const NodePtr &out,
                                                       const NodePtr &dout, bool is_graph_mode);
-
   // By comparing x with itself, test whether x is NaN
   inline NodePtr IsNanFunc(const NodePtr &x) { return NotEqual(x, x); }
 
@@ -298,9 +343,15 @@ class COMMON_EXPORT Emitter {
   /// \param[in] valid_func The function to check whether the index and input shape is valid.
   /// \return NodePtrList, the outputs shape list. When inputs are all static-shape tensors, shape vectors are returned.
   /// otherwise CNode tensors are returned.
-  NodePtrList ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs,
-                        const std::vector<int64_t> &value_depend = {}, const ShapeValidFunc &valid_func = nullptr);
-
+  virtual NodePtrList ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs,
+                                const std::vector<int64_t> &value_depend, const ShapeValidFunc &valid_func);
+  virtual NodePtrList ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs,
+                                const std::vector<int64_t> &value_depend) {
+    return ShapeCalc(functor, inputs, value_depend, nullptr);
+  }
+  virtual NodePtrList ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs) {
+    return ShapeCalc(functor, inputs, {}, nullptr);
+  }
   /// \brief Emit a TensorToTuple node.
   NodePtr TensorToTuple(const NodePtr &node);
 
