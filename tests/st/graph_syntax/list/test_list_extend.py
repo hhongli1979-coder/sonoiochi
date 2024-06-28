@@ -74,13 +74,13 @@ def test_list_extend_tensor_3():
     Expectation: No exception.
     """
     @ms.jit
-    def func():
-        x = ms.mutable([ms.Tensor(1), ms.Tensor(2)], dynamic_len=True)
-        y = ms.Tensor([[3, 4], [5, 6]])
+    def func(x, y):
         x.extend(y)
         return x
 
-    out = func()
+    x = ms.mutable([ms.Tensor(1), ms.Tensor(2)], dynamic_len=True)
+    y = ms.Tensor([[3, 4], [5, 6]])
+    out = func(x, y)
     assert isinstance(out, list)
     assert len(out) == 4
     assert np.all(out[0].asnumpy() == ms.Tensor(1).asnumpy())
