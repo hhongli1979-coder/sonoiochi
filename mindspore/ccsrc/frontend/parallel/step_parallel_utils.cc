@@ -565,6 +565,8 @@ void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &man
   }
   if (IsControlFlowNode(cnode)) {
     MS_LOG(INFO) << "Switch";
+    return;
+    /*
     auto switch_cnode = cnode->input(0)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(switch_cnode);
     // extract true branch, false branch is usually also a control flow graph
@@ -574,6 +576,7 @@ void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &man
     MS_EXCEPTION_IF_NULL(fg_out);
     // control flow node, need enter graph to find redistribution pre node.
     RedistributionPreNode(fg_out, manager, pre_nodes);
+    */
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
       IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimAllReduce) || IsPrimitiveCNode(cnode, prim::kPrimInsertGradientOf)) {
