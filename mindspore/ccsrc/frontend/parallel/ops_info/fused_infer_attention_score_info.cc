@@ -278,49 +278,26 @@ Status FusedInferAttentionScoreInfo::InferDevMatrixShape() {
 }
 
 void FusedInferAttentionScoreInfo::InferOptionalTensorMap() {
-  if (is_ifa_) {  // IFA
-    if (atten_mask_rank_ == kRank2) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {dev_matrix_batch_dim_,
-                                                                                dev_matrix_s1_dim_};
-    } else if (atten_mask_rank_ == kRank3) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {dev_matrix_batch_dim_, -1,
-                                                                                dev_matrix_s1_dim_};
-    } else if (atten_mask_rank_ == kRank4) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {dev_matrix_batch_dim_, -1, -1,
-                                                                                dev_matrix_s1_dim_};
-    }
-  } else {
-    int32_t pos_s = 0;
-    if (sparse_mode_ == 0) {
-      pos_s = 1;
-    } else {
-      pos_s = -1;
-    }
-    if (atten_mask_rank_ == kRank2) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {pos_s, -1};
-      optional_op_strategies_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {0, 0};
-    }
-    if (atten_mask_rank_ == kRank3) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {2, pos_s, -1};
-      optional_op_strategies_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {2, 0, 0};
-    }
-    if (atten_mask_rank_ == kRank4) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {2, -1, pos_s, -1};
-      optional_op_strategies_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {2, 0, 0, 0};
-    }
-    if (pse_shift_rank_ == kRank2) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {pos_s, -1};
-      optional_op_strategies_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {0, 0};
-    }
-    if (pse_shift_rank_ == kRank3) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {2, pos_s, -1};
-      optional_op_strategies_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {2, 0, 0};
-    }
-    if (pse_shift_rank_ == kRank4) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {
-        dev_matrix_batch_dim_, dev_matrix_n1_dim_, dev_matrix_s1_dim_, -1};
-    }
+  int32_t pos_s = sparse_mode_ == 0 ? 1 : -1;
+  vector<int64_t> atten_mask_map;
+  vector<int64_t> pse_shift_map;
+
+  if (atten_mask_rank_ == kRank2) {
+    atten_mask_map =
+      is_ifa_ ? vector<int64_t>({dev_matrix_batch_dim_, dev_matrix_s1_dim_}) : vector<int64_t>({pos_s, -1});
+  } else if (atten_mask_rank_ == kRank3) {
+    atten_mask_map = is_ifa_ ? vector<int64_t>({dev_matrix_batch_dim_, -1, dev_matrix_s1_dim_})
+                             : vector<int64_t>({dev_matrix_batch_dim_, pos_s, -1});
+  } else if (atten_mask_rank_ == kRank4) {
+    atten_mask_map = is_ifa_ ? vector<int64_t>({dev_matrix_batch_dim_, -1, -1, dev_matrix_s1_dim_})
+                             : vector<int64_t>({dev_matrix_batch_dim_, -1, pos_s, -1});
   }
+  if (pse_shift_rank_ == kRank4) {
+    pse_shift_map = is_ifa_ ? vector<int64_t>({dev_matrix_batch_dim_, dev_matrix_n1_dim_, -1, dev_matrix_s1_dim_})
+                            : vector<int64_t>({dev_matrix_batch_dim_, dev_matrix_n1_dim_, dev_matrix_s1_dim_, -1});
+  }
+  optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = atten_mask_map;
+  optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = pse_shift_map;
 
   for (auto index = static_cast<size_t>(ops::kFusedInferAttentionScoreInputPseShiftIndex);
        index < optional_inputs_.size(); index++) {
@@ -329,14 +306,12 @@ void FusedInferAttentionScoreInfo::InferOptionalTensorMap() {
           index == ops::kFusedInferAttentionScoreInputAntiquantOffsetIndex) {
         if (input_layout_ == FASInputLayoutMode::BSH) {
           (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, 0}));
-          continue;
         } else if (input_layout_ == FASInputLayoutMode::BNSD) {
           (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, 0, -1, -1}));
-          continue;
         } else if (input_layout_ == FASInputLayoutMode::BSND) {
           (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, -1, 0, -1}));
-          continue;
         }
+        continue;
       }
       (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(optional_tensor_map_[index]));
     }
