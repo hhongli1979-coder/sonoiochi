@@ -57,6 +57,7 @@
 #include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
 #include "tools/optimizer/fusion/groupnormsilu_fusion.h"
+#include "tools/optimizer/fusion/groupnorm_transpose_bmm_fusion_nd.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
@@ -98,6 +99,7 @@ constexpr auto kAdjustResizeDimsPass = "AdjustResizeDimsPass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
 constexpr auto kCustomOpGroupNormSiluFusion = "GroupNormSiluFusion";
+constexpr auto kCustomOpGroupNormTransposeBmmFusionND = "GNBMMFusionND";
 constexpr auto kCustomOpGeGluV2Fusion = "GeGluV2Fusion";
 constexpr auto kLayerNormV3Fusion = "LayerNormV3Fusion";
 constexpr auto kFuseAddAndLayernorm = "FuseAddAndLayernorm";
@@ -661,6 +663,11 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
     MS_LOG(INFO) << "using GroupNormSilu";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion}), lite::RET_ERROR,
                       "GroupNormSilu op pass failed.");
+  }
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GNBMM") != plugin_custom_ops.end()) {
+      MS_LOG(INFO) << "using GNBMM";
+      MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormTransposeBmmFusionND}), lite::RET_ERROR,
+                        "GNBMM op pass failed");
   }
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "BatchMatmulToMatmul") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using BMM2MM";
