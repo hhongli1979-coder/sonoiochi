@@ -218,6 +218,15 @@ REG_STRING_TO_ENUM_SPECIAL(backward_mode, StrToBackwardModeMap)
 }  // namespace
 
 int64_t StringToEnumImpl(const std::string &op_name, const std::string &arg_name, const std::string &enum_string) {
+  std::unordered_map<std::string, int64_t> geglu_str_to_enum = {{"NONE", 0}, {"TANH", 1}};
+  if (op_name == "GeGlu") {
+    const auto enum_val_iter = geglu_str_to_enum.find(StrToUpper(enum_string));
+    if (enum_val_iter == geglu_str_to_enum.end()) {
+      MS_EXCEPTION(ValueError) << "Failed to convert the value \"" << enum_string << "\" of input '" << arg_name
+                               << "' of '" << op_name << "' to enum.";
+    }
+    return enum_val_iter->second;
+  }
   const auto &string_to_enum_map = reg_string_to_enum_helper.GetValues(arg_name);
   const auto enum_val_iter = string_to_enum_map.find(StrToUpper(enum_string));
   if (enum_val_iter == string_to_enum_map.end()) {
