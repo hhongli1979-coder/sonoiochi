@@ -16,7 +16,6 @@
 import glob
 import tempfile
 import numpy as np
-import pytest
 import csv
 
 import mindspore
@@ -29,6 +28,7 @@ from mindspore import Profiler
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from tests.security_utils import security_off_wrap
+from tests.mark_utils import arg_mark
 
 
 class Net(nn.Cell):
@@ -93,11 +93,7 @@ class Net1(nn.Cell):
         return output
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@security_off_wrap
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_ascend_profiling():
     """Test ascend profiling"""
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
@@ -119,11 +115,7 @@ def test_ascend_profiling():
         assert glob.glob(f"{tmpdir}/profiler*/*PROF*/mindstudio_profiler_log") == []
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@security_off_wrap
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_ascend_pynative_profiling():
     """
     Feature: Test the ascend pynative model profiling
@@ -139,11 +131,7 @@ def test_ascend_pynative_profiling():
         assert len(glob.glob(f"{tmpdir}/profiler*/ascend_timeline_display_*.json")) == 1
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@security_off_wrap
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_shape():
     """
     Feature: Test the ascend dynamic shape model profiling
@@ -164,11 +152,7 @@ def test_shape():
         assert len(glob.glob(f"{tmpdir}/profiler*/dynamic_shape_*.json")) == 1
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@security_off_wrap
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_collect_custom_aicpu():
     """
     Feature: Profiling can collect custom aicpu operators
