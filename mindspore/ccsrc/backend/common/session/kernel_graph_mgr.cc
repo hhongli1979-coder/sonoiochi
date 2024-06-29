@@ -2049,12 +2049,26 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
   MS_LOG(INFO) << "Create graph: " << graph->graph_id();
   graph->set_device_target(device_target);
   // Create parameter
+  size_t index = 0;
   for (const auto &node : func_graph->parameters()) {
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(DEBUG) << "Start create new node, node = " << node->DebugString();
     auto graph_inputs = graph->MutableInputs();
     MS_EXCEPTION_IF_NULL(graph_inputs);
     auto new_parameter = CreateNewParameter(node, graph.get());
+    auto abstract = new_parameter->abstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    if (abstract->isa<abstract::AbstractRefTensor>()) {
+      auto ref_tensor = abstract->cast<abstract::AbstractRefPtr>();
+      auto ref_key = ref_tensor->ref_key_value()->ToString();
+      auto param_name = new_parameter->name();
+      auto it = parameter_name_map_.find(param_name);
+      if (it != parameter_name_map_.end() && it->second != ref_key) {
+        param_name += "_" + std::to_string(index++);
+        new_parameter->set_name(param_name);
+      }
+      parameter_name_map_.insert({param_name, ref_key});
+    }
     graph_inputs->push_back(new_parameter);
     graph->FrontBackendMapAdd(node, new_parameter);
   }

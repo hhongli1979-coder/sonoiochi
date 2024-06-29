@@ -147,6 +147,7 @@ class BACKEND_EXPORT KernelGraphMgr {
   mindspore::HashMap<KernelGraph *, PartialFuncInfo> kernel_graph_partial_map_;
   mindspore::HashSet<AnfNodePtr> need_flatten_;
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> need_flatten_tuple_map_;
+  mindspore::HashMap<std::string, std::string> parameter_name_map_;
   static GraphId graph_sum_;
   static GraphId pynative_graph_sum_;
   // record all graphs's backend params unique name to its weak_ptr
