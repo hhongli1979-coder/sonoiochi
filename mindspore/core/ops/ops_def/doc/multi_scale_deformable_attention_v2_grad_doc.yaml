@@ -1,0 +1,21 @@
+multi_scale_deformable_attn_grad:
+    description: |
+        Multi Scale Deformable Attention Grad function.
+        Args:
+            value (Tensor, FLOAT, Required): The input tensor.
+            spatial_shapes (Tensor, INT32, Required): The input tensor, spatial shape
+            level_start_index (Tensor, INT32, Required): The input tensor, start index
+            sampling_loc (Tensor, FLOAT, Required): The input tensor, sampling locations
+            attn_weight (Tensor, FLOAT, Required): The input tensor, attention's weight
+            grad_output (Tensor, FLOAT, Required): The input tensor, output of msda
+
+        Returns:
+            grad_value (Tensor): The output tensor.
+            grad_sampling_loc (Tensor): The output tensor.
+            grad_attn_weight (Tensor): The output tensor.
+
+        Raises:
+            TypeError: If input is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend``

@@ -1,0 +1,18 @@
+multi_scale_deformable_attn:
+    description: |
+        Multi Scale Deformable Attention function.
+        Args:
+            value (Tensor, FLOAT, Required): The input tensor.
+            value_spatial_shapes (Tensor, INT32, Required): The input tensor, spatial shapes
+            value_level_start_index (Tensor, INT32, Required): The input tensor, start index
+            sampling_locations (Tensor, FLOAT, Required): The input tensor, sampling locations
+            attention_weights (Tensor, FLOAT, Required): The input tensor, attention's weight
+
+        Returns:
+            output (Tensor): The output tensor.
+
+        Raises:
+            TypeError: If input is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend``
