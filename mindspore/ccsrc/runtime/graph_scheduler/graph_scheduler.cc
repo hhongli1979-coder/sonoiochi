@@ -754,12 +754,15 @@ void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, Acto
     // GE backend's memory optimization litmits the thread number to be 1, but the memory is not a problem in inference
     // so the multi-thread can be enabled.
     return;
+  } else if (actor_set->has_dynamic_shape_) {
+    auto context = MsContext::GetInstance();
+    if (context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "O2" &&
+        context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+      MS_LOG(EXCEPTION) << "The training phase doesn't support the dynamic shape with jit_level O2.";
+    }
   }
 
   static constexpr size_t kSingleThreadNum = 1;
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-
   auto calculate_runtime_pipeline_thread_num = [this]() {
     return already_spawn_kernel_async_infer_resize_actor_
              ? kMultiPipelineThreadNum
