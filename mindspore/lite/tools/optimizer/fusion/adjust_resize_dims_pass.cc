@@ -100,6 +100,52 @@ CNodePtr CreateSqueezeCnode(const FuncGraphPtr &func_graph, const CNodePtr &cnod
   return squeeze_node;
 }
 
+std::vector<float> GetResizeShape(const CNodePtr &resize_cnode) {
+  MS_CHECK_TRUE_RET(resize_cnode != nullptr, {});
+  if (resize_cnode->inputs().size() < kInputIndex_2 + 1) {
+    MS_LOG(INFO) << "The inputs num of " << resize_cnode->fullname_with_scope() << " is smaller than "
+                 << (kInputIndex_2 + 1) << ", please check it!";
+    return {};
+  }
+  if (!utils::isa<ParameterPtr>(resize_cnode->input(kInputIndex_2))) {
+    MS_LOG(INFO) << "The third input of resize_cnode is not Parameter!";
+    return {};
+  }
+  auto resize_shape_node = resize_cnode->input(kInputIndex_2)->cast<ParameterPtr>();
+  if (resize_shape_node->default_param() == nullptr) {
+    MS_LOG(INFO) << "resize_shape_node->default_param() is nullptr!";
+    return {};
+  }
+  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(resize_shape_node->default_param());
+  if (shape_tensor == nullptr) {
+    MS_LOG(INFO) << "Get resize shape_tensor failed!";
+    return {};
+  }
+  if (shape_tensor->data_type() == kNumberTypeFloat32) {
+    auto tensor_data = static_cast<float *>(shape_tensor->data_c());
+    if (tensor_data == nullptr) {
+      MS_LOG(ERROR) << "tensor_data is nullptr!";
+      return {};
+    }
+  } else {
+    MS_LOG(INFO) << "not support data type, " << shape_tensor->data_type();
+    return {};
+  }
+  float *tensor_data = reinterpret_cast<float *>(shape_tensor->data_c());
+  if (tensor_data == nullptr) {
+    MS_LOG(INFO) << "tensor_data is nullptr!";
+    return {};
+  }
+  if (shape_tensor->ElementsNum() < static_cast<int>(kShape_2)) {
+    MS_LOG(INFO) << "resize shape tensor should contain at least 2 elements, but got "
+                 << " shape_tensor->ElementsNum()!";
+    return {};
+  }
+  std::vector<float> shape = {tensor_data[shape_tensor->ElementsNum() - 2],
+                              tensor_data[shape_tensor->ElementsNum() - 1]};
+  return shape;
+}
+
 CNodePtr CreateResizeCNodeFor5D(const FuncGraphPtr &func_graph, const CNodePtr &resize_cnode,
                                 const CNodePtr &squeeze_cnode) {
   MS_LOG(INFO) << "create resize node start.";
@@ -127,7 +173,11 @@ CNodePtr CreateResizeCNodeFor5D(const FuncGraphPtr &func_graph, const CNodePtr &
   }
   resize_prim_c->SetAttrs(src_prim->attrs());
   (void)resize_prim_c->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
-  std::vector<float> shape = {kShape_2, kShape_2};
+  std::vector<float> shape = GetResizeShape(resize_cnode);
+  if (shape.empty()) {
+    MS_LOG(INFO) << "Get resize shape failed.";
+    return nullptr;
+  }
   AnfNodePtr shape_node =
     BuildFloatVecParameterNode(func_graph, shape, squeeze_cnode->fullname_with_scope() + "_shape");
   if (shape_node == nullptr) {
@@ -227,7 +277,7 @@ CNodePtr CreateAfterReshapeNode(const FuncGraphPtr &func_graph, const CNodePtr &
   return reshape_node;
 }
 
-CNodePtr CreateMulNode(const FuncGraphPtr &func_graph, const CNodePtr &input_cnode) {
+CNodePtr CreateMulNode(const FuncGraphPtr &func_graph, const CNodePtr &input_cnode, const CNodePtr &resize_cnode) {
   MS_LOG(INFO) << "create mul_fusion node start.";
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
   MS_CHECK_TRUE_RET(input_cnode != nullptr, nullptr);
@@ -235,8 +285,16 @@ CNodePtr CreateMulNode(const FuncGraphPtr &func_graph, const CNodePtr &input_cno
   MS_CHECK_TRUE_RET(mul_fusion_op != nullptr, nullptr);
   auto mul_fusion_prim_c = mul_fusion_op->GetPrim();
   MS_CHECK_TRUE_RET(mul_fusion_prim_c != nullptr, nullptr);
-  auto indices_node = BuildIntVecParameterNode(func_graph, {kIndices_1, kIndices_1, kIndices_1, kIndices_2, kIndices_2},
-                                               input_cnode->fullname_with_scope() + "_indices");
+  std::vector<float> resize_shape = GetResizeShape(resize_cnode);
+  if (resize_shape.empty()) {
+    MS_LOG(INFO) << "Get resize shape failed.";
+    return nullptr;
+  }
+  auto indices_node =
+    BuildIntVecParameterNode(func_graph,
+                             {kIndices_1, kIndices_1, kIndices_1, static_cast<int>(resize_shape[kInputIndex_0]),
+                              static_cast<int>(resize_shape[kInputIndex_1])},
+                             input_cnode->fullname_with_scope() + "_indices");
   if (indices_node == nullptr) {
     MS_LOG(ERROR) << "indices_node is nullptr!";
     return nullptr;
@@ -296,42 +354,11 @@ CNodePtr CreateResizeCNodeFor3D(const FuncGraphPtr &func_graph, const CNodePtr &
                  << (kInputIndex_2 + 1) << ", please check it!";
     return nullptr;
   }
-  if (!utils::isa<ParameterPtr>(resize_cnode->input(kInputIndex_2))) {
-    MS_LOG(INFO) << "The third input of resize_cnode is not Parameter!";
+  std::vector<float> shape = GetResizeShape(resize_cnode);
+  if (shape.empty()) {
+    MS_LOG(INFO) << "Get resize shape failed.";
     return nullptr;
   }
-  auto resize_shape_node = resize_cnode->input(kInputIndex_2)->cast<ParameterPtr>();
-  if (resize_shape_node->default_param() == nullptr) {
-    MS_LOG(INFO) << "resize_shape_node->default_param() is nullptr!";
-    return nullptr;
-  }
-  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(resize_shape_node->default_param());
-  if (shape_tensor == nullptr) {
-    MS_LOG(INFO) << "Get resize shape_tensor failed!";
-    return nullptr;
-  }
-  if (shape_tensor->data_type() == kNumberTypeFloat32) {
-    auto tensor_data = static_cast<float *>(shape_tensor->data_c());
-    if (tensor_data == nullptr) {
-      MS_LOG(ERROR) << "tensor_data is nullptr!";
-      return nullptr;
-    }
-  } else {
-    MS_LOG(INFO) << "not support data type, " << shape_tensor->data_type();
-    return nullptr;
-  }
-  float *tensor_data = reinterpret_cast<float *>(shape_tensor->data_c());
-  if (tensor_data == nullptr) {
-    MS_LOG(INFO) << "tensor_data is nullptr!";
-    return nullptr;
-  }
-  if (shape_tensor->ElementsNum() < static_cast<int>(kShape_2)) {
-    MS_LOG(INFO) << "resize shape tensor should contain at least 2 elements, but got "
-                 << " shape_tensor->ElementsNum()!";
-    return nullptr;
-  }
-  std::vector<float> shape = {tensor_data[shape_tensor->ElementsNum() - 2],
-                              tensor_data[shape_tensor->ElementsNum() - 1]};
   auto resize_op = std::make_unique<ops::Resize>();
   MS_CHECK_TRUE_RET(resize_op != nullptr, nullptr);
   auto resize_prim_c = resize_op->GetPrim();
@@ -435,7 +462,7 @@ bool AdjustResize5DToResize4D(const FuncGraphPtr &func_graph, const CNodePtr &re
     MS_LOG(INFO) << "new_resize_cnode is nullptr!";
     return false;
   }
-  auto mul_node = CreateMulNode(func_graph, input_shape_cnode);
+  auto mul_node = CreateMulNode(func_graph, input_shape_cnode, resize_cnode);
   if (mul_node == nullptr) {
     MS_LOG(INFO) << "mul_node is nullptr!";
     return false;
