@@ -24,6 +24,7 @@ from mindspore import Profiler
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from tests.security_utils import security_off_wrap
+from tests.mark_utils import arg_mark
 
 
 class Net(nn.Cell):
@@ -38,11 +39,7 @@ class Net(nn.Cell):
 x = np.random.randn(1, 3, 3, 4).astype(np.float32)
 y = np.random.randn(1, 3, 3, 4).astype(np.float32)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@security_off_wrap
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_ascend_mem_profiling(mode):
     """
