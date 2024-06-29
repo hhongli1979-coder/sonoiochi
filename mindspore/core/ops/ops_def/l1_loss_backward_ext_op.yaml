@@ -14,6 +14,8 @@ l1_loss_backward_ext:
   returns:
     out:
       dtype: tensor
+  function:
+    disable: True
   class:
     name: L1LossBackwardExt
   dispatch:

@@ -22,6 +22,7 @@
 #include "ops/op_utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -34,9 +35,25 @@ TypePtr L1LossBackwardExtFuncImpl::InferType(const PrimitivePtr &primitive,
 BaseShapePtr L1LossBackwardExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                    const std::vector<abstract::AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
+  const auto &prim_name = primitive->name();
 
   return BroadCastInferShape(prim_name, input_args);
 }
+
+TypePtrList L1LossBackwardExtFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                 const ValuePtrList &input_values) const {
+  auto input_type = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>()->Dtype();
+  return {input_type};
+}
+
+ShapeArray L1LossBackwardExtFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                 const ValuePtrList &input_values) const {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const auto &prim_name = primitive->name();
+
+  return {BroadCastInferShape(prim_name, input_values)};
+}
+
+REGISTER_SIMPLE_INFER(kNameL1LossBackwardExt, L1LossBackwardExtFuncImpl)
 }  // namespace ops
 }  // namespace mindspore
