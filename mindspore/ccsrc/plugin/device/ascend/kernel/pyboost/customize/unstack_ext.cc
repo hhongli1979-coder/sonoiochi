@@ -32,12 +32,12 @@ namespace pyboost {
 std::vector<tensor::BaseTensorPtr> UnstackExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                                              const BaseTensorPtr &x_tensor, const Int64ImmPtr &axis) {
   MS_LOG(DEBUG) << "View UnstackExt Call start";
-  auto primitive_ = op->primitive();
+  auto primitive = op->primitive();
   std::vector<ValuePtr> inputs_unstack;
   inputs_unstack.push_back(x_tensor);
   auto input_axis = MakeValue(axis);
-  primitive_->AddAttr(ops::kAxis, input_axis);
-  auto storage_info_list = ops::UnstackExtCalc(primitive_, inputs_unstack);
+  primitive->AddAttr(ops::kAxis, input_axis);
+  auto storage_info_list = ops::UnstackExtCalc(primitive, inputs_unstack);
   if (!storage_info_list.empty()) {
     std::vector<tensor::BaseTensorPtr> outputs;
     // Create device address for input tensors
@@ -55,7 +55,7 @@ std::vector<tensor::BaseTensorPtr> UnstackExtAscendCustomize(const std::shared_p
 
     op->SetOutputTupleAbstract();
   } else {
-    MS_LOG_EXCEPTION << "View unsupported:" << primitive_->name() << " or input ERROR";
+    MS_LOG_EXCEPTION << "View unsupported:" << primitive->name() << " or input ERROR";
   }
   MS_LOG(DEBUG) << "View UnstackExt Call end";
   return op->outputs();

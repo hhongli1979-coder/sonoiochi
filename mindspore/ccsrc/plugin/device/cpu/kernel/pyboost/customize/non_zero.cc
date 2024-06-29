@@ -37,11 +37,6 @@ tensor::BaseTensorPtr NonZeroCPUCustomize(const std::shared_ptr<OpRunner> &op, c
   PyBoostUtils::PrepareOpInputs(device_context, op->stream_id(), input_tensor);
   // Create device address for output tensors
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-  auto input_tensor_dim = input_tensor->data().ndim();
-  if (input_tensor_dim == 0) {
-    MS_EXCEPTION(ValueError) << "For Primitive[NonZero], the dimension of 'x' "
-                             << "must be greater than or equal to 1, but got 0.";
-  }
   runtime::OpExecutor::GetInstance().WaitAll();
 
   // exec aclnnNonzero
