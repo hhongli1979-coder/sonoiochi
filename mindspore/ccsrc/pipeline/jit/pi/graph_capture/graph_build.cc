@@ -1030,6 +1030,18 @@ ValueNode *GraphBuilder::TransformListSetItem(ValueNode *map, ValueNode *key, Va
   return pop();
 }
 
+ValueNode *GraphBuilder::MakeTensorCopy(ValueNode *tensor) {
+  py::object prim_cast = Utils::GetModuleAttr("mindspore.ops.functional", "cast", false, true);
+  push(NewValueNode(AObject::Convert(prim_cast), LOAD_CONST, -1, {}));
+  push(tensor);
+  push(tensor);
+  DoAttrAccess({LOAD_ATTR, 0, kAttrDType});
+  DoCall({CALL_FUNCTION, 2});
+  ValueNode *node = pop();
+  node->SetVobj(tensor->GetVobj());
+  return node;
+}
+
 bool GraphBuilder::DoSetItem(ValueNode *map, ValueNode *key, ValueNode *value) {
   // only support constant key
   if (!this->graph_->GuardValueNode(key)) {
@@ -1051,6 +1063,14 @@ bool GraphBuilder::DoSetItem(ValueNode *map, ValueNode *key, ValueNode *value) {
   } else if (type == AObject::kTypeDict) {
     is_new_var = map->GetOpcode() == BUILD_MAP && replace_map.find(map) == replace_map.end();
     new_node = TransformDictSetItem(map, key, value, false);
+  } else if (type == AObject::kTypeTensor) {
+    push(map);
+    DoAttrAccess({LOAD_ATTR, 0, "__setitem__"});
+    push(key);
+    push(value);
+    bool success = DoCall({CALL_FUNCTION, 2});
+    pop();
+    return success;
   }
   // failed transform, restore side-effect
   if (new_node == nullptr) {
@@ -2613,6 +2633,8 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
   if (WhiteListFuncCheckAndInfer(call_node, callable_info)) {
     if (call_node->GetInlineReason() == InlineReason::kInlineFunc_Type_Unsupported) {
       *stop_reason = StopTraceReason::kStopTraceFunc_Type_Unsupported;
+    } else {
+      graph_->GuardInlinedFunc(call_node);
     }
     return py::object();
   }
@@ -3359,6 +3381,9 @@ static void SetGradFuncInfo(CallNode *call_node) {
 void GraphBuilder::DumpDFG() { GRAPH_JIT_LOG_F("%s", graph_->ToString().c_str()); }
 
 LocationPtr MindGraphBuilder::GetLocation(CallNode *call_node) const {
+  if (graph_ == nullptr || graph_->GetCodeObj() == nullptr) {
+    return std::make_shared<Location>("anonymous", 0, 0, 0, 0, "", std::vector<std::string>());
+  }
   auto file_name = py::cast<std::string>(graph_->GetCodeObj()->co_filename);
   auto line_no = call_node->GetLineNo();
   std::vector<std::string> comments;
@@ -3370,8 +3395,8 @@ bool MindGraphBuilder::WhiteListFuncCheckAndInfer(CallNode *call_node, const py:
   if (infer_func != nullptr) {
     call_node->SetSubGraph(NewGraph(nullptr, nullptr));
     call_node->GetSubGraph()->SetGuard(root_->GetGraph()->GetGuard());
-    bool has_sub_graph = infer_func(call_node, this);
-    if (!has_sub_graph) {
+    infer_func(call_node, this);
+    if (!call_node->GetSubGraph()) {
       call_node->SetInlineReason(InlineReason::kInlineFuncSpecialize);
       MS_ASSERT(!call_node->GetSubGraph());  // check infer function
       return true;

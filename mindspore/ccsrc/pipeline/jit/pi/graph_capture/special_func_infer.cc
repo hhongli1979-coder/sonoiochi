@@ -635,7 +635,7 @@ static bool InferListAppend(CallNode *call_node, GraphBuilder *parent) {
 
   // check is supported type and get arguments
   bool is_method_descriptor = false;
-  ValueNode *self = GetSelfFromListAppendCall(call_node, &is_method_descriptor);
+  ValueNode *self = GetSelfFromKnownMethod(call_node, &is_method_descriptor);
   if (self == nullptr) {
     return false;
   }
@@ -678,7 +678,7 @@ static bool InferDictPop(CallNode *call_node, GraphBuilder *parent) {
   call_node->SetSubGraph(nullptr);
 
   bool is_method_descriptor = false;
-  ValueNode *self = GetSelfFromListAppendCall(call_node, &is_method_descriptor);
+  ValueNode *self = GetSelfFromKnownMethod(call_node, &is_method_descriptor);
   if (self == nullptr) {
     return false;
   }
@@ -797,6 +797,59 @@ bool InferMappingGet(CallNode *call_node, GraphBuilder *unused = nullptr) {
   return false;
 }
 
+static void TensorAssignValue(CallNode *call_node, GraphBuilder *parent, ValueNode *old_value, ValueNode *new_value,
+                              SideEffect::Type type) {
+  auto old_node = old_value;
+  auto new_node = parent->MakeTensorCopy(new_value);
+
+  call_node->SetSubGraph(nullptr);
+  call_node->SetVobj(new_node->GetVobj());
+
+  // update frame status and record side-effect
+  bool is_referenced = false;
+  parent->ReplaceAll(old_node, new_node, &is_referenced);
+  parent->ReplaceAll(call_node, new_node, &is_referenced);
+  parent->GetGraph()->GetSideEffect()->data()->RecordModifiedAndReplacedNode(old_node, new_node);
+  parent->GetGraph()->GetSideEffect()->Record(call_node, type);
+}
+
+bool InferTensorAssignValue(CallNode *call_node, GraphBuilder *parent) {
+  bool is_not_method = false;
+  ValueNode *self = GetSelfFromKnownMethod(call_node, &is_not_method);
+  if (self == nullptr || call_node->GetOpcode() != CALL_FUNCTION) {
+    call_node->SetSubGraph(nullptr);
+    return false;
+  }
+  TensorAssignValue(call_node, parent, self, call_node->input(1 + is_not_method), SideEffect::kTensorAssignValue);
+  return true;
+}
+
+bool InferPrimitiveAssign(CallNode *call_node, GraphBuilder *parent) {
+  TensorAssignValue(call_node, parent, call_node->input(1), call_node->input(kTwo), SideEffect::kDefault);
+  return true;
+}
+
+bool InferTensorSetItem(CallNode *call_node, GraphBuilder *parent) {
+  call_node->SetSubGraph(nullptr);
+  bool is_not_method = false;
+  ValueNode *self = GetSelfFromKnownMethod(call_node, &is_not_method);
+  if (self == nullptr) {
+    return false;
+  }
+  AObject *func_info = call_node->input(0)->GetVobj();
+  if (self->GetVobj() == nullptr || self->GetVobj()->GetType() != AObject::kTypeTensor) {
+    return false;
+  }
+  func_info->SetMsFlag(AObject::kMsFlagStandardFunc);
+  call_node->SetVobj(self->GetVobj());
+
+  // update frame status and record side-effect
+  bool is_referenced = false;
+  parent->ReplaceAll(self, call_node, &is_referenced);
+  parent->GetGraph()->GetSideEffect()->Record(call_node, SideEffect::kSetItem);
+  return true;
+}
+
 enum FuncKey {
   FUNC_KEY_EMPTY = 0,             // ""
   FUNC_KEY_PIJIT_CONSTEXPR,       // "pijit.constexpr"
@@ -817,6 +870,9 @@ enum FuncKey {
   FUNC_KEY_GRAPH_CELL,            // "mindspore.nn.cell.GraphCell"
   FUNC_KEY_MS_API,                // mindspore api
   FUNC_KEY_MAPPING_GET,           // mapping get
+  FUNC_KEY_PRIMITIVE_ASSIGN,      // mindspore.ops.assign, Primitive("Assign")
+  FUNC_KEY_TENSOR_SETITEM,        // Tensor.__setitem__
+  FUNC_KEY_TENSOR_ASSIGN_VALUE,   // Tensor.assign_value
   FUNC_KEY_COUNT,
 };
 static FuncKey FindFuncKey(const py::object &callable);
@@ -840,13 +896,23 @@ static const std::unordered_map<FuncKey, InferFunc> infer_func_map = {
   {FUNC_KEY_GRAPH_CELL, SetCallResType<AObject::kTypeTensor>},
   {FUNC_KEY_MS_API, InferMsApiFunc<false>},
   {FUNC_KEY_MAPPING_GET, InferMappingGet},
+  {FUNC_KEY_PRIMITIVE_ASSIGN, InferPrimitiveAssign},
+  {FUNC_KEY_TENSOR_SETITEM, InferTensorSetItem},
+  {FUNC_KEY_TENSOR_ASSIGN_VALUE, InferTensorAssignValue},
 };
 
 static const std::unordered_map<FuncKey, InferFunc> mind_infer_func_map = {
-  {FUNC_KEY_PIJIT_CONSTEXPR, JustCallAndSetRes},     {FUNC_KEY_PIJIT_FORBIDDEN, SetForbiddenFuncInfo},
-  {FUNC_KEY_LIST_APPEND, InferListAppend},           {FUNC_KEY_DICT_POP, InferDictPop},
-  {FUNC_KEY_BUILTIN_FUNC, InferBuiltinFuncOrMethod}, {FUNC_KEY_PSJIT_CODE, SetCallResType<AObject::kTypeTensor>},
-  {FUNC_KEY_GET_CACHE_PRIM, InferGetCachePrim},      {FUNC_KEY_REGISTRY_GET, InferRegistryGet},
+  {FUNC_KEY_PIJIT_CONSTEXPR, JustCallAndSetRes},
+  {FUNC_KEY_PIJIT_FORBIDDEN, SetForbiddenFuncInfo},
+  {FUNC_KEY_LIST_APPEND, InferListAppend},
+  {FUNC_KEY_DICT_POP, InferDictPop},
+  {FUNC_KEY_BUILTIN_FUNC, InferBuiltinFuncOrMethod},
+  {FUNC_KEY_PSJIT_CODE, SetCallResType<AObject::kTypeTensor>},
+  {FUNC_KEY_GET_CACHE_PRIM, InferGetCachePrim},
+  {FUNC_KEY_REGISTRY_GET, InferRegistryGet},
+  {FUNC_KEY_PRIMITIVE_ASSIGN, InferPrimitiveAssign},
+  {FUNC_KEY_TENSOR_SETITEM, InferTensorSetItem},
+  {FUNC_KEY_TENSOR_ASSIGN_VALUE, InferTensorAssignValue},
 };
 
 InferFunc FindInferFunc(const py::object &callable, bool trace_flag) {
@@ -865,7 +931,7 @@ static const std::unordered_map<size_t, FuncKey> &GetFuncKeyMap() {
     return map;
   }
   py::object func_map = Utils::GetModuleAttr(kModuleName, kFuncMapName, true, true);
-  MS_EXCEPTION_IF_CHECK_FAIL(PyDict_CheckExact(func_map.ptr()), "white list func map must be 'dict[int, str]'");
+  MS_EXCEPTION_IF_CHECK_FAIL(PyDict_CheckExact(func_map.ptr()), "white list func map must be 'dict[int, int]'");
   PyObject *key;
   PyObject *value;
   Py_ssize_t pos = 0;
