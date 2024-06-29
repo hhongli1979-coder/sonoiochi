@@ -20,6 +20,7 @@ from mindspore import ops, jit, JitConfig
 from mindspore.ops import isfinite
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.mark_utils import arg_mark
 
 
 def generate_random_input(shape, dtype):

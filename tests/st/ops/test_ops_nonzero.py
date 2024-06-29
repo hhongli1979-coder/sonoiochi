@@ -19,6 +19,7 @@ from mindspore import ops
 from mindspore.mint import nonzero
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.mark_utils import arg_mark
 
 
 def generate_random_input(shape, dtype):
@@ -55,11 +56,8 @@ def nonzero_backward_func(x, as_tuple=False):
     return ops.grad(nonzero_forward_func, (0))(x, as_tuple)
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize('as_tuple', [True, False])
 @test_utils.run_test_with_On
@@ -88,9 +86,7 @@ def test_ops_nonzero_forward(context_mode, as_tuple):
             np.testing.assert_array_equal(output_tensor.asnumpy(), expect)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize('as_tuple', [True, False])
 @test_utils.run_test_with_On
@@ -116,11 +112,8 @@ def test_ops_nonzero_bf16(context_mode, as_tuple):
             np.testing.assert_array_equal(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize('as_tuple', [True, False])
 @test_utils.run_test_with_On
@@ -144,12 +137,8 @@ def test_ops_nonzero_backward(context_mode, as_tuple):
             np.testing.assert_array_equal(output.asnumpy(), expect)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
 def test_nonzero_astuple_false_dy_shape():
     """
     Feature: Test dynamic shape.
@@ -162,10 +151,7 @@ def test_nonzero_astuple_false_dy_shape():
             , [[ms.Tensor(ms_data1)], [ms.Tensor(ms_data2)]], 'non_zero')
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_nonzero_astuple_true_dy_shape():
     """
     Feature: Test dynamic shape.
