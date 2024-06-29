@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <tuple>
 
 #include "utils/hash_map.h"
 #include "utils/ms_utils.h"
@@ -59,6 +60,8 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
   void GenerateExpectStrategies();
   bool CheckStrategyOnIndex(int64_t strategy, int64_t true_value, const std::string &dim_name,
                             const std::string &input_name);
+  std::tuple<int64_t, int64_t> GetAttentionMaskAttrs(const int64_t split_id, const int64_t split_num);
+  int64_t GetSplitIdAndRank();
   void SetOptionalInputs();
   void InferOptionalTensorMap();
   Status CheckQueryStrategy(const NewStrategies &stra);
@@ -79,8 +82,7 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
   int64_t dev_matrix_s1_dim_;
   int64_t dev_matrix_n1_dim_;
   size_t expect_strategies_size_;
-  std::vector<Shape> optional_tensor_map_ = {
-    {}, {}, {}, {1, -1, -1, -1}, {1, -1, -1}, {1}, {1}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
+  std::vector<Shape> optional_tensor_map_ = {{}, {}, {}, {}, {}, {2}, {2}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
   std::vector<Shape> optional_op_strategies_ = {{},  {},  {},  {1, 0, 0, 0}, {1, 0, 0}, {1}, {1}, {0}, {0},
                                                 {0}, {0}, {0}, {0},          {0},       {0}, {0}, {0}};
   std::vector<bool> optional_inputs_;
