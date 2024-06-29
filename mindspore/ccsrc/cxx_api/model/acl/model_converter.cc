@@ -97,20 +97,26 @@ Buffer ModelConverter::BuildAirModel(const transform::DfGraphPtr &graph,
                                      const std::map<std::string, std::string> &init_options,
                                      const std::map<std::string, std::string> &build_options) const {
   ge::ModelBufferData model;
+  MS_LOG(ERROR) << "start aclgrphBuildInitialize.";
   auto ret = ge::aclgrphBuildInitialize(init_options);
   if (ret != ge::SUCCESS) {
     MS_LOG(ERROR) << "Call aclgrphBuildInitialize fail: " << CALL_ASCEND_API(aclGetRecentErrMsg);
     return Buffer();
   }
+  MS_LOG(ERROR) << "aclgrphBuildInitialize success.";
 
+  MS_LOG(ERROR) << "start aclgrphBuildModel.";
   ret = ge::aclgrphBuildModel(*graph, build_options, model);
   if (ret != ge::SUCCESS) {
     MS_LOG(ERROR) << "Call aclgrphBuildModel fail: " << CALL_ASCEND_API(aclGetRecentErrMsg);
     ge::aclgrphBuildFinalize();
     return Buffer();
   }
+  MS_LOG(ERROR) << "aclgrphBuildModel success.";
 
+  MS_LOG(ERROR) << "start aclgrphBuildFinalize.";
   ge::aclgrphBuildFinalize();
+  MS_LOG(ERROR) << "aclgrphBuildFinalize success.";
   return Buffer(model.data.get(), model.length);
 }
 
@@ -196,6 +202,7 @@ Buffer ModelConverter::LoadMindIR(const FuncGraphPtr &func_graph) {
       return status;
     }
     Buffer model_result = LoadAscendIRInner(model);
+    MS_LOG(INFO) << "Run LoadAscendIRInner success.";
     if (model_result.DataSize() == 0) {
       MS_LOG(ERROR) << "Convert model from MindIR to OM failed";
       return kMCFailed;
@@ -234,12 +241,16 @@ Buffer ModelConverter::LoadAscendIRInner(const Buffer &model_data) {
   if (option != nullptr) {
     std::tie(init_options, build_options) = option->GenAclOptions();
   }
+  MS_LOG(INFO) << "GenAclOptions success.";
 #ifdef BUILD_LITE
   if (AutoTuneProcess::AoeOfflineTurningGraph(options_, df_graph) != kSuccess) {
     MS_LOG(ERROR) << "Aoe tune graph failed.";
     return Buffer();
   }
 #endif
-  return BuildAirModel(df_graph, init_options, build_options);
+  MS_LOG(INFO) << "AoeOfflineTurningGraph success.";
+  auto ret1 = BuildAirModel(df_graph, init_options, build_options);
+  MS_LOG(INFO) << "BuildAirModel success.";
+  return ret1;
 }
 }  // namespace mindspore
