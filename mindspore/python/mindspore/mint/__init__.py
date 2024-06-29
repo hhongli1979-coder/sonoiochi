@@ -33,7 +33,7 @@ from mindspore.ops.function.math_func import sin
 # 3
 from mindspore.ops.function.clip_func import clamp
 # 4
-
+from mindspore.ops.function.math_func import xlogy_ext as xlogy
 # 5
 from mindspore.ops.auto_generate import cumsum_ext as cumsum
 # 6
@@ -268,6 +268,7 @@ __all__ = [
     'sin',
     # 3
     'clamp',
+    'xlogy',
     # 4
 
     # 5
