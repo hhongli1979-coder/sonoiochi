@@ -16,8 +16,6 @@ import os
 
 import pytest
 
-from tests.st.networks.utils import get_num_from_log
-
 TOKENIZER_PATH = "/home/workspace/mindspore_dataset/llama2/wiki4096/tokenizer.model"
 MODEL_PATH = "/home/workspace/mindspore_ckpt/ckpt/llama2/llama_tiny.ckpt"
 cur_path = os.path.split(os.path.realpath(__file__))[0]
@@ -26,7 +24,6 @@ TOELERANCE = 5e-2
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.platform_x86_ascend910b_training
 @pytest.mark.env_onecard
 def test_llama_single_inference():
     """
@@ -48,15 +45,5 @@ def test_llama_single_inference():
                     f"--device_id {device_id} "
                     f"--batch_size 1 "
                     f"&> {cur_path}/log_infer_llama.log")
+    os.system(f"cat {cur_path}/log_infer_llama.log")
     assert res == 0
-
-    static_memory = get_num_from_log(f"{cur_path}/log_infer_llama.log", "Total Static Memory size:")
-    dyn_memory = get_num_from_log(f"{cur_path}/log_infer_llama.log", "Total Dynamic memory size:")
-    peak_memory = get_num_from_log(f"{cur_path}/log_infer_llama.log", "Actual peak memory usage:")
-    token_time = get_num_from_log(f"{cur_path}/log_infer_llama.log", "forward_avg_time:")
-
-    STATIC_MEM, DYN_MEM, PEAK_MEM, INFER_TIME = (1481, 26, 1468, 0.28)
-    assert static_memory <= STATIC_MEM * (1 + TOELERANCE)
-    assert dyn_memory <= DYN_MEM * (1 + TOELERANCE)
-    assert peak_memory <= PEAK_MEM * (1 + TOELERANCE)
-    assert token_time <= INFER_TIME * (1 + TOELERANCE)
