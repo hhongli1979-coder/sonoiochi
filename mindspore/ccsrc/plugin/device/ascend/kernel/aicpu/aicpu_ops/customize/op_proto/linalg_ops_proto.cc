@@ -23,6 +23,27 @@
 #include "op_proto/inc/linalg_ops.h"
 
 namespace ge {
+// ---------------Cholesky-------------------
+IMPLEMT_INFERFUNC(Cholesky, CholeskyInfer) {
+  auto x_desc = op.GetInputDesc(0);
+
+  Shape y_shape;
+  if (MakeBatchSquareMatrix(x_desc, y_shape, op) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "Op Cholesky first input x's tensor make batch square matrix failed.");
+    return GRAPH_FAILED;
+  }
+  DataType type = x_desc.GetDataType();
+
+  auto y_desc = op.GetOutputDesc(0);
+  y_desc.SetShape(y_shape);
+  y_desc.SetDataType(type);
+  op.UpdateOutputDesc("y", y_desc);
+  return GRAPH_SUCCESS;
+}
+
+INFER_FUNC_REG(Cholesky, CholeskyInfer);
+// ---------------Cholesky End-------------------
+
 // ----------------MatrixSolve-------------------
 IMPLEMT_INFERFUNC(MatrixSolve, MatrixSolveInfer) {
   auto matrix_tensor = op.get_input_desc_matrix();
