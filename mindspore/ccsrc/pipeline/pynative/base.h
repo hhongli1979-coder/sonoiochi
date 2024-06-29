@@ -84,7 +84,7 @@ struct GradParam {
       : op_grad_info(op_grad_info), use_dynamic_shape_process(use_dynamic_shape_process) {
     input_size = op_grad_info->input_value.size();
   }
-
+  std::string DebugString();
   OpGradInfoPtr op_grad_info;
 
   // Dynamic shape or dynamic structure
@@ -149,7 +149,7 @@ struct InputArgsInfo {
   ~InputArgsInfo() = default;
   InputArgsInfo(bool is_grad_topest_cell, bool is_high_order_top_cell)
       : is_grad_topest_cell(is_grad_topest_cell), is_high_order_top_cell(is_high_order_top_cell) {}
-
+  std::string DebugString();
   bool is_grad_topest_cell;
   bool is_high_order_top_cell;
 

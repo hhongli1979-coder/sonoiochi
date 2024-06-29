@@ -86,7 +86,7 @@ void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
     runtime::OpExecutor::GetInstance().WaitAll();
     func();
   } else {
-    auto task = std::make_shared<runtime::DeviceLaunchTask>([=]() { func(); });
+    auto task = std::make_shared<runtime::DeviceLaunchTask>([=]() { func(); }, mindspore::tl_trace_info.trace_id());
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
     runtime::Pipeline::Get().launch_stage()->Push(task);
   }

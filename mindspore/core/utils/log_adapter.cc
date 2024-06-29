@@ -42,6 +42,7 @@ int g_ms_submodule_log_levels[NUM_SUBMODUES] = {MsLogLevel::kWarning};
 // set default vlog level to 0
 int g_ms_vlog_level_from = 0;
 int g_ms_vlog_level_to = 0;
+thread_local TraceId tl_trace_info;
 #if defined(_WIN32) || defined(_WIN64)
 enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
 #else
@@ -370,7 +371,8 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
     << "[" << (vlog_level_ > 0 ? "V" + std::to_string(vlog_level_) : GetLogLevel(log_level_)) << "] " << submodule_name
     << "(" << getpid() << "," << std::hex
 #endif
-    << std::this_thread::get_id() << std::dec << "," << GetProcName() << "):" << GetTimeString() << " "
+    << std::this_thread::get_id() << std::dec << ","
+    << "TraceId" << tl_trace_info.trace_id() << "," << GetProcName() << "):" << GetTimeString() << " "
     << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
 #undef google
 #else

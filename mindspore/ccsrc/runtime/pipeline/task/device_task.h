@@ -56,8 +56,8 @@ class BACKEND_EXPORT OpTaskContext {
 
 class BACKEND_EXPORT DeviceOpTask : public AsyncTask {
  public:
-  DeviceOpTask(std::shared_ptr<OpTaskContext> context, TaskType task_type)
-      : AsyncTask(task_type), context_(std::move(context)) {}
+  DeviceOpTask(std::shared_ptr<OpTaskContext> context, TaskType task_type, uint64_t trace_id = 0)
+      : AsyncTask(task_type, trace_id), context_(std::move(context)) {}
   ~DeviceOpTask() override = default;
 
   void Run() override {}
@@ -71,7 +71,7 @@ class BACKEND_EXPORT DeviceOpTask : public AsyncTask {
 class BACKEND_EXPORT DeviceOpRunTask : public DeviceOpTask {
  public:
   DeviceOpRunTask(std::shared_ptr<OpTaskContext> context,
-                  std::function<void(const std::shared_ptr<OpTaskContext> &context)> run_func);
+                  std::function<void(const std::shared_ptr<OpTaskContext> &context)> run_func, uint64_t trace_id = 0);
   ~DeviceOpRunTask() override;
   void Run() override;
 
@@ -81,7 +81,8 @@ class BACKEND_EXPORT DeviceOpRunTask : public DeviceOpTask {
 
 class BACKEND_EXPORT PyBoostDeviceTask : public AsyncTask {
  public:
-  explicit PyBoostDeviceTask(std::function<void()> run_func) : AsyncTask(kPyBoostOpTask), run_func_(run_func) {}
+  explicit PyBoostDeviceTask(std::function<void()> run_func, uint64_t trace_id = 0)
+      : AsyncTask(kPyBoostOpTask, trace_id), run_func_(run_func) {}
   ~PyBoostDeviceTask() = default;
 
   void Run() override;
@@ -92,7 +93,8 @@ class BACKEND_EXPORT PyBoostDeviceTask : public AsyncTask {
 
 class BACKEND_EXPORT DeviceLaunchTask : public AsyncTask {
  public:
-  explicit DeviceLaunchTask(std::function<void()> run_func) : AsyncTask(kKernelTask), run_func_(std::move(run_func)) {}
+  explicit DeviceLaunchTask(std::function<void()> run_func, uint64_t trace_id = 0)
+      : AsyncTask(kKernelTask, trace_id), run_func_(std::move(run_func)) {}
   ~DeviceLaunchTask() = default;
 
   void Run() override;

@@ -25,8 +25,10 @@ namespace mindspore {
 namespace pynative {
 class BpropTask : public runtime::AsyncTask {
  public:
-  explicit BpropTask(const std::function<void(void)> &task) : AsyncTask(runtime::kBpropTask), run_task_(task) {}
-  explicit BpropTask(std::function<void(void)> &&task) : AsyncTask(runtime::kBpropTask), run_task_(std::move(task)) {}
+  explicit BpropTask(const std::function<void(void)> &task, uint64_t trace_id = 0)
+      : AsyncTask(runtime::kBpropTask, trace_id), run_task_(task) {}
+  explicit BpropTask(std::function<void(void)> &&task, uint64_t trace_id = 0)
+      : AsyncTask(runtime::kBpropTask, trace_id), run_task_(std::move(task)) {}
   ~BpropTask() override = default;
   void Run() override;
 

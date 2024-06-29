@@ -16,7 +16,7 @@ ProfileMemoryInfo();
 PyBoostUtils::DispatchRun(
 std::make_shared<runtime::PyBoostDeviceTask>(
   [op, ${real_call_args}]() {
-    MS_LOG(DEBUG) << "Run device task " << op_name() << " end";
+    MS_LOG(DEBUG) << "Run device task " << op_name() << " start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -26,7 +26,7 @@ std::make_shared<runtime::PyBoostDeviceTask>(
     ${get_cube_math_type}
     LAUNCH_ACLNN(${aclnn_name}, device_context, op->stream_id(), ${real_call_args}${outputs}${cube_math_type});
     MS_LOG(DEBUG) << "Run device task " << op_name() << " end";
-  }
+  }, mindspore::tl_trace_info.trace_id()
 )
 );
 return ${return_values};

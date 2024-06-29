@@ -19,6 +19,16 @@
 #include "pipeline/pynative/pynative_utils.h"
 
 namespace mindspore::pynative::autograd {
+DebugInfo::DebugInfo(PrimitivePtr prim, std::string node_name, ValuePtrList bporp_inputs,
+                     abstract::AbstractBasePtrList input_abs, abstract::AbstractBasePtr output_abs,
+                     std::vector<CodeLocation> python_stack)
+    : prim(std::move(prim)),
+      node_name(std::move(node_name)),
+      bprop_inputs(std::move(bporp_inputs)),
+      input_abs(std::move(input_abs)),
+      output_abs(std::move(output_abs)),
+      python_stack(std::move(python_stack)) {}
+
 void BackwardNode::UpdateNextEdges(const ValuePtrList &inputs) {
   MS_LOG(DEBUG) << "Get input size " << inputs.size();
   next_edges_.reserve(inputs.size());

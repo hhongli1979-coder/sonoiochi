@@ -1,4 +1,5 @@
 py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
+    PyNativeAlgo::Debug::UpdateLocalThreadTraceId(PyNativeAlgo::Debug::GenUniqueId());
   #ifndef ENABLE_TEST
     MS_LOG(DEBUG) << "Run ${func_name} start";
     auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);
@@ -47,7 +48,7 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 
           MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
         },
-        op_run_info
+        op_run_info, mindspore::tl_trace_info.trace_id()
       )
     );
     MS_LOG(DEBUG) << "Run ${func_name} end";

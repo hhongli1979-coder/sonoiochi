@@ -26,8 +26,9 @@ constexpr auto kProfilerNamePyboost = "pyboost";
 }
 
 DeviceOpRunTask::DeviceOpRunTask(std::shared_ptr<OpTaskContext> context,
-                                 std::function<void(const std::shared_ptr<OpTaskContext> &context)> run_func)
-    : DeviceOpTask(std::move(context), kDeviceOpTask), run_func_(std::move(run_func)) {
+                                 std::function<void(const std::shared_ptr<OpTaskContext> &context)> run_func,
+                                 uint64_t trace_id)
+    : DeviceOpTask(std::move(context), kDeviceOpTask, trace_id), run_func_(std::move(run_func)) {
   context_->op_compiler_info()->UpdateStatus(false);
 }
 
