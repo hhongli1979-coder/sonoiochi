@@ -76,6 +76,10 @@ class TensorLayout {
 
   Arrangement tensor_shape() const { return tensor_shape_; }
 
+  Arrangement base_tensor_shape() const {
+    return !tensor_shape_before_.array().empty() ? tensor_shape_before_ : tensor_shape_;
+  }
+
   Arrangement tensor_shape_origin() const { return tensor_shape_origin_; }
 
   Arrangement device_arrangement_origin() const { return device_arrangement_origin_; }
