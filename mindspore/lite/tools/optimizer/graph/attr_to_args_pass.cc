@@ -218,6 +218,15 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "transpose_x2",
      "dtype",
    }},
+  {"IncreFlashAttention",
+   {
+     "num_heads",
+     "input_layout",
+     "scale_value",
+     "num_key_value_heads",
+     "block_size",
+     "inner_precise",
+   }},
 };
 
 constexpr size_t kMatMulInputSizeWithBias = 6;  // primitive, x1, x2, bias, transpose_a, transpose_b

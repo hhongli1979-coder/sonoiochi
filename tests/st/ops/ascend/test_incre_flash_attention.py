@@ -23,10 +23,10 @@ from mindspore.nn import Cell
 from mindspore import Tensor
 from mindspore import mutable
 import mindspore.ops as ops
-from mindspore.ops.function.nn_func import incre_flash_attention
+from mindspore.ops.function import incre_flash_attention
+from mindspore.common import JitConfig
 
 RANDOM_MAX = 1
-
 
 def conv_float_to_u32(data_f):
     fp = ctypes.pointer(ctypes.c_float(data_f))
@@ -310,6 +310,9 @@ def gen_ifa_golden(shape,
     q = q.reshape(new_q_shape).transpose(0, 2, 1, 3)  # 最终CPU计算，使用的是B N S D格式
     v = v.reshape(new_kv_shape).transpose(0, 2, 1, 3)
     k = k.reshape(new_kv_shape).transpose(0, 2, 1, 3)
+    q = np.ascontiguousarray(q)
+    v = np.ascontiguousarray(v)
+    k = np.ascontiguousarray(k)
 
     if input_layout == "BNSD":
         q_right = q
@@ -380,6 +383,7 @@ def gen_ifa_golden(shape,
         quant_scale2, quant_offset2 = gen_quant_param(max_num, min_num)
         y = quant(y, quant_scale2, quant_offset2)
     y = y.transpose(0, 2, 1, 3).reshape(q_right.shape)
+    y = np.ascontiguousarray(y)
     return q_right, k_right, v_right, masks_right, y, block_table, k_cache, v_cache, pse_shift, actual_seq_length_real
 
 
@@ -448,6 +452,7 @@ def net_forward_test(inputs: list):
     pse_shift_1n1s = inputs[13]
     atten_mask_bool = inputs[14]
     kv_list = inputs[15]
+    kernel_by_kernel = inputs[16]
     atten_mask_shape = [B, S]
 
     if data_type == np.float16:
@@ -496,7 +501,6 @@ def net_forward_test(inputs: list):
     block_table = None if block_table_all is None else Tensor(
         block_table_all, dtype=mindspore.int32)
     actual_seq_lengths = Tensor(actual_seq_length_real, dtype=mindspore.int64)
-
     if not p_a_s_control[0]:
         pse_shift = None
     if not p_a_s_control[1]:
@@ -506,7 +510,8 @@ def net_forward_test(inputs: list):
 
     net = IncreFlashAttentionFunc(N, data_format, scale_value,
                                   num_key_value_heads, kv_multy)
-
+    if kernel_by_kernel:
+        net.set_jit_config(JitConfig(jit_level="O0"))
     ifa_result = net(query, key, value, attn_mask, actual_seq_lengths,
                      pse_shift, None, None, None, None, None, None, None,
                      block_table, block_size)
@@ -519,18 +524,43 @@ def net_forward_test(inputs: list):
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-def test_incre_flash_attention_bsh_fwd():
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_incre_flash_attention_bsh_fwd(mode):
     """
     Feature: Test functional ifa operator.
+    Description: bsh mode for ifa test, ge and pynative.
+    Expectation: Assert result compare with expect value.
+    """
+    context.set_context(mode=mode, device_target="Ascend")
+    # B, N, S, D, input_layerout, kvN, p_a_s_control[0], p_a_s_control[1], p_a_s_control[2], kv_multy(no used),
+    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list, kernel_by_kernel
+    inputs = [
+        1, 5, 4096, 128, "BSH", 1, True, True, True, False, np.float16, False,
+        0, True, True, True, False
+    ]
+    # inputs = [
+    #     1, 5, 1024, 128, "BSH", 1, False, False, False, False, np.float16, False,
+    #     0, True, True, True, False
+    # ]
+    net_forward_test(inputs)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+def test_incre_flash_attention_bsh_fwd_kernel_by_kernel(mode):
+    """
+    Feature: Test functional ifa operator in kernel by kernel mode.
     Description: bsh mode for ifa test.
     Expectation: Assert result compare with expect value.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(mode=mode, device_target="Ascend")
     # B, N, S, D, input_layerout, kvN, p_a_s_control[0], p_a_s_control[1], p_a_s_control[2], kv_multy(no used),
-    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list
+    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list, kernel_by_kernel
     inputs = [
         1, 5, 4096, 128, "BSH", 1, True, True, True, False, np.float16, False,
-        0, True, True, False
+        0, True, True, True, True
     ]
     net_forward_test(inputs)
 
@@ -538,37 +568,58 @@ def test_incre_flash_attention_bsh_fwd():
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-def test_incre_flash_attention_bnsd_fwd():
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_incre_flash_attention_bnsd_fwd(mode):
     """
     Feature: Test functional ifa operator.
+    Description: bnsd mode for ifa test, ge and pynative.
+    Expectation: Assert result compare with expect value.
+    """
+    context.set_context(mode=mode, device_target="Ascend")
+    # B, N, S, D, input_layerout, kvN, p_a_s_control[0], p_a_s_control[1], p_a_s_control[2], kv_multy(no used),
+    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list, kernel_by_kernel
+    inputs = [
+        1, 5, 4096, 128, "BNSD", 1, True, True, True, False, np.float16, False,
+        0, True, True, False, False
+    ]
+    net_forward_test(inputs)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+def test_incre_flash_attention_bnsd_fwd_kernel_by_kernel(mode):
+    """
+    Feature: Test functional ifa operator in kernel by kernel mode.
     Description: bnsd mode for ifa test.
     Expectation: Assert result compare with expect value.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(mode=mode, device_target="Ascend")
     # B, N, S, D, input_layerout, kvN, p_a_s_control[0], p_a_s_control[1], p_a_s_control[2], kv_multy(no used),
-    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list
+    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list, kernel_by_kernel
     inputs = [
         1, 5, 4096, 128, "BNSD", 1, True, True, True, False, np.float16, False,
-        0, True, True, False
+        0, True, True, False, True
     ]
     net_forward_test(inputs)
-
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-def test_incre_flash_attention_bsh_fwd_paged_attention():
+@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+def test_incre_flash_attention_bsh_fwd_paged_attention(mode):
     """
     Feature: Test functional ifa operator of paged attention.
     Description: bsh mode for ifa test of paged attention.
     Expectation: Assert result compare with expect value.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(mode=mode, device_target="Ascend")
     # B, N, S, D, input_layerout, kvN, p_a_s_control[0], p_a_s_control[1], p_a_s_control[2], kv_multy(no used),
-    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list
+    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list, kernel_by_kernel
     inputs = [
         1, 5, 4096, 128, "BSH", 1, True, True, True, False, np.float16, True,
-        128, True, True, False
+        128, True, True, False, False
     ]
     net_forward_test(inputs)
 
@@ -576,17 +627,58 @@ def test_incre_flash_attention_bsh_fwd_paged_attention():
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-def test_incre_flash_attention_bnsd_fwd_paged_attention():
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+def test_incre_flash_attention_bsh_fwd_paged_attention_kernel_by_kernel(mode):
+    """
+    Feature: Test functional ifa operator of paged attention in kernel by kernel mode.
+    Description: bsh mode for ifa test of paged attention.
+    Expectation: Assert result compare with expect value.
+    """
+    context.set_context(mode=mode, device_target="Ascend")
+    # B, N, S, D, input_layerout, kvN, p_a_s_control[0], p_a_s_control[1], p_a_s_control[2], kv_multy(no used),
+    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list, kernel_by_kernel
+    inputs = [
+        1, 5, 4096, 128, "BSH", 1, True, True, True, False, np.float16, True,
+        128, True, True, False, True
+    ]
+    net_forward_test(inputs)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+def test_incre_flash_attention_bnsd_fwd_paged_attention(mode):
     """
     Feature: Test functional ifa operator of paged attention.
     Description: bnsd mode for ifa test of paged attention.
     Expectation: Assert result compare with expect value.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(mode=mode, device_target="Ascend")
     # B, N, S, D, input_layerout, kvN, p_a_s_control[0], p_a_s_control[1], p_a_s_control[2], kv_multy(no used),
-    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list
+    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list, kernel_by_kernel
     inputs = [
         1, 5, 4096, 128, "BNSD", 1, True, True, True, False, np.float16, True,
-        128, True, True, False
+        128, True, True, False, False
+    ]
+    net_forward_test(inputs)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+def test_incre_flash_attention_bnsd_fwd_paged_attention_kernel_by_kernel(mode):
+    """
+    Feature: Test functional ifa operator of paged attention in kernel by kernel mode.
+    Description: bnsd mode for ifa test of paged attention.
+    Expectation: Assert result compare with expect value.
+    """
+    context.set_context(mode=mode, device_target="Ascend")
+    # B, N, S, D, input_layerout, kvN, p_a_s_control[0], p_a_s_control[1], p_a_s_control[2], kv_multy(no used),
+    # data_type, page_attention_flag, block_size, pse_shift_1n1s, atten_mask_bool, kv_list, kernel_by_kernel
+    inputs = [
+        1, 5, 4096, 128, "BNSD", 1, True, True, True, False, np.float16, True,
+        128, True, True, False, True
     ]
     net_forward_test(inputs)
