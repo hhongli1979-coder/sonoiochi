@@ -98,23 +98,52 @@ class ParallelValidator:
                 return False
         return True
 
+    def _reorder_op_name_from_zero(self, graph_id):
+        """When batch run testcase, the id of the op could not start by 0."""
+        cnode_info_dict = self._get_graph_cnode_info(graph_id)
+        op_type_id_memo = dict()
+        for key in cnode_info_dict.keys():
+            if key.rfind("-") != -1:
+                index = key.rfind("-")
+                op_type = key[:index]
+                op_index = int(key[index + 1:])
+                if op_type in op_type_id_memo:
+                    op_type_id_memo[op_type].append(op_index)
+                else:
+                    op_type_id_memo[op_type] = [op_index]
+        op_mapping = dict()
+        for op_type in op_type_id_memo.keys():
+            lowest_index = min(op_type_id_memo[op_type])
+            for sub_index in op_type_id_memo[op_type]:
+                op_mapping[f"{op_type}-{sub_index}"] = f"{op_type}-{sub_index - lowest_index}"
+        return op_mapping
+
     def check_node_inputs(self, node_name: str, expect_inputs: [tuple, list], graph_id=0) -> bool:
+        """Use exact matching."""
         if not isinstance(expect_inputs, (tuple, list)):
             raise TypeError("Type of expect_inputs must be list or tuple, but got {}".format(type(expect_inputs)))
 
         cnode_info_dict = self._get_graph_cnode_info(graph_id)
+        op_mapping = self._reorder_op_name_from_zero(graph_id)
         expect_inputs = list(expect_inputs)
-        if node_name not in cnode_info_dict.keys():
+        if node_name not in op_mapping:
             return False
+        node_name = op_mapping[node_name]  # Update node index
         inputs = cnode_info_dict[node_name]['inputs']
         if len(inputs) != len(expect_inputs):
             return False
         result = []
         for i in range(len(expect_inputs)):
-            if isinstance(expect_inputs[i], (int, list, tuple)) and isinstance(inputs[i], str):
-                result.append(str(expect_inputs[i]) in inputs[i])
+            expect_input = expect_inputs[i]
+            actual_input = inputs[i]
+            if expect_input in op_mapping:
+                expect_input = op_mapping[expect_input]
+            if actual_input in op_mapping:
+                actual_input = op_mapping[actual_input]
+            if isinstance(expect_input, (int, list, tuple)) and isinstance(actual_input, str):
+                result.append(str(expect_input) in actual_input)
                 continue
-            result.append(expect_inputs[i] == inputs[i])
+            result.append(expect_input == actual_input)
         return all(result)
 
     def check_node_inputs_fuzzy_match(self, node_name: str, expect_inputs: [tuple, list], graph_id=0) -> bool:
@@ -151,8 +180,9 @@ class ParallelValidator:
             raise TypeError("Type of expect_inputs must be list or tuple, but got {}".format(type(expect_inputs)))
 
         cnode_info_dict = self._get_graph_cnode_info(graph_id)
+        op_mapping = self._reorder_op_name_from_zero(graph_id)
         expect_inputs = list(expect_inputs)
-        if node_name not in cnode_info_dict.keys():
+        if node_name not in op_mapping:
             return False
         inputs = cnode_info_dict[node_name]['inputs']
         expect_len = len(expect_inputs)
@@ -161,12 +191,18 @@ class ParallelValidator:
             return inputs == expect_inputs
         for i in range(expect_len):
             found = False
+            expect_input = expect_inputs[i]
+            if expect_input in op_mapping:
+                expect_input = op_mapping[expect_input]
             for j in range(inputs_len):
-                if isinstance(inputs[j], int) or isinstance(expect_inputs[i], int):
-                    if inputs[j] == expect_inputs[i]:
+                actual_input = inputs[j]
+                if actual_input in op_mapping:
+                    actual_input = op_mapping[actual_input]
+                if isinstance(actual_input, int) or isinstance(expect_input, int):
+                    if actual_input == expect_input:
                         return True
                     continue
-                if isinstance(expect_inputs[i], str) and inputs[j].find(expect_inputs[i]) != -1:
+                if isinstance(expect_input, str) and actual_input.find(expect_input) != -1:
                     found = True
                     break
             if found is False:
