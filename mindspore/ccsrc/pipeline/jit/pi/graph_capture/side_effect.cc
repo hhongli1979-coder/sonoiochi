@@ -22,17 +22,18 @@
 namespace mindspore {
 namespace pijit {
 
-ValueNode *GetSelfFromListAppendCall(ValueNode *call_node, bool *is_method_descriptor) {
+ValueNode *GetSelfFromKnownMethod(ValueNode *call_node, bool *is_method_descriptor) {
   ValueNode *method_node = call_node->input(0);
   PyObject *method_object = method_node->GetVobj()->GetPyObject().ptr();
   ValueNode *self = nullptr;
-  if (Py_IS_TYPE(method_object, &PyMethodDescr_Type)) {
+  bool is_not_method = PyFunction_Check(method_object) || Py_IS_TYPE(method_object, &PyMethodDescr_Type);
+  if (is_not_method) {
     self = call_node->input(1);
   } else if (method_node->GetOpcode() == LOAD_ATTR) {
     self = method_node->input(0);
   }
   if (is_method_descriptor != nullptr) {
-    *is_method_descriptor = Py_IS_TYPE(method_object, &PyMethodDescr_Type);
+    *is_method_descriptor = is_not_method;
   }
   return self;
 }
@@ -111,6 +112,22 @@ SideEffect::CacheResult SideEffect::LoadGlobal(const std::string &module_name, c
 
 const std::set<ValueNode *> &SideEffect::GetRequiredNodes() const { return keep_alive_; }
 
+bool SideEffect::NeedTrack(ValueNode *node) {
+  auto iter = nodes_.find(node);
+  if (iter == nodes_.end()) {
+    return false;
+  }
+  int op = node->GetOpcode();
+  if (op == STORE_SUBSCR) {
+    return node->input(1)->GetVobj()->GetType() == AObject::kTypeTensor;
+  } else if (Opcode(op).IsCall() && iter->second.type_ == Type::kSetItem) {
+    auto self = GetSelfFromKnownMethod(node);
+    MS_EXCEPTION_IF_NULL(self);
+    return self->GetVobj()->GetType() == AObject::kTypeTensor;
+  }
+  return false;
+}
+
 bool SideEffect::Record(ValueNode *node, Type type) {
   int opcode = node->GetOpcode();
   if (opcode == STORE_ATTR || opcode == DELETE_ATTR) {
@@ -153,7 +170,7 @@ bool SideEffect::RecordFuncCall(ValueNode *node, Type type) {
     return true;
   }
   // check list.append, dict.pop, list.__setitem__, dict.__setitem__
-  if (GetSelfFromListAppendCall(node) != nullptr) {
+  if (GetSelfFromKnownMethod(node) != nullptr) {
     return true;
   }
   return false;
@@ -162,8 +179,8 @@ bool SideEffect::RecordFuncCall(ValueNode *node, Type type) {
 std::vector<ValueNode *> SideEffect::GetKeepAlive(ValueNode *node, Type type) const {
   int opcode = node->GetOpcode();
   std::vector<ValueNode *> alive = node->getInputs();
-  if (Opcode(opcode).IsCall() && type >= kListSetItem) {
-    alive[0] = GetSelfFromListAppendCall(node);  // replace function
+  if (Opcode(opcode).IsCall() && type >= kSetItem) {
+    alive[0] = GetSelfFromKnownMethod(node);  // replace function
   }
   auto erase_iter = alive.begin();
   for (auto iter = erase_iter; iter != alive.end(); ++iter) {
@@ -306,19 +323,19 @@ ValueNode *SideEffect::GetSource(ValueNode *src_node) const {
 }
 
 void SideEffect::RestoreSpecializeEntry(CodeGenerator *cg, ValueNode *node, Type type) const {
-  MS_EXCEPTION_IF_CHECK_FAIL(type >= kListSetItem && type <= kDictPop, "not implemented function");
-  constexpr const char *name_map[] = {"__setitem__", "__setitem__", "append", "pop"};
-  static_assert(kDictPop - kListSetItem + 1 == sizeof(name_map) / sizeof(name_map[0]));
-  std::string method_name = name_map[type - kListSetItem];
+  constexpr const char *name_map[] = {"__setitem__", "append", "pop", "assign_value"};
+  static_assert(kTensorAssignValue - kSetItem + 1 == sizeof(name_map) / sizeof(name_map[0]));
+  MS_EXCEPTION_IF_CHECK_FAIL(kTensorAssignValue >= type && type >= kSetItem, "not implemented function");
+  std::string method_name = name_map[type - kSetItem];
 
   bool is_method_descriptor = false;
-  auto self = GetSelfFromListAppendCall(node, &is_method_descriptor);
+  auto self = GetSelfFromKnownMethod(node, &is_method_descriptor);
   cg->LoadValue(GetSource(self));
   cg->AddInstr(std::make_unique<Instr>(LOAD_ATTR, 0, method_name));
   for (size_t i = 1 + is_method_descriptor; i < node->getInputs().size(); ++i) {
     cg->LoadValue(GetSource(node->input(i)));
   }
-  cg->NewInstr(node->GetOpcode(), node->getInputs().size() - 1);
+  cg->NewInstr(node->GetOpcode(), node->getInputs().size() - 1 - is_method_descriptor);
   cg->NewInstr(POP_TOP);
 }
 

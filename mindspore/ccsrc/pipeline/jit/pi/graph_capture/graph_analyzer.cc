@@ -256,7 +256,7 @@ bool GraphAnalyzer::TryToCapture(AbstractNode *n) {
   if (IsNonLocalValue(v)) {
     return true;
   }
-  if (graph_->GetSideEffect()->IsRecord(v)) {
+  if (graph_->GetSideEffect()->IsRecord(v) && !graph_->GetSideEffect()->NeedTrack(v)) {
     return true;
   }
   bool is_side_effect = IsSideEffect(v);
@@ -457,6 +457,9 @@ bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
     auto capturedLocals = info_.captured_.operations;
     if (std::find(capturedLocals.begin(), capturedLocals.end(), node) == capturedLocals.end()) {
       continue;
+    }
+    if (ProduceInterpretValue(node)) {
+      continue;  // try to construct this value in python
     }
 
     if (!HasTensorOperation()) {
@@ -762,6 +765,12 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
       GetCaptureInfo().captured_.outputs.push_back(node);
       continue;
     }
+    // ProduceInterpretValue. validate unsupported value, if can produce by python, add to interpret values.
+    // e.g. getattr(parameter, "some_method")
+    //      slice(parameter, None)
+    //      tuple(parameter1, parameter1.dtype)
+    //      ...
+
     MS_LOG(INFO) << "Add output failed for node: " << node->ToString();
     GetCaptureInfo().captured_.outputs.clear();
     //  reset break graph point
@@ -814,7 +823,10 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
   GetCaptureInfo().interpret_.outputs = std::move(alive_nodes);
 
   // remove side-effect node
-  auto is_remove = [this](ValueNode *node) { return this->graph_->GetSideEffect()->IsRecord(node); };
+  auto is_remove = [this](ValueNode *node) {
+    const auto &rec = this->graph_->GetSideEffect();
+    return rec->IsRecord(node) && !rec->NeedTrack(node);
+  };
   auto *ops = &GetCaptureInfo().captured_.operations;
   ops->erase(std::remove_if(ops->begin(), ops->end(), is_remove), ops->end());
   ops = &GetCaptureInfo().interpret_.operations;

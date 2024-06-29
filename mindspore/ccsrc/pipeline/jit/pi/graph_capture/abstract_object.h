@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <vector>
 #include <memory>
+#include <utility>
 #include "pybind11/pybind11.h"
 #include "pipeline/jit/pi/utils/mempool.h"
 #include "utils/convert_utils_base.h"
@@ -330,12 +331,18 @@ class AbstractTensor : public AbstractObject {
 
   bool SetItem(AObject *key, AObject *value) override { return true; }
   AObject *GetItem(AObject *key) override;
+  // one stage adapter later, infer result always fake value
+  // override the GetPyObject and return fake_tensor_
+  bool IsFakeValue() const { return value_.ptr() == nullptr; }
+  void MarkFakeValue() { fake_tensor_ = std::move(value_.ptr() ? value_ : fake_tensor_); }
+
   py::object GetTensor(bool sync);
 
   bool IsMindSporeSupportedType() override { return true; }
   bool IsStubTensor() const { return is_stub_; }
 
  private:
+  py::object fake_tensor_;
   bool is_stub_;
 };
 }  // namespace pijit

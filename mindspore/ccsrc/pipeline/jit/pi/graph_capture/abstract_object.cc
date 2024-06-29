@@ -1643,7 +1643,8 @@ static PyObject *GetUninitializedTensor() {
   return tensor;
 }
 
-AbstractTensor::AbstractTensor(const py::object &o, bool is_stub) : AbstractObject(kTypeTensor, o), is_stub_(is_stub) {}
+AbstractTensor::AbstractTensor(const py::object &o, bool is_stub)
+    : AbstractObject(kTypeTensor, o), fake_tensor_(o), is_stub_(is_stub) {}
 
 AObject *AbstractTensor::GetAttr(const std::string &name) {
   if (value_.ptr()) {
