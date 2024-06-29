@@ -209,6 +209,11 @@ BaseShapePtr FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primiti
   auto key_shape = input_args[kFlashAttentionScoreInputKeyIndex]->GetShape()->GetShapeVector();
   ShapeVector dyn_rank{abstract::Shape::kShapeRankAny};
   ShapeVector dyn_shape{abstract::Shape::kShapeDimAny};
+  /*
+  return std::make_shared<abstract::TupleShape>(abstract::BaseShapePtrList(
+    {std::make_shared<abstract::Shape>(key_shape), std::make_shared<abstract::Shape>(key_shape),
+     std::make_shared<abstract::Shape>(ShapeVector{1}), std::make_shared<abstract::Shape>(query_shape)}));
+  */
   if (IsFlashAttentionScoreOptionalInputNotPass(input_args[kFlashAttentionScoreInputLayoutIndex])) {
     return ConstructInferShape(dyn_rank, query_shape);
   }

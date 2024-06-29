@@ -21,6 +21,8 @@
 #include "ops/array_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "utils/ms_context.h"
+#include "ops/nn_op_name.h"
 
 namespace mindspore {
 namespace opt {
@@ -45,12 +47,14 @@ bool NeedInsertIdentity(const BaseRef &n) {
 }
 
 void SetBuildInfo(const AnfNodePtr &cnode, const CNodePtr &new_node, const size_t index, bool need_trans = true,
-                  bool need_cast = false) {
+                  bool need_cast = false, const std::string dst_dev_fmt = kOpFormat_DEFAULT) {
   MS_EXCEPTION_IF_NULL(cnode);
   const std::string dev_fmt = AnfAlgo::GetOutputFormat(cnode, index);
   const auto origin_shape = AnfAlgo::GetOutputDetailShape(cnode, index);
   TypeId output_type = AnfAlgo::GetOutputDeviceDataType(cnode, index);
   TypeId input_type = output_type;
+  MS_LOG(DEBUG) << "insert identity src = " <<dev_fmt << " dst fmt = " << dst_dev_fmt << " origin shape = "
+                << origin_shape;
   if (need_cast) {
     input_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, index);
     output_type = AnfAlgo::GetInputDeviceDataType(cnode, index);
@@ -60,13 +64,19 @@ void SetBuildInfo(const AnfNodePtr &cnode, const CNodePtr &new_node, const size_
   new_node->set_abstract(abs);
   // set kernel build info
   kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-  builder.SetKernelType(KernelType::ACL_KERNEL);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->IsEnableInferBoost()) {
+    builder.SetKernelType(KernelType::ACL_KERNEL);
+  } else {
+    builder.SetKernelType(KernelType::INTERNAL_KERNEL);
+  }
   if (need_trans) {
     builder.SetInputsFormat({dev_fmt});
   } else {
     builder.SetInputsFormat({kOpFormat_DEFAULT});
   }
-  builder.SetOutputsFormat({kOpFormat_DEFAULT});
+  builder.SetOutputsFormat({dst_dev_fmt});
   builder.SetInputsReshapeType({});
   builder.SetOutputsReshapeType({});
   builder.SetInputsDeviceType({input_type});
@@ -92,7 +102,24 @@ CNodePtr InsertTransIdentityForInput(const FuncGraphPtr &func_graph, const CNode
     if (need_cast) {
       cast_input->erase(index);
     }
-    SetBuildInfo(kernel_with_index.first, identity_node, kernel_with_index.second, true, need_cast);
+    if (common::AnfAlgo::HasNodeAttr(kAttrInternalSepcialFormat, cnode)) {
+      auto special_op = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrInternalSepcialFormat);
+      if (special_op == kFlashAttentionScoreOpName) {
+        if (index < 3) {
+          common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue<int64_t>(1), identity_node);
+        } else if (index == 6) {
+          common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue<int64_t>(2), identity_node);
+        }
+      }
+      if (special_op == kPagedAttentionOpName) {
+        if (index == 0) {
+          common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue<int64_t>(1), identity_node);
+        }
+      }
+    }
+    std::string dst_dev_fmt = AnfAlgo::GetInputFormat(cnode, index);
+    MS_LOG(WARNING) << cnode->fullname_with_scope() << "insert identity";
+    SetBuildInfo(kernel_with_index.first, identity_node, kernel_with_index.second, true, need_cast, dst_dev_fmt);
     common::AnfAlgo::SetNodeInput(cnode, identity_node, index);
   }
   return cnode;
@@ -145,6 +172,9 @@ const AnfNodePtr InsertIdentity::Process(const FuncGraphPtr &func_graph, const A
     return nullptr;
   }
   CNodePtr cnode = node->cast<CNodePtr>();
+  //if (common::AnfAlgo::GetCNodeName(cnode) != "MatMul") {
+  //  return nullptr;
+  //}
   CNodePtr new_cnode = cnode;
   std::vector<size_t> trans_inputs;
   std::unordered_set<size_t> cast_inputs;

@@ -457,8 +457,11 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
     } else if (cnode_output_object_type == kernel::KernelObjectType::SCALAR) {
       output_object_type = cnode_output_object_type;
     }
-  } else if (kernel_type == OPAPI_KERNEL || kernel_type == INTERNAL_KERNEL) {
+  } else if (kernel_type == OPAPI_KERNEL || kernel_type == HCCL_KERNEL) {
     transform::OpApiUtil::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
+                                                  &output_reshape_types);
+  } else if (kernel_type == INTERNAL_KERNEL) {
+    transform::OpApiUtil::GetValidKernelBuildInfo1(kernel, &input_formats, &output_formats, &input_reshape_types,
                                                   &output_reshape_types);
   } else {
     auto cand_format = GetValidFormat(input_num, output_num);
