@@ -137,7 +137,7 @@ void SuperKernelActor::Init() {
       }
       // Free the ptr in device address of output node.
       if (device_address->GetPtr() != nullptr) {
-        MS_LOG(ERROR) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
+        MS_LOG(INFO) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
         device_address->set_ptr(nullptr);
       }
       if (common::IsNeedProfileMemory()) {
@@ -229,7 +229,9 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
 void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "SuperKernelActor", graph_->ToString());
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "SuperKernelActor", graph_->ToString());
+  }
 
   if (enable_kbk_sub_graph_execute_) {
     return RunGraphKernelByKernel(context);
@@ -857,7 +859,7 @@ void SuperKernelActor::BuildKernelActors() {
                       << " with index: " << output_index << " has no front node.";
       continue;
     }
-    if (!output_kernel->isa<CNode>()) {
+    if (!AnfUtils::IsRealCNodeKernel(output_kernel)) {
       continue;
     }
     auto iter = node_to_kernel_actor_.find(output_kernel);

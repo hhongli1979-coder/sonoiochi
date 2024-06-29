@@ -29,6 +29,7 @@
 namespace mindspore {
 namespace device {
 namespace tracker {
+constexpr int64_t kIllegalStartTimeStamp = -1L;
 namespace {
 std::string GetRankID() {
   uint32_t rank_id = 0;
@@ -548,8 +549,15 @@ void MemoryTrackerEnabled::Dump() {
 
   block_file.close();
   task_file.close();
+  ChangeFileMode(block_csv_path_opt.value(), S_IWUSR | S_IRUSR);
+  ChangeFileMode(task_csv_path_opt.value(), S_IWUSR | S_IRUSR);
   MS_LOG(INFO) << "Not bind size, " << not_bind_size;
   MS_LOG(INFO) << "MemoryTracker Dump end";
+}
+
+void MemoryTrackerEnabled::UpdateProfilingPos() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  last_profiling_pos_ = mem_info_list_.size();
 }
 
 void MemoryTrackerEnabled::DumpProfilingMemInfo(const std::string &path, const std::string &file_name) {
@@ -583,6 +591,12 @@ void MemoryTrackerEnabled::DumpProfilingMemInfo(const std::string &path, const s
     if (mem_block->pool_name == "CPU") {
       continue;
     }
+
+    if (mem_block->start_time_stamp == kIllegalStartTimeStamp) {
+      MS_LOG(DEBUG) << "Mem block start time stamp is " << kIllegalStartTimeStamp << ".";
+      continue;
+    }
+
     for (const auto &csv : prof_csv) {
       csv.second(mem_block, block_file);
       block_file << ",";
@@ -594,6 +608,7 @@ void MemoryTrackerEnabled::DumpProfilingMemInfo(const std::string &path, const s
   block_file.flags(old_file_flags);
   block_file.precision(old_precision);
   block_file.close();
+  ChangeFileMode(csv_path_opt.value(), S_IWUSR | S_IRUSR);
 
   // record the last time stamp
   last_profiling_pos_ = mem_block_list_.size();

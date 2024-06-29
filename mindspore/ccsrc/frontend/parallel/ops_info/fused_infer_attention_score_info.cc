@@ -230,10 +230,10 @@ Status FusedInferAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) 
       MS_LOG(ERROR) << name_ << ": The strategy and shape must be both list or both value.";
       return FAILED;
     }
-    auto shape_element = inputs_shape_new_[i]->GetAllElements();
-    auto stra_element = stra[i]->GetAllElements();
-    squashed_stra.insert(squashed_stra.end(), stra_element.begin(), stra_element.end());
-    squashed_shape.insert(squashed_shape.end(), shape_element.begin(), shape_element.end());
+    auto shape_ele = inputs_shape_new_[i]->GetAllElements();
+    auto stra_ele = stra[i]->GetAllElements();
+    squashed_stra.insert(squashed_stra.end(), stra_ele.begin(), stra_ele.end());
+    squashed_shape.insert(squashed_shape.end(), shape_ele.begin(), shape_ele.end());
   }
   if (CheckStrategyByVector(squashed_stra, squashed_shape) != SUCCESS) {
     return FAILED;
@@ -325,6 +325,19 @@ void FusedInferAttentionScoreInfo::InferOptionalTensorMap() {
   for (auto index = static_cast<size_t>(ops::kFusedInferAttentionScoreInputPseShiftIndex);
        index < optional_inputs_.size(); index++) {
     if (optional_inputs_[index]) {
+      if (index == ops::kFusedInferAttentionScoreInputAntiquantScaleIndex ||
+          index == ops::kFusedInferAttentionScoreInputAntiquantOffsetIndex) {
+        if (input_layout_ == FASInputLayoutMode::BSH) {
+          (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, 0}));
+          continue;
+        } else if (input_layout_ == FASInputLayoutMode::BNSD) {
+          (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, 0, -1, -1}));
+          continue;
+        } else if (input_layout_ == FASInputLayoutMode::BSND) {
+          (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, -1, 0, -1}));
+          continue;
+        }
+      }
       (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(optional_tensor_map_[index]));
     }
   }

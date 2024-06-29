@@ -32,12 +32,26 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "utils/compile_config.h"
 
 namespace mindspore {
 namespace runtime {
 namespace {
 bool IsSomasEnable(const SomasInfo *somas_info) {
   return ((somas_info != nullptr) && (somas_info->whole_block_size_ != 0));
+}
+
+void CheckDryRun(const CNodePtr &kernel_) {
+  static const bool is_dry_run_mode = (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileKernel);
+  static auto enabled_profile = common::GetCompileConfig("COMPILE_PROFILE") == "1";
+  if (is_dry_run_mode && !enabled_profile) {
+    MS_LOG_WITH_NODE(EXCEPTION, kernel_)
+      << "The dry run mode can not support dynamic shape graph which contains value depend kernel:"
+      << kernel_->fullname_with_scope()
+      << ", launch kernel is skipped for dry run mode, which leads to fail to GetValue for infer "
+         "shape of these value depend kernel. You can only simulate compile graph and not do "
+         "InferShape and Resize by `export MS_SIMULATION_LEVEL=0` instead.";
+  }
 }
 }  // namespace
 
@@ -68,15 +82,7 @@ void KernelActor::Init() {
   has_dynamic_ = is_dynamic_shape_ || is_dynamic_type_ || is_dynamic_value_;
 
   if (is_dynamic_value_ && (is_dynamic_shape_ || is_dynamic_type_)) {
-    static const bool is_dry_run_mode = (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileKernel);
-    if (is_dry_run_mode) {
-      MS_LOG_WITH_NODE(EXCEPTION, kernel_)
-        << "The dry run mode can not support dynamic shape graph which contains value depend kernel:"
-        << kernel_->fullname_with_scope()
-        << ", launch kernel is skipped for dry run mode, which leads to fail to GetValue for infer "
-           "shape of these value depend kernel. You can only simulate compile graph and not do "
-           "InferShape and Resize by `export MS_SIMULATION_LEVEL=0` instead.";
-    }
+    CheckDryRun(kernel_);
   }
 
   // Check whether the kernel has input node which is a computed depend kernel.
@@ -318,8 +324,10 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   try {
     MS_EXCEPTION_IF_NULL(kernel_);
     MS_EXCEPTION_IF_NULL(kernel_->func_graph());
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), kernel_->fullname_with_scope(),
-                                                   kernel_->func_graph()->ToString());
+    if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), kernel_->fullname_with_scope(),
+                                                     kernel_->func_graph()->ToString());
+    }
     FetchInputDeviceTensor(context);
 
     if (ActorDispatcher::enable_runtime_multi_pipeline()) {
@@ -615,7 +623,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   }
 
   bool skip_launch = CollectiveManager::instance()->need_reinit() || IsSkippedLaunch(kernel_, nullptr);
-  if (!skip_launch && !LaunchKernel(context)) {
+  if (!LaunchKernel(context, skip_launch)) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
                                               kernel_->fullname_with_scope()
                                          << trace::DumpSourceLines(kernel_);
@@ -905,7 +913,7 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
                               output_device_tensors_, device_contexts_[0], context, &GetAID());
   }
 
-  if (!IsSkippedLaunch(kernel_, nullptr) && !LaunchKernel(context)) {
+  if (!LaunchKernel(context, IsSkippedLaunch(kernel_, nullptr))) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
                                               kernel_->fullname_with_scope()
                                          << trace::DumpSourceLines(kernel_);
@@ -1018,24 +1026,27 @@ void KernelActor::ResizeKernelMod() {
 namespace {
 void TrackInputMemory(const std::vector<DeviceTensor *> &input_device_tensors, const std::string &actor_name,
                       const std::vector<bool> &depend_shape_input_list) {
-  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-    for (size_t i = 0, end = input_device_tensors.size(); i < end; i++) {
-      // Skip shape depend inputs.
-      if (i < depend_shape_input_list.size() && depend_shape_input_list[i]) {
-        continue;
-      }
-      auto device_addr = input_device_tensors[i];
-      if (device_addr == nullptr || !device_addr->IsPtrValid()) {
-        continue;
-      }
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, actor_name, device_addr->GetPtr());
+  for (size_t i = 0, end = input_device_tensors.size(); i < end; i++) {
+    // Skip shape depend inputs.
+    if (i < depend_shape_input_list.size() && depend_shape_input_list[i]) {
+      continue;
     }
+    auto device_addr = input_device_tensors[i];
+    if (device_addr == nullptr || !device_addr->IsPtrValid()) {
+      continue;
+    }
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, actor_name, device_addr->GetPtr());
   }
 }
 }  // namespace
 
-bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
-  TrackInputMemory(input_device_tensors_, GetAID().Name(), depend_shape_input_list_);
+bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch) {
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    TrackInputMemory(input_device_tensors_, GetAID().Name(), depend_shape_input_list_);
+  }
+  if (is_skip_launch) {
+    return true;
+  }
   if (skip_launch_shape_related_op_) {
     MS_LOG(DEBUG) << "Skip launch real make tuple kernel: " << kernel_->fullname_with_scope()
                   << " input kernel tensor: " << input_kernel_tensors_;
@@ -1069,17 +1080,23 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
 
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
   bool ret = false;
-  {
+  if (!ActorDispatcher::enable_async_launch_kernel()) {
     std::lock_guard<std::mutex> lock(
       multi_stream_controller->GetStreamMutex(device_contexts_[0], kernel_info_->stream_id()));
-    // Here should process multi stream first to make inputs is memory safe.
     ProcessMultiStreamBeforeKernelLaunch(context);
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+    ProcessMultiStreamAfterKernelLaunch(context);
+  } else {
+    ProcessMultiStreamBeforeKernelLaunch(context);
+    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+    ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
+      kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
+    MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+    ProcessMultiStreamAfterKernelLaunch(context);
   }
-  ProcessMultiStreamAfterKernelLaunch(context);
   return ret;
 }
 

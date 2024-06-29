@@ -39,14 +39,18 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.broadcast_to
     mindspore.mint.cat
     mindspore.mint.index_select
+    mindspore.mint.max
+    mindspore.mint.min
     mindspore.mint.scatter_add
     mindspore.mint.split
     mindspore.mint.narrow
     mindspore.mint.nonzero
     mindspore.mint.normal
+    mindspore.mint.tile
     mindspore.mint.topk
     mindspore.mint.sort
     mindspore.mint.stack
+    mindspore.mint.where
 
 
 Random Sampling
@@ -69,6 +73,8 @@ Math Operations
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.gather
+    mindspore.mint.permute
     mindspore.mint.repeat_interleave
 
 Pointwise Operations
@@ -81,6 +87,7 @@ Pointwise Operations
 
     mindspore.mint.abs
     mindspore.mint.add
+    mindspore.mint.clamp
     mindspore.mint.cumsum
     mindspore.mint.atan2
     mindspore.mint.arctan2
@@ -93,6 +100,7 @@ Pointwise Operations
     mindspore.mint.erfinv
     mindspore.mint.exp
     mindspore.mint.floor
+    mindspore.mint.isfinite
     mindspore.mint.log
     mindspore.mint.logical_and
     mindspore.mint.logical_not
@@ -103,8 +111,11 @@ Pointwise Operations
     mindspore.mint.pow
     mindspore.mint.reciprocal
     mindspore.mint.rsqrt
+    mindspore.mint.sigmoid
+    mindspore.mint.silu
     mindspore.mint.sin
     mindspore.mint.sqrt
+    mindspore.mint.square
     mindspore.mint.sub
 
     mindspore.mint.tanh
@@ -143,6 +154,7 @@ Comparison Operations
     :template: classtemplate.rst
 
     mindspore.mint.eq
+    mindspore.mint.ne
     mindspore.mint.greater
     mindspore.mint.gt
     mindspore.mint.greater_equal
@@ -151,6 +163,8 @@ Comparison Operations
     mindspore.mint.less
     mindspore.mint.less_equal
     mindspore.mint.lt
+    mindspore.mint.maximum
+    mindspore.mint.minimum
 
 BLAS and LAPACK Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -234,6 +248,7 @@ Neural Network Layer Functions
 
     mindspore.mint.nn.functional.batch_norm
     mindspore.mint.nn.functional.dropout
+    mindspore.mint.nn.functional.embedding
     mindspore.mint.nn.functional.grid_sample
     mindspore.mint.nn.functional.group_norm
     mindspore.mint.nn.functional.layer_norm

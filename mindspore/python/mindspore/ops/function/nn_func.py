@@ -105,6 +105,7 @@ check_int_const = validator.check_is_int
 check_non_negative_float_const = validator.check_non_negative_float
 check_string_const = constexpr(validator.check_string)
 
+generator_step_ = Tensor(1, mstype.int64)
 
 def adaptive_avg_pool2d(input, output_size):
     r"""
@@ -1397,7 +1398,7 @@ def dropout_ext(input, p=0.5, training=True):
     check_bool_const(training, "training", "dropout_ext")
     if training is False:
         return input
-    seed, offset = default_generator._step(1)  # pylint: disable=protected-access
+    seed, offset = default_generator._step(generator_step_)  # pylint: disable=protected-access
     out, _ = dropout_ext_op(input, p, seed, offset)
     return out
 
@@ -3076,11 +3077,10 @@ def softmax_ext(input, dim=None, dtype=None):
         >>> print(output)
         [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
     """
-
+    dim = -1 if dim is None else dim
     if not isinstance(dim, int):
         type_dim = type(dim).__name__
         raise TypeError(f" the type of 'dim' must be 'int', but got '{dim}' with type '{type_dim}'.")
-    dim = -1 if dim is None else dim
     if dtype is not None:
         input = ops.cast(input, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(dim)

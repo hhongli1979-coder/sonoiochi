@@ -48,7 +48,7 @@ def gather(input, dim, index):
         index (Tensor): The index tensor, with int32 or int64 data type. An valid `index` should be:
 
             - `index.rank == input.rank`;
-            - `index.shape[axis] <= input.shape[axis]` where axis goes through all dimensions of `input` except `dim`;
+            - for `axis != dim`, `index.shape[axis] <= input.shape[axis]`;
             - the value of `index` is in range `[-input.shape[dim], input.shape[dim])`.
 
     Returns:
@@ -72,7 +72,7 @@ def gather(input, dim, index):
         >>> output = ops.extend.gather(input, 1, index)
         >>> print(output)
         [[-0.1 -0.1]
-        [ 0.5  0.5]]
+         [0.5   0.5]]
     """
     return gather_d_op(input, dim, index)
 
@@ -92,7 +92,7 @@ def max(input, dim=None, keepdim=False):
         and same dtype as `input`.
 
         tuple (Tensor) if `dim` is not the default value ``None`` , tuple of 2 tensors, containing the maximum
-        value of the input tensor along the given dimension `dim` and the corresponding index:
+        value of the input tensor along the given dimension `dim` and the corresponding index.
 
         - **values (Tensor)** - The maximum value of input tensor along the given dimension `dim`, with same dtype as
           `input`. If `keepdim` is ``True`` , the shape of output tensors is :math:`(input_1, input_2, ...,
@@ -141,7 +141,7 @@ def min(input, dim=None, keepdim=False):
         and same dtype as `input`.
 
         tuple (Tensor) if `dim` is not the default value ``None`` , tuple of 2 tensors, containing the minimum value
-        of the input tensor along the given dimension `dim` and the corresponding index:
+        of the input tensor along the given dimension `dim` and the corresponding index.
 
         - **values (Tensor)** - The minimum value of input tensor along the given dimension `dim`, with same dtype as
           `input`. If `keepdim` is ``True`` , the shape of output tensors is :math:`(input_1, input_2, ...,
