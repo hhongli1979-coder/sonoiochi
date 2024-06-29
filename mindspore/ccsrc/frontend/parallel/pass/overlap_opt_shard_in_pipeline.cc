@@ -141,5 +141,93 @@ void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
   depend_node->AddAttr("RecAllGatherDepend", MakeValue(True));
   (void)manager->Replace(first_receive_cnode, depend_node);
 }
+
+static std::vector<CNodePtr> GetOptShardReduceScatter(const std::vector<AnfNodePtr> &all_nodes) {
+  std::vector<CNodePtr> reduce_scatters;
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimReduceScatter)) {
+      continue;
+    }
+    auto prim = GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(prim);
+    auto instance_name = prim->instance_name();
+    if (instance_name.find(kAttrNeedAllGather) != std::string::npos) {
+      (void)reduce_scatters.emplace_back(node->cast<CNodePtr>());
+    }
+  }
+  return reduce_scatters;
+}
+
+void OverlapOptShardGradInPipeline(const FuncGraphPtr &graph) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto jit_level = context->get_param<std::string>(MS_CTX_JIT_LEVEL);
+  if (jit_level != "O0" && jit_level != "O1") {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(g_device_manager);
+  auto stage_num = g_device_manager->stage_num();
+  if (stage_num <= 1) {
+    return;
+  }
+  auto ret_after = graph->get_return();
+  MS_EXCEPTION_IF_NULL(ret_after);
+  auto all_nodes = TopoSort(ret_after, SuccDeeperSimple);
+  std::vector<CNodePtr> sends;
+  int64_t micro_size = 1;
+  int64_t chunk_num = 1;
+  CNodePtr last_send = nullptr;
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimSend)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (!cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      continue;
+    }
+    sends.emplace_back(cnode);
+    if (cnode->HasPrimalAttr(CHUNK)) {
+      auto chunk_attr = cnode->GetPrimalAttr(CHUNK);
+      MS_EXCEPTION_IF_NULL(chunk_attr);
+      auto chunk = GetValue<int64_t>(chunk_attr) + 1;
+      chunk_num = chunk_num > chunk ? chunk_num : chunk;
+    }
+    auto micro_attr = cnode->GetPrimalAttr(MICRO);
+    MS_EXCEPTION_IF_NULL(micro_attr);
+    auto micro = GetValue<int64_t>(micro_attr) + 1;
+    if (micro > micro_size) {
+      micro_size = micro;
+      if (chunk_num == 1) {
+        last_send = cnode;
+      }
+    }
+  }
+  if (last_send != nullptr) {
+    auto opt_shard_rs = GetOptShardReduceScatter(all_nodes);
+    if (opt_shard_rs.empty()) {
+      return;
+    }
+    std::vector<AnfNodePtr> make_tuple_input = {NewValueNode(prim::kPrimMakeTuple)};
+    std::transform(opt_shard_rs.begin(), opt_shard_rs.end(), std::back_inserter(make_tuple_input),
+                   [](const CNodePtr &v) { return v->input(1); });
+    auto make_tuple = graph->NewCNode(make_tuple_input);
+    AbstractBasePtrList abstract_list;
+    abstract_list.resize(opt_shard_rs.size());
+    (void)std::transform(opt_shard_rs.begin(), opt_shard_rs.end(), abstract_list.begin(), [](const AnfNodePtr &node) {
+      return node->abstract();
+    });
+    auto abs = std::make_shared<abstract::AbstractTuple>(abstract_list);
+    make_tuple->set_abstract(abs);
+    std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), make_tuple, last_send};
+    auto depend = graph->NewCNode(depend_input);
+    depend->set_abstract(abs);
+    auto output = graph->output();
+    std::vector<AnfNodePtr> out_input = {NewValueNode(prim::kPrimDepend), output, depend};
+    auto out = graph->NewCNode(out_input);
+    out->set_abstract(output->abstract());
+    auto manager = graph->manager();
+    manager->Replace(output, out);
+  }
+}
 }  // namespace parallel
 }  // namespace mindspore
