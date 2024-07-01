@@ -130,7 +130,7 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
   }
   std::string shape_d_str = "(";
   for (auto d : shape_d) {
-    shape_d_str += std::to_string(d) + ","
+    shape_d_str += std::to_string(d) + ",";
   }
   shape_d_str += ")";
   std::string shape_to_str = "(";
