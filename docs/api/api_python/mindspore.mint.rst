@@ -79,6 +79,7 @@ mindspore.mint
     mindspore.mint.negative
     mindspore.mint.pow
     mindspore.mint.reciprocal
+    mindspore.mint.roll
     mindspore.mint.rsqrt
     mindspore.mint.sin
     mindspore.mint.sqrt
