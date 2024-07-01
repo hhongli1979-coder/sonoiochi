@@ -27,7 +27,7 @@ from pyboost_utils import get_pyboost_name, is_pyboost_enable, AclnnUtils, get_d
 import template
 from template import CppTemplate
 from gen_pyboost_func import gen_pyboost_code
-from gen_aclnn_implement import gen_aclnn_kernel
+from gen_aclnn_implement import gen_aclnn_kernel, ACLNN_KERNEL_SUFFIX, ACLNN_AUTO_GEN_PATH
 
 
 def _get_op_name(yaml_key, yaml_value):
@@ -967,19 +967,27 @@ def generate_create_instance_helper_file(work_path, yaml_str):
     check_change_and_replace_file(op_py_path, tmp_op_py_path)
 
 
-def generate_aclnn_reg_code(yaml_data):
-    """generate aclnn register code"""
+def check_aclnn_cached_auto_code(auto_gen_ops):
     current_path = os.path.dirname(os.path.abspath(__file__))
     work_path = os.path.join(current_path, '../../../../')
-    ops_yaml_path = os.path.join(work_path, 'mindspore/python/mindspore/ops_generate/ops.yaml')
-    yaml_str = gen_utils.safe_load_yaml(ops_yaml_path)
+    auto_gen_aclnn_path = os.path.join(work_path, ACLNN_AUTO_GEN_PATH)
+    for kernel_file in os.listdir(auto_gen_aclnn_path):
+        if ACLNN_KERNEL_SUFFIX not in kernel_file:
+            continue
+        kernel_name = kernel_file.split(ACLNN_KERNEL_SUFFIX)[0]
+        if kernel_name not in auto_gen_ops:
+            os.remove(os.path.join(auto_gen_aclnn_path, kernel_file))
 
+
+def generate_aclnn_reg_code(yaml_data):
+    """generate aclnn register code"""
     reg_code = f"""
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_mod.h"
 
 namespace mindspore {{
 namespace kernel {{
 """
+    auto_gen_ops = set()
     for operator_name, operator_data in yaml_data.items():
         dispatch = operator_data.get("dispatch")
         if not dispatch or not dispatch.get("enable"):
@@ -989,7 +997,8 @@ namespace kernel {{
             continue
         _, _, none_tensor_exist = get_dtypes(operator_data)
         if none_tensor_exist:
-            gen_aclnn_kernel(operator_name, yaml_str, auto=True)
+            auto_gen_ops.add(operator_name)
+            gen_aclnn_kernel(operator_name, yaml_data, auto=True)
             continue
         class_name = ''.join(word.capitalize() for word in operator_name.split('_'))
         op_class = operator_data.get("class")
@@ -1003,6 +1012,7 @@ MS_ACLNN_COMMON_KERNEL_FACTORY_REG({class_name}, {aclnn_name}, {inputs_outputs_n
 }}  // namespace kernel
 }}  // namespace mindspore
 """
+    check_aclnn_cached_auto_code(auto_gen_ops)
     return reg_code
 
 

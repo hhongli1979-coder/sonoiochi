@@ -24,6 +24,10 @@ import logging
 import gen_utils
 from pyboost_utils import AclnnUtils, get_dtypes
 
+ACLNN_KERNEL_SUFFIX = "_aclnn_kernel"
+ACLNN_PATH = 'mindspore/ccsrc/plugin/device/ascend/kernel/opapi/aclnn'
+ACLNN_AUTO_GEN_PATH = 'mindspore/ccsrc/plugin/device/ascend/kernel/opapi/aclnn_auto_gen'
+
 auto_gen = ''
 
 
@@ -78,7 +82,7 @@ def gen_cc(op_name, class_name, op_yaml, kernelmod_cc_path, need_update_shape):
     """generate cc files"""
     kernelmod_name = op_yaml.get('dispatch').get("Ascend")
     cc_head = f"""
-#include "plugin/device/ascend/kernel/opapi/aclnn{auto_gen}/{op_name}_aclnn_kernel.h"
+#include "plugin/device/ascend/kernel/opapi/aclnn{auto_gen}/{op_name}{ACLNN_KERNEL_SUFFIX}.h"
 #include <algorithm>
 #include <vector>
 #include <memory>
@@ -180,7 +184,7 @@ def gen_aclnn_kernel(op_name, yaml_str, need_update_shape=False, auto=False):
     current_path = os.path.dirname(os.path.abspath(__file__))
     work_path = os.path.join(current_path, '../../../../')
 
-    aclnn_path = 'mindspore/ccsrc/plugin/device/ascend/kernel/opapi/aclnn/'
+    aclnn_path = ACLNN_PATH
     # merge inner ops
     op_yaml = yaml_str.get(op_name)
     class_name = ''.join(word.capitalize() for word in op_name.split('_'))
@@ -196,7 +200,7 @@ def gen_aclnn_kernel(op_name, yaml_str, need_update_shape=False, auto=False):
             return
         auto_gen = "_auto_gen"
         dispatch['Ascend'] = class_name + "Ascend"
-        aclnn_path = 'mindspore/ccsrc/plugin/device/ascend/kernel/opapi/aclnn_auto_gen/'
+        aclnn_path = ACLNN_AUTO_GEN_PATH
         pathlib.Path(os.path.join(work_path, aclnn_path)).mkdir(parents=True, exist_ok=True)
     if dispatch.get("Ascend") is None:
         raise ValueError("KernelMod {} is auto generated. If need achieve it, "
@@ -204,11 +208,12 @@ def gen_aclnn_kernel(op_name, yaml_str, need_update_shape=False, auto=False):
     op_class = op_yaml.get("class")
     if op_class is not None and op_class.get("name") is not None:
         class_name = op_class.get("name")
-    kernelmod_h_and_cc_path = os.path.join(work_path, aclnn_path + '{}_aclnn_kernel'.format(op_name))
+    kernelmod_h_and_cc_path = os.path.join(
+        work_path, aclnn_path + f'{op_name}{ACLNN_KERNEL_SUFFIX}')
     generate(op_name, class_name, op_yaml, kernelmod_h_and_cc_path, need_update_shape)
 
 
-def get_registed_ops(file_path='mindspore/ccsrc/plugin/device/ascend/kernel/opapi/'):
+def get_registed_ops(file_path=ACLNN_PATH):
     '''get registered ops by search files'''
     # default search in 'mindspore/ccsrc/plugin/device/ascend/kernel/opapi/'
     current_path = os.path.dirname(os.path.abspath(__file__))
@@ -230,7 +235,7 @@ def get_registed_ops(file_path='mindspore/ccsrc/plugin/device/ascend/kernel/opap
 
 
 registed_ops = get_registed_ops()
-manual_registed_ops = get_registed_ops('mindspore/ccsrc/plugin/device/ascend/kernel/opapi/aclnn/')
+manual_registed_ops = get_registed_ops(ACLNN_PATH)
 
 
 def check_op_registed(op_name, manual=False):
