@@ -240,6 +240,19 @@ py::object FuncGraphBuilder::ConvertToPyObj(const AbstractBasePtr &abs, const Py
     return py::none();
   }
 
+  // JUST FOR TEST
+  if (abs->isa<abstract::AbstractScalar>()) {
+    ValuePtr build_value;
+    if (abs->BuildType()->type_id() == TypeId::kNumberTypeBool) {
+      build_value = MakeValue(true);
+    } else {
+      build_value = MaybeMakeEmptyTensor(abs);
+    }
+    auto py_obj = ValueToPyData(build_value, abs);
+    MS_LOG(ERROR) << py::str(py_obj) << ", addr: " << py_obj.ptr();
+    return py_obj;
+  }
+  // JUST FOR TEST END
   auto build_value = MaybeMakeEmptyTensor(abs);
   auto py_obj = ValueToPyData(build_value, abs);
   // Return none means failed converting.
@@ -384,6 +397,7 @@ bool FuncGraphBuilder::AddTopGraphArgsInputs(const py::object &object) {
     MS_LOG(INFO) << "Get top graph args failed.";
     return false;
   }
+  symshape::SymbolEnginePIJIT::Build(graph_);
   auto args = object.cast<py::list>();
   for (size_t i = 0; i < args.size(); ++i) {
     auto arg = args[i].cast<py::object>();
@@ -403,6 +417,21 @@ bool FuncGraphBuilder::AddTopGraphArgsInputs(const py::object &object) {
       MS_LOG(INFO) << "Failed to add input for python object: " << std::string(py::str(arg)) << "  " << arg.ptr();
       return false;
     }
+    auto shape = abs->GetShape();
+    auto real_shape = shape->Clone();
+    auto real_abs = abs->Clone();
+    // JUST FOR TEST
+    shape->Broaden();
+    MS_LOG(ERROR) << shape->ToString();
+    MS_LOG(ERROR) << real_shape->ToString();
+    abs->set_shape(shape);
+    // JUST FOR TEST END
+    auto s = abs->GetShape()->BuildSymbolicShape();
+    auto real_s = real_shape->BuildSymbolicShape();
+    MS_LOG(ERROR) << s->ToString();
+    MS_LOG(ERROR) << real_s->ToString();
+    abs->SetSymbolicShape(s->as_sptr<ListSymbol>());
+    real_abs->SetSymbolicShape(real_s->as_sptr<ListSymbol>());
     auto para = graph_->add_parameter();
     para->set_abstract(abs);
     para->set_is_top_graph_param(true);
@@ -410,6 +439,10 @@ bool FuncGraphBuilder::AddTopGraphArgsInputs(const py::object &object) {
                  << ", abstract: " << abs->ToString();
     (void)py_obj_to_node_.emplace(arg.ptr(), para);
     para->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(arg));
+  if (auto engine= graph_->symbol_engine(); engine != nullptr) {
+    engine->cast_ptr<symshape::SymbolEnginePIJIT>()->SetHintMap(para, real_abs);
+    engine->cast_ptr<symshape::SymbolEnginePIJIT>()->DumpHintMap();
+  }
   }
   return true;
 }
@@ -777,6 +810,13 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
     return py::object();
   }
 
+  new_node->set_abstract(abs);
+
+  if (auto engine= symbol_engine(); engine != nullptr) {
+    engine->BuildCNodeSymbol(new_node);
+    MS_LOG(ERROR) << "==========>\n" << engine->DumpText();
+  }
+
   // Return the converted python object.
   py::object output_py_obj;
   if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
@@ -799,7 +839,6 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
     }
   }
 
-  new_node->set_abstract(abs);
   MS_LOG(INFO) << "Add node: " << new_node->DebugString() << " for python object: " << py::str(output_py_obj);
   (void)py_obj_to_node_.emplace(output_py_obj.ptr(), new_node);
   new_node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(output_py_obj));
