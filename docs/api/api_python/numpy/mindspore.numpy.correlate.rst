@@ -1,7 +1,7 @@
 mindspore.numpy.correlate
 =========================
 
-.. py.function:: mindspore.numpy.correlate(a, v, mode='valid')
+.. py:function:: mindspore.numpy.correlate(a, v, mode='valid')
 
     两个一维序列的互相关。
 
