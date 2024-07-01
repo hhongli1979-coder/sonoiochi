@@ -30,6 +30,11 @@
 #include <shared_mutex>
 #include "utils/convert_utils_base.h"
 
+#ifdef USING_LINUX
+#include <cxxabi.h>
+#include <dlfcn.h>
+#endif
+
 // namespace to support utils module definition
 namespace mindspore {
 constexpr int kNameMaxLength = 18;
@@ -49,6 +54,17 @@ mindspore::FileReadWriteLock *mindspore::FileReadWriteLock::instance = new minds
 enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
 #else
 thread_local enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
+#endif
+
+#ifdef USING_LINUX
+void SignalHandler(int iSignalNo) {
+  std::cout << "Received signal " << iSignalNo << std::endl;
+  std::cout << "----------------------------------------------------\n"
+            << "- C++ Call Stack: (For framework developers)\n "
+            << "----------------------------------------------------" << std::endl;
+  std::cout << get_stacktrace_string(generate_stacktrace()) << std::endl;
+  exit(iSignalNo);
+}
 #endif
 
 #ifdef USE_GLOG
@@ -318,10 +334,18 @@ void DisplayDevExceptionMessage(std::ostringstream &oss, const std::vector<std::
       }
     }
 
-    const std::string CPP_CALL_STACK_TITLE = "- C++ Call Stack: (For framework developers)";
-    std::ostringstream cpp_call_stack_content;
-    cpp_call_stack_content << location.file_ << ":" << location.line_ << " " << location.func_ << "\n";
-    CombineExceptionMessageWithSameTitle(oss, CPP_CALL_STACK_TITLE, cpp_call_stack_content.str());
+    const std::string EXCEPTION_LOCATION_TITLE = "- Exception Location: (For framework developers)";
+    std::ostringstream cpp_exception_location_content;
+    cpp_exception_location_content << location.file_ << ":" << location.line_ << " " << location.func_ << "\n";
+    CombineExceptionMessageWithSameTitle(oss, EXCEPTION_LOCATION_TITLE, cpp_exception_location_content.str());
+#ifdef USING_LINUX
+    if (location.stacktrace_.size != 0) {
+      const std::string CPP_CALL_STACK_TITLE = "- C++ Call Stack: (For framework developers)";
+      std::ostringstream cpp_call_stack_content;
+      cpp_call_stack_content << get_stacktrace_string(location.stacktrace_);
+      CombineExceptionMessageWithSameTitle(oss, CPP_CALL_STACK_TITLE, cpp_call_stack_content.str());
+    }
+#endif
   }
 }
 
@@ -355,6 +379,9 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
   auto slog_module_id = (submodule_ == SM_MD ? MD : ME);
   Dlog(static_cast<int>(slog_module_id), GetSlogLevel(log_level_), "[%s:%d] %s] %s", location_.file_, location_.line_,
        location_.func_, str_msg.c_str());
+#ifdef USING_LINUX
+  Dlog(static_cast<int>(slog_module_id), GetSlogLevel(log_level_), "s", get_stacktrace_string(location.stacktrace_));
+#endif
 #endif
 }
 
@@ -783,6 +810,14 @@ void InitSubModulesLogLevel() {
     }
     g_ms_submodule_log_levels[mod_idx] = static_cast<int>(submodule_log_level);
   }
+
+#ifdef USING_LINUX
+  ::signal(SIGSEGV, mindspore::SignalHandler);
+  ::signal(SIGABRT, mindspore::SignalHandler);
+  ::signal(SIGFPE, mindspore::SignalHandler);
+  ::signal(SIGBUS, mindspore::SignalHandler);
+  ::signal(SIGILL, mindspore::SignalHandler);
+#endif
 }
 
 #if !(defined(_WIN32) || defined(_WIN64))
