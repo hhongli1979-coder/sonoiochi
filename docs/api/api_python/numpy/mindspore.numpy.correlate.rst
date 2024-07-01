@@ -5,9 +5,7 @@ mindspore.numpy.correlate
 
     两个一维序列的互相关。
 
-    函数根据信号处理教材中通常定义的方式计算相关性：
-
-    :math:`c_{av}[k] = \sum_{n}{a[n+k] * conj(v[n])}`
+    函数根据信号处理教材中通常定义的方式计算相关性： :math:`c_{av}[k] = \sum_{n}{a[n+k] * conj(v[n])}` 。
     
     其中，序列 `a` 和 `v` 在必要时将进行零填充， `conj` 为共轭。
 
