@@ -135,7 +135,7 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
   shape_d_str += ")";
   std::string shape_to_str = "(";
   for (auto d : shape_to) {
-    shape_to_str += std::to_string(d) + ","
+    shape_to_str += std::to_string(d) + ",";
   }
   shape_to_str += ")";
   std::string log = "DUMP path: " + dump_path + ", io: " + io + ", slot: " + std::to_string(slot) + ", shape_d and shape_to is: ";
