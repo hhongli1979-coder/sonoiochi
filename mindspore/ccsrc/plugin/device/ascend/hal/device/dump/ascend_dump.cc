@@ -138,7 +138,7 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
     shape_to_str += std::to_string(d) + ","
   }
   shape_to_str += ")";
-  std::string log = "DUMP path: " + dump_path + ", io: " + io << ", slot: " + std::to_string(slot) << ", shape_d and shape_to is: ";
+  std::string log = "DUMP path: " + dump_path + ", io: " + io + ", slot: " + std::to_string(slot) + ", shape_d and shape_to is: ";
   MS_LOG(WARNING) << log << shape_d_str << ", " << shape_to_str;
   // get size and sub_format
   size_t data_size = static_cast<size_t>(tensor.size());
