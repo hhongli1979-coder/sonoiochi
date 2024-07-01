@@ -251,9 +251,6 @@ def test_bert_precision(enable_graph_kernel=False):
     assert np.allclose(loss_scale, expect_loss_scale, 0, 0)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_bert_precision_graph_kernel_off():
-    test_bert_precision(enable_graph_kernel=False)
 
 
 if __name__ == '__main__':

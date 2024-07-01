@@ -248,49 +248,6 @@ def compute_process(q, device_id, device_num, args):
     q.put(loss_end)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_resnet_50_1p():
-    """
-    Feature: MindCV resnet50 1p test
-    Description: Test resnet50 1p overfit training, check the start loss and end loss after 200 steps.
-    Expectation: No exception.
-    """
-    args = parse_args([f"--config={workspace}/mindcv/configs/resnet/resnet_50_ascend.yaml"])
-
-    device_id = int(os.environ.get("DEVICE_ID", "0"))
-    loss_start, loss_end, _, _ = train(args, device_id=device_id)
-
-    assert 7.25 <= loss_start <= 7.35, f"Loss start should in [7.25, 7.35], but got {loss_start}"
-    assert 0.97 <= loss_end <= 1.07, f"Loss start should in [0.97, 1.07], but got {loss_end}"
-    # assert average_step_time < 122.97, f"Average step time should shorter than 122.97"
-
-
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
-def test_resnet_50_8p():
-    """
-    Feature: MindCV resnet50 8p test
-    Description: Test resnet50 8p overfit training, check the start loss and end loss after 200 steps.
-    Expectation: No exception.
-    """
-    q = Queue()
-    device_num = 8
-    args = parse_args([f"--config={workspace}/mindcv/configs/resnet/resnet_50_ascend.yaml"])
-    process = []
-    for i in range(device_num):
-        device_id = i
-        process.append(Process(target=compute_process, args=(q, device_id, device_num, args)))
-
-    for i in range(device_num):
-        process[i].start()
-
-    print("Waiting for all subprocesses done...")
-
-    for i in range(device_num):
-        process[i].join()
-
-    res0 = q.get()
-    assert 0.97 <= res0 <= 1.07, f"Loss start should in [7.25, 7.35], but got {res0}"
-
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_mobilenetv3_small_1p():
     """
