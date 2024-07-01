@@ -17,7 +17,7 @@ test MindSpore vlog interface
 """
 
 import subprocess
-import pytest
+from tests.mark_utils import arg_mark
 
 
 def check_output(vlog_v, expect_output, is_expect=True):
@@ -39,30 +39,43 @@ def check_output(vlog_v, expect_output, is_expect=True):
         assert not matched, '`VLOG_v={vlog_v}` unexpected `{expect_output}` fail'
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_op_proto_warnings():
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_vlog_invalid_values():
     """
     Feature: test mindspore vlog interface
     Description: check whether mindspore vlog can work properly
     Expectation: vlog can work properly
     """
-    # test invalid VLOG_v value
+    # test invalid VLOG_v values
     check_output('xxx', 'Value of environment var VLOG_v is invalid:')
     check_output('2147483648', 'Value of environment var VLOG_v is invalid:')
     check_output('(1,2147483648)', 'Value of environment var VLOG_v is invalid:')
     check_output('(,)', 'Value of environment var VLOG_v is invalid:')
     check_output('0', 'Value of environment var VLOG_v is invalid:')
 
-    # test_valid VLOG_v value and expect some outputs
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_vlog_valid_values_expected():
+    """
+    Feature: test mindspore vlog interface
+    Description: check whether mindspore vlog can work properly
+    Expectation: vlog can work properly
+    """
+    # test valid VLOG_v values and expect some outputs
     check_output('(1,2147483647)', ': log level for printing vlog tags already been used')
     check_output('(,2147483647)', ': log level for printing vlog tags already been used')
     check_output('(1,)', ': log level for printing vlog tags already been used')
     check_output('20000', ': log level for printing vlog tags already been used')
 
-    # test_valid VLOG_v value and unexpected some outputs
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_vlog_valid_values_unexpected():
+    """
+    Feature: test mindspore vlog interface
+    Description: check whether mindspore vlog can work properly
+    Expectation: vlog can work properly
+    """
+    # test valid VLOG_v values and unexpect some outputs
     check_output('(5,3)', ': log level for printing vlog tags already been used', False)
     check_output('(,20)', ': log level for printing vlog tags already been used', False)
     check_output('(20001,)', ': log level for printing vlog tags already been used', False)
