@@ -3967,18 +3967,25 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
     // Process the object.
     MS_EXCEPTION_IF_NULL(out_conf->node());
     TraceGuard guard(std::make_shared<TraceResolve>(out_conf->node()->debug_info()));
-    ValuePtr converted_res = nullptr;
-    bool converted = parse::ConvertData(obj, &converted_res, true);
-    if (!converted) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
-    }
-    MS_EXCEPTION_IF_NULL(converted_res);
-    // To check isolated side effect for the func graph who returns constant.
-    HandleSideEffect(obj, converted_res, engine, out_conf);
 
-    if (converted_res->isa<FuncGraph>()) {
-      AddToManager(engine, converted_res->cast<FuncGraphPtr>());
+    ValuePtr converted_res = nullptr;
+    const std::string construct_func_name = "construct";
+    if (py::hasattr(obj, common::SafeCStr(construct_func_name)) && py::isinstance<Cell>(obj)) {
+      converted_res = std::make_shared<parse::InterpretedObject>(obj);
+    } else {
+      bool converted = parse::ConvertData(obj, &converted_res, true);
+      if (!converted) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
+      }
+      MS_EXCEPTION_IF_NULL(converted_res);
+      // To check isolated side effect for the func graph who returns constant.
+      HandleSideEffect(obj, converted_res, engine, out_conf);
+
+      if (converted_res->isa<FuncGraph>()) {
+        AddToManager(engine, converted_res->cast<FuncGraphPtr>());
+      }
     }
+
     AbstractBasePtr res = ToAbstract(converted_res, AnalysisContext::DummyContext(), out_conf);
     auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
     evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
