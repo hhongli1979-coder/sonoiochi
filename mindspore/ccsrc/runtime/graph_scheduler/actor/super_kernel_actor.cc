@@ -361,12 +361,15 @@ void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *co
       for (auto &block : merge_blocks) {
         MS_EXCEPTION_IF_NULL(block);
         static const size_t kMemoryAlignSize = 1024;
-        void *block_addr = device_context->device_res_manager_->AllocateMemory(block->size_ + kMemoryAlignSize);
-        if (block_addr == nullptr) {
-          SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context,
-                                                      *(device_contexts_[0]), GetAID().Name(), block->size_);
+        {
+          ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "lzylogMallocOnce");
+          void *block_addr = device_context->device_res_manager_->AllocateMemory(block->size_ + kMemoryAlignSize);
+          if (block_addr == nullptr) {
+            SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context,
+                                                        *(device_contexts_[0]), GetAID().Name(), block->size_);
+          }
+          block->start_ = reinterpret_cast<uint8_t *>(block_addr);
         }
-        block->start_ = reinterpret_cast<uint8_t *>(block_addr);
       }
     }
   }
