@@ -3381,6 +3381,171 @@ AnfNodePtr Parser::ParseIfExp(const FunctionBlockPtr &block, const py::object &n
   return switch_app_call;
 }
 
+FunctionBlockPtr Parser::ParseListCompItersRecursive(const FunctionBlockPtr &block, const py::object &node,
+                                                     const py::list &generators_node, const size_t generators_num,
+                                                     const FunctionBlockPtr &outer_header_block) {
+  MS_EXCEPTION_IF_NULL(block->func_graph());
+  if (generators_node.empty()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "generators list is empty";
+  }
+  // Remaining generators num and current generator.
+  size_t current_generator_num = generators_node.size();
+  py::object generator_node = generators_node[0];
+
+  // Handle current iter attribute.
+  AnfNodePtr op_len = block->MakeResolveOperation(NAMED_PRIMITIVE_LEN);
+  AnfNodePtr op_getitem = block->MakeResolveOperation(NAMED_PRIMITIVE_GETITEM);
+  AnfNodePtr op_iter = block->MakeResolveOperation(NAMED_PRIMITIVE_ITER);
+  MS_EXCEPTION_IF_NULL(op_len);
+  MS_EXCEPTION_IF_NULL(op_getitem);
+  MS_EXCEPTION_IF_NULL(op_iter);
+
+  py::object iter_node = python_adapter::GetPyObjAttr(generator_node, "iter");
+  AnfNodePtr origin_iter_anf_node = ParseExprNode(block, iter_node);
+  AnfNodePtr iter_anf_node = block->func_graph()->NewCNodeInOrder({op_iter, origin_iter_anf_node});
+  CNodePtr iter_len = block->func_graph()->NewCNodeInOrder({op_len, iter_anf_node});
+  MS_EXCEPTION_IF_NULL(origin_iter_anf_node);
+  MS_EXCEPTION_IF_NULL(iter_anf_node);
+  MS_EXCEPTION_IF_NULL(iter_len);
+
+  // Create a call block.
+  FunctionBlockPtr top_block = MakeFunctionBlock(std::make_shared<TraceListComp>(block->func_graph()->debug_info()));
+  top_block->AddPrevBlock(block);
+
+  // Create header graph.
+  FunctionBlockPtr list_header_block =
+          MakeFunctionBlock(std::make_shared<TraceForHeader>(block->func_graph()->debug_info()));
+
+  // param 0: the iter index, for example: 'i'
+  ParameterPtr iter_idx = list_header_block->func_graph()->add_parameter();
+
+  // param 1: generated list
+  std::string list_comp_name = "list_comp_list";
+  ParameterPtr list_param = list_header_block->func_graph()->add_parameter();
+  list_param->set_name(list_comp_name);
+  MS_EXCEPTION_IF_NULL(list_param->debug_info());
+  list_param->debug_info()->set_name(list_comp_name);
+
+  // Create hasNext conditional node.
+  std::string less_module_name = "mindspore.ops.composite.multitype_ops.less_impl";
+  ValuePtr less_op = prim::GetPythonOps("less", less_module_name);
+  CNodePtr cond_apply = list_header_block->func_graph()->NewCNodeInOrder({NewValueNode(less_op), iter_idx, iter_len});
+
+  // Create body graph.
+  FunctionBlockPtr list_body_block =
+          MakeFunctionBlock(std::make_shared<TraceForBody>(block->func_graph()->debug_info()));
+  list_body_block->AddPrevBlock(list_header_block);
+
+  // Save the `target` in a variable.
+  py::object gen_target_node = python_adapter::GetPyObjAttr(generator_node, "target");
+  auto target_var = list_body_block->func_graph()->NewCNodeInOrder({op_getitem, iter_anf_node, iter_idx});
+  WriteAssignVars(list_body_block, gen_target_node, target_var);
+
+  // Create `i = i + 1`.
+  std::string add_module_name = "mindspore.ops.composite.multitype_ops.add_impl";
+  ValuePtr add_op = prim::GetPythonOps("add", add_module_name);
+  auto add_one = NewValueNode(static_cast<int64_t>(1));
+  CNodePtr next_iter_idx = list_body_block->func_graph()->NewCNodeInOrder({NewValueNode(add_op), iter_idx, add_one});
+  list_body_block->WriteVariable(iter_idx->name(), next_iter_idx);
+
+  // Call the header graph with params: {iter_idx, list_param}.
+  AnfNodePtr last_list;
+  if (current_generator_num == generators_num) {
+    auto empty_list = std::vector<ValuePtr>();
+    last_list = NewValueNode(std::make_shared<ValueList>(empty_list));
+    last_list->debug_info()->set_name(list_comp_name);
+    top_block->Jump(list_header_block, {NewValueNode(static_cast<int64_t>(0)), last_list});
+    top_block->Mature();
+  }
+  else {
+    last_list = outer_header_block->func_graph()->parameters()[1];
+    block->Jump(list_header_block, {NewValueNode(static_cast<int64_t>(0)), last_list});
+  }
+
+  // Ifs_node.
+  AnfNodePtr ifs_bool_node = ParseListCompIfsRecursive(list_body_block, generator_node);
+
+  // Create if-true graph.
+  FunctionBlockPtr if_true_block =
+          MakeFunctionBlock(std::make_shared<TraceIfStmtTrueBranch>(list_body_block->func_graph()->debug_info()));
+  if_true_block->AddPrevBlock(list_body_block);
+
+  // Decide whether to recursively call ParseListCompItersRecursive based on generators_node.size().
+  if (current_generator_num == 1) {
+    // Handle elt attribute in body block.
+    py::object elt_obj = python_adapter::GetPyObjAttr(node, "elt");
+    AnfNodePtr elt_node = ParseExprNode(list_body_block, elt_obj);
+    // Append the element.
+    std::vector<AnfNodePtr> list_vec;
+    AnfNodePtr make_list_op = list_body_block->MakeResolveOperation(NAMED_PRIMITIVE_MAKELIST);
+    (void)list_vec.emplace_back(make_list_op);
+    (void)list_vec.emplace_back(elt_node);
+    CNodePtr list_app = list_body_block->func_graph()->NewCNodeInOrder(std::move(list_vec));
+    CNodePtr new_list = list_body_block->func_graph()->NewCNodeInOrder({NewValueNode(add_op), list_param, list_app});
+    // Jump to header block for next.
+    if_true_block->Jump(list_header_block, {next_iter_idx, new_list});
+  } else {
+    py::list rest_generators_node;
+    for (size_t i = 1; i < generators_node.size(); i++) {
+      rest_generators_node.append(generators_node[i]);
+    }
+    // Recursively call ParseListCompItersRecursive.
+    auto dummy_block = ParseListCompItersRecursive(if_true_block, node, rest_generators_node, generators_num,
+                                                   list_header_block);
+  }
+
+  // Create if-false graph.
+  FunctionBlockPtr if_false_block =
+          MakeFunctionBlock(std::make_shared<TraceIfStmtFalseBranch>(list_body_block->func_graph()->debug_info()));
+  if_false_block->AddPrevBlock(list_body_block);
+  // Skip current iter_idx, jump to header block for next.
+  MS_EXCEPTION_IF_NULL(if_false_block->func_graph());
+  if_false_block->Jump(list_header_block, {next_iter_idx, list_param});
+  MS_LOG(DEBUG) << "if_false_block" << if_false_block->ToString();
+
+  list_body_block->ConditionalJump(ifs_bool_node, if_true_block, if_false_block);
+
+  // Create after graph.
+  FunctionBlockPtr list_after_block =
+          MakeFunctionBlock(std::make_shared<TraceForAfter>(block->func_graph()->debug_info()));
+  list_after_block->AddPrevBlock(list_header_block);
+  // Return the list in after graph.
+  MS_EXCEPTION_IF_NULL(list_after_block->func_graph());
+
+  // if current generator is the first generator.
+  if (current_generator_num == generators_num) {
+    list_after_block->func_graph()->set_output(list_param);
+  } else {
+    // Jump to outer generator.
+    AnfNodePtr outer_iter_idx = outer_header_block->func_graph()->parameters()[0];
+    CNodePtr outer_next_iter_idx = outer_header_block->func_graph()->NewCNodeInOrder({NewValueNode(add_op), outer_iter_idx, add_one});
+    list_after_block->Jump(outer_header_block, {outer_next_iter_idx, list_param});
+  }
+
+  // Run the branches.
+  (void)list_header_block->ConditionalJump(cond_apply, list_body_block, list_after_block);
+
+  list_header_block->Mature();
+  list_body_block->Mature();
+  if_true_block->Mature();
+  if_false_block->Mature();
+  list_after_block->Mature();
+
+  return top_block;
+}
+
+AnfNodePtr Parser::ParseListCompIfsRecursive(const FunctionBlockPtr &list_body_block, const py::object &generator_node) {
+  // Handle ifs attribute of the first generator.
+  py::list ifs_node = python_adapter::GetPyObjAttr(generator_node, "ifs");
+  AnfNodePtr ifs_bool_node;
+  if (ifs_node.empty()) {
+    ifs_bool_node = NewValueNode(true);
+  } else {
+    ifs_bool_node = ProcessBoolOpValueList(list_body_block, ifs_node, AST_SUB_TYPE_AND);
+  }
+  return ifs_bool_node;
+}
+
 FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const py::object &node,
                                            const py::object &generator_node) {
   // Create a header block.
@@ -3525,10 +3690,6 @@ AnfNodePtr Parser::ParseListComp(const FunctionBlockPtr &block, const py::object
 
   // Handle generators attribute.
   py::list generators_node = python_adapter::GetPyObjAttr(node, "generators");
-  if (generators_node.size() != 1) {
-    MS_EXCEPTION(TypeError) << "The 'generators' supports 1 'comprehension' in ListComp/GeneratorExp, but got "
-                            << generators_node.size() << " comprehensions.";
-  }
   py::object generator_node = generators_node[0];
   auto generator_node_type = ast_->GetNodeType(generator_node);
   auto generator_node_name = generator_node_type->node_name();
@@ -3539,7 +3700,8 @@ AnfNodePtr Parser::ParseListComp(const FunctionBlockPtr &block, const py::object
   }
 
   // Parse ListComp's `iter` and add `elt` in it.
-  auto top_block = ParseListCompIter(block, node, generator_node);
+  size_t generators_num = generators_node.size();
+  auto top_block = ParseListCompItersRecursive(block, node, generators_node, generators_num, block);
 
   // Call the top graph and return the list.
   auto call_function_node = NewValueNode(top_block->func_graph());
