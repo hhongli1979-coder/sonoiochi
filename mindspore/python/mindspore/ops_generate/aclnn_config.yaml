@@ -278,5 +278,9 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 
 # 176
 Atan2Ext: 'aclnnAtan2'
+# 220
+HShrink: 'aclnnHardshrink'
+HShrinkGrad: 'aclnnHardshrinkBackward'
 # 238
 L1LossExt: 'aclnnL1Loss'
+

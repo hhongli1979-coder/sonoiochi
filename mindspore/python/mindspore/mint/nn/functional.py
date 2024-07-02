@@ -221,6 +221,8 @@ from mindspore.ops.function.math_func import tanh
 # 100
 from mindspore.ops.function import binary_cross_entropy_with_logits as bce_with_logits
 
+# 220
+from mindspore.ops.function.nn_func import hardshrink # pylint: disable=W0611
 # 238
 from mindspore.ops.extend import l1_loss_ext as l1_loss
 
@@ -324,7 +326,6 @@ def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean
 # 324
 from mindspore.ops.function.nn_func import elu_ext as elu # pylint: disable=C0413
 # 325
-
 
 __all__ = [
     'conv_transpose2d',
