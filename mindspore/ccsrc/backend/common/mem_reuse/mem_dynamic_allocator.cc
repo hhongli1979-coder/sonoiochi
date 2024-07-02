@@ -809,18 +809,28 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
 
   fn(common_mem_, std::string(kCommonMem));
   fn(persistent_mem_, std::string(kPersistentParamMem));
-  MS_LOG(INFO) << "The dynamic memory pool total allocated mem:" << TotalMemStatistics() / kMBToByte
-               << "M, peak used mem:" << UsedMemPeakStatistics() / kMBToByte
-               << "M, in used mem:" << TotalUsedMemStatistics() / kMBToByte
-               << "M, total idle mem:" << TotalIdleMemStatistics() / kMBToByte
-               << "M, total eager free mem:" << TotalEagerFreeMemStatistics() / kMBToByte
-               << "M. Weight used size:" << total_used_size_list[static_cast<int>(AllocatorType::kWeight)] / kMBToByte
-               << "M, constant value used size:"
-               << total_used_size_list[static_cast<int>(AllocatorType::kConstantValue)] / kMBToByte
-               << "M, kernel output used size:"
-               << total_used_size_list[static_cast<int>(AllocatorType::kKernelOutput)] / kMBToByte
-               << "M, other used size:" << total_used_size_list[static_cast<int>(AllocatorType::kOther)] / kMBToByte
-               << "M.";
+
+  std::ostringstream oss_mem;
+  void *min_addr = nullptr;
+  void *max_addr = nullptr;
+  if (!mem_bufs_.empty()) {
+    min_addr = *(mem_bufs_.begin());
+    max_addr = *(--mem_bufs_.end());
+  }
+  oss_mem << "The dynamic memory pool total allocated mem:" << TotalMemStatistics() << ", size : " << mem_bufs_.size()
+          << ", min addr :" << min_addr << ", max addr: " << max_addr << ", peak used mem:" << UsedMemPeakStatistics()
+          << ", in used mem:" << TotalUsedMemStatistics() << ", total idle mem:" << TotalIdleMemStatistics()
+          << ", total eager free mem:" << TotalEagerFreeMemStatistics()
+          << ". Weight used size:" << total_used_size_list[static_cast<int>(AllocatorType::kWeight)]
+          << ", constant value used size:" << total_used_size_list[static_cast<int>(AllocatorType::kConstantValue)]
+          << ", kernel output used size:" << total_used_size_list[static_cast<int>(AllocatorType::kKernelOutput)]
+          << ", other used size:" << total_used_size_list[static_cast<int>(AllocatorType::kOther)] << ".";
+
+  std::cout << "[MS_RUNTIME_PROF]" << oss_mem.str() << std::endl;
+
+  MS_LOG(INFO) << oss_mem.str();
+
+  DumpDynamicMemPoolDebugInfo();
 }
 
 void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {

@@ -62,6 +62,10 @@ void AscendMemoryManager::FreeMemFromMemPool(void *device_ptr) {
 
 size_t AscendMemoryManager::GetMaxUsedMemorySize() const { return AscendMemoryPool::GetInstance().GetMaxUsedMemSize(); }
 
+void AscendMemoryManager::DumpMemoryPool() const {
+  AscendMemoryPool::GetInstance().DumpDynamicMemPoolStateInfo();
+}
+
 uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) {
   size_t align_size = 0;
   if (communication_mem) {

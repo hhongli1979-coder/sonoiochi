@@ -95,6 +95,8 @@ class GeDeviceResManager : public DeviceResManager {
 
   size_t GetMaxUsedMemorySize() const override;
 
+  void DumpMemoryPool() const override;
+
   transform::GeAllocatorPtr GetAllocator() { return std::make_shared<GeAllocator>(this); }
 
   void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override;

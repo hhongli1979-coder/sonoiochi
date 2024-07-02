@@ -149,6 +149,11 @@ void GeDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs, 
   AscendMemoryPool::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
 }
 
+void GeDeviceResManager::DumpMemoryPool() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->DumpMemoryPool();
+}
+
 void GeDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
   (void)mem_manager_->SwapIn(host_ptr, device_ptr, mem_size, stream);
 }
