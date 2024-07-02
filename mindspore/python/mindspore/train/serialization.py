@@ -27,6 +27,7 @@ import threading
 from threading import Thread, RLock
 from collections import defaultdict, OrderedDict
 from io import BytesIO
+import time
 
 import math
 import sys
@@ -498,6 +499,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         - `Saving and Loading the Model - Saving and Loading the Model Weight
           <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-the-model-weight>`_
     """
+    start_time = time.time()
     ckpt_file_name = _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name)
     integrated_save = Validator.check_bool(integrated_save)
     async_save = Validator.check_bool(async_save)
@@ -524,6 +526,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     data_list = OrderedDict()
     data_list_np = OrderedDict()
     with _ckpt_mutex:
+        numpy_time = 0
         for param in save_obj:
             if param["name"] == "random_op":
                 if os.getenv("AITURBO") == "1":
@@ -556,7 +559,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                 if isinstance(param["data"], Parameter):
                     param["data"].init_data()
                 if os.getenv("AITURBO") == "1":
+                    asnumpy_time = time.time()
                     data_list_np[key] = param["data"].asnumpy()
+                    numpy_time = numpy_time + time.time() - asnumpy_time
                 else:
                     dims = []
                     for dim in param['data'].shape:
@@ -566,11 +571,13 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     data_list[key].append(tensor_type)
                     data = param["data"]
                     data_list[key].append(data)
-
+        print("asnumpy time is ", numpy_time)
     if os.getenv("AITURBO") == "1":
         import aiturbo
+        aiturbo_time = time.time()
         ckpt_name = os.path.basename(ckpt_file_name)
         aiturbo.save_ckpt(ckpt_name, global_step_num, data_list_np)
+        print("aiturbo save ckpt time is ", time.time() - aiturbo_time)
     elif async_save:
         data_copy = copy.deepcopy(data_list)
         thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode, map_param_inc, crc_check),
@@ -578,7 +585,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         thr.start()
     else:
         _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check)
-
+    print("save ckpt time is ", time.time() - start_time)
     logger.info("Saving checkpoint process is finished.")
 
 

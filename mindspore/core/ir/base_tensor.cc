@@ -24,6 +24,8 @@
 #include <utility>
 #include <map>
 #include <vector>
+#include <chrono>
+#include <iostream>
 #include "mindapi/base/type_id.h"
 #include "abstract/utils.h"
 #include "abstract/abstract_value.h"
@@ -402,10 +404,14 @@ std::string BaseTensor::ToStringRepr() const {
 }
 
 void BaseTensor::data_sync(bool need_wait) const {
+  auto start_data_sync = std::chrono::high_resolution_clock::now();
   if (need_wait) {
     device_sync_ = device_address();
     ExecuteLazyTask();
   }
+  auto end_data_sync = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double> elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "exec_lazytask time: " << elapsed_data_sync.count() << " seconds" << std::endl;
   if (device_sync_ == nullptr) {
     return;
   }
@@ -413,18 +419,33 @@ void BaseTensor::data_sync(bool need_wait) const {
   if (data_->is_sub_data()) {
     return;
   }
-
+  start_data_sync = std::chrono::high_resolution_clock::now();
   std::vector<size_t> shape_tmp;
   (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), LongToSize);
+  end_data_sync = std::chrono::high_resolution_clock::now();
+  elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "transform time: " << elapsed_data_sync.count() << " seconds" << std::endl;
+  start_data_sync = std::chrono::high_resolution_clock::now();
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
+  end_data_sync = std::chrono::high_resolution_clock::now();
+  elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "compute_size time: " << elapsed_data_sync.count() << " seconds" << std::endl;
+  start_data_sync = std::chrono::high_resolution_clock::now();
   auto address = device_sync_;
   if (size != 0 && !address->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
     MS_LOG(INTERNAL_EXCEPTION) << "SyncDeviceToHost failed.";
   }
+  end_data_sync = std::chrono::high_resolution_clock::now();
+  elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "syncd2h time: " << elapsed_data_sync.count() << " seconds" << std::endl;
+  start_data_sync = std::chrono::high_resolution_clock::now();
   if (!data_->file_path().empty()) {
     device_sync_ = nullptr;
   }
   sync_status_ = kNeedSyncHostToDevice;
+  end_data_sync = std::chrono::high_resolution_clock::now();
+  elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "sync_status_ time: " << elapsed_data_sync.count() << " seconds" << std::endl;
 }
 
 TypeId BaseTensor::set_data_type(TypeId data_type) {
