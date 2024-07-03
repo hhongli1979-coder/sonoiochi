@@ -825,6 +825,17 @@ AbstractBasePtr InferImplJ(const AnalysisEnginePtr &, const PrimitivePtr &primit
   MS_LOG(DEBUG) << "evaluate J: " << args_abs_list[0]->ToString();
 
   AbstractFunctionPtr x = dyn_cast<AbstractFunction>(args_abs_list[0]);
+  auto value = args_abs_list[0]->BuildValue();
+  if (value->isa<parse::InterpretedObject>()) {
+    ValuePtr converted_res = nullptr;
+    auto interpreted_value = dyn_cast<parse::InterpretedObject>(value);
+    py::object obj = interpreted_value->obj();
+    bool convert_success = parse::ConvertData(obj, &converted_res, true);
+    if (convert_success && converted_res->isa<FuncGraph>()) {
+      x = dyn_cast<AbstractFunction>(converted_res->ToAbstract());
+    }
+  }
+
   if (x == nullptr) {
     return std::make_shared<AbstractJTagged>(args_abs_list[0]);
   }

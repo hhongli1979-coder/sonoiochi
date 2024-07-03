@@ -1187,6 +1187,29 @@ void CheckPrimBpropReturnSparse(const FuncGraphPtr &primal_graph) {
 }
 }  // namespace
 
+FuncGraphPtr GenerateFuncGraphFromAbs(const AbstractBasePtr &abs) {
+  auto value = abs->BuildValue();
+  FuncGraphPtr forward_graph = nullptr;
+  if (value->isa<parse::InterpretedObject>()) {
+    ValuePtr converted_res = nullptr;
+    auto interpreted_value = dyn_cast<parse::InterpretedObject>(value);
+    py::object obj = interpreted_value->obj();
+    bool convert_success = parse::ConvertData(obj, &converted_res, true);
+    if (convert_success && converted_res->isa<FuncGraph>()) {
+      forward_graph = converted_res->cast<FuncGraphPtr>();
+    }
+  } else {
+    AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(abs);
+    if (fn != nullptr) {
+      auto real_fn = fn->cast_ptr<FuncGraphAbstractClosure>();
+      if (real_fn != nullptr) {
+        forward_graph = real_fn->func_graph();
+      }
+    }
+  }
+  return forward_graph;
+}
+
 // Generate the graph.
 FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
   if (args_abs_list.empty()) {
@@ -1212,19 +1235,12 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
     MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell' type "
                       << "object, but got object with jit_class type" << obj_name << ".";
   }
-  AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_abs);
-  if (fn == nullptr) {
-    MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
-                      << args_abs_list[0]->ToString();
-  }
 
-  auto real_fn = fn->cast_ptr<FuncGraphAbstractClosure>();
-  if (real_fn == nullptr) {
+  FuncGraphPtr forward_graph = GenerateFuncGraphFromAbs(fn_abs);
+  if (forward_graph == nullptr) {
     MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
-                      << fn->ToString();
+                      << fn_abs->ToString();
   }
-  FuncGraphPtr forward_graph = real_fn->func_graph();
-  MS_EXCEPTION_IF_NULL(forward_graph);
 
   if (has_aux_) {
     GradAuxPtr aux_fn = std::make_shared<GradAux>("aux_fn");

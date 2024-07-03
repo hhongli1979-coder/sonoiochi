@@ -352,11 +352,9 @@ def test_str_format_using_cell():
             return format_str
 
     test_obj = TestCell()
-    with pytest.raises(TypeError) as err:
-        format_str = test_obj()
-        test_obj = TestSubCell(123)
-        assert format_str == "value is {0.x}".format(test_obj)
-    assert "Unsupported parameter type for python primitive, the parameter value is DeadNode" in str(err.value)
+    format_str = test_obj()
+    test_obj = TestSubCell(123)
+    assert format_str == "value is {0.x}".format(test_obj)
 
 
 def test_str_format_using_cell_in_init():
