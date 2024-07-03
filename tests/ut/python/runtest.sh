@@ -63,14 +63,20 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
     elif [ $1 == "stage4" ]; then
         echo "run ut"
         pytest -v $CURRPATH/nn
-
         RET=$?
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
 
-        pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/debugger/gpu_tests --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
+        echo "run rewrite ut"
+        pytest -v $CURRPATH/rewrite/*.py
+        RET=$?
+        if [ ${RET} -ne 0 ]; then
+            exit ${RET}
+        fi
 
+        echo "run leftover ut"
+        pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/debugger/gpu_tests --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
         RET=$?
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
