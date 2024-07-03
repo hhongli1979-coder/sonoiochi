@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "mindspore/core/ops/fmax.h"
+#include "mindspore/core/ops/ops_func_impl/fmax.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/utils/cpu_utils.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
