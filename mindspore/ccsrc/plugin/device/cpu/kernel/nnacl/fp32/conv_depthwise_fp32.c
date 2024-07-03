@@ -64,8 +64,8 @@ int ConvDw(float *output_data, const float *input_data, const float *weight_data
 
         int in_sw_step = conv_param->stride_w_ * conv_param->input_channel_;
         for (int kw = 0; kw < conv_param->kernel_w_; kw++) {
-          int out_w_start = MSMAX(
-            0, (conv_param->pad_l_ - conv_param->dilation_w_ * kw + conv_param->stride_w_ - 1) / conv_param->stride_w_);
+          int out_w_start =
+            MSMAX(0, (conv_param->dilation_w_ * kw + conv_param->stride_w_ - 1) / conv_param->stride_w_);
           int out_w_end = MSMIN(conv_param->output_w_, (conv_param->input_w_ + conv_param->pad_l_ -
                                                         conv_param->dilation_w_ * kw + conv_param->stride_w_ - 1) /
                                                          conv_param->stride_w_);
