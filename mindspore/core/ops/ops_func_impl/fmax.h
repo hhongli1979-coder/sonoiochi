@@ -14,26 +14,22 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_FMAX_H_
-#define MINDSPORE_CORE_OPS_FMAX_H_
-#include <map>
-#include <memory>
-#include <string>
-#include <vector>
 
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FMAX_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FMAX_H_
+#include <set>
+#include <vector>
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameFmax = "Fmax";
-class MIND_API Fmax : public BaseOperator {
+class MIND_API FmaxFuncImpl : public OpFuncImpl {
  public:
-  Fmax() : BaseOperator(kNameFmax) { InitIOName({"x1", "x2"}, {"y"}); }
-  MIND_API_BASE_MEMBER(Fmax);
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
-
-using PrimFmaxPtr = std::shared_ptr<Fmax>;
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_FMAX_H_
+
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FMAX_H_
+
