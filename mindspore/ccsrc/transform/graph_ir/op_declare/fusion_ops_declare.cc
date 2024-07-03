@@ -209,6 +209,14 @@ ATTR_MAP(MoeComputeExpertTokens) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(MoeComputeExpertTokens) = {{0, OUTPUT_DESC(total_rows_before_expert)}};
 REG_ADPT_DESC(MoeComputeExpertTokens, kNameMoeComputeExpertTokens, ADPT_DESC(MoeComputeExpertTokens))
 
+// MoeGatingTopKSoftmax
+INPUT_MAP(MoeGatingTopKSoftmax) = {{kIndex1, INPUT_DESC(x)}, {kIndex2, INPUT_DESC(finished)}};
+ATTR_MAP(MoeGatingTopKSoftmax) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(MoeGatingTopKSoftmax) = {{kIndex3, ATTR_DESC(k, AnyTraits<int64_t>())}};
+OUTPUT_MAP(MoeGatingTopKSoftmax) = {
+  {kIndex0, OUTPUT_DESC(y)}, {kIndex1, OUTPUT_DESC(expert_idx)}, {kIndex2, OUTPUT_DESC(row_idx)}};
+REG_ADPT_DESC(MoeGatingTopKSoftmax, kNameMoeGatingTopKSoftmax, ADPT_DESC(MoeGatingTopKSoftmax))
+
 // GeGluV2
 INPUT_MAP(GeGluV2) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(GeGluV2) = {{"dim", ATTR_DESC(dim, AnyTraits<int64_t>())},
