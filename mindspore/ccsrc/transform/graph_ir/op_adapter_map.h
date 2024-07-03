@@ -536,6 +536,7 @@ constexpr const char kNameMatmulReduceScatter[] = "MatmulReduceScatter";
 constexpr const char kNameAllGatherMatmul[] = "AllGatherMatmul";
 constexpr const char kNameGroupedMatmul[] = "GroupedMatmul";
 constexpr const char kNameMoeFinalizeRouting[] = "MoeFinalizeRouting";
+constexpr const char kNameMoeGatingTopKSoftmax[] = "MoeGatingTopKSoftmax";
 constexpr const char kSilentCheck[] = "SilentCheck";
 constexpr const char kNameUniformCandidateSampler[] = "UniformCandidateSampler";
 constexpr const char kNameAllFinite[] = "AllFinite";
