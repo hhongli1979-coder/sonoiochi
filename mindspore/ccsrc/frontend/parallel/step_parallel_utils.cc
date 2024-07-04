@@ -174,7 +174,7 @@ static bool IsRealKernelNode(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
       IsPrimitiveCNode(node, prim::kPrimCast) || IsPrimitiveCNode(node, prim::kPrimVirtualDiv) ||
       IsPrimitiveCNode(node, prim::kPrimReceive) || IsPrimitiveCNode(node, prim::kPrimMicroStepAllGather) ||
-      IsPrimitiveCNode(node, prim::kPrimSend)) {
+      IsPrimitiveCNode(node, prim::kPrimSend) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf)) {
     return false;
   }
   return true;
@@ -185,13 +185,15 @@ std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t
   if (!IsRealKernelNode(node)) {
     return GetRealKernelNode(node->cast<CNodePtr>()->input(1), get_item_index, call_node, ignore_get_item);
   }
-  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem) && ignore_get_item) {
+  if ((IsPrimitiveCNode(node, prim::kPrimTupleGetItem) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf)) &&
+      ignore_get_item) {
     auto cnode = node->cast<CNodePtr>();
     auto cur_get_item_index = LongToInt(GetTupleGetItemIndex(cnode));
     auto tuple_getitem_input = cnode->input(1);
     return GetRealKernelNode(tuple_getitem_input, cur_get_item_index, call_node, ignore_get_item);
   }
-  if (get_item_index != -1 && IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+  if (get_item_index != -1 &&
+      (IsPrimitiveCNode(node, prim::kPrimMakeTuple) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf))) {
     auto make_tuple_cnode = node->cast<CNodePtr>();
     auto make_tuple_input = make_tuple_cnode->input(LongToSize(get_item_index + 1));
     return GetRealKernelNode(make_tuple_input, -1, call_node, ignore_get_item);
@@ -429,7 +431,8 @@ void RedistributionNextNodeInMakeTuple(
   auto modified_get_item_idx = RemovePlaceholderIdx(get_item_index);
   std::vector<int> input_index = {node_pair.second};
   if (*make_tuple_index != -1) {
-    auto real_node = GetRealKernelNode(use_cnode->input(node_pair.second), -1, nullptr);
+    int node_pos = IsSomePrimitiveList(use_cnode, SUPPORT_NEW_SHAPEBASE_OPS) ? node_pair.second : 1;
+    auto real_node = GetRealKernelNode(use_cnode->input(node_pos), -1, nullptr);
     if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple)) {
       input_index.push_back(LongToInt((*make_tuple_index) + 1));
       next_nodes->push_back(std::make_pair(std::make_pair(real_node.first, input_index), modified_get_item_idx));
@@ -1224,10 +1227,16 @@ OperatorInfoPtr OperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs 
                                  const std::vector<Shapes> &shape_list) {
   MS_EXCEPTION_IF_NULL(prim);
   OperatorInfoPtr op_info;
-  if (prim->HasAttr(SELF_DEFINE_SHARD) && GetValue<bool>(prim->GetAttr(SELF_DEFINE_SHARD))) {
-    op_info = OperatorInstanceByName(SELF_DEFINE_SHARD_OP, attrs, shape_list);
-    MS_LOG(INFO) << "Operator " << prim->name() << " has self_define_shard attribute. Create SelfDefineShardInfo";
-    return op_info;
+  if (prim->HasAttr(SELF_DEFINE_SHARD)) {
+    auto self_define_shard_attr = prim->GetAttr(SELF_DEFINE_SHARD);
+    if (self_define_shard_attr->cast_ptr<BoolImm>() == nullptr) {
+      MS_LOG(EXCEPTION) << "SELF_DEFINE_SHARD attribute is not a bool";
+    }
+    if (GetValue<bool>(self_define_shard_attr)) {
+      op_info = OperatorInstanceByName(SELF_DEFINE_SHARD_OP, attrs, shape_list);
+      MS_LOG(INFO) << "Operator " << prim->name() << " has self_define_shard attribute. Create SelfDefineShardInfo";
+      return op_info;
+    }
   }
   op_info = OperatorInstanceByName(prim->name(), attrs, shape_list);
   if (op_info) {

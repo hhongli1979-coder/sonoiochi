@@ -51,16 +51,11 @@ class ReduceOp:
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
-
-            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
-            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
 
             This example should be run with multiple devices.
 
@@ -156,7 +151,7 @@ class AllReduce(Primitive):
         >>> from mindspore import Tensor
         >>> from mindspore.ops import ReduceOp
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>>
         >>> init()
         >>> class Net(nn.Cell):
@@ -226,21 +221,21 @@ class Reduce(PrimitiveWithInfer):
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
-    ``Ascend``
+        ``Ascend``
 
     Examples:
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
-                without any third-party or configuration file dependencies.
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method without any third-party
+            or configuration file dependencies.
             Please see the `msrun start up
             <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
 
             This example should be run with 4 devices.
 
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
@@ -326,7 +321,7 @@ class AllGather(PrimitiveWithInfer):
 
         >>> import numpy as np
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
@@ -377,6 +372,25 @@ class AllGather(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype):
         check_collective_target_dtype('x', x_dtype, self.name)
+        return x_dtype
+
+
+class AShardIdentity(PrimitiveWithInfer):
+    """
+    Auto parallel virtual operator. Identity operator only for shard function.
+    Do nothing in terms of infer_shape, infer_dtype, and the tensor.
+
+    It is only for internal use of parallel modules and cannot be called by users.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
         return x_dtype
 
 
@@ -551,7 +565,7 @@ class ReduceScatter(Primitive):
         >>> from mindspore.communication import init
         >>> from mindspore.ops import ReduceOp
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>>
         >>> ms.set_context(mode=ms.GRAPH_MODE)
@@ -675,21 +689,19 @@ class Broadcast(PrimitiveWithInfer):
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
 
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
-
-            This example should be run with multiple devices.
+            This example should be run with 2 devices.
 
         >>> import mindspore as ms
         >>> from mindspore import Tensor
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>>
         >>> ms.set_context(mode=ms.GRAPH_MODE)
@@ -822,7 +834,7 @@ class NeighborExchange(Primitive):
         >>> from mindspore import Tensor
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -907,13 +919,11 @@ class AlltoAll(PrimitiveWithInfer):
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 8 devices.
 
@@ -922,7 +932,7 @@ class AlltoAll(PrimitiveWithInfer):
         >>> from mindspore import Tensor
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -1028,16 +1038,11 @@ class NeighborExchangeV2(Primitive):
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
-
-            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
-            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
 
             This example should be run with 2 devices.
 
@@ -1045,7 +1050,7 @@ class NeighborExchangeV2(Primitive):
         >>> import mindspore as ms
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import numpy as np
         >>>
         >>> class Net0(nn.Cell):
@@ -1118,11 +1123,12 @@ class NeighborExchangeV2(Primitive):
 
 
 class CollectiveScatter(Primitive):
-    """
+    r"""
     Scatter tensor evently across the processes in the specified communication group.
 
     Note:
-        Only the tensor in process `src`(global rank) will do scatter.
+        The interface behavior only support Tensor input and scatter evenly.
+        Only the tensor in process `src_rank` (global rank) will do scatter.
 
     Args:
         src_rank (int, optional): Specifies the rank of the process that send the tensor.
@@ -1133,35 +1139,35 @@ class CollectiveScatter(Primitive):
         - **input_x** (Tensor) - The input tensor to be scattered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
-        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to
-            the dimension of input tensor divided by `src`, and the other dimension keep the same.
+        Tensor, the shape of output is :math:`(x_1/src\_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to
+        the dimension of input tensor divided by `src`, and the other dimension keep the same.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
-                    is larger than the group's rank size.
+            is larger than the group's rank size.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
 
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
-
             This example should be run with 2 devices.
+
         >>> import numpy as np
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor
         >>> from mindspore.communication.management import init, get_rank
-        >>> from mindspore.ops as ops
+        >>> from mindspore import ops
         >>> # Launch 2 processes.
         >>> init()
         >>> class CollectiveScatterNet(nn.Cell):
@@ -1180,6 +1186,7 @@ class CollectiveScatter(Primitive):
                               [2. 3.]]
         Process with rank 1: [[4. 5.],
                               [6. 7.]]
+
     Tutorial Examples:
         - `Distributed Set Communication Primitives - CollectiveScatter
           <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#reducescatter>`_
@@ -1200,13 +1207,13 @@ class CollectiveScatter(Primitive):
 
 
 class CollectiveGather(Primitive):
-    """
+    r"""
     Gathers tensors from the specified communication group. The operation will gather the tensor
-        from processes according to dimension 0.
+    from processes according to dimension 0.
 
     Note:
-        Only the tensor in process `dst`(global rank) will keep the gathered tensor. The other process
-            will keep a tensor with shape [1], which has no mathematical meaning.
+        Only the tensor in process `dest_rank` (global rank) will keep the gathered tensor. The other process
+        will keep a tensor with shape [1], which has no mathematical meaning.
 
     Args:
         dest_rank(int): Specifies the rank of the process that receive the tensor.
@@ -1217,11 +1224,12 @@ class CollectiveGather(Primitive):
         - **input_x** (Tensor) - The tensor to be gathered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
-       Tensor, the shape of output is :math:`(sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
-            sum of the dimension of input tensor, and the other dimension keep the same.
+        Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
+        sum of the dimension of input tensor, and the other dimension keep the same.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1232,13 +1240,11 @@ class CollectiveGather(Primitive):
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
-
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
 
             This example should be run with 4 devices.
 
@@ -1247,7 +1253,7 @@ class CollectiveGather(Primitive):
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
-        >>> from mindspore.ops as ops
+        >>> from mindspore import ops
         >>> # Launch 2 processes.
         >>>
         >>> ms.set_context(mode=ms.GRAPH_MODE)
@@ -1269,6 +1275,11 @@ class CollectiveGather(Primitive):
                               [0. 1.],
                               [2. 3.]]
         Process with rank 1: [0.]
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - CollectiveGather
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#collectivegather>`_
+
     """
 
     @prim_attr_register
@@ -1288,14 +1299,15 @@ class CollectiveGather(Primitive):
 class Barrier(PrimitiveWithInfer):
     """
     Synchronizes all processes in the specified group. Once the process call this operation, it will be blocked until
-        all processes call this operation. After all processes finish calling the operations, the blocked processes
-        will be weaken and continue their task.
+    all processes call this operation. After all processes finish calling the operations, the blocked processes
+    will be waken and continue their task.
 
     Args:
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1306,20 +1318,19 @@ class Barrier(PrimitiveWithInfer):
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
 
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
-
             This example should be run with 2 devices.
+
         >>> import numpy as np
-        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>> # Launch 4 processes.
         >>> init()
         >>> class BarrierNet(nn.Cell):
@@ -1331,6 +1342,11 @@ class Barrier(PrimitiveWithInfer):
         >>>         self.barrier()
         >>> net = BarrierNet()
         >>> net()
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - Barrier
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#barrier>`_
+
     """
 
     @prim_attr_register
@@ -1356,13 +1372,16 @@ class Send(PrimitiveWithInfer):
         sr_tag (int): The tag to identify the send/recv message. The message will
                       be received by the Receive op with the same "sr_tag".
         dest_rank (int): A required integer identifying the destination rank.
-        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+        group_back (str, optional): The communication group for backpropagation.
+                                    Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1373,20 +1392,19 @@ class Send(PrimitiveWithInfer):
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
 
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
-
             This example should be run with 2 devices.
+
         >>> import numpy as np
-        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>>
         >>> init()
         >>> class SendNet(nn.Cell):
@@ -1402,6 +1420,11 @@ class Send(PrimitiveWithInfer):
         >>> input_ = Tensor(np.ones([2, 8]).astype(np.float32))
         >>> net = Net()
         >>> output = net(input_)
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - Send
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#send>`_
+
     """
 
     @prim_attr_register
@@ -1432,11 +1455,17 @@ class Receive(PrimitiveWithInfer):
         src_rank (int): A required integer identifying the source rank.
         shape (list[int]): A required list identifying the shape of the tensor to be received.
         dtype (Type): A required Type identifying the type of the tensor to be received. The supported types:
-                       int8, int16, int32, float16, float32.
+                       int8/int16/int32/float16/float32.
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
+        group_back (str, optional): The communication group for backpropagation.
+                                    Default: ``GlobalComm.WORLD_COMM_GROUP``.
+
+    Outputs:
+        Tensor, output has the same shape as the Tensor sent by `Send` operation.
 
     Raises:
         TypeError: If `group` is not a str.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
         ValueError: If the local rank id of the calling process in the group
                     is larger than the group's rank size.
 
@@ -1447,20 +1476,19 @@ class Receive(PrimitiveWithInfer):
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
-            Please see the `rank table Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_
             for more details.
 
-            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
-            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
-
             This example should be run with 2 devices.
+
         >>> import numpy as np
-        >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>>
         >>> init()
         >>> class ReceiveNet(nn.Cell):
@@ -1475,6 +1503,11 @@ class Receive(PrimitiveWithInfer):
         >>>
         >>> net = Net()
         >>> output = net()
+
+    Tutorial Examples:
+        - `Distributed Set Communication Primitives - Receive
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#receive>`_
+
     """
 
     @prim_attr_register
@@ -1662,42 +1695,6 @@ class _VirtualAssignAdd(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype, y_dtype):
         return x_dtype
-
-
-class _VirtualConverterEnd(PrimitiveWithInfer):
-    """
-    Auto parallel virtual operator.
-    """
-
-    @prim_attr_register
-    def __init__(self, input_nums):
-        """Initialize _VirtualConverterEnd."""
-        self.input_nums = input_nums
-
-    def infer_shape(self, *args):
-        return (args[0][0] * self.input_nums,) + tuple(args[0][1:])
-
-    def infer_dtype(self, *args):
-        return args[0]
-
-class _VirtualConverterBegin(PrimitiveWithInfer):
-    """
-    Auto parallel virtual operator.
-    """
-
-    @prim_attr_register
-    def __init__(self, output_nums):
-        """Initialize _VirtualConverterBegin."""
-        self.output_nums = output_nums
-
-    def infer_shape(self, arg):
-        new_arg = (arg[0] / self.output_nums,) + tuple(arg[1:])
-        return (new_arg,) * self.output_nums
-
-    def infer_dtype(self, arg):
-        return (arg,) * self.output_nums
-
-
 virtual_assign_add = _VirtualAssignAdd()
 
 
@@ -1791,6 +1788,7 @@ class _GetTensorSlice(PrimitiveWithInfer):
             tensor_slice = tensor_slice.reshape(slice_shape)
         return Tensor(tensor_slice, x.dtype)
 
+
 class BatchISendIRecv(PrimitiveWithInfer):
     """
     Batch send and recv tensors asynchronously.
@@ -1843,7 +1841,7 @@ class BatchISendIRecv(PrimitiveWithInfer):
 
         >>> import numpy as np
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init, get_rank
         >>> from mindspore import Tensor
@@ -1955,7 +1953,7 @@ class AlltoAllV(PrimitiveWithInfer):
 
         >>> import numpy as np
         >>> import mindspore as ms
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init, get_rank
         >>> from mindspore import Tensor

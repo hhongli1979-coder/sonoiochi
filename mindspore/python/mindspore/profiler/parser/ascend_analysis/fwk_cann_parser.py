@@ -30,13 +30,15 @@ from mindspore.profiler.parser.ascend_analysis.constant import Constant
 class FwkCANNParser:
     """The top-level trace view parser."""
 
-    def __init__(self, source_path: str, msprof_data: List, rank_id: int):
+    _time_padding_diff = 1000 # ns
+
+    def __init__(self, source_path: str, msprof_data: List, rank_id: int, step_list=None):
         source_path = validate_and_normalize_path(source_path)
         ProfilerInfoParser.init_source_path(source_path)
         ProfilerInfoParser.init_rank_id(rank_id)
         fwk_parser = FwkFileParser(source_path, rank_id)
         msprof_timeline_parser = MsprofTimelineParser(msprof_data)
-        self._fwk_data = fwk_parser.get_op_range_data()
+        self._fwk_data = fwk_parser.get_op_range_data(step_list)
         self._fwk_json = fwk_parser.get_fwk_trace_data(self._fwk_data)
         self._start_flow_to_npu_dict, self._device_most_json = msprof_timeline_parser.get_acl_to_npu_data()
         self.rank_id: int = rank_id
@@ -57,12 +59,12 @@ class FwkCANNParser:
         for op_data in self._fwk_data:
             if op_data.name == Constant.FLOW_OP:
                 link_event_dict[op_data.flow_id].insert(0, op_data)
-            elif op_data.flow_id != 0:
+            elif op_data.flow_id != Constant.INVALID_FLOW_ID:
                 link_event_dict[op_data.flow_id].append(op_data)
         flow_json = []
         for op_data_list in link_event_dict.values():
             if len(op_data_list) != 2:
-                logger.warning('Only alow 2 op_data have the same flow_id. but got %s', len(op_data_list))
+                logger.info('Only alow 2 op_data have the same flow_id. but got %s', len(op_data_list))
                 continue
             flow_json.extend(TraceEventManager.create_mindspore_to_self_flow(op_data_list[0],
                                                                              op_data_list[1]))
@@ -83,11 +85,10 @@ class FwkCANNParser:
             logger.warning("Failed to create link between mindspore operator and kernels.")
 
         for device_tid in acl_to_npu_by_tid:
-            acl_sorted = sorted(acl_to_npu_by_tid.get(device_tid).items(), key=lambda x: x[0])
             host_data_sorted = sorted(op_data_by_tid.get(device_tid, []), key=lambda x: x.ts)
             op_idx = 0
 
-            for ts, device_data_list in acl_sorted:
+            for ts, device_data_list in sorted(acl_to_npu_by_tid.get(device_tid).items(), key=lambda x: x[0]):
                 op_idx, status = FwkCANNParser.__find_launch_op(ts, host_data_sorted, op_idx)
 
                 for device_data in device_data_list:
@@ -121,7 +122,7 @@ class FwkCANNParser:
         right = len(op_list) if (right is None or right < 0) else right
         # The data in range [left, right) is considered.
         while right > left:
-            if op_list[left].ts > ts:
+            if op_list[left].ts - FwkCANNParser._time_padding_diff > ts:
                 return left, False
             if op_list[left].end_us < ts:
                 left += 1

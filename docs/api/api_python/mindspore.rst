@@ -33,12 +33,12 @@ mindspore
     :toctree: mindspore
 
     mindspore.dtype
-    mindspore.np_dtype
     mindspore.dtype_to_nptype
     mindspore.dtype_to_pytype
     mindspore.pytype_to_dtype
     mindspore.get_py_obj_dtype
     mindspore.QuantDtype
+    mindspore.common.np_dtype
 
 运行环境
 ---------
@@ -146,6 +146,7 @@ mindspore
     mindspore.Layout
     mindspore.parameter_broadcast
     mindspore.recompute
+    mindspore.reshard
     mindspore.shard
     mindspore.sync_pipeline_shared_parameters
 

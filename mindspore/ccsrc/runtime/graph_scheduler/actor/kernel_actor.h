@@ -123,6 +123,7 @@ class KernelActor : public DebugAwareActor {
   // Set the memory address for the tensors which use the somas.
   void SetSomasMemory(OpContext<DeviceTensor> *const context) const;
 
+  bool skip_launch_shape_related_op() const { return skip_launch_shape_related_op_; }
   void set_skip_launch_shape_related_op(bool skip_launch_shape_related_op) {
     skip_launch_shape_related_op_ = skip_launch_shape_related_op;
   }
@@ -133,7 +134,7 @@ class KernelActor : public DebugAwareActor {
   void SendRecorderInfo(OpContext<DeviceTensor> *const context) const override;
 
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
-  virtual bool LaunchKernel(OpContext<DeviceTensor> *const context);
+  virtual bool LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch = false);
   // Execute kernel actor multi stream produre to make sure safety of memory before kernel launch.
   virtual void ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *const context);
   // Execute kernel actor multi stream produre to make sure safety of memory after kernel launch.

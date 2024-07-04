@@ -32,6 +32,8 @@ from mindspore._c_expression import MetaFuncGraph_, function_id, Primitive_, Pri
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._extends.parse.resources import convert_object_map
 from mindspore import _checkparam as validator
+from mindspore import Parameter, ParameterTuple
+from mindspore.common.initializer import Zero
 
 
 def _get_after_grad_code():
@@ -44,7 +46,8 @@ def _get_after_grad_code():
     for cnst in _Grad.__call__.__code__.co_consts:
         if isinstance(cnst, types.CodeType) and cnst.co_name == name:
             codes.append(cnst)
-    assert codes, "check GradOperation, can't find 'after_grad'"
+    if not codes:
+        raise RuntimeError("check GradOperation, can't find the code of 'after_grad'")
     return codes
 
 
@@ -63,8 +66,8 @@ def _get_constexpr_code():
         pass
     code = inner.__call__.__code__
     # check it before c++ use it
-    assert isinstance(inner, Primitive)
-    assert code is not Primitive.__call__.__code__
+    if not isinstance(inner, Primitive) or code is Primitive.__call__.__code__:
+        raise RuntimeError("@constexpr not isinstance(inner, Primitive) or code is Primitive.__call__.__code__")
     return code
 
 
@@ -75,13 +78,14 @@ def _get_primexpr_code():
         pass
     code = inner.__call__.__code__
     # check it before c++ use it
-    assert isinstance(inner, Primitive)
-    assert code is not Primitive.__call__.__code__
+    if not isinstance(inner, Primitive) or code is Primitive.__call__.__code__:
+        raise RuntimeError("@_primexpr not isinstance(inner, Primitive) or code is Primitive.__call__.__code__")
     return code
 
 
 def _pijit_constexpr():
     """Placeholder for uniqure id"""
+
 
 def _get_pijit_constexpr_code():
     codes = []
@@ -89,6 +93,7 @@ def _get_pijit_constexpr_code():
         if isinstance(cnst, types.CodeType) and cnst.co_name == "_check_dim":
             codes.append(cnst)
     return codes
+
 
 def _get_ms_api():
     """Get ms api"""
@@ -120,11 +125,14 @@ meta_func_graph_key = id(MetaFuncGraph_)
 pijit_forbidden_key = id(NotImplemented)
 pijit_constexpr_key = id(_pijit_constexpr)
 
-assert function_id(tuple.__getitem__) == function_id(tuple().__getitem__), "check WrapperDescriptor failed"
-assert function_id(list.__getitem__) == function_id(list().__getitem__), "check MethodDescriptor failed"
-assert function_id(Tensor_.from_numpy) == function_id(Tensor_(1).from_numpy), "check instancemethod failed"
-assert function_id(Tensor.astype) == function_id(Tensor(1).astype) == id(Tensor.astype), "check function id failed"
-assert function_id(Primitive) == function_id(Primitive) == id(Primitive), "check user defined object id failed"
+
+# check WrapperDescriptor: function_id(tuple.__getitem__) == function_id(tuple().__getitem__)
+# check MethodDescriptor: function_id(list.__getitem__) == function_id(list().__getitem__)
+# check instancemethod: function_id(Tensor_.from_numpy) == function_id(Tensor_(1).from_numpy)
+# check cfunction filter: function_id(Tensor_.from_numpy) != function_id(Tensor_._is_test_stub)
+# check function id: function_id(Tensor.astype) == function_id(Tensor(1).astype) == id(Tensor.astype)
+# check user defined object id: function_id(Primitive) == function_id(Primitive) == id(Primitive)
+
 
 FUNC_KEY_EMPTY = 0  # ""
 FUNC_KEY_PIJIT_CONSTEXPR = 1  # "pijit.constexpr"
@@ -275,3 +283,61 @@ for const_code in _get_pijit_constexpr_code():
 
 GUARD_KEY_RELAX_FUNC = 1
 _guard_func_map = dict()
+
+
+def infer_after_grad(after_grad_func, inputs, outputs):
+    """ Infer after_grad """
+    contents = {}
+    for index, name in enumerate(after_grad_func.__code__.co_freevars):
+        contents[name] = after_grad_func.__closure__[index].cell_contents
+    grad = contents.get('grad_') if 'grad_' in contents else contents.get('self')
+    grad_position = contents.get('grad_position')
+    weights = contents.get('weights')
+
+    def _validation_check():
+        if not grad:
+            raise ValueError("Failed to get grad")
+        if grad.has_aux and len(inputs) <= 1:
+            raise ValueError("Hax_aux must have more than one input")
+        if grad_position is None and weights is None:
+            raise ValueError("Ethither grad_position or weights must not be empty")
+        if grad.return_ids and grad_position is None:
+            raise ValueError("return_ids must have grad_position not empty")
+
+    def _to_result(grads):
+        if not grads:
+            return None
+        if len(grads) == 1:
+            return grads[0]
+        return tuple(grads)
+
+    _validation_check()
+
+    input_grads = []
+    if isinstance(grad_position, tuple):
+        for pos in grad_position:
+            input_grads.append((pos, inputs[pos]) if grad.return_ids else inputs[pos])
+    elif isinstance(grad_position, int):
+        input_grads.append((grad_position, inputs[grad_position]) if grad.return_ids else inputs[grad_position])
+
+    param_grads = []
+    if isinstance(weights, Parameter):
+        param_grads.append(Tensor(dtype=weights.dtype, shape=weights.shape, init=Zero()))
+    elif isinstance(weights, (ParameterTuple, list)):
+        param_grads = [Tensor(dtype=weight.dtype, shape=weight.shape, init=Zero()) for weight in weights]
+    grads_output = None
+    get_all = input_grads and param_grads
+    if get_all:
+        grads_output = (_to_result(input_grads), _to_result(param_grads))
+    elif input_grads:
+        grads_output = _to_result(input_grads)
+    elif param_grads:
+        grads_output = _to_result(param_grads)
+
+    if grad.get_value:
+        return outputs, grads_output
+
+    if grad.has_aux:
+        aux_output = tuple(list(inputs)[1:])
+        return grads_output, aux_output
+    return grads_output

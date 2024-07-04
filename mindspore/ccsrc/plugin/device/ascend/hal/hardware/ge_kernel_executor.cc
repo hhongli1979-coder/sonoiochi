@@ -892,51 +892,6 @@ void GeKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
   GEGraphOptimization::GetInstance().GEMindIRPass(graph);
 }
 
-namespace {
-void AddTensorMoveForMonad(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
-    return;
-  }
-  auto all_nodes = TopoSort(graph->get_return());
-  for (const auto &node : all_nodes) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (!common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState)) {
-      continue;
-    }
-    const auto &update_state = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(update_state);
-    for (size_t i = kUpdateStateRealInput; i < update_state->size(); ++i) {
-      const auto &input = update_state->input(i);
-      MS_EXCEPTION_IF_NULL(input);
-      if (!common::AnfAlgo::CheckPrimitiveType(input, prim::kPrimMakeTuple)) {
-        continue;
-      }
-      const auto &make_tuple = input->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(make_tuple);
-      if (make_tuple->size() <= kUpdateStateRealInput) {
-        continue;
-      }
-      auto value_node = graph->NewValueNode(MakeValue(std::make_shared<tensor::Tensor>(1)));
-      MS_EXCEPTION_IF_NULL(value_node);
-      auto depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), value_node, make_tuple});
-      MS_EXCEPTION_IF_NULL(depend);
-      depend->set_abstract(value_node->abstract());
-      auto tensor_move =
-        graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), depend});
-      MS_EXCEPTION_IF_NULL(tensor_move);
-      tensor_move->set_abstract(value_node->abstract());
-      SelectKernelInfo(graph, tensor_move);
-      update_state->set_input(i, tensor_move);
-      MS_LOG(DEBUG) << "Update update state node:" << update_state->DebugString();
-    }
-  }
-}
-}  // namespace
-
 void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   // will be cached by OpCompileInfo
   MS_EXCEPTION_IF_NULL(graph);
@@ -957,7 +912,6 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   InlineCallGraph(kernel_graph);
   memo.clear();
   InlineSwitchGraph(kernel_graph, &memo);
-  AddTensorMoveForMonad(kernel_graph);
   OptimizeExecutionOrder(NOT_NULL(graph));
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 1);
 }
@@ -1070,11 +1024,6 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(DEBUG) << "Status record: start optimize execution order. graph id: " << kernel_graph->graph_id();
   auto execution_order = kernel_graph->execution_order();
-  if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {
-    const auto &nodes = TopoSort(graph->get_return());
-    std::cout << "The size of execution order: " << execution_order.size() << std::endl;
-    std::cout << "The size of all node: " << nodes.size() << std::endl;
-  }
   kernel_graph->EnableRuntimeCache();
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   kernel_graph->DisableRuntimeCache();
@@ -1088,7 +1037,12 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 0);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-
+  const auto &nodes = kernel_graph->execution_order();
+  if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {
+    const auto &all_nodes = TopoSort(graph->get_return());
+    std::cout << "The size of execution order: " << nodes.size() << std::endl;
+    std::cout << "The size of all node: " << all_nodes.size() << std::endl;
+  }
   // use GE
   if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
     if (GraphWithNoRealKernel(kernel_graph)) {
@@ -1101,7 +1055,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   }
 
   // nop op -> memcpy
-  const auto &nodes = kernel_graph->execution_order();
   for (const auto &node : nodes) {
     auto op_name = common::AnfAlgo::GetCNodeName(node);
     // If the 2nd input of reshape is not a value node, then there are two inputs to select the host reshape operator
@@ -1127,8 +1080,8 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
 bool GeKernelExecutor::PySyncRuning(void *stream) const {
   MS_EXCEPTION_IF_NULL(res_manager_);
   auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) &&
+  static bool sync_stream = common::IsEnableRuntimeConfig(common::kRuntimeSynchronize);
+  if ((sync_stream || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) &&
       !AscendStreamMng::GetInstance().SyncStream(stream)) {
     return false;
   }

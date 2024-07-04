@@ -68,9 +68,10 @@ class LinSpaceExtInfo : public LinSpaceInfo {
 
   Status GetAttrs() override;
 
- private:
+ protected:
+  std::shared_ptr<Strategies> GenerateBatchStrategies() override;
   Status ComputeReplaceGraph(const CNodePtr &cnode) override;
-  int64_t dtype_ = 0;
+  AnfNodePtr dtype_;
 };
 }  // namespace parallel
 }  // namespace mindspore

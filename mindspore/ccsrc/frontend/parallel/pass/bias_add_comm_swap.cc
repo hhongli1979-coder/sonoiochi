@@ -107,12 +107,12 @@ void FindAllValidAddNode(const FuncGraphPtr &graph, HashMap<CNodePtr, AnfNodePtr
 
     auto comm_node = FindValidCommNode(node);
     if (comm_node == nullptr) {
-      MS_LOG(WARNING) << "For bias_add_comm_swap, cannot find valid comm node, cur node is " << node->DebugString();
+      MS_LOG(INFO) << "For bias_add_comm_swap, cannot find valid comm node, cur node is " << node->DebugString();
       continue;
     }
     if (!IsAddNodeValid(node, comm_node)) {
-      MS_LOG(WARNING) << "For bias_add_comm_swap, strategy of add node and comm node are not equal, cur node is "
-                      << node->DebugString() << " comm node is " << comm_node->DebugString();
+      MS_LOG(INFO) << "For bias_add_comm_swap, strategy of add node and comm node are not equal, cur node is "
+                   << node->DebugString() << " comm node is " << comm_node->DebugString();
       continue;
     }
     (*add_node_map)[node] = comm_node;
@@ -142,7 +142,7 @@ void changeNodeShape(const CNodePtr &add_node, size_t rank_size) {
   if (add_node_shape.size() < 1) {
     return;
   }
-  add_node_shape[0] = add_node_shape[0] * rank_size;
+  add_node_shape[0] = add_node_shape[0] * SizeToLong(rank_size);
   auto new_shape_item = std::make_shared<abstract::Shape>(add_node_shape);
   add_node_abstract->set_shape(new_shape_item);
   add_node->set_abstract(add_node_abstract);

@@ -61,7 +61,7 @@ constexpr auto kDumpOutputOnly = 2;
 constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
 constexpr auto kBracketsOffset = 1;
 constexpr auto kRegexPrefixLength = 11;
-const std::set<std::string> kDefaultStatisticCategory = {"max", "min", "l2norm"};
+const std::vector<std::string> kDefaultStatisticCategory = {"max", "min", "l2norm"};
 const std::set<std::string> kDeviceStatisticCategory = {"max", "min", "avg", "l2norm"};
 const std::set<std::string> kHostStatisticCategory = {"max",
                                                       "min",
@@ -222,7 +222,7 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
             device_unsupported_items += statistic_item + ", ";
           }
         } else {
-          statistic_category_.insert(statistic_item);
+          statistic_category_.push_back(statistic_item);
           MS_LOG(INFO) << "The item: " << statistic_item
                        << " is a valid statistic category, it will be computed on device.";
         }
@@ -239,7 +239,7 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
         if (rt_find == kHostStatisticCategory.end()) {
           unsupported_items += statistic_item + ", ";
         } else {
-          statistic_category_.insert(statistic_item);
+          statistic_category_.push_back(statistic_item);
           MS_LOG(INFO) << "The item: " << statistic_item
                        << " is a valid statistic category, it will be computed on host.";
         }
@@ -528,7 +528,8 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleMode)) {
     auto sample_mode = CheckJsonKeyExist(*e2e_dump_setting, kSampleMode);
     ParseSampleMode(*sample_mode);
-    if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleNum)) {
+    if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleNum) &&
+        sample_mode_ == static_cast<uint32_t>(DUMP_HEAD_AND_TAIL)) {
       auto sample_num = CheckJsonKeyExist(*e2e_dump_setting, kSampleNum);
       ParseSampleNum(*sample_num);
     }
@@ -745,6 +746,10 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     auto kernel_str = kernel.dump();
     MS_LOG(INFO) << "Need dump kernel:" << kernel_str;
     kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), '\"'), kernel_str.end());
+    kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), ' '), kernel_str.end());
+    if (kernel_str == "") {
+      continue;
+    }
     if (static_cast<int>(kernel_str.find("name-regex(")) == 0 &&
         static_cast<int>(kernel_str.rfind(")")) == static_cast<int>(kernel_str.length()) - kBracketsOffset) {
       std::string kernel_reg_exp = kernel_str.substr(
@@ -767,6 +772,10 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     kernel_strings_.try_emplace({kernel_str, 0});
     if (!ret) {
       MS_LOG(WARNING) << "Duplicate dump kernel name:" << kernel_str;
+    }
+    if (kernel_strings_.empty()) {
+      kernel_types_.try_emplace({"", 0});
+      kernel_strings_.try_emplace({"", 0});
     }
   }
 }
@@ -856,8 +865,12 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
         MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 3, 4";
       }
       break;
-    case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW):
+    case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW): {
+      if (e2e_dump_enabled_) {
+        dump_mode_ = static_cast<uint32_t>(DUMP_ALL);
+      }
       break;
+    }
     case static_cast<uint32_t>(DUMP_LITE_EXCEPTION): {
       auto context = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(context);
@@ -870,6 +883,11 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
         if (e2e_dump_enabled_ && iteration_ != "all") {
           MS_LOG(WARNING) << "For e2e exception dump, it is not support to specify iteration, set iteration to all.";
           iteration_ = "all";
+        }
+        if (e2e_dump_enabled_ && sample_mode_ != 0) {
+          MS_LOG(WARNING) << "For e2e exception dump, it is not support to sample dump, set sample_mode to 0, the "
+                             "whole tensor would be saved when exception occur.";
+          sample_mode_ = 0;
         }
         break;
       } else {
@@ -946,6 +964,15 @@ void DumpJsonParser::JudgeDumpEnabled() {
       async_dump_enabled_ = false;
       e2e_dump_enabled_ = false;
       MS_LOG(WARNING) << "Dump is not enabled. device_id:" << device_id << " not support";
+    }
+  }
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    if (async_dump_enabled_ && !IsAclDump()) {
+      if (context->IsKByKExecutorMode()) {
+        MS_LOG(WARNING)
+          << "When jit_level is set to 'o0' or 'o1', async_dump only support acl dump method, ie. set environment "
+             "MS_ACL_DUMP_CFG_PATH to the same path with MINDSPORE_DUMP_CONFIG. In fact, e2e dump is preferable.";
+      }
     }
   }
   JsonConfigToString();

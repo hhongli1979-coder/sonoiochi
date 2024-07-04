@@ -292,7 +292,12 @@ void E2eDump::DumpArgsSingleNode(const CNodePtr &node, const std::string &dump_p
 
   constexpr int kJsonIndent = 4;
   std::string file_path = dump_path + op_t + "." + scope_name + ".json";
-  std::ofstream outFile(file_path);
+  auto realpath = Common::CreatePrefixPath(file_path);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get realpath failed, path=" << file_path;
+    return;
+  }
+  std::ofstream outFile(realpath.value());
   outFile << json.dump(kJsonIndent);
   outFile.close();
 }
@@ -387,7 +392,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   GetFileKernelName(NOT_NULL(&node_name));
 
   std::string dump_name = node_name;
-  const std::string cst_prefix = "Default--";
+  const std::string cst_prefix = "Default_";
   if (anf_node->isa<ValueNode>()) {
     if (dump_name.find(cst_prefix) == std::string::npos) {
       MS_LOG(INFO) << "Incorrect constant format: " << dump_name;

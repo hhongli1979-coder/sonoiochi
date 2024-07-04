@@ -141,12 +141,18 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   // Generate a key for mapping function graph
   py::object GenerateArgumentsKey(const py::object &obj, const py::tuple &args, const py::dict &kwargs,
                                   bool enable_tuple_broaden = false);
+  // Check consistency of two arguments for mapping function graph
+  void CheckArgumentsConsistency(const py::tuple &compile_args, const py::tuple &args_list, const py::object &target);
   void ClearCompileArgumentsResource();
 
   void ClearCurConvertInput();
   void ParentBeforeFork();
   void ParentAfterFork();
   void ChildAfterFork();
+
+  void IncGraphCellCount() { ++graph_cell_count_; }
+  void DecGraphCellCount() { --graph_cell_count_; }
+  size_t graph_cell_count() const { return graph_cell_count_; }
 
  private:
   GraphExecutorPy() = default;
@@ -184,6 +190,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::dict weights_;
   std::map<PyObject *, std::pair<ValuePtr, AbstractBasePtr>> cur_convert_input_;
   bool executor_running_{false};
+  // Temporary solution, disable boost infer when there is a graph cell instance.
+  size_t graph_cell_count_{0};
 };
 using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 

@@ -138,6 +138,11 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "axis",
      "output_num",
    }},
+  {"SplitD",
+   {
+     "split_dim",
+     "num_split",
+   }},
   {"ResizeBicubic",
    {
      "align_corners",
@@ -225,6 +230,15 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "transpose_x1",
      "transpose_x2",
      "dtype",
+   }},
+  {"GroupedMatmul",
+   {
+     "split_item",
+     "group_type",
+   }},
+  {"BinaryCrossEntropy",
+   {
+     "reduction",
    }},
 };
 

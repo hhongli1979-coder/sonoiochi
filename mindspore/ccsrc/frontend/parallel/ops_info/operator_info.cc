@@ -689,6 +689,7 @@ void OperatorInfo::SetRepeatedCalcDevMatrix() {
 }
 
 void OperatorInfo::ResetTupleTensorMapIfRepeatedCalc(NewTensorMaps *tensor_map_new) {
+  MS_EXCEPTION_IF_NULL(tensor_map_new);
   for (auto &tensor_map : *tensor_map_new) {
     if (tensor_map->is_list()) {
       std::vector<ShapeBasePtr> new_list;
@@ -1166,7 +1167,7 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
   auto integrated_save = ParallelContext::GetInstance()->optimizer_weight_shard_aggregated_save();
   if (!integrated_save) {
     tensor_layout->set_opt_weight_shard_size(LongToInt(optimizer_weight_shard_size));
-    if (optimizer_weight_shard_size > 0 && group_devices.size() != LongToSize(optimizer_weight_shard_size)) {
+    if (optimizer_weight_shard_size > 0 && group_devices.size() < LongToSize(optimizer_weight_shard_size)) {
       tensor_layout->set_opt_weight_shard_size(SizeToInt(group_devices.size()));
     }
     MS_EXCEPTION_IF_ZERO("SizeToLong(group_devices.size()) - 1", SizeToLong(group_devices.size()) - 1);
@@ -1240,33 +1241,8 @@ Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
   CheckGlobalDeviceManager();
   int64_t rank = g_device_manager->global_rank();
   DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
-  RankList group_devices;
-  if (dev_matrix.GetDevicesAlongDim(SizeToUlong(axis), &group_devices) != SUCCESS) {
-    return FAILED;
-  }
 
-  if (group_devices.size() == 1) {
-    MS_LOG(INFO) << name_ << ": The dev size is 1, no need to create group.";
-    return SUCCESS;
-  }
-  if (is_auto_parallel_) {
-    if (g_device_manager->CheckDeviceList(group_devices) != SUCCESS) {
-      MS_LOG(INFO) << name_ << ": Try to create communication group : " << group_devices
-                   << " failed in auto parallel mode, "
-                      "this error can be ignored in parallel strategies searching step";
-      return FAILED;
-    }
-    return SUCCESS;
-  }
-  Group g;
-  if (g_device_manager->CreateGroup(group_devices, &g) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Create communication group by dim failed, the rank_list is: " << group_devices
-                  << ", the input strategy is " << strategy_->GetInputDim()
-                  << ", the full_name of node is: " << cnode_->fullname_with_scope();
-    return FAILED;
-  }
-  group->push_back(g);
-  return SUCCESS;
+  return CreateGroupByDimWithDevMatrix(&dev_matrix, axis, group);
 }
 
 Status OperatorInfo::CreateGroupByDimWithDevMatrix(DeviceMatrix *dev_matrix, size_t axis, std::vector<Group> *group) {
@@ -1288,7 +1264,7 @@ Status OperatorInfo::CreateGroupByDimWithDevMatrix(DeviceMatrix *dev_matrix, siz
     if (g_device_manager->CheckDeviceList(group_devices) != SUCCESS) {
       MS_LOG(INFO) << name_ << ": Try to create communication group : " << group_devices
                    << " failed in auto parallel mode, "
-                      "this error can be ignored in parallel strategies searching step";
+                   << "this error can be ignored in parallel strategies searching step";
       return FAILED;
     }
     return SUCCESS;
@@ -1335,6 +1311,17 @@ Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out
 }
 
 Status OperatorInfo::InitForCostModel(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
+  Status status =
+    ExtractUserConfigLayout(attrs_, inputs_shape_, outputs_shape_, &in_tensor_layouts, &out_tensor_layouts);
+  if (status != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failure:operator " << name_ << " extract configured layout failed.";
+  }
+  if (!in_tensor_layouts.empty()) {
+    out_tensor_layouts = {};
+    return InitWithTensorLayout(in_tensor_layouts, out_tensor_layouts);
+  }
   if (InitForCostModelWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
     ReportError(name_ + " : Init for cost model failed.");
     return FAILED;

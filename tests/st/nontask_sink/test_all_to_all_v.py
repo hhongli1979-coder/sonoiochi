@@ -15,7 +15,6 @@
 
 """test hccl AlltoAllV with 8p"""
 
-import os
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
@@ -23,9 +22,9 @@ from mindspore.ops.operations.comm_ops import AlltoAllV
 from mindspore.communication.comm_func import all_to_all_with_output_shape, all_to_all_single_with_output_shape
 from mindspore.communication.management import init, get_rank, get_group_size
 
-# 'AlltoAllV' operator only supports KernelByKernel mode by now. So we set 'GRAPH_OP_RUN' to 1.
+# 'AlltoAllV' operator only supports KernelByKernel mode by now.
 np.random.seed(1)
-os.environ['GRAPH_OP_RUN'] = str(1)
+ms.set_context(jit_level='O0')
 init()
 this_rank = get_rank()
 world_size = get_group_size()
@@ -45,7 +44,7 @@ class AllToAllTensorFunNet(nn.Cell):
     def construct(self, output, input_x, output_split_sizes=None, input_split_sizes=None, group=None):
         return all_to_all_single_with_output_shape(output, input_x, output_split_sizes, input_split_sizes, group)
 
-def test_hccl_alltoallv2_8p():
+def test_hccl_alltoallv2_2p():
     """
     Feature: test 'AlltoAllV' communication operator.
     Description: test 'AlltoAllV' communication operator.
@@ -59,7 +58,7 @@ def test_hccl_alltoallv2_8p():
     expect_output = np.array(data, dtype=np.float32)
     assert np.allclose(output.asnumpy(), expect_output)
 
-def test_hccl_alltoall_func_8p():
+def test_hccl_alltoall_func_2p():
     """
     Feature: test 'AlltoAllV' communication operator.
     Description: test 'AlltoAllV' communication operator.
@@ -74,7 +73,7 @@ def test_hccl_alltoall_func_8p():
         expect_output = np.array([data[i]], dtype=np.float32)
         assert np.allclose(out.asnumpy(), expect_output)
 
-def test_hccl_alltoall_tensor_8p():
+def test_hccl_alltoall_tensor_2p():
     """
     Feature: test 'AlltoAllV' communication operator.
     Description: test 'AlltoAllV' communication operator.

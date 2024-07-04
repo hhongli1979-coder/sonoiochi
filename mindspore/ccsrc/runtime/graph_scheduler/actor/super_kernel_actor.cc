@@ -66,20 +66,29 @@ inline bool InputDataNoNeedCopy(const AnfNodePtr &input_node, DeviceTensor *inpu
   return false;
 }
 
-void UpdateRefCountWithOnlyDependShape(const CNodePtr &kernel, const AnfNodePtr &node, size_t index) {
+void UpdateRefCountWithOnlyDependShape(const CNodePtr &kernel, size_t input_index, const AnfNodePtr &node,
+                                       size_t output_index) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    UpdateRefCount(node, output_index, false);
+    return;
+  }
+
   // Shape depend kernel should not increase ref count.
   const auto &only_depend_shape_attr = common::AnfAlgo::GetCNodePrimitiveAttr(kernel, kAttrOnlyDependShape);
   if (only_depend_shape_attr != nullptr) {
     const auto &only_depend_shape = GetValue<std::vector<bool>>(only_depend_shape_attr);
-    if (index < only_depend_shape.size() && only_depend_shape[index]) {
+    if (input_index < only_depend_shape.size() && only_depend_shape[input_index]) {
       // Only depend shape no need to increase ref count, and update flag.
-      auto device_tensor = AnfAlgo::GetMutableOutputAddr(node, index, false);
+      auto device_tensor = AnfAlgo::GetMutableOutputAddr(node, output_index, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       device_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
       return;
     }
   }
-  UpdateRefCount(node, index, false);
+  UpdateRefCount(node, output_index, false);
 }
 }  // namespace
 void SuperKernelActor::Init() {
@@ -128,7 +137,7 @@ void SuperKernelActor::Init() {
       }
       // Free the ptr in device address of output node.
       if (device_address->GetPtr() != nullptr) {
-        MS_LOG(ERROR) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
+        MS_LOG(INFO) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
         device_address->set_ptr(nullptr);
       }
       if (common::IsNeedProfileMemory()) {
@@ -158,6 +167,12 @@ void SuperKernelActor::Init() {
     BuildKernelActors();
     ParseInputIndex();
     CalcRefCount();
+  }
+
+  if (type_ == KernelTransformType::kSuperKernelActor && !enable_kbk_sub_graph_execute_) {
+    MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+    MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
+    device_contexts_[0]->graph_executor_->InitGraphInfo(graph_);
   }
 }
 
@@ -214,7 +229,9 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
 void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "SuperKernelActor", graph_->ToString());
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "SuperKernelActor", graph_->ToString());
+  }
 
   if (enable_kbk_sub_graph_execute_) {
     return RunGraphKernelByKernel(context);
@@ -842,7 +859,7 @@ void SuperKernelActor::BuildKernelActors() {
                       << " with index: " << output_index << " has no front node.";
       continue;
     }
-    if (!output_kernel->isa<CNode>()) {
+    if (!AnfUtils::IsRealCNodeKernel(output_kernel)) {
       continue;
     }
     auto iter = node_to_kernel_actor_.find(output_kernel);
@@ -933,9 +950,9 @@ void SuperKernelActor::CalcRefCount() {
         if (IsSkippedKernelActor(input_node_with_idx.first)) {
           const auto &real_input_node_with_idx =
             common::AnfAlgo::GetPrevNodeOutput(input_node_with_idx.first, 0, false);
-          UpdateRefCountWithOnlyDependShape(kernel, real_input_node_with_idx.first, real_input_node_with_idx.second);
+          UpdateRefCountWithOnlyDependShape(kernel, j, real_input_node_with_idx.first, real_input_node_with_idx.second);
         } else {
-          UpdateRefCountWithOnlyDependShape(kernel, input_node_with_idx.first, input_node_with_idx.second);
+          UpdateRefCountWithOnlyDependShape(kernel, j, input_node_with_idx.first, input_node_with_idx.second);
         }
       } else if (IsPersistentDeviceTensor(input_node_with_idx.first)) {
         UpdateRefCount(input_node_with_idx.first, input_node_with_idx.second, true);

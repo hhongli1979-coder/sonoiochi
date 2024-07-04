@@ -72,9 +72,11 @@ class BACKEND_EXPORT DeviceAddressUtils {
   // Overloading
   static void CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
                                        const tensor::BaseTensorPtr &tensor);
-  static void MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor);
-  static void MallocForInput(const DeviceContext *device_context, const std::optional<tensor::BaseTensorPtr> &val);
-  static void MallocForInput(const DeviceContext *device_context, const std::vector<tensor::BaseTensorPtr> &tensors);
+  static void MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor, bool is_view);
+  static void MallocForInput(const DeviceContext *device_context, const std::optional<tensor::BaseTensorPtr> &val,
+                             bool is_view);
+  static void MallocForInput(const DeviceContext *device_context, const std::vector<tensor::BaseTensorPtr> &tensors,
+                             bool is_view);
   static void CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
                                        const std::optional<tensor::BaseTensorPtr> &val);
   template <typename T>
@@ -179,7 +181,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
 
   static void GetCrossStreamAddressInfoFromInput(size_t op_stream_id,
                                                  std::vector<std::pair<uint32_t, void *>> *cross_stream_addresses,
-                                                 const tensor::TensorPtr &tensor);
+                                                 const tensor::BaseTensorPtr &tensor);
 
   static void GetCrossStreamAddressInfoFromInput(size_t op_stream_id,
                                                  std::vector<std::pair<uint32_t, void *>> *cross_stream_addresses,
@@ -202,7 +204,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void GetCrossStreamAddressInfo(size_t op_stream_id,
                                         std::vector<std::pair<uint32_t, void *>> *cross_stream_addresses,
                                         const std::vector<T> &inputs) {
-    if constexpr (!std::is_same_v<T, tensor::TensorPtr> && !std::is_same_v<T, mindspore::kernel::KernelTensor *> &&
+    if constexpr (!std::is_same_v<T, tensor::BaseTensorPtr> && !std::is_same_v<T, tensor::TensorPtr> &&
+                  !std::is_same_v<T, mindspore::kernel::KernelTensor *> &&
                   !std::is_same_v<T, device::DeviceAddressPtr>) {
       return;
     }
@@ -215,8 +218,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void GetCrossStreamAddressInfo(size_t op_stream_id,
                                         std::vector<std::pair<uint32_t, void *>> *cross_stream_addresses,
                                         const T &input) {
-    if constexpr (std::is_same_v<T, tensor::TensorPtr> || std::is_same_v<T, mindspore::kernel::KernelTensor *> ||
-                  std::is_same_v<T, device::DeviceAddressPtr>) {
+    if constexpr (std::is_same_v<T, tensor::BaseTensorPtr> || std::is_same_v<T, tensor::TensorPtr> ||
+                  std::is_same_v<T, mindspore::kernel::KernelTensor *> || std::is_same_v<T, device::DeviceAddressPtr>) {
       GetCrossStreamAddressInfoFromInput(op_stream_id, cross_stream_addresses, input);
     }
   }

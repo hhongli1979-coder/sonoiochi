@@ -44,7 +44,7 @@ Status LinSpaceInfo::CheckStrategy(const StrategyPtr &strategy) {
                   << StrategyToString(strategies);
     return FAILED;
   }
-  if (outputs_shape_[0][0] > 0 && (outputs_shape_[0][0] % split_num_ != 0)) {
+  if (output_size_ > 0 && (output_size_ % split_num_ != 0)) {
     MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(strategies) << ", output size is  "
                   << output_size_ << " cannot be divisible by strategy value " << split_num_;
     return FAILED;
@@ -82,6 +82,9 @@ Status LinSpaceInfo::InferTensorMap() {
   inputs_tensor_map_.clear();
   outputs_tensor_map_.clear();
 
+  if (inputs_shape_.empty()) {
+    inputs_shape_.assign(input_value_.size(), Shape{});
+  }
   inputs_tensor_map_.assign(inputs_shape_.size(), TensorMap{});
   (void)outputs_tensor_map_.emplace_back(TensorMap{0});
   return SUCCESS;
@@ -160,7 +163,7 @@ Status LinSpaceInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   auto new_end = gen_g.PushBack({gen_g.NewOpInst(ADD), new_start, start_end_offset});
   auto lin_space = gen_g.PushBack({gen_g.NewOpInst(LIN_SPACE), new_start, new_end, CreatInt64Imm(slice_output_size)});
 
-  std::vector<std::pair<AnfNodePtr, int64_t>> inputs_nodes = {std::make_pair(sub, 1), std::make_pair(sub, 2),
+  std::vector<std::pair<AnfNodePtr, int64_t>> inputs_nodes = {std::make_pair(sub, 2), std::make_pair(sub, 1),
                                                               std::make_pair(new_start, 1)};
   replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
     std::make_pair(inputs_nodes, lin_space));
@@ -210,13 +213,21 @@ Status LinSpaceExtInfo::GetAttrs() {
     return FAILED;
   }
 
-  if (!input_value_[kLinSpaceExtLastInputIndex]->isa<Int64Imm>()) {
-    MS_LOG(ERROR) << name_ << ": The value of type is not int";
-    return FAILED;
+  dtype_ = ValuePtrToAnfNodePtr(input_value_[kLinSpaceExtLastInputIndex]);
+  return SUCCESS;
+}
+
+std::shared_ptr<Strategies> LinSpaceExtInfo::GenerateBatchStrategies() {
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
   }
 
-  dtype_ = GetValue<int64_t>(input_value_[kLinSpaceExtLastInputIndex]);
-  return SUCCESS;
+  int64_t dev_num = g_device_manager->stage_device_num();
+  if (output_size_ == -1) {  // no split default when output is dynamic shape
+    dev_num = 1;
+  }
+  Strategies strategies = {Dimensions{dev_num}};
+  return std::make_shared<Strategies>(strategies);
 }
 
 Status LinSpaceExtInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
@@ -253,10 +264,10 @@ Status LinSpaceExtInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   auto start_end_offset =
     gen_g.PushBack({gen_g.NewOpInst(SCALAR_MUL, keep_alive_attr), interval, CreatInt64Imm(slice_output_size - 1)});
   auto new_end = gen_g.PushBack({gen_g.NewOpInst(SCALAR_ADD), new_start, start_end_offset});
-  auto lin_space = gen_g.PushBack(
-    {gen_g.NewOpInst(LIN_SPACE_EXT), new_start, new_end, CreatInt64Imm(slice_output_size), CreatInt64Imm(dtype_)});
+  auto lin_space =
+    gen_g.PushBack({gen_g.NewOpInst(LIN_SPACE_EXT), new_start, new_end, CreatInt64Imm(slice_output_size), dtype_});
 
-  std::vector<std::pair<AnfNodePtr, int64_t>> inputs_nodes = {std::make_pair(sub, 1), std::make_pair(sub, 2),
+  std::vector<std::pair<AnfNodePtr, int64_t>> inputs_nodes = {std::make_pair(sub, 2), std::make_pair(sub, 1),
                                                               std::make_pair(new_start, 1)};
   replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
     std::make_pair(inputs_nodes, lin_space));

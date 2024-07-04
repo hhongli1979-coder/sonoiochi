@@ -325,6 +325,8 @@ class BACKEND_EXPORT DeviceResManager {
 
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
 
+  std::mutex device_events_mutex_;
+
   DeviceEventPtrList device_events_{};
 
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
@@ -346,6 +348,7 @@ class GraphExecutor {
   }
   virtual std::string GetRandomStatus(const std::vector<FuncGraphPtr> &graphs) { return ""; }
   virtual size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const { return 0; }
+  virtual void InitGraphInfo(const FuncGraphPtr &graph) { return; };
 
  protected:
   DeviceContext *device_context_{nullptr};

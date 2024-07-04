@@ -59,6 +59,10 @@ void CollectControlActors(const ActorSet *actor_set, std::vector<AbstractActorPt
 
 bool IsSkipLaunchShapeRelatedOp(KernelActor *kernel_actor) {
   MS_EXCEPTION_IF_NULL(kernel_actor);
+  if (kernel_actor->skip_launch_shape_related_op()) {
+    return true;
+  }
+
   auto &kernel = kernel_actor->kernel();
   MS_EXCEPTION_IF_NULL(kernel);
 
@@ -108,7 +112,6 @@ bool IsSkipLaunchShapeRelatedOp(KernelActor *kernel_actor) {
     }
 
     if (can_skip_launch_real_make_tuple) {
-      kernel_actor->set_skip_launch_shape_related_op(true);
       return true;
     }
   }
@@ -118,14 +121,17 @@ bool IsSkipLaunchShapeRelatedOp(KernelActor *kernel_actor) {
 
 void UpdateDataArrowRefCount(AbstractActor *const to_actor, size_t to_input_index,
                              const DeviceTensorPtr &device_tensor) {
-  MS_LOG(DEBUG) << "Process value depend attribute for actor : " << to_actor->GetAID().Name();
+  MS_LOG(DEBUG) << "Process shape depend attribute for actor : " << to_actor->GetAID().Name();
   bool need_increase_ref_count = true;
   auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor);
-  if (to_kernel_actor != nullptr) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (to_kernel_actor != nullptr && !enable_infer_boost) {
     auto to_kernel = to_kernel_actor->kernel();
     auto cnode = to_kernel->cast<CNodePtr>();
     if (cnode != nullptr) {
-      MS_LOG(DEBUG) << "Process value depend attribute for cnode : " << cnode->fullname_with_scope();
+      MS_LOG(DEBUG) << "Process shape depend attribute for cnode : " << cnode->fullname_with_scope();
       const auto &only_depend_shape_attr = common::AnfAlgo::GetCNodePrimitiveAttr(cnode, kAttrOnlyDependShape);
       if (only_depend_shape_attr != nullptr) {
         auto only_depend_shape = GetValue<std::vector<bool>>(only_depend_shape_attr);
@@ -134,7 +140,7 @@ void UpdateDataArrowRefCount(AbstractActor *const to_actor, size_t to_input_inde
                         << " is out of range, only_depend_shape size : " << only_depend_shape.size();
         } else {
           auto is_shape_depend = only_depend_shape[to_input_index];
-          MS_LOG(DEBUG) << "value_depend[" << to_input_index << "] : " << is_shape_depend;
+          MS_LOG(DEBUG) << "only_depend_shape[" << to_input_index << "] : " << is_shape_depend;
           if (is_shape_depend) {
             need_increase_ref_count = false;
           }
@@ -307,6 +313,7 @@ bool SchedulerHelper::IsIgnoredInputAddress(AbstractActor *const to_actor, size_
   MS_EXCEPTION_IF_NULL(to_kernel);
 
   if (IsSkipLaunchShapeRelatedOp(kernel_actor)) {
+    kernel_actor->set_skip_launch_shape_related_op(true);
     return true;
   }
 
@@ -354,6 +361,16 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
     MS_LOG(WARNING) << "Kernel actor:" << from_actor->GetAID().Name()
                     << " link data arrow to actor:" << to_actor->GetAID().Name() << " is not an exit actor.";
   }
+
+  if (from_actor->type() == KernelTransformType::kKernelActor &&
+      to_actor->type() == KernelTransformType::kKernelActor) {
+    auto from_kernel_actor = dynamic_cast<KernelActor *>(from_actor);
+    MS_EXCEPTION_IF_NULL(from_kernel_actor);
+    if (IsSkipLaunchShapeRelatedOp(from_kernel_actor)) {
+      from_kernel_actor->set_skip_launch_shape_related_op(true);
+    }
+  }
+
   // The continuous memory inpus need allocate memory in advance, so must be from the inside subgraph.
   if (to_actor->type() == KernelTransformType::kKernelActor) {
     auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor);

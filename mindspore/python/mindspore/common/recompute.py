@@ -52,10 +52,11 @@ class _RecomputeCell(Cell):
 
     def __init__(self, block):
         """Initialize Recompute cell."""
-        super(_RecomputeCell, self).__init__()
+        super(_RecomputeCell, self).__init__(auto_prefix=False)
         self.args = []
         self.kwargs = []
         self.wrap_cell = _WrapCell(block)
+
         self.net = block
         self.internal_params = []
         self.save_rng_state = False
@@ -217,7 +218,7 @@ def recompute(block, *args, **kwargs):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
         >>> from mindspore import Tensor, recompute
         >>> class MyCell(nn.Cell):
         ...     def __init__(self):

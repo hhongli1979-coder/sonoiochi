@@ -34,6 +34,7 @@ from mindspore.context import get_auto_parallel_context
 from mindspore.communication.management import GlobalComm, get_rank, get_group_size, get_local_rank
 import mindspore._c_expression as c_expression
 import mindspore._c_dataengine as cde
+from mindspore._c_expression import _framework_profiler_enable_mi
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException, ProfilerParamTypeErrorException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerPathErrorException
@@ -379,7 +380,6 @@ class Profiler:
             - 4: ResourceConflictRatio contains vec_bankgroup/bank/resc_cflt_ratio etc.
             - 5: MemoryUB contains ub_read/write_bw_mte, ub_read/write_bw_vector, ub\_/write_bw_scalar etc.
             - 6: L2Cache contains write_cache_hit, write_cache_miss_allocate, r0_read_cache_hit, r1_read_cache_hit etc.
-              (only support on 910B).
 
         l2_cache (bool, optional): (Ascend only) Whether to collect l2 cache data, collect when True.
             Default: ``False`` .
@@ -408,6 +408,10 @@ class Profiler:
             - "time": Only record host timestamp.
             - "memory": Only record host memory usage.
             - None: Not record host information.
+        data_simplification (bool, optional): (Ascend only) Whether to remove FRAMEWORK data and other redundant data.
+            If set to True, only the delivery of profiler and the original performance data in the PROF_XXX
+            directory are retained to save disk space.
+            Default value: ``True`` .
         host_stack (bool, optional): (Ascend) Whether to collect frame host call stack data.
             Default value: ``True`` .
 
@@ -471,7 +475,7 @@ class Profiler:
 
     def __init__(self, **kwargs):
         if os.getenv("PROFILING_MODE"):
-            raise RuntimeError("Profiling is already enabled by env.")
+            raise RuntimeError("Profiling is already enabled by PROFILING_MODE env.")
 
         self._dev_id = None
         self._cpu_profiler = None
@@ -726,7 +730,7 @@ class Profiler:
                 return message
         return op_info
 
-    def analyse(self, offline_path=None, pretty=False, step_list=None, mode=ANALYSIS_SYNC_MODE):
+    def analyse(self, offline_path=None, pretty=False, step_list=None, mode="sync"):
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
 
@@ -737,8 +741,12 @@ class Profiler:
             pretty (bool, optional): Whether to pretty json files. Default: ``False``.
             step_list (list, optional): A list of steps that need to be analyzed. Default: ``None``.
                 By default, all steps will be analyzed.
-            mode (str, optional): Analysis mode. Whether to analyse data in subprocess. Default: ``sync``.
-                By default, analyse data in current process.
+            mode (str, optional): Analysis mode, it must be one of ["sync", "async"]. Default: ``sync``.
+
+                - sync: analyse data in current process, it will block the current process.
+                - async: analyse data in subprocess, it will not the current process.Since the parsing process
+                  will take up extra CPU resources, please enable this mode according to the actual resource situation.
+
         """
         try:
             if isinstance(pretty, bool):
@@ -751,11 +759,17 @@ class Profiler:
             if step_list is not None and not isinstance(step_list, list):
                 raise ProfilerParamTypeErrorException("Parameter step_list must be a list.")
             if step_list:
-                if not isinstance(step_list[0], int):
+                if not all(isinstance(step_id, int) for step_id in step_list):
                     raise ProfilerParamTypeErrorException("The elements of the parameter step_list must be integers.")
-                model_iteration_dict.setdefault(DEFAULT_MODEL_ID, []).append(step_list[0])
+                step_list.sort()
+                if step_list[-1] - step_list[0] != len(step_list) - 1:
+                    err_msg = "The elements of the parameter step_list must be continuous integers."
+                    raise ProfilerParamTypeErrorException(err_msg)
+                model_iteration_dict[DEFAULT_MODEL_ID] = step_list
+            if offline_path is not None and not isinstance(offline_path, str):
+                raise ProfilerParamTypeErrorException("For analyse, the type of parameter offline_path must be str.")
             self._analyse(offline_path=offline_path, model_iteration_dict=model_iteration_dict, mode=mode)
-        except (ProfilerException, RuntimeError, OSError) as err:
+        except (ProfilerException, RuntimeError, OSError, TypeError, NameError) as err:
             logger.error("Profiler analyse failed: %s", str(err))
 
     def _analyse(self, offline_path=None, model_iteration_dict=None, mode=ANALYSIS_SYNC_MODE):
@@ -880,8 +894,9 @@ class Profiler:
                 self._md_profiler.start()
             self._ascend_graph_start()
         ProfilerInfo.set_profiling_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
-        ProfilerInfo.set_system_time(int(c_expression.get_clock_time() * 1e3)) # cast us to ns
         ProfilerInfo.set_system_cnt(c_expression.get_clock_syscnt())
+        ProfilerInfo.set_system_time(int(c_expression.get_clock_time() * 1e3)) # cast us to ns
+        _framework_profiler_enable_mi()
 
     def stop(self):
         """
@@ -1318,7 +1333,8 @@ class Profiler:
         try:
             logger.info("Profiling: analyzing the timeline data")
             timeline_analyser = AscendTimelineGenerator(self._output_path, source_path, mindstudio_profiler_output,
-                                                        self._rank_id, self._rank_size, context.get_context('mode'))
+                                                        self._rank_id, self._rank_size, context.get_context('mode'),
+                                                        self._model_iteration_dict.get(DEFAULT_MODEL_ID))
             timeline_analyser.parse_cluster_data(op_summary, steptrace)
             timeline_analyser.parse_timeline_data(pretty=self._pretty_json)
             timeline_analyser.write_timeline_display()
@@ -1998,7 +2014,7 @@ class Profiler:
         host_dir = os.path.join(self._output_path, 'host_info')
         host_dir = validate_and_normalize_path(host_dir)
         if not os.path.exists(host_dir):
-            logger.error("Host info directory: %s not exist.", host_dir)
+            logger.warning("Host info directory: %s not exist.", host_dir)
             return
         csv_file_name = 'host_info_' + str(self._rank_id) + '.csv'
         json_file_name = 'timeline_' + str(self._rank_id) + '.json'

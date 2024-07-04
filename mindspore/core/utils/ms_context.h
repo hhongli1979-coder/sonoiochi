@@ -126,7 +126,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_INTERLEAVED_MATMUL_COMM,
   MS_CTX_INTERLEAVED_LAYERNORM_COMM,
   MS_CTX_BIAS_ADD_COMM_SWAP,
-  MS_CTX_ENABLE_COMPILE_CACHE,
   MS_CTX_CONV_ALLOW_TF32,
   MS_CTX_MATMUL_ALLOW_TF32,
   MS_CTX_ENABLE_BEGIN_END_INLINE_OPT,
@@ -146,6 +145,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_SAVE_CKPT_STEPS,
   MS_CTX_LAST_TRIGGERED_STEP,
   MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL,
+  MS_CTX_ENABLE_COMPILE_CACHE,
   MS_CTX_DEBUG_LEVEL,
   MS_CTX_TYPE_INT_END,
 
@@ -197,6 +197,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_CONV_WGRAD_ALGO,
   MS_CTX_PROF_MEM_OUTPUT_PATH,
   MS_CTX_JIT_LEVEL,
+  MS_CTX_INFER_BOOST,
   MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD,
   MS_CTX_ENABLE_EXCEPTION_DUMP,
   MS_CTX_TOPO_ORDER,
@@ -293,6 +294,7 @@ class MS_CORE_API MsContext {
   void SetCellReuseLevel(const CellReuseLevel &level) { cell_reuse_level_ = level; }
   enum CellReuseLevel CellReuseLevel() const { return cell_reuse_level_; }
 
+  void SetJitLevel(const std::string &jit_level) const;
   std::string GetJitLevel() const;
   bool IsKByKExecutorMode() const;
 
