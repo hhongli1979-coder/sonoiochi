@@ -311,6 +311,7 @@ def _transform_checkpoints(src_checkpoints_dir, dst_checkpoints_dir, ckpt_prefix
     origin_src_strategy_list = _extract_layout_map(src_strategy_file)
     origin_dst_strategy_list = _extract_layout_map(dst_strategy_file)
     for rank in range(dst_device_num):
+        # czrr
         needed_rank_list = rank_list_for_transform(rank, src_strategy_file, dst_strategy_file)
         for needed_rank in needed_rank_list:
             if needed_rank not in all_checkpoint_files_map:

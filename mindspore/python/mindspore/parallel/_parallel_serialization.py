@@ -239,8 +239,12 @@ def _extract_layout_map(strategy_file, rank_id=None):
     """Extract layout map"""
     layout_map = None
     if strategy_file is not None:
-        src_strategy = _build_searched_strategy(strategy_file)
-        layout_map = _convert_to_list(src_strategy, rank_id)
+        # czrr todo
+        if not isinstance(strategy_file, dict):
+            src_strategy = _build_searched_strategy(strategy_file)
+            layout_map = _convert_to_list(src_strategy, rank_id)
+        else:
+            layout_map = _convert_to_list(strategy_file, rank_id)
     return layout_map
 
 
