@@ -18,6 +18,13 @@
 
 #include <memory>
 #include <utility>
+#include <thread>
+#include <condition_variable>
+#include <mutex>
+#include <vector>
+#include <queue>
+#include <functional>
+#include <unordered_map>
 
 #include "distributed/rpc/tcp/tcp_socket_operation.h"
 #include "distributed/rpc/tcp/ssl_socket_operation.h"
@@ -32,6 +39,94 @@ static std::mutex kPrintCountMutex;
 const size_t kPrintCountInterval = 1000;
 const int kPrintTimeInterval = 50000;
 
+struct Worker {
+  std::queue<std::function<void()>> task_queue_;
+  std::mutex mtx_;
+  std::condition_variable cv_;
+  bool stop_{false};
+
+  void AddTask(std::function<void()> task) {
+    std::unique_lock<std::mutex> ul(mtx_);
+    if (stop_) {
+      return;
+    }
+    task_queue_.emplace(task);
+    cv_.notify_one();
+  }
+
+  void Stop() {
+    std::unique_lock<std::mutex> ul(mtx_);
+    stop_ = true;
+    cv_.notify_one();
+  }
+
+  void Run() {
+    for (;;) {
+      std::function<void()> task;
+      {
+        std::unique_lock<std::mutex> ul(mtx_);
+        cv_.wait(ul, [this]() { return stop_ || !task_queue_.empty(); });
+        if (stop_) {
+          if (task_queue_.empty()) {
+            return;
+          }
+        }
+        if (task_queue_.empty()) {
+          continue;
+        }
+        task = std::move(task_queue_.front());
+        task_queue_.pop();
+      }
+      if (task) task();
+    }
+  }
+};
+using WorkerPtr = std::shared_ptr<Worker>;
+
+class ThreadPool {
+ public:
+  explicit ThreadPool(size_t threadNum) : stop_(false) {
+    threads_.resize(threadNum);
+    for (size_t i = 0; i < threadNum; ++i) {
+      workers_.emplace_back(std::make_shared<Worker>());
+      threads_[i] = std::thread([this, i]() { workers_[i]->Run(); });
+    }
+  }
+
+  ~ThreadPool() {
+    for (auto &worker : workers_) {
+      worker->Stop();
+    }
+    for (size_t i = 0; i < threads_.size(); ++i) threads_[i].join();
+  }
+
+  void Submit(std::function<void()> &&task, void *key) {
+    size_t index = GetIndex(key);
+    workers_[index]->AddTask(task);
+  }
+
+  size_t GetIndex(void *key) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    auto iter = mapping_.find(key);
+    if (iter != mapping_.end()) {
+      return iter->second;
+    }
+    mapping_[key] = count_++ % workers_.size();
+    return mapping_[key];
+  }
+
+ private:
+  bool stop_;
+  std::vector<WorkerPtr> workers_;
+  std::vector<std::thread> threads_;
+
+  std::unordered_map<void *, size_t> mapping_;
+  std::mutex mutex_;
+  size_t count_{0};
+};
+
+std::shared_ptr<ThreadPool> gPool = nullptr;
+
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
@@ -39,54 +134,61 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
     return;
   }
 
-  if (fd != conn->socket_fd) {
-    MS_LOG(ERROR) << "Failed to reuse connection, delete and close fd: " << fd << ", connfd: " << conn->socket_fd
-                  << ", event: " << events;
-    if (conn->recv_event_loop->DeleteEpollEvent(fd) != RPC_OK) {
-      MS_LOG(ERROR) << "Failed to delete epoll event for fd: " << fd;
+  auto task = [fd, events, conn]() {
+    if (fd != conn->socket_fd) {
+      MS_LOG(ERROR) << "Failed to reuse connection, delete and close fd: " << fd << ", connfd: " << conn->socket_fd
+                    << ", event: " << events;
+      if (conn->recv_event_loop->DeleteEpollEvent(fd) != RPC_OK) {
+        MS_LOG(ERROR) << "Failed to delete epoll event for fd: " << fd;
+      }
+      conn->state = ConnectionState::kDisconnecting;
+      if (conn->event_callback != nullptr) {
+        conn->event_callback(conn);
+      } else {
+        MS_LOG(ERROR) << "No event_callback found for fd: " << fd << ", events: " << events;
+      }
+      return;
     }
-    conn->state = ConnectionState::kDisconnecting;
-    if (conn->event_callback != nullptr) {
-      conn->event_callback(conn);
-    } else {
-      MS_LOG(ERROR) << "No event_callback found for fd: " << fd << ", events: " << events;
-    }
-    return;
-  }
-  // Handle write event.
-  if ((events & EPOLLOUT) > 0) {
-    (void)conn->recv_event_loop->UpdateEpollEvent(fd, EPOLLIN | EPOLLHUP | EPOLLERR);
-    if (conn->write_callback != nullptr) {
-      conn->write_callback(conn);
-    }
-  }
-  // Handle read event.
-  if (events & EPOLLIN) {
-    if (conn->read_callback != nullptr) {
-      conn->read_callback(conn);
-    }
-  }
-
-  std::lock_guard<std::mutex> conn_lock(conn->conn_owned_mutex_);
-  // Handle disconnect event.
-  if (conn->state == ConnectionState::kDisconnecting || (events & (uint32_t)(EPOLLHUP | EPOLLRDHUP | EPOLLERR))) {
-    {
-      std::lock_guard<std::mutex> count_lock(kPrintCountMutex);
-      if (kPrintCount++ % kPrintCountInterval == 0) {
-        MS_LOG(INFO) << "Event value fd: " << fd << ", events: " << events << ", state: " << conn->state
-                     << ", errcode: " << conn->error_code << ", errno: " << errno
-                     << ", to: " << conn->destination.c_str() << ", type:" << conn->recv_message_type
-                     << ", remote: " << conn->is_remote;
-        (void)usleep(kPrintTimeInterval);
+    // Handle write event.
+    if ((events & EPOLLOUT) > 0) {
+      (void)conn->recv_event_loop->UpdateEpollEvent(fd, EPOLLIN | EPOLLHUP | EPOLLERR);
+      if (conn->write_callback != nullptr) {
+        conn->write_callback(conn);
       }
     }
-    conn->state = ConnectionState::kDisconnecting;
-    if (conn->event_callback != nullptr) {
-      conn->event_callback(conn);
-    } else {
-      MS_LOG(ERROR) << "No event_callback found for fd: " << fd << ", events: " << events;
+    // Handle read event.
+    if (events & EPOLLIN) {
+      if (conn->read_callback != nullptr) {
+        conn->read_callback(conn);
+      }
     }
+
+    std::lock_guard<std::mutex> conn_lock(conn->conn_owned_mutex_);
+    // Handle disconnect event.
+    if (conn->state == ConnectionState::kDisconnecting || (events & (uint32_t)(EPOLLHUP | EPOLLRDHUP | EPOLLERR))) {
+      {
+        std::lock_guard<std::mutex> count_lock(kPrintCountMutex);
+        if (kPrintCount++ % kPrintCountInterval == 0) {
+          MS_LOG(INFO) << "Event value fd: " << fd << ", events: " << events << ", state: " << conn->state
+                       << ", errcode: " << conn->error_code << ", errno: " << errno
+                       << ", to: " << conn->destination.c_str() << ", type:" << conn->recv_message_type
+                       << ", remote: " << conn->is_remote;
+          (void)usleep(kPrintTimeInterval);
+        }
+      }
+      conn->state = ConnectionState::kDisconnecting;
+      if (conn->event_callback != nullptr) {
+        conn->event_callback(conn);
+      } else {
+        MS_LOG(ERROR) << "No event_callback found for fd: " << fd << ", events: " << events;
+      }
+    }
+  };
+
+  if (gPool == nullptr) {
+    gPool = std::make_shared<ThreadPool>(48);
   }
+  gPool->Submit(task, conn);
 }
 
 // Handle new connect event.
