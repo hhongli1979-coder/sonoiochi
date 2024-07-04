@@ -18,7 +18,7 @@ How to run this:
 pytest tests/st/test_model/test_llama_model/test_parallel_predict.py
 """
 import os
-import pytest
+from tests.mark_utils import arg_mark
 from tests.st.networks.utils import get_num_from_log
 
 TOELERANCE = 5e-2
@@ -32,86 +32,105 @@ os.environ["CUSTOM_MATMUL_SHUFFLE"] = "on"
 os.environ["RUN_MODE"] = "predict"
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
-def test_parallel_predict():
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_baichuan_1p_bs1():
     """
     Feature: Trainer.predict()
     Description: Test trainer for predict.
     Expectation: AssertionError
     """
-    test_case = "test_predict"
-    sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret = os.system(f"bash {sh_path}/mpirun_launch_llama.sh 4 {test_case}")
-    log_path = f"{sh_path}/{test_case}.log"
-    os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
-    assert ret == 0
-
-    expect_peak_memory = 1897
-    peak_memory = get_num_from_log(f"{log_path}", PEAK_MEMORY_NAME)
-    assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
-
-
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
-def test_parallel_predict_bf16():
-    """
-    Feature: Trainer.predict()
-    Description: Test trainer for bfloat16 predict.
-    Expectation: AssertionError
-    """
-    test_case = "test_predict_bf16"
+    test_case = "test_baichuan_1p_bs1"
+    device_id = os.getenv('DEVICE_ID', '0')
+    os.environ["ASCEND_RT_VISIBLE_DEVICES"] = device_id
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     ret = os.system(
-        f"bash {sh_path}/mpirun_launch_llama.sh 4 {test_case}")
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_baichuan2.yaml 1 {test_case}")
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
     assert ret == 0
 
-    expect_peak_memory = 1897
+    expect_peak_memory = 4422
     peak_memory = get_num_from_log(f"{log_path}", PEAK_MEMORY_NAME)
     assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
-def test_parallel_predict_w8a16():
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_baichuan_1p_bs4():
     """
     Feature: Trainer.predict()
     Description: Test trainer for predict.
     Expectation: AssertionError
     """
-    test_case = "test_predict_w8a16"
+    test_case = "test_baichuan_1p_bs4"
+    device_id = os.getenv('DEVICE_ID', '0')
+    os.environ["ASCEND_RT_VISIBLE_DEVICES"] = device_id
     sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret = os.system(f"bash {sh_path}/mpirun_launch_llama.sh 4 {test_case}")
+    ret = os.system(
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_baichuan2.yaml 1 {test_case}")
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
     assert ret == 0
 
-    expect_peak_memory = 1794
+    expect_peak_memory = 4422
     peak_memory = get_num_from_log(f"{log_path}", PEAK_MEMORY_NAME)
     assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
-def test_parallel_predict_performance():
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+def test_baichuan_4p_bs1():
     """
     Feature: Trainer.predict()
     Description: Test trainer for predict.
     Expectation: AssertionError
     """
-    test_case = "test_predict"
+    test_case = "test_baichuan_4p_bs1"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret = os.system(f"bash {sh_path}/mpirun_launch_llama.sh 4 {test_case}")
+    ret = os.system(
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_baichuan2.yaml 4 {test_case}")
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
     assert ret == 0
 
-    expect_peak_memory = 1897
+    expect_peak_memory = 3240
+    peak_memory = get_num_from_log(f"{log_path}", PEAK_MEMORY_NAME)
+    assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='unessential')
+def test_baichuan_4p_bs4():
+    """
+    Feature: Trainer.predict()
+    Description: Test trainer for predict.
+    Expectation: AssertionError
+    """
+    test_case = "test_baichuan_4p_bs4"
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    ret = os.system(
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_baichuan2.yaml 4 {test_case}")
+    log_path = f"{sh_path}/{test_case}.log"
+    os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
+    assert ret == 0
+
+    expect_peak_memory = 3240
+    peak_memory = get_num_from_log(f"{log_path}", PEAK_MEMORY_NAME)
+    assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+def test_baichuan_4p_bs4_bf16():
+    """
+    Feature: Trainer.predict()
+    Description: Test trainer for predict.
+    Expectation: AssertionError
+    """
+    test_case = "test_baichuan_4p_bs4_bf16"
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    ret = os.system(
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_baichuan2.yaml 4 {test_case}")
+    log_path = f"{sh_path}/{test_case}.log"
+    os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
+    assert ret == 0
+
+    expect_peak_memory = 3385
     peak_memory = get_num_from_log(f"{log_path}", PEAK_MEMORY_NAME)
     assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)

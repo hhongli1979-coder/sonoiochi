@@ -18,7 +18,7 @@ How to run this:
 pytest tests/st/test_model/test_llama_model/test_parallel_predict.py
 """
 import os
-import pytest
+from tests.mark_utils import arg_mark
 from tests.st.networks.utils import get_num_from_log
 
 TOELERANCE = 5e-2
@@ -32,9 +32,7 @@ os.environ["CUSTOM_MATMUL_SHUFFLE"] = "on"
 os.environ["RUN_MODE"] = "predict"
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_qwen_1p_bs1():
     """
     Feature: Trainer.predict()
@@ -42,9 +40,11 @@ def test_qwen_1p_bs1():
     Expectation: AssertionError
     """
     test_case = "test_qwen_1p_bs1"
+    device_id = os.getenv('DEVICE_ID', '0')
+    os.environ["ASCEND_RT_VISIBLE_DEVICES"] = device_id
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     ret = os.system(
-        f"bash {sh_path}/mpirun_launch.sh {sh_path}/config/predict_qwen1.5.yaml 1 {test_case}")
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_qwen1.5.yaml 1 {test_case}")
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
     assert ret == 0
@@ -54,9 +54,7 @@ def test_qwen_1p_bs1():
     assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_qwen_1p_bs4():
     """
     Feature: Trainer.predict()
@@ -64,9 +62,11 @@ def test_qwen_1p_bs4():
     Expectation: AssertionError
     """
     test_case = "test_qwen_1p_bs4"
+    device_id = os.getenv('DEVICE_ID', '0')
+    os.environ["ASCEND_RT_VISIBLE_DEVICES"] = device_id
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     ret = os.system(
-        f"bash {sh_path}/mpirun_launch.sh {sh_path}/config/predict_qwen1.5.yaml 1 {test_case}")
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_qwen1.5.yaml 1 {test_case}")
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
     assert ret == 0
@@ -76,9 +76,7 @@ def test_qwen_1p_bs4():
     assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_qwen_4p_bs1():
     """
     Feature: Trainer.predict()
@@ -88,7 +86,7 @@ def test_qwen_4p_bs1():
     test_case = "test_qwen_4p_bs1"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     ret = os.system(
-        f"bash {sh_path}/mpirun_launch.sh {sh_path}/config/predict_qwen1.5.yaml 4 {test_case}")
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_qwen1.5.yaml 4 {test_case}")
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
     assert ret == 0
@@ -98,9 +96,7 @@ def test_qwen_4p_bs1():
     assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='unessential')
 def test_qwen_4p_bs4():
     """
     Feature: Trainer.predict()
@@ -110,7 +106,7 @@ def test_qwen_4p_bs4():
     test_case = "test_qwen_4p_bs4"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     ret = os.system(
-        f"bash {sh_path}/mpirun_launch.sh {sh_path}/config/predict_qwen1.5.yaml 4 {test_case}")
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_qwen1.5.yaml 4 {test_case}")
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
     assert ret == 0
@@ -120,9 +116,7 @@ def test_qwen_4p_bs4():
     assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_qwen_4p_bs4_bf16():
     """
     Feature: Trainer.predict()
@@ -132,7 +126,7 @@ def test_qwen_4p_bs4_bf16():
     test_case = "test_qwen_4p_bs4_bf16"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     ret = os.system(
-        f"bash {sh_path}/mpirun_launch.sh {sh_path}/config/predict_qwen1.5.yaml 4 {test_case}")
+        f"bash {sh_path}/mpirun_launch.sh {sh_path}/configs/predict_qwen1.5.yaml 4 {test_case}")
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"grep -E 'ERROR|error' {log_path} -C 10")
     assert ret == 0

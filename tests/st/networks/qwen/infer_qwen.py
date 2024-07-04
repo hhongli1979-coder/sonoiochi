@@ -12,16 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindformers import LlamaConfig, TransformerOpParallelConfig, LlamaForCausalLM, init_context
-from mindformers.tools.register import MindFormerConfig
-from mindspore import set_seed
 import numpy as np
 import argparse
 import sys
 import os
+import glob
+import pandas as pd
 
 workspace = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(workspace, "mindformers"))
+from mindspore import Profiler
+from mindspore import set_seed
+from mindformers.tools.register import MindFormerConfig
+from mindformers import LlamaConfig, TransformerOpParallelConfig, LlamaForCausalLM, init_context
+
+TOELERANCE = 5e-2
 
 
 def str2bool(b):
@@ -37,6 +42,14 @@ def str2bool(b):
 
 def generate_input_ids(batch_size, input_seq_lenth):
     return [[i+1 for i in range(input_seq_lenth)] for _ in range(batch_size)]
+
+
+def get_total_time_from_profiler_file(file_path):
+    if not file_path:
+        raise FileExistsError(f"profiler file not exist")
+    op_static = pd.read_csv(file_path)
+    total_time = op_static['Total Time(us)'].sum()
+    return total_time
 
 
 def build_model(config_path, batch_size=1, model_parallel=1, use_bf16=False):
@@ -90,21 +103,15 @@ def test_qwen_1p_bs1(args):
     inputs = inputs * 10
 
     inputs_ids = generate_input_ids(1, 10)
-    outputs = model.generate(inputs_ids,
-                             max_length=20,
-                             do_sample=False)
-    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8,
-                           9, 10, 112013, 58939, 26026, 120500, 90532, 65153,
-                           50947, 91544, 121978, 54324], dtype=np.int32)
+    outputs = model.generate(inputs_ids, max_length=20, do_sample=False)
+    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 112013, 58939, 26026,
+                          120500, 90532, 65153, 50947, 91544, 121978, 54324], dtype=np.int32)
     assert (EXPECT_RES == outputs).all()
 
     inputs_ids = generate_input_ids(4, 12)
-    outputs = model.generate(inputs_ids,
-                             max_length=20,
-                             do_sample=False)
-    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8,
-                           9, 10, 11, 12, 44737, 142316, 128759, 137564,
-                           112013, 63376, 10391, 73120], dtype=np.int32)
+    outputs = model.generate(inputs_ids, max_length=20, do_sample=False)
+    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 44737,
+                          142316, 128759, 137564, 112013, 63376, 10391, 73120], dtype=np.int32)
     for output in outputs:
         assert (EXPECT_RES == output).all()
 
@@ -114,22 +121,16 @@ def test_qwen_1p_bs4(args):
     model = build_model(args.yaml_file, batch_size=4, model_parallel=1)
 
     inputs_ids = generate_input_ids(4, 10)
-    outputs = model.generate(inputs_ids,
-                             max_length=20,
-                             do_sample=False)
-    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8,
-                           9, 10, 112013, 58939, 26026, 120500, 90532, 65153,
-                           50947, 91544, 121978, 54324], dtype=np.int32)
+    outputs = model.generate(inputs_ids, max_length=20, do_sample=False)
+    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 112013, 58939, 26026,
+                          120500, 90532, 65153, 50947, 91544, 121978, 54324], dtype=np.int32)
     for output in outputs:
         assert (EXPECT_RES == output).all()
 
     inputs_ids = generate_input_ids(8, 12)
-    outputs = model.generate(inputs_ids,
-                             max_length=20,
-                             do_sample=False)
-    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8,
-                           9, 10, 11, 12, 44737, 142316, 128759, 137564,
-                           112013, 63376, 10391, 73120], dtype=np.int32)
+    outputs = model.generate(inputs_ids, max_length=20, do_sample=False)
+    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 44737,
+                          142316, 128759, 137564, 112013, 63376, 10391, 73120], dtype=np.int32)
     for output in outputs:
         assert (EXPECT_RES == output).all()
 
@@ -139,22 +140,16 @@ def test_qwen_4p_bs1(args):
     model = build_model(args.yaml_file, batch_size=1, model_parallel=4)
 
     inputs_ids = generate_input_ids(4, 10)
-    outputs = model.generate(inputs_ids,
-                             max_length=20,
-                             do_sample=False)
-    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8,
-                           9, 10, 143245, 10093, 110562, 138575, 45809, 8325,
-                           150506, 71002, 126201, 100730], dtype=np.int32)
+    outputs = model.generate(inputs_ids, max_length=20, do_sample=False)
+    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 143245, 10093, 110562,
+                          138575, 45809, 8325, 150506, 71002, 126201, 100730], dtype=np.int32)
     for output in outputs:
         assert (EXPECT_RES == output).all()
 
     inputs_ids = generate_input_ids(8, 12)
-    outputs = model.generate(inputs_ids,
-                             max_length=20,
-                             do_sample=False)
-    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8,
-                           9, 10, 11, 12, 20942, 92522, 26067, 26887,
-                           132151, 80685, 122336, 67935], dtype=np.int32)
+    outputs = model.generate(inputs_ids, max_length=20, do_sample=False)
+    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20942,
+                          92522, 26067, 26887, 132151, 80685, 122336, 67935], dtype=np.int32)
     for output in outputs:
         assert (EXPECT_RES == output).all()
 
@@ -176,24 +171,32 @@ def test_qwen_4p_bs4(args):
     model = build_model(args.yaml_file, batch_size=4, model_parallel=4)
 
     inputs_ids = generate_input_ids(4, 10)
-    outputs = model.generate(inputs_ids,
-                             max_length=20,
-                             do_sample=False)
-    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8,
-                           9, 10, 143245, 10093, 110562, 138575, 45809, 8325,
-                           150506, 71002, 126201, 100730], dtype=np.int32)
+    outputs = model.generate(inputs_ids, max_length=20, do_sample=False)
+    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 143245, 10093, 110562,
+                          138575, 45809, 8325, 150506, 71002, 126201, 100730], dtype=np.int32)
     for output in outputs:
         assert (EXPECT_RES == output).all()
 
+    profiler_path = os.path.join(os.path.dirname(
+        os.path.abspath(__file__)), "predict_profiler")
+    os.system(f"rm -rf {profiler_path}")
+    profiler = Profiler(start_profile=False, output_path=profiler_path)
+    profiler.start()
     inputs_ids = generate_input_ids(8, 12)
-    outputs = model.generate(inputs_ids,
-                             max_length=20,
-                             do_sample=False)
-    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8,
-                           9, 10, 11, 12, 20942, 92522, 26067, 26887,
-                           132151, 80685, 122336, 67935], dtype=np.int32)
+    outputs = model.generate(inputs_ids, max_length=20, do_sample=False)
+    EXPECT_RES = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20942,
+                          92522, 26067, 26887, 132151, 80685, 122336, 67935], dtype=np.int32)
+    profiler.stop()
+    profiler.analyse()
     for output in outputs:
         assert (EXPECT_RES == output).all()
+
+    profiler_file = glob.glob(os.path.join(os.path.join(
+        profiler_path, "**"), "op_statistic_*.csv"), recursive=True)[0]
+    expect_total_time = 19549
+    total_time = get_total_time_from_profiler_file(profiler_file)
+    print(f"total_time: {total_time}")
+    assert total_time <= expect_total_time * (1 + TOELERANCE)
 
 
 if __name__ == "__main__":

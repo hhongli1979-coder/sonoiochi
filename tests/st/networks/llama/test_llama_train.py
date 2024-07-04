@@ -18,12 +18,10 @@ How to run this:
 pytest tests/st/test_model/test_llama_model/test_parallel_train.py
 """
 import os
-import pytest
+from tests.mark_utils import arg_mark
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='unessential')
 def test_train():
     """
     Feature: Trainer.train()
@@ -33,14 +31,13 @@ def test_train():
     os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"source {sh_path}/env.sh")
-    ret = os.system(f"bash {sh_path}/mpirun_launch_llama.sh 8 test_train")
+    ret = os.system(
+        f"bash {sh_path}/mpirun_launch_llama.sh "" 8 train test_train")
     os.system(f"grep -E 'ERROR|error' {sh_path}/test_train.log -C 10")
     assert ret == 0
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='unessential')
 def test_train_cp():
     """
     Feature: Trainer.train()
@@ -50,6 +47,7 @@ def test_train_cp():
     os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"source {sh_path}/env.sh")
-    ret = os.system(f"bash {sh_path}/mpirun_launch_llama.sh 8 test_train_cp")
+    ret = os.system(
+        f"bash {sh_path}/mpirun_launch_llama.sh "" 8 train test_train_cp")
     os.system(f"grep -E 'ERROR|error' {sh_path}/test_train_cp.log -C 10")
     assert ret == 0
