@@ -48,6 +48,10 @@ void ReadDataAndDump(const CNodePtr &cnode, std::vector<device::DeviceAddress *>
                      std::vector<device::DeviceAddress *> output_kernel_tensors, uint32_t exec_order,
                      const DeviceContext *device_context, const bool abnormal_dump = false);
 
+void DumpDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_device_tensors,
+                     std::vector<device::DeviceAddress *> output_device_tensors, uint32_t exec_order,
+                     const DeviceContext *device_context, const bool abnormal_dump);
+
 std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr);
 
 void LoadDataForDebugger(const KernelGraphPtr &graph_ptr);

@@ -41,6 +41,8 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
+#include <chrono>
+
 namespace py = pybind11;
 namespace mindspore {
 namespace device {
@@ -1130,6 +1132,21 @@ int64_t AscendDeviceAddress::GetGroupsWithCache() const {
   return groups_;
 }
 
+bool AscendDeviceAddress::CallAclrtMemcpy(void *dst, size_t host_size, const void *src, size_t src_size) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->SetContext();
+
+  auto ret = CALL_ASCEND_API(aclrtMemcpy, dst, host_size, src, src_size, ACL_MEMCPY_DEVICE_TO_HOST);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(WARNING) << "liuzihan debug : aclrtMemcpy failed, error code: " << ret;
+  }
+  return (ret != ACL_ERROR_NONE);
+}
+
 #ifdef ENABLE_DEBUGGER
 /*
  * Feature group: Dump, Online debugger.
@@ -1144,6 +1161,7 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   bool ret = false;
   auto debugger = Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
+
   if (debugger->TensorExistsInCurrent(tensor_name) && !force_update) {
     MS_LOG(INFO) << tensor_name << " already loaded for this step so not loading it again.";
     return true;

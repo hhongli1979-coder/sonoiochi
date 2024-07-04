@@ -34,6 +34,10 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "utils/compile_config.h"
 
+#include <string>
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "backend/common/session/session_basic.h"
+
 namespace mindspore {
 namespace runtime {
 namespace {
@@ -1088,6 +1092,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+
     ProcessMultiStreamAfterKernelLaunch(context);
   } else {
     ProcessMultiStreamBeforeKernelLaunch(context);
@@ -1095,6 +1100,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+
     ProcessMultiStreamAfterKernelLaunch(context);
   }
   return ret;

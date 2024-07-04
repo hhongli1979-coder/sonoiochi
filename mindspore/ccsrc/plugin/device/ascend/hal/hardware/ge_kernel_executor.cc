@@ -1184,7 +1184,7 @@ bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_
   MS_EXCEPTION_IF_NULL(stream);
   auto callback_func_ptr = new CallbackFunc(callback_func);
   aclError ret = CALL_ASCEND_API(aclrtLaunchCallback, AclrtLaunchCallback, callback_func_ptr,
-                                 aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK, stream);
+                                 aclrtCallbackBlockType::ACL_CALLBACK_BLOCK, stream);
   MS_LOG(DEBUG) << "Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
   if (ret) {
     delete callback_func_ptr;
