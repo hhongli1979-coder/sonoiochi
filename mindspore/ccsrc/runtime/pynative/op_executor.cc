@@ -31,6 +31,7 @@ OpExecutor::~OpExecutor() = default;
 void OpExecutor::Reset() {
   runtime::Pipeline::Get().backend_stage()->Reset();
   runtime::Pipeline::Get().launch_stage()->Reset();
+  runtime::Pipeline::Get().destroy_stage()->Reset();
 }
 
 void OpExecutor::PushOpRunTask(const std::shared_ptr<DeviceOpRunTask> &op_run_task) {
@@ -54,6 +55,7 @@ void OpExecutor::WorkerJoin() {
   GilReleaseWithCheck release_gil;
   runtime::Pipeline::Get().backend_stage()->WorkerJoin();
   runtime::Pipeline::Get().launch_stage()->WorkerJoin();
+  runtime::Pipeline::Get().destroy_stage()->WorkerJoin();
 }
 
 void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
@@ -64,6 +66,16 @@ void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
     auto task = std::make_shared<runtime::DeviceLaunchTask>([=]() { func(); });
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
     runtime::Pipeline::Get().launch_stage()->Push(task);
+  }
+}
+
+void OpExecutor::DispatchDestruction(const std::shared_ptr<DestructionTask> &task) {
+  if (NeedSync()) {
+    runtime::Pipeline::Get().WaitForward();
+    task->Run();
+  } else {
+    runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
+    runtime::Pipeline::Get().destroy_stage()->Push(task);
   }
 }
 

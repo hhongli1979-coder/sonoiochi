@@ -64,6 +64,8 @@ class BACKEND_EXPORT OpExecutor {
 
   static void DispatchLaunchTask(const std::function<void()> &func);
 
+  static void DispatchDestruction(const std::shared_ptr<DestructionTask> &task);
+
  private:
   OpExecutor();
   ~OpExecutor();

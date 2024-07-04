@@ -94,6 +94,7 @@ enum class ProfilerEvent {
   kPyNativeDeviceTask,
   kPyNativeLaunchTask,
   kPyNativeBpropTask,
+  kPyNativeDestructionTask,
   // PyNative inner Event
   kPyNativeGilAcquire,
   kPyNativeCast,
@@ -182,6 +183,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kPyNativeDeviceTask, "DeviceTask"},
   {ProfilerEvent::kPyNativeLaunchTask, "LaunchTask"},
   {ProfilerEvent::kPyNativeBpropTask, "BpropTask"},
+  {ProfilerEvent::kPyNativeDestructionTask, "DestructionTask"},
   {ProfilerEvent::kPyNativeGilAcquire, "AcquireGil"},
   {ProfilerEvent::kPyNativeCast, "PyNativeCast"},
   {ProfilerEvent::kPyNativeInfer, "PyNativeInfer"},

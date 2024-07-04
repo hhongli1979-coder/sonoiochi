@@ -64,6 +64,18 @@ void PyBoostDeviceTask::Run() {
   run_func_ = nullptr;
 }
 
+void DestructionTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyNativeDestructionTask, kProfilerNamePyboost, false,
+                                     false, task_id_);
+  if (run_func_) {
+    run_func_();
+  } else {
+    MS_LOG(EXCEPTION) << "No run function!";
+  }
+  run_func_ = nullptr;
+}
+
 void PassthroughDeviceTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
                                      runtime::ProfilerRecorder::kNoName, false, false, task_id_);

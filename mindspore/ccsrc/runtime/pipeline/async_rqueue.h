@@ -43,6 +43,7 @@ enum kThreadWaitLevel : int {
   kLevelFrontend,
   kLevelBackend,
   kLevelDevice,
+  kLevelDestruction
 };
 
 // Create a new thread to execute the tasks in the queue sequentially.
