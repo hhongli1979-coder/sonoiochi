@@ -26,7 +26,7 @@ namespace kernel {
 
 class TileAscend : public AclnnKernelMod {
  public:
-  TileAscend() : AclnnKernelMod(std::move("aclnnRepeat")) {}
+  TileAscend();
   ~TileAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
@@ -35,6 +35,9 @@ class TileAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
+
+ private:
+  bool release_dims_array_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore
