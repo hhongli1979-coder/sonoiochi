@@ -154,94 +154,6 @@ void PlantTupleParam(const FuncGraphPtr &bprop_graph, const abstract::AbstractSe
   }
 }
 
-ValuePtr GetContiguousGradTensor(const ValuePtr &v) {
-  const auto &tensor = v->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->storage_info() == nullptr) {
-    return nullptr;
-  }
-
-  auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  MS_EXCEPTION_IF_NULL(old_device_address);
-  const auto &device_target = old_device_address->device_name();
-  if (device_target != kAscendDevice) {
-    // GPU/CPU contiguous tensor when convert stub node, contiguous before grad.
-    return nullptr;
-  }
-
-  MS_LOG(DEBUG) << "tensor id:" << tensor->id();
-  auto stream_id = old_device_address->stream_id();
-  const auto &old_storage_info = old_device_address->GetTensorStorageInfo();
-  MS_EXCEPTION_IF_NULL(old_storage_info);
-
-  const auto &device_context = runtime::OpRunner::GetDeviceContext(old_device_address->device_name());
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto address_size = GetTypeByte(TypeIdToType(old_device_address->type_id())) * SizeOf(old_storage_info->shape);
-  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    nullptr, address_size, Format::DEFAULT_FORMAT, old_device_address->type_id(), old_storage_info->shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(old_device_address->type_id())));
-  kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
-  kernel_tensor->set_stream_id(stream_id);
-
-  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
-  new_device_address->set_device_shape(old_storage_info->shape);
-  new_device_address->set_original_ref_count(SIZE_MAX);
-  new_device_address->ResetRefCount();
-
-  device::DeviceAddressPtrList input_addr_list{old_device_address};
-  device::DeviceAddressPtrList output_addr_list{new_device_address};
-  GilReleaseWithCheck release_gil;
-  if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
-                                                                   input_addr_list, output_addr_list, stream_id)) {
-    MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
-  }
-
-  MS_LOG(DEBUG) << "Update contiguous address, old_device_address:" << old_device_address
-                << ", new_device_address:" << new_device_address;
-
-  auto new_tensor = std::make_shared<tensor::Tensor>(*tensor);
-  new_tensor->set_device_address(new_device_address);
-  return new_tensor;
-}
-
-void RefreshGradContiguousTensor(const FrontendOpRunInfoPtr &op_run_info, size_t index) {
-  const auto &unused_inputs = BpropExpander::GetUnusedInputs(op_run_info->op_grad_info->op_prim->name());
-  // Input is not used in bprop, no need to contiguous.
-  if (unused_inputs.find(index) != unused_inputs.end()) {
-    return;
-  }
-
-  const auto &v = op_run_info->op_grad_info->input_value[index];
-  if (v->isa<tensor::BaseTensor>()) {
-    const auto &new_tensor = GetContiguousGradTensor(v);
-    if (new_tensor != nullptr) {
-      op_run_info->op_grad_info->input_value[index] = new_tensor;
-    }
-  } else if (v->isa<ValueSequence>()) {
-    const auto &vec = v->cast<ValueSequencePtr>()->value();
-    if (vec.empty() || !vec[0]->isa<tensor::BaseTensor>()) {
-      return;
-    }
-    // Tensor tuple need contiguous tensor.
-    bool need_refresh_tuple = false;
-    std::vector<ValuePtr> new_vec(vec.size());
-    for (size_t i = 0; i < vec.size(); i++) {
-      const auto &new_tensor = GetContiguousGradTensor(vec[i]);
-      if (new_tensor == nullptr) {
-        new_vec[i] = vec[i];
-      } else {
-        // Not-contiguous tensor in input_value, need refresh tuple after contiguous tensor.
-        need_refresh_tuple = true;
-        new_vec[i] = new_tensor;
-      }
-    }
-    if (need_refresh_tuple) {
-      op_run_info->op_grad_info->input_value[index] = MakeValue(new_vec);
-    }
-  }
-}
-
 const mindspore::HashSet<std::string> kNotRealOP{
   kMakeTupleOpName,
   kMakeListNewOpName,
@@ -1681,6 +1593,20 @@ bool DataConvert::RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_ru
   return true;
 }
 
+void DataConvert::TransformValueNodeBaseTensorToTensor(const ValueNodePtr &value_node) {
+  MS_EXCEPTION_IF_NULL(value_node);
+  const auto &v = value_node->value();
+  MS_EXCEPTION_IF_NULL(v);
+  if (!v->isa<tensor::BaseTensor>()) {
+    return;
+  }
+  auto tensor = v->cast<tensor::BaseTensorPtr>();
+  auto real_tensor = std::make_shared<tensor::Tensor>(*tensor);
+  if (tensor->device_address() != nullptr) {
+    value_node->set_value(real_tensor);
+  }
+}
+
 FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim, const py::list &args) {
   const auto &pynative_executor = Common::GetPyNativeExecutor();
   const auto &forward_executor = pynative_executor->forward_executor();
@@ -1857,8 +1783,6 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPt
     // Check and set input auto grad meta info and InputType
     op_run_info->op_grad_info->input_value_grad_type.resize(op_run_info->input_size);
     for (size_t index = 0; index < op_run_info->input_size; ++index) {
-      // Inplace input_value with contiguous tensor.
-      RefreshGradContiguousTensor(op_run_info, index);
       const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
       DataConvert::MarkInputs(op_run_info, input_object, index, forward->grad()->top_cell());
     }
