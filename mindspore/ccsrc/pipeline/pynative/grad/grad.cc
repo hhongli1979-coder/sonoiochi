@@ -775,8 +775,8 @@ void GradExecutor::MakeNewTopCell(const InputArgsInfoPtr &input_args_info) {
                                                     top_input_args_info_->input_arg_base_shape_vec, true);
   }
   top_cell_->set_has_bprop_cut_op(input_args_info->has_custom_bprop);
-  top_cell_->set_grad_first(grad_first_);
-  grad_first_ = false;
+  top_cell_->set_grad_first(call_grad_api_first_);
+  call_grad_api_first_ = false;
   MS_LOG(DEBUG) << "New top cell, fg ptr " << fg.get() << ", top cell ptr " << top_cell_.get() << " with input args id "
                 << top_cell_->input_args_id();
 
@@ -1568,8 +1568,8 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   // reason for this design is that if grad(net)(input) calls first and decrease 1 in EndGraphImpl, it will cause
   // matching problems during RunGrad due to the presence of Gradopration information in already_run_cell_id is not the
   // same. Gradopration information include grad order for distinguish high-order.
-  // Use flag: grad_first_ for distinguish this two scenarios. If scenarios 1 is taked, grad_first_ will not take
-  // effect, otherwise, it works.
+  // Use flag: call_grad_api_first_ for distinguish this two scenarios. If scenarios 1 is taked, call_grad_api_first_
+  // will not take effect, otherwise, it works.
   bool neee_increase_grad_order = NeedIncreaseGradOrder(obj_id);
 
   // Include grad position
@@ -1627,7 +1627,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
     }
   }
   if (!forward_run) {
-    grad_first_ = true;
+    call_grad_api_first_ = true;
   }
   forward_run ? MS_LOG(DEBUG) << "Top cell have already ran with input args id " << input_args_id
               : MS_LOG(DEBUG) << "Top cell no run before with input args id " << input_args_id;
