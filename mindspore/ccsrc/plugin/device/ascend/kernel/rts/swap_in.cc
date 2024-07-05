@@ -27,12 +27,11 @@ namespace kernel {
 
 bool SwapIn::Init(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  GetSwapKey(anf_node);
-  GetSwapTemporarily(anf_node);
-  if (swap_key_.size() != swap_temporarily_.size()) {
-    MS_LOG(ERROR) << "SwapInKernel " << anf_node->fullname_with_scope() << ": the size of swap key[" << swap_key_.size()
-                  << "] is not equal to the size of swap temporarily[" << swap_temporarily_.size() << "]";
+  if (!Swap::Init(anf_node)) {
     return false;
+  }
+  for (const auto swap_size : swap_size_) {
+    output_size_list_.emplace_back(swap_size);
   }
   return true;
 }
@@ -44,15 +43,14 @@ void SwapIn::FreeHostMem(KernelTensor *dst_tensor, void *host_ptr) {
   swap_manager->FreeHostMemory(host_ptr);
 }
 
-bool SwapIn::MemCpyH2D(void *host_ptr, const KernelTensor *dst_tensor, void *stream_ptr) {
+bool SwapIn::MemCpyH2D(void *host_ptr, const KernelTensor *dst_tensor, size_t swap_size, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   const auto device_ptr = dst_tensor->device_ptr();
   MS_EXCEPTION_IF_NULL(device_ptr);
-  const auto size = dst_tensor->size();
-  auto status = CALL_ASCEND_API(aclrtMemcpyAsync, device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+  auto status = CALL_ASCEND_API(aclrtMemcpyAsync, device_ptr, swap_size, host_ptr, swap_size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
   if (status != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "SwapInKernel aclrtMemcpyAsync failed! src ptr: " << host_ptr << ", dst ptr: " << device_ptr
-                  << ", size: " << size << ", stream: " << stream_ptr;
+                  << ", size: " << swap_size << ", stream: " << stream_ptr;
     return false;
   }
   return true;
@@ -60,9 +58,14 @@ bool SwapIn::MemCpyH2D(void *host_ptr, const KernelTensor *dst_tensor, void *str
 
 bool SwapIn::SwapInTensor(KernelTensor *dst_tensor, size_t idx, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(dst_tensor);
-  MS_LOG(INFO) << "SwapInKernel swap in data size " << dst_tensor->size();
+  const auto swap_size = swap_size_[idx];
   const auto swap_key = swap_key_[idx];
   const auto swap_temporarily = swap_temporarily_[idx];
+  if (dst_tensor->size() != swap_size) {
+    MS_LOG(EXCEPTION) << "SwapInKernel swap size from node[" << swap_size << "] is not equal to output tensor size["
+                      << dst_tensor->size() << "].";
+  }
+  MS_LOG(INFO) << "SwapInKernel swap in data size " << swap_size;
 
   // 1.Get host ptr
   const auto &info = HeterogeneousInfoManager::GetInstance().Get(swap_key);
@@ -70,7 +73,7 @@ bool SwapIn::SwapInTensor(KernelTensor *dst_tensor, size_t idx, void *stream_ptr
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   // 2.Memory copy
-  const auto ret = MemCpyH2D(host_ptr, dst_tensor, stream_ptr);
+  const auto ret = MemCpyH2D(host_ptr, dst_tensor, swap_size, stream_ptr);
   if (!ret) {
     MS_LOG(ERROR) << "SwapOutKernel launch failed.";
     return false;
@@ -88,14 +91,14 @@ bool SwapIn::SwapInTensor(KernelTensor *dst_tensor, size_t idx, void *stream_ptr
 bool SwapIn::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                      const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  if (inputs.size() != swap_key_.size()) {
+  if (outputs.size() != swap_key_.size()) {
     MS_LOG(ERROR) << "SwapOutKernel the size of swap key[" << swap_key_.size()
                   << "] is not equal to the size of inputs[" << inputs.size() << "]";
     return false;
   }
 
-  for(size_t idx = 0; idx < inputs.size(); ++idx) {
-    if (!SwapInTensor(inputs[idx], idx, stream_ptr)) {
+  for(size_t idx = 0; idx < outputs.size(); ++idx) {
+    if (!SwapInTensor(outputs[idx], idx, stream_ptr)) {
       return false;
     }
   }

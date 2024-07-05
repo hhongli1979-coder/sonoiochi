@@ -31,7 +31,7 @@ public:
 
 private:
   void FreeHostMem(KernelTensor *dst_tensor, void *host_ptr);
-  bool MemCpyH2D(void *host_ptr, const KernelTensor *dst_tensor, void *stream_ptr);
+  bool MemCpyH2D(void *host_ptr, const KernelTensor *dst_tensor, size_t swap_size, void *stream_ptr);
   bool SwapInTensor(KernelTensor *dst_tensor, size_t idx, void *stream_ptr);
 };
 MS_REG_RTKERNEL(swapin, SwapIn);

@@ -26,6 +26,7 @@ class BACKEND_EXPORT InsertSwap : public Pass {
     CNodePtr user_node_;
     size_t input_index_;
     size_t execution_order_;
+    size_t param_size_;
     bool side_effect_;
   };
 public:

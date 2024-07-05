@@ -67,7 +67,7 @@ void InsertSwap::CollectOffloadedParameter() {
     auto cnode = execution_order[execution_idx];
     MS_EXCEPTION_IF_NULL(cnode);
     const size_t input_size = common::AnfAlgo::GetInputTensorNum(cnode);
-    for (size_t idx = 1; idx < input_size; ++idx) {
+    for (size_t idx = 1; idx <= input_size; ++idx) {
       auto input = cnode->input(idx);
       if (input == nullptr) {
         continue;
@@ -91,7 +91,15 @@ void InsertSwap::CollectOffloadedParameter() {
       }
       const auto is_side_effect = common::AnfAlgo::HasNodeAttr(GRAPH_FLAG_SIDE_EFFECT_MEM, cnode) &&
                                    common::AnfAlgo::GetNodeAttr<bool>(cnode, GRAPH_FLAG_SIDE_EFFECT_MEM);
-      ParameterUser user{cnode, idx, execution_idx, is_side_effect};
+      auto param_abstract = parameter->abstract();
+      auto type = param_abstract->GetType();
+      if (!type->isa<TensorType>()) {
+        MS_LOG(INFO) << "Parameter " << parameter->fullname_with_scope() << " is not a Tensor, skip.";
+        continue;
+      }
+      const auto data_type_size = GetDataTypeSize(type->cast<TensorTypePtr>()->element()->type_id());
+      const size_t param_size = num * data_type_size;
+      ParameterUser user{cnode, idx, execution_idx, param_size, is_side_effect};
       MS_LOG(INFO) << "Offloaded parameter is used by " << cnode->fullname_with_scope() << ", input index: " << idx
                    << ", kernel execution order: " << execution_idx << ", side effect: " << is_side_effect;
       offloaded_parameters_[parameter].emplace_back(user);
@@ -123,6 +131,7 @@ CNodePtr InsertSwap::InsertParamSwapIn(const ParameterPtr &parameter, const Para
   swap_in_node->set_abstract(parameter->abstract());
   swap_in_node->AddAttr(kAttrSwapKey, MakeValue(swap_key));
   swap_in_node->AddAttr(kAttrSwapTemporarily, MakeValue(false));
+  swap_in_node->AddAttr(kAttrSwapSize, MakeValue(user.param_size_));
 
   // Set SwapIn as input of user node.
   user.user_node_->set_input(user.input_index_, swap_in_node);
@@ -148,6 +157,7 @@ void InsertSwap::InsertParamSwapOut(const ParameterUser &user, const CNodePtr &s
   swap_out_node->set_scope(user.user_node_->scope());
   swap_out_node->AddAttr(kAttrSwapKey, MakeValue(swap_key));
   swap_out_node->AddAttr(kAttrSwapTemporarily, MakeValue(false));
+  swap_out_node->AddAttr(kAttrSwapSize, MakeValue(user.param_size_));
 
   // Create Depend node after SwapOut so that SwapOut will be executed before the next execution node after user node.
   auto next_node = kernel_graph_->get_return();

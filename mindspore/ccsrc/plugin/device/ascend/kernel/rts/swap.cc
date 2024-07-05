@@ -51,7 +51,6 @@ void Swap::GetSwapKey(const AnfNodePtr &anf_node) {
   }
 }
 
-
 void Swap::GetSwapTemporarily(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   auto cnode = anf_node->cast<CNodePtr>();
@@ -77,6 +76,51 @@ void Swap::GetSwapTemporarily(const AnfNodePtr &anf_node) {
     MS_LOG(INTERNAL_EXCEPTION) << anf_node->fullname_with_scope() << ": The value of " << kAttrSwapTemporarily << "["
                                << value->ToString() << "] is not a bool or a tuple of bool.";
   }
+}
+
+void Swap::GetSwapSize(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  auto cnode = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (!cnode->HasAttr(kAttrSwapSize)) {
+    MS_LOG(INTERNAL_EXCEPTION) << "SwapOut node has no attr kAttrSwapSize. Node: "
+                               << anf_node->fullname_with_scope();
+  }
+
+  auto value = cnode->GetAttr(kAttrSwapSize);
+  if (value->isa<UInt64Imm>()) {
+    swap_size_.emplace_back(value->cast<UInt64ImmPtr>()->value());
+  } else if (value->isa<ValueTuple>()) {
+    auto value_tuple = value->cast<ValueTuplePtr>();
+    for (size_t i = 0; i < value_tuple->size(); ++i) {
+      if (!(*value_tuple)[i]->isa<UInt64Imm>()) {
+        MS_LOG(INTERNAL_EXCEPTION) << anf_node->fullname_with_scope() << ": The value of " << kAttrSwapSize << "["
+                                   << value_tuple->ToString() << "] is not a bool or a tuple of bool.";
+      }
+      swap_size_.emplace_back((*value_tuple)[i]->cast<UInt64ImmPtr>()->value());
+    }
+  } else {
+    MS_LOG(INTERNAL_EXCEPTION) << anf_node->fullname_with_scope() << ": The value of " << kAttrSwapSize << "["
+                               << value->ToString() << "] is not a bool or a tuple of bool.";
+  }
+}
+
+bool Swap::Init(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  GetSwapKey(anf_node);
+  GetSwapTemporarily(anf_node);
+  GetSwapSize(anf_node);
+  if (swap_key_.size() != swap_temporarily_.size()) {
+    MS_LOG(ERROR) << "SwapInKernel " << anf_node->fullname_with_scope() << ": the size of swap key[" << swap_key_.size()
+                  << "] is not equal to the size of swap temporarily[" << swap_temporarily_.size() << "]";
+    return false;
+  }
+  if (swap_key_.size() != swap_size_.size()) {
+    MS_LOG(ERROR) << "SwapInKernel " << anf_node->fullname_with_scope() << ": the size of swap key[" << swap_key_.size()
+                  << "] is not equal to the size of swap size[" << swap_size_.size() << "]";
+    return false;
+  }
+  return true;
 }
 
 device::SwapManagerPtr Swap::GetSwapManager(KernelTensor *tensor) {

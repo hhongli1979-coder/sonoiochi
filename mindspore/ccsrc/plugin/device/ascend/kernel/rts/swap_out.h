@@ -24,14 +24,13 @@ namespace kernel {
 class SwapOut : public Swap {
 public:
   SwapOut() = default;
-  ~SwapOut() override {};
-  bool Init(const AnfNodePtr &anf_node) override;
+  ~SwapOut() override {}
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
 private:
   void *MallocHostMem(KernelTensor *src_tensor);
-  bool MemCpyD2H(KernelTensor *src_tensor, void *host_ptr, void *stream_ptr);
+  bool MemCpyD2H(KernelTensor *src_tensor, void *host_ptr, size_t swap_size, void *stream_ptr);
   bool SwapOutTensor(KernelTensor *src_tensor, size_t idx, void *stream_ptr);
 };
 MS_REG_RTKERNEL(swapout, SwapOut);

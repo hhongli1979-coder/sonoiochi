@@ -25,18 +25,6 @@
 namespace mindspore {
 namespace kernel {
 
-bool SwapOut::Init(const AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  GetSwapKey(anf_node);
-  GetSwapTemporarily(anf_node);
-  if (swap_key_.size() != swap_temporarily_.size()) {
-    MS_LOG(ERROR) << "SwapOutKernel " << anf_node->fullname_with_scope() << ": the size of swap key[" << swap_key_.size()
-                  << "] is not equal to the size of swap temporarily[" << swap_temporarily_.size() << "]";
-    return false;
-  }
-  return true;
-}
-
 void *SwapOut::MallocHostMem(KernelTensor *src_tensor) {
   MS_EXCEPTION_IF_NULL(src_tensor);
   auto swap_manager = GetSwapManager(src_tensor);
@@ -44,15 +32,14 @@ void *SwapOut::MallocHostMem(KernelTensor *src_tensor) {
   return swap_manager->AllocHostMemory(src_tensor->size());
 }
 
-bool SwapOut::MemCpyD2H(KernelTensor *src_tensor, void *host_ptr, void *stream_ptr) {
+bool SwapOut::MemCpyD2H(KernelTensor *src_tensor, void *host_ptr, size_t swap_size, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   const auto src_ptr = src_tensor->device_ptr();
   MS_EXCEPTION_IF_NULL(src_ptr);
-  const auto size = src_tensor->size();
-  auto status = CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, size, src_ptr, size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+  auto status = CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, swap_size, src_ptr, swap_size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
   if (status != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "SwapOutKernel aclrtMemcpyAsync failed! src ptr: " << src_ptr << ", dst ptr: " << host_ptr
-                  << ", size: " << size << ", stream: " << stream_ptr;
+                  << ", size: " << swap_size << ", stream: " << stream_ptr;
     return false;
   }
   return true;
@@ -60,9 +47,15 @@ bool SwapOut::MemCpyD2H(KernelTensor *src_tensor, void *host_ptr, void *stream_p
 
 bool SwapOut::SwapOutTensor(KernelTensor *src_tensor, size_t idx, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(src_tensor);
-  MS_LOG(INFO) << "SwapOutKernel swap out data size " << src_tensor->size();
+  const auto swap_size = swap_size_[idx];
   const auto swap_key = swap_key_[idx];
   const auto swap_temporarily = swap_temporarily_[idx];
+  if (src_tensor->size() != swap_size) {
+    MS_LOG(EXCEPTION) << "SwapOutKernel swap size from node[" << swap_size << "] is not equal to input tensor size["
+                      << src_tensor->size() << "].";
+  }
+  MS_LOG(INFO) << "SwapOutKernel swap out data size " << swap_size;
+
   // 1.Get host ptr: allocate new memory when temporarily, get persistent host ptr from HeterogeneousInfoManager;
   void *host_ptr = nullptr;
   if (swap_temporarily) {
@@ -74,7 +67,7 @@ bool SwapOut::SwapOutTensor(KernelTensor *src_tensor, size_t idx, void *stream_p
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   // 2.Memory copy
-  const auto ret = MemCpyD2H(src_tensor, host_ptr, stream_ptr);
+  const auto ret = MemCpyD2H(src_tensor, host_ptr, swap_size, stream_ptr);
   if (!ret) {
     MS_LOG(ERROR) << "SwapOutKernel launch failed.";
     return false;

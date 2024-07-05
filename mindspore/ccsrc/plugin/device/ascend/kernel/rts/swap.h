@@ -26,15 +26,18 @@ namespace kernel {
 class Swap : public RtKernel {
 public:
   Swap() = default;
-  ~Swap() override {};
+  ~Swap() override {}
+  bool Init(const AnfNodePtr &anf_node) override;
 
 protected:
   void GetSwapKey(const AnfNodePtr &anf_node);
   void GetSwapTemporarily(const AnfNodePtr &anf_node);
+  void GetSwapSize(const AnfNodePtr &anf_node);
   device::SwapManagerPtr GetSwapManager(KernelTensor *tensor);
 
   std::vector<int64_t> swap_key_;
   std::vector<bool> swap_temporarily_;
+  std::vector<size_t> swap_size_;
 };
 } // namespace mindspore
 } // namespace kernel
