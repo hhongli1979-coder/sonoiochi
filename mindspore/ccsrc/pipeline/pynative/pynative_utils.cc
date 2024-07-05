@@ -835,7 +835,7 @@ ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value) {
     if (v_t->used_in_bprop_graph()) {
       return value;
     }
-    auto t = std::make_shared<tensor::Tensor>(*v_t);
+    auto t = std::make_shared<tensor::BaseTensor>(*v_t);
     if (v_t->is_parameter()) {
       t->set_param_info(v_t->param_info());
     }
@@ -2466,27 +2466,28 @@ void AutoGrad::CheckRecomputeInputs(const GradParamPtr &grad_param) {
 TopCellInfoPtr AutoGrad::FindPreTopcell(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
                                         const std::string &op_info, const ValuePtr &value) {
   const auto &cur_top_cell = grad_executor->top_cell();
-  auto pre_top_cell = grad_executor->GetAlreadyRunTopCell(cur_top_cell->already_run_cell_id());
-  if (pre_top_cell == nullptr || cur_top_cell->use_dynamic_shape_process()) {
-    pre_top_cell = grad_executor->GetPipelineRunTopCell(cur_top_cell->already_run_cell_id());
-    if (pre_top_cell == nullptr) {
-      // First run top cell, save op output info for replacement
-      cur_top_cell->SaveTensorIdWithOpInfo(op_info, value);
-      cur_top_cell->use_dynamic_shape_process()
-        ? MS_LOG(DEBUG) << "Current top cell is in dynamic process"
-        : MS_LOG(DEBUG) << "Top cell " << cur_top_cell->already_run_cell_id() << " run firstly, op info " << op_info;
-    }
-  }
-
-  // First step or in dynamic process, no need forward output replaces
-  if (pre_top_cell == nullptr || grad_executor->top_cell()->use_dynamic_shape_process()) {
+  // If top cell is ir grad, which must be first step and pre top cell can not be find
+  if (cur_top_cell->is_ir_grad()) {
+    // First run top cell, save op output info for replacement
+    cur_top_cell->SaveTensorIdWithOpInfo(op_info, value);
+    MS_LOG(DEBUG) << "Top cell " << cur_top_cell->already_run_cell_id() << " run firstly, op info " << op_info;
+    // First step or in dynamic process, no need forward output replaces
     op_grad_info->need_do_forward_output_replace = false;
-  } else {
-    // Not first step and top cell is not dynamic shape
-    const auto &op_info_with_tensor_object = pre_top_cell->replace_info().op_info_with_tensor_object;
-    op_grad_info->used_in_bprop_graph =
-      op_info_with_tensor_object.find(op_grad_info->op_info) != op_info_with_tensor_object.end();
+    return nullptr;
   }
+  if (cur_top_cell->use_dynamic_shape_process()) {
+    MS_LOG(DEBUG) << "Current top cell is in dynamic process";
+    return nullptr;
+  }
+  // Not first step
+  auto pre_top_cell = grad_executor->GetAlreadyRunTopCell(cur_top_cell->already_run_cell_id());
+  if (pre_top_cell == nullptr) {
+    pre_top_cell = grad_executor->GetPipelineRunTopCell(cur_top_cell->already_run_cell_id());
+    MS_EXCEPTION_IF_NULL(pre_top_cell);
+  }
+  const auto &op_info_with_tensor_object = pre_top_cell->replace_info().op_info_with_tensor_object;
+  op_grad_info->used_in_bprop_graph =
+    op_info_with_tensor_object.find(op_grad_info->op_info) != op_info_with_tensor_object.end();
   return pre_top_cell;
 }
 
