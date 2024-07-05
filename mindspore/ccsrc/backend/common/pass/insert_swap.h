@@ -26,6 +26,7 @@ class BACKEND_EXPORT InsertSwap : public Pass {
     CNodePtr user_node_;
     size_t input_index_;
     size_t execution_order_;
+    bool side_effect_;
   };
 public:
   InsertSwap() : Pass("insert_swap") {}
@@ -38,8 +39,7 @@ private:
   bool HandleParameter();
   void CollectOffloadedParameter();
   CNodePtr InsertParamSwapIn(const ParameterPtr &parameter, const ParameterUser &user, int64_t swap_key);
-  void InsertParamSwapOut(const ParameterPtr &parameter, const ParameterUser &user, const CNodePtr &swap_in,
-                          int64_t swap_key);
+  void InsertParamSwapOut(const ParameterUser &user, const CNodePtr &swap_in, int64_t swap_key);
 
   bool HandleActivation();
 

@@ -69,7 +69,13 @@ void InsertSwap::CollectOffloadedParameter() {
     const size_t input_size = common::AnfAlgo::GetInputTensorNum(cnode);
     for (size_t idx = 1; idx < input_size; ++idx) {
       auto input = cnode->input(idx);
-      if (input == nullptr || !input->isa<Parameter>()) {
+      if (input == nullptr) {
+        continue;
+      }
+      if (input->isa<CNode>() && IsPrimitiveCNode(input, prim::kPrimLoad)) {
+        input = input->cast<CNodePtr>()->input(1);
+      }
+      if (!input->isa<Parameter>()) {
         continue;
       }
       auto parameter = input->cast<ParameterPtr>();
@@ -83,9 +89,11 @@ void InsertSwap::CollectOffloadedParameter() {
       if (!is_parameter_offloaded) {
         continue;
       }
-      ParameterUser user{cnode, idx, execution_idx};
+      const auto is_side_effect = common::AnfAlgo::HasNodeAttr(GRAPH_FLAG_SIDE_EFFECT_MEM, cnode) &&
+                                   common::AnfAlgo::GetNodeAttr<bool>(cnode, GRAPH_FLAG_SIDE_EFFECT_MEM);
+      ParameterUser user{cnode, idx, execution_idx, is_side_effect};
       MS_LOG(INFO) << "Offloaded parameter is used by " << cnode->fullname_with_scope() << ", input index: " << idx
-                   << ", kernel execution order: " << execution_idx;
+                   << ", kernel execution order: " << execution_idx << ", side effect: " << is_side_effect;
       offloaded_parameters_[parameter].emplace_back(user);
     }
   }
@@ -124,8 +132,7 @@ CNodePtr InsertSwap::InsertParamSwapIn(const ParameterPtr &parameter, const Para
   return swap_in_node;
 }
 
-void InsertSwap::InsertParamSwapOut(const ParameterPtr &parameter, const ParameterUser &user,
-                                        const CNodePtr &swap_in, int64_t swap_key) {
+void InsertSwap::InsertParamSwapOut(const ParameterUser &user, const CNodePtr &swap_in, int64_t swap_key) {
   // Create Depend node before SwapOut so that SwapOut will be executed after user node.
   std::vector<AnfNodePtr> input_depend_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
                                                 swap_in, user.user_node_};
@@ -173,8 +180,9 @@ bool InsertSwap::HandleParameter() {
     auto parameter_abstract = parameter->abstract();
     for (const auto &user : iter.second) {
       auto swap_in = InsertParamSwapIn(parameter, user, swap_key);
-
-      InsertParamSwapOut(parameter, user, swap_in, swap_key);
+      if (user.side_effect_) {
+        InsertParamSwapOut(user, swap_in, swap_key);
+      }
       changed = true;
     }
   }
