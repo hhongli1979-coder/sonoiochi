@@ -165,7 +165,6 @@ Other Operations
     mindspore.mint.broadcast_to
     mindspore.mint.cumsum
     mindspore.mint.flip
-    mindspore.mint.repeat_interleave
     mindspore.mint.searchsorted
 
 mindspore.mint.nn
@@ -173,7 +172,8 @@ mindspore.mint.nn
 
 Convolution Layers
 ^^^^^^^^^^^^^^^^^^
-.. msplatformautosummary::
+
+.. msplatwarnautosummary::
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst
@@ -194,7 +194,7 @@ Linear Layers
 Dropout Layers
 ^^^^^^^^^^^^^^^
 
-.. msplatformautosummary::
+.. msplatwarnautosummary::
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst

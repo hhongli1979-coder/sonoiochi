@@ -165,7 +165,6 @@ BLAS和LAPACK运算
     mindspore.mint.broadcast_to
     mindspore.mint.cumsum
     mindspore.mint.flip
-    mindspore.mint.repeat_interleave
     mindspore.mint.searchsorted
 
 mindspore.mint.nn
@@ -173,7 +172,7 @@ mindspore.mint.nn
 
 卷积层
 ^^^^^^^^^^^^^^^^^^
-.. msplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst
@@ -194,7 +193,7 @@ mindspore.mint.nn
 Dropout层
 ^^^^^^^^^^^^^^^
 
-.. msplatformautosummary::
+.. mscnplatwarnautosummary::
     :toctree: mint
     :nosignatures:
     :template: classtemplate.rst
@@ -322,7 +321,7 @@ mindspore.mint.optim
 mindspore.mint.linalg
 ----------------------
 
-倒数
+逆数
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. mscnplatwarnautosummary::
