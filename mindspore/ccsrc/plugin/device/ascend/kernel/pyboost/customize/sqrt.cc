@@ -1,18 +1,18 @@
 /**
-* Copyright 2023 Huawei Technologies Co., Ltd
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-* http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+ * Copyright 2023 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
 #include "plugin/device/ascend/kernel/pyboost/auto_generate/sqrt.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
@@ -24,38 +24,32 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr SqrtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
- MS_LOG(DEBUG) << op->primitive()->name() << " call start";
- OpRunner::InferOpOutput(op, x_tensor);
- // ValueTuple to std::vector
+  MS_LOG(DEBUG) << op->primitive()->name() << " call start";
+  OpRunner::InferOpOutput(op, x_tensor);
+  // ValueTuple to std::vector
 
- // Convert ValuePtr to c++ scalar
+  // Convert ValuePtr to c++ scalar
 
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor);
 
- PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor);
+  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
+  // Async
+  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor]() {
+    MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
- PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-
- // Async
- PyBoostUtils::DispatchRun(
-   std::make_shared<runtime::PyBoostDeviceTask>(
-     [op, x_tensor]() {
-       MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " start";
-       auto device_context = op->device_context();
-       const auto &outputs = op->outputs();
-       // Malloc for input tensors
-       PyBoostUtils::MallocOpInputs(device_context, x_tensor);
-       // Malloc for output tensors
-       PyBoostUtils::MallocOpOutputs(device_context, outputs);
-
-       LAUNCH_ACLNN(aclnnSqrt, device_context, op->stream_id(), x_tensor, outputs[0]);
-       MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
-       ASYNC_DESTROY;
-     }
-     )
- );
- op->CreateOutputSimpleInfoForView();
- return op->output(0);
+    LAUNCH_ACLNN(aclnnSqrt, device_context, op->stream_id(), x_tensor, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
+    DESTROY_OP;
+  }));
+  op->CreateOutputSimpleInfoForView();
+  return op->output(0);
 }
 MS_REG_PYBOOST_OP(Ascend, Sqrt);
 

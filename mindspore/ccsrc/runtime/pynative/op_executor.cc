@@ -70,13 +70,7 @@ void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
 }
 
 void OpExecutor::DispatchDestruction(const std::shared_ptr<DestructionTask> &task) {
-  if (NeedSync()) {
-    runtime::Pipeline::Get().WaitForward();
-    task->Run();
-  } else {
-    runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
-    runtime::Pipeline::Get().destroy_stage()->Push(task);
-  }
+  runtime::Pipeline::Get().destroy_stage()->Push(task);
 }
 
 bool OpExecutor::NeedSync() {

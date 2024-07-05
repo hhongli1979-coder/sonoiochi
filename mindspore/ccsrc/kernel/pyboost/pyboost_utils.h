@@ -322,7 +322,12 @@ class PyboostKernelExtraFuncRegistrar {
 
 #define REG_PYBOOST_KERNEL_EXTRA_FUN(op_name, func) \
   static PyboostKernelExtraFuncRegistrar g_##op_name##PyboostKernelExtraFunc(#op_name, std::make_shared<func>());
-
+#define DESTROY_OP                                                                            \
+  runtime::OpExecutor::DispatchDestruction(std::make_shared<runtime::DestructionTask>([=]() { \
+    while (true) {                                                                            \
+      if (op.use_count() == 1) break;                                                         \
+    }                                                                                         \
+  }))
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
