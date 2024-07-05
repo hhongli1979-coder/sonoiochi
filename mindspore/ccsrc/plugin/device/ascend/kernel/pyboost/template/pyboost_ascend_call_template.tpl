@@ -26,7 +26,6 @@ std::make_shared<runtime::PyBoostDeviceTask>(
     ${get_cube_math_type}
     LAUNCH_ACLNN(${aclnn_name}, device_context, op->stream_id(), ${real_call_args}${outputs}${cube_math_type});
     MS_LOG(DEBUG) << "Run device task " << op_name() << " end";
-    ASYNC_DESTROY;
   }
 )
 );

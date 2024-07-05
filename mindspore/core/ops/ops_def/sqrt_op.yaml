@@ -8,5 +8,6 @@ sqrt:
             dtype: tensor
     dispatch:
         enable: True
+        Ascend: SqrtAscend
 
 
