@@ -30,7 +30,7 @@ bool SwapIn::Init(const AnfNodePtr &anf_node) {
   GetSwapKey(anf_node);
   GetSwapTemporarily(anf_node);
   if (swap_key_.size() != swap_temporarily_.size()) {
-    MS_LOG(ERROR) << "SwapOutKernel " << anf_node->fullname_with_scope() << ": the size of swap key[" << swap_key_.size()
+    MS_LOG(ERROR) << "SwapInKernel " << anf_node->fullname_with_scope() << ": the size of swap key[" << swap_key_.size()
                   << "] is not equal to the size of swap temporarily[" << swap_temporarily_.size() << "]";
     return false;
   }

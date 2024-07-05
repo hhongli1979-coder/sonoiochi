@@ -74,6 +74,8 @@ constexpr auto kStreamSendOpName = "StreamSend";
 constexpr auto kStreamRecvOpName = "StreamRecv";
 constexpr auto kRaiseOpName = "raise";
 constexpr auto kFormatOpName = "Format";
+constexpr auto kSwapInOpName = "SwapIn";
+constexpr auto kSwapOutOpName = "SwapOut";
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_BASE_FRAMEWORK_OP_NAME_H_

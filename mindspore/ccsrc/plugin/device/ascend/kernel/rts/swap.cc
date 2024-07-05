@@ -63,7 +63,7 @@ void Swap::GetSwapTemporarily(const AnfNodePtr &anf_node) {
 
   auto value = cnode->GetAttr(kAttrSwapTemporarily);
   if (value->isa<BoolImm>()) {
-    swap_key_.emplace_back(value->cast<BoolImmPtr>()->value());
+    swap_temporarily_.emplace_back(value->cast<BoolImmPtr>()->value());
   } else if (value->isa<ValueTuple>()) {
     auto value_tuple = value->cast<ValueTuplePtr>();
     for (size_t i = 0; i < value_tuple->size(); ++i) {
@@ -71,7 +71,7 @@ void Swap::GetSwapTemporarily(const AnfNodePtr &anf_node) {
         MS_LOG(INTERNAL_EXCEPTION) << anf_node->fullname_with_scope() << ": The value of " << kAttrSwapTemporarily << "["
                                    << value_tuple->ToString() << "] is not a bool or a tuple of bool.";
       }
-      swap_key_.emplace_back((*value_tuple)[i]->cast<BoolImmPtr>()->value());
+      swap_temporarily_.emplace_back((*value_tuple)[i]->cast<BoolImmPtr>()->value());
     }
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << anf_node->fullname_with_scope() << ": The value of " << kAttrSwapTemporarily << "["
