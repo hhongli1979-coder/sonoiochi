@@ -45,7 +45,7 @@ using HeterogeneousInfoPtr = std::shared_ptr<HeterogeneousInfo>;
 // HeterogeneousInfoManager store and manage a map of HeterogeneousInfo which are used by SwapIn and SwapOut rtKernel:
 // SwapOut kernel move data to cpu or disk, and record the info in HeterogeneousInfoManager.
 // SwapIn kernel that have the same key get the info from HeterogeneousInfoManager and move it back.
-class HeterogeneousInfoManager {
+class MS_CORE_API HeterogeneousInfoManager {
 public:
   HeterogeneousInfoManager(const HeterogeneousInfoManager &) = delete;
   HeterogeneousInfoManager &operator=(const HeterogeneousInfoManager &) = delete;
