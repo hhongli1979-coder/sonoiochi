@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,16 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/ops/infer/symbol_ops_impl/addn.h"
+#ifndef MINDSPORE_CORE_OPS_SYMBOL_OPS_IMPL_SCALAR_MOD_H_
+#define MINDSPORE_CORE_OPS_SYMBOL_OPS_IMPL_SCALAR_MOD_H_
+
+#include "mindspore/ops/infer/symbol_ops_impl/common.h"
 
 namespace mindspore {
 namespace symshape {
 namespace ops {
-REG_SYMBOL_OP_BUILDER("Select")
-  .SetShapeDepend({DependOn::kShape, DependOn::kShape, DependOn::kShape})
-  .SetShapeFunc([](OperationBuilder *b) {
-    return AddnBuildShape(b, {b->GetInputShape(kIndex0), b->GetInputShape(kIndex1), b->GetInputShape(kIndex2)});
-  });
+class OPS_API ScalarMod : public ScalarIntOp {
+ public:
+  using ScalarIntOp::ScalarIntOp;
+  ScalarMod(const SymbolPtr &lhs, const SymbolPtr &rhs) : ScalarIntOp({lhs, rhs}) { support_commutative_law_ = true; }
+  MS_DECLARE_PARENT(ScalarMod, ScalarIntOp)
+
+ protected:
+  SymbolPtr Eval() override;
+  void EvalOnRun() override { output_as<IntSymbol>()->SetValue(AsInt(input(0)) % AsInt(input(1))); }
+};
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore
+#endif  // MINDSPORE_CORE_OPS_SYMBOL_OPS_IMPL_SCALAR_MOD_H_
