@@ -82,4 +82,4 @@ if(ENABLE_D)
 endif()
 
 add_subdirectory(aicore)
-add_subdirectory(ascendc)
+
