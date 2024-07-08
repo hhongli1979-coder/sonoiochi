@@ -29,7 +29,8 @@ Pipeline::Pipeline()
     : frontend_stage_(std::make_unique<AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend)),
       bprop_stage_(std::make_unique<AsyncHqueue>("bprop_queue")),
       backend_stage_(std::make_unique<AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend)),
-      launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)) {}
+      launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)),
+      destroy_stage_(std::make_unique<AsyncRQueue>("destroy_queue", kThreadWaitLevel::kLevelDestruction)) {}
 
 void Pipeline::WaitAll() {
   GilReleaseWithCheck gil_release;
@@ -37,6 +38,7 @@ void Pipeline::WaitAll() {
   bprop_stage_->Wait();
   backend_stage_->Wait();
   launch_stage_->Wait();
+  destroy_stage_->Wait();
 }
 
 void Pipeline::WaitForward() {
