@@ -4,6 +4,7 @@
 
 namespace mindspore {
 namespace datadump {
+
 class BACKEND_EXPORT Adapter {
 public:
     virtual void HookPreLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
@@ -27,7 +28,8 @@ public:
 private:
     AdapterManager() = default;
     std::map<device::DeviceType, std::shared_ptr<Adapter>> registered_adapters_;
-};   
+};
+
 }
 }
 #endif
