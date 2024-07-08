@@ -1770,24 +1770,52 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPt
   const auto &forward = pynative_executor->forward_executor();
   op_run_info->op_grad_info->output_size = op->outputs().size();
   if (op->output_value_simple_info() == nullptr) {
-    if (op->input_abs().size() != op_run_info->input_size) {
-      MS_LOG(EXCEPTION) << "Op " << op_run_info->base_op_run_info.op_name << " input size is "
-                        << op_run_info->input_size << " but got input abstract size " << op->input_abs().size();
-    }
-    SetAnyValueForAbstract(op);
     op_run_info->op_grad_info->input_abs = op->input_abs();
     op_run_info->base_op_run_info.abstract = op->output_abs();
   }
-
+  // Check and set input auto grad meta info and InputType
   if (MS_LIKELY(!forward->grad()->top_cell()->is_bprop_need_get_forward_graph())) {
-    // Check and set input auto grad meta info and InputType
-    op_run_info->op_grad_info->input_value_grad_type.resize(op_run_info->input_size);
-    for (size_t index = 0; index < op_run_info->input_size; ++index) {
-      const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
-      DataConvert::MarkInputs(op_run_info, input_object, index, forward->grad()->top_cell());
-    }
+    MarkPyBoostInputs(op_run_info->op_grad_info);
   }
   forward->ForwardOpGradImpl(op_run_info);
+}
+
+void PyBoost::MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info) {
+  MS_EXCEPTION_IF_NULL(op_grad_info);
+  size_t input_size = op_grad_info->input_value.size();
+  op_grad_info->input_value_grad_type.resize(input_size);
+  for (size_t index = 0; index < input_size; ++index) {
+    const auto &v = op_grad_info->input_value[index];
+    if (v->isa<tensor::BaseTensor>()) {
+      op_grad_info->input_value_grad_type[index] = Common::SetTensorGradInfo(v->cast<tensor::BaseTensorPtr>(), nullptr);
+    } else if (v->isa<ValueSequence>()) {
+      const auto &value_sequence = v->cast<ValueSequencePtr>();
+      const auto &tuple_inputs = value_sequence->value();
+      if (!tuple_inputs.empty() && tuple_inputs[0]->isa<tensor::BaseTensor>()) {
+        op_grad_info->input_value_grad_type[index] = InputType::kOpOutput;
+        for (const auto &elem : tuple_inputs) {
+          auto grad_type = Common::SetTensorGradInfo(elem->cast<tensor::BaseTensorPtr>(), nullptr);
+          if (Common::IsParam(grad_type)) {
+            op_grad_info->input_value_grad_type[index] = InputType::kParameter;
+          }
+        }
+      }
+    } else if (v->isa<tensor::MapTensor>()) {
+      op_grad_info->input_value_grad_type[index] = Common::SetTensorGradInfo(v->cast<tensor::MapTensorPtr>(), nullptr);
+    } else if (v->isa<tensor::CSRTensor>()) {
+      const auto &csr_tensor = v->cast<tensor::CSRTensorPtr>();
+      auto fn = [&op_grad_info, index](const auto &csr_tensor_input) {
+        auto grad_type = Common::SetTensorGradInfo(csr_tensor_input, nullptr);
+        if (Common::IsParam(grad_type)) {
+          op_grad_info->input_value_grad_type[index] = InputType::kParameter;
+        }
+      };
+      op_grad_info->input_value_grad_type[index] = InputType::kOpOutput;
+      fn(csr_tensor->GetIndptr());
+      fn(csr_tensor->GetIndices());
+      fn(csr_tensor->GetValues());
+    }
+  }
 }
 
 void DataConvert::PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
