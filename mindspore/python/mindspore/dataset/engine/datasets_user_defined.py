@@ -270,7 +270,13 @@ class SamplerFn:
                         continue
             # Start all workers
             if not w.is_alive():
-                w.start()
+                try:
+                    w.start()
+                except RuntimeError as e:
+                    # the worker may be being started.
+                    if "can only be started once" in str(e):
+                        continue
+                    raise e
 
         # Fill initial index queues
         idx_cursor = 0
