@@ -35,6 +35,8 @@ class ServerConfig:
     D2H_DONE = "3"          # d2h copy done
     RECOVERY_CONFIRM = "4"  # os recovery confirm
     RESET_DONE = "5"        # load ckpt and reset dataset done
+    # others
+    CLOSE_SOCKET = "6"      # close socket thread
 
     TypeMapping = {
         # signal type received from client
@@ -46,6 +48,8 @@ class ServerConfig:
         D2H_DONE: "d2h copy done",
         RECOVERY_CONFIRM: "os recovery confirm",
         RESET_DONE: "load checkpoint and reset dataset done",
+        # close
+        CLOSE_SOCKET: "close socket thread"
     }
 
     HOST_PORT = {
@@ -135,6 +139,9 @@ class SocketListenerThread(threading.Thread):
         return self.d2h_start
 
     def _handle_d2h(self):
+        if not self.running:
+            logger.warning(f"Recovery server is not running or had closed, please check.")
+            return
         self.reset_d2h_start_flag(True)
         job_id = ServerConfig.D2H_CONFIRM
         msg = {"type": job_id,
@@ -143,6 +150,9 @@ class SocketListenerThread(threading.Thread):
         self.send_msg(json.dumps(msg))  # not necessary
 
     def _handle_recovery(self):
+        if not self.running:
+            logger.warning(f"Recovery server is not running or had closed, please check.")
+            return
         self.reset_reload_ckpt_flag(True)
         self.reset_recovery_flag(True)
         job_id = ServerConfig.RECOVERY_CONFIRM
@@ -153,24 +163,31 @@ class SocketListenerThread(threading.Thread):
 
     def _handle_message(self, message):
         """process msg"""
-        # with self.lock:
-        logger.info(f"Received signal from client: {message}")
-        try:
-            json_parse = json.loads(message)
-            job_type = json_parse.get("type", "")
-            if job_type == ServerConfig.START_D2H:
-                self._handle_d2h()
-            elif job_type == ServerConfig.RECOVERY_DONE:
-                self._handle_recovery()
-            else:
-                logger.info(f"No handle func for signal [{job_type}].")
-                msg = {"type": job_type,
-                       "msg": "No handle func for signal [" + job_type + "].",
-                       "status": False}
-                self.send_msg(json.dumps(msg))  # not necessary
-        except json.decoder.JSONDecodeError:
-            logger.error(f"Received invalid message. the msg format should be json style, but got: {message}")
-            return
+        with self.lock:
+            logger.info(f"Received signal: {message} from client: {self.addr}")
+            try:
+                json_parse = json.loads(message)
+                job_type = json_parse.get("type", "")
+                if job_type == ServerConfig.START_D2H:
+                    self._handle_d2h()
+                elif job_type == ServerConfig.RECOVERY_DONE:
+                    self._handle_recovery()
+                elif job_type == ServerConfig.CLOSE_SOCKET:
+                    logger.info(f"Close socket thread.")
+                    self.running = False
+                    self.recovery_status = False
+                    self.d2h_start = False
+                    self.reload_ckpt = False
+                    self.sock.close()
+                else:
+                    logger.info(f"No handle func for signal [{job_type}].")
+                    msg = {"type": job_type,
+                           "msg": "No handle func for signal [" + job_type + "].",
+                           "status": False}
+                    self.send_msg(json.dumps(msg))  # not necessary
+            except json.decoder.JSONDecodeError:
+                logger.error(f"Received invalid message. the msg format should be json style, but got: {message}")
+                return
 
     def _receive_and_process_message(self):
         """process msg"""
@@ -179,6 +196,8 @@ class SocketListenerThread(threading.Thread):
             if not data:
                 break
             self._handle_message(data)
+            if not self.running:
+                break
 
     def run(self):
         """start listening """
@@ -194,6 +213,5 @@ class SocketListenerThread(threading.Thread):
             except Exception as e:
                 logger.error(f"Connection failed : {e.__str__()}.")
                 break
-        with self.lock:
-            self.reset_running_flag(False)
-            self.sock.close()
+            if not self.running:
+                break

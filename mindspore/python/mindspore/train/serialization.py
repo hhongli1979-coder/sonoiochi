@@ -463,12 +463,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                                  If returns ``True`` , the Parameter that matching the custom condition will be saved.
                                  If returns ``False`` , the Parameter that not matching the custom condition will not
                                  be saved. Default: ``None`` .
-<<<<<<< Updated upstream
         crc_check (bool) : Whether to perform crc32 calculation when saving checkpoint and save the calculation
             result to the file. Default: ``False`` .
-=======
         need_save (bool): Whether to save the checkpoint file on disk. Default: ``True`` .
->>>>>>> Stashed changes
         kwargs (dict): Configuration options dictionary.
 
     Raises:
