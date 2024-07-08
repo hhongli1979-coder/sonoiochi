@@ -217,6 +217,7 @@ struct PyBoost {
     return ret;
   }
   static void DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&op_inputs);
+  static void MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info);
 };
 
 // Used for auto grad, like func_grad and ir grad
