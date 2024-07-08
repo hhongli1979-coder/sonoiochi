@@ -89,6 +89,10 @@ void DebugActor::DebugPreLaunch(const AnfNodePtr &node, const std::vector<Device
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
+  auto hookDebugger = HookDebugger::GetInstance();
+  if (hookDebugger != nullptr) {
+    hookDebugger->HookPreLaunch(cnode, input_device_tensors, output_device_tensors, device_context);
+  }
 }
 
 /*
