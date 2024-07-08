@@ -24,6 +24,7 @@ from mindspore.communication.management import get_rank, get_group_size, GlobalC
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import PrimitiveWithInfer, PrimitiveWithCheck, Primitive, prim_attr_register
 from mindspore.common.api import context
+from mindspore.ops.auto_generate.gen_ops_prim import InnerCommIsend, InnerCommIrecv
 
 
 class ReduceOp:
@@ -1361,6 +1362,8 @@ class Barrier(PrimitiveWithInfer):
         return mstype.float32
 
 
+inner_send = InnerCommIsend()
+
 class Send(PrimitiveWithInfer):
     """
     Send tensors to the specified dest_rank.
@@ -1440,6 +1443,11 @@ class Send(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype):
         return x_dtype
+    
+    def __call__(self, x):
+        return inner_send(x, self.rank, self.group, self.sr_tag)
+
+inner_recv = InnerCommIrecv()
 
 
 class Receive(PrimitiveWithInfer):
@@ -1530,6 +1538,9 @@ class Receive(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype=None):
         return self.get_attr_dict()['dtype']
+    
+    def __call__(self, x):
+        return inner_recv(x, self.tag, self.rank, self.shape, self.group, self.dtype)
 
 
 class _MirrorOperator(PrimitiveWithInfer):

@@ -35,6 +35,8 @@ using kernel::KernelTensor;
 using std::map;
 using std::string;
 using std::vector;
+constexpr int64_t kComplex64ConvertFloat32Num = 2;
+
 /* Correspondence between data_type and hcom data type in Ascend */
 static map<int64_t, HcclDataType> kConstOpHcomDataTypeMap = {
   {TypeId::kNumberTypeInt8, HCCL_DATA_TYPE_INT8},     {TypeId::kNumberTypeInt16, HCCL_DATA_TYPE_INT16},
@@ -63,10 +65,13 @@ class HcomUtil {
   static bool GetHcclOpSize(const HcclDataType &data_type, const ShapeVector &shape, size_t *size);
   static bool GetHcomTypeSize(const HcclDataType &data_type, uint32_t *size);
   static bool GetHcomCount(const PrimitivePtr &primitive, const vector<HcclDataType> &data_type_list,
-                           const vector<ShapeVector> &shape_list, const size_t input_tensor_num, uint64_t *total_count);
+                           const vector<ShapeVector> &shape_list, const size_t input_tensor_num,
+                           const std::optional<int64_t> rank_size_opt, uint64_t *total_count);
   static bool GetHcomOperationType(const PrimitivePtr &primitive, HcclReduceOp *op_type);
   static void GetHcomGroup(NotNull<const AnfNodePtr &> anf_node, NotNull<std::string *> group);
   static bool GetHcomReceiveType(const AnfNodePtr &anf_node, TypeId *receive_type);
+  static void AdjustShapeByDataType(TypeId type_id, ShapeVector *shape);
+  static HcclComm GetHcomByGroup(const std::string &group_name);
 
   static inline bool IsReceiveOp(const std::string &kernel_name) {
     return kernel_name == mindspore::kReceiveOpName || kernel_name == mindspore::kMuxReceiveOpName;
@@ -100,6 +105,9 @@ class HcomUtil {
     *value_ptr = static_cast<DstType>(value);
     return true;
   }
+
+ private:
+  inline static mindspore::HashMap<std::string, HcclComm> group_hccl_comm_map_;
 };
 }  // namespace mindspore
 

@@ -22,6 +22,7 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops import ReduceOp, cat
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.primitive import _primexpr
+from mindspore import hal
 
 __all__ = [
     'all_reduce',
@@ -797,7 +798,7 @@ def barrier(group=GlobalComm.WORLD_COMM_GROUP):
     return _op()
 
 
-def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
+def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
     """
     Send tensors to the specified dest_rank.
 
@@ -846,11 +847,17 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
         raise TypeError("For isend, the input tensor must be tensor")
     _dst = get_group_rank_from_world_rank(dst, group)
     _op = _get_cache_prim(P.Send)(tag, _dst, group, group)
-    _depend = _get_cache_prim(P.Depend)()
-    return _depend(tensor, _op(tensor))
+    output = _op(tensor)
+    ev = hal.communication_stream().record_event()
+
+    if not async_op:
+        ev.wait()
+        return (output, None)
+
+    return (output, ev)
 
 
-def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
+def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
     """
     Receive tensors from src.
 
@@ -913,8 +920,15 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
     _src = get_group_rank_from_world_rank(src, group)
     shape = tensor.shape
     dtype = tensor.dtype
-    _op = _get_cache_prim(P.Receive)(tag, _src, shape, dtype, group, group)
-    return _op(tensor)
+    _op = _get_cache_prim(P.Receive)(tag, _src, shape, dtype, group)
+    output = _op(tensor)
+    ev = hal.communication_stream().record_event()
+
+    if not async_op:
+        ev.wait()
+        return (output, None)
+
+    return (output, ev)
 
 
 def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=None):
