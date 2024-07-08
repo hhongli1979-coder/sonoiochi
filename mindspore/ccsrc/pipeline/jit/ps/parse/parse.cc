@@ -197,7 +197,8 @@ void Parser::CheckFuncReturn(const FuncGraphManagerPtr &manager, const FuncGraph
                  << ". FuncGraph: " << func_graph->ToString()
                  << ". We will add a 'return None' statement automatically.";
     // If the def function has no return statement, mean that return none.
-    TraceGuard trace_guard_none(location);
+    MS_EXCEPTION_IF_NULL(fn->debug_info()->location());
+    TraceGuard trace_guard_none(fn->debug_info()->location());
     auto none_node = NewValueNode(kNone);
     auto return_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
     func_graph->set_return(return_node);
@@ -797,7 +798,7 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
                  << ". FuncGraph: " << current_fg->ToString()
                  << ". We will add a 'return None' statement automatically.";
-    TraceGuard trace_guard_none(location);
+    TraceGuard trace_guard_none(current_fg->debug_info()->location());
     auto none_node = NewValueNode(kNone);
     auto return_node = current_fg->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
     current_fg->set_return(return_node);
@@ -3094,8 +3095,13 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
     FunctionBlockPtr after_end = ParseStatements(after_block, orelse_obj);
     MS_EXCEPTION_IF_NULL(after_end->func_graph());
     after_end->UpdateGlobalPyParam(block->global_py_params());
-    // CheckReturnInLoop(block, body_block);
+    CheckReturnInLoop(block, body_block);
   }
+
+  // if (py::len_hint(orelse_obj) != 0) {
+  //   TraceGuard trace_guard(GetLocation(orelse_obj));
+  //   MS_LOG(EXCEPTION) << "The 'while...else...' statement is not supported now.";
+  // }
 
   auto &end_block = loop_context.EndBlock();
   // end_block exists if we encounter 'break' in loop body.
