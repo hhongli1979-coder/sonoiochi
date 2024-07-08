@@ -41,7 +41,6 @@
 #include "plugin/device/gpu/optimizer/replace_momentum_cast_fusion.h"
 #include "plugin/device/gpu/optimizer/replace_addn_fusion.h"
 #include "plugin/device/gpu/optimizer/print_reduce_fusion.h"
-#include "plugin/device/gpu/optimizer/remove_format_transform_pair.h"
 #include "plugin/device/gpu/optimizer/remove_redundant_format_transform.h"
 #include "plugin/device/gpu/optimizer/reduce_precision_fusion.h"
 #include "plugin/device/gpu/optimizer/insert_cast_gpu.h"
@@ -53,6 +52,7 @@
 #endif
 #include "backend/common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "backend/common/pass/communication_op_fusion.h"
+#include "backend/common/pass/eliminate_transpose.h
 #include "plugin/device/gpu/optimizer/concat_outputs_for_all_gather.h"
 #include "backend/common/pass/getitem_tuple.h"
 #include "backend/common/pass/optimize_updatestate.h"
@@ -183,7 +183,7 @@ void GPUSession::HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_gra
   pm->AddPass(std::make_shared<opt::PostBatchNormAddReluFusion>());
   pm->AddPass(std::make_shared<opt::BatchNormAddReluGradFusion>());
   pm->AddPass(std::make_shared<opt::InsertFormatTransformOp>());
-  pm->AddPass(std::make_shared<opt::RemoveFormatTransformPair>());
+  pm->AddPass(std::make_shared<opt::EliminateTransposePair>());
   pm->AddPass(std::make_shared<opt::RemoveRedundantFormatTransform>());
   // Remove node only used by UpdateState, in order to ensure the correct execution sequence in CudnnInplaceAggregate.
   pm->AddPass(std::make_shared<opt::OptimizeUpdateState>());

@@ -43,11 +43,11 @@
 #include "plugin/device/gpu/optimizer/replace_momentum_cast_fusion.h"
 #include "plugin/device/gpu/optimizer/replace_addn_fusion.h"
 #include "plugin/device/gpu/optimizer/print_reduce_fusion.h"
-#include "plugin/device/gpu/optimizer/remove_format_transform_pair.h"
 #include "plugin/device/gpu/optimizer/remove_redundant_format_transform.h"
 #include "plugin/device/gpu/optimizer/reduce_precision_fusion.h"
 #include "backend/common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "backend/common/pass/communication_op_fusion.h"
+#include "backend/common/pass/eliminate_transpose.h
 #include "plugin/device/gpu/optimizer/concat_outputs_for_all_gather.h"
 #include "backend/common/pass/getitem_tuple.h"
 #include "plugin/device/gpu/optimizer/matmul_biasadd_fusion.h"
