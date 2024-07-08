@@ -14,20 +14,22 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/add.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/matmul.h"
 
 #include <memory>
 #include "kernel/kernel.h"
 
 namespace mindspore {
 namespace kernel {
-acme::AcmeOpPtr AcmeAdd::CreateKernel(acme::InputsImmutableInfoList inputs_ii,
-                                      acme::OutputsImmutableInfoList outputs_ii,
-                                      const std::vector<KernelTensor *> &ms_inputs,
-                                      const std::vector<KernelTensor *> &ms_outputs) {
-  const std::string op_name = "Add";
-  return acme::CreateAddOp(inputs_ii, outputs_ii, op_name);
+acme::AcmeOpPtr AcmeMatmul::CreateKernel(acme::InputsImmutableInfoList inputs, acme::OutputsImmutableInfoList outputs,
+                                         const std::vector<KernelTensor *> &ms_inputs,
+                                         const std::vector<KernelTensor *> &ms_outputs) {
+  acme::MatmulParam param;
+  param.transpose_a = ms_inputs[2]->GetValueWithCheck<bool>();
+  param.transpose_b = ms_inputs[3]->GetValueWithCheck<bool>();
+  const std::string op_name = "MatMul";
+  return acme::CreateMatmulOp(inputs, outputs, param, op_name);
 }
-MS_ACME_KERNEL_FACTORY_REG(Add, AcmeAdd);
+MS_ACME_KERNEL_FACTORY_REG(MatMul, AcmeMatmul);
 }  // namespace kernel
 }  // namespace mindspore
