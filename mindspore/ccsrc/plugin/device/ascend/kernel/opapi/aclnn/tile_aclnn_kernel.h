@@ -35,6 +35,8 @@ class TileAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
+
+  std::vector<int64_t> dims_;
 };
 }  // namespace kernel
 }  // namespace mindspore
