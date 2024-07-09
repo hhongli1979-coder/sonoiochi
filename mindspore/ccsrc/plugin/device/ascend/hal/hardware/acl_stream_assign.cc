@@ -132,6 +132,12 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       AddStreamIdForCommunicationOp(node, is_pp_interleave);
       enable_multi_stream = true;
+    } else if (IsPrimitiveCNode(node, prim::kPrimSwapIn)) {
+      AnfAlgo::SetStreamId(kSwapInStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kSwapInStreamIndex), node);
+    }  else if (IsPrimitiveCNode(node, prim::kPrimSwapOut)) {
+      AnfAlgo::SetStreamId(kSwapOutStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kSwapOutStreamIndex), node);
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
