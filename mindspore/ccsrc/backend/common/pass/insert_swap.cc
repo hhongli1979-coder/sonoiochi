@@ -89,8 +89,8 @@ void InsertSwap::CollectOffloadedParameter() {
     MS_EXCEPTION_IF_NULL(cnode);
     const size_t input_size = common::AnfAlgo::GetInputTensorNum(cnode);
     for (size_t idx = 1; idx <= input_size; ++idx) {
-      auto input_with_idx = common::AnfAlgo::VisitKernel(cnode, idx);
-      auto input = input_with_idx.first;
+      auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(idx), 0,true);
+      auto input = kernel_with_index.first;
       if (input == nullptr || !input->isa<Parameter>()) {
         continue;
       }
