@@ -39,6 +39,7 @@ private:
 
   bool HandleParameter();
   void CollectOffloadedParameter();
+  bool ParamNeedOffload(const ParameterPtr &parameter, size_t *param_size);
   CNodePtr InsertParamSwapIn(const ParameterPtr &parameter, const ParameterUser &user, int64_t swap_key);
   void InsertParamSwapOut(const ParameterUser &user, const CNodePtr &swap_in, int64_t swap_key);
 

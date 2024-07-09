@@ -62,6 +62,26 @@ void InsertSwap::Init(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph_);
 }
 
+bool InsertSwap::ParamNeedOffload(const ParameterPtr &parameter, size_t *param_size) {
+  if (!parameter->has_default()) {
+    return false;
+  }
+  // Get type size of parameter.
+  auto param_abstract = parameter->abstract();
+  auto type = param_abstract->GetType();
+  if (!type->isa<TensorType>()) {
+    MS_LOG(INFO) << "Parameter " << parameter->fullname_with_scope() << " is not a Tensor, skip.";
+    return false;
+  }
+  const auto data_type_size = GetDataTypeSize(type->cast<TensorTypePtr>()->element()->type_id());
+
+  auto shape = parameter->abstract()->GetShape()->GetShapeVector();
+  const auto num = std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<>());
+  *param_size = num * data_type_size;
+  // TODO tanghuikang: judge whether the parameter is offloaded.
+  return *param_size > 10240;
+}
+
 void InsertSwap::CollectOffloadedParameter() {
   const auto &execution_order = kernel_graph_->execution_order();
   for (size_t execution_idx = 0; execution_idx < execution_order.size(); ++execution_idx) {
@@ -75,26 +95,12 @@ void InsertSwap::CollectOffloadedParameter() {
         continue;
       }
       auto parameter = input->cast<ParameterPtr>();
-      if (!parameter->has_default()) {
-        continue;
-      }
-      // TODO tanghuikang: judge whether the parameter is offloaded.
-      auto shape = parameter->abstract()->GetShape()->GetShapeVector();
-      const auto num = std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<>());
-      const bool is_parameter_offloaded = num > 512;
-      if (!is_parameter_offloaded) {
+      size_t param_size = 0;
+      if (!ParamNeedOffload(parameter, &param_size)) {
         continue;
       }
       const auto is_side_effect = common::AnfAlgo::HasNodeAttr(GRAPH_FLAG_SIDE_EFFECT_MEM, cnode) &&
                                    common::AnfAlgo::GetNodeAttr<bool>(cnode, GRAPH_FLAG_SIDE_EFFECT_MEM);
-      auto param_abstract = parameter->abstract();
-      auto type = param_abstract->GetType();
-      if (!type->isa<TensorType>()) {
-        MS_LOG(INFO) << "Parameter " << parameter->fullname_with_scope() << " is not a Tensor, skip.";
-        continue;
-      }
-      const auto data_type_size = GetDataTypeSize(type->cast<TensorTypePtr>()->element()->type_id());
-      const size_t param_size = num * data_type_size;
       ParameterUser user{cnode, idx, execution_idx, param_size, is_side_effect};
       MS_LOG(INFO) << "Offloaded parameter is used by " << cnode->fullname_with_scope() << ", input index: " << idx
                    << ", kernel execution order: " << execution_idx << ", side effect: " << is_side_effect;
@@ -171,7 +177,7 @@ void InsertSwap::InsertParamSwapOut(const ParameterUser &user, const CNodePtr &s
   output_depend_node->set_scope(user.user_node_->scope());
   output_depend_node->set_abstract(next_node_first_input->abstract());
   next_node->set_input(1, output_depend_node);
-  MS_LOG(INFO) << "Add SwapIn node[" << swap_out_node->DebugString() << "] for " << user.input_index_
+  MS_LOG(INFO) << "Add SwapOut node[" << swap_out_node->DebugString() << "] for " << user.input_index_
                << "th input of " << user.user_node_->fullname_with_scope() << ". Input depend node: "
                << input_depend_node->DebugString() << ". Output depend node: " << output_depend_node->DebugString();
 }
@@ -181,7 +187,7 @@ bool InsertSwap::HandleParameter() {
   bool changed = false;
   struct SwapOutInfo {
     ParameterUser user_;
-    CNodePtr &swap_in_;
+    CNodePtr swap_in_;
     int64_t swap_key_;
   };
   std::vector<SwapOutInfo> swap_out_to_insert;
@@ -199,6 +205,7 @@ bool InsertSwap::HandleParameter() {
       changed = true;
     }
   }
+  // Next node after SwapOut's input may be set to SwapIn, so insert SwapOut after all SwapIn nodes are inserted.
   for (const auto &swap_out_info : swap_out_to_insert) {
     InsertParamSwapOut(swap_out_info.user_, swap_out_info.swap_in_, swap_out_info.swap_key_);
   }
