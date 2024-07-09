@@ -54,7 +54,7 @@ struct PyNGraphInfo {
 };
 using GraphInfoPtr = std::shared_ptr<PyNGraphInfo>;
 
-using MetaGradInfoMap = mindspore::OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr>;
+using MetaGradInfoList = std::vector<std::pair<tensor::BaseTensor *, AutoGradMetaDataPtr>>;
 
 class TopCellInfo {
  public:
@@ -147,7 +147,7 @@ class TopCellInfo {
   void ClearMetaGradInfo();
   void ResetMetaGradInfo();
   void ResumeMetaGradInfo();
-  const MetaGradInfoMap &param_grad_info() const { return meta_grad_info_; }
+  const MetaGradInfoList &param_grad_info() const { return meta_grad_info_; }
   inline bool use_dynamic_shape_process() const { return use_dynamic_shape_process_; }
   inline void set_use_dynamic_shape_process(bool use_dynamic_shape_process) {
     use_dynamic_shape_process_ = use_dynamic_shape_process;
@@ -268,7 +268,7 @@ class TopCellInfo {
 
   // For forward output replace
   TensorReplaceInfo replace_info_;
-  MetaGradInfoMap meta_grad_info_;
+  MetaGradInfoList meta_grad_info_;
   InputArgsInfoPtr input_args_info_{nullptr};
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;

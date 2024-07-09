@@ -92,7 +92,7 @@ void TopCellInfo::ClearDeviceMemory() const {
 }
 
 void TopCellInfo::AddMetaGradInfo(const tensor::BaseTensorPtr &tensor, const AutoGradMetaDataPtr &auto_grad_meta_data) {
-  meta_grad_info_[tensor] = auto_grad_meta_data;
+  meta_grad_info_.emplace_back(tensor.get(), auto_grad_meta_data);
 }
 
 void TopCellInfo::BackUpValueMetaGradInfo(const ValuePtr &value) {
@@ -101,7 +101,7 @@ void TopCellInfo::BackUpValueMetaGradInfo(const ValuePtr &value) {
     auto tensor_value = value->cast<tensor::BaseTensorPtr>();
     auto auto_grad_meta_data = tensor_value->auto_grad_meta_data();
     if (auto_grad_meta_data != nullptr) {
-      meta_grad_info_[tensor_value] = auto_grad_meta_data;
+      meta_grad_info_.emplace_back(tensor_value.get(), auto_grad_meta_data);
     }
   } else if (value->isa<ValueSequence>()) {
     const auto &value_seq = value->cast<ValueSequencePtr>();
@@ -137,10 +137,11 @@ void TopCellInfo::ClearValueMetaGradInfo(const ValuePtr &value) {
 }
 
 void TopCellInfo::ResetMetaGradInfo() {
-  if (meta_grad_info_.empty()) {
+  if (meta_grad_info_.empty() || need_resume_meta_grad_) {
     return;
   }
   for (auto &item : meta_grad_info_) {
+    MS_LOG(DEBUG) << "Reset auto grad meta for tensor " << item.first->id();
     item.first->set_auto_grad_meta_data(nullptr);
   }
   need_resume_meta_grad_ = true;
@@ -152,6 +153,8 @@ void TopCellInfo::ResumeMetaGradInfo() {
   }
 
   for (auto &item : meta_grad_info_) {
+    MS_LOG(DEBUG) << "Resume auto grad meta for tensor " << item.first->id();
+    MS_EXCEPTION_IF_NULL(item.second);
     item.first->set_auto_grad_meta_data(item.second);
   }
   need_resume_meta_grad_ = false;
@@ -159,7 +162,11 @@ void TopCellInfo::ResumeMetaGradInfo() {
 
 void TopCellInfo::ClearMetaGradInfo() {
   for (auto &item : meta_grad_info_) {
-    item.first->set_auto_grad_meta_data(nullptr);
+    if (item.first->is_parameter() && item.first->auto_grad_meta_data() != nullptr) {
+      item.first->auto_grad_meta_data()->Reset();
+    } else {
+      item.first->set_auto_grad_meta_data(nullptr);
+    }
   }
   meta_grad_info_.clear();
 }
@@ -169,7 +176,7 @@ void TopCellInfo::Clear() {
                                      runtime::ProfilerEvent::kPyNativeGradClearTopCell,
                                      runtime::ProfilerRecorder::kNoName, true);
   MS_LOG(DEBUG) << "Clear top cell info. Cell id " << cell_id_;
-  auto_grad_cell_ptr_ = nullptr;
+  param_grad_info_.clear();
   is_init_kpynative_ = false;
   need_compile_graph_ = false;
   forward_already_run_ = false;
@@ -177,9 +184,12 @@ void TopCellInfo::Clear() {
   op_index_ = 0;
   resource_ = nullptr;
   fg_ = nullptr;
+  auto_grad_cell_ptr_ = nullptr;
   shadow_top_cell_ = nullptr;
   graph_info_map_.clear();
   replace_info_.clear();
+  meta_grad_info_.clear();
+  input_args_info_ = nullptr;
 }
 
 void TopCellInfo::DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id) const {
@@ -278,9 +288,11 @@ void TopCellInfo::UpdateTopCellForwardTensorInfoInBpropGraph(const std::string &
       if (!pre_top_cell->is_ir_grad()) {
         MS_LOG(EXCEPTION) << "Forward repalce top cell must be ir grad";
       }
-      MS_LOG(DEBUG) << "Store pipeline top cell " << already_run_cell_id_ << " with input args id " << input_args_id_
-                    << ", op info " << op_info;
-      StoreForwardOutputWithOpInfo(pre_top_cell->replace_info().op_info_with_tensor_object, op_info, v, &replace_info_);
+      if (StoreForwardOutputWithOpInfo(pre_top_cell->replace_info().op_info_with_tensor_object, op_info, v,
+                                       &replace_info_)) {
+        MS_LOG(DEBUG) << "Store pipeline top cell " << already_run_cell_id_ << " with input args id " << input_args_id_
+                      << ", op info " << op_info;
+      }
     } else {
       // The first ir grad is not run before, indicate this is a first step, top cell will run func grad independently
       MS_LOG(DEBUG) << "Current top cell is pipeline top cell and run firstly, op info " << op_info;

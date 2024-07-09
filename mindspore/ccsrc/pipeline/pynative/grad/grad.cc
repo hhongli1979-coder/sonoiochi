@@ -16,6 +16,7 @@
 
 #include "pipeline/pynative/grad/grad.h"
 #include <algorithm>
+#include <unordered_set>
 #include "ops/conv_pool_op_name.h"
 #include "ops/nn_op_name.h"
 #include "ops/math_op_name.h"
@@ -375,7 +376,6 @@ void FreeUselessValue(const FrontendOpRunInfoPtr &op_run_info, const GradParamPt
       }
     }
   }
-
   // Free special op memory
   FreeSpecialOpValue(op_run_info->op_grad_info->op_prim->name(), op_run_info, &op_run_info->op_grad_info->out_value);
 }
@@ -910,7 +910,7 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
 void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   auto out_tensor = ConvertOutputValueToTensor(input_args_info->out_value, !top_cell()->jit_out_has_dict());
   std::vector<std::string> output_tensors_id;
-  PyNativeAlgo::DataConvert::ConvertValueTensorId(out_tensor, &output_tensors_id);
+  PyNativeAlgo::DataConvert::GetTensorIdFromOutputValue(out_tensor, &output_tensors_id);
   top_cell()->set_outputs_ids(std::move(output_tensors_id));
   if (out_tensor != nullptr) {
     input_args_info->out_value = out_tensor;
@@ -1215,7 +1215,6 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
     (void)need_gc_top_cell_list_.emplace_back(top_cell_);
     ClearBpropTask();
     top_cell_->ClearMetaGradInfo();
-    AsyncClearTopCell();
 
     // If top cell is pipeline top cell, finded_top_cell_ will be itself;
     // Otherwise, it ir top cell in already_run_top_cell_;
@@ -1224,6 +1223,8 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
       top_cell_ = finded_top_cell_;
       finded_top_cell_ = nullptr;
     }
+    // Top cell clean must after pipeline forward output replace, because replace_info can not be clear
+    AsyncClearTopCell();
     top_cell_->UpdateTopCellInfo(false, false, false);
     return RunGradGraph();
   }
@@ -1320,7 +1321,7 @@ bool GradExecutor::ReplacePipelineTopCellForwardOutput() {
   UpdatePipelineTopCellFowardTensor(pipeline_ir_top_cell->replace_info(), top_cell_->replace_info());
   pipeline_ir_top_cell->set_shadow_top_cell(top_cell_.get());
   top_cell_ = pipeline_ir_top_cell;
-  MS_LOG(DEBUG) << "Run no need compile ir top cell " << top_cell_;
+  MS_LOG(DEBUG) << "Run no need compile pipeline ir top cell " << top_cell_;
   return true;
 }
 
@@ -1718,6 +1719,7 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
     ClearGradRes();
     return;
   }
+  top_cell_->ClearMetaGradInfo();
   MS_LOG(DEBUG) << "Do high grad";
   // first_grad_fg maybe modified in auto grad, and first_grad_fg can be used multiple times
   auto first_grad_fg = cur_run_bprop_graph;
