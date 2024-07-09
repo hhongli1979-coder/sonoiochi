@@ -92,6 +92,10 @@ function(set_nvcc_flag CUDA_NVCC_FLAGS)
         # For auto build, it only generate the code for indeed arch, so add sm_60 as a default arch
         # to avoid error in different archs. It may increase the compilation time.
         list(APPEND CUDA_NVCC_FLAGS -arch=sm_60)
+    elseif(NVCC_ARCH_FLAG_FROM_ENV STREQUAL "ci")
+        message("Build archs for ci.")
+        list(APPEND CUDA_NVCC_FLAGS -gencode=arch=compute_70,code=sm_70
+                                    -gencode=arch=compute_86,code=compute_86)
     else()
         message("Only build ptx to speed up compiling cuda ops.")
         set(CUDA_NVCC_FLAGS "CUDA_NVCC_FLAGS")
