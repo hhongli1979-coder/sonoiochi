@@ -798,6 +798,36 @@ void OptimizePartitionGraph(const FuncGraphPtr &graph) {
 #endif
   MS_LOG(DEBUG) << "Status record: end optimize partition graph. graph id: " << graph->ToString();
 }
+
+std::vector<AnfNodePtr> LazySort(const std::vector<AnfNodePtr> &nodes, const PrimitiveSet &primitive_set) {
+  std::vector<AnfNodePtr> result;
+  std::set<AnfNodePtr> visited;
+  std::vector<AnfNodePtr> lazy_sort_node;
+  for (auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (IsOneOfPrimitiveCNode(node, primitive_set)) {
+      lazy_sort_node.emplace_back(node);
+    } else if (!node->isa<CNode>()) {
+      result.emplace_back(node);
+      visited.insert(node);
+    } else {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto node_inputs = cnode->inputs();
+      bool all_visited = std::all_of(node_inputs.begin(), node_inputs.end(), [&visited](const AnfNodePtr &input) {
+        return visited.find(input) != visited.end();
+      });
+      if (all_visited) {
+        result.emplace_back(node);
+        visited.insert(node);
+      } else {
+        lazy_sort_node.emplace_back(node);
+      }
+    }
+  }
+  result.insert(result.end(), lazy_sort_node.begin(), lazy_sort_node.end());
+  return result;
+}
 }  // namespace
 
 std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph, bool *multi_target) {
@@ -824,6 +854,8 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
     }
     nodes = ReorderVirtualNode(nodes, prim::kPrimTupleGetItem);
     nodes = ReorderVirtualNode(nodes, prim::kPrimDepend);
+    // Keep the cutting position as far back as possible
+    nodes = LazySort(nodes, {prim::kPrimPartial});
   }
   CheckDiffTargetNum(nodes);
   std::vector<GraphSegmentPtr> segments;
