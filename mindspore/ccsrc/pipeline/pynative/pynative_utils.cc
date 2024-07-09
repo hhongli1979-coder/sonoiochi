@@ -827,12 +827,12 @@ void Common::SetOutputUsedInBpropGraph(const ValuePtr &value) {
   }
 }
 
-ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value) {
+ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value, bool is_check_used_in_bprop_graph) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::BaseTensor>()) {
     const auto &v_t = value->cast<tensor::BaseTensorPtr>();
     // If the tensor used in bprop graph, no need create fake value
-    if (v_t->used_in_bprop_graph()) {
+    if (is_check_used_in_bprop_graph && v_t->used_in_bprop_graph()) {
       return value;
     }
     auto t = std::make_shared<tensor::BaseTensor>(*v_t);
@@ -961,6 +961,7 @@ void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info
       continue;
     }
     // Must weight param
+    // Parameters current used in inner graph, and no used in outter graph
     const auto &param = original_params[i]->cast<ParameterPtr>();
     const auto tensor_value = GetTensorFromParam(original_params[i]);
     MS_EXCEPTION_IF_NULL(tensor_value);
@@ -1600,11 +1601,8 @@ void DataConvert::TransformValueNodeBaseTensorToTensor(const ValueNodePtr &value
   if (!v->isa<tensor::BaseTensor>()) {
     return;
   }
-  auto tensor = v->cast<tensor::BaseTensorPtr>();
-  auto real_tensor = std::make_shared<tensor::Tensor>(*tensor);
-  if (tensor->device_address() != nullptr) {
-    value_node->set_value(real_tensor);
-  }
+  const auto &tensor = v->cast<tensor::BaseTensorPtr>();
+  value_node->set_value(std::make_shared<tensor::Tensor>(*tensor));
 }
 
 FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim, const py::list &args) {
@@ -1775,33 +1773,34 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPt
   }
   // Check and set input auto grad meta info and InputType
   if (MS_LIKELY(!forward->grad()->top_cell()->is_bprop_need_get_forward_graph())) {
-    MarkPyBoostInputs(op_run_info->op_grad_info);
+    MarkPyBoostInputs(op_run_info->op_grad_info, forward->grad()->top_cell());
   }
   forward->ForwardOpGradImpl(op_run_info);
 }
 
-void PyBoost::MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info) {
+void PyBoost::MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info, const TopCellInfoPtr &top_cell) {
   MS_EXCEPTION_IF_NULL(op_grad_info);
   size_t input_size = op_grad_info->input_value.size();
   op_grad_info->input_value_grad_type.resize(input_size);
   for (size_t index = 0; index < input_size; ++index) {
     const auto &v = op_grad_info->input_value[index];
     if (v->isa<tensor::BaseTensor>()) {
-      op_grad_info->input_value_grad_type[index] = Common::SetTensorGradInfo(v->cast<tensor::BaseTensorPtr>(), nullptr);
+      op_grad_info->input_value_grad_type[index] =
+        Common::SetTensorGradInfo(v->cast<tensor::BaseTensorPtr>(), top_cell);
     } else if (v->isa<ValueSequence>()) {
       const auto &value_sequence = v->cast<ValueSequencePtr>();
       const auto &tuple_inputs = value_sequence->value();
       if (!tuple_inputs.empty() && tuple_inputs[0]->isa<tensor::BaseTensor>()) {
         op_grad_info->input_value_grad_type[index] = InputType::kOpOutput;
         for (const auto &elem : tuple_inputs) {
-          auto grad_type = Common::SetTensorGradInfo(elem->cast<tensor::BaseTensorPtr>(), nullptr);
+          auto grad_type = Common::SetTensorGradInfo(elem->cast<tensor::BaseTensorPtr>(), top_cell);
           if (Common::IsParam(grad_type)) {
             op_grad_info->input_value_grad_type[index] = InputType::kParameter;
           }
         }
       }
     } else if (v->isa<tensor::MapTensor>()) {
-      op_grad_info->input_value_grad_type[index] = Common::SetTensorGradInfo(v->cast<tensor::MapTensorPtr>(), nullptr);
+      op_grad_info->input_value_grad_type[index] = Common::SetTensorGradInfo(v->cast<tensor::MapTensorPtr>(), top_cell);
     } else if (v->isa<tensor::CSRTensor>()) {
       const auto &csr_tensor = v->cast<tensor::CSRTensorPtr>();
       auto fn = [&op_grad_info, index](const auto &csr_tensor_input) {
@@ -1922,17 +1921,17 @@ void DataConvert::ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_ru
   }
 }
 
-void DataConvert::ConvertValueTensorId(const ValuePtr &value, std::vector<std::string> *converted_tensor_id) {
+void DataConvert::GetTensorIdFromOutputValue(const ValuePtr &value, std::vector<std::string> *converted_tensor_id) {
   if (value->isa<tensor::BaseTensor>()) {
     (void)converted_tensor_id->emplace_back(value->cast<tensor::BaseTensorPtr>()->id());
     MS_LOG(DEBUG) << "Get top cell output tensor id " << converted_tensor_id->back();
   } else if (value->isa<ValueSequence>()) {
     const auto &seq = value->cast<ValueSequencePtr>();
     for (const auto &val : seq->value()) {
-      ConvertValueTensorId(val, converted_tensor_id);
+      GetTensorIdFromOutputValue(val, converted_tensor_id);
     }
   } else if (value->isa<ValueDictionary>()) {
-    ConvertValueTensorId(ConvertValueDictToValueTuple(value), converted_tensor_id);
+    GetTensorIdFromOutputValue(ConvertValueDictToValueTuple(value), converted_tensor_id);
   }
 }
 
@@ -2322,11 +2321,10 @@ AnfNodePtr AutoGrad::BuildSparseTensorNode(const KernelGraphPtr &tape, const Val
 
 void AutoGrad::SetGradMetaData(const ValuePtr &value, const VariablePtr &variable, const ParameterPtr &param) {
   if (value->isa<tensor::BaseTensor>()) {
-    tensor::BaseTensorPtr tensor = nullptr;
-    tensor = value->cast<tensor::BaseTensorPtr>();
+    const auto &tensor = value->cast<tensor::BaseTensorPtr>();
     auto auto_grad_meta_data = tensor->auto_grad_meta_data();
     if (auto_grad_meta_data == nullptr) {
-      MS_LOG(DEBUG) << "tensor has no auto_grad_meta_data";
+      MS_LOG(DEBUG) << "Tensor " << tensor->id() << " has no auto_grad_meta_data, create it";
       auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
       tensor->set_auto_grad_meta_data(auto_grad_meta_data);
     }

@@ -187,7 +187,6 @@ ValuePtrList CallBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
     (*grad_in)[kIndex0] = (*(hook.second))(grad_in->front());
   }
   MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
-  auto_grad_meta->ClearBackwardHooks();
   return *grad_in;
 }
 
@@ -705,6 +704,7 @@ ValuePtr FuncGrad::GetWeightGrad(const tensor::BaseTensorPtr &weight) {
   }
   auto variable = auto_grad_meta_data->variable();
   const auto &func_variable = std::dynamic_pointer_cast<FuncVariable>(variable);
+  MS_LOG(DEBUG) << "Get variable " << (variable != nullptr ? variable->ToString() : "is nullptr");
   if (variable != nullptr && variable->is_need_grad()) {
     // If weight used in the forward network, but requires_grad is false, return zero like.
     if (func_variable->grad() == nullptr ||
@@ -715,7 +715,8 @@ ValuePtr FuncGrad::GetWeightGrad(const tensor::BaseTensorPtr &weight) {
     auto weight_grad = func_variable->grad();
     return weight_grad;
   }
-  MS_LOG(INFO) << "parameter does not need grad, tensor: " << PyNativeAlgo::Common::GetIdByValue(weight);
+  MS_LOG(INFO) << "weight not participate in forward calculation, but requires grad, id: "
+               << PyNativeAlgo::Common::GetIdByValue(weight);
   return func_impl_->Zeros(weight);
 }
 
@@ -725,10 +726,6 @@ void FuncGrad::ClearGrads(const tensor::BaseTensorPtrList &weights) {
     input.second->set_grad(nullptr);
   }
   cell_inputs_.clear();
-  // Clear weights grad info
-  for (const auto &weight : weights) {
-    weight->set_auto_grad_meta_data(nullptr);
-  }
 }
 
 ValuePtrList FuncGrad::OnsLike(const ValuePtr &sens) {
