@@ -244,8 +244,6 @@ class MS_CORE_API DebugInfo {
 
   HashMap<DebugInfoPtr, DebugInfoPtr> &shadow_debug_infos_map() { return shadow_debug_infos_map_; }
 
-  static DebugInfoPtr UpdateInlineCNodeDebugInfo(const DebugInfoPtr &call_debug_info, const DebugInfoPtr &debug_info);
-
  protected:
   static size_t gen_unique_id() {
     static size_t cur_unique_id = 0;

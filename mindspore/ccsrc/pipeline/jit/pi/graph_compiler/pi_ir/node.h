@@ -21,8 +21,8 @@
 #include <list>
 #include <string>
 #include <vector>
-#include "pipeline/jit/pi/graph_compiler/pi_ir/debug_info.h"
 #include "pipeline/jit/pi/graph_compiler/pi_ir/type.h"
+#include "utils/info.h"
 #include "utils/hashing.h"
 
 namespace mindspore {
