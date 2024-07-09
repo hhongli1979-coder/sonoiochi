@@ -589,7 +589,8 @@ CNodePtr MakeMakeTupleByCNode(const CNodePtr &cnode) {
 // reshape1 ---> depend ---> call @sub_graph(x, y, z)
 // sub_graph(x, y, z): reshape2(y)
 // find the reshape1 through y
-AnfNodePtr RefParameterToActualNode(const AnfNodePtr &node) {
+AnfNodePtr RefParameterToActualNode(const AnfNodePtr &node,
+                                    std::function<std::pair<bool, size_t>(const CNodePtr &)> filter) {
   if (!node->isa<Parameter>()) {
     return nullptr;
   }
@@ -611,11 +612,7 @@ AnfNodePtr RefParameterToActualNode(const AnfNodePtr &node) {
     }
     auto cnode = node_pair.first->first->cast<CNodePtr>();
     auto cnode_input = cnode->input(curr_param_index + 1);
-    auto pre_cnode = GetInputNodeWithFilter(cnode_input, [&](const CNodePtr &cnode) {
-      bool filter = IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
-                    IsPrimitiveCNode(cnode, prim::kPrimDepend);
-      return std::make_pair(filter, 1);
-    });
+    auto pre_cnode = GetInputNodeWithFilter(cnode_input, filter);
     if (pre_cnode) {
       return pre_cnode;
     }

@@ -2071,7 +2071,7 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &cnode, boo
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  AnfNodeIndexSet node_set = manager->node_users()[cnode];
+  auto node_set = NextNodeUsers(cnode);
   for (auto &node_pair : node_set) {
     auto use_apply = node_pair.first->cast<CNodePtr>();
     if (visit->find(use_apply) != visit->end()) {
@@ -2277,7 +2277,11 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool
     }
 
     // the node is parameter of sub-graph
-    auto actual_node = RefParameterToActualNode(node);
+    auto actual_node = RefParameterToActualNode(node, [&](const CNodePtr &cnode) {
+      bool filter = IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
+                    IsPrimitiveCNode(cnode, prim::kPrimDepend);
+      return std::make_pair(filter, 1);
+    });
     if (actual_node) {
       return FindPrevLayout(actual_node, is_input_param);
     }
@@ -3694,11 +3698,18 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
 
   if (pipeline_stages > 1 && is_pp_interleave) {
     MS_EXCEPTION_IF_NULL(pipeline_processor);
-    pipeline_processor->GraphPartition(all_nodes);
+    if (parallel::ParallelContext::GetInstance()->fine_grained_micro_interleaved_size() > 0) {
+      auto all_nodes_pp = TopoSort(root->get_return(), SuccDeeperSimple);
+      pipeline_processor->Init(all_nodes_pp);
+      pipeline_processor->GraphPartition(all_nodes_pp);
+    } else {
+      pipeline_processor->GraphPartition(all_nodes);
+    }
+
     pipeline_processor->ElimGraphStage();
     pipeline_processor->ModifyParameterList();
   }
-
+  parallel::ParallelContext::GetInstance()->set_fine_grained_micro_interleaved_size(-1);
   // save strategy as checkpoint for multi-train
   auto all_nodes_after_pp = TopoSort(root->get_return(), SuccDeeperSimple);
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {

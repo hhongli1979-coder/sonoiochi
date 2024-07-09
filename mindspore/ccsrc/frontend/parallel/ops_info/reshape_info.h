@@ -49,7 +49,7 @@ class ReshapeInfo : public OperatorInfo {
               const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts = {}) override;
   void SetInputLayout(const TensorLayout &input_layout) {
     input_layout_ = input_layout;
-    if (input_layout_.fine_grain_block_index() > 0) {
+    if (input_layout_.fine_grain_block_index() >= 0) {
       GetCNodePrimitive(cnode_)->AddAttr(kAttrFineGrainedInterleavedBlockIndex,
                                          MakeValue<int64_t>(input_layout_.fine_grain_block_index()));
     }
@@ -57,7 +57,7 @@ class ReshapeInfo : public OperatorInfo {
   }
   void SetOutputLayout(const TensorLayout &output_layout) {
     output_layout_ = output_layout;
-    if (output_layout_.fine_grain_block_index() > 0) {
+    if (output_layout_.fine_grain_block_index() >= 0) {
       GetCNodePrimitive(cnode_)->AddAttr(kAttrFineGrainedInterleavedBlockIndex,
                                          MakeValue<int64_t>(output_layout_.fine_grain_block_index()));
     }
