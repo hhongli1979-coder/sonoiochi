@@ -18,6 +18,10 @@ import shutil
 import subprocess
 import pytest
 import numpy as np
+from mindspore.common import Tensor, Parameter
+from mindspore.nn import Cell
+from mindspore import ops
+import mindspore as ms
 from tests.st.networks import utils
 from tests.st.utils import test_utils
 
@@ -520,3 +524,42 @@ def test_resnet_infer_compile_cache():
     """
     run_twice_with_same_network("run_resnet_infer.py", "./resnet_infer", "resnet_infer_first.txt",
                                 "resnet_infer_second.txt")
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_param_compile_cache():
+    """
+    Feature: Support compile cache when exist parameter in the top graph inputs.
+    Description: Support compile cache.
+    Expectation: Run success.
+    """
+    class AddNet(Cell):
+        def __init__(self, input_x):
+            super().__init__()
+            self.op = ops.add
+            self.input_x = input_x
+
+        def construct(self, weight):
+            out = self.op(self.input_x, weight)
+            return out
+
+    ms.context.set_context(mode=ms.GRAPH_MODE)
+    input_x = Parameter(Tensor([1]), name='input_x')
+    weight1 = Parameter(Tensor([2]), name='weight1')
+    weight2 = Parameter(Tensor([3]), name='weight2')
+
+    net = AddNet(input_x)
+    out1 = net(weight1)
+    assert weight1.asnumpy() == 2
+    assert weight2.asnumpy() == 3
+    assert out1 == 3
+    out2 = net(weight1)
+    assert weight1.asnumpy() == 2
+    assert weight2.asnumpy() == 3
+    assert out2 == 3
+    out3 = net(weight2)
+    assert weight1.asnumpy() == 2
+    assert weight2.asnumpy() == 3
+    assert out3 == 4
