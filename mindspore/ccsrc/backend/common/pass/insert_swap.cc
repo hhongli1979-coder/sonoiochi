@@ -17,9 +17,10 @@
 #include "backend/common/pass/insert_swap.h"
 
 #include <set>
-#include <include/common/debug/anf_ir_dump.h>
 
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "ops/framework_ops.h"
@@ -68,14 +69,9 @@ void InsertSwap::CollectOffloadedParameter() {
     MS_EXCEPTION_IF_NULL(cnode);
     const size_t input_size = common::AnfAlgo::GetInputTensorNum(cnode);
     for (size_t idx = 1; idx <= input_size; ++idx) {
-      auto input = cnode->input(idx);
-      if (input == nullptr) {
-        continue;
-      }
-      if (input->isa<CNode>() && IsPrimitiveCNode(input, prim::kPrimLoad)) {
-        input = input->cast<CNodePtr>()->input(1);
-      }
-      if (!input->isa<Parameter>()) {
+      auto input_with_idx = common::AnfAlgo::VisitKernel(cnode, idx);
+      auto input = input_with_idx.first;
+      if (input == nullptr || !input->isa<Parameter>()) {
         continue;
       }
       auto parameter = input->cast<ParameterPtr>();
@@ -183,6 +179,12 @@ void InsertSwap::InsertParamSwapOut(const ParameterUser &user, const CNodePtr &s
 bool InsertSwap::HandleParameter() {
   CollectOffloadedParameter();
   bool changed = false;
+  struct SwapOutInfo {
+    ParameterUser user_;
+    CNodePtr &swap_in_;
+    int64_t swap_key_;
+  };
+  std::vector<SwapOutInfo> swap_out_to_insert;
   for (const auto &iter : offloaded_parameters_) {
     auto parameter = iter.first;
     MS_EXCEPTION_IF_NULL(parameter);
@@ -191,10 +193,14 @@ bool InsertSwap::HandleParameter() {
     for (const auto &user : iter.second) {
       auto swap_in = InsertParamSwapIn(parameter, user, swap_key);
       if (user.side_effect_) {
-        InsertParamSwapOut(user, swap_in, swap_key);
+        SwapOutInfo swap_out_info{user, swap_in, swap_key};
+        swap_out_to_insert.emplace_back(swap_out_info);
       }
       changed = true;
     }
+  }
+  for (const auto &swap_out_info : swap_out_to_insert) {
+    InsertParamSwapOut(swap_out_info.user_, swap_out_info.swap_in_, swap_out_info.swap_key_);
   }
   return changed;
 }
