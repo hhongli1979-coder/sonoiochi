@@ -145,6 +145,9 @@ void KernelActor::Init() {
     is_multi_stream_safe_ = GetValue<bool>(multi_stream_safe_value);
     MS_LOG(DEBUG) << "cnode : " << cnode->DebugString() << " is thread safe.";
   }
+  if (common::GetEnv("ms_base") != "1") {
+    is_multi_stream_safe_ = false;
+  }
 }
 
 void KernelActor::InitInputInfo() {
