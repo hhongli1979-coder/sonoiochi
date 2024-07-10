@@ -137,7 +137,7 @@ def _convert_python_data(data):
     """
     if isinstance(data, (Tensor, PythonTensor)) and data.adapter_flag:
         return ms_adapter_registry.tensor(data)
-    if _ms_adapter_tensor_as_parameter_output(data):
+    if _ms_adapter_tensor_as_parameter_output(data) and hasattr(data, "tensor"):
         return data.tensor
     if isinstance(data, Tensor) and not isinstance(data, PythonTensor):
         return PythonTensor(data, internal=True)
@@ -401,31 +401,29 @@ def _get_args_for_run_predict(obj, args, kwargs, compile_args):
     return new_args
 
 
-def _is_dyn_args_fullmode(dyn_args):
-    if not isinstance(dyn_args, dict):
+def _is_args_fullmode(args, is_init=True):
+    """Check whether the arguments is for incremental-mode.
+
+    Args:
+        args (Union[list, tuple, dict, Tensor]): Given arguments.
+        is_init (bool): Is check in argument initialization phase.
+
+    Raises:
+        RuntimeError: loss necessary keys and values for incremental-mode.
+
+    Returns:
+        bool: Fullmode or not.
+    """
+    if not isinstance(args, dict):
         return True
+    if not is_init and (args.get(ARG_SPECIFIED, None) is None or args.get(TOTAL_ARG_LEN, None) is None):
+        raise RuntimeError(
+            "The incremental inputs should be processed(with \"%s\" and \"%s\"), but got %s." %
+            (ARG_SPECIFIED, TOTAL_ARG_LEN, str(args)))
     return False
 
 
-def _process_sequence(args):
-    """Convert the argument to mutable if it is tuple or list and containing dynamic element."""
-    new_args = []
-    for elem in args:
-        if not isinstance(elem, (list, tuple)):
-            new_args.append(elem)
-            continue
-        should_convert_mutable = False
-        for inner_elem in elem:
-            if not isinstance(inner_elem, Tensor):
-                continue
-            if is_shape_unknown(inner_elem.shape):
-                should_convert_mutable = True
-                break
-        new_args.append(elem if not should_convert_mutable else mutable(tuple(elem)))
-    return new_args
-
-
-def process_dyn_args(fn, dyn_args):
+def _process_dyn_args(fn, dyn_args):
     """Process the dynamic arguments, return the necessary data for latter processing.
 
     Args:
@@ -438,17 +436,17 @@ def process_dyn_args(fn, dyn_args):
     """
     if dyn_args is None:
         # nothing should be done for None.
-        return None
+        return dyn_args
 
     if isinstance(dyn_args, dict) and ARG_SPECIFIED in dyn_args:
         return dyn_args
 
     args_sig = inspect.signature(fn)
-    if _is_dyn_args_fullmode(dyn_args):
+    if _is_args_fullmode(dyn_args):
         if not isinstance(dyn_args, (list, tuple)):
-            temp_dyn_args = _process_sequence((dyn_args,))
+            temp_dyn_args = (dyn_args,)
         else:
-            temp_dyn_args = _process_sequence(dyn_args)
+            temp_dyn_args = dyn_args
 
         # If dyn_args is fullmode, it should be apply directly.
         args_sig_parameters = list(args_sig.parameters.values())
@@ -474,6 +472,7 @@ def process_dyn_args(fn, dyn_args):
         else:
             raise TypeError("Dynamic arguments is not accepted for VAR_POSITIONAL or VAR_KEYWORD parameters!")
 
+    offset = -1 if fn.__name__ == 'construct' and args_sig_parameters[0].name == "self" else 0
     meet_index = set()
 
     def _check_index_valid(index):
@@ -490,20 +489,20 @@ def process_dyn_args(fn, dyn_args):
         if k in arg_names:
             cur_id = arg_names.index(k)
             _check_index_valid(cur_id)
-            arg_handler_infos.append([cur_id, v])
+            arg_handler_infos.append([cur_id + offset, v])
         else:
             raise ValueError("For dict mode, valid key is %s, but got %s!" % (arg_names, k))
     return {ARG_SPECIFIED: arg_handler_infos, TOTAL_ARG_LEN: len(args_sig_parameters)}
 
 
-def generate_dyn_compile_args(compile_args, dyn_args):
+def _generate_dyn_compile_args(compile_args, dyn_args):
     """Generate the dynamic compile arguments."""
     if not dyn_args:
         return compile_args
-    if _is_dyn_args_fullmode(dyn_args):
+    if _is_args_fullmode(dyn_args, False):
         if not isinstance(dyn_args, (list, tuple)):
-            return _process_sequence((dyn_args,))
-        return _process_sequence(dyn_args)
+            return (dyn_args,)
+        return dyn_args
     arg_specified_infos = dyn_args.get(ARG_SPECIFIED, None)
     if arg_specified_infos is None:
         raise RuntimeError("For dict mode, a key with \"%s\" should exist, but got %s!" %
@@ -511,7 +510,7 @@ def generate_dyn_compile_args(compile_args, dyn_args):
     new_compile_args = list(compile_args)
     for index, arg in arg_specified_infos:
         new_compile_args[index] = arg
-    return _process_sequence(new_compile_args)
+    return tuple(new_compile_args)
 
 
 class _MindsporeFunctionExecutor:
@@ -715,23 +714,17 @@ class _MindsporeFunctionExecutor:
         compile_args = _pynative_executor.get_dynamic_input(args_list)
         # Case: The `set_inputs()` of Cell object has been set, using these dynamic shape args as compile args.
         if self.fn.__name__ == 'construct' and isinstance(self.obj, ms.nn.Cell) and self.obj.get_inputs():
-            compile_args = generate_dyn_compile_args(args_list, self.obj.get_inputs())
+            compile_args = _generate_dyn_compile_args(args_list, self.obj.get_inputs())
             if len(compile_args) != len(args_list):
                 raise ValueError(f"The number of actual input tensors: {len(args_list)} is not equal to the number of "
                                  f"dynamic shape tensors: {len(compile_args)}.")
-            for i, elem in enumerate(compile_args):
-                if isinstance(elem, PythonTensor):
-                    Validator.check_dynamic_shape(compile_args[i], args_list[i], i)
+            self._graph_executor.check_argument_consistency(compile_args, args_list, "input_signature")
             Validator.check_symbolic_shape(compile_args, args_list)
 
         # Case: If dynamic shape tensors have been assigned to `input_signature`, they are preferred as compile args.
         if self.input_signature is not None:
-            compile_args = list(generate_dyn_compile_args(args_list, self.input_signature))
-            dyn_shape = False
-            for i, elem in enumerate(compile_args):
-                if isinstance(elem, PythonTensor) and is_shape_unknown(elem.shape):
-                    Validator.check_dynamic_shape(compile_args[i], args_list[i], i)
-                    dyn_shape = True
+            compile_args = list(_generate_dyn_compile_args(args_list, self.input_signature))
+            dyn_shape = any([is_shape_unknown(elem.shape) for elem in compile_args if isinstance(elem, PythonTensor)])
             Validator.check_symbolic_shape(self.input_signature, args_list)
             if dyn_shape:
                 # Checkout whether the `sens` has been added to args_list.
@@ -741,6 +734,7 @@ class _MindsporeFunctionExecutor:
                                    f"be 'sens' and added it to compile args.")
                     compile_args.append(args_list[-1])
                 compile_args = tuple(compile_args)
+                self._graph_executor.check_argument_consistency(compile_args, args_list, "input_signature")
                 if self.obj is not None:
                     _pynative_executor.set_dynamic_input(self.obj, *compile_args)
                 else:
@@ -789,6 +783,18 @@ def _get_jit_hash(hash_input):
     return _get_obj_id(hash_input)
 
 
+def _update_graph_executor_config(jit_config):
+    """Update GraphExecutor jit_config"""
+    if isinstance(jit_config, JitConfig):
+        jit_config = jit_config.jit_config_dict
+    if not isinstance(jit_config, dict):
+        return
+    valid_config = dict()
+    for k, v in jit_config.items():
+        valid_config[str(k)] = str(v)
+    GraphExecutor_.get_instance().set_jit_config(JitConfig(**valid_config).jit_config_dict)
+
+
 def jit(fn=None, mode="PSJit", input_signature=None, hash_args=None, jit_config=None, compile_once=False):
     """
     Create a callable MindSpore graph from a Python function.
@@ -799,8 +805,10 @@ def jit(fn=None, mode="PSJit", input_signature=None, hash_args=None, jit_config=
         fn (Function): The Python function that will be run as a graph. Default: ``None`` .
         mode (str): The type of jit used, the value of mode should be ``PIJit`` or ``PSJit``. Default: ``PSJit`` .
 
-            - `PSJit <https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html>`_ : MindSpore GRAPH_MODE.
-            - `PIJit <https://www.mindspore.cn/docs/en/master/design/dynamic_graph_and_static_graph.html>`_ : MindSpore PYNATIVE_MODE.
+            - `PSJit <https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html>`_ :
+              Parse python ast to build graph.
+            - `PIJit <https://www.mindspore.cn/docs/en/master/design/dynamic_graph_and_static_graph.html>`_ :
+              Parse python bytecode to build graph at runtime.
 
         input_signature (Union[Tuple, List, Dict, Tensor]): The Tensor which describes the input arguments. The
             shape and dtype of the Tensor will be supplied to this function. If `input_signature` is specified, the
@@ -915,7 +923,7 @@ def jit(fn=None, mode="PSJit", input_signature=None, hash_args=None, jit_config=
         else:
             hash_obj = int(time.time() * 1e9)
 
-        dyn_args = process_dyn_args(func, input_signature)
+        dyn_args = _process_dyn_args(func, input_signature)
 
         @wraps(func)
         def staging_specialize(*args, **kwargs):
@@ -953,6 +961,7 @@ def jit(fn=None, mode="PSJit", input_signature=None, hash_args=None, jit_config=
         if func.__code__.co_flags & UNSUPPORTED_CODE_TYPE:
             return decorated
 
+        _update_graph_executor_config(jit_config)
         config = dict()
         if isinstance(jit_config, JitConfig):
             config.update(jit_config.jit_config_dict)
@@ -1540,6 +1549,18 @@ class _PyNativeExecutor:
         """
         self._executor.set_grad_flag(flag)
 
+    def set_async_for_graph(self, flag):
+        """
+        Set the flag for graph async run.
+
+        Args:
+            flag (bool): Specifying whether enable graph async run.
+
+        Return:
+            None.
+        """
+        self._executor.set_async_for_graph(flag)
+
     def enable_grad(self):
         """
         The global flag whether needing to calculate gradient.
@@ -1772,7 +1793,7 @@ class _CellGraphExecutor:
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
         obj.phase_cache[raw_phase] = phase
         update_auto_dynamic_shape_phase(args, key_id, phase)
-
+        obj.current_phase = phase
         if phase in obj.compile_cache and self.has_compiled(phase):
             logger.debug("%r graph has existed.", phase)
             # Release resource should be released when CompileInner won't be executed, such as cur_convert_input_
@@ -1811,7 +1832,6 @@ class _CellGraphExecutor:
         elif 'skip_auto_parallel_compile' not in obj.get_flags().keys():
             obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
             obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
-
         if "export.air" in phase:
             self._build_data_graph(obj, phase)
         elif BROADCAST_PHASE not in phase and _get_parameter_broadcast():
@@ -1851,6 +1871,18 @@ class _CellGraphExecutor:
         """
         return self._graph_executor.has_compiled(phase)
 
+    def flops_collection(self, phase='train'):
+        """
+        Specify whether have been compiled.
+
+        Args:
+            phase (str): The phase name. Default: 'predict'.
+
+        Returns:
+            bool, specifies whether the specific graph has been compiled.
+        """
+        return self._graph_executor.flops_collection(phase)
+
     @_wrap_func
     def _exec_pip(self, obj, *args, phase=''):
         """Execute the generated pipeline."""
@@ -1882,6 +1914,14 @@ class _CellGraphExecutor:
     def del_net_res(self, obj, net_id):
         """Clear the memory resource of a network."""
         self._graph_executor.del_net_res(obj, net_id)
+
+    def inc_graph_cell_count(self):
+        """Increase the count of GraphCell instance."""
+        self._graph_executor.inc_graph_cell_count()
+
+    def dec_graph_cell_count(self):
+        """Decrease the count of GraphCell instance."""
+        self._graph_executor.dec_graph_cell_count()
 
     def _get_branch_control_input(self):
         if ('obf_ratio' not in self.obfuscate_config.keys()) or (
@@ -1989,7 +2029,21 @@ def _bind_device_context():
     _bind_device_ctx()
 
 
+def flops_collection(phase='train'):
+    """
+    Recycle memory used by MindSpore.
+    When train multi Neural network models in one process, memory used by MindSpore is very large,
+    this is because MindSpore cached runtime memory for every model.
+    To recycle these cached memory, users can call this function after training of one model.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.ms_memory_recycle()
+    """
+    return _cell_graph_executor.flops_collection(phase)
+
+
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
 
-__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class']
+__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class', 'flops_collection']

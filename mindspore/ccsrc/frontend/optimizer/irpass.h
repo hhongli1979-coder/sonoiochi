@@ -110,6 +110,7 @@ class OptimizeIRPassLib {
 
   // Gradient irpasses
   SubstitutionPtr minmaximum_grad_;
+  SubstitutionPtr j_node_and_user_rematch_;
 
   // inline
   SubstitutionPtr inline_;
@@ -134,6 +135,9 @@ class OptimizeIRPassLib {
 
   // virtual output
   SubstitutionPtr virtual_output_eliminate_;
+
+  // virtual shard identity
+  SubstitutionPtr virtual_shard_identity_;
 
   // PipelineSplit
   SubstitutionPtr parallel_virtual_node_;
@@ -194,13 +198,6 @@ class ResolveIRPassLib {
   ResolveIRPassLib();
   ~ResolveIRPassLib() = default;
   SubstitutionPtr resolver_;
-};
-
-class MetaUnpackPrepareLib {
- public:
-  MetaUnpackPrepareLib();
-  ~MetaUnpackPrepareLib() = default;
-  SubstitutionPtr meta_unpack_prepare_;
 };
 
 class GradPartialPassLib {

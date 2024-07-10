@@ -44,6 +44,7 @@ const std::unordered_set<TypeId> int_type_with_bool = {kNumberTypeUInt8,  kNumbe
 const std::unordered_map<std::string, std::pair<std::vector<CastInfo>, std::vector<CastInfo>>> kNeedAddCastMap = {
   {ops::kNameReciprocal, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameExp, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
+  {ops::kNameTanh, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameSqrt, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameRsqrt, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameErfinv, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
@@ -53,6 +54,7 @@ const std::unordered_map<std::string, std::pair<std::vector<CastInfo>, std::vect
   {ops::kNameLogicalAnd, {{{0, {}, kNumberTypeBool}, {1, {}, kNumberTypeBool}}, {}}},
   {ops::kNameLogicalOr, {{{0, {}, kNumberTypeBool}, {1, {}, kNumberTypeBool}}, {}}},
   {ops::kNameLogicalNot, {{{0, {}, kNumberTypeBool}}, {}}},
+  {ops::kNameDiv, {{{0, int_type_with_bool, kNumberTypeFloat32}, {1, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameArgMaxWithValue, {{}, {{0, {}, kNumberTypeInt32}}}},
   {ops::kNameArgMinWithValue, {{}, {{0, {}, kNumberTypeInt32}}}}};
 

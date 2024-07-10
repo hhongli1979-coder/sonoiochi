@@ -111,6 +111,7 @@ class BACKEND_EXPORT GraphScheduler {
   ActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info);
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
   void Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info);
+  std::vector<AnfNodePtr> GatherAllParams(const GraphCompilerInfo &graph_compiler_info);
   // Optimize the actor DAG. For example, erase invalid data arrow, etc.
   void Optimize(const ActorSetPtr &actor_set, const GraphCompilerInfo &graph_compiler_info) const;
 
@@ -150,7 +151,7 @@ class BACKEND_EXPORT GraphScheduler {
                                std::vector<AbstractActor *> *const auto_monad_actors);
   void LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph, const GraphCompilerInfo &graph_compiler_info,
                                   std::vector<AbstractActor *> *const auto_monad_actors,
-                                  std::vector<CNodePtr> *const communication_nodes);
+                                  std::vector<CNodePtr> *const communication_nodes, bool is_include_rpc);
   // The gather of linking data arrows of kernel, it will call following functions by the different from actor type.
   void LinkDataArrow(AbstractActor *const to_actor, const GraphCompilerInfo &graph_compiler_info,
                      const KernelGraphPtr &graph, const KernelWithIndex &from_kernel_with_output_idx,

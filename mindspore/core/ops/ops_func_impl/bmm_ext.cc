@@ -28,6 +28,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -96,20 +97,62 @@ TypePtr BatchMatMulExtFuncImpl::InferType(const PrimitivePtr &prim,
   (void)types.emplace("x", input_args[0]->GetType());
   (void)types.emplace("w", input_args[1]->GetType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
-  TypePtr x_type = input_args[0]->GetType();
-  if (x_type->type_id() == TypeId::kNumberTypeInt8 || x_type->ToString() == "Tensor[Int8]") {
-    x_type = std::make_shared<TensorType>(kInt32);
-  }
-  if (prim->HasAttr("cast_type")) {
-    auto out_type = prim->GetAttr("cast_type");
-    MS_EXCEPTION_IF_NULL(out_type);
-    if (!out_type->isa<Type>()) {
-      MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', MatMul cast_type must be a 'Type', but got: '"
-                               << out_type << "'.";
-    }
-    x_type = std::make_shared<TensorType>(out_type->cast<TypePtr>());
-  }
-  return x_type;
+  return input_args[0]->GetType();
 }
+
+TypePtrList BatchMatMulExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &y_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  MS_EXCEPTION_IF_NULL(y_tensor);
+  TypePtr ret_type = x_tensor->Dtype();
+  const auto x_type = x_tensor->Dtype();
+  const auto y_type = y_tensor->Dtype();
+  auto op_name = primitive->name();
+  if (x_type->type_id() != y_type->type_id()) {
+    MS_EXCEPTION(TypeError) << "For '" << op_name
+                            << "', the type of 'x2' should be same as 'x1', but got 'x1' with type Tensor["
+                            << x_type->ToString() << "] and 'x2' with type Tensor[" << y_type->ToString() << "].";
+  }
+  return {ret_type};
+}
+
+ShapeArray BatchMatMulExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &y_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  MS_EXCEPTION_IF_NULL(y_tensor);
+
+  const auto &x_shp = x_tensor->shape();
+  const auto &y_shp = y_tensor->shape();
+
+  if (x_shp.size() != kDim3) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << "', the input 'x' must be a 3D dimensional Tensor, but got " << x_shp.size()
+                             << "D shape " << x_shp;
+  }
+  if (y_shp.size() != kDim3) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << "', the input 'y' must be a 3D dimensional Tensor, but got " << y_shp.size()
+                             << "D shape " << y_shp;
+  }
+  int64_t x_col = x_shp[2];
+  int64_t y_row = y_shp[1];
+  if (x_col != y_row) {
+    MS_EXCEPTION(ValueError) << "For " << primitive->name()
+                             << ", the row of the input 'y' should be same as the col of the input 'x', with x shape "
+                             << x_shp << ", y shape " << y_shp;
+  }
+  if (x_shp[0] != y_shp[0]) {
+    MS_EXCEPTION(ValueError)
+      << "For " << primitive->name()
+      << ", one of the input's batch dim must be equal to another input's peer batch dim, but got " << x_shp[0]
+      << " and " << y_shp[0] << ", with x shape " << x_shp << ", y shape " << y_shp;
+  }
+
+  ShapeVector ret_shape = {x_shp[0], x_shp[1], y_shp[2]};
+  return {ret_shape};
+}
+REGISTER_SIMPLE_INFER(kNameBatchMatMulExt, BatchMatMulExtFuncImpl)
 }  // namespace ops
 }  // namespace mindspore

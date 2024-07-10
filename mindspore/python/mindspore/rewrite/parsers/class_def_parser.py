@@ -20,7 +20,7 @@ import sys
 from textwrap import dedent
 from mindspore import log as logger
 from mindspore.nn import Cell
-from mindspore._extends.parse.namespace import CellNamespace
+from mindspore._extends.parse.namespace import ModuleNamespace
 from . import Parser, ParserRegister, reg_parser
 from ..node import NodeManager
 from ..symbol_tree import SymbolTree
@@ -47,7 +47,7 @@ class ClassDefParser(Parser):
     def __init__(self):
         """Constructor"""
         super(ClassDefParser, self).__init__()
-        self._cell_namespace = CellNamespace('mindspore.nn')
+        self._cell_namespace = ModuleNamespace('mindspore.nn')
 
     @staticmethod
     def _save_imports(stree):
@@ -114,10 +114,14 @@ class ClassDefParser(Parser):
             if key.startswith('__'):
                 # ignore inner functions
                 continue
-            if callable(value) and key in function_defs:
+            is_staticmethod = isinstance(value, staticmethod)
+            if not is_staticmethod and callable(value) and key in function_defs:
                 # ignore functions defined by self
                 continue
-            assign_code = f"self.__class__.{key} = obj.__class__.{key}"
+            if is_staticmethod:
+                assign_code = f"self.{key} = obj.__class__.{key}"
+            else:
+                assign_code = f"self.__class__.{key} = obj.__class__.{key}"
             assign_ast = ast.parse(assign_code).body[0]
             init_func_ast.body.append(assign_ast)
 

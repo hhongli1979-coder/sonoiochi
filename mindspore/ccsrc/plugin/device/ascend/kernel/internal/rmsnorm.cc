@@ -19,6 +19,7 @@
 #include <memory>
 
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 
 namespace mindspore {
 namespace kernel {
@@ -28,26 +29,16 @@ internal::OpParamPtr InternalRmsNorm::CreateOpParam(const std::vector<KernelTens
   internal::NormParam rmsnorm_param;
   param_ptr->opId = internal::OpId::RmsNorm;
 
-  if (primitive_->HasAttr("epsilon")) {
-    auto value_str = primitive_->GetAttr("epsilon");
-    MS_EXCEPTION_IF_NULL(value_str);
-
-    rmsnorm_param.normType = internal::NormParam::RMS_NORM_FORWARD;
-    float epsilon = GetValue<float>(value_str);
-    rmsnorm_param.epsilon = epsilon;
-    rmsnorm_param.inGamma = true;
-  }
+  rmsnorm_param.normType = internal::NormParam::RMS_NORM_FORWARD;
+  rmsnorm_param.epsilon = inputs[kIndex2]->GetValueWithCheck<float>();
+  rmsnorm_param.inGamma = true;
 
   param_ptr->specificParam = rmsnorm_param;
   return param_ptr;
 }
-void InternalRmsNorm::SetInOutIdx() {
-  inputsIdxMap_[kIndex0] = kIndex0;
-  inputsIdxMap_[kIndex1] = kIndex1;
-  outputsIdxMap_[kIndex0] = kIndex0;
-  outputsIdxMap_[kIndex1] = kIndex1;
-}
 
 MS_INTERNAL_KERNEL_FACTORY_REG(RmsNorm, InternalRmsNorm);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(RmsNorm, INPUT_NUM_2, INDEX_0, INDEX_1);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(RmsNorm, OUTPUT_NUM_2, INDEX_0, INDEX_1);
 }  // namespace kernel
 }  // namespace mindspore

@@ -139,11 +139,6 @@ const char *GetOpPythonPath(const char *op_name) {
     return NN_OPS_PATH;
   }
 
-  static const py::module comm_mod = py::module::import(COMM_OP_PATH);
-  if (py::hasattr(comm_mod, op_name)) {
-    return COMM_OP_PATH;
-  }
-
   static const py::module functional_mod = py::module::import(FUNCTIONAL_OP_PATH);
   if (!py::hasattr(functional_mod, op_name)) {
     MS_LOG(EXCEPTION) << OP_PATH << " and " << INNER_OP_PATH << " and " << GRAD_OP_PATH << " and " << NN_OPS_PATH
@@ -262,12 +257,7 @@ AnfNodePtr ValuePtrToAnfNodePtr(const ValuePtr &value_ptr) {
   return value_node->cast<AnfNodePtr>();
 }
 
-static mindspore::HashMap<int64_t, AnfNodePtr> int_tensor_map = {};
 AnfNodePtr CreateInt32Tensor(int64_t value, bool int64_type) {
-  auto it = int_tensor_map.find(value);
-  if (it != int_tensor_map.end()) {
-    return it->second;
-  }
   mindspore::tensor::TensorPtr tensor_ptr;
   if (int64_type) {
     tensor_ptr = std::make_shared<tensor::Tensor>(value, kInt64);
@@ -277,20 +267,13 @@ AnfNodePtr CreateInt32Tensor(int64_t value, bool int64_type) {
 
   ValuePtr value_ptr = MakeValue(tensor_ptr);
   auto anf_node_ptr = ValuePtrToAnfNodePtr(value_ptr);
-  int_tensor_map[value] = anf_node_ptr;
   return anf_node_ptr;
 }
 
-static mindspore::HashMap<float, AnfNodePtr> float_tensor_map = {};
 AnfNodePtr CreateFP32Tensor(float value) {
-  auto it = float_tensor_map.find(value);
-  if (it != float_tensor_map.end()) {
-    return it->second;
-  }
   mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<tensor::Tensor>(value, kFloat32);
   ValuePtr value_ptr = MakeValue(tensor_ptr);
   auto anf_node_ptr = ValuePtrToAnfNodePtr(value_ptr);
-  float_tensor_map[value] = anf_node_ptr;
   return anf_node_ptr;
 }
 

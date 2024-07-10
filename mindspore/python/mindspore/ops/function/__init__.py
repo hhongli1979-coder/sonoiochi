@@ -26,7 +26,8 @@ from . import (
     nn_func,
     linalg_func,
     clip_func,
-    fft_func
+    fft_func,
+    reshard_func
 )
 from .array_func import (
     unique,
@@ -139,6 +140,7 @@ from .array_func import (
     index_select,
     index_select_ext,
     max,
+    argmax,
     min,
     population_count,
     topk,
@@ -155,6 +157,7 @@ from .array_func import (
     sequence_mask,
     repeat_elements,
     repeat_interleave,
+    repeat_interleave_ext,
     argwhere,
     column_stack,
     hstack,
@@ -163,12 +166,15 @@ from .array_func import (
     searchsorted,
     aminmax,
     sort,
+    sort_ext,
     top_k,
     deepcopy,
     arange_ext,
     zeros_like_ext,
     ones_like_ext,
     full_ext,
+    unfold_ext,
+    fold_ext,
 )
 from .parameter_func import (
     assign,
@@ -181,7 +187,7 @@ from .math_func import (
     addn,
     absolute,
     abs,
-    argmax,
+    argmax_ext,
     argmin,
     angle,
     bincount,
@@ -463,6 +469,8 @@ from .nn_func import (
     max_pool2d,
     max_pool3d,
     batch_norm,
+    batch_norm_ext,
+    rms_norm,
     bidense,
     celu,
     bias_add,
@@ -539,6 +547,7 @@ from .nn_func import (
     multilabel_margin_loss,
     multilabel_soft_margin_loss,
     elu,
+    elu_ext,
     gelu,
     hinge_embedding_loss,
     gaussian_nll_loss,
@@ -551,6 +560,9 @@ from .nn_func import (
     hardsigmoid,
     group_norm,
     dropout_ext,
+    softmax_ext,
+    softplus_ext,
+    avg_pool2d_ext,
 )
 from .linalg_func import (
     cond,
@@ -617,6 +629,8 @@ from .random_func import (
     multinomial,
     rand,
     rand_like,
+    rand_ext,
+    rand_like_ext,
     randn,
     randn_like,
     randint,
@@ -743,6 +757,9 @@ from .other_func import (
     depend,
     partial,
 )
+from .reshard_func import (
+    reshard,
+)
 
 from ..operations.manually_defined import (rank, scalar_cast)
 
@@ -763,4 +780,5 @@ __all__.extend(sparse_unary_func.__all__)
 __all__.extend(clip_func.__all__)
 __all__.extend(fft_func.__all__)
 __all__.extend(other_func.__all__)
+__all__.extend(reshard_func.__all__)
 __all__.sort()

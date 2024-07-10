@@ -298,6 +298,7 @@ class MindGraphBuilder : public GraphBuilder {
     auto location = co ? std::make_shared<Location>(py::cast<std::string>(co->co_filename), co->co_firstlineno, 0,
                                                     co->co_firstlineno, 0, "", std::move(comments))
                        : std::make_shared<Location>("anonymous", 0, 0, 0, 0, "", std::move(comments));
+    MS_EXCEPTION_IF_NULL(location);
     TraceGuard trace_guard(location);
     fg_builder_ = std::make_shared<FuncGraphBuilder>();
   }
@@ -334,6 +335,8 @@ class MindGraphBuilder : public GraphBuilder {
  private:
   std::vector<py::object> GetNewArgs(CallNode *call_node, AObject *vobj = nullptr);
   bool AllConstantArgs(const std::vector<py::object> &args, const py::object &callable_info, CallNode *call_node);
+
+  py::object HandleGetShapeOfDynamicLengthTensor(const py::object &object);
 
   mindspore::FuncGraphBuilderPtr fg_builder_{nullptr};
   std::string co_name_;

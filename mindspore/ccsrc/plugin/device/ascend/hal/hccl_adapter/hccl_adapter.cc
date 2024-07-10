@@ -121,6 +121,7 @@ void HcclAdapter::InitPlugin() {
   hccl_exec_enqueue_op_ = DlsymFuncObj(HcomExecEnqueueOperation, plugin_handle_);
   hccl_exec_enqueue_all_to_all_v_ = DlsymFuncObj(HcomExecEnqueueAllToAllV, plugin_handle_);
   launch_hccl_all_to_allv_ = DlsymFuncObj(HcclAlltoAllV, plugin_handle_);
+  launch_hccl_all_to_all_ = DlsymFuncObj(HcclAlltoAll, plugin_handle_);
   hcom_destroy_ = DlsymFuncObj(HcomDestroy, plugin_handle_);
 }
 
@@ -166,10 +167,10 @@ HcclMode HcclAdapter::GetCurrentHcclMode() const {
   MS_EXCEPTION_IF_NULL(context);
   bool is_graph_mode = context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
   bool is_task_sink = context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  bool graph_op_run = context->IsKByKExecutorMode();
+  bool graph_kbk = context->IsKByKExecutorMode();
   if (!is_graph_mode) {
     return HcclMode::kPynative;
-  } else if (is_task_sink && !graph_op_run) {
+  } else if (is_task_sink && !graph_kbk) {
     return HcclMode::kGraph;
   } else {
     return HcclMode::kKernelByKernel;
@@ -547,18 +548,26 @@ HcclResult HcclAdapter::HcclExecAllToAllv(const ::HcomAllToAllVParams &params, c
 }
 
 bool HcclAdapter::UseHcclCM() const {
-  // If environment variable 'MS_HCCL_CM_INIT' is set and using dynamic cluster, we consider this process should be
-  // launched by CM methods provided by HCCL.
-  return common::UseDynamicCluster() && !common::GetEnv("MS_HCCL_CM_INIT").empty();
+  // This MS_HCCL_CM_INIT env is deperacated since MindSpore 2.3 version.
+  return false;
 }
 
-HcclResult HcclAdapter::HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params,
-                                     HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
+HcclResult HcclAdapter::HcclAllToAllv(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params,
+                                      HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_all_to_allv_);
   MS_EXCEPTION_IF_NULL(hccl_comm);
   return launch_hccl_all_to_allv_(send_buf, params.sendcounts.data(), params.sdispls.data(), dataType, recv_buf,
                                   params.recvcounts.data(), params.rdispls.data(), dataType, hccl_comm, stream);
+}
+
+HcclResult HcclAdapter::HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclAllToAllParams params,
+                                     HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
+  CheckExcutionMode();
+  CHECK_SYMBOL_NULL(launch_hccl_all_to_all_);
+  MS_EXCEPTION_IF_NULL(hccl_comm);
+  return launch_hccl_all_to_all_(send_buf, params.sendcount, dataType, recv_buf, params.recvcount, dataType, hccl_comm,
+                                 stream);
 }
 
 bool HcclAdapter::IsSameServer(const std::vector<uint32_t> &rank_ids) const {
@@ -572,7 +581,7 @@ bool HcclAdapter::IsSameServer(const std::vector<uint32_t> &rank_ids) const {
 string HcclAdapter::GetHcomGroup(const CNodePtr &cnode) const {
   MS_EXCEPTION_IF_NULL(cnode);
   if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-    MS_LOG(EXCEPTION) << "Hcom node " << cnode->fullname_with_scope() << " has no group attribute.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Hcom node " << cnode->fullname_with_scope() << " has no group attribute.";
   }
 
   auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);

@@ -148,7 +148,6 @@ void OverlapRecomputeAGAndFlashAttentionGrad(const FuncGraphPtr &backward_graph)
       return std::make_pair(filter, 1);
     });
 
-    // depend_cnode->set_input(kIndex2, fa_grad->input(4));
     (void)manager->SetEdge(depend_cnode, kIndex2, new_depend_rely);
     depend_cnode->AddAttr(kAttrRecomputeCommDepend, MakeValue(true));
     if (!IsPrimitiveCNode(depend_rely_node) || depend_rely_node->cast<CNodePtr>()->size() < SIZE_TWO ||
@@ -185,7 +184,7 @@ void OverlapRecomputeAllGatherAndFlashAttentionGrad(const FuncGraphPtr &graph) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto soc_version = ms_context->ascend_soc_version();
-  if (soc_version != "ascend910" && soc_version != "ascend910b") {
+  if (soc_version != "ascend910" && soc_version != "ascend910b" && soc_version != "ascend910c") {
     return;
   }
   const auto cell_reuse = ms_context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;

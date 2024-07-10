@@ -122,6 +122,10 @@ std::unique_ptr<T[]> CopyData(const ShapeVector &shape, void *const data, TypeId
       auto buf = static_cast<uint8_t *>(data);
       return NewData<T>(buf, size);
     }
+    case kNumberTypeInt4: {
+      auto buf = static_cast<int8_t *>(data);
+      return NewData<T>(buf, size);
+    }
     case kNumberTypeInt8: {
       auto buf = static_cast<int8_t *>(data);
       return NewData<T>(buf, size);
@@ -523,6 +527,8 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
       return std::make_shared<ImplClass<bool>>(std::forward<Args>(args)...);
     case kNumberTypeUInt8:
       return std::make_shared<ImplClass<uint8_t>>(std::forward<Args>(args)...);
+    case kNumberTypeInt4:
+      return std::make_shared<ImplClass<int8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt8:
       return std::make_shared<ImplClass<int8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt16:
@@ -979,9 +985,11 @@ class MS_CORE_API BaseTensor : public MetaTensor {
 
   void set_need_pipeline_sync(bool need_pipeline_sync) { need_pipeline_sync_ = need_pipeline_sync; }
 
- protected:
+  /// \brief Execute lazy task.
+  ///
   void ExecuteLazyTask() const;
 
+ protected:
   bool is_forward_output_{false};
   bool need_pipeline_sync_{false};
   std::string id_{""};

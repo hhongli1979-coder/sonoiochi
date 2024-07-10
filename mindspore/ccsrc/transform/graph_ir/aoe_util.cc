@@ -50,6 +50,9 @@ void AoeUtil::Initialize() {
   }
   if (IsAscendServer()) {
     std::string ascend_path = GetAscendPath();
+    auto ld_library_path = common::GetEnv("LD_LIBRARY_PATH");
+    ld_library_path = ascend_path + "lib64:" + ld_library_path;
+    common::SetEnv("LD_LIBRARY_PATH", ld_library_path.c_str());
     std::string aoe_plugin_path = "lib64/libaoe_tuning.so";
     auto plugin_path = ascend_path + aoe_plugin_path;
     auto ret = access(plugin_path.c_str(), F_OK);
@@ -90,7 +93,8 @@ void AoeUtil::Initialize() {
       {AoeOptions::JOB_TYPE, ::ge::AscendString(aoe_job_type.c_str())}};
     const AoeStatus status = aoe_initialize_(globalOptions);
     if (status != AOE_SUCCESS) {
-      MS_LOG(ERROR) << "AoeInitialize failed.";
+      MS_LOG(ERROR) << "AoeInitialize failed. Please refer to 'Ascend Optimization Engine' at "
+                    << "https://www.mindspore.cn to set environment variables.";
     }
     MS_LOG(INFO) << "AoeInitialize success.";
     initialize_ = true;

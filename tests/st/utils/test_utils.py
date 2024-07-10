@@ -13,12 +13,11 @@
 # limitations under the License.
 # ============================================================================
 
-import os
 import inspect
 from functools import wraps
 from mindspore import nn
 import mindspore as ms
-from mindspore import Tensor
+from mindspore import Tensor, jit, JitConfig
 import numpy as np
 
 ms.set_context(jit_syntax_level=ms.STRICT)
@@ -43,6 +42,47 @@ def run_with_cell(fn):
         return cell_obj(*args, **kwargs)
 
     return wrapper
+
+
+def run_with_mode(fn):
+    if fn is None:
+        raise ValueError("fn cannot be none!")
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if 'mode' not in kwargs:
+            raise ValueError("mode not provided.")
+        mode = kwargs['mode'].lower()
+        if mode not in ['pynative', 'graph', 'kbk']:
+            raise ValueError(
+                "Invalid mode. Available option: ['pynative', 'graph', 'kbk'].")
+
+        del kwargs['mode']
+        if mode == "graph":
+            return (jit(fn, jit_config=JitConfig(jit_level="O2")))(*args, **kwargs)
+        if mode == "kbk":
+            return (jit(fn, jit_config=JitConfig(jit_level="O0")))(*args, **kwargs)
+        return fn(*args, **kwargs)
+
+    setattr(wrapper, "__wrapped_with_mode__", True)
+    return wrapper
+
+
+def run_with_cell_ext(jit_config=None):
+    def cell_wrap_fn(fn):
+        if fn is None:
+            raise ValueError("fn cannot be none!")
+
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            cell_obj = Net(fn)
+            if jit_config:
+                cell_obj.set_jit_config(jit_config)
+            return cell_obj(*args, **kwargs)
+
+        return wrapper
+
+    return cell_wrap_fn
 
 
 def to_cell_obj(fn):
@@ -111,11 +151,12 @@ def run_test_with_On(test_func):
         if not need_run_graph_op_mode(test_func, args, kwargs):
             return
 
+        org_jit_level = ms.get_context('jit_level')
         try:
-            # set environment var GRAPH_OP_RUN='1' to run graph in kernel mode
-            os.environ['GRAPH_OP_RUN'] = '1'
+            # run graph in kernel by kernel mode
+            ms.set_context(jit_level='O0')
             test_func(*args, **kwargs)
         finally:
-            del os.environ['GRAPH_OP_RUN']
+            ms.set_context(jit_level=org_jit_level)
 
     return wrapper

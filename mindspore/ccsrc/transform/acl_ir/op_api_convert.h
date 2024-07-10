@@ -20,6 +20,7 @@
 #include <dlfcn.h>
 #include <vector>
 #include <string>
+#include <map>
 #include <memory>
 #include <algorithm>
 #include <functional>
@@ -87,12 +88,20 @@ inline void *GetOpApiLibHandler(const std::string &lib_path) {
 }
 
 inline void *GetOpApiFunc(const char *api_name) {
+  static std::map<string, void *> opapi_cache;
+  auto res = opapi_cache.find(string(api_name));
+  if (res != opapi_cache.end()) {
+    MS_LOG(DEBUG) << "OpApi " << api_name << " hit cache.";
+    return res->second;
+  }
   if (opapi_lib_handle.size() == 0) {
     LoadOpApiLib();
   }
   for (const auto &handle : opapi_lib_handle) {
     const auto api_func = GetOpApiFuncFromLib(handle.first, handle.second.c_str(), api_name);
     if (api_func != nullptr) {
+      (void)opapi_cache.emplace(string(api_name), api_func);
+      MS_LOG(DEBUG) << "Get OpApiFunc [" << api_name << "] from " << handle.second;
       return api_func;
     }
   }
@@ -454,7 +463,7 @@ inline aclBoolArray *ConvertType(const std::vector<uint8_t> &bool_array) {
 
 inline aclTensorList *ConvertType(const std::vector<tensor::BaseTensorPtr> &tensor_list) {
   if (tensor_list.empty()) {
-    MS_LOG(ERROR) << "tensor list is empty!";
+    MS_LOG(DEBUG) << "tensor list is empty!";
   }
   static const auto aclCreateTensorList = GET_OP_API_FUNC(aclCreateTensorList);
   std::vector<aclTensor *> tmp;
@@ -476,7 +485,7 @@ inline aclTensor *ConvertType(const std::optional<tensor::TensorPtr> &value) {
 
 inline aclTensorList *ConvertType(const std::vector<tensor::TensorPtr> &tensor_list) {
   if (tensor_list.empty()) {
-    MS_LOG(ERROR) << "tensor list is empty!";
+    MS_LOG(DEBUG) << "tensor list is empty!";
   }
   static const auto aclCreateTensorList = GET_OP_API_FUNC(aclCreateTensorList);
   std::vector<aclTensor *> tmp;
@@ -487,7 +496,7 @@ inline aclTensorList *ConvertType(const std::vector<tensor::TensorPtr> &tensor_l
 
 inline aclTensorList *ConvertType(const std::vector<mindspore::kernel::KernelTensor *> &tensor_list) {
   if (tensor_list.empty()) {
-    MS_LOG(ERROR) << "tensor list is empty!";
+    MS_LOG(DEBUG) << "tensor list is empty!";
   }
   static const auto aclCreateTensorList = GET_OP_API_FUNC(aclCreateTensorList);
   std::vector<aclTensor *> tmp;

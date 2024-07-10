@@ -20,6 +20,7 @@
 #include <string>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore::ops {
 TypePtr ClampTensorFuncImpl::InferType(const PrimitivePtr &primitive,
@@ -42,34 +43,20 @@ TypePtr ClampTensorFuncImpl::InferType(const PrimitivePtr &primitive,
   return input0_type->Clone();
 }
 
-bool ClampTensorFuncImpl::IsBroadcastable(const std::vector<int64_t> &x_shape,
-                                          const std::vector<int64_t> &y_shape) const {
-  if (x_shape == y_shape) {
-    return true;
+TypePtrList ClampTensorFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  if (input_values[kInputIndex1] == mindspore::kNone && input_values[kInputIndex2] == mindspore::kNone) {
+    MS_EXCEPTION(ValueError) << "For Clamp, at least one of 'min' or 'max' must not be None.";
   }
-
-  if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
-    return true;
+  if (x_tensor->data_type() == kNumberTypeBool ||
+      (input_values[kInputIndex1]->type() != nullptr &&
+       input_values[kInputIndex1]->type()->type_id() == kNumberTypeBool) ||
+      (input_values[kInputIndex2]->type() != nullptr &&
+       input_values[kInputIndex2]->type()->type_id() == kNumberTypeBool)) {
+    MS_EXCEPTION(ValueError) << "For Clamp, the dtype of 'input', 'min' and 'max' must not be bool.";
   }
-
-  if (x_shape.size() < y_shape.size()) {
-    return false;
-  }
-
-  auto miss = x_shape.size() - y_shape.size();
-  for (size_t i = 0; i < y_shape.size(); i++) {
-    if (x_shape[miss + i] == y_shape[i]) {
-      continue;
-    }
-    if (x_shape[miss + i] == -1) {
-      continue;
-    }
-    if (y_shape[i] == -1 || y_shape[i] == 1) {
-      continue;
-    }
-    return false;
-  }
-  return true;
+  return {x_tensor->Dtype()};
 }
 
 BaseShapePtr ClampTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
@@ -98,4 +85,37 @@ BaseShapePtr ClampTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
   }
   return input0_shape->Clone();
 }
+
+ShapeArray ClampTensorFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  if (input_values[kIndex1] == mindspore::kNone && input_values[kIndex2] == mindspore::kNone) {
+    MS_EXCEPTION(ValueError) << "For Clamp, at least one of 'min' or 'max' must not be None.";
+  }
+
+  const auto &input0 = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input0);
+  auto x_shape = input0->shape();
+
+  if (input_values[kIndex1] != mindspore::kNone) {
+    const auto &input1 = input_values[kIndex1]->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(input1);
+    auto min_shape = input1->shape();
+    if (!IsBroadcastable(x_shape, min_shape)) {
+      MS_EXCEPTION(ValueError) << "For Clamp, the shape of 'input' " << x_shape << " and the shape of 'min' "
+                               << min_shape << " cannot broadcast.";
+    }
+  }
+
+  if (input_values[kIndex2] != mindspore::kNone) {
+    const auto &input2 = input_values[kIndex2]->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(input2);
+    auto max_shape = input2->shape();
+    if (!IsBroadcastable(x_shape, max_shape)) {
+      MS_EXCEPTION(ValueError) << "For Clamp, the shape of 'input' " << x_shape << " and the shape of 'max' "
+                               << max_shape << " cannot broadcast.";
+    }
+  }
+
+  return {x_shape};
+}
+REGISTER_SIMPLE_INFER(kNameClampTensor, ClampTensorFuncImpl)
 }  // namespace mindspore::ops

@@ -6,13 +6,14 @@
     PyBoostUtils::PrepareOpInputs(device_context_, op->stream_id(), ${call_tensors});
     PyBoostUtils::CreateOutputTensor(device_context_, ${input}, storage_info_list, &outputs_);
 
+    ProfileMemoryInfo();
     // Async
     PyBoostUtils::DispatchRun(
       std::make_shared<runtime::PyBoostDeviceTask>(
         [op, ${call_tensors}](){
           MS_LOG(DEBUG) << "View device task ${op_name} start";
           auto device_context = op->device_context();
-          PyBoostUtils::MallocOpInputs(device_context, ${call_tensors});
+          PyBoostUtils::MallocOpInputsForView(device_context, ${call_tensors});
           MS_LOG(DEBUG) << "View device task ${op_name} end";
         }
       )

@@ -40,7 +40,7 @@ void DataSourceActor::Init() {
 void DataSourceActor::FetchData(OpContext<DeviceTensor> *const context) {
   MS_LOG(INFO) << "Data source actor(" << GetAID().Name() << ") fetches data.";
   MS_EXCEPTION_IF_NULL(context);
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "", "");
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), GetAID().Name(), "");
   // Pop the data of last time.
   if (!buffers_.empty()) {
     buffers_.pop();
@@ -108,7 +108,7 @@ void DeviceQueueDataSourceActor::FillDataBuffer() {
     MS_EXCEPTION_IF_NULL(kernel_mod);
     int ret = kernel_mod->Resize({}, output_kernel_tensors_);
     if (ret != kernel::KRET_OK) {
-      MS_LOG(EXCEPTION) << "Resize failed for kernel: " << data_kernel_->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, data_kernel_) << "Resize failed for kernel: " << data_kernel_->fullname_with_scope();
     }
   }
 
@@ -311,6 +311,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
   // Copy data from host tensor to device tensor.
   uint64_t start_time = 0;
   PROFILER_START(start_time);
+  auto enable_async_copy = ms_context->IsEnableInferBoost() || IsTwoPhaseInfer();
   try {
     for (size_t i = 0; i < host_tensors.size(); ++i) {
       auto &host_tensor = host_tensors[i];
@@ -338,7 +339,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
         continue;
       }
 
-      if (ms_context->IsEnableInferBoost()) {
+      if (enable_async_copy) {
         if (!device_tensor->AsyncHostToDevice(LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
                                               host_tensor->data_ptr()->data())) {
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
@@ -369,8 +370,8 @@ size_t HostQueueDataSourceActor::FetchNodePosition(const KernelWithIndex &data_n
   MS_EXCEPTION_IF_NULL(data_node.first);
   const auto &iter = data_node_position_map_.find(data_node);
   if (iter == data_node_position_map_.end()) {
-    MS_LOG(EXCEPTION) << "Data node: " << data_node.first->DebugString() << " index:" << data_node.second
-                      << " is not exist.";
+    MS_LOG_WITH_NODE(EXCEPTION, data_node.first)
+      << "Data node: " << data_node.first->DebugString() << " index:" << data_node.second << " is not exist.";
   }
   return iter->second;
 }

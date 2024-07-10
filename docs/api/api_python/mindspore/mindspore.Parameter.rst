@@ -1,7 +1,7 @@
 ﻿mindspore.Parameter
 ========================
 
-.. py:class:: mindspore.Parameter(default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True)
+.. py:class:: mindspore.Parameter(default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True, storage_format="")
 
     `Parameter` 是 `Tensor` 的子类，当它们被绑定为Cell的属性时，会自动添加到其参数列表中，并且可以通过Cell的某些方法获取，例如 `cell.get_parameters()` 。
 
@@ -53,9 +53,6 @@
     .. py:method:: add_pipeline_stage(stage)
 
         为参数添加pipeline_stage。
-
-        .. note::
-            这个接口在2.3版本废弃，并且会在未来版本移除。
 
         参数：
             - **stage** (int) - 参数的pipeline_stage。

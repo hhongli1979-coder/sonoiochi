@@ -113,8 +113,12 @@ def run_twice_with_same_network(file_name, cache_path, log_file_name_first, log_
     assert os.path.exists(log_file_name_second)
     with open(log_file_name_second, "r") as f_second:
         data_second = f_second.read()
-    assert "Use the compilation cache and execute the backend actions only. Be aware of correctness risks." in \
-           data_second
+
+    has_log = "Use the compilation cache and execute the backend actions only. Be aware of correctness risks." in \
+              data_second
+    if not has_log:
+        print(f'{data_second}')
+    assert has_log
 
     # Take out the result of the second run
     match_output_second = re.findall(match_output, data_second)
@@ -148,32 +152,34 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     ret = utils.process_check(100, check_cmd)
     assert ret
     assert os.path.exists(cache_path)
-    log_fullname = log_file_name_first + "0"
+    log_fullname = 'worker_0.log'
     assert os.path.exists(log_fullname)
     with open(log_fullname, "r") as f_first:
         data_first = f_first.read()
     assert "Check the consistency of dependency files hash failed. Execute all the compilation actions." in data_first
-    assert "loss is" in data_first
     for i in range(8):
-        os.remove(log_file_name_first + str(i))
+        os.remove(f'worker_{i}.log')
     cmd = "bash run_compile_cache_mp.sh {} {} {} {}".format(file_name, cache_path, log_file_name_second,
                                                             utils.rank_table_path)
     os.system(cmd)
     ret = utils.process_check(100, check_cmd)
     assert ret
 
-    log_fullname = log_file_name_second + "0"
+    log_fullname = 'worker_0.log'
     assert os.path.exists(log_fullname)
     with open(log_fullname, "r") as f_second:
         data_second = f_second.read()
-    assert "Use the compilation cache and execute the backend actions only. Be aware of correctness risks." in \
-           data_second
-    assert "loss is" in data_second
+
+    has_log = "Use the compilation cache and execute the backend actions only. Be aware of correctness risks." in \
+              data_second
+    if not has_log:
+        print(f'{data_second}')
+    assert has_log
 
     # Clean files
     shutil.rmtree(cache_path)
     for i in range(8):
-        os.remove(log_file_name_second + str(i))
+        os.remove(f'worker_{i}.log')
 
 
 def run_twice_with_different_networks(file_name_first, file_name_second, cache_path, log_file_name_first,

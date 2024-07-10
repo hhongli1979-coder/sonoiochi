@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -439,6 +439,36 @@ bool ContainsSequenceAnyType(const AbstractBasePtr &abs) {
   return abs->isa<abstract::AbstractAny>();
 }
 
+bool SequenceAllElementsIsScalar(const AbstractBasePtr &abs) {
+  if (abs == nullptr || !abs->isa<abstract::AbstractSequence>()) {
+    return false;
+  }
+  auto seq_abs = abs->cast_ptr<abstract::AbstractSequence>();
+  MS_EXCEPTION_IF_NULL(seq_abs);
+  if (seq_abs->dynamic_len()) {
+    auto element_abs = seq_abs->dynamic_len_element_abs();
+    if (element_abs == nullptr || !element_abs->isa<abstract::AbstractScalar>()) {
+      return false;
+    }
+    auto arg_type = element_abs->BuildType();
+    MS_EXCEPTION_IF_NULL(arg_type);
+    return arg_type->isa<Number>();
+  }
+  const auto &elements = seq_abs->elements();
+  for (size_t item_index = 0; item_index < elements.size(); ++item_index) {
+    const auto &item_abs = elements[item_index];
+    if (item_abs == nullptr || !item_abs->isa<abstract::AbstractScalar>()) {
+      return false;
+    }
+    auto item_arg_type = item_abs->BuildType();
+    MS_EXCEPTION_IF_NULL(item_arg_type);
+    if (!item_arg_type->isa<Number>()) {
+      return false;
+    }
+  }
+  return true;
+}
+
 py::object GeneratePyObj(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractList>()) {
@@ -569,6 +599,9 @@ void AttachPyObjToAbs(const AbstractBasePtr &abs, const py::object &obj, bool cr
   }
   if (py::hasattr(obj, PYTHON_CELL_AS_LIST) || py::hasattr(obj, PYTHON_CELL_AS_DICT)) {
     // CellList and CellDict do not support inplace operations, do not need to attach python object.
+    return;
+  }
+  if (abs->isa<abstract::AbstractCSRTensor>() || abs->isa<abstract::AbstractCOOTensor>()) {
     return;
   }
   if (abs->isa<abstract::AbstractList>()) {
@@ -803,7 +836,7 @@ py::object GetPyObjForFuncGraphAbstractClosure(const AbstractBasePtr &abs) {
   bool end_with_lambda_suffix =
     (fg_name.size() >= lambda_suffix.size() && fg_name.substr(fg_name.size() - lambda_suffix.size()) == lambda_suffix);
   if (end_with_lambda_suffix) {
-    auto location = fg_debug_info->location();
+    auto location = trace::GetSourceCodeDebugInfo(fg_debug_info)->location();
     MS_EXCEPTION_IF_NULL(location);
     const auto &lambda_script = location->expr_src();
     py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);

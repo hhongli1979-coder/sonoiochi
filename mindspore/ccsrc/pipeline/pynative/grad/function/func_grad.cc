@@ -512,7 +512,8 @@ void FuncGrad::ConstructParameterNodes(const ValuePtrList &inputs) {
       if (auto_grad_meta_data->variable() != nullptr) {
         continue;
       }
-      if (auto_grad_meta_data->input_type() == InputType::kParameter) {
+      if (auto_grad_meta_data->input_type() == InputType::kParameter &&
+          PyNativeAlgo::Common::IsParamRequiresGrad(tensor)) {
         auto fn = std::make_shared<BackwardNode>("parameter");
         fn->set_op_output(value);
         auto variable = std::make_shared<FuncVariable>(fn, true);
@@ -574,7 +575,7 @@ BackwardNodePtr FuncGrad::BuildHookBackwardNode(const PrimitivePtr &prim, const 
 BackwardNodePtr FuncGrad::BuildFakeBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
                                                 const OpGradInfoPtr &op_grad_info) {
   MS_EXCEPTION_IF_NULL(prim);
-  auto fn = std::make_shared<FakeBackwardNode>(prim->name());
+  auto fn = std::make_shared<FakeBackwardNode>(prim->name(), op_grad_info->output_size);
   fn->UpdateNextEdges(flatten_inputs);
   return fn;
 }
