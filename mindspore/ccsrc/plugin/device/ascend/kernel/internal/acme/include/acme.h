@@ -14,3 +14,11 @@
  * limitations under the License.
  */
 
+#ifndef MS_KERNELS_INTERNAL_KERNEL_ACME_ACME_H_
+#define MS_KERNELS_INTERNAL_KERNEL_ACME_ACME_H_
+
+#include "acme/include/op_param.h"
+#include "acme/include/op_creator.h"
+#include "acme/include/tiling_info.h"
+
+#endif  // MS_KERNELS_INTERNAL_KERNEL_ACME_ACME_H_
