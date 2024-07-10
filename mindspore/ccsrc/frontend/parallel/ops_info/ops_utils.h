@@ -135,6 +135,7 @@ constexpr char PP_OPT_SHARD_CONTROL[] = "Pipeline_Opt_Shard_control";
 constexpr char FIAS_SP_RUN_ONCE_ONLY[] = "FIAS_SP_RUN_ONCE_ONLY";
 constexpr char IN_STRATEGY[] = "in_strategy";
 constexpr char OUT_STRATEGY[] = "out_strategy";
+constexpr char INTERFERED_SAPP[] = "MS_INTERFERED_SAPP";
 constexpr char LAYOUT[] = "layout";
 constexpr char DEV_MATRIX[] = "dev_matrix";
 constexpr char INPUT_TENSOR_MAP[] = "input_tensor_map";

@@ -66,7 +66,9 @@ void TestPartition::InitNode(std::shared_ptr<Graph> graph, int num_node) {
 
 // Local function for Create() to crate Edge
 void TestPartition::InitEdge(std::shared_ptr<Graph> graph, int vHead, int vTail) {
-  graph->nodes[vHead].node_out.push_back(vTail);
+  NodeDep tail;
+  tail.idx = vTail;
+  graph->nodes[vHead].node_out.push_back(tail);
   graph->nodes[vTail].node_in.push_back(vHead);
 }
 
@@ -224,7 +226,7 @@ TEST_F(TestPartition, test_PartitionNode) {
   Graph::NodeType node2 = graph->nodes[2];
   std::vector<std::pair<std::string, StrategyRec>> nameToStrategy;
   bool isTraining = true;
-  StrategyRec str = PartitionNode(node2, nameToStrategy, graph, isTraining);
+  StrategyRec str = PartitionNode(node2, nameToStrategy, graph, isTraining, 0);
   ASSERT_EQ(str.outputTensor.str_h, 0.5);
   ASSERT_EQ(str.outputTensor.str_w, 1);
 }
@@ -256,7 +258,7 @@ TEST_F(TestPartition, test_ApplyStrToTensor) {
   std::shared_ptr<Graph> graph = MakeMatMulData(9);
   std::vector<std::pair<std::string, StrategyRec>> nameToStrategy;
   bool isTraining = true;
-  graph->nodes[4].apply.str = PartitionNode(graph->nodes[4], nameToStrategy, graph, isTraining);
+  graph->nodes[4].apply.str = PartitionNode(graph->nodes[4], nameToStrategy, graph, isTraining, 0);
   auto h_str = graph->nodes[4].apply.str.outputTensor.str_h;
   auto w_str = graph->nodes[4].apply.str.outputTensor.str_w;
 
