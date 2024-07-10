@@ -106,7 +106,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase) const;
   void ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt = py::none(),
                    char *key = nullptr);
-  void InitParams(const py::dict &init_params, const std::string &phase) const;
+  bool InitParams(const py::dict &init_params, const std::string &phase) const;
   py::dict GetParams(const std::string &phase);
   py::bytes GetRandomStatus(const std::string &phase) const;
   void UpdataParamNodeDefaultInput(const std::string &phase,
@@ -114,6 +114,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void PyExePath(const py::object &py_exe_path) const;
   void KernelBuildServerDir(const py::object &kernel_build_server_dir) const;
   py::dict GetParameterLayout(const std::string &phase);
+  py::tuple FlopsCollection(const std::string &phase);
   // Get CNode name, input node name and attribute from each graph
   py::dict GetParallelGraphInfo(const std::string &phase);
   py::dict GetCNodeStrategy(const std::string &phase);
@@ -140,12 +141,18 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   // Generate a key for mapping function graph
   py::object GenerateArgumentsKey(const py::object &obj, const py::tuple &args, const py::dict &kwargs,
                                   bool enable_tuple_broaden = false);
+  // Check consistency of two arguments for mapping function graph
+  void CheckArgumentsConsistency(const py::tuple &compile_args, const py::tuple &args_list, const py::object &target);
   void ClearCompileArgumentsResource();
 
   void ClearCurConvertInput();
   void ParentBeforeFork();
   void ParentAfterFork();
   void ChildAfterFork();
+
+  void IncGraphCellCount() { ++graph_cell_count_; }
+  void DecGraphCellCount() { --graph_cell_count_; }
+  size_t graph_cell_count() const { return graph_cell_count_; }
 
  private:
   GraphExecutorPy() = default;
@@ -183,6 +190,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::dict weights_;
   std::map<PyObject *, std::pair<ValuePtr, AbstractBasePtr>> cur_convert_input_;
   bool executor_running_{false};
+  // Temporary solution, disable boost infer when there is a graph cell instance.
+  size_t graph_cell_count_{0};
 };
 using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 

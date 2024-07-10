@@ -704,7 +704,7 @@ REG_BPROP_BUILDER("AddExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   }
 
   std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
-  ret.emplace_back(ib->Tensor(0, ib->GetDtype(alpha)));
+  ret.emplace_back(ib->OutZeros(alpha));
   return ret;
 });
 
@@ -738,7 +738,7 @@ REG_BPROP_BUILDER("SubExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   }
 
   std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
-  ret.emplace_back(ib->Tensor(0, ib->GetDtype(alpha)));
+  ret.emplace_back(ib->OutZeros(alpha));
   return ret;
 });
 
@@ -1026,6 +1026,25 @@ REG_BPROP_BUILDER("Atan2").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
 });
 
+REG_BPROP_BUILDER("Atan2Ext").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+
+  auto tmp =
+    ib->Div(dout, ib->Emit("AddExt", {ib->Emit("Square", {x}), ib->Emit("Square", {y}), ib->Value<int64_t>(1)}));
+
+  NodePtr bc_dx = nullptr;
+  NodePtr bc_dy = nullptr;
+  if (x->need_compute_grad_out()) {
+    bc_dx = ib->Mul(tmp, y);
+  }
+  if (y->need_compute_grad_out()) {
+    bc_dy = ib->Neg(ib->Mul(tmp, x));
+  }
+  return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
+});
+
 REG_BPROP_BUILDER("BesselI0e").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
@@ -1063,8 +1082,7 @@ REG_BPROP_BUILDER("Log1p").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("Erf").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
-  auto half_root_pi =
-    ib->Cast(ib->RealDiv(ib->Tensor(2, ib->GetDtype(x)), (ib->Sqrt(ib->Tensor(pi, ib->GetDtype(x))))), ib->GetDtype(x));
+  auto half_root_pi = ib->Tensor(2 / sqrt(pi), ib->GetDtype(x));
   auto x_square = ib->Emit("Square", {x});
   auto dx = ib->Mul((ib->Mul(dout, half_root_pi)), (ib->Exp(ib->Emit("Neg", {x_square}))));
   return {dx};
@@ -1143,6 +1161,33 @@ REG_BPROP_BUILDER("CumSum").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex5);
   return {ib->CumSum(dout, axis, GetValue<bool>(exclusive->BuildValue()), !GetValue<bool>(reverse->BuildValue())),
           ib->OutZeros(axis), ib->OutZeros(exclusive), ib->OutZeros(reverse)};
+});
+
+REG_BPROP_BUILDER("CumsumExt").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->GetShape(x);
+  auto num_elements =
+    std::accumulate(x_shape.begin(), x_shape.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
+  auto dim = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dim_value_ptr = dim->BuildValue();
+  auto dim_opt = mindspore::ops::GetScalarValue<int64_t>(dim_value_ptr);
+  int64_t dim_value;
+  if (dim_opt.has_value()) {
+    dim_value = dim_opt.value();
+    if (x_shape.size() == 0 || x_shape[dim_value] == 1) {
+      return {dout, ib->OutZeros(dim), ib->OutZeros(dtype)};
+    }
+  }
+  if (!IsDynamic(x_shape) && (num_elements <= 1)) {
+    return {dout, ib->OutZeros(dim), ib->OutZeros(dtype)};
+  }
+
+  auto flip = ib->Emit("ReverseV2", {dout, ib->MakeTuple({dim})});
+  auto cumsum = ib->Emit("CumsumExt", {flip, dim, dtype});
+  auto ret = ib->Emit("ReverseV2", {cumsum, ib->MakeTuple({dim})});
+  return {ret, ib->OutZeros(dim), ib->OutZeros(dtype)};
 });
 
 REG_BPROP_BUILDER("MulNoNan").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -1327,7 +1372,7 @@ REG_BPROP_BUILDER("IndexAdd").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib)
   return {dout, ib->OutZeros(indices), dy};
 });
 
-REG_BPROP_BUILDER("IndexSelectExt").SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("IndexSelect").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
   auto index = ib->GetInput(kIndex2);
@@ -1455,6 +1500,21 @@ REG_BPROP_BUILDER("Greater").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZer
 REG_BPROP_BUILDER("GreaterEqual").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("MatrixInverse").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto out_shape = ib->GetShape(out);
+  auto dx = out;
+  if (out_shape.size() == 2) {
+    dx = ib->MatMul(dout, dx, false, true);
+    dx = ib->MatMul(out, dx, true, false);
+  } else if (out_shape.size() > 2 || IsDynamicRank(out_shape)) {
+    dx = ib->BatchMatMul(dout, dx, false, true);
+    dx = ib->BatchMatMul(out, dx, true, false);
+  }
+  return {-dx};
+});
+
+REG_BPROP_BUILDER("MatrixInverseExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
   auto out_shape = ib->GetShape(out);

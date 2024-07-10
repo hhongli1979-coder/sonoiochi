@@ -227,8 +227,9 @@ void CopyDataFromInt64(const int64_t *origin_data, int *tensor_data, size_t data
 }
 
 int CopyTensorDataFromTensorInfo(const tensor::TensorPtr &tensor_info,
-                                 const std::shared_ptr<tensor::Tensor> &tensor_info_dst, size_t data_count) {
-  if (tensor_info->data_type() == kNumberTypeInt64) {
+                                 const std::shared_ptr<tensor::Tensor> &tensor_info_dst, size_t data_count,
+                                 bool keep_origin_dtype) {
+  if (tensor_info->data_type() == kNumberTypeInt64 && !keep_origin_dtype) {
     auto *tensor_data = reinterpret_cast<int *>(tensor_info_dst->data_c());
     if (tensor_data == nullptr) {
       MS_LOG(ERROR) << "new data failed";
@@ -825,7 +826,7 @@ STATUS TransFilterFormat(const tensor::TensorPtr &tensor, schema::Format src_for
 }
 
 ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::TensorPtr &tensor_info,
-                                const std::string &node_name) {
+                                const std::string &node_name, bool keep_origin_dtype) {
   if (func_graph == nullptr || tensor_info == nullptr) {
     MS_LOG(ERROR) << "input parameter is nullptr.";
     return nullptr;
@@ -837,10 +838,11 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::Te
   std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
                  [](const int &val) { return static_cast<int64_t>(val); });
   auto data_type = tensor_info->data_type();
+  if (tensor_info->data_type() == kNumberTypeFloat64 && !keep_origin_dtype) {
+    data_type = kNumberTypeFloat32;
+  }
   if (tensor_info->data_type() == kNumberTypeInt64) {
     data_type = kNumberTypeInt32;
-  } else if (tensor_info->data_type() == kNumberTypeFloat64) {
-    data_type = kNumberTypeFloat32;
   }
   param_node->set_name(node_name);
   param_node->debug_info()->set_name(node_name);
@@ -870,7 +872,8 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::Te
     return param_node;
   }
 
-  if (CopyTensorDataFromTensorInfo(tensor_info, tensor_info_new, static_cast<size_t>(data_count)) != RET_OK) {
+  if (CopyTensorDataFromTensorInfo(tensor_info, tensor_info_new, static_cast<size_t>(data_count), keep_origin_dtype) !=
+      RET_OK) {
     MS_LOG(ERROR) << "copy tensor data failed";
     return nullptr;
   }
@@ -939,6 +942,29 @@ ParameterPtr BuildIntVecParameterNode(const FuncGraphPtr &func_graph, const std:
   return param_node;
 }
 
+ParameterPtr BuildInt64VecParameterNode(const FuncGraphPtr &func_graph, const std::vector<int64_t> &data,
+                                        const std::string &node_name) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  auto param_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  param_node->set_name(node_name);
+
+  std::vector<int64_t> shape_vector{static_cast<int64_t>(data.size())};
+  auto tensor_info = lite::CreateTensorInfo(data.data(), data.size() * sizeof(int64_t), shape_vector, kNumberTypeInt64);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed!";
+    return nullptr;
+  }
+
+  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed!";
+    return nullptr;
+  }
+
+  return param_node;
+}
+
 ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<int32_t>> &data,
                                         const std::string &node_name) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
@@ -986,6 +1012,26 @@ ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const 
   auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return nullptr;
+  }
+  return param_node;
+}
+
+ParameterPtr BuildInt64ValueParameterNode(const FuncGraphPtr &func_graph, const int64_t &data,
+                                          const std::string &node_name, bool empty_shape) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  auto param_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  param_node->set_name(node_name);
+  ShapeVector shape = empty_shape ? std::vector<int64_t>{} : std::vector<int64_t>{1};
+  auto tensor_info = lite::CreateTensorInfo(&data, sizeof(int64_t), shape, kNumberTypeInt64);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed!";
+    return nullptr;
+  }
+  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed!";
     return nullptr;
   }
   return param_node;
@@ -1213,6 +1259,38 @@ CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_n
   manager->SetEdge(cnode, kInputIndexTwo, indices_node);
   manager->SetEdge(cnode, kInputIndexThree, axis_node);
   cnode->set_fullname_with_scope(cnode_name);
+  auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeThree, 1);
+  MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
+  gather_prim->AddAttr("quant_params", quant_params_holder);
+  return cnode;
+}
+
+CNodePtr GenGatherNodeDynamicIndex(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
+                                   const AnfNodePtr &indices_node, const std::string &cnode_name,
+                                   const std::vector<int> &axis) {
+  if (func_graph == nullptr || input_node == nullptr || indices_node == nullptr) {
+    MS_LOG(ERROR) << "Input parameter is nullptr, which is nullptr!";
+    return nullptr;
+  }
+  auto axis_node = BuildIntVecParameterNode(func_graph, axis, cnode_name + "_axis");
+  if (axis_node == nullptr) {
+    MS_LOG(ERROR) << "Build axis node failed!";
+    return nullptr;
+  }
+  ops::Gather gather_node;
+  auto gather_prim = gather_node.GetPrim();
+  MS_CHECK_TRUE_RET(gather_prim != nullptr, nullptr);
+  auto cnode = func_graph->NewCNode(gather_prim, {input_node, indices_node, axis_node});
+  MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
+  auto manager = Manage(func_graph);
+  MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
+  manager->SetEdge(cnode, 1, input_node);
+  manager->SetEdge(cnode, kInputIndexTwo, indices_node);
+  manager->SetEdge(cnode, kInputIndexThree, axis_node);
+  cnode->set_fullname_with_scope(cnode_name);
+  if (input_node->abstract() != nullptr) {
+    cnode->set_abstract(input_node->abstract()->Clone());
+  }
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeThree, 1);
   MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
   gather_prim->AddAttr("quant_params", quant_params_holder);
@@ -1543,7 +1621,7 @@ bool CheckAndGetCnodeIndex(const CNodePtr &cnode, size_t *index, const Primitive
 
 void PrintFuncGraph(const FuncGraphPtr &func_graph, const std::string &output_file) {
   if (func_graph == nullptr) {
-    MS_LOG_WARNING << "input func_graph is nullptr";
+    MS_LOG(WARNING) << "input func_graph is nullptr";
     return;
   }
   static int index = 0;

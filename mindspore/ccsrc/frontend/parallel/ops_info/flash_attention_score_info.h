@@ -47,7 +47,9 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
   int64_t input_layout() { return input_layout_; }
+  int64_t s1_split_num() { return s1_split_num_; }
   bool kv_split() { return kv_split_; }
+  int64_t head_num() { return head_num_; }
   bool real_shift_have_s1_dim() { return real_shift_have_s1_dim_; }
   bool real_shift_have_batch_dim() { return real_shift_have_batch_dim_; }
   bool is_attn_mask_compressed() { return is_attn_mask_compressed_; }
@@ -56,6 +58,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   std::vector<bool> is_input_passed() { return is_input_passed_; }
   size_t GetStrategyRealIndex(size_t index);
   Status InitAttrs();
+  RankList GetSPRankList();
 
  protected:
   Status InferForwardCommunication() override { return SUCCESS; }
@@ -66,6 +69,13 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferMirrorOps() override;
   Status CheckStrategyForDynamicShape(const StrategyPtr &strategy) override;
+  Status InferOutputTensorInfo() override;
+  Status CheckInputLayout() override;
+  Status CheckOutputLayout() override;
+  Status InferOutputLayout();
+  Status InferAsLossDivisorByLayout() override;
+  Status InferMirrorOpsByLayout() override;
+  Status InferSplitNumAndDevMatrixShapeByLayout();
 
  private:
   void UpdateDropoutGenMaskSliceShapeAndSeed(const CNodePtr &reshape_cnode);
@@ -73,7 +83,9 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   Status InitQKVTensorMap();
   Status InitInputsTensorMap();
   Status InitSplittableInputs();
+  Status InitAttnMaskSplittableInputs();
   Status InitExpectedStrategies();
+  Status InitAttnMaskStrategies();
   Status InitQKVHeadAndSeqDimFromInputLayout();
   std::vector<int64_t> GetSplitIdAndRank();
   std::tuple<int64_t, int64_t> GetAttentionMaskAttrs(const int64_t split_id, const int64_t split_num);
@@ -90,7 +102,8 @@ class FlashAttentionScoreInfo : public OperatorInfo {
                                                                         const AnfNodePtr &attn_mask_split,
                                                                         const AnfNodePtr &flash_attention_score_keep,
                                                                         const AnfNodePtr &flash_attention_score_target);
-  Status ComputeReplaceGraph(const CNodePtr &cnode);
+  Status ComputeReplaceGraphForLoadBalance(const CNodePtr &cnode);
+  Status ReplaceActualSeqLenForSplitSeqInTnd(const CNodePtr &cnode);
   int64_t head_num_ = 1;
   float keep_prob_ = 1.0;
   float scale_value_ = 1.0;
@@ -103,6 +116,9 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   int64_t n1_split_num_;
   int64_t n2_split_num_;
   int64_t s1_split_num_;
+  int64_t s2_split_num_;
+  int64_t t1_split_num_;  // The split num of query's T-dim under 'TND'
+  int64_t t2_split_num_;  // The split num of key and value's T=dim under 'TND'
   int64_t dev_matrix_batch_dim_;
   int64_t dev_matrix_n1_dim_;
   int64_t dev_matrix_s1_dim_;
@@ -111,14 +127,20 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   bool attn_mask_have_batch_dim_ = false;   // true if attn_mask have batch dim.
   bool attn_mask_have_n1_dim_ = false;      // true if attn_mask have n1 dim.
   bool enable_load_balance_ = false;
+  bool enable_ring_attention_ = false;
   int64_t input_layout_;  // "BSH": 0; "BNSD": 1;
   int64_t sparse_mode_;
   bool kv_split_ = false;
   bool is_attn_mask_compressed_ = false;
   bool need_update_op_attrs_mode_ = false;
   std::vector<bool> is_input_passed_;
+  size_t real_input_size_ = 0;
   std::vector<Shape> splittable_inputs_;
   Strategies expect_strategies_;
+  TensorLayout softmax_max_tensor_layout_;
+  TensorLayout softmax_sum_tensor_layout_;
+  TensorLayout softmax_out_tensor_layout_;
+  TensorLayout attention_out_tensor_layout_;
 };
 }  // namespace parallel
 }  // namespace mindspore

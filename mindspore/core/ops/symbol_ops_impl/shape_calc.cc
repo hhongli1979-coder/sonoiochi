@@ -86,7 +86,6 @@ class MS_CORE_API FunctorOperation : public InferValueOp {
     }
 
     auto list_sym = sym->as_sptr<ListSymbol>();
-    MS_EXCEPTION_IF_NULL(list_sym);
     MS_EXCEPTION_IF_CHECK_FAIL(list_sym->HasData(), "ListSymbol should have data in run status!");
     ShapeVector res;
     res.reserve(list_sym->size());
@@ -203,9 +202,7 @@ class MS_CORE_API ShapeCalcReduceSumGrad : public InferValueOp {
     MS_EXCEPTION_IF_NULL(r_shape);
     MS_EXCEPTION_IF_CHECK_FAIL(r_shape->HasData(), "r_shape should not be dynamic-rank");
     auto inp_list = inp->as<ListSymbol>();
-    MS_EXCEPTION_IF_NULL(inp_list);
     auto r_shape_list = r_shape->as<ListSymbol>();
-    MS_EXCEPTION_IF_NULL(r_shape_list);
     SymbolPtrList scaling(r_shape_list->size());
     for (size_t i = 0; i < r_shape_list->size(); i++) {
       scaling[i] = Emit(std::make_shared<ScalarDiv>(inp_list->item(i), r_shape_list->item(i)));
@@ -233,14 +230,14 @@ SymbolPtr ShapeCalcValueBuilder(OperationBuilder *b) {
     return b->Emit(std::make_shared<ShapeCalcBroadcastGradientArgs>(inp1, inp2, shift));
   }
 
-  auto value_depend_attr = b->prim()->GetAttr(mindspore::ops::kAttrValueDepend);
-  MS_EXCEPTION_IF_NULL(value_depend_attr);
-  auto value_depend = GetValue<std::vector<bool>>(value_depend_attr);
+  auto only_depend_shape_attr = b->prim()->GetAttr(kAttrOnlyDependShape);
+  MS_EXCEPTION_IF_NULL(only_depend_shape_attr);
+  auto only_depend_shape = GetValue<std::vector<bool>>(only_depend_shape_attr);
   auto num = b->input_num();
   SymbolPtrList inputs;
   inputs.reserve(num);
   for (size_t i = 0; i < num; ++i) {
-    if (value_depend[i]) {
+    if (!only_depend_shape[i]) {
       inputs.push_back(b->GetInputValue(i));
     } else {
       inputs.push_back(b->GetInputShape(i));
@@ -253,12 +250,12 @@ SymbolPtr ShapeCalcValueBuilder(OperationBuilder *b) {
 
 REG_SYMBOL_OP_BUILDER("ShapeCalc")
   .SetValueDepend([](const PrimitivePtr &p, size_t) -> std::vector<DependOn> {
-    auto value_depend_attr = p->GetAttr(mindspore::ops::kAttrValueDepend);
-    MS_EXCEPTION_IF_NULL(value_depend_attr);
-    auto value_depend = GetValue<std::vector<bool>>(value_depend_attr);
-    std::vector<DependOn> depends(value_depend.size());
-    (void)std::transform(value_depend.cbegin(), value_depend.cend(), depends.begin(),
-                         [](bool v) { return v ? DependOn::kValue : DependOn::kShape; });
+    auto only_depend_shape_attr = p->GetAttr(kAttrOnlyDependShape);
+    MS_EXCEPTION_IF_NULL(only_depend_shape_attr);
+    auto only_depend_shape = GetValue<std::vector<bool>>(only_depend_shape_attr);
+    std::vector<DependOn> depends(only_depend_shape.size());
+    (void)std::transform(only_depend_shape.cbegin(), only_depend_shape.cend(), depends.begin(),
+                         [](bool v) { return v ? DependOn::kShape : DependOn::kValue; });
     return depends;
   })
   .SetValueFunc(ShapeCalcValueBuilder);

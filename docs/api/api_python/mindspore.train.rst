@@ -19,10 +19,12 @@ mindspore.train
     mindspore.train.Callback
     mindspore.train.CheckpointConfig
     mindspore.train.EarlyStopping
+    mindspore.train.FlopsUtilizationCollector
     mindspore.train.History
     mindspore.train.LambdaCallback
     mindspore.train.LearningRateScheduler
     mindspore.train.LossMonitor
+    mindspore.train.MindIOTTPAdapter
     mindspore.train.ModelCheckpoint
     mindspore.train.OnRequestExit
     mindspore.train.ReduceLROnPlateau

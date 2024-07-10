@@ -154,30 +154,27 @@ bool CollectiveManager::Initialize() {
 
   need_host_collective_ = common::UseHostCollective();
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (!common::GetEnv(kSimulationLevel).empty()) {
-    MS_LOG(WARNING) << "This is simulation mode with level " << common::GetEnv(kSimulationLevel)
-                    << ". Process's RANK_ID: " << common::GetEnv("RANK_ID")
-                    << ", RANK_SIZE: " << common::GetEnv("RANK_SIZE");
-    if (device_type != kAscendDevice) {
-      return InitializeDummyCommLib();
-    }
-    RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
-    comm_lib_instance_ = device_comm_lib_instance_;
-    string group_name = "dummy_group_name";
-    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, {0}), "Failed to create group " + group_name);
-    inited_ = true;
-    finalized_ = false;
-    need_reinit_ = false;
-    return true;
-  }
   // need_host_collective_ means using rank_table to initialize collective communication, which is only supported by
   // Ascend. On other types of devices, exception should be thrown.
   if (device_type != kAscendDevice && !need_host_collective_) {
     MS_LOG(EXCEPTION) << kDetailedFailureReason;
   }
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode && !need_host_collective_) {
+    MS_LOG(EXCEPTION) << "Ranktable startup method doesn't support pynative mode. Please switch to msrun method.";
+  }
 
   MS_LOG(INFO) << "Start initializing collective communication for backend: " << device_type << "...";
 
+  // Use dummy collective libs in simulation mode.
+  if (!common::GetEnv(kSimulationLevel).empty()) {
+    MS_LOG(WARNING) << "This is simulation mode with level " << common::GetEnv(kSimulationLevel)
+                    << ". Process's RANK_ID: " << common::GetEnv("RANK_ID")
+                    << ", RANK_SIZE: " << common::GetEnv("RANK_SIZE");
+
+    return InitializeDummyCommLib();
+  }
+
+  // Initialize real collective libs.
   if (!need_host_collective_) {
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
     comm_lib_instance_ = device_comm_lib_instance_;
@@ -209,19 +206,43 @@ bool CollectiveManager::Initialize() {
 }
 
 bool CollectiveManager::InitializeDummyCommLib() {
-  MS_LOG(INFO) << "Initializing dummy collective communication.";
   dummy_comm_lib_instance_ = std::make_shared<device::DummyCollectiveCommunicationLib>();
-  device_comm_lib_instance_ = dummy_comm_lib_instance_.get();
-  comm_lib_instance_ = device_comm_lib_instance_;
-  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
-  RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->Initialize(0, 1, local_rank_id_),
-                           "Failed to initialize communication library on device side.");
+  comm_lib_instance_ = dummy_comm_lib_instance_.get();
+  MS_EXCEPTION_IF_NULL(comm_lib_instance_);
+  RETURN_IF_FALSE_WITH_LOG(comm_lib_instance_->Initialize(0, 1, local_rank_id_),
+                           "Failed to initialize dummy communication library.");
+  global_rank_id_ = comm_lib_instance_->global_rank_id();
+  global_rank_size_ = comm_lib_instance_->global_rank_size();
+  MS_LOG(WARNING) << "Initializing dummy collective communication with rank size: " << global_rank_size_
+                  << ", rank id: " << global_rank_id_ << ". Real rank size: 1.";
 
-  global_rank_id_ = device_comm_lib_instance_->global_rank_id();
-  global_rank_size_ = device_comm_lib_instance_->global_rank_size();
+  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  // If this is Ascend backend and uses host collective(OpenMPI or Dynamic Cluster/msrun), initialize dummy ascend
+  // collective lib.
+  if (device_type == kAscendDevice) {
+    MS_LOG(WARNING) << "Initialize dummy Ascend collective communication lib.";
+    RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize dummy device communication library on Ascend.");
+  }
   inited_ = true;
   finalized_ = false;
   need_reinit_ = false;
+  return true;
+}
+
+bool CollectiveManager::FinalizeDummyCommLib() {
+  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (need_host_collective_ && device_type == kAscendDevice) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    if (!device_comm_lib_instance_->Finalize()) {
+      MS_LOG(WARNING) << "Failed to finalize dummy device communication library.";
+    }
+  }
+  MS_EXCEPTION_IF_NULL(comm_lib_instance_);
+  (void)comm_lib_instance_->Finalize();
+
+  inited_ = false;
+  finalized_ = true;
+  need_init_ = false;
   return true;
 }
 
@@ -262,25 +283,13 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
                     << ". This may cause some exception when initializing the group.";
   }
   group_map_[group_name] = group_ranks;
-  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  // Create simulation communication group.
   if (!common::GetEnv(kSimulationLevel).empty()) {
-    RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->CreateDeviceCommunicationGroup(group_name, group_ranks),
-                             "Failed to create device communication group " + group_name);
-    if (device_type == kAscendDevice) {
-      CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
-      host_comm_lib_instance_ = device_comm_lib_instance_;
-      size_t root_info_size = 0;
-      void *root_info = group->GenerateRootInfo(&root_info_size);
-      MS_EXCEPTION_IF_NULL(device_ctx_);
-      device_ctx_->Initialize();
-      auto ret = group->Initialize(root_info);
-      if (!ret) {
-        MS_LOG(ERROR) << "Failed to create comm group on device side for " << group_name;
-      }
-    }
-    return true;
+    return CreateSimulationGroup(group_name, group_ranks);
   }
+
+  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   if (!need_host_collective_) {
     RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->CreateDeviceCommunicationGroup(group_name, group_ranks),
                              "Failed to create device communication group " + group_name);
@@ -334,10 +343,11 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   };
   MS_LOG(WARNING) << "Begin initialize communication group on the device side: " << group_name;
 
-  // Timeout limit 600 seconds to wait finish initializing device communication group.
-  const int64_t kTimeToWait = 600;
+  // Timeout limit in seconds to wait finish initializing device communication group.
+  int64_t comm_init_timout = GetCommunicatorInitTimeout();
+  MS_LOG(INFO) << "Communicator initializing timeout is " << comm_init_timout << " seconds.";
   // Initialize communication group on the device side in thread with timeout limit.
-  ret = ExecuteFuncInThread(init_device_comm_group_func, kTimeToWait, "init_device_comm_group_func",
+  ret = ExecuteFuncInThread(init_device_comm_group_func, comm_init_timout, "init_device_comm_group_func",
                             "to initialize communicator for group " + group_name);
   if (!ret) {
     MS_LOG(ERROR) << "Failed to create comm group on device side for " << group_name;
@@ -408,6 +418,10 @@ std::vector<uint32_t> CollectiveManager::GetGroupRanks(const std::string &group_
 bool CollectiveManager::Finalize() {
   if (!inited_.load() || finalized_.load()) {
     return true;
+  }
+
+  if (!common::GetEnv(kSimulationLevel).empty() || dummy_comm_lib_instance_ != nullptr) {
+    return FinalizeDummyCommLib();
   }
 
   std::function<bool()> finalize_comm_lib_func = [&, this]() {
@@ -569,6 +583,51 @@ bool CollectiveManager::AssignLocalRank() {
   }
 
   return true;
+}
+
+bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) {
+  // Set local rank id to 0 and local group size to 8 in simulation mode. These two values should not affect compiling.
+  uint32_t local_rank = 0;
+  uint32_t local_rank_size = 8;
+  MS_LOG(WARNING) << "Create dummy communication group with group name: " << group_name
+                  << ", group ranks: " << group_ranks << ". Real group size: 1.";
+  RETURN_IF_FALSE_WITH_LOG(
+    dummy_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, local_rank, local_rank_size),
+    "Failed to create dummy communication group " + group_name);
+
+  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  // If this is Ascend backend and uses host collective(OpenMPI or Dynamic Cluster/msrun), initialize real HCCL
+  // communicator through dummy Ascend collective communication lib.
+  if (device_type == kAscendDevice) {
+    MS_LOG(WARNING) << "Create Ascend communication group with group name: " << group_name
+                    << ", group ranks: " << group_ranks
+                    << ". Real HCCL communicator will be initialized with group size 1.";
+    RETURN_IF_FALSE_WITH_LOG(
+      device_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, local_rank, local_rank_size),
+      "Failed to create dummy device communication group " + group_name);
+
+    CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
+    size_t root_info_size = 0;
+    void *root_info = group->GenerateRootInfo(&root_info_size);
+    MS_EXCEPTION_IF_NULL(device_ctx_);
+    device_ctx_->Initialize();
+    auto ret = group->Initialize(root_info);
+    if (!ret) {
+      MS_LOG(ERROR) << "Failed to create comm group on device side for " << group_name;
+    }
+  }
+  return true;
+}
+
+int64_t CollectiveManager::GetCommunicatorInitTimeout() {
+  // The default timeout is 600 seconds.
+  int64_t default_comm_init_timeout = 600;
+  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_type == kAscendDevice) {
+    std::string str_comm_init_timeout = common::GetEnv("HCCL_CONNECT_TIMEOUT");
+    return str_comm_init_timeout.empty() ? default_comm_init_timeout : std::stoi(str_comm_init_timeout);
+  }
+  return default_comm_init_timeout;
 }
 }  // namespace collective
 }  // namespace distributed

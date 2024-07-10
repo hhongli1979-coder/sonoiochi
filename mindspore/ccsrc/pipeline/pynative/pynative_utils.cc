@@ -1177,6 +1177,7 @@ void ConvertSimpleInferInfoToAbstract(const OpGradInfoPtr &op_grad_info) {
   MS_LOG(DEBUG) << "Get output abstract " << op_grad_info->out_abs->ToString();
 }
 }  // namespace
+
 void AutoGrad::CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info) {
   MS_EXCEPTION_IF_NULL(op_grad_info);
   if (op_grad_info->output_value_simple_info != nullptr) {
@@ -1641,9 +1642,16 @@ FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim, const py::list &arg
 
 void PyBoost::MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const kernel::pyboost::OpPtr &op) {
   size_t size = op->outputs().size();
-  if (size == kSizeOne) {
-    if ((op->output_abs() != nullptr && !op->output_abs()->isa<abstract::AbstractSequence>()) ||
-        (op->output_value_simple_info() != nullptr && op->output_value_simple_info()->size == kSizeOne)) {
+  // If op are Contiguous, Cast(precision, implicit cast), which are internal ops and not have stub output
+  bool is_tuple_output = op_run_info->stub_output != nullptr ? op_run_info->stub_output->isa<stub::SequenceNode>()
+                                                             : PredictOutTypeByName(op->primitive()->name()) == kTuple;
+  if (op->output_value_simple_info() != nullptr) {
+    op_run_info->op_grad_info->output_value_simple_info = op->output_value_simple_info();
+    op_run_info->op_grad_info->output_value_simple_info->is_tuple_output_ = is_tuple_output;
+  }
+  if (!is_tuple_output) {
+    MS_EXCEPTION_IF_CHECK_FAIL(size == kSizeOne, "The size is more than one!");
+    if (op->output_abs() != nullptr || op->output_value_simple_info() != nullptr) {
       // Set auto grad meta data for op output
       if (op_run_info->requires_grad) {
         op->outputs()[0]->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
@@ -1703,7 +1711,8 @@ void PyBoost::UpdateOpRunInfo(const kernel::pyboost::OpPtr &op, const FrontendOp
 void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&op_inputs) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
+      !runtime::OpExecutor::GetInstance().async_for_graph()) {
     // If execution mode is Graph Mode in MsContext, the tensor will be the input of graph which will execute in Graph
     // Mode, if the graph contain no CNode after optimization, the tensor need sync to host.
     for (const auto &output : op->outputs()) {
@@ -1781,9 +1790,7 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPt
   const auto &pynative_executor = Common::GetPyNativeExecutor();
   const auto &forward = pynative_executor->forward_executor();
   op_run_info->op_grad_info->output_size = op->outputs().size();
-  if (op->output_value_simple_info() != nullptr) {
-    op_run_info->op_grad_info->output_value_simple_info = op->output_value_simple_info();
-  } else {
+  if (op->output_value_simple_info() == nullptr) {
     if (op->input_abs().size() != op_run_info->input_size) {
       MS_LOG(EXCEPTION) << "Op " << op_run_info->base_op_run_info.op_name << " input size is "
                         << op_run_info->input_size << " but got input abstract size " << op->input_abs().size();
@@ -1913,6 +1920,7 @@ void DataConvert::ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_ru
 void DataConvert::ConvertValueTensorId(const ValuePtr &value, std::vector<std::string> *converted_tensor_id) {
   if (value->isa<tensor::BaseTensor>()) {
     (void)converted_tensor_id->emplace_back(value->cast<tensor::BaseTensorPtr>()->id());
+    MS_LOG(DEBUG) << "Get top cell output tensor id " << converted_tensor_id->back();
   } else if (value->isa<ValueSequence>()) {
     const auto &seq = value->cast<ValueSequencePtr>();
     for (const auto &val : seq->value()) {
@@ -2148,7 +2156,7 @@ bool AutoGrad::NeedGrad(const std::vector<ValuePtr> &input_values) {
       input_tensor = input_arg->cast<tensor::BaseTensorPtr>();
       auto auto_grad_meta_data = input_tensor->auto_grad_meta_data();
       MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
-      if (Common::IsParam(auto_grad_meta_data->input_type())) {
+      if (auto_grad_meta_data->input_type() == InputType::kParameter && Common::IsParamRequiresGrad(input_tensor)) {
         return true;
       }
       auto variable = auto_grad_meta_data->variable();
@@ -2536,11 +2544,12 @@ void GradCommon::GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore
 
 void DispatchOp(const std::shared_ptr<runtime::AsyncTask> &task) {
   static bool need_sync = runtime::OpExecutor::NeedSync();
-  if (need_sync) {
+  if (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph()) {
     MS_LOG(INFO) << "PyBoost sync run frontend task";
     runtime::OpExecutor::GetInstance().WaitAll();
     task->Run();
   } else {
+    runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
     runtime::Pipeline::Get().frontend_stage()->Push(task);
   }
 }

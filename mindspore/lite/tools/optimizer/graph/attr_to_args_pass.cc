@@ -138,6 +138,11 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "axis",
      "output_num",
    }},
+  {"SplitD",
+   {
+     "split_dim",
+     "num_split",
+   }},
   {"ResizeBicubic",
    {
      "align_corners",
@@ -188,6 +193,20 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
    {
      "axis",
    }},
+  {"FusedInferAttentionScore",
+   {
+     "num_heads",
+     "scale_value",
+     "pre_tokens",
+     "next_tokens",
+     "input_layout",
+     "num_key_value_heads",
+     "sparse_mode",
+     "inner_precise",
+     "block_size",
+     "antiquant_mode",
+     "softmax_lse_flag",
+   }},
   {"GridSampler3D",
    {
      "interpolation_mode",
@@ -205,6 +224,21 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "transpose_x",
      "transpose_weight",
      "antiquant_group_size",
+   }},
+  {"QuantBatchMatmul",
+   {
+     "transpose_x1",
+     "transpose_x2",
+     "dtype",
+   }},
+  {"GroupedMatmul",
+   {
+     "split_item",
+     "group_type",
+   }},
+  {"BinaryCrossEntropy",
+   {
+     "reduction",
    }},
 };
 

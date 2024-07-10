@@ -38,6 +38,7 @@ mindspore
     mindspore.pytype_to_dtype
     mindspore.get_py_obj_dtype
     mindspore.QuantDtype
+    mindspore.common.np_dtype
 
 运行环境
 ---------
@@ -90,6 +91,7 @@ mindspore
 
     mindspore.async_ckpt_thread_status
     mindspore.build_searched_strategy
+    mindspore.check_checkpoint
     mindspore.convert_model
     mindspore.export
     mindspore.load
@@ -144,6 +146,7 @@ mindspore
     mindspore.Layout
     mindspore.parameter_broadcast
     mindspore.recompute
+    mindspore.reshard
     mindspore.shard
     mindspore.sync_pipeline_shared_parameters
 
@@ -162,6 +165,7 @@ mindspore
     mindspore.mutable
     mindspore.constexpr
     mindspore.lazy_inline
+    mindspore.no_inline
 
 工具
 -----

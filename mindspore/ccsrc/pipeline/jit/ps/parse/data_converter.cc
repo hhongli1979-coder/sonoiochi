@@ -863,7 +863,6 @@ FuncGraphPtr MakeCellFuncGraph(const py::object &obj, const std::string &obj_id,
   PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
   func_graph->set_python_obj(python_obj);
   func_graph->set_flag(FUNC_GRAPH_FLAG_PROXY_GRAPH, true);
-  func_graph->set_flag(FUNC_GRAPH_FLAG_NO_CHILD_GRAPH, true);
   std::vector<AnfNodePtr> new_node_inputs;
   new_node_inputs.push_back(NewValueNode(reusing_graph));
   for (const auto &origin_param : reusing_graph->parameters()) {
@@ -915,13 +914,13 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
   std::string obj_key = results[1];
   FuncGraphPtr func_graph = nullptr;
   ValuePtr value = nullptr;
+  bool is_debug = MsContext::GetInstance()->get_param<int>(MS_CTX_DEBUG_LEVEL) == kLevelDebug;
   bool is_cache = data_converter::GetObjectValue(obj_id, &value);
-  if (is_cache && value != nullptr && value->isa<FuncGraph>()) {
+  if (!is_debug && is_cache && value != nullptr && value->isa<FuncGraph>()) {
     func_graph = value->cast<FuncGraphPtr>();
     if (!func_graph->dropped()) {
       bool has_forbid_reuse_attr = py::hasattr(obj, PYTHON_FUNCTION_FORBID_REUSE);
-      if (forbid_reuse || has_forbid_reuse_attr ||
-          MsContext::GetInstance()->get_param<int>(MS_CTX_DEBUG_LEVEL) == kLevelDebug) {
+      if (forbid_reuse || has_forbid_reuse_attr) {
         return BasicClone(func_graph);
       }
       return func_graph;
@@ -1522,8 +1521,7 @@ ValuePtr ConvertTensorToNumber(const py::object &obj) {
     return nullptr;
   }
   if (tensor->DataSize() != 1) {
-    MS_LOG(ERROR) << "Can only convert tensor with one element to number, but got " << tensor->ToString();
-    return nullptr;
+    MS_EXCEPTION(ValueError) << "Can only convert tensor with one element to number, but got " << tensor->ToString();
   }
 
   switch (tensor->data_type()) {
@@ -1538,8 +1536,7 @@ ValuePtr ConvertTensorToNumber(const py::object &obj) {
     case kNumberTypeFloat32:
       return ConvertPythonFloatToScalarValue(static_cast<float *>(GetTensorDataPtr(tensor))[0]);
     default:
-      MS_LOG(ERROR) << "Can not convert " << tensor->ToString() << " to number";
-      return nullptr;
+      MS_EXCEPTION(TypeError) << "Can not convert " << tensor->ToString() << " to number";
   }
 }
 

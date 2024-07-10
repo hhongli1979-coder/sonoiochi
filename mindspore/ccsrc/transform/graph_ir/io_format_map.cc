@@ -23,6 +23,7 @@ mindspore::HashMap<std::string, std::string> IOFormatMap::io_format_map_ = {{"BN
                                                                             {"BNTrainingUpdateGrad", "NCHW"},
                                                                             {"BNTrainingReduceGrad", "NCHW"},
                                                                             {"BNInfer", "NCHW"},
+                                                                            {"FusedBatchNorm", "NCHW"},
                                                                             {"BNInferGrad", "NCHW"},
                                                                             {"Conv2D", "NCHW"},
                                                                             {"Transpose", "ND"},
@@ -40,6 +41,7 @@ mindspore::HashMap<std::string, std::string> IOFormatMap::io_format_map_ = {{"BN
                                                                             {"ResizeNearestNeighborV2", "NCHW"},
                                                                             {"Conv3D", "format"},
                                                                             {"MaxPool3D", "NCDHW"},
+                                                                            {"MaxPoolV3", "NCHW"},
                                                                             {"MaxPool3DGrad", "NCDHW"},
                                                                             {"AvgPool3D", "NCDHW"},
                                                                             {"AvgPool3DGrad", "NCDHW"},
@@ -49,6 +51,7 @@ mindspore::HashMap<std::string, std::string> IOFormatMap::io_format_map_ = {{"BN
                                                                             {"DepthToSpace", "format"},
                                                                             {"DeformableOffsetsGrad", "format"},
                                                                             {"ExtractVolumePatches", "format"},
+                                                                            {"DeformableConv2d", "NCHW"},
                                                                             {"Conv2DTransposeV2", "NCHW"}};
 mindspore::HashMap<std::string, std::string> &IOFormatMap::get() { return io_format_map_; }
 }  // namespace transform

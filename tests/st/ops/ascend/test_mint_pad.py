@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 import pytest
 import numpy as np
 from tests.st.utils import test_utils
@@ -32,7 +31,7 @@ def expect_forward_output(x, padding, mode):
     return np.pad(x, padding, mode)
 
 @test_utils.run_with_cell
-def pad_forward_func(x, padding, mode="constant", value=None):
+def pad_forward_func(x, padding, mode="constant", value=0.0):
     return pad(x, padding, mode, value)
 
 class Pad(Cell):
@@ -571,7 +570,7 @@ def test_ops_pad_backward_constantND(context_mode):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
-    os.environ['GRAPH_OP_RUN'] = "1"
+    ms.context.set_context(jit_level='O0')
     x_value = [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]]
     x = Tensor(x_value, dtype=ms.float32)
     padding = (1, 2, 2, 1)
@@ -595,14 +594,14 @@ def test_ops_pad_backward_reflect1d(context_mode):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
-    os.environ['GRAPH_OP_RUN'] = "1"
+    ms.context.set_context(jit_level='O0')
     x_value = [[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]
     x = Tensor(x_value, dtype=ms.float32)
     padding = (1, 2)
     expect = np.array([[[2., 6., 3.],
                         [8., 15., 6.],
                         [14., 24., 9.]]])
-    net = Pad(padding, "reflect", None)
+    net = Pad(padding, "reflect", 0.0)
     out_grad = net(x)
     grad_net = GradOfFirstInput(net)
     input_grad = grad_net(x, out_grad)
@@ -619,14 +618,14 @@ def test_ops_pad_backward_reflect2d(context_mode):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
-    os.environ['GRAPH_OP_RUN'] = "1"
+    ms.context.set_context(jit_level='O0')
     x_value = [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]]
     x = Tensor(x_value, dtype=ms.float32)
     padding = (1, 2, 1, 2)
     expect = np.array([[[[4., 12., 6.],
                          [24., 45., 18.],
                          [14., 24., 9.]]]])
-    net = Pad(padding, "reflect", None)
+    net = Pad(padding, "reflect", 0.0)
     out_grad = net(x)
     grad_net = GradOfFirstInput(net)
     input_grad = grad_net(x, out_grad)
@@ -643,14 +642,14 @@ def test_ops_pad_backward_replicate1d(context_mode):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
-    os.environ['GRAPH_OP_RUN'] = "1"
+    ms.context.set_context(jit_level='O0')
     x_value = [[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]
     x = Tensor(x_value, dtype=ms.float32)
     padding = (1, 2)
     expect = np.array([[[2., 2., 9.],
                         [8., 5., 18.],
                         [14., 8., 27.]]])
-    net = Pad(padding, "replicate", None)
+    net = Pad(padding, "replicate", 0.0)
     out_grad = net(x)
     grad_net = GradOfFirstInput(net)
     input_grad = grad_net(x, out_grad)
@@ -667,14 +666,14 @@ def test_ops_pad_backward_replicate2d(context_mode):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
-    os.environ['GRAPH_OP_RUN'] = "1"
+    ms.context.set_context(jit_level='O0')
     x_value = [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]]
     x = Tensor(x_value, dtype=ms.float32)
     padding = (1, 2, 1, 2)
     expect = np.array([[[[4., 4., 18.],
                          [8., 5., 18.],
                          [42., 24., 81.]]]])
-    net = Pad(padding, "replicate", None)
+    net = Pad(padding, "replicate", 0.0)
     out_grad = net(x)
     grad_net = GradOfFirstInput(net)
     input_grad = grad_net(x, out_grad)
@@ -691,14 +690,14 @@ def test_ops_pad_backward_replicate3d(context_mode):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
-    os.environ['GRAPH_OP_RUN'] = "1"
+    ms.context.set_context(jit_level='O0')
     x_value = [[[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]]]
     x = Tensor(x_value, dtype=ms.float32)
     padding = (1, 2, 1, 2, 1, 2)
     expect = np.array([[[[[16., 16., 72.],
                           [32., 20., 72.],
                           [168., 96., 324.]]]]])
-    net = Pad(padding, "replicate", None)
+    net = Pad(padding, "replicate", 0.0)
     out_grad = net(x)
     grad_net = GradOfFirstInput(net)
     input_grad = grad_net(x, out_grad)

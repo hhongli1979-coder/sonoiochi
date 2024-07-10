@@ -56,7 +56,13 @@ void AclDumpJsonWriter::Parse() {
   for (const auto &iter : kernels) {
     MS_LOG(INFO) << iter.dump();
   }
-  layer_ = kernels;
+  auto kernel_strings = dump_parser.GetKernelStrs();
+  for (auto iter = kernel_strings.begin(); iter != kernel_strings.end(); iter++) {
+    auto kernel_str = iter->first;
+    if (kernel_str != "") {
+      layer_.push_back(kernel_str);
+    }
+  }
   auto op_debug_mode = dump_parser.op_debug_mode();
   MS_LOG(INFO) << "Op_debug_mode is: " << op_debug_mode;
   switch (op_debug_mode) {
@@ -75,8 +81,15 @@ void AclDumpJsonWriter::Parse() {
   }
 }
 
-bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id, bool is_init) {
+bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id, bool is_init,
+                                    nlohmann::json target_kernel_names) {
   nlohmann::json dump_list;
+
+  if (!target_kernel_names.empty()) {
+    for (const auto &s : target_kernel_names) {
+      layer_.emplace_back(s);
+    }
+  }
   if (!layer_.empty()) {
     dump_list.push_back({{"layer", layer_}});
   }

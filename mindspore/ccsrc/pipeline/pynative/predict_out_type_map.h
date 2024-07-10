@@ -55,6 +55,7 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"AdamWeightDecay", kTupleTensor3},
                                                        {"AdaptiveMaxPool2D", kTupleTensor2},
                                                        {"AdaptiveMaxPool3D", kTupleTensor2},
+                                                       {"TopKRouter", kTypeAny},
                                                        {"ApplyAdaMax", kTupleTensor3},
                                                        {"ApplyAdadelta", kTupleTensor3},
                                                        {"ApplyAdagrad", kTupleTensor2},
@@ -299,8 +300,6 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"SplitTensor", kTypeAny},
                                                        {"SplitWithSize", kTypeAny},
                                                        {"SilentCheck", kTupleTensor5},
-                                                       {"MatmulQkv", kTupleTensor3},
-                                                       {"MatmulFfn", kTupleTensor2},
                                                        {"BatchISendIRecv", kTuple}};
 
 TypePtr PredictOutTypeByName(const std::string &op_name);

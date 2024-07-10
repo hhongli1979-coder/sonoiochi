@@ -203,6 +203,20 @@ AnfNodePtr UnfoldMakeTupleDeco::Run(const AnfNodePtr &node) {
   return decorated_->Run(cnode);
 }
 
+void InlineExpandFuncGraph(const AnfNodePtr &expanding_node, const FuncGraphPtr &expanded_graph) {
+  auto main_graph = expanding_node->func_graph();
+  auto mng = main_graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(main_graph, true);
+    main_graph->set_manager(mng);
+  }
+  auto cnode = expanding_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  AnfNodePtrList inp(cnode->inputs().begin() + 1, cnode->inputs().end());
+  auto out = InlineClone(expanded_graph, main_graph, inp, cnode);
+  (void)mng->Replace(expanding_node, out);
+}
+
 bool IsComplexOp(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);

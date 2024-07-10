@@ -262,9 +262,12 @@ class SamplerFn:
             if not w.queue_empty():
                 # in failover reset scenario the QUIT flag should be pop first
                 while w.idx_queue.qsize() > 0:
-                    result = w.idx_queue.get()
-                    if result != "QUIT":
-                        raise Exception("The queue of the subprocess is not empty.")
+                    try:
+                        result = w.idx_queue.get(timeout=1)
+                        if result != "QUIT":
+                            raise Exception("The queue of the subprocess is not empty.")
+                    except queue.Empty:
+                        continue
             # Start all workers
             if not w.is_alive():
                 w.start()
@@ -390,7 +393,7 @@ class SamplerFn:
     def _stop_subprocess(self):
         """Only the main process can call join."""
         if self.need_join is True and self.ppid == os.getpid():
-            if hasattr(self, 'eof') and self.eof is not None and not self.eof.is_set():
+            if hasattr(self, 'eof') and self.eof is not None:
                 self.eof.set()
             # close the watch dog first
             self._abort_watchdog()
@@ -402,10 +405,12 @@ class SamplerFn:
                         del w.res_queue
                         del w.idx_queue
 
-                        # close all the subprocess workers
-                        w.terminate()
-                        w.join()
-                        w.close()
+                        # let the quit event notify the worker process to exit
+                        w.join(timeout=5)
+                        if w.is_alive():
+                            # if the worker process did not exit, it may hang, try to terminate it
+                            w.terminate()
+                            w.close()
                     except Exception:  # pylint: disable=W0703
                         # Block all errors when join
                         continue
@@ -437,10 +442,15 @@ class SamplerFn:
             self.workers = None
 
     def _abort_watchdog(self):
+        """Let watchdog quit."""
         if hasattr(self, 'eot') and self.eot is not None and not self.eot.is_set():
             self.eot.set()
         if hasattr(self, 'cleaning_process') and self.cleaning_process is not None:
-            _PythonMultiprocessing._terminate_processes([self.cleaning_process])  # pylint: disable=W0212
+            # let the quit event notify the cleaning process to exit
+            self.cleaning_process.join(timeout=5)
+            if self.cleaning_process.is_alive():
+                # if the cleaning process did not exit, it may hang, try to terminate it
+                _PythonMultiprocessing._terminate_processes([self.cleaning_process])  # pylint: disable=W0212
             del self.cleaning_process
         if hasattr(self, 'count'):
             del self.count
@@ -495,7 +505,7 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
     if is_multiprocessing:
         result_queue.cancel_join_thread()  # Ensure that the process does not hung when exiting
         signal.signal(signal.SIGTERM, partial(_subprocess_handle, eof))
-    while True:
+    while not eof.is_set():
         _ignore_sigint(is_multiprocessing=is_multiprocessing)
 
         # Fetch index, block
@@ -530,7 +540,7 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
         except Exception:  # pylint: disable=broad-except
             result = ExceptionHandler(where="in GeneratorDataset worker process")
         # Send data, block
-        while True:
+        while not eof.is_set():
             try:
                 result_queue.put(result, timeout=5)
             except queue.Full:
@@ -663,8 +673,9 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             option could be beneficial if the Python operation is computational heavy. Default: ``True``.
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory
             allocation to copy data between processes, the total occupied shared memory will increase as
-            ``num_parallel_workers`` and :func:`mindspore.dataset.config.set_prefetch_size` increase. This is only
-            used if python_multiprocessing is set to True. Default: 16.
+            ``num_parallel_workers`` and :func:`mindspore.dataset.config.set_prefetch_size` increase. If set to -1,
+            shared memory will be dynamically allocated with the actual size of data. This is only used if
+            ``python_multiprocessing`` is set to True. Default: 16.
 
     Raises:
         RuntimeError: If source raises an exception during execution.

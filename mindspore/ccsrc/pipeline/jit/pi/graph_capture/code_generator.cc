@@ -35,6 +35,7 @@
 
 namespace mindspore {
 namespace pijit {
+constexpr const size_t MoveEightBits = 8;
 
 class GraphParameterBuilder {
  public:
@@ -184,7 +185,7 @@ std::pair<py::bytes, py::bytes> CodeGenerator::ConvertToCodeBytes(const std::vec
       line = i->line();
     }
     int oparg = i->arg();
-    for (unsigned c = 0, exa = IntToSize(oparg) >> 8; exa > 0; exa >>= 8, ++c) {
+    for (unsigned c = 0, exa = IntToSize(oparg) >> MoveEightBits; exa > 0; exa >>= MoveEightBits, ++c) {
       co_code.insert(co_code.end() - c, PY_MAKECODEUNIT(EXTENDED_ARG, exa & 0xff));
     }
     co_code.push_back(PY_MAKECODEUNIT(i->op(), (signed)oparg & 0xff));
@@ -964,7 +965,7 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
     BreakAtIf(code_gen);
     return;
   }
-  if (start_op != JUMP_ABSOLUTE && start_op != JUMP_FORWARD && start_op != UNPACK_SEQUENCE && start_op != UNPACK_EX) {
+  if (start_op != JUMP_ABSOLUTE && start_op != JUMP_FORWARD) {
     MS_EXCEPTION_IF_CHECK_FAIL(list[start_bci]->extra_jump() == nullptr, "unexpected jump instruction");
     // break at unsupported bytecode
     untracked_stack_effect = PyCompile_OpcodeStackEffect(start_op, list[start_bci]->arg());
@@ -1346,15 +1347,23 @@ static int FindTryBlockEnd(int start, const CFG *cfg) {
     while (res < list.size() && list[res]->op() != RERAISE) {
       res = list[res + 2]->extra_jump()->bci();
     }
+    if (list[res - 1]->op() == JUMP_FORWARD) {
+      res = list[res - 1]->extra_jump()->bci();
+    }
     return res;
   }
   // finally block has two copies in bytecodes, first is normally and end with JUMP_FORWARD, second is end with RERAISE
   int reraise_finally_block_start = tar->bci();
-  MS_EXCEPTION_IF_CHECK_FAIL(start + 1 < SizeToInt(list.size()) && list[start + 1]->op() == SETUP_FINALLY,
-                             "can't find finally block");
-  res = IntToSize(list[start + 1]->extra_jump()->bci());
-  while (res < list.size() && list[res]->op() != RERAISE) {
-    res = list[res + 2]->extra_jump()->bci();
+  if (start + 1 < SizeToInt(list.size()) && list[start + 1]->op() != SETUP_FINALLY) {
+    // Handle try without exception scene.
+    res = start;
+  } else {
+    MS_EXCEPTION_IF_CHECK_FAIL(start + 1 < SizeToInt(list.size()) && list[start + 1]->op() == SETUP_FINALLY,
+                               "can't find finally block");
+    res = IntToSize(list[start + 1]->extra_jump()->bci());
+    while (res < list.size() && list[res]->op() != RERAISE) {
+      res = list[res + 2]->extra_jump()->bci();
+    }
   }
   /*
     In the current situation:

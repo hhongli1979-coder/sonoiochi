@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 
 import numpy as np
 import pytest
 
 import mindspore
+from mindspore import Tensor
 from mindspore.ops.operations.random_ops import UniformExt
 from mindspore.nn import Cell
 
@@ -48,7 +48,7 @@ def test_basic(context_mode):
     Description: UniformExt
     Expectation: Success
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    mindspore.set_context(jit_level='O0')
     mindspore.set_context(mode=context_mode)
 
     uniform_cell = UniformExtCell()
@@ -57,16 +57,23 @@ def test_basic(context_mode):
     from_ = 90.0
     to = 100.0
 
-    seed1 = 41
-    offset1 = 0
+    seed1 = Tensor(41, dtype=mindspore.int64)
+    offset1 = Tensor(0, dtype=mindspore.int64)
+    # seed1 and offset1 would be modified in pyboost, so a copy is needed
+    seed1_2 = Tensor(41, dtype=mindspore.int64)
+    offset1_2 = Tensor(0, dtype=mindspore.int64)
 
-    seed2 = 42
-    offset2 = 3
+    seed2 = Tensor(42, dtype=mindspore.int64)
+    offset2 = Tensor(3, dtype=mindspore.int64)
+    seed2_2 = Tensor(42, dtype=mindspore.int64)
+    offset2_2 = Tensor(3, dtype=mindspore.int64)
 
     output1 = uniform_cell(mindspore.tensor(x), from_, to, seed1, offset1).numpy()
-    expect1 = uniform_cell(mindspore.tensor(x), from_, to, seed1, offset1).numpy()
+    expect1 = uniform_cell(mindspore.tensor(x), from_,
+                           to, seed1_2, offset1_2).numpy()
     output2 = uniform_cell(mindspore.tensor(x), from_, to, seed2, offset2).numpy()
-    expect2 = uniform_cell(mindspore.tensor(x), from_, to, seed2, offset2).numpy()
+    expect2 = uniform_cell(mindspore.tensor(x), from_,
+                           to, seed2_2, offset2_2).numpy()
     np.testing.assert_allclose(output1, expect1, rtol=rtol)
 
     mean1 = output1.mean()
@@ -89,7 +96,6 @@ def test_basic(context_mode):
 
     assert not np.allclose(output1, output2, rtol=rtol)
     assert not np.allclose(expect1, expect2, rtol=rtol)
-    del os.environ['GRAPH_OP_RUN']
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
@@ -107,16 +113,16 @@ def test_op():
     from_ = 90.0
     to = 100.0
 
-    seed1 = 41
-    offset1 = 0
+    seed1 = Tensor(41, dtype=mindspore.int64)
+    offset1 = Tensor(0, dtype=mindspore.int64)
 
-    seed2 = 42
-    offset2 = 3
+    seed2 = Tensor(42, dtype=mindspore.int64)
+    offset2 = Tensor(3, dtype=mindspore.int64)
 
     TEST_OP(UniformExtCell(), [
         [mindspore.Tensor(x1), from_, to, seed1, offset1],
         [mindspore.Tensor(x2), from_, to, seed2, offset2],
-    ], 'uniform_ext', disable_input_check=True, disable_mode=['GRAPH_MODE'], disable_grad=True)
+    ], 'uniform_ext', disable_input_check=True, disable_mode=['GRAPH_MODE'], disable_grad=True, inplace_update=True)
 
 
 def random_input(shape):

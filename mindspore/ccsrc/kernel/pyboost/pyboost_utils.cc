@@ -44,7 +44,7 @@ void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, const Ab
 }
 
 void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
-  auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(type->type_id(), shape_vector);
   output_tensor->set_need_pipeline_sync(true);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
@@ -271,11 +271,12 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
 
 void PyBoostUtils::DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask> &task) {
   static auto need_sync = runtime::OpExecutor::NeedSync();
-  if (need_sync) {
+  if (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph()) {
     MS_LOG(INFO) << "PyBoost sync run device task";
     runtime::OpExecutor::GetInstance().WaitAll();
     task->Run();
   } else {
+    runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
     runtime::OpExecutor::GetInstance().PushOpRunTask(task);
   }
 }
@@ -520,6 +521,9 @@ std::pair<bool, KernelAttr> GetKernelAttr(
   const std::pair<std::vector<TypeId>, std::vector<TypeId>> &outputs_types_dtypes) {
   const auto &support_list = kernel_mod->GetOpSupport();
   for (auto &cur_kernel_attr : support_list) {
+    if (cur_kernel_attr.GetSkipCheck()) {
+      return {true, cur_kernel_attr};
+    }
     auto data_pair = kernel::GetInOutDataTypesFromKernelAttr(cur_kernel_attr);
     const auto &[input_data_types, output_data_types] = kernel::GetInOutDataTypesFromKernelAttr(cur_kernel_attr);
     if (IsObjectStrictlyMatched(inputs_types_dtypes.first, inputs_types_dtypes.second, input_data_types) &&
