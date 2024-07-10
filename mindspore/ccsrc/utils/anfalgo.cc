@@ -2094,7 +2094,9 @@ bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
 template <typename T>
 bool AnfAlgo::CheckAbsType(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(node->abstract());
+  if(node->abstract()==nullptr){
+    MS_LOG(WARNING)<<"Empty abstract in node:"<<node->DebugString();
+  }
   return node->abstract()->cast<T>() != nullptr;
 }
 

@@ -657,7 +657,7 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
   // Only support ge backend, kernel by kernel mode and multi-funcgraph.
   static const bool is_enable_ge = (context->backend_policy() == "ge");
   if (!is_enable_ge || !context->IsKByKExecutorMode() || graph->func_graphs_used_total().empty()) {
-    MS_LOG(INFO) << "Disable switch inline, executor mode:" << context->IsKByKExecutorMode();
+    MS_LOG(INFO) << "Disable switch inline, executor mode:" << context->IsKByKExecutorMode()<<" is ge:" << is_enable_ge <<" is single graph:"<<graph->func_graphs_used_total().empty();
     return false;
   }
 
