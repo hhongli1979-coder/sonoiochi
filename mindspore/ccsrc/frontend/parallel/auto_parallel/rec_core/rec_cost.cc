@@ -49,10 +49,119 @@ double minNodeSize(const Graph::NodeType &node) {
   return min_distribution;
 }
 
+Shape4D ShapeConversion(Shape4D origin, std::vector<int64_t> operations) {
+  std::vector<int64_t> shape_vec;
+  shape_vec.push_back(origin.shape_n);
+  shape_vec.push_back(origin.shape_c);
+  shape_vec.push_back(origin.shape_h);
+  shape_vec.push_back(origin.shape_w);
+  std::vector<int64_t> new_shape_vec;
+  for (int i = 0; i < 4; i++) {
+    new_shape_vec.push_back(0);
+  }
+
+  for (size_t i = 0; i < operations.size(); i++) {
+    new_shape_vec[i] = shape_vec[operations[i]];
+  }
+  Shape4D new_shape;
+  new_shape.shape_n = new_shape_vec[0];
+  new_shape.shape_c = new_shape_vec[1];
+  new_shape.shape_h = new_shape_vec[2];
+  new_shape.shape_w = new_shape_vec[3];
+
+  return new_shape;
+}
+
+bool isCombine(std::vector<std::vector<int64_t>> reshape_operation) {
+  for (size_t i = 0; i < reshape_operation.size(); i++) {
+    if (reshape_operation[i].size() > 1) {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::vector<std::vector<int64_t>> RearrangeReshape(std::vector<int64_t> transpose_op,
+                                                  std::vector<std::vector<int64_t>> reshape_op) {
+  std::vector<std::vector<int64_t>> new_reshape;
+  std::map<size_t, int64_t> swap_map;
+  for (size_t i = 0; i < transpose_op.size(); i++) {
+    swap_map[i] = transpose_op[i];
+  }
+
+  if (isCombine(reshape_op)) {
+    for (auto op : reshape_op) {
+      std::vector<int64_t> tmp;
+      for (size_t i = 0; i < op.size(); i++) {
+        tmp.push_back(swap_map[op[i]]);
+      }
+      new_reshape.push_back(tmp);
+    }
+  } else {
+    for (size_t i = 0; i < transpose_op.size(); i++) {
+      new_reshape.push_back(reshape_op[transpose_op[i]]);
+    }
+  }
+  return new_reshape;
+}
+
+bool SameShapeAfterReshape(Shape4D origin, std::vector<std::vector<int64_t>> reshape_op, Shape4D compared) {
+  std::vector<int64_t> shape_vec;
+  shape_vec.push_back(origin.shape_n);
+  shape_vec.push_back(origin.shape_c);
+  shape_vec.push_back(origin.shape_h);
+  shape_vec.push_back(origin.shape_w);
+  std::vector<int64_t> compared_vec;
+  compared_vec.push_back(compared.shape_n);
+  compared_vec.push_back(compared.shape_c);
+  compared_vec.push_back(compared.shape_h);
+  compared_vec.push_back(compared.shape_w);
+
+  if (isCombine(reshape_op)) {
+    std::vector<int64_t> new_shape_vec;
+    for (size_t i = 0; i < reshape_op.size(); i++) {
+      int64_t tmp = 1;
+      for (auto pos : reshape_op[i]) {
+        tmp *= shape_vec[pos];
+      }
+      new_shape_vec.push_back(tmp);
+    }
+    Shape4D new_shape;
+    new_shape.shape_n = new_shape_vec[0];
+    new_shape.shape_c = new_shape_vec[1];
+    new_shape.shape_h = new_shape_vec[2];
+    new_shape.shape_w = new_shape_vec[3];
+    return SameShape(new_shape, compared);
+  } else {
+    for (size_t i = 0; i < reshape_op.size(); i++) {
+      shape_vec[reshape_op[i][0]] /= compared_vec[i];
+    }
+    if (shape_vec[0] == 1 && shape_vec[1] == 1 && shape_vec[2] == 1 && shape_vec[3] == 1) {
+      return true;
+    }
+    return false;
+  }
+}
+
+bool isAdjacent(Shape4D incoming_shape, Shape4D current_shape, std::vector<int64_t> transpose_op,
+                std::vector<std::vector<int64_t>> reshape_op) {
+  if (transpose_op.size() != 0 && reshape_op.size() != 0) {
+    std::vector<std::vector<int64_t>> rearrange_reshape_op = RearrangeReshape(transpose_op, reshape_op);
+
+    return SameShapeAfterReshape(incoming_shape, rearrange_reshape_op, current_shape);
+  }
+
+  if (transpose_op.size() != 0) {
+    return SameShape(ShapeConversion(incoming_shape, transpose_op), current_shape);
+  }
+
+  return SameShapeAfterReshape(incoming_shape, reshape_op, current_shape);
+}
+
 // Compute redistributed cost
 double CostRedis(const Graph::NodeType &node,
                  const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
-                 const std::vector<std::vector<float>> &mode, const Graph &graph) {
+                 const std::vector<std::vector<float>> &mode, const Graph &graph, int64_t loop) {
   // Store value of cost redist
   double cost_redis = 0;
 
@@ -78,36 +187,78 @@ double CostRedis(const Graph::NodeType &node,
   for (size_t i_strategy = 0; i_strategy < num_strategy; i_strategy++) {
     // Find its forward nodes
     for (size_t i_node = 0; i_node < num_node_in; i_node++) {
-      if (graph.nodes[node.node_in[i_node]].name == node_name_to_strategy[i_strategy].first &&
-          SameShape(graph.nodes[node.node_in[i_node]].tensor_parm.tensor_shape,
-                    node.apply.arguments[i_node].tensor_shape)) {
-        bool is_search_forward = true;
-        cost_redis +=
-          CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, input_tensor, is_search_forward);
+      if (graph.nodes[node.node_in[i_node]].name == node_name_to_strategy[i_strategy].first) {
+        bool adjacent = false;
+        // find on which node_out branch is current node
+        for (auto out_node : graph.nodes[node.node_in[i_node]].node_out) {
+          if (graph.nodes[out_node.idx].name.compare(node.name) == 0) {
+            // shape trans
+            std::vector<int64_t> transpose_combined =
+              TransposeCombine(graph.nodes[node.node_in[i_node]].transpose_mapping, out_node.transpose_mapping);
+            std::vector<std::vector<int64_t>> reshape_combined =
+              ReshapeCombine(graph.nodes[node.node_in[i_node]].reshape_mapping, out_node.reshape_mapping);
+            adjacent = isAdjacent(graph.nodes[node.node_in[i_node]].tensor_parm.tensor_shape,
+                                  node.apply.arguments[i_node].tensor_shape, transpose_combined, reshape_combined);
+            MS_LOG(ERROR) << "isAdj: " << adjacent;
+            break;
+          }
+        }
+        if (adjacent) {
+          bool is_search_forward = true;
+          auto tmp = CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, input_tensor,
+                                               is_search_forward, loop);
+          cost_redis += tmp;
+        }
       }
     }
 
     // Find its backward nodes
     for (size_t i_node = 0; i_node < num_node_out; i_node++) {
-      bool is_same_shape =
-        SameShape(graph.nodes[node.node_out[i_node]].apply.arguments[0].tensor_shape, node.tensor_parm.tensor_shape) ||
-        SameShape(graph.nodes[node.node_out[i_node]].apply.arguments[1].tensor_shape, node.tensor_parm.tensor_shape);
-      if (graph.nodes[node.node_out[i_node]].name == node_name_to_strategy[i_strategy].first && is_same_shape) {
-        bool is_search_forward = false;
-        cost_redis +=
-          CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, output_tensor, is_search_forward);
+      if (graph.nodes[node.node_out[i_node].idx].name == node_name_to_strategy[i_strategy].first) {
+        bool adjacent = false;
+        for (size_t i = 0; i < MAX_INPUT_NUM; i++) {
+          std::vector<int64_t> transpose_combined =
+            TransposeCombine(node.transpose_mapping, node.node_out[i_node].transpose_mapping);
+          std::vector<std::vector<int64_t>> reshape_combined =
+            ReshapeCombine(node.reshape_mapping, node.node_out[i_node].reshape_mapping);
+          adjacent = isAdjacent(node.tensor_parm.tensor_shape,
+                                graph.nodes[node.node_out[i_node].idx].apply.arguments[i].tensor_shape,
+                                transpose_combined, reshape_combined);
+          MS_LOG(ERROR) << "isAdj: " << adjacent;
+          break;
+        }
+        if (adjacent) {
+          bool is_search_forward = false;
+          auto tmp = CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, output_tensor,
+                                               is_search_forward, loop);
+          cost_redis += tmp;
+        }
       }
     }
 
     // Calculate the Redis Cost of node_in_aux
     for (size_t i_node = 0; i_node < node.node_in_aux.size(); i_node++) {
       size_t index = node.node_in_aux_idx[i_node];
-      if (graph.nodes[node.node_in_aux[i_node]].name == node_name_to_strategy[i_strategy].first &&
-          SameShape(graph.nodes[node.node_in_aux[i_node]].tensor_parm.tensor_shape,
-                    node.apply.arguments[index].tensor_shape)) {
-        bool is_search_forward = true;
-        cost_redis +=
-          CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, index, input_tensor, is_search_forward);
+      if (graph.nodes[node.node_in_aux[i_node]].name == node_name_to_strategy[i_strategy].first) {
+        bool adjacent = false;
+        for (auto out_node : graph.nodes[node.node_in_aux[i_node]].node_out) {
+          if (graph.nodes[out_node.idx].name.compare(node.name) == 0) {
+            std::vector<int64_t> transpose_combined =
+              TransposeCombine(graph.nodes[node.node_in_aux[i_node]].transpose_mapping, out_node.transpose_mapping);
+            std::vector<std::vector<int64_t>> reshape_combined = ReshapeCombine(
+              graph.nodes[node.node_in_aux[i_node]].reshape_mapping, out_node.reshape_mapping);
+            adjacent = isAdjacent(graph.nodes[node.node_in_aux[i_node]].tensor_parm.tensor_shape,
+                                  node.apply.arguments[index].tensor_shape, transpose_combined, reshape_combined);
+            MS_LOG(ERROR) << "isAdj: " << adjacent;
+            break;
+          }
+        }
+        if (adjacent) {
+          bool is_search_forward = true;
+          auto tmp = CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, index, input_tensor,
+                                               is_search_forward, loop);
+          cost_redis += tmp;
+        }
       }
     }
   }
@@ -117,15 +268,21 @@ double CostRedis(const Graph::NodeType &node,
 
 double CostRedisWithAdjacentNode(const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
                                  const std::vector<std::vector<float>> &mode, size_t i_strategy, size_t i_node,
-                                 double tensor_size, bool search_forward) {
+                                 double tensor_size, bool search_forward, int64_t loop) {
   double new_redis_cost = 0;
   bool diff = false;
-
   auto output_tensor = node_name_to_strategy[i_strategy].second.outputTensor;
   auto input_tensor = node_name_to_strategy[i_strategy].second.inputTensor[0];
 
   if (search_forward) {
     float output_dims[NDIMS] = {output_tensor.str_n, output_tensor.str_c, output_tensor.str_h, output_tensor.str_w};
+    if (!output_tensor.decomposed_custom_strategy.empty() &&
+        output_tensor.decomposed_custom_strategy.size() > static_cast<size_t>(loop)) {
+      output_dims[0] = output_tensor.decomposed_custom_strategy[loop].str_n;
+      output_dims[1] = output_tensor.decomposed_custom_strategy[loop].str_c;
+      output_dims[2] = output_tensor.decomposed_custom_strategy[loop].str_h;
+      output_dims[3] = output_tensor.decomposed_custom_strategy[loop].str_w;
+    }
     for (size_t i = 0; i < NDIMS; ++i) {
       if (output_dims[i] == 0 || mode[i_node][i] == 0) {
         MS_LOG(EXCEPTION) << "divisors cannot be 0!";
@@ -137,6 +294,13 @@ double CostRedisWithAdjacentNode(const std::vector<std::pair<std::string, Strate
     }
   } else {
     float input_dims[NDIMS] = {input_tensor.str_n, input_tensor.str_c, input_tensor.str_h, input_tensor.str_w};
+    if (!input_tensor.decomposed_custom_strategy.empty() &&
+        input_tensor.decomposed_custom_strategy.size() > static_cast<size_t>(loop)) {
+      input_dims[0] = input_tensor.decomposed_custom_strategy[loop].str_n;
+      input_dims[1] = input_tensor.decomposed_custom_strategy[loop].str_c;
+      input_dims[2] = input_tensor.decomposed_custom_strategy[loop].str_h;
+      input_dims[3] = input_tensor.decomposed_custom_strategy[loop].str_w;
+    }
     for (size_t i = 0; i < NDIMS; ++i) {
       if (input_dims[i] == 0 || mode[2][i] == 0) {
         MS_LOG(EXCEPTION) << "divisors cannot be 0!";
@@ -169,7 +333,7 @@ bool hasBeenSplitted(const Graph::NodeType &node, const bool dyn_shape_tmp_fix) 
 // Get optimal strategy for MatMul
 StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
                                       const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
-                                      const Graph &graph, const bool isTraining) {
+                                      const Graph &graph, const bool isTraining, int64_t loop) {
   int64_t edge_i =
     static_cast<int64_t>(node.apply.arguments[0].tensor_shape.shape_h * node.apply.arguments[0].tensor_str.str_h);
   int64_t edge_j =
@@ -193,7 +357,7 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 0.5, 1}, {1, 1, 1, 1}, {1, 1, 0.5, 1}};
     double cost_if_cut_i = StrConcatDimI(edge_j, edge_k);
-    double redist_if_cut_i = CostRedis(node, node_name_to_strategy, mode, graph);
+    double redist_if_cut_i = CostRedis(node, node_name_to_strategy, mode, graph, loop);
     double total_cost_if_cut_i = cost_if_cut_i + redist_if_cut_i;
     MS_LOG(INFO) << "If the I-axis is cut, the op-cost is " << cost_if_cut_i << ", the redist-cost is "
                  << redist_if_cut_i << ", and the total cost is " << total_cost_if_cut_i;
@@ -206,7 +370,7 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 1, 1}, {1, 1, 1, 0.5}, {1, 1, 1, 0.5}};
     double cost_if_cut_j = StrConcatDimJ(edge_i, edge_k);
-    double redist_if_cut_j = CostRedis(node, node_name_to_strategy, mode, graph);
+    double redist_if_cut_j = CostRedis(node, node_name_to_strategy, mode, graph, loop);
     double total_cost_if_cut_j = cost_if_cut_j + redist_if_cut_j;
     MS_LOG(INFO) << "If the J-axis is cut, the op-cost is " << cost_if_cut_j << ", the redist-cost is "
                  << redist_if_cut_j << ", and the total cost is " << total_cost_if_cut_j;
@@ -218,7 +382,7 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 1, 0.5}, {1, 1, 0.5, 1}, {1, 1, 1, 1}};
     double cost_if_cut_k = StrReduceDimK(edge_i, edge_j);
-    double redist_if_cut_k = CostRedis(node, node_name_to_strategy, mode, graph);
+    double redist_if_cut_k = CostRedis(node, node_name_to_strategy, mode, graph, loop);
     double total_cost_if_cut_k = cost_if_cut_k + redist_if_cut_k;
     MS_LOG(INFO) << "If the K-axis is cut, the op-cost is " << cost_if_cut_k << ", the redist-cost is "
                  << redist_if_cut_k << ", and the total cost is " << total_cost_if_cut_k;
@@ -231,7 +395,7 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
     std::vector<std::vector<float>> mode = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}};
     double cost_if_no_cut =
       StrRecom(StrConcatDimI(edge_j, edge_k), StrConcatDimJ(edge_i, edge_k), StrReduceDimK(edge_i, edge_j));
-    double redist_if_no_cut = CostRedis(node, node_name_to_strategy, mode, graph);
+    double redist_if_no_cut = CostRedis(node, node_name_to_strategy, mode, graph, loop);
     double total_cost_if_no_cut = cost_if_no_cut + redist_if_no_cut;
     MS_LOG(INFO) << "If do NOT cut the axis, the op-cost is " << cost_if_no_cut << ", the redist-cost is "
                  << redist_if_no_cut << ", and the total cost is " << total_cost_if_no_cut;

@@ -77,6 +77,12 @@ struct OperatorRec {
   std::vector<StrategyRec> strs;
 };
 
+struct NodeDep {
+  size_t idx;
+  std::vector<int64_t> transpose_mapping;
+  std::vector<std::vector<int64_t>> reshape_mapping;
+};
+
 // Define simplified dataflow Graph for partitioning
 class Graph {
  public:
@@ -85,12 +91,15 @@ class Graph {
     // Nodes that point to this node
     std::vector<size_t> node_in;
     // Nodes that point from this node
-    std::vector<size_t> node_out;
+    std::vector<NodeDep> node_out;
     // Nodes that point to this node via auxiliary edges
     std::vector<size_t> node_in_aux;
     // Input indices of the nodes that point to this node via auxliary edges
     std::vector<size_t> node_in_aux_idx;
-
+    //  operation of transpose
+    std::vector<int64_t> transpose_mapping;
+    // operation of reshape
+    std::vector<std::vector<int64_t>> reshape_mapping;
     // Node Type Info: Application or Constant. Defined in enum <InfoType> .
     InfoType info;
     // Operator info. Defined in struct <OperatorRec> .
@@ -99,6 +108,8 @@ class Graph {
     TensorParam tensor_parm;
 
     std::string param_name;
+    // yield to user-defined strategy
+    bool interfered_sapp = false;
   };
 
   bool dyn_shape_tmp_fix = false;
@@ -106,7 +117,65 @@ class Graph {
   int64_t micro_batch_size = 1;
 
   std::vector<Graph::NodeType> nodes;  // Nodes of the graph. Public.
-};                                     // Define simplified dataflow Graph for partitioning
+};  // Define simplified dataflow Graph for partitioning
+
+inline std::vector<int64_t> TransposeCombine(std::vector<int64_t> tranpose_mapping,
+                                      std::vector<int64_t> node_out_tranpose_mapping) {
+  std::vector<int64_t> updated;
+
+  if (tranpose_mapping.size() == 0) {
+    return node_out_tranpose_mapping;
+  }
+
+  if (node_out_tranpose_mapping.size() == 0) {
+    return tranpose_mapping;
+  }
+
+  if (tranpose_mapping.size() != node_out_tranpose_mapping.size()) {
+    MS_LOG(WARNING) << "tranpose_mapping " << tranpose_mapping << " and node_out_tranpose_mapping "
+                    << node_out_tranpose_mapping << " should share same size";
+    return updated;
+  }
+
+  updated.insert(updated.begin(), node_out_tranpose_mapping.size(), 0);
+
+  for (size_t i = 0; i < node_out_tranpose_mapping.size(); i++) {
+    updated[i] = tranpose_mapping[node_out_tranpose_mapping[i]];
+  }
+  MS_LOG(INFO) << "tranpose_mapping " << tranpose_mapping << " and node_out_tranpose_mapping "
+               << node_out_tranpose_mapping;
+  MS_LOG(INFO) << "after operation updating, correspondence is: " << updated;
+  return updated;
+}
+
+inline std::vector<std::vector<int64_t>> ReshapeCombine(std::vector<std::vector<int64_t>> reshape_mapping,
+                                                 std::vector<std::vector<int64_t>> node_out_reshape_mapping) {
+  if (reshape_mapping.size() == 0) {
+    return node_out_reshape_mapping;
+  }
+
+  if (node_out_reshape_mapping.size() == 0) {
+    return reshape_mapping;
+  }
+
+  std::vector<std::vector<int64_t>> updated;
+  for (size_t i = 0; i < node_out_reshape_mapping.size(); i++) {
+    std::vector<int64_t> tmp;
+    if (node_out_reshape_mapping[i].size() == 0) {
+      tmp.push_back(i);
+    }
+    for (int64_t ii : node_out_reshape_mapping[i]) {
+      tmp.insert(tmp.end(), reshape_mapping[ii].begin(), reshape_mapping[ii].end());
+    }
+    std::set<int64_t> s(tmp.begin(), tmp.end());
+    tmp.assign(s.begin(), s.end());
+
+    updated.push_back(tmp);
+  }
+
+  return updated;
+}
+
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // PARALLEL_AUTO_PARALLEL_REC_GRAPH_H_

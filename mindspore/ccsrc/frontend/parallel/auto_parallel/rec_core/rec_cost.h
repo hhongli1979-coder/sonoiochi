@@ -51,18 +51,18 @@ double minNodeSize(const Graph::NodeType &node);
 
 double CostRedis(const Graph::NodeType &node,
                  const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
-                 const std::vector<std::vector<float>> &mode, const Graph &graph);
+                 const std::vector<std::vector<float>> &mode, const Graph &graph, int64_t loop=0);
 
 double CostRedisWithAdjacentNode(const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
                                  const std::vector<std::vector<float>> &mode, size_t i_strategy, size_t i_node,
-                                 double tensor_size, bool is_search_forward);
+                                 double tensor_size, bool is_search_forward, int64_t loop=0);
 
 // class CostMatMul is used to compute the cost of MatMul operator.
 class CostMatMul {
  public:
   StrategyRec GetOptimalStr(const Graph::NodeType &node,
                             const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
-                            const Graph &graph, const bool isTraining);
+                            const Graph &graph, const bool isTraining, int64_t loop);
 
   double GetMaxCostIn(const OperatorRec &op);
 
