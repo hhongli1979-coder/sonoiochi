@@ -5392,9 +5392,13 @@ def rad2deg(x):
     """
     if not isinstance(x, (Tensor, Tensor_)):
         raise TypeError("The input x must be tensor")
-    x_dtype = dtype_(x)
-    _check_input_dtype("x", x_dtype, [mstype.float16, mstype.float32, mstype.float64], "")
-    if x_dtype == mstype.float16:
+    input_dtype = dtype_(x)
+    valid_types = [mstype.float16, mstype.float32, mstype.float64]
+    if input_dtype not in valid_types:
+        names = [t.__name__ if hasattr(t, "__name__") else t for t in valid_types]
+        input_dtype = input_dtype.__name__ if hasattr(input_dtype, '__name__') else repr(input_dtype)
+        raise TypeError(f"For 'rad2deg', the 'input' should be one of '{names}', but got type '{input_dtype}'")
+    if input_dtype == mstype.float16:
         out = x * (Tensor(180.0 / math.pi).astype(mstype.float16))
     else:
         out = x * 180.0 / math.pi
