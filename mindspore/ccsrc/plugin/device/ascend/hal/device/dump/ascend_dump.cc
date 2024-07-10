@@ -178,8 +178,8 @@ bool AscendAsyncDump::ConvertFormatForOneTensor(dump_data_t *dump_tensor_info) {
   } else if (dump_tensor_info->host_shape.empty()) {
     host_format = device_format;
     dump_tensor_info->host_shape = dump_tensor_info->device_shape;
-    MS_LOG(WARNING) << "The host shape is empty for file: " << dump_tensor_info->dump_file_path
-                    << ", use device shape as host shape: " << dump_tensor_info->host_shape;
+    MS_LOG(INFO) << "The host shape is empty for file: " << dump_tensor_info->dump_file_path
+                 << ", use device shape as host shape: " << dump_tensor_info->host_shape;
   } else {
     host_format = kOpFormat_ND;
   }
