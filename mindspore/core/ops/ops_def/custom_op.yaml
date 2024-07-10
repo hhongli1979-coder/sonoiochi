@@ -13,4 +13,4 @@ custom:
     disable: True
   dispatch:
     enable: True
-    Ascend: CustomAscned
+    Ascend: CustomAscend
