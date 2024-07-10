@@ -19,7 +19,7 @@
 namespace mindspore::ops {
 extern std::unordered_map<std::string, OpDefPtr> gOpDefTable;  // defined in gen_ops_def.cc
 OpDefPtr GetOpDef(const std::string &op_name) {
-  if (op_name == kOpCustomOpName) {
+  if (op_name == kCustomOpName) {
     auto ms_context = MsContext::GetInstance();
     // TODO(jiaorui) device_target ASCNED?
     if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
