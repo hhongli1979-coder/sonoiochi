@@ -73,10 +73,11 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
     {
       std::lock_guard<std::mutex> count_lock(kPrintCountMutex);
       if (kPrintCount++ % kPrintCountInterval == 0) {
-        MS_LOG(INFO) << "Event value fd: " << fd << ", events: " << events << ", state: " << conn->state
-                     << ", errcode: " << conn->error_code << ", errno: " << errno
-                     << ", to: " << conn->destination.c_str() << ", type:" << conn->recv_message_type
-                     << ", remote: " << conn->is_remote;
+        MS_LOG(WARNING) << "Event value fd: " << fd << ", events: " << events << ", state: " << conn->state
+                        << ", errcode: " << conn->error_code << ", errno: " << errno << ", to: " << conn->destination
+                        << ", type:" << conn->recv_message_type << ", remote: " << conn->is_remote << ", from "
+                        << conn->source << ", please check to address: " << conn->destination
+                        << " in worker log to find out which worker disconnected.";
         (void)usleep(kPrintTimeInterval);
       }
     }
