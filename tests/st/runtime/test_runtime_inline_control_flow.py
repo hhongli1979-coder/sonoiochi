@@ -951,10 +951,7 @@ class TupleParaNet(Cell):
         return paralist[0]
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_tuple_parameter():
     """
     Feature: Contrtol flow inline.
@@ -971,10 +968,7 @@ def test_tuple_parameter():
     print(mindir_load(input_3_ele))
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_call_same_graph():
     """
     Feature: Contrtol flow inline.
