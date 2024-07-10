@@ -721,10 +721,6 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   }
   if (kernel::IsEnabledAclnnDispatch(op_name)) {
     if (!kernel::IsRegisteredAclnnOp(op_name)) {
-      if (kernel::IsViewOp(op_name)) {
-        MS_LOG(INFO) << "Kernel " << node->fullname_with_scope() << " is view op and not support aclnn";
-        return false;
-      }
       MS_LOG_WITH_NODE(EXCEPTION, node) << "Kernel " << node->fullname_with_scope()
                                         << " is enabled dispatch in yaml, but not registered an aclnn kernelmod.";
     }
