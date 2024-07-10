@@ -586,6 +586,15 @@ void MemoryTraceManager::MergeBlocks() {
     MergeBlocksForSameDeviceContext(&kernel_memory_trace_blocks, &((*merged_memory_trace_blocks_)[device_context]));
     MS_LOG(DEBUG) << "The number of merged blocks is " << (*merged_memory_trace_blocks_)[device_context].size()
                   << ", device type: " << device_context->device_context_key().device_name_;
+
+    MS_LOG(WARNING) << "The number of merged blocks is " << (*merged_memory_trace_blocks_)[device_context].size()
+                    << ", device type: " << device_context->device_context_key().device_name_;
+    // lzylog
+    for (auto &merge_block : (*merged_memory_trace_blocks_)[device_context]) {
+      MS_EXCEPTION_IF_NULL(merge_block);
+      MS_LOG(WARNING) << "lzylog block start: " << (void *)merge_block->start_ << ", size: " << merge_block->size_
+                      << ", end: " << (void *)merge_block->end_;
+    }
   }
 }
 
