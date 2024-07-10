@@ -641,6 +641,11 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
     DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+    MS_LOG(ERROR)<<"Tensor device_address:"<<tensor->device_address();
+    if (tensor->device_address()) {
+      MS_LOG(ERROR)<<"Tensor kernel_tensor:"<<std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->kernel_tensor();
+    }
+//    runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
     return tensor;
   }
 
@@ -656,6 +661,11 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   // The tensor needs to be converted to contiguous before being given to the actors.
   // After the view feature is supported in the graph mode, the following code will be deleted.
   DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  MS_LOG(ERROR)<<"Tensor device_address:"<<tensor->device_address();
+  if (tensor->device_address()) {
+    MS_LOG(ERROR)<<"Tensor kernel_tensor:"<<std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->kernel_tensor();
+  }
+//  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
   return tensor;
 }
 
@@ -679,6 +689,11 @@ TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t 
   // The tensor needs to be converted to contiguous before being given to the actors.
   // After the view feature is supported in the graph mode, the following code will be deleted.
   DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  MS_LOG(ERROR)<<"Tensor device_address:"<<tensor->device_address();
+  if (tensor->device_address()) {
+    MS_LOG(ERROR)<<"Tensor kernel_tensor:"<<std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->kernel_tensor();
+  }
+//  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
 
   if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
     static auto callback = [](const tensor::Tensor *tensor) { tensors_need_reprepare_.insert(tensor); };

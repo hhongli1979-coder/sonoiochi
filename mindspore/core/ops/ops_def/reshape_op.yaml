@@ -15,3 +15,4 @@ reshape:
     Ascend: ReshapeAscend
     CPU: ReshapeCPU
     GPU: ReshapeGPU
+    
