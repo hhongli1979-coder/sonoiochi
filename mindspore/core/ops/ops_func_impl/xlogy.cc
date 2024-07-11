@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/ops_func_impl/xlogy_tensor.h"
+#include "ops/ops_func_impl/xlogy.h"
 #include <memory>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
