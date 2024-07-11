@@ -48,6 +48,7 @@ from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d
                                          constant_pad_nd_op, dropout_ext_op, reverse_v2_impl)
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
 from mindspore.common.generator import default_generator
+from mindspore.ops.auto_generate import hardshrink
 
 abs_ = P.Abs()
 add_ = P.Add()
@@ -1909,55 +1910,6 @@ def kl_div(logits, labels, reduction='mean'):
         return kl_div_sum / total_size
 
     return _get_cache_prim(P.KLDivLoss)(reduction=reduction)(logits, labels)
-
-
-def hardshrink(x, lambd=0.5):
-    r"""
-    Hard Shrink activation function. Calculates the output according to the input elements.
-
-    The formula is defined as follows:
-
-    .. math::
-        \text{HardShrink}(x) =
-        \begin{cases}
-        x, & \text{ if } x > \lambda \\
-        x, & \text{ if } x < -\lambda \\
-        0, & \text{ otherwise }
-        \end{cases}
-
-    HShrink Activation Function Graph:
-
-    .. image:: ../images/HShrink.png
-        :align: center
-
-    Args:
-        x (Tensor): The input of Hard Shrink with data type of float16 or float32.
-        lambd (float, optional): The threshold :math:`\lambda` defined by the Hard Shrink formula.
-            Default: ``0.5`` .
-
-    Returns:
-        Tensor, has the same data type and shape as the input `x`.
-
-    Raises:
-        TypeError: If `lambd` is not a float.
-        TypeError: If `x` is not a tensor.
-        TypeError: If dtype of `x` is neither float16 nor float32.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[ 0.5,  1,  2.0], [0.0533,0.0776,-2.1233]]), mindspore.float32)
-        >>> output = ops.hardshrink(x)
-        >>> print(output)
-        [[ 0.      1.      2.    ]
-        [ 0.      0.     -2.1233]]
-    """
-    hshrink_op = _get_cache_prim(P.HShrink)(lambd)
-    return hshrink_op(x)
 
 
 @constexpr
@@ -6102,18 +6054,23 @@ def adaptive_avg_pool1d(input, output_size):
 
 
 def layer_norm(input, normalized_shape, weight=None, bias=None, eps=1e-5):
-    r"""Applies the Layer Normalization to the input tensor.
+    r"""Applies the Layer Normalization on the mini-batch input.
 
-    This operator will normalize the input tensor on given axis. LayerNorm is described in the paper
+    Layer normalization is widely used in recurrent neural networks. Apply normalization to the mini-batch
+    input of a single training case. LayerNorm is described in the paper
     `Layer Normalization <https://arxiv.org/abs/1607.06450>`_.
 
-    .. math::
-        y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
+    Unlike batch normalization, layer normalization performs the exact same calculations at training and
+    test time. Applies to all channels and pixels, even batch_size=1. The formula is as follows:
 
-    where :math:`\gamma` is weight, :math:`\beta` is bias, :math:`\epsilon` is eps.
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    where :math:`\gamma` is the weight value learned through training, :math:`\beta` is the bias value
+    learned through training.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, \ldots)`. The input of LayerNorm.
+        input (Tensor): The shape of input is `(N, *)`, where `*` represents any additional dimension.
         normalized_shape (Union(int, tuple[int], list[int])): The normalized shape of `input` for LayerNorm.
           `normalized_shape` equal to `input_shape[begin_norm_axis:]`, where `begin_norm_axis` represents the axis
           where normalization begins.
@@ -6125,7 +6082,7 @@ def layer_norm(input, normalized_shape, weight=None, bias=None, eps=1e-5):
           Default: ``1e-5`` .
 
     Returns:
-        - **output** (Tensor) - The normalized input, has the same type and shape as the `input`.
+        Tensor. The normalized tensor, has the same type and shape as the `input`.
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -6416,6 +6373,7 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
     Args:
         logits (Tensor): The predictive value whose data type must be float16 or float32.
         labels (Tensor): The target value which has the same shape and data type as `logits`.
+            And the data type is float16 or float32.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
             Its shape must be able to broadcast to that of `logits` and `labels`.
             And it must have the same shape and data type as `logits`. Default: ``None`` . If set to ``None`` ,
