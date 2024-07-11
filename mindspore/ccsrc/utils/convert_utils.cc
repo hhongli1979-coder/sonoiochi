@@ -253,11 +253,14 @@ bool Isomorphic(const FuncGraphPtr &fg1, const FuncGraphPtr &fg2, FuncGraphPairM
   return false;
 }
 
-tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar) {
+tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar, const std::optional<TypePtr> &dtype) {
   if (scalar == nullptr) {
     MS_EXCEPTION(ArgumentError) << "Nullptr Error!";
   }
   TypePtr data_type = scalar->type();
+  if (dtype.has_value()) {
+    data_type = dtype.value();
+  }
   MS_EXCEPTION_IF_NULL(data_type);
   TypeId type_id = data_type->type_id();
   switch (type_id) {
