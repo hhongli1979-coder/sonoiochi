@@ -52,8 +52,8 @@ std::vector<int64_t> XLogYTensorFuncImpl::BroadcastShape(const std::vector<int64
       res[miss + i] = y_shape[i];
       continue;
     }
-    MS_EXCEPTION(ValueError) << "For XLogYTensor, the shape of " << x_name << " " << x_shape << " and the shape of "
-                             << y_name << " " << y_shape << " cannot broadcast.";
+    MS_EXCEPTION(ValueError) << "For XLogy, the shape of " << x_name << " " << x_shape << " and the shape of " << y_name
+                             << " " << y_shape << " cannot broadcast.";
   }
   return res;
 }
@@ -110,6 +110,6 @@ TypePtrList XLogYTensorFuncImpl::InferType(const PrimitivePtr &primitive, const 
   return {promote_type};
 }
 
-REGISTER_SIMPLE_INFER(kNameXLogYTensor, XLogYTensorFuncImpl)
+REGISTER_SIMPLE_INFER(kNameXLogy, XLogYTensorFuncImpl)
 }  // namespace ops
 }  // namespace mindspore

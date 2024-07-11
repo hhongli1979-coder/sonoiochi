@@ -1,4 +1,4 @@
-xlogy_tensor:
+xlogy:
     description: |
         Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
         Returns zero when `input` is zero.
@@ -10,8 +10,12 @@ xlogy_tensor:
         Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
 
         Args:
-            input (Tensor): The first input is a tensor.
-            other (Tensor): The second input is a Tensor.
+            input (Tensor, number.Number, bool): The first input is a number.Number or a bool or a tensor whose data
+            type is `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            other (Tensor, number.Number, bool): The second input is a number.Number or a bool or a tensor whose data
+            type is `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
 
         Returns:
             Tensor, the shape is the broadcast of `input` and `other`,
@@ -23,7 +27,7 @@ xlogy_tensor:
             ValueError: If `input` and `other` can not broadcast.
 
         Supported Platforms:
-            ``Ascend``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> import mindspore
