@@ -586,7 +586,6 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
 
   // Allocate continuous memory and send output to trigger the step running.
   if (common::GetEnv("ms_base") == "1" && continuous_memory_alloc_list_list_.size() > 0) {
-    MS_LOG(ERROR) << "TEST malloc for continuous memory.";
     SendMemoryAllocReq(context);
   } else {
     PostRun(context);
@@ -612,7 +611,6 @@ void DataPrepareActor::SendProfilerReq(OpContext<DeviceTensor> *const context) {
 void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   if (common::GetEnv("ms_base") == "1" && continuous_memory_alloc_list_list_.size() > 0) {
-    MS_LOG(ERROR) << "TEST : malloc continuous memory.";
     SendMemoryAllocReq(context);
   } else {
     PostRun(context);
@@ -620,6 +618,7 @@ void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
 }
 
 void DataPrepareActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
+  MS_LOG(ERROR) << "TEST : malloc continuous memory.";
   // Allocate continuous memory in the begin of the step running.
   if (ActorDispatcher::is_memory_allocation_sync()) {
     if (!ActorDispatcher::enable_use_trace_memory()) {

@@ -134,7 +134,14 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
       AddStreamIdForCommunicationOp(node, is_pp_interleave);
       enable_multi_stream = true;
     } else {
-      AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+      static bool add_more_stream = common::GetEnv("add_more_stream") == "1";
+      if (add_more_stream) {
+        auto id = (node->fullname_with_scope().size() & 1) == 0 ? kDefaultStreamIndex : 3;
+        MS_LOG(INFO) << "TEST set stream id : " << id << " for node : " << node->fullname_with_scope();
+        AnfAlgo::SetStreamId(id, node.get());
+      } else {
+        AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+      }
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
   }

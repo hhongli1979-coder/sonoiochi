@@ -136,8 +136,8 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
     if (swap_manager_ != nullptr) {
       device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), stream_id);
     } else {
-      device_ptr =
-        mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem(), address->need_recycle(), stream_id);
+      device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
+                                                      address->need_recycle(), stream_id);
     }
 
     if (!device_ptr) {
