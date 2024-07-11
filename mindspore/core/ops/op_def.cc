@@ -15,7 +15,7 @@
  */
 
 #include "ops/op_def.h"
-#include "ops/auto_generate/gen_ops_name.h"
+#include "ops/other_op_name.h"
 namespace mindspore::ops {
 extern std::unordered_map<std::string, OpDefPtr> gOpDefTable;  // defined in gen_ops_def.cc
 OpDefPtr GetOpDef(const std::string &op_name) {
