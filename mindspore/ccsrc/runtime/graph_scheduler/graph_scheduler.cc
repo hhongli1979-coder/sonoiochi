@@ -498,6 +498,7 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   if (debugger->DebuggerBackendEnabled()) {
     debugger_actor_need = true;
   }
+  debugger_actor_need = false;
 #endif
 #ifndef ENABLE_SECURITY
   if (debugger_actor_need) {
