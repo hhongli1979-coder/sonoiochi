@@ -158,12 +158,16 @@ void TestOpFuncImplWithMultiInputOpParams(const OpFuncImplPtr &infer_impl, const
 
 void TestOpFuncImplSimpleInferWithEltwiseOpParams(const OpFuncImplPtr &infer_impl, const std::string &prim_name,
                                                   const EltwiseOpParams &param) {
+  if (!IsDynamic(param.x_shape)) { return; }
   auto primitive = std::make_shared<Primitive>(prim_name);
   ASSERT_NE(primitive, nullptr);
   auto x = std::make_shared<tensor::BaseTensor>(param.x_type->type_id(), param.x_shape);
   ASSERT_NE(x, nullptr);
   ValuePtrList input_values{std::move(x)};
-  for (auto attr : param.attr_list) {
+  for (const auto &attr : param.attr_list) {
+    if (attr->isa<ValueAny>() || (attr->isa<ValueSequence>() && attr->ContainsValueAny())) {
+      return;
+    }
     input_values.push_back(std::move(attr));
   }
 
@@ -186,10 +190,14 @@ void TestOpFuncImplSimpleInferWithMultiInputOpParams(const OpFuncImplPtr &infer_
   ASSERT_TRUE(!(param.in_shape_array.empty() && param.in_type_list.empty() && param.attr_list.empty()));
   ValuePtrList input_values;
   for (size_t idx = 0; idx < param.in_shape_array.size(); ++idx) {
+    if (!IsDynamic(param.in_shape_array[idx].x_shape)) { return; }
     auto input = std::make_shared<tensor::BaseTensor>(param.in_type_list[idx]->type_id(), param.in_shape_array[idx]);
     input_values.push_back(std::move(input));
   }
   for (auto attr : param.attr_list) {
+    if (attr->isa<ValueAny>() || (attr->isa<ValueSequence> && attr->ContainsValueAny())) {
+      return;
+    }
     input_values.push_back(std::move(attr));
   }
 
@@ -206,6 +214,18 @@ void TestOpFuncImplSimpleInferWithMultiInputOpParams(const OpFuncImplPtr &infer_
 
   ShapeCompare(infer_shape, expect_shape);
   TypeCompare(infer_type, expect_type);
+}
+
+void TestOpFuncImplInferWithEltwiseOpParams(const OpFuncImplPtr &infer_impl, const std::string &prim_name,
+                                            const EltwiseOpParams &param) {
+  TestOpFuncImplWithEltwiseOpParams(infer_impl, prim_name, param);
+  TestOpFuncImplSimpleInferWithEltwiseOpParams(infer_impl, prim_name, param);
+}
+
+void TestOpFuncImplInferWithMultiInputOpParams(const OpFuncImplPtr &infer_impl, const std::string &prim_name,
+                                               const MultiInputOpParams &param) {
+  TestOpFuncImplWithMultiInputOpParams(infer_impl, prim_name, param);
+  TestOpFuncImplSimpleInferWithMultiInputOpParams(infer_impl, prim_name, param);
 }
 }  // namespace ops
 }  // namespace mindspore
