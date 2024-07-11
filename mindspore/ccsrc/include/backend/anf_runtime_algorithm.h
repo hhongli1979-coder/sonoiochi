@@ -305,6 +305,9 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   // create type id value node and add it to graph
   static ValueNodePtr CreateTypeIdValueNodeToKernelGraph(const FuncGraphPtr &func_graph, TypeId data_type);
   static ValueNodePtr CreateTypeIdValueNodeToFuncGraph(const FuncGraphPtr &func_graph, TypeId data_type);
+
+  // Only used for ascend ops.
+  static std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node);
 };
 }  // namespace session
 
