@@ -11,7 +11,7 @@ xlogy:
         out:
             dtype: tensor
     class:
-        name: XLogy
+        name: Xlogy
     function:
         disable: True
     dispatch:
