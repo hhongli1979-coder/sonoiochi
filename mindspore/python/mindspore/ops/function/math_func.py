@@ -45,7 +45,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax_ext, mean_ext_op,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
-                                         acosh_ext, xlogy_scalar_other_op, xlogy_scalar_self_op, xlogy_tensor_op)
+                                         acosh_ext, xlogy_scalar_other_op, xlogy_scalar_self_op, xlogy_op)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -1691,7 +1691,7 @@ def xlogy_ext(input, other):
         [-3.465736   0.        2.7725887]
     """
     if isinstance(input, Tensor) and isinstance(other, Tensor):
-        return xlogy_tensor_op(input, other)
+        return xlogy_op(input, other)
     if isinstance(input, Tensor) and isinstance(other, numbers.Number):
         return xlogy_scalar_other_op(input, other)
     if isinstance(input, numbers.Number) and isinstance(other, Tensor):
