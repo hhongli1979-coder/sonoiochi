@@ -26,11 +26,7 @@ void MatMulAllReduceAscend::InitializeCommonAttributes() {
   trans_b_ = GetRequiredAttr<bool>(kAttrIsTransB);
   group_ = GetRequiredAttr<std::string>(kAttrGroup);
   hccl_inner_comm_name_ = GetCommName(group_);
-  comm_turn_ = GetRequiredAttr<int64_t>(kAttrCommTurn);
-  reduce_op_ = GetRequiredAttr<std::string>(kAttrReduceOp);
-  if (comm_turn_ != 0) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', comm_turn must be 0, but got " << comm_turn_;
-  }
+  reduce_op_ = GetRequiredAttr<std::string>(kAttrOp);
 }
 
 void MatMulAllReduceAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,

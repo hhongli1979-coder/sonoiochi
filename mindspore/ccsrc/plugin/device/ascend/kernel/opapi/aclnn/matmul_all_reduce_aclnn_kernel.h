@@ -42,7 +42,7 @@ class MatMulAllReduceAscend : public AclnnKernelMod {
   bool trans_b_;
   std::string group_;
   std::string hccl_inner_comm_name_;
-  int64_t comm_turn_;
+  int64_t comm_turn_ = 0;
   void *bias_ = nullptr;
   std::string reduce_op_;
   int64_t stream_mode_ = 1;

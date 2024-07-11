@@ -150,7 +150,6 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
   opt_acl_pm->AddPass(std::make_shared<opt::ConvertPadV3GradPaddings>());
   opt_acl_pm->AddPass(std::make_shared<opt::ResizeBilinearAddAttr>());
   opt_acl_pm->AddPass(std::make_shared<opt::AddParallelGroupIdAttr>());
-  opt_acl_pm->AddPass(std::make_shared<opt::MatmulAllReduceFusion>());
   optimizer->AddPassManager(opt_acl_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -182,6 +181,7 @@ void GEBackendOptimizeACLAfterKernelSelect(const KernelGraphPtr &kernel_graph) {
   }
 #endif
   auto optimizer = std::make_shared<GraphOptimizer>();
+  auto opt_acl_after_kernel_select_pm = std::make_shared<PassManager>("opt_acl_after_kernel_select_pm");
   auto opt_acl_after_kernel_select_pm = std::make_shared<PassManager>("opt_acl_after_kernel_select_pm");
   opt_acl_after_kernel_select_pm->AddPass(std::make_shared<SetFraczGroupAttr>());
   opt_acl_after_kernel_select_pm->AddPass(std::make_shared<InsertIdentity>());
