@@ -101,9 +101,11 @@ TuplePtr UniqueWithPadInferType(const PrimitivePtr &primitive, const std::vector
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_type = input_args[0]->GetType();
+  auto pad_num_type = input_args[1]->GetType();
 
-  std::set<TypePtr> valid_types = {kInt32, kInt64, kFloat32};
+  std::set<TypePtr> valid_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("pad_num", pad_num_type, valid_types, prim_name);
 
   TypePtr y_type = x_type;
   TypePtr idx_type = kInt32;
