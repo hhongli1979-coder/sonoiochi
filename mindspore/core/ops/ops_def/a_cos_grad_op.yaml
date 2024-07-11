@@ -10,3 +10,5 @@ a_cos_grad:
       dtype: tensor
   function:
     disable: True
+  niu:
+    disable: True¹ú±ê
