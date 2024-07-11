@@ -97,7 +97,7 @@ void DumpKernelTensorStats(const DeviceContext *device_context, vector<device::D
   uint32_t rank_id = GetRankId();
   string filename = GenerateDumpPath(graph_id, rank_id) + "/" + kCsvFileName;
   CsvWriter csv;
-  auto valid_index = GetValidDumpIndex(node, tensors.size(), is_input);
+  auto valid_index = GetValidDumpIndex(node, tensors.size(), is_input, device_context);
   if (!valid_index.empty()) {
     if (!csv.OpenFile(filename, csv_header)) {
       MS_LOG(WARNING) << "filename is " << filename;

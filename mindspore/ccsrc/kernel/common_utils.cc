@@ -143,6 +143,47 @@ bool CheckShapesSame(const ShapeArray &shape_array) {
                      [&first_shape](const ShapeVector &shape) { return IsSameShape(shape, first_shape); });
 }
 
+bool IsLaunchIgnoredInputIdx(const TypePtr &input_type, const KernelMod *kernel_mod, size_t input_idx) {
+  MS_EXCEPTION_IF_NULL(input_type);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto &launch_ignored_input_idx = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+  if (std::find(launch_ignored_input_idx.begin(), launch_ignored_input_idx.end(), input_idx) !=
+      launch_ignored_input_idx.end()) {
+    return true;
+  }
+
+  // Tensor or tuple of tensor should not be ignored.
+  if (input_type->type_id() == kObjectTypeTensorType) {
+    return false;
+  }
+
+  if (input_type->type_id() == kObjectTypeTuple) {
+    auto type = input_type->cast<TuplePtr>();
+    MS_EXCEPTION_IF_NULL(type);
+    if (type->dynamic_len()) {
+      return false;
+    }
+    const auto &elements = type->elements();
+    if (!elements.empty() && elements[0]->type_id() == kObjectTypeTensorType) {
+      return false;
+    }
+  }
+
+  if (input_type->type_id() == kObjectTypeList) {
+    auto type = input_type->cast<ListPtr>();
+    MS_EXCEPTION_IF_NULL(type);
+    if (type->dynamic_len()) {
+      return false;
+    }
+    const auto &elements = type->elements();
+    if (!elements.empty() && elements[0]->type_id() == kObjectTypeTensorType) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 std::string GetProcessorStr(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string processor = kProcessorUnknown;

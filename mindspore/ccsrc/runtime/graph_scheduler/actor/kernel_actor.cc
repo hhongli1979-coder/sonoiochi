@@ -87,6 +87,9 @@ void KernelActor::Init() {
 
   // Check whether the kernel has input node which is a computed depend kernel.
   launch_ignored_inputs_ = kernel_mod_->GetLaunchIgnoredInputAddressIdx();
+  if (device_contexts_[0]->GetDeviceType() == device::DeviceType::kAscend) {
+    launch_ignored_inputs_ = AnfAlgo::GetLaunchIgnoredInputIdx(kernel_);
+  }
 
   stream_ = device_contexts_[0]->device_res_manager_->GetStream(kernel_info_->stream_id());
   // Init the device tensors and kernel launch info.
