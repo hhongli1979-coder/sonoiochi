@@ -75,6 +75,8 @@ class BACKEND_EXPORT DeviceContextManager {
   void SetRegisterDeviceStatelessFuncCb(const std::string &backend, const RegisterStatelessFuncCb &register_func_cb);
   void RegisterDeviceStatelessFunc(py::module *m);
 
+  std::map<std::string, DeviceContextPtr> &device_contexts() { return device_contexts_; }
+
  private:
   DeviceContextManager() = default;
   DISABLE_COPY_AND_ASSIGN(DeviceContextManager);

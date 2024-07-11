@@ -177,6 +177,8 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void FreeMemory(DeviceAddress *const &address) const;
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
 
+  virtual void DumpMemoryPool() const {}
+
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
     return std::shared_ptr<void>(::malloc(size), ::free);

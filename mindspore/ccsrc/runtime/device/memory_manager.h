@@ -81,6 +81,8 @@ class BACKEND_EXPORT MemoryManager {
     return 0;
   }
 
+  virtual void DumpMemoryPool() const {}
+
  protected:
   virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) = 0;
   virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem) {
