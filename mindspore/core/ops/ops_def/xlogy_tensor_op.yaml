@@ -1,0 +1,18 @@
+#operator XLogy
+xlogy:
+    args:
+        input:
+            dtype: tensor
+            type_cast: number
+        other:
+            dtype: tensor
+            type_cast: number
+    returns:
+        out:
+            dtype: tensor
+    class:
+        name: XLogy
+    function:
+        disable: True
+    dispatch:
+        enable: True
