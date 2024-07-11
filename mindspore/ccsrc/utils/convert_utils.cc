@@ -287,9 +287,9 @@ tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar, const std::optional<Ty
     case kNumberTypeFloat64:
       return std::make_shared<tensor::Tensor>(GetValue<double>(scalar), data_type);
     case kNumberTypeFloat16:
-      return std::make_shared<tensor::Tensor>(GetValue<float16>(scalar), data_type);
-    case kNumberTypeBFloat16:
-      return std::make_shared<tensor::Tensor>(GetValue<bfloat16>(scalar), data_type);
+      return std::make_shared<tensor::Tensor>(static_cast<float16>(GetValue<float>(scalar)), data_type);
+    //case kNumberTypeBFloat16:
+    //  return std::make_shared<tensor::Tensor>(GetValue<bfloat16>(scalar), data_type);
     default:
       MS_LOG(EXCEPTION) << "When convert scalar to tensor, the scalar type: " << data_type << " is invalid.";
   }
