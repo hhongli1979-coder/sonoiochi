@@ -1693,7 +1693,7 @@ REG_BPROP_BUILDER("XLogYScalarSelf").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) 
   auto y = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   NodePtr bc_dx = ib->OutZeros(x);
-  x = ib->ScalarToTensor(x, ib->GetDtype(x));
+  x = ib->ScalarToTensor(x, ib->GetDtype(y));
   NodePtr bc_dy = ib->Div(x, y) * dout;
   return {bc_dx, bc_dy};
 });
