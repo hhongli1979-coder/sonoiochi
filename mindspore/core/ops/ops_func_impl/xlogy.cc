@@ -108,6 +108,6 @@ TypePtrList XlogyFuncImpl::InferType(const PrimitivePtr &primitive, const ValueP
   return {promote_type};
 }
 
-REGISTER_SIMPLE_INFER(kNameXLogy, XlogyFuncImpl)
+REGISTER_SIMPLE_INFER(kNameXlogy, XlogyFuncImpl)
 }  // namespace ops
 }  // namespace mindspore
