@@ -54,7 +54,7 @@ file(GLOB_RECURSE INTERNAL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "internal/*.cc"
 )
 
-include_directories(${CMAKE_CURRENT_BINARY_DIR}/internal/)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/internal/)
 
 if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME})
