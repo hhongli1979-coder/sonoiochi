@@ -1739,7 +1739,12 @@ PrimitivePtr PyBoost::ConvertPrimitive(const py::object &obj) {
   auto prim = adapter->attached_primitive();
   if (prim == nullptr) {
 #ifndef ENABLE_TEST
-    return std::make_shared<Primitive>(adapter->name(), adapter->attrs());
+    if (adapter->name() != kCustomOpName) {
+      return std::make_shared<Primitive>(adapter->name(), adapter->attrs());
+    } else {
+      prim = std::make_shared<PrimitivePy>(obj);
+      adapter->set_attached_primitive(prim);
+    }
 #else
     prim = std::make_shared<PrimitivePy>(obj);
     adapter->set_attached_primitive(prim);

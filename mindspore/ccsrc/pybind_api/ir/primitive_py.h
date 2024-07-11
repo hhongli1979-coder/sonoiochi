@@ -28,6 +28,7 @@
 #include "ir/signature.h"
 #include "pybind11/pybind11.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/backend/visible.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -42,7 +43,7 @@ using PrimitivePyAdapterPtr = std::shared_ptr<PrimitivePyAdapter>;
 class PrimitiveFunctionAdapter;
 using PrimitiveFunctionAdapterPtr = std::shared_ptr<PrimitiveFunctionAdapter>;
 
-class PrimitivePy : public Primitive {
+class BACKEND_EXPORT PrimitivePy : public Primitive {
  public:
   explicit PrimitivePy(const std::string &name);
   PrimitivePy(const PrimitivePy &prim_py);

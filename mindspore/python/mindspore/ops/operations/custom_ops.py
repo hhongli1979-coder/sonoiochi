@@ -38,6 +38,8 @@ from mindspore.communication.management import get_rank, GlobalComm
 from ._ms_kernel import determine_variable_usage
 from ._custom_grad import autodiff_bprop
 from ._pyfunc_registry import add_pyfunc
+from mindspore._c_expression import pyboost_custom
+from mindspore.common._stub_tensor import _convert_stub
 
 if platform.system() != "Windows":
     import fcntl
@@ -1063,3 +1065,7 @@ class Custom(ops.PrimitiveWithInfer):
         infer_value = Tensor(fake_output) if enable_infer_value else None
 
         return infer_shape, infer_dtype, infer_value
+
+    def __call__(self, *args):
+        # TODO(jiaorui) ascend backend
+        return _convert_stub(pyboost_custom(self, [args]))
