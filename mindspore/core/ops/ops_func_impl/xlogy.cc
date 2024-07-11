@@ -22,9 +22,8 @@
 
 namespace mindspore {
 namespace ops {
-std::vector<int64_t> XLogYTensorFuncImpl::BroadcastShape(const std::vector<int64_t> &x_shape, const string x_name,
-                                                         const std::vector<int64_t> &y_shape,
-                                                         const string y_name) const {
+std::vector<int64_t> XLogyFuncImpl::BroadcastShape(const std::vector<int64_t> &x_shape, const string x_name,
+                                                   const std::vector<int64_t> &y_shape, const string y_name) const {
   if (x_shape == y_shape) {
     return x_shape;
   }
@@ -58,8 +57,8 @@ std::vector<int64_t> XLogYTensorFuncImpl::BroadcastShape(const std::vector<int64
   return res;
 }
 
-BaseShapePtr XLogYTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) const {
+BaseShapePtr XLogyFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                       const std::vector<AbstractBasePtr> &input_args) const {
   auto input0_shape = input_args[kInputIndex0]->GetShape();
   MS_EXCEPTION_IF_NULL(input0_shape);
   auto input1_shape = input_args[kInputIndex1]->GetShape();
@@ -70,8 +69,7 @@ BaseShapePtr XLogYTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
   return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
-TypePtr XLogYTensorFuncImpl::InferType(const PrimitivePtr &primitive,
-                                       const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr XLogyFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   auto x1_type = input_args[kInputIndex0]->GetType();
   auto x2_type = input_args[kInputIndex1]->GetType();
   MS_EXCEPTION_IF_NULL(x1_type);
@@ -83,7 +81,7 @@ TypePtr XLogYTensorFuncImpl::InferType(const PrimitivePtr &primitive,
   return {std::make_shared<TensorType>(promote_type)};
 }
 
-ShapeArray XLogYTensorFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+ShapeArray XLogyFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   auto x_shape_vector = x_tensor->shape();
@@ -96,7 +94,7 @@ ShapeArray XLogYTensorFuncImpl::InferShape(const PrimitivePtr &primitive, const 
   return {output_shape};
 }
 
-TypePtrList XLogYTensorFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+TypePtrList XLogyFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   auto x1_type = x_tensor->Dtype();
@@ -110,6 +108,6 @@ TypePtrList XLogYTensorFuncImpl::InferType(const PrimitivePtr &primitive, const 
   return {promote_type};
 }
 
-REGISTER_SIMPLE_INFER(kNameXLogy, XLogYTensorFuncImpl)
+REGISTER_SIMPLE_INFER(kNameXLogy, XLogyFuncImpl)
 }  // namespace ops
 }  // namespace mindspore

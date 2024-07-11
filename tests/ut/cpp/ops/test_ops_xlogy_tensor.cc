@@ -48,7 +48,7 @@ TEST_P(TestXlogyTensor, XlogyTensor_dyn_shape) {
   const auto &shape_param = std::get<0>(GetParam());
   const auto &dtype_param = std::get<1>(GetParam());
 
-  XLogYTensorFuncImpl xlogy_tensor_func_impl;
+  XLogyFuncImpl xlogy_tensor_func_impl;
   auto prim = std::make_shared<Primitive>("XLogy");
   auto x = std::make_shared<abstract::AbstractTensor>(dtype_param.x_type, shape_param.x_shape);
   auto y = std::make_shared<abstract::AbstractTensor>(dtype_param.y_type, shape_param.y_shape);
