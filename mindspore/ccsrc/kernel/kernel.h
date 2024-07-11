@@ -770,6 +770,8 @@ class BACKEND_EXPORT KernelMod {
 
   // Some kernels, e.g., Shape/Reshape, don't use some input addresses in the kernel launch.
   virtual std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const { return {}; }
+  // Some kernels need input addresses in the kernel launch.
+  virtual std::vector<size_t> GetLaunchNeedInputAddressIdx() const { return {}; }
 
   void SetDevicedId(uint32_t device_id) { device_id_ = device_id; }
   virtual enum KernelModType GetKernelModType() const { return KernelModType::KernelMod; }

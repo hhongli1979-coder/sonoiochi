@@ -43,6 +43,8 @@ class SchedulerHelper {
   static void AddMonadDeviceTensorStore(AbstractActor *const to_actor, const CNodePtr &kernel,
                                         const KernelGraphPtr &graph);
 
+  static bool IsLaunchInputAddressIgnored(const CNodePtr &to_kernel, size_t to_input_index);
+
   // Judge whether need ignore the input address that is not used in the kernel launch.
   static bool IsIgnoredInputAddress(AbstractActor *const to_actor, size_t to_input_index);
   static size_t GetIgnoredInputAddressCount(const AnfNodePtr &node);
