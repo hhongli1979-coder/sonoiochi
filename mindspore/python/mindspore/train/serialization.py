@@ -2326,10 +2326,10 @@ def check_checkpoint(ckpt_file_name):
     Check whether the checkpoint is valid.
 
     Args:
-        ckpt_file_name (str): Checkpoint file name.
+        ckpt_file_name (str): Checkpoint ≥ file name.
 
     Returns:
-        bool, whether the checkpoint is valid.
+        bool, whether the checkpoint is valid.≤
 
     Examples:
         >>> import mindspore as ms
