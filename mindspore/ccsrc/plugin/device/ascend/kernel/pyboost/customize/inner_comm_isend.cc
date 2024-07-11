@@ -73,7 +73,8 @@ void InnerCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
     auto [hccl_count, hccl_data_type] = GetHcclCount(op->primitive(), tensor_tensor);
 
     runtime::OpExecutor::DispatchLaunchTask([device_context, op_stream = op->stream_id(), comm_stream_id,
-                                             device_address, hccl_count, hccl_data_type, dst_imm, stream_ptr, comm]() {
+                                             device_address, hccl_count, hccl_data_type, dst_imm, stream_ptr, comm,
+                                             comm_end_event = op->comm_end_event()]() {
       runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                          runtime::ProfilerEvent::kPyNativeLaunchTask, "Send", false);
       device_context->device_res_manager_->BindDeviceToCurrentThread(false);
@@ -87,11 +88,13 @@ void InnerCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
       if (hccl_result != HCCL_SUCCESS) {
         MS_LOG(EXCEPTION) << "HcomSend failed, ret:" << hccl_result;
       }
+      comm_end_event->RecordEvent(comm_stream_id);
     });
 
     runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op->primitive()->name(), device_context, comm_stream_id,
                                                            tensor_tensor);
 
+    // op->comm_handle_py()->UpdateTaskId(comm_stream_id);
     MS_LOG(DEBUG) << "Run device task InnerCommIsendAscendCustomize end";
   }));
 }

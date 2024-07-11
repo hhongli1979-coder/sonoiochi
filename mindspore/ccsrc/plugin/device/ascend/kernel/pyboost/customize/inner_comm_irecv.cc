@@ -70,7 +70,8 @@ void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
     MS_EXCEPTION_IF_NULL(stream_ptr);
     auto [hccl_count, hccl_data_type] = GetHcclCount1(op->primitive(), output_tensor);
     runtime::OpExecutor::DispatchLaunchTask([device_context, op_stream = op->stream_id(), comm_stream_id,
-                                             device_address, hccl_count, hccl_data_type, src_imm, stream_ptr, comm]() {
+                                             device_address, hccl_count, hccl_data_type, src_imm, stream_ptr, comm,
+                                             comm_end_event = op->comm_end_event()]() {
       runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                          runtime::ProfilerEvent::kPyNativeLaunchTask, "Recv", false);
       // Create event might be failed, if no bind
@@ -85,11 +86,12 @@ void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
       if (hccl_result != HCCL_SUCCESS) {
         MS_LOG(EXCEPTION) << "HcomRecv failed, ret:" << hccl_result;
       }
+      comm_end_event->RecordEvent(comm_stream_id);
     });
 
     runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op->primitive()->name(), device_context, comm_stream_id,
                                                            output_tensor);
-
+    // op->comm_handle_py()->UpdateTaskId(comm_stream_id);
     MS_LOG(DEBUG) << "Run device task InnerCommIrecvAscendCustomize end";
   }));
 }

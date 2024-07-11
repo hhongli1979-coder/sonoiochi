@@ -26,7 +26,6 @@ from mindspore.ops.primitive import PrimitiveWithInfer, PrimitiveWithCheck, Prim
 from mindspore.common.api import context
 from mindspore.ops.auto_generate.gen_ops_prim import InnerCommIsend, InnerCommIrecv
 
-
 class ReduceOp:
     """
     Operation options for reducing tensors. This is an enumerated type, not an operator.

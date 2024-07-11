@@ -23,6 +23,7 @@
 #include "pipeline/pynative/predict_out_type_map.h"
 #include "pipeline/pynative/forward/forward_task.h"
 #include "mindspore/core/ops/auto_generate/gen_ops_def.h"
+
 ${include_op_header}
 
 namespace mindspore::pynative {
