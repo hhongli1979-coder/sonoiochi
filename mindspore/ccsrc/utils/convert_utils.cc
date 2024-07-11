@@ -258,38 +258,36 @@ tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar, const std::optional<Ty
     MS_EXCEPTION(ArgumentError) << "Nullptr Error!";
   }
   TypePtr data_type = scalar->type();
+  TypePtr data_type2 = scalar->type();
   if (dtype.has_value()) {
     data_type = dtype.value();
   }
   MS_EXCEPTION_IF_NULL(data_type);
+  MS_EXCEPTION_IF_NULL(data_type2);
   TypeId type_id = data_type->type_id();
   switch (type_id) {
     case kNumberTypeBool:
-      return std::make_shared<tensor::Tensor>(GetValue<bool>(scalar), data_type);
+      return std::make_shared<tensor::Tensor>(GetValue<bool>(scalar), data_type2);
     case kNumberTypeInt8:
-      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int8_t>(scalar)), data_type);
+      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int8_t>(scalar)), data_type2);
     case kNumberTypeInt16:
-      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int16_t>(scalar)), data_type);
+      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int16_t>(scalar)), data_type2);
     case kNumberTypeInt32:
-      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int32_t>(scalar)), data_type);
+      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(GetValue<int32_t>(scalar)), data_type2);
     case kNumberTypeInt64:
-      return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), data_type);
+      return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), data_type2);
     case kNumberTypeUInt8:
-      return std::make_shared<tensor::Tensor>(static_cast<uint64_t>(GetValue<uint8_t>(scalar)), data_type);
+      return std::make_shared<tensor::Tensor>(static_cast<uint64_t>(GetValue<uint8_t>(scalar)), data_type2);
     case kNumberTypeUInt16:
-      return std::make_shared<tensor::Tensor>(static_cast<uint64_t>(GetValue<uint16_t>(scalar)), data_type);
+      return std::make_shared<tensor::Tensor>(static_cast<uint64_t>(GetValue<uint16_t>(scalar)), data_type2);
     case kNumberTypeUInt32:
-      return std::make_shared<tensor::Tensor>(static_cast<uint64_t>(GetValue<uint32_t>(scalar)), data_type);
+      return std::make_shared<tensor::Tensor>(static_cast<uint64_t>(GetValue<uint32_t>(scalar)), data_type2);
     case kNumberTypeUInt64:
-      return std::make_shared<tensor::Tensor>(GetValue<uint64_t>(scalar), data_type);
+      return std::make_shared<tensor::Tensor>(GetValue<uint64_t>(scalar), data_type2);
     case kNumberTypeFloat32:
-      return std::make_shared<tensor::Tensor>(GetValue<float>(scalar), data_type);
+      return std::make_shared<tensor::Tensor>(GetValue<float>(scalar), data_type2);
     case kNumberTypeFloat64:
-      return std::make_shared<tensor::Tensor>(GetValue<double>(scalar), data_type);
-    case kNumberTypeFloat16:
-      return std::make_shared<tensor::Tensor>(static_cast<float16>(GetValue<float>(scalar)), data_type);
-    //case kNumberTypeBFloat16:
-    //  return std::make_shared<tensor::Tensor>(GetValue<bfloat16>(scalar), data_type);
+      return std::make_shared<tensor::Tensor>(GetValue<double>(scalar), data_type2);
     default:
       MS_LOG(EXCEPTION) << "When convert scalar to tensor, the scalar type: " << data_type << " is invalid.";
   }
