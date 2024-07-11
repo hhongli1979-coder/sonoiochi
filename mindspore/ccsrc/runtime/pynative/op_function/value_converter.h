@@ -18,6 +18,7 @@
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PYNATIVE_OP_FUNCTION_VALUE_CONVERTER_H_
 
 #include <optional>
+#include <string>
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "include/backend/visible.h"

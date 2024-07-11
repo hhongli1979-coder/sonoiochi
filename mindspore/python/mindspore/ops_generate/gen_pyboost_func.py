@@ -392,10 +392,10 @@ def get_convert_tensor_template():
     Get convert tensor template
     """
     convert_to_tensor_template = CppTemplate(
-        'auto ${output} = PyNativeAlgo::Common::ConvertStubNodeToTensor(${input}, ${need_contiguous}, '\
+        'auto ${output} = PyNativeAlgo::Common::ConvertStubNodeToTensor(${input}, ${need_contiguous}, ' \
         'op_run_info->requires_grad);\n')
     convert_to_tensor_list_template = CppTemplate(
-        'auto ${output} = PyNativeAlgo::Common::ConvertStubNodeToValueTuple(${input}, ${need_contiguous}, '\
+        'auto ${output} = PyNativeAlgo::Common::ConvertStubNodeToValueTuple(${input}, ${need_contiguous}, ' \
         'op_run_info->requires_grad);\n')
     return convert_to_tensor_template, convert_to_tensor_list_template
 
@@ -546,7 +546,7 @@ def convert_native_value_type(op_proto: OpProto) -> str:
     convert_template = CppTemplate(
         "auto convert_$arg_name = runtime::ValueConverter::${convert_func}($arg_name->Value());\n")
     parser_func_str = ''
-    for index, arg in enumerate(op_proto.op_args):
+    for arg in op_proto.op_args:
         is_optional = is_optional_param(arg)
         convert_type_str = get_value_convert_type_str(arg.arg_dtype, is_optional)
         parser_func_str += convert_template.replace(arg_name=arg.arg_name, convert_func=convert_type_str)
@@ -655,23 +655,25 @@ def generate_pyboost_native_grad_functions(work_path, yaml_data):
             call_arg = 'convert_' + op_arg.arg_name
             call_args_str.append(call_arg)
             call_args_with_type.append('const NodePtr &' + op_arg.arg_name)
-        pyboost_func_str += template.PYBOOST_NATIVE_GRAD_FUNCTION_TEMPLATE.replace(func_name=op_name_str,
-                                                                            op_name=op_name_str,
-                                                                            op_args=op_args_str,
-                                                                            convert_body=convert_value_type_str,
-                                                                            call_args=call_args_str,
-                                                                            call_args_with_type=call_args_with_type,
-                                                                            first_var_name=first_var_name,
-                                                                            output_expr=output_expr)
-
+        pyboost_func_str += \
+            template.PYBOOST_NATIVE_GRAD_FUNCTION_TEMPLATE.replace(func_name=op_name_str,
+                                                                   op_name=op_name_str,
+                                                                   op_args=op_args_str,
+                                                                   convert_body=convert_value_type_str,
+                                                                   call_args=call_args_str,
+                                                                   call_args_with_type=call_args_with_type,
+                                                                   first_var_name=first_var_name,
+                                                                   output_expr=output_expr)
         pyboost_func_str = pyboost_func_str + template.NEW_LINE
         pyboost_func_include_headers_str += native_include_header_template.replace(operator_name=operator_name)
-        func_header = native_function_header_template.replace(func_name=op_name_str, call_args_with_type=call_args_with_type)
+        func_header = native_function_header_template.replace(func_name=op_name_str,
+                                                              call_args_with_type=call_args_with_type)
         native_function_headers_str += func_header
     native_grad_func_file = \
         template.PYBOOST_NATIVE_GRAD_FUNCTIONS_TEMPLATE.replace(include_op_header=pyboost_func_include_headers_str,
                                                                 function_body=pyboost_func_str)
-    native_grad_func_header_file = template.PYBOOST_NATIVE_GRAD_FUNCTIONS_HEADER_TEMPLATE.replace(native_grad_func_def=native_function_headers_str)
+    native_grad_func_header_file = template.PYBOOST_NATIVE_GRAD_FUNCTIONS_HEADER_TEMPLATE.replace(
+        native_grad_func_def=native_function_headers_str)
     dir_path = os.path.join(work_path, "mindspore/ccsrc/pipeline/pynative/grad/function/auto_generate")
     pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
     tmp_file_path = os.path.join(dir_path, "tmp_pyboost_native_grad_functions.cc")
@@ -767,7 +769,6 @@ class OpTemplateConverter:
             call_args_with_types.append("const " + type_name + " &" + arg_name)
         return call_args_with_types
 
-
     @staticmethod
     def parse_need_malloc_tensors(op_args, call_args):
         """
@@ -790,7 +791,6 @@ class OpTemplateConverter:
             else:
                 call_args_with_tensor.append(call_arg)
         return need_malloc_tensors, tensor_list_convert, call_args_with_tensor
-
 
     @staticmethod
     def parse_original_call_args(op_args):
