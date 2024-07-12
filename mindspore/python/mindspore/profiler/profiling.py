@@ -122,7 +122,7 @@ class ExecutionCalculator:
 
 
 def _calculate_dataset_item(row, execution_time_map, ts_map):
-    """Calculate dataset execution time for one row."""
+    """Calculate dataset execution time for one row test."""
     start_end = row['start_end']
     event = row['event']
     stage = row['stage']
