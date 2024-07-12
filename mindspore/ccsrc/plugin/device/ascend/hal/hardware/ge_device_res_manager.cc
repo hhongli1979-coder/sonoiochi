@@ -158,13 +158,14 @@ bool GeDeviceResManager::AllocateWithContinuousMemory(DeviceAddress *const &addr
   const auto &continuous_device_addresses = address->continuous_device_addresses();
   for (const auto &device_address_wpr : *continuous_device_addresses) {
     const auto &device_address = device_address_wpr.lock();
-    if (swap_manager_ != nullptr) {
-      (void)size_list.emplace_back(device::MemoryManager::GetCommonAlignSize(device_address->GetSize()));
-    } else {
-      auto size = device_address->type_id() == kObjectTypeString ? device_address->GetSize() + sizeof(ge::StringHead)
-                                                                 : device_address->GetSize();
-      (void)size_list.emplace_back(device::MemoryManager::GetCommonAlignSize(size));
-    }
+    (void)size_list.emplace_back(device_address->GetSize());
+    // if (swap_manager_ != nullptr) {
+    //   (void)size_list.emplace_back(device::MemoryManager::GetCommonAlignSize(device_address->GetSize()));
+    // } else {
+    //   auto size = device_address->type_id() == kObjectTypeString ? device_address->GetSize() + sizeof(ge::StringHead)
+    //                                                              : device_address->GetSize();
+    //   (void)size_list.emplace_back(device::MemoryManager::GetCommonAlignSize(size));
+    // }
   }
   const auto &device_addresses = AllocateContinuousMemory(size_list, stream_id);
   for (size_t i = 0, end = (*continuous_device_addresses).size(); i < end; ++i) {
