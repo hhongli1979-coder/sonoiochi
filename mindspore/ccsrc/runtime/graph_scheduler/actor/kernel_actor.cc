@@ -1152,7 +1152,8 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
   std::vector<KernelTensor *> cross_stream_kernel_tensors;
   for (const auto &input_kernel_tensor : input_kernel_tensors_) {
     // All kernel use default stream memory, if input kernel tensor is not default stream, this tensor is cross stream.
-    if (input_kernel_tensor->stream_id() == stream_id && stream_id == kDefaultStreamIndex) {
+    if (input_kernel_tensor->stream_id() == stream_id &&
+        (common::GetEnv("TEST") == "1" ? stream_id == kDefaultStreamIndex : true)) {
       continue;
     }
     if (input_kernel_tensor->task_id_on_stream() == nullptr) {
@@ -1219,7 +1220,7 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
   auto stream_id = kernel_info_->stream_id();
   if (stream_id != kDefaultStreamIndex) {
     for (const auto &output_kernel_tensor : output_kernel_tensors_) {
-      cross_stream_addresses_.emplace_back(kDefaultStreamIndex, output_kernel_tensor->device_ptr());
+      cross_stream_addresses_.emplace_back(stream_id, output_kernel_tensor->device_ptr());
     }
   }
 

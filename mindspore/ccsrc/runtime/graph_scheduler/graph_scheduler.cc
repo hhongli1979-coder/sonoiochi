@@ -593,7 +593,8 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   // Adaptive operator direct Launch mode (no message mechanism), will be deleted in the future.
   ChangeGraphMode(graph_compiler_info);
 
-  if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipelineWithExecutionOrder) {
+  if (common::GetEnv("add_more_stream") == "1" ||
+      graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipelineWithExecutionOrder) {
     execution_order_running_ = true;
     graph_compiler_info.strategy_ = GraphExecutionStrategy::kPipeline;
   }
@@ -1915,7 +1916,7 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   }
 
   // Link the control arrows for allreduce kernel by the send/recv nodes in the kernel graph.
-  LinkControlArrowBySendRecvNodes(graph);
+  // LinkControlArrowBySendRecvNodes(graph);
 }
 
 void GraphScheduler::LinkDataArrow(AbstractActor *const to_actor, const GraphCompilerInfo &graph_compiler_info,
