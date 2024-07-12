@@ -848,17 +848,13 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
     _dst = get_group_rank_from_world_rank(dst, group)
     _op = _get_cache_prim(P.Send)(tag, _dst, group, group)
     output = _op(tensor)
-    if isinstance(output, tuple):
-        output[1].wait()
-        return (output[0], None)
-    return (output, None)
-    # ev = hal.communication_stream().record_event()
+    ev = hal.communication_stream().record_event()
 
-    # if not async_op:
-    #     ev.wait()
-    #     return (output, None)
+    if not async_op:
+        ev.wait()
+        return (output, None)
 
-    # return (output, ev)
+    return (output, ev)
 
 
 def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
@@ -926,16 +922,13 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
     dtype = tensor.dtype
     _op = _get_cache_prim(P.Receive)(tag, _src, shape, dtype, group)
     output = _op(tensor)
+    ev = hal.communication_stream().record_event()
 
-    if isinstance(output, tuple):
-        output[1].wait()
-        return (output[0], None)
-    return (output, None)
-    # if not async_op:
-    #     ev.wait()
-    #     return (output, None)
+    if not async_op:
+        ev.wait()
+        return (output, None)
 
-    # return (output, ev)
+    return (output, ev)
 
 
 def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=None):

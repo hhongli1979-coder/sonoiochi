@@ -166,7 +166,6 @@ void RegModule(py::module *m) {
   RegNumpyTypes(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
-  mindspore::hal::RegCommHandle(m);
   mindspore::hal::RegMemory(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);

@@ -22,33 +22,26 @@
 #include <unordered_map>
 #include "ir/device_event.h"
 #include "pybind_api/hal/stream_py.h"
-#include "mindapi/base/macros.h"
 
 namespace mindspore {
 namespace hal {
 
-class CommHandlePy {
- public:
-  CommHandlePy() = default;
-  explicit CommHandlePy(const device::DeviceContext *device_ctx) : device_ctx_(device_ctx) {}
-  ~CommHandlePy();
+class CommHandlePy { /*
+  public:
+   CommHandlePy() = default;
+   ~CommHandlePy();
 
-  DeviceEventPtr CreateEvent();
+   void RecordEvent(const device::DeviceContext *device_ctx);
+   void Wait(const StreamPyPtr &stream);
 
-  void UpdateTaskId(size_t stream_id);
+  private:
+   std::shared_ptr<DeviceEvent> event_{nullptr};
+   // Transfer between multi-stage pipelines
+   std::shared_ptr<int64_t> task_id_on_stream_ = std::make_shared<int64_t>(0L);
+   std::shared_ptr<size_t> record_stream_id_ = std::make_shared<size_t>(0);
 
-  void RecordEvent(size_t stream_id);
-  void Wait();
-
- private:
-  DeviceEventPtr event_{nullptr};
-  // Transfer between multi-stage pipelines
-  std::shared_ptr<int64_t> task_id_on_stream_ = std::make_shared<int64_t>(0L);
-  std::shared_ptr<size_t> record_stream_id_ = std::make_shared<size_t>(0);
-
-  const device::DeviceContext *device_ctx_;
+   device::DeviceContext *device_ctx_;*/
 };
-using CommHandlePyPtr = std::shared_ptr<CommHandlePy>;
 
 }  // namespace hal
 }  // namespace mindspore

@@ -71,14 +71,17 @@ void InnerCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
     auto stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(comm_stream_id);
     MS_EXCEPTION_IF_NULL(stream_ptr);
     auto [hccl_count, hccl_data_type] = GetHcclCount(op->primitive(), tensor_tensor);
+    if (CommUtils::comm_begin_event() == nullptr) {
+      auto begin_event = std::make_shared<device::ascend::AscendEvent>(ACL_EVENT_SYNC);
+      CommUtils::set_comm_begin_event(begin_event);
+    }
 
     runtime::OpExecutor::DispatchLaunchTask([device_context, op_stream = op->stream_id(), comm_stream_id,
                                              device_address, hccl_count, hccl_data_type, dst_imm, stream_ptr, comm,
-                                             comm_end_event = op->comm_end_event()]() {
+                                             begin_event = CommUtils::comm_begin_event()]() {
       runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                          runtime::ProfilerEvent::kPyNativeLaunchTask, "Send", false);
       device_context->device_res_manager_->BindDeviceToCurrentThread(false);
-      auto begin_event = std::make_shared<device::ascend::AscendEvent>(ACL_EVENT_SYNC);
       begin_event->RecordEvent(op_stream);
       begin_event->set_wait_stream(stream_ptr);
       begin_event->WaitEventWithoutReset();
@@ -88,13 +91,11 @@ void InnerCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
       if (hccl_result != HCCL_SUCCESS) {
         MS_LOG(EXCEPTION) << "HcomSend failed, ret:" << hccl_result;
       }
-      comm_end_event->RecordEvent(comm_stream_id);
     });
 
-    runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op->primitive()->name(), device_context, comm_stream_id,
-                                                           tensor_tensor);
+    // runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op->primitive()->name(), device_context, comm_stream_id,
+    //                                                        tensor_tensor);
 
-    // op->comm_handle_py()->UpdateTaskId(comm_stream_id);
     MS_LOG(DEBUG) << "Run device task InnerCommIsendAscendCustomize end";
   }));
 }
