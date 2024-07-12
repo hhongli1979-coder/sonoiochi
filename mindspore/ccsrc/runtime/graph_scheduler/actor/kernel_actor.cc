@@ -1151,7 +1151,8 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
 
   std::vector<KernelTensor *> cross_stream_kernel_tensors;
   for (const auto &input_kernel_tensor : input_kernel_tensors_) {
-    if (input_kernel_tensor->stream_id() == stream_id) {
+    // All kernel use default stream memory, if input kernel tensor is not default stream, this tensor is cross stream.
+    if (input_kernel_tensor->stream_id() == stream_id && stream_id == kDefaultStreamIndex) {
       continue;
     }
     if (input_kernel_tensor->task_id_on_stream() == nullptr) {
@@ -1182,6 +1183,10 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
       // Data prepare actor, data source actor and so on has prepare device tensors without task id on stream, and
       // those device tensors is multi-stream safe.
       if (cross_stream_kernel_tensor->task_id_on_stream() == nullptr) {
+        continue;
+      }
+      // Skip dispatch record/wait on the same stream.
+      if (cross_stream_kernel_tensor->stream_id() == stream_id) {
         continue;
       }
       // Input kernel tensor is memory stream id, this is important.
