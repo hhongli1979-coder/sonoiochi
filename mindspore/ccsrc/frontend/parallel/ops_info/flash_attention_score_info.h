@@ -59,6 +59,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   size_t GetStrategyRealIndex(size_t index);
   Status InitAttrs();
   RankList GetSPRankList();
+  int64_t GetActualSeqLengthSize();
 
  protected:
   Status InferForwardCommunication() override { return SUCCESS; }
