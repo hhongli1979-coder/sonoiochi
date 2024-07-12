@@ -173,40 +173,15 @@ bool FunctionShouldBeParseInAst(const py::object &obj) {
   return func_names.find(py::cast<std::string>(obj.attr("__name__"))) != func_names.end();
 }
 
-py::object ConvertToPythonTensor(const py::object &obj,
-                                 const FuncGraphBuilder::PyTensorConverter &tensor_convert_func) {
-  constexpr auto ms_class_attr = "__ms_class__";
-  if (py::hasattr(obj, ms_class_attr) && py::cast<bool>(py::getattr(obj, ms_class_attr))) {
-    return obj;
-  }
-  if (py::isinstance<tensor::Tensor>(obj)) {
-    return tensor_convert_func(obj);
-  }
-  if (py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj)) {
-    auto obj_tuple = py::cast<py::tuple>(obj);
-    py::tuple ret(obj_tuple.size());
-    for (size_t i = 0; i < obj_tuple.size(); ++i) {
-      ret[i] = ConvertToPythonTensor(obj_tuple[i], tensor_convert_func);
-    }
-    if (py::isinstance<py::list>(obj)) {
-      return ret.cast<py::list>();
-    }
-    return ret;
-  }
-  if (py::isinstance<py::dict>(obj)) {
-    auto obj_dict = py::cast<py::dict>(obj);
-    for (auto item : obj_dict) {
-      obj_dict[item.first] = ConvertToPythonTensor(py::cast<py::object>(item.second), tensor_convert_func);
-    }
-    return obj_dict;
-  }
-  return obj;
-}
-
 py::object ConvertCppTensorToPyTensor(const py::object &cpp_tensor) {
   if (cpp_tensor.ptr() == nullptr || !py::isinstance<tensor::Tensor>(cpp_tensor)) {
     return py::object();
   }
+  auto tensor = py::cast<tensor::TensorPtr>(cpp_tensor);
+  if (tensor->is_parameter()) {
+    return cpp_tensor;
+  }
+
   bool is_adapter_tensor =
     py::hasattr(cpp_tensor, kAdapterFlag) && py::cast<bool>(py::getattr(cpp_tensor, kAdapterFlag));
   py::module mod = python_adapter::GetPyModule(kTensorModule);
@@ -216,6 +191,35 @@ py::object ConvertCppTensorToPyTensor(const py::object &cpp_tensor) {
     py_tensor = python_adapter::CallPyModFn(mod, "convert_to_adapter_tensor", py_tensor);
   }
   return py_tensor;
+}
+
+py::object ConvertToPythonTensor(const py::object &obj) {
+  constexpr auto ms_class_attr = "__ms_class__";
+  if (py::hasattr(obj, ms_class_attr) && py::cast<bool>(py::getattr(obj, ms_class_attr))) {
+    return obj;
+  }
+  if (py::isinstance<tensor::Tensor>(obj)) {
+    return ConvertCppTensorToPyTensor(obj);
+  }
+  if (py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj)) {
+    auto obj_tuple = py::cast<py::tuple>(obj);
+    py::tuple ret(obj_tuple.size());
+    for (size_t i = 0; i < obj_tuple.size(); ++i) {
+      ret[i] = ConvertToPythonTensor(obj_tuple[i]);
+    }
+    if (py::isinstance<py::list>(obj)) {
+      return ret.cast<py::list>();
+    }
+    return ret;
+  }
+  if (py::isinstance<py::dict>(obj)) {
+    auto obj_dict = py::cast<py::dict>(obj);
+    for (auto item : obj_dict) {
+      obj_dict[item.first] = ConvertToPythonTensor(py::cast<py::object>(item.second));
+    }
+    return obj_dict;
+  }
+  return obj;
 }
 }  // namespace
 
@@ -237,11 +241,6 @@ ValuePtr FuncGraphBuilder::ConvertPyObjToValue(const py::object &obj) {
 }
 
 py::object FuncGraphBuilder::ConvertToPyObj(const AbstractBasePtr &abs) {
-  static auto convert_func = [](const py::object &tensor) { return ConvertCppTensorToPyTensor(tensor); };
-  return FuncGraphBuilder::ConvertToPyObj(abs, convert_func);
-}
-
-py::object FuncGraphBuilder::ConvertToPyObj(const AbstractBasePtr &abs, const PyTensorConverter &tensor_convert_func) {
   if (abs->isa<abstract::AbstractNone>()) {
     return py::none();
   }
@@ -254,7 +253,7 @@ py::object FuncGraphBuilder::ConvertToPyObj(const AbstractBasePtr &abs, const Py
   }
 
   if (pijit::kPIJitConfigDefault.GetBoolConfig(pijit::GraphJitConfig::kTraceFlag)) {
-    return ConvertToPythonTensor(py_obj, tensor_convert_func);
+    return ConvertToPythonTensor(py_obj);
   }
 
   return py_obj;
@@ -1004,8 +1003,7 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
     }
     output_py_obj = py::cast(meta_fg);
   } else {
-    auto convert_func = [this](const py::object &tensor) { return ConvertToPyTensorOrParameter(tensor); };
-    output_py_obj = ConvertToPyObj(abs, convert_func);
+    output_py_obj = ConvertToPyObj(abs);
     if (output_py_obj.ptr() == nullptr) {
       MS_LOG(INFO) << "Convert abs " << abs->ToString() << " to python object failed.";
       return py::object();
@@ -1017,32 +1015,6 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
   (void)py_obj_to_node_.emplace(output_py_obj.ptr(), new_node);
   new_node->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(output_py_obj));
   return output_py_obj;
-}
-
-py::object FuncGraphBuilder::ConvertToPyTensorOrParameter(const py::object &cpp_tensor) {
-  if (cpp_tensor.ptr() == nullptr || !py::isinstance<tensor::Tensor>(cpp_tensor)) {
-    return py::object();
-  }
-  auto tensor = py::cast<tensor::TensorPtr>(cpp_tensor);
-  if (tensor->is_parameter()) {
-    const std::string &name = tensor->param_info()->name();
-    for (auto &it : py_obj_to_node_) {
-      if (it.second == nullptr) {
-        continue;
-      }
-      const AbstractBasePtr &abs = it.second->abstract();
-      if (abs != nullptr && abs->isa<abstract::AbstractRefTensor>()) {
-        auto abs_ref_tensor = abs->cast<abstract::AbstractRefPtr>();
-        if (abs_ref_tensor->ref_key_value()->ToString() == name) {
-          return py::reinterpret_borrow<py::object>(it.first);
-        }
-      }
-    }
-    MS_LOG(INFO) << "Python Parameter not found: " << name;
-    return py::object();
-  }
-
-  return ConvertCppTensorToPyTensor(cpp_tensor);
 }
 
 py::object FuncGraphBuilder::AddNode(const ValuePtr &callable_value, const std::vector<py::object> &inputs_obj) {
