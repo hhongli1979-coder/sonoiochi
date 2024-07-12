@@ -1667,7 +1667,7 @@ REG_BPROP_BUILDER("Xlogy").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   NodePtr bc_dy = nullptr;
   if (x->need_compute_grad_out()) {
     auto not_zero_x = ib->Cast(ib->NotEqual(x, ib->Tensor(0.0, x_dtype)), x_dtype);
-    bc_dx = ib->Xlogy(not_zero_x, y) * dout;
+    bc_dx = ib->Emit("Xlogy", {not_zero_x, y}) * dout;
   }
   if (y->need_compute_grad_out()) {
     bc_dy = ib->Div(x, y) * dout;
