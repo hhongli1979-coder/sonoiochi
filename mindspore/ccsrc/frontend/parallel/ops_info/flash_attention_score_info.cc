@@ -190,6 +190,17 @@ RankList FlashAttentionScoreInfo::GetSPRankList() {
   return group_devices;
 }
 
+int64_t FlashAttentionScoreInfo::GetActualSeqLengthSize() {
+  if (is_input_passed_[ops::kFlashAttentionScoreInputActualSeqQlenIndex]) {
+    auto actual_size = inputs_shape_.at(GetStrategyRealIndex(ops::kFlashAttentionScoreInputActualSeqQlenIndex));
+    if (actual_size.size() != 1) {
+      MS_LOG(EXCEPTION) << name_ << "Shape of actual seq length should be 1.";
+    }
+    return actual_size[0] / batch_split_num_;
+  }
+  return 0;
+}
+
 Status FlashAttentionScoreInfo::InitAttnMaskStrategies() {
   if (is_input_passed_[ops::kFlashAttentionScoreInputAttnMaskIndex]) {
     auto attn_mask_shape = inputs_shape_.at(GetStrategyRealIndex(ops::kFlashAttentionScoreInputAttnMaskIndex));
