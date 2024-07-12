@@ -77,7 +77,7 @@ bool HcomAlltoAllVKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
   auto recv_buf = recv_tensor->device_ptr();
   MS_EXCEPTION_IF_NULL(send_buf);
   MS_EXCEPTION_IF_NULL(recv_buf);
-  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllToAllv(send_buf, recv_buf, params_,
+  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllToAll(send_buf, recv_buf, params_,
                                                                     hccl_data_type_list_[0], stream_ptr, comm_);
   if (hccl_result != HCCL_SUCCESS) {
     MS_LOG(ERROR) << "HcclAllToAllv failed, ret:" << hccl_result;

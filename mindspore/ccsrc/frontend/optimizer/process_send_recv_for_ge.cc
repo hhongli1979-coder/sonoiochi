@@ -44,7 +44,7 @@ bool IsCommOps(const AnfNodePtr &node) {
                                                      prim::kPrimReduce,
                                                      prim::kPrimAllGather,
                                                      prim::kPrimReduceScatter,
-                                                     prim::kPrimAlltoAll,
+                                                     prim::kPrimAllToAll,
                                                      prim::kPrimAllSwap,
                                                      prim::kPrimAllToAllv,
                                                      prim::kPrimNeighborExchange,
