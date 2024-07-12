@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,32 +14,19 @@
  * limitations under the License.
  */
 
+
 #ifndef MINDSPORE_CORE_OPS_TRUNC_H_
 #define MINDSPORE_CORE_OPS_TRUNC_H_
-#include <map>
-#include <memory>
-#include <string>
 #include <vector>
-
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameTrunc = "Trunc";
-/// \brief Returns a new tensor with the truncated integer values of the elements of input.
-class MIND_API Trunc : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(Trunc);
-  /// \brief Constructor.
-  Trunc() : BaseOperator(kNameTrunc) { InitIOName({"input_x"}, {"output_y"}); }
+class MIND_API TruncFuncImpl : public OpFuncImpl {
+    public:
+        BaseShapePtr InferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args)const override;
+        TypePtr InferType(const PrimitivePtr & Primitive, const std::vector<AbstractBasePtr> &input_args)const override;
 };
-
-MIND_API abstract::AbstractBasePtr TruncInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                              const std::vector<abstract::AbstractBasePtr> &input_args);
-
-using PrimTruncPtr = std::shared_ptr<Trunc>;
 }  // namespace ops
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CORE_OPS_TRUNC_H_
