@@ -166,6 +166,7 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void FreeMemory(void *ptr) const = 0;
   virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                const std::vector<size_t> &keep_addr_sizes) const = 0;
+  virtual void DefragMemory() {}
 
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
@@ -178,6 +179,9 @@ class BACKEND_EXPORT DeviceResManager {
 
   // Relevant function to allocate and free device memory of DeviceAddress.
   virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
+  virtual bool AllocateWithContinuousMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const {
+    return false;
+  }
   virtual void FreeMemory(DeviceAddress *const &address) const;
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
 
