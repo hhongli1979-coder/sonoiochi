@@ -26,9 +26,6 @@
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
-#ifdef ENABLE_DEBUGGER
-#include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -123,16 +120,6 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
       DumpDynamicMemPoolStateInfo();
     }
   }
-
-// report memory data to profiler
-#ifdef ENABLE_DEBUGGER
-  static auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_inst);
-  if (profiler_inst->GetEnableFlag() && profiler_inst->GetProfileMemoryFlag()) {
-    profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(),
-                                        TotalUsedByEventMemStatistics());
-  }
-#endif
 
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool alloc, total mem: " << TotalMemStatistics()
@@ -407,7 +394,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBufByEagerFree(size_t size,
   }
 
   auto alloc_size = std::max(size, static_cast<size_t>(total_mem_size()));
-  MS_LOG(INFO) << "Try to alloc eager free mem block, size : " << size << ", alloc_size : " << alloc_size << ".";
+  MS_LOG(INFO) << "Try to alloc eager free mem block, size : " << alloc_size << ".";
   DeviceMemPtr device_addr = nullptr;
   auto real_alloc_size = AllocDeviceMemByEagerFree(alloc_size, &device_addr);
   if (real_alloc_size < alloc_size) {
@@ -676,17 +663,6 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
                                           DynamicMemBufStatus origin_status, DynamicMemBufStatus target_status) {
   const auto &mem_buf = iter->second;
   MS_LOG(DEBUG) << "Combine mem buf release mem buf, device_addr : " << mem_buf->device_addr_ << ".";
-
-// report memory data to profiler
-#ifdef ENABLE_DEBUGGER
-  static auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_inst);
-  if (profiler_inst->GetEnableFlag() && profiler_inst->GetProfileMemoryFlag()) {
-    profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(),
-                                        TotalUsedByEventMemStatistics());
-  }
-#endif
-
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool free, total mem: " << TotalMemStatistics()
                     << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
