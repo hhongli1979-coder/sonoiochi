@@ -104,7 +104,8 @@ std::string IrVariable::ToString() const {
       << ", is_need_propagate: " << is_need_propagate() << ", is_leaf: " << is_leaf();
   for (size_t i = 0; i < ir_function_node()->next_edges().size(); ++i) {
     auto last_variable = ir_function_node()->next_edges()[i].first;
-    auto din = ir_function_node()->next_edges()[i].second;
+    auto din = ir_function_node()->next_edges()[i].second.din;
+
     buf << ", next edge variable id: " << PyNativeAlgo::Common::GetIdByValue(last_variable->out_value())
         << " din: " << din->DebugString();
   }
@@ -112,10 +113,10 @@ std::string IrVariable::ToString() const {
 }
 
 AnfNodePtr IrVariable::RealDout() {
-  if (static_cast<bool>(MS_UNLIKELY(PyNativeAlgo::AutoGrad::IsZerosLikeNode(ir_function_node()->accumulate_dout())))) {
+  MS_EXCEPTION_IF_NULL(out_value());
+  if (static_cast<bool>(MS_UNLIKELY(ir_function_node()->accumulate_dout() == nullptr))) {
     ir_function_node()->set_accumulate_dout(PyNativeAlgo::AutoGrad::BuildSpecialNode(
-      ir_function_node()->tape(), out_value(), ir_function_node()->accumulate_dout()->abstract(),
-      SpecialType::kZerosLikeType));
+      ir_function_node()->tape(), out_value(), nullptr, SpecialType::kZerosLikeType));
   }
   const auto &accumulate_dout = ir_function_node()->accumulate_dout();
   const auto &dout_abs = accumulate_dout->abstract();
