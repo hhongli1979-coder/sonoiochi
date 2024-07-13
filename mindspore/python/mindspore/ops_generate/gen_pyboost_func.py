@@ -206,15 +206,11 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
                 operator_name.lower())
             register_custom_kernel = "MS_REG_PYBOOST_GPU_CUSTOM_KERNEL({});".format(op_name_str)
         elif op_proto.is_view:
-            set_output_abs = "SetOutputAbstract();"
-            if converter.call_func_outputs == "outputs_":
-                set_output_abs = "SetOutputTupleAbstract();"
             call_impl = view_tpl.replace(op_name=op_proto.class_name,
                                          call_args=converter.call_args,
                                          call_tensors=call_args_tensor,
                                          return_values=converter.call_func_outputs,
-                                         input=converter.call_args[0],
-                                         set_output_abs=set_output_abs)
+                                         input=converter.call_args[0])
             customize_include = "#include \"mindspore/core/ops/view/{}_strides_calc.h\"".format(proto_operator_name)
         else:
             cast_input_code, real_call_args_tensor = generate_tensor_cpu_cast_input_code(
@@ -839,7 +835,8 @@ def gen_pyboost_inner_prim(work_path, op_yaml_data):
             arg_handler = arg_info.get('arg_handler')
             processed_arg = arg_name
             if arg_handler is not None and arg_handler != 'dtype_to_type_id':
-                process_func += f"""converted_{arg_name} = {arg_handler}({arg_name})\n"""
+                process_func += f"""converted_{arg_name} = {arg_handler}("{op_proto.class_name}", 
+                                  "{arg_name}", {arg_name})\n"""
                 processed_arg = 'converted_' + arg_name
             input_args.append(arg_name)
             processed_args.append(processed_arg)
