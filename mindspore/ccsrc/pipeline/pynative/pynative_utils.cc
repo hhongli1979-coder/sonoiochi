@@ -307,6 +307,37 @@ bool NeedToContiguous(const TensorStorageInfoPtr &storage_info, const device::De
   }
   return false;
 }
+
+void SetGradMetaData(const ValuePtr &value, const VariablePtr &variable, size_t &seq_index,
+                     const ParameterPtr &param = nullptr) {
+  if (value->isa<tensor::BaseTensor>()) {
+    tensor::BaseTensorPtr tensor = nullptr;
+    tensor = value->cast<tensor::BaseTensorPtr>();
+    auto auto_grad_meta_data = tensor->auto_grad_meta_data();
+    if (auto_grad_meta_data == nullptr) {
+      MS_LOG(DEBUG) << "tensor has no auto_grad_meta_data";
+      auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
+      tensor->set_auto_grad_meta_data(auto_grad_meta_data);
+    }
+    auto_grad_meta_data->set_variable(variable);
+    auto_grad_meta_data->set_output_index(seq_index);
+    if (param != nullptr) {
+      auto_grad_meta_data->set_parameter(param);
+      auto_grad_meta_data->set_input_type(InputType::kParameter);
+    }
+    seq_index++;
+  } else if (value->isa<ValueSequence>()) {
+    auto value_sequence = value->cast<ValueSequencePtr>();
+    for (const auto &val : value_sequence->value()) {
+      SetGradMetaData(val, variable, seq_index);
+    }
+  } else if (value->isa<ValueDictionary>()) {
+    auto value_dict = value->cast<ValueDictionaryPtr>();
+    for (const auto &val : value_dict->value()) {
+      SetGradMetaData(val.second, variable, seq_index);
+    }
+  }
+}
 }  // namespace
 
 AbstractBasePtr Common::SetAbstractValueToAnyValue(const AbstractBasePtr &abs) {
@@ -2369,31 +2400,8 @@ AnfNodePtr AutoGrad::BuildSparseTensorNode(const KernelGraphPtr &tape, const Val
 }
 
 void AutoGrad::SetGradMetaData(const ValuePtr &value, const VariablePtr &variable, const ParameterPtr &param) {
-  if (value->isa<tensor::BaseTensor>()) {
-    tensor::BaseTensorPtr tensor = nullptr;
-    tensor = value->cast<tensor::BaseTensorPtr>();
-    auto auto_grad_meta_data = tensor->auto_grad_meta_data();
-    if (auto_grad_meta_data == nullptr) {
-      MS_LOG(DEBUG) << "tensor has no auto_grad_meta_data";
-      auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
-      tensor->set_auto_grad_meta_data(auto_grad_meta_data);
-    }
-    auto_grad_meta_data->set_variable(variable);
-    if (param != nullptr) {
-      auto_grad_meta_data->set_parameter(param);
-      auto_grad_meta_data->set_input_type(InputType::kParameter);
-    }
-  } else if (value->isa<ValueSequence>()) {
-    auto value_sequence = value->cast<ValueSequencePtr>();
-    for (const auto &val : value_sequence->value()) {
-      SetGradMetaData(val, variable);
-    }
-  } else if (value->isa<ValueDictionary>()) {
-    auto value_dict = value->cast<ValueDictionaryPtr>();
-    for (const auto &val : value_dict->value()) {
-      SetGradMetaData(val.second, variable);
-    }
-  }
+  size_t seq_index = 0;
+  PyNativeAlgo::SetGradMetaData(value, variable, seq_index, param);
 }
 
 void AutoGrad::SetGradInfoForInputs(const ValuePtr &value, const VariablePtr &variable, const ParameterPtr &param) {
