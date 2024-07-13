@@ -38,6 +38,7 @@ Indexing, Slicing, Joining, Mutating Operations
 
     mindspore.mint.cat
     mindspore.mint.gather
+    mindspore.mint.flip
     mindspore.mint.index_select
     mindspore.mint.permute
     mindspore.mint.scatter_add
@@ -76,6 +77,10 @@ Pointwise Operations
     mindspore.mint.clamp
     mindspore.mint.atan2
     mindspore.mint.arctan2
+    mindspore.mint.acos
+    mindspore.mint.arccos
+    mindspore.mint.acosh
+    mindspore.mint.arccosh
     mindspore.mint.ceil
     mindspore.mint.cos
     mindspore.mint.div
@@ -114,6 +119,7 @@ Reduction Operations
     mindspore.mint.any
     mindspore.mint.max
     mindspore.mint.mean
+    mindspore.mint.median
     mindspore.mint.min
     mindspore.mint.prod
     mindspore.mint.sum
@@ -164,6 +170,8 @@ Other Operations
     :template: classtemplate.rst
 
     mindspore.mint.broadcast_to
+    mindspore.mint.cummax
+    mindspore.mint.cummin
     mindspore.mint.cumsum
     mindspore.mint.flip
     mindspore.mint.searchsorted
@@ -181,6 +189,16 @@ Convolution Layers
 
     mindspore.mint.nn.Fold
     mindspore.mint.nn.Unfold
+
+Non-linear Activations (weighted sum, nonlinearity)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.Hardshrink
 
 Linear Layers
 ^^^^^^^^^^^^^^^^^^
@@ -201,6 +219,16 @@ Dropout Layers
     :template: classtemplate.rst
 
     mindspore.mint.nn.Dropout
+
+Pooling Layers
+^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.AvgPool2d
 
 Loss Functions
 ^^^^^^^^^^^^^^^
@@ -234,6 +262,7 @@ Pooling functions
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.nn.functional.avg_pool2d
     mindspore.mint.nn.functional.max_pool2d
 
 Non-linear activation functions
@@ -248,6 +277,7 @@ Non-linear activation functions
     mindspore.mint.nn.functional.elu
     mindspore.mint.nn.functional.gelu
     mindspore.mint.nn.functional.group_norm
+    mindspore.mint.nn.functional.hardshrink
     mindspore.mint.nn.functional.layer_norm
     mindspore.mint.nn.functional.leaky_relu
     mindspore.mint.nn.functional.relu

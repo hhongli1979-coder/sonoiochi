@@ -44,7 +44,8 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax_ext, mean_ext_op,
-                                         sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign)
+                                         sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
+                                         acosh_ext, median_ext_op, median_dim_op)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -1665,6 +1666,16 @@ def arccosh(input):
     return acosh_(input)
 
 
+def arccosh_ext(input):
+    r"""
+    Alias for :func:`mindspore.ops.acosh_ext`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    return acosh_ext(input)
+
+
 def arcsin(x):
     r"""
     Alias for :func:`mindspore.ops.asin`.
@@ -1788,6 +1799,16 @@ def arccos(input):
         ``Ascend`` ``GPU`` ``CPU``
     """
     return acos(input)
+
+
+def arccos_ext(input):
+    """
+    Alias for :func:`mindspore.ops.acos_ext` .
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    return acos_ext(input)
 
 
 def arcsinh(input):
@@ -3606,6 +3627,51 @@ def fmin(input, other):
     return fmin_(input, other)
 
 
+def median_ext(input, dim=None, keepdim=False):
+    r"""
+    Output the median on the specified dimension ``dim`` and its corresponding index.
+    If ``dim`` is None, calculate the median of all elements in the Tensor.
+
+    Args:
+        input (Tensor): A Tensor of any dimension whose data type is uint8, int16, int32, int64, float16 or float32.
+        dim (int, optional): The dimension need to reduce. Default: ``None`` .
+        keepdim (bool, optional): Whether the output tensor need to retain ``dim`` dimension or not.
+            Default: ``False`` .
+
+    Returns:
+        - y (Tensor) - Output median, with the same data type as ``input`` .
+
+          - If ``dim`` is ``None`` , ``y`` only has one element.
+          - If ``keepdim`` is ``True`` , the ``y`` has the same shape as the ``input`` except the shape
+            of ``y`` in dimension `dim` is size 1.
+          - Otherwise, the ``y`` lacks `dim` dimension than input.
+
+        - indices (Tensor) - The index of the median. Shape is consistent with ``y`` , with a data type of int64.
+
+    Raises:
+        TypeError: If dtype of ``input`` is not one of the following: uint8, int16, int32, int64, float16 or float32.
+        TypeError: If input ``input`` is not a Tensor.
+        TypeError: If ``dim`` is not a int.
+        TypeError: If ``keepdim`` is not a bool.
+        ValueError: If ``dim`` is not in range of [-x.dim, x.dim-1].
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([[0.57, 0.11, 0.21],[0.38, 0.50, 0.57], [0.36, 0.16, 0.44]]).astype(np.float32))
+        >>> y = ops.function.math_func.median_ext(x, dim=0, keepdim=False)
+        >>> print(y)
+        (Tensor(shape=[3], dtype=Float32, value= [ 3.79999995e-01,  1.59999996e-01,  4.39999998e-01]),
+        Tensor(shape=[3], dtype=Int64, value= [1, 2, 2]))
+    """
+    if dim is None:
+        return median_ext_op(input)
+    return median_dim_op(input, dim, keepdim)
+
+
 def median(input, axis=-1, keepdims=False):
     r"""
     Computes the median and indices of input tensor.
@@ -5299,26 +5365,6 @@ def frac(x):
 #####################################
 
 
-@_primexpr
-def _create_cummin_perm(axis, x_shape):
-    """Insure axis is in [-len(x_shape),len(s_shape)-1]"""
-
-    def _check(axis, len_axis):
-        if not isinstance(axis, int):
-            raise TypeError(f"The date type of 'axis' must be Int, but got {axis}.")
-        if axis < -len_axis or axis > len_axis:
-            raise ValueError(f"The value of axis must be in [{-len_axis}, {len_axis}], but got {axis}.")
-
-    len_axis = len(x_shape)
-    _check(axis, len_axis)
-    prem = [i for i in range(len_axis)]
-    if axis < 0:
-        axis = axis + len_axis
-    prem[0], prem[axis] = axis, 0
-    prem = tuple(prem)
-    return prem
-
-
 def cummin(input, axis):
     r"""
     Returns a tuple (values,indices) where 'values' is the cumulative minimum value of input Tensor `input`
@@ -5359,17 +5405,8 @@ def cummin(input, axis):
     """
     if isinstance(axis, bool):
         raise TypeError(f"For 'cummin', the date type of 'axis' must be Int, but got {axis}.")
-    cummin_op = _get_cache_prim(Cummin)(axis=0)
-    if axis == 0:
-        out1, out2 = cummin_op(input)
-    else:
-        x_shape = shape_(input)
-        prem = _create_cummin_perm(axis, x_shape)
-        input = transpose_(input, prem)
-        out1, out2 = cummin_op(input)
-        out1 = transpose_(out1, prem)
-        out2 = transpose_(out2, prem)
-    return [out1, out2]
+    cummin_op = _get_cache_prim(Cummin)(axis=axis)
+    return cummin_op(input)
 
 
 def cumsum(x, axis, dtype=None):

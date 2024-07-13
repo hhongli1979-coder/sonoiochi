@@ -73,6 +73,7 @@ SoftplusGradExt: 'aclnnSoftplusBackward'
 StackExt: 'aclnnStack'
 TopkExt: 'aclnnTopk'
 WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
+IncreFlashAttention: 'aclnnIncreFlashAttentionV4'
 # 1
 
 # 2
@@ -275,7 +276,27 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 
 # 100
 
+# 151
+AcosExt: 'aclnnAcos'
+# 152
+AcoshExt: 'aclnnAcosh'
+# 172
+
+# 173
+
+# 174
+
+# 175
+
 # 176
 Atan2Ext: 'aclnnAtan2'
+# 220
+HShrink: 'aclnnHardshrink'
+HShrinkGrad: 'aclnnHardshrinkBackward'
 # 231
 MatrixInverseExt: 'aclnnInverse'
+
+# 256
+MedianExt: 'aclnnMedian'
+
+# 301

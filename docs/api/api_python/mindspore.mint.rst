@@ -38,6 +38,7 @@ Tensor
 
     mindspore.mint.cat
     mindspore.mint.gather
+    mindspore.mint.flip
     mindspore.mint.index_select
     mindspore.mint.permute
     mindspore.mint.scatter_add
@@ -76,6 +77,10 @@ Tensor
     mindspore.mint.clamp
     mindspore.mint.atan2
     mindspore.mint.arctan2
+    mindspore.mint.acos
+    mindspore.mint.arccos
+    mindspore.mint.acosh
+    mindspore.mint.arccosh
     mindspore.mint.ceil
     mindspore.mint.cos
     mindspore.mint.div
@@ -114,6 +119,7 @@ Reduction运算
     mindspore.mint.any
     mindspore.mint.max
     mindspore.mint.mean
+    mindspore.mint.median
     mindspore.mint.min
     mindspore.mint.prod
     mindspore.mint.sum
@@ -143,7 +149,7 @@ Reduction运算
     mindspore.mint.topk
     mindspore.mint.sort
 
-BLAS和LAPACK运算 
+BLAS和LAPACK运算
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. mscnplatwarnautosummary::
@@ -155,7 +161,7 @@ BLAS和LAPACK运算
     mindspore.mint.inverse
     mindspore.mint.matmul
 
-其他运算 
+其他运算
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. mscnplatwarnautosummary::
@@ -164,6 +170,8 @@ BLAS和LAPACK运算
     :template: classtemplate.rst
 
     mindspore.mint.broadcast_to
+    mindspore.mint.cummax
+    mindspore.mint.cummin
     mindspore.mint.cumsum
     mindspore.mint.flip
     mindspore.mint.searchsorted
@@ -180,6 +188,16 @@ mindspore.mint.nn
 
     mindspore.mint.nn.Fold
     mindspore.mint.nn.Unfold
+
+非线性激活层 (加权和，非线性)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.Hardshrink
 
 线性层
 ^^^^^^^^^^^^^^^^^^
@@ -200,6 +218,16 @@ Dropout层
     :template: classtemplate.rst
 
     mindspore.mint.nn.Dropout
+
+池化层
+^^^^^^^^^^^^^^
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.AvgPool2d
 
 损失函数
 ^^^^^^^^^^^^^^^
@@ -233,6 +261,7 @@ mindspore.mint.nn.functional
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.nn.functional.avg_pool2d
     mindspore.mint.nn.functional.max_pool2d
 
 非线性激活函数
@@ -247,6 +276,7 @@ mindspore.mint.nn.functional
     mindspore.mint.nn.functional.elu
     mindspore.mint.nn.functional.gelu
     mindspore.mint.nn.functional.group_norm
+    mindspore.mint.nn.functional.hardshrink
     mindspore.mint.nn.functional.layer_norm
     mindspore.mint.nn.functional.leaky_relu
     mindspore.mint.nn.functional.relu
