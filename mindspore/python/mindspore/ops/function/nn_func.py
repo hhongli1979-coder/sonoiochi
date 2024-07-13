@@ -7914,17 +7914,64 @@ def incre_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths=
                           num_heads=1, input_layout='BSH', scale_value=1.0, num_key_value_heads=0,
                           block_size=0, inner_precise=1, kv_padding_size=None):
     r"""
-    The interface for fully inference.
-
     B -- Batch size
+
+    N -- Num heads
 
     S -- Sequence length
 
+    D -- Head dim
+
     H -- Hidden size
+
+    Self attention constructs an attention model based on the relationship between input samples themselves. The
+    principle is to assume that there is a length of The input sample sequence :math:`x` of :math:`n`, Each element of
+    :math:`x` is a :math:`d` dimensional vector, which can be viewed as a token embedding. This sequence can be
+    transformed through 3 weight matrices to obtain 3 matrices with dimensions of :math:`n\times d`. The self attention
+    calculation formula is defined as:
+
+    .. math::
+        Attention(Q,K,V)=Softmax(\frac{QK^{T} }{\sqrt{d} } )V
+
+    where the product of :math:`Q` and :math:`K^{T}` represents the attention of input :math:`x`. To avoid the value
+    becoming too large, it is usually scaled by dividing it by the square root of :math:`d` and perform softmax
+    normalization on each row, yields a matrix of :math:`n\times d` after multiplying :math:`V`.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
-        If there is no input parameter and no default value, None needs to be passed.
+
+    Note:
+      - If there is no input parameter and no default value, None needs to be passed.
+      - The shape of the tensor corresponding to the key and value parameters needs to be completely consistent.
+      - :math:`N` of parameter query is equal with numHeads. :math:`N` of parameter key and parameter value is equal
+        with numKeyValueHeads. numHeads is a multiple of numKeyValueHeads.
+      - When the data type of query, key, and value is FLOAT16 and the data type of output is INT8, the input parameter
+        quantScale2 is required and quantOffset2 is optional.
+      - The pseShift data type needs to be consistent with the query data type, and only supports D-axis alignment,
+        which means that the D-axis can be divided by 16.
+      - Page attention:
+          - The necessary condition for enabling page attention is that the blocktable exists, and the key
+            and value are arranged in a contiguous memory according to the index in the blocktable. The support for key
+            and value dtypes is FLOAT16/BFLOAT16/INT8.
+          - In the enabling scenario of page attention, 16 alignment is required when input types of key and value are
+            FLOAT16/BFLOAT16, and 32 alignment is required when input types of key and value are INT8. It is
+            recommended to use 128.
+          - The maximum maxBlockNumPerSeq currently supported by blocktable is 16k, and exceeding 16k will result in
+            interception and error messages; If you encounter :math:`S` being too large and causing maxBlockNumPerSeq
+            to exceed 16k, you can increase the blockSize to solve the problem.
+          - The multiplication of all dimensions of the shape of the parameters key and value in the page attention
+            scenario cannot exceed the representation range of int32.
+          - When performing per-channel post quantization, page attention cannot be enabled simultaneously.
+      - kvPaddingSize:
+          - The calculation formula for the starting point of kvCache transfer is
+            :math:`Smax-kvPaddingSize-actualSeqLengths`. The calculation formula for the transfer endpoint of kvCache
+            is :math:`Smax-kvPaddingSize`. When the starting or ending point of the kvCache transfer is less than 0,
+            the returned data result is all 0.
+          - When kvPaddingSize is less than 0, it will be set to 0.
+          - kvPaddingSize needs to be enabled together with the actualSeqLengths parameter, otherwise it is considered
+            as the kv right padding scene.
+          - It needs to be enabled together with the attenMask parameter and ensure that the meaning of attenMask is
+            correct, that is, it can correctly hide invalid data. Otherwise, it will introduce accuracy issues.
 
     Inputs:
         - **query** (Tensor) - The query tensor with data type of float16 or bfloat16.
@@ -7958,11 +8005,26 @@ def incre_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths=
         - **inner_precise** (int) - Default: 1.
         - **kv_padding_size** (Tensor) - The tensor with data type of int64.
 
-    Outputs:
-        - **attention_out** (Tensor) - Input tensor of shape :math:`(B, 1, H)` / :math:`(B, N, 1, D)`.
+    Returns:
+        attention_out (Tensor), Input tensor of shape :math:`(B, 1, H)` / :math:`(B, N, 1, D)`.
 
     Supported Platforms:
         ``Ascend``
+
+    Examples:
+        >>> from mindspore import ops
+        >>> from mindspore.common import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import numpy as np
+        >>> B, N, S, D, kvN = 1, 4, 10, 128, 1
+        >>> query = Tensor(np.random.randn(B, 1, N * D), mstype.float16)
+        >>> key = [Tensor(np.random.randn(B, S, kvN * D), mstype.float16)]
+        >>> value = [Tensor(np.random.randn(B, S, kvN * D), mstype.float16)]
+        >>> ifa_ms = ops.functional.incre_flash_attention
+        >>> attn_out = ifa_ms(query, key, value, num_heads=N, num_key_value_heads=kvN)
+        >>> attn_out
+        Tensor(shape=[1, 1, 512], dtype=Float16, value=
+        [[[ 1.6104e+00,  7.3438e-01,  1.0684e+00 ... -8.7891e-01,  1.7695e+00,  1.0264e+00]]])
     """
     _ifa = _get_cache_prim(NN_OPS.IncreFlashAttention)(num_heads, input_layout, scale_value, num_key_value_heads,
                                                        block_size, inner_precise)
