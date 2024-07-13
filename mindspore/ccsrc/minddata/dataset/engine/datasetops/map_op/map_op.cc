@@ -384,6 +384,8 @@ Status MapOp::WorkerCompute(const TensorRow &in_row, TensorRow *out_row,
         *out_row = TensorRow(TensorRow::kFlagError);
         return Status::OK();
       } else {
+        tree_->SetFinished();
+
         // if thread had been interrupted, don't care the error
         if (TaskManager::FindMe()->Interrupted()) {
           MS_LOG(INFO) << "Current thread had been interrupted by TaskManager.";
@@ -476,6 +478,8 @@ Status MapOp::WorkerCompute(const TensorRow &in_row, TensorRow *out_row,
         *out_row = TensorRow(TensorRow::kFlagError);
         return Status::OK();
       } else {
+        tree_->SetFinished();
+
         // if thread had been interrupted, don't care the error
         if (TaskManager::FindMe()->Interrupted()) {
           MS_LOG(INFO) << "Current thread had been interrupted by TaskManager.";

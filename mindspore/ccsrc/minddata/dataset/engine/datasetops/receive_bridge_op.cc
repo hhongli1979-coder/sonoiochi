@@ -88,11 +88,11 @@ void ReceiveBridgeOp::Print(std::ostream &out, bool show_all) const {
 
 Status ReceiveBridgeOp::MonitorIndependentDatasetProcess() {
   TaskManager::FindMe()->Post();
-  while (true) {
+  while (!tree_->isFinished()) {
     RETURN_IF_INTERRUPTED();
     if (MonitorSubprocess(subprocess_pid_) != Status::OK() && receive_info_.eof_row_.row_step_ == 0) {
       MS_LOG(WARNING) << "The independent dataset process: " << std::to_string(subprocess_pid_)
-                      << " exits, and the thread of main process exits.";
+                      << " exits, and the main process exits.";
       break;
     }
     sleep(1);  // check the independent dataset process status in every 1s
