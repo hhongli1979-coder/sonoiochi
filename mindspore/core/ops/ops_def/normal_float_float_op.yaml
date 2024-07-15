@@ -8,9 +8,17 @@ normal_float_float:
         size:
             dtype: tuple[int]
         seed:
+<<<<<<< HEAD
+            dtype: int
+            type_cast: tensor
+        offset:
+            dtype: int
+            type_cast: tensor
+=======
             dtype: tensor
         offset:
             dtype: tensor
+>>>>>>> upstream/br_base
     returns:
         output: 
             dtype: tensor

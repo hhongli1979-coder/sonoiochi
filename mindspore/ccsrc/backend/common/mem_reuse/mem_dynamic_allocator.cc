@@ -134,6 +134,13 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   }
 #endif
 
+// report memory data to profiler
+#ifdef ENABLE_DEBUGGER
+  auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+  profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(), TotalUsedByEventMemStatistics());
+#endif
+
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool alloc, total mem: " << TotalMemStatistics()
                     << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
@@ -142,11 +149,17 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
                     << ", from persistent mem: " << from_persistent_mem << ", need recycle: " << need_recycle;
   }
   if (device_addr != nullptr) {
+<<<<<<< HEAD
+    device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, device_addr, align_size, GetMemoryPoolType(),
+                                         ActualPeakStatistics(), TotalUsedMemStatistics(), TotalMemStatistics(),
+                                         stream_id);
+=======
     if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
       device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, device_addr, align_size, GetMemoryPoolType(),
                                            ActualPeakStatistics(), TotalUsedMemStatistics(), TotalMemStatistics(),
                                            stream_id);
     }
+>>>>>>> upstream/br_base
     if (IsMemoryPoolRecycle()) {
       (void)mem_bufs_.insert(device_addr);
     }
@@ -650,12 +663,18 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
 
 // report memory data to profiler
 #ifdef ENABLE_DEBUGGER
+<<<<<<< HEAD
+  auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+  profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(), TotalUsedByEventMemStatistics());
+=======
   static auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
   if (profiler_inst->GetEnableFlag() && profiler_inst->GetProfileMemoryFlag()) {
     profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(),
                                         TotalUsedByEventMemStatistics());
   }
+>>>>>>> upstream/br_base
 #endif
 
   if (common::IsNeedProfileMemory()) {
@@ -664,11 +683,16 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
                     << ", used by event mem: " << TotalUsedByEventMemStatistics()
                     << ", device address addr: " << mem_buf->device_addr_ << ", size: " << mem_buf->size_;
   }
+<<<<<<< HEAD
+  device::tracker::CALL_MEMORY_TRACKER(FreeMemBlock, mem_buf->device_addr_, TotalUsedMemStatistics(),
+                                       TotalMemStatistics());
+=======
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled() &&
       target_status == DynamicMemBufStatus::kMemBufIdle) {
     device::tracker::CALL_MEMORY_TRACKER(FreeMemBlock, mem_buf->device_addr_, TotalUsedMemStatistics(),
                                          TotalMemStatistics());
   }
+>>>>>>> upstream/br_base
 
   if (mem_buf->status_ != origin_status) {
     DumpDynamicMemPoolDebugInfo();
@@ -794,10 +818,15 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
   MS_EXCEPTION_IF_NULL(device_addr);
   // Fetch the memblock and membuf by the device address.
   auto [mem_block, mem_buf, mem_mng] = FindByKeepAddr(device_addr);
+<<<<<<< HEAD
+  device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, device_addr, size, GetMemoryPoolType(), ActualPeakStatistics(),
+                                       TotalUsedMemStatistics(), TotalMemStatistics(), mem_block->stream_id_);
+=======
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, device_addr, size, GetMemoryPoolType(), ActualPeakStatistics(),
                                          TotalUsedMemStatistics(), TotalMemStatistics(), mem_block->stream_id_);
   }
+>>>>>>> upstream/br_base
   MS_EXCEPTION_IF_NULL(mem_block);
   MS_EXCEPTION_IF_NULL(mem_buf);
   MS_EXCEPTION_IF_NULL(mem_mng);
@@ -920,8 +949,13 @@ void DynamicMemPoolBestFit::ReleaseDeviceRes() {
 
 void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
   size_t total_used_size_list[kAllocatorTypeNum] = {0};
+<<<<<<< HEAD
+  bool is_enable_memory_statistics = common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat) ||
+                                     common::IsEnableRuntimeConfig(common::kRuntimeMemoryTrack);
+=======
   static bool is_enable_memory_statistics = common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat) ||
                                             common::IsEnableRuntimeConfig(common::kRuntimeMemoryTrack);
+>>>>>>> upstream/br_base
   auto fn = [&](const MemStatusManagerPtr &mem_mng, const std::string &mem_type) {
     MS_EXCEPTION_IF_NULL(mem_mng);
     if (mem_mng->Empty()) {
@@ -965,9 +999,13 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
   fn(persistent_mem_, std::string(kPersistentParamMem));
   std::ostringstream oss_mem;
   oss_mem << "The dynamic memory pool total allocated mem:" << TotalMemStatistics() / kMBToByte
+<<<<<<< HEAD
+          << "M, peak used mem:" << UsedMemPeakStatistics() / kMBToByte
+=======
           << "M, min addr :" << GetMinUsingMemoryAddr()
           << ", max addr: " << (mem_bufs_.empty() ? nullptr : *(--mem_bufs_.end()))
           << ", peak used mem:" << UsedMemPeakStatistics() / kMBToByte
+>>>>>>> upstream/br_base
           << "M, actual peak used mem:" << ActualPeakStatistics() / kMBToByte
           << "M, in used mem:" << TotalUsedMemStatistics() / kMBToByte
           << "M, total used by event mem:" << TotalUsedByEventMemStatistics() / kMBToByte
@@ -1180,8 +1218,13 @@ bool DynamicMemPoolBestFit::SyncAllEventsInner() {
 std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
 DynamicMemPoolBestFit::ExtractBlocksListInfo(const MemStatusManagerPtr &mem_mng) const {
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> blocks_list_info;
+<<<<<<< HEAD
+  std::unordered_map<std::string, size_t> block_info;
+  for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
+=======
   for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
     std::unordered_map<std::string, size_t> block_info;
+>>>>>>> upstream/br_base
     block_info[kBlockMemorySize] = (*iter)->size();
     block_info[kBlockStreamId] = (*iter)->stream_id_;
     blocks_list_info[(std::string *)(*iter)->device_addr()] = block_info;
@@ -1208,12 +1251,17 @@ size_t DynamicMemPoolBestFit::TotalEagerFreeMemStatistics() const {
 size_t DynamicMemPoolBestFit::UsedMemPeakStatistics() const {
   return common_mem_->mps_.used_mem_peak_size_ + persistent_mem_->mps_.used_mem_peak_size_;
 }
+<<<<<<< HEAD
+size_t DynamicMemPoolBestFit::ReservedMemPeakStatistics() const {
+  return common_mem_->mps_.reserved_mem_peak_size_ + persistent_mem_->mps_.reserved_mem_peak_size_;
+=======
 size_t DynamicMemPoolBestFit::MaxMemAllocatedStatistics() const {
   return common_mem_->mps_.temp_used_mem_peak_size_ + persistent_mem_->mps_.temp_used_mem_peak_size_;
 }
 size_t DynamicMemPoolBestFit::MaxMemReservedStatistics() const {
   return common_mem_->mps_.total_mem_size_ + persistent_mem_->mps_.total_mem_size_ -
          common_mem_->mps_.temp_total_mem_size_ - persistent_mem_->mps_.temp_total_mem_size_;
+>>>>>>> upstream/br_base
 }
 size_t DynamicMemPoolBestFit::ActualPeakStatistics() const {
   return common_mem_->CalActualPeak() + persistent_mem_->CalActualPeak();
@@ -1243,6 +1291,14 @@ DynamicMemPoolBestFit::PersistentMemBlocksInfoStatistics() const {
   return ExtractBlocksListInfo(persistent_mem_);
 }
 void DynamicMemPoolBestFit::ResetMaxMemReserved() const {
+<<<<<<< HEAD
+  common_mem_->mps_.reserved_mem_peak_size_ = 0;
+  persistent_mem_->mps_.reserved_mem_peak_size_ = 0;
+}
+void DynamicMemPoolBestFit::ResetMaxMemAllocated() const {
+  common_mem_->mps_.used_mem_peak_size_ = 0;
+  persistent_mem_->mps_.used_mem_peak_size_ = 0;
+=======
   common_mem_->mps_.temp_total_mem_size_ = common_mem_->mps_.total_mem_size_;
   persistent_mem_->mps_.temp_total_mem_size_ = persistent_mem_->mps_.total_mem_size_;
 }
@@ -1253,6 +1309,7 @@ void DynamicMemPoolBestFit::ResetMaxMemAllocated() const {
   persistent_mem_->mps_.temp_total_used_by_event_mem_size_ = persistent_mem_->mps_.total_used_by_event_mem_size_;
   common_mem_->mps_.temp_used_mem_peak_size_ = 0;
   persistent_mem_->mps_.temp_used_mem_peak_size_ = 0;
+>>>>>>> upstream/br_base
 }
 
 size_t MemStatusManager::CalActualPeak() {

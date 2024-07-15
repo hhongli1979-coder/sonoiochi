@@ -46,6 +46,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "utils/ms_context.h"
 #include "utils/profile.h"
+#include "utils/phase.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
@@ -750,11 +751,20 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
 }
 
 void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, ActorThreadPool *const thread_pool) {
+<<<<<<< HEAD
+  auto phase = PhaseManager::GetInstance().phase();
+  if (phase.find("prefill") != std::string::npos || phase.find("increment") != std::string::npos) {
+=======
   if (IsTwoPhaseInfer()) {
+>>>>>>> upstream/br_base
     // GE backend's memory optimization litmits the thread number to be 1, but the memory is not a problem in inference
     // so the multi-thread can be enabled.
     return;
   }
+<<<<<<< HEAD
+  PhaseManager::GetInstance().ClearPhase();
+=======
+>>>>>>> upstream/br_base
 
   static constexpr size_t kSingleThreadNum = 1;
   auto context_ptr = MsContext::GetInstance();
@@ -1156,6 +1166,8 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   std::string default_group_name = "";
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
+<<<<<<< HEAD
+=======
   auto is_include_rpc = [](const GraphCompilerInfo &graph_compiler_info) {
     for (const auto &sub_graph : graph_compiler_info.graphs_) {
       MS_EXCEPTION_IF_NULL(sub_graph);
@@ -1166,6 +1178,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
     }
     return false;
   };
+>>>>>>> upstream/br_base
   for (const auto &graph : graph_compiler_info.graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->execution_order().empty()) {
@@ -1811,6 +1824,18 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const 
 }
 
 namespace {
+<<<<<<< HEAD
+bool IsNeedLinkControlArrowByMonad(const KernelGraphPtr &graph) {
+  // Collect communication ops.
+  if (EnableKbkSubGraphExecute() || graph->is_graph_run_mode() || graph->is_any_type_input() ||
+      graph->execution_order().empty()) {
+    return false;
+  }
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+=======
 bool IsNeedLinkControlArrowByMonad(const KernelGraphPtr &graph, const GraphCompilerInfo &graph_compiler_info,
                                    bool is_include_rpc) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -1829,18 +1854,25 @@ bool IsNeedLinkControlArrowByMonad(const KernelGraphPtr &graph, const GraphCompi
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
     MS_LOG(INFO) << "No need to link control arrow for graph:" << graph->ToString();
+>>>>>>> upstream/br_base
     return false;
   }
 
   for (const auto &kernel : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName) {
+<<<<<<< HEAD
+      return false;
+    }
+  }
+=======
       MS_LOG(INFO) << "No need to link control arrow for graph:" << graph->ToString()
                    << " by kernel:" << kernel->fullname_with_scope();
       return false;
     }
   }
   MS_LOG(INFO) << "Need to link control arrow for graph:" << graph->ToString();
+>>>>>>> upstream/br_base
   return true;
 }
 }  // namespace
@@ -1860,7 +1892,11 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   // Collect all the depend updatestate nodes of the kernels for linking control arrow.
   mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> cnode_to_monad_inputs;
   MS_LOG(INFO) << "Get all monad input of cnode in graph:" << graph->ToString() << " start.";
+<<<<<<< HEAD
+  bool is_need_auto_monad_link = IsNeedLinkControlArrowByMonad(graph);
+=======
   bool is_need_auto_monad_link = IsNeedLinkControlArrowByMonad(graph, graph_compiler_info, is_include_rpc);
+>>>>>>> upstream/br_base
   if (is_need_auto_monad_link) {
     GetAllCNodeUInputByGraph(graph, &cnode_to_monad_inputs);
   }

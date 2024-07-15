@@ -30,9 +30,15 @@ from mindspore.ops.functional import (
 # 5
 from mindspore.ops.function.nn_func import pad_ext as pad
 # 6
+<<<<<<< HEAD
+from mindspore.ops.function.array_func import unfold_ext as unfold
+# 7
+from mindspore.ops.function.array_func import fold_ext as fold
+=======
 from mindspore.ops.auto_generate import unfold_ext as unfold
 # 7
 from mindspore.ops.auto_generate import fold_ext as fold
+>>>>>>> upstream/br_base
 # 8
 from mindspore.ops.functional import layer_norm
 # 9
@@ -80,7 +86,11 @@ from mindspore.ops.function.nn_func import binary_cross_entropy
 # 30
 
 # 31
+<<<<<<< HEAD
+from mindspore.ops.functional import softmax_ext as softmax
+=======
 from mindspore.ops.function.nn_func import softmax_ext as softmax
+>>>>>>> upstream/br_base
 
 # 32
 
@@ -206,7 +216,11 @@ from mindspore.ops.function.nn_func import avg_pool2d_ext as avg_pool2d
 # 92
 from mindspore.ops.extend import leaky_relu_ext as leaky_relu
 # 93
+<<<<<<< HEAD
+from mindspore.ops.function.nn_func import softplus_ext as softplus # pylint: disable=W0611
+=======
 from mindspore.ops.auto_generate import softplus_ext as softplus  # pylint: disable=W0611
+>>>>>>> upstream/br_base
 # 94
 from mindspore.ops.function.math_func import tanh
 # 95
@@ -221,6 +235,11 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 from mindspore.ops.function import binary_cross_entropy_with_logits as bce_with_logits
+<<<<<<< HEAD
+
+# 238
+from mindspore.ops.extend import l1_loss_ext as l1_loss
+=======
 # 220
 from mindspore.ops.function.nn_func import hardshrink # pylint: disable=W0611
 # 323
@@ -230,6 +249,7 @@ from mindspore.ops.auto_generate import elu_ext as elu
 # 325
 
 
+>>>>>>> upstream/br_base
 
 def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean', pos_weight=None):
     r"""
@@ -297,7 +317,11 @@ def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean
         pos_weight (Tensor, optional): A weight of positive examples. Must be a vector with length equal to the
           number of classes. It can be broadcast to a tensor with shape of `input`.
           Data type must be float16, float32 or bfloat16(only Atlas A2 series products are supported).
+<<<<<<< HEAD
+          Default: ``None``, `pos_weight` is a Tensor whose value is ``1``.
+=======
           Default: ``None``, it equals to `pos_weight` is a Tensor whose value is ``1``.
+>>>>>>> upstream/br_base
 
     Returns:
         Tensor or Scalar, if `reduction` is ``'none'``, it's a tensor with the same shape and type as input `input`.
@@ -326,6 +350,14 @@ def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean
     """
     return bce_with_logits(input, target, weight, pos_weight, reduction)
 
+<<<<<<< HEAD
+# 323
+
+# 324
+from mindspore.ops.function.nn_func import elu_ext as elu # pylint: disable=C0413
+# 325
+
+=======
 
 def one_hot(tensor, num_classes=-1):
     r"""
@@ -363,6 +395,7 @@ def one_hot(tensor, num_classes=-1):
          [0 0 1]]
     """
     return one_hot_ext(tensor, num_classes)
+>>>>>>> upstream/br_base
 
 __all__ = [
     'conv_transpose2d',
@@ -567,9 +600,19 @@ __all__ = [
 
     # 100
 
+<<<<<<< HEAD
+    # 238
+    'l1_loss',
+
+=======
+>>>>>>> upstream/br_base
     # 323
 
     # 324
     'elu',
     # 325
+<<<<<<< HEAD
+
+=======
+>>>>>>> upstream/br_base
 ]

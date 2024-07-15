@@ -137,7 +137,10 @@ class Kernel {
   void StageSwitch(KernelType type);
   NDObject *StageLoad(NDObject *stage_store);
   NDObject *StageStore(NDObject *input);
+<<<<<<< HEAD
+=======
   NDObject *StagePadStore(NDObject *input, ShapeRef *pad_shape);
+>>>>>>> upstream/br_base
 
   uint64_t CodeGen();
   int Launch(void *workspace, void *stream);

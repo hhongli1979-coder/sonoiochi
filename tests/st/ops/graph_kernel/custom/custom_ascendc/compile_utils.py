@@ -30,7 +30,11 @@ def compile_custom_run(workspace_dir):
     os.environ["PATH"] = new_value
     ms_path = ms.__file__
     ms_dir_path, _ = os.path.split(ms_path)
+<<<<<<< HEAD
+    custom_compiler_path = os.path.join(ms_dir_path, "custom_compiler")
+=======
     custom_compiler_path = os.path.join(ms_dir_path, "lib/plugin/ascend/custom_compiler")
+>>>>>>> upstream/br_base
     dst_compiler_path = os.path.join(workspace_dir, "custom_compiler")
 
     try:
@@ -45,6 +49,10 @@ def compile_custom_run(workspace_dir):
     command = [
         'cd ' + dst_compiler_path + '; python setup.py -o' + op_host_path + ' -k' + op_kernel_path]
     result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+<<<<<<< HEAD
+    run_files = glob.glob(workspace_dir + '/custom_compiler/build_out/*.run')
+=======
     run_files = glob.glob(workspace_dir + '/custom_compiler/CustomProject/build_out/*.run')
+>>>>>>> upstream/br_base
     assert result.returncode == 0
     assert len(run_files) == 1

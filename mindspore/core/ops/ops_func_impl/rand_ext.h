@@ -30,6 +30,10 @@ namespace ops {
 class MIND_API RandExtFuncImpl : public OnesFuncImpl {
  public:
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+<<<<<<< HEAD
+    auto infer_type = OnesFuncImpl::InferType(primitive, input_args);
+    CheckAndConvertUtils::CheckTypeValid("dtype", infer_type, {kFloat16, kFloat32, kFloat64}, primitive->name());
+=======
     auto prim_name = primitive->name();
     // check
     auto dtype_type = input_args[kIndex3]->GetType();
@@ -46,6 +50,7 @@ class MIND_API RandExtFuncImpl : public OnesFuncImpl {
     auto infer_type = TypeIdToType(static_cast<TypeId>(val));
     CheckAndConvertUtils::CheckTypeValid("dtype", infer_type, {kFloat16, kFloat32, kFloat64, kBFloat16},
                                          primitive->name());
+>>>>>>> upstream/br_base
     return infer_type;
   }
 };

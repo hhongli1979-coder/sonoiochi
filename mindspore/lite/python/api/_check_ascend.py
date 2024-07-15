@@ -24,6 +24,7 @@ from multiprocessing import Process, Queue
 from functools import wraps
 
 
+
 class AscendEnvChecker(metaclass=ABCMeta):
     """Ascend version and env check"""
 
@@ -201,11 +202,17 @@ class AscendEnvChecker(metaclass=ABCMeta):
 
 
 def ascend_env(func):
+<<<<<<< HEAD
+    ascend_checker = AscendEnvChecker()
+    ascend_checker.check_env()
+
+=======
     """ascend_env"""
     ascend_checker = AscendEnvChecker()
     ascend_checker.check_env()
 
     @wraps(func)
+>>>>>>> upstream/br_base
     def wrapper():
         func()
 

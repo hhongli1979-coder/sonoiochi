@@ -74,7 +74,10 @@ def test_dynamic_shape_case():
     assert all(c == expect)
 
 
+<<<<<<< HEAD
+=======
 @pytest.mark.skip(reason="adapter later")
+>>>>>>> upstream/br_base
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu

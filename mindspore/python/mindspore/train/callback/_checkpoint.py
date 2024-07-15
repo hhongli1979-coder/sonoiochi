@@ -36,7 +36,10 @@ from mindspore.train.callback._callback import Callback, set_cur_net
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.generator import Generator
+<<<<<<< HEAD
+=======
 from mindspore.common.api import _cell_graph_executor
+>>>>>>> upstream/br_base
 from mindspore._c_expression import _collect_host_info
 
 
@@ -56,10 +59,18 @@ def _get_dp_tp_from_redundancy(redundancy_tuple):
     return dp, tp
 
 
+<<<<<<< HEAD
+def _get_dp_tp_from_layout(parameter_layout_dict, initial_rank=0):
+    """From layout dict get dp and tp"""
+    tp = []
+    dp = []
+    parameter_redundancy_dict = get_parameter_redundancy(parameter_layout_dict, initial_rank)
+=======
 def _get_dp_tp_from_layout(parameter_redundancy_dict):
     """From layout dict get dp and tp"""
     tp = []
     dp = []
+>>>>>>> upstream/br_base
     value_len = 0
     for _, value in parameter_redundancy_dict.items():
         if len(value) > value_len:
@@ -326,7 +337,11 @@ class CheckpointConfig:
     @property
     def crc_check(self):
         """
+<<<<<<< HEAD
+        Get the value of whether to enable crc check.
+=======
         Get the value of the whether to enable crc check.
+>>>>>>> upstream/br_base
 
         Returns:
             bool, whether to enable crc check.

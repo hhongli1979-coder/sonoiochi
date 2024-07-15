@@ -45,7 +45,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax_ext, mean_ext_op,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
-                                         acosh_ext, median_ext_op, median_dim_op)
+                                         acosh_ext, median_ext_op, median_dim_op, trunc)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -1264,6 +1264,52 @@ def logical_and(input, other):
     return logical_and_(input, other)
 
 
+<<<<<<< HEAD
+def sign(input):
+    r"""
+    Returns an element-wise indication of the sign of a number.
+
+    .. math::
+        \text{out}_{i} = \begin{cases}
+                          -1 & \text{input}_{i} < 0 \\
+                           0 & \text{input}_{i} = 0 \\
+                           1 & \text{input}_{i} > 0
+                         \end{cases}
+
+    Args:
+        input (Tensor): Input Tensor.
+
+    Returns:
+        Tensor, the sign of input.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import ops
+        >>> input = ms.Tensor([[-1, 0, 2, 4, 6], [2, 3, 5, -6, 0]])
+        >>> output = ops.sign(input)
+        >>> print(output)
+        [[-1  0  1  1  1]
+         [ 1  1  1 -1  0]]
+        >>> ms.set_context(device_target="CPU")
+        >>> x = ms.Tensor([[-1, 0, float('inf'), 4, float('nan')], [2, 3, float('-inf'), -6, 0]])
+        >>> output = ops.sign(x)
+        >>> print(output)
+        [[-1.  0.  1.  1.  0.]
+         [ 1.  1. -1. -1.  0.]]
+    """
+    if not isinstance(input, Tensor):
+        raise TypeError(f"For sign, the input must be a Tensor, but got {type(input)}")
+    return sign_(input)
+
+
+=======
+>>>>>>> upstream/br_base
 def signbit(input):
     r"""
     Determine the symbol of each element. If the element value is less than 0,
@@ -1723,6 +1769,25 @@ def arctan2(input, other):
         [0.        0.7853982]
     """
     return atan2_(input, other)
+
+def arctan2_ext(input, other):
+    r"""
+    Alias for :func:`mindspore.ops.atan2_ext`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> import numpy as np
+        >>> x = Tensor(np.array([0, 1]), mindspore.float32)
+        >>> y = Tensor(np.array([1, 1]), mindspore.float32)
+        >>> output = ops.arctan2_ext(x, y)
+        >>> print(output)
+        [0.        0.7853982]
+    """
+    return atan2_ext(input, other)
 
 
 def arctan2_ext(input, other):
@@ -2891,35 +2956,6 @@ def truncate_mod(x, y):
         [ 2  1 -1]
     """
     return truncate_mod_(x, y)
-
-
-def trunc(input):
-    r"""
-    Returns a new tensor with the truncated integer values of the elements of the input tensor.
-
-    Args:
-        input (Tensor): The input tensor.
-
-    Returns:
-        Tensor, the same shape and data type as the input.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32)
-        >>> output = ops.trunc(x)
-        >>> print(output)
-        [3. 0. 0. -3.]
-    """
-    return trunc_(input)
-
 
 def ldexp(x, other):
     """
@@ -6823,7 +6859,11 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+<<<<<<< HEAD
+        >>> output = ops.mean_ext(x, 1, keep_dims=True)
+=======
         >>> output = ops.function.math_func.mean_ext(x, 1, keep_dims=True)
+>>>>>>> upstream/br_base
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -6832,25 +6872,41 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
         ... mindspore.float32)
+<<<<<<< HEAD
+        >>> output = ops.mean_ext(x)
+=======
         >>> output = ops.function.math_func.mean_ext(x)
+>>>>>>> upstream/br_base
         >>> print(output)
         5.0
         >>> print(output.shape)
         ()
         >>> # case 2: Reduces a dimension along the axis 0
+<<<<<<< HEAD
+        >>> output = ops.mean_ext(x, 0, True)
+=======
         >>> output = ops.function.math_func.mean_ext(x, 0, True)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[[4. 4. 4. 4. 4. 4.]
         [5. 5. 5. 5. 5. 5.]
         [6. 6. 6. 6. 6. 6.]]]
         >>> # case 3: Reduces a dimension along the axis 1
+<<<<<<< HEAD
+        >>> output = ops.mean_ext(x, 1, True)
+=======
         >>> output = ops.function.math_func.mean_ext(x, 1, True)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[[2. 2. 2. 2. 2. 2.]]
         [[5. 5. 5. 5. 5. 5.]]
         [[8. 8. 8. 8. 8. 8.]]]
         >>> # case 4: Reduces a dimension along the axis 2
+<<<<<<< HEAD
+        >>> output = ops.mean_ext(x, 2, True)
+=======
         >>> output = ops.function.math_func.mean_ext(x, 2, True)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[[ 2.]
         [ 2.]
@@ -8535,7 +8591,8 @@ def rot90(input, k, dims):
 
     total_dims = input.ndim
     total_rot_dims = len(dims)
-
+    if not ops.isconstant(total_dims):
+        raise ValueError("For `rot90`, dynamic rank is not support now.")
     if total_rot_dims != 2:
         raise ValueError(f"For `rot90`, total rotation dims must be 2, but get {total_rot_dims}.")
     if dims[0] == dims[1] or (dims[0] - dims[1]) == total_dims or (dims[1] - dims[0]) == total_dims:

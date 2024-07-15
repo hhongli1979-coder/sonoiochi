@@ -70,7 +70,11 @@ const BaseRef AddCastRmsNormCastFusion::DefinePattern() const {
   VarPtr x0 = std::make_shared<Var>();
   VarPtr x1 = std::make_shared<Var>();
   VectorRef add_cast = VectorRef({prim::kPrimCast, VectorRef({prim::kPrimAdd, x1_, x2_}), x0});
+<<<<<<< HEAD
+  VectorRef add_cast_rms_norm = VectorRef({prim::kPrimRmsNorm, add_cast, gamma_});
+=======
   VectorRef add_cast_rms_norm = VectorRef({prim::kPrimRmsNorm, add_cast, gamma_, eps_});
+>>>>>>> upstream/br_base
   VectorRef tuple_get_item_0 = VectorRef({prim::kPrimTupleGetItem, add_cast_rms_norm, index0});
   VectorRef add_cast_rms_norm_cast = VectorRef({prim::kPrimCast, tuple_get_item_0, x1});
   return add_cast_rms_norm_cast;
@@ -95,10 +99,17 @@ const AnfNodePtr AddCastRmsNormCastFusion::Process(const FuncGraphPtr &graph, co
   auto x1 = utils::cast<AnfNodePtr>((*equiv)[x1_]);
   auto x2 = utils::cast<AnfNodePtr>((*equiv)[x2_]);
   auto gamma = utils::cast<AnfNodePtr>((*equiv)[gamma_]);
+<<<<<<< HEAD
+
+  auto tuple_get_item_node = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), 0);
+  auto rms_norm_node = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(tuple_get_item_node), 0);
+
+=======
   auto eps = utils::cast<AnfNodePtr>((*equiv)[eps_]);
 
   auto tuple_get_item_node = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), 0);
   auto rms_norm_node = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(tuple_get_item_node), 0);
+>>>>>>> upstream/br_base
   if (IsUsedByOthers(graph, rms_norm_node)) {
     // we only deal with case that rstd result from rms norm is not used
     return nullptr;
@@ -106,6 +117,10 @@ const AnfNodePtr AddCastRmsNormCastFusion::Process(const FuncGraphPtr &graph, co
 
   auto cast_node = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(rms_norm_node), 0);
   auto tensor_add = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(cast_node), 0);
+<<<<<<< HEAD
+  auto value_str = GetCNodePrimitive(rms_norm_node)->GetAttr("epsilon");
+=======
+>>>>>>> upstream/br_base
   MS_EXCEPTION_IF_NULL(tensor_add);
 
   auto shape1 = common::AnfAlgo::GetPrevNodeOutputInferShape(tensor_add, 0);
@@ -115,7 +130,12 @@ const AnfNodePtr AddCastRmsNormCastFusion::Process(const FuncGraphPtr &graph, co
   }
 
   auto prim = std::make_shared<Primitive>("AddRmsNorm");
+<<<<<<< HEAD
+  prim->set_attr("epsilon", value_str);
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), x1, x2, gamma};
+=======
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), x1, x2, gamma, eps};
+>>>>>>> upstream/br_base
   auto add_rms_norm = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(add_rms_norm);
 
@@ -132,9 +152,14 @@ const AnfNodePtr AddCastRmsNormCastFusion::Process(const FuncGraphPtr &graph, co
 
   // the second output is rstd from the second output of rmsnorm
   size_t output_num = AnfAlgo::GetOutputElementNum(rms_norm_node);
+<<<<<<< HEAD
+
+  MS_EXCEPTION_IF_CHECK_FAIL(output_num == 2, "For rms norm, it should have 2 output, but get: " + output_num);
+=======
   constexpr auto kRmsNormOutputNum = 2;
   MS_EXCEPTION_IF_CHECK_FAIL(output_num == kRmsNormOutputNum,
                              "For rms norm, it should have 2 output, but get: " + output_num);
+>>>>>>> upstream/br_base
 
   types.push_back(common::AnfAlgo::GetOutputInferDataType(rms_norm_node, 1));
   shapes.push_back(AnfAlgo::GetOutputDetailShape(rms_norm_node, 1));

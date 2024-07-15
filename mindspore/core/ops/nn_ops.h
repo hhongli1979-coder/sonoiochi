@@ -171,11 +171,18 @@ GVAR_DEF(PrimitivePtr, kPrimIFMR, std::make_shared<Primitive>(kIFMROpName));
 GVAR_DEF(PrimitivePtr, kPrimChannelShuffle, std::make_shared<Primitive>(kChannelShuffleOpName));
 GVAR_DEF(PrimitivePtr, kPrimPromptFlashAttention, std::make_shared<Primitive>(kFlashPromptFlashAttentionOpName));
 GVAR_DEF(PrimitivePtr, kPrimRNNTLoss, std::make_shared<Primitive>(kRNNTLossOpName));
+<<<<<<< HEAD
+GVAR_DEF(PrimitivePtr, kPrimMatmulQkv, std::make_shared<Primitive>(kMatmulQkvOpName));
+GVAR_DEF(PrimitivePtr, kPrimMatmulFfn, std::make_shared<Primitive>(kMatmulFfnOpName));
+=======
+>>>>>>> upstream/br_base
 GVAR_DEF(PrimitivePtr, kPrimAllFinite, std::make_shared<Primitive>(kAllFiniteOpName));
 GVAR_DEF(PrimitivePtr, kPrimEmbeddingTableExport, std::make_shared<Primitive>("EmbeddingTableExport"));
 GVAR_DEF(PrimitivePtr, kPrimEmbeddingTableImport, std::make_shared<Primitive>("EmbeddingTableImport"));
 GVAR_DEF(PrimitivePtr, kPrimEmbeddingComputeVarExport, std::make_shared<Primitive>("EmbeddingComputeVarExport"));
 GVAR_DEF(PrimitivePtr, kPrimEmbeddingComputeVarImport, std::make_shared<Primitive>("EmbeddingComputeVarImport"));
+<<<<<<< HEAD
+=======
 GVAR_DEF(PrimitivePtr, kPrimInitEmbeddingHashmap, std::make_shared<Primitive>("InitEmbeddingHashmap"));
 GVAR_DEF(PrimitivePtr, kPrimInitPartitionMap, std::make_shared<Primitive>("InitPartitionMap"));
 GVAR_DEF(PrimitivePtr, kPrimEmbeddingApplyAdam, std::make_shared<Primitive>("EmbeddingApplyAdam"));
@@ -185,6 +192,7 @@ GVAR_DEF(PrimitivePtr, kPrimEmbeddingApplyFtrl, std::make_shared<Primitive>("Emb
 GVAR_DEF(PrimitivePtr, kPrimEmbeddingTableFind, std::make_shared<Primitive>("EmbeddingTableFind"));
 GVAR_DEF(PrimitivePtr, kPrimEmbeddingTableFindAndInit, std::make_shared<Primitive>("EmbeddingTableFindAndInit"));
 GVAR_DEF(PrimitivePtr, kPrimFakeRemoteLookupUniqued, std::make_shared<Primitive>("FakeRemoteLookupUniqued"));
+>>>>>>> upstream/br_base
 }  // namespace prim
 }  // namespace mindspore
 

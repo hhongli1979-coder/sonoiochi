@@ -46,10 +46,17 @@ mindspore.train.CheckpointConfig
     .. py:method:: crc_check
         :property:
 
+<<<<<<< HEAD
+        获取是否启动crc校验。
+
+        返回：
+            bool: 是否启动crc校验。
+=======
         获取是否启用crc校验。
 
         返回：
             bool: 是否启用crc校验。
+>>>>>>> upstream/br_base
 
     .. py:method:: enc_key
         :property:

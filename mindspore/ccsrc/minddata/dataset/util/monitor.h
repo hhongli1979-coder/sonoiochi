@@ -16,6 +16,30 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_MONITOR_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_MONITOR_H_
 
+<<<<<<< HEAD
+#include <atomic>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+#include <sys/types.h>
+#include <sys/ipc.h>
+#include <sys/shm.h>
+#endif
+
+#include "minddata/dataset/api/python/python_mp.h"
+#include "minddata/dataset/callback/ds_callback.h"
+#include "minddata/dataset/core/shared_memory_queue.h"
+#include "minddata/dataset/engine/dataset_iterator.h"
+#include "minddata/dataset/engine/datasetops/map_op/map_job.h"
+#include "minddata/dataset/engine/datasetops/parallel_op.h"
+#include "minddata/dataset/kernels/tensor_op.h"
+#include "minddata/dataset/util/queue.h"
+#include "minddata/dataset/util/wait_post.h"
+=======
 #if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
   !defined(ANDROID)
 #include <sys/ipc.h>
@@ -24,6 +48,7 @@
 #endif
 
 #include "minddata/dataset/util/status.h"
+>>>>>>> upstream/br_base
 
 namespace mindspore {
 namespace dataset {

@@ -27,12 +27,18 @@ from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
 from mindspore.ops.function.array_func import unique_ext as unique
+<<<<<<< HEAD
+=======
 from mindspore.ops.function.math_func import isclose
+>>>>>>> upstream/br_base
 from mindspore.ops.auto_generate import abs
 # 1
 from mindspore.ops.function.math_func import divide, div
 from mindspore.ops.auto_generate import topk_ext as topk
+<<<<<<< HEAD
+=======
 from mindspore.ops.function.math_func import roll
+>>>>>>> upstream/br_base
 # 2
 from mindspore.ops.function.math_func import sin
 # 3
@@ -47,6 +53,7 @@ from mindspore.ops.auto_generate import stack_ext as stack
 # 7
 
 # 8
+from mindspore.ops.auto_generate import cat
 
 # 9
 
@@ -55,7 +62,11 @@ from mindspore.ops.function.math_func import ne
 # 11
 
 # 12
+<<<<<<< HEAD
+from mindspore.ops.function.array_func import repeat_interleave_ext as repeat_interleave
+=======
 
+>>>>>>> upstream/br_base
 # 13
 from mindspore.ops.functional import flip
 # 14
@@ -65,6 +76,11 @@ from mindspore.ops.auto_generate import flatten_ext as flatten
 # 16
 from mindspore.ops.functional import matmul
 from mindspore.ops.auto_generate import bmm_ext as bmm
+<<<<<<< HEAD
+from mindspore.ops.auto_generate import add_ext as add
+from mindspore.ops.auto_generate import sub_ext as sub
+=======
+>>>>>>> upstream/br_base
 # 17
 
 # 18
@@ -90,7 +106,11 @@ from mindspore.ops.functional import reciprocal
 # 28
 from mindspore.ops.functional import exp
 # 29
+<<<<<<< HEAD
+from mindspore.ops.functional import sqrt
+=======
 
+>>>>>>> upstream/br_base
 # 30
 from mindspore.ops.functional import searchsorted
 # 31
@@ -104,11 +124,11 @@ from mindspore.ops.functional import searchsorted
 # 35
 from mindspore.ops.functional import erfinv
 # 36
-
+from mindspore.ops.function.math_func import any
 # 37
 from mindspore.ops.function.array_func import nonzero
 # 38
-
+from mindspore.ops.extend import one_hot
 # 39
 
 # 40
@@ -126,9 +146,9 @@ from mindspore.ops.functional import cos
 # 46
 
 # 47
-
+from mindspore.ops.extend import max
 # 48
-
+from mindspore.ops.extend import min
 # 49
 
 # 50
@@ -233,6 +253,10 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+<<<<<<< HEAD
+# 157
+from mindspore.ops.function.array_func import scatter
+=======
 # 122
 
 # 151
@@ -248,11 +272,24 @@ from mindspore.ops.function.math_func import arccosh_ext as arccosh
 # 174
 
 # 175
+>>>>>>> upstream/br_base
 
 # 176
 from mindspore.ops.function.math_func import atan2_ext as atan2
 from mindspore.ops.function.math_func import arctan2_ext as arctan2
 
+<<<<<<< HEAD
+# 178
+from mindspore.ops import rand_ext as rand
+from mindspore.ops import rand_like_ext as rand_like
+# 208
+from mindspore.ops.function.array_func import eye
+
+# 210
+from mindspore.ops.auto_generate import floor
+# 232
+from mindspore.ops.function.math_func import isclose
+=======
 
 # 208
 from mindspore.ops.function.array_func import eye
@@ -263,6 +300,7 @@ from mindspore.ops.auto_generate import floor
 # 231
 from mindspore.ops.function.math_func import inverse_ext as inverse
 
+>>>>>>> upstream/br_base
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 # 301
@@ -936,6 +974,7 @@ __all__ = [
     # 7
     'zeros',
     # 8
+    'cat',
 
     # 9
 
@@ -944,6 +983,12 @@ __all__ = [
     # 11
 
     # 12
+<<<<<<< HEAD
+    "repeat_interleave",
+    # 13
+    "flip",
+=======
+>>>>>>> upstream/br_base
 
     # 13
     "flip",
@@ -994,11 +1039,11 @@ __all__ = [
     # 35
     'erfinv',
     # 36
-
+    'any',
     # 37
     'nonzero',
     # 38
-
+    'one_hot',
     # 39
 
     # 40
@@ -1127,6 +1172,25 @@ __all__ = [
 
     # 100
 
+<<<<<<< HEAD
+    # 157
+    'scatter',
+    # 176
+    'atan2',
+    'arctan2',
+    # 208
+    'eye',
+
+    # 210
+    'floor',
+    # 232
+    'isclose',
+    # 158
+    'rand',
+    'rand_like',
+    # 238
+    'l1_loss',
+=======
     # 151
     'acos',
     'arccos',
@@ -1156,6 +1220,7 @@ __all__ = [
     'floor',
     # 231
     'inverse',
+>>>>>>> upstream/br_base
     # 285
     'scatter_add',
     # 301
@@ -1171,4 +1236,7 @@ __all__.extend(nn_func.__all__)
 __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)
 __all__.extend(optim.__all__)
+<<<<<<< HEAD
+=======
 __all__.extend(linalg.__all__)
+>>>>>>> upstream/br_base

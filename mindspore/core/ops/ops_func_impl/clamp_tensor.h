@@ -31,6 +31,12 @@ class MIND_API ClampTensorFuncImpl : public OpFuncImpl {
   // simply infer
   ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
   TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
+<<<<<<< HEAD
+
+ private:
+  bool IsBroadcastable(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape) const;
+=======
+>>>>>>> upstream/br_base
 };
 }  // namespace ops
 }  // namespace mindspore

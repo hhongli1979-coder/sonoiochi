@@ -1414,9 +1414,15 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode, crc_check):
             pb_content = _decrypt(ckpt_file_name, dec_key, len(dec_key), dec_mode)
             if pb_content is None:
                 raise ValueError("For 'load_checkpoint', failed to decrypt the checkpoint file.")
+<<<<<<< HEAD
+        if crc_check and b"crc_num" not in pb_content:
+            logger.warning("For 'load_checkpoint', the ckpt file do not contain the crc code, please check the file.")
+        if b"crc_num" in pb_content:
+=======
         if crc_check and pb_content[-17:-10] == b"crc_num":
             logger.warning("For 'load_checkpoint', the ckpt file do not contain the crc code, please check the file.")
         if pb_content[-17:-10] == b"crc_num":
+>>>>>>> upstream/br_base
             crc_num_bytes = pb_content[-10:]
             pb_content = pb_content[:-17]
             if crc_check:
@@ -1860,8 +1866,9 @@ def export(net, *inputs, file_name, file_format, **kwargs):
         - `Saving and Loading the Model - Saving and Loading MindIR
           <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-mindir>`_
     """
-    old_ms_jit_value = context.get_context("jit_syntax_level")
-    context.set_context(jit_syntax_level=mindspore.STRICT)
+    ms_jit_value = context.get_context("jit_syntax_level")
+    if ms_jit_value != mindspore.STRICT:
+        logger.warning(f"For 'export', the 'jit_syntax_level' must be STRICT, but got {ms_jit_value}.")
 
     supported_formats = ['AIR', 'ONNX', 'MINDIR']
     if file_format not in supported_formats:
@@ -1893,8 +1900,6 @@ def export(net, *inputs, file_name, file_format, **kwargs):
     if 'enc_key' in kwargs.keys():
         kwargs['enc_key'], kwargs['enc_mode'] = _check_key_mode_type(file_format, **kwargs)
     _export(net, file_name, file_format, *inputs, **kwargs)
-
-    context.set_context(jit_syntax_level=old_ms_jit_value)
 
 
 def _get_funcgraph(net, *inputs):
@@ -2338,12 +2343,19 @@ def check_checkpoint(ckpt_file_name):
         >>> print(check_result)
         True
     """
+<<<<<<< HEAD
+    checkpoint_list = Checkpoint()
+    with _ckpt_fs.open(ckpt_file_name, *_ckpt_fs.open_args) as f:
+        pb_content = f.read()
+        if b"crc_num" in pb_content:
+=======
     if not ckpt_file_name.endswith('.ckpt'):
         return False
     checkpoint_list = Checkpoint()
     with _ckpt_fs.open(ckpt_file_name, *_ckpt_fs.open_args) as f:
         pb_content = f.read()
         if pb_content[-17:-10] == b"crc_num":
+>>>>>>> upstream/br_base
             crc_num_bytes = pb_content[-10:]
             pb_content = pb_content[:-17]
             crc_num = int.from_bytes(crc_num_bytes, byteorder='big')

@@ -31,6 +31,12 @@ def set_dump(target, enabled=True):
     The default enabled status for
     a :class:`mindspore.nn.Cell` or :class:`mindspore.ops.Primitive` is False.
 
+<<<<<<< HEAD
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+=======
+>>>>>>> upstream/br_base
     Note:
         1. This API is only effective for GRAPH_MODE whose graph compilation level is O0/O1 with Ascend backend.
         2. This API only supports being called before training starts.

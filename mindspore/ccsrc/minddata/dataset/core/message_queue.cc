@@ -1,5 +1,9 @@
 /**
+<<<<<<< HEAD
+ * Copyright 2023 Huawei Technologies Co., Ltd
+=======
  * Copyright 2024 Huawei Technologies Co., Ltd
+>>>>>>> upstream/br_base
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,7 +38,11 @@ MessageQueue::MessageQueue(key_t key, int msg_queue_id)
       state_(State::kInit) {}
 
 MessageQueue::~MessageQueue() {
+<<<<<<< HEAD
+  if (release_flag_ && msg_queue_id_ != -1 && msgget(key_, 0600) == msg_queue_id_) {
+=======
   if (release_flag_ && msg_queue_id_ != -1 && msgget(key_, kMsgQueuePermission) == msg_queue_id_) {
+>>>>>>> upstream/br_base
     if (msgctl(msg_queue_id_, IPC_RMID, 0) == -1) {
       MS_LOG(ERROR) << "Delete msg queue id: " << msg_queue_id_ << " failed.";
     }
@@ -47,10 +55,17 @@ MessageQueue::~MessageQueue() {
 void MessageQueue::SetReleaseFlag(bool flag) { release_flag_ = flag; }
 
 Status MessageQueue::GetOrCreateMessageQueueID() {
+<<<<<<< HEAD
+  msg_queue_id_ = msgget(key_, 0600);
+  if (msg_queue_id_ < 0 && state_ != State::kReleased) {
+    // create message queue id
+    int msg_queue_id_ = msgget(key_, IPC_CREAT | 0600);
+=======
   msg_queue_id_ = msgget(key_, kMsgQueuePermission);
   if (msg_queue_id_ < 0 && state_ != State::kReleased) {
     // create message queue id
     int msg_queue_id_ = msgget(key_, IPC_CREAT | kMsgQueuePermission);
+>>>>>>> upstream/br_base
     if (msg_queue_id_ < 0) {
       RETURN_STATUS_UNEXPECTED("Create send message by key: " + std::to_string(key_) +
                                " failed. Errno: " + std::to_string(errno));
@@ -68,7 +83,11 @@ Status MessageQueue::MsgSnd(int64_t mtype, int shm_id, uint64_t shm_size) {
   shm_id_ = shm_id;
   shm_size_ = shm_size;
   if (msg_queue_id_ >= 0 && msgsnd(msg_queue_id_, this, sizeof(MessageQueue), 0) != 0) {
+<<<<<<< HEAD
+    if (msgget(key_, 0600) < 0) {
+=======
     if (msgget(key_, kMsgQueuePermission) < 0) {
+>>>>>>> upstream/br_base
       MS_LOG(INFO) << "Main process is exit, msg_queue_id: " << std::to_string(msg_queue_id_) << " had been released.";
       return Status::OK();
     }
@@ -82,9 +101,15 @@ Status MessageQueue::MsgSnd(int64_t mtype, int shm_id, uint64_t shm_size) {
 
 Status MessageQueue::MsgRcv(int64_t mtype) {
   if (msg_queue_id_ >= 0 && msgrcv(msg_queue_id_, this, sizeof(MessageQueue), mtype, 0) <= 0) {
+<<<<<<< HEAD
+    if (msgget(key_, 0600) < 0) {
+      MS_LOG(INFO) << "The msg_queue_id: " << std::to_string(msg_queue_id_) << " had been released.";
+      if (errno == 2) {  // the message queue had been closed
+=======
     if (msgget(key_, kMsgQueuePermission) < 0) {
       MS_LOG(INFO) << "The msg_queue_id: " << std::to_string(msg_queue_id_) << " had been released.";
       if (errno == kMsgQueueClosed) {  // the message queue had been closed
+>>>>>>> upstream/br_base
         state_ = State::kReleased;
       }
     }

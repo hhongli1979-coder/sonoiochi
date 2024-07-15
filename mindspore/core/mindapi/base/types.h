@@ -105,6 +105,15 @@ enum Reduction : int64_t {
   MEAN = 1,
   NONE = 2,
   UPDATE = 3,
+<<<<<<< HEAD
+};
+
+enum Reduce : int64_t {
+  REDUCE_NONE = 0,
+  ADD = 1,
+  MULTIPLY = 2,
+=======
+>>>>>>> upstream/br_base
 };
 
 enum PadMode : int64_t {
@@ -133,6 +142,8 @@ enum PoolMode : int64_t {
 };
 
 enum NormMode : int64_t { BACKWARD = 0, FORWARD = 1, ORTHO = 2 };
+
+enum DriverName : int64_t { GELS = 0, GELSY = 1, GELSD = 2, GELSS = 3 };
 
 // float is a float64 in python. But for some historical reason, python float is converted to float32 in
 using pyfloat = float;

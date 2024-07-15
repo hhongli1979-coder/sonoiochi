@@ -53,12 +53,17 @@ class AclDataDumper : public DataDumper {
         for (const auto &s : all_kernel_names) {
           if (std::regex_search(s, kernel_reg)) {
             target_kernel_names.emplace_back(s);
+<<<<<<< HEAD
+=======
             dump_parser.MatchKernel(iter->first);
+>>>>>>> upstream/br_base
           }
         }
       }
     }
 
+<<<<<<< HEAD
+=======
     auto kernels_strs = dump_parser.GetKernelStrs();
     for (auto iter = kernels_strs.begin(); iter != kernels_strs.end(); iter++) {
       for (const auto &s : all_kernel_names) {
@@ -68,6 +73,7 @@ class AclDataDumper : public DataDumper {
       }
     }
 
+>>>>>>> upstream/br_base
     if (dump_parser.async_dump_enabled()) {
       auto &acl_json_writer = AclDumpJsonWriter::GetInstance();
       acl_json_writer.Parse();

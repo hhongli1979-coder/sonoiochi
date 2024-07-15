@@ -31,7 +31,11 @@ class FwkFileParser:
     """Framework-side operator file parser."""
 
     _op_range = "FRAMEWORK/op_range_{}"
+<<<<<<< HEAD
+    _op_range_struct_size = 65
+=======
     _op_range_struct_size = 73
+>>>>>>> upstream/br_base
 
     def __init__(self, source_path: str, rank_id: int):
         """

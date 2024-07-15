@@ -104,13 +104,23 @@ def test_full_dynamic_shape():
     value_1 = Tensor([5])
     size_2 = (4, 3, 2)
     value_2 = Tensor(6)
+<<<<<<< HEAD
+
+    TEST_OP(full_forward_func, [[size_1, value_1], [size_2, value_2]], '', disable_input_check=True,
+            disable_yaml_check=True, disable_tensor_dynamic_type='DYNAMIC_RANK')
+=======
     TEST_OP(full_forward_func, [[size_1, value_1], [size_2, value_2]], '', disable_input_check=True,
             disable_yaml_check=True)
+>>>>>>> upstream/br_base
 
     size_1 = (1, 2, 3)
     value_1 = 5
     size_2 = (4, 3, 2)
     value_2 = 6
+<<<<<<< HEAD
+
+=======
+>>>>>>> upstream/br_base
     TEST_OP(full_forward_func, [[size_1, value_1], [size_2, value_2]], '', disable_input_check=True,
             disable_yaml_check=True, disable_grad=True)
 

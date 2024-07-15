@@ -73,6 +73,14 @@ uint64_t GetClockTimeNs() {
 
 ProfilerRecorder::ProfilerRecorder(ProfilerModule module, ProfilerEvent event, const std::string &op_name,
                                    bool is_inner_event, bool need_py_stack, uint64_t flow_id) {
+<<<<<<< HEAD
+  if (!ProfilerAnalyzer::GetInstance().profiler_enable()) {
+    return;
+  }
+  data_ = std::make_unique<Data>(module, event, ProfilerAnalyzer::GetInstance().GetBriefName(op_name),
+                                 need_py_stack ? GetPythonStackStr() : std::string(),
+                                 ProfilerAnalyzer::GetInstance().GetTimeStamp(), flow_id, is_inner_event);
+=======
   auto &profiler = ProfilerAnalyzer::GetInstance();
   if (!profiler.profiler_enable()) {
     return;
@@ -80,6 +88,7 @@ ProfilerRecorder::ProfilerRecorder(ProfilerModule module, ProfilerEvent event, c
   data_ = std::make_unique<Data>(module, event, profiler.GetBriefName(op_name),
                                  !profiler.enable_by_env() && need_py_stack ? GetPythonStackStr_() : std::string(),
                                  profiler.GetTimeStamp(), flow_id, is_inner_event);
+>>>>>>> upstream/br_base
 }
 
 ProfilerRecorder::~ProfilerRecorder() {
@@ -90,9 +99,15 @@ ProfilerRecorder::~ProfilerRecorder() {
   if (data_ == nullptr) {
     return;
   }
+<<<<<<< HEAD
+  ProfilerAnalyzer::GetInstance().RecordData(std::make_shared<ProfilerData>(
+    data_->module_, data_->event_, data_->op_name_, data_->is_inner_event_, data_->start_time_,
+    ProfilerAnalyzer::GetInstance().GetTimeStamp(), data_->flow_id_, data_->py_stack_));
+=======
   profiler.RecordData(std::make_shared<ProfilerData>(data_->module_, data_->event_, data_->op_name_,
                                                      data_->is_inner_event_, data_->start_time_,
                                                      profiler.GetTimeStamp(), data_->flow_id_, data_->py_stack_));
+>>>>>>> upstream/br_base
 }
 
 PythonProfilerRecorder::PythonProfilerRecorder(const std::string &record_name)
@@ -162,7 +177,19 @@ void ProfilerAnalyzer::Initialize() {
   detail_info_file_name_ = GetRealPathName(kDetailInfoFileName + now_time + ".csv");
 }
 
+<<<<<<< HEAD
+bool ProfilerAnalyzer::profiler_enable() const {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__) && \
+  defined(ENABLE_DEBUGGER)
+  auto ascend_profiler = mindspore::profiler::Profiler::GetInstance(kAscendDevice);
+  return profiler_enable_ || (ascend_profiler != nullptr && ascend_profiler->EnableHostStack());
+#else
+  return profiler_enable_;
+#endif
+}
+=======
 bool ProfilerAnalyzer::profiler_enable() const { return profiler_enable_ || mi_profiler_enable_; }
+>>>>>>> upstream/br_base
 
 void ProfilerAnalyzer::SetThreadIdToName(const std::thread::id &id, const std::string &name) {
   std::unique_lock<SpinLock> lock(data_mutex_);
@@ -210,9 +237,12 @@ void ProfilerAnalyzer::Clear() noexcept {
 void ProfilerAnalyzer::EnableMiProfile() { mi_profiler_enable_ = true; }
 
 uint64_t ProfilerAnalyzer::GetTimeStamp() const noexcept {
+<<<<<<< HEAD
+=======
   if (profiler_enable_) {
     return GetClockTimeNs();
   }
+>>>>>>> upstream/br_base
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__) && \
   defined(ENABLE_DEBUGGER)
   return profiler::GetClockSyscnt();
@@ -239,6 +269,14 @@ void ProfilerAnalyzer::RecordData(const ProfilerDataPtr &data) noexcept {
   if (profiler_enable_) {
     (void)data_.emplace_back(data);
   }
+<<<<<<< HEAD
+#if defined(ENABLE_DEBUGGER)
+  auto ascend_profiler = mindspore::profiler::Profiler::GetInstance(kAscendDevice);
+  if (ascend_profiler != nullptr && ascend_profiler->EnableHostStack()) {
+    profiler::ascend::ProfilingFrameworkData::RecordHostProfile(data);
+  }
+#endif
+=======
   if (mi_profiler_enable_) {
 #if defined(ENABLE_DEBUGGER)
     auto ascend_profiler = mindspore::profiler::Profiler::GetInstance(kAscendDevice);
@@ -247,6 +285,7 @@ void ProfilerAnalyzer::RecordData(const ProfilerDataPtr &data) noexcept {
     }
 #endif
   }
+>>>>>>> upstream/br_base
 #endif
 }
 
@@ -341,8 +380,13 @@ void ProfilerAnalyzer::SaveJsonData(const ProfilerDataPtr &data) {
   json_data[kJsonPh] = kJsonPhX;
   json_data[kJsonPid] = std::to_string(data->pid_);
   json_data[kJsonTid] = std::to_string(data->tid_);
+<<<<<<< HEAD
+  json_data[kJsonTs] = data->start_time_;
+  json_data[kJsonDur] = data->dur_time_;
+=======
   json_data[kJsonTs] = static_cast<double>(data->start_time_) / kNsToUs;
   json_data[kJsonDur] = static_cast<double>(data->dur_time_) / kNsToUs;
+>>>>>>> upstream/br_base
   nlohmann::json args;
   args[kJsonFlowId] = data->flow_id_;
   if (!data->py_stack_.empty()) {
@@ -469,7 +513,11 @@ void ProfilerAnalyzer::DumpDetailData(const size_t step, const ProfilerDataSpan 
                                              : ("module:" + kProfilerModuleString.at(data->module_));
     ofs << title_name << ", event:" << kProfilerEventString.at(data->event_) << ", op:" << data->op_name_
         << ", start_time:" << data->start_time_ << ", end_time:" << data->end_time_ << ", dur_time:," << data->dur_time_
+<<<<<<< HEAD
+        << ",us, tid:" << std::to_string(data->tid_) << ", pid:" << data->pid_ << "\n";
+=======
         << ",ns, tid:" << std::to_string(data->tid_) << ", pid:" << data->pid_ << "\n";
+>>>>>>> upstream/br_base
   }
   ofs << "\n";
 

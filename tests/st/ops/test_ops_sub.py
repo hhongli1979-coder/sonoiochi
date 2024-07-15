@@ -85,6 +85,10 @@ def test_ops_forward(context_mode):
 
     sub_cell.set_inputs(ms.tensor(shape=None, dtype=ms.float32),
                         ms.tensor(shape=None, dtype=ms.float32), alpha)
+<<<<<<< HEAD
+    del os.environ["GRAPH_OP_RUN"]
+=======
+>>>>>>> upstream/br_base
 
 
 @pytest.mark.level1
@@ -160,6 +164,10 @@ def test_ops_bf16(context_mode):
     expect = x_np_bf16 - y_np_bf16 * alpha
 
     np.testing.assert_allclose(output, expect, rtol=4e-3)
+<<<<<<< HEAD
+    del os.environ["GRAPH_OP_RUN"]
+=======
+>>>>>>> upstream/br_base
 
 
 @pytest.mark.level1

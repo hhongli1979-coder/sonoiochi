@@ -35,8 +35,12 @@ from mindspore.common.tensor import Tensor
 from mindspore.train.metrics import get_metrics, get_metric_fn
 from mindspore._checkparam import check_input_data, check_output_data
 from mindspore import _checkparam as Validator
+<<<<<<< HEAD
+from mindspore.train.callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor, FlopsUtilizationCollector
+=======
 from mindspore.train.callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor,\
     FlopsUtilizationCollector, MindIOTTPAdapter
+>>>>>>> upstream/br_base
 from mindspore.train.callback import __all__ as internal_cb_names
 from mindspore.train.callback._cluster_monitor import ClusterMonitor
 from mindspore import context
@@ -1283,7 +1287,11 @@ class Model:
         _device_number_check(self._parallel_mode, self._device_number)
 
         callbacks = _append_ccae(callbacks)
+<<<<<<< HEAD
+
+=======
         _train_wrapper = None
+>>>>>>> upstream/br_base
         if callbacks:
             self._check_methods_for_custom_callbacks(callbacks, "train")
         _train_wrapper = self._wrapper_train(callbacks)

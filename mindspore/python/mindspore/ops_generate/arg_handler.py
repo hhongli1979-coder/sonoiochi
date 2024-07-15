@@ -177,6 +177,8 @@ def to_3d_paddings(op_name, arg_name, pad):
     raise ValueError(arg_invalid_info(op_name, arg_name, pad))
 
 
+<<<<<<< HEAD
+=======
 def to_axis(op_name, arg_name, axis):
     """
     axis int and list -> tuple
@@ -192,6 +194,7 @@ def to_axis(op_name, arg_name, axis):
     raise ValueError(arg_invalid_info(op_name, arg_name, axis))
 
 
+>>>>>>> upstream/br_base
 def generator_handler(op_name, arg_name, inputs):
     """
     convert constant value in tuple to tensor

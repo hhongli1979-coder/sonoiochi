@@ -198,7 +198,7 @@ def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP):
 
     Args:
         tensor (Tensor): The input tensor to be all gathered into tensor.
-                        The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+            The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` , which
             means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
 
@@ -455,10 +455,16 @@ def batch_isend_irecv(p2p_op_list):
     Batch send and recv tensors asynchronously.
 
     Note:
+<<<<<<< HEAD
+        - The ``isend`` and ``irecv`` of ``P2POp`` in ``p2p_op_list`` between ranks need to match each other.
+        - ``P2POp`` in ``p2p_op_list`` can only use the same communication group.
+        - ``tag`` of ``P2POp`` in ``p2p_op_list`` is not support yet.
+=======
         - The 'isend' and 'irecv' of `P2POp` in `p2p_op_list` between ranks need to match each other.
         - `P2POp` in `p2p_op_list` can only use the same communication group.
         - `tag` of `P2POp` in `p2p_op_list` is not support yet.
         - `tensor` of `P2POp` in `p2p_op_list` will not be modified by result inplace.
+>>>>>>> upstream/br_base
         - Only support PyNative mode, Graph mode is not currently supported.
 
     Args:
@@ -566,8 +572,12 @@ def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
     Scatter tensor evently across the processes in the specified communication group.
 
     Note:
+<<<<<<< HEAD
+        The interface behavior only support Tensor input and scatter evenly.
+=======
         The interface behavior only support Tensor input and scatter evenly, which
         is different from that of `pytoch.distributed.scatter`.
+>>>>>>> upstream/br_base
         Only the tensor in process `src` (global rank) will do scatter.
         Only support PyNative mode, Graph mode is not currently supported.
 
@@ -579,7 +589,11 @@ def scatter_tensor(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP):
             Default: "GlobalComm.WORLD_COMM_GROUP".
 
     Returns:
+<<<<<<< HEAD
+        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to
+=======
         Tensor, the shape of output is :math:`(x_1/src\_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to
+>>>>>>> upstream/br_base
         the dimension of input tensor divided by `src`, and the other dimension keep the same.
 
     Raise:
@@ -644,7 +658,11 @@ def gather_into_tensor(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP):
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
 
     Returns:
+<<<<<<< HEAD
+        Tensor, the shape of output is :math:`(sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
+=======
         Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
+>>>>>>> upstream/br_base
         sum of the dimension of input tensor, and the other dimension keep the same.
 
     Raise:
@@ -879,6 +897,13 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
     Supported Platforms:
         ``Ascend`` ``GPU``
 
+    Raises:
+        TypeError: If `src` is not an int or `group` is not a str.
+        ValueError: If the rank ID of the process is greater than the rank size of the communication group.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
@@ -919,11 +944,19 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
 
 def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=None):
     """
+<<<<<<< HEAD
+    scatter and gather list of tensor to/from all rank.
+
+    Note:
+        Length of ``output_tensor_list`` and ``input_tensor_list`` should be equal to rank size of ``group``.
+        Only support Pynative mode, Graph mode is not currently supported.
+=======
     scatter and gather list of tensor to/from all rank according to input/output tensor list.
 
     Note:
         tensor shape in `output_shape_list` and `input_tensor_list` should be match across ranks.
         Only support PyNative mode, Graph mode is not currently supported.
+>>>>>>> upstream/br_base
 
     Args:
         output_shape_list (Union[Tuple(Tensor), List(Tensor), Tuple(Tuple(int))]): List of shape
@@ -931,11 +964,17 @@ def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=Non
         input_tensor_list (Union[Tuple(Tensor), List(Tensor)]):
             List of tensors to scatter to the remote rank.
         group (str, optional): The communication group to work on.
+<<<<<<< HEAD
+            Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
+=======
             Default: None, which means "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
+>>>>>>> upstream/br_base
 
     Returns:
         Tuple(Tensor), the tensors gathered from remote ranks.
 
+<<<<<<< HEAD
+=======
     Raises:
         TypeError: If `input_tensor_list` is not list of tensors.
         TypeError: If `output_shape_list` is not list of tuple or tensors.
@@ -944,10 +983,26 @@ def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=Non
     Supported Platforms:
         ``Ascend``
 
+>>>>>>> upstream/br_base
     Examples:
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
+<<<<<<< HEAD
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `rank table Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
+
+            This example should be run with 2 devices.
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore.communication import init, get_rank, get_group_size
+        >>> from mindspore.communication.comm_func import all_to_all
+=======
             For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
             without any third-party or configuration file dependencies.
             Please see the `msrun start up
@@ -960,6 +1015,7 @@ def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=Non
         >>> import mindspore
         >>> from mindspore.communication import init, get_rank, get_group_size
         >>> from mindspore.communication.comm_func import all_to_all_with_output_shape
+>>>>>>> upstream/br_base
         >>> from mindspore import Tensor
         >>> from mindspore.ops import zeros
         >>>
@@ -971,7 +1027,11 @@ def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=Non
         >>> if this_rank == 1:
         >>>     send_tensor_list = [Tensor([2, 2.]), Tensor([4, 5, 6, 7.])]
         >>>     recv_tensor_list = [(2, 2), (4,)]
+<<<<<<< HEAD
+        >>> output = all_to_all(recv_tensor_list, send_tensor_list)
+=======
         >>> output = all_to_all_with_output_shape(recv_tensor_list, send_tensor_list)
+>>>>>>> upstream/br_base
         >>> print(output)
         rank 0:
         (Tensor(shape=[], dtype=Float32, value= 1),
@@ -1015,8 +1075,82 @@ def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=Non
     return tuple(result)
 
 
+<<<<<<< HEAD
+def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes=None,
+                                        input_split_sizes=None, group=None):
+    """
+    scatter and gather input with split size to/from all rank.
+
+    Note:
+        ``output`` and ``input`` shape should match that in the remote rank.
+        Only support Pynative mode, Graph mode is not currently supported.
+
+    Args:
+        output_shape (Union(Tensor, Tuple(int))): shape to indicate the shape
+          of tensor gathered concatenated from remote rank.
+        tensor (Tensor): tensor to be scattered to remote rank.
+        output_split_sizes (Union(Tuple(int), List(int))): output split size at dim 0. If set to None,
+            it means equally split by ``world_size``.
+        input_split_sizes (Union(Tuple(int), List(int))): input split size at dim 0. If set to None,
+            it means equally split by ``world_size``.
+        group (str, optional): The communication group to work on.
+            Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
+
+    Returns:
+        Tensor, the tensors gathered concatenated from remote ranks.
+        If the numel of tensor gathered from remote is zero, it will return a Tensor will value 0,
+            which has no actual meanning.
+
+    Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `rank table Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
+
+            This example should be run with 2 devices.
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore.communication import init, get_rank, get_group_size
+        >>> from mindspore.communication.comm_func import all_to_all_tensor
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import zeros
+        >>>
+        >>> init()
+        >>> this_rank = get_rank()
+        >>> if this_rank == 0:
+        >>>     output_shape = (3, 3)
+        >>>     tensor = Tensor([[0, 1, 2.], [3, 4, 5], [6, 7, 8]])
+        >>>     result = all_to_all_tensor(output_shape, tensor, [2, 1], [2, 1])
+        >>> if this_rank == 1:
+        >>>     output_shape = (2, 3)
+        >>>     tensor = Tensor([[9, 10., 11], [12, 13, 14]])
+        >>>     result = all_to_all_tensor(output_shape, tensor)
+        >>> print(result)
+        rank 0:
+        [[ 0.  1.  2.]
+         [ 3.  4.  5.]
+         [ 9. 10. 11.]]
+        rank 1:
+        [[ 6.  7.  8.]
+         [12. 13. 14.]]
+
+    """
+
+    _check_all_tensors([tensor])
+    _check_all_tensors_or_tuple([output_shape])
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
+
+=======
 def _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, input_split_sizes, group):
     """get numel list for all_to_all_single."""
+>>>>>>> upstream/br_base
     if input_split_sizes is None or not input_split_sizes:
         _world_size = get_group_size(group)
         if tensor.shape[0] % _world_size != 0:
@@ -1049,6 +1183,9 @@ def _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, 
         recv_shape_without_first_dim = output_shape[1:]
         recv_size_without_first_dim = _get_size(recv_shape_without_first_dim)
     recv_numel_list = [size * recv_size_without_first_dim for size in output_split_sizes]
+<<<<<<< HEAD
+
+=======
     return send_numel_list, recv_numel_list, recv_shape_without_first_dim
 
 
@@ -1131,6 +1268,7 @@ def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes
 
     send_numel_list, recv_numel_list, recv_shape_without_first_dim = \
         _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, input_split_sizes, group)
+>>>>>>> upstream/br_base
     _op = _get_cache_prim(P.AlltoAllV)(send_numel_list, recv_numel_list, group)
     _input = tensor.reshape(-1)
     result = _op(_input)

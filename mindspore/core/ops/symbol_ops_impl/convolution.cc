@@ -110,7 +110,11 @@ SymbolPtr Convolution::Eval() {
 REG_SYMBOL_OP_BUILDER("Convolution")
   .SetShapeDepend({DependOn::kShape, DependOn::kShape, DependOn::kNone, DependOn::kValue, DependOn::kValue,
                    DependOn::kValue, DependOn::kValue, DependOn::kValue, DependOn::kValue})
+<<<<<<< HEAD
+  .SetShapeFunc(DefaultBuilder<Convolution>);
+=======
   .SetShapeFuncWith<Convolution>();
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

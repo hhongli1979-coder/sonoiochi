@@ -14,12 +14,13 @@
 # ============================================================================
 """Profiler file manager"""
 import csv
+<<<<<<< HEAD
+=======
 import json
+>>>>>>> upstream/br_base
 import os.path
-from typing import List
 
 from mindspore import log as logger
-from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
 from mindspore.profiler.parser.ascend_analysis.constant import Constant
 
 
@@ -54,23 +55,36 @@ class FileManager:
             raise RuntimeError(f"Failed to read file: {path}") from err
 
     @classmethod
-    def make_dir_safety(cls, dir_path: str):
-        """Make directory with least authority"""
-        dir_path = validate_and_normalize_path(dir_path)
-
-        if os.path.exists(dir_path):
-            return
+    def read_csv_file(cls, file_path: str) -> list:
+        """Read csv file and return list"""
+        if not os.path.isfile(file_path):
+            return []
+        file_size = os.path.getsize(file_path)
+        if file_size <= 0:
+            return []
+        if file_size > Constant.MAX_CSV_SIZE:
+            msg = f"The file size exceeds the preset value, please check the file: {file_path}"
+            logger.warning(msg)
+            return []
+        result_data = []
         try:
-            os.makedirs(dir_path, mode=cls.DATA_DIR_AUTHORITY, exist_ok=True)
+            with open(file_path, newline="") as csv_file:
+                reader = csv.reader(csv_file)
+                for row in reader:
+                    result_data.append(row)
         except Exception as err:
-            msg = f"Failed to make directory: {dir_path}"
-            raise RuntimeError(msg) from err
+            raise RuntimeError(f"Failed to read the file: {file_path}") from err
+        return result_data
 
     @classmethod
-    def create_json_file(cls, output_path: str, json_data: List, file_name: str) -> None:
-        """Create json file with least authority"""
-        if not json_data:
+    def create_csv_file(cls, file_path: str, data: list, headers: list = None) -> None:
+        """Create csv file and write the data"""
+        if not data:
             return
+<<<<<<< HEAD
+        try:
+            with open(file_path, "w", newline="") as file:
+=======
         cls.make_dir_safety(output_path)
         file_path = os.path.join(output_path, file_name)
         flags = os.O_WRONLY | os.O_CREAT
@@ -107,6 +121,7 @@ class FileManager:
         try:
             with os.fdopen(os.open(file_path, os.O_WRONLY | os.O_CREAT, 0o600),
                            'w', newline="") as file:
+>>>>>>> upstream/br_base
                 writer = csv.writer(file)
                 if headers:
                     writer.writerow(headers)

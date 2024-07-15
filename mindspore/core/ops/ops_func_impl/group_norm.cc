@@ -104,6 +104,11 @@ TypePtr GroupNormFuncImpl::InferType(const PrimitivePtr &primitive,
 }
 
 TypePtrList GroupNormFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+<<<<<<< HEAD
+  const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  return {x_tensor->Dtype(), x_tensor->Dtype(), x_tensor->Dtype()};
+=======
   const auto &prim_name = primitive->name();
   const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   const auto &weight_tensor = input_values[kInputIndex2]->cast<tensor::BaseTensorPtr>();
@@ -127,10 +132,15 @@ TypePtrList GroupNormFuncImpl::InferType(const PrimitivePtr &primitive, const Va
                             << ", bias's type: " << bias_type << ".";
   }
   return {x_type, x_type, x_type};
+>>>>>>> upstream/br_base
 }
 
 ShapeArray GroupNormFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+<<<<<<< HEAD
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  const auto &x_shape = x_tensor->shape();
+=======
   const auto &weight_tensor = input_values[kInputIndex2]->cast<tensor::BaseTensorPtr>();
   const auto &bias_tensor = input_values[kInputIndex3]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
@@ -139,6 +149,7 @@ ShapeArray GroupNormFuncImpl::InferShape(const PrimitivePtr &primitive, const Va
   const auto &x_shape = x_tensor->shape();
   const auto &weight_shape = weight_tensor->shape();
   const auto &bias_shape = bias_tensor->shape();
+>>>>>>> upstream/br_base
   const auto &num_groups_value = input_values[kInputIndex1];
   if (MS_UNLIKELY(IsDynamicRank(x_shape))) {
     return {x_shape, x_shape, x_shape};
@@ -148,6 +159,11 @@ ShapeArray GroupNormFuncImpl::InferShape(const PrimitivePtr &primitive, const Va
     ShapeVector dynamic_rank_shape{abstract::TensorShape::kShapeRankAny};
     return {dynamic_rank_shape, dynamic_rank_shape, dynamic_rank_shape};
   }
+<<<<<<< HEAD
+  auto N = x_shape[0];
+  ShapeVector out_shape{N, num_groups_opt.value()};
+
+=======
   const auto x_rank = x_shape.size();
   if (x_rank < kNumberTwo || x_rank > kNumberEight) {
     MS_LOG(EXCEPTION) << "For '" << primitive->name()
@@ -175,6 +191,7 @@ ShapeArray GroupNormFuncImpl::InferShape(const PrimitivePtr &primitive, const Va
                              << ", bug got shape: " << weight_shape << ".";
   }
   ShapeVector out_shape{N, num_groups_opt.value()};
+>>>>>>> upstream/br_base
   return {x_shape, out_shape, out_shape};
 }
 

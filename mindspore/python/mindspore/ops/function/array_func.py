@@ -33,9 +33,16 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim,\
+<<<<<<< HEAD
+    Unique2, NonZero, NonZeroExt
+from mindspore.ops.auto_generate import Scatter, ScatterValue, SortExt
+from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, slice_ext_op
+from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleave
+=======
     Unique2, SortExt, NonZero, NonZeroExt
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
+>>>>>>> upstream/br_base
 
 from mindspore.ops.operations.array_ops import (
     UniqueConsecutive,
@@ -67,8 +74,13 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, \
+<<<<<<< HEAD
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, index_select_ext, fold_ext, unfold_ext
+from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op
+=======
     broadcast_to, strided_slice, ones, zeros, max_, min_, select
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, slice_ext_op
+>>>>>>> upstream/br_base
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 
 arg_max_with_value_ = ArgMaxWithValue()
@@ -133,11 +145,20 @@ ones_like_ext_ = OnesLikeExt()
 zeros_like_ext_ = ZerosLikeExt()
 fill_scalar_ = FillScalar()
 fill_tensor_ = FillTensor()
+<<<<<<< HEAD
+scatter_ = Scatter()
+scatter_value_ = ScatterValue()
+sort_ext_ = SortExt()
+arange_ = Arange()
+chunk_ = Chunk()
+repeat_interleave_ = RepeatInterleave()
+=======
 sort_ext_ = SortExt()
 arange_ = Arange()
 chunk_ = Chunk()
 repeat_interleave_int_ = RepeatInterleaveInt()
 repeat_interleave_tensor_ = RepeatInterleaveTensor()
+>>>>>>> upstream/br_base
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
 non_zero_ = NonZero()
@@ -286,7 +307,11 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
     `step` up to but not including `end`.
 
     Args:
+<<<<<<< HEAD
+        start (Union[float, int], optional): The start of the interval.
+=======
         start (Union[float, int], optional): The start of the interval. Default: ``0`` .
+>>>>>>> upstream/br_base
         end (Union[float, int], optional): The end of the interval, exclusive.
             Default: ``None`` . If ``None`` , it defaults to the value of `start`, and 0 is used as the starting value.
         step (Union[float, int], optional): The step size with which the array element increments. Default: ``1`` .
@@ -329,7 +354,11 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
         [7 5 3]
         >>> print(output.dtype)
         Int64
+<<<<<<< HEAD
+        >>> output = ops.arange_ext(ms.Tensor(12.0, dtype=ms.float64), 2, ms.Tensor(-1.0, dtype=ms.float32))
+=======
         >>> output = ops.arange_ext(12, 2, -1, dtype=ms.bfloat16))
+>>>>>>> upstream/br_base
         >>> print(output)
         [12. 11. 10.  9.  8.  7.  6.  5.  4.  3.]
         >>> print(output.dtype)
@@ -1101,7 +1130,11 @@ def ones_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))
+<<<<<<< HEAD
+        >>> output = ops.ones_like_ext(x)
+=======
         >>> output = ops.function.array_func.ones_like_ext(x)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[1 1]
          [1 1]]
@@ -1136,7 +1169,11 @@ def zeros_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(4).reshape(2, 2))
+<<<<<<< HEAD
+        >>> output = ops.zeros_like_ext(x, dtype=mindspore.float32)
+=======
         >>> output = ops.function.array_func.zeros_like_ext(x, dtype=mindspore.float32)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[0. 0.]
          [0. 0.]]
@@ -1250,7 +1287,11 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
         >>> x = Tensor(np.array([1, 2, 5, 2]), mindspore.int32)
         >>> output = ops.unique_ext(x, return_inverse=True)
         >>> print(output)
+<<<<<<< HEAD
+        (Tensor(shape=[3], dtype=Int32, value= [1, 2, 5]), Tensor(shape=[4], dtype=Int32, value= [0, 1, 2, 1]))
+=======
         (Tensor(shape=[3], dtype=Int32, value= [1, 2, 5]), Tensor(shape=[4], dtype=Int64, value= [0, 1, 2, 1]))
+>>>>>>> upstream/br_base
         >>> y = output[0]
         >>> print(y)
         [1 2 5]
@@ -1258,12 +1299,18 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
         >>> print(idx)
         [0 1 2 1]
     """
+<<<<<<< HEAD
+    if dim is None:
+        y, inverse, counts = unique2_(input, sorted, return_inverse, return_counts)
+    else:
+=======
     if not F.isconstant(return_inverse) or not F.isconstant(return_counts):
         raise ValueError(f"For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
     if dim is None:
         y, inverse, counts = unique2_(input, sorted, return_inverse, return_counts)
     else:
         validator.check_value_type("return_counts", return_counts, [bool], "unique_ext")
+>>>>>>> upstream/br_base
         y, inverse, counts = unique_dim_(input, sorted, return_inverse, dim)
     if return_inverse and return_counts:
         return y, inverse, counts
@@ -2896,7 +2943,11 @@ def sort_ext(input, *, dim=-1, descending=False, stable=False):
         TypeError: If `descending` is not a bool.
         TypeError: If `input` not in float16, float32, uint8, int8, int16, int32, int64, bfloat16
         TypeError: If `stable` is not a bool.
+<<<<<<< HEAD
+        ValueError: If `dim` is not in range of [-len(input.shape), len(input.shape)).
+=======
         ValueError: If `dim` is not in range of [-len(input_x.shape), len(input_x.shape)).
+>>>>>>> upstream/br_base
 
     Supported Platforms:
         ``Ascend``
@@ -2906,7 +2957,11 @@ def sort_ext(input, *, dim=-1, descending=False, stable=False):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
+<<<<<<< HEAD
+        >>> output = ops.sort_ext(x)
+=======
         >>> output = ops.function.array_func.sort_ext(x)
+>>>>>>> upstream/br_base
         >>> # The output below is based on the Ascend platform.
         >>> print(output)
         (Tensor(shape=[3, 3], dtype=Float16, value=
@@ -3332,8 +3387,8 @@ def scatter(input, axis, index, src):
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
         index (Tensor): The index to do update operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor): The tensor doing the update operation with `input` , has the same type as `input` ,
-            and the shape of `src` should be equal to the shape of `index` .
+        src (Tensor, float): The tensor doing the update operation with `input` , has the same data type as
+            `input` ,and the shape of `src` should be equal to the shape of `index`, or the float number to scatter.
 
     Returns:
         Tensor, has the same shape and type as `input` .
@@ -3380,7 +3435,9 @@ def scatter(input, axis, index, src):
         [0. 0. 0. 0. 0.]
         [0. 0. 0. 0. 0.]]
     """
-    return ops.tensor_scatter_elements(input_x=input, indices=index, updates=src, axis=axis)
+    if isinstance(src, Tensor):
+        return scatter_(input, axis, index, src)
+    return scatter_value_(input, axis, index, src)
 
 
 def scatter_add_ext(input, dim, index, src):
@@ -3400,12 +3457,21 @@ def scatter_add_ext(input, dim, index, src):
 
     Args:
         input (Tensor): The target tensor. The rank must be at least 1.
+<<<<<<< HEAD
+        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(input). Default: ``0``.
+        index (Tensor): The index of `input` to do scatter operation whose data type must be mindspore.int32 or
+            mindspore.int64. Same rank as `input`. Except for the dimension specified by `dim`,
+            the size of each dimension of index must be less than or equal to the size of
+            the corresponding dimension of input.
+        src (Tensor): The tensor doing the scatter operation with `input`, has the same type as `input` as `index` and
+=======
         dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(`input`). Default: ``0``.
         index (Tensor): The index of `input` to do scatter operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input`. Except for the dimension specified by `dim`,
             the size of each dimension of `index` must be less than or equal to the size of
             the corresponding dimension of `input`.
         src (Tensor): The tensor doing the scatter operation with `input`, has the same type as `input` and
+>>>>>>> upstream/br_base
             the size of each dimension must be greater than or equal to that of `index`.
 
     Returns:
@@ -3414,10 +3480,15 @@ def scatter_add_ext(input, dim, index, src):
     Raises:
         TypeError: If `index` is neither int32 nor int64.
         ValueError: If anyone of the rank among `input`, `index` and `src` less than 1.
+<<<<<<< HEAD
+        ValueError: If the shape of `src` is not equal to the shape of `index`.
+        ValueError: If the rank of `src` is not equal to the rank of `input`.
+=======
         ValueError: If the rank of `input`, `index` and `src` is not the same.
         ValueError: If, outside dimension `dim`, the size of any dimension of `index` is greater than the size of
             the corresponding dimension of `input` .
         ValueError: If the size of any dimension of `src` is less than that of `index`.
+>>>>>>> upstream/br_base
 
     Supported Platforms:
         ``Ascend``
@@ -5584,7 +5655,6 @@ def narrow(input, axis, start, length):
     validator.check_axis_in_range(axis, input.ndim)
     validator.check_int_range(start, 0, input.shape[axis], validator.INC_LEFT)
     validator.check_int_range(length, 1, input.shape[axis] - start, validator.INC_BOTH)
-
     begins = [0] * input.ndim
     begins[axis] = start
     sizes = list(input.shape)
@@ -5606,6 +5676,15 @@ def narrow_ext(input, dim, start, length):
     Returns:
         Tensor.
 
+<<<<<<< HEAD
+        - output (Tensors) - The narrowed tensor.
+
+    Raises:
+        TypeError: If the input is not a tensor or tuple or list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+=======
     Raises:
         ValueError: If dim is out of range [-input.ndim, input.ndim).
         ValueError: If start is out of range [-input.shape[dim], input.shape[dim]].
@@ -5613,6 +5692,7 @@ def narrow_ext(input, dim, start, length):
 
     Supported Platforms:
         ``Ascend``
+>>>>>>> upstream/br_base
 
     Examples:
         >>> import mindspore
@@ -6126,7 +6206,11 @@ def nonzero(input, as_tuple=False):
     Return the positions of all non-zero values.
 
     Args:
+<<<<<<< HEAD
+        input (Tensor): The input Tensor, its rank should be greater than or eaqual to 1.
+=======
         input (Tensor): The input Tensor, its rank should be greater than or equal to 1.
+>>>>>>> upstream/br_base
         as_tuple (bool, optional): Whether the output is tuple.
             If ``False`` , return Tensor. Default: ``False`` .
             If ``True`` , return Tuple of Tensor, only support ``Ascend`` .
@@ -6151,7 +6235,12 @@ def nonzero(input, as_tuple=False):
     Examples:
         >>> import mindspore
         >>> import numpy as np
+<<<<<<< HEAD
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+=======
         >>> from mindspore import Tensor, ops
+>>>>>>> upstream/br_base
         >>> x = Tensor(np.array([[[1,  0], [-5, 0]]]), mindspore.int32)
         >>> output = ops.nonzero(x)
         >>> print(output)
@@ -6455,7 +6544,6 @@ def swapaxes(input, axis0, axis1):
     '''
     if not isinstance(input, Tensor):
         raise TypeError(f'For ops.swapaxes, parameter `input` must be Tensor, but got {type(input)}')
-
     axis0, axis1 = _check_swapaxes_axis((axis0, axis1), input.ndim)
     if axis0 == axis1:
         return input
@@ -6881,8 +6969,14 @@ __all__ = [
     'moveaxis',
     'aminmax',
     'sort',
+    'sort_ext',
     'top_k',
     'deepcopy',
     'flip',
+<<<<<<< HEAD
+    'unfold_ext',
+    'fold_ext'
+=======
+>>>>>>> upstream/br_base
 ]
 __all__.sort()

@@ -44,7 +44,12 @@ from .math_func import (
 from .nn_func import (
     conv2d,
     max_pool2d,
+<<<<<<< HEAD
+    leaky_relu_ext,
+    l1_loss_ext
+=======
     leaky_relu_ext
+>>>>>>> upstream/br_base
 )
 
 __all__ = []

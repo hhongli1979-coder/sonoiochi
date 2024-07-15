@@ -1,21 +1,50 @@
+<<<<<<< HEAD
 #operator normal_float_tensor
 normal_float_tensor:
+=======
+<<<<<<<< HEAD:mindspore/core/ops/ops_def/normal_tensor_tensor_op.yaml
+#operator normal_tensor_tensor
+normal_tensor_tensor:
+========
+#operator normal_float_tensor
+normal_float_tensor:
+>>>>>>>> upstream/br_base:mindspore/core/ops/ops_def/normal_float_tensor_op.yaml
+>>>>>>> upstream/br_base
     args:
         mean:
             dtype: float
         std:
             dtype: tensor
         seed:
+<<<<<<< HEAD
+            dtype: int
+            type_cast: tensor
+        offset:
+            dtype: int
+            type_cast: tensor
+=======
             dtype: tensor
         offset:
             dtype: tensor
+>>>>>>> upstream/br_base
     returns:
         output: 
             dtype: tensor
     class:
+<<<<<<< HEAD
         name: NormalFloatTensor
+=======
+<<<<<<<< HEAD:mindspore/core/ops/ops_def/normal_tensor_tensor_op.yaml
+        name: NormalTensorTensor
+========
+        name: NormalFloatTensor
+>>>>>>>> upstream/br_base:mindspore/core/ops/ops_def/normal_float_tensor_op.yaml
+>>>>>>> upstream/br_base
     function:
         disable: True
     dispatch:
         enable: True
+<<<<<<< HEAD
+=======
         Ascend: NormalFloatTensorAscend
+>>>>>>> upstream/br_base

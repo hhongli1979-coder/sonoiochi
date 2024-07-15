@@ -265,7 +265,11 @@ def test_print_none(mode):
     """
     ms.set_context(mode=mode)
     if mode == ms.GRAPH_MODE:
+<<<<<<< HEAD
+        ms.set_context(jit_config={"jit_level": "O0"})
+=======
         ms.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -325,6 +329,8 @@ def test_print_to_file():
 
     assert os.path.exists(print_file)
     os.system(f'rm -rf {print_path}')
+<<<<<<< HEAD
+=======
 
 
 @security_off_wrap
@@ -364,3 +370,4 @@ def test_kbk_control_flow_print_string():
 
     patterns = ['network_with_CONTrolZ_flow_0.npy']
     check_output(cap.output, patterns)
+>>>>>>> upstream/br_base

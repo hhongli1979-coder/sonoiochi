@@ -965,7 +965,11 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
     BreakAtIf(code_gen);
     return;
   }
+<<<<<<< HEAD
+  if (start_op != JUMP_ABSOLUTE && start_op != JUMP_FORWARD && start_op != UNPACK_SEQUENCE && start_op != UNPACK_EX) {
+=======
   if (start_op != JUMP_ABSOLUTE && start_op != JUMP_FORWARD) {
+>>>>>>> upstream/br_base
     MS_EXCEPTION_IF_CHECK_FAIL(list[start_bci]->extra_jump() == nullptr, "unexpected jump instruction");
     // break at unsupported bytecode
     untracked_stack_effect = PyCompile_OpcodeStackEffect(start_op, list[start_bci]->arg());
@@ -1354,6 +1358,13 @@ static int FindTryBlockEnd(int start, const CFG *cfg) {
   }
   // finally block has two copies in bytecodes, first is normally and end with JUMP_FORWARD, second is end with RERAISE
   int reraise_finally_block_start = tar->bci();
+<<<<<<< HEAD
+  MS_EXCEPTION_IF_CHECK_FAIL(start + 1 < SizeToInt(list.size()) && list[start + 1]->op() == SETUP_FINALLY,
+                             "can't find finally block");
+  res = IntToSize(list[start + 1]->extra_jump()->bci());
+  while (res < list.size() && list[res]->op() != RERAISE) {
+    res = list[res + 2]->extra_jump()->bci();
+=======
   if (start + 1 < SizeToInt(list.size()) && list[start + 1]->op() != SETUP_FINALLY) {
     // Handle try without exception scene.
     res = start;
@@ -1364,6 +1375,7 @@ static int FindTryBlockEnd(int start, const CFG *cfg) {
     while (res < list.size() && list[res]->op() != RERAISE) {
       res = list[res + 2]->extra_jump()->bci();
     }
+>>>>>>> upstream/br_base
   }
   /*
     In the current situation:

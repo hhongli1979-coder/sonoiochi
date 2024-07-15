@@ -197,8 +197,13 @@ REG_FALLBACK_BUILDER("NonZeroExt").SetBody(BODYFUNC(ib) {
   auto output_tensor = ib->Emit("NonZero", {input});
   auto input_shape = input->shape();
   if (IsDynamicRank(input_shape)) {
+<<<<<<< HEAD
+    MS_EXCEPTION(ValueError) << "For `NonZero` op, when the `as_tuple` is True "
+                             << "would use unstack, the 'x' can not be empty.";
+=======
     MS_EXCEPTION(ValueError)
       << "For `NonZeroExt` op, would use unstack op, the dynamic rank is not support on input be empty.";
+>>>>>>> upstream/br_base
   }
   auto num = SizeToLong(input_shape.size());
   auto output_tuple =
@@ -645,10 +650,11 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   if (!ops::IsValueKnown(dim_val) || !ops::IsValueKnown(reduce_val)) {
     MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `dim` and `reduce` must currently be a constant!";
   }
-  std::unordered_map<int64_t, std::string> reduce_val_string{{0, "none"}, {1, "add"}};
+  std::unordered_map<int64_t, std::string> reduce_to_string{
+    {Reduce::REDUCE_NONE, "none"}, {Reduce::ADD, "add"}, {Reduce::MULTIPLY, "mul"}};
   auto reduce_val_int = GetValue<int64_t>(reduce_val);
-  const auto iter = reduce_val_string.find(reduce_val_int);
-  if (iter == reduce_val_string.end()) {
+  const auto iter = reduce_to_string.find(reduce_val_int);
+  if (iter == reduce_to_string.end()) {
     MS_EXCEPTION(ValueError) << "For `Scatter` op, fail to convert `reduce` val `" << reduce_val_int << "` to string!";
   }
   auto reduce_string = iter->second;

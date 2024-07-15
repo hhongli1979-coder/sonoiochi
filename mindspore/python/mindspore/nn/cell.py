@@ -34,7 +34,11 @@ from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache
 from mindspore.common.api import _generate_branch_control_input, _convert_python_data, _get_args_for_run_predict
+<<<<<<< HEAD
+from mindspore.common.api import process_dyn_args, generate_dyn_compile_args
+=======
 from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
+>>>>>>> upstream/br_base
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import Cast
@@ -962,10 +966,19 @@ class Cell(Cell_):
         if not kwargs:
             self._dynamic_shape_inputs = inputs
             self._check_construct_args(*inputs)
+<<<<<<< HEAD
+            # TODO(tronzhang): It may error for no actually args here. So just set in fullmode,
+            #                  which means that incremental mode is lacking dynamic input.
+            if context._get_mode() == context.PYNATIVE_MODE:
+                _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
+        else:
+            self._dynamic_shape_inputs = process_dyn_args(self.construct, kwargs)
+=======
             if context._get_mode() == context.PYNATIVE_MODE:
                 _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
         else:
             self._dynamic_shape_inputs = _process_dyn_args(self.construct, kwargs)
+>>>>>>> upstream/br_base
 
     def get_inputs(self):
         """
@@ -1034,9 +1047,14 @@ class Cell(Cell_):
 
         if self._dynamic_shape_inputs is not None:
             logger.debug("Compiled Graph with dynamic shape")
+<<<<<<< HEAD
+            compile_args = generate_dyn_compile_args(args, self._dynamic_shape_inputs)
+            self._check_compile_dynamic_shape(compile_args, args)
+=======
             compile_args = _generate_dyn_compile_args(args, self._dynamic_shape_inputs)
             _cell_graph_executor._graph_executor.check_argument_consistency(compile_args, args, "set_inputs")
             self._check_parameter_consistency(compile_args, args)
+>>>>>>> upstream/br_base
             Validator.check_symbolic_shape(compile_args, args)
             self.saved_dynamic_shape = compile_args
             return compile_args
@@ -2579,7 +2597,11 @@ class GraphCell(Cell):
         params_dict = update_func_graph_hyper_params(self.graph, params_init)
         for name, param in params_dict.items():
             self._params[name] = param
+<<<<<<< HEAD
+        self.graph_cell = True
+=======
         _cell_graph_executor.inc_graph_cell_count()
+>>>>>>> upstream/br_base
 
     def construct(self, *inputs):
         return self.graph(*inputs)

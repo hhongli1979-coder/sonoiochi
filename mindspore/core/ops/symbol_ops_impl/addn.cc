@@ -40,6 +40,10 @@ REG_SYMBOL_OP_BUILDER("AddN").SetShapeDependN<DependOn::kShape>().SetShapeFunc([
     return AddnBuildShape(b, symbols);
   }
   auto inputs = b->GetInputShape(kIndex0)->as_sptr<ListSymbol>();
+<<<<<<< HEAD
+  MS_EXCEPTION_IF_NULL(inputs);
+=======
+>>>>>>> upstream/br_base
   return AddnBuildShape(b, inputs->symbols());
 });
 }  // namespace ops

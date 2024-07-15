@@ -74,10 +74,17 @@ size_t AscendMemoryManager::GetTotalEagerFreeMemStatistics() const {
   return AscendMemoryPool::GetInstance().TotalEagerFreeMemStatistics();
 }
 size_t AscendMemoryManager::GetUsedMemPeakStatistics() const {
+<<<<<<< HEAD
+  return AscendMemoryPool::GetInstance().UsedMemPeakStatistics();
+}
+size_t AscendMemoryManager::GetReservedMemPeakStatistics() const {
+  return AscendMemoryPool::GetInstance().ReservedMemPeakStatistics();
+=======
   return AscendMemoryPool::GetInstance().MaxMemAllocatedStatistics();
 }
 size_t AscendMemoryManager::GetReservedMemPeakStatistics() const {
   return AscendMemoryPool::GetInstance().MaxMemReservedStatistics();
+>>>>>>> upstream/br_base
 }
 std::unordered_map<std::string, std::size_t> AscendMemoryManager::GetBlockCountsStatistics() const {
   return AscendMemoryPool::GetInstance().BlockCountsStatistics();

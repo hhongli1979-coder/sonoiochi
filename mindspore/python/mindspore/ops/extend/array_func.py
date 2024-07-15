@@ -21,6 +21,13 @@ Array Operators
 from mindspore.common import Tensor
 from mindspore.ops.operations.array_ops import ArgMaxWithValue, ArgMinWithValue
 from mindspore.ops._primitive_cache import _get_cache_prim
+<<<<<<< HEAD
+from mindspore.ops.auto_generate.gen_ops_prim import gather_d_op, OneHotExt
+from mindspore.ops.auto_generate.gen_ops_def import max_, min_
+
+
+# define Primitive global variables
+=======
 from mindspore.ops.auto_generate.gen_ops_prim import gather_d_op
 from mindspore.ops.auto_generate.gen_ops_def import max_, min_
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim
@@ -28,6 +35,7 @@ one_hot_ext_impl = _PyboostOneHotExtPrim()
 
 # define Primitive global variables
 
+>>>>>>> upstream/br_base
 def gather(input, dim, index):
     r"""
     Gather data from a tensor by indices.

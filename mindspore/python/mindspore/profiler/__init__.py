@@ -25,3 +25,9 @@ __all__ = ["Profiler", "EnvProfiler", "ProfilerLevel"]
 from mindspore.profiler.profiling import Profiler
 from mindspore.profiler.envprofiling import EnvProfiler
 from mindspore.profiler.profiling import ProfilerLevel
+<<<<<<< HEAD
+
+
+__all__ = ["Profiler", "EnvProfiler", "ProfilerLevel"]
+=======
+>>>>>>> upstream/br_base

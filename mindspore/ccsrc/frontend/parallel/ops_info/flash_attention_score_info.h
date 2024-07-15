@@ -116,7 +116,10 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   int64_t n1_split_num_;
   int64_t n2_split_num_;
   int64_t s1_split_num_;
+<<<<<<< HEAD
+=======
   int64_t s2_split_num_;
+>>>>>>> upstream/br_base
   int64_t t1_split_num_;  // The split num of query's T-dim under 'TND'
   int64_t t2_split_num_;  // The split num of key and value's T=dim under 'TND'
   int64_t dev_matrix_batch_dim_;

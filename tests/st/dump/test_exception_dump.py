@@ -21,7 +21,11 @@ import time
 import numpy as np
 import mindspore as ms
 import mindspore.ops as ops
+<<<<<<< HEAD
+from mindspore import Tensor, JitConfig
+=======
 from mindspore import Tensor
+>>>>>>> upstream/br_base
 from dump_test_utils import generate_dump_json, check_dump_structure
 
 ms.set_context(mode=0, device_target='Ascend')
@@ -36,11 +40,18 @@ class Net(ms.nn.Cell):
 
 
 def run_exception_net():
+<<<<<<< HEAD
+=======
     ms.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     input_params = Tensor(np.random.uniform(0, 1, size=(64,)).astype("float32"))
     input_indices = Tensor(np.array([100000, 101]), ms.int32)
     input_axis = 0
     net = Net()
+<<<<<<< HEAD
+    net.set_jit_config(JitConfig(jit_level="O0"))
+=======
+>>>>>>> upstream/br_base
     out = net(input_params, input_indices, input_axis)
     return out
 

@@ -1107,6 +1107,8 @@ std::shared_ptr<Strategies> BatchMatMulInfo::GenerateBatchStrategies() {
 
 Status MatMulBase::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
+<<<<<<< HEAD
+=======
 Status MatMul::ComputeNDTPReplaceGraph(const CNodePtr &cnode) {
   GenerateGraph gen_g = GenerateGraph(attrs_);
   if (gen_g.Init(cnode) != SUCCESS) {
@@ -1304,6 +1306,7 @@ AnfNodePtr MatMul::ComputePostMatMulGraph(const CNodePtr &cnode, GenerateGraph *
   return nullptr;
 }
 
+>>>>>>> upstream/br_base
 Status MatMul::ComputeReplaceGraphForInterleaved(const CNodePtr &cnode) {
   GenerateGraph gen_g = GenerateGraph(attrs_);
   if (gen_g.Init(cnode) != SUCCESS) {
@@ -1353,6 +1356,8 @@ Status MatMul::ComputeReplaceGraphForInterleaved(const CNodePtr &cnode) {
 
 // PCL matmul
 ReplaceGraphPtr MatMul::replace_graph(const CNodePtr &cnode) {
+<<<<<<< HEAD
+=======
   if (enable_nd_tp_) {
     if (ComputeNDTPReplaceGraph(cnode) != SUCCESS) {
       MS_LOG(EXCEPTION) << name_ << ": ComputeNDTPReplaceGraph failed.";
@@ -1360,6 +1365,7 @@ ReplaceGraphPtr MatMul::replace_graph(const CNodePtr &cnode) {
     return replace_graph_;
   }
 
+>>>>>>> upstream/br_base
   if (inputs_tensor_info_[kIndex0].tensor_layout().IsInterleavedParallel()) {
     if (ComputeReplaceGraphForInterleaved(cnode) != SUCCESS) {
       MS_LOG(EXCEPTION) << name_ << " splitting micro interleaved failed.";

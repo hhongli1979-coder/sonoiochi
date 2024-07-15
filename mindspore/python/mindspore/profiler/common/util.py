@@ -339,7 +339,10 @@ def get_newest_file(file_list):
     newest_file_list.sort()
     return newest_file_list
 
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 class ProfilerPathManager:
     """A path manager to manage profiler path"""
 

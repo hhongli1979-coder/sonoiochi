@@ -14,7 +14,10 @@
 # ============================================================================
 """A singleton implement in python"""
 
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 class Singleton:
     """A singleton implement"""
 

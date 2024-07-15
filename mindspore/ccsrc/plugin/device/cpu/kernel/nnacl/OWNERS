@@ -2,7 +2,10 @@ approvers:
 - zhang_xue_tong #
 - jpc_chenjianping
 - xu_anyue
+<<<<<<< HEAD
+=======
 - zhuguodong
+>>>>>>> upstream/br_base
 
 options:
   no_parent_owners: true

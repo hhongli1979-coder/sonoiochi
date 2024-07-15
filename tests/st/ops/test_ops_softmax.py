@@ -18,7 +18,12 @@ from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 import mindspore as ms
 from mindspore import Tensor, context
+<<<<<<< HEAD
+from mindspore import ops, JitConfig
+from mindspore import dtype as mstype
+=======
 from mindspore import ops
+>>>>>>> upstream/br_base
 
 
 def softmax_(x, axis):
@@ -41,7 +46,7 @@ def softmax_backward_forward_func(dout, out, dim=-1):
     return ops.auto_generate.SoftmaxBackward()(dout, out, dim)
 
 
-@test_utils.run_with_cell
+@test_utils.run_with_cell_ext(JitConfig(jit_level="O2"))
 def softmax_double_backward_func(dout, out, dim=-1):
     return ops.grad(softmax_backward_forward_func, (0, 1))(dout, out, dim)
 
@@ -93,8 +98,13 @@ def test_softmax_double_backward(mode):
     """
     context.set_context(mode=mode)
     context.set_context(jit_config={"jit_level": "O2"})
+<<<<<<< HEAD
+    dout = Tensor(np.random.rand(10, 10))
+    out = Tensor(np.random.rand(10, 10))
+=======
     dout = Tensor(np.random.rand(10, 10).astype(np.float32))
     out = Tensor(np.random.rand(10, 10).astype(np.float32))
+>>>>>>> upstream/br_base
     dim = -1
     grads = softmax_double_backward_func(dout, out, dim)
     print(grads)

@@ -21,6 +21,10 @@
 #include <set>
 #include <memory>
 
+<<<<<<< HEAD
+#include "ops/ops_func_impl/embedding_utils.h"
+=======
+>>>>>>> upstream/br_base
 #include "ops/op_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
@@ -61,5 +65,25 @@ TypePtr EmbeddingApplyAdaGradFuncImpl::InferType(const PrimitivePtr &primitive,
 
   return std::make_shared<TensorType>(kInt32);
 }
+<<<<<<< HEAD
+
+int32_t EmbeddingApplyAdaGradFuncImpl::CheckValidation(const PrimitivePtr &primitive,
+                                                       const std::vector<AbstractBasePtr> &input_args) const {
+  const size_t embedding_dim_idx = 5;
+  const size_t keys_idx = 3;
+  const size_t grad_idx = 2;
+  const size_t _embedding_dim_idx = 7;
+  const size_t _max_key_num_idx = 7;
+  auto ret_normal = CheckEmbeddingOptimizerArgsValidation(primitive, input_args,
+                                                          std::make_tuple(embedding_dim_idx, keys_idx, grad_idx));
+  auto ret_extra = CheckEmbeddingOpsExtraArgs(primitive, {input_args[embedding_dim_idx], input_args[_embedding_dim_idx],
+                                                          input_args[keys_idx], input_args[_max_key_num_idx]});
+  if (ret_normal == OP_CHECK_RETRY || ret_extra == OP_CHECK_RETRY) {
+    return OP_CHECK_RETRY;
+  }
+  return OP_CHECK_SUCCESS;
+}
+=======
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore

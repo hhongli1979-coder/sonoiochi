@@ -28,7 +28,11 @@ namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr NormalFloatFloatAscendCustomize(const std::shared_ptr<OpRunner> &op, const FP32ImmPtr &mean_float,
                                                       const FP32ImmPtr &std_float, const ValueTuplePtr &size,
+<<<<<<< HEAD
+                                                      const Int64ImmPtr &seed, const Int64ImmPtr &offset);
+=======
                                                       const BaseTensorPtr &seed, const BaseTensorPtr &offset);
+>>>>>>> upstream/br_base
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

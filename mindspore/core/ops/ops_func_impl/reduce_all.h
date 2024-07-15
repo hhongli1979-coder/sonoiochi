@@ -35,10 +35,13 @@ class ReduceAllFuncImpl : public OpFuncImpl {
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 
   std::set<int64_t> GetValueDependArgIndices() const override { return {kInputIndex1, kInputIndex2}; };
+<<<<<<< HEAD
+=======
 
   // simply infer
   ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
   TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
+>>>>>>> upstream/br_base
 };
 }  // namespace ops
 }  // namespace mindspore

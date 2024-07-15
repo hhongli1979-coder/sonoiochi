@@ -18,8 +18,11 @@ test MindSpore vlog interface
 
 import subprocess
 import pytest
+<<<<<<< HEAD
+=======
 import os
 import shutil
+>>>>>>> upstream/br_base
 
 
 def check_output(vlog_v, expect_output, is_expect=True):
@@ -45,7 +48,11 @@ def check_output(vlog_v, expect_output, is_expect=True):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
+<<<<<<< HEAD
+def test_op_proto_warnings():
+=======
 def test_vlog():
+>>>>>>> upstream/br_base
     """
     Feature: test mindspore vlog interface
     Description: check whether mindspore vlog can work properly
@@ -58,17 +65,27 @@ def test_vlog():
     check_output('(,)', 'Value of environment var VLOG_v is invalid:')
     check_output('0', 'Value of environment var VLOG_v is invalid:')
 
+<<<<<<< HEAD
+    # test_valid VLOG_v value and expect some outputs
+=======
     # test valid VLOG_v value and expect some outputs
+>>>>>>> upstream/br_base
     check_output('(1,2147483647)', ': log level for printing vlog tags already been used')
     check_output('(,2147483647)', ': log level for printing vlog tags already been used')
     check_output('(1,)', ': log level for printing vlog tags already been used')
     check_output('20000', ': log level for printing vlog tags already been used')
 
+<<<<<<< HEAD
+    # test_valid VLOG_v value and unexpected some outputs
+=======
     # test valid VLOG_v value and unexpected some outputs
+>>>>>>> upstream/br_base
     check_output('(5,3)', ': log level for printing vlog tags already been used', False)
     check_output('(,20)', ': log level for printing vlog tags already been used', False)
     check_output('(20001,)', ': log level for printing vlog tags already been used', False)
     check_output('50', ': log level for printing vlog tags already been used', False)
+<<<<<<< HEAD
+=======
 
 
 @pytest.mark.level0
@@ -97,3 +114,4 @@ def test_vlog_to_file():
                 line = f.readline()
     shutil.rmtree(f'{current_dir}/glogdir')
     assert matched
+>>>>>>> upstream/br_base

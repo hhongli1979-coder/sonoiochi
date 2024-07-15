@@ -449,6 +449,8 @@ void MakeDefaultValue(const py::dict &defaults, const std::string &arg_name,
   }
 }
 
+<<<<<<< HEAD
+=======
 bool CheckIgnoreSelfParam(const py::object &input) {
   auto input_type = parse::data_converter::GetObjType(input);
   if (input_type == parse::ResolveType::RESOLVE_TYPE_CLASS_INSTANCE) {
@@ -463,6 +465,7 @@ bool CheckIgnoreSelfParam(const py::object &input) {
   return false;
 }
 
+>>>>>>> upstream/br_base
 FuncArgSpec GetFuncArgSpec(const FuncGraphPtr &func_graph, const py::object &input) {
   auto func = input;
   if (py::hasattr(input, parse::PYTHON_PARSE_METHOD)) {
@@ -476,11 +479,18 @@ FuncArgSpec GetFuncArgSpec(const FuncGraphPtr &func_graph, const py::object &inp
   std::vector<std::string> namelist_for_default_value;
   std::vector<AnfNodePtr> default_values;
   FuncArgSpec arg_spec;
+<<<<<<< HEAD
+  if (py::hasattr(full_arg_spec, "args")) {
+    for (const auto &arg : full_arg_spec.attr("args")) {
+      auto arg_name = py::cast<std::string>(arg);
+      if (arg_name == "self") {
+=======
   bool ignore_self_param = CheckIgnoreSelfParam(input);
   if (py::hasattr(full_arg_spec, "args")) {
     for (const auto &arg : full_arg_spec.attr("args")) {
       auto arg_name = py::cast<std::string>(arg);
       if (arg_name == "self" && ignore_self_param) {
+>>>>>>> upstream/br_base
         continue;
       }
       auto para = func_graph->add_parameter();
@@ -1504,7 +1514,20 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr, s
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
     backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
   };
+<<<<<<< HEAD
+
+  auto graphs = func_graph->func_graphs_used_total();
+  (void)graphs.insert(func_graph);
+  bool exist_while =
+    std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
+  if (exist_while && context_ptr->CellReuseLevel() == CellReuseLevel::kLazyInline) {
+    MS_LOG(INFO) << "Set no inline because graph has while.";
+    context_ptr->SetCellReuseLevel(CellReuseLevel::kNoInline);
+  }
+
+=======
   ProcessCanNotInline(func_graph, context_ptr);
+>>>>>>> upstream/br_base
   auto jit_level = pipeline::GetJitLevel();
   func_graph->set_attr(kAttrJitLevel, MakeValue<std::string>(jit_level));
   auto jit_config = PhaseManager::GetInstance().jit_config();
@@ -1619,9 +1642,23 @@ void SetRunMode(const ResourcePtr &resource) {
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
+<<<<<<< HEAD
+  bool using_cm = common::UseDynamicCluster() && common::GetEnv("MS_HCCL_CM_INIT") == "1";
+  if (using_cm && context_ptr->IsKByKExecutorMode()) {
+    MS_LOG(INTERNAL_EXCEPTION)
+      << "You are setting 'MS_HCCL_CM_INIT' and 'jit_level' to 'O0/O1' at the same time, which will cause confilct "
+         "because 'MS_HCCL_CM_INIT' means running in sink mode, but 'O0/O1' of 'jit_level' means running kernel by "
+         "kernel. Please unset either of them and rerun the task.";
+  }
+  if ((!is_task_sink ||
+       (context_ptr->IsKByKExecutorMode() && common::AnfAlgo::IsDynamicGraph(resource->func_graph()))) &&
+      mode == kGraphMode && enable_hccl && (!common::UseHostCollective() || using_cm) &&
+      common::GetEnv(kSimulationLevel).empty()) {
+=======
   if ((!is_task_sink ||
        (context_ptr->IsKByKExecutorMode() && common::AnfAlgo::IsDynamicGraph(resource->func_graph()))) &&
       mode == kGraphMode && enable_hccl && !common::UseHostCollective() && common::GetEnv(kSimulationLevel).empty()) {
+>>>>>>> upstream/br_base
     MS_LOG(INTERNAL_EXCEPTION) << "Current execution mode is 'kernelbykernel', reason: " << kbk_reason
                                << ", but you're launching job using 'ranktable', which "
                                   "does not support 'kernelbykernel' mode.\n Please refer to link: "
@@ -1884,11 +1921,15 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
   return true;
 }
 
-static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
+static std::vector<ActionItem> CommonPipeline(bool trace_flag, bool enable_boost_infer) {
   std::vector<ActionItem> actions;
+<<<<<<< HEAD
+  const bool boost_infer = common::GetEnv("MS_DEV_BOOST_INFER") != "0" && enable_boost_infer;
+=======
   auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
   MS_EXCEPTION_IF_NULL(graph_executor);
   const bool boost_infer = common::GetEnv("MS_DEV_BOOST_INFER") != "0" && graph_executor->graph_cell_count() == 0;
+>>>>>>> upstream/br_base
   if (!trace_flag) {
     if (boost_infer) {
       // Bootstrap for JIT.
@@ -1968,7 +2009,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
   if (IsPhaseLoadFromMindIR(phase)) {
     actions = MindIRPipeline();
   } else if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
-    actions = CommonPipeline(trace_flag);
+    actions = CommonPipeline(trace_flag, !py::hasattr(resource->source_input(), "graph_cell"));
 
     // Optimize
     (void)actions.emplace_back(std::make_pair(kOptimize, VmOptimizeAction));

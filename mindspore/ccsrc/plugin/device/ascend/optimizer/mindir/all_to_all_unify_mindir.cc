@@ -32,7 +32,10 @@ namespace {
 constexpr size_t kCNodePrimitiveIdx = 0;
 constexpr size_t kAllToAllInputIdx = 1;
 constexpr auto kAttrIrUnified = "ir_unified";
+<<<<<<< HEAD
+=======
 constexpr auto kAttrFlashIndex = "FLASH_INDEX";
+>>>>>>> upstream/br_base
 
 void ChangePrimitiveToAllToAllV(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -91,6 +94,8 @@ CNodePtr AllToAllUnifyMindIR::CreateSplitNode(const KernelGraphPtr &graph, const
   return split;
 }
 
+<<<<<<< HEAD
+=======
 CNodePtr NeighborExchangeUnifyMindIR::CreateAllToAllvNode(const FuncGraphPtr &graph,
                                                           const CNodePtr &neighbor_exchange) const {
   std::string group = common::AnfAlgo::GetNodeAttr<std::string>(neighbor_exchange, kAttrGroup);
@@ -145,6 +150,7 @@ CNodePtr NeighborExchangeUnifyMindIR::CreateAllToAllvNode(const FuncGraphPtr &gr
   return all_to_all_v;
 }
 
+>>>>>>> upstream/br_base
 CNodePtr AllToAllUnifyMindIR::CreateSplitNodeWithSplitDim(const KernelGraphPtr &graph,
                                                           const CNodePtr &all_to_all) const {
   MS_EXCEPTION_IF_NULL(all_to_all);

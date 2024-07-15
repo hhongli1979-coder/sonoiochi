@@ -73,7 +73,10 @@
 #include "backend/common/graph_kernel/deal_with_side_effect.h"
 #include "backend/common/graph_kernel/fold_updatestate.h"
 #include "backend/common/graph_kernel/proactive_fallback_expander.h"
+<<<<<<< HEAD
+=======
 #include "backend/common/graph_kernel/transpose_matmul_fusion.h"
+>>>>>>> upstream/br_base
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
 #endif
@@ -106,9 +109,12 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   // Fallback some operations for further expanding or fusing
   pm->Add(std::make_shared<ProactiveFallbackExpander>(), OptLevel_1, is_dvm);
 
+<<<<<<< HEAD
+=======
   // Transform Transpose + Mutmul to a single Matmul with attribute trans_a/trans_b
   pm->Add(std::make_shared<TransposeMatmulFusion>(), OptLevel_2, is_ascend);
 
+>>>>>>> upstream/br_base
   // convert input to attr adapter for dyn-shape
   pm->Add(std::make_shared<ConvertFrontEndToGraphKernel>(), OptLevel_1);
 
@@ -287,8 +293,13 @@ PassManagerPtr GraphKernelOptimizer::Build() const {
 #endif
   pm->Add(std::make_shared<ConvertCustomForGE>(), OptLevel_1, is_ge);
   pm->Add(std::make_shared<GeneratedDependElimination>(), OptLevel_2, is_gpu || (is_ascend && !is_ge && !is_dvm));
+<<<<<<< HEAD
+  pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
+  pm->Add(std::make_shared<MergeOutputForUpdateState>(), OptLevel_1);
+=======
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1, !is_dvm);
   pm->Add(std::make_shared<MergeOutputForUpdateState>(), OptLevel_1, !is_dvm);
+>>>>>>> upstream/br_base
   return pm;
 }
 
@@ -317,10 +328,18 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
   return pm;
 }
 
+<<<<<<< HEAD
+  // Update side effect attr, update kernel graph ref pair(used in device address allocation)
+  pm->Add(std::make_shared<DealWithSideEffect>(), OptLevel_1, is_dvm);
+
+  // Convert graph kernel call node to primitive node
+  pm->Add(std::make_shared<ConvertCallToPrim>(), OptLevel_1);
+=======
 PassManagerPtr GraphKernelOptimizer::KernelPacket() const {
   auto pm = std::make_shared<GraphKernelPassManager>(8, "kernelpacket");
   pm->Add(std::make_shared<packet::SymbolEngineExtender>(), OptLevel_0);
   pm->Add(std::make_shared<ConvertCallToPrim>(), OptLevel_0);
+>>>>>>> upstream/br_base
   return pm;
 }
 

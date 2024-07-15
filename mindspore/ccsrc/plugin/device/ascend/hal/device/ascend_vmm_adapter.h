@@ -43,7 +43,15 @@ class AscendVmmAdapter {
   }
 
   AscendVmmAdapter() {
+<<<<<<< HEAD
+    alloc_conf_map_ = parseAllocConf();
+    for (auto &kv : alloc_conf_map_) {
+      MS_LOG(INFO) << "VMM alloc conf key: " << kv.first << ", value: " << kv.second;
+    }
+    auto align_size = alloc_conf_map_["vmm_align_size"];
+=======
     auto align_size = common::GetAllocConfigValue(common::kAllocVmmAlignSize);
+>>>>>>> upstream/br_base
     if (align_size.empty()) {
       kVmmAlignSize = kDefaultAlignSize;
     } else {
@@ -65,6 +73,20 @@ class AscendVmmAdapter {
   size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr, const size_t max_size);
   size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
 
+<<<<<<< HEAD
+  const bool IsEnabled() const {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (ms_context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "O2" ||
+        ms_context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "") {
+      return false;
+    }
+
+    static bool is_vmm_disabled =
+      alloc_conf_map_.find("enable_vmm") != alloc_conf_map_.end() &&
+      (alloc_conf_map_.at("enable_vmm") == "False" || alloc_conf_map_.at("enable_vmm") == "false");
+    return !is_vmm_disabled;
+=======
   static const bool IsEnabled() {
     static bool is_enable_vmm = IsVmmEnabled();
     return is_enable_vmm;
@@ -99,6 +121,7 @@ class AscendVmmAdapter {
     bool is_enable_vmm = ctx->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode;
     MS_LOG(INFO) << "VMM is " << (is_enable_vmm ? "enabled" : "disabled") << " by default.";
     return is_enable_vmm;
+>>>>>>> upstream/br_base
   }
 
  private:
@@ -109,6 +132,7 @@ class AscendVmmAdapter {
   std::map<DeviceMemPtr, aclrtDrvMemHandle> vmm_map_;
   std::vector<DeviceMemPtr> all_reserve_mems_;
   std::queue<aclrtDrvMemHandle> handle_queue_;
+  std::map<std::string, std::string> alloc_conf_map_;
   static constexpr uint64_t kMB = 1024 * 1024;
   static constexpr uint64_t kDefaultAlignSize = 2 * kMB;
   static int StringToMB(const std::string &str) {
@@ -125,6 +149,25 @@ class AscendVmmAdapter {
       MS_LOG(EXCEPTION) << "The string has extra characters, " << str;
     }
     return num;
+  }
+  static std::map<std::string, std::string> parseAllocConf() {
+    std::map<std::string, std::string> result;
+    auto env_value = common::GetEnv("MS_ALLOC_CONF");
+    if (env_value.empty()) {
+      return result;
+    }
+    std::stringstream ss(env_value);
+    std::string item;
+
+    while (std::getline(ss, item, ',')) {
+      std::size_t delimiterPos = item.find(':');
+      if (delimiterPos != std::string::npos) {
+        std::string key = item.substr(0, delimiterPos);
+        std::string value = item.substr(delimiterPos + 1);
+        result[key] = value;
+      }
+    }
+    return result;
   }
 };
 }  // namespace ascend

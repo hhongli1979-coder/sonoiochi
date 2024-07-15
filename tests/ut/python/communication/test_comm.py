@@ -292,7 +292,11 @@ def test_reduce():
     """
     Feature: test reduce ops on 4p
     Description: test 'test_reduce' communication ops.
+<<<<<<< HEAD
+    Expectation: expect correct result.
+=======
     Expectation: expect success.
+>>>>>>> upstream/br_base
     """
     os.environ['GRAPH_ON_RUN'] = str(1)
     context.set_context(mode=context.GRAPH_MODE)
@@ -307,17 +311,26 @@ def test_reduce():
     network = WithLossCell(network, loss_fn)
     network = TrainOneStepCell(network, optimizer)
     if get_rank() == desk_rank:
+<<<<<<< HEAD
+        _cell_graph_executor.compile(network, input_tensor, label_tensor)
+=======
         _, result = _cell_graph_executor.compile(network, input_tensor, label_tensor)
         assert result
+>>>>>>> upstream/br_base
 
 
 def test_collective_gather():
     """
     Feature: test CollectiveGather ops on 4p
     Description: test 'test_collective_gather' communication ops.
+<<<<<<< HEAD
+    Expectation: expect correct result.
+    """
+=======
     Expectation: expect success.
     """
     os.environ['GRAPH_ON_RUN'] = str(1)
+>>>>>>> upstream/br_base
     context.set_context(mode=context.GRAPH_MODE)
     input_tensor = Tensor(np.array([[1.2, 2.1]], dtype=np.float32))
     label_tensor = Tensor(np.array([[1.2], [2.2], [3.2], [4.5]], dtype=np.float32))
@@ -330,6 +343,9 @@ def test_collective_gather():
     network = WithLossCell(network, loss_fn)
     network = TrainOneStepCell(network, optimizer)
     if get_rank() == desk_rank:
+<<<<<<< HEAD
+        _cell_graph_executor.compile(network, input_tensor, label_tensor)
+=======
         _, result = _cell_graph_executor.compile(network, input_tensor, label_tensor)
         assert result
 
@@ -354,3 +370,4 @@ def test_collective_scatter():
     network = TrainOneStepCell(network, optimizer)
     _, result = _cell_graph_executor.compile(network, input_tensor, label_tensor)
     assert result
+>>>>>>> upstream/br_base

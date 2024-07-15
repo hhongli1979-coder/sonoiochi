@@ -56,7 +56,11 @@ def test_ops_softplus_forward(context_mode):
     Description: test function softplus forward.
     Expectation: expect correct result.
     """
+<<<<<<< HEAD
+    ms.set_context(jit_config={"jit_level": "O0"})
+=======
     ms.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     ms.context.set_context(mode=context_mode)
     x = generate_random_input((2, 3, 4, 5), np.float32)
     output = softplus_forward_func(ms.Tensor(x))
@@ -134,9 +138,35 @@ def test_ops_softplus_vmap(context_mode):
     np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=1e-4)
 
 
+@pytest.mark.level1
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+<<<<<<< HEAD
+@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_ops_softplus_vmap(context_mode):
+    """
+    Feature: pyboost function.
+    Description: test function softplus vmap feature.
+    Expectation: expect correct result.
+    """
+    os.environ['GRAPH_OP_RUN'] = '1'
+    ms.context.set_context(mode=context_mode)
+    x = generate_random_input((2, 3, 4, 5), np.float32)
+    output = softplus_vmap_func(ms.Tensor(x))
+    expect = generate_expect_forward_output(x)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-4)
+
+    output2 = softplus_vmap_func(ms.Tensor(x), 2, 12)
+    expect2 = generate_expect_forward_output(x, 2, 12)
+    np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=1e-4)
+    del os.environ['GRAPH_OP_RUN']
+
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
+=======
+>>>>>>> upstream/br_base
 def test_softplus_dynamic_shape():
     """
     Feature: Test dynamic shape.

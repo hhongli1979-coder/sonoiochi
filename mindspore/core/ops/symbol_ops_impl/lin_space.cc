@@ -42,10 +42,17 @@ SymbolPtr LinSpace::Eval() {
 
 REG_SYMBOL_OP_BUILDER("LinSpace")
   .SetShapeDepend({DependOn::kShape, DependOn::kNone, DependOn::kValue})
+<<<<<<< HEAD
+  .SetShapeFunc(DefaultBuilder<LinSpace>);
+REG_SYMBOL_OP_BUILDER("LinSpaceExt")
+  .SetShapeDepend({DependOn::kShape, DependOn::kNone, DependOn::kValue})
+  .SetShapeFunc(DefaultBuilder<LinSpace>);
+=======
   .SetShapeFuncWith<LinSpace>();
 REG_SYMBOL_OP_BUILDER("LinSpaceExt")
   .SetShapeDepend({DependOn::kShape, DependOn::kNone, DependOn::kValue})
   .SetShapeFuncWith<LinSpace>();
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

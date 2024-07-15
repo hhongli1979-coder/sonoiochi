@@ -189,8 +189,12 @@ void ClearInputDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *d
   }
 }
 
+<<<<<<< HEAD
+void AllocateMemForTensor(const tensor::BaseTensorPtr &tensor, DeviceContext *device_context) {
+=======
 void AllocateMemForTensor(const tensor::BaseTensorPtr &tensor, DeviceContext *device_context,
                           bool is_cpu_address_exist) {
+>>>>>>> upstream/br_base
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(device_context);
 
@@ -213,7 +217,11 @@ void AllocateMemForTensor(const tensor::BaseTensorPtr &tensor, DeviceContext *de
   }
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "ContiguousAllocMem", "");
+<<<<<<< HEAD
+  auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kConstantValue;
+=======
   auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
+>>>>>>> upstream/br_base
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                  device_address.get());
   if ((device_address->GetPtr() == nullptr) &&
@@ -582,6 +590,11 @@ bool EnablePyNativeSyncRunning() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   return ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+}
+int GetExecutionMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
 }
 #endif
 
@@ -1194,7 +1207,11 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
 }
 
 void MindRTBackend::RunAllocMemTask(DeviceContext *device_context, const tensor::BaseTensorPtr &tensor,
+<<<<<<< HEAD
+                                    bool enable_async) {
+=======
                                     bool enable_async, bool is_cpu_address_exist) {
+>>>>>>> upstream/br_base
   if (!enable_async) {
     WaitTaskFinish();
     return AllocateMemForTensor(tensor, device_context, is_cpu_address_exist);

@@ -51,6 +51,8 @@ Status DvppEraseOp::Compute(const std::shared_ptr<DeviceTensorAscend910B> &input
   int32_t input_w = size[kWidthIndex];
   RETURN_IF_NOT_OK(CheckDvppLimit(input_h, input_w, h_lb, w_lb, h_ub, w_ub, kDvppEraseOp, "input"));
 
+<<<<<<< HEAD
+=======
   if (input->GetType() == DataType::DE_FLOAT32) {
     for (const float &val : value_) {
       if (val > 1.) {
@@ -65,6 +67,7 @@ Status DvppEraseOp::Compute(const std::shared_ptr<DeviceTensorAscend910B> &input
     RETURN_STATUS_UNEXPECTED(error);
   }
 
+>>>>>>> upstream/br_base
   APP_ERROR ret = AclAdapter::GetInstance().DvppErase(input, output, top_, left_, height_, width_, value_);
   if (ret != APP_ERR_OK) {
     std::string error = "DvppErase: Error in dvpp processing: " + std::to_string(ret);

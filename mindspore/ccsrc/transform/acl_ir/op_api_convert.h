@@ -463,7 +463,11 @@ inline aclBoolArray *ConvertType(const std::vector<uint8_t> &bool_array) {
 
 inline aclTensorList *ConvertType(const std::vector<tensor::BaseTensorPtr> &tensor_list) {
   if (tensor_list.empty()) {
+<<<<<<< HEAD
+    MS_LOG(ERROR) << "tensor list is empty!";
+=======
     MS_LOG(DEBUG) << "tensor list is empty!";
+>>>>>>> upstream/br_base
   }
   static const auto aclCreateTensorList = GET_OP_API_FUNC(aclCreateTensorList);
   std::vector<aclTensor *> tmp;

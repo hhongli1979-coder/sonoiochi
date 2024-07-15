@@ -177,7 +177,10 @@ class BACKEND_EXPORT MemTracker {
                                    const std::string &file_name, size_t line_num) = 0;
 
   virtual void Dump() = 0;
+<<<<<<< HEAD
+=======
   virtual void UpdateProfilingPos() = 0;
+>>>>>>> upstream/br_base
   virtual void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) = 0;
   virtual bool IsEnabled() = 0;
   virtual ~MemTracker() = default;
@@ -205,7 +208,10 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   void UpdateDevicePtrInfo(DeviceMemPtr device_ptr, MemType mem_type, const std::string &task_name,
                            const std::string &file_name, size_t line_num) override;
   void Dump() override;
+<<<<<<< HEAD
+=======
   void UpdateProfilingPos() override;
+>>>>>>> upstream/br_base
   void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) override;
 
   bool IsEnabled() override { return true; }
@@ -232,8 +238,12 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   size_t last_profiling_pos_{0};  // Prevent the same data from being dumped.
   // for dump
   bool has_dump = false;
+<<<<<<< HEAD
+  bool has_set_path = false;
+=======
   bool is_init_enable_hccl_ = false;
   bool enable_hccl_ = false;
+>>>>>>> upstream/br_base
   std::vector<TaskInfoPtr> task_list_;
   std::vector<MemInfoPtr> mem_info_list_;
   std::vector<MemBlockInfoPtr> mem_block_list_;
@@ -275,7 +285,10 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
   void UpdateDevicePtrInfo(DeviceMemPtr device_ptr, MemType mem_type, const std::string &task_name,
                            const std::string &file_name, size_t line_num) override {}
   void Dump() override {}
+<<<<<<< HEAD
+=======
   void UpdateProfilingPos() override {}
+>>>>>>> upstream/br_base
   void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) {}
   bool IsEnabled() override { return false; }
   MemoryTrackerDisabled(const MemoryTrackerDisabled &) = delete;
@@ -293,8 +306,12 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
 class BACKEND_EXPORT MemTrackerManager {
  public:
   static MemTracker &GetInstance() {
+<<<<<<< HEAD
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM)) {
+=======
     static bool enable_trace_mem = common::IsEnableAlllocConfig(common::kAllocMemoryTracker);
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM) || enable_trace_mem) {
+>>>>>>> upstream/br_base
       return MemoryTrackerEnabled::getInstance();
     } else {
       return MemoryTrackerDisabled::getInstance();

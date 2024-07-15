@@ -23,7 +23,10 @@
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/base/types.h"
+<<<<<<< HEAD
+=======
 #include "ops/ops_func_impl/simple_infer.h"
+>>>>>>> upstream/br_base
 
 namespace mindspore {
 namespace ops {
@@ -36,6 +39,11 @@ TypePtr BinaryCrossEntropyFuncImpl::InferType(const PrimitivePtr &primitive,
 
 BaseShapePtr BinaryCrossEntropyFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                     const std::vector<abstract::AbstractBasePtr> &input_args) const {
+<<<<<<< HEAD
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex3]);
+  auto input_shape_ptr = input_args[kInputIndex0]->GetShape();
+=======
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -58,6 +66,7 @@ BaseShapePtr BinaryCrossEntropyFuncImpl::InferShape(const PrimitivePtr &primitiv
       }
     }
   }
+>>>>>>> upstream/br_base
   auto reduction = GetScalarValue<int64_t>(input_args[kInputIndex3]->GetValue());
   if (reduction.has_value() && static_cast<Reduction>(reduction.value()) == Reduction::NONE) {
     return input_shape_ptr->Clone();
@@ -65,6 +74,8 @@ BaseShapePtr BinaryCrossEntropyFuncImpl::InferShape(const PrimitivePtr &primitiv
 
   return std::make_shared<abstract::Shape>(ShapeVector{});
 }
+<<<<<<< HEAD
+=======
 
 TypePtrList BinaryCrossEntropyFuncImpl::InferType(const PrimitivePtr &primitive,
                                                   const ValuePtrList &input_values) const {
@@ -107,5 +118,6 @@ ShapeArray BinaryCrossEntropyFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 REGISTER_SIMPLE_INFER(kNameBinaryCrossEntropy, BinaryCrossEntropyFuncImpl)
 
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore

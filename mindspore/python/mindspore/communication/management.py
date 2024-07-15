@@ -668,6 +668,5 @@ def get_process_group_ranks(group=GlobalComm.WORLD_COMM_GROUP):
         >>> output = get_process_group_ranks()
         >>> print(output)
         [0, 1, 2, 3]
-
     """
     return _get_group_ranks(group)

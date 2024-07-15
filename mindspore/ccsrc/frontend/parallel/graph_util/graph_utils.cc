@@ -469,8 +469,12 @@ AnfNodePtr ConvertConstParamToDynamic(const TensorRedistributionPtr &tensor_redi
   }
   std::vector<AnfNodePtr> shape_input;
   if (reshape_mode == ReshapeMode::FROM_ORIGIN_SLICE_TO_FROM_LAYOUT_SLICE ||
+<<<<<<< HEAD
+      reshape_mode == ReshapeMode::TO_ORIGIN_SLICE_TO_TO_LAYOUT_SLICE) {
+=======
       reshape_mode == ReshapeMode::TO_ORIGIN_SLICE_TO_TO_LAYOUT_SLICE ||
       reshape_mode == ReshapeMode::FROM_ORIGIN_BASE_SLICE_TO_TO_ORIGIN_BASE_SLICE) {
+>>>>>>> upstream/br_base
     MatchingAccordingToPrime(shape_vec, dyn_dims_mapping, tensor_redistribution, func_graph, &shape_input,
                              reshape_mode);
   } else {
@@ -621,6 +625,8 @@ Status ConvertReshapeInputs(const OperatorParams &params,
   if (shape_vec.size() > 1 && dynamic_axis_cnt >= SIZE_TWO) {
     MS_LOG(WARNING) << "The shape of Reshape op has more than one -1, cannot be supported for now.";
   }
+<<<<<<< HEAD
+=======
   Shape origin_to_no_assembled = tensor_redistribution_from_cnode->to_origin_no_assembled().tensor_shape().array();
   Shape origin_to_no_assembled_slice = tensor_redistribution_from_cnode->to_origin_no_assembled().slice_shape().array();
   MS_LOG(INFO) << "shape_vec: " << shape_vec << ", reshape_mode: " << reshape_mode
@@ -636,6 +642,7 @@ Status ConvertReshapeInputs(const OperatorParams &params,
     (void)new_node_input->emplace_back(val);
     return SUCCESS;
   }
+>>>>>>> upstream/br_base
   if (!WhetherMatchingIsNeededForReshape(shape_vec, tensor_redistribution_from_cnode)) {
     MS_LOG(INFO) << "No need to matching for " << shape_vec;
     AnfNodePtr val = NewValueNode(shape_param.first.second);
@@ -1175,6 +1182,8 @@ Status UpdateReshapeShapeValue(const CNodePtr &reshape_cnode, const CNodePtr &sh
     MS_LOG(INFO) << "Change original_reshape_shape";
   }
   return Status::SUCCESS;
+<<<<<<< HEAD
+=======
 }
 
 bool SkipSupplyForReshape(const CNodePtr &cnode) {
@@ -1187,6 +1196,7 @@ bool SkipSupplyForReshape(const CNodePtr &cnode) {
     return skip_redistribution;
   }
   return false;
+>>>>>>> upstream/br_base
 }
 
 Status UpdateShapeNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
@@ -1197,10 +1207,13 @@ Status UpdateShapeNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
   if (input_cnode == nullptr) {
     return Status::SUCCESS;
   }
+<<<<<<< HEAD
+=======
   if (SkipSupplyForReshape(input_cnode)) {
     MS_LOG(INFO) << "Skip " << cnode->fullname_with_scope() << ", because its input is reshape.";
     return Status::SUCCESS;
   }
+>>>>>>> upstream/br_base
   if (IsValueNode<FuncGraph>(input_cnode->input(0))) {
     // It means it's a sub-graph call node.
     MS_LOG(WARNING) << "If the input of shape is subgraph, and it's outputs sharding strategy "

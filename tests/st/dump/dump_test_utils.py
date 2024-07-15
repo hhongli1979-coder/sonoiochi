@@ -1,4 +1,8 @@
+<<<<<<< HEAD
+ # Copyright 2021-2024 Huawei Technologies Co., Ltd
+=======
 # Copyright 2021-2024 Huawei Technologies Co., Ltd
+>>>>>>> upstream/br_base
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -148,6 +152,10 @@ async_dump_dict_acl_assign_ops_by_regex = {
     }
 }
 
+<<<<<<< HEAD
+
+=======
+>>>>>>> upstream/br_base
 def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
     """
     Util function to generate dump configuration json file.
@@ -189,6 +197,13 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
         data = e2e_dump_dict
         data["common_dump_settings"]["path"] = dump_path
         data["e2e_dump_settings"]["save_kernel_args"] = True
+<<<<<<< HEAD
+    elif test_key == "test_e2e_dump_save_kernel_args_true":
+        data = e2e_dump_dict
+        data["common_dump_settings"]["path"] = dump_path
+        data["e2e_dump_settings"]["save_kernel_args"] = True
+=======
+>>>>>>> upstream/br_base
     elif test_key == "test_async_dump_net_multi_layer_mode1_npy":
         data = async_dump_dict_2
         data["common_dump_settings"]["path"] = dump_path

@@ -24,15 +24,27 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr RandExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape,
+<<<<<<< HEAD
+                                             const std::optional<Int64ImmPtr> &dtype, const Int64ImmPtr &seed,
+                                             const Int64ImmPtr &offset) {
+  OpRunner::InferOpOutput(op, shape, dtype, seed, offset);
+=======
                                              const BaseTensorPtr &seed, const BaseTensorPtr &offset,
                                              const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, shape, seed, offset, dtype);
+>>>>>>> upstream/br_base
   // ValueTuple to std::vector
   // ValueTuple to std::vector
   std::vector<int64_t> shape_vector = ConvertValueTupleToVector<int64_t>(shape);
   // Convert ValuePtr to c++ scalar
   // Convert ValuePtr to c++ scalar
+<<<<<<< HEAD
+  auto seed_imm = GetValue<int64_t>(seed);
+  auto offset_imm = GetValue<int64_t>(offset);
+
+=======
   auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+>>>>>>> upstream/br_base
   auto device_context = op->device_context();
   auto outputs = op->outputs();
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), outputs);
@@ -45,12 +57,19 @@ tensor::BaseTensorPtr RandExtAscendCustomize(const std::shared_ptr<OpRunner> &op
 
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
+<<<<<<< HEAD
+
+    LAUNCH_ACLNN(aclnnInplaceUniform, device_context, op->stream_id(), outputs[0], 0., 1., seed_imm, offset_imm);
+  }));
+  return outputs[0];
+=======
     constexpr double from_imm = 0.0;
     constexpr double to_imm = 1.0;
     LAUNCH_ACLNN(aclnnInplaceUniform, device_context, op->stream_id(), outputs[kIndex0], from_imm, to_imm, seed_imm,
                  offset_imm);
   }));
   return outputs[kIndex0];
+>>>>>>> upstream/br_base
 }
 }  // namespace pyboost
 }  // namespace kernel

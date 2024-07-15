@@ -91,7 +91,11 @@ int64_t LongAdd(int64_t base, int64_t shift) {
 
 int64_t GetSplitNumByMapId(const Shape &dev_matrix, int64_t map_id) {
   if (map_id == MAP_NONE) {
+<<<<<<< HEAD
+    return (int64_t)1;
+=======
     return NO_SPLIT_STRATEGY;
+>>>>>>> upstream/br_base
   }
   auto axis = dev_matrix.size() - 1 - LongToSize(map_id);
   if (axis >= dev_matrix.size()) {
@@ -243,6 +247,12 @@ Status FlashAttentionScoreInfo::InitExpectedStrategies() {
       expect_strategies_[ops::kFlashAttentionScoreInputKeyIndex] = {batch_split_num_, n2_split_num_, 1};
       expect_strategies_[ops::kFlashAttentionScoreInputValueIndex] = {batch_split_num_, n2_split_num_, 1};
       break;
+    case FASInputLayoutMode::TND:
+      expect_strategies_[ops::kFlashAttentionScoreInputQueryIndex] = {batch_split_num_ * s1_split_num_, n1_split_num_,
+                                                                      1};
+      expect_strategies_[ops::kFlashAttentionScoreInputKeyIndex] = {batch_split_num_, n2_split_num_, 1};
+      expect_strategies_[ops::kFlashAttentionScoreInputValueIndex] = {batch_split_num_, n2_split_num_, 1};
+      break;
     default:
       MS_LOG(ERROR) << name_ << "Not support layout: " << input_layout_;
       return FAILED;
@@ -258,6 +268,25 @@ Status FlashAttentionScoreInfo::InitExpectedStrategies() {
     expect_strategies_[ops::kFlashAttentionScoreInputDropMaskIndex] = {batch_split_num_, n1_split_num_, s1_split_num_,
                                                                        1};
   }
+<<<<<<< HEAD
+
+  // padding_mask is not support yet, skip it.
+
+  if (is_input_passed_[ops::kFlashAttentionScoreInputAttnMaskIndex]) {
+    auto attn_mask_shape = inputs_shape_.at(GetStrategyRealIndex(ops::kFlashAttentionScoreInputAttnMaskIndex));
+    int64_t s1_split_num_attn_mask = is_attn_mask_compressed_ ? 1 : s1_split_num_;
+    if (attn_mask_shape.size() == kSizeTwo) {
+      // attn_mask_shape: (S1, S2)
+      expect_strategies_[ops::kFlashAttentionScoreInputAttnMaskIndex] = {s1_split_num_attn_mask, 1};
+    } else if (attn_mask_shape.size() == kSizeFour) {
+      // attn_mask_shape: (B, N1, S1, S2) or (B, 1, S1, S2)
+      auto attn_mask_n1_split_num = attn_mask_have_n1_dim_ ? n1_split_num_ : 1;
+      auto attn_batch_split_num = attn_mask_have_batch_dim_ ? batch_split_num_ : 1;
+      expect_strategies_[ops::kFlashAttentionScoreInputAttnMaskIndex] = {attn_batch_split_num, attn_mask_n1_split_num,
+                                                                         s1_split_num_attn_mask, 1};
+    }
+  }
+=======
   if (is_input_passed_[ops::kFlashAttentionScoreInputPaddingMaskIndex]) {
     expect_strategies_[ops::kFlashAttentionScoreInputPaddingMaskIndex] = {};
   }
@@ -265,6 +294,7 @@ Status FlashAttentionScoreInfo::InitExpectedStrategies() {
 
   // padding_mask is not support yet, skip it.
 
+>>>>>>> upstream/br_base
   if (is_input_passed_[ops::kFlashAttentionScoreInputPrefixIndex]) {
     expect_strategies_[ops::kFlashAttentionScoreInputPrefixIndex] = {batch_split_num_};
   }
@@ -314,6 +344,11 @@ Status FlashAttentionScoreInfo::InitQKVTensorMap() {
                                                                     kv_head_num_map, -1};
       inputs_tensor_map_[ops::kFlashAttentionScoreInputValueIndex] = {dev_matrix_batch_dim_, dev_matrix_s2_dim,
                                                                       kv_head_num_map, -1};
+      break;
+    case FASInputLayoutMode::TND:
+      inputs_tensor_map_[ops::kFlashAttentionScoreInputQueryIndex] = {dev_matrix_batch_dim_, dev_matrix_n1_dim_, -1};
+      inputs_tensor_map_[ops::kFlashAttentionScoreInputKeyIndex] = {dev_matrix_batch_dim_, kv_head_num_map, -1};
+      inputs_tensor_map_[ops::kFlashAttentionScoreInputValueIndex] = {dev_matrix_batch_dim_, kv_head_num_map, -1};
       break;
     case FASInputLayoutMode::TND:
       inputs_tensor_map_[ops::kFlashAttentionScoreInputQueryIndex] = {dev_matrix_batch_dim_, dev_matrix_n1_dim_, -1};
@@ -428,6 +463,11 @@ Status FlashAttentionScoreInfo::InitSplittableInputs() {
       splittable_inputs_[ops::kFlashAttentionScoreInputKeyIndex] = {batch_group, n2_group, 0};
       splittable_inputs_[ops::kFlashAttentionScoreInputValueIndex] = {batch_group, n2_group, 0};
       break;
+    case FASInputLayoutMode::TND:
+      splittable_inputs_[ops::kFlashAttentionScoreInputQueryIndex] = {batch_group, n1_group, 0};
+      splittable_inputs_[ops::kFlashAttentionScoreInputKeyIndex] = {batch_group, n2_group, 0};
+      splittable_inputs_[ops::kFlashAttentionScoreInputValueIndex] = {batch_group, n2_group, 0};
+      break;
     default:
       MS_LOG(ERROR) << name_ << "Not support layout: " << input_layout_;
       return FAILED;
@@ -492,8 +532,11 @@ Status FlashAttentionScoreInfo::InitQKVHeadAndSeqDimFromInputLayout() {
   return SUCCESS;
 }
 
+<<<<<<< HEAD
+=======
 Status FlashAttentionScoreInfo::InitAttrs() { return GetAttrs(); }
 
+>>>>>>> upstream/br_base
 Status FlashAttentionScoreInfo::CheckInputLayout() {
   if (InferSplitNumAndDevMatrixShapeByLayout() != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": Infer device matrix shape by layout failed.";
@@ -666,6 +709,12 @@ Status FlashAttentionScoreInfo::GetAttrs() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   enable_load_balance_ = ms_context->get_param<bool>(MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE);
+<<<<<<< HEAD
+  if (input_layout_ == FASInputLayoutMode::TND && enable_load_balance_) {
+    MS_LOG(WARNING) << name_ << ": Load balancing is not supported in the layout 'TND' and will be disabled.";
+    return FAILED;
+  }
+=======
 
   if (input_layout_ == FASInputLayoutMode::TND && enable_load_balance_) {
     MS_LOG(WARNING) << name_ << ": Load balancing is not supported in the layout 'TND' and will be disabled.";
@@ -698,6 +747,7 @@ Status FlashAttentionScoreInfo::GetAttrs() {
     }
   }
 
+>>>>>>> upstream/br_base
   is_attn_mask_compressed_ =
     std::find(needCompressAttnMask.begin(), needCompressAttnMask.end(), sparse_mode_) != needCompressAttnMask.end();
   need_update_op_attrs_mode_ = sparse_mode_ != ops::kSparseAllMask;
@@ -749,7 +799,10 @@ Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
     MS_LOG(ERROR) << name_ << ": Under the MQA，the hidden-dim of input 'key' cannot be split.";
     return FAILED;
   }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
   if (input_layout_ == FASInputLayoutMode::TND) {
     if (query_strategy[qkv_seq_dim_] != key_strategy[qkv_seq_dim_]) {
       MS_LOG(ERROR)
@@ -759,7 +812,11 @@ Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
     }
   } else {
     auto s2_split_num = key_strategy[qkv_seq_dim_];
+<<<<<<< HEAD
+    if (s2_split_num != 1) {
+=======
     if (s2_split_num != 1 && !enable_ring_attention_) {
+>>>>>>> upstream/br_base
       MS_LOG(ERROR) << name_ << ": The S-Dimension of input 'key' cannot be split, but got the strategy of key is "
                     << key_strategy;
       return FAILED;
@@ -774,9 +831,12 @@ Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
     s1_split_num_ = query_strategy[qkv_seq_dim_];
   }
   n1_split_num_ = query_strategy[qkv_head_dim_];
+<<<<<<< HEAD
+=======
 
   s2_split_num_ = enable_ring_attention_ ? s1_split_num_ : 1;
 
+>>>>>>> upstream/br_base
   n2_split_num_ = key_strategy[qkv_head_dim_];
 
   if (kv_split_ && n1_split_num_ != n2_split_num_) {
@@ -863,10 +923,17 @@ Status FlashAttentionScoreInfo::InferSplitNumAndDevMatrixShapeByLayout() {
 
   auto dev_matrix_shape = dev_matrix_shape_;
   if (input_layout_ == FASInputLayoutMode::TND) {
+<<<<<<< HEAD
+    if (query_batch_map.size() == 1) {
+      dev_matrix_batch_dim_ = query_batch_map[0];
+      dev_matrix_s1_dim_ = MAP_NONE;
+    } else if (query_batch_map.size() == 2) {
+=======
     if (query_batch_map.size() == kSizeOne) {
       dev_matrix_batch_dim_ = query_batch_map[0];
       dev_matrix_s1_dim_ = MAP_NONE;
     } else if (query_batch_map.size() == kSizeTwo) {
+>>>>>>> upstream/br_base
       dev_matrix_batch_dim_ = query_batch_map[0];
       dev_matrix_s1_dim_ = query_batch_map[1];
     } else {

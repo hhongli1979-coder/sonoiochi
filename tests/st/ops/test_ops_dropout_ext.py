@@ -85,7 +85,12 @@ def test_func_dropout_normal(context_mode, dtype):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
+<<<<<<< HEAD
+    if context_mode == ms.GRAPH_MODE:
+        os.environ['GRAPH_OP_RUN'] = "1"
+=======
     ms.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     x = generate_random_input((1280, 77, 77), dtype)
     p = 0.1
     output = dropout_forward_func(ms.Tensor(x), p)

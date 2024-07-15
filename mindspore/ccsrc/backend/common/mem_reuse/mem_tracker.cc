@@ -24,7 +24,10 @@
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
+<<<<<<< HEAD
+=======
 #include "utils/file_utils.h"
+>>>>>>> upstream/br_base
 
 namespace mindspore {
 namespace device {
@@ -36,6 +39,11 @@ std::string GetRankID() {
 #if !defined(BUILD_LITE)
   if (distributed::collective::CollectiveManager::instance()->initialized()) {
     rank_id = CommManager::GetInstance().GetRank();
+<<<<<<< HEAD
+  } else {
+    rank_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+=======
+>>>>>>> upstream/br_base
   }
 #endif
   return std::to_string(rank_id);
@@ -73,12 +81,17 @@ std::pair<std::string, std::string> MemoryTrackerEnabled::GetPath() {
   std::string task_csv_path;
 
   auto ms_context = MsContext::GetInstance();
+<<<<<<< HEAD
+  const auto &trace_path = ms_context->get_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH);
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
+=======
   auto trace_path = ms_context->get_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH);
   if (trace_path.empty()) {
     trace_path = "./";
   }
 
   if (enable_hccl_) {
+>>>>>>> upstream/br_base
     block_csv_path = trace_path + "/rank_" + GetRankID() + "/memory_block.csv";
     task_csv_path = trace_path + "/rank_" + GetRankID() + "/task.csv";
   } else {
@@ -96,6 +109,8 @@ void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::stri
   }
 
   std::lock_guard lock(mutex_);
+<<<<<<< HEAD
+=======
   if (!is_init_enable_hccl_) {
     // MS_CTX_ENABLE_HCCL will be reset when the process is destroyed.
     // Therefore, record the enable_hccl when AddTask for the first time.
@@ -104,6 +119,7 @@ void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::stri
     is_init_enable_hccl_ = true;
   }
 
+>>>>>>> upstream/br_base
   time_stamp_++;
   auto task_info = std::make_shared<TaskInfo>();
   MS_EXCEPTION_IF_NULL(task_info);
@@ -506,12 +522,17 @@ void MemoryTrackerEnabled::Dump() {
   has_dump = true;
 
   auto [block_csv_path, task_csv_path] = GetPath();
+<<<<<<< HEAD
+  Common::CreatePrefixPath(block_csv_path);
+  Common::CreatePrefixPath(task_csv_path);
+=======
   auto block_csv_path_opt = Common::CreatePrefixPath(block_csv_path);
   auto task_csv_path_opt = Common::CreatePrefixPath(task_csv_path);
   if (!block_csv_path_opt.has_value() || !task_csv_path_opt.has_value()) {
     MS_LOG(ERROR) << "Get realpath failed, block_csv_path:" << block_csv_path << ", task_csv_path:" << task_csv_path;
     return;
   }
+>>>>>>> upstream/br_base
 
   MS_LOG(INFO) << "MemoryTracker Dump start";
   ChangeFileMode(block_csv_path_opt.value(), S_IWUSR | S_IRUSR);
@@ -563,15 +584,24 @@ void MemoryTrackerEnabled::Dump() {
   MS_LOG(INFO) << "MemoryTracker Dump end";
 }
 
+<<<<<<< HEAD
+=======
 void MemoryTrackerEnabled::UpdateProfilingPos() {
   std::lock_guard<std::mutex> lock(mutex_);
   last_profiling_pos_ = mem_info_list_.size();
 }
 
+>>>>>>> upstream/br_base
 void MemoryTrackerEnabled::DumpProfilingMemInfo(const std::string &path, const std::string &file_name) {
   std::lock_guard<std::mutex> lock(mutex_);
 
   auto csv_path = path + "/" + file_name + "_" + GetRankID() + ".csv";
+<<<<<<< HEAD
+  Common::CreatePrefixPath(csv_path);
+  MS_LOG(INFO) << "MemoryTracker DumpProfilingMemInfo start, last_profiling_pos:" << last_profiling_pos_;
+
+  std::ofstream block_file(csv_path);
+=======
   auto csv_path_opt = Common::CreatePrefixPath(csv_path);
   if (!csv_path_opt.has_value()) {
     MS_LOG(ERROR) << "Get realpath failed, csv_path:" << csv_path;
@@ -583,11 +613,16 @@ void MemoryTrackerEnabled::DumpProfilingMemInfo(const std::string &path, const s
   std::ofstream block_file(csv_path_opt.value());
   auto old_file_flags = block_file.flags();
   auto old_precision = block_file.precision();
+>>>>>>> upstream/br_base
   block_file.unsetf(std::ios_base::floatfield);
   block_file.precision(kPrecisionDigits);
   for (const auto &csv : prof_csv) {
     block_file << csv.first << ",";
   }
+<<<<<<< HEAD
+
+=======
+>>>>>>> upstream/br_base
   block_file << "\n";
 
   for (size_t i = 0; i < mem_block_list_.size(); i++) {
@@ -599,24 +634,31 @@ void MemoryTrackerEnabled::DumpProfilingMemInfo(const std::string &path, const s
     if (mem_block->pool_name == "CPU") {
       continue;
     }
+<<<<<<< HEAD
+=======
 
     if (mem_block->start_time_stamp == kIllegalStartTimeStamp) {
       MS_LOG(DEBUG) << "Mem block start time stamp is " << kIllegalStartTimeStamp << ".";
       continue;
     }
 
+>>>>>>> upstream/br_base
     for (const auto &csv : prof_csv) {
       csv.second(mem_block, block_file);
       block_file << ",";
     }
     block_file << "\n";
   }
+<<<<<<< HEAD
+  block_file.close();
+=======
 
   // Restore file flags and precision
   block_file.flags(old_file_flags);
   block_file.precision(old_precision);
   block_file.close();
   ChangeFileMode(csv_path_opt.value(), S_IWUSR | S_IRUSR);
+>>>>>>> upstream/br_base
 
   // record the last time stamp
   last_profiling_pos_ = mem_block_list_.size();

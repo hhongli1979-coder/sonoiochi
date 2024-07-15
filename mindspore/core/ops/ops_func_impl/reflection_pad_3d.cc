@@ -16,6 +16,7 @@
 
 #include "ops/ops_func_impl/reflection_pad_3d.h"
 #include "ops/op_utils.h"
+#include "ops/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 

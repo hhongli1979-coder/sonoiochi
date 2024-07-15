@@ -55,7 +55,11 @@ SymbolPtr SliceExt::Eval() {
 
 REG_SYMBOL_OP_BUILDER("SliceExt")
   .SetShapeDepend({DependOn::kShape, DependOn::kValue, DependOn::kValue, DependOn::kValue, DependOn::kValue})
+<<<<<<< HEAD
+  .SetShapeFunc(DefaultBuilder<SliceExt>);
+=======
   .SetShapeFuncWith<SliceExt>();
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

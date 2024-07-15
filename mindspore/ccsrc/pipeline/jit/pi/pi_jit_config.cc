@@ -141,8 +141,11 @@ GraphJitConfig::GraphJitConfig() {
   int_conf[kGuardRelaxCount - kIntConf] = 0;
 
   allowed_inline_modules_.insert("mindspore");
+<<<<<<< HEAD
+=======
 
   jit_level = "O0";
+>>>>>>> upstream/br_base
 }
 
 static py::object GetObjectsMap() {
@@ -188,6 +191,8 @@ bool GraphJitConfig::AddJitForbidden(PyObject *list) {
   return AddToFuncMap(list, kFuncMapName, "FUNC_KEY_PIJIT_FORBIDDEN");
 }
 
+<<<<<<< HEAD
+=======
 bool GraphJitConfig::AddJitLevel(PyObject *str) {
   if (py::isinstance<py::str>(str)) {
     py::str jit_level_obj = py::cast<py::str>(str);
@@ -203,6 +208,7 @@ bool GraphJitConfig::AddJitLevel(PyObject *str) {
 
 std::string GraphJitConfig::getJitLevel() const { return jit_level; }
 
+>>>>>>> upstream/br_base
 bool GraphJitConfig::AddJitConstexpr(PyObject *list) {
   return AddToFuncMap(list, kFuncMapName, "FUNC_KEY_PIJIT_CONSTEXPR");
 }
@@ -232,7 +238,11 @@ bool GraphJitConfig::AddAllowedInlineModules(PyObject *list) {
 }
 
 void GraphJitConfig::AddAllowedInlineModules(const std::string &module_name) {
+<<<<<<< HEAD
+  allowed_inline_modules_.insert(module_name);
+=======
   kPIJitConfigDefault.allowed_inline_modules_.insert(module_name);
+>>>>>>> upstream/br_base
 }
 
 bool GraphJitConfig::SetAutoJitFilter(PyObject *callable) {

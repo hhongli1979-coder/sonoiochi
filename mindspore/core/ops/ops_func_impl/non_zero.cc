@@ -53,6 +53,8 @@ int32_t NonZeroFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", tensor_type, valid_types, primitive->name());
   return OP_CHECK_SUCCESS;
 }
+<<<<<<< HEAD
+=======
 
 ShapeArray NonZeroFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
@@ -72,5 +74,6 @@ TypePtrList NonZeroFuncImpl::InferType(const PrimitivePtr &primitive, const Valu
   return {kInt64};
 }
 REGISTER_SIMPLE_INFER(kNameNonZero, NonZeroFuncImpl)
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore

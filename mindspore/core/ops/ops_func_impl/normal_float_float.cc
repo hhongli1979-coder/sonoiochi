@@ -34,6 +34,17 @@ BaseShapePtr NormalFloatFloatFuncImpl::InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex2]);
   if (!CheckAndConvertUtils::IsTensor(input_args[kInputIndex0]) &&
       !CheckAndConvertUtils::IsTensor(input_args[kInputIndex1])) {
+<<<<<<< HEAD
+    auto shape_array_opt = GetArrayValue<int64_t>(input_args[kInputIndex2]);
+    auto shape_array = shape_array_opt.value();
+    if (!shape_array.HasUnknownValue()) {
+      std::vector<int64_t> shape_vec = shape_array.ToVector();
+      auto x_shape_ptr = std::make_shared<abstract::Shape>(shape_vec);
+      return x_shape_ptr;
+    } else {
+      MS_EXCEPTION(TypeError) << "For '" << primitive->name()
+                              << "', shape is invalid: " << input_args[kInputIndex2]->ToString() << ".";
+=======
     auto shape_shape = input_args[kInputIndex2]->GetShape();
     auto std_opt = GetScalarValue<float>(input_args[kInputIndex1]->GetValue());
     if (std_opt.has_value()) {
@@ -73,6 +84,7 @@ BaseShapePtr NormalFloatFloatFuncImpl::InferShape(const PrimitivePtr &primitive,
         }
       }
       return std::make_shared<abstract::Shape>(output_shape);
+>>>>>>> upstream/br_base
     }
   } else {
     MS_EXCEPTION(TypeError) << "For '" << primitive->name()

@@ -54,7 +54,11 @@ class MS_CORE_API IndexSelect : public InferShapeOp {
 
 REG_SYMBOL_OP_BUILDER("IndexSelect")
   .SetShapeDepend({DependOn::kShape, DependOn::kValue, DependOn::kShape})
+<<<<<<< HEAD
+  .SetShapeFunc(DefaultBuilder<IndexSelect>);
+=======
   .SetShapeFuncWith<IndexSelect>();
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

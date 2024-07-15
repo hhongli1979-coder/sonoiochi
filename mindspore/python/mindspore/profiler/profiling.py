@@ -105,7 +105,11 @@ class DeviceSupportParam(Enum):
     ASCEND = [
         'start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'profile_memory',
         'parallel_strategy', 'profile_communication', 'aicore_metrics', 'l2_cache', 'hbm_ddr', 'pcie', 'op_time',
+<<<<<<< HEAD
+        'ascend_job_id', 'profile_framework', 'profiler_level', 'data_simplification', 'host_stack'
+=======
         'ascend_job_id', 'profile_framework', 'host_stack', 'profiler_level', 'data_simplification'
+>>>>>>> upstream/br_base
     ]
 
 
@@ -744,8 +748,12 @@ class Profiler:
             mode (str, optional): Analysis mode, it must be one of ["sync", "async"]. Default: ``sync``.
 
                 - sync: analyse data in current process, it will block the current process.
+<<<<<<< HEAD
+                - async: analyse data in subprocess, it will not the current process.
+=======
                 - async: analyse data in subprocess, it will not the current process.Since the parsing process
                   will take up extra CPU resources, please enable this mode according to the actual resource situation.
+>>>>>>> upstream/br_base
 
         """
         try:
@@ -759,6 +767,13 @@ class Profiler:
             if step_list is not None and not isinstance(step_list, list):
                 raise ProfilerParamTypeErrorException("Parameter step_list must be a list.")
             if step_list:
+<<<<<<< HEAD
+                if not isinstance(step_list[0], int):
+                    raise ProfilerParamTypeErrorException("The elements of the parameter step_list must be integers.")
+                model_iteration_dict.setdefault(DEFAULT_MODEL_ID, []).append(step_list[0])
+            self._analyse(offline_path=offline_path, model_iteration_dict=model_iteration_dict, mode=mode)
+        except (ProfilerException, RuntimeError, OSError) as err:
+=======
                 if not all(isinstance(step_id, int) for step_id in step_list):
                     raise ProfilerParamTypeErrorException("The elements of the parameter step_list must be integers.")
                 step_list.sort()
@@ -770,6 +785,7 @@ class Profiler:
                 raise ProfilerParamTypeErrorException("For analyse, the type of parameter offline_path must be str.")
             self._analyse(offline_path=offline_path, model_iteration_dict=model_iteration_dict, mode=mode)
         except (ProfilerException, RuntimeError, OSError, TypeError, NameError) as err:
+>>>>>>> upstream/br_base
             logger.error("Profiler analyse failed: %s", str(err))
 
     def _analyse(self, offline_path=None, model_iteration_dict=None, mode=ANALYSIS_SYNC_MODE):
@@ -1999,12 +2015,19 @@ class Profiler:
             logger.warning(f"For '{self.__class__.__name__}', the parameter data_simplification must be bool, "
                            f"but got type {type(self._data_simplification)}, it will be set to True.")
             self._data_simplification = True
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
         self._host_stack = kwargs.pop("host_stack", True)
         if not isinstance(self._host_stack, bool):
             logger.warning(f"For '{self.__class__.__name__}', the parameter host_stack must be bool, but got "
                            f"type {type(self._host_stack)}, it will be set to True.")
             self._host_stack = True
+<<<<<<< HEAD
+
+=======
+>>>>>>> upstream/br_base
 
     def _host_info_analyse(self):
         """

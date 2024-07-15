@@ -43,9 +43,6 @@
 
 namespace mindspore {
 namespace ops {
-using float_complex = std::complex<float>;
-using double_complex = std::complex<double>;
-
 abstract::BaseShapePtr SelectFuncImpl::InferShape(const PrimitivePtr &prim,
                                                   const std::vector<AbstractBasePtr> &input_args) const {
   if (input_args.size() < kSelectInputLen) {
@@ -85,25 +82,20 @@ ShapeArray SelectFuncImpl::InferShape(const PrimitivePtr &primitive, const Value
 }
 
 TypePtr SelectFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
+<<<<<<< HEAD
+=======
   const auto &prim_name = prim->name();
   if (input_args.size() < kSelectInputLen) {
     MS_LOG(EXCEPTION) << "For " << prim->name() << ", the input size should be at least" << kSelectInputLen
                       << " but got " << input_args.size();
   }
+>>>>>>> upstream/br_base
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
   auto x_type = input_args[kSelectXIndex]->GetType();
-  auto y_type = input_args[kSelectYIndex]->GetType();
-  auto cond_type = input_args[kSelectCondIndex]->GetType();
   MS_EXCEPTION_IF_NULL(x_type);
-  MS_EXCEPTION_IF_NULL(y_type);
 
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x_type", x_type, common_valid_types_with_complex_and_bool,
-                                                   prim_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("y_type", y_type, common_valid_types_with_complex_and_bool,
-                                                   prim_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("cond", cond_type, {kBool}, prim_name);
   return x_type->Clone();
 }
 

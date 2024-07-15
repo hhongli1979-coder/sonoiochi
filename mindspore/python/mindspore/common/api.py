@@ -401,6 +401,33 @@ def _get_args_for_run_predict(obj, args, kwargs, compile_args):
     return new_args
 
 
+<<<<<<< HEAD
+def _is_dyn_args_fullmode(dyn_args):
+    if not isinstance(dyn_args, dict):
+        return True
+    return False
+
+
+def _process_sequence(args):
+    """Convert the argument to mutable if it is tuple or list and containing dynamic element."""
+    new_args = []
+    for elem in args:
+        if not isinstance(elem, (list, tuple)):
+            new_args.append(elem)
+            continue
+        should_convert_mutable = False
+        for inner_elem in elem:
+            if not isinstance(inner_elem, Tensor):
+                continue
+            if is_shape_unknown(inner_elem.shape):
+                should_convert_mutable = True
+                break
+        new_args.append(elem if not should_convert_mutable else mutable(tuple(elem)))
+    return new_args
+
+
+def process_dyn_args(fn, dyn_args):
+=======
 def _is_args_fullmode(args, is_init=True):
     """Check whether the arguments is for incremental-mode.
 
@@ -424,6 +451,7 @@ def _is_args_fullmode(args, is_init=True):
 
 
 def _process_dyn_args(fn, dyn_args):
+>>>>>>> upstream/br_base
     """Process the dynamic arguments, return the necessary data for latter processing.
 
     Args:
@@ -436,17 +464,29 @@ def _process_dyn_args(fn, dyn_args):
     """
     if dyn_args is None:
         # nothing should be done for None.
+<<<<<<< HEAD
+        return None
+=======
         return dyn_args
+>>>>>>> upstream/br_base
 
     if isinstance(dyn_args, dict) and ARG_SPECIFIED in dyn_args:
         return dyn_args
 
     args_sig = inspect.signature(fn)
+<<<<<<< HEAD
+    if _is_dyn_args_fullmode(dyn_args):
+        if not isinstance(dyn_args, (list, tuple)):
+            temp_dyn_args = _process_sequence((dyn_args,))
+        else:
+            temp_dyn_args = _process_sequence(dyn_args)
+=======
     if _is_args_fullmode(dyn_args):
         if not isinstance(dyn_args, (list, tuple)):
             temp_dyn_args = (dyn_args,)
         else:
             temp_dyn_args = dyn_args
+>>>>>>> upstream/br_base
 
         # If dyn_args is fullmode, it should be apply directly.
         args_sig_parameters = list(args_sig.parameters.values())
@@ -472,7 +512,10 @@ def _process_dyn_args(fn, dyn_args):
         else:
             raise TypeError("Dynamic arguments is not accepted for VAR_POSITIONAL or VAR_KEYWORD parameters!")
 
+<<<<<<< HEAD
+=======
     offset = -1 if fn.__name__ == 'construct' and args_sig_parameters[0].name == "self" else 0
+>>>>>>> upstream/br_base
     meet_index = set()
 
     def _check_index_valid(index):
@@ -489,12 +532,26 @@ def _process_dyn_args(fn, dyn_args):
         if k in arg_names:
             cur_id = arg_names.index(k)
             _check_index_valid(cur_id)
+<<<<<<< HEAD
+            arg_handler_infos.append([cur_id, v])
+=======
             arg_handler_infos.append([cur_id + offset, v])
+>>>>>>> upstream/br_base
         else:
             raise ValueError("For dict mode, valid key is %s, but got %s!" % (arg_names, k))
     return {ARG_SPECIFIED: arg_handler_infos, TOTAL_ARG_LEN: len(args_sig_parameters)}
 
 
+<<<<<<< HEAD
+def generate_dyn_compile_args(compile_args, dyn_args):
+    """Generate the dynamic compile arguments."""
+    if not dyn_args:
+        return compile_args
+    if _is_dyn_args_fullmode(dyn_args):
+        if not isinstance(dyn_args, (list, tuple)):
+            return _process_sequence((dyn_args,))
+        return _process_sequence(dyn_args)
+=======
 def _generate_dyn_compile_args(compile_args, dyn_args):
     """Generate the dynamic compile arguments."""
     if not dyn_args:
@@ -503,6 +560,7 @@ def _generate_dyn_compile_args(compile_args, dyn_args):
         if not isinstance(dyn_args, (list, tuple)):
             return (dyn_args,)
         return dyn_args
+>>>>>>> upstream/br_base
     arg_specified_infos = dyn_args.get(ARG_SPECIFIED, None)
     if arg_specified_infos is None:
         raise RuntimeError("For dict mode, a key with \"%s\" should exist, but got %s!" %
@@ -510,7 +568,11 @@ def _generate_dyn_compile_args(compile_args, dyn_args):
     new_compile_args = list(compile_args)
     for index, arg in arg_specified_infos:
         new_compile_args[index] = arg
+<<<<<<< HEAD
+    return _process_sequence(new_compile_args)
+=======
     return tuple(new_compile_args)
+>>>>>>> upstream/br_base
 
 
 class _MindsporeFunctionExecutor:
@@ -714,7 +776,11 @@ class _MindsporeFunctionExecutor:
         compile_args = _pynative_executor.get_dynamic_input(args_list)
         # Case: The `set_inputs()` of Cell object has been set, using these dynamic shape args as compile args.
         if self.fn.__name__ == 'construct' and isinstance(self.obj, ms.nn.Cell) and self.obj.get_inputs():
+<<<<<<< HEAD
+            compile_args = generate_dyn_compile_args(args_list, self.obj.get_inputs())
+=======
             compile_args = _generate_dyn_compile_args(args_list, self.obj.get_inputs())
+>>>>>>> upstream/br_base
             if len(compile_args) != len(args_list):
                 raise ValueError(f"The number of actual input tensors: {len(args_list)} is not equal to the number of "
                                  f"dynamic shape tensors: {len(compile_args)}.")
@@ -723,8 +789,17 @@ class _MindsporeFunctionExecutor:
 
         # Case: If dynamic shape tensors have been assigned to `input_signature`, they are preferred as compile args.
         if self.input_signature is not None:
+<<<<<<< HEAD
+            compile_args = list(generate_dyn_compile_args(args_list, self.input_signature))
+            dyn_shape = False
+            for i, elem in enumerate(compile_args):
+                if isinstance(elem, PythonTensor) and is_shape_unknown(elem.shape):
+                    Validator.check_dynamic_shape(compile_args[i], args_list[i], i)
+                    dyn_shape = True
+=======
             compile_args = list(_generate_dyn_compile_args(args_list, self.input_signature))
             dyn_shape = any([is_shape_unknown(elem.shape) for elem in compile_args if isinstance(elem, PythonTensor)])
+>>>>>>> upstream/br_base
             Validator.check_symbolic_shape(self.input_signature, args_list)
             if dyn_shape:
                 # Checkout whether the `sens` has been added to args_list.
@@ -734,7 +809,10 @@ class _MindsporeFunctionExecutor:
                                    f"be 'sens' and added it to compile args.")
                     compile_args.append(args_list[-1])
                 compile_args = tuple(compile_args)
+<<<<<<< HEAD
+=======
                 self._graph_executor.check_argument_consistency(compile_args, args_list, "input_signature")
+>>>>>>> upstream/br_base
                 if self.obj is not None:
                     _pynative_executor.set_dynamic_input(self.obj, *compile_args)
                 else:
@@ -805,9 +883,15 @@ def jit(fn=None, mode="PSJit", input_signature=None, hash_args=None, jit_config=
         fn (Function): The Python function that will be run as a graph. Default: ``None`` .
         mode (str): The type of jit used, the value of mode should be ``PIJit`` or ``PSJit``. Default: ``PSJit`` .
 
+<<<<<<< HEAD
+            - `PSJit <https://www.mindspore.cn/docs/en/r2.3/note/static_graph_syntax_support.html>`_ :
+              Parse python ast to build graph.
+            - `PIJit <https://www.mindspore.cn/docs/en/r2.3/design/dynamic_graph_and_static_graph.html>`_ :
+=======
             - `PSJit <https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html>`_ :
               Parse python ast to build graph.
             - `PIJit <https://www.mindspore.cn/docs/en/master/design/dynamic_graph_and_static_graph.html>`_ :
+>>>>>>> upstream/br_base
               Parse python bytecode to build graph at runtime.
 
         input_signature (Union[Tuple, List, Dict, Tensor]): The Tensor which describes the input arguments. The
@@ -923,7 +1007,11 @@ def jit(fn=None, mode="PSJit", input_signature=None, hash_args=None, jit_config=
         else:
             hash_obj = int(time.time() * 1e9)
 
+<<<<<<< HEAD
+        dyn_args = process_dyn_args(func, input_signature)
+=======
         dyn_args = _process_dyn_args(func, input_signature)
+>>>>>>> upstream/br_base
 
         @wraps(func)
         def staging_specialize(*args, **kwargs):
@@ -2042,7 +2130,10 @@ def flops_collection(phase='train'):
     """
     return _cell_graph_executor.flops_collection(phase)
 
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
 

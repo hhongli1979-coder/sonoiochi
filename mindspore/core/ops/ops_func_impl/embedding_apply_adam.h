@@ -28,6 +28,11 @@ class MIND_API EmbeddingApplyAdamFuncImpl final : public OpFuncImpl {
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 
+<<<<<<< HEAD
+  int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+
+=======
+>>>>>>> upstream/br_base
  private:
   void CheckInputShapes(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const;
 

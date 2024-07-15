@@ -1019,6 +1019,9 @@ class Tile(Primitive):
         return (False, None)
 
 
+tile_op = Tile()
+
+
 def tile(input, dims):
     r"""
     Creates a new tensor by replicating `input` `dims` times. The i'th dimension of
@@ -1082,7 +1085,6 @@ def tile(input, dims):
           [1. 2. 1. 2.]
           [3. 4. 3. 4.]]]
     """
-    tile_op = _get_cache_prim(Tile)()
     return tile_op(input, dims)
 
 
@@ -1182,6 +1184,17 @@ class Cast(Primitive):
         return _convert_stub(pyboost_cast(self, [input_x, dtype_to_type_id('Cast', 'dtype', dtype)]))
 
 
+<<<<<<< HEAD
+class EmbeddingTableExport(Primitive):
+    """
+    .. code-block::
+
+        prim = ops.EmbeddingTableExport(embedding_dim, value_total_len,
+                                        export_mode, only_var_flag, file_type,
+                                        table_name, filter_export_flag)
+        out = prim(file_path, ps_id, table_id)
+
+=======
 def to_sequence(val):
     """
     to_sequence
@@ -1194,6 +1207,7 @@ def to_sequence(val):
 class EmbeddingTableExport(Primitive):
     """
     EmbeddingTableExport
+>>>>>>> upstream/br_base
     """
 
     @prim_attr_register
@@ -1206,7 +1220,16 @@ class EmbeddingTableExport(Primitive):
 
 class EmbeddingTableImport(Primitive):
     """
+<<<<<<< HEAD
+    .. code-block::
+
+        prim = ops.EmbeddingTableImport(embedding_dim, value_total_len,
+                                        only_var_flag, file_type, table_name)
+        out = prim(file_path, ps_id, table_id)
+
+=======
     EmbeddingTableImport
+>>>>>>> upstream/br_base
     """
 
     @prim_attr_register
@@ -1218,7 +1241,15 @@ class EmbeddingTableImport(Primitive):
 
 class EmbeddingComputeVarImport(Primitive):
     """
+<<<<<<< HEAD
+    .. code-block::
+
+        prim = ops.EmbeddingComputeVarImport(table_name)
+        out = prim(file_path, ps_id, table_id)
+
+=======
     EmbeddingComputeVarImport
+>>>>>>> upstream/br_base
     """
 
     @prim_attr_register
@@ -1229,7 +1260,15 @@ class EmbeddingComputeVarImport(Primitive):
 
 class EmbeddingComputeVarExport(Primitive):
     """
+<<<<<<< HEAD
+    .. code-block::
+
+        prim = ops.EmbeddingComputeVarExport(table_name)
+        out = prim(file_path, ps_id, table_id)
+
+=======
     EmbeddingComputeVarExport
+>>>>>>> upstream/br_base
     """
 
     @prim_attr_register
@@ -1238,6 +1277,8 @@ class EmbeddingComputeVarExport(Primitive):
         self.add_prim_attr("_process_node_engine_id", "PS")
 
 
+<<<<<<< HEAD
+=======
 class InitEmbeddingHashmap(Primitive):
     """
     InitEmbeddingHashmap
@@ -1484,6 +1525,7 @@ def fake_remote_lookup_uniqued(table_id, keys, actual_keys_num, unique_indices,
     return op(table_id, keys, actual_keys_num, unique_indices, key_count, max_grad_norm, parameter)
 
 
+>>>>>>> upstream/br_base
 # Following is Python Infer Value.
 # A valid infer value function should be:
 #
@@ -1877,7 +1919,11 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
 
     .. math::
         \begin{array}{ll} \\
+<<<<<<< HEAD
+            y = Dropout(Softmax(Mask(scale\_value \mul (real\_shift + query * key), attn\_mask), -1), keep\_prob) \\
+=======
             y = Dropout(Softmax(Mask(scale_value \mul (real_shift + query * key), attn_mask), -1), keep\_prob) \\
+>>>>>>> upstream/br_base
             \mul value \\
         \end{array}
 

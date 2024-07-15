@@ -117,7 +117,10 @@ std::vector<uint8_t> OpRangeData::encode() {
   EncodeFixedData<int64_t>({start_ns, end_ns, sequence_number}, result);
   EncodeFixedData<uint64_t>({process_id, start_thread_id, end_thread_id, forward_thread_id}, result);
   EncodeFixedData<uint64_t>({flow_id}, result);
+<<<<<<< HEAD
+=======
   EncodeFixedData<uint64_t>({step}, result);
+>>>>>>> upstream/br_base
   result->push_back(is_async);
   EncodeStrData(static_cast<uint16_t>(OpRangeDataType::NAME), name, result);
   if (!input_dtypes.empty()) {
@@ -146,7 +149,11 @@ std::vector<uint8_t> OpRangeData::encode() {
 }
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+<<<<<<< HEAD
+void ProfilingFrameworkData::RecordHostProfile(std::shared_ptr<ProfilerData> data) {
+=======
 void ProfilingFrameworkData::RecordHostProfile(std::shared_ptr<ProfilerData> data, uint64_t step) {
+>>>>>>> upstream/br_base
   auto ascend_profiler = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(ascend_profiler);
   if (!ascend_profiler->EnableHostStack()) {
@@ -160,6 +167,14 @@ void ProfilingFrameworkData::RecordHostProfile(std::shared_ptr<ProfilerData> dat
   } else if (data->op_name_ != "flow") {
     op_name = kProfilerModuleString.at(data->module_) + "::" + kProfilerEventString.at(data->event_) + "::" + op_name;
   }
+<<<<<<< HEAD
+  OpRangeData report = OpRangeData(data->start_time_, data->end_time_, 0, 0, data->tid_, data->tid_, data->tid_, false,
+                                   op_name, std::move(stack_vec), data->flow_id_, ProfilingFrameworkData::Device_Id);
+  ProfilingDataDumper::GetInstance().Report(std::make_unique<OpRangeData>(report));
+}
+#else
+void ProfilingFrameworkData::RecordHostProfile(std::shared_ptr<ProfilerData> data) {
+=======
   OpRangeData report =
     OpRangeData(data->start_time_, data->end_time_, 0, 0, data->tid_, data->tid_, data->tid_, false, op_name,
                 std::move(stack_vec), data->flow_id_, ProfilingFrameworkData::Device_Id, step);
@@ -167,6 +182,7 @@ void ProfilingFrameworkData::RecordHostProfile(std::shared_ptr<ProfilerData> dat
 }
 #else
 void ProfilingFrameworkData::RecordHostProfile(std::shared_ptr<ProfilerData> data, uint64_t step) {
+>>>>>>> upstream/br_base
   MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows.";
 }
 #endif

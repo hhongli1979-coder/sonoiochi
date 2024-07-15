@@ -34,8 +34,12 @@ class Layout():
         device_matrix (tuple): Describe the shape of devices arrangement, its element type is int.
         alias_name (tuple): The alias name for each axis of device_matrix, its length shoits element type is string.
                             When using "interleaved_parallel" as an alias name, the tensor would be split into multiple
+<<<<<<< HEAD
+                            copies on the corresponding partition dimension on a single card.
+=======
                             copies on the corresponding partition dimension on a single card. The corresponding value
                             of "interleaved_parallel" in device_matrix must be 2.
+>>>>>>> upstream/br_base
 
     Raises:
         TypeError: `device_matrix` is not a tuple type.
@@ -55,7 +59,11 @@ class Layout():
         {"device_matrix": (2, 2, 2), "tensor_map": (2, 0)}
         >>> # Total device num is 4, but split the tensor in local device into two copies.
         >>> layout = Layout((2, 2, 2), ("dp", "sp", "interleaved_parallel"))
+<<<<<<< HEAD
+        >>> layout1 = layout(("dp", "interleaved_parallel"), "mp")
+=======
         >>> layout1 = layout(("dp", "interleaved_parallel"), "sp")
+>>>>>>> upstream/br_base
     """
 
     def __init__(self, device_matrix, alias_name):
@@ -77,11 +85,18 @@ class Layout():
                 raise ValueError(f"The element of alias_name can not set 'None', because 'None' means no sharding.")
         if len(set(alias_name)) != len(alias_name):
             raise ValueError(f'Each element of alias_name {alias_name} should be different')
+<<<<<<< HEAD
+        if "interleaved_parallel" in alias_name and alias_name.index("interleaved_parallel") != len(alias_name) - 1:
+            raise ValueError(f"When alias_name {alias_name} contains keyword 'interleaved_parallel',"
+                             f" it should be at the last dim of alias_name, which means the virtual sharding.")
+        if "interleaved_parallel" in alias_name and device_matrix[alias_name.index("interleaved_parallel")] != 2:
+=======
         inter_key = "interleaved_parallel"
         if inter_key in alias_name and alias_name.index(inter_key) != len(alias_name) - 1:
             raise ValueError(f"When alias_name {alias_name} contains keyword 'interleaved_parallel',"
                              f" it should be at the last dim of alias_name, which means the virtual sharding.")
         if inter_key in alias_name and device_matrix[alias_name.index(inter_key)] != 2:
+>>>>>>> upstream/br_base
             raise ValueError(f"When alias_name {alias_name} contains keyword 'interleaved_parallel',"
                              f" the corresponding dim of device_matrix should be 2.")
         self._device_shape = device_matrix

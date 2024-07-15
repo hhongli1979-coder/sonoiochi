@@ -107,12 +107,21 @@ void FindAllValidAddNode(const FuncGraphPtr &graph, HashMap<CNodePtr, AnfNodePtr
 
     auto comm_node = FindValidCommNode(node);
     if (comm_node == nullptr) {
+<<<<<<< HEAD
+      MS_LOG(WARNING) << "For bias_add_comm_swap, cannot find valid comm node, cur node is " << node->DebugString();
+      continue;
+    }
+    if (!IsAddNodeValid(node, comm_node)) {
+      MS_LOG(WARNING) << "For bias_add_comm_swap, strategy of add node and comm node are not equal, cur node is "
+                      << node->DebugString() << " comm node is " << comm_node->DebugString();
+=======
       MS_LOG(INFO) << "For bias_add_comm_swap, cannot find valid comm node, cur node is " << node->DebugString();
       continue;
     }
     if (!IsAddNodeValid(node, comm_node)) {
       MS_LOG(INFO) << "For bias_add_comm_swap, strategy of add node and comm node are not equal, cur node is "
                    << node->DebugString() << " comm node is " << comm_node->DebugString();
+>>>>>>> upstream/br_base
       continue;
     }
     (*add_node_map)[node] = comm_node;
@@ -142,7 +151,11 @@ void changeNodeShape(const CNodePtr &add_node, size_t rank_size) {
   if (add_node_shape.size() < 1) {
     return;
   }
+<<<<<<< HEAD
+  add_node_shape[0] = add_node_shape[0] * rank_size;
+=======
   add_node_shape[0] = add_node_shape[0] * SizeToLong(rank_size);
+>>>>>>> upstream/br_base
   auto new_shape_item = std::make_shared<abstract::Shape>(add_node_shape);
   add_node_abstract->set_shape(new_shape_item);
   add_node->set_abstract(add_node_abstract);
@@ -230,8 +243,13 @@ void HandleAddNode(HashMap<CNodePtr, AnfNodePtr> *add_node_map) {
   for (auto node_pair : (*add_node_map)) {
     auto add_node = node_pair.first;
     auto comm_node = node_pair.second;
+<<<<<<< HEAD
+    auto is_bias_node_valie = HandleNodeBiasAdd(comm_node, add_node);
+    if (!is_bias_node_valie) {
+=======
     auto is_bias_node_valid = HandleNodeBiasAdd(comm_node, add_node);
     if (!is_bias_node_valid) {
+>>>>>>> upstream/br_base
       return;
     }
     HandleNodePullUp(comm_node, add_node);
@@ -242,12 +260,20 @@ void HandleAddNode(HashMap<CNodePtr, AnfNodePtr> *add_node_map) {
 }  // namespace
 
 void BiasAddCommSwap(const FuncGraphPtr &graph) {
+<<<<<<< HEAD
+=======
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
       parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
     return;
   }
+>>>>>>> upstream/br_base
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+
+  if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
+      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
+    return;
+  }
   if (!ms_context->get_param<bool>(MS_CTX_BIAS_ADD_COMM_SWAP)) {
     return;
   }

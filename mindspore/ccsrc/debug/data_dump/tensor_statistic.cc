@@ -52,7 +52,11 @@ string TensorToString(TensorPtr tensor) {
 
 namespace datadump {
 
+<<<<<<< HEAD
+TensorStat GetKernelTensorStats(const DumpTensorInfo &tensor_info, const std::set<string> &stat_name_list) {
+=======
 TensorStat GetKernelTensorStats(const DumpTensorInfo &tensor_info, const std::vector<string> &stat_name_list) {
+>>>>>>> upstream/br_base
   auto tensor = tensor_info.tensor;
   if (tensor == nullptr) {
     MS_LOG(WARNING) << "Tensor is nullptr, returning empty tensor statistics.";
@@ -66,7 +70,11 @@ TensorStat GetKernelTensorStats(const DumpTensorInfo &tensor_info, const std::ve
   string data_type = TypeIdToString(tensor->dtype_id(), true);
   MS_LOG(DEBUG) << "Tensor shape is " << shape << ", size is " << data_size << ", type is " << data_type;
   auto is_calc_stat = [&stat_name_list](std::string name) {
+<<<<<<< HEAD
+    return (stat_name_list.find(name) != stat_name_list.end());
+=======
     return (std::find(stat_name_list.begin(), stat_name_list.end(), name) != stat_name_list.end());
+>>>>>>> upstream/br_base
   };
   std::string max_value =
     is_calc_stat("max") ? TensorToString(CalStatistic("max", tensor_info.device_context, tensor)) : "0";
@@ -93,6 +101,18 @@ void DumpKernelTensorStats(const DeviceContext *device_context, vector<device::D
   string node_type = common::AnfAlgo::GetCNodeName(node);
   MS_LOG(DEBUG) << "Start calc " << node_name << " node statistics.";
   const string csv_header = CsvHeaderUtil::GetInstance().GetStatCsvHeader();
+<<<<<<< HEAD
+  const std::set<string> &stat_name_list = DumpJsonParser::GetInstance().statistic_category();
+  uint32_t rank_id = GetRankId();
+  string filename = GenerateDumpPath(0, rank_id) + "/" + kCsvFileName;
+  CsvWriter csv;
+  if (!csv.OpenFile(filename, csv_header)) {
+    MS_LOG(WARNING) << "filename is " << filename;
+    MS_LOG(WARNING) << "Open statistic dump file failed, skipping current statistics";
+    return;
+  }
+  auto valid_index = GetValidDumpIndex(node, tensors.size(), is_input);
+=======
   const std::vector<string> &stat_name_list = DumpJsonParser::GetInstance().statistic_category();
   uint32_t rank_id = GetRankId();
   string filename = GenerateDumpPath(graph_id, rank_id) + "/" + kCsvFileName;
@@ -105,6 +125,7 @@ void DumpKernelTensorStats(const DeviceContext *device_context, vector<device::D
       return;
     }
   }
+>>>>>>> upstream/br_base
   for (auto i : valid_index) {
     auto tensor = tensors[i]->kernel_tensor().get();
     DumpTensorInfo tensor_info(device_context, tensor, is_input, i, node_name, node_type);

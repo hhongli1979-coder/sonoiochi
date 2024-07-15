@@ -145,7 +145,11 @@ def test_kbk_e2e_set_dump():
     Expectation: Targets are dumped
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+<<<<<<< HEAD
+    context.set_context(jit_config={"jit_level": "O0"})
+=======
     context.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     run_e2e_dump(test_key="test_kbk_e2e_set_dump")
 
 
@@ -161,7 +165,11 @@ def test_kbk_e2e_dump_reg():
     Expectation: Targets are dumped
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+<<<<<<< HEAD
+    context.set_context(jit_config={"jit_level": "O0"})
+=======
     context.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     run_e2e_dump(test_key="test_kbk_e2e_dump_reg")
 
 

@@ -707,6 +707,15 @@ namespace mindspore::ops {
             dtype = get_dtype(arg_info)
             if dtype == "str":
                 dtype = "std::string"
+<<<<<<< HEAD
+            if dtype == "tuple[str]" or dtype == "list[str]":
+                dtype = "std::vector<std::string>"
+            if dtype == "tuple[int]" or dtype == "list[int]":
+                dtype = "std::vector<int64_t>"
+            if dtype == "tuple[float]" or dtype == "list[float]":
+                dtype = "std::vector<float>"
+            if dtype == "tuple[bool]" or dtype == "list[bool]":
+=======
             if dtype in ("tuple[str]", "list[str]"):
                 dtype = "std::vector<std::string>"
             if dtype in ("tuple[int]", "list[int]"):
@@ -714,6 +723,7 @@ namespace mindspore::ops {
             if dtype in ("tuple[float]", "list[float]"):
                 dtype = "std::vector<float>"
             if dtype in ("tuple[bool]", "list[bool]"):
+>>>>>>> upstream/br_base
                 dtype = "std::vector<bool>"
             if dtype == "int":
                 dtype = "int64_t"

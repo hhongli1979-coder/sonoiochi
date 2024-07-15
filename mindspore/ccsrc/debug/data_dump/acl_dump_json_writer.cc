@@ -56,6 +56,9 @@ void AclDumpJsonWriter::Parse() {
   for (const auto &iter : kernels) {
     MS_LOG(INFO) << iter.dump();
   }
+<<<<<<< HEAD
+  layer_ = kernels;
+=======
   auto kernel_strings = dump_parser.GetKernelStrs();
   for (auto iter = kernel_strings.begin(); iter != kernel_strings.end(); iter++) {
     auto kernel_str = iter->first;
@@ -63,6 +66,7 @@ void AclDumpJsonWriter::Parse() {
       layer_.push_back(kernel_str);
     }
   }
+>>>>>>> upstream/br_base
   auto op_debug_mode = dump_parser.op_debug_mode();
   MS_LOG(INFO) << "Op_debug_mode is: " << op_debug_mode;
   switch (op_debug_mode) {

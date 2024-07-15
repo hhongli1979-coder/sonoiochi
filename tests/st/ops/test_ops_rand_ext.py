@@ -2,7 +2,11 @@ import numpy as np
 import pytest
 
 import mindspore as ms
+<<<<<<< HEAD
+from mindspore.ops import rand_ext, rand_like_ext
+=======
 from mindspore.ops.function.random_func import rand_ext, rand_like_ext
+>>>>>>> upstream/br_base
 
 from tests.st.utils import test_utils
 

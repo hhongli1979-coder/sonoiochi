@@ -32,6 +32,11 @@ class InternalInferenceMultiMatmulBase : public InternalKernelMod {
  protected:
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
+<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/internal/matmul_qkv.h
+  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
+                             const std::vector<KernelTensor *> &outputs) override;
+=======
+>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/internal/inference_multi_matmul.h
 };
 }  // namespace kernel
 }  // namespace mindspore

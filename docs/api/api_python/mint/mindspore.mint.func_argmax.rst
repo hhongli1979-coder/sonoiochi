@@ -14,5 +14,10 @@ mindspore.mint.argmax
         Tensor，输出为指定轴上输入Tensor最大值的索引。
 
     异常：
+<<<<<<< HEAD
+        - **TypeError** - 如果入参 `keepdim` 的类型不是布尔值。
+        - **ValueError** - 如果入参 `dim` 的设定值超出了范围。
+=======
         - **TypeError** - 如果 `keepdim` 的类型不是bool值。
         - **ValueError** - 如果 `dim` 的设定值超出了范围。
+>>>>>>> upstream/br_base

@@ -60,6 +60,10 @@ static std::map<std::string, int> ms_op_key_to_internel_op_id = {
   {"FusedMatMulElemUnary", internal::OpId::MatMul},
   {"MatMul", internal::OpId::MatMul},
   {"QuantBatchMatmul", internal::OpId::MatMul},
+<<<<<<< HEAD
+  {"MatmulFfn", internal::OpId::MatmulQkv},
+  {"MatmulQkv", internal::OpId::MatmulQkv}};
+=======
   {"MatmulSplitOut2", internal::OpId::MatmulQkv},
   {"MatmulSplitOut3", internal::OpId::MatmulQkv},
   {"MatmulBiasSplitOut2", internal::OpId::MatmulQkv},
@@ -70,6 +74,7 @@ static std::map<std::string, int> ms_op_key_to_internel_op_id = {
   {"QuantbatchmatmulSplitOut3", internal::OpId::MatmulQkv},
   {"QuantbatchmatmulSplitSiluOut2", internal::OpId::MatmulQkv},
 };
+>>>>>>> upstream/br_base
 
 class InternalKernelMod : public KernelMod {
  public:
@@ -83,7 +88,13 @@ class InternalKernelMod : public KernelMod {
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
+<<<<<<< HEAD
+  void set_fullname(const std::string &fullname) {
+    fullname_ = fullname;
+  }
+=======
   void set_fullname(const std::string &fullname) { fullname_ = fullname; }
+>>>>>>> upstream/br_base
 
   std::vector<KernelAttr> GetOpSupport() override {
     MS_LOG(EXCEPTION) << "This interface is not support in internal kernel.";

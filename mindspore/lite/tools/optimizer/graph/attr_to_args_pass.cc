@@ -228,6 +228,12 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "padding_mode",
      "align_corners",
    }},
+  {"QuantV2",
+   {
+     "sqrt_mode",
+     "rounding_mode",
+     "dst_type",
+   }},
   {"WeightQuantBatchMatmul",
    {
      "transpose_x",
@@ -240,6 +246,8 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "transpose_x2",
      "dtype",
    }},
+<<<<<<< HEAD
+=======
   {"GroupedMatmul",
    {
      "split_item",
@@ -249,6 +257,7 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
    {
      "reduction",
    }},
+>>>>>>> upstream/br_base
 };
 
 constexpr size_t kMatMulInputSizeWithBias = 6;  // primitive, x1, x2, bias, transpose_a, transpose_b

@@ -84,6 +84,50 @@ class Net(nn.Cell):
         return x
 
 
+<<<<<<< HEAD
+class LossCallBack(LossMonitor):
+    def __init__(self, has_trained_epoch=0):
+        super(LossCallBack, self).__init__()
+        self.has_trained_epoch = has_trained_epoch
+
+    def step_end(self, run_context):
+        cb_params = run_context.original_args()
+        loss1 = cb_params.net_outputs
+
+        if isinstance(loss1, (tuple, list)):
+            if isinstance(loss1[0], Tensor) and isinstance(loss1[0].asnumpy(), np.ndarray):
+                loss1 = loss1[0]
+
+        if isinstance(loss1, Tensor) and isinstance(loss1.asnumpy(), np.ndarray):
+            loss1 = np.mean(loss1.asnumpy())
+
+        cur_step_in_epoch = (cb_params.cur_step_num - 1) % cb_params.batch_num + 1
+
+        if isinstance(loss1, float) and (np.isnan(loss1) or np.isinf(loss1)):
+            raise ValueError("epoch: {} step: {}. Invalid loss, terminating training.".format(
+                cb_params.cur_epoch_num, cur_step_in_epoch))
+        if self._per_print_times != 0 and cb_params.cur_step_num % self._per_print_times == 0:
+            print("epoch: %s step: %s, loss is %s" % (cb_params.cur_epoch_num + int(self.has_trained_epoch),
+                                                      cur_step_in_epoch, loss1), flush=True)
+
+
+if __name__ == "__main__":
+    context.set_context(mode=context.GRAPH_MODE, enable_compile_cache=True, compile_cache_path=sys.argv[1])
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", pipeline_stages=8)
+    context.set_context(jit_config={"jit_level": "O0"})
+    init()
+    data1 = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    dataset = GenDataset(data1, 3)
+    net = PipelineCell(Net(), 8)
+    learning_rate = 0.01
+    momentum = 0.9
+    optimizer = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate, momentum)
+    model = Model(net, optimizer=optimizer)
+    loss_cb = LossCallBack(0)
+    cb = [loss_cb]
+    model.train(2, dataset, dataset_sink_mode=False, callbacks=cb)
+    context.set_context(enable_compile_cache=False)
+=======
 context.set_context(mode=context.GRAPH_MODE, enable_compile_cache=True, compile_cache_path=sys.argv[1])
 context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", pipeline_stages=8)
 init()
@@ -96,3 +140,4 @@ model = Model(net, optimizer=optimizer)
 dataset = ds.GeneratorDataset(source=MyIter(data1, 1), column_names=["data"])
 model.build(dataset)
 context.set_context(enable_compile_cache=False)
+>>>>>>> upstream/br_base

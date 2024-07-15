@@ -30,10 +30,13 @@ namespace kernel {
 using namespace ops::generator;
 namespace {
 constexpr char kGenerator[] = "Generator";
+<<<<<<< HEAD
+=======
 constexpr size_t kOutputSeedIdx = 0;
 constexpr size_t kOutputOffsetIdx = 1;
 constexpr size_t kOutputStateIdx = 2;
 constexpr size_t kOutputNum = 3;
+>>>>>>> upstream/br_base
 
 using ComputeFunc =
   std::function<bool(const std::vector<kernel::KernelTensor *> &, const std::vector<kernel::KernelTensor *> &)>;
@@ -51,6 +54,11 @@ void GeneratorCheck(const std::vector<kernel::KernelTensor *> &inputs,
   }
 }
 
+<<<<<<< HEAD
+/*
+  Input: cmd, seed_param, offset_param, step_size
+  Output: seed, offset
+=======
 bool PrepareOutput(param_type seed, param_type offset, const std::vector<kernel::KernelTensor *> &outputs) {
   auto seed_addr = GetDeviceAddress<param_type>(outputs, kOutputSeedIdx);
   auto offset_addr = GetDeviceAddress<param_type>(outputs, kOutputOffsetIdx);
@@ -77,11 +85,32 @@ bool PrepareOutput(param_type seed, param_type offset, const std::vector<kernel:
 
 /*
   Input: cmd, seed_param, offset_param, step_size
+>>>>>>> upstream/br_base
   Update offset parameter and return the old offset value.
 */
 bool StepCompute(const std::vector<kernel::KernelTensor *> &inputs,
                  const std::vector<kernel::KernelTensor *> &outputs) {
   constexpr size_t kInputNum = 4;
+<<<<<<< HEAD
+  constexpr size_t kOutputNum = 2;
+  constexpr size_t kSeedParamIdx = 1;
+  constexpr size_t kOffsetParamIdx = 2;
+  constexpr size_t kStepSizeIdx = 3;
+  constexpr size_t kOutputSeedIdx = 0;
+  constexpr size_t kOutputOffsetIdx = 1;
+  GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "step");
+
+  auto seed_param = reinterpret_cast<param_type *>(inputs[kSeedParamIdx]->device_ptr());
+  auto offset_param = reinterpret_cast<param_type *>(inputs[kOffsetParamIdx]->device_ptr());
+  auto step_size = *reinterpret_cast<param_type *>(inputs[kStepSizeIdx]->device_ptr());
+  auto seed_output = reinterpret_cast<param_type *>(outputs[kOutputSeedIdx]->device_ptr());
+  auto offset_output = reinterpret_cast<param_type *>(outputs[kOutputOffsetIdx]->device_ptr());
+  *seed_output = *seed_param;
+  auto old_offset = *offset_param;
+  *offset_output = old_offset;
+  *offset_param = old_offset + step_size;
+  return true;
+=======
   constexpr size_t kSeedParamIdx = 1;
   constexpr size_t kOffsetParamIdx = 2;
   constexpr size_t kStepSizeIdx = 3;
@@ -97,19 +126,38 @@ bool StepCompute(const std::vector<kernel::KernelTensor *> &inputs,
   auto old_offset = *offset_param;
   *offset_param = old_offset + *step_size;
   return PrepareOutput(*seed_param, old_offset, outputs);
+>>>>>>> upstream/br_base
 }
 
 /*
   Input: cmd, seed, offset
+<<<<<<< HEAD
+  Output: seed
+=======
+>>>>>>> upstream/br_base
   Generate random number as new seed. Reset offset.
 */
 bool SeedCompute(const std::vector<kernel::KernelTensor *> &inputs,
                  const std::vector<kernel::KernelTensor *> &outputs) {
   constexpr size_t kInputNum = 3;
+<<<<<<< HEAD
+  constexpr size_t kOutputNum = 1;
+=======
+>>>>>>> upstream/br_base
   constexpr size_t kSeedIdx = 1;
   constexpr size_t kOffsetIdx = 2;
   GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "seed");
 
+<<<<<<< HEAD
+  auto seed = reinterpret_cast<param_type *>(inputs[kSeedIdx]->device_ptr());
+  auto offset = reinterpret_cast<param_type *>(inputs[kOffsetIdx]->device_ptr());
+  auto output = reinterpret_cast<param_type *>(outputs.front()->device_ptr());
+  auto rd = static_cast<param_type>(std::random_device()());
+  *seed = rd;
+  *output = rd;
+  *offset = 0;
+  return true;
+=======
   auto seed_param = GetDeviceAddress<param_type>(inputs, kSeedIdx);
   auto offset_param = GetDeviceAddress<param_type>(inputs, kOffsetIdx);
   MS_EXCEPTION_IF_NULL(seed_param);
@@ -118,19 +166,102 @@ bool SeedCompute(const std::vector<kernel::KernelTensor *> &inputs,
   *seed_param = rd;
   *offset_param = 0;
   return PrepareOutput(rd, 0, outputs);
+>>>>>>> upstream/br_base
 }
 
 /*
   Input: cmd, seed, offset
+<<<<<<< HEAD
+  Output: state tensor
+=======
+>>>>>>> upstream/br_base
   Return a tensor representing the generator state.
 */
 bool GetStateCompute(const std::vector<kernel::KernelTensor *> &inputs,
                      const std::vector<kernel::KernelTensor *> &outputs) {
   constexpr size_t kInputNum = 3;
+<<<<<<< HEAD
+  constexpr size_t kOutputNum = 1;
+=======
+>>>>>>> upstream/br_base
   constexpr size_t kSeedIdx = 1;
   constexpr size_t kOffsetIdx = 2;
   GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "get_state");
 
+<<<<<<< HEAD
+  auto seed = reinterpret_cast<void *>(inputs[kSeedIdx]->device_ptr());
+  auto offset = reinterpret_cast<void *>(inputs[kOffsetIdx]->device_ptr());
+  auto output = reinterpret_cast<uint8_t *>(outputs.front()->device_ptr());
+  auto output_size = outputs.front()->GetShapeVector().front() * sizeof(state_type);
+  auto param_size = sizeof(param_type);
+  auto ret = memcpy_s(static_cast<void *>(output), output_size, seed, param_size);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "For " << kGenerator << ", memcpy failed.";
+  }
+  ret = memcpy_s(static_cast<void *>(output + param_size), output_size - param_size, offset, param_size);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "For " << kGenerator << ", memcpy failed.";
+  }
+  return true;
+}
+
+/*
+  Input: cmd, state
+  Output: seed, offset
+  Unpack state to seed and offset
+*/
+bool UnpackStateCompute(const std::vector<kernel::KernelTensor *> &inputs,
+                        const std::vector<kernel::KernelTensor *> &outputs) {
+  constexpr size_t kInputNum = 2;
+  constexpr size_t kOutputNum = 2;
+  constexpr size_t kStateIdx = 1;
+  constexpr size_t kSeedIdx = 0;
+  constexpr size_t kOffsetIdx = 1;
+  GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "unpack_state");
+
+  auto state = reinterpret_cast<state_type *>(inputs[kStateIdx]->device_ptr());
+  auto seed = reinterpret_cast<void *>(outputs[kSeedIdx]->device_ptr());
+  auto offset = reinterpret_cast<void *>(outputs[kOffsetIdx]->device_ptr());
+  auto param_size = sizeof(param_type);
+  auto ret = memcpy_s(seed, param_size, static_cast<void *>(state), param_size);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "For " << kGenerator << ", memcpy failed.";
+  }
+  ret = memcpy_s(offset, param_size, static_cast<void *>(state + param_size), param_size);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "For " << kGenerator << ", memcpy failed.";
+  }
+  return true;
+}
+
+/*
+  Input: cmd, seed_param, offset_param, seed, offset,
+  Output: None
+  Update seed and offset parameters with seed and offset tensors.
+*/
+bool SetStateCompute(const std::vector<kernel::KernelTensor *> &inputs,
+                     const std::vector<kernel::KernelTensor *> &outputs) {
+  constexpr size_t kInputNum = 5;
+  constexpr size_t kOutputNum = 1;
+  constexpr size_t kSeedParamIdx = 1;
+  constexpr size_t kOffsetParamIdx = 2;
+  constexpr size_t kSeedIdx = 3;
+  constexpr size_t kOffsetIdx = 4;
+  GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "set_state");
+
+  auto seed = reinterpret_cast<param_type *>(inputs[kSeedIdx]->device_ptr());
+  auto offset = reinterpret_cast<param_type *>(inputs[kOffsetIdx]->device_ptr());
+  auto seed_param = reinterpret_cast<param_type *>(inputs[kSeedParamIdx]->device_ptr());
+  auto offset_param = reinterpret_cast<param_type *>(inputs[kOffsetParamIdx]->device_ptr());
+  *seed_param = *seed;
+  *offset_param = *offset;
+  return true;
+}
+
+/*
+  Input: cmd, seed_param
+  Output: None
+=======
   auto seed = GetDeviceAddress<param_type>(inputs, kSeedIdx);
   auto offset = GetDeviceAddress<param_type>(inputs, kOffsetIdx);
   MS_EXCEPTION_IF_NULL(seed);
@@ -197,10 +328,22 @@ bool ManualSeedCompute(const std::vector<kernel::KernelTensor *> &inputs,
 
 /*
   Input: cmd, seed_param, offset_param
+>>>>>>> upstream/br_base
   Return current seed
 */
 bool InitialSeedCompute(const std::vector<kernel::KernelTensor *> &inputs,
                         const std::vector<kernel::KernelTensor *> &outputs) {
+<<<<<<< HEAD
+  constexpr size_t kInputNum = 2;
+  constexpr size_t kOutputNum = 1;
+  constexpr size_t kSeedParamIdx = 1;
+  GeneratorCheck(inputs, outputs, kInputNum, kOutputNum, "initial_seed");
+
+  auto seed_param = reinterpret_cast<param_type *>(inputs[kSeedParamIdx]->device_ptr());
+  auto output = reinterpret_cast<param_type *>(outputs.front()->device_ptr());
+  *output = *seed_param;
+  return true;
+=======
   constexpr size_t kInputNum = 3;
   constexpr size_t kSeedParamIdx = 1;
   constexpr size_t kOffsetParamIdx = 2;
@@ -211,23 +354,36 @@ bool InitialSeedCompute(const std::vector<kernel::KernelTensor *> &inputs,
   MS_EXCEPTION_IF_NULL(seed);
   MS_EXCEPTION_IF_NULL(offset);
   return PrepareOutput(*seed, *offset, outputs);
+>>>>>>> upstream/br_base
 }
 }  // namespace
 
 bool GeneratorCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
                                    const std::vector<kernel::KernelTensor *> &,
                                    const std::vector<kernel::KernelTensor *> &outputs) {
+<<<<<<< HEAD
+  auto cmd = *reinterpret_cast<int64_t *>(inputs[kCmdIndex]->device_ptr());
+=======
   auto cmd = GetDeviceAddress<int64_t>(inputs, kCmdIndex);
   MS_EXCEPTION_IF_NULL(cmd);
+>>>>>>> upstream/br_base
   static const std::unordered_map<int64_t, ComputeFunc> compute_map{{STEP, StepCompute},
                                                                     {SEED, SeedCompute},
                                                                     {GET_STATE, GetStateCompute},
                                                                     {SET_STATE, SetStateCompute},
+<<<<<<< HEAD
+                                                                    {UNPACK_STATE, UnpackStateCompute},
+                                                                    {INITIAL_SEED, InitialSeedCompute}};
+  auto iter = compute_map.find(cmd);
+  if (iter == compute_map.end()) {
+    MS_LOG(ERROR) << "Unknown cmd: " << cmd;
+=======
                                                                     {MANUAL_SEED, ManualSeedCompute},
                                                                     {INITIAL_SEED, InitialSeedCompute}};
   auto iter = compute_map.find(*cmd);
   if (iter == compute_map.end()) {
     MS_LOG(ERROR) << "Unknown cmd: " << *cmd;
+>>>>>>> upstream/br_base
     return false;
   }
   return (iter->second)(inputs, outputs);

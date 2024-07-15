@@ -257,7 +257,11 @@ bool EnableTraceMemory() {
   }
 
   static const char kEnableTraceMemoryEnv[] = "MS_ENABLE_TRACE_MEMORY";
+<<<<<<< HEAD
+  static bool ret = common::GetEnv(kEnableTraceMemoryEnv, "on") == "on";
+=======
   static bool ret = common::GetEnv(kEnableTraceMemoryEnv) == "1";
+>>>>>>> upstream/br_base
   if (ret) {
     MS_LOG(INFO) << "Enable trace memory to optimize dynamic memory manage performance.";
   }
@@ -643,6 +647,8 @@ void MemoryTraceManager::Clear() {
   merged_memory_trace_blocks_->clear();
   kernel_to_block_->clear();
 }
+<<<<<<< HEAD
+=======
 
 bool IsTwoPhaseInfer() {
   const auto &phase = PhaseManager::GetInstance().phase();
@@ -667,5 +673,6 @@ std::string GenerateActorIdByKernel(const AnfNodePtr &node) {
   actor_ids[node.get()] = id;
   return id;
 }
+>>>>>>> upstream/br_base
 }  // namespace runtime
 }  // namespace mindspore

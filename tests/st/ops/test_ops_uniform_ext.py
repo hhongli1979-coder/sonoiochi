@@ -12,7 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 import numpy as np
 import pytest
 
@@ -48,7 +51,11 @@ def test_basic(context_mode):
     Description: UniformExt
     Expectation: Success
     """
+<<<<<<< HEAD
+    mindspore.set_context(jit_config={"jit_level": "O0"})
+=======
     mindspore.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     mindspore.set_context(mode=context_mode)
 
     uniform_cell = UniformExtCell()
@@ -96,6 +103,10 @@ def test_basic(context_mode):
 
     assert not np.allclose(output1, output2, rtol=rtol)
     assert not np.allclose(expect1, expect2, rtol=rtol)
+<<<<<<< HEAD
+
+=======
+>>>>>>> upstream/br_base
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
@@ -122,7 +133,11 @@ def test_op():
     TEST_OP(UniformExtCell(), [
         [mindspore.Tensor(x1), from_, to, seed1, offset1],
         [mindspore.Tensor(x2), from_, to, seed2, offset2],
+<<<<<<< HEAD
+    ], 'uniform_ext', disable_input_check=True, disable_mode=['GRAPH_MODE'], disable_grad=True)
+=======
     ], 'uniform_ext', disable_input_check=True, disable_mode=['GRAPH_MODE'], disable_grad=True, inplace_update=True)
+>>>>>>> upstream/br_base
 
 
 def random_input(shape):

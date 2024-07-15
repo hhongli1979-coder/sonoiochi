@@ -120,19 +120,26 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   }
 
   void ProfileMemoryInfo() {
+<<<<<<< HEAD
+    if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM)) {
+=======
     static bool enable_trace_mem = common::IsEnableAlllocConfig(common::kAllocMemoryTracker);
     if (!(MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM) || enable_trace_mem)) {
+>>>>>>> upstream/br_base
       return;
     }
 
     PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_]() {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", primitive->name(), "");
     }));
+<<<<<<< HEAD
+=======
   }
 
   void UpdateOutputShape(const BaseTensorPtr &tensor, const ShapeVector &shape) {
     tensor->set_shape(shape);
     std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->address_common()->shape_vector_ = shape;
+>>>>>>> upstream/br_base
   }
 
  protected:

@@ -42,7 +42,11 @@ SymbolPtr UnsortedSegmentSum::Eval() {
 
 REG_SYMBOL_OP_BUILDER("UnsortedSegmentSum")
   .SetShapeDepend({DependOn::kShape, DependOn::kShape, DependOn::kValue})
+<<<<<<< HEAD
+  .SetShapeFunc(DefaultBuilder<UnsortedSegmentSum>);
+=======
   .SetShapeFuncWith<UnsortedSegmentSum>();
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

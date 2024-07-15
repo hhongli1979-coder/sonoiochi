@@ -4,6 +4,11 @@ import pytest
 import mindspore
 from mindspore import JitConfig
 
+<<<<<<< HEAD
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+
+=======
+>>>>>>> upstream/br_base
 
 class DynamicQuantCell(mindspore.nn.Cell):
     def __init__(self):
@@ -30,7 +35,11 @@ def get_expect(x, smooth_scales):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
+<<<<<<< HEAD
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
+=======
 @pytest.mark.parametrize('mode', ['GE', 'KBK'])
+>>>>>>> upstream/br_base
 def test_dynamic_quant_f16(mode):
     """
     Feature:ops.DynamicQuantExt
@@ -43,7 +52,11 @@ def test_dynamic_quant_f16(mode):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
+<<<<<<< HEAD
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
+=======
 @pytest.mark.parametrize('mode', ['GE', 'KBK'])
+>>>>>>> upstream/br_base
 def test_dynamic_quant_bf16(mode):
     """
     Feature:ops.DynamicQuantExt
@@ -72,5 +85,29 @@ def run_dynamic_quant(dtype, mode):
     np.testing.assert_allclose(scale.asnumpy(), scale_expect, rtol=1e-3)
 
 
+<<<<<<< HEAD
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend910b_training
+def test_op():
+    """
+    Feature: ops.DynamicQuantExt
+    Description: ops.DynamicQuantExt TEST_OP
+    Expectation: success
+    """
+    dynamic_quant_ext_cell = DynamicQuantCell()
+    inputs_seq = []
+    for shape_x, shape_smooth_scales in [[(4, 4), (4,)], [(8, 8, 8), (8,)]]:
+        x = mindspore.Tensor(random_input(shape_x))
+        smooth_scales = mindspore.Tensor(random_input(shape_smooth_scales))
+        inputs_seq.append([x, smooth_scales])
+
+    # smooth_scales.shape == [x.shape[-1]]
+    TEST_OP(dynamic_quant_ext_cell, inputs_seq, 'dynamic_quant_ext',
+            disable_grad=True, disable_input_check=True)
+
+
+=======
+>>>>>>> upstream/br_base
 def random_input(shape, dtype=mindspore.float16):
     return mindspore.Tensor(np.random.randn(*shape), dtype=dtype)

@@ -330,7 +330,10 @@ class DfGraphConvertor {
   void AddInputAttrsForESNode(const CNodePtr &node, const AnfNodePtr &input);
   void RemoveIdentityForES(::ge::GNode node);
   void ESOptimization();
+<<<<<<< HEAD
+=======
   void ReplaceAllParameterToRefData();
+>>>>>>> upstream/br_base
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   FuncGraphManagerPtr graph_manager_{nullptr};

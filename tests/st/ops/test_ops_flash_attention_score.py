@@ -335,7 +335,11 @@ def test_ops_flash_attention_score_tnd(mode, dtype):
     actual_seq_qlen = tuple(range(S // sample_num, S + 1, S // sample_num))
     actual_seq_kvlen = tuple(range(S // sample_num, S + 1, S // sample_num))
     full_attn_mask_tensor = generate_unpad_full_attn_mask(B, S, actual_seq_qlen, actual_seq_kvlen)
+<<<<<<< HEAD
+    os.environ["GRAPH_OP_RUN"] = "1"
+=======
     context.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     context.set_context(mode=mode)
     input_layout = "BSH"
     head_num = N

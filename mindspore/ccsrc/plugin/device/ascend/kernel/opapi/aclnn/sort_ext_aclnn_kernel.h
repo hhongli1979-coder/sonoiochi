@@ -33,10 +33,14 @@ class SortExtAscend : public AclnnKernelMod {
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
  private:
+<<<<<<< HEAD
+  DEFINE_GET_WORKSPACE_FOR_RESIZE()
+=======
   DEFINE_GET_WORKSPACE_FOR_RESIZE();
   int64_t dim;
   bool descending;
   bool stable;
+>>>>>>> upstream/br_base
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -153,6 +153,11 @@ constexpr auto kReshapeAndCacheOpName = "ReshapeAndCache";
 constexpr auto kRmsNormOpName = "RmsNorm";
 constexpr auto kRmsNormGradOpName = "RmsNormGrad";
 constexpr auto kRNNTLossOpName = "RNNTLoss";
+<<<<<<< HEAD
+constexpr auto kMatmulQkvOpName = "MatmulQkv";
+constexpr auto kMatmulFfnOpName = "MatmulFfn";
+=======
+>>>>>>> upstream/br_base
 constexpr auto kAllFiniteOpName = "AllFinite";
 constexpr auto kWeightQuantMatmulQkvOpName = "WeightQuantMatmulQkv";
 constexpr auto kWeightQuantMatmulFfnOpName = "WeightQuantMatmulFfn";

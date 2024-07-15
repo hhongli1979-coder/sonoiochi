@@ -309,6 +309,11 @@ Status TensorRedistribution::CalculateToTensorShapeUsingEnumeration(const Shape 
   }
 }
 
+<<<<<<< HEAD
+Status TensorRedistribution::CalculateToTensorShape(const Shape &from_shape, const Shape &origin_to_shape,
+                                                    const Array &to_in_factors, Shape *to_shape) {
+  // Use forward and backward matching first, if failed, turn to enumeration.
+=======
 void CalculateToTensorShapeForOneDynamicAxis(const Shape &from_shape, const Shape &origin_to_shape, Shape *to_shape) {
   Shape from_shape_divisor(from_shape);
   size_t dynamic_axis = 0;
@@ -341,6 +346,7 @@ Status TensorRedistribution::CalculateToTensorShape(const Shape &from_shape, con
     CalculateToTensorShapeForOneDynamicAxis(from_shape, origin_to_shape, to_shape);
     return Status::SUCCESS;
   }
+>>>>>>> upstream/br_base
   bool flag_forward_match = ForwardMatching(from_shape, origin_to_shape, to_shape, to_in_factors);
   if (!flag_forward_match && !BackwardMatching(origin_to_shape, to_shape, to_in_factors)) {
     MS_LOG(DEBUG) << "Backward matching failed.";
@@ -679,7 +685,11 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
     auto prim_tuple_get_item = std::make_shared<Primitive>(TUPLE_GETITEM_OP);
     AnfNodePtrList inputs{NewValueNode(prim_tuple_get_item), shape_cnode, NewValueNode(MakeValue(dim))};
     auto tuple_get_item_cnode = func_graph->NewCNode(inputs);
+<<<<<<< HEAD
+    tuple_get_item_cnode->set_fullname_with_scope("tuple_getitem_for_value_" + std::to_string(replacement));
+=======
     tuple_get_item_cnode->set_fullname_with_scope(std::string(REDISTRIBUTION_OP) + "_getitem");
+>>>>>>> upstream/br_base
     prim_tuple_get_item->set_instance_name(instance_name + "_getitem");
     this->dynamic_dim_mapping_.insert({replacement, {iter.first, tuple_get_item_cnode}});
     MS_LOG(INFO) << "Create TupleGetItem for dim=" << dim << " to replace value=" << replacement;
@@ -714,7 +724,11 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
   }
   std::string operator_vec_str;
   AppendOperatorVecStr(operator_vector, &operator_vec_str);
+<<<<<<< HEAD
+  MS_LOG(INFO) << "After InferRedistribution line112, operator_vector size: " << operator_vector.size()
+=======
   MS_LOG(INFO) << "After InferRedistribution, operator_vector size: " << operator_vector.size()
+>>>>>>> upstream/br_base
                << ", operator_vector: " << operator_vec_str;
   if (from_repeat.slice_shape().array() != to_repeat.slice_shape().array()) {
     reshape_flag_ = true;
@@ -736,9 +750,46 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
       Status::FAILED) {
     return nullptr;
   }
+<<<<<<< HEAD
+  ConstructOperator constructor;
+  if (from_origin_.base_slice_shape().array() != from_origin_.slice_shape().array()) {
+    reshape_flag_ = true;
+    constructor.UpdateTensorShape(from_origin_.base_slice_shape().array());
+    Arrangement shape = from_origin_.slice_shape();
+    MS_LOG(INFO) << "from_origin_.base_slice_shape is not same with from_origin_.slice_shape: "
+                 << "from_origin_.base_slice_shape=" << from_origin_.base_slice_shape().array()
+                 << ", from_origin_.slice_shape=" << from_origin_.slice_shape().array() << ", reshape to "
+                 << shape.ToString();
+    if (constructor.ReshapeOP(shape.array()) == Status::FAILED) {
+      return nullptr;
+    } else {
+      (void)operator_vector.insert(operator_vector.cbegin(), constructor.GetOperator());
+      (void)output_info_vector.insert(output_info_vector.cbegin(), std::make_pair(false, 0));
+    }
+  }
+  if (to_origin_.slice_shape().array() != to_origin_.base_slice_shape().array()) {
+    reshape_flag_ = true;
+    constructor.UpdateTensorShape(to_origin_.slice_shape().array());
+    Arrangement shape = to_origin_.base_slice_shape();
+    MS_LOG(INFO) << "to_origin_.slice_shape is not same with to_origin_.base_slice_shape: "
+                 << "to_origin_.slice_shape=" << to_origin_.slice_shape().array()
+                 << ", to_origin_.base_slice_shape=" << to_origin_.base_slice_shape().array() << ", reshape to "
+                 << shape.ToString();
+    if (constructor.ReshapeOP(shape.array()) == Status::FAILED) {
+      return nullptr;
+    } else {
+      (void)operator_vector.insert(operator_vector.cend(), constructor.GetOperator());
+      (void)output_info_vector.insert(output_info_vector.cend(), std::make_pair(false, 0));
+    }
+  }
+  operator_vec_str.clear();
+  AppendOperatorVecStr(operator_vector, &operator_vec_str);
+  MS_LOG(INFO) << "After InferRedistribution line130, operator_vector size: " << operator_vector.size()
+=======
   operator_vec_str.clear();
   AppendOperatorVecStr(operator_vector, &operator_vec_str);
   MS_LOG(INFO) << "After InferRedistribution, operator_vector size: " << operator_vector.size()
+>>>>>>> upstream/br_base
                << ", operator_vector: " << operator_vec_str;
   return std::make_shared<std::pair<OperatorVector, OutPutInfoVector>>(
     std::make_pair(operator_vector, output_info_vector));

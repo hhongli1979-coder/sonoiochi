@@ -611,6 +611,8 @@ bool HasSwitchNode(const FuncGraphPtr &func_graph) {
   });
 }
 
+<<<<<<< HEAD
+=======
 bool IsNodeValid(const AnfNodePtr &node) {
   if (node != nullptr && common::AnfAlgo::IsNodeOutputDynamicShape(node)) {
     MS_LOG(INFO) << "Disable switch inline for dynamic shape node:" << node->DebugString();
@@ -636,6 +638,7 @@ bool IsNodeValid(const AnfNodePtr &node) {
   return true;
 }
 
+>>>>>>> upstream/br_base
 bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -646,9 +649,13 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
     MS_LOG(INFO) << "Set reuse level from:" << context->CellReuseLevel() << " to:" << CellReuseLevel::kNoInline;
     context->SetCellReuseLevel(CellReuseLevel::kNoInline);
   }
+<<<<<<< HEAD
+  if (common::IsDisableRuntimeConfig(common::kRuntimeSwitchInline)) {
+=======
 
   static const auto is_disable_switch_inline = common::IsDisableRuntimeConfig(common::kRuntimeSwitchInline);
   if (is_disable_switch_inline) {
+>>>>>>> upstream/br_base
     MS_LOG(INFO) << "Disable switch inline by runtime config.";
     return false;
   }
@@ -693,11 +700,14 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
       return false;
     }
   }
+<<<<<<< HEAD
+=======
   const auto &mng = graph->manager();
   if (mng != nullptr && std::any_of(mng->all_nodes().begin(), mng->all_nodes().end(),
                                     [](const AnfNodePtr &node) { return !IsNodeValid(node); })) {
     return false;
   }
+>>>>>>> upstream/br_base
   MS_LOG(INFO) << "Enable switch inline.";
   return true;
 }

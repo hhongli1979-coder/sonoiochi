@@ -95,7 +95,12 @@ def test_dynamic(mode, dynamic, shape_x, shape_w, has_bias, e_shape, e_grad_x_sh
 
 
 def dense_case(dynamic, e_grad_b_shape, e_grad_w_shape, e_grad_x_shape, e_shape, has_bias, mode, shape_w, shape_x):
+<<<<<<< HEAD
+    os.environ["GRAPH_OP_RUN"] = "1"
+    mindspore.set_context(jit_config={"jit_level": "O0"})
+=======
     mindspore.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     dense_cell = DenseCell()
     mindspore.context.set_context(mode=mode)
     x = random_input(shape_x)

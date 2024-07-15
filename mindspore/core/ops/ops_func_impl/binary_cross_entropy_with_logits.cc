@@ -29,6 +29,9 @@ namespace mindspore {
 namespace ops {
 TypePtr BCEWithLogitsLossFuncImpl::InferType(const PrimitivePtr &primitive,
                                              const std::vector<abstract::AbstractBasePtr> &input_args) const {
+<<<<<<< HEAD
+  auto target_type = input_args[kInputIndex1]->GetType();
+=======
   auto op_name = primitive->name();
   auto target_type = input_args[kInputIndex1]->GetType();
   auto input_type = input_args[kInputIndex0]->GetType();
@@ -43,12 +46,15 @@ TypePtr BCEWithLogitsLossFuncImpl::InferType(const PrimitivePtr &primitive,
   if (pos_weight_type->type_id() != kMetaTypeNone) {
     (void)CheckAndConvertUtils::CheckTypeValid("pos_weight", pos_weight_type, valid_types, op_name);
   }
+>>>>>>> upstream/br_base
   return target_type;
 }
 
 BaseShapePtr BCEWithLogitsLossFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                    const std::vector<abstract::AbstractBasePtr> &input_args) const {
   auto input_shape_ptr = input_args[kInputIndex0]->GetShape();
+<<<<<<< HEAD
+=======
   auto input_shape_vector = input_shape_ptr->GetShapeVector();
 
   auto target_shape_ptr = input_args[kInputIndex1]->GetShape();
@@ -78,11 +84,16 @@ BaseShapePtr BCEWithLogitsLossFuncImpl::InferShape(const PrimitivePtr &primitive
                                << "', the shape of 'pos_weight' can not broadcast to the shape of 'input'.";
     }
   }
+>>>>>>> upstream/br_base
 
   auto reduction = GetScalarValue<int64_t>(input_args[kInputIndex4]->BuildValue());
   if (reduction.has_value() && static_cast<Reduction>(reduction.value()) == Reduction::NONE) {
     return input_shape_ptr->Clone();
   }
+<<<<<<< HEAD
+
+=======
+>>>>>>> upstream/br_base
   return std::make_shared<abstract::Shape>(ShapeVector{});
 }
 
@@ -92,6 +103,8 @@ ShapeArray BCEWithLogitsLossFuncImpl::InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(x_tensor);
   auto x_shape_vector = x_tensor->shape();
 
+<<<<<<< HEAD
+=======
   const auto &target_tensor = input_values[kIndex1]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(target_tensor);
   auto target_shape_vector = target_tensor->shape();
@@ -121,6 +134,7 @@ ShapeArray BCEWithLogitsLossFuncImpl::InferShape(const PrimitivePtr &primitive,
     }
   }
 
+>>>>>>> upstream/br_base
   const auto &reduction = input_values[kIndex4]->cast<Int64ImmPtr>();
   MS_EXCEPTION_IF_NULL(reduction);
   auto reduction_value = reduction->value();
@@ -133,6 +147,10 @@ ShapeArray BCEWithLogitsLossFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtrList BCEWithLogitsLossFuncImpl::InferType(const PrimitivePtr &primitive,
                                                  const ValuePtrList &input_values) const {
+<<<<<<< HEAD
+  const auto &target_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(target_tensor);
+=======
   auto op_name = primitive->name();
   std::set<TypePtr> valid_types = {kFloat32, kFloat16, kBFloat16};
   const auto &input_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
@@ -152,6 +170,7 @@ TypePtrList BCEWithLogitsLossFuncImpl::InferType(const PrimitivePtr &primitive,
     (void)CheckAndConvertUtils::CheckTypeValid("pos_weight", pos_weight_tensor->Dtype(), valid_types, op_name);
   }
 
+>>>>>>> upstream/br_base
   return {target_tensor->Dtype()};
 }
 REGISTER_SIMPLE_INFER(kNameBCEWithLogitsLoss, BCEWithLogitsLossFuncImpl)

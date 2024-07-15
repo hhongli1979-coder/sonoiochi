@@ -48,6 +48,24 @@ TypePtrList ClampTensorFuncImpl::InferType(const PrimitivePtr &primitive, const 
   MS_EXCEPTION_IF_NULL(x_tensor);
   if (input_values[kInputIndex1] == mindspore::kNone && input_values[kInputIndex2] == mindspore::kNone) {
     MS_EXCEPTION(ValueError) << "For Clamp, at least one of 'min' or 'max' must not be None.";
+<<<<<<< HEAD
+  }
+  if (x_tensor->data_type() == kNumberTypeBool ||
+      (input_values[kInputIndex1]->type() != nullptr &&
+       input_values[kInputIndex1]->type()->type_id() == kNumberTypeBool) ||
+      (input_values[kInputIndex2]->type() != nullptr &&
+       input_values[kInputIndex2]->type()->type_id() == kNumberTypeBool)) {
+    MS_EXCEPTION(ValueError) << "For Clamp, the dtype of 'input', 'min' and 'max' must not be bool.";
+  }
+  return {x_tensor->Dtype()};
+}
+
+bool ClampTensorFuncImpl::IsBroadcastable(const std::vector<int64_t> &x_shape,
+                                          const std::vector<int64_t> &y_shape) const {
+  if (x_shape == y_shape) {
+    return true;
+=======
+>>>>>>> upstream/br_base
   }
   if (x_tensor->data_type() == kNumberTypeBool ||
       (input_values[kInputIndex1]->type() != nullptr &&

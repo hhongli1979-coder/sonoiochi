@@ -18,6 +18,10 @@
 #include <memory>
 #include "abstract/dshape.h"
 #include "utils/shape_utils.h"
+<<<<<<< HEAD
+#include "ops/ops_func_impl/simple_infer.h"
+=======
+>>>>>>> upstream/br_base
 #include "ops/op_utils.h"
 
 namespace mindspore::ops {
@@ -47,4 +51,23 @@ TypePtr DynamicQuantExtFuncImpl::InferType(const PrimitivePtr &primitive,
   std::vector<TypePtr> types_list = {kInt8, kFloat32};
   return std::make_shared<Tuple>(types_list);
 }
+<<<<<<< HEAD
+
+TypePtrList DynamicQuantExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  return {kInt8, kFloat32};
+}
+
+ShapeArray DynamicQuantExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  const ShapeVector &x_shape = x_tensor->shape();
+  if (x_shape.empty()) {
+    MS_EXCEPTION(ValueError) << "Input shape size should be at least 1, but got " << x_shape.size();
+  }
+  ShapeVector scale_shape(x_shape.begin(), x_shape.end() - 1);
+  return {x_shape, scale_shape};
+}
+REGISTER_SIMPLE_INFER(kNameDynamicQuantExt, DynamicQuantExtFuncImpl)
+=======
+>>>>>>> upstream/br_base
 }  // namespace mindspore::ops

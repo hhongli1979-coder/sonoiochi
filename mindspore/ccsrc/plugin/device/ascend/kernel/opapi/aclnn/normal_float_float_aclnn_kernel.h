@@ -38,6 +38,11 @@ class NormalFloatFloatAscend : public AclnnKernelMod {
 
   float mean_;
   float std_;
+<<<<<<< HEAD
+  int64_t seed_;
+  int64_t offset_;
+=======
+>>>>>>> upstream/br_base
 };
 }  // namespace kernel
 }  // namespace mindspore

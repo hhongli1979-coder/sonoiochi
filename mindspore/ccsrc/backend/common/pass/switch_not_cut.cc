@@ -48,6 +48,14 @@ bool IsValidInlinePartial(const AnfNodePtr &node, std::set<FuncGraphPtr> *checke
   }
   // Output valuenode check should be in partial check, as the root graph could.
   const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(sub_graph->return_node()->input(1));
+<<<<<<< HEAD
+  if (std::any_of(outputs.begin(), outputs.end(), [](const std::pair<AnfNodePtr, int64_t> &pair) {
+        return pair.first != nullptr && (pair.first->isa<ValueNode>() || pair.first->isa<Parameter>());
+      })) {
+    MS_LOG(DEBUG) << "Partial graph:" << sub_graph->ToString()
+                  << " has value node output for node:" << node->DebugString();
+    return false;
+=======
   if (outputs.size() > 1) {
     if (std::any_of(outputs.begin(), outputs.end(), [](const std::pair<AnfNodePtr, int64_t> &pair) {
           return pair.first != nullptr && (pair.first->isa<ValueNode>() || pair.first->isa<Parameter>());
@@ -79,6 +87,7 @@ bool IsValidInlinePartial(const AnfNodePtr &node, std::set<FuncGraphPtr> *checke
       }
       mng->Replace(output_node, tensor_move);
     }
+>>>>>>> upstream/br_base
   }
 
   if (!IsValidFuncGraph(sub_graph, checked_graphs, nullptr)) {

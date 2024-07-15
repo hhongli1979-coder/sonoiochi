@@ -469,7 +469,11 @@ def generate_pyboost_functions(work_path, yaml_data):
                                                                                 need_contiguous=need_contiguous)
                     cast_output = cast_str + convert_stub_output_name
 
+<<<<<<< HEAD
+                    convert_optional_to_value_name = op_arg.arg_name + "_value"
+=======
                     convert_optional_to_value_name = op_arg.arg_name + value_str
+>>>>>>> upstream/br_base
                     optional_to_value_str += \
                         convert_optional_to_value_template.replace(input=cast_output,
                                                                    output=convert_optional_to_value_name)

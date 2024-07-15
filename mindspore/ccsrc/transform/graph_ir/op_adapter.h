@@ -676,11 +676,30 @@ class OpAdapter : public BaseOpAdapter {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
+<<<<<<< HEAD
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<AscendQuantRoundMode> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+=======
+>>>>>>> upstream/br_base
   static std::string ConvertAny(const ValuePtr &value, const AnyTraits<ScatterReduceMode> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
   static std::string ConvertAny(const ValuePtr &value, const AnyTraits<GECoordinateTransformMode> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<GEInitializerMode> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<GEFilterMode> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<GEOptimizerMode> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
@@ -865,6 +884,13 @@ class OpAdapter : public BaseOpAdapter {
     return ret;
   }
 
+<<<<<<< HEAD
+  static std::string GetAttrType(const AnyTraits<AscendQuantRoundMode> anyTraitsGE) {
+    std::string ret{};
+    return ret;
+  }
+=======
+>>>>>>> upstream/br_base
   static std::string GetAttrType(const AnyTraits<ScatterReduceMode> anyTraitsGE) {
     std::string ret{};
     return ret;
@@ -881,6 +907,21 @@ class OpAdapter : public BaseOpAdapter {
   }
 
   static std::string GetAttrType(const AnyTraits<GECoordinateTransformMode> anyTraitsGE) {
+    std::string ret{};
+    return ret;
+  }
+
+  static std::string GetAttrType(const AnyTraits<GEInitializerMode> anyTraitsGE) {
+    std::string ret{};
+    return ret;
+  }
+
+  static std::string GetAttrType(const AnyTraits<GEFilterMode> anyTraitsGE) {
+    std::string ret{};
+    return ret;
+  }
+
+  static std::string GetAttrType(const AnyTraits<GEOptimizerMode> anyTraitsGE) {
     std::string ret{};
     return ret;
   }

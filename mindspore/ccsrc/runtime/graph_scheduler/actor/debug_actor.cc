@@ -218,7 +218,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   auto context = MsContext::GetInstance();
   auto is_kbyk = context->IsKByKExecutorMode();
   MS_EXCEPTION_IF_NULL(context);
-  std::string backend = context->backend_policy();
   device_ctx_ = device_contexts[0];
   auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
   if ((profiler == nullptr || !profiler->IsInitialized()) &&
@@ -242,7 +241,8 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     DumpJsonParser::GetInstance().SetDatasetSink(is_dataset_sink);
   }
 #endif
-  if (backend == "ge") {
+  if (!DumpJsonParser::GetInstance().e2e_dump_enabled()) {
+    // Only e2e dump need the following code.
     return;
   }
   MS_EXCEPTION_IF_NULL(op_context);

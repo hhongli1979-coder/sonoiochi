@@ -32,6 +32,12 @@ namespace pijit {
 class AbstractObjectBase;
 using AObject = AbstractObjectBase;
 
+class AObjectSourceScope {
+ public:
+  AObjectSourceScope();
+  ~AObjectSourceScope();
+};
+
 class AbstractObjectBase {
  private:
   class Resource {
@@ -73,6 +79,8 @@ class AbstractObjectBase {
 
   // record PyObject and check self reference for list,tuple,dict
   using RecMap = std::unordered_map<PyObject *, AObject *>;
+
+  static bool trace_flag_;
 
   static bool trace_flag_;
 

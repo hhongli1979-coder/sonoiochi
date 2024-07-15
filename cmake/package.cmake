@@ -326,6 +326,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -445,8 +446,13 @@ endif()
 if(ENABLE_D)
     install(
         DIRECTORY
+<<<<<<< HEAD
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/ascend/hal/custom_compiler
+        DESTINATION ${INSTALL_PY_DIR}
+=======
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
         DESTINATION ${INSTALL_ASCEND_DIR}
+>>>>>>> upstream/br_base
         COMPONENT mindspore
     )
 endif()

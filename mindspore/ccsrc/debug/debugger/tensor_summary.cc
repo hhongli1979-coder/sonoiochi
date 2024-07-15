@@ -89,11 +89,58 @@ double VarianceAndMeanCalculator::GetVariance() const {
 
 double VarianceAndMeanCalculator::GetStandardDeviation() const { return sqrt(GetVariance()); }
 
+<<<<<<< HEAD
+void L2Calculator::ProcessElement(double value) {
+  if (std::isinf(this->max_value_) || std::isnan(this->max_value_) || value == 0.0) {
+    return;
+  }
+  if (std::isinf(value) || std::isnan(value)) {
+    this->max_value_ = value;
+    return;
+  }
+  value = std::abs(value);
+  if (value > this->max_value_) {
+    double scale_factor = this->max_value_ / value;
+    this->squre_sum_div_max_ *= scale_factor * scale_factor;
+    this->squre_sum_div_max_ += 1;
+    this->max_value_ = value;
+  } else {
+    double scale_factor = value / this->max_value_;
+    this->squre_sum_div_max_ += scale_factor * scale_factor;
+  }
+}
+
+void L2Calculator::ProcessElement(const L2Calculator& other) {
+  if (std::isinf(this->max_value_) || std::isnan(this->max_value_)) {
+    return;
+  }
+  if (std::isinf(other.max_value_) || std::isnan(other.max_value_)) {
+    this->max_value_ = other.max_value_;
+    return;
+  }
+  if (this->max_value_ > other.max_value_) {
+    double scale_factor = other.max_value_ / this->max_value_;
+    this->squre_sum_div_max_ += other.squre_sum_div_max_ * scale_factor * scale_factor;
+  } else if (this->max_value_ < other.max_value_) {
+    double scale_factor = this->max_value_ / other.max_value_;
+    this->squre_sum_div_max_ *= scale_factor * scale_factor;
+    this->squre_sum_div_max_ += other.squre_sum_div_max_;
+    this->max_value_ = other.max_value_;
+  } else {
+    this->squre_sum_div_max_ += other.squre_sum_div_max_;
+  }
+}
+
+double L2Calculator::GetL2Value() const {
+  return std::sqrt(squre_sum_div_max_) * max_value_;
+}
+=======
 void L2Calculator::ProcessElement(double value) { squre_sum += value * value; }
 
 void L2Calculator::ProcessElement(const L2Calculator &other) { this->squre_sum += other.squre_sum; }
 
 double L2Calculator::GetL2Value() const { return std::sqrt(squre_sum); }
+>>>>>>> upstream/br_base
 
 template <typename T>
 TensorSummary<T>::TensorSummary(const void *current_tensor_ptr, const void *const previous_tensor_ptr,
@@ -265,9 +312,13 @@ void TensorSummary<T>::TensorStatisticsSingleThread() {
     } else if (!(current_value == 0.0)) {
       pos_zero_count_ += 1;
     }
+<<<<<<< HEAD
+    l2_calc_.ProcessElement(current_value);
+=======
     max_ = std::max(max_, current_value);
     min_ = std::min(min_, current_value);
     mean_calc.ProcessElement(current_value);
+>>>>>>> upstream/br_base
   }
   avg_ = mean_calc.GetMean();
 }

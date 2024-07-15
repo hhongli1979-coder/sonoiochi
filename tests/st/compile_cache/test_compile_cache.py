@@ -175,6 +175,11 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     if not has_log:
         print(f'{data_second}')
     assert has_log
+<<<<<<< HEAD
+
+    assert "loss is" in data_second
+=======
+>>>>>>> upstream/br_base
 
     # Clean files
     shutil.rmtree(cache_path)
@@ -263,8 +268,8 @@ def start_ps_subprocess(script_path, cache_path, str_to_check, log_name):
     os.chdir(cwd)
     check_log("server", log_name, str_to_check)
     check_log("worker", log_name, str_to_check)
-    sched_process.wait()
     server_process.wait()
+    sched_process.wait()
 
 
 def clear_and_make_run_dir(dir_path):
@@ -387,7 +392,7 @@ def test_compile_cache_lenet_with_force_use_compile_cache():
     Expectation: success.
     """
     run_network_once_with_force_use_compile_cache("run_lenet.py", "./lenet_with_force_use_compile_cache",
-                                                  "lenet_first.txt")
+                                                  "lenet_force_cache.txt")
 
 
 @pytest.mark.level0
@@ -443,8 +448,7 @@ def test_compile_cache_lenet_change_dir():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_compile_cache_lenet_ps():
     """
@@ -506,7 +510,7 @@ def test_compile_cache_lenet_ge():
     Description: Test whether the ge compile cache function can run successfully.
     Expectation: success.
     """
-    run_twice_with_same_network("run_lenet.py", "./lenet", "lenet_first.txt", "lenet_second.txt", True)
+    run_twice_with_same_network("run_lenet.py", "./lenet", "lenet_ge_first.txt", "lenet_ge_second.txt", True)
 
 
 @pytest.mark.level0

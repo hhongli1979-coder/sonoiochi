@@ -11,6 +11,11 @@ mindspore.jit
         - **fn** (Function) - 要编译成图的Python函数。默认值： ``None`` 。
         - **mode** (str) - 使用jit的类型，可选值有 ``"PSJit"`` 和 ``"PIJit"`` 。默认值： ``"PSJit"``。
 
+<<<<<<< HEAD
+          - `PSJit <https://www.mindspore.cn/docs/zh-CN/r2.3/note/static_graph_syntax_support.html>`_ ：解析python的ast以构建静态图。
+          - `PIJit <https://www.mindspore.cn/docs/zh-CN/r2.3/design/dynamic_graph_and_static_graph.html>`_ ：在运行时解析python字节码以构建静态图。
+
+=======
           - `PSJit <https://www.mindspore.cn/docs/zh-CN/master/note/static_graph_syntax_support.html>`_ ：解析python的ast以构建静态图。
           - `PIJit <https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html>`_ ：在运行时解析python字节码以构建静态图。
 
@@ -19,6 +24,7 @@ mindspore.jit
           - 全量配置模式：参数为Tuple、List或者Tensor，它们将被用作图编译时的完整编译参数。
           - 增量配置模式：参数为Dict，它将被配置到图的部分输入上，替换图编译对应位置上的参数。
 
+>>>>>>> upstream/br_base
           默认值： ``None`` 。
         - **hash_args** (Union[Object, List or Tuple of Objects]) - `fn` 里面用到的自由变量，比如外部函数或类对象，再次调用时若 `hash_args` 出现变化会触发重新编译。默认值： ``None`` 。
         - **jit_config** (JitConfig) - 编译时所使用的JitConfig配置项，详细可参考 :class:`mindspore.JitConfig`。默认值： ``None`` 。

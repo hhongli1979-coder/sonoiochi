@@ -30,6 +30,11 @@ class InternalMatMul : public InternalKernelMod {
  protected:
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
+<<<<<<< HEAD
+  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
+                             const std::vector<KernelTensor *> &outputs) override;
+=======
+>>>>>>> upstream/br_base
 };
 }  // namespace kernel
 }  // namespace mindspore

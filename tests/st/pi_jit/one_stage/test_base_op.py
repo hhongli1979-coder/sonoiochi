@@ -693,6 +693,8 @@ def test_cycle_container_structure_3():
     assert ret1 == a
     ret2 = net(b)
     assert ret2 == b
+<<<<<<< HEAD
+=======
 
 
 @pytest.mark.level0
@@ -721,3 +723,4 @@ def test_guard_parameter():
     ret2 = net2(m)
     assert np.allclose(ret1.asnumpy(), (net1.w * m).asnumpy())
     assert np.allclose(ret2.asnumpy(), (net2.w * m).asnumpy())
+>>>>>>> upstream/br_base

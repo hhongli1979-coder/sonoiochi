@@ -6,6 +6,16 @@ mindspore.mint.bmm
     基于batch维度的两个Tensor的矩阵乘法，仅支持三维。
 
     .. math::
+<<<<<<< HEAD
+        \text{output}[b, i, j] = \text{input}[b, i, k] @ \text{mat2}[b, k, j]
+
+    参数：
+        - **input** (Tensor) - 输入相乘的第一个Tensor。必须是三维Tensor。
+        - **mat2** (Tensor) - 输入相乘的第二个Tensor。必须是三维Tensor。
+
+    返回：
+        Tensor，输出Tensor的shape为 :math:`(B, N, M)` 。其中每个矩阵是输入批次中相应矩阵的乘积。
+=======
         \text{output} = \text{input} @ \text{mat2}
 
     参数：
@@ -14,6 +24,7 @@ mindspore.mint.bmm
 
     返回：
         Tensor，输出Tensor的shape为 :math:`(b, n, p)` 。其中每个矩阵是输入批次中相应矩阵的乘积。
+>>>>>>> upstream/br_base
 
     异常：
         - **ValueError** - `input` 或 `mat2` 的维度不为3。

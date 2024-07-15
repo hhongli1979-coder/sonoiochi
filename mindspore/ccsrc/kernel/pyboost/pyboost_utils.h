@@ -92,6 +92,16 @@ class BACKEND_EXPORT PyBoostUtils {
      ...);
   }
 
+  template <typename... T, std::size_t... Index>
+  static void GetAddressInfoHelper(const DeviceContext *device_context, size_t stream_id,
+                                   const std::vector<AbstractBasePtr> &input_abs,
+                                   std::vector<kernel::KernelTensor *> *kernel_tensor_list,
+                                   device::DeviceAddressPtrList *device_address_list, std::index_sequence<Index...>,
+                                   const T &... args) {
+    (GetKernelTensor(device_context, stream_id, input_abs[Index], Index, kernel_tensor_list, device_address_list, args),
+     ...);
+  }
+
   template <typename... T>
   static AddressInfoPair GetAddressInfo(const DeviceContext *device_context, size_t stream_id,
                                         const std::vector<AbstractBasePtr> &input_abs, const T &... args) {

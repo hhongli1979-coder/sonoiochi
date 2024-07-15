@@ -221,7 +221,11 @@ class Reduce(PrimitiveWithInfer):
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
 
     Supported Platforms:
+<<<<<<< HEAD
+    ``Ascend``
+=======
         ``Ascend``
+>>>>>>> upstream/br_base
 
     Examples:
         .. note::
@@ -1139,7 +1143,11 @@ class CollectiveScatter(Primitive):
         - **input_x** (Tensor) - The input tensor to be scattered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
+<<<<<<< HEAD
+        Tensor, the shape of output is :math:`(x_1/src_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to
+=======
         Tensor, the shape of output is :math:`(x_1/src\_rank, x_2, ..., x_R)`. The dimension 0 of data is equal to
+>>>>>>> upstream/br_base
         the dimension of input tensor divided by `src`, and the other dimension keep the same.
 
     Raises:
@@ -1224,7 +1232,11 @@ class CollectiveGather(Primitive):
         - **input_x** (Tensor) - The tensor to be gathered. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
+<<<<<<< HEAD
+        Tensor, the shape of output is :math:`(sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
+=======
         Tensor, the shape of output is :math:`(\sum x_1, x_2, ..., x_R)`. The dimension 0 of data is equal to
+>>>>>>> upstream/br_base
         sum of the dimension of input tensor, and the other dimension keep the same.
 
     Raises:
@@ -1300,7 +1312,11 @@ class Barrier(PrimitiveWithInfer):
     """
     Synchronizes all processes in the specified group. Once the process call this operation, it will be blocked until
     all processes call this operation. After all processes finish calling the operations, the blocked processes
+<<<<<<< HEAD
+    will be weaken and continue their task.
+=======
     will be waken and continue their task.
+>>>>>>> upstream/br_base
 
     Args:
         group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``.
@@ -1695,6 +1711,45 @@ class _VirtualAssignAdd(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype, y_dtype):
         return x_dtype
+<<<<<<< HEAD
+
+
+class _VirtualConverterEnd(PrimitiveWithInfer):
+    """
+    Auto parallel virtual operator.
+    """
+
+    @prim_attr_register
+    def __init__(self, input_nums):
+        """Initialize _VirtualConverterEnd."""
+        self.input_nums = input_nums
+
+    def infer_shape(self, *args):
+        return (args[0][0] * self.input_nums,) + tuple(args[0][1:])
+
+    def infer_dtype(self, *args):
+        return args[0]
+
+class _VirtualConverterBegin(PrimitiveWithInfer):
+    """
+    Auto parallel virtual operator.
+    """
+
+    @prim_attr_register
+    def __init__(self, output_nums):
+        """Initialize _VirtualConverterBegin."""
+        self.output_nums = output_nums
+
+    def infer_shape(self, arg):
+        new_arg = (arg[0] / self.output_nums,) + tuple(arg[1:])
+        return (new_arg,) * self.output_nums
+
+    def infer_dtype(self, arg):
+        return (arg,) * self.output_nums
+
+
+=======
+>>>>>>> upstream/br_base
 virtual_assign_add = _VirtualAssignAdd()
 
 
@@ -1933,7 +1988,11 @@ class AlltoAllV(PrimitiveWithInfer):
         If gather result is empty, it will return a Tensor with value 0, which has no actual meaning.
 
     Raises:
+<<<<<<< HEAD
+        TypeError: If ``send_numel_list``  or ``recv_numel_list`` is not type of tuple and list.
+=======
         TypeError: If 'send_numel_list'  or 'recv_numel_list' is not type of tuple and list.
+>>>>>>> upstream/br_base
 
     Supported Platforms:
         ``Ascend``

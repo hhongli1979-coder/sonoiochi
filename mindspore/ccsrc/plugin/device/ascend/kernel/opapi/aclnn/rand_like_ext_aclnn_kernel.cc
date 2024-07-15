@@ -28,22 +28,33 @@ namespace kernel {
 
 void RandLikeExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
+<<<<<<< HEAD
+  GetWorkspaceForResize(inputs[kIndex0], 0., 1., 0, 0);
+=======
   constexpr double from_ = 0.0;
   constexpr double to_ = 1.0;
   seed_ = 0;
   offset_ = 0;
   GetWorkspaceForResize(inputs[kIndex0], from_, to_, seed_, offset_);
+>>>>>>> upstream/br_base
 }
 
 bool RandLikeExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
+<<<<<<< HEAD
+  auto seed = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]));
+  auto offset = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]));
+
+  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, outputs[kIndex0], 0., 1., seed, offset));
+=======
   constexpr double from_ = 0.0;
   constexpr double to_ = 1.0;
   seed_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex1]));
   offset_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]));
 
   ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, outputs[kIndex0], from_, to_, seed_, offset_));
+>>>>>>> upstream/br_base
   RunOp(stream_ptr, workspace);
   return true;
 }

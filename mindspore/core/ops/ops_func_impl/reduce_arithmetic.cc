@@ -212,6 +212,8 @@ BaseShapePtr ReduceExtandInferShape(const PrimitivePtr &primitive, const std::ve
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
+<<<<<<< HEAD
+=======
 ShapeArray ReduceInferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) {
   const auto &keep_dims_opt = input_values[kIndex2]->cast<BoolImmPtr>();
   MS_EXCEPTION_IF_NULL(keep_dims_opt);
@@ -249,6 +251,7 @@ ShapeArray ReduceInferShape(const PrimitivePtr &primitive, const ValuePtrList &i
   return {ReduceFuncCalShapeInferImpl(primitive, x_shape, real_axis_vec, keep_dims)};
 }
 
+>>>>>>> upstream/br_base
 ShapeArray ReduceExtandSimpleInferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) {
   const auto &keep_dims = input_values[kIndex2]->cast<BoolImmPtr>();
   MS_EXCEPTION_IF_NULL(keep_dims);

@@ -43,12 +43,21 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple,
 from mindspore.common.api import _function_forbid_reuse
 from mindspore.ops.auto_generate import log_softmax, dense, prelu, celu, relu, fast_gelu, silu, elu, sigmoid, relu6
 from mindspore.ops.auto_generate import group_norm_op, rms_norm, layer_norm_ext_op, batch_norm_ext_op
+<<<<<<< HEAD
+from mindspore.ops.auto_generate import elu_ext
+from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op,
+                                         replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
+                                         constant_pad_nd_op, dropout_ext_op, reverse_v2_impl, softplus_ext)
+from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
+from mindspore.common.generator import default_generator
+=======
 from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op, # pylint: disable=W0611
                                          replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
                                          constant_pad_nd_op, dropout_ext_op, reverse_v2_impl, avg_pool2d_op)
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
 from mindspore.common.generator import default_generator
 from mindspore.ops.auto_generate import hardshrink
+>>>>>>> upstream/br_base
 
 abs_ = P.Abs()
 add_ = P.Add()
@@ -540,7 +549,11 @@ def avg_pool2d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, 
                 Default: ``False``.
             count_include_pad (bool, optional): If True, include the zero-padding in the averaging calculation.
                 Default: ``True`` .
+<<<<<<< HEAD
+            divisor_override (int): If specified, it will be used as divisor in the averaging calculation,
+=======
             divisor_override (int, optional): If specified, it will be used as divisor in the averaging calculation,
+>>>>>>> upstream/br_base
                 otherwise size of pooling region will be used. Default: ``None``.
 
         Returns:
@@ -557,7 +570,11 @@ def avg_pool2d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, 
             TypeError: If `kernel_size` or `stride` is neither int nor tuple.
             TypeError: If `ceil_mode` or `count_include_pad` is not a bool.
             TypeError: If `divisor_override` is not an int or None.
+<<<<<<< HEAD
+            ValueError: If the dimension of `input` is not equal to `4` or `3`.
+=======
             ValueError: If the dimension of `input` is not equal to `3` or `4`.
+>>>>>>> upstream/br_base
             ValueError: If `kernel_size` or `stride` is less than 1.
             ValueError: If value of `padding` is less than `0`.
             ValueError: If `kernel_size`, `padding` or `stride` is a tuple whose length is not equal to `1` or `2`.
@@ -570,7 +587,11 @@ def avg_pool2d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, 
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
             >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
+<<<<<<< HEAD
+            >>> output = ops.avg_pool2d_ext(x, kernel_size=2, stride=1)
+=======
             >>> output = ops.function.nn_func.avg_pool2d_ext(x, kernel_size=2, stride=1)
+>>>>>>> upstream/br_base
             >>> print(output)
             [[[[ 2.5   3.5   4.5]
                [ 6.5   7.5   8.5]]
@@ -1396,7 +1417,11 @@ def dropout_ext(input, p=0.5, training=True):
     check_bool_const(training, "training", "dropout_ext")
     if training is False:
         return input
+<<<<<<< HEAD
+    seed, offset = default_generator._step(1)  # pylint: disable=protected-access
+=======
     seed, offset = default_generator._step(generator_step_)  # pylint: disable=protected-access
+>>>>>>> upstream/br_base
     out, _ = dropout_ext_op(input, p, seed, offset)
     return out
 
@@ -3022,6 +3047,17 @@ def softmax_ext(input, dim=None, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+<<<<<<< HEAD
+        >>> output = ops.softmax_ext(input)
+        >>> print(output)
+        [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
+    """
+
+    if not isinstance(dim, int):
+        type_dim = type(dim).__name__
+        raise TypeError(f" the type of 'dim' must be 'int', but got '{dim}' with type '{type_dim}'.")
+    dim = -1 if dim is None else dim
+=======
         >>> output = ops.function.nn_func.softmax_ext(input)
         >>> print(output)
         [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
@@ -3030,6 +3066,7 @@ def softmax_ext(input, dim=None, dtype=None):
     if not isinstance(dim, int):
         type_dim = type(dim).__name__
         raise TypeError(f" the type of 'dim' must be 'int', but got '{dim}' with type '{type_dim}'.")
+>>>>>>> upstream/br_base
     if dtype is not None:
         input = ops.cast(input, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(dim)
@@ -3631,7 +3668,11 @@ def pad_ext(input, pad, mode='constant', value=0.0):
         >>> from mindspore import ops
         >>> import numpy as np
         >>> x = ms.Tensor(np.arange(1 * 2 * 2 * 2).reshape((1, 2, 2, 2)), dtype=ms.float64)
+<<<<<<< HEAD
+        >>> output = ops.pad_ext(x, [1, 0, 0, 1], mode='constant', value=6.0)
+=======
         >>> output = ops.function.nn_func.pad_ext(x, [1, 0, 0, 1], mode='constant', value=6.0)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[[[6. 0. 1.]
            [6. 2. 3.]
@@ -6222,7 +6263,11 @@ def batch_norm_ext(input, running_mean, running_var, weight=None, bias=None, tra
         >>> running_var = Tensor([0.1, 0.2], mindspore.float32)
         >>> weight = Tensor([2.0, 2.0], mindspore.float32)
         >>> bias = Tensor([-1.0, -1.0], mindspore.float32)
+<<<<<<< HEAD
+        >>> output = ops.batch_norm_ext(input_x, running_mean, running_var, weight, bias)
+=======
         >>> output = ops.function.nn_func.batch_norm_ext(input_x, running_mean, running_var, weight, bias)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[ 2.1621194  1.2360122]
          [14.810596  10.180061 ]]
@@ -8036,6 +8081,7 @@ __all__ = [
     'avg_pool2d',
     'avg_pool3d',
     'batch_norm',
+    'batch_norm_ext',
     'bias_add',
     'bidense',
     'binary_cross_entropy',
@@ -8111,6 +8157,7 @@ __all__ = [
     'multilabel_margin_loss',
     'multilabel_soft_margin_loss',
     'elu',
+    'elu_ext',
     'gelu',
     'hinge_embedding_loss',
     'gaussian_nll_loss',
@@ -8126,5 +8173,12 @@ __all__ = [
     'hardsigmoid',
     'group_norm',
     'rms_norm',
+<<<<<<< HEAD
+    'dropout_ext',
+    'softmax_ext',
+    'avg_pool2d_ext',
+    'softplus_ext'
+=======
+>>>>>>> upstream/br_base
 ]
 __all__.sort()

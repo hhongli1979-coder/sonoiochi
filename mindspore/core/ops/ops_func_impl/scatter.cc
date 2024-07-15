@@ -23,8 +23,25 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr ScatterFuncImpl::InferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
-  auto input_shape = input_args[kIndex0]->GetShape();
-  return input_shape->Clone();
+  auto input_shape_ptr = input_args[kIndex0]->GetShape();
+  auto indices_shape_ptr = input_args[kIndex2]->GetShape();
+  auto src_shape_ptr = input_args[kIndex3]->GetShape();
+  const auto &input_shape = input_shape_ptr->GetShapeVector();
+  const auto &indices_shape = indices_shape_ptr->GetShapeVector();
+  const auto &src_shape = src_shape_ptr->GetShapeVector();
+  if (IsDynamicRank(input_shape)) {
+    size_t rank;
+    if (!IsDynamicRank(indices_shape)) {
+      rank = indices_shape.size();
+    } else if (!IsDynamicRank(src_shape)) {
+      rank = src_shape.size();
+    } else {
+      return input_shape_ptr->Clone();
+    }
+    ShapeVector output_shape(rank, abstract::Shape::kShapeDimAny);
+    return std::make_shared<abstract::TensorShape>(std::move(output_shape));
+  }
+  return input_shape_ptr->Clone();
 }
 
 TypePtr ScatterFuncImpl::InferType(const PrimitivePtr &primitive,
@@ -36,7 +53,7 @@ TypePtr ScatterFuncImpl::InferType(const PrimitivePtr &primitive,
   (void)types.emplace("src", src_type);
   (void)CheckAndConvertUtils::CheckTypeSame(types, primitive->name());
 
-  return input_args[kIndex0]->GetType()->Clone();
+  return input_args[kIndex0]->GetType();
 }
 }  // namespace ops
 }  // namespace mindspore

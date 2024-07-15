@@ -1,7 +1,11 @@
 mindspore.mint.sub
 ===========================
 
+<<<<<<< HEAD
+.. py:function:: mindspore.mint.sub(input, other, alpha=1)
+=======
 .. py:function:: mindspore.mint.sub(input, other, *, alpha=1)
+>>>>>>> upstream/br_base
 
     对 `other` 缩放 `scalar` 后与 `input` 相减。
 
@@ -24,8 +28,11 @@ mindspore.mint.sub
           一个 bool 或一个数据类型为
           `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ 或
           `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ 的Tensor。
+<<<<<<< HEAD
+=======
 
     关键字参数：
+>>>>>>> upstream/br_base
         - **alpha** (number.Number) - 应用于 `other` 的缩放因子，默认值为1。
 
     返回：

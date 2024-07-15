@@ -229,9 +229,13 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
 void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
+<<<<<<< HEAD
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "SuperKernelActor", graph_->ToString());
+=======
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "SuperKernelActor", graph_->ToString());
   }
+>>>>>>> upstream/br_base
 
   if (enable_kbk_sub_graph_execute_) {
     return RunGraphKernelByKernel(context);
@@ -684,6 +688,22 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
   return false;
 }
 
+void SuperKernelActor::UpdateShape(const AnfNodePtr &input_node, const DeviceTensorPtr &node_device_tensor,
+                                   DeviceTensor *input_device_tensor) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  const auto &node_device_kernel_tensor = node_device_tensor->kernel_tensor();
+  MS_EXCEPTION_IF_NULL(input_device_tensor);
+  const auto &input_kernel_tensor = input_device_tensor->kernel_tensor();
+  MS_EXCEPTION_IF_NULL(node_device_kernel_tensor);
+  MS_EXCEPTION_IF_NULL(input_kernel_tensor);
+  if (type_ != KernelTransformType::kSuperKernelActor || input_node->cast<ParameterPtr>()->has_dynamic_shape()) {
+    // For dynamic shape in sub graph sink and any type parameter, the input size should be updated.
+    node_device_tensor->SetSize(input_device_tensor->GetSize());
+    // Update Shape.
+    node_device_kernel_tensor->SetShape(input_kernel_tensor->GetShape()->Clone());
+  }
+}
+
 bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph);
@@ -704,9 +724,22 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
     auto &node_device_tensor = node_device_tensors_[i];
     MS_EXCEPTION_IF_NULL(node_device_tensor);
     auto &input_device_tensor = input_device_tensors_[i];
+<<<<<<< HEAD
+    if (InputDataNoNeedCopy(input_device_tensor, node_device_tensor)) {
+      if (input_device_tensor != nullptr && input_device_tensor == node_device_tensor.get() &&
+          input_device_tensor->GetValidPtr(input_device_tensor->stream_id()) != nullptr) {
+        MS_LOG(DEBUG) << "Actor:" << GetAID() << " input device tensor " << i << ":" << input_device_tensor
+                      << " no need copy.";
+      }
+      if (input_device_tensor != nullptr && node_device_tensor != nullptr &&
+          (input_device_tensor->GetPtr() == node_device_tensor->GetPtr())) {
+        UpdateShape(input_nodes[i], node_device_tensor, input_device_tensor);
+      }
+=======
     if (InputDataNoNeedCopy(input_nodes[i], input_device_tensor, node_device_tensor, type_)) {
       MS_LOG(DEBUG) << "Actor:" << GetAID() << " input device tensor " << i << ":" << input_device_tensor
                     << " no need copy.";
+>>>>>>> upstream/br_base
       continue;
     }
     MS_EXCEPTION_IF_NULL(input_nodes[i]);
@@ -715,7 +748,11 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
     const auto &input_kernel_tensor = input_device_tensor->kernel_tensor();
     MS_EXCEPTION_IF_NULL(node_device_kernel_tensor);
     MS_EXCEPTION_IF_NULL(input_kernel_tensor);
+<<<<<<< HEAD
+    UpdateShape(input_nodes[i], node_device_tensor, input_device_tensor);
+=======
     UpdateShape(input_nodes[i], node_device_tensor, input_device_tensor, type_);
+>>>>>>> upstream/br_base
     node_device_tensor->set_user_data(input_device_tensor->user_data());
     node_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
     if (type_ != KernelTransformType::kSuperKernelActor) {

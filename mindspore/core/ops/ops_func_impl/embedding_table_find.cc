@@ -18,11 +18,17 @@
 #include <memory>
 #include <utility>
 #include "utils/check_convert_utils.h"
+<<<<<<< HEAD
+#include "ops/ops_func_impl/embedding_utils.h"
+=======
+>>>>>>> upstream/br_base
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
+<<<<<<< HEAD
+=======
 namespace {
 int32_t CommonCheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -48,6 +54,7 @@ int32_t EmbeddingTableFindFuncImpl::CheckValidation(const PrimitivePtr &primitiv
   return CommonCheckValidation(primitive, input_args);
 }
 
+>>>>>>> upstream/br_base
 BaseShapePtr EmbeddingTableFindFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                     const std::vector<AbstractBasePtr> &input_args) const {
   CheckTensorScalarRank(primitive, input_args[0], "table_id");
@@ -64,6 +71,14 @@ BaseShapePtr EmbeddingTableFindFuncImpl::InferShape(const PrimitivePtr &primitiv
     output_shape[0] = keys_shape[0];
   }
 
+<<<<<<< HEAD
+  auto embedding_dim_opt = GetScalarValue<int64_t>(input_args[2]->GetValue());
+  if (MS_LIKELY(embedding_dim_opt.has_value())) {
+    auto embedding_dim = embedding_dim_opt.value();
+    MS_CHECK_VALUE(embedding_dim > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("embedding_dim", embedding_dim,
+                                                                                  kGreaterThan, int64_t(0), primitive));
+    output_shape[1] = embedding_dim;
+=======
   const auto &embedding_dims = GetValue<std::vector<int64_t>>(primitive->GetAttr("embedding_dim"));
   for (const auto &embedding_dim : embedding_dims) {
     MS_CHECK_VALUE(embedding_dim > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("embedding_dim", embedding_dim,
@@ -80,6 +95,7 @@ BaseShapePtr EmbeddingTableFindFuncImpl::InferShape(const PrimitivePtr &primitiv
         << embedding_dims.size() << "and table_id " << table_id;
     }
     output_shape[1] = embedding_dims[table_id];
+>>>>>>> upstream/br_base
   }
 
   return std::make_shared<abstract::TensorShape>(std::move(output_shape));
@@ -98,5 +114,15 @@ TypePtr EmbeddingTableFindFuncImpl::InferType(const PrimitivePtr &primitive,
 
   return kFloat32;
 }
+<<<<<<< HEAD
+
+int32_t EmbeddingTableFindFuncImpl::CheckValidation(const PrimitivePtr &primitive,
+                                                    const std::vector<AbstractBasePtr> &input_args) const {
+  auto ret = CheckEmbeddingOpsExtraArgs(primitive, {input_args[kInputIndex2], input_args[kInputIndex4],
+                                                    input_args[kInputIndex1], input_args[kInputIndex5]});
+  return ret;
+}
+=======
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore

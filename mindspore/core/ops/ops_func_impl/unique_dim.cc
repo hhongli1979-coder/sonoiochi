@@ -16,7 +16,10 @@
 #include "ops/ops_func_impl/unique_dim.h"
 #include <vector>
 #include <memory>
+<<<<<<< HEAD
+=======
 #include <algorithm>
+>>>>>>> upstream/br_base
 #include "utils/log_adapter.h"
 #include "ops/op_utils.h"
 #include "ops/ops_frontend_func_impl.h"
@@ -36,11 +39,15 @@ BaseShapePtr UniqueDimFrontendInferShape(const PrimitivePtr &primitive,
   auto shape_x = input_args[0]->GetShape();
   MS_EXCEPTION_IF_NULL(shape_x);
   auto x_shape_vector = shape_x->GetShapeVector();
+<<<<<<< HEAD
+
+=======
   if (x_shape_vector.empty()) {
     MS_EXCEPTION(ValueError)
       << "For '" << primitive->name()
       << "', the input tensor has no dimensions, but got 'dim' value, you can set 'dim' to None and try again.";
   }
+>>>>>>> upstream/br_base
   // dynamic rank
   if (IsDynamicRank(x_shape_vector)) {
     abstract::BaseShapePtr out_shape_ptr =
@@ -59,6 +66,10 @@ BaseShapePtr UniqueDimFrontendInferShape(const PrimitivePtr &primitive,
       std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeDimAny})});
   }
   auto dim_value = dim.value();
+<<<<<<< HEAD
+  if (dim_value < 0) {
+    dim_value += x_shape_vector.size();
+=======
   if (dim_value < -static_cast<int64_t>(x_shape_vector.size()) ||
       dim_value >= static_cast<int64_t>(x_shape_vector.size())) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the value of 'dim' should be in ["
@@ -67,6 +78,7 @@ BaseShapePtr UniqueDimFrontendInferShape(const PrimitivePtr &primitive,
   }
   if (dim_value < 0) {
     dim_value += static_cast<int64_t>(x_shape_vector.size());
+>>>>>>> upstream/br_base
   }
 
   // indices, when return_inverse=false, its still x_shape[dim], otherwise the shape after execute in ascend will be
@@ -91,6 +103,16 @@ BaseShapePtr UniqueDimFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto shape_x = input_args[0]->GetShape();
   MS_EXCEPTION_IF_NULL(shape_x);
   auto x_shape_vector = shape_x->GetShapeVector();
+<<<<<<< HEAD
+
+  auto dim = GetScalarValue<int64_t>(input_args[kIndex3]->BuildValue());
+  if (!dim.has_value()) {
+    MS_EXCEPTION(ValueError) << "For 'UniqueDim', the 'dim' value is needed.";
+  }
+  auto dim_value = dim.value();
+  if (dim_value < 0) {
+    dim_value += x_shape_vector.size();
+=======
   if (x_shape_vector.empty()) {
     MS_EXCEPTION(ValueError)
       << "For '" << primitive->name()
@@ -115,6 +137,7 @@ BaseShapePtr UniqueDimFuncImpl::InferShape(const PrimitivePtr &primitive,
   }
   if (dim_value < 0) {
     dim_value += static_cast<int64_t>(x_shape_vector.size());
+>>>>>>> upstream/br_base
   }
   // indices, when return_inverse=false, its still x_shape[dim], otherwise the shape after execute in ascend will be
   // wrong
@@ -139,15 +162,22 @@ ShapeArray UniqueDimFuncImpl::InferShape(const PrimitivePtr &primitive, const Va
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   auto x_shape_vector = x_tensor->shape();
+<<<<<<< HEAD
+=======
   if (x_shape_vector.empty()) {
     MS_EXCEPTION(ValueError)
       << "For '" << primitive->name()
       << "', the input tensor has no dimensions, but got 'dim' value, you can set 'dim' to None and try again.";
   }
+>>>>>>> upstream/br_base
 
   const auto &dim = input_values[kIndex3]->cast<Int64ImmPtr>();
   MS_EXCEPTION_IF_NULL(dim);
   auto dim_value = dim->value();
+<<<<<<< HEAD
+  if (dim_value < 0) {
+    dim_value += x_shape_vector.size();
+=======
   if (dim_value < -static_cast<int64_t>(x_shape_vector.size()) ||
       dim_value >= static_cast<int64_t>(x_shape_vector.size())) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the value of 'dim' should be in ["
@@ -156,6 +186,7 @@ ShapeArray UniqueDimFuncImpl::InferShape(const PrimitivePtr &primitive, const Va
   }
   if (dim_value < 0) {
     dim_value += static_cast<int64_t>(x_shape_vector.size());
+>>>>>>> upstream/br_base
   }
 
   return {x_shape_vector, ShapeVector{x_shape_vector[dim_value]}, ShapeVector{x_shape_vector[dim_value]}};

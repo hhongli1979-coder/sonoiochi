@@ -29,11 +29,18 @@ class ShapeContext {
   ShapeContext(PyFrameObject *f, PyObject *signature);
   virtual ~ShapeContext();
 
+<<<<<<< HEAD
+ protected:
+  virtual bool CheckValid();
+  virtual void ApplySignature();
+  virtual void RevertSignature();
+=======
   virtual bool CheckValid();
   virtual void ApplySignature();
   virtual void RevertSignature();
 
  protected:
+>>>>>>> upstream/br_base
   PyFrameObject *frame_;
   PyObject *signature_;
   std::vector<PyObject *> origin_;

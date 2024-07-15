@@ -46,7 +46,11 @@ def test_lin_space_ext_normal(mode, dtype):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=mode)
+<<<<<<< HEAD
+    ms.set_context(jit_config={"jit_level": "O0"})
+=======
     ms.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     ## forward
     start_scalar, end_scalar, steps_scalar = 5, 25, 5
     start_tensor, end_tensor, steps_tensor = ms.Tensor(start_scalar), ms.Tensor(end_scalar), ms.Tensor(steps_scalar)

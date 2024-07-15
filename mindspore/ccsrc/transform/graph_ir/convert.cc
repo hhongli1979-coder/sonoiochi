@@ -101,7 +101,10 @@ constexpr auto kTypeIndex = "index";
 constexpr auto kTypeY = "y";
 constexpr auto kTypeX = "x";
 constexpr auto kProcessNodeEngineID = "_process_node_engine_id";
+<<<<<<< HEAD
+=======
 constexpr auto kIsFreeVariable = "_is_free_variable";
+>>>>>>> upstream/br_base
 
 namespace {
 const std::map<TypeId, TypeId> kReduceRaiseMap = {{kNumberTypeInt64, kNumberTypeInt32}};

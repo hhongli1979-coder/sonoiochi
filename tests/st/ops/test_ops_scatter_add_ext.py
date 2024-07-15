@@ -43,7 +43,11 @@ def test_scatter_add_ext_normal(mode):
     Expectation: expect correct result.
     """
     if mode == ms.GRAPH_MODE:
+<<<<<<< HEAD
+        ms.set_context(jit_config={"jit_level": "O0"})
+=======
         ms.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     ms.context.set_context(mode=mode, device_target="Ascend")
     ## forward
     x = Tensor(np.array([[1.341, 2.435, 3.21, -4.144, 5.098]]), dtype=ms.float32)

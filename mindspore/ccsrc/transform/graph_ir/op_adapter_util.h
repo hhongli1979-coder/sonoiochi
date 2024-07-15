@@ -143,9 +143,20 @@ std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<FASInputLayout
 
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<FFNActivationMode>);
 
+<<<<<<< HEAD
+std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<AscendQuantRoundMode>);
+
+=======
+>>>>>>> upstream/br_base
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<ScatterReduceMode>);
 
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GECoordinateTransformMode>);
+
+std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEInitializerMode>);
+
+std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEFilterMode>);
+
+std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEOptimizerMode>);
 
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEEnumToStr>, const std::vector<std::string> &);
 

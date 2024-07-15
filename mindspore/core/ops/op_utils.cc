@@ -123,6 +123,8 @@ ShapeVector BroadCastInferShape(const std::string &op_name, const ValuePtrList &
   return broadcast_shape;
 }
 
+<<<<<<< HEAD
+=======
 bool IsBroadcastable(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape) {
   if (x_shape == y_shape) {
     return true;
@@ -152,6 +154,7 @@ bool IsBroadcastable(const std::vector<int64_t> &x_shape, const std::vector<int6
   return true;
 }
 
+>>>>>>> upstream/br_base
 BaseShapePtr EltwiseGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(input_args[0]);
   MS_EXCEPTION_IF_NULL(input_args[1]);

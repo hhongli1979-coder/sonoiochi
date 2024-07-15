@@ -1369,6 +1369,8 @@ void GeGraphExecutor::DoAsyncCkpt(const FuncGraphPtr &graph) {
   }
 }
 
+<<<<<<< HEAD
+=======
 bool GeGraphExecutor::IsNeedNotifyTTP(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
@@ -1379,6 +1381,7 @@ bool GeGraphExecutor::IsNeedNotifyTTP(const FuncGraphPtr &graph) {
   return false;
 }
 
+>>>>>>> upstream/br_base
 bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                                std::vector<tensor::Tensor> *outputs,
                                const std::map<string, string> & /* compile_options */) {
@@ -1523,17 +1526,27 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
   for (size_t i = 0; i < iter->second.device_addrs.size(); ++i) {
     auto output_addr = iter->second.device_addrs[i];
     MS_EXCEPTION_IF_NULL(output_addr);
+<<<<<<< HEAD
+    bool is_dynamic_shape = kernel_graph->is_dynamic_shape();
+=======
+>>>>>>> upstream/br_base
     if (is_dynamic_shape) {
       auto ge_tensor_desc = transform::TransformUtil::GetGeTensorDesc(output_addr->kernel_tensor()->GetShapeVector(),
                                                                       output_addr->type_id(), output_addr->format());
       MS_EXCEPTION_IF_NULL(ge_tensor_desc);
       ge_tensor_desc->SetPlacement(::ge::kPlacementDevice);
+<<<<<<< HEAD
+      (void)ge_inputs[kv.second].SetTensorDesc(*ge_tensor_desc);
+    }
+    if (output_addr->GetMutablePtr() == nullptr) {
+=======
       (void)ge_inputs[i].SetTensorDesc(*ge_tensor_desc);
     }
     auto node_output_addr = output_addr->GetMutablePtr();
     if (node_output_addr == nullptr) {
       auto input_node = iter->second.need_update_input[i].first.lock();
       MS_EXCEPTION_IF_NULL(input_node);
+>>>>>>> upstream/br_base
       // alloc static memory for unused inputs
       // error in ge when set nullptr into ge tensor
       std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(input_node, 0));

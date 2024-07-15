@@ -593,9 +593,15 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
     auto resolve_params = user_top_fg->parameters();
     auto top_arg_size = top_fg->GetPositionalArgsCount();
     auto user_arg_size = user_top_fg->GetPositionalArgsCount();
+<<<<<<< HEAD
+    if (top_arg_size != user_arg_size) {
+      MS_LOG(INFO) << "Top graph's parameter size: " << top_arg_size
+                   << " does not match the user top func_graph's parameter size: " << user_arg_size;
+=======
     if (top_arg_size > user_arg_size) {
       MS_LOG(INFO) << "Top graph's parameter size: " << top_arg_size
                    << " should not be greater than resolved func_graph's parameter size: " << user_arg_size;
+>>>>>>> upstream/br_base
     } else {
       for (int i = 0; i < top_arg_size; i++) {
         auto param_ptr = top_params[i]->cast<ParameterPtr>();
@@ -981,7 +987,11 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
     auto context = parallel::ParallelContext::GetInstance();
     if (context != nullptr && para_node->has_default()) {
       auto param_abs = pipeline::GetDefaultValueAbstract(para_node);
+<<<<<<< HEAD
+      context->ParallelParameterContextRestoreShape(func_graph, para_node, param_abs);
+=======
       context->ParallelParameterContextRestoreShape(top_func_graph, para_node, param_abs);
+>>>>>>> upstream/br_base
       para_node->set_abstract(param_abs);
     }
   }

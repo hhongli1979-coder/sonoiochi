@@ -18,7 +18,7 @@ import numpy as np
 import time
 import pytest
 import mindspore.context as context
-from mindspore import Tensor, nn, load_checkpoint
+from mindspore import Tensor, nn, load_checkpoint, JitConfig
 from tests.st.mindscience.mindsponge.mindsponge.cell.amp import amp_convert
 from tests.st.mindscience.mindsponge.mindsponge.common.config_load import load_config
 
@@ -40,7 +40,11 @@ def fold_infer(mixed_precision, crop_size, is_ge_only=False):
     model_cfg.slice = slice_val
     megafold = MegaFold(model_cfg, mixed_precision=mixed_precision)
     if is_ge_only:
+<<<<<<< HEAD
+        megafold.set_jit_config(JitConfig(jit_level="O2"))
+=======
         context.set_context(jit_level="O2")
+>>>>>>> upstream/br_base
     load_checkpoint(checkpoint_path, megafold)
     fp32_white_list = (nn.Softmax, nn.LayerNorm)
     amp_convert(megafold, fp32_white_list)
@@ -90,7 +94,8 @@ def test_910B_Ascend_fold():
     assert compile_time < 500
     assert exectue_time < 100
 
-@pytest.mark.level0
+
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 def test_910A_Ascend_fold():
@@ -103,7 +108,11 @@ def test_910A_Ascend_fold():
                         device_target="Ascend",
                         memory_optimize_level="O1",
                         max_call_depth=6000)
+<<<<<<< HEAD
+    context.set_context(jit_config={"jit_level": "O2"})
+=======
     context.set_context(jit_level="O2")
+>>>>>>> upstream/br_base
     mixed_precision = 1
     crop_size = 1024
     confidence, time_list = fold_infer(mixed_precision, crop_size, True)

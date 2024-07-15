@@ -59,6 +59,33 @@ def do_test_chunk_forward(mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.parametrize("mode", ['GE', 'pynative'])
+def test_chunk_forward(mode):
+    """
+    Feature: Chunk
+    Description: test op Chunk
+    Expectation: expect correct result.
+    """
+    do_test_chunk_forward(mode)
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+def test_chunk_forward_kbk():
+    """
+    Feature: Chunk
+    Description: test op Chunk
+    Expectation: expect correct result.
+    """
+    do_test_chunk_forward('KBK')
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize("mode", ['GE', 'pynative', 'KBK'])
 def test_chunk_forward_with_minus_dim(mode):
     """

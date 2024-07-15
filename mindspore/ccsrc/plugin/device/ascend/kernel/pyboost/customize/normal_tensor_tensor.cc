@@ -13,17 +13,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/isclose.cc
+#include "plugin/device/ascend/kernel/pyboost/customize/isclose.h"
+========
 
 #include "plugin/device/ascend/kernel/pyboost/customize/normal_tensor_tensor.h"
 #include <memory>
+>>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/normal_tensor_tensor.cc
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "kernel/pyboost/op_register.h"
+#include "mindapi/base/types.h"
 #include "kernel/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+<<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/isclose.cc
+tensor::BaseTensorPtr IsCloseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                             const BaseTensorPtr &other_tensor, const FP32ImmPtr &rtol,
+                                             const FP32ImmPtr &atol, const BoolImmPtr &equal_nan) {
+  MS_LOG(DEBUG) << "IsCloseCustomize start";
+  OpRunner::InferOpOutput(op, input_tensor, other_tensor, rtol, atol, equal_nan);
+========
 tensor::BaseTensorPtr NormalTensorTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                                         const BaseTensorPtr &mean_tensor,
                                                         const BaseTensorPtr &std_tensor, const BaseTensorPtr &seed,
@@ -31,24 +42,42 @@ tensor::BaseTensorPtr NormalTensorTensorAscendCustomize(const std::shared_ptr<Op
   MS_LOG(DEBUG) << "NormalTensorTensor call start";
   OpRunner::InferOpOutput(op, mean_tensor, std_tensor, seed, offset);
   auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+>>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/normal_tensor_tensor.cc
 
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), mean_tensor, std_tensor);
+  auto rtol_imm = static_cast<double>(GetValue<float>(rtol));
+  auto atol_imm = static_cast<double>(GetValue<float>(atol));
+  auto equal_nan_imm = GetValue<bool>(equal_nan);
+
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, other_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
   PyBoostUtils::DispatchRun(
+<<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/isclose.cc
+    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, other_tensor, rtol_imm, atol_imm, equal_nan_imm]() {
+      MS_LOG(DEBUG) << "Run device task IsClose start";
+      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
+                                         "IsClose", false);
+========
     std::make_shared<runtime::PyBoostDeviceTask>([op, mean_tensor, std_tensor, seed_imm, offset_imm]() {
       MS_LOG(DEBUG) << "Run device task NormalTensorTensor end";
+>>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/normal_tensor_tensor.cc
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, mean_tensor, std_tensor);
+      PyBoostUtils::MallocOpInputs(device_context, input_tensor, other_tensor);
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
+<<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/isclose.cc
+      LAUNCH_ACLNN(aclnnIsClose, device_context, op->stream_id(), input_tensor, other_tensor, rtol_imm, atol_imm,
+                   equal_nan_imm, outputs[0]);
+      MS_LOG(DEBUG) << "Run device task IsClose end";
+========
       LAUNCH_ACLNN(aclnnNormalTensorTensor, device_context, op->stream_id(), mean_tensor, std_tensor, seed_imm,
                    offset_imm, outputs[0]);
       MS_LOG(DEBUG) << "Run device task NormalTensorTensor end";
+>>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/normal_tensor_tensor.cc
     }));
   return op->output(0);
 }

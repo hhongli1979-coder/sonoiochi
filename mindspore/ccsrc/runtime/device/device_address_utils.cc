@@ -887,8 +887,12 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
                 << ", Size:" << tensor_size;
 }
 
+<<<<<<< HEAD
+void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor) {
+=======
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor,
                                         bool is_view) {
+>>>>>>> upstream/br_base
   MS_EXCEPTION_IF_NULL(tensor);
   const auto &device_sync = tensor->device_address();
   auto device_address = std::static_pointer_cast<device::DeviceAddress>(device_sync);
@@ -922,6 +926,16 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
     }
   }
 
+<<<<<<< HEAD
+  auto device_address = std::static_pointer_cast<device::DeviceAddress>(device_sync);
+  auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
+                                                 device_address.get());
+  if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed";
+  }
+=======
+>>>>>>> upstream/br_base
   auto tensor_size = LongToSize(tensor->data().nbytes());
   if (device_address->GetDeviceType() == device::DeviceType::kAscend) {
     OpExecutor::DispatchLaunchTask([=]() {
@@ -939,14 +953,22 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
 }
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
+<<<<<<< HEAD
+                                        const std::vector<tensor::BaseTensorPtr> &tensors) {
+=======
                                         const std::vector<tensor::BaseTensorPtr> &tensors, bool is_view) {
+>>>>>>> upstream/br_base
   for (const auto &tensor : tensors) {
     MallocForInput(device_context, tensor, is_view);
   }
 }
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
+<<<<<<< HEAD
+                                        const std::optional<tensor::BaseTensorPtr> &val) {
+=======
                                         const std::optional<tensor::BaseTensorPtr> &val, bool is_view) {
+>>>>>>> upstream/br_base
   if (!val.has_value()) {
     return;
   }

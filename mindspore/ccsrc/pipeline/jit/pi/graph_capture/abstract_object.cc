@@ -62,6 +62,18 @@ static const std::set<AObject::Type> kMsSupportedType = {
   AObject::kTypeNone, AObject::kTypeString, AObject::kTypeTensor,
 };
 
+<<<<<<< HEAD
+MemPool<AbstractObjectBase> AbstractObjectBase::aobject_mem_pool_(__FILE__, __LINE__, "AObject");
+bool AbstractObjectBase::trace_flag_ = false;
+
+AObjectSourceScope::AObjectSourceScope() {
+  // can't reentrant
+}
+
+AObjectSourceScope::~AObjectSourceScope() {
+  // release the resource
+  AbstractObjectBase::aobject_mem_pool_.Clear(__FILE__, __LINE__);
+=======
 std::vector<AbstractObjectBase::Resource *> AbstractObjectBase::Resource::weak_this_;
 bool AbstractObjectBase::trace_flag_ = false;
 
@@ -73,6 +85,7 @@ AbstractObjectBase::Resource::~Resource() {
   MS_EXCEPTION_IF_CHECK_FAIL(weak_this_.size() == 1, "can't reentrant");
   Release();
   weak_this_.pop_back();
+>>>>>>> upstream/br_base
 }
 
 // exact equal check
@@ -1495,6 +1508,8 @@ py::object TensorInferBinary(const AbstractBasePtr &left, const AbstractBasePtr 
   auto dtype = dtype_ptr->type_id();
   auto tensor = std::make_shared<mindspore::tensor::Tensor>(dtype, shape);
   return py::cast(tensor);
+<<<<<<< HEAD
+=======
 }
 
 py::object AbstractTensor::Binary(int op, const py::object &l_tensor, const py::object &r_tensor) {
@@ -1507,6 +1522,7 @@ py::object AbstractTensor::Binary(int op, const py::object &l_tensor, const py::
     res = ConvertToMsTensor(res);
   }
   return res;
+>>>>>>> upstream/br_base
 }
 
 AObject *AbstractTensor::Binary(AObject *other, int op) {

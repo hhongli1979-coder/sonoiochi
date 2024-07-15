@@ -54,12 +54,21 @@ namespace {
 constexpr size_t kType32Len = 4;
 constexpr size_t kType64Len = 8;
 constexpr auto kNopNodeRealInputIndex = 1;
+<<<<<<< HEAD
+const std::map<std::string, std::map<size_t, TypeId>> OpInputDtype = {{prim::kPrimGroupedMatmul->name(),
+                                                                       {{2, TypeId::kNumberTypeFloat16},
+                                                                        {3, TypeId::kNumberTypeUInt64},
+                                                                        {4, TypeId::kNumberTypeFloat32},
+                                                                        {5, TypeId::kNumberTypeFloat16},
+                                                                        {6, TypeId::kNumberTypeFloat16}}}};
+=======
 const std::map<std::string, std::map<size_t, TypeId>> OpInputDtypeMap = {{prim::kPrimGroupedMatmul->name(),
                                                                           {{2, TypeId::kNumberTypeFloat16},
                                                                            {3, TypeId::kNumberTypeUInt64},
                                                                            {4, TypeId::kNumberTypeFloat32},
                                                                            {5, TypeId::kNumberTypeFloat16},
                                                                            {6, TypeId::kNumberTypeFloat16}}}};
+>>>>>>> upstream/br_base
 
 void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
   MS_EXCEPTION_IF_NULL(node);
@@ -1464,6 +1473,8 @@ bool InputArgTypeIsDynamicType(const mindspore::ops::OP_DTYPE input_arg_dtype) {
   return false;
 }
 
+<<<<<<< HEAD
+=======
 void UseEmptyNodeReplaceNone(const FuncGraphPtr &graph, const std::string &cnode_name, const size_t input_idx,
                              std::vector<int64_t> *dyn_input_sizes, std::vector<AnfNodePtr> *plant_inputs) {
   MS_EXCEPTION_IF_NULL(dyn_input_sizes);
@@ -1533,6 +1544,7 @@ void GetPlantInputsAndSize(const FuncGraphPtr &graph, const CNodePtr &cnode_ptr,
   }
 }
 
+>>>>>>> upstream/br_base
 AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const CNodePtr &cnode_ptr) {
   MS_EXCEPTION_IF_NULL(cnode_ptr);
   MS_EXCEPTION_IF_NULL(graph);
@@ -1549,8 +1561,62 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
   }
   std::vector<AnfNodePtr> plant_inputs;
   std::vector<int64_t> dyn_input_sizes;
+<<<<<<< HEAD
+  plant_inputs.push_back(common::AnfAlgo::GetCNodePrimitiveNode(cnode_ptr));
+  size_t input_num = cnode_ptr->size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode_ptr, i);
+    MS_EXCEPTION_IF_NULL(input_node);
+    bool output_is_tuple = common::AnfAlgo::IsTupleOutput(input_node);
+    if (output_is_tuple && cnode_is_print) {
+      continue;
+    } else if (output_is_tuple) {
+      int64_t dyn_input_size;
+      if (IsNotSequenceOfTensor(input_node->abstract())) {
+        dyn_input_size = 0;
+      } else {
+        dyn_input_size = SplitTupleInputs(graph, input_node, &plant_inputs);
+      }
+      if (dyn_input_size == 0) {
+        dyn_input_sizes.push_back(-1);
+        plant_inputs.push_back(input_node);
+      } else {
+        (void)dyn_input_sizes.emplace_back(dyn_input_size);
+      }
+    } else if (OpInputDtype.find(common::AnfAlgo::GetCNodeName(cnode_ptr)) != OpInputDtype.end()) {
+      // If op input_args[i] type is dynamic type(list, tuple) in yaml, but current input_arg[i] is None
+      // Use new value_node(empty_tensor) replace None. Set dyn_input_size = 1
+      auto op_name = common::AnfAlgo::GetCNodeName(cnode_ptr);
+      auto op_name_opdef = mindspore::ops::GetOpDef(op_name);
+      MS_EXCEPTION_IF_NULL(op_name_opdef);
+      auto input_args = (op_name_opdef)->args_;
+      if (InputArgTypeIsDynamicType(input_args[i].arg_dtype_)) {
+        if (OpInputDtype.find(op_name) != OpInputDtype.end() &&
+            OpInputDtype.at(op_name).find(i) != OpInputDtype.at(op_name).end()) {
+          std::vector<int64_t> empty_shape = {0};
+          auto empty_tensor = std::make_shared<tensor::Tensor>(OpInputDtype.at(op_name).at(i), empty_shape);
+          auto empty_node = opt::CreateValueNodeWithKernelInfo(graph, empty_tensor);
+          ValueNodePtr empty_value_node = empty_node->cast<ValueNodePtr>();
+          dyn_input_sizes.push_back(1);
+          plant_inputs.push_back(empty_value_node);
+        } else {
+          MS_LOG(EXCEPTION) << "The op [" << op_name
+                            << "] is not supported use new value_node(empty_tensor) replace None in input args.";
+        }
+      } else {
+        // non-dynamic input args
+        dyn_input_sizes.push_back(-1);
+        plant_inputs.push_back(input_node);
+      }
+    } else {
+      dyn_input_sizes.push_back(-1);
+      plant_inputs.push_back(input_node);
+    }
+  }
+=======
   GetPlantInputsAndSize(graph, cnode_ptr, &plant_inputs, &dyn_input_sizes);
 
+>>>>>>> upstream/br_base
   // If there is dynamic input, set the dyn_input_sizes as an attribute and update the inputs.
   if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
     auto new_cnode = NewCNode(plant_inputs, graph, {cnode_ptr});

@@ -133,7 +133,10 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
   // concat_op_pass must be executed after kvcache pass, because some pass will create concat node
   fusions.push_back(std::make_shared<opt::ConcatOpPass>());
   fusions.push_back(std::make_shared<opt::SplitWithSizeOpPass>());
+<<<<<<< HEAD
+=======
   fusions.push_back(std::make_shared<opt::GroupedMatmulOpPass>());
+>>>>>>> upstream/br_base
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
     MS_CHECK_TRUE_RET(pass_ptr != nullptr, RET_ERROR);

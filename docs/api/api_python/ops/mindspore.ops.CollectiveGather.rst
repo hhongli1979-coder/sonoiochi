@@ -23,6 +23,9 @@ mindspore.ops.CollectiveGather
     异常：
         - **TypeError** - 首个输入的数据类型不为Tensor，`op` 或 `group` 不是str。
         - **RuntimeError** - 如果目标设备无效，或者后端无效，或者分布式初始化失败。
+<<<<<<< HEAD
+        - **ValueError** - 调用进程的rank id大于本通信组的rank大小。
+=======
         - **ValueError** - 调用进程的rank id大于本通信组的rank大小。
 
     样例：
@@ -35,3 +38,4 @@ mindspore.ops.CollectiveGather
     教程样例：
         - `分布式集合通信原语 - CollectiveGather
           <https://www.mindspore.cn/docs/zh-CN/master/api_python/samples/ops/communicate_ops.html#collectivegather>`_
+>>>>>>> upstream/br_base

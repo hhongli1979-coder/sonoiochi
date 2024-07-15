@@ -2076,7 +2076,11 @@ class Erase(ImageTensorOperation):
             >>> # Use the transform in dataset pipeline mode
             >>> data = np.random.randint(0, 255, size=(1, 100, 100, 3)).astype(np.uint8)
             >>> numpy_slices_dataset = ds.NumpySlicesDataset(data, ["image"])
+<<<<<<< HEAD
+            >>> transforms_list = [vision.Erase(10,10,10,10).device("Ascend")]
+=======
             >>> transforms_list = [vision.Erase(10, 10, 10, 10, (100, 100, 100)).device("Ascend")]
+>>>>>>> upstream/br_base
             >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms_list, input_columns=["image"])
             >>> for item in numpy_slices_dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             ...     print(item["image"].shape, item["image"].dtype)
@@ -6472,7 +6476,11 @@ class Rotate(ImageTensorOperation):
         Set the device for the current operator execution.
 
         - When the device is Ascend, input type supports  `uint8`/`float32`, input channel supports 1 and 3.
+<<<<<<< HEAD
+          need change [The input data has a height limit of [4, 8192] and a width limit of [6, 4096].]
+=======
           The input data has a height limit of [4, 8192] and a width limit of [6, 4096].
+>>>>>>> upstream/br_base
         - When the device is Ascend and `expand` is True, `center` does not take effect
           and the image is rotated according to the center of the image.
 

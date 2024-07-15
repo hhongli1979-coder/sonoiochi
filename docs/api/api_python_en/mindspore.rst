@@ -91,7 +91,11 @@ DataType
     ``env_type``                    Used to store the gradient of the free variable of a function, where the key is the ``symbolic_key`` of the free variable's node and the value is the gradient.
     ============================   =================
 
+<<<<<<< HEAD
+.. class:: mindspore.np_dtype
+=======
 .. class:: mindspore.common.np_dtype
+>>>>>>> upstream/br_base
 
   ``np_dtype`` expands Numpy's data types.
 
@@ -100,7 +104,11 @@ DataType
 
   .. code-block::
 
+<<<<<<< HEAD
+      from mindspore import np_dtype
+=======
       from mindspore.common import np_dtype
+>>>>>>> upstream/br_base
 
   * **Numeric Type**
 

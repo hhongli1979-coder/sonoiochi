@@ -22,7 +22,11 @@ from tests.st.utils import test_utils
 
 @test_utils.run_with_cell
 def run(generator):
+<<<<<<< HEAD
+    seed, offset = generator._step(1)
+=======
     seed, offset = generator._step(ms.Tensor(1, ms.int64))
+>>>>>>> upstream/br_base
     return seed, offset
 
 
@@ -109,7 +113,13 @@ def test_default_generator():
     Expectation: success
     """
     state = get_rng_state()
+<<<<<<< HEAD
+    seed1, offset1 = default_generator._step(5)
+    set_rng_state(state)
+    seed2, offset2 = default_generator._step(5)
+=======
     seed1, offset1 = default_generator._step(ms.Tensor(5, ms.int64))
     set_rng_state(state)
     seed2, offset2 = default_generator._step(ms.Tensor(5, ms.int64))
+>>>>>>> upstream/br_base
     assert_state_same(seed1, offset1, seed2, offset2)

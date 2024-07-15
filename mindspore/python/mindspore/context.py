@@ -402,8 +402,12 @@ class _Context:
 
                 - jit_level (str): "O0", "O1" or "O2" to control the compilation optimization level.
         """
+<<<<<<< HEAD
+        jit_cfgs = {'jit_level': ["O0", "O1", "O2"]}
+=======
         jit_cfgs = {'jit_level': ["O0", "O1", "O2"], 'infer_boost': ["on", "off"]}
         key_args_map = {'jit_level': ms_ctx_param.jit_level, 'infer_boost': ms_ctx_param.infer_boost}
+>>>>>>> upstream/br_base
         for jit_key in jit_config:
             if jit_key not in jit_cfgs:
                 raise ValueError(f"For 'context.set_context', the key of argument 'jit_config' must be one of "
@@ -413,10 +417,14 @@ class _Context:
                 raise ValueError(f"For 'jit_cfgs', the value of argument {jit_key} must be one of "
                                  f"{supported_value}, but got {jit_config[jit_key]}.")
             self._jit_config = jit_config
+<<<<<<< HEAD
+            self.set_param(ms_ctx_param.jit_level, jit_config[jit_key])
+=======
             self.set_param(key_args_map[jit_key], jit_config[jit_key])
 
         if 'infer_boost' in jit_config and jit_config['infer_boost'] == "on" and jit_config['jit_level'] != "O0":
             raise ValueError(f"Only jit_level set O0 can set infer_boost to on.")
+>>>>>>> upstream/br_base
 
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
@@ -542,7 +550,11 @@ class _Context:
         global_jit_config = get_jit_config()
         is_force_kbk = False
         if global_jit_config:
+<<<<<<< HEAD
+            is_force_kbk = global_jit_config['jit_level'] == "O0" or global_jit_config['jit_level'] == "O1"
+=======
             is_force_kbk = global_jit_config.get('jit_level') == "O0" or global_jit_config.get('jit_level') == "O1"
+>>>>>>> upstream/br_base
         if _get_mode() == GRAPH_MODE and not is_force_kbk:
             logger.warning("Graph mode doesn't support to set parameter 'mempool_block_size' of context currently, "
                            "you can use context.set_context to set pynative mode or set jit_level=O0/O1.")
@@ -1218,7 +1230,11 @@ def _check_key(key):
                  graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int, load_compile_cache=bool,
                  grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool,
                  op_timeout=int, deterministic=str, ascend_config=dict, jit_syntax_level=int, debug_level=int,
+<<<<<<< HEAD
+                 jit_enable_inplace_ops=bool, gpu_config=dict, jit_config=dict)
+=======
                  jit_enable_inplace_ops=bool, gpu_config=dict, jit_config=dict, enable_compile_cache=bool)
+>>>>>>> upstream/br_base
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -1575,8 +1591,12 @@ def set_context(**kwargs):
                 tensor parallel communication ops if True. Default: False.
               - recompute_allgather_overlap_fagrad (bool): Enable overlap between duplicated allgather by recomputing
                 in sequence parallel and flashattentionscoregrad ops if True. Default: False.
+<<<<<<< HEAD
+              - enable_task_opt (bool): Enable the optimization of the number of tasks for each communication if True.
+=======
               - enable_task_opt (bool): Enable communication fusion to optimize the number of communication operator
                 tasks if True.
+>>>>>>> upstream/br_base
                 Default: False.
               - enable_grad_comm_opt (bool): Enable overlap between dx ops and data parallel communication ops if True.
                 Currently, do not support
@@ -1696,8 +1716,12 @@ def set_context(**kwargs):
             When both exist simultaneously, the global jit config will not overwrite the local network's jit config.
 
             - jit_level (str): Used to control the compilation optimization level. Default: ``""`` , The framework
+<<<<<<< HEAD
+              automatically selects the execution method. The value range is as follows:
+=======
               automatically selects the execution method based on product, Altas training product is O2, and all other
               products are O0. The value range is as follows:
+>>>>>>> upstream/br_base
 
               - ``"O0"``: Except for optimizations that may affect functionality, all other optimizations are turned
                 off, adopt KernelByKernel execution mode.
@@ -1705,11 +1729,14 @@ def set_context(**kwargs):
                 adopt KernelByKernel execution mode.
               - ``"O2"``: Ultimate performance optimization, adopt Sink execution mode.
 
+<<<<<<< HEAD
+=======
             - infer_boost (str): Used to control the infer mode. Default: ``"off"`` . The value range is as follows:
 
               - ``"on"``: Enable infer mode, get better infer performance.
               - ``"off"``: Disable infer mode, use forward to infer, performance is not good.
 
+>>>>>>> upstream/br_base
     Raises:
         ValueError: If input key is not an attribute in context.
 
@@ -1769,7 +1796,13 @@ def set_context(**kwargs):
             logger.warning(f"For 'context.set_context', '{key}' parameter is deprecated. "
                            "For details, please see the interface parameter API comments")
             continue
+<<<<<<< HEAD
+        if key in ('precision_mode', 'jit_compile', 'atomic_clean_policy', 'matmul_allow_hf32', 'conv_allow_hf32',
+                   'op_precision_mode', 'host_scheduling_max_threshold', 'ge_options', 'op_debug_option'):
+            raise ValueError(f"Please set '{key}' through parameter ascend_config")
+=======
         _check_key(key)
+>>>>>>> upstream/br_base
         if key == 'save_graphs':
             if value is True:
                 value = 2

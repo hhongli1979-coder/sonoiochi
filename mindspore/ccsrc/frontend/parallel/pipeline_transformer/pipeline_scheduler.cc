@@ -495,18 +495,30 @@ void InterleavedScheduler::MemoryOptimizedWarmUpPhaseReorder() {
       ControlOrder(prior, last);
       continue;
     } else {
+<<<<<<< HEAD
+      auto offset = 0;
+=======
       size_t offset = 0;
+>>>>>>> upstream/br_base
       if (sorted_fwd_begin[i + 1].first.chunk != 0) {
         offset = offset_;
       }
       auto prior = sorted_fwd_end[i].second;
       auto last = sorted_fwd_cell[i + 1].first;
       ControlOrder(prior, last);
+<<<<<<< HEAD
+      auto prior1 = sorted_fwd_cell[i - offset].second;
+      auto last1 = sorted_fwd_begin[i + 1].first;
+      ControlOrder(prior1, last1);
+      auto prior2 = sorted_fwd_begin[i + 1].second;
+      auto last2 = sorted_fwd_end[i - offset].first;
+=======
       auto prior1 = sorted_fwd_cell[i - LongToSize(offset)].second;
       auto last1 = sorted_fwd_begin[i + 1].first;
       ControlOrder(prior1, last1);
       auto prior2 = sorted_fwd_begin[i + 1].second;
       auto last2 = sorted_fwd_end[i - LongToSize(offset)].first;
+>>>>>>> upstream/br_base
       ControlOrder(prior1, last1);
     }
   }
@@ -544,11 +556,19 @@ void InterleavedScheduler::MemoryOptimizedStablePhaseReorder() {
       ControlOrder(prior, last);
     } else {
       auto offset = offset_;
+<<<<<<< HEAD
+      auto loop_index_bwd = sorted_bwd_end[i - bias_].second.micro / (LongToSize(stage_num_) + offset_);
+      if (loop_index_bwd != 0) {
+        offset = 0;
+      }
+      auto loop_index_fwd = sorted_fwd_end[i + 1].second.micro / (LongToSize(stage_num_) + offset_);
+=======
       auto loop_index_bwd = sorted_bwd_end[i - bias_].second.micro / (stage_num_ + SizeToLong(offset_));
       if (loop_index_bwd != 0) {
         offset = 0;
       }
       auto loop_index_fwd = sorted_fwd_end[i + 1].second.micro / (stage_num_ + SizeToLong(offset_));
+>>>>>>> upstream/br_base
       if (loop_index_fwd == 0) {
         auto prior1 = sorted_fwd_end[i - offset_].second;
         auto last1 = sorted_fwd_cell[i + 1 - offset_].first;
@@ -741,9 +761,15 @@ void InterleavedScheduler::Reorder() {
     OptimizerShardCommReorder();
     return;
   }
+<<<<<<< HEAD
+  offset_ = micro_size_ % stage_num_;
+  bias_ = (stage_num_ + offset_) * (chunk_num_ - 1) + (stage_num_ - stage_ - 1) * 2;
+  is_even_stage_ = stage_ % 2 == 0;
+=======
   offset_ = LongToSize(micro_size_ % stage_num_);
   bias_ = LongToSize((stage_num_ + SizeToLong(offset_)) * (chunk_num_ - 1) + (stage_num_ - stage_ - 1) * INT64_TWO);
   is_even_stage_ = stage_ % INT64_TWO == 0;
+>>>>>>> upstream/br_base
   if (micro_size_ < stage_num_) {
     MS_LOG(EXCEPTION) << "For 1F1B Scheduler, MicroBatch num must be larger or equal than StageNum, but got MicroBatch:"
                       << micro_size_ << " StageNum:" << stage_num_;

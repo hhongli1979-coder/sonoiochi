@@ -19,7 +19,10 @@ import pytest
 import mindspore
 from mindspore.nn import Cell
 from mindspore.common.generator import Generator
+<<<<<<< HEAD
+=======
 from mindspore.ops.function.random_func import uniform_ext
+>>>>>>> upstream/br_base
 
 rtol = 1e-3
 

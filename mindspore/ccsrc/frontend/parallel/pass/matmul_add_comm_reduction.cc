@@ -30,7 +30,10 @@
 namespace mindspore {
 namespace parallel {
 namespace {
+<<<<<<< HEAD
+=======
 constexpr size_t kCommReductionValidCommOpsNum = 2;
+>>>>>>> upstream/br_base
 constexpr auto MATMUL_ADD_COMM_BEGIN = "matmul_add_comm_begin";
 constexpr auto MATMUL_ADD_COMM_END = "matmul_add_comm_end";
 constexpr auto MATMUL_ADD_COMM_MUL = "matmul_add_comm_mul";
@@ -222,7 +225,11 @@ void HandleNodeBiasAdd(const AnfNodePtr &comm_node, const AnfNodePtr &add_node_i
   mindspore::tensor::TensorPtr tensor_ptr =
     std::make_shared<mindspore::tensor::Tensor>(rank_size, bias_dtype_ele->GetType());
   auto const_node = NewValueNode(MakeValue(tensor_ptr));
+<<<<<<< HEAD
+  const_node->set_abstract(bias_node_abstract);
+=======
   const_node->set_abstract(const_node->value()->ToAbstract());
+>>>>>>> upstream/br_base
 
   auto mul_prim = NewValueNode(prim::kPrimMul);
   auto cur_prim = GetValueNode<PrimitivePtr>(mul_prim);
@@ -259,7 +266,11 @@ void HandleNodePullUp(const AnfNodePtr &add_node, const std::vector<AnfNodePtr> 
     auto manager = graph->manager();
     MS_EXCEPTION_IF_NULL(manager);
     auto add_cnode = add_node->cast<CNodePtr>();
+<<<<<<< HEAD
+    HandleNodeBiasAdd(each_node, add_cnode->input(index));
+=======
     HandleNodeBiasAdd(each_node, add_cnode->input(index + 1));
+>>>>>>> upstream/br_base
     (void)manager->Replace(each_node, pre_node);
     MS_LOG(INFO) << "For comm reduction, pull up node next to comm node, node is: " << pre_node->DebugString();
     if ((*comm_node_map).find(add_node) == (*comm_node_map).end()) {
@@ -288,7 +299,11 @@ void HandleNodePullDown(const AnfNodePtr &add_node, const AnfNodePtr &comm_node)
 void HandleAddNode(const HashMap<AnfNodePtr, std::vector<AnfNodePtr>> &pull_down_node_map) {
   HashMap<AnfNodePtr, AnfNodePtr> comm_node_map;
   for (auto &each_pull_down_node : pull_down_node_map) {
+<<<<<<< HEAD
+    if (each_pull_down_node.second.size() < 2) {
+=======
     if (each_pull_down_node.second.size() < kCommReductionValidCommOpsNum) {
+>>>>>>> upstream/br_base
       MS_LOG(INFO) << "For comm reduction, cur node cannot find match structure, skip it. current node is "
                    << each_pull_down_node.first->DebugString();
       continue;

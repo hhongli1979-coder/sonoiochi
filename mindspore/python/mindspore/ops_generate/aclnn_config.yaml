@@ -33,6 +33,7 @@ ArgMaxExt: 'aclnnArgMax'
 Equal: 'aclnnEqTensor'
 Greater: 'aclnnGtTensor'
 ArgMaxWithValue: 'aclnnMaxDim'
+AntiQuant: 'aclnnAscendAntiQuant'
 ArgMinWithValue: 'aclnnMinDim'
 ConstantPadND: 'aclnnConstantPadNd'
 ReflectionPad1D: 'aclnnReflectionPad1d'
@@ -276,6 +277,12 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 
 # 100
 
+<<<<<<< HEAD
+# 176
+Atan2Ext: 'aclnnAtan2'
+# 238
+L1LossExt: 'aclnnL1Loss'
+=======
 # 151
 AcosExt: 'aclnnAcos'
 # 152
@@ -300,3 +307,4 @@ MatrixInverseExt: 'aclnnInverse'
 MedianExt: 'aclnnMedian'
 
 # 301
+>>>>>>> upstream/br_base

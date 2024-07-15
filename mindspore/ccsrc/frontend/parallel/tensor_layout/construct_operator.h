@@ -30,7 +30,11 @@ namespace parallel {
 using Args = std::vector<std::int64_t>;
 enum class ReshapeMode : int64_t {
   NO_RESHAPE = 0,
+<<<<<<< HEAD
+  FROM_ORIGIN_BASE_SLICE_TO_TO_ORIGIN_SLICE,
+=======
   FROM_ORIGIN_BASE_SLICE_TO_TO_ORIGIN_BASE_SLICE,
+>>>>>>> upstream/br_base
   FROM_ORIGIN_SLICE_TO_FROM_LAYOUT_SLICE,
   FROM_ORIGIN_BASE_SLICE_TO_FROM_ORIGIN_SLICE,
   TO_ORIGIN_SLICE_TO_TO_LAYOUT_SLICE,

@@ -61,7 +61,11 @@ constexpr auto kDumpOutputOnly = 2;
 constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
 constexpr auto kBracketsOffset = 1;
 constexpr auto kRegexPrefixLength = 11;
+<<<<<<< HEAD
+const std::set<std::string> kDefaultStatisticCategory = {"max", "min", "l2norm"};
+=======
 const std::vector<std::string> kDefaultStatisticCategory = {"max", "min", "l2norm"};
+>>>>>>> upstream/br_base
 const std::set<std::string> kDeviceStatisticCategory = {"max", "min", "avg", "l2norm"};
 const std::set<std::string> kHostStatisticCategory = {"max",
                                                       "min",
@@ -222,7 +226,11 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
             device_unsupported_items += statistic_item + ", ";
           }
         } else {
+<<<<<<< HEAD
+          statistic_category_.insert(statistic_item);
+=======
           statistic_category_.push_back(statistic_item);
+>>>>>>> upstream/br_base
           MS_LOG(INFO) << "The item: " << statistic_item
                        << " is a valid statistic category, it will be computed on device.";
         }
@@ -239,7 +247,11 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
         if (rt_find == kHostStatisticCategory.end()) {
           unsupported_items += statistic_item + ", ";
         } else {
+<<<<<<< HEAD
+          statistic_category_.insert(statistic_item);
+=======
           statistic_category_.push_back(statistic_item);
+>>>>>>> upstream/br_base
           MS_LOG(INFO) << "The item: " << statistic_item
                        << " is a valid statistic category, it will be computed on host.";
         }
@@ -528,8 +540,12 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleMode)) {
     auto sample_mode = CheckJsonKeyExist(*e2e_dump_setting, kSampleMode);
     ParseSampleMode(*sample_mode);
+<<<<<<< HEAD
+    if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleNum)) {
+=======
     if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleNum) &&
         sample_mode_ == static_cast<uint32_t>(DUMP_HEAD_AND_TAIL)) {
+>>>>>>> upstream/br_base
       auto sample_num = CheckJsonKeyExist(*e2e_dump_setting, kSampleNum);
       ParseSampleNum(*sample_num);
     }
@@ -746,10 +762,13 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     auto kernel_str = kernel.dump();
     MS_LOG(INFO) << "Need dump kernel:" << kernel_str;
     kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), '\"'), kernel_str.end());
+<<<<<<< HEAD
+=======
     kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), ' '), kernel_str.end());
     if (kernel_str == "") {
       continue;
     }
+>>>>>>> upstream/br_base
     if (static_cast<int>(kernel_str.find("name-regex(")) == 0 &&
         static_cast<int>(kernel_str.rfind(")")) == static_cast<int>(kernel_str.length()) - kBracketsOffset) {
       std::string kernel_reg_exp = kernel_str.substr(
@@ -864,6 +883,11 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
       if (e2e_dump_enabled_) {
         MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 3, 4";
       }
+<<<<<<< HEAD
+      break;
+    case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW):
+      break;
+=======
       break;
     case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW): {
       if (e2e_dump_enabled_) {
@@ -871,6 +895,7 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
       }
       break;
     }
+>>>>>>> upstream/br_base
     case static_cast<uint32_t>(DUMP_LITE_EXCEPTION): {
       auto context = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(context);
@@ -884,11 +909,14 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
           MS_LOG(WARNING) << "For e2e exception dump, it is not support to specify iteration, set iteration to all.";
           iteration_ = "all";
         }
+<<<<<<< HEAD
+=======
         if (e2e_dump_enabled_ && sample_mode_ != 0) {
           MS_LOG(WARNING) << "For e2e exception dump, it is not support to sample dump, set sample_mode to 0, the "
                              "whole tensor would be saved when exception occur.";
           sample_mode_ = 0;
         }
+>>>>>>> upstream/br_base
         break;
       } else {
         MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";

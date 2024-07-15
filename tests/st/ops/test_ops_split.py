@@ -219,7 +219,12 @@ def test_f_split_ext_dynamic():
     x1 = ms.Tensor(np_x1, ms.float32)
     np_x2 = np.arange(4 * 6 * 4).reshape(4, 6, 4)
     x2 = ms.Tensor(np_x2, ms.float32)
+<<<<<<< HEAD
+    TEST_OP(split_forward_func, [[x1, 2, 1], [x2, 2, 1]], '', disable_input_check=True, disable_yaml_check=True,
+            disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'])
+=======
     TEST_OP(split_forward_func_dynamic, [[x1, 2, 0], [x2, 3, 1]], 'split_tensor')
+>>>>>>> upstream/br_base
 
 @pytest.mark.level1
 @pytest.mark.env_onecard

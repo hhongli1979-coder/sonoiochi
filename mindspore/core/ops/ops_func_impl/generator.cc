@@ -21,14 +21,22 @@
 #include <unordered_map>
 #include <memory>
 #include "ops/op_utils.h"
+<<<<<<< HEAD
+=======
 #include "ops/ops_func_impl/simple_infer.h"
+>>>>>>> upstream/br_base
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
 using namespace generator;
 namespace {
+<<<<<<< HEAD
+int64_t GetCmd(AbstractBasePtr cmd) {
+  auto cmd_opt = GetScalarValue<int64_t>(cmd->GetValue());
+=======
 int64_t GetCmd(ValuePtr cmd) {
   auto cmd_opt = GetScalarValue<int64_t>(cmd);
+>>>>>>> upstream/br_base
   if (MS_UNLIKELY(!cmd_opt.has_value())) {
     MS_LOG(EXCEPTION) << "Cmd value unavailable.";
   }
@@ -38,6 +46,20 @@ int64_t GetCmd(ValuePtr cmd) {
 }
 
 static std::unordered_map<int64_t, std::vector<TypePtr>> kGeneratorInputFormat{
+<<<<<<< HEAD
+  {STEP, {ParamType, ParamType, ParamType}},                  // step, seed, offset
+  {SEED, {ParamType, ParamType}},                             // seed, offset
+  {GET_STATE, {ParamType, ParamType}},                        // seed, offset
+  {SET_STATE, {ParamType, ParamType, ParamType, ParamType}},  // seed, offset, new_seed, new_offset
+  {UNPACK_STATE, {StateType}},                                // state
+  {INITIAL_SEED, {ParamType}},                                // seed
+};
+}  // namespace
+
+int32_t GeneratorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) const {
+  int64_t cmd = GetCmd(input_args[kCmdIndex]);
+=======
   {STEP, {ParamType, ParamType, ParamType}},         // seed, offset, step
   {SEED, {ParamType, ParamType}},                    // seed, offset
   {GET_STATE, {ParamType, ParamType}},               // seed, offset
@@ -57,6 +79,7 @@ TypePtrList GeneratorFuncImpl::InferType(const PrimitivePtr &primitive, const Va
 int32_t GeneratorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
   int64_t cmd = GetCmd(input_args[kCmdIndex]->GetValue());
+>>>>>>> upstream/br_base
   const auto cmd_str = GeneratorEnumToString.at(cmd);
   const auto expected_types = kGeneratorInputFormat[cmd];
   auto input_types = input_args[kInputsIndex]->GetType()->cast<TuplePtr>();
@@ -67,8 +90,13 @@ int32_t GeneratorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   } else {
     auto element_types = input_types->elements();
     MS_CHECK_VALUE(element_types.size() == expected_types.size(),
+<<<<<<< HEAD
+                   CheckAndConvertUtils::CheckInteger("input number for cmd " + cmd_str, input_args.size(), kEqual,
+                                                      expected_types.size(), primitive->name()));
+=======
                    "input number for cmd " + cmd_str + " should be " + std::to_string(expected_types.size()) +
                      ", but got " + std::to_string(element_types.size()));
+>>>>>>> upstream/br_base
     for (size_t i = 0; i < element_types.size(); ++i) {
       CheckAndConvertUtils::CheckTensorTypeValid("inputs", element_types[i], {expected_types[i]}, primitive->name());
     }
@@ -78,17 +106,74 @@ int32_t GeneratorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
 
 BaseShapePtr GeneratorFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
+<<<<<<< HEAD
+  int64_t cmd = GetCmd(input_args[kCmdIndex]);
+  std::vector<ShapeVector> infer_shapes{};
+  switch (cmd) {
+    case STEP:
+      infer_shapes = {{1}, {1}};
+      break;
+    case SEED:
+      infer_shapes = {{1}};
+      break;
+    case GET_STATE:
+      infer_shapes = {{sizeof(param_type) * 2}};
+      break;
+    case SET_STATE:
+      infer_shapes = {{1}};
+      break;
+    case UNPACK_STATE:
+      infer_shapes = {{1}, {1}};
+      break;
+    case INITIAL_SEED:
+      infer_shapes = {{1}};
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "Unknown cmd: " << cmd;
+  }
+  std::vector<abstract::BaseShapePtr> infer_shape_ptrs{infer_shapes.size()};
+=======
   ShapeArray infer_shapes = {{1}, {1}, {sizeof(param_type) * 2}};
   std::vector<abstract::BaseShapePtr> infer_shape_ptrs(infer_shapes.size());
+>>>>>>> upstream/br_base
   std::transform(infer_shapes.begin(), infer_shapes.end(), infer_shape_ptrs.begin(),
                  [](ShapeVector &v) { return std::make_shared<abstract::Shape>(v); });
   return std::make_shared<abstract::TupleShape>(infer_shape_ptrs);
 }
 
 TypePtr GeneratorFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
+<<<<<<< HEAD
+  int64_t cmd = GetCmd(input_args[kCmdIndex]);
+  std::vector<TypePtr> infer_types{};
+  switch (cmd) {
+    case STEP:
+      infer_types = {ParamType, ParamType};
+      break;
+    case SEED:
+      infer_types = {ParamType};
+      break;
+    case GET_STATE:
+      infer_types = {StateType};
+      break;
+    case SET_STATE:
+      infer_types = {kInt64};
+      break;
+    case UNPACK_STATE:
+      infer_types = {ParamType, ParamType};
+      break;
+    case INITIAL_SEED:
+      infer_types = {ParamType};
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "Unknown cmd: " << cmd;
+  }
+  return std::make_shared<Tuple>(infer_types);
+}
+=======
   const TypePtrList infer_types = {ParamType, ParamType, StateType};
   return std::make_shared<Tuple>(infer_types);
 }
 
 REGISTER_SIMPLE_INFER(kNameGenerator, GeneratorFuncImpl)
+>>>>>>> upstream/br_base
 }  // namespace mindspore::ops

@@ -130,8 +130,44 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
     MS_EXCEPTION_IF_NULL(parallel_context);
     auto is_pp_interleave = parallel_context->pipeline_interleave();
     if (common::AnfAlgo::IsCommunicationOp(node)) {
+<<<<<<< HEAD
+      if (!is_pp_interleave) {
+        AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
+        enable_multi_stream = true;
+      } else {
+        auto cnode = node->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
+        if (IsPrimitiveCNode(node, std::make_shared<Primitive>(kSendOpName))) {
+          if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+            AnfAlgo::SetStreamId(kBackwardSendStreamIndex, node.get());
+            common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kBackwardSendStreamIndex), node);
+            enable_multi_stream = true;
+          } else {
+            AnfAlgo::SetStreamId(kForwardSendStreamIndex, node.get());
+            common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kForwardSendStreamIndex), node);
+            enable_multi_stream = true;
+          }
+        } else if (IsPrimitiveCNode(node, std::make_shared<Primitive>(kReceiveOpName))) {
+          if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+            AnfAlgo::SetStreamId(kBackwardReceiveStreamIndex, node.get());
+            common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kBackwardReceiveStreamIndex), node);
+            enable_multi_stream = true;
+          } else {
+            AnfAlgo::SetStreamId(kForwardReceiveStreamIndex, node.get());
+            common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kForwardReceiveStreamIndex), node);
+            enable_multi_stream = true;
+          }
+        } else {
+          AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
+          common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
+          enable_multi_stream = true;
+        }
+      }
+=======
       AddStreamIdForCommunicationOp(node, is_pp_interleave);
       enable_multi_stream = true;
+>>>>>>> upstream/br_base
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);

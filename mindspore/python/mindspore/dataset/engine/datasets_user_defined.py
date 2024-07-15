@@ -685,7 +685,11 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             allocation to copy data between processes, the total occupied shared memory will increase as
             ``num_parallel_workers`` and :func:`mindspore.dataset.config.set_prefetch_size` increase. If set to -1,
             shared memory will be dynamically allocated with the actual size of data. This is only used if
+<<<<<<< HEAD
+            ``python_multiprocessing`` is set to True. Default: 16.
+=======
             ``python_multiprocessing`` is set to True. Default: ``6``.
+>>>>>>> upstream/br_base
 
     Raises:
         RuntimeError: If source raises an exception during execution.

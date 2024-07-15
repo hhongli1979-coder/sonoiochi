@@ -137,8 +137,12 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (IsDynamicShapeFuncGraph(func_graph)) {
+<<<<<<< HEAD
+    if (context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "O2") {
+=======
     if (context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "O2" &&
         context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+>>>>>>> upstream/br_base
       MS_LOG(INFO) << "set dynamic shape RunMode::kGraphMode";
       return RunMode::kGraphMode;
     }
@@ -439,11 +443,20 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
   auto env_device_id = std::to_string(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
   auto enable_hccl = inst_context->get_param<bool>(MS_CTX_ENABLE_HCCL);
+<<<<<<< HEAD
+  MS_LOG(INFO) << "Values for hccl options: env_table_file[" << env_table_file << "], simulation_level["
+               << simulation_level << "], env_rank_id[" << env_rank_id << "], env_device_id[" << env_device_id
+               << "], enable_hccl[" << enable_hccl << "], UseDynamicCluster[" << common::UseDynamicCluster() << "].";
+
+  auto escluster_config_path = common::GetEnv("ESCLUSTER_CONFIG_PATH");
+
+=======
   auto escluster_config_path = common::GetEnv("ESCLUSTER_CONFIG_PATH");
 
   MS_LOG(INFO) << "Values for hccl options: env_table_file[" << env_table_file << "], simulation_level["
                << simulation_level << "], env_rank_id[" << env_rank_id << "], env_device_id[" << env_device_id
                << "], enable_hccl[" << enable_hccl << "], UseDynamicCluster[" << common::UseDynamicCluster() << "].";
+>>>>>>> upstream/br_base
   if (enable_hccl &&
       (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty()) ||
        hccl::HcclAdapter::GetInstance().UseHcclCM()) &&

@@ -22,7 +22,10 @@
 #include "ops/op_utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
+<<<<<<< HEAD
+=======
 #include "ops/ops_func_impl/simple_infer.h"
+>>>>>>> upstream/br_base
 
 namespace mindspore {
 namespace ops {
@@ -40,6 +43,8 @@ BaseShapePtr BinaryCrossEntropyGradFuncImpl::InferShape(
 
   return input_shape_ptr->Clone();
 }
+<<<<<<< HEAD
+=======
 
 TypePtrList BinaryCrossEntropyGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                                       const ValuePtrList &input_values) const {
@@ -58,5 +63,6 @@ ShapeArray BinaryCrossEntropyGradFuncImpl::InferShape(const PrimitivePtr &primit
 
 REGISTER_SIMPLE_INFER(kNameBinaryCrossEntropyGrad, BinaryCrossEntropyGradFuncImpl)
 
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore

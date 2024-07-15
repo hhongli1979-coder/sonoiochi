@@ -93,6 +93,8 @@ class ByteCodeRunStatistic {
   std::map<uint64_t, size_t> graph_;
 };
 
+<<<<<<< HEAD
+=======
 class StaticAnalysisExceptionCleaner {
  public:
   StaticAnalysisExceptionCleaner() = default;
@@ -135,6 +137,7 @@ class RunEnvironment {
   bool task_sink_ = false;
 };
 
+>>>>>>> upstream/br_base
 static void PrintGuardPerf() {
   std::map<std::string, std::pair<size_t, size_t>> guard_info;
   std::map<std::string, std::pair<size_t, size_t>> guard_freq_info;
@@ -637,6 +640,10 @@ static auto Analyze(const GraphBuilderPtr &g) {
 static void GraphCapture(JitCompileResults *jcr) {
   TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
   MS_EXCEPTION_IF_NULL(jcr->code);
+<<<<<<< HEAD
+  AObjectSourceScope resource;
+=======
+>>>>>>> upstream/br_base
 
   GraphJitConfig &conf = *jcr->conf;
   AObject::SetTraceFlag(conf.GetBoolConfig(GraphJitConfig::kTraceFlag));
@@ -972,9 +979,13 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kCapture, runtime::ProfilerEvent::kCaptureProcess,
                                        "PIJitCapture");
     c->stat = JitCompileResults::GRAPH_BUILDING;
+<<<<<<< HEAD
+    GraphCapture(c);
+=======
     auto aobject_resource = AObject::MakeResource();
     GraphCapture(c);
     sc.ApplySignature();
+>>>>>>> upstream/br_base
     if (c->stat == JitCompileResults::GRAPH_CAPTURED) {
       PyFrameObject *f = PrepareCallCompiledCallable(tstate, c->origin_frame_, c);
       frame = py::reinterpret_steal<py::object>(reinterpret_cast<PyObject *>(f));

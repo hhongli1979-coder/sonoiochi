@@ -1295,14 +1295,23 @@ void GetEnvDumpIrLineLevel(LocDumpMode *dump_location) {
 
 void DumpNodeCounting(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> *sub_graphs,
                       std::ostringstream &oss, const std::vector<AnfNodePtr> &nodes) {
+<<<<<<< HEAD
+  oss << "node counting information:" << std::endl;
+  oss << "total number of nodes: " << nodes.size() << std::endl;
+=======
   oss << "Node counting information:" << std::endl;
   oss << "Total number of nodes: " << nodes.size() << std::endl;
+>>>>>>> upstream/br_base
   auto total_cnode =
     std::accumulate((*sub_graphs).cbegin(), (*sub_graphs).cend(), 0,
                     [](const int32_t previous, const std::pair<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> &pair) {
                       return previous + pair.second->cnode_num;
                     });
+<<<<<<< HEAD
+  oss << "total number of cnodes: " << total_cnode << std::endl;
+=======
   oss << "Total number of cnodes: " << total_cnode << std::endl;
+>>>>>>> upstream/br_base
   oss << std::endl;
 }
 

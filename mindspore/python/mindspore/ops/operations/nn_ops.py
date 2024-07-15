@@ -36,9 +36,16 @@ from ..auto_generate import (CeLU, Flatten, LogSoftmax, ReLU, ReLU6, Dense, Tanh
                              GridSampler3D, GridSampler2D, LayerNorm, LayerNormExt, HShrink, AdamWeightDecay, Dropout,
                              ApplyRotaryPosEmb, PagedAttention, PagedAttentionMask, ReshapeAndCache,
                              FlashAttentionScore, Embedding, UpsampleNearest1D, UpsampleNearest2D,
+<<<<<<< HEAD
+                             UpsampleNearest3D, UpsampleTrilinear3D, RmsNorm,
+                             UpsampleBilinear2D, UpsampleLinear1D,
+                             BinaryCrossEntropy, BCEWithLogitsLoss,
+                             L1LossExt)
+=======
                              UpsampleNearest3D, UpsampleTrilinear3D,
                              UpsampleBilinear2D, UpsampleLinear1D,
                              BinaryCrossEntropy, BCEWithLogitsLoss)
+>>>>>>> upstream/br_base
 from .manually_defined import BatchNorm
 
 
@@ -9596,6 +9603,29 @@ class AllFinite(Primitive):
     Check all gradients is finite.
     """
     @prim_attr_register
+<<<<<<< HEAD
+    def __init__(self, num_heads, input_layout="BSH", scale_value=1.0, num_key_value_heads=0, block_size=0,
+                 inner_precise=1):
+        """Initialize IncreFlashAttention."""
+        validator.check_value_type('num_heads', num_heads, [int], self.name)
+        validator.check_value_type('input_layout', input_layout, [str], self.name)
+        validator.check_value_type('scale_value', scale_value, [float], self.name)
+        validator.check_value_type('num_key_value_heads', num_key_value_heads, [int], self.name)
+        validator.check_value_type('block_size', block_size, [int], self.name)
+        validator.check_value_type('inner_precise', inner_precise, [int], self.name)
+        self.init_prim_io_names(inputs=["query", "key", "value", "attn_mask", "actual_seq_lengths", "pse_shift",
+                                        "dequant_scale1", "quant_scale1", "dequant_scale2", "quant_scale2",
+                                        "quant_offset2", "antiquant_scale", "antiquant_offset", "block_table"],
+                                outputs=["attention_out"])
+
+
+class AllFinite(Primitive):
+    r"""
+    Check all gradients is finite.
+    """
+    @prim_attr_register
+=======
+>>>>>>> upstream/br_base
     def __init__(self):
         """Initialize"""
         self.init_prim_io_names(inputs=['gradients'],

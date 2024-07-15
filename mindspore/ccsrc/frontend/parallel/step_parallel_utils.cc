@@ -431,6 +431,10 @@ void RedistributionNextNodeInMakeTuple(
   std::vector<std::pair<std::pair<AnfNodePtr, std::vector<int>>, std::vector<int>>> *next_nodes) {
   auto modified_get_item_idx = RemovePlaceholderIdx(get_item_index);
   std::vector<int> input_index = {node_pair.second};
+<<<<<<< HEAD
+  if (*make_tuple_index != -1) {
+    int node_pos = IsSomePrimitiveList(use_cnode, SUPPORT_NEW_SHAPEBASE_OPS) ? node_pair.second : 1;
+=======
   const std::string kIncreFlashAttentionName = "IncreFlashAttention";
   if (*make_tuple_index != -1) {
     int node_pos = node_pair.second;
@@ -438,6 +442,7 @@ void RedistributionNextNodeInMakeTuple(
       node_pos = IsSomePrimitiveList(use_cnode, SUPPORT_NEW_SHAPEBASE_OPS) ? node_pair.second : 1;
     }
     MS_LOG(DEBUG) << "use_cnode name: " << common::AnfAlgo::GetCNodeName(use_cnode) << " ,node_pos: " << node_pos;
+>>>>>>> upstream/br_base
     auto real_node = GetRealKernelNode(use_cnode->input(node_pos), -1, nullptr);
     if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple)) {
       input_index.push_back(LongToInt((*make_tuple_index) + 1));
@@ -1130,7 +1135,12 @@ bool IsSplittableOperator(const std::string &op_name) {
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
      AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER, ASCEND_QUANTV2,
      MIN_MAX_UPDATE_PER_CHANNEL, FFN, FLASH_ATTENTION_SCORE, ASCEND_QUANT, ASCEND_DEQUANT, GRID_SAMPLER_2D, ANTI_QUANT,
+<<<<<<< HEAD
+     CONVOLUTION, FFTSHIFT, IFFTSHIFT, FFT, IFFT, FFT2, IFFT2, FFTN, IFFTN, RFFT, IRFFT, RFFT2, IRFFT2, RFFTN, IRFFTN,
+     HFFT, IHFFT, HFFT2, IHFFT2, HFFTN, IHFFTN, DCT, IDCT, DCTN, IDCTN, SOLVE_TRIANGULAR, TRACEV2, LSTSQV2};
+=======
      CONVOLUTION, LIN_SPACE_EXT, ONEHOTEXT};
+>>>>>>> upstream/br_base
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -3276,6 +3286,8 @@ std::string GetSerialNumberString(size_t number) {
   return oss.str();
 }
 
+<<<<<<< HEAD
+=======
 // Get single device capacity in Go
 size_t GetDeviceCapacity() {
   auto context = MsContext::GetInstance();
@@ -3307,6 +3319,7 @@ size_t GetDeviceCapacity() {
   return size_from_context;
 }
 
+>>>>>>> upstream/br_base
 abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, const AnfNodePtrList &input_list) {
   MS_EXCEPTION_IF_NULL(primitive);
   std::vector<AbstractBasePtr> input_args;

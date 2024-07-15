@@ -37,6 +37,8 @@
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/queue.h"
 #include "minddata/dataset/util/wait_post.h"
+<<<<<<< HEAD
+=======
 #ifndef BUILD_LITE
 #include "mindspore/core/utils/file_utils.h"
 namespace platform = mindspore;
@@ -44,6 +46,7 @@ namespace platform = mindspore;
 #include "mindspore/lite/src/common/file_utils.h"
 namespace platform = mindspore::lite;
 #endif
+>>>>>>> upstream/br_base
 
 namespace mindspore {
 namespace dataset {

@@ -52,8 +52,14 @@ void UniformExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
                                         const std::vector<KernelTensor *> &outputs) {
   a_ = GetDoubleFromTensor(inputs[kIndex1]);
   b_ = GetDoubleFromTensor(inputs[kIndex2]);
+<<<<<<< HEAD
+
+  seed_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]));
+  offset_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]));
+=======
   seed_ = 0;
   offset_ = 0;
+>>>>>>> upstream/br_base
 
   GetWorkspaceForResize(inputs[kIndex0], a_, b_, seed_, offset_);
 }

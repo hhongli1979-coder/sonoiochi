@@ -136,7 +136,20 @@ void KernelActor::Init() {
 
   auto input0 = cnode->input(kAnfPrimitiveIndex);
   if (IsValueNode<FuncGraph>(input0)) {
+<<<<<<< HEAD
+    MS_LOG(INFO) << "cnode is not a func graph value node : " << kernel_->DebugString() << ".";
+    return;
+  }
+  auto device_context = device_contexts_[0];
+  // cpu kernel does not need multi stream process, and gpu kernel has not adapt it currently.
+  if (device_context->GetDeviceType() == device::DeviceType::kCPU ||
+      device_context->GetDeviceType() == device::DeviceType::kGPU) {
+    MS_LOG(DEBUG) << "kernel : " << cnode->DebugString() << " device type is " << device_context->GetDeviceType()
+                  << ", will skip multi stream process.";
+    is_multi_stream_process_skipped_ = true;
+=======
     MS_LOG(INFO) << "Cnode is not a func graph value node : " << kernel_->fullname_with_scope() << ".";
+>>>>>>> upstream/br_base
     return;
   }
 
@@ -913,10 +926,16 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
                               output_device_tensors_, device_contexts_[0], context, &GetAID());
   }
 
+<<<<<<< HEAD
+  if (!IsSkippedLaunch(kernel_, nullptr) && !LaunchKernel(context)) {
+    MS_LOG(EXCEPTION) << "#umsg#Kernel error:#umsg#Launch kernel failed: " + kernel_->fullname_with_scope()
+                      << trace::DumpSourceLines(kernel_);
+=======
   if (!LaunchKernel(context, IsSkippedLaunch(kernel_, nullptr))) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
                                               kernel_->fullname_with_scope()
                                          << trace::DumpSourceLines(kernel_);
+>>>>>>> upstream/br_base
   }
 
   if (debug_aid_ != nullptr || recorder_aid_ != nullptr) {

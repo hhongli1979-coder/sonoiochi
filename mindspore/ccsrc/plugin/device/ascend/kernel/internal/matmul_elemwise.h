@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/internal/matmul_elemwise.h
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_ELEMWISE_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_ELEMWISE_H_
+========
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_QUANT_BATCH_MATMUL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_QUANT_BATCH_MATMUL_H_
+>>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/internal/quant_batch_matmul.h
 
 #include <string>
 #include <utility>
@@ -24,17 +29,31 @@
 
 namespace mindspore {
 namespace kernel {
+<<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/internal/matmul_elemwise.h
 class InternalMatmulElemBase : public InternalKernelMod {
  public:
   explicit InternalMatmulElemBase(std::string &&op_type) : InternalKernelMod(std::move(op_type)) {}
   ~InternalMatmulElemBase() = default;
+========
+class InternalQuantBatchMatmul : public InternalKernelMod {
+ public:
+  InternalQuantBatchMatmul() : InternalKernelMod("QuantBatchMatmul") {}
+  ~InternalQuantBatchMatmul() = default;
+>>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/internal/quant_batch_matmul.h
 
  protected:
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
+<<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/internal/matmul_elemwise.h
   virtual uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) = 0;
 };
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_ELEMWISE_H_
+========
+};
+}  // namespace kernel
+}  // namespace mindspore
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_QUANT_BATCH_MATMUL_H_
+>>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/internal/quant_batch_matmul.h

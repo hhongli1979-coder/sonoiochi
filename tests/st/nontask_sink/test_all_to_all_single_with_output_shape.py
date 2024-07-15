@@ -21,7 +21,11 @@ from mindspore.communication import init
 from mindspore.communication.comm_func import all_to_all_single_with_output_shape
 from mindspore.communication.management import get_rank
 
+<<<<<<< HEAD
+# 'all_to_all_single_with_output_shape' function only supports KernelByKernel mode by now. So we set 'GRAPH_OP_RUN' to 1.
+=======
 # 'all_to_all_single_with_output_shape' function only supports KernelByKernel mode by now.
+>>>>>>> upstream/br_base
 np.random.seed(1)
 ms.set_context(jit_level='O0')
 ms.context.set_context(mode=ms.context.PYNATIVE_MODE, device_target="Ascend")

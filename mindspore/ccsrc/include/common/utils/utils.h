@@ -409,8 +409,11 @@ constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
 constexpr auto kAttrOriginOutputShape = "origin_output_shape";
 constexpr auto kAttrOriginInputShapes = "origin_input_shapes";
 constexpr char kAttrNotRemove[] = "not_remove";
+<<<<<<< HEAD
+=======
 constexpr const char kAttrValueDepend[] = "value_depend";
 constexpr const char kAttrOnlyDependShape[] = "only_depend_shape";
+>>>>>>> upstream/br_base
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -756,6 +759,10 @@ COMMON_EXPORT bool IsMemoryPoolRecycle();
 COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);
 // only sync once flag
 COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
+<<<<<<< HEAD
+
+=======
+>>>>>>> upstream/br_base
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
 COMMON_EXPORT std::string GetPythonStackStr();

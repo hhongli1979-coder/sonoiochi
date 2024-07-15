@@ -1,5 +1,9 @@
 /**
+<<<<<<< HEAD
+ * Copyright 2023 Huawei Technologies Co., Ltd
+=======
  * Copyright 2024 Huawei Technologies Co., Ltd
+>>>>>>> upstream/br_base
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +20,22 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_SHARED_MEMORY_QUEUE_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_SHARED_MEMORY_QUEUE_H_
 
+<<<<<<< HEAD
+#include <memory>
+#include <utility>
+#include <vector>
+#if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#include <unistd.h>
+#include <stdio.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <signal.h>
+#include <errno.h>
+#include <sys/ipc.h>
+#include <sys/msg.h>
+#include <stdlib.h>
+#include <sys/shm.h>
+=======
 #include <utility>
 #include <vector>
 
@@ -29,6 +49,7 @@
 #include <sys/shm.h>
 #include <sys/types.h>
 #include <unistd.h>
+>>>>>>> upstream/br_base
 #endif
 
 #include "include/api/status.h"
@@ -41,6 +62,8 @@
 namespace mindspore {
 namespace dataset {
 #if !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+<<<<<<< HEAD
+=======
 
 const int kShmPermission = 0600;
 
@@ -57,6 +80,7 @@ const int kTensorDataLen = 8;
 const int kNormalCTensor = 0;
 const int kPythonDictObject = 1;
 
+>>>>>>> upstream/br_base
 class DATASET_API SharedMemoryQueue {
  public:
   explicit SharedMemoryQueue(const key_t &key);
@@ -68,16 +92,25 @@ class DATASET_API SharedMemoryQueue {
   // flag, uint32_t, the flag maybe kFlagNone, kFlagEOE, kFlagEOF, kFlagWait, kFlagQuit, kFlagSkip, kFlagError
   // size, uint32_t, the size of tensor in the TensorRow
   //        types, [uint32_t, uint32_t, uint32_t, ...], the type of the Tensor which maybe:
+<<<<<<< HEAD
+  //                                                    0: data_
+  //                                                    1: python_array_
+  //                                                    2: python_dict_
+=======
   //                                                    0: data_ / python_array_
   //                                                    1: python_dict_
   // case1: tensor is C Tensor with data_ / Python Array with data_
+>>>>>>> upstream/br_base
   //        shapes, [uint32_t, [], uint32_t, [], uint32_t, [], ...], every shape of the Tensor
   //        types, [uint32_t , uint32_t, uint32_t, ...], the data type of the Tensor
   //        data, [length, data, length, data, length, data, ...], the data of the Tensor
   //                                                               length, uint64_t
   //                                                               data, char, the memory data
+<<<<<<< HEAD
+=======
   // case2: tensor is Python Dict wiht data_ but without shape & type
   //        data, [length, data, length, data, ...], the data of the Tensor
+>>>>>>> upstream/br_base
   Status FromTensorRow(const TensorRow &in_row);
 
   Status ToTensorRow(TensorRow *out_row, const int &shm_id, const uint64_t &shm_size);

@@ -689,7 +689,10 @@ void OperatorInfo::SetRepeatedCalcDevMatrix() {
 }
 
 void OperatorInfo::ResetTupleTensorMapIfRepeatedCalc(NewTensorMaps *tensor_map_new) {
+<<<<<<< HEAD
+=======
   MS_EXCEPTION_IF_NULL(tensor_map_new);
+>>>>>>> upstream/br_base
   for (auto &tensor_map : *tensor_map_new) {
     if (tensor_map->is_list()) {
       std::vector<ShapeBasePtr> new_list;
@@ -1480,12 +1483,15 @@ Status OperatorInfo::CheckInputLayout() {
                 << " does not support config layout. Please check "
                    "https://www.mindspore.cn/docs/zh-CN/r2.3.0rc2/note/operator_list_parallel.html to get limitation "
                    "and more details";
+<<<<<<< HEAD
+=======
   // Check self_define_shard attribute
   if (!self_define_shard_) {
     MS_LOG(ERROR) << "Please set add_prim_attr('self_define_shard', True) to " << name_
                   << " to config layout for this ops";
     return FAILED;
   }
+>>>>>>> upstream/br_base
   return FAILED;
 }
 

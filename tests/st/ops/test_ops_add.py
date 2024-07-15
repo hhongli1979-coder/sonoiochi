@@ -68,14 +68,25 @@ def test_ops_forward(context_mode):
 
     add_cell.set_inputs(ms.tensor(shape=[None, None, None, None], dtype=ms.float16),
                         ms.tensor(shape=None, dtype=ms.float16), alpha)
+<<<<<<< HEAD
 
     x = np.random.randn(3, 73, 3, 768).astype(np.float16)
     y = np.random.randn(1).astype(np.float16)
 
+=======
+
+    x = np.random.randn(3, 73, 3, 768).astype(np.float16)
+    y = np.random.randn(1).astype(np.float16)
+
+>>>>>>> upstream/br_base
     output = add_cell(ms.tensor(x), ms.tensor(y), alpha).asnumpy()
     expect = x + y * alpha
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
+<<<<<<< HEAD
+    del os.environ["GRAPH_OP_RUN"]
+=======
+>>>>>>> upstream/br_base
 
 
 @pytest.mark.level1
@@ -143,6 +154,10 @@ def test_ops_bf16(context_mode):
     expect = np.ones_like(y)
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
+<<<<<<< HEAD
+    del os.environ["GRAPH_OP_RUN"]
+=======
+>>>>>>> upstream/br_base
 
 
 @pytest.mark.level1

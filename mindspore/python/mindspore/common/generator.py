@@ -40,7 +40,11 @@ STEP = 0
 SEED = 1
 GET_STATE = 2
 SET_STATE = 3
+<<<<<<< HEAD
+UNPACK_STATE = 4
+=======
 MANUAL_SEED = 4
+>>>>>>> upstream/br_base
 INITIAL_SEED = 5
 
 
@@ -95,7 +99,14 @@ class Generator:
         Args:
             state (tensor): target state of the generator.
         """
+<<<<<<< HEAD
+        current_seed, offset = self._generator(
+            UNPACK_STATE, (state,))
+        self._generator(SET_STATE,
+                        (self._seed, self._offset, current_seed, offset))
+=======
         self._generator(SET_STATE, (self._seed, self._offset, state))
+>>>>>>> upstream/br_base
 
     def get_state(self):
         """
@@ -104,7 +115,11 @@ class Generator:
         Returns:
             Tensor, generator state.
         """
+<<<<<<< HEAD
+        return self._generator(GET_STATE, (self._seed, self._offset))[0]
+=======
         return self._generator(GET_STATE, (self._seed, self._offset))[2]
+>>>>>>> upstream/br_base
 
     def seed(self):  # pylint: disable=redefined-outer-name
         """
@@ -127,8 +142,13 @@ class Generator:
         Returns:
             Generator, the generator instance.
         """
+<<<<<<< HEAD
+        self._generator(SET_STATE,
+                        (self._seed, self._offset, seed, 0))
+=======
         seed = Tensor(seed, mstype.int64)
         self._generator(MANUAL_SEED, (self._seed, self._offset, seed))
+>>>>>>> upstream/br_base
         return self
 
     def initial_seed(self):
@@ -138,8 +158,12 @@ class Generator:
         Returns:
             The initial seed of generator.
         """
+<<<<<<< HEAD
+        current_seed = self._generator(INITIAL_SEED, (self._seed,))[0]
+=======
         current_seed = self._generator(
             INITIAL_SEED, (self._seed, self._offset))[0]
+>>>>>>> upstream/br_base
         return self._to_scalar(current_seed)
 
 
@@ -148,12 +172,20 @@ class Generator:
         Return current seed and offset, and update offset for the next call.
 
         Args:
+<<<<<<< HEAD
+            step (int, Tensor): Update offset by step.
+=======
             step (Tensor): Update offset by step.
+>>>>>>> upstream/br_base
 
         Returns:
             Current seed and offset.
         """
+<<<<<<< HEAD
+        return self._generator(STEP, (self._seed, self._offset, step,))
+=======
         return self._generator(STEP, (self._seed, self._offset, step,))[:2]
+>>>>>>> upstream/br_base
 
 
 default_generator = _random_seeded_generator()

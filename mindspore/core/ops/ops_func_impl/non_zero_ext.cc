@@ -20,7 +20,10 @@
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+<<<<<<< HEAD
+=======
 #include "ops/ops_func_impl/simple_infer.h"
+>>>>>>> upstream/br_base
 
 namespace mindspore {
 namespace ops {
@@ -69,6 +72,8 @@ int32_t NonZeroExtFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   return OP_CHECK_SUCCESS;
 }
 
+<<<<<<< HEAD
+=======
 ShapeArray NonZeroExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
@@ -103,5 +108,6 @@ TypePtrList NonZeroExtFuncImpl::InferType(const PrimitivePtr &primitive, const V
   return type_tuple;
 }
 REGISTER_SIMPLE_INFER(kNameNonZeroExt, NonZeroExtFuncImpl)
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore

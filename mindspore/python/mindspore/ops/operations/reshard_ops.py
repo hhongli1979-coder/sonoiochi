@@ -15,7 +15,10 @@
 """Operators for reshard."""
 from mindspore.ops.primitive import Primitive, prim_attr_register
 
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 class Reshard(Primitive):
     r"""
     Reshard the tensor by the given in_layout and out_layout, which can precisely
@@ -42,7 +45,10 @@ class Reshard(Primitive):
         >>> reshard = ops.Reshard(layout, layout, in_strategy)
         >>> reshard(tensor)
     """
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
     @prim_attr_register
     def __init__(self, in_layout, out_layout, in_strategy):
         super().__init__(name="Reshard")

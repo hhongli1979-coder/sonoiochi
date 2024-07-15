@@ -31,6 +31,48 @@
 
 namespace mindspore {
 namespace parallel {
+<<<<<<< HEAD
+Status VirtualDatasetInfo::CheckStrategy(const StrategyPtr &strategy) {
+  std::vector<std::vector<int64_t>> squashed_stra;
+  std::vector<std::vector<int64_t>> squashed_shape;
+  if (strategy == nullptr) {
+    MS_LOG(ERROR) << name_ << ": The strategy is null.";
+    return FAILED;
+  }
+  if (inputs_shape_new_.empty()) {
+    squashed_stra = strategy->GetInputDim();
+    squashed_shape = inputs_shape_;
+    if (squashed_stra.empty()) {
+      MS_LOG(ERROR) << name_ << ": Strategy size must be larger than 1.";
+      return FAILED;
+    }
+  } else {
+    if (!strategy->HasTupleInTupleStrategy()) {
+      MS_LOG(ERROR) << name_ << ": The strategy must be tuple in tuple.";
+      return FAILED;
+    }
+    NewStrategies stra = strategy->GetInputNewDim();
+    if (stra.empty()) {
+      MS_LOG(ERROR) << name_ << ": Strategy size must be larger than 1.";
+      return FAILED;
+    }
+    // Squash shapevalue and shapelist into one vector
+    // ((1,2), ((1,2), (1,2))) -> ((1,2), (1,2), (1,2))
+    for (size_t i = 0; i < stra.size(); ++i) {
+      if (stra[i]->is_list() != inputs_shape_new_[i]->is_list()) {
+        MS_LOG(ERROR) << name_ << ": The strategy and shape must be both list or both value.";
+        return FAILED;
+      }
+      auto shape_element = inputs_shape_new_[i]->GetAllElements();
+      auto stra_element = stra[i]->GetAllElements();
+      squashed_stra.insert(squashed_stra.end(), stra_element.begin(), stra_element.end());
+      squashed_shape.insert(squashed_shape.end(), shape_element.begin(), shape_element.end());
+    }
+  }
+  if (CheckStrategyByVector(squashed_stra, squashed_shape) != SUCCESS) {
+    return FAILED;
+  }
+=======
 
 Status VirtualDatasetInfo::GetSquashedStrategyAndShape(const StrategyPtr &stra,
                                                        std::vector<std::vector<int64_t>> *squashed_stra,
@@ -81,6 +123,7 @@ Status VirtualDatasetInfo::CheckStrategy(const StrategyPtr &strategy) {
   if (CheckStrategyByVector(squashed_stra, squashed_shape) != SUCCESS) {
     return FAILED;
   }
+>>>>>>> upstream/br_base
   used_devices_ =
     int64_t(std::accumulate(squashed_stra[0].begin(), squashed_stra[0].end(), 1, std::multiplies<int64_t>()));
   for (size_t i = 0; i < squashed_stra.size(); ++i) {

@@ -2462,6 +2462,8 @@ def test_generator_with_dynamic_shared_queue():
     assert count == 3
 
 
+<<<<<<< HEAD
+=======
 def test_generator_with_invalid_max_row_size():
     """
     Feature: GeneratorDataset
@@ -2475,6 +2477,7 @@ def test_generator_with_invalid_max_row_size():
     assert "not within the required interval of [-1, 2147483647]" in str(e.value)
 
 
+>>>>>>> upstream/br_base
 if __name__ == "__main__":
     test_generator_0()
     test_generator_1()
@@ -2535,4 +2538,7 @@ if __name__ == "__main__":
     test_generator_with_next_and_dataset_size_when_iter()
     test_generator_multiprocessing_with_fixed_handle()
     test_generator_with_dynamic_shared_queue()
+<<<<<<< HEAD
+=======
     test_generator_with_invalid_max_row_size()
+>>>>>>> upstream/br_base

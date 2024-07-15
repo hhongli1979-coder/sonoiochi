@@ -16,7 +16,11 @@ import numpy as np
 import pytest
 import mindspore
 import mindspore.nn as nn
+<<<<<<< HEAD
+import mindspore.ops.operations._infer_ops as P
+=======
 from mindspore.ops import auto_generate as P
+>>>>>>> upstream/br_base
 from mindspore import Tensor, context
 from mindspore.common.api import _cell_graph_executor
 from mindspore.context import set_auto_parallel_context
@@ -96,9 +100,14 @@ def generate_strategy(dp, mp, optinal_inputs, input_layout='BSH', sparse_mode=0,
     if dp is None or mp is None:
         return ()
     q_sp = 1 if is_ifa else sp
+<<<<<<< HEAD
+    if input_layout == 'BSH':
+        stra = ((dp, q_sp, mp), ((dp, sp, mp),), ((dp, sp, mp),))
+=======
     kv_sp = sp if is_ifa else 1
     if input_layout == 'BSH':
         stra = ((dp, q_sp, mp), ((dp, kv_sp, mp),), ((dp, kv_sp, mp),))
+>>>>>>> upstream/br_base
         if has_pse_shift:
             stra += ((dp, 1, 1, 1),)
         if has_atten_mask:
@@ -110,7 +119,11 @@ def generate_strategy(dp, mp, optinal_inputs, input_layout='BSH', sparse_mode=0,
         if has_actual_seq_lengths_kv:
             stra += ((dp,),)
     if input_layout == 'BNSD':
+<<<<<<< HEAD
+        stra = ((dp, mp, q_sp, 1), ((dp, mp, sp, 1),), ((dp, mp, sp, 1),))
+=======
         stra = ((dp, mp, q_sp, 1), ((dp, mp, kv_sp, 1),), ((dp, mp, kv_sp, 1),))
+>>>>>>> upstream/br_base
         if has_pse_shift:
             stra += ((dp, 1, 1, 1),)
         if has_atten_mask:
@@ -122,7 +135,11 @@ def generate_strategy(dp, mp, optinal_inputs, input_layout='BSH', sparse_mode=0,
         if has_actual_seq_lengths_kv:
             stra += ((dp,),)
     if input_layout == 'BSND':
+<<<<<<< HEAD
+        stra = ((dp, q_sp, mp, 1), ((dp, sp, mp, 1),), ((dp, sp, mp, 1),))
+=======
         stra = ((dp, q_sp, mp, 1), ((dp, kv_sp, mp, 1),), ((dp, kv_sp, mp, 1),))
+>>>>>>> upstream/br_base
         if has_pse_shift:
             stra += ((dp, 1, 1, 1),)
         if has_atten_mask:
@@ -303,7 +320,11 @@ def test_fused_infer_attention_score_semi_auto_parallel_sparsemode0(input_layout
     dp = strategys[0]
     mp = strategys[1]
     sp = strategys[2]
+<<<<<<< HEAD
+    optinal_inputs = [True, True, True, False, False, False, False,
+=======
     optinal_inputs = [True, True, True, True, False, False, False,
+>>>>>>> upstream/br_base
                       False, False, False, False, False, False, False]
     dims = [B, N, S, D]
     inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout, sparse_mode=0)
@@ -327,7 +348,11 @@ def test_fused_infer_attention_score_semi_auto_parallel_ifa_split_s(input_layout
     dp = strategys[0]
     mp = strategys[1]
     sp = strategys[2]
+<<<<<<< HEAD
+    optinal_inputs = [True, True, True, False, False, False, False,
+=======
     optinal_inputs = [True, True, False, False, False, False, False,
+>>>>>>> upstream/br_base
                       False, False, False, False, False, False, False]
     dims = [B, N, S, D]
     inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout, sparse_mode=0, is_ifa=True)
@@ -335,6 +360,8 @@ def test_fused_infer_attention_score_semi_auto_parallel_ifa_split_s(input_layout
     net = Net(N, input_layout=input_layout, strategy=strategies,
               sparse_mode=0, softmax_lse_flag=True)
     compile_net(net, *inputs)
+<<<<<<< HEAD
+=======
 
 
 @pytest.mark.parametrize('input_layout', ['BSH', 'BNSD', 'BSND'])
@@ -383,3 +410,4 @@ def test_fused_infer_attention_score_semi_auto_parallel_sparsemode0_pfa(input_la
     net = Net(N, input_layout=input_layout, strategy=strategies,
               sparse_mode=0)
     compile_net(net, *inputs)
+>>>>>>> upstream/br_base

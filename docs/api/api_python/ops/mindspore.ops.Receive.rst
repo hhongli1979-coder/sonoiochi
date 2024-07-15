@@ -22,6 +22,9 @@ mindspore.ops.Receive
     异常：
         - **TypeError** - src_rank不是int或group不是str。
         - **RuntimeError** - 如果目标设备无效，或者后端无效，或者分布式初始化失败。
+<<<<<<< HEAD
+        - **ValueError** - 如果该线程的rank id 大于通信组的rank size。
+=======
         - **ValueError** - 如果该线程的rank id 大于通信组的rank size。
 
     样例：
@@ -34,3 +37,4 @@ mindspore.ops.Receive
     教程样例：
         - `分布式集合通信原语 - Receive
           <https://www.mindspore.cn/docs/zh-CN/master/api_python/samples/ops/communicate_ops.html#receive>`_
+>>>>>>> upstream/br_base

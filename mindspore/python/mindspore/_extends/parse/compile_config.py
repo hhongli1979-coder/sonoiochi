@@ -220,6 +220,8 @@ Value Range:
     Default: Enable.
 """
 COMBINE_LIKE_GRAPHS = ''
+<<<<<<< HEAD
+=======
 
 """
 Name: DUMP_VALIDATE_BEFORE_RESET_ID
@@ -229,6 +231,7 @@ Value Range:
     Default: Disable.
 """
 DUMP_VALIDATE_BEFORE_RESET_ID = ''
+>>>>>>> upstream/br_base
 
 __all__ = [
     "COMPILE_PROFILE",
@@ -254,5 +257,8 @@ __all__ = [
     "TRACE_LABEL_WITH_UNIQUE_ID",
     "DUMP_IR_DDE_DETAIL",
     "COMBINE_LIKE_GRAPHS",
+<<<<<<< HEAD
+=======
     "DUMP_VALIDATE_BEFORE_RESET_ID",
+>>>>>>> upstream/br_base
 ]

@@ -224,8 +224,13 @@ from mindspore.nn.layer.pooling import AvgPool2dExt as AvgPool2d
 # 100
 from mindspore.ops.auto_generate import BCEWithLogitsLoss as BCEWithLogitsLoss_prim
 
+<<<<<<< HEAD
+# 238
+from mindspore.ops.operations.nn_ops import L1LossExt as L1Loss
+=======
 # 220
 from mindspore.ops.auto_generate import HShrink
+>>>>>>> upstream/br_base
 
 class BCEWithLogitsLoss(Cell):
     r"""
@@ -306,6 +311,8 @@ class BCEWithLogitsLoss(Cell):
         out = self.bce_with_logits(input, target, self.weight, self.pos_weight)
         return out
 
+<<<<<<< HEAD
+=======
 
 class Hardshrink(Cell):
     r"""
@@ -335,6 +342,7 @@ class Hardshrink(Cell):
     def construct(self, input):
         return self.hshrink(input)
 
+>>>>>>> upstream/br_base
 
 __all__ = [
     'MaxPool2d',
@@ -538,8 +546,13 @@ __all__ = [
     'AvgPool2d',
     # 100
 
+<<<<<<< HEAD
+    # 238
+    'L1Loss',
+=======
     # 220
     'Hardshrink',
+>>>>>>> upstream/br_base
 ]
 
 __all__.extend(basic.__all__)

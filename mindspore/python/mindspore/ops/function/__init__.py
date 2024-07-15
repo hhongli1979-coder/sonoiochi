@@ -163,9 +163,18 @@ from .array_func import (
     searchsorted,
     aminmax,
     sort,
+    sort_ext,
     top_k,
     deepcopy,
     arange_ext,
+<<<<<<< HEAD
+    zeros_like_ext,
+    ones_like_ext,
+    full_ext,
+    unfold_ext,
+    fold_ext,
+=======
+>>>>>>> upstream/br_base
 )
 from .parameter_func import (
     assign,
@@ -456,6 +465,10 @@ from .nn_func import (
     max_pool2d,
     max_pool3d,
     batch_norm,
+<<<<<<< HEAD
+    batch_norm_ext,
+=======
+>>>>>>> upstream/br_base
     rms_norm,
     bidense,
     celu,
@@ -533,6 +546,7 @@ from .nn_func import (
     multilabel_margin_loss,
     multilabel_soft_margin_loss,
     elu,
+    elu_ext,
     gelu,
     hinge_embedding_loss,
     gaussian_nll_loss,
@@ -544,6 +558,13 @@ from .nn_func import (
     channel_shuffle,
     hardsigmoid,
     group_norm,
+<<<<<<< HEAD
+    dropout_ext,
+    softmax_ext,
+    avg_pool2d_ext,
+    softplus_ext,
+=======
+>>>>>>> upstream/br_base
 )
 from .linalg_func import (
     cond,
@@ -608,6 +629,8 @@ from .random_func import (
     multinomial,
     rand,
     rand_like,
+    rand_ext,
+    rand_like_ext,
     randn,
     randn_like,
     randint,
@@ -729,6 +752,18 @@ from .fft_func import (
     ifftshift,
     rfft,
     irfft,
+    rfft2,
+    irfft2,
+    rfftn,
+    irfftn,
+    hfft,
+    ihfft,
+    hfft2,
+    ihfft2,
+    hfftn,
+    ihfftn,
+    fftfreq,
+    rfftfreq
 )
 from .other_func import (
     depend,

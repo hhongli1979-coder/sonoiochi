@@ -179,59 +179,92 @@ size_t GeDeviceResManager::GetTotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalMemStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetTotalUsedMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalUsedMemStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetTotalIdleMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalIdleMemStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetTotalEagerFreeMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalEagerFreeMemStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetUsedMemPeakStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetUsedMemPeakStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetReservedMemPeakStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetReservedMemPeakStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockCountsStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetBlockCountsStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockUnitSizeStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetBlockUnitSizeStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
 GeDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetCommonMemBlocksInfoStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
 GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetPersistentMemBlocksInfoStatistics();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 void GeDeviceResManager::ResetMaxMemoryReserved() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetMaxMemoryReserved();
 }
+<<<<<<< HEAD
+=======
 
+>>>>>>> upstream/br_base
 void GeDeviceResManager::ResetMaxMemoryAllocated() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetMaxMemoryAllocated();
@@ -351,7 +384,8 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
     return true;
   }
   // Ascend backend supports HCCL and LCCL collective communication libraries.
-  if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+  std::string enable_lccl = EnableLcclEnv();
+  if (enable_lccl == "on") {
     std::string lowlatency_comm_lib_name = GetCurrentDir() + "/ascend/liblowlatency_collective.so";
     auto loader = std::make_shared<CollectiveCommLibLoader>(lowlatency_comm_lib_name);
     MS_EXCEPTION_IF_NULL(loader);
@@ -365,7 +399,7 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
     auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
     collective_comm_lib_ = instance_func();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
-    MS_LOG(WARNING) << "Loading LCCL because env MS_ENABLE_LCCL is set to 1. Pay attention that LCCL only supports "
+    MS_LOG(WARNING) << "Loading LCCL because env MS_ENABLE_LCCL is set to on. Pay attention that LCCL only supports "
                        "single-node-multi-card mode in KernelByKernel for now.";
   } else {
     collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();

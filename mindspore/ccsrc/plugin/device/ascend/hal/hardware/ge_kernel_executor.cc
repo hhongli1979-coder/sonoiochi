@@ -790,7 +790,11 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
       }
       InlineSubGraph(graph, inline_subgraph, kernel_cnode, nullptr, true);
     } else {
+<<<<<<< HEAD
+      MS_LOG(EXCEPTION) << "Invalid node type, node: " << kernel_cnode->fullname_with_scope();
+=======
       MS_LOG_WITH_NODE(EXCEPTION, kernel_cnode) << "Invalid node type, node: " << kernel_cnode->fullname_with_scope();
+>>>>>>> upstream/br_base
     }
   }
   FlattenConditionNodeInput(graph);
@@ -912,6 +916,10 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   InlineCallGraph(kernel_graph);
   memo.clear();
   InlineSwitchGraph(kernel_graph, &memo);
+<<<<<<< HEAD
+  AddTensorMoveForMonad(kernel_graph);
+=======
+>>>>>>> upstream/br_base
   OptimizeExecutionOrder(NOT_NULL(graph));
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 1);
 }
@@ -1024,6 +1032,11 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(DEBUG) << "Status record: start optimize execution order. graph id: " << kernel_graph->graph_id();
   auto execution_order = kernel_graph->execution_order();
+  if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {
+    const auto &nodes = TopoSort(graph->get_return());
+    std::cout << "The size of execution order: " << execution_order.size() << std::endl;
+    std::cout << "The size of all node: " << nodes.size() << std::endl;
+  }
   kernel_graph->EnableRuntimeCache();
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   kernel_graph->DisableRuntimeCache();

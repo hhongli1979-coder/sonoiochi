@@ -10,13 +10,25 @@ quant_v2:
         sqrt_mode:
             dtype: bool
             default: False
+<<<<<<< HEAD
+            prim_init: True
         rounding_mode:
             dtype: int
             default: "'ROUND'"
+            prim_init: True
+=======
+        rounding_mode:
+            dtype: int
+            default: "'ROUND'"
+>>>>>>> upstream/br_base
             arg_handler: str_to_enum
         dst_type:
             dtype: TypeId
             default: mstype.int8
+<<<<<<< HEAD
+            prim_init: True
+=======
+>>>>>>> upstream/br_base
             arg_handler: dtype_to_type_id
     returns:
         y:

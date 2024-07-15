@@ -50,7 +50,10 @@
 #include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "frontend/parallel/shard/shard.h"
+<<<<<<< HEAD
+=======
 #include "frontend/parallel/pass/optimize_parallel_allgather_comm.h"
+>>>>>>> upstream/br_base
 #include "frontend/parallel/pass/label_micro_interleaved_index.h"
 #include "frontend/parallel/pass/label_fine_grained_interleaved_index.h"
 #include "frontend/parallel/pass/reorder_send_recv_between_fp_bp.h"
@@ -503,7 +506,10 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"merge_comm", opt::OptPassConfig(parallel::MergeComm)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"matmul_add_comm_reduction", opt::OptPassConfig(parallel::MatmulAddCommReduction)},
+<<<<<<< HEAD
+=======
                          {"virtual_shard_identity", opt::OptPassConfig({irpass.virtual_shard_identity_})},
+>>>>>>> upstream/br_base
                          {"virtual_dataset", virtual_dataset},
                          {"get_grad_eliminate_", get_grad},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
@@ -788,15 +794,24 @@ bool OverlapRecomputeAllGatherAndFlashAttentionGradPass(const ResourcePtr &resou
   return true;
 }
 
+<<<<<<< HEAD
+=======
 bool OptimizeParallelAllGatherCommPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::OptimizeParallelAllGatherComm(resource->func_graph());
   return true;
 }
 
+>>>>>>> upstream/br_base
 bool LabelFineGrainedInterleavedIndexPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::LabelFineGrainedInterleavedIndex(resource->func_graph());
+  return true;
+}
+
+bool BiasAddCommSwap(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::BiasAddCommSwap(resource->func_graph());
   return true;
 }
 
@@ -844,12 +859,6 @@ bool ForceFp32Comm(const ResourcePtr &resource) {
 bool RemoveCastBeforeAssignAdd(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::RemoveCastBeforeAssignAdd(resource->func_graph());
-  return true;
-}
-
-bool BiasAddCommSwap(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  parallel::BiasAddCommSwap(resource->func_graph());
   return true;
 }
 
@@ -1223,12 +1232,18 @@ std::vector<PassItem> kVmPasses = {
   {"convert_after_rewriter", ConvertAfterRewriterPass},
   {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
   {"opt_b", OptPassBGroup},
+<<<<<<< HEAD
+=======
   {"optimize_parallel_all_gather_comm", OptimizeParallelAllGatherCommPass},
+>>>>>>> upstream/br_base
   {"cconv", CconvPass},
   {"opt_after_cconv", OptPassAfterCconvGroup},
   {"remove_dup_value", RemoveValueNodeDuplicationsPass},
   {"tuple_transform", OptPassTransformGraphGroup},
+<<<<<<< HEAD
+=======
   {"partial_unused_args_eliminate", PartialUnusedArgsEliminatePass},
+>>>>>>> upstream/br_base
   {"add_cache_embedding", AddCacheEmbeddingPass},
   {"add_recomputation", AddRecomputationPass},
   {"cse_after_recomputation", OptAfterRecomputeGroup},

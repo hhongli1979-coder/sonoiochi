@@ -18,6 +18,15 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.parallel.shard import Layout
 from mindspore.common.tensor import Tensor
 
+<<<<<<< HEAD
+def reshard(tensor, layout):
+    r"""
+    Reshard tensor by the given layout.
+
+    Args:
+        tensor (Tensor): Any tensor instance in the network.
+        layout (Layout): The layout to shard the tensor.
+=======
 
 def reshard(tensor, layout):
     r"""
@@ -41,6 +50,7 @@ def reshard(tensor, layout):
         layout (Layout): The layout to shard the tensor precisely, including the device
                          arrangement (device_matrix) and the alias for the device matrix
                          (alias_name).
+>>>>>>> upstream/br_base
 
     Returns:
         Tensor. The mathematically equivalent of the input tensor.
@@ -49,6 +59,22 @@ def reshard(tensor, layout):
         TypeError: Reshard takes in Tensor type as the first input param, but got: `type(tensor)`.
         TypeError: Reshard only support type mindspore.Layout but got: `type(layout)`.
 
+<<<<<<< HEAD
+        Examples:
+            >>> from mindspore.parallel.shard import Layout
+            >>> class Network(nn.Cell):
+            >>>     def __init__(self):
+            >>>         super().__init__()
+            >>>         self.matmul = ops.MatMul()
+            >>>         self.relu = ops.ReLU()
+            >>>         layout = Layout((4, 2), ("dp", "mp"))
+            >>>         self.layout = layout("dp", "mp")
+            >>>     def construct(self, x):
+            >>>         x = self.matmul(x)
+            >>>         x = ops.reshard(x, self.layout)
+            >>>         x = ops.relu(x)
+            >>>         return x
+=======
     Examples:
         >>> import numpy as np
         >>> import mindspore as ms
@@ -73,25 +99,40 @@ def reshard(tensor, layout):
         >>> net = Network()
         >>> tensor = Tensor(np.ones(shape=(128, 128)), dtype=ms.float32)
         >>> out = net(tensor, input_layout)
+>>>>>>> upstream/br_base
     """
     if not isinstance(tensor, Tensor):
         raise TypeError(f"Reshard takes in Tensor type as the first input param, but got: {type(tensor)}.")
     if not isinstance(layout, Layout):
         raise TypeError(f"Reshard only support type mindspore.Layout, but got: {type(layout)}.")
 
+<<<<<<< HEAD
+    def layoutToTuple(layout):
+        layout_dict = layout.to_dict()
+        tensor_map = layout_dict["tensor_map"]
+        device_matrix = layout_dict["device_matrix"]
+=======
     def layout_to_tuple(layout):
         layout_dict = layout.to_dict()
         tensor_map = layout_dict["tensor_map"]
         device_matrix_rev = layout_dict["device_matrix"][::-1]
+>>>>>>> upstream/br_base
         axis_stgy = ()
         for ind in tensor_map:
             if ind == -1:
                 axis_stgy += (1,)
             else:
+<<<<<<< HEAD
+                axis_stgy += (device_matrix[ind],)
+        return axis_stgy
+
+    in_strategy = layoutToTuple(layout)
+=======
                 axis_stgy += (device_matrix_rev[ind],)
         return axis_stgy
 
     in_strategy = layout_to_tuple(layout)
+>>>>>>> upstream/br_base
     _reshard = _get_cache_prim(P.Reshard)(in_layout=(layout,), out_layout=(layout,), in_strategy=(in_strategy,))
     return _reshard(tensor)
 

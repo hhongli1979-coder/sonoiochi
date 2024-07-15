@@ -301,6 +301,31 @@ def check_inputs_with_yaml(inputs_seq, yaml_name, disable_yaml_check):
         raise RuntimeError(f"yaml check failed, inputs_seq[0] must has {args_num} items, but got {len(inputs_seq[0])}.")
     if len(inputs_seq[1]) != args_num:
         raise RuntimeError(f"yaml check failed, inputs_seq[1] must has {args_num} items, but got {len(inputs_seq[1])}.")
+<<<<<<< HEAD
+
+
+def check_inputs_seq(inputs_seq, disable_input_check):
+    if disable_input_check:
+        return
+    for i, item in enumerate(inputs_seq[0]):
+        cmp_item = inputs_seq[1][i]
+        item_type = type(item)
+        cmp_item_type = type(cmp_item)
+        if item_type != cmp_item_type:
+            raise TypeError(f"The element of inputs_seq[0] and inputs_seq[1] must have same type, but got " \
+                            f"{item_type} and {cmp_item_type}")
+        if isinstance(item, Tensor):
+            if item.dtype != cmp_item.dtype:
+                raise TypeError(f"The Tensor input of inputs_seq[0] and inputs_seq[1] must have same dtype, " \
+                                f"but got dtype {item.dtype} and {cmp_item.dtype}")
+            if len(item.shape) == len(cmp_item.shape):
+                raise ValueError(f"The Tensor input of inputs_seq[0] and inputs_seq[1] must have different rank, " \
+                                 f"but got shape {item.shape} and {cmp_item.shape}")
+        elif item == cmp_item:
+            raise ValueError(f"The nonensor input of inputs_seq[0] and inputs_seq[1] must have different value, " \
+                             f"but got {item} and {cmp_item}")
+=======
+>>>>>>> upstream/br_base
 
 
 def check_inputs_seq(inputs_seq, disable_input_check):
@@ -339,7 +364,11 @@ def run_in_dynamic_env(prim, inputs, dump_ir, ir_path, dynamic_type, grad, inpla
     if JIT_CONFIG:
         dynamic_net.set_jit_config(JIT_CONFIG)
     debug_log_args(inputs, tag=f"run_in_dynamic_env run_inputs")
+<<<<<<< HEAD
+    out_actual = dynamic_net(*inputs)
+=======
     out_actual = dynamic_net(*clone_inputs(inputs, inplace_update))
+>>>>>>> upstream/br_base
     debug_log_args(out_actual, tag=f"run_in_dynamic_env out_actual")
 
     return out_actual
@@ -432,7 +461,11 @@ def convert_sequence_of_tensor_to_mutable(inputs):
     return inputs
 
 
+<<<<<<< HEAD
+def run_with_dynamic_resize(prim, inputs_seq, mode_name, dump_ir, ir_path, expect_resize, ignore_output_index):
+=======
 def run_with_dynamic_resize(prim, inputs_seq, mode_name, dump_ir, ir_path, expect_resize, ignore_output_index, inplace_update):
+>>>>>>> upstream/br_base
     """test resize"""
     print(f"Start testing with [{mode_name}] [Resize]...")
     out_actual = None
@@ -458,7 +491,11 @@ def run_with_dynamic_resize(prim, inputs_seq, mode_name, dump_ir, ir_path, expec
     run_inputs = replace_nontensor_with_help_tensor(inputs_seq[1])
     run_inputs = convert_sequence_of_tensor_to_mutable(run_inputs)
     debug_log_args(run_inputs, tag="run_with_dynamic_resize secend run_inputs")
+<<<<<<< HEAD
+    out_actual = dynamic_net(*run_inputs)
+=======
     out_actual = dynamic_net(*clone_inputs(run_inputs, inplace_update))
+>>>>>>> upstream/br_base
 
     compare_result(expect_resize, out_actual, 'Resize', None, ignore_output_index)
     print("End")
@@ -478,11 +515,18 @@ def convert_nontensor_to_mutable(inputs, dynamic_type):
 
 
 def run_and_compare(prim, inputs, mode_name, dump_ir, prefix_dir, post_str, tensor_dynamic_type, expect,
+<<<<<<< HEAD
+                    grad, ignore_output_index):
+    ir_path = f"{prefix_dir}/{tensor_dynamic_type}_{post_str}"
+    print(f"Start testing with [{mode_name}] [{tensor_dynamic_type}] [{post_str}]...")
+    out_actual = run_in_dynamic_env(prim, inputs, dump_ir, ir_path, tensor_dynamic_type, grad)
+=======
                     grad, ignore_output_index, inplace_update):
     ir_path = f"{prefix_dir}/{tensor_dynamic_type}_{post_str}"
     print(f"Start testing with [{mode_name}] [{tensor_dynamic_type}] [{post_str}]...")
     out_actual = run_in_dynamic_env(
         prim, inputs, dump_ir, ir_path, tensor_dynamic_type, grad, inplace_update)
+>>>>>>> upstream/br_base
 
     compare(expect, out_actual, grad, ignore_output_index)
     print("End")
@@ -537,7 +581,11 @@ def get_dynamic_type(disable_tensor_dynamic_type, disable_nontensor_dynamic_type
 
 
 def run_with_dynamic(prim, inputs_seq, mode_name, disable_tensor_dynamic_type, disable_nontensor_dynamic_type, grad,
+<<<<<<< HEAD
+                     dump_ir, prefix_name, expect, expect_second, ignore_output_index):
+=======
                      dump_ir, prefix_name, expect, expect_second, ignore_output_index, inplace_update):
+>>>>>>> upstream/br_base
     """run_with_dynamic"""
     tensor_dynamic_type, nontensor_dynamic_type = get_dynamic_type(disable_tensor_dynamic_type,
                                                                    disable_nontensor_dynamic_type)
@@ -547,8 +595,12 @@ def run_with_dynamic(prim, inputs_seq, mode_name, disable_tensor_dynamic_type, d
         ir_path = f"{prefix_name}/Resize"
         expect_resize = expect_second[0] if grad else expect_second
         set_debug_status_info(mode_name, 'Resize')
+<<<<<<< HEAD
+        run_with_dynamic_resize(prim, inputs_seq, mode_name, dump_ir, ir_path, expect_resize, ignore_output_index)
+=======
         run_with_dynamic_resize(prim, inputs_seq, mode_name, dump_ir,
                                 ir_path, expect_resize, ignore_output_index, inplace_update)
+>>>>>>> upstream/br_base
 
     if has_tensor(inputs_seq[0]):
         # Test dynamic Tensor with no mutable inputs
@@ -556,7 +608,11 @@ def run_with_dynamic(prim, inputs_seq, mode_name, disable_tensor_dynamic_type, d
         for item in tensor_dynamic_type:
             set_debug_status_info(mode_name, item, 'None')
             run_and_compare(prim, inputs_seq[0], mode_name, dump_ir, prefix_name, 'None', item, expect,
+<<<<<<< HEAD
+                            grad, ignore_output_index)
+=======
                             grad, ignore_output_index, inplace_update)
+>>>>>>> upstream/br_base
 
     # Test dynamic nontensor
     has_scalar_only = is_has_scalar_only(inputs_seq[0])
@@ -570,14 +626,22 @@ def run_with_dynamic(prim, inputs_seq, mode_name, disable_tensor_dynamic_type, d
         for item in tensor_dynamic_type:
             set_debug_status_info(mode_name, item, 'STATIC_LEN')
             run_and_compare(prim, inputs_new, mode_name, dump_ir, prefix_name, 'VARIABLE_NONTENSOR_STATIC_LEN',
+<<<<<<< HEAD
+                            item, expect, grad, ignore_output_index)
+=======
                             item, expect, grad, ignore_output_index, inplace_update)
+>>>>>>> upstream/br_base
 
     if 'MUTABLE_LEN' in nontensor_dynamic_type and not has_scalar_only:
         inputs_new = convert_nontensor_to_mutable(inputs_seq[0], 'MUTABLE_LEN')
         for item in tensor_dynamic_type:
             set_debug_status_info(mode_name, item, 'MUTABLE_LEN')
             run_and_compare(prim, inputs_new, mode_name, dump_ir, prefix_name, 'VARIABLE_NONTENSOR_MUTABLE_LEN',
+<<<<<<< HEAD
+                            item, expect, grad, ignore_output_index)
+=======
                             item, expect, grad, ignore_output_index, inplace_update)
+>>>>>>> upstream/br_base
 
 
 def get_name_by_op(prim):
@@ -617,6 +681,11 @@ def create_net(prim, grad):
     return net_class(prim)
 
 
+<<<<<<< HEAD
+def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yaml_check=False, disable_mode=[],
+            disable_tensor_dynamic_type=None, disable_nontensor_dynamic_type=None, disable_grad=False,
+            disable_resize=False, ignore_output_index=None, dump_ir=False, custom_flag='', debug_info=False):
+=======
 def clone_inputs(args, inplace_update=False):
     def clone_func(arg):
         if isinstance(arg, (Tensor, Parameter)):
@@ -631,6 +700,7 @@ def clone_inputs(args, inplace_update=False):
 def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yaml_check=False, disable_mode=[],
             disable_tensor_dynamic_type=None, disable_nontensor_dynamic_type=None, disable_grad=False,
             disable_resize=False, ignore_output_index=None, dump_ir=False, custom_flag='', debug_info=False, inplace_update=False):
+>>>>>>> upstream/br_base
     """
     This function creates several dynamic cases by converting Tensor/tuple/list/scalar inputs to dynamic shape to test
     the correctness of the op's dynamic inputs process. Both Primitive and Functional API are supported.
@@ -675,8 +745,13 @@ def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yam
             enabled on this running mode.
             Default: ``[]`` .
         disable_tensor_dynamic_type (str): Disable dynamic shape test or dynamic rank test.
+<<<<<<< HEAD
+            If `DYNAMIC_SHAPE` , tensor input will not covert to dynamic shape.
+            If `DYNAMIC_RANK` , tensor input will not covert to dynamic rank.
+=======
             If `DYNAMIC_SHAPE` , tensor input will not convert to dynamic shape.
             If `DYNAMIC_RANK` , tensor input will not convert to dynamic rank.
+>>>>>>> upstream/br_base
             Default: ``None``.
         disable_nontensor_dynamic_type (str): Disable the dynamic length test or mutable inputs test of nontensor inputs
             like tuple/list/scalar.
@@ -701,7 +776,10 @@ def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yam
            Default: ``False`` .
         custom_flag (str): Some log and ir path is distinguished by Primitive's name. Default '' .
         debug_info (bool): Whether to print more debug information. Default ``False`` .
+<<<<<<< HEAD
+=======
         inplace_update (bool): Whether the op updates its inputs. Default ``False`` .
+>>>>>>> upstream/br_base
 
     Outputs:
         None
@@ -787,8 +865,12 @@ def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yam
             static_net = create_net(op, grad)
             if JIT_CONFIG:
                 static_net.set_jit_config(JIT_CONFIG)
+<<<<<<< HEAD
+            out_expect = static_net(*inputs_seq[0])
+=======
             out_expect = static_net(
                 *clone_inputs(inputs_seq[0], inplace_update))
+>>>>>>> upstream/br_base
             debug_log_args(out_expect, tag="out_expect")
             print("End")
 
@@ -803,8 +885,12 @@ def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yam
                 static_net_second = create_net(op, grad)
                 if JIT_CONFIG:
                     static_net_second.set_jit_config(JIT_CONFIG)
+<<<<<<< HEAD
+                out_expect_second = static_net_second(*inputs_seq[1])
+=======
                 out_expect_second = static_net_second(
                     *clone_inputs(inputs_seq[1], inplace_update))
+>>>>>>> upstream/br_base
                 debug_log_args(out_expect_second, tag="out_expect_second")
                 print("End")
             else:
@@ -812,7 +898,11 @@ def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yam
 
             # step 2: run in dynamic mode and compare results
             run_with_dynamic(op, inputs_seq, mode_name, disable_tensor_dynamic_type, disable_nontensor_dynamic_type,
+<<<<<<< HEAD
+                             grad, dump_ir, prefix_name, out_expect, out_expect_second, ignore_output_index)
+=======
                              grad, dump_ir, prefix_name, out_expect, out_expect_second, ignore_output_index, inplace_update)
+>>>>>>> upstream/br_base
         except Exception as error:
             error_status_log()
             raise error

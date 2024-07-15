@@ -101,6 +101,8 @@ class COMMON_EXPORT SymbolEngineImpl : public SymbolEngine {
   bool GeneralizeParamShape(const AnfNodePtr &param, const AbstractBasePtr &input_abs);
   bool GeneralizeParamValue(const AnfNodePtr &param, const AbstractBasePtr &input_abs);
 
+  bool HasAbstractAny(const AbstractBasePtrList &inputs, const AbstractBasePtr &output);
+
   std::string name_;
   AnfNodePtrList cnodes_;
   OpPtrList ops_;

@@ -31,7 +31,10 @@
 #include "include/common/utils/parallel_context.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
+<<<<<<< HEAD
+=======
 #include "mindspore/core/ops/other_ops.h"
+>>>>>>> upstream/br_base
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -176,7 +179,11 @@ static bool IsSettingStrategyByInsertIdentity(const FuncGraphPtr &func_graph, co
   auto node_users = manager->node_users()[cnode];
   for (const auto &user : node_users) {
     auto user_node = user.first;
+<<<<<<< HEAD
+    if (IsPrimitiveCNode(user_node, prim::kPrimidentity)) {
+=======
     if (IsPrimitiveCNode(user_node, prim::kPrimAShardIdentity)) {
+>>>>>>> upstream/br_base
       auto attrs = GetCNodePrimitive(user_node)->attrs();
       if (StrategyFound(attrs)) {
         auto origin_strategies = ValueTuplePtrToShapes(attrs[parallel::IN_STRATEGY]->cast<ValueTuplePtr>());
@@ -279,12 +286,20 @@ static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_
       if (IsSettingStrategyByInsertIdentity(func_graph, to_insert_cnode, parameter->fullname_with_scope())) {
         continue;
       }
+<<<<<<< HEAD
+      auto layout_index = i;
+=======
       int64_t layout_index = static_cast<int64_t>(i);
+>>>>>>> upstream/br_base
       CNodePtr identity_cnode = nullptr;
       if (execution_mode == kGraphMode) {
         // Setting strategy by insert identity CNode directly using inputs in GraphMode.
         // e.g TupleGetItem(parameter, index) -> func{identity{input_strategy[i], input_i}}.
+<<<<<<< HEAD
+        identity_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimidentity), parameter});
+=======
         identity_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimAShardIdentity), parameter});
+>>>>>>> upstream/br_base
         AnfNodePtrList node_inputs_list(to_insert_cnode->inputs().begin(), to_insert_cnode->inputs().end());
         auto input_index =
           std::distance(node_inputs_list.begin(),
@@ -297,7 +312,11 @@ static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_
       if (execution_mode == kPynativeMode) {
         // Setting strategy by insert identity after TupleGetItem in PynativeMode.
         // e.g TupleGetItem(parameter, index) -> identity{in_strategy=[input_strategy[index], TupleGetItem_i}
+<<<<<<< HEAD
+        identity_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimidentity), to_insert_cnode});
+=======
         identity_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimAShardIdentity), to_insert_cnode});
+>>>>>>> upstream/br_base
         auto to_insert_cnode_abstract = to_insert_cnode->abstract();
         MS_EXCEPTION_IF_NULL(to_insert_cnode_abstract);
         identity_cnode->set_abstract(to_insert_cnode_abstract->Clone());
@@ -317,8 +336,18 @@ static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_
   }
 }
 
+<<<<<<< HEAD
 static void SetParameterLayout(const FuncGraphPtr &root) {
   FuncGraphManagerPtr manager = root->manager();
+=======
+<<<<<<<< HEAD:mindspore/ccsrc/frontend/parallel/pynative_shard/pynative_shard.cc
+static void SetParameterLayout(const FuncGraphPtr &root, const FuncGraphPtr &func_graph) {
+  FuncGraphManagerPtr manager = func_graph->manager();
+========
+static void SetParameterLayout(const FuncGraphPtr &root) {
+  FuncGraphManagerPtr manager = root->manager();
+>>>>>>>> upstream/br_base:mindspore/ccsrc/frontend/parallel/shard/shard.cc
+>>>>>>> upstream/br_base
   auto root_parameters = root->parameters();
   for (const auto &param : root_parameters) {
     auto parameter = param->cast<ParameterPtr>();
@@ -343,7 +372,11 @@ static void SetParameterLayout(const FuncGraphPtr &root) {
         continue;
       }
       // Setting param_layout by insert identity. e.g Load(param) -> identity{in_strategy=[param_layout]}
+<<<<<<< HEAD
+      auto identity_cnode = cur_graph->NewCNode({NewValueNode(prim::kPrimidentity), load_cnode});
+=======
       auto identity_cnode = cur_graph->NewCNode({NewValueNode(prim::kPrimAShardIdentity), load_cnode});
+>>>>>>> upstream/br_base
       auto load_cnode_abstract = load_cnode->abstract();
       MS_EXCEPTION_IF_NULL(load_cnode_abstract);
       identity_cnode->set_abstract(load_cnode_abstract->Clone());
@@ -410,7 +443,11 @@ static bool SetStrategyForShard(const FuncGraphPtr &root, const std::vector<AnfN
       auto attrs = GetCNodePrimitive(reshard_cnode)->attrs();
 
       // New a identity prim and set the attributes the same as reshard prim.
+<<<<<<< HEAD
+      auto new_identity_prim = std::make_shared<Primitive>(prim::kPrimidentity->name());
+=======
       auto new_identity_prim = std::make_shared<Primitive>(prim::kPrimAShardIdentity->name());
+>>>>>>> upstream/br_base
       new_identity_prim->SetAttrs(attrs);
 
       // Make identity prim into identity node and cast to AnfNode.

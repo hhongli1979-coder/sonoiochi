@@ -413,9 +413,19 @@ Status ObtainOutputTensorLayout(const OperatorInfoPtr &next_distribute_operator,
                                                           : next_distribute_operator->inputs_tensor_info();
   size_t out_layout_index = LongToSize(node_pair.second[node_pair.second.size() - 1] - 1);
   if (out_layout_index >= next_inputs_tensor_info.size()) {
+<<<<<<< HEAD
+    if (next_distribute_operator->name().find(INDEX_SELECT) != std::string::npos) {
+      out_layout_index = out_layout_index - 1;
+    } else {
+      MS_LOG(INFO) << "The index is out of range, the index is " << out_layout_index << ", the vector size is "
+                   << next_inputs_tensor_info.size() << ", next node is " << next_cnode->DebugString();
+      return FAILED;
+    }
+=======
     MS_LOG(INFO) << "The index is out of range, the index is " << out_layout_index << ", the vector size is "
                  << next_inputs_tensor_info.size() << ", next node is " << next_cnode->DebugString();
     return FAILED;
+>>>>>>> upstream/br_base
   }
   TensorInfo tensorinfo_out = next_inputs_tensor_info[out_layout_index];
   *tensorlayout_out = tensorinfo_out.tensor_layout();
@@ -1826,8 +1836,13 @@ ValuePtr ObtainStrategyForNewShapes(const ShapeBasePtr &shape, const int64_t &de
   return stra_value_ptr;
 }
 
+<<<<<<< HEAD
+void ObtainElementsForStrategy(const std::vector<NewShapes> &new_shape_list, const int64_t &dev_num,
+                               std::vector<ValuePtr> *elements) {
+=======
 void ObtainElementsForStrategyNewShape(const std::vector<NewShapes> &new_shape_list, const int64_t &dev_num,
                                        std::vector<ValuePtr> *elements) {
+>>>>>>> upstream/br_base
   for (size_t i = 0; i < new_shape_list[0].size(); i++) {
     if (new_shape_list[0][i]->empty()) {
       (void)elements->emplace_back(MakeValue(Dimensions()));
@@ -1838,6 +1853,8 @@ void ObtainElementsForStrategyNewShape(const std::vector<NewShapes> &new_shape_l
   }
 }
 
+<<<<<<< HEAD
+=======
 void ObtainElementsForStrategy(const std::vector<Shapes> &shape_list, const int64_t &dev_num,
                                std::vector<ValuePtr> *elements) {
   for (size_t i = 0; i < shape_list[0].size(); i++) {
@@ -1869,6 +1886,7 @@ std::pair<std::vector<Shapes>, std::vector<NewShapes>> ObtainShape(const CNodePt
   return std::make_pair(shape_list, new_shape_list);
 }
 
+>>>>>>> upstream/br_base
 void SetVirtualDatasetStrategy(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
@@ -1908,16 +1926,45 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
       shape_list = ExtractRealDivisor(node);
       MS_LOG(INFO) << "The node is in dynamic shape graph, the real divisor is " << ShapesToString(shape_list[0]);
     } else {
+<<<<<<< HEAD
+      if (HasSupportedValueSequence(node)) {
+        new_shape_list = ExtractNewShape(node);
+      } else {
+        shape_list = ExtractShape(node);
+      }
+=======
       std::tie(shape_list, new_shape_list) = ObtainShape(node);
+>>>>>>> upstream/br_base
     }
     if (shape_list.empty() && new_shape_list.empty()) {
       MS_LOG(EXCEPTION) << "Failure:node " << node->ToString() << " failed to extract shape";
     }
     std::vector<ValuePtr> elements;
     if (new_shape_list.empty()) {
+<<<<<<< HEAD
+      for (size_t i = 0; i < shape_list[0].size(); i++) {
+        if (shape_list[0][i].empty()) {
+          (void)elements.emplace_back(MakeValue(Dimensions()));
+          continue;
+        }
+        Dimensions input_strategy;
+        input_strategy.push_back(dev_num);
+        if (shape_list[0][i][0] > 0 && shape_list[0][i][0] % dev_num != 0) {
+          MS_LOG(EXCEPTION) << "The shapes of dataset is " << shape_list[0]
+                            << ", the batch dim can not be evenly div by dev_num " << dev_num;
+        }
+        for (size_t j = 1; j < shape_list[0][i].size(); j++) {
+          input_strategy.push_back(1);
+        }
+        (void)elements.emplace_back(MakeValue(input_strategy));
+      }
+    } else {
+      ObtainElementsForStrategy(new_shape_list, dev_num, &elements);
+=======
       ObtainElementsForStrategy(shape_list, dev_num, &elements);
     } else {
       ObtainElementsForStrategyNewShape(new_shape_list, dev_num, &elements);
+>>>>>>> upstream/br_base
     }
     ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
     attrs_temp[IN_STRATEGY] = strategy;
@@ -1976,6 +2023,40 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
   if (!param_names.empty()) {
     strategy_key_name = prim->name() + "_" + param_names[0].first;
   }
+<<<<<<< HEAD
+  bool load_strategy_from_ckpt =
+    StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map.find(strategy_key_name) != stra_map.end();
+  if (!prim->HasAttr(STAND_ALONE)) {
+    if (((!StrategyFound(attrs) && !load_strategy_from_ckpt) && !cnode->HasPrimalAttr(IN_STRATEGY)) ||
+        prim->HasAttr(BATCH_PARALLEL)) {
+      MS_LOG(INFO) << "ExtractInformation: the strategy of node " << cnode->ToString() << " prim " << prim->name()
+                   << " is empty, using batch parallel";
+      in_strategy = GenerateBatchParallelStrategy(op_info, prim);
+    } else if (cnode->HasPrimalAttr(IN_STRATEGY)) {
+      in_strategy = ExtractStrategy(cnode->GetPrimalAttr(IN_STRATEGY));
+      out_strategy = ExtractStrategy(cnode->GetPrimalAttr(OUT_STRATEGY));
+    } else if (StrategyFound(attrs)) {
+      in_strategy = ExtractStrategy(attrs[IN_STRATEGY]);
+      out_strategy = ExtractStrategy(attrs[OUT_STRATEGY]);
+    } else {
+      in_strategy = stra_map[strategy_key_name];
+    }
+  } else {
+    if (op_info->inputs_shape_new().empty()) {
+      in_strategy = GenerateStandAloneStrategy(op_info->inputs_shape());
+    } else {
+      in_strategy = GenerateStandAloneStrategyForNewShapes(op_info->inputs_shape_new());
+    }
+  }
+  auto has_tuple_stra = in_strategy->HasTupleInTupleStrategy();
+  auto has_new_shape = !op_info->inputs_shape_new().empty();
+  if (has_tuple_stra != has_new_shape) {
+    MS_LOG(EXCEPTION)
+      << "One of the strategy or input shape have tuple in tuple input, but the other does not; in_strategy is "
+      << has_tuple_stra << ", input shape is " << has_new_shape;
+  }
+=======
+>>>>>>> upstream/br_base
   std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
   std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
   if (ExtractUserConfigLayout(attrs, op_info->inputs_shape(), op_info->outputs_shape(), &in_tensor_layouts,
@@ -2846,7 +2927,17 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
       } else {
         stra = operator_info->strategy();
       }
+<<<<<<< HEAD
+      if (stra) {
+        stra_map[strategy_key_name] = stra;
+      } else {
+        Strategies new_stra_v;
+        StrategyPtr new_stra = std::make_shared<Strategy>(g_device_manager->stage_id(), new_stra_v);
+        stra_map[strategy_key_name] = new_stra;
+      }
+=======
       AssignStrategyMap(stra, strategy_key_name, &stra_map);
+>>>>>>> upstream/br_base
 
       for (auto param_name_pair : param_names) {
         tensor_info_map[param_name_pair.first] = param_name_pair.second->user_data<TensorLayout>();
@@ -3798,7 +3889,10 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   ParallelPartProcess(all_nodes, root, manager);
   BroadcastLastResult(root, manager);
   MicroBatchPostProcess(root, all_nodes);
+<<<<<<< HEAD
+=======
   UpdateParamSymbolicShape(root);
+>>>>>>> upstream/br_base
   DumpGraph(root, std::string(STEP_PARALLEL_END));
 
   // step parallel only run once

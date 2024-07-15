@@ -348,7 +348,10 @@ void IrBprop::BackPropagate() {
   const auto &last_node_reverse_iter = GetLastNodeReverseIter();
 #ifndef ENABLE_TEST
   SeenNum seen = NewSeenGeneration();
+<<<<<<< HEAD
+=======
 #endif
+>>>>>>> upstream/br_base
   MS_LOG(DEBUG) << "Is running recompute grad " << is_run_recompute_;
   for (auto iter = last_node_reverse_iter; iter != ad_param_->variable_adjoint_set_.rend(); ++iter) {
     const auto &variable = *iter;

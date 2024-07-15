@@ -61,6 +61,8 @@ def check_statistic_l2_value(tensor, l2_value):
     if "L2Norm Value" in tensor:
         assert math.isclose(float(tensor["L2Norm Value"]), l2_value, rel_tol=1e-4, abs_tol=1e-4)
 
+<<<<<<< HEAD
+=======
 def get_dumped_stat_list(dump_file_path):
     output_name = "statistic.csv"
     output_path = glob.glob(os.path.join(dump_file_path, output_name))[0]
@@ -80,6 +82,7 @@ def get_dumped_stat_list(dump_file_path):
 def check_stat_value(tensor, IO, slot, stat_key, exp_value):
     if tensor["IO"] == IO and tensor["Slot"] == slot:
         assert tensor[stat_key] == exp_value
+>>>>>>> upstream/br_base
 
 def check_statistic_device_dump(dump_file_path):
     output_name = "statistic.csv"
@@ -221,6 +224,8 @@ def test_kbk_stat_calc_mode_l2_dump_device():
         check_statistic_device_dump(path / "dump_data" / "rank_0" / "Net" / "0" / "0")
     finally:
         del os.environ['MINDSPORE_DUMP_CONFIG']
+<<<<<<< HEAD
+=======
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
@@ -323,3 +328,4 @@ def test_kbk_stat_calc_with_nan():
         check_inf_dump(path / "dump_data" / "rank_0" / "Net" / "0" / "0")
     finally:
         del os.environ['MINDSPORE_DUMP_CONFIG']
+>>>>>>> upstream/br_base

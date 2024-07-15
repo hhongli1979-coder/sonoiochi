@@ -525,8 +525,13 @@ FuncGraphPtr GetNodeFuncGraph(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto func_graph = common::AnfAlgo::GetNodeAttr<FuncGraphPtr>(node, kAttrFuncGraph);
   if (func_graph == nullptr) {
+<<<<<<< HEAD
+    MS_LOG(EXCEPTION) << "Can not get dvm func graph from node[" << node->fullname_with_scope() << "] "
+                      << node->DebugString();
+=======
     MS_LOG_WITH_NODE(EXCEPTION, node) << "Can not get dvm func graph from node[" << node->fullname_with_scope() << "] "
                                       << node->DebugString();
+>>>>>>> upstream/br_base
   }
   return func_graph;
 }

@@ -40,6 +40,14 @@ def get_output_forward(reduction):
     return output[reduction]
 
 def get_output_backward(reduction):
+<<<<<<< HEAD
+    output_sum = np.array([[-5.8785, 0.1493, 0.406], [0.1282, 0.32, -3.9683], [0.2045, -1.5325, 1.3793]])
+    output_mean = np.array([[-0.6532, 0.0166, 0.0451], [0.01425, 0.03555, -0.4409], [0.0227, -0.1703, 0.1533]])
+    output_none = np.array([[-5.8785, 0.1493, 0.406], [0.1282, 0.32, -3.9683], [0.2045, -1.5325, 1.3793]])
+    output = {"mean": output_mean, "sum": output_sum, "none": output_none}
+    return output[reduction]
+
+=======
     input_grad_sum = np.array([[-5.8785, 0.1493, 0.406], [0.1282, 0.32, -3.9683], [0.2045, -1.5325, 1.3793]])
     input_grad_mean = np.array([[-0.6532, 0.0166, 0.0451], [0.01425, 0.03555, -0.4409], [0.0227, -0.1703, 0.1533]])
     input_grad_none = np.array([[-5.8785, 0.1493, 0.406], [0.1282, 0.32, -3.9683], [0.2045, -1.5325, 1.3793]])
@@ -73,6 +81,7 @@ def get_output_backward_none(reduction):
     return output[reduction]
 
 
+>>>>>>> upstream/br_base
 @test_utils.run_with_cell
 def binary_cross_entropy_forward_func(inputx, target, weight=None, reduction="mean"):
     return binary_cross_entropy(inputx, target, weight, reduction)
@@ -116,6 +125,9 @@ def test_ops_binary_cross_entropy_normal(mode, reduction):
         output_forward = binary_cross_entropy_forward_func(inputx, target, weight, reduction)
         output_backward = binary_cross_entropy_backward_func(inputx, target, weight, reduction)
     np.testing.assert_allclose(output_forward.asnumpy(), expect_forward, rtol=1e-3)
+<<<<<<< HEAD
+    np.testing.assert_allclose(output_backward[0].asnumpy(), expect_backward, rtol=1e-3)
+=======
     np.testing.assert_allclose(output_backward[0].asnumpy(), expect_backward[0], rtol=1e-3)
     np.testing.assert_allclose(output_backward[1].asnumpy(), expect_backward[1], rtol=1e-3)
 
@@ -155,6 +167,7 @@ def test_ops_binary_cross_entropy_weight_none(mode, reduction):
     np.testing.assert_allclose(output_forward.asnumpy(), expect_forward, rtol=1e-3)
     np.testing.assert_allclose(output_backward[0].asnumpy(), expect_backward[0], rtol=1e-3)
     np.testing.assert_allclose(output_backward[1].asnumpy(), expect_backward[1], rtol=1e-3)
+>>>>>>> upstream/br_base
 
 
 @pytest.mark.level1

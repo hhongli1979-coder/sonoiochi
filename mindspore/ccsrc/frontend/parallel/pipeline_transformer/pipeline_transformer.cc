@@ -814,6 +814,9 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
         auto send_out = InsertSend(parameter, user_stage, stage_, micro);
         sends.push_back(send_out.depend);
       } else {
+        if (!is_train_ && !enable_share_cell_) {
+          continue;
+        }
         auto receive = Reuse(parameter, *parameter_stage.begin(), recvs, SRC_RANK);
         if (receive) {
           manager_->SetEdge(node, user.second, receive);
@@ -1808,8 +1811,14 @@ void PipelineTransformer::CutGraph() {
   MS_EXCEPTION_IF_NULL(graph);
   auto send_recv_cut_border = CutBorder(graph);
   std::vector<AnfNodePtr> send_ops;
+<<<<<<< HEAD
+  if (is_train_ || enable_share_cell_) {
+    (void)(send_ops.insert(send_ops.end(), send_recv_shared_param.first.begin(), send_recv_shared_param.first.end()));
+  }
+=======
 
   (void)(send_ops.insert(send_ops.end(), send_recv_shared_param.first.begin(), send_recv_shared_param.first.end()));
+>>>>>>> upstream/br_base
   (void)(send_ops.insert(send_ops.end(), send_recv_cut_border.first.begin(), send_recv_cut_border.first.end()));
   if (IsLastStage() && !enable_share_cell_) {
     return;
@@ -1830,8 +1839,14 @@ void PipelineTransformer::CutGraph() {
     HandleGraphOutputs(send_ops);
   }
   std::vector<AnfNodePtr> recv_ops;
+<<<<<<< HEAD
+  if (is_train_ || enable_share_cell_) {
+    (void)(recv_ops.insert(recv_ops.end(), send_recv_shared_param.second.begin(), send_recv_shared_param.second.end()));
+  }
+=======
 
   (void)(recv_ops.insert(recv_ops.end(), send_recv_shared_param.second.begin(), send_recv_shared_param.second.end()));
+>>>>>>> upstream/br_base
   (void)(recv_ops.insert(recv_ops.end(), send_recv_cut_border.second.begin(), send_recv_cut_border.second.end()));
   HandleGraphInputs(recv_ops);
 }

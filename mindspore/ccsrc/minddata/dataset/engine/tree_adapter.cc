@@ -50,7 +50,10 @@
 #include "minddata/dataset/engine/datasetops/receive_bridge_op.h"
 #include "minddata/dataset/core/shared_memory_queue.h"
 #include "minddata/dataset/core/message_queue.h"
+<<<<<<< HEAD
+=======
 #include "minddata/dataset/util/gil_scoped.h"
+>>>>>>> upstream/br_base
 #include "minddata/dataset/util/ftok_key.h"
 #endif
 
@@ -513,16 +516,22 @@ Status TreeAdapter::Launch() {
     // move the send_tree_ to tree_ and launch it
     tree_ = std::move(send_tree_);
 
+<<<<<<< HEAD
+=======
     // begin hold gil
     MS_LOG(INFO) << "[Main Dataset Process] Begin acquire gil. Current Py_IsInitialized: " << Py_IsInitialized()
                  << ", PyGILState_Check: " << PyGILState_Check();
     GilAcquireWithCheck gil_acquire_with_check;
     PyOS_BeforeFork();
 
+>>>>>>> upstream/br_base
     // launch the sub-process to detach dataset with send
     pid_t fpid = fork();
     if (fpid < 0) {  // fork sub-process failed
       RETURN_STATUS_UNEXPECTED("Create an independent dataset process failed.");
+<<<<<<< HEAD
+    } else if (fpid == 0) {              // in sub-process
+=======
     } else if (fpid == 0) {  // in sub-process
       PyOS_AfterFork_Child();
 
@@ -539,6 +548,7 @@ Status TreeAdapter::Launch() {
       }
 
       prctl(PR_SET_NAME, "independent_dataset_process");
+>>>>>>> upstream/br_base
       prctl(PR_SET_PDEATHSIG, SIGKILL);  // if the main process exit, the subprocess will exit too.
 
       auto pid = getpid();
@@ -557,9 +567,14 @@ Status TreeAdapter::Launch() {
       launched_ = true;
 
       // The the subprocess should be alive
+<<<<<<< HEAD
+      while (true && !tree_->isFinished()) {
+        sleep(10);
+=======
       const int main_thread_log_interval = 10;
       while (true && !tree_->isFinished()) {
         sleep(main_thread_log_interval);
+>>>>>>> upstream/br_base
         MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
                      << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid
                      << " is alive. Its status is normal.";
@@ -568,9 +583,12 @@ Status TreeAdapter::Launch() {
                    << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid << " exit.";
       exit(0);
     }
+<<<<<<< HEAD
+=======
 
     PyOS_AfterFork_Parent();
 
+>>>>>>> upstream/br_base
     // In the main thread
     MS_LOG(INFO) << "[Main Dataset Process] Process pid: " << std::to_string(getpid())
                  << ", sub-process pid: " << std::to_string(fpid);
@@ -586,6 +604,11 @@ Status TreeAdapter::Launch() {
         break;
       }
     }
+<<<<<<< HEAD
+  }
+#endif
+
+=======
     MS_LOG(INFO) << "[Main Datast Process] Begin release gil. Current Py_IsInitialized: " << Py_IsInitialized()
                  << ", PyGILState_Check: " << PyGILState_Check();
   }
@@ -602,6 +625,7 @@ Status TreeAdapter::Launch() {
   cv::setNumThreads(thread_num > max_cv_threads_cnt ? max_cv_threads_cnt : thread_num);
 #endif
 
+>>>>>>> upstream/br_base
   RETURN_IF_NOT_OK(tree_->Launch());
   launched_ = true;
   return Status::OK();

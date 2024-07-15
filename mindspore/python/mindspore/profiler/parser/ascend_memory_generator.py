@@ -72,6 +72,8 @@ class AscendMemoryGenerator:
         if len(data) > 1:
             self._ms_memory_record.extend(data[1:])
 
+<<<<<<< HEAD
+=======
     def _get_app_reserved_memory(self) -> list:
         """Get the reserved memory of the application from npu_mem.csv"""
         npu_module_mem_file_list = FileManager.get_csv_file_list_by_start_name(self._mindstudio_profiler_output,
@@ -86,6 +88,7 @@ class AscendMemoryGenerator:
 
         return app_mems
 
+>>>>>>> upstream/br_base
     def _combine_ge_ms_memory_record(self) -> list:
         """Combine ge and mindspore memory record data"""
         memory_records = []
@@ -120,7 +123,11 @@ class AscendMemoryGenerator:
                 last_ge_memory = memory_record
             else:
                 last_ms_memory = memory_record
+<<<<<<< HEAD
+        return result_data
+=======
         return result_data + self._get_app_reserved_memory()
+>>>>>>> upstream/br_base
 
 
 class MemoryRecordBean:
@@ -179,7 +186,10 @@ class MemoryRecordBean:
         return Decimal(self._data.get("Timestamp(us)", 0))
 
     def is_ge_component(self):
+<<<<<<< HEAD
+=======
         """
         Determine if it is GE
         """
+>>>>>>> upstream/br_base
         return self.component == "GE"

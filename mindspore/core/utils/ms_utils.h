@@ -65,6 +65,9 @@ namespace common {
 inline const char *SafeCStr(const std::string &str) { return str.c_str(); }
 MS_CORE_API const char *SafeCStr(const std::string &&str);
 
+<<<<<<< HEAD
+// Runtime dev config.
+=======
 // Memory dev config.
 const char kAllocConf[] = "MS_ALLOC_CONF";
 const char kAllocEnableVmm[] = "enable_vmm";
@@ -74,6 +77,7 @@ const char kAllocMemoryTracker[] = "memory_tracker";
 
 // Runtime dev config.
 const char kRuntimeConf[] = "MS_DEV_RUNTIME_CONF";
+>>>>>>> upstream/br_base
 const char kRuntimeInline[] = "inline";
 const char kRuntimeSwitchInline[] = "switch_inline";
 const char kRuntimeMultiStream[] = "multi_stream";
@@ -89,6 +93,13 @@ const char kRuntimeMemoryStat[] = "memory_statistics";
 const char kRuntimeCompileStat[] = "compile_statistics";
 const char kRuntimePerformanceStat[] = "performance_statistics";
 const char kRuntimePerformanceStatTopNum[] = "performance_statistics_top_num";
+<<<<<<< HEAD
+MS_CORE_API std::string GetRuntimeConfigValue(const std::string &runtime_config);
+MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
+MS_CORE_API bool IsDisableRuntimeConfig(const std::string &runtime_config);
+
+static inline std::string GetEnv(const std::string &envvar, const std::string &default_value = "") {
+=======
 MS_CORE_API void ResetConfig(const std::string &config);
 MS_CORE_API std::string GetConfigValue(const std::string &config, const std::string &config_key);
 MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
@@ -98,10 +109,11 @@ MS_CORE_API bool IsEnableAlllocConfig(const std::string &alloc_config);
 MS_CORE_API bool IsDisableAlllocConfig(const std::string &alloc_config);
 
 static inline std::string GetEnv(const std::string &envvar) {
+>>>>>>> upstream/br_base
   const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
-    return std::string();
+    return default_value;
   }
 
   return std::string(value);

@@ -28,4 +28,8 @@ status=$(echo $?)
 if [ "${status}" != "0" ]; then
     exit 1
 fi
+<<<<<<< HEAD
 exit 0
+=======
+exit 0
+>>>>>>> upstream/br_base

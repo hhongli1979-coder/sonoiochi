@@ -1,4 +1,8 @@
+<<<<<<< HEAD
+# Copyright 2019-2023 Huawei Technologies Co., Ltd
+=======
 # Copyright 2024 Huawei Technologies Co., Ltd
+>>>>>>> upstream/br_base
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,10 +16,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+<<<<<<< HEAD
+import os
+import time
+=======
 import copy
 import os
 import time
 import pytest
+>>>>>>> upstream/br_base
 
 import numpy as np
 
@@ -23,12 +32,19 @@ import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.vision as vision
 import mindspore.dataset.transforms as transforms
+<<<<<<< HEAD
+import pytest
+=======
 
+>>>>>>> upstream/br_base
 
 apple_jpg = "../data/dataset/apple.jpg"
 
 
+<<<<<<< HEAD
+=======
 @pytest.mark.skip(reason="timeout")
+>>>>>>> upstream/br_base
 def test_dataset_with_independent_process():
     """
     Feature: Dataset With Independent Process
@@ -89,7 +105,11 @@ def test_dataset_with_independent_process():
     del os.environ["MS_INDEPENDENT_DATASET"]
 
 
+<<<<<<< HEAD
+@pytest.mark.skip(reason="failed in version")
+=======
 @pytest.mark.skip(reason="timeout")
+>>>>>>> upstream/br_base
 def test_dataset_with_independent_process_dynamic_shape():
     """
     Feature: Dataset With Independent Process
@@ -97,9 +117,16 @@ def test_dataset_with_independent_process_dynamic_shape():
     Expectation: The dataset is processed as expected
     """
     os.environ["MS_INDEPENDENT_DATASET"] = "true"
+<<<<<<< HEAD
+    diff_shapes = [(548, 507), (778, 577), (1024, 700), (1359, 733), (1570, 882)]
+    # Random-accessible object as input source
+    class RandomAccessDataset:
+        def __init__(self):
+=======
     # Random-accessible object as input source
     class RandomAccessDataset:
         def __init__(self, diff_shapes):
+>>>>>>> upstream/br_base
             self._label = np.zeros((1), dtype=np.float32)
             self.image = np.fromfile(apple_jpg, dtype=np.int8)
             self.sizes = diff_shapes
@@ -112,8 +139,12 @@ def test_dataset_with_independent_process_dynamic_shape():
         def __len__(self):
             return 10
 
+<<<<<<< HEAD
+    loader = RandomAccessDataset()
+=======
     diff_shapes = [(548, 506), (778, 578), (1024, 700), (1358, 734), (1570, 882)]
     loader = RandomAccessDataset(diff_shapes)
+>>>>>>> upstream/br_base
     dataset = ds.GeneratorDataset(source=loader, column_names=["data", "label"])
 
     count = 0
@@ -123,9 +154,12 @@ def test_dataset_with_independent_process_dynamic_shape():
     epoch = 0
     shapes_count = [0, 0, 0, 0, 0]
     assert dataset.get_dataset_size() == 10
+<<<<<<< HEAD
+=======
     shapes = dataset.output_shapes()
     assert tuple(shapes[0][0:2]) in diff_shapes
     assert shapes[1] == [1]
+>>>>>>> upstream/br_base
     assert dataset.output_types() == [np.uint8, np.float32]
     assert dataset.get_col_names() == ["data", "label"]
     assert dataset.get_batch_size() == 1
@@ -143,13 +177,22 @@ def test_dataset_with_independent_process_dynamic_shape():
         epoch += 1
     assert len(np.unique(np.array(shapes_count))) == 1
     assert shapes_count[0] == 6
+<<<<<<< HEAD
+    assert shapes_count[0] == 6
+    assert shapes_count[0] == 6
+    assert shapes_count[0] == 6
+=======
+>>>>>>> upstream/br_base
     assert sum(shapes_count) == 30
     assert count == 30
     assert epoch == 3
     del os.environ["MS_INDEPENDENT_DATASET"]
 
 
+<<<<<<< HEAD
+=======
 @pytest.mark.skip(reason="timeout")
+>>>>>>> upstream/br_base
 def test_dataset_with_independent_process_train_and_eval():
     """
     Feature: Dataset With Independent Process
@@ -206,12 +249,18 @@ def test_dataset_with_independent_process_train_and_eval():
     epochs = 3
     epoch = 0
     assert dataset.get_dataset_size() == 5
+<<<<<<< HEAD
+=======
     assert dataset.output_shapes() == [[2, 224, 224, 3], [2, 1]]
+>>>>>>> upstream/br_base
     assert dataset.output_types() == [np.float32, np.uint32]
     assert dataset.get_col_names() == ["data", "label"]
     assert dataset.get_batch_size() == 2
     assert dataset2.get_dataset_size() == 4
+<<<<<<< HEAD
+=======
     assert dataset2.output_shapes() == [[187, 187, 3], [2]]
+>>>>>>> upstream/br_base
     assert dataset2.output_types() == [np.uint8, np.float32]
     assert dataset2.get_col_names() == ["data", "label"]
     assert dataset2.get_batch_size() == 1
@@ -256,7 +305,10 @@ def print_psutil(name):
     os.system("ps -ef | grep python")
 
 
+<<<<<<< HEAD
+=======
 @pytest.mark.skip(reason="timeout")
+>>>>>>> upstream/br_base
 def test_dataset_with_independent_process_two_stage_pipeline():
     """
     Feature: Dataset With Independent Process
@@ -319,12 +371,22 @@ def test_dataset_with_independent_process_two_stage_pipeline():
 
     assert second_dataset.get_dataset_size() == 10
     print_psutil("after dataset_size")
+<<<<<<< HEAD
+
+    print(second_dataset.output_shapes())
+    assert second_dataset.output_shapes() == [[64, 64, 3], [1]]
+    print_psutil("after shapes")
+
+    assert second_dataset.output_types() == [np.float32, np.float32]
+    print_psutil("after types")
+=======
     # TODO: hung with output_shapes & output_types
     ## assert second_dataset.output_shapes() == [[64, 64, 3], [1]]
     ## print_psutil("after shapes")
 
     ## assert second_dataset.output_types() == [np.float32, np.float32]
     ## print_psutil("after types")
+>>>>>>> upstream/br_base
 
     assert second_dataset.get_col_names() == ["data", "label"]
     print_psutil("after col_names")
@@ -332,6 +394,28 @@ def test_dataset_with_independent_process_two_stage_pipeline():
     assert second_dataset.get_batch_size() == 1
     print_psutil("batch_size")
 
+<<<<<<< HEAD
+    # # TODO hung
+    # count = 0
+    # start = time.time()
+    # avg = 0
+    # epochs = 3
+    # epoch = 0
+    # ds_iter = second_dataset.create_dict_iterator(output_numpy=True, num_epochs=epochs)
+    # print_psutil("after iterator")
+    # for _ in range(epochs):
+    #     for item in ds_iter:
+    #         print_psutil("after get item")
+    #         print("epoch: {}, count: {}".format(epoch, count), flush=True)
+    #         assert item['data'].shape == (64, 64, 3)
+    #         assert item['data'].dtype == np.float32
+    #         assert item['label'].dtype == np.float32
+    #         count += 1
+    #     epoch += 1
+    # assert count == 30
+    # assert epoch == 3
+    # print_psutil("end")
+=======
     count = 0
     epochs = 3
     epoch = 0
@@ -421,6 +505,7 @@ def test_dataset_with_independent_process_with_dict():
     assert sum(shapes_count) == 30
     assert count == 30
     assert epoch == 3
+>>>>>>> upstream/br_base
     del os.environ["MS_INDEPENDENT_DATASET"]
 
 
@@ -429,4 +514,7 @@ if __name__ == "__main__":
     test_dataset_with_independent_process_dynamic_shape()
     test_dataset_with_independent_process_train_and_eval()
     test_dataset_with_independent_process_two_stage_pipeline()
+<<<<<<< HEAD
+=======
     test_dataset_with_independent_process_with_dict()
+>>>>>>> upstream/br_base

@@ -292,12 +292,16 @@ void E2eDump::DumpArgsSingleNode(const CNodePtr &node, const std::string &dump_p
 
   constexpr int kJsonIndent = 4;
   std::string file_path = dump_path + op_t + "." + scope_name + ".json";
+<<<<<<< HEAD
+  std::ofstream outFile(file_path);
+=======
   auto realpath = Common::CreatePrefixPath(file_path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get realpath failed, path=" << file_path;
     return;
   }
   std::ofstream outFile(realpath.value());
+>>>>>>> upstream/br_base
   outFile << json.dump(kJsonIndent);
   outFile.close();
 }
@@ -424,8 +428,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
       DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, 0);
     }
   } else {
-    // On Ascend, saving statistic data is only supported npy format.
-    if (dump_json_parser.IsStatisticDump() && dump_json_parser.IsNpyFormat()) {
+    if (dump_json_parser.IsStatisticDump()) {
       // On Ascend kernel by kernel mode, load tensor data into debugger first.
       auto format = kOpFormat_DEFAULT;
       std::string tensor_name = node_name + ":0";
@@ -615,14 +618,7 @@ void E2eDump::UpdateIterMindRTDump() {
  */
 void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
   auto &json_parser = DumpJsonParser::GetInstance();
-  if (!(json_parser.async_dump_enabled() || json_parser.e2e_dump_enabled())) {
-    return;
-  }
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  std::string backend = context->backend_policy();
-  if (backend == "ge") {
-    MS_LOG(INFO) << "On 910B or 910C platform, execution_order is not support to dump.";
+  if (!json_parser.e2e_dump_enabled()) {
     return;
   }
   bool sink_mode =
