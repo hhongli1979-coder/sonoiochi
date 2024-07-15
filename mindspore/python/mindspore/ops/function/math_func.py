@@ -2073,7 +2073,7 @@ def inverse(input):
 
     Args:
         input (Tensor): A matrix to be calculated. Input `input` must be at least two dimensions, and the size of
-            the last two dimensions must be the same size.
+            the last two dimensions must be the same size. And the matrix must be invertible.
 
     Returns:
         Tensor, has the same type and shape as input `input`.
@@ -2582,7 +2582,7 @@ def linspace_ext(start, end, steps, *, dtype=None):
         >>> start = Tensor(1, mindspore.float32)
         >>> end = Tensor(10, mindspore.float32)
         >>> steps = 5
-        >>> output = ops.linspace_ext(start, end, steps, dtype=mindspore.float32)
+        >>> output = ops.function.math_func.linspace_ext(start, end, steps, dtype=mindspore.float32)
         >>> print(output)
         [ 1.    3.25  5.5   7.75 10.  ]
     """
@@ -3174,6 +3174,7 @@ def eq(input, other):
 
     Note:
         - `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+        - The input must be two Tensors, or a Tensor and a Scalar.
         - The shapes of the inputs can be broadcasted to each other.
 
     Args:
@@ -6785,7 +6786,7 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.mean_ext(x, 1, keep_dims=True)
+        >>> output = ops.function.math_func.mean_ext(x, 1, keep_dims=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -6794,25 +6795,25 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
         ... mindspore.float32)
-        >>> output = ops.mean_ext(x)
+        >>> output = ops.function.math_func.mean_ext(x)
         >>> print(output)
         5.0
         >>> print(output.shape)
         ()
         >>> # case 2: Reduces a dimension along the axis 0
-        >>> output = ops.mean_ext(x, 0, True)
+        >>> output = ops.function.math_func.mean_ext(x, 0, True)
         >>> print(output)
         [[[4. 4. 4. 4. 4. 4.]
         [5. 5. 5. 5. 5. 5.]
         [6. 6. 6. 6. 6. 6.]]]
         >>> # case 3: Reduces a dimension along the axis 1
-        >>> output = ops.mean_ext(x, 1, True)
+        >>> output = ops.function.math_func.mean_ext(x, 1, True)
         >>> print(output)
         [[[2. 2. 2. 2. 2. 2.]]
         [[5. 5. 5. 5. 5. 5.]]
         [[8. 8. 8. 8. 8. 8.]]]
         >>> # case 4: Reduces a dimension along the axis 2
-        >>> output = ops.mean_ext(x, 2, True)
+        >>> output = ops.function.math_func.mean_ext(x, 2, True)
         >>> print(output)
         [[[ 2.]
         [ 2.]
@@ -7335,7 +7336,7 @@ def norm_ext(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         ``Ascend``
 
     Note:
-        Currently, it only support `ops.norm_ext(A)`.
+        Currently, it only support `ops.function.math_func.norm_ext(A)`.
 
     Examples:
         >>> import mindspore as ms
@@ -7344,7 +7345,7 @@ def norm_ext(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         >>> # Exclude 0 from original data for 0 is invalid input when `ord` is negative.
         >>> x = data_range[data_range != 0]
         >>> y = x.reshape(5, 5)
-        >>> print(ops.norm_ext(x))
+        >>> print(ops.function.math_func.norm_ext(x))
         38.327538
         >>> print(ops.norm(x, 0))
         25.0
@@ -8073,7 +8074,7 @@ def matmul(input, other):
         ValueError: If the last dimension of `input` is not the same size as the
             second-to-last dimension of `other`, or if a scalar value is passed in.
         ValueError: If the shape of `input` and `input` could not broadcast together.
-        RuntimeError: If the rank of `input` or `other` is less than 1 or greater than 6.
+        RuntimeError: If the rank of `input` or `other` is less than 1 or greater than 6 on the Ascend platform.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -11608,7 +11609,6 @@ __all__ = [
     'addcdiv',
     'addcmul',
     'angle',
-    'argmax_ext',
     'argmin',
     'arccosh',
     'arcsin',
@@ -11626,7 +11626,6 @@ __all__ = [
     'le',
     'lerp',
     'norm',
-    'norm_ext',
     'vector_norm',
     'matrix_norm',
     'tensor_gt',
@@ -11696,7 +11695,6 @@ __all__ = [
     'matrix_determinant',
     'det',
     'linspace',
-    'linspace_ext',
     'logspace',
     'lu_solve',
     'matrix_solve',
@@ -11784,7 +11782,6 @@ __all__ = [
     'amin',
     'amax',
     'mean',
-    'mean_ext',
     'prod',
     'all',
     'any',
