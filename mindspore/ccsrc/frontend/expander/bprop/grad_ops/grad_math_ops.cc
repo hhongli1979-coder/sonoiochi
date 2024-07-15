@@ -1025,13 +1025,8 @@ REG_BPROP_BUILDER("AcoshGrad").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("Cosh").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
-  auto x_dtype_id = ib->GetDtypeId(x);
-  NodePtr dx;
-  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
-    MS_EXCEPTION(TypeError) << "For 'Cosh', gradient not support for complex type currently.";
-  } else {
-    dx = ib->Mul((ib->Emit("Sinh", {x})), dout);
-  }
+  auto conj_x = ib->Conj(x);
+  auto dx = ib->Mul((ib->Emit("Sinh", {conj_x})), dout);
   return {dx};
 });
 
@@ -1936,7 +1931,8 @@ DEF_PURE_SHAPE_CALC(g_reduce_prod)
     return {output_shape_kept_dims, tile_scaling, pack_shape, perm, InvertPermutation(perm)};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    if (!unknown_inputs.empty()) {
+    auto input_shape = inputs.at(0);
+    if (IsDynamicRank(input_shape) || !unknown_inputs.empty()) {
       return {-1, -1, 2, -1, -1};
     }
     auto size = SizeToLong(inputs.at(0).size());
