@@ -2540,27 +2540,61 @@ void AddLabelsToPrimitiveFunction(const PrimitivePtr &prim_func) {
   }
 }
 
-std::vector<AnfNodePtr> GeneratePrimitiveDefaultArgs(const std::string &op_name,
-                                                     const std::vector<AnfNodePtr> &args_list,
-                                                     const std::vector<ops::OpInputArg> &op_args, bool check_init) {
+AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const std::vector<AnfNodePtr> &args_list,
+                                            const std::vector<ops::OpInputArg> &op_args,
+                                            const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func,
+                                            const FuncGraphPtr &graph, bool check_init) {
   size_t args_size = args_list.size();
-  std::vector<AnfNodePtr> nodes;
-  for (const auto &input : args_list) {
+  AnfNodePtrList nodes;
+  std::map<std::string, AnfNodePtr> key_map;
+  size_t last_kwarg_index = args_size;
+  for (size_t idx = 0; idx < args_list.size(); ++idx) {
+    auto input = args_list[idx];
     if (HasAbstractMonad(input) || (IsPrimitiveCNode(input, prim::kPrimUpdateState) || IsValueNode<UMonad>(input) ||
                                     IsValueNode<IOMonad>(input))) {
       continue;
     }
-    (void)nodes.emplace_back(input);
+    auto input_abs = eval_func(input);
+    if (input_abs->isa<AbstractKeywordArg>()) {
+      auto input_kwarg_abs = input_abs->cast<AbstractKeywordArgPtr>();
+      const auto &key = input_kwarg_abs->get_key();
+      bool is_key_valid = std::any_of(op_args.begin(), op_args.end(),
+                                      [&key](const ops::OpInputArg &op_arg) { return key == op_arg.arg_name_; });
+      if (is_key_valid) {
+        const auto &kwarg_value =
+          graph->NewCNode({NewValueNode(prim::kPrimExtractKeywordArg), NewValueNode(key), input});
+        key_map[key] = kwarg_value;
+        args_size--;
+        last_kwarg_index = idx;
+      } else {
+        MS_LOG(EXCEPTION) << "Got an unexpected keyword argument '" << key << "'.";
+      }
+    } else if (last_kwarg_index > idx) {
+      // It means that the nodes before a kwarg will be handled at this stage.
+      (void)nodes.emplace_back(input);
+    } else {
+      // The node after kwargs means a default argument, so it will be handled at next stage.
+      args_size--;
+      continue;
+    }
   }
   if (args_size < op_args.size()) {
     for (size_t i = args_size; i < op_args.size(); i++) {
-      auto default_arg = parse::GetArgDefaultValue(op_name, op_args[i].arg_name_);
-      if (default_arg == nullptr) {
-        break;
+      auto arg_name = op_args[i].arg_name_;
+      auto iter = key_map.find(arg_name);
+      if (iter != key_map.end()) {
+        MS_LOG(DEBUG) << "Get args for Primitive[" << op_name << "]: " << iter->second->DebugString();
+        (void)nodes.emplace_back(iter->second);
+        (void)key_map.erase(arg_name);
+      } else {
+        auto default_arg = parse::GetArgDefaultValue(op_name, arg_name);
+        if (default_arg == nullptr) {
+          break;
+        }
+        MS_LOG(DEBUG) << "Get the default value of '" << arg_name << "' attribute of Primitive[" << op_name
+                      << "], which is " << default_arg->ToString() << ".";
+        (void)nodes.emplace_back(NewValueNode(default_arg));
       }
-      MS_LOG(DEBUG) << "Get the default value of '" << op_args[i].arg_name_ << "' attribute of Primitive[" << op_name
-                    << "], which is " << default_arg->ToString() << ".";
-      (void)nodes.emplace_back(NewValueNode(default_arg));
     }
   }
   if (nodes.size() != op_args.size()) {
@@ -2579,11 +2613,6 @@ bool ValidateAndConvertArgsType(const std::string &op_name, const std::vector<op
   for (size_t i = 0; i < op_args.size(); i++) {
     auto op_arg = op_args[i];
     auto abs_arg = abs_list[i];
-    if (abs_arg->isa<abstract::AbstractKeywordArg>()) {
-      MS_EXCEPTION(TypeError) << "For Primitive[" << op_name
-                              << "], only positional arguments as inputs are supported, but got "
-                              << abs_arg->ToString();
-    }
     if (HasAbstractUndetermined(abs_arg)) {
       exist_undetermined_arg = true;
     }
@@ -2679,8 +2708,8 @@ CNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim, const FuncGraphP
   // Generate primitive default args.
   MS_LOG(DEBUG) << "For Primitive[ " << prim_name << "], before processing default args, the number of init args is "
                 << init_args_list.size() << " and the number of call args is " << call_args_list.size();
-  auto call_nodes = GeneratePrimitiveDefaultArgs(prim_name, call_args_list, op_call_args, false);
-  auto init_nodes = GeneratePrimitiveDefaultArgs(prim_name, init_args_list, op_init_args, true);
+  auto call_nodes = GeneratePrimitiveDefaultArgs(prim_name, call_args_list, op_call_args, eval_func, graph, false);
+  auto init_nodes = GeneratePrimitiveDefaultArgs(prim_name, init_args_list, op_init_args, eval_func, graph, true);
   MS_LOG(DEBUG) << "For Primitive[ " << prim_name << "], after processing default args, the number of init args is "
                 << init_args_list.size() << " and the number of call args is " << call_args_list.size();
   // If it is not preprocessed, signatures and need to be processed.
@@ -2909,7 +2938,8 @@ AnfNodePtrList GetInitArgsFromUnpackCall(const prim::DoTransPrimitiveFunctionPtr
                                          const CNodePtr &unpack_call_cnode, const AnalysisEnginePtr &engine,
                                          const AnfNodeConfigPtr &out_conf) {
   auto prim = do_trans_prim->function();
-  auto op_def = mindspore::ops::GetOpDef(prim->name());
+  const auto &prim_name = prim->name();
+  auto op_def = mindspore::ops::GetOpDef(prim_name);
   MS_EXCEPTION_IF_NULL(op_def);
 
   AnfNodePtrList new_inputs;
@@ -2933,14 +2963,14 @@ AnfNodePtrList GetInitArgsFromUnpackCall(const prim::DoTransPrimitiveFunctionPtr
     } else if (input_abs->isa<AbstractTuple>()) {
       auto arg_tuple = input_abs->cast<AbstractTuplePtr>();
       for (size_t i = 0; i < arg_tuple->size(); ++i) {
-        MS_LOG(DEBUG) << "Get args for Primitive[" << prim->name() << "]: " << input->DebugString() << ", i: " << i;
+        MS_LOG(DEBUG) << "Get args for Primitive[" << prim_name << "]: " << input->DebugString() << ", i: " << i;
         (void)new_inputs.emplace_back(
           fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, NewValueNode(SizeToLong(i))}));
       }
     } else if (input_abs->isa<AbstractList>()) {
       auto arg_list = input_abs->cast<AbstractListPtr>();
       for (size_t i = 0; i < arg_list->size(); ++i) {
-        MS_LOG(DEBUG) << "Get args for Primitive[" << prim->name() << "]: " << input->DebugString() << ", i: " << i;
+        MS_LOG(DEBUG) << "Get args for Primitive[" << prim_name << "]: " << input->DebugString() << ", i: " << i;
         (void)new_inputs.emplace_back(
           fg->NewCNode({NewValueNode(prim::kPrimListGetItem), input, NewValueNode(SizeToLong(i))}));
       }
@@ -2967,26 +2997,26 @@ AnfNodePtrList GetInitArgsFromUnpackCall(const prim::DoTransPrimitiveFunctionPtr
     auto arg_name = op_arg.arg_name_;
     auto iter = key_map.find(arg_name);
     if (iter != key_map.end()) {
-      MS_LOG(DEBUG) << "Get args for Primitive[" << prim->name() << "]: " << iter->second->DebugString();
+      MS_LOG(DEBUG) << "Get args for Primitive[" << prim_name << "]: " << iter->second->DebugString();
       (void)new_inputs.emplace_back(iter->second);
       (void)key_map.erase(arg_name);
     } else {
-      auto default_value = parse::GetArgDefaultValue(prim->name(), arg_name);
+      auto default_value = parse::GetArgDefaultValue(prim_name, arg_name);
       if (default_value == nullptr) {
-        MS_EXCEPTION(TypeError) << "For Operator[" << prim->name() << "], there is no matching input for argument '"
+        MS_EXCEPTION(TypeError) << "For Operator[" << prim_name << "], there is no matching input for argument '"
                                 << arg_name << "'.";
       }
-      MS_LOG(DEBUG) << "Get args for Primitive[" << prim->name() << "]: " << default_value->ToString();
+      MS_LOG(DEBUG) << "Get args for Primitive[" << prim_name << "]: " << default_value->ToString();
       (void)new_inputs.emplace_back(NewValueNode(default_value));
     }
   }
   if (init_args_num < new_inputs.size()) {
-    MS_EXCEPTION(TypeError) << "For Operator[" << prim->name() << "], the number of init arguments should be "
+    MS_EXCEPTION(TypeError) << "For Operator[" << prim_name << "], the number of init arguments should be "
                             << init_args_num << ", but got " << new_inputs.size() << ".";
   }
   if (!key_map.empty()) {
     std::stringstream ss;
-    ss << "For Operator[" << prim->name() << "], there are unmatched arguments: ";
+    ss << "For Operator[" << prim_name << "], there are unmatched arguments: ";
     for (const auto &elem : key_map) {
       ss << elem.first << " ";
     }
@@ -2998,6 +3028,53 @@ AnfNodePtrList GetInitArgsFromUnpackCall(const prim::DoTransPrimitiveFunctionPtr
 }
 
 EvalResultPtr PartialToEndEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
+                                              const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  // Convert Partial{Prim, a, b}(x, y) to {Prim, x, y, a, b}.
+  auto prim = primal_func_->BuildValue();
+  MS_EXCEPTION_IF_NULL(prim);
+  AnfNodePtrList new_inputs{NewValueNode(prim)};
+  auto do_trans_prim = prim->cast<prim::DoTransPrimitiveFunctionPtr>();
+  MS_EXCEPTION_IF_NULL(do_trans_prim);
+  // Add inputs: x, y.
+  MS_EXCEPTION_IF_NULL(out_conf);
+  auto cnode = out_conf->node()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  for (size_t i = 1; i < cnode->size(); i++) {
+    (void)new_inputs.emplace_back(cnode->input(i));
+  }
+  // Add args: a, b.
+  constexpr size_t op_index = 0;
+  auto partial_node = cnode->input(op_index);
+  MS_EXCEPTION_IF_NULL(partial_node);
+  auto partial_cnode = partial_node->cast<CNodePtr>();
+  if (partial_cnode == nullptr) {
+    MS_EXCEPTION(TypeError) << "For Primitive[" << prim->ToString()
+                            << "], only positional arguments as inputs are supported, but got "
+                            << partial_node->DebugString() << ".";
+  }
+  if (IsValueNode<prim::UnpackCall>(partial_cnode->input(op_index))) {
+    auto unpack_call_args = GetInitArgsFromUnpackCall(do_trans_prim, partial_cnode, engine, out_conf);
+    (void)std::copy(unpack_call_args.cbegin(), unpack_call_args.cend(), std::back_inserter(new_inputs));
+  } else {
+    (void)std::transform(partial_cnode->weak_inputs().cbegin() + 1, partial_cnode->weak_inputs().cend(),
+                         std::back_inserter(new_inputs), [](const auto &weak_node) {
+                           const auto &node = weak_node.lock();
+                           MS_EXCEPTION_IF_NULL(node);
+                           return node;
+                         });
+  }
+
+  auto fg = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto new_cnode = fg->NewCNodeInOrder(new_inputs);
+  auto new_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
+  constexpr auto recursive_level = 2;
+  MS_LOG(INFO) << "For Primitive[" << prim->ToString() << "], convert partial node "
+               << cnode->DebugString(recursive_level) << " to new cnode " << new_cnode->DebugString(recursive_level);
+  return engine->ForwardConfig(out_conf, new_conf);
+}
+
+EvalResultPtr PrimInstanceEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
                                               const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
   // Convert Partial{Prim, a, b}(x, y) to {Prim, x, y, a, b}.
   auto prim = primal_func_->BuildValue();
@@ -4095,8 +4172,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
     do_trans_prim_func->set_given_init_size(partial_args_abs_list.size());
     auto func_ptr = std::make_shared<abstract::PrimitiveAbstractClosure>(do_trans_prim_func);
     auto ret_val =
-      std::make_shared<abstract::PartialAbstractClosure>(func_ptr, partial_args_abs_list, out_conf->node());
-    ret_val->set_need_append_to_end(true);
+      std::make_shared<abstract::PrimInstanceAbstractClosure>(func_ptr, partial_args_abs_list, out_conf->node());
     return std::make_shared<EvalResult>(ret_val, std::make_shared<AttrValueMap>());
   }
 };
@@ -4404,6 +4480,133 @@ class WithExitEvaluator : public TransitionPrimEvaluator {
   }
 };
 
+class DoUnpackCallEvaluator : public TransitionPrimEvaluator {
+ public:
+  DoUnpackCallEvaluator() : TransitionPrimEvaluator("DoUnpackCallEvaluator") {}
+  ~DoUnpackCallEvaluator() override = default;
+  MS_DECLARE_PARENT(DoUnpackCallEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override {
+    MS_EXCEPTION_IF_NULL(out_conf);
+    MS_EXCEPTION_IF_NULL(out_conf->node());
+    auto unpack_cnode = out_conf->node()->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(unpack_cnode);
+    auto func_graph = unpack_cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+
+    // check primtive
+    CNodePtr source_node = nullptr;
+    constexpr size_t callable_index = 0;
+    constexpr size_t input_start_index = 1;
+    auto prim = GetPrimitive(args_abs_list[callable_index]);
+    if (prim != nullptr) {
+      source_node = GetInputArgsFormPrimtive(prim, args_abs_list, unpack_cnode, func_graph);
+    } else {
+      AnfNodePtrList new_inputs;
+      (void)std::copy(unpack_cnode->inputs().begin() + input_start_index, unpack_cnode->inputs().end(),
+                      std::back_inserter(new_inputs));
+      source_node = func_graph->NewCNodeInOrder(new_inputs);
+    }
+    auto new_node = ConvertNodes(source_node, engine, out_conf);
+
+    AnfNodeConfigPtr new_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
+    return engine->ForwardConfig(out_conf, new_conf);
+  }
+
+  CNodePtr ConvertNodes(const CNodePtr &source_node, const AnalysisEnginePtr &engine,
+                        const AnfNodeConfigPtr &out_conf) {
+    AnfNodePtrList new_inputs;
+    auto fg = out_conf->node()->func_graph();
+    for (size_t idx = 0; idx < source_node->size(); ++idx) {
+      auto input = source_node->input(idx);
+      AnfNodeConfigPtr config = engine->MakeConfig(input, out_conf->context(), out_conf->func_graph());
+      MS_EXCEPTION_IF_NULL(config);
+      const auto &eval_result = config->ObtainEvalResult();
+      MS_EXCEPTION_IF_NULL(eval_result);
+      auto input_abs = eval_result->abstract();
+      if (input_abs->isa<AbstractDictionary>()) {
+        auto dict_elems = input_abs->cast<AbstractDictionaryPtr>()->elements();
+        for (const auto &elem : dict_elems) {
+          auto key = GetValue<std::string>(elem.first->BuildValue());
+          auto key_node = NewValueNode(key);
+          auto value_node = fg->NewCNode({NewValueNode(prim::kPrimDictGetItem), input, key_node});
+          (void)new_inputs.emplace_back(fg->NewCNode({NewValueNode(prim::kPrimMakeKeywordArg), key_node, value_node}));
+        }
+      } else if (input_abs->isa<AbstractTuple>()) {
+        auto arg_tuple = input_abs->cast<AbstractTuplePtr>();
+        for (size_t i = 0; i < arg_tuple->size(); ++i) {
+          (void)new_inputs.emplace_back(
+            fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, NewValueNode(SizeToLong(i))}));
+        }
+      } else if (input_abs->isa<AbstractList>()) {
+        auto arg_list = input_abs->cast<AbstractListPtr>();
+        for (size_t i = 0; i < arg_list->size(); ++i) {
+          (void)new_inputs.emplace_back(
+            fg->NewCNode({NewValueNode(prim::kPrimListGetItem), input, NewValueNode(SizeToLong(i))}));
+        }
+      } else {
+        (void)new_inputs.emplace_back(input);
+      }
+    }
+    return fg->NewCNodeInOrder(new_inputs);
+  }
+
+  PrimitivePtr GetPrimitive(const AbstractBasePtr &fn_abs) {
+    PrimitivePtr prim = nullptr;
+    if (fn_abs->isa<PrimitiveAbstractClosure>()) {
+      prim = fn_abs->cast<PrimitiveAbstractClosurePtr>()->prim();
+    } else if (fn_abs-isa<PrimInstanceAbstractClosure>()) {
+      auto instance_fn = fn_abs->cast<PrimInstanceAbstractClosurePtr>()->fn();
+      MS_EXCEPTION_IF_NULL(instance_fn);
+      MS_EXCEPTION_IF_NULL(instance_fn->cast<PrimitiveAbstractClosurePtr>());v
+      auto prim_func = instance_fn->cast<PrimitiveAbstractClosurePtr>()->prim();
+      MS_EXCEPTION_IF_NULL(prim_func->cast<prim::TransPrimitiveFunctionPtr>());
+      prim = prim_func->cast<prim::DoTransPrimitiveFunctionPtr>()->function();
+      if (ops::GetOpDef(prim->name()) == nullptr) {
+        MS_EXCEPTION(TypeError) << "For Primtive[" << prim->name()
+                                << "'], only positional arguments as inputs are supported, but got kwargs.";
+      }
+    }
+    return (prim != nullptr && ops::GetOpDef(prim->name()) != nullptr) ? prim : nullptr;
+  }
+
+  CNodePtr GetInputArgsFormPrimtive (const PrimitivePtr &prim, const AbstractBasePtrList &args_abs_list,
+                                    const CNodePtr &unpack_node, const FuncGraphPtr &fg) {
+    // Get DoTransPrimitiveFunction.
+    constexpr size_t call_idx = 2;
+    AnfNodePtrList new_inputs{NewValueNode(std::make_shared<prim::DoTransPrimitiveFunction>(prim))};
+    if (unpack_node->size() < call_idx) {
+      MS_LOG(INTERNAL_EXCEPTION) << "The number of unpack_nodes must be greater than 2, but got "
+                                 << unpack_node->size() << ".";
+    }
+    // Get call args.
+    (void)std::copy(unpack_node->inputs().begin() + call_idx, unpack_node->inputs().end(),
+                    std::back_inserter(new_inputs));
+    // Get init args.
+    constexpr size_t init_idx = 1;
+    auto init_abs = args_abs_list[0];
+    if (init_abs->isa<PrimInstanceAbstractClosure>()) {
+      auto init_nodes = init_abs->cast<PrimInstanceAbstractClosurePtr>()->node();
+      MS_EXCEPTION_IF_NULL(init_nodes);
+      auto init_cnodes = init_nodes->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(init_cnodes);
+      (void)std::copy(init_cnodes->inputs().begin() + init_idx, init_cnodes->inputs().end(),
+                      std::back_inserter(new_inputs));
+    } else {
+      auto op_def = ops::GetOpDef(prim->name());
+      MS_EXCEPTION_IF_NULL(op_def);
+      for (const auto &op_arg : op_def->args_) {
+        if (op_arg.as_init_arg_) {
+          auto arg_value = prim->GetAttr(op_arg.arg_name_);
+          (void)new_inputs.emplace_back(NewValueNode(arg_value));
+        }
+      }
+    }
+    return fg->NewCNodeInOrder(new_inputs);
+  }
+};
+
+
 class CondEvaluator : public TransitionPrimEvaluator {
  public:
   CondEvaluator() : TransitionPrimEvaluator("CondEvaluator") {}
@@ -4561,6 +4764,7 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimWithEnter] = std::make_shared<WithEnterEvaluator>();
   constructor[prim::kPrimWithExit] = std::make_shared<WithExitEvaluator>();
   constructor[prim::kPrimCond] = std::make_shared<CondEvaluator>();
+  constructor[prim::kPrimDoUnpackCall] = std::make_shared<DoUnpackCallEvaluator>();
 }
 
 void InitBuiltinPrimEvaluatorConstructors() {
