@@ -84,6 +84,7 @@
 #include "frontend/optimizer/comm_op_reuse_tag.h"
 #include "frontend/optimizer/py_interpret_to_execute.h"
 #include "frontend/optimizer/flash_sp.h"
+#include "frontend/optimizer/fias_sp.h"
 #include "utils/log_adapter.h"
 #include "utils/compile_config.h"
 #include "pipeline/jit/ps/pipeline_split.h"
@@ -418,9 +419,17 @@ bool FlashSPFrontPass(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &o
   return result;
 }
 
-OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
-  opt::OptPassConfig a_1 = GetOptPassA1(irpass);
-  opt::OptPassConfig a_2 = opt::OptPassConfig(
+bool FiasSPFrontPass(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer) {
+  if (func_graph->has_flag(parallel::FIAS_SP_RUN_ONCE_ONLY)) {
+    return false;
+  }
+  auto result = parallel::SetFiasSP(func_graph);
+  func_graph->set_flag(parallel::FIAS_SP_RUN_ONCE_ONLY, true);
+  return result;
+}
+
+opt::OptPassConfig GetOptPassA2(const opt::irpass::OptimizeIRPassLib &irpass) {
+  return opt::OptPassConfig(
     {
       irpass.switch_simplify_,
       irpass.specialize_transform_,
@@ -441,11 +450,14 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
       irpass.all_reduce_const_elim_,
     },
     false, true);
+}
+
+OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
+  opt::OptPassConfig a_1 = GetOptPassA1(irpass);
+  opt::OptPassConfig a_2 = GetOptPassA2(irpass);
 
   opt::OptPassConfig before_grad = opt::OptPassConfig({irpass.j_node_and_user_rematch_});
-
   opt::OptPassConfig a_after_grad = opt::OptPassConfig({irpass.inline_without_move_, irpass.stack_unstack_eliminate_});
-
   opt::OptPassConfig a_3 = opt::OptPassConfig(
     {
       irpass.same_eliminate_,
@@ -500,6 +512,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"flash_sp", opt::OptPassConfig(FlashSPFrontPass)},
+                         {"fias_sp", opt::OptPassConfig(FiasSPFrontPass)},
                          {"merge_comm", opt::OptPassConfig(parallel::MergeComm)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"matmul_add_comm_reduction", opt::OptPassConfig(parallel::MatmulAddCommReduction)},
