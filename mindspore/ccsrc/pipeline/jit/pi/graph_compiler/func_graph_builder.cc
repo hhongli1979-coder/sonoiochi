@@ -174,19 +174,22 @@ void FuncGraphBuilder::UpdateLocation(const AnfNodePtr &anf_node, const ir::Node
   }
   // Refer to Location::Location() for each node: line, column, line_end, column_end, expr_src.
   auto debug_info = node->GetDebugInfo();
-  auto line_no = debug_info->GetLineNo();
+  MS_EXCEPTION_IF_NULL(debug_info);
+  auto node_location = debug_info->location();
+  MS_EXCEPTION_IF_NULL(node_location);
+  auto line_no = node_location->line();
   line_no = (line_no == 0) ? last_line_no_ : line_no;
   last_line_no_ = line_no;
   auto loc = anf_node->debug_info()->location();
   if (loc == nullptr) {
     std::vector<std::string> comments;
-    anf_node->debug_info()->set_location(std::make_shared<Location>(debug_info->GetFileName(), line_no, 0, line_no, 0,
-                                                                    debug_info->GetDesc(), std::move(comments)));
+    anf_node->debug_info()->set_location(std::make_shared<Location>(node_location->file_name(), line_no, 0, line_no, 0,
+                                                                    node_location->expr_src(), std::move(comments)));
   } else {
-    loc->set_file_name(debug_info->GetFileName());
+    loc->set_file_name(node_location->file_name());
     loc->set_line(line_no);
     loc->set_line_end(line_no);
-    loc->set_expr_src(debug_info->GetDesc());
+    loc->set_expr_src(node_location->expr_src());
   }
 }
 

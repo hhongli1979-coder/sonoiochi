@@ -309,7 +309,11 @@ void ByteCodeGenerator::GenerateInstr(ir::OpCode op, int arg) {
 // (9, 2) ----> 9 : the tenth bytecode, means The line number of the eighth and ninth bytecodes is 10
 //              1 : the line no. of tenth is bytecode (2 + 10) = 12
 void ByteCodeGenerator::SetStartsLine(const ir::NodePtr &node) {
-  int new_line_no = node->GetDebugInfo()->GetLineNo();
+  auto debug_info = node->GetDebugInfo();
+  MS_EXCEPTION_IF_NULL(debug_info);
+  auto location = debug_info->location();
+  MS_EXCEPTION_IF_NULL(location);
+  auto new_line_no = location->line();
   if (new_line_no == 0) {
     return;
   }
@@ -320,7 +324,11 @@ void ByteCodeGenerator::SetStartsLine(const ir::NodePtr &node) {
   } else {
     MS_EXCEPTION_IF_CHECK_FAIL(last_starts_instr_ != nullptr, "last_starts_instr_ should not be nullptr.");
     dis = sizeof(_Py_CODEUNIT) * (node->GetOffset() - last_starts_instr_->GetOffset());
-    inc -= last_starts_instr_->GetDebugInfo()->GetLineNo();
+    auto last_debug_info = last_starts_instr_->GetDebugInfo();
+    MS_EXCEPTION_IF_NULL(last_debug_info);
+    auto last_location = last_debug_info->location();
+    MS_EXCEPTION_IF_NULL(last_location);
+    inc -= last_location->line();
   }
   last_starts_instr_ = node;
   co_lnotab_.push_back(SizeToInt(dis));

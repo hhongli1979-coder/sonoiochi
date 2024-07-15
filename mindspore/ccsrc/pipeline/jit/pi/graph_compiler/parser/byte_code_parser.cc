@@ -18,7 +18,7 @@
 #include <memory>
 #include <string>
 #include <utility>
-#include "pipeline/jit/pi/graph_compiler/pi_ir/debug_info.h"
+#include "utils/info.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -1059,8 +1059,11 @@ void ByteCodeParser::ParseRaiseVarargs(const InstrPtr &instr) {
   SaveNode(node);
 }
 
-ir::DebugInfoPtr ByteCodeParser::GetNodeDebugInfo(const InstrPtr &instr) {
-  return std::move(std::make_shared<ir::DebugInfo>(instr->GetArgRepr(), func_->GetFileName(), instr->GetStartsLine()));
+DebugInfoPtr ByteCodeParser::GetNodeDebugInfo(const InstrPtr &instr) {
+  std::vector<std::string> comments;
+  auto location = std::make_shared<Location>(func_->GetFileName(), instr->GetStartsLine(), 0, instr->GetStartsLine(), 0,
+                                             instr->GetArgRepr(), std::move(comments));
+  return std::move(std::make_shared<DebugInfo>(location));
 }
 }  // namespace pijit
 }  // namespace mindspore
