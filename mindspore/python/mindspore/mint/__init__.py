@@ -242,13 +242,17 @@ from mindspore.ops.function.math_func import arccos_ext as arccos
 from mindspore.ops.function.math_func import acosh_ext as acosh
 from mindspore.ops.function.math_func import arccosh_ext as arccosh
 # 172
-
+from mindspore.ops.function.math_func import asin_ext as asin
+from mindspore.ops.function.math_func import arcsin_ext as arcsin
 # 173
-
+from mindspore.ops.function.math_func import asinh_ext as asinh
+from mindspore.ops.function.math_func import arcsinh_ext as arcsinh
 # 174
-
+from mindspore.ops.function.math_func import atan_ext as atan
+from mindspore.ops.function.math_func import arctan_ext as arctan
 # 175
-
+from mindspore.ops.function.math_func import atanh
+from mindspore.ops.function.math_func import arctanh
 # 176
 from mindspore.ops.function.math_func import atan2_ext as atan2
 from mindspore.ops.function.math_func import arctan2_ext as arctan2
@@ -266,6 +270,7 @@ from mindspore.ops.function.math_func import inverse_ext as inverse
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 # 301
+from mindspore.ops.function.math_func import tan
 
 
 def add(input, other, *, alpha=1):
@@ -1134,13 +1139,17 @@ __all__ = [
     'acosh',
     'arccosh',
     # 172
-
+    'asin',
+    'arcsin',
     # 173
-
+    'asinh',
+    'arcsinh',
     # 174
-
+    'atan',
+    'arctan',
     # 175
-
+    'atanh',
+    'arctanh',
     # 176
     'atan2',
     'arctan2',
@@ -1159,7 +1168,7 @@ __all__ = [
     # 285
     'scatter_add',
     # 301
-
+    'tan',
     # 304
 
     # 305

@@ -81,6 +81,15 @@ Pointwise Operations
     mindspore.mint.arccos
     mindspore.mint.acosh
     mindspore.mint.arccosh
+    mindspore.mint.asin
+    mindspore.mint.arcsin
+    mindspore.mint.asinh
+    mindspore.mint.arcsinh
+    mindspore.mint.atan
+    mindspore.mint.arctan
+    mindspore.mint.atanh
+    mindspore.mint.arctanh
+    mindspore.mint.tan
     mindspore.mint.ceil
     mindspore.mint.cos
     mindspore.mint.div
