@@ -147,7 +147,7 @@ class TopCellInfo {
   void ClearMetaGradInfo();
   void ResetMetaGradInfo();
   void ResumeMetaGradInfo();
-  const MetaGradInfoMap &param_grad_info() const { return meta_grad_info_; }
+  MetaGradInfoMap &param_grad_info() { return meta_grad_info_; }
   inline bool use_dynamic_shape_process() const { return use_dynamic_shape_process_; }
   inline void set_use_dynamic_shape_process(bool use_dynamic_shape_process) {
     use_dynamic_shape_process_ = use_dynamic_shape_process;

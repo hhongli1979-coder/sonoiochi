@@ -770,6 +770,7 @@ void GradExecutor::MakeNewTopCell(const InputArgsInfoPtr &input_args_info) {
   top_cell_->set_need_save_dynamic_detect_nodes(
     dynamic_shape()->IsNeedSaveDynamicDetectNodes(top_cell_, use_dynamic_shape_process));
   top_cell_->set_input_args_info(top_input_args_info_);
+  top_cell_->param_grad_info().reserve(op_num_in_bprop_graph_ * kContainerRatio);
   if (dynamic_shape()->enable_unknown_shape()) {
     dynamic_shape()->TryChangeTopCellToUnknownShape(top_input_args_info_->obj_id,
                                                     top_input_args_info_->input_arg_base_shape_vec, true);
