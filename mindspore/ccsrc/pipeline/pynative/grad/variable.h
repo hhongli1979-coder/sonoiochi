@@ -74,7 +74,9 @@ class BackwardNode {
 
   /// \brief Collect next edges of this node. The inputs should be flatten.
   /// \param[in] inputs Inputs is op input.
-  virtual void UpdateNextEdges(const std::vector<ValuePtr> &inputs);
+  /// \param[in] dependencies Excution relationship between nodes
+  virtual void UpdateNextEdges(const std::vector<ValuePtr> &inputs,
+                               std::unordered_map<BackwardNode *, int> *dependencies);
 
   /// \brief Postprocess gradients from func to align with next_edges.
   /// \param[in] gradient_value Gradients value is gradients result from func

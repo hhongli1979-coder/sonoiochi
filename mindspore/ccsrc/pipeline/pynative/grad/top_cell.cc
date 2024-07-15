@@ -92,7 +92,7 @@ void TopCellInfo::ClearDeviceMemory() const {
 }
 
 void TopCellInfo::AddMetaGradInfo(const tensor::BaseTensorPtr &tensor, const AutoGradMetaDataPtr &auto_grad_meta_data) {
-  meta_grad_info_[tensor] = auto_grad_meta_data;
+  meta_grad_info_[tensor.get()] = auto_grad_meta_data;
 }
 
 void TopCellInfo::BackUpValueMetaGradInfo(const ValuePtr &value) {
@@ -101,7 +101,7 @@ void TopCellInfo::BackUpValueMetaGradInfo(const ValuePtr &value) {
     auto tensor_value = value->cast<tensor::BaseTensorPtr>();
     auto auto_grad_meta_data = tensor_value->auto_grad_meta_data();
     if (auto_grad_meta_data != nullptr) {
-      meta_grad_info_[tensor_value] = auto_grad_meta_data;
+      meta_grad_info_[tensor_value.get()] = auto_grad_meta_data;
     }
   } else if (value->isa<ValueSequence>()) {
     const auto &value_seq = value->cast<ValueSequencePtr>();

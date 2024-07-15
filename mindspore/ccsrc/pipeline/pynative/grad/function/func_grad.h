@@ -30,6 +30,7 @@
 #include "pipeline/pynative/grad/ir/ir_bprop.h"
 #include "pipeline/pynative/grad/auto_grad.h"
 #include "pipeline/pynative/grad/function/func_builder.h"
+#include "pipeline/pynative/grad/function/node_task.h"
 
 namespace mindspore::pynative::autograd {
 class FuncBackwardNode : public BackwardNode {
@@ -113,6 +114,7 @@ class FuncGrad : public AutoGrad {
            bool is_run_recompute);
   ~FuncGrad() override = default;
 
+  void AccumalateGradient(const ValuePtr &other, size_t input_index, ValuePtrList *inputs) const;
   bool KPynativeOp(const GradParamPtr &grad_param) override;
   // Update top cell output, record last_node
   void UpdateOutputNodeOfTopCell(const ValuePtr &sens_out) override;
@@ -122,8 +124,15 @@ class FuncGrad : public AutoGrad {
   ValuePtr Finish(const tensor::BaseTensorPtrList &weights, const std::vector<size_t> &grad_position,
                   const GradAttr &grad_attr, const ValuePtr &sens = nullptr);
 
+  // For async thread
+  AsyncVariable async_variable;
+  uint64_t task_num_{0};
+  std::unordered_map<BackwardNode *, InputBuffer> not_ready_;
+  std::unordered_map<BackwardNode *, int> dependencies_;
+
  private:
   void BackPropagate();
+  void MultiThreadBackPropagate();
   void BuildForwardLastNode(const ValuePtr &sens_gradient);
   OrderedSet<FuncVariablePtr>::reverse_iterator GetLastNodeReverseIter();
   void ConstructParameterNodes(const ValuePtrList &inputs);

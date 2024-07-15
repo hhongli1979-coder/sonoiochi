@@ -19,7 +19,8 @@
 #include "pipeline/pynative/pynative_utils.h"
 
 namespace mindspore::pynative::autograd {
-void BackwardNode::UpdateNextEdges(const ValuePtrList &inputs) {
+void BackwardNode::UpdateNextEdges(const ValuePtrList &inputs, std::unordered_map<BackwardNode *, int> *dependencies) {
+  MS_EXCEPTION_IF_NULL(dependencies);
   MS_LOG(DEBUG) << "Get input size " << inputs.size();
   next_edges_.reserve(inputs.size());
   gradient_index_.reserve(inputs.size());
@@ -36,6 +37,8 @@ void BackwardNode::UpdateNextEdges(const ValuePtrList &inputs) {
       MS_LOG(DEBUG) << "Add next edge for tensor " << tensor->id();
       (void)next_edges_.emplace_back(variable, auto_grad_meta_data->output_index());
       (void)gradient_index_.emplace_back(i);
+      MS_EXCEPTION_IF_NULL(variable->func_node());
+      (*dependencies)[variable->func_node().get()] += 1;
     }
     // to do sparse tensor.
   }

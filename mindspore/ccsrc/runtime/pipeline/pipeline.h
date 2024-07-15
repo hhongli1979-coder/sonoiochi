@@ -29,6 +29,7 @@ class BACKEND_EXPORT Pipeline {
 
   const AsyncRQueuePtr &frontend_stage() const { return frontend_stage_; }
   const AsyncHqueuePtr &bprop_stage() const { return bprop_stage_; }
+  const AsyncRQueuePtr &bprop_assist_stage() const { return bprop_assist_stage_; }
   const AsyncRQueuePtr &backend_stage() const { return backend_stage_; }
   const AsyncRQueuePtr &launch_stage() const { return launch_stage_; }
 
@@ -45,6 +46,8 @@ class BACKEND_EXPORT Pipeline {
   AsyncRQueuePtr frontend_stage_;
   // Bprop tasks.
   AsyncHqueuePtr bprop_stage_;
+  // Run Bprop bckPropagate.
+  AsyncRQueuePtr bprop_assist_stage_;
   // Malloc and free.
   AsyncRQueuePtr backend_stage_;
   // Launch kernel.

@@ -94,5 +94,17 @@ void ViewKernelBackendTask::Run() {
   run_func_(op_run_info_, task_type_);
   op_run_info_ = nullptr;
 }
+
+void BackwardTask::Run() {
+  run_task_();
+  run_task_ = nullptr;
+}
+
+void BackwardTask::SetException(const std::exception_ptr &e) {
+  std::unique_lock<std::mutex> lock(async_variable_->task_mutex_);
+  async_variable_->e_ptr_ = e;
+  async_variable_->is_finished_ = true;
+  async_variable_->task_cond_var_->notify_all();
+}
 }  // namespace pynative
 }  // namespace mindspore

@@ -86,12 +86,11 @@ void AsyncHqueue::WorkerLoop() {
         spin_count_ = 0;
       }
       continue;
-    } else {
-      if (spin_count_ == 0) {
-        status_.store(kThreadIdle);
-      }
-      ++spin_count_;
     }
+    if (spin_count_ == 0) {
+      status_.store(kThreadIdle);
+    }
+    ++spin_count_;
     if (spin_count_ == kMaxSpinCount) {
       std::unique_lock<std::mutex> lock(task_mutex_);
       status_.store(kThreadIdle);

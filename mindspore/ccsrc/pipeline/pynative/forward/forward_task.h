@@ -156,6 +156,19 @@ class ContiguousBackendTask : public runtime::AsyncTask {
   std::function<void(const tensor::TensorPtr &tensor)> run_func_;
   tensor::TensorPtr tensor_;
 };
+
+class BackwardTask : public runtime::AsyncTask {
+ public:
+  explicit BackwardTask(std::function<void(void)> &&task, AsyncVariable *async_variable)
+      : AsyncTask(runtime::kFrontendTask), run_task_(std::move(task)), async_variable_(async_variable) {}
+  ~BackwardTask() override = default;
+  void SetException(const std::exception_ptr &e) override;
+  void Run() override;
+
+ private:
+  std::function<void(void)> run_task_;
+  AsyncVariable *async_variable_;
+};
 }  // namespace pynative
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_FORWARD_TASK_H_

@@ -29,6 +29,7 @@ enum TaskType {
   kDeviceOpBuildTask,
   kPyBoostOpTask,
   kBpropTask,
+  kBackwardTask,
   kFrontendTask,
   kBackendTask,
   kKernelTask,

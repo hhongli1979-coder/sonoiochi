@@ -110,7 +110,7 @@ void AsyncRQueue::Push(const AsyncTaskPtr &task) {
     current_level_ = thread_id_to_wait_level_[std::this_thread::get_id()];
   }
 
-  if (current_level_ >= wait_level_) {
+  if (current_level_ > wait_level_) {
     MS_LOG(EXCEPTION) << "Cannot push task from thread " << current_level_ << " to queue " << wait_level_;
   }
   tasks_queue_.Enqueue(task);

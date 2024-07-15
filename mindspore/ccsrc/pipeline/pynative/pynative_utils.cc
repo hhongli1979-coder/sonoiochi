@@ -27,6 +27,7 @@
 #include "utils/ms_context.h"
 #include "ir/cell.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/hook.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -1164,6 +1165,50 @@ void AutoGrad::CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info) {
   if (op_grad_info->out_abs == nullptr) {
     MS_LOG(EXCEPTION) << "Get output abs is nullptr";
   }
+}
+
+ValuePtrList AutoGrad::CallBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
+  if (value == nullptr) {
+    MS_LOG(DEBUG) << "Get null value";
+    return *grad_in;
+  }
+  MS_EXCEPTION_IF_NULL(grad_in);
+  auto tensor = value->cast<tensor::BaseTensorPtr>();
+  if (tensor == nullptr) {
+    MS_LOG(DEBUG) << "Hook just work on tensor, not support value " << value->ToString();
+    return *grad_in;
+  }
+  auto auto_grad_meta = tensor->auto_grad_meta_data();
+  MS_EXCEPTION_IF_NULL(auto_grad_meta);
+  if (auto_grad_meta->backward_hooks().empty()) {
+    MS_LOG(DEBUG) << "Get empty backward hooks for tensor id " << tensor->id();
+    return *grad_in;
+  }
+  if (grad_in->size() != kSizeOne) {
+    MS_LOG(EXCEPTION) << "Tensor hook just work on one tensor value, not support value sequence";
+  }
+  for (const auto &hook : auto_grad_meta->backward_hooks()) {
+    MS_LOG(DEBUG) << "Run hook id " << hook.first;
+    MS_EXCEPTION_IF_NULL(hook.second);
+    (*grad_in)[kIndex0] = (*(hook.second))(grad_in->front());
+  }
+  MS_LOG(DEBUG) << Common::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
+  return *grad_in;
+}
+
+ValuePtrList AutoGrad::PaddingGradientInput(const ValuePtr &grad, size_t output_size, size_t input_index) {
+  ValuePtrList gradients;
+  gradients.reserve(output_size);
+  for (size_t i = 0; i < output_size; ++i) {
+    if (input_index == i) {
+      (void)gradients.emplace_back(grad);
+    } else {
+      // If gradient is not, we just set kNone, then we lazy update zero gradient by
+      // LazeUpdateZeroGradient method
+      (void)gradients.emplace_back(kNone);
+    }
+  }
+  return gradients;
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {

@@ -234,6 +234,13 @@ struct GraphCallCondition {
   bool jit_out_has_dict_;
   bool is_func_grad_;
 };
+
+struct AsyncVariable {
+  bool is_finished_{false};
+  std::mutex task_mutex_;
+  std::unique_ptr<std::condition_variable> task_cond_var_{nullptr};
+  std::exception_ptr e_ptr_{};
+};
 }  // namespace pynative
 }  // namespace mindspore
 

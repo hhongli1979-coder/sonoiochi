@@ -28,6 +28,7 @@ Pipeline &Pipeline::Get() {
 Pipeline::Pipeline()
     : frontend_stage_(std::make_unique<AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend)),
       bprop_stage_(std::make_unique<AsyncHqueue>("bprop_queue")),
+      bprop_assist_stage_(std::make_unique<AsyncRQueue>("bprop_assist_queue", kLevelFrontend)),
       backend_stage_(std::make_unique<AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend)),
       launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)) {}
 
@@ -35,6 +36,7 @@ void Pipeline::WaitAll() {
   GilReleaseWithCheck gil_release;
   frontend_stage_->Wait();
   bprop_stage_->Wait();
+  bprop_assist_stage_->Wait();
   backend_stage_->Wait();
   launch_stage_->Wait();
 }
