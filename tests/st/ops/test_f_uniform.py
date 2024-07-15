@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 
 import numpy as np
 import pytest
@@ -20,6 +19,10 @@ import pytest
 import mindspore
 from mindspore.nn import Cell
 from mindspore.common.generator import Generator
+<<<<<<< HEAD
+=======
+from mindspore.ops.function.random_func import uniform_ext
+>>>>>>> upstream/br_base
 
 rtol = 1e-3
 
@@ -27,7 +30,7 @@ rtol = 1e-3
 class UniformExtCell(Cell):
     def __init__(self):
         super().__init__()
-        self.uniform = mindspore.ops.uniform_ext
+        self.uniform = uniform_ext
 
     def construct(self, x, from_, to, generator):
         return self.uniform(x, from_, to, generator)
@@ -46,7 +49,7 @@ def test_basic(context_mode):
     Description: extend.uniform
     Expectation: Success
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
+    mindspore.set_context(jit_level='O0')
     mindspore.set_context(mode=context_mode)
 
     uniform_cell = UniformExtCell()
@@ -87,7 +90,6 @@ def test_basic(context_mode):
 
     assert not np.allclose(output1, output2, rtol=rtol)
     assert not np.allclose(expect1, expect2, rtol=rtol)
-    del os.environ['GRAPH_OP_RUN']
 
 
 def random_input(shape):

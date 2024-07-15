@@ -13,16 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<<< HEAD:mindspore/core/ops/ops_func_impl/lstsq_v2.h
 
 #ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_LSTSQ_V2_H_
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_LSTSQ_V2_H_
+========
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ADAMW_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ADAMW_H_
+>>>>>>>> upstream/br_base:mindspore/core/ops/ops_func_impl/adamw.h
 
 #include <vector>
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
+<<<<<<<< HEAD:mindspore/core/ops/ops_func_impl/lstsq_v2.h
 class MIND_API LstsqV2FuncImpl : public OpFuncImpl {
+========
+class MIND_API AdamWFuncImpl : public OpFuncImpl {
+>>>>>>>> upstream/br_base:mindspore/core/ops/ops_func_impl/adamw.h
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
@@ -30,4 +39,8 @@ class MIND_API LstsqV2FuncImpl : public OpFuncImpl {
 }  // namespace ops
 }  // namespace mindspore
 
+<<<<<<<< HEAD:mindspore/core/ops/ops_func_impl/lstsq_v2.h
 #endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_LSTSQ_V2_H_
+========
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ADAMW_H_
+>>>>>>>> upstream/br_base:mindspore/core/ops/ops_func_impl/adamw.h

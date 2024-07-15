@@ -21,6 +21,8 @@ import re
 import logging
 from abc import ABCMeta
 from multiprocessing import Process, Queue
+from functools import wraps
+
 
 
 class AscendEnvChecker(metaclass=ABCMeta):
@@ -29,7 +31,7 @@ class AscendEnvChecker(metaclass=ABCMeta):
     def __init__(self):
         # Note: This list contains the compatible Ascend versions for current MSLite version,
         # It MUST be updated when the MSLite Ascend version is upgraded!
-        self.compatible_cann_versions = ["7.3"]
+        self.compatible_cann_versions = ["7.2", "7.3"]
 
         self.ascend_home_path = None
         # Get ascend install path in several envs.
@@ -200,9 +202,17 @@ class AscendEnvChecker(metaclass=ABCMeta):
 
 
 def ascend_env(func):
+<<<<<<< HEAD
     ascend_checker = AscendEnvChecker()
     ascend_checker.check_env()
 
+=======
+    """ascend_env"""
+    ascend_checker = AscendEnvChecker()
+    ascend_checker.check_env()
+
+    @wraps(func)
+>>>>>>> upstream/br_base
     def wrapper():
         func()
 

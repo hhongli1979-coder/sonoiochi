@@ -24,25 +24,7 @@
 #include "transform/symbol/acl_mdl_symbol.h"
 #include "transform/symbol/acl_symbol.h"
 #include "transform/symbol/symbol_utils.h"
-
-namespace {
-bool g_acl_initialized = false;
-std::mutex g_acl_init_mutex;
-
-void InitializeAcl() {
-  std::lock_guard<std::mutex> lock(g_acl_init_mutex);
-  if (g_acl_initialized) {
-    return;
-  }
-
-  if (CALL_ASCEND_API(aclInit, nullptr) != ACL_ERROR_NONE) {
-    MS_LOG(INFO) << "Call aclInit failed, acl data dump function may be unusable.";
-  } else {
-    MS_LOG(DEBUG) << "Call aclInit successfully";
-  }
-  g_acl_initialized = true;
-}
-}  // namespace
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace datadump {
@@ -51,7 +33,7 @@ class AclDataDumper : public DataDumper {
   void Initialize() override {
     // NOTE: function `aclmdlInitDump` must be called after `aclInit` to take effect, MindSpore never call `aclInit`
     // before, so here call it once
-    InitializeAcl();
+    mindspore::device::ascend::InitializeAcl();
 
     if (CALL_ASCEND_API(aclmdlInitDump) != ACL_ERROR_NONE) {
       MS_LOG(INFO) << "Call aclmdlInitDump failed, acl data dump function will be unusable.";
@@ -71,11 +53,27 @@ class AclDataDumper : public DataDumper {
         for (const auto &s : all_kernel_names) {
           if (std::regex_search(s, kernel_reg)) {
             target_kernel_names.emplace_back(s);
+<<<<<<< HEAD
+=======
+            dump_parser.MatchKernel(iter->first);
+>>>>>>> upstream/br_base
           }
         }
       }
     }
 
+<<<<<<< HEAD
+=======
+    auto kernels_strs = dump_parser.GetKernelStrs();
+    for (auto iter = kernels_strs.begin(); iter != kernels_strs.end(); iter++) {
+      for (const auto &s : all_kernel_names) {
+        if (iter->first == s) {
+          dump_parser.MatchKernel(iter->first);
+        }
+      }
+    }
+
+>>>>>>> upstream/br_base
     if (dump_parser.async_dump_enabled()) {
       auto &acl_json_writer = AclDumpJsonWriter::GetInstance();
       acl_json_writer.Parse();

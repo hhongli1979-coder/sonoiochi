@@ -33,6 +33,8 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
+constexpr uint32_t kEventThreshold = 60000;
+
 void SetForSwitchInline(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &send_cnode,
                         const CNodePtr &recv_cnode, const AnfNodePtr &pre_node, const AnfNodePtr &next_node) {
   if (pre_node == nullptr || next_node == nullptr) {
@@ -60,6 +62,37 @@ void SetForSwitchInline(const NotNull<KernelGraphPtr> &kernel_graph, const CNode
   MS_LOG(DEBUG) << "Add inline subgraph recv kernel:" << recv_cnode->fullname_with_scope()
                 << " by after receive node:" << next_node->fullname_with_scope() << " branch name:" << branch_name
                 << " for kernel graph:" << kernel_graph->ToString();
+}
+
+void AddStreamIdForCommunicationOp(const AnfNodePtr &node, bool is_pp_interleave) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!is_pp_interleave) {
+    AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
+  } else {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (IsPrimitiveCNode(node, std::make_shared<Primitive>(kSendOpName))) {
+      if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+        AnfAlgo::SetStreamId(kBackwardSendStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kBackwardSendStreamIndex), node);
+      } else {
+        AnfAlgo::SetStreamId(kForwardSendStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kForwardSendStreamIndex), node);
+      }
+    } else if (IsPrimitiveCNode(node, std::make_shared<Primitive>(kReceiveOpName))) {
+      if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+        AnfAlgo::SetStreamId(kBackwardReceiveStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kBackwardReceiveStreamIndex), node);
+      } else {
+        AnfAlgo::SetStreamId(kForwardReceiveStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kForwardReceiveStreamIndex), node);
+      }
+    } else {
+      AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
+    }
+  }
 }
 }  // namespace
 
@@ -97,6 +130,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
     MS_EXCEPTION_IF_NULL(parallel_context);
     auto is_pp_interleave = parallel_context->pipeline_interleave();
     if (common::AnfAlgo::IsCommunicationOp(node)) {
+<<<<<<< HEAD
       if (!is_pp_interleave) {
         AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
         common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
@@ -130,6 +164,10 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
           enable_multi_stream = true;
         }
       }
+=======
+      AddStreamIdForCommunicationOp(node, is_pp_interleave);
+      enable_multi_stream = true;
+>>>>>>> upstream/br_base
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
@@ -144,6 +182,12 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
     }
   }
   InsertEventForNonTaskSink(kernel_graph);
+  auto event_num = AscendStreamMng::GetInstance().cur_event_num();
+  if (event_num > kEventThreshold) {
+    MS_LOG(WARNING) << "The number of events is " << event_num
+                    << ", which may cause the event resources on device are exhausted. Please use export "
+                       "MS_DEV_RUNTIME_CONF=\"inline:false\".";
+  }
 }
 
 void AclStreamAssign::GenKernelIoExecInfoMap(

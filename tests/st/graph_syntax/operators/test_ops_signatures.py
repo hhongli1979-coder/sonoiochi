@@ -155,6 +155,10 @@ def test_assignadd_bfloat16_float16(mode):
             return x
 
     ms.context.set_context(mode=mode)
+<<<<<<< HEAD
     ms.set_context(jit_config={"jit_level": "O2"})
+=======
+    ms.set_context(jit_level="O2")
+>>>>>>> upstream/br_base
     out = Net()(ms.Parameter(ms_data["float16"], name="x"), ms_data["bfloat16"])
     assert out.dtype == ms.float16

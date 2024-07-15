@@ -19,12 +19,20 @@ import numpy as np
 
 from mindspore import Tensor, context
 from mindspore import ops
+<<<<<<< HEAD
+=======
+from mindspore.ops.function.nn_func import batch_norm_ext
+>>>>>>> upstream/br_base
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 @test_utils.run_with_cell
 def batch_norm_forward_func(x, scale, bias, mean, var, training=False, momentum=0.1, eps=1e-5):
+<<<<<<< HEAD
     out = ops.batch_norm_ext(x, scale, bias, mean, var, training, momentum, eps)
+=======
+    out = batch_norm_ext(x, scale, bias, mean, var, training, momentum, eps)
+>>>>>>> upstream/br_base
     return out
 
 
@@ -109,14 +117,16 @@ def test_bn_vmap(mode):
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_bn_dyn(mode):
+def test_bn_dyn():
     """
     Feature: Ops.
     Description: test BatchNorm dynamic shape and dynamic rank.
     Expectation: expect correct result.
     """
+<<<<<<< HEAD
     context.set_context(mode=mode)
+=======
+>>>>>>> upstream/br_base
     input_x1 = np.random.randn(*(1, 2, 4, 4)).astype(np.float32)
     input_x2 = np.random.randn(*(2, 3, 3)).astype(np.float32)
     scale1 = Tensor(np.ones(2).astype(np.float32))
@@ -137,4 +147,8 @@ def test_bn_dyn(mode):
     TEST_OP(batch_norm_forward_func,
             [[Tensor(input_x1), scale1, bias1, mean1, variance1, training1, momentum1, eps1],
              [Tensor(input_x2), scale2, bias2, mean2, variance2, training2, momentum2, eps2]],
+<<<<<<< HEAD
             '', disable_input_check=True, disable_yaml_check=True)
+=======
+            '', disable_input_check=True, disable_yaml_check=True, disable_mode=['GRAPH_MODE'])
+>>>>>>> upstream/br_base

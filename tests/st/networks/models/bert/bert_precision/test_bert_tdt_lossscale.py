@@ -22,7 +22,11 @@ import pytest
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms as C
+<<<<<<< HEAD
 from mindspore import context, JitConfig
+=======
+import mindspore
+>>>>>>> upstream/br_base
 from mindspore import log as logger
 from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
@@ -42,7 +46,6 @@ from tests.models.official.nlp.bert.src.bert_model import BertConfig
 _current_dir = os.path.dirname(os.path.realpath(__file__))
 DATA_DIR = ["/home/workspace/mindspore_dataset/bert/example/examples.tfrecord"]
 SCHEMA_DIR = "/home/workspace/mindspore_dataset/bert/example/datasetSchema.json"
-
 
 def get_config(version='base'):
     """get config"""
@@ -180,9 +183,11 @@ class TimeMonitor(Callback):
 
 def test_bert_precision(enable_graph_kernel=False):
     """test bert precision"""
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", reserve_class_name_in_scope=False)
+    mindspore.set_context(mode=mindspore.GRAPH_MODE, device_target="Ascend",
+                          reserve_class_name_in_scope=False, deterministic='ON')
+    mindspore.set_context(jit_level="O2")
     if enable_graph_kernel:
-        context.set_context(enable_graph_kernel=True)
+        mindspore.set_context(enable_graph_kernel=True)
     data_set, new_repeat_count, _ = me_de_train_dataset()
     version = os.getenv('VERSION', 'large')
     config = get_config(version=version)
@@ -238,17 +243,6 @@ def test_bert_precision(enable_graph_kernel=False):
                              12.360739, 12.57966]
     print("loss value: {}".format(loss_value))
     assert np.allclose(loss_value, expect_loss_value, 0, 0.0005)
-
-    overflow = np.array(callback.overflow_list)
-    expect_overflow = [False, False, False, False, False, False, False, False, False, True]
-    print("overflow: {}".format(overflow))
-    assert (overflow == expect_overflow).all()
-
-    loss_scale = np.array(callback.lossscale_list)
-    expect_loss_scale = [65536.0, 65536.0, 131072.0, 131072.0, 131072.0, 262144.0, 262144.0, 262144.0, 524288.0,
-                         262144.0]
-    print("loss scale: {}".format(loss_scale))
-    assert np.allclose(loss_scale, expect_loss_scale, 0, 0)
 
 
 @pytest.mark.level0

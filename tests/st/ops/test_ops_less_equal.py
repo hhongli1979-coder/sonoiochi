@@ -79,6 +79,15 @@ def test_ops_less_equal_forward_case01(context_mode):
     ms.context.set_context(mode=context_mode)
     x = np.array(1.0)
     other = np.random.randn(8192).astype(np.float32)
+<<<<<<< HEAD
+=======
+    output = less_equal_forward_func(ms.Tensor(x), ms.Tensor(other))
+    expect = generate_expect_forward_output(x, other)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+
+    x, _ = generate_random_input((2, 3, 4, 5), np.float32)
+    other, _ = generate_random_input((2, 3, 4, 1), np.float32)
+>>>>>>> upstream/br_base
     output = less_equal_forward_func(ms.Tensor(x), ms.Tensor(other))
     expect = generate_expect_forward_output(x, other)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)

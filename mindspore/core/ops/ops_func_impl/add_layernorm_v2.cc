@@ -77,6 +77,19 @@ abstract::BaseShapePtr AddLayerNormV2FuncImpl::InferShape(const PrimitivePtr &pr
   return std::make_shared<abstract::TupleShape>(shapes_list);
 }
 
+<<<<<<< HEAD
+=======
+TypePtr AddLayerNormV2FuncImpl::InferType(const PrimitivePtr &prim,
+                                          const std::vector<AbstractBasePtr> &input_args) const {
+  auto x_type = input_args[kInputIndex0]->GetType();
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  std::vector<TypePtr> types_list = {x_type, std::make_shared<TensorType>(kFloat32),
+                                     std::make_shared<TensorType>(kFloat32), x_type};
+  return std::make_shared<Tuple>(types_list);
+}
+
+>>>>>>> upstream/br_base
 ShapeArray AddLayerNormV2FuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   MS_EXCEPTION_IF_NULL(primitive);
   const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
@@ -89,6 +102,7 @@ ShapeArray AddLayerNormV2FuncImpl::InferShape(const PrimitivePtr &primitive, con
   return {x_shape, mean_var_shape, mean_var_shape, x_shape};
 }
 
+<<<<<<< HEAD
 TypePtr AddLayerNormV2FuncImpl::InferType(const PrimitivePtr &prim,
                                           const std::vector<AbstractBasePtr> &input_args) const {
   auto x_type = input_args[kInputIndex0]->GetType();
@@ -99,6 +113,8 @@ TypePtr AddLayerNormV2FuncImpl::InferType(const PrimitivePtr &prim,
   return std::make_shared<Tuple>(types_list);
 }
 
+=======
+>>>>>>> upstream/br_base
 TypePtrList AddLayerNormV2FuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);

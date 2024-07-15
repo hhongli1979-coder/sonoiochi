@@ -16,7 +16,11 @@ import os
 import pytest
 
 
+<<<<<<< HEAD
 @pytest.mark.level0
+=======
+@pytest.mark.level1
+>>>>>>> upstream/br_base
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_single
@@ -33,7 +37,11 @@ def test_es_ascend():
     assert return_code == 0
 
 
+<<<<<<< HEAD
 @pytest.mark.level0
+=======
+@pytest.mark.level1
+>>>>>>> upstream/br_base
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_single

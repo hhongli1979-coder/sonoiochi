@@ -18,7 +18,10 @@
 #include <memory>
 #include "abstract/dshape.h"
 #include "utils/shape_utils.h"
+<<<<<<< HEAD
 #include "ops/ops_func_impl/simple_infer.h"
+=======
+>>>>>>> upstream/br_base
 #include "ops/op_utils.h"
 
 namespace mindspore::ops {
@@ -48,6 +51,7 @@ TypePtr DynamicQuantExtFuncImpl::InferType(const PrimitivePtr &primitive,
   std::vector<TypePtr> types_list = {kInt8, kFloat32};
   return std::make_shared<Tuple>(types_list);
 }
+<<<<<<< HEAD
 
 TypePtrList DynamicQuantExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   return {kInt8, kFloat32};
@@ -64,4 +68,6 @@ ShapeArray DynamicQuantExtFuncImpl::InferShape(const PrimitivePtr &primitive, co
   return {x_shape, scale_shape};
 }
 REGISTER_SIMPLE_INFER(kNameDynamicQuantExt, DynamicQuantExtFuncImpl)
+=======
+>>>>>>> upstream/br_base
 }  // namespace mindspore::ops

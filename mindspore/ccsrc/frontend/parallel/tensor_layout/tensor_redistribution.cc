@@ -309,9 +309,44 @@ Status TensorRedistribution::CalculateToTensorShapeUsingEnumeration(const Shape 
   }
 }
 
+<<<<<<< HEAD
 Status TensorRedistribution::CalculateToTensorShape(const Shape &from_shape, const Shape &origin_to_shape,
                                                     const Array &to_in_factors, Shape *to_shape) {
   // Use forward and backward matching first, if failed, turn to enumeration.
+=======
+void CalculateToTensorShapeForOneDynamicAxis(const Shape &from_shape, const Shape &origin_to_shape, Shape *to_shape) {
+  Shape from_shape_divisor(from_shape);
+  size_t dynamic_axis = 0;
+  for (size_t i = 0; i < origin_to_shape.size(); ++i) {
+    int64_t dim_val = origin_to_shape[i];
+    (*to_shape)[i] = dim_val;
+    if (dim_val == -1) {
+      dynamic_axis = i;
+      continue;
+    }
+    for (int64_t &from_dim_val : from_shape_divisor) {
+      if (dim_val == 1) {
+        break;
+      }
+      int64_t f = std::gcd(dim_val, from_dim_val);
+      from_dim_val /= f;
+      dim_val /= f;
+    }
+  }
+  (*to_shape)[dynamic_axis] = GetTensorSize(from_shape_divisor);
+  MS_LOG(INFO) << "to_shape=" << (*to_shape) << ", from_shape_divisor=" << from_shape_divisor;
+}
+
+Status TensorRedistribution::CalculateToTensorShape(const Shape &from_shape, const Shape &origin_to_shape,
+                                                    const Array &to_in_factors, Shape *to_shape) {
+  MS_LOG(INFO) << "from_shape=" << from_shape << ", origin_to_shape=" << origin_to_shape
+               << ", to_in_factors=" << to_in_factors.array();
+  // Use forward and backward matching first, if failed, turn to enumeration.
+  if (std::count(origin_to_shape.begin(), origin_to_shape.end(), -1) == 1) {
+    CalculateToTensorShapeForOneDynamicAxis(from_shape, origin_to_shape, to_shape);
+    return Status::SUCCESS;
+  }
+>>>>>>> upstream/br_base
   bool flag_forward_match = ForwardMatching(from_shape, origin_to_shape, to_shape, to_in_factors);
   if (!flag_forward_match && !BackwardMatching(origin_to_shape, to_shape, to_in_factors)) {
     MS_LOG(DEBUG) << "Backward matching failed.";
@@ -650,7 +685,11 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
     auto prim_tuple_get_item = std::make_shared<Primitive>(TUPLE_GETITEM_OP);
     AnfNodePtrList inputs{NewValueNode(prim_tuple_get_item), shape_cnode, NewValueNode(MakeValue(dim))};
     auto tuple_get_item_cnode = func_graph->NewCNode(inputs);
+<<<<<<< HEAD
     tuple_get_item_cnode->set_fullname_with_scope("tuple_getitem_for_value_" + std::to_string(replacement));
+=======
+    tuple_get_item_cnode->set_fullname_with_scope(std::string(REDISTRIBUTION_OP) + "_getitem");
+>>>>>>> upstream/br_base
     prim_tuple_get_item->set_instance_name(instance_name + "_getitem");
     this->dynamic_dim_mapping_.insert({replacement, {iter.first, tuple_get_item_cnode}});
     MS_LOG(INFO) << "Create TupleGetItem for dim=" << dim << " to replace value=" << replacement;
@@ -685,7 +724,11 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
   }
   std::string operator_vec_str;
   AppendOperatorVecStr(operator_vector, &operator_vec_str);
+<<<<<<< HEAD
   MS_LOG(INFO) << "After InferRedistribution line112, operator_vector size: " << operator_vector.size()
+=======
+  MS_LOG(INFO) << "After InferRedistribution, operator_vector size: " << operator_vector.size()
+>>>>>>> upstream/br_base
                << ", operator_vector: " << operator_vec_str;
   if (from_repeat.slice_shape().array() != to_repeat.slice_shape().array()) {
     reshape_flag_ = true;
@@ -707,6 +750,7 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
       Status::FAILED) {
     return nullptr;
   }
+<<<<<<< HEAD
   ConstructOperator constructor;
   if (from_origin_.base_slice_shape().array() != from_origin_.slice_shape().array()) {
     reshape_flag_ = true;
@@ -741,6 +785,11 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
   operator_vec_str.clear();
   AppendOperatorVecStr(operator_vector, &operator_vec_str);
   MS_LOG(INFO) << "After InferRedistribution line130, operator_vector size: " << operator_vector.size()
+=======
+  operator_vec_str.clear();
+  AppendOperatorVecStr(operator_vector, &operator_vec_str);
+  MS_LOG(INFO) << "After InferRedistribution, operator_vector size: " << operator_vector.size()
+>>>>>>> upstream/br_base
                << ", operator_vector: " << operator_vec_str;
   return std::make_shared<std::pair<OperatorVector, OutPutInfoVector>>(
     std::make_pair(operator_vector, output_info_vector));
@@ -917,6 +966,28 @@ Shape AlignToLayoutShape(const Shape &to_origin_shape, const Shape &to_layout_sh
   return target_shape;
 }
 
+Status TensorRedistribution::OperatorListIsEmpty(ConstructOperator *constructor, OperatorVector *const operator_vector,
+                                                 OutPutInfoVector *const output_info_vector) {
+  if (from_origin_.base_slice_shape().array() != to_origin_.base_slice_shape().array() || keep_reshape_) {
+    reshape_flag_ = true;
+    constructor->UpdateTensorShape(from_origin_.base_slice_shape().array());
+    Arrangement shape = to_origin_.base_slice_shape();
+    MS_LOG(INFO) << "from_origin_.base_slice_shape is not same with to_origin_.base_slice_shape: "
+                 << "from_origin_.base_slice_shape=" << from_origin_.base_slice_shape().array()
+                 << ", to_origin_.base_slice_shape=" << to_origin_.base_slice_shape().array() << ", reshape to "
+                 << shape.ToString();
+    auto reshape_mode = ReshapeMode::FROM_ORIGIN_BASE_SLICE_TO_TO_ORIGIN_BASE_SLICE;
+    reshape_mode = this->is_dynamic_shape_ ? reshape_mode : ReshapeMode::NO_RESHAPE;
+    if (constructor->ReshapeOP(shape.array(), false, reshape_mode) == Status::FAILED) {
+      return Status::FAILED;
+    } else {
+      (void)operator_vector->insert(operator_vector->cbegin(), constructor->GetOperator());
+      (void)output_info_vector->insert(output_info_vector->cbegin(), std::make_pair(false, 0));
+    }
+  }
+  return Status::SUCCESS;
+}
+
 Status TensorRedistribution::InferReshape(const TensorLayout &from_layout, const TensorLayout &to_layout,
                                           OperatorVector *const operator_vector,
                                           OutPutInfoVector *const output_info_vector) {
@@ -924,24 +995,8 @@ Status TensorRedistribution::InferReshape(const TensorLayout &from_layout, const
   MS_EXCEPTION_IF_NULL(output_info_vector);
   ConstructOperator constructor;
   if (operator_list_.empty()) {
-    if (from_origin_.base_slice_shape().array() != to_origin_.base_slice_shape().array() || keep_reshape_) {
-      reshape_flag_ = true;
-      constructor.UpdateTensorShape(from_origin_.base_slice_shape().array());
-      Arrangement shape = to_origin_.base_slice_shape();
-      MS_LOG(INFO) << "from_origin_.base_slice_shape is not same with to_origin_.base_slice_shape: "
-                   << "from_origin_.base_slice_shape=" << from_origin_.base_slice_shape().array()
-                   << ", to_origin_.base_slice_shape=" << to_origin_.base_slice_shape().array() << ", reshape to "
-                   << shape.ToString();
-      if (constructor.ReshapeOP(shape.array()) == Status::FAILED) {
-        return Status::FAILED;
-      } else {
-        (void)operator_vector->insert(operator_vector->cbegin(), constructor.GetOperator());
-        (void)output_info_vector->insert(output_info_vector->cbegin(), std::make_pair(false, 0));
-      }
-    }
-    return Status::SUCCESS;
+    return OperatorListIsEmpty(&constructor, operator_vector, output_info_vector);
   }
-
   // 1. 需要知道哪个轴是动态的，哪个轴是常量，只比较常量轴，但是是否能保证from_origin_和from_layout的rank是一样的？
   // from_origin_是静态，那from_layout也一定是静态，如果from_origin_是动态，那from_layout也一定是动态
   // 先支持from_origin_和from_layout的rank一样的场景

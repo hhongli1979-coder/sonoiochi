@@ -107,6 +107,7 @@ def test_ops_searchsorted_dynamic(context_mode):
 
     x1, _ = generate_random_input((20), np.float32)
     _, other1 = generate_random_input((2, 3, 4, 5), np.float32)
+<<<<<<< HEAD
     out_int32 = False
     right = False
     sorter = None
@@ -116,3 +117,18 @@ def test_ops_searchsorted_dynamic(context_mode):
 
     TEST_OP(searchsorted_forward_func, [[ms.Tensor(x1), ms.Tensor(other1), out_int32, right, sorter],
                                         [ms.Tensor(x2), ms.Tensor(other2), out_int32, right, sorter]], 'searchsorted')
+=======
+    out_int32_1 = False
+    right_1 = False
+    sorter_1 = ms.Tensor(np.argsort(x1, axis=-1))
+
+    x2, _ = generate_random_input((2, 3, 4), np.float32)
+    _, other2 = generate_random_input((2, 3, 4), np.float32)
+    out_int32_2 = True
+    right_2 = True
+    sorter_2 = ms.Tensor(np.argsort(x2, axis=-1))
+
+    TEST_OP(searchsorted_forward_func,
+            [[ms.Tensor(x1), ms.Tensor(other1), out_int32_1, right_1, sorter_1],
+             [ms.Tensor(x2), ms.Tensor(other2), out_int32_2, right_2, sorter_2]], 'searchsorted')
+>>>>>>> upstream/br_base

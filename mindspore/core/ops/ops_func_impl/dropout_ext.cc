@@ -76,7 +76,11 @@ int32_t DropoutExtFuncImpl::CheckValidation(const PrimitivePtr &primitive,
     return OP_CHECK_RETRY;
   }
   MS_CHECK_VALUE(p_opt.value() >= static_cast<float>(0.0) && p_opt.value() <= static_cast<float>(1.0),
+<<<<<<< HEAD
                  "For 'DropoutDoMaskExt', the 'p' must be in range [0, 1], but got " + std::to_string(p_opt.value()));
+=======
+                 "For 'DropoutExt', the 'p' must be in range [0, 1], but got " + std::to_string(p_opt.value()));
+>>>>>>> upstream/br_base
   return OP_CHECK_SUCCESS;
 }
 }  // namespace ops

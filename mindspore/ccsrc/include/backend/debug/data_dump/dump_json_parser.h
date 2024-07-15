@@ -64,7 +64,11 @@ class BACKEND_EXPORT DumpJsonParser {
   std::string dump_layer() const { return dump_layer_; }
   bool async_dump_enabled() const { return async_dump_enabled_; }
   bool e2e_dump_enabled() const { return e2e_dump_enabled_; }
+<<<<<<< HEAD
   std::set<std::string> statistic_category() const { return statistic_category_; }
+=======
+  std::vector<std::string> statistic_category() const { return statistic_category_; }
+>>>>>>> upstream/br_base
   uint32_t dump_mode() const { return dump_mode_; }
   std::string path() const { return path_; }
   std::string saved_data() const { return saved_data_; }
@@ -94,6 +98,8 @@ class BACKEND_EXPORT DumpJsonParser {
   void PyNativeModeCheck();
   void CheckE2eSetting();
   bool IsHCCLKernelInput(const std::string &kernel_name) const;
+  bool IsCallbackRegistered() { return dumpdatacallback_registered_; }
+  void SetCallbackRegistered() { dumpdatacallback_registered_ = true; }
 
   void ClearGraph() { graphs_.clear(); }
   void SaveGraph(session::KernelGraph *graph) { (void)graphs_.emplace_back(graph); }
@@ -112,6 +118,10 @@ class BACKEND_EXPORT DumpJsonParser {
   static bool IsAclDump();
   nlohmann::json GetKernelsJson() { return kernels_json_; }
   std::map<std::string, std::regex> GetKernelRegs() { return kernel_regs_; }
+<<<<<<< HEAD
+=======
+  std::map<std::string, uint32_t> GetKernelStrs() { return kernel_strings_; }
+>>>>>>> upstream/br_base
 
  private:
   DumpJsonParser() = default;
@@ -124,6 +134,7 @@ class BACKEND_EXPORT DumpJsonParser {
   bool async_dump_enabled_{false};
   bool e2e_dump_enabled_{false};
   bool is_dataset_sink_{false};
+  bool dumpdatacallback_registered_{false};
   uint32_t dump_mode_{0};
   std::string path_;
   std::string net_name_;
@@ -148,7 +159,11 @@ class BACKEND_EXPORT DumpJsonParser {
   std::string dump_layer_{""};
   std::string stat_calc_mode_{"host"};
   nlohmann::json kernels_json_ = nlohmann::json::array();
+<<<<<<< HEAD
   std::set<std::string> statistic_category_;
+=======
+  std::vector<std::string> statistic_category_;
+>>>>>>> upstream/br_base
 
   // Save graphs for dump.
   std::vector<session::KernelGraph *> graphs_;

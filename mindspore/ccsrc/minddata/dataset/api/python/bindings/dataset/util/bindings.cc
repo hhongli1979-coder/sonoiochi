@@ -25,8 +25,19 @@ namespace dataset {
 #if !defined(_WIN32) && !defined(_WIN64)
 PYBIND_REGISTER(SharedMemory, 0, ([](const py::module *m) {
                   (void)py::class_<SharedMem, std::shared_ptr<SharedMem>>(*m, "SharedMemory")
+<<<<<<< HEAD
                     .def(py::init([](const py::str &name, bool create, size_t size) {
                       return std::make_shared<SharedMem>(name, create, size);
+=======
+                    .def(py::init([](const py::object &name, bool create, int fd, size_t size) {
+                      std::string shm_name;
+                      if (py::isinstance<py::none>(name)) {
+                        shm_name = GenerateShmName();
+                      } else {
+                        shm_name = py::cast<std::string>(name);
+                      }
+                      return std::make_shared<SharedMem>(shm_name, create, fd, size);
+>>>>>>> upstream/br_base
                     }))
                     .def("buf",
                          [](py::object &obj) {
@@ -40,6 +51,7 @@ PYBIND_REGISTER(SharedMemory, 0, ([](const py::module *m) {
                            auto &shared_memory = py::cast<SharedMem &>(obj);
                            return shared_memory.Name();
                          })
+<<<<<<< HEAD
                     .def("size",
                          [](py::object &obj) {
                            auto &shared_memory = py::cast<SharedMem &>(obj);
@@ -63,6 +75,16 @@ PYBIND_REGISTER(SharedMemory, 0, ([](const py::module *m) {
                     .def("unlink", [](py::object &obj) {
                       auto &shared_memory = py::cast<SharedMem &>(obj);
                       THROW_IF_ERROR(shared_memory.Unlink());
+=======
+                    .def("fd",
+                         [](py::object &obj) {
+                           auto &shared_memory = py::cast<SharedMem &>(obj);
+                           return shared_memory.Fd();
+                         })
+                    .def("size", [](py::object &obj) {
+                      auto &shared_memory = py::cast<SharedMem &>(obj);
+                      return shared_memory.Size();
+>>>>>>> upstream/br_base
                     });
                 }));
 #endif

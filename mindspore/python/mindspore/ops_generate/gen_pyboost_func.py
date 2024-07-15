@@ -429,6 +429,7 @@ def generate_pyboost_functions(work_path, yaml_data):
         convert_stub_str = ''
         optional_to_value_str = ''
         need_contiguous = 'true'
+        value_str = '_value'
         if op_proto.is_view:
             # view/aclnn op no need to contiguous tensor.
             need_contiguous = 'false'
@@ -444,7 +445,7 @@ def generate_pyboost_functions(work_path, yaml_data):
                                                                            need_contiguous=need_contiguous)
                     cast_output = cast_str + convert_stub_output_name
 
-                    convert_optional_to_value_name = op_arg.arg_name + "_value"
+                    convert_optional_to_value_name = op_arg.arg_name + value_str
                     optional_to_value_str += \
                         convert_optional_to_value_template.replace(input=cast_output,
                                                                    output=convert_optional_to_value_name)
@@ -468,7 +469,11 @@ def generate_pyboost_functions(work_path, yaml_data):
                                                                                 need_contiguous=need_contiguous)
                     cast_output = cast_str + convert_stub_output_name
 
+<<<<<<< HEAD
                     convert_optional_to_value_name = op_arg.arg_name + "_value"
+=======
+                    convert_optional_to_value_name = op_arg.arg_name + value_str
+>>>>>>> upstream/br_base
                     optional_to_value_str += \
                         convert_optional_to_value_template.replace(input=cast_output,
                                                                    output=convert_optional_to_value_name)
@@ -488,7 +493,7 @@ def generate_pyboost_functions(work_path, yaml_data):
                 grad_arg = cast_str + op_arg.arg_name
                 cast_arg = grad_arg
                 if is_optional_param(op_arg):
-                    convert_optional_to_value_name = op_arg.arg_name + "_value"
+                    convert_optional_to_value_name = op_arg.arg_name + value_str
                     optional_to_value_str += \
                         convert_optional_to_value_template.replace(input=call_arg,
                                                                    output=convert_optional_to_value_name)
@@ -838,7 +843,7 @@ def gen_pyboost_inner_prim(work_path, op_yaml_data):
             arg_handler = arg_info.get('arg_handler')
             processed_arg = arg_name
             if arg_handler is not None and arg_handler != 'dtype_to_type_id':
-                process_func += f"""converted_{arg_name} = {arg_handler}({arg_name})\n"""
+                process_func += f"""converted_{arg_name} = {arg_handler}('{operator_name}', '{arg_name}', {arg_name})\n"""
                 processed_arg = 'converted_' + arg_name
             input_args.append(arg_name)
             processed_args.append(processed_arg)

@@ -21,7 +21,14 @@ class Constant:
     HOST_TO_DEVICE = "HostToDevice"
     START_FLOW = "s"
     END_FLOW = "f"
+<<<<<<< HEAD
     FLOW_OP = "flow"
+=======
+    META_EVENT = 'M'
+    COMPLETE_EVENT = 'X'
+    FLOW_OP = "flow"
+    INVALID_FLOW_ID = 18446744073709551615
+>>>>>>> upstream/br_base
 
     # file authority
     MAX_FILE_SIZE = 1024 * 1024 * 1024 * 10

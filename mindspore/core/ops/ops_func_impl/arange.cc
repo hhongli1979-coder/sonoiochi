@@ -27,11 +27,16 @@
 namespace mindspore::ops {
 #define IsNoneOrAnyValue(value_ptr) ((value_ptr->isa<None>()) || (value_ptr->ContainsValueAny()))
 
+<<<<<<< HEAD
 bool IntegerResultType(const PrimitivePtr &primitive, const ValuePtr &dtype_value) {
+=======
+bool CheckDtypeValidAndIsInteger(const PrimitivePtr &primitive, const ValuePtr &dtype_value) {
+>>>>>>> upstream/br_base
   if (dtype_value == mindspore::kNone) {
     return false;
   }
   auto dtype_opt = GetScalarValue<int64_t>(dtype_value);
+<<<<<<< HEAD
   MS_CHECK_VALUE(dtype_opt.has_value(), primitive->name() + "error: the dtype argument has no valid value.");
   auto result_type_id = static_cast<TypeId>(dtype_opt.value());
   if (result_type_id == kNumberTypeFloat16 || result_type_id == kNumberTypeFloat32 ||
@@ -39,6 +44,20 @@ bool IntegerResultType(const PrimitivePtr &primitive, const ValuePtr &dtype_valu
     return false;
   }
   return true;
+=======
+  MS_CHECK_VALUE(dtype_opt.has_value(), primitive->name() + " error: the dtype argument has no valid value.");
+  auto dtype_id = static_cast<TypeId>(dtype_opt.value());
+  if (dtype_id == kNumberTypeFloat16 || dtype_id == kNumberTypeFloat32 || dtype_id == kNumberTypeFloat64 ||
+      dtype_id == kNumberTypeBFloat16) {
+    return false;
+  }
+  if (dtype_id == kNumberTypeInt32 || dtype_id == kNumberTypeInt64) {
+    return true;
+  }
+  MS_EXCEPTION(ValueError) << "For Arange, the dtype argument must be: "
+                           << "int32, int64, float16, float32, float64, or bfloat16, but got "
+                           << TypeIdToString(dtype_id) << ".";
+>>>>>>> upstream/br_base
 }
 
 template <typename T>
@@ -55,7 +74,11 @@ int64_t ComputeShapeSize(const ValuePtrList &input_values, bool result_type_is_i
   auto end = end_opt.value();
   auto step = step_opt.value();
 
+<<<<<<< HEAD
   bool step_not_zero = step;
+=======
+  bool step_not_zero = static_cast<bool>(step);
+>>>>>>> upstream/br_base
   bool step_positive;
   if constexpr (std::is_same<T, bool>::value) {
     step_positive = step_not_zero;
@@ -124,14 +147,22 @@ BaseShapePtr ArangeFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   ValuePtrList input_values = {start_value, end_value, step_value, dtype_value};
   auto input_type = input_args[kInputIndex0]->GetType();
+<<<<<<< HEAD
   auto result_type_is_int = IntegerResultType(primitive, dtype_value);
   auto shape_size = GetShapeSize(input_type, input_values, result_type_is_int);
 
+=======
+  auto result_type_is_int = CheckDtypeValidAndIsInteger(primitive, dtype_value);
+  auto shape_size = GetShapeSize(input_type, input_values, result_type_is_int);
+>>>>>>> upstream/br_base
   if (shape_size < 0) {
     (void)out_shape.emplace_back(abstract::Shape::kShapeDimAny);
     return std::make_shared<abstract::Shape>(out_shape);
   }
+<<<<<<< HEAD
 
+=======
+>>>>>>> upstream/br_base
   (void)out_shape.emplace_back(shape_size);
   return std::make_shared<abstract::TensorShape>(out_shape);
 }
@@ -146,7 +177,11 @@ TypePtr ArangeFuncImpl::InferType(const PrimitivePtr &primitive, const std::vect
     return start_type;
   }
   auto dtype_opt = GetScalarValue<int64_t>(input_args[kInputIndex3]->GetValue());
+<<<<<<< HEAD
   MS_CHECK_VALUE(dtype_opt.has_value(), primitive->name() + "error: the dtype argument has no valid value.");
+=======
+  MS_CHECK_VALUE(dtype_opt.has_value(), primitive->name() + " error: the dtype argument has no valid value.");
+>>>>>>> upstream/br_base
   return std::make_shared<TensorType>(TypeIdToType(static_cast<TypeId>(dtype_opt.value())));
 }
 
@@ -160,7 +195,11 @@ TypePtrList ArangeFuncImpl::InferType(const PrimitivePtr &primitive, const Value
     return {out_type};
   }
   auto dtype_opt = GetScalarValue<int64_t>(dtype_value);
+<<<<<<< HEAD
   MS_CHECK_VALUE(dtype_opt.has_value(), primitive->name() + "error: the dtype argument has no valid value.");
+=======
+  MS_CHECK_VALUE(dtype_opt.has_value(), primitive->name() + " error: the dtype argument has no valid value.");
+>>>>>>> upstream/br_base
   return {TypeIdToType(static_cast<TypeId>(dtype_opt.value()))};
 }
 
@@ -174,7 +213,11 @@ ShapeArray ArangeFuncImpl::InferShape(const PrimitivePtr &primitive, const Value
   MS_EXCEPTION_IF_NULL(step_value);
   MS_EXCEPTION_IF_NULL(dtype_value);
 
+<<<<<<< HEAD
   auto result_type_is_int = IntegerResultType(primitive, dtype_value);
+=======
+  auto result_type_is_int = CheckDtypeValidAndIsInteger(primitive, dtype_value);
+>>>>>>> upstream/br_base
   auto shape_size = GetShapeSize(start_value->type(), input_values, result_type_is_int);
   ShapeVector output_shape{shape_size};
   return {output_shape};

@@ -110,6 +110,7 @@ def test_parallel_dynamic_shape_with_features_010():
     phase = compile_net(model, x)
     validator = ParallelValidator(model, phase)
     assert validator.check_node_inputs('Shape-0', ['TupleGetItem-0'])
+<<<<<<< HEAD
     assert validator.check_node_inputs('tuple_getitem_for_value_3-0', ['Shape-0', 0])
     assert validator.check_node_inputs('tuple_getitem_for_value_10-0', ['Shape-0', 2])
     assert validator.check_node_inputs('MakeTuple-1',
@@ -118,6 +119,16 @@ def test_parallel_dynamic_shape_with_features_010():
     assert validator.check_node_inputs('AllGather-0', ['Reshape-0'])
     assert validator.check_node_inputs('ScalarMul-0', ['tuple_getitem_for_value_3-0', 4])
     assert validator.check_node_inputs('ScalarFloorDiv-0', ['tuple_getitem_for_value_10-0', 2])
+=======
+    assert validator.check_node_inputs('redistribution_op_getitem-0', ['Shape-0', 0])
+    assert validator.check_node_inputs('redistribution_op_getitem-1', ['Shape-0', 2])
+    assert validator.check_node_inputs('MakeTuple-1',
+                                       [1, 1, 'redistribution_op_getitem-0', 32, 'redistribution_op_getitem-1', 16])
+    assert validator.check_node_inputs('Reshape-0', ['TupleGetItem-0', 'MakeTuple-1'])
+    assert validator.check_node_inputs('AllGather-0', ['Reshape-0'])
+    assert validator.check_node_inputs('ScalarMul-0', ['redistribution_op_getitem-0', 4])
+    assert validator.check_node_inputs('ScalarFloorDiv-0', ['redistribution_op_getitem-1', 2])
+>>>>>>> upstream/br_base
     assert validator.check_node_inputs('MakeTuple-4', ['ScalarMul-0', 16, 'ScalarFloorDiv-0', 16])
     assert validator.check_node_inputs('Reshape-1', ['TupleGetItem-6', 'MakeTuple-4'])
     assert validator.check_node_inputs('Add-0', ['Reshape-1', 'Load-0'])
@@ -231,6 +242,7 @@ def test_parallel_dynamic_shape_with_features_011():
     phase = compile_net(model, input_dx)
     validator = ParallelValidator(model, phase)
     assert validator.check_node_inputs('Shape-0', ['TupleGetItem-0'])
+<<<<<<< HEAD
     assert validator.check_node_inputs('tuple_getitem_for_value_3-0', ['Shape-0', 0])
     assert validator.check_node_inputs('tuple_getitem_for_value_10-0', ['Shape-0', 1])
     assert validator.check_node_inputs('tuple_getitem_for_value_14-0', ['Shape-0', 2])
@@ -245,6 +257,21 @@ def test_parallel_dynamic_shape_with_features_011():
     assert validator.check_node_inputs('MakeTuple-4',
                                        ['ScalarMul-0', 'ScalarFloorDiv-0', 'ScalarFloorDiv-1',
                                         'tuple_getitem_for_value_22-0'])
+=======
+    assert validator.check_node_inputs('redistribution_op_getitem-0', ['Shape-0', 0])
+    assert validator.check_node_inputs('redistribution_op_getitem-1', ['Shape-0', 1])
+    assert validator.check_node_inputs('redistribution_op_getitem-2', ['Shape-0', 2])
+    assert validator.check_node_inputs('redistribution_op_getitem-3', ['Shape-0', 3])
+    assert validator.check_node_inputs('MakeTuple-1',
+                                       [1, 1, 'redistribution_op_getitem-0', 'redistribution_op_getitem-1',
+                                        'redistribution_op_getitem-2', 'redistribution_op_getitem-3'])
+    assert validator.check_node_inputs('Reshape-0', ['TupleGetItem-0', 'MakeTuple-1'])
+    assert validator.check_node_inputs('ScalarMul-0', ['redistribution_op_getitem-0', 4])
+    assert validator.check_node_inputs('ScalarFloorDiv-0', ['redistribution_op_getitem-1', 2])
+    assert validator.check_node_inputs('ScalarFloorDiv-1', ['redistribution_op_getitem-2', 2])
+    assert validator.check_node_inputs('MakeTuple-4', ['ScalarMul-0', 'ScalarFloorDiv-0', 'ScalarFloorDiv-1',
+                                                       'redistribution_op_getitem-3'])
+>>>>>>> upstream/br_base
     assert validator.check_node_inputs('Reshape-1', ['TupleGetItem-6', 'MakeTuple-4'])
     assert validator.check_node_inputs('Shape-1', ['Add-0'])
     assert validator.check_node_inputs('TupleGetItem-11', ['Shape-1', 0])
@@ -292,8 +319,13 @@ def test_parallel_dynamic_shape_with_features_013():
     model.set_inputs(input_dx)
     phase = compile_net(model, input_dx)
     validator = ParallelValidator(model, phase)
+<<<<<<< HEAD
     assert validator.check_node_inputs('ScalarMul-0', ['tuple_getitem_for_value_3-0', 4])
     assert validator.check_node_inputs('ScalarFloorDiv-0', ['tuple_getitem_for_value_10-0', 2])
+=======
+    assert validator.check_node_inputs('ScalarMul-0', ['redistribution_op_getitem-0', 4])
+    assert validator.check_node_inputs('ScalarFloorDiv-0', ['redistribution_op_getitem-1', 2])
+>>>>>>> upstream/br_base
     assert validator.check_node_inputs('MakeTuple-4', ['ScalarMul-0', 16, 'ScalarFloorDiv-0', 16])
     assert validator.check_node_inputs('Reshape-1', ['TupleGetItem-6', 'MakeTuple-4'])
     assert validator.check_node_inputs('Shape-1', ['Add-0'])
@@ -342,6 +374,7 @@ def test_parallel_dynamic_shape_with_features_015():
     phase = compile_net(model, input_dx)
     validator = ParallelValidator(model, phase)
     assert validator.check_node_inputs('Shape-0', ['TupleGetItem-0'])
+<<<<<<< HEAD
     assert validator.check_node_inputs('tuple_getitem_for_value_3-0', ['Shape-0', 0])
     assert validator.check_node_inputs('tuple_getitem_for_value_10-0', ['Shape-0', 1])
     assert validator.check_node_inputs('MakeTuple-1',
@@ -349,6 +382,15 @@ def test_parallel_dynamic_shape_with_features_015():
     assert validator.check_node_inputs('Reshape-0', ['TupleGetItem-0', 'MakeTuple-1'])
     assert validator.check_node_inputs('ScalarMul-0', ['tuple_getitem_for_value_3-0', 4])
     assert validator.check_node_inputs('ScalarFloorDiv-0', ['tuple_getitem_for_value_10-0', 2])
+=======
+    assert validator.check_node_inputs('redistribution_op_getitem-0', ['Shape-0', 0])
+    assert validator.check_node_inputs('redistribution_op_getitem-1', ['Shape-0', 1])
+    assert validator.check_node_inputs('MakeTuple-1',
+                                       [1, 1, 'redistribution_op_getitem-0', 'redistribution_op_getitem-1', 8, 4])
+    assert validator.check_node_inputs('Reshape-0', ['TupleGetItem-0', 'MakeTuple-1'])
+    assert validator.check_node_inputs('ScalarMul-0', ['redistribution_op_getitem-0', 4])
+    assert validator.check_node_inputs('ScalarFloorDiv-0', ['redistribution_op_getitem-1', 2])
+>>>>>>> upstream/br_base
     assert validator.check_node_inputs('MakeTuple-4', ['ScalarMul-0', 'ScalarFloorDiv-0', 4, 4])
     assert validator.check_node_inputs('Reshape-1', ['TupleGetItem-6', 'MakeTuple-4'])
     assert validator.check_node_inputs('Concat-3', ['MakeTuple-6', 2])
@@ -403,8 +445,13 @@ def test_parallel_dynamic_shape_with_features_019():
     model.set_inputs(input_dx)
     phase = compile_net(model, input_dx)
     validator = ParallelValidator(model, phase)
+<<<<<<< HEAD
     assert validator.check_node_inputs('ScalarMul-0', ['tuple_getitem_for_value_3-0', 4])
     assert validator.check_node_inputs('ScalarFloorDiv-0', ['tuple_getitem_for_value_10-0', 2])
+=======
+    assert validator.check_node_inputs('ScalarMul-0', ['redistribution_op_getitem-0', 4])
+    assert validator.check_node_inputs('ScalarFloorDiv-0', ['redistribution_op_getitem-1', 2])
+>>>>>>> upstream/br_base
     assert validator.check_node_inputs('MakeTuple-4', ['ScalarMul-0', 'ScalarFloorDiv-0', 4, 4])
     assert validator.check_node_inputs('Reshape-1', ['TupleGetItem-6', 'MakeTuple-4'])
     assert validator.check_node_inputs('Reshape-2', ['Concat-3', (-1, 32)])
@@ -453,6 +500,7 @@ def test_parallel_dynamic_shape_with_features_022():
     model.set_inputs(input_dx)
     phase = compile_net(model, input_dx)
     validator = ParallelValidator(model, phase)
+<<<<<<< HEAD
     assert validator.check_node_inputs('tuple_getitem_for_value_3-0', ['Shape-0', 0])
     assert validator.check_node_inputs('tuple_getitem_for_value_10-0', ['Shape-0', 1])
     assert validator.check_node_inputs('tuple_getitem_for_value_14-0', ['Shape-0', 2])
@@ -467,6 +515,21 @@ def test_parallel_dynamic_shape_with_features_022():
     assert validator.check_node_inputs('MakeTuple-4',
                                        ['ScalarMul-0', 'ScalarFloorDiv-0', 'ScalarFloorDiv-1',
                                         'tuple_getitem_for_value_22-0'])
+=======
+    assert validator.check_node_inputs('redistribution_op_getitem-0', ['Shape-0', 0])
+    assert validator.check_node_inputs('redistribution_op_getitem-1', ['Shape-0', 1])
+    assert validator.check_node_inputs('redistribution_op_getitem-2', ['Shape-0', 2])
+    assert validator.check_node_inputs('redistribution_op_getitem-3', ['Shape-0', 3])
+    assert validator.check_node_inputs('MakeTuple-1',
+                                       [1, 1, 'redistribution_op_getitem-0', 'redistribution_op_getitem-1',
+                                        'redistribution_op_getitem-2', 'redistribution_op_getitem-3'])
+    assert validator.check_node_inputs('Reshape-0', ['TupleGetItem-0', 'MakeTuple-1'])
+    assert validator.check_node_inputs('ScalarMul-0', ['redistribution_op_getitem-0', 4])
+    assert validator.check_node_inputs('ScalarFloorDiv-0', ['redistribution_op_getitem-1', 2])
+    assert validator.check_node_inputs('ScalarFloorDiv-1', ['redistribution_op_getitem-2', 2])
+    assert validator.check_node_inputs('MakeTuple-4', ['ScalarMul-0', 'ScalarFloorDiv-0', 'ScalarFloorDiv-1',
+                                                       'redistribution_op_getitem-3'])
+>>>>>>> upstream/br_base
     assert validator.check_node_inputs('Reshape-1', ['TupleGetItem-6', 'MakeTuple-4'])
     assert validator.check_node_inputs('Shape-1', ['Add-0'])
     assert validator.check_node_inputs('TupleGetItem-11', ['Shape-1', 0])
@@ -481,8 +544,17 @@ def test_parallel_dynamic_shape_with_features_022():
     assert validator.check_node_inputs('MakeTuple-7', ['ScalarMul-3', 'ScalarMul-5'])
     assert validator.check_node_inputs('Reshape-2', ['Concat-3', 'MakeTuple-7'])
     assert validator.check_node_inputs('Shape-2', ['ReLU-0'])
+<<<<<<< HEAD
     assert validator.check_node_inputs('tuple_getitem_for_value_40-0', ['Shape-2', 1])
     assert validator.check_node_inputs('ScalarMul-6', ['tuple_getitem_for_value_40-0', 2])
     assert validator.check_node_inputs('tuple_getitem_for_value_3-1', ['Shape-2', 0])
     assert validator.check_node_inputs('MakeTuple-9', [2, 'ScalarMul-6', 2, 'tuple_getitem_for_value_3-1'])
     assert validator.check_node_inputs('Reshape-3', ['Concat-4', 'MakeTuple-9'])
+=======
+    assert validator.check_node_inputs('redistribution_op_getitem-4', ['Shape-2', 0])
+    assert validator.check_node_inputs('redistribution_op_getitem-5', ['Shape-2', 1])
+    assert validator.check_node_inputs('ScalarFloorDiv-2', ['redistribution_op_getitem-5', 4])
+    assert validator.check_node_inputs('MakeTuple-8', [1, 'redistribution_op_getitem-4', 'ScalarFloorDiv-2', 2, 2])
+    assert validator.check_node_inputs('Reshape-3', ['ReLU-0', 'MakeTuple-8'])
+    assert validator.check_node_inputs('Reshape-4', ['Concat-4', '(1, -1, 2, 2)'])
+>>>>>>> upstream/br_base

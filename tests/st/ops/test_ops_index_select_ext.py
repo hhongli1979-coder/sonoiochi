@@ -55,7 +55,11 @@ def test_func_index_select_ext_normal(context_mode):
     """
     ms.context.set_context(mode=context_mode)
     if context_mode == ms.GRAPH_MODE:
+<<<<<<< HEAD
         ms.set_context(jit_config={"jit_level": "O0"})
+=======
+        ms.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
 
     input_np = generate_random_input((2, 3, 3, 4), np.float32)
     axis = -1

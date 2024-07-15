@@ -22,7 +22,10 @@
 #include <string>
 #include <memory>
 
+<<<<<<< HEAD
 #include "ops/ops_func_impl/embedding_utils.h"
+=======
+>>>>>>> upstream/br_base
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_name.h"
@@ -90,6 +93,7 @@ TypePtr EmbeddingApplyAdamFuncImpl::InferType(const PrimitivePtr &primitive,
   CheckInputTypes(primitive, input_args);
   return std::make_shared<TensorType>(kInt32);
 }
+<<<<<<< HEAD
 
 int32_t EmbeddingApplyAdamFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                                     const std::vector<AbstractBasePtr> &input_args) const {
@@ -107,5 +111,7 @@ int32_t EmbeddingApplyAdamFuncImpl::CheckValidation(const PrimitivePtr &primitiv
   }
   return OP_CHECK_SUCCESS;
 }
+=======
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore

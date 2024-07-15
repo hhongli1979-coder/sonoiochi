@@ -395,6 +395,15 @@ bool OperatorInfo::IsDynamicRank() {
   return False;
 }
 
+bool OperatorInfo::IsSelfDefineShard() {
+  bool self_define_shard = false;
+  auto attr_iter = attrs_.find(parallel::SELF_DEFINE_SHARD);
+  if (attr_iter != attrs_.end()) {
+    self_define_shard = attr_iter->second->cast<BoolImmPtr>()->value();
+  }
+  return self_define_shard;
+}
+
 Status OperatorInfo::GetRepeatedNumInDevMatrixRight() {
   bool repeated_num_right = true;
   auto iter = attrs_.find(REPEATED_NUM_IN_DEV_MATRIX_RIGHT);
@@ -434,6 +443,7 @@ Status OperatorInfo::InferAttrs() {
     return FAILED;
   }
 
+  self_define_shard_ = IsSelfDefineShard();
   is_dynamic_shape_ = IsDynamicShape();
   is_dynamic_rank_ = IsDynamicRank();
   if (is_dynamic_rank_) {
@@ -679,6 +689,10 @@ void OperatorInfo::SetRepeatedCalcDevMatrix() {
 }
 
 void OperatorInfo::ResetTupleTensorMapIfRepeatedCalc(NewTensorMaps *tensor_map_new) {
+<<<<<<< HEAD
+=======
+  MS_EXCEPTION_IF_NULL(tensor_map_new);
+>>>>>>> upstream/br_base
   for (auto &tensor_map : *tensor_map_new) {
     if (tensor_map->is_list()) {
       std::vector<ShapeBasePtr> new_list;
@@ -1156,6 +1170,9 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
   auto integrated_save = ParallelContext::GetInstance()->optimizer_weight_shard_aggregated_save();
   if (!integrated_save) {
     tensor_layout->set_opt_weight_shard_size(LongToInt(optimizer_weight_shard_size));
+    if (optimizer_weight_shard_size > 0 && group_devices.size() < LongToSize(optimizer_weight_shard_size)) {
+      tensor_layout->set_opt_weight_shard_size(SizeToInt(group_devices.size()));
+    }
     MS_EXCEPTION_IF_ZERO("SizeToLong(group_devices.size()) - 1", SizeToLong(group_devices.size()) - 1);
     int64_t opt_weight_shard_step =
       (group_devices.back() - group_devices.front()) / (SizeToLong(group_devices.size()) - 1);
@@ -1227,8 +1244,18 @@ Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
   CheckGlobalDeviceManager();
   int64_t rank = g_device_manager->global_rank();
   DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
+
+  return CreateGroupByDimWithDevMatrix(&dev_matrix, axis, group);
+}
+
+Status OperatorInfo::CreateGroupByDimWithDevMatrix(DeviceMatrix *dev_matrix, size_t axis, std::vector<Group> *group) {
+  if (group == nullptr) {
+    MS_LOG(ERROR) << name_ << ": The group is null.";
+    return FAILED;
+  }
+  CheckGlobalDeviceManager();
   RankList group_devices;
-  if (dev_matrix.GetDevicesAlongDim(SizeToUlong(axis), &group_devices) != SUCCESS) {
+  if (dev_matrix->GetDevicesAlongDim(SizeToUlong(axis), &group_devices) != SUCCESS) {
     return FAILED;
   }
 
@@ -1240,7 +1267,7 @@ Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
     if (g_device_manager->CheckDeviceList(group_devices) != SUCCESS) {
       MS_LOG(INFO) << name_ << ": Try to create communication group : " << group_devices
                    << " failed in auto parallel mode, "
-                      "this error can be ignored in parallel strategies searching step";
+                   << "this error can be ignored in parallel strategies searching step";
       return FAILED;
     }
     return SUCCESS;
@@ -1252,6 +1279,8 @@ Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
                   << ", the full_name of node is: " << cnode_->fullname_with_scope();
     return FAILED;
   }
+  MS_LOG(INFO) << name_ << ": Create communication group by dim " << axis
+               << " success, the rank_list is: " << group_devices;
   group->push_back(g);
   return SUCCESS;
 }
@@ -1454,6 +1483,15 @@ Status OperatorInfo::CheckInputLayout() {
                 << " does not support config layout. Please check "
                    "https://www.mindspore.cn/docs/zh-CN/r2.3.0rc2/note/operator_list_parallel.html to get limitation "
                    "and more details";
+<<<<<<< HEAD
+=======
+  // Check self_define_shard attribute
+  if (!self_define_shard_) {
+    MS_LOG(ERROR) << "Please set add_prim_attr('self_define_shard', True) to " << name_
+                  << " to config layout for this ops";
+    return FAILED;
+  }
+>>>>>>> upstream/br_base
   return FAILED;
 }
 

@@ -6,6 +6,7 @@ quant_v2:
 
         .. math::
             y = round(scale * x + offset)
+<<<<<<< HEAD
         
         If `sqrt_mode` is True:
         
@@ -17,6 +18,14 @@ quant_v2:
             rounding_mode (str) : Specifies the way to round. Only support: "ROUND".
             dst_type (Type) : Specifies the output type. Only support ``int8``.
         
+=======
+
+        If `sqrt_mode` is True:
+
+        .. math::
+            y = round(scale * x * scale + offset)
+
+>>>>>>> upstream/br_base
         Inputs:
             x (Tensor) : Input tensor. 
                 Its data type must be mindspore.float16, mindspore.float32 or mindspore.bfloat32.
@@ -26,6 +35,12 @@ quant_v2:
             offset (Tensor) : Offset tensor in quantization. Its type is the same as x.
                 Its shape in the last axis must equal to the shape of x in the last axis,
                 and shapes of other dimensions must be 1.
+<<<<<<< HEAD
+=======
+            sqrt_mode (bool) : Specifies whether to perform square root on `scale`. Only support: ``False``.
+            rounding_mode (str) : Specifies the way to round. Only support: "ROUND".
+            dst_type (Type) : Specifies the output type. Only support ``int8``.
+>>>>>>> upstream/br_base
 
         Returns:
             Tensor, the quantized output tensor of type mindspore.int8. Its shape is the same as x.
@@ -38,6 +53,7 @@ quant_v2:
             ``Ascend``
         
         Examples:
+<<<<<<< HEAD
             >>> import mindspore
             >>> import mindspore.ops.operations._infer_ops as infer_ops
             >>> from mindspore import Tensor
@@ -47,3 +63,13 @@ quant_v2:
             >>> quant = infer_ops.QuantV2()
             >>> y = quant(x, scale, offset)
             [4 7]
+=======
+            >>> from mindspore import Tensor
+            >>> from mindspore.ops.operations import _infer_ops as infer_ops
+            >>> x = Tensor([100.0, 150.0], mstype.float32)
+            >>> scale = Tensor([80.0, 40.0], mstype.float32)
+            >>> offset = Tensor([0.0, 2.0], mstype.float32)
+            >>> quant = infer_ops.QuantV2()
+            >>> y = quant(x, scale, offset, False, "Round", mstype.int8)
+            [127 127]
+>>>>>>> upstream/br_base

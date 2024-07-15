@@ -14,7 +14,13 @@
 # ============================================================================
 """File system registration management"""
 
+<<<<<<< HEAD
 class FileSystem:
+=======
+
+class FileSystem:
+    """File operation interface manager"""
+>>>>>>> upstream/br_base
     def __init__(self):
         self.create = open
         self.create_args = ("ab",)

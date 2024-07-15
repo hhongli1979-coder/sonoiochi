@@ -57,10 +57,17 @@ size_t GPUMemoryManager::GetTotalEagerFreeMemStatistics() const {
   return GPUMemoryAllocator::GetInstance().TotalEagerFreeMemStatistics();
 }
 size_t GPUMemoryManager::GetUsedMemPeakStatistics() const {
+<<<<<<< HEAD
   return GPUMemoryAllocator::GetInstance().UsedMemPeakStatistics();
 }
 size_t GPUMemoryManager::GetReservedMemPeakStatistics() const {
   return GPUMemoryAllocator::GetInstance().ReservedMemPeakStatistics();
+=======
+  return GPUMemoryAllocator::GetInstance().MaxMemAllocatedStatistics();
+}
+size_t GPUMemoryManager::GetReservedMemPeakStatistics() const {
+  return GPUMemoryAllocator::GetInstance().MaxMemReservedStatistics();
+>>>>>>> upstream/br_base
 }
 std::unordered_map<std::string, std::size_t> GPUMemoryManager::GetBlockCountsStatistics() const {
   return GPUMemoryAllocator::GetInstance().BlockCountsStatistics();

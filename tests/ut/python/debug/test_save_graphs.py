@@ -216,7 +216,11 @@ def test_save_graphs_with_fullname():
         for line in fp:
             if '# Fullname with scope' in line:
                 appear_count += 1
+<<<<<<< HEAD
             if 'node counting information:' in line:
+=======
+            if 'Node counting information:' in line:
+>>>>>>> upstream/br_base
                 node_counting_appear = True
     remove_path("./test_save_graphs4")
     assert appear_count == 29

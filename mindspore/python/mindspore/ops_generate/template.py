@@ -86,7 +86,7 @@ PYTHON_PRIM_TEMPLATE = CppTemplate("""
 class _Pyboost${class_name}Prim(${class_name}Prim_):
     def __call__(self, ${input_args}):
         ${process_func}
-        return _convert_stub(super().__call__(${input_args}))
+        return _convert_stub(super().__call__(${processed_args}))
 
 
 ${func_impl_name}_impl = _Pyboost${class_name}Prim()
@@ -224,7 +224,7 @@ OpDef g${class_name} = {
     ${input_args}
   },
   /* .returns_ = */ {
-    ${return_args} 
+    ${return_args}
   },
   /*.signatures_ =*/ {
     ${signatures}
@@ -234,5 +234,6 @@ OpDef g${class_name} = {
   },
   /*.func_impl_=*/g${class_name}FuncImpl,
   /*.enable_dispatch_ =*/${enable_dispatch},
+  /*.is_view_ =*/${is_view},
 };
 """)

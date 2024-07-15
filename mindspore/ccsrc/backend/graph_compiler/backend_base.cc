@@ -51,6 +51,8 @@
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "include/common/symbol_engine/symbol_engine_impl.h"
 
 namespace mindspore {
 namespace compile {
@@ -451,6 +453,39 @@ void UnifyIR(const CNodePtr &cnode, bool enable_run_graph_by_single_op) {
                  << ", debug name:" << cnode->DebugString();
   }
 }
+
+bool EnableSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
+  // Currently, only Graph Kernel Fusion dynamic shape case need build symbol engine
+  if (run_mode != device::RunMode::kKernelMode) {
+    return false;
+  }
+  if (common::GetEnv("MS_SYMBOL_ENGINE_OPTIMIZE") == "off") {
+    return false;
+  }
+  if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+    return false;
+  }
+  return common::AnfAlgo::IsDynamicGraph(func_graph);
+}
+
+void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
+  if (func_graph == nullptr) {
+    return;
+  }
+  MS_LOG(INFO) << "Status record: start build symbol engine for function graph: " << func_graph->ToString();
+  if (!EnableSymbolEngine(func_graph, run_mode)) {
+    MS_LOG(INFO) << "Status record: skip build symbol engine for function graph: " << func_graph->ToString();
+    return;
+  }
+  try {
+    MS_LOG_TRY_CATCH_SCOPE;
+    symshape::SymbolEngineImpl::Build(func_graph);
+  } catch (std::exception &e) {
+    MS_LOG(WARNING) << "A problem occurs when build symbol engine for function graph[" << func_graph->ToString()
+                    << "]: " << e.what();
+  }
+  MS_LOG(INFO) << "Status record: end build symbol engine for function graph: " << func_graph->ToString();
+}
 }  // namespace
 
 const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
@@ -501,12 +536,16 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
       auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
       graph_id_to_device_context_[graph_id] = device_context;
     } else {
+      // Build symbol engine for root graph before partition graph
+      BuildSymbolEngine(func_graph, device::RunMode::kKernelMode);
       CompileSubGraph(func_graph, device::RunMode::kKernelMode);
     }
   } else {
     if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
       ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     }
+    // Build symbol engine for root graph before partition graph
+    BuildSymbolEngine(func_graph, device_context->GetRunMode(func_graph));
     CompileSubGraph(func_graph);
   }
   PROF_END(CompileSubGraph);
@@ -572,6 +611,34 @@ bool HasSwitchNode(const FuncGraphPtr &func_graph) {
   });
 }
 
+<<<<<<< HEAD
+=======
+bool IsNodeValid(const AnfNodePtr &node) {
+  if (node != nullptr && common::AnfAlgo::IsNodeOutputDynamicShape(node)) {
+    MS_LOG(INFO) << "Disable switch inline for dynamic shape node:" << node->DebugString();
+    return false;
+  } else if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
+    const auto &cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (cnode->size() <= 1 || cnode->input(1) == nullptr || !(IsValueNode<FuncGraph>(cnode->input(1)))) {
+      return true;
+    }
+    const auto &func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
+    MS_EXCEPTION_IF_NULL(func_graph);
+    if (std::any_of(func_graph->parameters().begin(), func_graph->parameters().end(), [](const AnfNodePtr &para) {
+          return para != nullptr && para->abstract() != nullptr &&
+                 para->abstract()->isa<abstract::AbstractSequence>() &&
+                 para->abstract()->cast<abstract::AbstractSequencePtr>()->size() > 1;
+        })) {
+      MS_LOG(INFO) << "Disable switch inline for tuple input in graph:" << func_graph->ToString()
+                   << " for partial node:" << node->DebugString();
+      return false;
+    }
+  }
+  return true;
+}
+
+>>>>>>> upstream/br_base
 bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -582,7 +649,13 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
     MS_LOG(INFO) << "Set reuse level from:" << context->CellReuseLevel() << " to:" << CellReuseLevel::kNoInline;
     context->SetCellReuseLevel(CellReuseLevel::kNoInline);
   }
+<<<<<<< HEAD
   if (common::IsDisableRuntimeConfig(common::kRuntimeSwitchInline)) {
+=======
+
+  static const auto is_disable_switch_inline = common::IsDisableRuntimeConfig(common::kRuntimeSwitchInline);
+  if (is_disable_switch_inline) {
+>>>>>>> upstream/br_base
     MS_LOG(INFO) << "Disable switch inline by runtime config.";
     return false;
   }
@@ -627,8 +700,32 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
       return false;
     }
   }
+<<<<<<< HEAD
+=======
+  const auto &mng = graph->manager();
+  if (mng != nullptr && std::any_of(mng->all_nodes().begin(), mng->all_nodes().end(),
+                                    [](const AnfNodePtr &node) { return !IsNodeValid(node); })) {
+    return false;
+  }
+>>>>>>> upstream/br_base
   MS_LOG(INFO) << "Enable switch inline.";
   return true;
+}
+
+void AddGraphDynamicShapeAttr(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  if (kernel_graph->is_dynamic_shape()) {
+    return;
+  }
+
+  const auto &nodes = TopoSort(kernel_graph->output());
+  for (const auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (node->isa<CNode>() && common::AnfAlgo::IsDynamicShape(node)) {
+      kernel_graph->SetGraphDynamicAttr(true);
+      break;
+    }
+  }
 }
 }  // namespace
 
@@ -743,6 +840,7 @@ void MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::Run
     }
   } else {
     auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+    AddGraphDynamicShapeAttr(kernel_graph);
     MS_EXCEPTION_IF_NULL(kernel_graph);
     const auto &session = graph_compiler_->session_ptr();
     MS_EXCEPTION_IF_NULL(session);

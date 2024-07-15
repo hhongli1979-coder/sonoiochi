@@ -61,8 +61,8 @@ KernelModPtr InternalKernelBuild(const AnfNodePtr &anf_node) {
 
   if (!std::static_pointer_cast<KernelMod>(kernel_ptr)
          ->Init(common::AnfAlgo::GetCNodePrimitive(anf_node), input_kernel_tensors, output_kernel_tensors)) {
-    MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize aclnn kernel op["
-                      << anf_node->fullname_with_scope() << "] failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, anf_node) << "#dmsg#Kernel build failed:#dmsg#Initialize aclnn kernel op["
+                                          << anf_node->fullname_with_scope() << "] failed.";
   }
 
   auto cnode = anf_node->cast<CNodePtr>();
@@ -101,6 +101,13 @@ bool IsRegisteredInternalKernel(const AnfNodePtr &anf_node) {
   if (Factory<InternalKernelMod>::Instance().IsRegistered(opname)) {
     internal::DtypesParamPtr check_param = std::make_shared<internal::DtypesParam>();
     check_param->op_id_ = InternalKernelUtils::ToInternalOpId(opname);
+<<<<<<< HEAD
+=======
+    if (check_param->op_id_ == -1) {
+      MS_LOG(INFO) << "internal can't find Kernel[" << opname << "]";
+      return false;
+    }
+>>>>>>> upstream/br_base
     std::vector<TypeId> ms_in_dtypes;
     std::vector<TypeId> ms_out_dtypes;
     auto cnode = anf_node->cast<CNodePtr>();

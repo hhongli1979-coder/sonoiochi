@@ -42,6 +42,7 @@
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/parallel_context.h"
+#include "include/common/utils/anfalgo.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "ops/array_ops.h"
@@ -430,8 +431,18 @@ void RedistributionNextNodeInMakeTuple(
   std::vector<std::pair<std::pair<AnfNodePtr, std::vector<int>>, std::vector<int>>> *next_nodes) {
   auto modified_get_item_idx = RemovePlaceholderIdx(get_item_index);
   std::vector<int> input_index = {node_pair.second};
+<<<<<<< HEAD
   if (*make_tuple_index != -1) {
     int node_pos = IsSomePrimitiveList(use_cnode, SUPPORT_NEW_SHAPEBASE_OPS) ? node_pair.second : 1;
+=======
+  const std::string kIncreFlashAttentionName = "IncreFlashAttention";
+  if (*make_tuple_index != -1) {
+    int node_pos = node_pair.second;
+    if (common::AnfAlgo::GetCNodeName(use_cnode) != kIncreFlashAttentionName) {
+      node_pos = IsSomePrimitiveList(use_cnode, SUPPORT_NEW_SHAPEBASE_OPS) ? node_pair.second : 1;
+    }
+    MS_LOG(DEBUG) << "use_cnode name: " << common::AnfAlgo::GetCNodeName(use_cnode) << " ,node_pos: " << node_pos;
+>>>>>>> upstream/br_base
     auto real_node = GetRealKernelNode(use_cnode->input(node_pos), -1, nullptr);
     if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple)) {
       input_index.push_back(LongToInt((*make_tuple_index) + 1));
@@ -962,6 +973,9 @@ AnfNodePtr GetChildCastNode(const AnfNodePtr &node_ptr, const NodeUsersMap &node
 // computation node. This function is used to find the target type for CreateFP16Cast. Only returns the target type if
 // it is float16, and the source node is float32. If the situation is not matched, then return the nullptr.
 TypePtr FindChildCastWithFP32ToFP16(const std::pair<AnfNodePtr, int> &res, const NodeUsersMap &node_users_map) {
+  if (ParallelContext::GetInstance()->pipeline_stage_split_num() <= 1) {
+    return nullptr;
+  }
   auto cnode_ptr = res.first->cast<CNodePtr>();
   if (!cnode_ptr) {
     return nullptr;
@@ -1094,8 +1108,9 @@ bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
     {MATMUL, TRANSPOSE, GELU, FAST_GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
+     BATCH_MATMUL_EXT, MATMUL_EXT,
      FLOORDIV, L2_NORMALIZE, ADD, MAXPOOL, AVGPOOL, MAXPOOLV2, VIRTUAL_DATA_SET, RELU, ONEHOT, DROPOUT_DO_MASK,
-     REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, CONV2D, FUSE_BATCH_NORM, POOLING,
+     REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, CONV2D, FUSE_BATCH_NORM, POOLING, STACK_EXT,
      MAX_POOL_WITH_ARGMAX, SIMPLE_MEAN, FLATTEN, BATCH_NORM, LAYER_NORM, BIAS_ADD, ASSIGN_SUB, COS, ACOS, EXP, STACK,
      LOG, REDUCE_MEAN, REAL_DIV, SIGMOID, POW, MAXIMUM, MINIMUM, EQUAL, NOT_EQUAL, LOGICALNOT, GATHERV2, SQRT, CONCAT,
      STRIDEDSLICE, GET_NEXT, CAST, NEG, SQUARE, BATCH_MATMUL, EXPAND_DIMS, SQUEEZE, SPARSE_GATHERV2, TILE, DROPOUT,
@@ -1104,8 +1119,8 @@ bool IsSplittableOperator(const std::string &op_name) {
      EXPM1, LOG1P, SIN, SINH, TAN, RSQRT, INV, RECIPROCAL, ROUND, FLOOR, SIGN, ERF, ERFC, ZEROSLIKE, ONESLIKE,
      BESSELI0E, BESSELI1E, FLOORMOD, ASSIGN, ASSIGN_ADD, ATAN2, DIVNONAN, LOGICALAND, LOGICALOR, ELU, RELU6,
      SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
-     UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SELECT, GATHERD,
-     UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, SCATTER_ND_UPDATE, SCATTER_ND_ADD, SCATTER_ND_SUB,
+     UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SLICE_EXT, SELECT,
+     GATHERD, UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, SCATTER_ND_UPDATE, SCATTER_ND_ADD, SCATTER_ND_SUB,
      TENSOR_SCATTER_UPDATE, TENSOR_SCATTER_ADD, TENSOR_SCATTER_SUB, TENSOR_SCATTER_MAX, TENSOR_SCATTER_MIN, WKV,
      TENSOR_SCATTER_MUL, TENSOR_SCATTER_DIV, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE, SORT, PAD_V3,
      MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, STANDARD_NORMAL, RESIZE_BILINEAR_V2, RESIZE_NEAREST_NEIGHBOR, FAST_GELU, IOU,
@@ -1120,8 +1135,12 @@ bool IsSplittableOperator(const std::string &op_name) {
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
      AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER, ASCEND_QUANTV2,
      MIN_MAX_UPDATE_PER_CHANNEL, FFN, FLASH_ATTENTION_SCORE, ASCEND_QUANT, ASCEND_DEQUANT, GRID_SAMPLER_2D, ANTI_QUANT,
+<<<<<<< HEAD
      CONVOLUTION, FFTSHIFT, IFFTSHIFT, FFT, IFFT, FFT2, IFFT2, FFTN, IFFTN, RFFT, IRFFT, RFFT2, IRFFT2, RFFTN, IRFFTN,
      HFFT, IHFFT, HFFT2, IHFFT2, HFFTN, IHFFTN, DCT, IDCT, DCTN, IDCTN, SOLVE_TRIANGULAR, TRACEV2, LSTSQV2};
+=======
+     CONVOLUTION, LIN_SPACE_EXT, ONEHOTEXT};
+>>>>>>> upstream/br_base
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -1223,7 +1242,19 @@ OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveA
 OperatorInfoPtr OperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs &attrs,
                                  const std::vector<Shapes> &shape_list) {
   MS_EXCEPTION_IF_NULL(prim);
-  OperatorInfoPtr op_info = OperatorInstanceByName(prim->name(), attrs, shape_list);
+  OperatorInfoPtr op_info;
+  if (prim->HasAttr(SELF_DEFINE_SHARD)) {
+    auto self_define_shard_attr = prim->GetAttr(SELF_DEFINE_SHARD);
+    if (self_define_shard_attr->cast_ptr<BoolImm>() == nullptr) {
+      MS_LOG(EXCEPTION) << "SELF_DEFINE_SHARD attribute is not a bool";
+    }
+    if (GetValue<bool>(self_define_shard_attr)) {
+      op_info = OperatorInstanceByName(SELF_DEFINE_SHARD_OP, attrs, shape_list);
+      MS_LOG(INFO) << "Operator " << prim->name() << " has self_define_shard attribute. Create SelfDefineShardInfo";
+      return op_info;
+    }
+  }
+  op_info = OperatorInstanceByName(prim->name(), attrs, shape_list);
   if (op_info) {
     return op_info;
   }
@@ -3255,6 +3286,40 @@ std::string GetSerialNumberString(size_t number) {
   return oss.str();
 }
 
+<<<<<<< HEAD
+=======
+// Get single device capacity in Go
+size_t GetDeviceCapacity() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  size_t size_from_context;
+  auto max_device_memory = context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY);
+  float total_device_memory = 32.0f;
+  if (context->ascend_soc_version() == kAscendVersion910b || context->ascend_soc_version() == kAscendVersion910c) {
+    total_device_memory = 64.0f;
+  }
+  if (max_device_memory <= total_device_memory) {
+    MS_LOG(DEBUG) << "context max_device_memory:" << max_device_memory;
+    size_from_context = FloatToSize(max_device_memory * kGBToByte);
+  } else {
+    auto variable_memory_max_size = context->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
+    if (variable_memory_max_size == "0") {
+      return 0;
+    }
+    MS_LOG(DEBUG) << "context variable_memory_max_size:" << variable_memory_max_size;
+    auto pos = variable_memory_max_size.find('*');
+    if (pos == std::string::npos) {
+      MS_LOG(EXCEPTION) << "Invalid variable_memory_max_size";
+    }
+    auto gb_str = variable_memory_max_size.substr(0, pos);
+    auto gb_var = std::stoull(gb_str);
+    MS_LOG(DEBUG) << "variable_memory_max_size(GB):" << gb_var;
+    size_from_context = gb_var * kGBToByte;
+  }
+  return size_from_context;
+}
+
+>>>>>>> upstream/br_base
 abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, const AnfNodePtrList &input_list) {
   MS_EXCEPTION_IF_NULL(primitive);
   std::vector<AbstractBasePtr> input_args;

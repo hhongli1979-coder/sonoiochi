@@ -87,6 +87,18 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(CNodePtr node) {
   builder.SetOutputsFormat(outputs_format);
   return builder.Build();
 }
+
+std::vector<std::string> SplitString(const std::string &str, char delim) {
+  std::stringstream ss(str);
+  std::string item;
+  std::vector<std::string> elems;
+  while (std::getline(ss, item, delim)) {
+    if (!item.empty()) {
+      elems.emplace_back(item);
+    }
+  }
+  return elems;
+}
 }  // namespace
 
 const BaseRef AddLayernormFusion::DefinePattern() const {
@@ -110,8 +122,12 @@ const AnfNodePtr AddLayernormFusion::Process(const FuncGraphPtr &graph, const An
   if (!enable_add_layernorm) {
     return nullptr;
   }
+<<<<<<< HEAD
   std::vector<std::string> disable_kernel_list =
     device::ascend::SplitString(common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST"), ',');
+=======
+  std::vector<std::string> disable_kernel_list = SplitString(common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST"), ',');
+>>>>>>> upstream/br_base
   bool enable_aclnn_kernel = std::any_of(disable_kernel_list.begin(), disable_kernel_list.end(),
                                          [&fusion_op_name](const std::string &name) { return name == fusion_op_name; });
 
@@ -134,6 +150,13 @@ const AnfNodePtr AddLayernormFusion::Process(const FuncGraphPtr &graph, const An
   auto shape1 = common::AnfAlgo::GetPrevNodeOutputInferShape(tensor_add, 0);
   auto shape2 = common::AnfAlgo::GetPrevNodeOutputInferShape(tensor_add, 1);
   if (shape1 != shape2) {
+    return nullptr;
+  }
+
+  auto x_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
+  auto gamma_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 1);
+  auto beta_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 2);
+  if (x_dtype != gamma_dtype || x_dtype != beta_dtype) {
     return nullptr;
   }
 

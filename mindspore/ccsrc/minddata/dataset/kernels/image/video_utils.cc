@@ -690,6 +690,7 @@ Status AVDecodeVisualFrame(struct AudioVisual *avinfo, std::shared_ptr<Tensor> *
   uint8_t *target_address = avinfo->visual_unaligned_buffer;
   int src_offset = linesize;
   int target_offset = width * channels;
+<<<<<<< HEAD
   std::string copy_error_message = "Failed to copy data.";
   if (target_offset < SECUREC_MEM_MAX_LEN) {
     for (i = 0; i < height; i++) {
@@ -711,6 +712,20 @@ Status AVDecodeVisualFrame(struct AudioVisual *avinfo, std::shared_ptr<Tensor> *
     }
   }
 
+=======
+  for (i = 0; i < height; i++) {
+    if (target_offset < SECUREC_MEM_MAX_LEN) {
+      int ret_code = memcpy_s(target_address, target_offset, src_address, target_offset);
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        ret_code == EOK, "Failed to copy data into tensor, memcpy_s errorno: " + std::to_string(ret_code) + ".");
+    } else {
+      auto ret_code = std::memcpy(target_address, src_address, target_offset);
+      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == target_address, "Failed to copy data into tensor.");
+    }
+    src_address += src_offset;
+    target_address += target_offset;
+  }
+>>>>>>> upstream/br_base
   return Tensor::CreateFromMemory(TensorShape({height, width, channels}), (const DataType)DataType::DE_UINT8,
                                   (const uchar *)avinfo->visual_unaligned_buffer, output);
 }

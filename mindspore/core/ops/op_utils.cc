@@ -123,6 +123,38 @@ ShapeVector BroadCastInferShape(const std::string &op_name, const ValuePtrList &
   return broadcast_shape;
 }
 
+<<<<<<< HEAD
+=======
+bool IsBroadcastable(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape) {
+  if (x_shape == y_shape) {
+    return true;
+  }
+
+  if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
+    return true;
+  }
+
+  if (x_shape.size() < y_shape.size()) {
+    return false;
+  }
+
+  auto miss = x_shape.size() - y_shape.size();
+  for (size_t i = 0; i < y_shape.size(); i++) {
+    if (x_shape[miss + i] == y_shape[i]) {
+      continue;
+    }
+    if (x_shape[miss + i] == -1) {
+      continue;
+    }
+    if (y_shape[i] == -1 || y_shape[i] == 1) {
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+>>>>>>> upstream/br_base
 BaseShapePtr EltwiseGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(input_args[0]);
   MS_EXCEPTION_IF_NULL(input_args[1]);
@@ -281,7 +313,7 @@ void CheckAndGetAxisValueFromAttr(const PrimitivePtr &primitive, std::vector<int
   auto op_name = primitive->name();
   auto axis_ptr = primitive->GetAttr("axis");
   MS_EXCEPTION_IF_NULL(axis_ptr);
-  if (axis_ptr->isa<tensor::Tensor>()) {
+  if (axis_ptr->isa<tensor::BaseTensor>()) {
     *axis_value = CheckAndConvertUtils::CheckTensorIntValue("axis", axis_ptr, op_name);
   } else {
     *axis_value = CheckAndConvertUtils::CheckIntOrTupleInt("axis", axis_ptr, op_name);
@@ -325,7 +357,7 @@ bool CheckAndGetAxisValueFromTensor(const std::vector<abstract::AbstractBasePtr>
   bool is_dynamic = false;
   (void)CheckAndConvertUtils::CheckTensorTypeValid("axis", input_args[kInputIndex1]->GetType(), {kInt32, kInt64},
                                                    op_name);
-  if (input_value->isa<tensor::Tensor>()) {
+  if (input_value->isa<tensor::BaseTensor>()) {
     *axis_value = CheckAndConvertUtils::CheckTensorIntValue("axis", input_value, op_name);
     if (axis_value->empty()) {
       *axis_shape_v = 0;
@@ -1114,6 +1146,10 @@ std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value) {
     return std::nullopt;
   }
 
+  if (value->isa<None>()) {
+    return std::nullopt;
+  }
+
   std::vector<T> array_data;
   if (value->isa<KernelTensorValue>()) {
     auto kernel_tensor_value = value->cast<KernelTensorValuePtr>();
@@ -1150,9 +1186,9 @@ std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value) {
         array_data.push_back(GetValue<T>(element));
       }
     }
-  } else if (value->isa<tensor::Tensor>()) {
+  } else if (value->isa<tensor::BaseTensor>()) {
     // Tensor structure: Data is stored continuously.
-    auto tensor = value->cast<tensor::TensorPtr>();
+    auto tensor = value->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     size_t element_size = tensor->DataSize();
     T *data = reinterpret_cast<T *>(tensor->data_c());

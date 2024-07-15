@@ -189,15 +189,39 @@ void ClearInputDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *d
   }
 }
 
+<<<<<<< HEAD
 void AllocateMemForTensor(const tensor::BaseTensorPtr &tensor, DeviceContext *device_context) {
+=======
+void AllocateMemForTensor(const tensor::BaseTensorPtr &tensor, DeviceContext *device_context,
+                          bool is_cpu_address_exist) {
+>>>>>>> upstream/br_base
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(device_context);
 
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
+  device_address->set_is_view(true);
+  if (is_cpu_address_exist) {
+    if (device_address->from_mem_pool()) {
+      // If CPU address is exit, and address from pool, no need to copy.
+      return;
+    } else {
+      // If not from the pool, the lifetime of the device ptr is guaranteed elsewhere.
+      // Before applying for a new address, clear the address. Otherwise a warnging is generated.
+      device_address->set_ptr(nullptr);
+      if (device_context->GetDeviceType() != device_address->GetDeviceType()) {
+        device_context = runtime::OpRunner::GetDeviceContext(kCPUDevice);
+        MS_EXCEPTION_IF_NULL(device_context);
+      }
+    }
+  }
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "ContiguousAllocMem", "");
+<<<<<<< HEAD
   auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kConstantValue;
+=======
+  auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
+>>>>>>> upstream/br_base
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                  device_address.get());
   if ((device_address->GetPtr() == nullptr) &&
@@ -515,7 +539,8 @@ tensor::BaseTensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t o
   // Delete tensor->data_sync() when MindRT is enabled in all scenes.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
+      !runtime::OpExecutor::GetInstance().async_for_graph()) {
     // If execution mode is Graph Mode in MsContext, the tensor will be the input of graph which will execute in Graph
     // Mode, if the graph contain no CNode after optimization, the tensor need sync to host.
     tensor->data_sync(false);
@@ -551,7 +576,8 @@ tensor::BaseTensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_
   // Delete tensor->data_sync() when MindRT is enabled in all scenes.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
+      !runtime::OpExecutor::GetInstance().async_for_graph()) {
     // If execution mode is Graph Mode in MsContext, the tensor will be the input of graph which will execute in Graph
     // Mode, if the graph contain no CNode after optimization, the tensor need sync to host.
     tensor->data_sync(false);
@@ -579,7 +605,7 @@ bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session:
   return op_run_info->base_op_run_info.has_dynamic_output ||  // Infer output is dynamic.
          op_compiler_info->need_refresh_abstract_ ||          // Graph output is dynamic after IR Pass. (e.g. Dropout)
          op_compiler_info->need_erase_ ||                     // Random op cache need to be erased.
-         GetExecutionMode() == kGraphMode ||                  // Cannot find a wait point before compile graph.
+         runtime::OpExecutor::NeedSync() ||                   // Cannot find a wait point before compile graph.
          EnablePyNativeSyncRunning();                         // context.set_context(pynative_synchronize=True)
 #endif
 }
@@ -1152,11 +1178,16 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
       auto input_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
 
       input_tensor->set_device_address(input_addr);
-      RunAllocMemTask(device_context, input_tensor, enable_async);
+      RunAllocMemTask(device_context, input_tensor, enable_async, false);
       (void)input_addr_list.emplace_back(input_addr);
     } else {
-      (void)input_addr_list.emplace_back(
-        std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address()));
+      auto input_addr = std::static_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
+      MS_EXCEPTION_IF_NULL(input_addr);
+      if (input_addr->GetDeviceType() == device::DeviceType::kCPU) {
+        RunAllocMemTask(device_context, input_tensor, enable_async, true);
+      }
+
+      (void)input_addr_list.emplace_back(input_addr);
     }
   }
 
@@ -1176,12 +1207,18 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
 }
 
 void MindRTBackend::RunAllocMemTask(DeviceContext *device_context, const tensor::BaseTensorPtr &tensor,
+<<<<<<< HEAD
                                     bool enable_async) {
+=======
+                                    bool enable_async, bool is_cpu_address_exist) {
+>>>>>>> upstream/br_base
   if (!enable_async) {
     WaitTaskFinish();
-    return AllocateMemForTensor(tensor, device_context);
+    return AllocateMemForTensor(tensor, device_context, is_cpu_address_exist);
   }
-  auto alloc_mem_func = [device_context, tensor]() { AllocateMemForTensor(tensor, device_context); };
+  auto alloc_mem_func = [device_context, tensor, is_cpu_address_exist]() {
+    AllocateMemForTensor(tensor, device_context, is_cpu_address_exist);
+  };
   runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
     std::make_shared<runtime::PassthroughDeviceTask>(alloc_mem_func));
 }

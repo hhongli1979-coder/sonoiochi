@@ -13,7 +13,10 @@
 # limitations under the License.
 # ============================================================================
 '''test all finite'''
+<<<<<<< HEAD
 import os
+=======
+>>>>>>> upstream/br_base
 import pytest
 import numpy as np
 
@@ -43,7 +46,11 @@ def test_all_finite(mode):
     Expectation: Success.
     """
     ms.set_context(mode=mode)
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "1"
+=======
+    ms.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     shape1 = [128, 128]
     shape2 = [12960, 65]
     inputs = [
@@ -77,7 +84,10 @@ def test_all_finite(mode):
     ]
     output1 = net(inputs1)
     assert output1.asnumpy() == True
+<<<<<<< HEAD
     os.environ.pop('GRAPH_OP_RUN')
+=======
+>>>>>>> upstream/br_base
 
 
 @pytest.mark.level0
@@ -91,7 +101,11 @@ def test_all_finite_small(mode):
     Expectation: Success.
     """
     ms.set_context(mode=mode)
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "1"
+=======
+    ms.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     net = Net()
 
     in1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -148,4 +162,7 @@ def test_all_finite_small(mode):
     bf16_in = Tensor(in2, ms.bfloat16)
     output = net(bf16_in)
     assert output == True
+<<<<<<< HEAD
     os.environ.pop('GRAPH_OP_RUN')
+=======
+>>>>>>> upstream/br_base

@@ -21,7 +21,10 @@
 #include <set>
 #include <memory>
 
+<<<<<<< HEAD
 #include "ops/ops_func_impl/embedding_utils.h"
+=======
+>>>>>>> upstream/br_base
 #include "ops/op_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
@@ -62,6 +65,7 @@ TypePtr EmbeddingApplyAdaGradFuncImpl::InferType(const PrimitivePtr &primitive,
 
   return std::make_shared<TensorType>(kInt32);
 }
+<<<<<<< HEAD
 
 int32_t EmbeddingApplyAdaGradFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                                        const std::vector<AbstractBasePtr> &input_args) const {
@@ -79,5 +83,7 @@ int32_t EmbeddingApplyAdaGradFuncImpl::CheckValidation(const PrimitivePtr &primi
   }
   return OP_CHECK_SUCCESS;
 }
+=======
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore

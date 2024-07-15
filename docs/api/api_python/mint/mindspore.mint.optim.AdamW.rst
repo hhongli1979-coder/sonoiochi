@@ -41,7 +41,11 @@ mindspore.mint.optim.AdamW
 
     参数：
         - **params** (Union[list(Parameter), list(dict)]) - 网络参数的列表或指定了参数组的列表。
+<<<<<<< HEAD
         - **lr** (Union[float, Tensor], 可选) - 学习率。默认值：``1e-3``。
+=======
+        - **lr** (float, 可选) - 学习率。默认值：``1e-3``。
+>>>>>>> upstream/br_base
         - **betas** (Tuple[float, float], 可选) - 动量矩阵的指数衰减率。默认值：``(0.9, 0.999)``。
         - **eps** (float, 可选) - 加在分母上的值，以确保数值稳定。必须大于0。默认值：``1e-8``。
         - **weight_decay** (float, 可选) - 权重衰减（L2 penalty）。默认值：``1e-2``。
@@ -54,7 +58,11 @@ mindspore.mint.optim.AdamW
         - **gradients** (tuple[Tensor], 可选) - 网络权重的梯度。
 
     异常：
+<<<<<<< HEAD
         - **ValueError** - 学习率不是int、float或Tensor。
+=======
+        - **ValueError** - 学习率不是float。
+>>>>>>> upstream/br_base
         - **ValueError** - 学习率小于0。
         - **ValueError** - `eps` 小于0。
         - **ValueError** - `betas` 范围不在[0, 1)之间。

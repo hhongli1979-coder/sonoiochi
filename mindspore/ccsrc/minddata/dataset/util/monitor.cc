@@ -15,6 +15,7 @@
  */
 #include "minddata/dataset/util/monitor.h"
 
+<<<<<<< HEAD
 #include <fstream>
 #include <algorithm>
 #include <cerrno>
@@ -46,6 +47,8 @@
 #include "minddata/dataset/util/task_manager.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
 
+=======
+>>>>>>> upstream/br_base
 namespace mindspore {
 namespace dataset {
 #if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
@@ -55,19 +58,34 @@ Status MonitorSubprocess(int pid) {
   // get the state changes in a child of the calling process
   int status = 0;
   auto ret = waitpid(pid, &status, WNOHANG | WUNTRACED | WCONTINUED);
+<<<<<<< HEAD
   if (WIFEXITED(status)) {  // the child is running
     MS_LOG(INFO) << "[Monitor] The sub-process: " + std::to_string(pid) + " is still running.";
   } else if (WIFSIGNALED(status)) {  // if the child process was terminated by a signal
+=======
+  uint32_t uint_status = static_cast<uint32_t>(status);
+  if (WIFEXITED(uint_status)) {  // the child is running
+    MS_LOG(INFO) << "[Monitor] The sub-process: " + std::to_string(pid) + " is still running.";
+  } else if (WIFSIGNALED(uint_status)) {  // if the child process was terminated by a signal
+>>>>>>> upstream/br_base
     std::string err_msg = "[Monitor] The sub-process: " + std::to_string(pid) +
                           " is terminated by a signal abnormally. Status: " + std::to_string(status) +
                           ". Errno: " + std::to_string(errno);
     RETURN_STATUS_UNEXPECTED(err_msg);
+<<<<<<< HEAD
   } else if (WIFSTOPPED(status)) {  // if the child process was stopped by delivery of a signal
+=======
+  } else if (WIFSTOPPED(uint_status)) {  // if the child process was stopped by delivery of a signal
+>>>>>>> upstream/br_base
     std::string err_msg = "[Monitor] The sub-process: " + std::to_string(pid) +
                           " is stopped by delivery of a signal abnormally. Status: " + std::to_string(status) +
                           ". Errno: " + std::to_string(errno);
     RETURN_STATUS_UNEXPECTED(err_msg);
+<<<<<<< HEAD
   } else if (WIFCONTINUED(status)) {  // returns true if the child process was resumed by delivery of SIGCONT
+=======
+  } else if (WIFCONTINUED(uint_status)) {  // returns true if the child process was resumed by delivery of SIGCONT
+>>>>>>> upstream/br_base
     MS_LOG(INFO) << "[Monitor] The sub-process: " + std::to_string(pid) + " is resumed.";
   }
 

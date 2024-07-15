@@ -43,12 +43,21 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple,
 from mindspore.common.api import _function_forbid_reuse
 from mindspore.ops.auto_generate import log_softmax, dense, prelu, celu, relu, fast_gelu, silu, elu, sigmoid, relu6
 from mindspore.ops.auto_generate import group_norm_op, rms_norm, layer_norm_ext_op, batch_norm_ext_op
+<<<<<<< HEAD
 from mindspore.ops.auto_generate import elu_ext
 from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op,
                                          replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
                                          constant_pad_nd_op, dropout_ext_op, reverse_v2_impl, softplus_ext)
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
 from mindspore.common.generator import default_generator
+=======
+from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op, # pylint: disable=W0611
+                                         replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
+                                         constant_pad_nd_op, dropout_ext_op, reverse_v2_impl, avg_pool2d_op)
+from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
+from mindspore.common.generator import default_generator
+from mindspore.ops.auto_generate import hardshrink
+>>>>>>> upstream/br_base
 
 abs_ = P.Abs()
 add_ = P.Add()
@@ -105,6 +114,7 @@ check_int_const = validator.check_is_int
 check_non_negative_float_const = validator.check_non_negative_float
 check_string_const = constexpr(validator.check_string)
 
+generator_step_ = Tensor(1, mstype.int64)
 
 def adaptive_avg_pool2d(input, output_size):
     r"""
@@ -518,28 +528,32 @@ def avg_pool2d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
 def avg_pool2d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True,
                    divisor_override=None):
     r"""
-        Applies a 2D average pooling over an input Tensor which can be regarded as a composition of 2D input planes.
-        Typically the input is of shape :math:`(N, C, H_{in}, W_{in})`, outputs regional average in the
-        :math:`(H_{in}, W_{in})`-dimension. Given kernel size :math:`(k_{H}, k_{W})` and `stride` , the operation
-        is as follows.
+        Applies a 2D average pooling over an input Tensor which can be regarded as a composition of
+        2D input planes. Typically the input is of shape :math:`(N, C, H_{in}, W_{in})` ,
+        outputs regional average in the :math:`(H_{in}, W_{in})` -dimension.
+        Given kernel size :math:`(kH, kW)` and `stride` , the operation is as follows.
 
         .. math::
-            \text{output}(N_i, C_j, h, w) = \frac{1}{k_{H} * k_{W}} \sum_{m=0}^{k_{H}-1} \sum_{n=0}^{k_{W}-1}
+            \text{output}(N_i, C_j, h, w) = \frac{1}{kH * kW} \sum_{m=0}^{kH-1} \sum_{n=0}^{kW-1}
             \text{input}(N_i, C_j, stride[0] \times h + m, stride[1] \times w + n)
 
         Args:
-            input (Tensor): Tensor of shape :math:`(N, C, H_{in}, W_{in})`.
+            input (Tensor): Tensor of shape :math:`(N, C, H_{in}, W_{in})` .
             kernel_size (Union[int, tuple[int], list[int]]): The size of kernel used to take the average value.
-                Can be a single number or a tuple (kH, kW).
-            stride (Union[int, tuple[int], list[int]]): The distance of kernel moving. Can be a single number or
-                a tuple (sH, sW). Default value is `kernel_size` .
-            padding (Union(int, tuple[int], list[int])): Implicit zero padding to be added on both sides.
-                Can be a single number or a tuple (padH, padW). Default: 0.
-            ceil_mode (bool): If True, apply ceil instead of floor to compute the output shape.
+                Can be a single number or a tuple :math:`(kH, kW)` .
+            stride (Union[int, tuple[int], list[int]], optional): The distance of kernel moving.
+                Can be a single number or a tuple :math:`(sH, sW)` . Default value is `kernel_size` .
+            padding (Union(int, tuple[int], list[int]), optional): Implicit zero padding to be added on both sides.
+                Can be a single number or a tuple :math:`(padH, padW)` . Default: ``0``.
+            ceil_mode (bool, optional): If True, apply ceil instead of floor to compute the output shape.
                 Default: ``False``.
-            count_include_pad (bool): If True, include the zero-padding in the averaging calculation.
+            count_include_pad (bool, optional): If True, include the zero-padding in the averaging calculation.
                 Default: ``True`` .
+<<<<<<< HEAD
             divisor_override (int): If specified, it will be used as divisor in the averaging calculation,
+=======
+            divisor_override (int, optional): If specified, it will be used as divisor in the averaging calculation,
+>>>>>>> upstream/br_base
                 otherwise size of pooling region will be used. Default: ``None``.
 
         Returns:
@@ -556,11 +570,14 @@ def avg_pool2d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, 
             TypeError: If `kernel_size` or `stride` is neither int nor tuple.
             TypeError: If `ceil_mode` or `count_include_pad` is not a bool.
             TypeError: If `divisor_override` is not an int or None.
+<<<<<<< HEAD
             ValueError: If the dimension of `input` is not equal to `4` or `3`.
+=======
+            ValueError: If the dimension of `input` is not equal to `3` or `4`.
+>>>>>>> upstream/br_base
             ValueError: If `kernel_size` or `stride` is less than 1.
-            ValueError: If `kernel_size` or `stride` is a tuple whose length is not equal to `2` or `1`.
-            ValueError: If `padding` is neither a int nor a tuple whose length is equal to `2` or `1`.
             ValueError: If value of `padding` is less than `0`.
+            ValueError: If `kernel_size`, `padding` or `stride` is a tuple whose length is not equal to `1` or `2`.
 
         Supported Platforms:
             ``Ascend``
@@ -570,19 +587,22 @@ def avg_pool2d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, 
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
             >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
+<<<<<<< HEAD
             >>> output = ops.avg_pool2d_ext(x, kernel_size=2, stride=1)
+=======
+            >>> output = ops.function.nn_func.avg_pool2d_ext(x, kernel_size=2, stride=1)
+>>>>>>> upstream/br_base
             >>> print(output)
             [[[[ 2.5   3.5   4.5]
-            [ 6.5   7.5   8.5]]
-            [[14.5  15.5  16.5]
-            [18.5  19.5  20.5]]
-            [[26.5  27.5  28.5]
-            [30.5  31.5  32.5]]]]
+               [ 6.5   7.5   8.5]]
+              [[14.5  15.5  16.5]
+               [18.5  19.5  20.5]]
+              [[26.5  27.5  28.5]
+               [30.5  31.5  32.5]]]]
     """
     if stride is None:
         stride = kernel_size
-    return _get_cache_prim(ops.auto_generate.AvgPool2D)()(input, kernel_size, stride, padding,
-                                                          ceil_mode, count_include_pad, divisor_override)
+    return avg_pool2d_op(input, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override)
 
 
 def _check_avg_pool3d_padding(padding):
@@ -1390,14 +1410,18 @@ def dropout_ext(input, p=0.5, training=True):
         >>> import mindspore
         >>> from mindspore import Tensor, ops
         >>> input = Tensor(((20, 16), (50, 50)), mindspore.float32)
-        >>> output = ops.dropout_ext(input, p=0.5)
+        >>> output = ops.function.nn_func.dropout_ext(input, p=0.5)
         >>> print(output.shape)
         (2, 2)
     """
     check_bool_const(training, "training", "dropout_ext")
     if training is False:
         return input
+<<<<<<< HEAD
     seed, offset = default_generator._step(1)  # pylint: disable=protected-access
+=======
+    seed, offset = default_generator._step(generator_step_)  # pylint: disable=protected-access
+>>>>>>> upstream/br_base
     out, _ = dropout_ext_op(input, p, seed, offset)
     return out
 
@@ -1909,55 +1933,6 @@ def kl_div(logits, labels, reduction='mean'):
         return kl_div_sum / total_size
 
     return _get_cache_prim(P.KLDivLoss)(reduction=reduction)(logits, labels)
-
-
-def hardshrink(x, lambd=0.5):
-    r"""
-    Hard Shrink activation function. Calculates the output according to the input elements.
-
-    The formula is defined as follows:
-
-    .. math::
-        \text{HardShrink}(x) =
-        \begin{cases}
-        x, & \text{ if } x > \lambda \\
-        x, & \text{ if } x < -\lambda \\
-        0, & \text{ otherwise }
-        \end{cases}
-
-    HShrink Activation Function Graph:
-
-    .. image:: ../images/HShrink.png
-        :align: center
-
-    Args:
-        x (Tensor): The input of Hard Shrink with data type of float16 or float32.
-        lambd (float, optional): The threshold :math:`\lambda` defined by the Hard Shrink formula.
-            Default: ``0.5`` .
-
-    Returns:
-        Tensor, has the same data type and shape as the input `x`.
-
-    Raises:
-        TypeError: If `lambd` is not a float.
-        TypeError: If `x` is not a tensor.
-        TypeError: If dtype of `x` is neither float16 nor float32.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[ 0.5,  1,  2.0], [0.0533,0.0776,-2.1233]]), mindspore.float32)
-        >>> output = ops.hardshrink(x)
-        >>> print(output)
-        [[ 0.      1.      2.    ]
-        [ 0.      0.     -2.1233]]
-    """
-    hshrink_op = _get_cache_prim(P.HShrink)(lambd)
-    return hshrink_op(x)
 
 
 @constexpr
@@ -3072,6 +3047,7 @@ def softmax_ext(input, dim=None, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+<<<<<<< HEAD
         >>> output = ops.softmax_ext(input)
         >>> print(output)
         [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
@@ -3081,6 +3057,16 @@ def softmax_ext(input, dim=None, dtype=None):
         type_dim = type(dim).__name__
         raise TypeError(f" the type of 'dim' must be 'int', but got '{dim}' with type '{type_dim}'.")
     dim = -1 if dim is None else dim
+=======
+        >>> output = ops.function.nn_func.softmax_ext(input)
+        >>> print(output)
+        [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
+    """
+    dim = -1 if dim is None else dim
+    if not isinstance(dim, int):
+        type_dim = type(dim).__name__
+        raise TypeError(f" the type of 'dim' must be 'int', but got '{dim}' with type '{type_dim}'.")
+>>>>>>> upstream/br_base
     if dtype is not None:
         input = ops.cast(input, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(dim)
@@ -3682,7 +3668,11 @@ def pad_ext(input, pad, mode='constant', value=0.0):
         >>> from mindspore import ops
         >>> import numpy as np
         >>> x = ms.Tensor(np.arange(1 * 2 * 2 * 2).reshape((1, 2, 2, 2)), dtype=ms.float64)
+<<<<<<< HEAD
         >>> output = ops.pad_ext(x, [1, 0, 0, 1], mode='constant', value=6.0)
+=======
+        >>> output = ops.function.nn_func.pad_ext(x, [1, 0, 0, 1], mode='constant', value=6.0)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[[[6. 0. 1.]
            [6. 2. 3.]
@@ -6103,18 +6093,23 @@ def adaptive_avg_pool1d(input, output_size):
 
 
 def layer_norm(input, normalized_shape, weight=None, bias=None, eps=1e-5):
-    r"""Applies the Layer Normalization to the input tensor.
+    r"""Applies the Layer Normalization on the mini-batch input.
 
-    This operator will normalize the input tensor on given axis. LayerNorm is described in the paper
+    Layer normalization is widely used in recurrent neural networks. Apply normalization to the mini-batch
+    input of a single training case. LayerNorm is described in the paper
     `Layer Normalization <https://arxiv.org/abs/1607.06450>`_.
 
-    .. math::
-        y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
+    Unlike batch normalization, layer normalization performs the exact same calculations at training and
+    test time. Applies to all channels and pixels, even batch_size=1. The formula is as follows:
 
-    where :math:`\gamma` is weight, :math:`\beta` is bias, :math:`\epsilon` is eps.
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    where :math:`\gamma` is the weight value learned through training, :math:`\beta` is the bias value
+    learned through training.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, \ldots)`. The input of LayerNorm.
+        input (Tensor): The shape of input is `(N, *)`, where `*` represents any additional dimension.
         normalized_shape (Union(int, tuple[int], list[int])): The normalized shape of `input` for LayerNorm.
           `normalized_shape` equal to `input_shape[begin_norm_axis:]`, where `begin_norm_axis` represents the axis
           where normalization begins.
@@ -6126,7 +6121,7 @@ def layer_norm(input, normalized_shape, weight=None, bias=None, eps=1e-5):
           Default: ``1e-5`` .
 
     Returns:
-        - **output** (Tensor) - The normalized input, has the same type and shape as the `input`.
+        Tensor. The normalized tensor, has the same type and shape as the `input`.
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -6268,7 +6263,11 @@ def batch_norm_ext(input, running_mean, running_var, weight=None, bias=None, tra
         >>> running_var = Tensor([0.1, 0.2], mindspore.float32)
         >>> weight = Tensor([2.0, 2.0], mindspore.float32)
         >>> bias = Tensor([-1.0, -1.0], mindspore.float32)
+<<<<<<< HEAD
         >>> output = ops.batch_norm_ext(input_x, running_mean, running_var, weight, bias)
+=======
+        >>> output = ops.function.nn_func.batch_norm_ext(input_x, running_mean, running_var, weight, bias)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[ 2.1621194  1.2360122]
          [14.810596  10.180061 ]]
@@ -6417,6 +6416,7 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
     Args:
         logits (Tensor): The predictive value whose data type must be float16 or float32.
         labels (Tensor): The target value which has the same shape and data type as `logits`.
+            And the data type is float16 or float32.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
             Its shape must be able to broadcast to that of `logits` and `labels`.
             And it must have the same shape and data type as `logits`. Default: ``None`` . If set to ``None`` ,
@@ -7066,7 +7066,7 @@ def gelu(input, approximate='none'):
         >>> x = Tensor([1.0, 2.0, 3.0], mindspore.float32)
         >>> result = ops.gelu(x)
         >>> print(result)
-        [0.841192 1.9545976 2.9963627]
+        [0.8413447 1.9544997 2.9959505]
     """
     if approximate not in ['none', 'tanh']:
         raise ValueError("For ops.gelu, approximate value should be either 'none' or 'tanh'.")
@@ -7953,10 +7953,11 @@ def prompt_flash_attention(query, key, value, attn_mask, actual_seq_lengths, act
                quant_scale1, deq_scale2, quant_scale2, quant_offset2)
 
 
-def incre_flash_attention(query, key, value, attn_mask, actual_seq_lengths, pse_shift, dequant_scale1, quant_scale1,
-                          dequant_scale2, quant_scale2, quant_offset2, antiquant_scale, antiquant_offset, block_table,
-                          num_heads, input_layout="BSH", scale_value=1.0, num_key_value_heads=0, block_size=0,
-                          inner_precise=1):
+def incre_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths=None, pse_shift=None,
+                          dequant_scale1=None, quant_scale1=None, dequant_scale2=None, quant_scale2=None,
+                          quant_offset2=None, antiquant_scale=None, antiquant_offset=None, block_table=None,
+                          num_heads=1, input_layout='BSH', scale_value=1.0, num_key_value_heads=0,
+                          block_size=0, inner_precise=1, kv_padding_size=None):
     r"""
     The interface for fully inference.
 
@@ -7973,22 +7974,25 @@ def incre_flash_attention(query, key, value, attn_mask, actual_seq_lengths, pse_
     Inputs:
         - **query** (Tensor) - The query tensor with data type of float16 or bfloat16.
           Input tensor of shape :math:`(B, 1, H)` / :math:`(B, N, 1, D)`.
-        - **key** (TensorList) - The key tensor with data type of float16 or bfloat16.
+        - **key** (TensorList) - The key tensor with data type of float16 or bfloat16 or int8.
           Input tensor of shape :math:`(B, S, H)` / :math:`(B, N, S, D)`.
-        - **value** (TensorList) - The value tensor with data type of float16 or bfloat16.
+        - **value** (TensorList) - The value tensor with data type of float16 or bfloat16 or int8.
           Input tensor of shape :math:`(B, S, H)` / :math:`(B, N, S, D)`.
-        - **attn_mask** (Tensor) - The attention mask tensor with data type of float16 or bool.
+        - **attn_mask** (Tensor) - The attention mask tensor with data type of bool or int8 or uint8.
           Input tensor of shape :math:`(B, S)` / :math:`(B, 1, S)` / :math:`(B, 1, 1, S)`.
-        - **actual_seq_lengths** (Tensor) - Describe actual sequence length of each input with data type of int.
-        - **pse_shift** (Tensor) - The position encoding tensor with data type of float16 or float32.
-        - **dequant_scale1** (Tensor) - Quantitative parametor, the tensor with data type of uint64.
-        - **quant_scale1** (Tensor) - Quantitative parametor, the tensor with data type of float.
-        - **dequant_scale2** (Tensor) - Quantitative parametor, the tensor with data type of uint64.
-        - **quant_scale2** (Tensor) - Quantitative parametor, the tensor with data type of float.
-        - **quant_offset2** (Tensor) - Quantitative parametor, the tensor with data type of float.
-        - **antiquant_scale** (Tensor) - Quantitative parametor, the tensor with data type of float.
-        - **antiquant_offset** (Tensor) - Quantitative parametor, the tensor with data type of float.
-        - **block_table** (Tensor) - The tensor with data type of float.
+        - **actual_seq_lengths** (Tensor) - Describe actual sequence length of each input with data type of int32 or
+          int64.
+        - **pse_shift** (Tensor) - The position encoding tensor with data type of float16 or bfloat16.
+        - **dequant_scale1** (Tensor) - Quantitative parametor, the tensor with data type of uint64 or float32. It is
+          disable now.
+        - **quant_scale1** (Tensor) - Quantitative parametor, the tensor with data type of float32. It is disable now.
+        - **dequant_scale2** (Tensor) - Quantitative parametor, the tensor with data type of uint64 or float32. It is
+          disable now.
+        - **quant_scale2** (Tensor) - Quantitative parametor, the tensor with data type of float32.
+        - **quant_offset2** (Tensor) - Quantitative parametor, the tensor with data type of float32.
+        - **antiquant_scale** (Tensor) - Quantitative parametor, the tensor with data type of float16 or bfloat16.
+        - **antiquant_offset** (Tensor) - Quantitative parametor, the tensor with data type of float16 or bfloat16.
+        - **block_table** (Tensor) - The tensor with data type of int32.
         - **num_heads**  (int) - The number of heads.
         - **input_layout** (str) - the data layout of the input qkv, support `(BSH)` and `(BNSD)`. Default `BSH`.
         - **scale_value** (double) - The scale value indicating the scale coefficient, which is used as the scalar of
@@ -7997,6 +8001,7 @@ def incre_flash_attention(query, key, value, attn_mask, actual_seq_lengths, pse_
           The value o indicates if the key and value have the same head nums, use numHeads.  Default: 0.
         - **block_size** (int) - Default: 0.
         - **inner_precise** (int) - Default: 1.
+        - **kv_padding_size** (Tensor) - The tensor with data type of int64.
 
     Outputs:
         - **attention_out** (Tensor) - Input tensor of shape :math:`(B, 1, H)` / :math:`(B, N, 1, D)`.
@@ -8004,11 +8009,11 @@ def incre_flash_attention(query, key, value, attn_mask, actual_seq_lengths, pse_
     Supported Platforms:
         ``Ascend``
     """
-
     _ifa = _get_cache_prim(NN_OPS.IncreFlashAttention)(num_heads, input_layout, scale_value, num_key_value_heads,
                                                        block_size, inner_precise)
     return _ifa(query, key, value, attn_mask, actual_seq_lengths, pse_shift, dequant_scale1, quant_scale1,
-                dequant_scale2, quant_scale2, quant_offset2, antiquant_scale, antiquant_offset, block_table)
+                dequant_scale2, quant_scale2, quant_offset2, antiquant_scale, antiquant_offset, block_table,
+                kv_padding_size)
 
 
 def embedding(input, weight, padding_idx=None, max_norm=None, norm_type=2.0, scale_grad_by_freq=False):
@@ -8099,6 +8104,7 @@ __all__ = [
     'pixel_unshuffle',
     'hardshrink',
     'is_floating_point',
+    'incre_flash_attention',
     'flip',
     'fliplr',
     'flipud',
@@ -8123,7 +8129,6 @@ __all__ = [
     'softmin',
     'pdist',
     'pad',
-    'pad_ext',
     'prelu',
     'mirror_pad',
     'cross_entropy',
@@ -8168,9 +8173,12 @@ __all__ = [
     'hardsigmoid',
     'group_norm',
     'rms_norm',
+<<<<<<< HEAD
     'dropout_ext',
     'softmax_ext',
     'avg_pool2d_ext',
     'softplus_ext'
+=======
+>>>>>>> upstream/br_base
 ]
 __all__.sort()

@@ -40,7 +40,11 @@ def fold_infer(mixed_precision, crop_size, is_ge_only=False):
     model_cfg.slice = slice_val
     megafold = MegaFold(model_cfg, mixed_precision=mixed_precision)
     if is_ge_only:
+<<<<<<< HEAD
         megafold.set_jit_config(JitConfig(jit_level="O2"))
+=======
+        context.set_context(jit_level="O2")
+>>>>>>> upstream/br_base
     load_checkpoint(checkpoint_path, megafold)
     fp32_white_list = (nn.Softmax, nn.LayerNorm)
     amp_convert(megafold, fp32_white_list)
@@ -104,7 +108,11 @@ def test_910A_Ascend_fold():
                         device_target="Ascend",
                         memory_optimize_level="O1",
                         max_call_depth=6000)
+<<<<<<< HEAD
     context.set_context(jit_config={"jit_level": "O2"})
+=======
+    context.set_context(jit_level="O2")
+>>>>>>> upstream/br_base
     mixed_precision = 1
     crop_size = 1024
     confidence, time_list = fold_infer(mixed_precision, crop_size, True)

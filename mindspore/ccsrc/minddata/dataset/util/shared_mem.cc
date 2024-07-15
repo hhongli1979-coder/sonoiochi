@@ -26,6 +26,7 @@
 
 namespace mindspore::dataset {
 #if !defined(_WIN32) && !defined(_WIN64)
+<<<<<<< HEAD
 constexpr uint32_t O_CREX = O_CREAT | O_EXCL;
 static constexpr int64_t kMapAllocAlignment = 64;
 
@@ -34,6 +35,9 @@ struct CountInfo {
 };
 
 std::string make_filename() {
+=======
+std::string GenerateShmName() {
+>>>>>>> upstream/br_base
   static std::atomic<uint64_t> counter{0};
   static std::random_device rd;
   std::string handle = "/mindspore_";
@@ -45,6 +49,7 @@ std::string make_filename() {
   return handle;
 }
 
+<<<<<<< HEAD
 SharedMem::SharedMem(const std::string &name, bool create, size_t size) {
   if (size < 0) {
     MS_EXCEPTION(RuntimeError) << "SharedMemory: size must be a positive integer.";
@@ -83,10 +88,32 @@ SharedMem::SharedMem(const std::string &name, bool create, size_t size) {
     if (ret == -1) {
       MS_EXCEPTION(RuntimeError) << "SharedMemory: ftruncate failed with errno: " << errno;
     }
+=======
+SharedMem::SharedMem(const std::string &name, bool create, int fd, size_t size)
+    : name_(name), create_(create), fd_(fd), size_(size) {
+  if (name_.empty()) {
+    MS_EXCEPTION(RuntimeError) << "SharedMemory: name can not be empty.";
+  }
+
+  if (!create_ && fd_ < 0) {
+    MS_EXCEPTION(RuntimeError) << "SharedMemory: fd must be non-negative when create is false, but got: " << fd_;
+  }
+
+  if (size_ <= 0) {
+    MS_EXCEPTION(RuntimeError) << "SharedMemory: size must be a positive integer, but got: " << size_;
+  }
+
+  if (create_) {
+    mode_t mode = 0600;
+    if ((fd_ = shm_open(name_.c_str(), O_RDWR | O_CREAT | O_EXCL, mode)) == -1) {
+      MS_EXCEPTION(RuntimeError) << "SharedMemory: shm_open failed with errno: " << errno;
+    }
+>>>>>>> upstream/br_base
   }
 
   struct stat file_stat {};
   if (fstat(fd_, &file_stat) == -1) {
+<<<<<<< HEAD
     ::close(fd_);
   }
   auto file_size = static_cast<size_t>(file_stat.st_size);
@@ -101,10 +128,39 @@ SharedMem::SharedMem(const std::string &name, bool create, size_t size) {
     count_info->refcount++;
   }
   size_ = file_size;
+=======
+    errno_t fstat_errno = errno;
+    if (create) {
+      ::close(fd_);
+    }
+    MS_EXCEPTION(RuntimeError) << "SharedMemory: fstat failed with errno: " << fstat_errno;
+  }
+
+  if (size_ > static_cast<size_t>(file_stat.st_size)) {
+    if (ftruncate(fd_, static_cast<off_t>(size_)) == -1) {
+      MS_EXCEPTION(RuntimeError) << "SharedMemory: ftruncate failed with errno: " << errno;
+    }
+  }
+
+  if ((buf_ = mmap(nullptr, size_, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, 0)) == MAP_FAILED) {
+    buf_ = nullptr;
+    MS_EXCEPTION(RuntimeError) << "SharedMemory: mmap failed with errno: " << errno;
+  }
+
+  if (create_) {
+    if (shm_unlink(name_.c_str()) == -1) {
+      MS_EXCEPTION(RuntimeError) << "SharedMemory: shm_unlink failed with errno: " + std::to_string(errno);
+    }
+    MS_LOG(INFO) << "Shared memory " << name_ << " has been created, fd: " << fd_ << ", size: " << size_;
+  } else {
+    MS_LOG(INFO) << "Attach to shared memory " << name_ << ", fd: " << fd_ << ", size: " << size_;
+  }
+>>>>>>> upstream/br_base
 }
 
 SharedMem::~SharedMem() { Close(); }
 
+<<<<<<< HEAD
 void *SharedMem::Buf() { return static_cast<void *>(static_cast<char *>(buf_) + kMapAllocAlignment); }
 
 std::string SharedMem::Name() const {
@@ -136,10 +192,26 @@ Status SharedMem::Close() {
 
     int ret = munmap(buf_, size_);
     CHECK_FAIL_RETURN_UNEXPECTED(ret == 0, "SharedMemory: munmap failed with errno: " + std::to_string(errno));
+=======
+void *SharedMem::Buf() { return buf_; }
+
+std::string SharedMem::Name() const { return name_; }
+
+int32_t SharedMem::Fd() const { return fd_; }
+
+size_t SharedMem::Size() const { return size_; }
+
+void SharedMem::Close() {
+  if (buf_ != nullptr) {
+    if (munmap(buf_, size_) != 0) {
+      MS_EXCEPTION(RuntimeError) << "SharedMemory: munmap failed with errno: " << errno;
+    }
+>>>>>>> upstream/br_base
     buf_ = nullptr;
   }
 
   if (fd_ >= 0) {
+<<<<<<< HEAD
     int ret = ::close(fd_);
     CHECK_FAIL_RETURN_UNEXPECTED(ret == 0, "SharedMemory: close fd failed with errno: " + std::to_string(errno));
     fd_ = -1;
@@ -153,6 +225,14 @@ Status SharedMem::Unlink() {
     CHECK_FAIL_RETURN_UNEXPECTED(ret == 0, "SharedMemory: shm_inlink failed with errno: " + std::to_string(errno));
   }
   return Status::OK();
+=======
+    if (::close(fd_) != 0) {
+      MS_EXCEPTION(RuntimeError) << "SharedMemory: close fd failed with errno: " << errno;
+    }
+    fd_ = -1;
+  }
+  MS_LOG(INFO) << "Shared memory " << name_ << " has been closed.";
+>>>>>>> upstream/br_base
 }
 #endif
 }  // namespace mindspore::dataset

@@ -83,13 +83,20 @@ class FuseAddAndLayernorm : public opt::LitePatternProcessPass {
  private:
   VarPtr x1_;
   VarPtr x2_;
+<<<<<<< HEAD
+=======
+  VarPtr layer_norm_;
+>>>>>>> upstream/br_base
   VarPtr gamma_;
   VarPtr beta_;
   VarPtr begin_norm_axis_;
   VarPtr begin_params_axis_;
   VarPtr eps_;
   CondVarPtr tuple_get_item_;
+<<<<<<< HEAD
   VarPtr layer_norm_;
+=======
+>>>>>>> upstream/br_base
 };
 
 }  // namespace opt

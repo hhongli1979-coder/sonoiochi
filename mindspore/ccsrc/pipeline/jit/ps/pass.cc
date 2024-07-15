@@ -50,6 +50,10 @@
 #include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "frontend/parallel/shard/shard.h"
+<<<<<<< HEAD
+=======
+#include "frontend/parallel/pass/optimize_parallel_allgather_comm.h"
+>>>>>>> upstream/br_base
 #include "frontend/parallel/pass/label_micro_interleaved_index.h"
 #include "frontend/parallel/pass/label_fine_grained_interleaved_index.h"
 #include "frontend/parallel/pass/reorder_send_recv_between_fp_bp.h"
@@ -82,6 +86,7 @@
 #include "frontend/optimizer/environ_conversion.h"
 #include "frontend/optimizer/comm_op_reuse_tag.h"
 #include "frontend/optimizer/py_interpret_to_execute.h"
+#include "frontend/optimizer/flash_sp.h"
 #include "utils/log_adapter.h"
 #include "utils/compile_config.h"
 #include "pipeline/jit/ps/pipeline_split.h"
@@ -407,6 +412,15 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
   });
 }
 
+bool FlashSPFrontPass(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer) {
+  if (func_graph->has_flag(parallel::FLASH_SP_RUN_ONCE_ONLY)) {
+    return false;
+  }
+  auto result = parallel::SetFlashSP(func_graph);
+  func_graph->set_flag(parallel::FLASH_SP_RUN_ONCE_ONLY, true);
+  return result;
+}
+
 OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig a_1 = GetOptPassA1(irpass);
   opt::OptPassConfig a_2 = opt::OptPassConfig(
@@ -488,9 +502,14 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"shard_inline", opt::OptPassConfig({irpass.inline_})},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
+                         {"flash_sp", opt::OptPassConfig(FlashSPFrontPass)},
                          {"merge_comm", opt::OptPassConfig(parallel::MergeComm)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"matmul_add_comm_reduction", opt::OptPassConfig(parallel::MatmulAddCommReduction)},
+<<<<<<< HEAD
+=======
+                         {"virtual_shard_identity", opt::OptPassConfig({irpass.virtual_shard_identity_})},
+>>>>>>> upstream/br_base
                          {"virtual_dataset", virtual_dataset},
                          {"get_grad_eliminate_", get_grad},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
@@ -560,9 +579,7 @@ OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib 
     irpass.tuple_list_convert_item_index_to_positive_,
   });
 
-  opt::OptPassConfig d_2 = opt::OptPassConfig({irpass.partial_unused_args_eliminate_});
-
-  OptPassGroupMap map_a({{"d_1", d_1}, {"d_2", d_2}, {"renormalize", opt::OptPassConfig::Renormalize()}});
+  OptPassGroupMap map_a({{"d_1", d_1}, {"renormalize", opt::OptPassConfig::Renormalize()}});
 
   return map_a;
 }
@@ -777,6 +794,15 @@ bool OverlapRecomputeAllGatherAndFlashAttentionGradPass(const ResourcePtr &resou
   return true;
 }
 
+<<<<<<< HEAD
+=======
+bool OptimizeParallelAllGatherCommPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OptimizeParallelAllGatherComm(resource->func_graph());
+  return true;
+}
+
+>>>>>>> upstream/br_base
 bool LabelFineGrainedInterleavedIndexPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::LabelFineGrainedInterleavedIndex(resource->func_graph());
@@ -802,6 +828,19 @@ bool AssignAddOpt(const ResourcePtr &resource) {
   OptPassGroupMap map({{"renormalize", opt::OptPassConfig({opt::OptPassConfig::Renormalize()})}});
   auto renormalize = opt::Optimizer::MakeOptimizer("renormalize", resource, map);
   (void)renormalize->step(func_graph, false);
+  return true;
+}
+
+bool PartialUnusedArgsEliminatePass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  auto opt = opt::irpass::PartialUnusedArgsEliminate();
+  auto changed = opt(func_graph);
+  if (changed) {
+    OptPassGroupMap map({{"renormalize", opt::OptPassConfig({opt::OptPassConfig::Renormalize()})}});
+    auto renormalize = opt::Optimizer::MakeOptimizer("renormalize", resource, map);
+    (void)renormalize->step(func_graph, false);
+  }
   return true;
 }
 
@@ -1193,10 +1232,18 @@ std::vector<PassItem> kVmPasses = {
   {"convert_after_rewriter", ConvertAfterRewriterPass},
   {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
   {"opt_b", OptPassBGroup},
+<<<<<<< HEAD
+=======
+  {"optimize_parallel_all_gather_comm", OptimizeParallelAllGatherCommPass},
+>>>>>>> upstream/br_base
   {"cconv", CconvPass},
   {"opt_after_cconv", OptPassAfterCconvGroup},
   {"remove_dup_value", RemoveValueNodeDuplicationsPass},
   {"tuple_transform", OptPassTransformGraphGroup},
+<<<<<<< HEAD
+=======
+  {"partial_unused_args_eliminate", PartialUnusedArgsEliminatePass},
+>>>>>>> upstream/br_base
   {"add_cache_embedding", AddCacheEmbeddingPass},
   {"add_recomputation", AddRecomputationPass},
   {"cse_after_recomputation", OptAfterRecomputeGroup},

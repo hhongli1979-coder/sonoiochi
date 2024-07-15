@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 # Copyright 2023 Huawei Technologies Co., Ltd
+=======
+# Copyright 2024 Huawei Technologies Co., Ltd
+>>>>>>> upstream/br_base
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -50,8 +54,13 @@ def rms_norm_grad_numpy_impl(x, gamma, epsilon, y_grad):
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
+=======
+@pytest.mark.platform_x86_ascend910b_training
+@pytest.mark.platform_arm_ascend910b_training
+>>>>>>> upstream/br_base
 @pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
 @pytest.mark.parametrize('input_dtype', [np.float32, np.float16])
 def test_rms_norm_forward(mode, input_dtype):
@@ -132,8 +141,13 @@ def test_rms_norm_backward(mode, input_dtype):
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
+=======
+@pytest.mark.platform_x86_ascend910b_training
+@pytest.mark.platform_arm_ascend910b_training
+>>>>>>> upstream/br_base
 @pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
 @pytest.mark.parametrize('input_dtype', [np.float32, np.float16])
 def test_rms_norm_backward_cmp_with_numpy(mode, input_dtype):
@@ -166,8 +180,13 @@ def test_rms_norm_backward_cmp_with_numpy(mode, input_dtype):
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
+=======
+@pytest.mark.platform_x86_ascend910b_training
+@pytest.mark.platform_arm_ascend910b_training
+>>>>>>> upstream/br_base
 def test_rms_norm_dynamic_shape():
     """
     Feature: Test gather with dynamic shape in graph mode.

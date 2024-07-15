@@ -125,8 +125,6 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
   if (runtime_instance_ != nullptr) {
     runtime_instance_->SetContext();
   }
-  auto size =
-    address->type_id() == kObjectTypeString ? address->GetSize() + sizeof(ge::StringHead) : address->GetSize();
   void *device_ptr = nullptr;
 
   if (stream_id == UINT32_MAX) {
@@ -136,8 +134,8 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
   if (swap_manager_ != nullptr) {
     device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), stream_id);
   } else {
-    device_ptr =
-      mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem(), address->need_recycle(), stream_id);
+    device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
+                                                    address->need_recycle(), stream_id);
   }
 
   if (!device_ptr) {
@@ -181,48 +179,92 @@ size_t GeDeviceResManager::GetTotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalMemStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetTotalUsedMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalUsedMemStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetTotalIdleMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalIdleMemStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetTotalEagerFreeMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalEagerFreeMemStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetUsedMemPeakStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetUsedMemPeakStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 size_t GeDeviceResManager::GetReservedMemPeakStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetReservedMemPeakStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockCountsStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetBlockCountsStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockUnitSizeStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetBlockUnitSizeStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
 GeDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetCommonMemBlocksInfoStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
 GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetPersistentMemBlocksInfoStatistics();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 void GeDeviceResManager::ResetMaxMemoryReserved() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetMaxMemoryReserved();
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> upstream/br_base
 void GeDeviceResManager::ResetMaxMemoryAllocated() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetMaxMemoryAllocated();
@@ -514,6 +556,7 @@ DeviceEventPtr GeDeviceResManager::CreateEventWithFlag(bool enable_timing, bool 
   auto flag = enable_timing ? ACL_EVENT_TIME_LINE : ACL_EVENT_DEFAULT;
   auto event = std::make_shared<AscendEvent>(flag);
   MS_EXCEPTION_IF_NULL(event);
+  std::lock_guard<std::mutex> lock(device_events_mutex_);
   device_events_.push_back(event);
   return event;
 }

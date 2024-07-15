@@ -1,10 +1,11 @@
 approvers:
 - zhang_xue_tong #
-- HilbertDavid
 - jpc_chenjianping
-- yangruoqi713
-- ling_qiao_min
 - xu_anyue
+<<<<<<< HEAD
+=======
+- zhuguodong
+>>>>>>> upstream/br_base
 
 options:
   no_parent_owners: true

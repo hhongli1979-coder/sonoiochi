@@ -34,6 +34,7 @@ BaseShapePtr NormalFloatFloatFuncImpl::InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex2]);
   if (!CheckAndConvertUtils::IsTensor(input_args[kInputIndex0]) &&
       !CheckAndConvertUtils::IsTensor(input_args[kInputIndex1])) {
+<<<<<<< HEAD
     auto shape_array_opt = GetArrayValue<int64_t>(input_args[kInputIndex2]);
     auto shape_array = shape_array_opt.value();
     if (!shape_array.HasUnknownValue()) {
@@ -43,6 +44,47 @@ BaseShapePtr NormalFloatFloatFuncImpl::InferShape(const PrimitivePtr &primitive,
     } else {
       MS_EXCEPTION(TypeError) << "For '" << primitive->name()
                               << "', shape is invalid: " << input_args[kInputIndex2]->ToString() << ".";
+=======
+    auto shape_shape = input_args[kInputIndex2]->GetShape();
+    auto std_opt = GetScalarValue<float>(input_args[kInputIndex1]->GetValue());
+    if (std_opt.has_value()) {
+      auto std = std_opt.value();
+      MS_CHECK_VALUE(std >= 0.0,
+                     CheckAndConvertUtils::FormatCheckIntegerMsg("std", std, kGreaterEqual, 0.0, primitive));
+    }
+    if (shape_shape->isa<abstract::DynamicSequenceShape>()) {
+      return std::make_shared<abstract::TensorShape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+    }
+    auto shape_array_opt = GetArrayValue<int64_t>(input_args[kInputIndex2]);
+    if (!shape_array_opt.has_value()) {
+      if (shape_shape->isa<abstract::SequenceShape>()) {
+        auto seq_shape = shape_shape->cast<abstract::SequenceShapePtr>();
+        MS_EXCEPTION_IF_NULL(seq_shape);
+        size_t shape_size = seq_shape->size();
+        return std::make_shared<abstract::TensorShape>(ShapeVector(shape_size, abstract::Shape::kShapeDimAny));
+      }
+      return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeRankAny});
+    }
+    auto shape_array = shape_array_opt.value();
+    if (!shape_array.HasUnknownValue()) {
+      std::vector<int64_t> shape_vec = shape_array.ToVector();
+      if (std::any_of(shape_vec.begin(), shape_vec.end(), [](const int &shape_i) { return shape_i < 0; })) {
+        MS_EXCEPTION(ValueError) << "For primitive[" << primitive->name()
+                                 << "], the component of shape can't be less than 0, but got " << shape_vec;
+      }
+      auto x_shape_ptr = std::make_shared<abstract::Shape>(shape_vec);
+      return x_shape_ptr;
+    } else {
+      ShapeVector output_shape;
+      for (size_t i = 0; i < shape_array.size(); i++) {
+        if (shape_array.IsValueUnknown(i)) {
+          output_shape.push_back(abstract::Shape::kShapeDimAny);
+        } else {
+          output_shape.push_back(shape_array[i]);
+        }
+      }
+      return std::make_shared<abstract::Shape>(output_shape);
+>>>>>>> upstream/br_base
     }
   } else {
     MS_EXCEPTION(TypeError) << "For '" << primitive->name()

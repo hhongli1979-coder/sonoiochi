@@ -14,8 +14,13 @@
  * limitations under the License.
  */
 
+<<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/l1_loss_ext.h
 #ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_L1_LOSS_EXT_H_
 #define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_L1_LOSS_EXT_H_
+========
+#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_HSHRINK_H_
+#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_HSHRINK_H_
+>>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/hshrink.h
 #include <vector>
 #include <memory>
 #include "ir/tensor.h"
@@ -26,9 +31,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+<<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/l1_loss_ext.h
 tensor::BaseTensorPtr L1LossExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_L1_LOSS_EXT_H_
+========
+tensor::BaseTensorPtr HShrinkAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                             const ScalarPtr &lambd);
+}  // namespace pyboost
+}  // namespace kernel
+}  // namespace mindspore
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_HSHRINK_H_
+>>>>>>>> upstream/br_base:mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/customize/hshrink.h

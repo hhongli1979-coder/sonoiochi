@@ -28,6 +28,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "utils/info.h"
 #include "include/common/visible.h"
+#include "mindspore/core/symbolic_shape/symbol_info.h"
 
 namespace mindspore::parallel {
 constexpr char kStandalone[] = "stand_alone";
@@ -227,11 +228,17 @@ class COMMON_EXPORT ParallelContext {
   void set_pipeline_micro_size(const size_t);
   size_t pipeline_micro_size() const { return pipeline_micro_size_; }
 
+  void set_auto_pipeline(const bool);
+  bool auto_pipeline() const { return auto_pipeline_; }
+
   void set_do_transform(const bool);
   bool do_transform() const { return do_transform_; }
 
   void set_stra_file_only_trainable_params(const bool);
   bool stra_file_only_trainable_params() const { return stra_file_only_trainable_params_; }
+
+  void set_symbol_infos(const std::vector<symshape::SymbolInfoList> &symbol_infos) { symbol_infos_ = symbol_infos; }
+  const std::vector<symshape::SymbolInfoList> &symbol_infos() const { return symbol_infos_; }
 
  private:
   ParallelContext();
@@ -256,6 +263,7 @@ class COMMON_EXPORT ParallelContext {
   bool pipeline_interleave_;
   std::string pipeline_scheduler_;
   size_t pipeline_micro_size_;
+  bool auto_pipeline_;
   bool parameter_broadcast_;
   bool device_num_is_set_;
   bool fusion_threshold_is_set_;
@@ -295,6 +303,7 @@ class COMMON_EXPORT ParallelContext {
   std::string fusion_mode_;
   bool direct_split_ = false;
   bool pipeline_result_broadcast_ = false;
+  std::vector<symshape::SymbolInfoList> symbol_infos_;
 };
 }  // namespace mindspore::parallel
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_

@@ -16,7 +16,11 @@
 #ifndef MINDSPORE_UTILS_H
 #define MINDSPORE_UTILS_H
 
+<<<<<<< HEAD
 #include <set>
+=======
+#include <vector>
+>>>>>>> upstream/br_base
 #include <string>
 #include <unordered_map>
 namespace mindspore {
@@ -28,7 +32,11 @@ const std::unordered_map<std::string, std::string> header_map = {{"max", "Max Va
                                                                  {"count", "Count"},
                                                                  {"negative zero count", "Negative Zero Count"},
                                                                  {"positive zero count", "Positive Zero Count"},
+<<<<<<< HEAD
                                                                  {"nan count", "Nan Count"},
+=======
+                                                                 {"nan count", "NaN Count"},
+>>>>>>> upstream/br_base
                                                                  {"negative inf count", "Negative Inf Count"},
                                                                  {"positive inf count", "Positive Inf Count"},
                                                                  {"zero count", "Zero Count"},
@@ -41,7 +49,11 @@ class CsvHeaderUtil {
     static CsvHeaderUtil instance;
     return instance;
   }
+<<<<<<< HEAD
   void SetStatCsvHeader(std::set<std::string> headers) {
+=======
+  void SetStatCsvHeader(std::vector<std::string> headers) {
+>>>>>>> upstream/br_base
     csv_header.assign(csvHeaderComm);
     for (const auto &str : headers) {
       // JsonDumpParser guarantee headers are valid.

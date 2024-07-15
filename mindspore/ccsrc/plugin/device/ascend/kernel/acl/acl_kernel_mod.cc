@@ -124,7 +124,6 @@ void AclKernelMod::PackageOutput(const size_t idx, const ShapeVector &shape) {
   tensor_size = dev_shape.empty()
                   ? type_size
                   : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
-  tensor_size = std::max(tensor_size, type_size);
   params.ori_shape = shape;
   params.dev_shape = dev_shape;
   output_size_list_[idx] = tensor_size;
@@ -272,7 +271,11 @@ std::vector<size_t> AclKernelMod::GetLaunchIgnoredInputAddressIdx() const {
     {"ResizeNearestNeighborV2Grad", {1}},
     {"StandardNormal", {0}},
     {"Slice", {1, 2}},
-    {"Ones", {0, 1}}};
+    {"Ones", {0, 1}},
+    {"Zeros", {0, 1}},
+    {"StridedSlice", {1, 2, 3}},
+    {"StridedSliceGrad", {1, 2, 3, 4}},
+    {"UniformInt", {0}}};
   if (launch_ignored_input_addr_idx.count(kernel_name_) > 0) {
     return launch_ignored_input_addr_idx.at(kernel_name_);
   } else {

@@ -25,6 +25,11 @@
 namespace mindspore {
 namespace ops {
 namespace {
+<<<<<<< HEAD
+=======
+constexpr size_t kInputElementSize = 3;
+
+>>>>>>> upstream/br_base
 inline BaseShapePtr GetOutputShape(const ShapeVector &output_shape) {
   return std::make_shared<abstract::TupleShape>(abstract::BaseShapePtrList{
     std::make_shared<abstract::TensorShape>(output_shape), std::make_shared<abstract::TensorShape>(output_shape)});
@@ -38,8 +43,14 @@ inline ShapeArray GetOutputShapeArray(const ShapeVector &output_shape) {
 
 BaseShapePtr ArgMaxWithValueFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                  const std::vector<AbstractBasePtr> &input_args) const {
+<<<<<<< HEAD
   if (input_args.size() < 3) {
     MS_EXCEPTION(ValueError) << primitive->name() << " should have 3 inputs. Please try other inputs";
+=======
+  if (input_args.size() < kInputElementSize) {
+    MS_EXCEPTION(ValueError) << primitive->name() << " should have" << kInputElementSize
+                             << "inputs. Please try other inputs";
+>>>>>>> upstream/br_base
   }
   auto x_shape_ptr = input_args[kInputIndex0]->GetShape();
   auto x_shape = x_shape_ptr->GetShapeVector();
@@ -97,8 +108,14 @@ BaseShapePtr ArgMaxWithValueFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 ShapeArray ArgMaxWithValueFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+<<<<<<< HEAD
   if (input_values.size() < 3) {
     MS_EXCEPTION(ValueError) << primitive->name() << " should have 3 inputs. Please try other inputs";
+=======
+  if (input_values.size() < kInputElementSize) {
+    MS_EXCEPTION(ValueError) << primitive->name() << " should have" << kInputElementSize
+                             << "inputs. Please try other inputs";
+>>>>>>> upstream/br_base
   }
   const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);

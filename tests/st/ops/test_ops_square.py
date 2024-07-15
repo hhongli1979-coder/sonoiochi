@@ -51,6 +51,63 @@ def square_vmap_func(x, in_axes=0):
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
+<<<<<<< HEAD
+=======
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_cpu_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
+def test_square_forward(mode):
+    """
+    Feature: Test square with static shape in graph and pynative mode.
+    Description: call ops.square with valid input and index.
+    Expectation: return the correct value.
+    """
+    x = generate_random_input((8192,), np.float32)
+
+    if mode == 'pynative':
+        output = square_forward_func(Tensor(x))
+    elif mode == 'KBK':
+        output = (jit(square_forward_func, jit_config=JitConfig(jit_level="O0")))(Tensor(x))
+    else:
+        output = (jit(square_forward_func, jit_config=JitConfig(jit_level="O2")))(Tensor(x))
+
+    expect = generate_expect_forward_output(x)
+    assert np.allclose(output.asnumpy(), expect, rtol=1e-4)
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_cpu_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
+def test_square_backward(mode):
+    """
+    Feature: Test square backward with static shape in graph and pynative mode.
+    Description: call ops.square with valid input and index.
+    Expectation: return the correct value.
+    """
+    x = generate_random_input((8192,), np.float32)
+
+    if mode == 'pynative':
+        output = square_backward_func(Tensor(x))
+    elif mode == 'KBK':
+        output = (jit(square_backward_func, jit_config=JitConfig(jit_level="O0")))(Tensor(x))
+    else:
+        output = (jit(square_backward_func, jit_config=JitConfig(jit_level="O2")))(Tensor(x))
+
+    expect = generate_expect_backward_output(x)
+    assert np.allclose(output.asnumpy(), expect, rtol=1e-4)
+
+
+@pytest.mark.level1
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+>>>>>>> upstream/br_base
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_cpu_training

@@ -197,8 +197,13 @@ REG_FALLBACK_BUILDER("NonZeroExt").SetBody(BODYFUNC(ib) {
   auto output_tensor = ib->Emit("NonZero", {input});
   auto input_shape = input->shape();
   if (IsDynamicRank(input_shape)) {
+<<<<<<< HEAD
     MS_EXCEPTION(ValueError) << "For `NonZero` op, when the `as_tuple` is True "
                              << "would use unstack, the 'x' can not be empty.";
+=======
+    MS_EXCEPTION(ValueError)
+      << "For `NonZeroExt` op, would use unstack op, the dynamic rank is not support on input be empty.";
+>>>>>>> upstream/br_base
   }
   auto num = SizeToLong(input_shape.size());
   auto output_tuple =
@@ -634,8 +639,6 @@ REG_FALLBACK_BUILDER("ResizeLinear1DGrad").SetBody(BODYFUNC(ib) {
   return {real_dx};
 });
 
-// It is just a temporary modification. If the attributes of the `TensorScatterElements`
-// operator are changed to input, the `Scatter` operator can be directly replaced with `TensorScatterElements`.
 REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto dim = ib->GetInput(kIndex1);

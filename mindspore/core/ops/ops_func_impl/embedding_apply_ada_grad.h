@@ -27,8 +27,11 @@ class MIND_API EmbeddingApplyAdaGradFuncImpl final : public OpFuncImpl {
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+<<<<<<< HEAD
 
   int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+=======
+>>>>>>> upstream/br_base
 };
 }  // namespace ops
 }  // namespace mindspore

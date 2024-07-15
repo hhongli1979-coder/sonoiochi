@@ -72,7 +72,24 @@ class BACKEND_EXPORT PyBoostUtils {
   static void MallocOpInputs(const DeviceContext *device_context, const T &... args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
-    (runtime::DeviceAddressUtils::MallocForInput(device_context, args), ...);
+    (runtime::DeviceAddressUtils::MallocForInput(device_context, args, false), ...);
+  }
+
+  template <typename... T>
+  static void MallocOpInputsForView(const DeviceContext *device_context, const T &... args) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
+                                       runtime::ProfilerRecorder::kNoName, false);
+    (runtime::DeviceAddressUtils::MallocForInput(device_context, args, true), ...);
+  }
+
+  template <typename... T, std::size_t... Index>
+  static void GetAddressInfoHelper(const DeviceContext *device_context, size_t stream_id,
+                                   const std::vector<AbstractBasePtr> &input_abs,
+                                   std::vector<kernel::KernelTensor *> *kernel_tensor_list,
+                                   device::DeviceAddressPtrList *device_address_list, std::index_sequence<Index...>,
+                                   const T &... args) {
+    (GetKernelTensor(device_context, stream_id, input_abs[Index], Index, kernel_tensor_list, device_address_list, args),
+     ...);
   }
 
   template <typename... T, std::size_t... Index>
@@ -243,6 +260,14 @@ std::vector<T> ConvertValueTupleToVector(const ValueTuplePtr &tuple) {
   }
   MS_LOG(DEBUG) << "Convert ValueTuple to vector " << result;
   return result;
+}
+
+template <typename T>
+std::vector<T> ConvertValueTupleToVector(const std::optional<ValueTuplePtr> &tuple) {
+  if (!tuple.has_value()) {
+    return {};
+  }
+  return ConvertValueTupleToVector<T>(tuple.value());
 }
 
 // Shield kernel hardware differences. Call some func of derived classes based on base classes.

@@ -14,7 +14,10 @@
 # ============================================================================
 
 import pytest
+<<<<<<< HEAD
 import os
+=======
+>>>>>>> upstream/br_base
 import numpy as np
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -22,8 +25,11 @@ import mindspore as ms
 from mindspore import Tensor
 from mindspore import ops, context, mint
 
+<<<<<<< HEAD
 os.environ["GRAPH_OP_RUN"] = "1"
 
+=======
+>>>>>>> upstream/br_base
 
 @test_utils.run_with_cell
 def unfold_forward_func(input_tensor, kernel_size, dilation=1, padding=0, stride=1):

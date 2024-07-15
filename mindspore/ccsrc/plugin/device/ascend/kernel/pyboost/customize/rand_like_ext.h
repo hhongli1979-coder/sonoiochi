@@ -14,8 +14,13 @@
  * limitations under the License.
  */
 
+<<<<<<< HEAD
 #ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_RAND_LIKE_H_
 #define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_RAND_LIKE_H_
+=======
+#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_RAND_LIKE_EXT_H_
+#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_RAND_LIKE_EXT_H_
+>>>>>>> upstream/br_base
 
 #include <vector>
 #include <memory>
@@ -27,6 +32,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr RandLikeExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+<<<<<<< HEAD
                                                  const BaseTensorPtr &tensor_tensor,
                                                  const std::optional<Int64ImmPtr> &dtype, const Int64ImmPtr &seed,
                                                  const Int64ImmPtr &offset);
@@ -34,3 +40,11 @@ tensor::BaseTensorPtr RandLikeExtAscendCustomize(const std::shared_ptr<OpRunner>
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_RAND_LIKE_H_
+=======
+                                                 const BaseTensorPtr &tensor_tensor, const BaseTensorPtr &seed,
+                                                 const BaseTensorPtr &offset, const std::optional<Int64ImmPtr> &dtype);
+}  // namespace pyboost
+}  // namespace kernel
+}  // namespace mindspore
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_RAND_LIKE_EXT_H_
+>>>>>>> upstream/br_base

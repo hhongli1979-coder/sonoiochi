@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include <memory>
+#include <unordered_map>
 #include "ops/framework_op_name.h"
 #include "ops/framework_ops.h"
 #include "ops/structure_op_name.h"
@@ -23,6 +24,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
+#include "utils/phase.h"
 #ifndef BUILD_LITE
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
@@ -255,7 +257,11 @@ bool EnableTraceMemory() {
   }
 
   static const char kEnableTraceMemoryEnv[] = "MS_ENABLE_TRACE_MEMORY";
+<<<<<<< HEAD
   static bool ret = common::GetEnv(kEnableTraceMemoryEnv, "on") == "on";
+=======
+  static bool ret = common::GetEnv(kEnableTraceMemoryEnv) == "1";
+>>>>>>> upstream/br_base
   if (ret) {
     MS_LOG(INFO) << "Enable trace memory to optimize dynamic memory manage performance.";
   }
@@ -466,7 +472,7 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
       break;
     case KernelTransformType::kKernelActor:
       MS_EXCEPTION_IF_NULL(real_node);
-      actor_name = real_node->fullname_with_scope();
+      actor_name = GetActorIdByKernel(real_node);
       break;
     case KernelTransformType::kKernelInferActor:
       MS_EXCEPTION_IF_NULL(real_node);
@@ -641,5 +647,32 @@ void MemoryTraceManager::Clear() {
   merged_memory_trace_blocks_->clear();
   kernel_to_block_->clear();
 }
+<<<<<<< HEAD
+=======
+
+bool IsTwoPhaseInfer() {
+  const auto &phase = PhaseManager::GetInstance().phase();
+  return phase.find("prefill") != std::string::npos || phase.find("increment") != std::string::npos;
+}
+
+std::unordered_map<AnfNode *, std::string> actor_ids;
+static size_t actor_index = 0;
+
+std::string GetActorIdByKernel(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (actor_ids.find(node.get()) == actor_ids.end()) {
+    MS_LOG(INFO) << "Cannot get actor id by node:" << node->fullname_with_scope();
+    return node->fullname_with_scope();
+  }
+  return actor_ids[node.get()];
+}
+
+std::string GenerateActorIdByKernel(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto id = std::to_string(actor_index++) + "_" + node->fullname_with_scope();
+  actor_ids[node.get()] = id;
+  return id;
+}
+>>>>>>> upstream/br_base
 }  // namespace runtime
 }  // namespace mindspore

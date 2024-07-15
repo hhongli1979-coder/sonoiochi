@@ -15,12 +15,20 @@
 """fft operations, the function docs are adapted from Scipy API."""
 from __future__ import absolute_import
 from __future__ import division
+<<<<<<< HEAD
 
 from mindspore.ops.auto_generate import DCT, IDCT, DCTN, IDCTN
+=======
+__all__ = ['dct', 'idct']
+from mindspore.ops.auto_generate import DCT
+>>>>>>> upstream/br_base
 from mindspore.ops._primitive_cache import _get_cache_prim
 
+<<<<<<< HEAD
 __all__ = ['dct', 'idct', 'dctn', 'idctn']
 
+=======
+>>>>>>> upstream/br_base
 
 def dct(x, type=2, n=None, axis=-1, norm=None):
     """

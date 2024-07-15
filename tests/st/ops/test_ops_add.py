@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 
 import numpy as np
 import pytest
@@ -42,7 +41,7 @@ class AddCell(Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_forward(context_mode):
-    os.environ["GRAPH_OP_RUN"] = "1"
+    ms.set_context(jit_level='O0')
     ms.context.set_context(mode=context_mode)
 
     add_cell = AddCell()
@@ -69,15 +68,25 @@ def test_ops_forward(context_mode):
 
     add_cell.set_inputs(ms.tensor(shape=[None, None, None, None], dtype=ms.float16),
                         ms.tensor(shape=None, dtype=ms.float16), alpha)
+<<<<<<< HEAD
 
     x = np.random.randn(3, 73, 3, 768).astype(np.float16)
     y = np.random.randn(1).astype(np.float16)
 
+=======
+
+    x = np.random.randn(3, 73, 3, 768).astype(np.float16)
+    y = np.random.randn(1).astype(np.float16)
+
+>>>>>>> upstream/br_base
     output = add_cell(ms.tensor(x), ms.tensor(y), alpha).asnumpy()
     expect = x + y * alpha
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
+<<<<<<< HEAD
     del os.environ["GRAPH_OP_RUN"]
+=======
+>>>>>>> upstream/br_base
 
 
 @pytest.mark.level1
@@ -105,7 +114,7 @@ def test_ops_dynamic():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_backward(context_mode):
-    os.environ["GRAPH_OP_RUN"] = "1"
+    ms.set_context(jit_level='O0')
     ms.context.set_context(mode=context_mode)
 
     add_cell = AddCell()
@@ -119,7 +128,6 @@ def test_ops_backward(context_mode):
     expect = np.ones_like(y)
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
-    del os.environ["GRAPH_OP_RUN"]
 
 
 @pytest.mark.level1
@@ -132,7 +140,7 @@ def test_ops_bf16(context_mode):
     Description: bf16
     Expectation: success
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
+    ms.set_context(jit_level='O0')
     ms.context.set_context(mode=context_mode)
 
     add_cell = AddCell()
@@ -146,7 +154,10 @@ def test_ops_bf16(context_mode):
     expect = np.ones_like(y)
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
+<<<<<<< HEAD
     del os.environ["GRAPH_OP_RUN"]
+=======
+>>>>>>> upstream/br_base
 
 
 @pytest.mark.level1

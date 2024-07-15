@@ -33,6 +33,7 @@
 #include "utils/ms_utils.h"
 #include "utils/hash_map.h"
 #include "utils/log_adapter.h"
+#include "utils/convert_utils_base.h"
 #include "include/common/visible.h"
 #include "mindrt/include/async/spinlock.h"
 
@@ -309,7 +310,11 @@ struct ProfilerData {
         end_time_(end_time),
         dur_time_(end_time - start_time),
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+<<<<<<< HEAD
         tid_(syscall(SYS_gettid)),
+=======
+        tid_(LongToUlong(syscall(SYS_gettid))),
+>>>>>>> upstream/br_base
 #else
         tid_(0),
 #endif
@@ -329,7 +334,11 @@ struct ProfilerData {
         end_time_(end_time) {
     dur_time_ = end_time - start_time;
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+<<<<<<< HEAD
     tid_ = syscall(SYS_gettid);
+=======
+    tid_ = LongToUlong(syscall(SYS_gettid));
+>>>>>>> upstream/br_base
 #else
     tid_ = 0;
 #endif
@@ -437,8 +446,15 @@ class COMMON_EXPORT ProfilerAnalyzer {
 
   void Clear() noexcept;
 
+  // Enable MindInsight Profile
+  void EnableMiProfile();
+
   // The used by ProfilerRecorder to record data.
   bool profiler_enable() const;
+<<<<<<< HEAD
+=======
+  bool enable_by_env() const { return profiler_enable_; }
+>>>>>>> upstream/br_base
   void RecordData(const ProfilerDataPtr &data) noexcept;
   void RecordFlowData(uint64_t flow_id);
   uint64_t GetTimeStamp() const noexcept;
@@ -509,6 +525,7 @@ class COMMON_EXPORT ProfilerAnalyzer {
   // The relevant members of init.
   int show_top_num_{0};
   bool profiler_enable_{false};
+  bool mi_profiler_enable_{false};
   bool init_{false};
 };
 }  // namespace runtime

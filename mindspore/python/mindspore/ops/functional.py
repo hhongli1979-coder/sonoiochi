@@ -20,7 +20,8 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.function.array_func import narrow, flatten
-from mindspore.ops.function.math_func import all, argmax
+from mindspore.ops.function.math_func import all, argmax_ext
+from mindspore.ops.function.random_func import uniform_ext
 from mindspore.ops import operations as P
 from mindspore.ops.operations import array_ops
 from mindspore.ops.operations._sequence_ops import TensorToTuple
@@ -115,8 +116,12 @@ reduced_shape = Primitive("reduced_shape")
 # shape_mul:input must be shape multiply elements in tuple(shape)
 shape_mul = _sequence_ops.shape_mul()
 
+<<<<<<< HEAD
 setattr(tensor_operator_registry, 'tuple_to_tensor',
         _sequence_ops.TupleToTensor)
+=======
+setattr(tensor_operator_registry, 'tuple_to_tensor', _sequence_ops.TupleToTensor)
+>>>>>>> upstream/br_base
 setattr(tensor_operator_registry, 'add', add)
 setattr(tensor_operator_registry, 'softmax', softmax)
 setattr(tensor_operator_registry, 'addr', addr)
@@ -136,7 +141,10 @@ setattr(tensor_operator_registry, 'rsqrt', rsqrt)
 setattr(tensor_operator_registry, 'bincount', bincount)
 setattr(tensor_operator_registry, 'slogdet', slogdet)
 setattr(tensor_operator_registry, 'trace', trace)
+<<<<<<< HEAD
 setattr(tensor_operator_registry, 'tracev2', auto_generate.trace_v2_op)
+=======
+>>>>>>> upstream/br_base
 setattr(tensor_operator_registry, 'tril', tril)
 setattr(tensor_operator_registry, 'chunk', chunk)
 setattr(tensor_operator_registry, 'count_nonzero', count_nonzero)
@@ -211,8 +219,12 @@ setattr(tensor_operator_registry, 'dot', dot)
 setattr(tensor_operator_registry, 'outer', outer)
 setattr(tensor_operator_registry, 'log1p', log1p)
 setattr(tensor_operator_registry, 'logdet', logdet)
+<<<<<<< HEAD
 setattr(tensor_operator_registry,
         'log_matrix_determinant', log_matrix_determinant)
+=======
+setattr(tensor_operator_registry, 'log_matrix_determinant', log_matrix_determinant)
+>>>>>>> upstream/br_base
 setattr(tensor_operator_registry, 'matrix_determinant', matrix_determinant)
 setattr(tensor_operator_registry, 'ceil', ceil)
 setattr(tensor_operator_registry, 'fillv2', P.FillV2)
@@ -452,3 +464,5 @@ setattr(tensor_operator_registry, 'top_k', top_k)
 
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')
+__all__.remove('argmax_ext')
+__all__.remove('uniform_ext')

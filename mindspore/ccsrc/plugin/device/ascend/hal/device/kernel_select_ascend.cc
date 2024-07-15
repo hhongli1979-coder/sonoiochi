@@ -383,6 +383,18 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
 
   return false;
 }
+
+bool IsDynamicTuple(const CNodePtr &kernel, bool is_acl, size_t output_num) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  if (is_acl) {
+    auto cnode_output_object_type =
+      kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(kernel->abstract()));
+    return output_num == 1 && cnode_output_object_type == kernel::KernelObjectType::TUPLE;
+  }
+
+  return kernel->abstract() != nullptr && kernel->abstract()->isa<abstract::AbstractTuple>() &&
+         kernel->abstract()->cast<abstract::AbstractTuplePtr>()->dynamic_len();
+}
 }  // namespace
 
 bool IsEmptyTupleInput(const CNodePtr &kernel, const size_t i, const TypeId cur_type_id) {
@@ -432,20 +444,13 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
   auto input_num = common::AnfAlgo::GetInputTensorNum(kernel);
   auto output_num = AnfUtils::GetOutputTensorNum(kernel);
   auto output_object_type = kernel::KernelObjectType::TENSOR;
-  if (kernel_type == ACL_KERNEL) {
-    transform::AclHelper::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
-                                                  &output_reshape_types);
-    // NOTE: acl default output objecttype is tensor, here are 2 special case:
-    // case 1: when cnode output is tuple, and ge ops prototype output num is 1, the real output objecttype is tuple;
-    // case 2: when cnode output is scalar, the real output objecttype is scalar
-    // others: output objecttype is tensor
-    std::string name = GetCNodeFuncName(kernel);
-    const auto &info = transform::GeAdapterManager::GetInstance().GetInfo(name, true);
-    auto adapter_output_num = info->GetNumStaticOutputsOfMsOpProto();
+
+  auto process_tuple_output = [&output_num, &output_object_type, &output_formats, &output_reshape_types](
+                                const CNodePtr &kernel, bool is_acl, size_t cur_output_number) {
     auto cnode_output_object_type =
       kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(kernel->abstract()));
-    if (adapter_output_num == 1 && cnode_output_object_type == kernel::KernelObjectType::TUPLE) {
-      MS_LOG(INFO) << "acl node " << kernel->fullname_with_scope() << " output is real tuple";
+    if (IsDynamicTuple(kernel, is_acl, cur_output_number)) {
+      MS_LOG(INFO) << "Node " << kernel->fullname_with_scope() << " output is real tuple";
       output_object_type = cnode_output_object_type;
       output_num = 1;
       auto output_format = output_formats[kFirstItem];
@@ -457,14 +462,27 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
     } else if (cnode_output_object_type == kernel::KernelObjectType::SCALAR) {
       output_object_type = cnode_output_object_type;
     }
+  };
+  if (kernel_type == ACL_KERNEL) {
+    transform::AclHelper::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
+                                                  &output_reshape_types);
+    // NOTE: acl default output objecttype is tensor, here are 2 special case:
+    // case 1: when cnode output is tuple, and ge ops prototype output num is 1, the real output objecttype is tuple;
+    // case 2: when cnode output is scalar, the real output objecttype is scalar
+    // others: output objecttype is tensor
+    std::string name = GetCNodeFuncName(kernel);
+    const auto &info = transform::GeAdapterManager::GetInstance().GetInfo(name, true);
+    auto adapter_output_num = info->GetNumStaticOutputsOfMsOpProto();
+    process_tuple_output(kernel, true, adapter_output_num);
   } else if (kernel_type == OPAPI_KERNEL || kernel_type == INTERNAL_KERNEL) {
     transform::OpApiUtil::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
                                                   &output_reshape_types);
+    process_tuple_output(kernel, false, 1);
   } else {
     auto cand_format = GetValidFormat(input_num, output_num);
     if (cand_format.empty()) {
-      MS_LOG(EXCEPTION) << "The kernel: " << kernel->fullname_with_scope()
-                        << " does not have a supported dynamic shape format on the Ascend platform.";
+      MS_LOG_WITH_NODE(EXCEPTION, kernel) << "The kernel: " << kernel->fullname_with_scope()
+                                          << " does not have a supported dynamic shape format on the Ascend platform.";
     }
     input_formats = cand_format.at(kFirstItem).first;
     output_formats = cand_format.at(kFirstItem).second;
@@ -504,18 +522,65 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
   builder->SetInputsReshapeType(input_reshape_types);
   builder->SetOutputsReshapeType(output_reshape_types);
   if (input_formats.size() != input_types.size() || input_formats.size() != input_object_types.size()) {
-    MS_LOG(EXCEPTION) << "The input buildInfo size kernel: " << kernel->fullname_with_scope()
-                      << "is not equal, input_formats size: " << input_formats.size()
-                      << ", input_types size: " << input_types.size()
-                      << ", input_object_types size: " << input_object_types.size();
+    MS_LOG_WITH_NODE(EXCEPTION, kernel) << "The input buildInfo size kernel: " << kernel->fullname_with_scope()
+                                        << "is not equal, input_formats size: " << input_formats.size()
+                                        << ", input_types size: " << input_types.size()
+                                        << ", input_object_types size: " << input_object_types.size();
   }
   if (output_formats.size() != output_types.size() || output_formats.size() != output_object_types.size()) {
-    MS_LOG(EXCEPTION) << "The output buildInfo size kernel: " << kernel->fullname_with_scope()
-                      << "is not equal, output_formats size: " << output_formats.size()
-                      << ", output_types size: " << output_types.size()
-                      << ", output_object_types size: " << output_object_types.size();
+    MS_LOG_WITH_NODE(EXCEPTION, kernel) << "The output buildInfo size kernel: " << kernel->fullname_with_scope()
+                                        << "is not equal, output_formats size: " << output_formats.size()
+                                        << ", output_types size: " << output_types.size()
+                                        << ", output_object_types size: " << output_object_types.size();
   }
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel.get());
+}
+
+void GenerateKernelPacketBuildInfo(const CNodePtr &node) {
+  MS_LOG(DEBUG) << "Begin set kernel info for kernelpacket "
+                << common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrKernelPacketNode) << ". The node is "
+                << node->fullname_with_scope() << ", " << node->DebugString();
+  auto sub_fg = common::AnfAlgo::GetNodeAttr<FuncGraphPtr>(node, kAttrFuncGraph);
+  MS_EXCEPTION_IF_NULL(sub_fg);
+  std::vector<std::string> input_formats;
+  std::vector<TypeId> input_types;
+  auto input_object_types = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(node));
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  input_formats.reserve(input_num);
+  input_types.reserve(input_num);
+  if (sub_fg->parameters().size() < input_num) {
+    MS_LOG(INTERNAL_EXCEPTION) << "For kernel " << node->DebugString() << ", the input tensor num (" << input_num
+                               << ") is greater than the parameter num of inner graph " << sub_fg->ToString();
+  }
+  for (size_t i = 0; i < input_num; i++) {
+    auto cur_input_type = GetInputDeviceType(node, i);
+    if (IsEmptyTupleInput(node, i, cur_input_type)) {
+      cur_input_type = TypeId::kNumberTypeInt64;
+    }
+    (void)input_types.emplace_back(cur_input_type);
+    (void)input_formats.emplace_back(AnfAlgo::GetPrevNodeOutputFormat(node, i));
+    // set parameters' output info.
+    auto param_infobuilder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+    MS_EXCEPTION_IF_NULL(param_infobuilder);
+    param_infobuilder->SetOutputsDeviceType({input_types.back()});
+    param_infobuilder->SetOutputsFormat({input_formats.back()});
+    param_infobuilder->SetOutputsKernelObjectType({input_object_types[i]});
+    sub_fg->parameters()[i]->set_kernel_info(std::make_shared<device::KernelInfo>());
+    AnfAlgo::SetSelectKernelBuildInfo(param_infobuilder->Build(), sub_fg->parameters()[i].get());
+  }
+  auto inner_build_info = AnfAlgo::GetSelectKernelBuildInfo(sub_fg->output());
+  MS_EXCEPTION_IF_NULL(inner_build_info);
+  auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  MS_EXCEPTION_IF_NULL(builder);
+  builder->SetKernelType(KernelType::AKG_KERNEL);
+  builder->SetInputsFormat(input_formats);
+  builder->SetInputsDeviceType(input_types);
+  builder->SetInputsKernelObjectType(input_object_types);
+  builder->SetOutputsFormat(inner_build_info->GetAllOutputFormats());
+  builder->SetOutputsDeviceType(inner_build_info->GetAllOutputDeviceTypes());
+  builder->SetOutputsKernelObjectType(inner_build_info->GetAllOutputKernelObjectTypes());
+  AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
+  MS_LOG(DEBUG) << "Finish set kernel info for kernelpacket node " << node->fullname_with_scope();
 }
 
 void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node,
@@ -546,7 +611,7 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   }
 
   // The shape op use the cpu kernel priorly.
-  static const std::set<std::string> select_host_priorly = {kShapeOpName};
+  static const std::set<std::string> select_host_priorly = {kShapeOpName, kTensorShapeOpName};
   if ((select_host_priorly.count(op_name) != 0) && AnfAlgo::IsNodeSupportKernelSelectBackoff(node, graph)) {
     MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select host kernel priorly.";
     return {false, op_name + " select host kernel priorly.", NotSupportError};
@@ -589,6 +654,11 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
       MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select hccl kernel.";
       MS_LOG(INFO) << op_name << " select hccl kernel.";
     }
+    return result;
+  }
+
+  if (common::AnfAlgo::HasNodeAttr(kAttrKernelPacketNode, node)) {
+    GenerateKernelPacketBuildInfo(node);
     return result;
   }
 
@@ -639,8 +709,12 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   }
   if (kernel::IsEnabledAclnnDispatch(op_name)) {
     if (!kernel::IsRegisteredAclnnOp(op_name)) {
-      MS_LOG(EXCEPTION) << "Kernel " << node->fullname_with_scope()
-                        << " is enabled dispatch in yaml, but not registered an aclnn kernelmod.";
+      if (kernel::IsViewOp(op_name)) {
+        MS_LOG(INFO) << "Kernel " << node->fullname_with_scope() << " is view op and not support aclnn";
+        return false;
+      }
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Kernel " << node->fullname_with_scope()
+                                        << " is enabled dispatch in yaml, but not registered an aclnn kernelmod.";
     }
     kIsEnableAclnnMap.insert({op_name, true});
     return true;

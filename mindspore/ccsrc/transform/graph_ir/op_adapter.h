@@ -664,6 +664,10 @@ class OpAdapter : public BaseOpAdapter {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<AscendQuantRoundMode> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
   static std::string ConvertAny(const ValuePtr &value, const AnyTraits<FASInputLayoutMode> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
@@ -672,10 +676,13 @@ class OpAdapter : public BaseOpAdapter {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
+<<<<<<< HEAD
   static std::string ConvertAny(const ValuePtr &value, const AnyTraits<AscendQuantRoundMode> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
+=======
+>>>>>>> upstream/br_base
   static std::string ConvertAny(const ValuePtr &value, const AnyTraits<ScatterReduceMode> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
@@ -862,6 +869,11 @@ class OpAdapter : public BaseOpAdapter {
     return ret;
   }
 
+  static std::string GetAttrType(const AnyTraits<AscendQuantRoundMode> anyTraitsGE) {
+    std::string ret{};
+    return ret;
+  }
+
   static std::string GetAttrType(const AnyTraits<FASInputLayoutMode> anyTraitsGE) {
     std::string ret{};
     return ret;
@@ -872,10 +884,13 @@ class OpAdapter : public BaseOpAdapter {
     return ret;
   }
 
+<<<<<<< HEAD
   static std::string GetAttrType(const AnyTraits<AscendQuantRoundMode> anyTraitsGE) {
     std::string ret{};
     return ret;
   }
+=======
+>>>>>>> upstream/br_base
   static std::string GetAttrType(const AnyTraits<ScatterReduceMode> anyTraitsGE) {
     std::string ret{};
     return ret;

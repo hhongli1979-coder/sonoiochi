@@ -537,12 +537,19 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     SetInitTensorsIfNeeded(input_tensors);
   }
   try {
+<<<<<<< HEAD
     auto mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
     if (first_step_ || mode == kPynativeMode || !tensors_need_reprepare_.empty() ||
         (has_parameter_input_ && !enable_infer_boost)) {
+=======
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+    if (first_step_ || !tensors_need_reprepare_.empty() || (has_parameter_input_ && !enable_infer_boost)) {
+>>>>>>> upstream/br_base
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
     PrepareDataForHostTensorQueue(input_tensors, args, context);
@@ -899,12 +906,21 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+<<<<<<< HEAD
   const auto &phase = PhaseManager::GetInstance().phase();
   bool is_increment_graph = (phase.find("increment") != std::string::npos);
   if (enable_infer_boost && has_dynamic_shape_ && EnableKbkSubGraphExecute() && is_increment_graph) {
     ActorDispatcher::set_enable_static_shape(!isDyn);
 
     if (EnableTraceMemory()) {
+=======
+  if (enable_infer_boost && has_dynamic_shape_ && EnableKbkSubGraphExecute()) {
+    ActorDispatcher::set_enable_static_shape(!isDyn);
+
+    const auto &phase = PhaseManager::GetInstance().phase();
+    bool is_increment_graph = (phase.find("increment") != std::string::npos);
+    if (EnableTraceMemory() && is_increment_graph) {
+>>>>>>> upstream/br_base
       if (continuous_memory_alloc_list_list_.size() > 0) {
         MS_LOG(EXCEPTION)
           << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
@@ -915,8 +931,11 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
         ActorDispatcher::set_enable_use_trace_memory(true);
       }
     }
+<<<<<<< HEAD
   } else {
     ActorDispatcher::set_enable_static_shape(false);
+=======
+>>>>>>> upstream/br_base
   }
   host_tensor_queue_->Push(host_tensors);
 }
@@ -933,10 +952,6 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
   auto tensor = node_value->cast<TensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->is_forward_output()) {
-    auto device_tensor = tensor->device_address();
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    CopyDataFromDeviceTensorStore(front_node, node, std::dynamic_pointer_cast<device::DeviceAddress>(device_tensor),
-                                  device_context, context);
     return;
   }
 

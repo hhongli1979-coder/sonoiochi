@@ -128,6 +128,10 @@ void RegMsContext(const py::module *m) {
     .value("recompute_allgather_overlap_fagrad", MsCtxParam::MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD)
     .value("matmul_allow_tf32", MsCtxParam::MS_CTX_MATMUL_ALLOW_TF32)
     .value("jit_level", MsCtxParam::MS_CTX_JIT_LEVEL)
+<<<<<<< HEAD
+=======
+    .value("infer_boost", MsCtxParam::MS_CTX_INFER_BOOST)
+>>>>>>> upstream/br_base
     .value("enable_task_opt", MsCtxParam::MS_CTX_ENABLE_TASK_OPT)
     .value("enable_grad_comm_opt", MsCtxParam::MS_CTX_ENABLE_GRAD_COMM_OPT)
     .value("enable_opt_shard_comm_opt", MsCtxParam::MS_CTX_ENABLE_OPT_SHARD_COMM_OPT)
@@ -138,6 +142,7 @@ void RegMsContext(const py::module *m) {
     .value("bias_add_comm_swap", MsCtxParam::MS_CTX_BIAS_ADD_COMM_SWAP)
     .value("enable_begin_end_inline_opt", MsCtxParam::MS_CTX_ENABLE_BEGIN_END_INLINE_OPT)
     .value("enable_concat_eliminate_opt", MsCtxParam::MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT)
+    .value("enable_fused_cast_add_opt", MsCtxParam::MS_CTX_ENABLE_FUSED_CAST_ADD_OPT)
     .value("host_scheduling_max_threshold", MsCtxParam::MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD)
     .value("topo_order", MsCtxParam::MS_CTX_TOPO_ORDER)
     .value("cur_step_num", MsCtxParam::MS_CTX_CUR_STEP_NUM)

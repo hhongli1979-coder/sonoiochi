@@ -14,7 +14,6 @@
 # ============================================================================
 import sys
 import numpy as np
-from mindspore.train import LossMonitor
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import context
@@ -27,11 +26,12 @@ from mindspore.nn.wrap.cell_wrapper import PipelineCell, Cell
 from mindspore import lazy_inline
 from mindspore.communication import init
 from mindspore.nn.optim import Momentum
+import mindspore.dataset as ds
 
 ms.set_seed(1)
 
-class GenDataset():
-    def __init__(self, data_input, length=3):
+class MyIter:
+    def __init__(self, data_input, length=1):
         self.data = data_input
         self.index = 1
         self.length = length
@@ -43,22 +43,11 @@ class GenDataset():
         return self.data
 
     def __iter__(self):
+        self.index = 0
         return self
 
-    @staticmethod
-    def get_dataset_size():
-        return 32
-
-    @staticmethod
-    def get_repeat_count():
-        return 1
-
-    @staticmethod
-    def get_batch_size():
-        return 32
-
-    def create_tuple_iterator(self, num_epochs=1, do_copy=True):
-        return self
+    def __len__(self):
+        return self.length
 
     def reset(self):
         self.index = 0
@@ -95,6 +84,7 @@ class Net(nn.Cell):
         return x
 
 
+<<<<<<< HEAD
 class LossCallBack(LossMonitor):
     def __init__(self, has_trained_epoch=0):
         super(LossCallBack, self).__init__()
@@ -137,3 +127,17 @@ if __name__ == "__main__":
     cb = [loss_cb]
     model.train(2, dataset, dataset_sink_mode=False, callbacks=cb)
     context.set_context(enable_compile_cache=False)
+=======
+context.set_context(mode=context.GRAPH_MODE, enable_compile_cache=True, compile_cache_path=sys.argv[1])
+context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", pipeline_stages=8)
+init()
+data1 = Tensor(np.ones([32, 64]), dtype=ms.float32)
+net = PipelineCell(Net(), 8)
+learning_rate = 0.01
+momentum = 0.9
+optimizer = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate, momentum)
+model = Model(net, optimizer=optimizer)
+dataset = ds.GeneratorDataset(source=MyIter(data1, 1), column_names=["data"])
+model.build(dataset)
+context.set_context(enable_compile_cache=False)
+>>>>>>> upstream/br_base

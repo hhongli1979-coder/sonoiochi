@@ -38,7 +38,11 @@ bool CheckRank(const ShapeVector &shape, int64_t rank) {
     return true;
   }
 
+<<<<<<< HEAD
   int64_t existing = shape.size();
+=======
+  int64_t existing = static_cast<int64_t>(shape.size());
+>>>>>>> upstream/br_base
   if (existing != rank) {
     MS_LOG(ERROR) << "rank[" << existing << "] must be [" << rank << "]";
     return false;
@@ -57,6 +61,7 @@ BaseShapePtr InitEmbeddingHashmapFuncImpl::InferShape(const PrimitivePtr &primit
   if (!CheckRank(table_id_shape, 0)) {
     MS_LOG(EXCEPTION) << "For " << op_name << " input:0 must be scalar.";
   }
+<<<<<<< HEAD
   auto filter_ptr = input_args[kInputFilterModeIndex]->GetValue();
   MS_EXCEPTION_IF_NULL(filter_ptr);
   auto filter_mode = GetValue<std::string>(filter_ptr);
@@ -64,11 +69,17 @@ BaseShapePtr InitEmbeddingHashmapFuncImpl::InferShape(const PrimitivePtr &primit
     MS_LOG(EXCEPTION) << "For " << op_name << " attr " << kNameFilterMode << " should be counter or no_filter, but got "
                       << filter_mode;
   }
+=======
+>>>>>>> upstream/br_base
   return std::make_shared<abstract::TensorShape>(ShapeVector{});
 }
 
 TypePtr InitEmbeddingHashmapFuncImpl::InferType(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) const {
+<<<<<<< HEAD
+=======
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("table_id", input_args[0]->GetType(), {kInt32}, primitive->name());
+>>>>>>> upstream/br_base
   return std::make_shared<TensorType>(kInt32);
 }
 }  // namespace ops

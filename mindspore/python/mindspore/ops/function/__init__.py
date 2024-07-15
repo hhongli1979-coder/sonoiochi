@@ -100,7 +100,6 @@ from .array_func import (
     tensor_scatter_elements,
     scatter,
     scatter_add,
-    scatter_add_ext,
     scatter_mul,
     scatter_max,
     scatter_min,
@@ -138,8 +137,8 @@ from .array_func import (
     dsplit,
     index_fill,
     index_select,
-    index_select_ext,
     max,
+    argmax,
     min,
     population_count,
     topk,
@@ -168,11 +167,14 @@ from .array_func import (
     top_k,
     deepcopy,
     arange_ext,
+<<<<<<< HEAD
     zeros_like_ext,
     ones_like_ext,
     full_ext,
     unfold_ext,
     fold_ext,
+=======
+>>>>>>> upstream/br_base
 )
 from .parameter_func import (
     assign,
@@ -185,7 +187,6 @@ from .math_func import (
     addn,
     absolute,
     abs,
-    argmax,
     argmin,
     angle,
     bincount,
@@ -205,7 +206,6 @@ from .math_func import (
     le,
     lerp,
     norm,
-    norm_ext,
     vector_norm,
     matrix_norm,
     round,
@@ -273,7 +273,6 @@ from .math_func import (
     matrix_determinant,
     det,
     linspace,
-    linspace_ext,
     lu_solve,
     matrix_solve,
     maximum,
@@ -379,7 +378,6 @@ from .math_func import (
     amin,
     amax,
     mean,
-    mean_ext,
     prod,
     all,
     any,
@@ -467,7 +465,10 @@ from .nn_func import (
     max_pool2d,
     max_pool3d,
     batch_norm,
+<<<<<<< HEAD
     batch_norm_ext,
+=======
+>>>>>>> upstream/br_base
     rms_norm,
     bidense,
     celu,
@@ -492,6 +493,7 @@ from .nn_func import (
     hardshrink,
     soft_shrink,
     is_floating_point,
+    incre_flash_attention,
     intopk,
     interpolate,
     upsample,
@@ -517,7 +519,6 @@ from .nn_func import (
     softplus,
     pdist,
     pad,
-    pad_ext,
     prelu,
     mirror_pad,
     nll_loss,
@@ -557,10 +558,13 @@ from .nn_func import (
     channel_shuffle,
     hardsigmoid,
     group_norm,
+<<<<<<< HEAD
     dropout_ext,
     softmax_ext,
     avg_pool2d_ext,
     softplus_ext,
+=======
+>>>>>>> upstream/br_base
 )
 from .linalg_func import (
     cond,
@@ -611,7 +615,6 @@ from .random_func import (
     standard_laplace,
     random_categorical,
     uniform,
-    uniform_ext,
     standard_normal,
     random_gamma,
     uniform_candidate_sampler,
@@ -619,7 +622,6 @@ from .random_func import (
     log_uniform_candidate_sampler,
     shuffle,
     choice_with_mask,
-    normal_ext,
     normal,
     laplace,
     gamma,

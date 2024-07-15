@@ -66,7 +66,10 @@ def compile_net(net):
     context.reset_auto_parallel_context()
 
 
+<<<<<<< HEAD
 @pytest.mark.skip
+=======
+>>>>>>> upstream/br_base
 def test_dynamic_shape_merge_allgather():
     """
     Feature: test dynamic shape merge allgather
@@ -111,6 +114,7 @@ def test_dynamic_shape_merge_allgather():
     context.set_auto_parallel_context(dataset_strategy=((1, 8, 1), (1, 8, 1)))
     net = DynamicMulNet(strategy1, strategy2, strategy3, strategy4)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+<<<<<<< HEAD
     context.set_context(save_graphs=True, save_graphs_path="./")
     if os.path.exists("./rank_0"):
         shutil.rmtree("./rank_0")
@@ -118,6 +122,15 @@ def test_dynamic_shape_merge_allgather():
     compile_net(net)
 
     file = "./rank_0/*step_parallel_end*.ir"
+=======
+    context.set_context(save_graphs=True, save_graphs_path="./dynamic_shape_merge_allgather")
+    if os.path.exists("./dynamic_shape_merge_allgather/rank_0"):
+        shutil.rmtree("./dynamic_shape_merge_allgather/rank_0")
+
+    compile_net(net)
+
+    file = "./dynamic_shape_merge_allgather/rank_0/*step_parallel_end*.ir"
+>>>>>>> upstream/br_base
     para = "= AllGather("
     output = subprocess.check_output(
         ["grep -r '%s' %s | wc -l" % (para, file)],
@@ -125,7 +138,11 @@ def test_dynamic_shape_merge_allgather():
     out = str(output, 'utf-8').strip()
     assert out == "3"
 
+<<<<<<< HEAD
     file = "./rank_0/*merge_comm*.ir"
+=======
+    file = "./dynamic_shape_merge_allgather/rank_0/*merge_comm*.ir"
+>>>>>>> upstream/br_base
     para = "= AllGather("
     output = subprocess.check_output(
         ["grep -r '%s' %s | wc -l" % (para, file)],
@@ -133,5 +150,10 @@ def test_dynamic_shape_merge_allgather():
     out = str(output, 'utf-8').strip()
     assert out == "1"
 
+<<<<<<< HEAD
     if os.path.exists("./rank_0"):
         shutil.rmtree("./rank_0")
+=======
+    if os.path.exists("./dynamic_shape_merge_allgather/rank_0"):
+        shutil.rmtree("./dynamic_shape_merge_allgather/rank_0")
+>>>>>>> upstream/br_base

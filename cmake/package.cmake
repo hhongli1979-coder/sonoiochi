@@ -42,6 +42,7 @@ set(INSTALL_BIN_DIR "bin")
 set(INSTALL_CFG_DIR "config")
 set(INSTALL_LIB_DIR "lib")
 set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
+set(INSTALL_ASCEND_DIR "${INSTALL_PLUGIN_DIR}/ascend")
 # set package files
 install(
     TARGETS _c_expression
@@ -445,8 +446,13 @@ endif()
 if(ENABLE_D)
     install(
         DIRECTORY
+<<<<<<< HEAD
         ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/ascend/hal/custom_compiler
         DESTINATION ${INSTALL_PY_DIR}
+=======
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
+        DESTINATION ${INSTALL_ASCEND_DIR}
+>>>>>>> upstream/br_base
         COMPONENT mindspore
     )
 endif()

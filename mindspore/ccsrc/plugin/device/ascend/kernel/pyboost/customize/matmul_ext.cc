@@ -17,19 +17,15 @@
 #include "plugin/device/ascend/kernel/pyboost/customize/matmul_ext.h"
 #include <string>
 #include <memory>
-#include <algorithm>
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
 #include "kernel/pyboost/pyboost_utils.h"
-#include "plugin/device/ascend/kernel/pyboost/auto_generate/matmul.h"
-#include "plugin/device/ascend/kernel/pyboost/auto_generate/batch_mat_mul.h"
-#include "plugin/device/ascend/kernel/pyboost/auto_generate/reshape.h"
-#include "plugin/device/ascend/kernel/pyboost/auto_generate/broadcast_to.h"
-#include "plugin/device/ascend/kernel/pyboost/auto_generate/contiguous.h"
-#include "ops/ops_func_impl/matmul_ext.h"
+#include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+<<<<<<< HEAD
 namespace {
 size_t Rank(const BaseTensorPtr &x) { return x->shape_c().size(); }
 
@@ -160,6 +156,29 @@ void MatMulExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTen
   op->set_outputs(contiguous_2->outputs());
   MS_LOG(DEBUG) << "Launch end"
                 << "nD";
+=======
+void MatMulExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                              const BaseTensorPtr &mat2_tensor) {
+  OpRunner::InferOpOutput(op, input_tensor, mat2_tensor);
+  // No need to convert input
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, mat2_tensor);
+  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
+
+  // Async
+  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, mat2_tensor]() {
+    MS_LOG(DEBUG) << "Run device task BatchMatMulExt start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, mat2_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    // cubeMathType: 0 - KEEP_DTYPE, 1 - ALLOW_FP32_DOWN_PRECISION
+    auto cube_math_type = GetCubeMathType();
+    LAUNCH_ACLNN(aclnnMatmul, device_context, op->stream_id(), input_tensor, mat2_tensor, outputs[0], cube_math_type);
+    MS_LOG(DEBUG) << "Run device task BatchMatMulExt end";
+  }));
+>>>>>>> upstream/br_base
 }
 }  // namespace pyboost
 }  // namespace kernel

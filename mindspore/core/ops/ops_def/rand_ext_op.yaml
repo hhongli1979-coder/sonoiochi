@@ -3,10 +3,18 @@ rand_ext:
     args:
         shape:
             dtype: tuple[int]
+<<<<<<< HEAD
+=======
+        seed:
+            dtype: tensor
+        offset:
+            dtype: tensor
+>>>>>>> upstream/br_base
         dtype:
             dtype: TypeId
             arg_handler: dtype_to_type_id
             default: None
+<<<<<<< HEAD
         seed:
             dtype: int
             type_cast: Tensor
@@ -15,6 +23,8 @@ rand_ext:
             dtype: int
             type_cast: Tensor
             default: 0
+=======
+>>>>>>> upstream/br_base
     returns:
         output:
             dtype: tensor

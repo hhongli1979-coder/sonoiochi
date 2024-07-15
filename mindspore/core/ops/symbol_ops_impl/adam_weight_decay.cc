@@ -27,7 +27,11 @@ SymbolPtr AdamWeigtDecayShapeBuilder(OperationBuilder *b) {
 REG_SYMBOL_OP_BUILDER("AdamWeightDecay")
   .SetShapeDepend({DependOn::kShape, DependOn::kShape, DependOn::kShape})
   .SetShapeFunc(AdamWeigtDecayShapeBuilder);
+<<<<<<< HEAD
 REG_SYMBOL_OP_BUILDER("AdamWeightDecayExt")
+=======
+REG_SYMBOL_OP_BUILDER("AdamW")
+>>>>>>> upstream/br_base
   .SetShapeDepend({DependOn::kShape, DependOn::kShape, DependOn::kShape})
   .SetShapeFunc(AdamWeigtDecayShapeBuilder);
 }  // namespace ops

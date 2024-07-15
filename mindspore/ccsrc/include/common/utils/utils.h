@@ -169,6 +169,7 @@ constexpr auto kAttrNeedRecordEvent = "need_record_event";
 constexpr auto kAttrStreamId = "stream_id";
 constexpr auto kAttrRecomputeId = "recompute_id";
 constexpr auto kAttrRecordEvent = "record_event";
+constexpr auto kAttrAccumulatedAttention = "AccumulatedAttention";
 constexpr auto kAttrWaitEvent = "wait_event";
 constexpr auto kAttrRecordEventStream = "record_event_stream";
 constexpr auto kAttrWaitEventStream = "wait_event_stream";
@@ -341,6 +342,7 @@ constexpr auto kAttrKernelBackoffWithFailureType = "kernel_backoff_with_failure_
 constexpr auto kAttrKernelGraph = "kernel_graph";
 constexpr auto kAttrPreKernelGraph = "pre_kernel_graph";
 constexpr auto kAttrKernelGraphBoundary = "kernel_graph_boundary";
+constexpr auto kAttrKernelPacketNode = "kernel_packet_node";
 constexpr auto kAttrNeedInline = "need_inline";
 constexpr auto kAttrOriFusionName = "ori_fusion_name";
 constexpr auto kAttrDynamicLenName = "is_dynamic_len";
@@ -407,6 +409,11 @@ constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
 constexpr auto kAttrOriginOutputShape = "origin_output_shape";
 constexpr auto kAttrOriginInputShapes = "origin_input_shapes";
 constexpr char kAttrNotRemove[] = "not_remove";
+<<<<<<< HEAD
+=======
+constexpr const char kAttrValueDepend[] = "value_depend";
+constexpr const char kAttrOnlyDependShape[] = "only_depend_shape";
+>>>>>>> upstream/br_base
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -722,6 +729,10 @@ enum class InputType {
   kUnkown,
 };
 
+// Return vec<filename, line number, function name>
+COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();
+COMMON_EXPORT std::string GetPythonStackStr_();
+
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
 COMMON_EXPORT bool IsOneOfOperator(const std::string &name);
 COMMON_EXPORT bool IsOneOfNotSupportedTransFormat(const std::string &format);
@@ -748,7 +759,10 @@ COMMON_EXPORT bool IsMemoryPoolRecycle();
 COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);
 // only sync once flag
 COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
+<<<<<<< HEAD
 
+=======
+>>>>>>> upstream/br_base
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
 COMMON_EXPORT std::string GetPythonStackStr();

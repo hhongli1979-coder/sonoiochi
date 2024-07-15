@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-import os
 import inspect
 from functools import wraps
 from mindspore import nn
@@ -45,6 +44,7 @@ def run_with_cell(fn):
     return wrapper
 
 
+<<<<<<< HEAD
 def run_with_cell_ext(jit_config=None):
     def cell_wrap_fn(fn):
         if fn is None:
@@ -62,6 +62,8 @@ def run_with_cell_ext(jit_config=None):
     return cell_wrap_fn
 
 
+=======
+>>>>>>> upstream/br_base
 def run_with_mode(fn):
     if fn is None:
         raise ValueError("fn cannot be none!")
@@ -86,6 +88,26 @@ def run_with_mode(fn):
     return wrapper
 
 
+<<<<<<< HEAD
+=======
+def run_with_cell_ext(jit_config=None):
+    def cell_wrap_fn(fn):
+        if fn is None:
+            raise ValueError("fn cannot be none!")
+
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            cell_obj = Net(fn)
+            if jit_config:
+                cell_obj.set_jit_config(jit_config)
+            return cell_obj(*args, **kwargs)
+
+        return wrapper
+
+    return cell_wrap_fn
+
+
+>>>>>>> upstream/br_base
 def to_cell_obj(fn):
     cell_obj = Net(fn)
     return cell_obj
@@ -152,11 +174,12 @@ def run_test_with_On(test_func):
         if not need_run_graph_op_mode(test_func, args, kwargs):
             return
 
+        org_jit_level = ms.get_context('jit_level')
         try:
-            # set environment var GRAPH_OP_RUN='1' to run graph in kernel mode
-            os.environ['GRAPH_OP_RUN'] = '1'
+            # run graph in kernel by kernel mode
+            ms.set_context(jit_level='O0')
             test_func(*args, **kwargs)
         finally:
-            del os.environ['GRAPH_OP_RUN']
+            ms.set_context(jit_level=org_jit_level)
 
     return wrapper

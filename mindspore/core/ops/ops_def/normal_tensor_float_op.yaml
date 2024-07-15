@@ -6,11 +6,17 @@ normal_tensor_float:
         std:
             dtype: float
         seed:
+<<<<<<< HEAD
             dtype: int
             type_cast: tensor
         offset:
             dtype: int
             type_cast: tensor
+=======
+            dtype: tensor
+        offset:
+            dtype: tensor
+>>>>>>> upstream/br_base
     returns:
         output: 
             dtype: tensor
@@ -20,3 +26,7 @@ normal_tensor_float:
         disable: True
     dispatch:
         enable: True
+<<<<<<< HEAD
+=======
+        Ascend: NormalTensorFloatAscend
+>>>>>>> upstream/br_base

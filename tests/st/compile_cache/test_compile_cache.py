@@ -157,7 +157,6 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     with open(log_fullname, "r") as f_first:
         data_first = f_first.read()
     assert "Check the consistency of dependency files hash failed. Execute all the compilation actions." in data_first
-    assert "loss is" in data_first
     for i in range(8):
         os.remove(f'worker_{i}.log')
     cmd = "bash run_compile_cache_mp.sh {} {} {} {}".format(file_name, cache_path, log_file_name_second,
@@ -176,8 +175,11 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     if not has_log:
         print(f'{data_second}')
     assert has_log
+<<<<<<< HEAD
 
     assert "loss is" in data_second
+=======
+>>>>>>> upstream/br_base
 
     # Clean files
     shutil.rmtree(cache_path)

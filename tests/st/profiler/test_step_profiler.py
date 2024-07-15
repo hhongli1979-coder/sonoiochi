@@ -98,7 +98,11 @@ class TestProfiler:
     @security_off_wrap
     def test_ascend_profiler(self):
         ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
+<<<<<<< HEAD
         ms.set_context(jit_config={"jit_level": "O2"})
+=======
+        ms.set_context(jit_level="O2")
+>>>>>>> upstream/br_base
 
         profile_call_back = StopAtStep(5, 8, self.data_path)
 

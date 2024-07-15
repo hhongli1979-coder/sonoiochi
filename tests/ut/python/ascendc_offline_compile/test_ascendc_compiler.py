@@ -4,7 +4,10 @@ import tempfile
 import argparse
 import shutil
 from unittest.mock import patch
+<<<<<<< HEAD
 import mindspore.custom_compiler.setup as setup
+=======
+>>>>>>> upstream/br_base
 from mindspore.custom_compiler.setup import CustomOOC, get_config
 
 
@@ -153,6 +156,7 @@ def test_install_custom():
 class TestAscendCCompile():
     def setup(self):
         script_path, _ = os.path.split(__file__)
+<<<<<<< HEAD
         src_dir = script_path + "/../../../../mindspore/ccsrc/plugin/device/ascend/hal/custom_compiler"
         dest_dir = script_path + "/../../../../mindspore/python/mindspore/custom_compiler"
         for item in os.listdir(src_dir):
@@ -176,6 +180,18 @@ class TestAscendCCompile():
                 shutil.rmtree(file_name)
             else:
                 os.remove(file_name)
+=======
+        self.dest_dir = script_path + "/../../../../mindspore/python/mindspore/custom_compiler"
+        self.custom_project = os.path.join(self.dest_dir, 'CustomProject')
+        cmake_preset = os.path.join(script_path, "CMakePresets.json")
+        os.makedirs(self.custom_project, exist_ok=True)
+        os.makedirs(os.path.join(self.custom_project, "op_host"), exist_ok=True)
+        os.makedirs(os.path.join(self.custom_project, "op_kernel"), exist_ok=True)
+        shutil.copy(cmake_preset, self.custom_project)
+
+    def teardown(self):
+        shutil.rmtree(self.custom_project)
+>>>>>>> upstream/br_base
 
     def test_compile_config(self):
         """
@@ -188,8 +204,12 @@ class TestAscendCCompile():
                                             vendor_name="test_case")
             custom_ooc = CustomOOC(input_args)
             custom_ooc.compile_config()
+<<<<<<< HEAD
             dir_path, _ = os.path.split(setup.__file__)
             with open(os.path.join(dir_path, 'CMakePresets.json'), 'r', encoding='utf-8') as f:
+=======
+            with open(os.path.join(self.custom_project, 'CMakePresets.json'), 'r', encoding='utf-8') as f:
+>>>>>>> upstream/br_base
                 data = json.load(f)
             assert data['configurePresets'][0]["cacheVariables"]["ASCEND_CANN_PACKAGE_PATH"]["value"] == temp_dir
             assert data['configurePresets'][0]["cacheVariables"]["ASCEND_COMPUTE_UNIT"]["value"] == "ascend310p"

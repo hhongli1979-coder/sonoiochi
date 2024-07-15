@@ -63,8 +63,13 @@ class MoeFinalizeRoutingNet(Cell):
 
 
 @pytest.mark.level1
+<<<<<<< HEAD
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+=======
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_x86_ascend910b_training
+>>>>>>> upstream/br_base
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_moe_finalize_routing_case0(mode):
@@ -109,8 +114,13 @@ def test_moe_finalize_routing_case0(mode):
 
 
 @pytest.mark.level1
+<<<<<<< HEAD
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+=======
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_x86_ascend910b_training
+>>>>>>> upstream/br_base
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_moe_finalize_routing_case1(mode):

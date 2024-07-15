@@ -129,7 +129,11 @@ bool HcomUtil::GetHcomCount(const PrimitivePtr &primitive, const vector<HcclData
     if (!all_dynamic && (type_size == 0 || input_size % type_size != 0)) {
       MS_LOG(ERROR) << "primitive=" << primitive->name() << ", Input_size[" << input_size << "],Type_size[" << type_size
                     << "] != 0, fail!"
+<<<<<<< HEAD
                     << "shape_list[i]=" << shape_list[i];
+=======
+                    << " shape_list[i]=" << shape_list[i];
+>>>>>>> upstream/br_base
       return false;
     }
     total_size += input_size / type_size;

@@ -16,8 +16,13 @@ mindspore.communication.comm_func.scatter_tensor
         - **group** (str，可选) - 表示通信域。默认值： ``GlobalComm.WORLD_COMM_GROUP`` 。
 
     返回：
+<<<<<<< HEAD
         Tensor，即 :math:`(x_1/src, x_2, ..., x_R)` 。
         Tensor第0维等于输入数据第0维除以 `src` ，其他维度相同。
+=======
+        Tensor，即 :math:`(x_1/src\_rank, x_2, ..., x_R)` 。
+        Tensor第0维等于输入数据第0维除以 `src`，其他维度相同。
+>>>>>>> upstream/br_base
 
     异常：
         - **TypeError** - 首个输入的数据类型不为Tensor，`op` 或 `group` 不是str。

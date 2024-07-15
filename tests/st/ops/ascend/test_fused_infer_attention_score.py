@@ -12,7 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+<<<<<<< HEAD
 import os
+=======
+>>>>>>> upstream/br_base
 import numpy as np
 import pytest
 import math
@@ -20,7 +23,11 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
+<<<<<<< HEAD
 from mindspore.ops.operations import _infer_ops as P
+=======
+from mindspore.ops import auto_generate as P
+>>>>>>> upstream/br_base
 from mindspore.ops.function.nn_func import prompt_flash_attention, incre_flash_attention
 
 class PromptFlashAttention(nn.Cell):
@@ -88,8 +95,13 @@ class FusedInferAttentionScoreFunc(nn.Cell):
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+=======
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
+>>>>>>> upstream/br_base
 def test_fused_infer_attention_score_pfa_bsh_fwd(context_mode):
     """
     Feature: test FusedInferAttentionScore.
@@ -97,7 +109,11 @@ def test_fused_infer_attention_score_pfa_bsh_fwd(context_mode):
     Expectation: the result match with PromptFlashAttention result.
     """
     ms.context.set_context(mode=context_mode)
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "0"
+=======
+    ms.context.set_context(jit_level='O2')
+>>>>>>> upstream/br_base
     np.random.seed(968941859)
     B = 1
     S = 256
@@ -110,7 +126,11 @@ def test_fused_infer_attention_score_pfa_bsh_fwd(context_mode):
     k = np.random.rand(B, S, KV_H).astype(np.float16)
     v = np.random.rand(B, S, KV_H).astype(np.float16)
     mask_shape = [B, S, S]
+<<<<<<< HEAD
     att = np.zeros(mask_shape).astype(np.bool)
+=======
+    att = np.zeros(mask_shape).astype(np.bool_)
+>>>>>>> upstream/br_base
     query = Tensor(q, dtype=mstype.float16)
     key = Tensor(k, dtype=mstype.float16)
     value = Tensor(v, dtype=mstype.float16)
@@ -128,15 +148,23 @@ def test_fused_infer_attention_score_pfa_bsh_fwd(context_mode):
                            None, None, None, None, None, None,
                            None, None, None, None, None, None)
     fias_result_att = fias_result[0]
+<<<<<<< HEAD
     del os.environ['GRAPH_OP_RUN']
+=======
+>>>>>>> upstream/br_base
     assert fias_result_att.shape == pfa_attention_out.shape
     np.testing.assert_allclose(fias_result_att.asnumpy(), pfa_attention_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+=======
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
+>>>>>>> upstream/br_base
 def test_fused_infer_attention_score_pfa_bnsd_fwd(context_mode):
     """
     Feature: test FusedInferAttentionScore.
@@ -144,7 +172,11 @@ def test_fused_infer_attention_score_pfa_bnsd_fwd(context_mode):
     Expectation: the result match with PromptFlashAttention result.
     """
     ms.context.set_context(mode=context_mode)
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "0"
+=======
+    ms.context.set_context(jit_level='O2')
+>>>>>>> upstream/br_base
     np.random.seed(968941859)
     B = 1
     Q_N = 10
@@ -173,15 +205,23 @@ def test_fused_infer_attention_score_pfa_bnsd_fwd(context_mode):
                            None, None, None, None, None, None)
     fias_result_att = fias_result[0]
 
+<<<<<<< HEAD
     del os.environ['GRAPH_OP_RUN']
+=======
+>>>>>>> upstream/br_base
     assert fias_result_att.shape == attention_out.shape
     np.testing.assert_allclose(attention_out.asnumpy(), fias_result_att.asnumpy(), rtol=5e-3, atol=5e-3)
 
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+=======
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
+>>>>>>> upstream/br_base
 def test_fused_infer_attention_score_bnsd_incre(context_mode):
     """
     Feature: test FusedInferAttentionScore.
@@ -189,7 +229,11 @@ def test_fused_infer_attention_score_bnsd_incre(context_mode):
     Expectation: the result match with increFlashAttention result.
     """
     ms.context.set_context(mode=context_mode)
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "0"
+=======
+    ms.context.set_context(jit_level='O2')
+>>>>>>> upstream/br_base
     np.random.seed(968941859)
     B = 1
     Q_N = 5
@@ -218,14 +262,22 @@ def test_fused_infer_attention_score_bnsd_incre(context_mode):
                            None, None, None, None, None, None, None,
                            None, None, None, None, None)
     fias_result_att = fias_result[0]
+<<<<<<< HEAD
     del os.environ['GRAPH_OP_RUN']
+=======
+>>>>>>> upstream/br_base
     assert fias_result_att.shape == ifa_out.shape
     np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+=======
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
+>>>>>>> upstream/br_base
 def test_fused_infer_attention_score_bnsd_incre_antiquant(context_mode):
     """
     Feature: test FusedInferAttentionScore.
@@ -233,7 +285,11 @@ def test_fused_infer_attention_score_bnsd_incre_antiquant(context_mode):
     Expectation: the result match with increFlashAttention result.
     """
     ms.context.set_context(mode=context_mode)
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "0"
+=======
+    ms.context.set_context(jit_level='O2')
+>>>>>>> upstream/br_base
     np.random.seed(968941859)
     B = 1
     Q_N = 5
@@ -266,14 +322,22 @@ def test_fused_infer_attention_score_bnsd_incre_antiquant(context_mode):
                            None, None, None, None, None, None, None,
                            antiquant_scale, antiquant_offset, None, None, None)
     fias_result_att = fias_result[0]
+<<<<<<< HEAD
     del os.environ['GRAPH_OP_RUN']
+=======
+>>>>>>> upstream/br_base
     assert fias_result_att.shape == ifa_out.shape
     np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+=======
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
+>>>>>>> upstream/br_base
 def test_fused_infer_attention_score_bsh_incre(context_mode):
     """
     Feature: test FusedInferAttentionScore.
@@ -281,7 +345,11 @@ def test_fused_infer_attention_score_bsh_incre(context_mode):
     Expectation: the result match with increFlashAttention result.
     """
     ms.context.set_context(mode=context_mode)
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "0"
+=======
+    ms.context.set_context(jit_level='O2')
+>>>>>>> upstream/br_base
     np.random.seed(968941859)
     B = 1
     Q_N = 5
@@ -307,14 +375,22 @@ def test_fused_infer_attention_score_bsh_incre(context_mode):
                            None, None, None, None, None, None, None,
                            None, None, None, None, None)
     fias_result_att = fias_result[0]
+<<<<<<< HEAD
     del os.environ['GRAPH_OP_RUN']
+=======
+>>>>>>> upstream/br_base
     assert fias_result_att.shape == ifa_out.shape
     np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+=======
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
+>>>>>>> upstream/br_base
 def test_fused_infer_attention_score_bsh_incre_antiquant(context_mode):
     """
     Feature: test FusedInferAttentionScore.
@@ -322,7 +398,11 @@ def test_fused_infer_attention_score_bsh_incre_antiquant(context_mode):
     Expectation: the result match with increFlashAttention result.
     """
     ms.context.set_context(mode=context_mode)
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "0"
+=======
+    ms.context.set_context(jit_level='O2')
+>>>>>>> upstream/br_base
     np.random.seed(968941859)
     B = 1
     Q_N = 5
@@ -354,14 +434,22 @@ def test_fused_infer_attention_score_bsh_incre_antiquant(context_mode):
                            None, None, None, None, None, None, None,
                            antiquant_scale, antiquant_offset, None, None, None)
     fias_result_att = fias_result[0]
+<<<<<<< HEAD
     del os.environ['GRAPH_OP_RUN']
+=======
+>>>>>>> upstream/br_base
     assert fias_result_att.shape == ifa_out.shape
     np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
+<<<<<<< HEAD
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+=======
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
+>>>>>>> upstream/br_base
 def test_fused_infer_attention_score_pfa_bnsd_fwd_dynamic(context_mode):
     """
     Feature: test FusedInferAttentionScore.
@@ -369,7 +457,11 @@ def test_fused_infer_attention_score_pfa_bnsd_fwd_dynamic(context_mode):
     Expectation: the result match with PromptFlashAttention result.
     """
     ms.context.set_context(mode=context_mode)
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "0"
+=======
+    ms.context.set_context(jit_level='O2')
+>>>>>>> upstream/br_base
     np.random.seed(968941859)
     B = 1
     Q_N = 10
@@ -404,6 +496,9 @@ def test_fused_infer_attention_score_pfa_bnsd_fwd_dynamic(context_mode):
     pfa_attention_out = net(query_v, key_v, value_v, None, None, None, None, None,
                             None, None, None, None, num_heads=Q_N,
                             input_layout='BNSD', num_key_value_heads=N)
+<<<<<<< HEAD
     del os.environ['GRAPH_OP_RUN']
+=======
+>>>>>>> upstream/br_base
     assert fias_result_att.shape == pfa_attention_out.shape
     np.testing.assert_allclose(pfa_attention_out.asnumpy(), fias_result_att.asnumpy(), rtol=5e-3, atol=5e-3)

@@ -33,4 +33,8 @@ mindspore.mint.topk
     异常：
         - **TypeError** - 如果 `sorted` 不是bool。
         - **TypeError** - 如果 `input` 不是Tensor。
+<<<<<<< HEAD
         - **TypeError** - 如果 `k` 不是int。
+=======
+        - **TypeError** - 如果 `k` 不是int。
+>>>>>>> upstream/br_base

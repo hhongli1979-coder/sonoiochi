@@ -31,8 +31,13 @@ def unique_forward_func(inputx, is_sorted=True, return_inverse=False, return_cou
     return unique(inputx, is_sorted, return_inverse, return_counts, dim)
 
 @test_utils.run_with_cell
+<<<<<<< HEAD
 def unique_forward_func_dynamic(inputx, is_sorted=True):
     return unique(inputx, is_sorted, True, True, 1)
+=======
+def unique_forward_func_dynamic(inputx, is_sorted=True, dim=1):
+    return unique(inputx, is_sorted, True, True, dim)
+>>>>>>> upstream/br_base
 
 
 @pytest.mark.level0
@@ -142,10 +147,21 @@ def test_ops_unique_dynamic_shape():
     """
     x1 = ms.Tensor(generate_random_input((7, 8, 9)))
     sorted1 = True
+<<<<<<< HEAD
 
     x2 = ms.Tensor(generate_random_input((7, 8, 9)))
     sorted2 = False
 
     test_cell = test_utils.to_cell_obj(unique_forward_func_dynamic)
     TEST_OP(test_cell, [[x1, sorted1], [x2, sorted2]], "", disable_grad=False, disable_mode=["GRAPH_MODE"],
+=======
+    dim1 = 0
+
+    x2 = ms.Tensor(generate_random_input((8, 9)))
+    sorted2 = False
+    dim2 = 1
+
+    test_cell = test_utils.to_cell_obj(unique_forward_func_dynamic)
+    TEST_OP(test_cell, [[x1, sorted1, dim1], [x2, sorted2, dim2]], "", disable_grad=True, disable_mode=["GRAPH_MODE"],
+>>>>>>> upstream/br_base
             disable_yaml_check=True)

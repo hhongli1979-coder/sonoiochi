@@ -1141,7 +1141,10 @@ using PyObjectArray = std::vector<PyObject *>;
 
 static PyObject *CheckAndDoBinary(int op, const PyObjectArray &objs, binaryfunc pyfunc) {
   if (py::isinstance<mindspore::tensor::Tensor>(objs[0])) {
-    return AObject::Convert(objs[0])->Binary(AObject::Convert(objs[1]), op)->GetPyObject().ptr();
+    auto arg0 = py::reinterpret_borrow<py::object>(objs[0]);
+    auto arg1 = py::reinterpret_borrow<py::object>(objs[1]);
+    auto res = pijit::AbstractTensor::Binary(op, arg0, arg1);
+    return res.inc_ref().ptr();
   } else {
     return pyfunc(objs[0], objs[1]);
   }
@@ -2092,8 +2095,13 @@ void OpTrace::JudgeDTypeChangePass() {
   }
   for (size_t i = 0; i < kParamCountTwo; ++i) {
     OpTracePtr trace = CastOpTrace(GetParam(i), CALL_FUNCTION);
+<<<<<<< HEAD
     ConstTracePtr const_op = CastConstTrace(trace->GetParam(kParamIndexOne));
     PyObject *const_param = const_op->GetObject();
+=======
+    ConstTracePtr const_op = trace ? CastConstTrace(trace->GetParam(kParamIndexOne)) : nullptr;
+    PyObject *const_param = const_op ? const_op->GetObject() : nullptr;
+>>>>>>> upstream/br_base
     if (trace != nullptr && const_op != nullptr && const_param != nullptr &&
         py::isinstance<mindspore::PrimitivePyAdapter>(const_param) &&
         py::cast<mindspore::PrimitivePyAdapterPtr>(const_param)->name() == kDTypePrimName) {

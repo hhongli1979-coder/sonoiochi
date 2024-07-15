@@ -24,6 +24,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr RandLikeExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+<<<<<<< HEAD
                                                  const BaseTensorPtr &tensor_tensor,
                                                  const std::optional<Int64ImmPtr> &dtype, const Int64ImmPtr &seed,
                                                  const Int64ImmPtr &offset) {
@@ -35,6 +36,13 @@ tensor::BaseTensorPtr RandLikeExtAscendCustomize(const std::shared_ptr<OpRunner>
   auto seed_imm = GetValue<int64_t>(seed);
   auto offset_imm = GetValue<int64_t>(offset);
 
+=======
+                                                 const BaseTensorPtr &tensor_tensor, const BaseTensorPtr &seed,
+                                                 const BaseTensorPtr &offset, const std::optional<Int64ImmPtr> &dtype) {
+  OpRunner::InferOpOutput(op, tensor_tensor, seed, offset, dtype);
+
+  auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+>>>>>>> upstream/br_base
   auto device_context = op->device_context();
   auto outputs = op->outputs();
   PyBoostUtils::PrepareOpInputs(device_context, op->stream_id(), tensor_tensor);
@@ -45,14 +53,26 @@ tensor::BaseTensorPtr RandLikeExtAscendCustomize(const std::shared_ptr<OpRunner>
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, tensor_tensor, seed_imm, offset_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
+<<<<<<< HEAD
+=======
+    constexpr double from_imm = 0.0;
+    constexpr double to_imm = 1.0;
+>>>>>>> upstream/br_base
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, tensor_tensor);
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
+<<<<<<< HEAD
     LAUNCH_ACLNN(aclnnInplaceUniform, device_context, op->stream_id(), outputs[0], 0., 1., seed_imm, offset_imm);
   }));
   return outputs[0];
+=======
+    LAUNCH_ACLNN(aclnnInplaceUniform, device_context, op->stream_id(), outputs[kIndex0], from_imm, to_imm, seed_imm,
+                 offset_imm);
+  }));
+  return outputs[kIndex0];
+>>>>>>> upstream/br_base
 }
 }  // namespace pyboost
 }  // namespace kernel

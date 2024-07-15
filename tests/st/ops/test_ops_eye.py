@@ -29,10 +29,16 @@ def eye_forward_func(n, m, dtype=ms.float32):
     return mint.eye(n, m, dtype)
 
 
+<<<<<<< HEAD
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
+=======
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+>>>>>>> upstream/br_base
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_eye_forward(context_mode):
@@ -56,7 +62,10 @@ def test_ops_eye_forward(context_mode):
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
+<<<<<<< HEAD
 @pytest.mark.platform_x86_gpu_training
+=======
+>>>>>>> upstream/br_base
 @pytest.mark.platform_arm_ascend_training
 def test_eye_dynamic():
     """

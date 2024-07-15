@@ -21,7 +21,7 @@ from mindspore import nn
 from mindspore import ops
 from mindspore import Tensor
 from mindspore.ops.function import prod
-from mindspore.ops.function import mean_ext as mean
+from mindspore.ops.function.math_func import mean_ext as mean
 from mindspore.ops.composite import GradOperation
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -312,14 +312,14 @@ def test_sum_default_dtype(axis, in_dtype, context_mode):
     np.testing.assert_equal(grads.dtype, in_dtype)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('keep_dims', [False, True])
-@pytest.mark.parametrize('in_dtype', [mstype.float16])
+@pytest.mark.parametrize('in_dtype', [mstype.float32])
 @pytest.mark.parametrize('out_dtype', [mstype.float32])
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_prod_normal(keep_dims, in_dtype, out_dtype, context_mode):

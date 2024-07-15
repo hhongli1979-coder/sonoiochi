@@ -36,6 +36,10 @@
 #include "ops/structure_ops.h"
 #include "mindspore/core/ir/cell.h"
 #include "pybind_api/ir/primitive_py.h"
+<<<<<<< HEAD
+=======
+#include "ops/auto_generate/gen_ops_primitive.h"
+>>>>>>> upstream/br_base
 
 namespace mindspore {
 namespace pijit {
@@ -1319,6 +1323,13 @@ bool GraphBuilder::DoCompare(const Instr &instr) {
         PyErr_Clear();
       } else if (l->GetVobj()->GetType() == AObject::kTypeTensor || r->GetVobj()->GetType() == AObject::kTypeTensor) {
         o = l->GetVobj()->GetType() == AObject::kTypeTensor ? l->GetVobj() : r->GetVobj();
+<<<<<<< HEAD
+=======
+        auto tensor_type = py::reinterpret_borrow<py::object>(GetMsTensorType());
+        py::object dtype_bool = Utils::GetModuleAttr("mindspore.common.dtype", "bool_");
+        auto result_tensor = tensor_type(o->GetPyObject(), dtype_bool);
+        o = AObject::Convert(result_tensor);
+>>>>>>> upstream/br_base
       } else {
         o = AObject::MakeAObject(AObject::kTypeBool);
       }
@@ -3079,7 +3090,11 @@ bool IsSatisfyPruneLimit(int cond, Graph *graph_, ValueNode *cond_node) {
   }
   auto tr = graph_->TraceValueNode(cond_node);
   if (tr == nullptr) {
+<<<<<<< HEAD
     if (kPIJitConfigDefault.getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0) {
+=======
+    if (graph_->Config().getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0) {
+>>>>>>> upstream/br_base
       PyObject *bool_value = cond_node->GetVobj()->GetPyObject().ptr();
       if ((bool_value == Py_True || bool_value == Py_False) && TryGuardEscape(cond_node)) {
         return true;
@@ -3537,11 +3552,35 @@ bool MindGraphBuilder::HandleCallClass(CallNode *call_node) {
   return false;
 }
 
+<<<<<<< HEAD
+=======
+// Fix dynamic shape tensor get shape issue.
+// Guard and Renormalize strategy should be refactored later.
+py::object MindGraphBuilder::HandleGetShapeOfDynamicLengthTensor(const py::object &object) {
+  auto anf_node = fg_builder_->ReadLocalVariable(object);
+  if (anf_node == nullptr || anf_node->abstract() == nullptr) {
+    return py::object();
+  }
+  auto abs = anf_node->abstract();
+  auto shape = abs->BuildShape();
+  if (!shape->isa<abstract::TensorShape>()) {
+    return py::object();
+  }
+  const auto &tensor_shape = shape->cast<abstract::TensorShapePtr>()->GetShapeVector();
+  if (std::all_of(tensor_shape.begin(), tensor_shape.end(), [](auto e) { return e > 0; })) {
+    return py::object();
+  }
+  std::vector<py::object> input_objects = {object};
+  return fg_builder_->AddNode(prim::kPrimShape, input_objects);
+}
+
+>>>>>>> upstream/br_base
 ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &instr) {
   auto attr_node = NewValueNode(target_node->get_attr(instr.name()), instr, {target_node});
   MS_EXCEPTION_IF_NULL(attr_node);
   ValueNode *graph_attr_node = nullptr;
   auto attr_obj = attr_node->GetVobj()->GetPyObject();
+<<<<<<< HEAD
   // If the attr_obj can convert to anf node directly, return the origin attr node.
   if (fg_builder_->AddAttrPythonObject(attr_obj)) {
     graph_attr_node = attr_node;
@@ -3567,6 +3606,45 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
              attr_type != AObject::kTypeCFunction) {
     graph_->GuardValueNode(graph_attr_node, GuardLevel::GDeduce);
   }
+=======
+  if (instr.name() == "shape") {
+    auto ret_object = HandleGetShapeOfDynamicLengthTensor(target_node->GetVobj()->GetPyObject());
+    if (ret_object.ptr() != nullptr) {
+      return NewValueNode(AObject::Convert(ret_object), instr, {target_node});
+    }
+  }
+  // If the attr_obj can convert to anf node directly, return the origin attr node.
+  if (fg_builder_->AddAttrPythonObject(attr_obj)) {
+    graph_attr_node = attr_node;
+  } else {
+    std::vector<py::object> input_objects = {target_node->GetVobj()->GetPyObject(), py::str(instr.name())};
+    auto graph_attr_obj = fg_builder_->AddNode(prim::kPrimGetAttr, input_objects);
+    if (graph_attr_obj.ptr() == nullptr) {
+      graph_attr_node = attr_node;
+    } else {
+      graph_attr_node = NewValueNode(AObject::Convert(graph_attr_obj), instr, {target_node});
+    }
+  }
+  // Add Id guard for parameter, in case default value for parameter change in execution.
+  if (attr_obj.ptr() != nullptr && py::hasattr(attr_obj, "__parameter__") &&
+      py::isinstance<tensor::MetaTensor>(attr_obj)) {
+    graph_->GuardValueNode(graph_attr_node, GuardLevel::GId);
+    return graph_attr_node;
+  }
+  // Add Guard for getattr node. For scalar/list/tuple/primitive, need to guard value. Otherwise, guard type and shape.
+  AObject::Type attr_type = graph_attr_node->GetVobj() ? graph_attr_node->GetVobj()->GetType() : AObject::kTypeAnyValue;
+  static const std::vector<AObject::Type> const_type = {AObject::kTypeInt,      AObject::kTypeFloat, AObject::kTypeBool,
+                                                        AObject::kTypeTuple,    AObject::kTypeList,  AObject::kTypeDict,
+                                                        AObject::kTypePrimitive};
+  // Need to check whether the guard is failed in the future.
+  if (std::any_of(const_type.begin(), const_type.end(),
+                  [attr_type](const AObject::Type type) { return attr_type == type; })) {
+    graph_->GuardValueNode(graph_attr_node, GuardLevel::GEqual);
+  } else if (attr_type != AObject::kTypeFunction && attr_type != AObject::kTypeBoundMethod &&
+             attr_type != AObject::kTypeCFunction) {
+    graph_->GuardValueNode(graph_attr_node, GuardLevel::GDeduce);
+  }
+>>>>>>> upstream/br_base
   return graph_attr_node;
 }
 

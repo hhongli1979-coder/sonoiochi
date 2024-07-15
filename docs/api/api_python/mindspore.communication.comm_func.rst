@@ -13,12 +13,23 @@ mindspore.communication.comm_func
 
     mindspore.communication.comm_func.all_gather_into_tensor
     mindspore.communication.comm_func.all_reduce
+<<<<<<< HEAD
     mindspore.communication.comm_func.all_to_all_single
     mindspore.communication.comm_func.barrier
+=======
+    mindspore.communication.comm_func.all_to_all_single_with_output_shape
+    mindspore.communication.comm_func.all_to_all_with_output_shape
+    mindspore.communication.comm_func.barrier
+    mindspore.communication.comm_func.batch_isend_irecv
+>>>>>>> upstream/br_base
     mindspore.communication.comm_func.broadcast
     mindspore.communication.comm_func.gather_into_tensor
     mindspore.communication.comm_func.irecv
     mindspore.communication.comm_func.isend
+<<<<<<< HEAD
+=======
+    mindspore.communication.comm_func.P2POp
+>>>>>>> upstream/br_base
     mindspore.communication.comm_func.reduce
     mindspore.communication.comm_func.reduce_scatter_tensor
     mindspore.communication.comm_func.scatter_tensor

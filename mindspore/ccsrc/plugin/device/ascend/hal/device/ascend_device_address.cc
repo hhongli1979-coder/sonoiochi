@@ -931,7 +931,15 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
     if (type_id() == kObjectTypeString) {
       // NOTE: For string type, ge::StringHead.len does not include '\0', since kernel_tensor allocated size including
       // '\0', see method `CreateDeviceAddressForScalarAndString` defined in `device_address_utils.cc`, and method
-      // `PrepareDataForStringValue` defined in `device_address_utils.cc`, so here pass `size - 1` to `head.len`.
+      // `PrepareDataForStringValue` defined in `data_prepare_actor.cc`, so here pass `size - 1` to `head.len`.
+      // NOTE: method `CopyHostToDevice` can be triggered from the two scenarios as below:
+      // 1. method `CopyNoneTensorDataToDevice` in `device_address_utils.cc` passes a kernel tensor, the parameter
+      // `size` include `ge::StringHead`
+      // 2. method `PrepareDataForStringValue` in `data_prepare_actor.cc` passes a raw string, the parameter `size` does
+      // not include `ge::StringHead`
+      if (size == GetSize() && size >= sizeof(ge::StringHead)) {
+        size -= sizeof(ge::StringHead);
+      }
       ge::StringHead head{.addr = sizeof(ge::StringHead), .len = static_cast<int64_t>(size) - 1};
       // sync string head info from device to host
       SyncMemory(GetDevicePtr(), &head, sizeof(ge::StringHead), ACL_MEMCPY_HOST_TO_DEVICE, nullptr);
@@ -1194,6 +1202,7 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
     return true;
   }
   bool ret_sync = false;
+<<<<<<< HEAD
   if (trans_flag) {
     if (async_copy) {
       ret_sync = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
@@ -1224,6 +1233,23 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
       } else {
         ret_sync = true;
       }
+=======
+  if (async_copy) {
+    if (trans_flag) {
+      ret_sync = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
+    } else {
+      ret_sync = SyncDeviceToHost(host_size, out_tensor->data_c());
+    }
+  } else {
+    // copy device to host using sync mode
+    auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, out_tensor->data_c(), host_size, GetDevicePtr(), GetSize(),
+                                         ACL_MEMCPY_DEVICE_TO_HOST);
+    if (ret_rt_memcpy != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "SyncDeviceToHost: aclrtMemcpy mem size[" << GetSize() << "] fail, ret[" << ret_rt_memcpy << "]";
+      return false;
+    } else {
+      ret_sync = true;
+>>>>>>> upstream/br_base
     }
   }
   if (!ret_sync) {

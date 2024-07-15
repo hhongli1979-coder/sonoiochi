@@ -105,12 +105,15 @@ enum Reduction : int64_t {
   MEAN = 1,
   NONE = 2,
   UPDATE = 3,
+<<<<<<< HEAD
 };
 
 enum Reduce : int64_t {
   REDUCE_NONE = 0,
   ADD = 1,
   MULTIPLY = 2,
+=======
+>>>>>>> upstream/br_base
 };
 
 enum PadMode : int64_t {

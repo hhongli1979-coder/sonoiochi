@@ -15,5 +15,9 @@
 
 """Operator of infer net"""
 # pylint: disable=unused-import
+<<<<<<< HEAD
 from ..auto_generate import (QuantV2, QuantBatchMatmul, WeightQuantBatchMatmul, KVCacheScatterUpdate,
+=======
+from ..auto_generate import (QuantV2, DynamicQuantExt, QuantBatchMatmul, WeightQuantBatchMatmul, KVCacheScatterUpdate,
+>>>>>>> upstream/br_base
                              FusedInferAttentionScore, GroupedMatmul, MoeFinalizeRouting)

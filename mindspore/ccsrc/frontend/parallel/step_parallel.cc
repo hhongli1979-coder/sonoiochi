@@ -413,6 +413,7 @@ Status ObtainOutputTensorLayout(const OperatorInfoPtr &next_distribute_operator,
                                                           : next_distribute_operator->inputs_tensor_info();
   size_t out_layout_index = LongToSize(node_pair.second[node_pair.second.size() - 1] - 1);
   if (out_layout_index >= next_inputs_tensor_info.size()) {
+<<<<<<< HEAD
     if (next_distribute_operator->name().find(INDEX_SELECT) != std::string::npos) {
       out_layout_index = out_layout_index - 1;
     } else {
@@ -420,6 +421,11 @@ Status ObtainOutputTensorLayout(const OperatorInfoPtr &next_distribute_operator,
                    << next_inputs_tensor_info.size() << ", next node is " << next_cnode->DebugString();
       return FAILED;
     }
+=======
+    MS_LOG(INFO) << "The index is out of range, the index is " << out_layout_index << ", the vector size is "
+                 << next_inputs_tensor_info.size() << ", next node is " << next_cnode->DebugString();
+    return FAILED;
+>>>>>>> upstream/br_base
   }
   TensorInfo tensorinfo_out = next_inputs_tensor_info[out_layout_index];
   *tensorlayout_out = tensorinfo_out.tensor_layout();
@@ -867,6 +873,9 @@ static void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
       auto do_recompute = GetValue<bool>(origin_prim_attrs[RECOMPUTE_COMM_OP]);
       MS_LOG(INFO) << "The redistribution node in reshape would not be recomputed.";
       prim->set_attr(RECOMPUTE, MakeValue(do_recompute));
+    }
+    if (prim->name() == GET_NEXT && origin_prim_attrs.find(SYMBOLS) != origin_prim_attrs.end()) {
+      prim->set_attr(SYMBOLS, origin_prim_attrs[SYMBOLS]);
     }
     if (index == replace_op.size() - 1) {
       replace_node->set_user_data<OperatorInfo>(node->user_data<OperatorInfo>());
@@ -1410,6 +1419,9 @@ static std::pair<AnfNodePtr, int64_t> FindSubGraph(const FuncGraphPtr &graph, co
 }
 
 static CNodePtr InsertAllGatherAfterCast(const std::pair<AnfNodePtr, int> &node_pair) {
+  if (ParallelContext::GetInstance()->pipeline_stage_split_num() <= 1) {
+    return nullptr;
+  }
   auto cnode = node_pair.first->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto graph = cnode->func_graph();
@@ -1824,8 +1836,13 @@ ValuePtr ObtainStrategyForNewShapes(const ShapeBasePtr &shape, const int64_t &de
   return stra_value_ptr;
 }
 
+<<<<<<< HEAD
 void ObtainElementsForStrategy(const std::vector<NewShapes> &new_shape_list, const int64_t &dev_num,
                                std::vector<ValuePtr> *elements) {
+=======
+void ObtainElementsForStrategyNewShape(const std::vector<NewShapes> &new_shape_list, const int64_t &dev_num,
+                                       std::vector<ValuePtr> *elements) {
+>>>>>>> upstream/br_base
   for (size_t i = 0; i < new_shape_list[0].size(); i++) {
     if (new_shape_list[0][i]->empty()) {
       (void)elements->emplace_back(MakeValue(Dimensions()));
@@ -1836,6 +1853,40 @@ void ObtainElementsForStrategy(const std::vector<NewShapes> &new_shape_list, con
   }
 }
 
+<<<<<<< HEAD
+=======
+void ObtainElementsForStrategy(const std::vector<Shapes> &shape_list, const int64_t &dev_num,
+                               std::vector<ValuePtr> *elements) {
+  for (size_t i = 0; i < shape_list[0].size(); i++) {
+    if (shape_list[0][i].empty()) {
+      (void)elements->emplace_back(MakeValue(Dimensions()));
+      continue;
+    }
+    Dimensions input_strategy;
+    input_strategy.push_back(dev_num);
+    if (shape_list[0][i][0] > 0 && shape_list[0][i][0] % dev_num != 0) {
+      MS_LOG(EXCEPTION) << "The shapes of dataset is " << shape_list[0]
+                        << ", the batch dim can not be evenly div by dev_num " << dev_num;
+    }
+    for (size_t j = 1; j < shape_list[0][i].size(); j++) {
+      input_strategy.push_back(1);
+    }
+    (void)elements->emplace_back(MakeValue(input_strategy));
+  }
+}
+
+std::pair<std::vector<Shapes>, std::vector<NewShapes>> ObtainShape(const CNodePtr &node) {
+  std::vector<Shapes> shape_list;
+  std::vector<NewShapes> new_shape_list;
+  if (HasSupportedValueSequence(node)) {
+    new_shape_list = ExtractNewShape(node);
+  } else {
+    shape_list = ExtractShape(node);
+  }
+  return std::make_pair(shape_list, new_shape_list);
+}
+
+>>>>>>> upstream/br_base
 void SetVirtualDatasetStrategy(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
@@ -1875,17 +1926,22 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
       shape_list = ExtractRealDivisor(node);
       MS_LOG(INFO) << "The node is in dynamic shape graph, the real divisor is " << ShapesToString(shape_list[0]);
     } else {
+<<<<<<< HEAD
       if (HasSupportedValueSequence(node)) {
         new_shape_list = ExtractNewShape(node);
       } else {
         shape_list = ExtractShape(node);
       }
+=======
+      std::tie(shape_list, new_shape_list) = ObtainShape(node);
+>>>>>>> upstream/br_base
     }
     if (shape_list.empty() && new_shape_list.empty()) {
       MS_LOG(EXCEPTION) << "Failure:node " << node->ToString() << " failed to extract shape";
     }
     std::vector<ValuePtr> elements;
     if (new_shape_list.empty()) {
+<<<<<<< HEAD
       for (size_t i = 0; i < shape_list[0].size(); i++) {
         if (shape_list[0][i].empty()) {
           (void)elements.emplace_back(MakeValue(Dimensions()));
@@ -1904,6 +1960,11 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
       }
     } else {
       ObtainElementsForStrategy(new_shape_list, dev_num, &elements);
+=======
+      ObtainElementsForStrategy(shape_list, dev_num, &elements);
+    } else {
+      ObtainElementsForStrategyNewShape(new_shape_list, dev_num, &elements);
+>>>>>>> upstream/br_base
     }
     ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
     attrs_temp[IN_STRATEGY] = strategy;
@@ -1925,6 +1986,27 @@ static bool CheckExtractInformation(const CNodePtr &cnode) {
   return IsParallelCareNode(cnode);
 }
 
+StrategyPtr GenerateStandAloneStra(const OperatorInfoPtr &op_info) {
+  StrategyPtr in_strategy;
+  if (op_info->inputs_shape_new().empty()) {
+    in_strategy = GenerateStandAloneStrategy(op_info->inputs_shape());
+  } else {
+    in_strategy = GenerateStandAloneStrategyForNewShapes(op_info->inputs_shape_new());
+  }
+  return in_strategy;
+}
+
+void CheckStrategyAndShape(const StrategyPtr &in_strategy, const OperatorInfoPtr &op_info) {
+  MS_EXCEPTION_IF_NULL(in_strategy);
+  auto has_tuple_stra = in_strategy->HasTupleInTupleStrategy();
+  auto has_new_shape = !op_info->inputs_shape_new().empty();
+  if (has_tuple_stra != has_new_shape) {
+    MS_LOG(EXCEPTION)
+      << "One of the strategy or input shape have tuple in tuple input, but the other does not; in_strategy is "
+      << has_tuple_stra << ", input shape is " << has_new_shape;
+  }
+}
+
 static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &prim, const OperatorInfoPtr &op_info) {
   StrategyPtr in_strategy = nullptr, out_strategy = nullptr;
   auto attrs = prim->attrs();
@@ -1941,6 +2023,7 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
   if (!param_names.empty()) {
     strategy_key_name = prim->name() + "_" + param_names[0].first;
   }
+<<<<<<< HEAD
   bool load_strategy_from_ckpt =
     StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map.find(strategy_key_name) != stra_map.end();
   if (!prim->HasAttr(STAND_ALONE)) {
@@ -1972,6 +2055,8 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
       << "One of the strategy or input shape have tuple in tuple input, but the other does not; in_strategy is "
       << has_tuple_stra << ", input shape is " << has_new_shape;
   }
+=======
+>>>>>>> upstream/br_base
   std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
   std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
   if (ExtractUserConfigLayout(attrs, op_info->inputs_shape(), op_info->outputs_shape(), &in_tensor_layouts,
@@ -1979,7 +2064,29 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
     MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " extract configured layout failed"
                       << trace::DumpSourceLines(cnode);
   }
-  MS_EXCEPTION_IF_NULL(in_strategy);
+  if (in_tensor_layouts.empty() && out_tensor_layouts.empty()) {
+    bool load_strategy_from_ckpt =
+      StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map.find(strategy_key_name) != stra_map.end();
+    if (!prim->HasAttr(STAND_ALONE)) {
+      if (((!StrategyFound(attrs) && !load_strategy_from_ckpt) && !cnode->HasPrimalAttr(IN_STRATEGY)) ||
+          prim->HasAttr(BATCH_PARALLEL)) {
+        MS_LOG(INFO) << "ExtractInformation: the strategy of node " << cnode->ToString() << " prim " << prim->name()
+                     << " is empty, using batch parallel";
+        in_strategy = GenerateBatchParallelStrategy(op_info, prim);
+      } else if (cnode->HasPrimalAttr(IN_STRATEGY)) {
+        in_strategy = ExtractStrategy(cnode->GetPrimalAttr(IN_STRATEGY));
+        out_strategy = ExtractStrategy(cnode->GetPrimalAttr(OUT_STRATEGY));
+      } else if (StrategyFound(attrs)) {
+        in_strategy = ExtractStrategy(attrs[IN_STRATEGY]);
+        out_strategy = ExtractStrategy(attrs[OUT_STRATEGY]);
+      } else {
+        in_strategy = stra_map[strategy_key_name];
+      }
+    } else {
+      in_strategy = GenerateStandAloneStra(op_info);
+    }
+    CheckStrategyAndShape(in_strategy, op_info);
+  }
   if (op_info->Init(in_strategy, out_strategy, in_tensor_layouts, out_tensor_layouts) == FAILED) {
     MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " init failed" << trace::DumpSourceLines(cnode);
   }
@@ -2758,6 +2865,33 @@ static bool IsGatherInfo(const std::string &name) {
   return false;
 }
 
+void AssignStrategyMap(const StrategyPtr &stra, const std::string &strategy_key_name, StrategyMap *stra_map) {
+  if (stra) {
+    (*stra_map)[strategy_key_name] = stra;
+  } else {
+    Strategies new_stra_v;
+    StrategyPtr new_stra = std::make_shared<Strategy>(g_device_manager->stage_id(), new_stra_v);
+    (*stra_map)[strategy_key_name] = new_stra;
+  }
+}
+
+void AssignManualShapeMapForGather(const OperatorInfoPtr &operator_info, const std::string &param_name,
+                                   ManualShapeMap *manual_shape_map) {
+  if (IsGatherInfo(operator_info->name())) {
+    auto gather_info = std::dynamic_pointer_cast<GatherInfo>(operator_info);
+    auto param_split_shapes = gather_info->param_split_shapes();
+    auto index_offsets = gather_info->index_offsets();
+    if (param_split_shapes.size() != index_offsets.size()) {
+      MS_LOG(EXCEPTION) << "In manual split, the param_split_shapes and index_offsets length should be same.";
+    }
+    std::vector<std::pair<int64_t, int64_t>> manual_shape;
+    for (int64_t i = 0; i < UlongToLong(param_split_shapes.size()); ++i) {
+      (void)manual_shape.emplace_back(std::make_pair(param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]));
+    }
+    (*manual_shape_map)[param_name] = manual_shape;
+  }
+}
+
 static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
   if (!StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
     return;
@@ -2793,6 +2927,7 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
       } else {
         stra = operator_info->strategy();
       }
+<<<<<<< HEAD
       if (stra) {
         stra_map[strategy_key_name] = stra;
       } else {
@@ -2800,24 +2935,14 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
         StrategyPtr new_stra = std::make_shared<Strategy>(g_device_manager->stage_id(), new_stra_v);
         stra_map[strategy_key_name] = new_stra;
       }
+=======
+      AssignStrategyMap(stra, strategy_key_name, &stra_map);
+>>>>>>> upstream/br_base
 
       for (auto param_name_pair : param_names) {
         tensor_info_map[param_name_pair.first] = param_name_pair.second->user_data<TensorLayout>();
       }
-      if (IsGatherInfo(operator_info->name())) {
-        auto gather_info = std::dynamic_pointer_cast<GatherInfo>(operator_info);
-        auto param_split_shapes = gather_info->param_split_shapes();
-        auto index_offsets = gather_info->index_offsets();
-        if (param_split_shapes.size() != index_offsets.size()) {
-          MS_LOG(EXCEPTION) << "In manual split, the param_split_shapes and index_offsets length should be same.";
-        }
-        std::vector<std::pair<int64_t, int64_t>> manual_shape;
-        for (int64_t i = 0; i < UlongToLong(param_split_shapes.size()); ++i) {
-          (void)manual_shape.emplace_back(
-            std::make_pair(param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]));
-        }
-        manual_shape_map[param_name] = manual_shape;
-      }
+      AssignManualShapeMapForGather(operator_info, param_name, &manual_shape_map);
     }
   }
   for (auto &cloned_parameter_node : root->parameters()) {
@@ -3297,7 +3422,8 @@ static void InsertDivAndAllReduceForNorm(const NodeUsersMap &node_user_map, cons
     if (cnode->in_forward_flag()) {
       continue;
     }
-    auto expand_dims_node = FindExpandDimsWIthGradScale(cnode, node_user_map, MAX_BFS_DEPTH);
+    constexpr size_t bfs_depth = 10;
+    auto expand_dims_node = FindExpandDimsWIthGradScale(cnode, node_user_map, bfs_depth);
     if (!expand_dims_node) {
       continue;
     }
@@ -3324,7 +3450,7 @@ static AnfNodePtr GetMirrorOp(const NodeUsersMap &node_user_map, const AnfNodePt
       continue;
     }
     while (IsInTrivialNodeList(cnode) || IsSomePrimitive(cnode, LOAD) ||
-           IsPrimitiveCNode(cnode, prim::kPrimMicroStepAllGather)) {
+           IsPrimitiveCNode(cnode, prim::kPrimMicroStepAllGather) || IsPrimitiveCNode(cnode, prim::kPrimAllGather)) {
       auto load_users = node_user_map.at(cnode);
       cnode = node_user_map.at(cnode).front().first->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
@@ -3666,8 +3792,8 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   }
   auto comm_group = FindCommonMirrorGroup(root);
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
-  HandleGlobalNormScale(root, manager);
   MoveMicroMirrorOutCallFunc(root);
+  HandleGlobalNormScale(root, manager);
   if (pipeline_stages > 1 && is_pp_interleave) {
     pipeline_processor->HandleSendParam();
     MarkForwardCNode(root);
@@ -3763,6 +3889,10 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   ParallelPartProcess(all_nodes, root, manager);
   BroadcastLastResult(root, manager);
   MicroBatchPostProcess(root, all_nodes);
+<<<<<<< HEAD
+=======
+  UpdateParamSymbolicShape(root);
+>>>>>>> upstream/br_base
   DumpGraph(root, std::string(STEP_PARALLEL_END));
 
   // step parallel only run once

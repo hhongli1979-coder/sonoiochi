@@ -41,8 +41,10 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
       continue;
     }
 
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), device::tracker::MemType::kKernel,
-                                                   device_tensor->GetSize(), device_tensor);
+    if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), device::tracker::MemType::kKernel,
+                                                     device_tensor->GetSize(), device_tensor);
+    }
 
     try {
       // Allocate memory through the device context.
@@ -225,6 +227,7 @@ void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const 
                                                      somas_info->whole_block_size_, device_ptr,
                                                      device::tracker::MemType::kSomas);
       somas_info->base_address_ = device_ptr;
+      PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, from_aid.Name(), false);
       return;
     }
   } catch (const std::exception &e) {

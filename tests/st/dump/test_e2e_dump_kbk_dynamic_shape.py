@@ -77,7 +77,11 @@ def run_trans_flag(test_name):
         dump_data_path = os.path.join(dump_path, 'rank_0', 'Net', '1', '0')
         assert os.path.exists(dump_data_path)
         if test_name == "test_e2e_dump_dynamic_shape":
+<<<<<<< HEAD
             output_name = "Add.Default_network-Net_Add-op1.0.0.*.output.0.DefaultFormat.npy"
+=======
+            output_name = "Add.Default_network-Net_Add-op0.0.0.*.output.0.DefaultFormat.npy"
+>>>>>>> upstream/br_base
             output_path = glob.glob(os.path.join(dump_data_path, output_name))[0]
             real_path = os.path.realpath(output_path)
             output = np.load(real_path)
@@ -116,7 +120,11 @@ def test_ascend_kernel_by_kernel_dynamic_shape():
     Description: Test kernel by kernel dump in Ascend with trans_flag is configured to true.
     Expectation: Dump files has tensor data in host format (4 dimensions).
     """
+<<<<<<< HEAD
     context.set_context(jit_config={"jit_level": "O0"})
+=======
+    context.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_trans_flag("test_e2e_dump_dynamic_shape")
 
@@ -132,6 +140,10 @@ def test_ascend_kernel_by_kernel_dynamic_shape_custom_statistic():
     Description: Test kernel by kernel dump in Ascend with trans_flag is configured to true.
     Expectation: Dump user configured statistic_category, the config is ["l2norm", "max"].
     """
+<<<<<<< HEAD
     context.set_context(jit_config={"jit_level": "O0"})
+=======
+    context.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_trans_flag("test_e2e_dump_dynamic_shape_custom_statistic")

@@ -763,6 +763,7 @@ def test_while_with_param_basic_grad_three():
 
 
 @pytest.mark.level0
+<<<<<<< HEAD
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_if_with_param_grad():
@@ -812,6 +813,8 @@ def test_while_if_with_param_grad():
 
 
 @pytest.mark.level0
+=======
+>>>>>>> upstream/br_base
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_with_param_grad_not_enter_while():

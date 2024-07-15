@@ -81,6 +81,10 @@ SymbolPtr Stack::Eval() {
 }
 
 REG_SYMBOL_OP_BUILDER("Stack")
+<<<<<<< HEAD
+=======
+  .SetShapeDependN<DependOn::kShape>()
+>>>>>>> upstream/br_base
   .SetShapeFunc([](OperationBuilder *b) -> SymbolPtr {
     auto axis = b->GetAttr(kAttrAxis);
     if (b->input_num() == 1 && b->GetInput(0)->isa<abstract::AbstractSequence>()) {
@@ -93,6 +97,10 @@ REG_SYMBOL_OP_BUILDER("Stack")
     }
     return b->Emit(std::make_shared<Stack>(ListSymbol::Make(std::move(inputs)), axis));
   })
+<<<<<<< HEAD
+=======
+  .SetValueDependN<DependOn::kValue>()
+>>>>>>> upstream/br_base
   .SetValueFunc(StackValue);
 }  // namespace ops
 }  // namespace symshape

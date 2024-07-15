@@ -23,11 +23,20 @@
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore::dataset {
+<<<<<<< HEAD
+=======
+std::string GenerateShmName();
+
+>>>>>>> upstream/br_base
 class SharedMem {
  public:
   SharedMem() = delete;
 
+<<<<<<< HEAD
   explicit SharedMem(const std::string &name = "", bool create = false, size_t size = 0);
+=======
+  explicit SharedMem(const std::string &name, bool create, int fd, size_t size);
+>>>>>>> upstream/br_base
 
   ~SharedMem();
 
@@ -35,6 +44,7 @@ class SharedMem {
 
   std::string Name() const;
 
+<<<<<<< HEAD
   size_t Size() const;
 
   void Incref();
@@ -52,6 +62,20 @@ class SharedMem {
   uint32_t flags_ = O_RDWR;
   mode_t mode_ = 0600;
   size_t size_ = 0;
+=======
+  int32_t Fd() const;
+
+  size_t Size() const;
+
+  void Close();
+
+ private:
+  std::string name_;
+  bool create_;
+  int32_t fd_;
+  size_t size_;
+  void *buf_;
+>>>>>>> upstream/br_base
 };
 }  // namespace mindspore::dataset
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_SHARED_MEM_H_

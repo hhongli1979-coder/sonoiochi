@@ -342,6 +342,7 @@ def test_tanh_grad_backward_static_shape(mode):
     expect = generate_expect_backward_output(y_np, dy_np, np.float32)
     assert np.allclose(output[0].asnumpy(), expect[0], rtol=1e-4, atol=1e-4)
     assert np.allclose(output[1].asnumpy(), expect[1], rtol=1e-4, atol=1e-4)
+<<<<<<< HEAD
 
 
 @pytest.mark.level0
@@ -430,3 +431,5 @@ def test_tanh_grad_backward_float16(mode):
     expect = generate_expect_backward_output(y_np, dy_np, np.float16)
     np.testing.assert_allclose(output[0].asnumpy(), expect[0], rtol=1e-3, atol=1e-3)
     np.testing.assert_allclose(output[1].asnumpy(), expect[1], rtol=1e-3, atol=1e-3)
+=======
+>>>>>>> upstream/br_base

@@ -16,6 +16,10 @@
 #include "plugin/device/ascend/optimizer/ge/add_noop_to_es_grad.h"
 #include <vector>
 #include <memory>
+<<<<<<< HEAD
+=======
+#include "ops/nn_ops.h"
+>>>>>>> upstream/br_base
 #include "ops/array_ops.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -119,7 +123,10 @@ AnfNodePtr InsertNoOpForOutput(const FuncGraphPtr &func_graph, const AnfNodePtr 
       kernel_graph->ReplaceNode(ret_input, depend_op);
     }
     common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), return_node);
+<<<<<<< HEAD
 
+=======
+>>>>>>> upstream/br_base
   } else {
     auto depend = return_node->input(1);
     MS_EXCEPTION_IF_NULL(depend);

@@ -253,6 +253,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   virtual_output_eliminate_ =
     MakeSubstitution(std::make_shared<VirtualOutputEliminater>(), "virtual_output_eliminate", prim::kPrimVirtualOutput);
 
+  // Virtual Shard Identity
+  virtual_shard_identity_ = MakeSubstitution(std::make_shared<AShardIdentityEliminater>(), "shard_identity_eliminate",
+                                             prim::kPrimAShardIdentity);
+
   // PipelineSplit
   parallel_virtual_node_ = MakeSubstitution(
     std::make_shared<ParallelVirtualNodeEliminater>(), "parallel_virtual_node",
@@ -269,10 +273,6 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // tuple parameter graph transform
   call_graph_tuple_transform_ =
     MakeSubstitution(std::make_shared<CallGraphSequenceTransform>(), "graph_param_transform", IsNode);
-
-  // Eliminate the unused input of partial
-  partial_unused_args_eliminate_ =
-    MakeSubstitution(std::make_shared<PartialUnusedArgsEliminate>(), "partial_unused_args_eliminate", IsNode);
 
   // RowTensor Eliminate
   row_tensor_eliminate_ = MakeSubstitution(

@@ -22,7 +22,10 @@
 #include <string>
 #include <memory>
 
+<<<<<<< HEAD
 #include "ops/ops_func_impl/embedding_utils.h"
+=======
+>>>>>>> upstream/br_base
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_name.h"
@@ -83,6 +86,7 @@ void EmbeddingApplyAdamWFuncImpl::CheckInputTypes(const PrimitivePtr &primitive,
   type_dict.emplace("beta2", beta2_type);
   type_dict.emplace("epsilon", epsilon_type);
 
+<<<<<<< HEAD
   auto amsgrad_opt = GetScalarValue<bool>(input_args[kAmsgradIndex]->GetValue());
   if (amsgrad_opt.has_value() && amsgrad_opt.value()) {
     const auto &max_grad_norm_type = input_args[kMaxGradNormIndex]->GetType();
@@ -93,6 +97,8 @@ void EmbeddingApplyAdamWFuncImpl::CheckInputTypes(const PrimitivePtr &primitive,
     type_dict.emplace("max_grad_norm", max_grad_norm_type);
   }
 
+=======
+>>>>>>> upstream/br_base
   CheckAndConvertUtils::CheckTensorTypeSame(type_dict, grad_types, prim_name);
 }
 
@@ -107,6 +113,7 @@ TypePtr EmbeddingApplyAdamWFuncImpl::InferType(const PrimitivePtr &primitive,
   CheckInputTypes(primitive, input_args);
   return std::make_shared<TensorType>(kInt32);
 }
+<<<<<<< HEAD
 
 int32_t EmbeddingApplyAdamWFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) const {
@@ -123,5 +130,7 @@ int32_t EmbeddingApplyAdamWFuncImpl::CheckValidation(const PrimitivePtr &primiti
   }
   return OP_CHECK_SUCCESS;
 }
+=======
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore

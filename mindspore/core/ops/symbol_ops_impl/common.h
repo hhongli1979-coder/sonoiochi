@@ -47,14 +47,15 @@ class MS_CORE_API InferValueOp : public Operation {
   MS_DECLARE_PARENT(InferValueOp, Operation)
 };
 
-class MS_CORE_API ScalarOp : public InferValueOp {
+class MS_CORE_API ScalarIntOp : public InferValueOp {
  public:
   using InferValueOp::InferValueOp;
-  MS_DECLARE_PARENT(ScalarOp, InferValueOp)
+  MS_DECLARE_PARENT(ScalarIntOp, InferValueOp)
 };
 
-/// \brief Use the input symbol as output directly.
+/// \brief Set input value to output shape symbol.
 ///
+<<<<<<< HEAD
 /// \note When using this function, the `SetShapeDepend` or `SetValueDepend` should be set, and only one
 /// "DependOn::kShape" (or "DependOn::kValue") exists. the depending symbol is used as output.
 SymbolPtr TransparentInput(OperationBuilder *b);
@@ -95,6 +96,10 @@ SymbolPtr DefaultBuilder(OperationBuilder *b) {
   }
   return b->Emit(std::make_shared<OP>(std::move(inputs)));
 }
+=======
+/// \note This function will set the input value symbol to positive.
+SymbolPtr TransValueToShape(OperationBuilder *b);
+>>>>>>> upstream/br_base
 
 /// \brief accumulate int symbols, only support ScalarAdd or ScalarMul
 template <typename OP>

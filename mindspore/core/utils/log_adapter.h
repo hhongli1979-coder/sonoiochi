@@ -198,7 +198,8 @@ enum SubModuleId : int {
   SM_API,                // MindAPI
   SM_SYMBOLIC_SHAPE,     // symbolic shape
   SM_GRAPH_KERNEL,       // graph kernel fusion
-  NUM_SUBMODUES          // number of submodules
+  SM_MINDIO,             // mindio tpp
+  NUM_SUBMODUES,         // number of submodules
 };
 
 #ifndef SUBMODULE_ID
@@ -322,8 +323,12 @@ class MS_CORE_API LogWriter {
         vlog_level_(vlog_level),
         submodule_(submodule),
         exception_type_(NoExceptionType),
+<<<<<<< HEAD
         is_internal_exception_(false),
         node_(nullptr) {}
+=======
+        is_internal_exception_(false) {}
+>>>>>>> upstream/br_base
   ~LogWriter() = default;
 
   /// \brief Output log message from the input log stream.
@@ -413,15 +418,25 @@ class MS_CORE_API LogWriter {
   MSLOG_IF(mindspore::kWarning, IS_OUTPUT_ON(mindspore::kWarning), mindspore::NoExceptionType, node)
 #define __MS_LOG_ERROR(node) \
   MSLOG_IF(mindspore::kError, IS_OUTPUT_ON(mindspore::kError), mindspore::NoExceptionType, node)
+<<<<<<< HEAD
+=======
+#define MS_VLOG(level)                                                                                           \
+  !(IS_VLOG_ON(level)) ? void(0)                                                                                 \
+                       : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, \
+                                              SUBMODULE_ID) < mindspore::LogStream()
+>>>>>>> upstream/br_base
 #define __MS_LOG_EXCEPTION(node) MSLOG_THROW(mindspore::NoExceptionType, false, node)
 #define __MS_LOG_INTERNAL_EXCEPTION(node) MSLOG_THROW(mindspore::NoExceptionType, true, node)
 
 #define MS_LOG(level) __MS_LOG_##level(nullptr)
 #define MS_LOG_WITH_NODE(level, node) __MS_LOG_##level(node)
+<<<<<<< HEAD
 #define MS_VLOG(level)                                                                                           \
   !(IS_VLOG_ON(level)) ? void(0)                                                                                 \
                        : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, \
                                               SUBMODULE_ID) < mindspore::LogStream()
+=======
+>>>>>>> upstream/br_base
 
 #define MS_LOG_EXCEPTION __MS_LOG_EXCEPTION(nullptr)
 #define MS_INTERNAL_EXCEPTION(type) MSLOG_THROW(type, true, nullptr)

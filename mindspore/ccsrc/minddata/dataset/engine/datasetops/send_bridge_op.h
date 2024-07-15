@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_DATASETOPS_SEND_BRIDGE_OP_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_DATASETOPS_SEND_BRIDGE_OP_H_
 
+<<<<<<< HEAD
 #include <atomic>
 #include <memory>
 #include <string>
@@ -29,6 +30,15 @@
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/queue.h"
 #include "minddata/dataset/util/wait_post.h"
+=======
+#include <string>
+#include <memory>
+#include <utility>
+
+#include "minddata/dataset/engine/dataset_iterator.h"
+#include "minddata/dataset/engine/datasetops/parallel_op.h"
+#include "minddata/dataset/kernels/tensor_op.h"
+>>>>>>> upstream/br_base
 #include "minddata/dataset/core/shared_memory_queue.h"
 #include "minddata/dataset/core/message_queue.h"
 

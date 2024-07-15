@@ -57,7 +57,11 @@ def run_trans_flag(test_name):
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
+<<<<<<< HEAD
 @pytest.mark.level1
+=======
+@pytest.mark.level0
+>>>>>>> upstream/br_base
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -68,11 +72,18 @@ def test_ascend_kernel_by_kernel_dump_sample():
     Description: Test kernel by kernel dump in Ascend with trans_flag is configured to true.
     Expectation: Dump files has tensor data in host format (4 dimensions).
     """
+<<<<<<< HEAD
     os.environ['GRAPH_OP_RUN'] = "1"
+=======
+    context.set_context(jit_level='O0')
+>>>>>>> upstream/br_base
     os.environ['INF_NAN_MODE_ENABLE'] = "1"
     os.environ['MS_ASCEND_CHECK_OVERFLOW_MODE'] = "INFNAN_MODE"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_trans_flag("test_e2e_dump_sample_debug_mode")
+<<<<<<< HEAD
     del os.environ['GRAPH_OP_RUN']
+=======
+>>>>>>> upstream/br_base
     del os.environ['INF_NAN_MODE_ENABLE']
     del os.environ['MS_ASCEND_CHECK_OVERFLOW_MODE']

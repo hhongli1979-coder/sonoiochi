@@ -85,11 +85,19 @@ REG_SYMBOL_OP_BUILDER("LayerNorm")
   });
 REG_SYMBOL_OP_BUILDER("LayerNormV3")
   .SetShapeDepend({DependOn::kShape, DependOn::kNone, DependOn::kNone, DependOn::kValue})
+<<<<<<< HEAD
   .SetShapeFunc(DefaultBuilder<LayerNorm>);
 
 REG_SYMBOL_OP_BUILDER("LayerNormExt")
   .SetShapeDepend({DependOn::kShape, DependOn::kValue})
   .SetShapeFunc(DefaultBuilder<LayerNormExt>);
+=======
+  .SetShapeFuncWith<LayerNorm>();
+
+REG_SYMBOL_OP_BUILDER("LayerNormExt")
+  .SetShapeDepend({DependOn::kShape, DependOn::kValue})
+  .SetShapeFuncWith<LayerNormExt>();
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

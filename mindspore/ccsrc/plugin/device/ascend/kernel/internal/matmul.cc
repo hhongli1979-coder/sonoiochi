@@ -62,6 +62,7 @@ internal::OpParamPtr InternalMatMul::CreateOpParam(const std::vector<KernelTenso
   param_ptr->specificParam = matmul_param;
   return std::static_pointer_cast<internal::OpParam>(param_ptr);
 }
+<<<<<<< HEAD
 
 uint64_t InternalMatMul::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                                            const std::vector<KernelTensor *> &outputs) {
@@ -69,6 +70,8 @@ uint64_t InternalMatMul::GenTilingCacheKey(const std::vector<KernelTensor *> &in
                                                          inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
                                                          inputs[kIndex1]->dtype_id());
 }
+=======
+>>>>>>> upstream/br_base
 
 MS_INTERNAL_KERNEL_FACTORY_REG(MatMul, InternalMatMul);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatMul, INPUT_NUM_2, INDEX_0, INDEX_1);

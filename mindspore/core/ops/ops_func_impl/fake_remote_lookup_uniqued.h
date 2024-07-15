@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_OPS_FUNC_IMPL_FAKE_REMOTE_LOOKUP_UNIQUED_H_
 
 #include <vector>
+<<<<<<< HEAD
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
@@ -67,6 +68,13 @@ class MIND_API FakeRemoteLookupUniquedFuncImpl final : public OpFuncImpl {
  private:
   FakeRemoteLookupUniquedIndexes indexes_;
 };
+=======
+#include "ops/ops_func_impl/embedding_table_find.h"
+
+namespace mindspore {
+namespace ops {
+class MIND_API FakeRemoteLookupUniquedFuncImpl final : public EmbeddingTableFindFuncImpl {};
+>>>>>>> upstream/br_base
 }  // namespace ops
 }  // namespace mindspore
 

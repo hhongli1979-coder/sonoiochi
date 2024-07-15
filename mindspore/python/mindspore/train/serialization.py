@@ -439,6 +439,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     r"""
     Save checkpoint to a specified file.
 
+    Note:
+        The `enc_mode` and `crc_check` parameters are mutually exclusive and cannot be configured simultaneously.
+
     Args:
         save_obj (Union[Cell, list, dict]): The object to be saved. The data type can be :class:`mindspore.nn.Cell`,
             list, or dict. If a list, it can be the returned value of `Cell.trainable_params()`, or a list of dict
@@ -1411,9 +1414,15 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode, crc_check):
             pb_content = _decrypt(ckpt_file_name, dec_key, len(dec_key), dec_mode)
             if pb_content is None:
                 raise ValueError("For 'load_checkpoint', failed to decrypt the checkpoint file.")
+<<<<<<< HEAD
         if crc_check and b"crc_num" not in pb_content:
             logger.warning("For 'load_checkpoint', the ckpt file do not contain the crc code, please check the file.")
         if b"crc_num" in pb_content:
+=======
+        if crc_check and pb_content[-17:-10] == b"crc_num":
+            logger.warning("For 'load_checkpoint', the ckpt file do not contain the crc code, please check the file.")
+        if pb_content[-17:-10] == b"crc_num":
+>>>>>>> upstream/br_base
             crc_num_bytes = pb_content[-10:]
             pb_content = pb_content[:-17]
             if crc_check:
@@ -2334,10 +2343,19 @@ def check_checkpoint(ckpt_file_name):
         >>> print(check_result)
         True
     """
+<<<<<<< HEAD
     checkpoint_list = Checkpoint()
     with _ckpt_fs.open(ckpt_file_name, *_ckpt_fs.open_args) as f:
         pb_content = f.read()
         if b"crc_num" in pb_content:
+=======
+    if not ckpt_file_name.endswith('.ckpt'):
+        return False
+    checkpoint_list = Checkpoint()
+    with _ckpt_fs.open(ckpt_file_name, *_ckpt_fs.open_args) as f:
+        pb_content = f.read()
+        if pb_content[-17:-10] == b"crc_num":
+>>>>>>> upstream/br_base
             crc_num_bytes = pb_content[-10:]
             pb_content = pb_content[:-17]
             crc_num = int.from_bytes(crc_num_bytes, byteorder='big')

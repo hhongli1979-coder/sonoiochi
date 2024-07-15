@@ -28,6 +28,10 @@
 #include "include/common/profiler.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/pynative/op_executor.h"
+<<<<<<< HEAD
+=======
+#include "include/backend/mbuf_device_address.h"
+>>>>>>> upstream/br_base
 
 namespace mindspore {
 namespace tensor {
@@ -557,8 +561,13 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
     std::string minimum_numpy_version = np_dtypes::GetMinimumSupportedNumpyVersion();
     if (tensor.data_type() == kNumberTypeBFloat16 && !np_dtypes::NumpyVersionValid(numpy_version)) {
       MS_EXCEPTION(TypeError) << "For asnumpy, the numpy bfloat16 data type is supported in Numpy versions "
+<<<<<<< HEAD
                               << minimum_numpy_version << " to 1.26, but got " << numpy_version
                               << ", please upgrade numpy version.";
+=======
+                              << minimum_numpy_version << " to " << minimum_numpy_version[0] << ".x.x, but got "
+                              << numpy_version << ", please upgrade numpy version.";
+>>>>>>> upstream/br_base
     }
 
     if (tensor.get_copy_done_flag()) {
@@ -610,11 +619,20 @@ void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const Shap
   if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
     MS_LOG(EXCEPTION) << "set_device_address now only support Ascend backend!";
   }
+<<<<<<< HEAD
   if (type_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "Dtype to be set is nullptr.";
   }
   TypeId data_type = type_ptr->type_id();
 
+=======
+
+  if (type_ptr == nullptr) {
+    MS_LOG(EXCEPTION) << "Dtype to be set is nullptr.";
+  }
+
+  TypeId data_type = type_ptr->type_id();
+>>>>>>> upstream/br_base
   if (data_type != tensor.data_type()) {
     MS_LOG(EXCEPTION) << "Dtype to be set is not euqal with the tensor's, then tensor's dtype is" << tensor.data_type();
   }
@@ -624,7 +642,11 @@ void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const Shap
   }
 
   void *data = reinterpret_cast<void *>(addr);
+<<<<<<< HEAD
   ssize_t elem_num = 1;
+=======
+  size_t elem_num = 1;
+>>>>>>> upstream/br_base
   for (size_t i = 0; i < shape.size(); ++i) {
     elem_num *= shape[i];
   }
@@ -706,6 +728,20 @@ void RegMetaTensor(const py::module *m) {
   // dtype should define before Tensor, because Tensor init depend dtype
   (void)py::class_<BaseTensor, MetaTensor, std::shared_ptr<BaseTensor>>(*m, "BaseTensor");
   (void)py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>>(*m, "Tensor")
+<<<<<<< HEAD
+    .def(py::init([](const BaseTensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
+    .def(py::init([](const BaseTensor &tensor, const TypePtr &type_ptr) {
+=======
+    .def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
+    .def(py::init([](const Tensor &tensor, const TypePtr &type_ptr) {
+>>>>>>> upstream/br_base
+           TypeId data_type = type_ptr ? type_ptr->type_id() : kTypeUnknown;
+           if (data_type == kTypeUnknown || tensor.data_type() == data_type) {
+             return std::make_shared<Tensor>(tensor);
+           }
+           return std::make_shared<Tensor>(tensor, data_type);
+         }),
+         py::arg("input"), py::arg("dtype"))
     .def(py::init([](const BaseTensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
     .def(py::init([](const BaseTensor &tensor, const TypePtr &type_ptr) {
            TypeId data_type = type_ptr ? type_ptr->type_id() : kTypeUnknown;
@@ -1012,6 +1048,7 @@ void RegMetaTensor(const py::module *m) {
                               )mydelimiter")
     .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
     .def("data_sync", &Tensor::data_sync)
+    .def("wait_pipeline", &Tensor::ExecuteLazyTask)
     .def("is_contiguous", &Tensor::is_contiguous)
     .def("stride", &Tensor::stride)
     .def("storage_offset", &Tensor::storage_offset)
@@ -1021,6 +1058,7 @@ void RegMetaTensor(const py::module *m) {
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
+<<<<<<< HEAD
     .def(py::pickle(
       [](const Tensor &t) {  // __getstate__
         /* Return a tuple that fully encodes the state of the object */
@@ -1033,6 +1071,21 @@ void RegMetaTensor(const py::module *m) {
         /* Create a new C++ instance */
         return TensorPy::MakeTensor(t[0].cast<py::array>());
       }));
+=======
+    .def(
+      py::pickle(
+        [](const Tensor &t) {  // __getstate__
+          /* Return a tuple that fully encodes the state of the object */
+          return py::make_tuple(TensorPy::SyncAsNumpy(t));
+        },
+        [](const py::tuple &t) {  // __setstate__
+          if (t.size() != 1) {
+            throw std::runtime_error("Invalid state!");
+          }
+          /* Create a new C++ instance */
+          return TensorPy::MakeTensor(t[0].cast<py::array>());
+        }));
+>>>>>>> upstream/br_base
 }
 
 template <typename T>

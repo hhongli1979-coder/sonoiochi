@@ -96,6 +96,11 @@ class GraphJitConfig {
   bool AddJitConstexpr(PyObject *callable_list);
   bool AddJitForbidden(PyObject *callable_list);
   bool AddAllowedInlineModules(PyObject *str_list);
+<<<<<<< HEAD
+=======
+  std::string getJitLevel() const;
+  bool AddJitLevel(PyObject *str);
+>>>>>>> upstream/br_base
 
   template <Options o>
   bool SetBool(PyObject *value) {
@@ -122,6 +127,10 @@ class GraphJitConfig {
   std::set<std::string> allowed_inline_modules_;
   int int_conf[kOptionsCount - kIntConf];
   bool bool_conf[kIntConf - kBoolConf];
+<<<<<<< HEAD
+=======
+  std::string jit_level;
+>>>>>>> upstream/br_base
 };
 
 extern GraphJitConfig kPIJitConfigDefault;

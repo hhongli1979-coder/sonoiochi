@@ -18,7 +18,11 @@ mindspore.communication.comm_func.irecv
         - **tag** (int，可选) - 用于区分发送、接收消息的标签。该消息将被接收来自相同 `tag` 的Send发送的张量。默认值：0。
 
     返回：
+<<<<<<< HEAD
         Tensor，即 :math:`(\sum x_1, x_2, ..., x_R)`。
+=======
+        Tensor，其shape为 :math:`(x_1, x_2, ..., x_R)`。
+>>>>>>> upstream/br_base
 
     异常：
         - **TypeError** - src不是int或group不是str。
@@ -29,4 +33,8 @@ mindspore.communication.comm_func.irecv
     .. note::
         .. include:: ../ops/mindspore.ops.comm_note.rst
 
+<<<<<<< HEAD
         该样例需要在多卡环境下运行。
+=======
+        该样例需要在2卡环境下运行。
+>>>>>>> upstream/br_base

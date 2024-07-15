@@ -259,6 +259,14 @@ class SiLUInfo : public ActivationOther {
   ~SiLUInfo() override = default;
 };
 
+class AShardIdentityInfo : public ReLUInfo {
+ public:
+  AShardIdentityInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                     const PrimitiveAttrs &attrs)
+      : ReLUInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~AShardIdentityInfo() override = default;
+};
+
 class identityInfo : public ActivationOther {
  public:
   identityInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,

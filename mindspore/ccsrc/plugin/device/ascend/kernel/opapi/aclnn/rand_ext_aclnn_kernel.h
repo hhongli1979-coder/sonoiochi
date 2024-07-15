@@ -33,6 +33,11 @@ class RandExtAscend : public AclnnKernelMod {
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
  private:
+<<<<<<< HEAD
+=======
+  uint64_t seed_;
+  uint64_t offset_;
+>>>>>>> upstream/br_base
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 };
 }  // namespace kernel

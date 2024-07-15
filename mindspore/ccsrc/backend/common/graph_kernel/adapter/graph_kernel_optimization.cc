@@ -62,7 +62,8 @@
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/compact_tensor_liveness.h"
 #include "backend/common/graph_kernel/adapter/symbol_engine_builder.h"
-#include "backend/common/graph_kernel/symbol_engine_extender.h"
+#include "backend/common/graph_kernel/kernel_packet/symbol_engine_extender.h"
+#include "backend/common/graph_kernel/convert_call_to_prim.h"
 #include "backend/common/graph_kernel/core/graph_kernel_op_combiner.h"
 #include "backend/common/graph_kernel/set_infershape_functor.h"
 #include "backend/common/graph_kernel/recognize_softmax_grad_ext.h"
@@ -72,6 +73,10 @@
 #include "backend/common/graph_kernel/deal_with_side_effect.h"
 #include "backend/common/graph_kernel/fold_updatestate.h"
 #include "backend/common/graph_kernel/proactive_fallback_expander.h"
+<<<<<<< HEAD
+=======
+#include "backend/common/graph_kernel/transpose_matmul_fusion.h"
+>>>>>>> upstream/br_base
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
 #endif
@@ -104,6 +109,12 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   // Fallback some operations for further expanding or fusing
   pm->Add(std::make_shared<ProactiveFallbackExpander>(), OptLevel_1, is_dvm);
 
+<<<<<<< HEAD
+=======
+  // Transform Transpose + Mutmul to a single Matmul with attribute trans_a/trans_b
+  pm->Add(std::make_shared<TransposeMatmulFusion>(), OptLevel_2, is_ascend);
+
+>>>>>>> upstream/br_base
   // convert input to attr adapter for dyn-shape
   pm->Add(std::make_shared<ConvertFrontEndToGraphKernel>(), OptLevel_1);
 
@@ -195,7 +206,7 @@ PassManagerPtr GraphKernelOptimizer::Split() const {
   std::vector<PrimitivePtr> duplicated_ops = {prim::kPrimReshape};
   pm->Add(std::make_shared<ShapeOpsSplitter>(duplicated_ops), OptLevel_1);
   // Use symbol to calculate a more precise edge relation between nodes
-  pm->Add(std::make_shared<SymbolEngineBuilder>(false), OptLevel_1);
+  pm->Add(std::make_shared<SymbolEngineBuilder>(false), OptLevel_1, is_dvm);
   // Split kernel according to costmodel
   pm->Add(std::make_shared<GraphKernelSplitterWithPy>(false), OptLevel_1);
   // After Simplify and Splitter, a lot of redundant getitem/maketuple
@@ -239,7 +250,7 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   pm->Add(std::make_shared<UssAtomicAdd>(), OptLevel_1, is_gpu);
   pm->Add(std::make_shared<CsrAtomicAdd>(), OptLevel_1, is_gpu);
 
-  // Replace Assign with InplaceAssign, and replace original output with overridden parameters
+  // Replace original output(which is input of Assign) with overridden parameters
   pm->Add(std::make_shared<OptimizeAssign>(), OptLevel_2);
   pm->Add(std::make_shared<ExtendOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
   pm->Add(std::make_shared<MergeOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
@@ -266,8 +277,9 @@ PassManagerPtr GraphKernelOptimizer::Combine() const {
 }
 
 PassManagerPtr GraphKernelOptimizer::Build() const {
+  // DVM does not need this stage
   auto pm = std::make_shared<GraphKernelPassManager>(6, "build");
-  pm->Add(std::make_shared<ExtendOutputForUpdateState>(), OptLevel_1);
+  pm->Add(std::make_shared<ExtendOutputForUpdateState>(), OptLevel_1, !is_dvm);
   // Reduce fake output memory.
   auto only_static_shape_fusion = GetPassLevelByFlag(!GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion);
   pm->Add(std::make_shared<ReduceFakeOutMem>(), only_static_shape_fusion, !is_dvm);
@@ -281,8 +293,13 @@ PassManagerPtr GraphKernelOptimizer::Build() const {
 #endif
   pm->Add(std::make_shared<ConvertCustomForGE>(), OptLevel_1, is_ge);
   pm->Add(std::make_shared<GeneratedDependElimination>(), OptLevel_2, is_gpu || (is_ascend && !is_ge && !is_dvm));
+<<<<<<< HEAD
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
   pm->Add(std::make_shared<MergeOutputForUpdateState>(), OptLevel_1);
+=======
+  pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1, !is_dvm);
+  pm->Add(std::make_shared<MergeOutputForUpdateState>(), OptLevel_1, !is_dvm);
+>>>>>>> upstream/br_base
   return pm;
 }
 
@@ -305,17 +322,24 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
   // Add the new tensors to the kernel_graph
   pm->Add(std::make_shared<BindValueToGraph>(), OptLevel_1);
 
-  // Default disable kernelpacket.
-  bool enable_kernel_packet = common::GetEnv("MS_DEV_ENABLE_KERNEL_PACKET") == "on";
-  auto kernel_packet_lv = GetPassLevelByFlag(enable_kernel_packet);
-  pm->Add(std::make_shared<SymbolEngineBuilder>(true), kernel_packet_lv, is_dvm);
-  pm->Add(std::make_shared<SymbolEngineExtender>(), kernel_packet_lv, is_dvm);
+  // Update side effect attr, update kernel graph ref pair(used in device address allocation)
+  pm->Add(std::make_shared<DealWithSideEffect>(), OptLevel_1, is_dvm);
+  pm->Add(std::make_shared<ConvertCallToPrim>(), OptLevel_1, is_dvm);
+  return pm;
+}
 
+<<<<<<< HEAD
   // Update side effect attr, update kernel graph ref pair(used in device address allocation)
   pm->Add(std::make_shared<DealWithSideEffect>(), OptLevel_1, is_dvm);
 
   // Convert graph kernel call node to primitive node
   pm->Add(std::make_shared<ConvertCallToPrim>(), OptLevel_1);
+=======
+PassManagerPtr GraphKernelOptimizer::KernelPacket() const {
+  auto pm = std::make_shared<GraphKernelPassManager>(8, "kernelpacket");
+  pm->Add(std::make_shared<packet::SymbolEngineExtender>(), OptLevel_0);
+  pm->Add(std::make_shared<ConvertCallToPrim>(), OptLevel_0);
+>>>>>>> upstream/br_base
   return pm;
 }
 
@@ -364,9 +388,20 @@ void GraphKernelOptimizer::Run(const KernelGraphPtr &kernel_graph) {
   }
 }
 
+void GraphKernelOptimizer::RunKernelPacket(const KernelGraphPtr &kernel_graph) {
+  auto optimizer = std::make_shared<GraphOptimizer>("graph_kernel_optimizer");
+  optimizer->AddPassManager(KernelPacket());
+  (void)optimizer->Optimize(kernel_graph);
+}
+
 void GraphKernelOptimize(const KernelGraphPtr &kernel_graph) {
   GraphKernelOptimizer graph_kernel_optimizer;
   graph_kernel_optimizer.Run(kernel_graph);
+}
+
+void KernelPacketOptimize(const KernelGraphPtr &kernel_graph) {
+  GraphKernelOptimizer graph_kernel_optimizer;
+  graph_kernel_optimizer.RunKernelPacket(kernel_graph);
 }
 
 bool GraphKernelSupported(const std::vector<AnfNodePtr> &nodes) {

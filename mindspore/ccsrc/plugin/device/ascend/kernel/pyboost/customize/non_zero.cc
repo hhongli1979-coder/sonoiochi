@@ -35,11 +35,14 @@ tensor::BaseTensorPtr NonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op
   // set address
   PyBoostUtils::PrepareOpInputs(device_context, op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
+<<<<<<< HEAD
   auto input_tensor_dim = input_tensor->data().ndim();
   if (input_tensor_dim == 0) {
     MS_EXCEPTION(ValueError) << "For Primitive[NonZero], "
                              << "the dimension of 'x' must be greater than or equal to 1, but got 0.";
   }
+=======
+>>>>>>> upstream/br_base
   runtime::OpExecutor::GetInstance().WaitAll();
 
   // exec aclnnNonzero
@@ -57,8 +60,14 @@ tensor::BaseTensorPtr NonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op
   if (output_real_shape[0] == -1) {
     output_real_shape[0] = 0;
   }
+<<<<<<< HEAD
   outputs[0]->set_shape(output_real_shape);
   op->set_output_abs(outputs[0]->ToAbstract());
+=======
+  auto simple_infer_ptr = op->output_value_simple_info();
+  simple_infer_ptr->shape_vector_ = ShapeArray{output_real_shape};
+  op->UpdateOutputShape(outputs[kIndex0], output_real_shape);
+>>>>>>> upstream/br_base
   MS_LOG(DEBUG) << "NonZero Ascend end";
 
   return op->output(0);

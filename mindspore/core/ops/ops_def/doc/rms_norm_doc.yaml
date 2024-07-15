@@ -7,19 +7,33 @@ rms_norm:
             y=\frac{x_i}{\sqrt{\frac{1}{n}}\sum_{i=1}^{n}{ x_i^2}+\varepsilon  }\gamma_i
 
         .. warning::
+<<<<<<< HEAD
             This is an experimental API that is subject to change or deletion. This API has relatively low
                 generalization ability in Atlas training series. It is recommended to be used in Atlas A2 training
                 series.
+=======
+            This is an experimental API that is subject to change or deletion. This API is only supported in Atlas A2
+            training series for now.
+>>>>>>> upstream/br_base
 
         Args:
             x (Tensor): Input data of RmsNorm. Support data type: float16, float32, bfloat16.
             gamma (Tensor): Learnable parameter :math:`\gamma` . Support data type: float16, float32, bfloat16.
+<<<<<<< HEAD
             epsilon (float, optional): A float number to prevent division by 0. The value is between 0 and 1, default value
                 is `1e-6`.
 
         Returns:
             - y, a tensor denotes the normalized input, has the same type and shape as `x`.
             - rstd, a tensor denotes the reciprocal of the input standard deviation, as the same type as `x`, used by gradient calculation.
+=======
+            epsilon (float, optional): A float number ranged in (0, 1] to prevent division by 0. Default value is `1e-6`.
+
+        Returns:
+            - Tensor, denotes the normalized result, has the same type and shape as `x`.
+            - Tensor, with the float data type, denotes the reciprocal of the input standard deviation, used by gradient
+              calculation.
+>>>>>>> upstream/br_base
 
         Raises:
             TypeError: If data type of `x` is not one of the following: float16, float32, bfloat16.

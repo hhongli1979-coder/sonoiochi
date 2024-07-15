@@ -34,6 +34,7 @@ from mindspore.parallel._auto_parallel_context import _set_auto_parallel_context
 from mindspore.parallel._ps_context import _set_ps_context, _get_ps_context, _reset_ps_context, \
     _need_reset_device_target_for_ps
 from mindspore.parallel._offload_context import _set_offload_context, _get_offload_context
+from mindspore.hal.device import is_initialized
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'STRICT', 'COMPATIBLE', 'LAX', 'set_context', 'get_context',
            'set_auto_parallel_context', 'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode',
@@ -165,6 +166,7 @@ class _Context:
         self._context_switches = _ContextSwitchInfo(False)
         self._context_handle = MSContext.get_instance()
         self._support_binary = False
+        self.enable_compile_cache = None
         self._mode = PYNATIVE_MODE
         self._jit_config = {}
 
@@ -400,7 +402,12 @@ class _Context:
 
                 - jit_level (str): "O0", "O1" or "O2" to control the compilation optimization level.
         """
+<<<<<<< HEAD
         jit_cfgs = {'jit_level': ["O0", "O1", "O2"]}
+=======
+        jit_cfgs = {'jit_level': ["O0", "O1", "O2"], 'infer_boost': ["on", "off"]}
+        key_args_map = {'jit_level': ms_ctx_param.jit_level, 'infer_boost': ms_ctx_param.infer_boost}
+>>>>>>> upstream/br_base
         for jit_key in jit_config:
             if jit_key not in jit_cfgs:
                 raise ValueError(f"For 'context.set_context', the key of argument 'jit_config' must be one of "
@@ -410,7 +417,14 @@ class _Context:
                 raise ValueError(f"For 'jit_cfgs', the value of argument {jit_key} must be one of "
                                  f"{supported_value}, but got {jit_config[jit_key]}.")
             self._jit_config = jit_config
+<<<<<<< HEAD
             self.set_param(ms_ctx_param.jit_level, jit_config[jit_key])
+=======
+            self.set_param(key_args_map[jit_key], jit_config[jit_key])
+
+        if 'infer_boost' in jit_config and jit_config['infer_boost'] == "on" and jit_config['jit_level'] != "O0":
+            raise ValueError(f"Only jit_level set O0 can set infer_boost to on.")
+>>>>>>> upstream/br_base
 
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
@@ -536,7 +550,11 @@ class _Context:
         global_jit_config = get_jit_config()
         is_force_kbk = False
         if global_jit_config:
+<<<<<<< HEAD
             is_force_kbk = global_jit_config['jit_level'] == "O0" or global_jit_config['jit_level'] == "O1"
+=======
+            is_force_kbk = global_jit_config.get('jit_level') == "O0" or global_jit_config.get('jit_level') == "O1"
+>>>>>>> upstream/br_base
         if _get_mode() == GRAPH_MODE and not is_force_kbk:
             logger.warning("Graph mode doesn't support to set parameter 'mempool_block_size' of context currently, "
                            "you can use context.set_context to set pynative mode or set jit_level=O0/O1.")
@@ -869,6 +887,7 @@ def set_auto_parallel_context(**kwargs):
                \                 comm_fusion
                \                 strategy_ckpt_config
                \                 group_ckpt_save_file
+               \                 auto_pipeline
     ===========================  ===========================
 
     Args:
@@ -1017,6 +1036,9 @@ def set_auto_parallel_context(**kwargs):
                         - only_trainable_params (bool): Only save/load the strategy information for trainable parameter.
                           Default: ``True`` .
         group_ckpt_save_file (str): The path to save parallel group checkpoint.
+        auto_pipeline (bool): Set the pipeline stage number to automatic. Its value will be selected between 1 and the
+                        parameter `pipeline_stages`. This option requires the `parallel_mode` to be ``auto_parallel``
+                        and the `search_mode` to be ``recursive_programming``. Default: ``False`` .
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -1092,6 +1114,7 @@ def reset_auto_parallel_context():
     - pipeline_stages: 1.
     - pipeline_result_broadcast: False.
     - fusion_threshold: 64.
+    - auto_pipeline: False.
 
     Examples:
         >>> import mindspore as ms
@@ -1181,6 +1204,23 @@ def _check_target_specific_cfgs(device, arg_key):
     return False
 
 
+def _check_ascend_device_context_initialized(device_target, settings):
+    if device_target == 'Ascend' and is_initialized(device_target):
+        for key, _ in settings.items():
+            if key in ('ascend_config', 'deterministic', 'jit_compile', 'exception_dump', 'device_id'):
+                logger.warning(f"For 'context.set_context' in Ascend backend, the backend is already initialized, "
+                               "please set it before the definition of any Tensor and Parameter, and the "
+                               "instantiation and execution of any operation and net, otherwise the settings may not "
+                               "take effect. ")
+                break
+
+
+def _check_key(key):
+    if key in ('precision_mode', 'jit_compile', 'atomic_clean_policy', 'matmul_allow_hf32', 'conv_allow_hf32',
+               'op_precision_mode', 'host_scheduling_max_threshold', 'ge_options', 'op_debug_option'):
+        raise ValueError(f"Please set '{key}' through parameter ascend_config")
+
+
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=(bool, int),
                  save_graphs_path=str, enable_dump=bool, aoe_tune_mode=str, aoe_config=dict,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
@@ -1190,7 +1230,11 @@ def _check_target_specific_cfgs(device, arg_key):
                  graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int, load_compile_cache=bool,
                  grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool,
                  op_timeout=int, deterministic=str, ascend_config=dict, jit_syntax_level=int, debug_level=int,
+<<<<<<< HEAD
                  jit_enable_inplace_ops=bool, gpu_config=dict, jit_config=dict)
+=======
+                 jit_enable_inplace_ops=bool, gpu_config=dict, jit_config=dict, enable_compile_cache=bool)
+>>>>>>> upstream/br_base
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -1312,6 +1356,9 @@ def set_context(**kwargs):
             - 1: some intermediate files will be generated during graph compilation.
             - True or 2: Generate more ir files related to backend process.
             - 3: Generate visualization computing graphs and detailed frontend ir graphs.
+
+            When the network structure is complex, setting `save_graphs` attribute to ``2`` or ``3`` may take too long.
+            If you need quick problem locating, you can switch to ``1`` first.
 
             When the `save_graphs` attribute is set as ``True`` , ``1`` , ``2`` or ``3`` , attribute of
             `save_graphs_path` is used to set the intermediate compilation graph storage path. By default, the graphs
@@ -1544,7 +1591,12 @@ def set_context(**kwargs):
                 tensor parallel communication ops if True. Default: False.
               - recompute_allgather_overlap_fagrad (bool): Enable overlap between duplicated allgather by recomputing
                 in sequence parallel and flashattentionscoregrad ops if True. Default: False.
+<<<<<<< HEAD
               - enable_task_opt (bool): Enable the optimization of the number of tasks for each communication if True.
+=======
+              - enable_task_opt (bool): Enable communication fusion to optimize the number of communication operator
+                tasks if True.
+>>>>>>> upstream/br_base
                 Default: False.
               - enable_grad_comm_opt (bool): Enable overlap between dx ops and data parallel communication ops if True.
                 Currently, do not support
@@ -1664,7 +1716,12 @@ def set_context(**kwargs):
             When both exist simultaneously, the global jit config will not overwrite the local network's jit config.
 
             - jit_level (str): Used to control the compilation optimization level. Default: ``""`` , The framework
+<<<<<<< HEAD
               automatically selects the execution method. The value range is as follows:
+=======
+              automatically selects the execution method based on product, Altas training product is O2, and all other
+              products are O0. The value range is as follows:
+>>>>>>> upstream/br_base
 
               - ``"O0"``: Except for optimizations that may affect functionality, all other optimizations are turned
                 off, adopt KernelByKernel execution mode.
@@ -1672,6 +1729,14 @@ def set_context(**kwargs):
                 adopt KernelByKernel execution mode.
               - ``"O2"``: Ultimate performance optimization, adopt Sink execution mode.
 
+<<<<<<< HEAD
+=======
+            - infer_boost (str): Used to control the infer mode. Default: ``"off"`` . The value range is as follows:
+
+              - ``"on"``: Enable infer mode, get better infer performance.
+              - ``"off"``: Disable infer mode, use forward to infer, performance is not good.
+
+>>>>>>> upstream/br_base
     Raises:
         ValueError: If input key is not an attribute in context.
 
@@ -1710,7 +1775,7 @@ def set_context(**kwargs):
         ...                "ge_options": {"global": {"ge.opSelectImplmode": "high_precision"},
         ...                               "session": {"ge.exec.atomicCleanPolicy": "0"}}})
         >>> ms.set_context(jit_syntax_level=ms.STRICT)
-        >>> ms.set_context(debug_level=ms.DEBUG)
+        >>> ms.set_context(debug_level=ms.context.DEBUG)
         >>> ms.set_context(gpu_config={"conv_fprop_algo": "performance", "conv_allow_tf32": True,
         ...                "matmul_allow_tf32": True})
         >>> ms.set_context(jit_config={"jit_level": "O0"})
@@ -1720,6 +1785,8 @@ def set_context(**kwargs):
     if 'device_target' in kwargs:
         ctx.set_device_target(kwargs['device_target'])
     device = ctx.get_param(ms_ctx_param.device_target)
+    _check_ascend_device_context_initialized(device, kwargs)
+
     for key, value in kwargs.items():
         if key in ('enable_sparse', 'auto_tune_mode'):
             logger.warning(f"For 'context.set_context', '{key}' parameter is deprecated, "
@@ -1729,9 +1796,13 @@ def set_context(**kwargs):
             logger.warning(f"For 'context.set_context', '{key}' parameter is deprecated. "
                            "For details, please see the interface parameter API comments")
             continue
+<<<<<<< HEAD
         if key in ('precision_mode', 'jit_compile', 'atomic_clean_policy', 'matmul_allow_hf32', 'conv_allow_hf32',
                    'op_precision_mode', 'host_scheduling_max_threshold', 'ge_options', 'op_debug_option'):
             raise ValueError(f"Please set '{key}' through parameter ascend_config")
+=======
+        _check_key(key)
+>>>>>>> upstream/br_base
         if key == 'save_graphs':
             if value is True:
                 value = 2
@@ -1745,6 +1816,10 @@ def set_context(**kwargs):
         if key == 'debug_level' and value not in (RELEASE, DEBUG):
             raise ValueError(f"For 'debug_level', the value should be context.DEBUG"
                              f" or context.RELEASE, but got {value}.")
+        if key == 'enable_compile_cache':
+            setattr(ctx, key, value)
+            ctx.set_param(ms_ctx_param.__members__[key], int(value))
+            continue
         if not _check_target_specific_cfgs(device, key):
             continue
         if hasattr(ctx, key):

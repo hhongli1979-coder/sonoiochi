@@ -98,7 +98,7 @@ from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 37
 
 # 38
-
+from mindspore.nn.extend.basic import Linear
 # 39
 
 # 40
@@ -220,12 +220,17 @@ from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 98
 
 # 99
-
+from mindspore.nn.layer.pooling import AvgPool2dExt as AvgPool2d
 # 100
 from mindspore.ops.auto_generate import BCEWithLogitsLoss as BCEWithLogitsLoss_prim
 
+<<<<<<< HEAD
 # 238
 from mindspore.ops.operations.nn_ops import L1LossExt as L1Loss
+=======
+# 220
+from mindspore.ops.auto_generate import HShrink
+>>>>>>> upstream/br_base
 
 class BCEWithLogitsLoss(Cell):
     r"""
@@ -306,6 +311,38 @@ class BCEWithLogitsLoss(Cell):
         out = self.bce_with_logits(input, target, self.weight, self.pos_weight)
         return out
 
+<<<<<<< HEAD
+=======
+
+class Hardshrink(Cell):
+    r"""
+    Applies Hard Shrink activation function element-wise.
+
+    For details, please refer to :func:`mindspore.mint.nn.functional.hardshrink`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
+        >>> input = Tensor(np.array([[0.5, 1, 2.0], [0.0533, 0.0776, -2.1233]]), mindspore.float32)
+        >>> hardshrink = nn.Hardshrink()
+        >>> output = hardshrink(input)
+        >>> print(output)
+        [[ 0.      1.      2.    ]
+         [ 0.      0.     -2.1233]]
+    """
+
+    def __init__(self, lambd=0.5):
+        super(Hardshrink, self).__init__()
+        self.hshrink = HShrink(lambd)
+
+    def construct(self, input):
+        return self.hshrink(input)
+
+>>>>>>> upstream/br_base
 
 __all__ = [
     'MaxPool2d',
@@ -384,7 +421,7 @@ __all__ = [
     # 37
 
     # 38
-
+    'Linear',
     # 39
 
     # 40
@@ -506,11 +543,16 @@ __all__ = [
     # 98
 
     # 99
-
+    'AvgPool2d',
     # 100
 
+<<<<<<< HEAD
     # 238
     'L1Loss',
+=======
+    # 220
+    'Hardshrink',
+>>>>>>> upstream/br_base
 ]
 
 __all__.extend(basic.__all__)

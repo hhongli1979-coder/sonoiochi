@@ -52,9 +52,8 @@ bool ShouldFallBackInRuntime(const PrimitivePtr &prim) {
 }
 
 bool IsValidScalar(const AbstractBasePtr &abs) {
-  auto build_value = abs->BuildValue();
-  return build_value->isa<StringImm>() || build_value->isa<BoolImm>() || build_value->isa<IntegerImm>() ||
-         build_value->isa<FloatImm>();
+  auto build_type = abs->BuildType();
+  return build_type->isa<String>() || build_type->isa<Number>();
 }
 
 bool Mutable(const py::object &obj, const ValuePtr &value = nullptr) {
@@ -89,7 +88,12 @@ bool IsConstant(const py::object &obj) {
       return IsConstant(py::cast<py::object>(pair.first)) && IsConstant(py::cast<py::object>(pair.second));
     });
   }
+<<<<<<< HEAD
   return !py::isinstance<tensor::Tensor>(obj) && !py::isinstance<tensor::BaseTensor>(obj) && !IsStubTensor(obj);
+=======
+  // Attention: should exclude BaseTensor in the future (when the BaseTensor PR is merged)
+  return !py::isinstance<tensor::Tensor>(obj) && !IsStubTensor(obj);
+>>>>>>> upstream/br_base
 }
 
 bool TensorArgMutable(const py::object &obj, const ValuePtr &value) {

@@ -18,9 +18,27 @@ mindspore.ops.CollectiveScatter
 
     输出：
         Tensor，Tensor第0维等于散射源输入第0维除以 `src_rank` ，其他shape维度相同
+<<<<<<< HEAD
         即 :math:`(x_1/src_rank, x_2, ..., x_R)` 。
+=======
+        即 :math:`(x_1/src\_rank, x_2, ..., x_R)` 。
+>>>>>>> upstream/br_base
 
     异常：
         - **TypeError** - 首个输入的数据类型不为Tensor， `op` 或 `group` 不是str。
         - **RuntimeError** - 如果目标设备无效，或者后端无效，或者分布式初始化失败。
         - **ValueError** - 调用进程的rank id大于本通信组的rank大小。
+<<<<<<< HEAD
+=======
+
+    样例：
+
+    .. note::
+        .. include:: mindspore.ops.comm_note.rst
+
+        该样例需要在2卡环境下运行。
+    
+    教程样例：
+        - `分布式集合通信原语 - CollectiveScatter
+          <https://www.mindspore.cn/docs/zh-CN/master/api_python/samples/ops/communicate_ops.html#collectivescatter>`_
+>>>>>>> upstream/br_base

@@ -15,6 +15,7 @@
  */
 #include "minddata/dataset/engine/datasetops/send_bridge_op.h"
 
+<<<<<<< HEAD
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -25,6 +26,8 @@
 #include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/core/tensor_row.h"
 
+=======
+>>>>>>> upstream/br_base
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/random.h"
@@ -162,7 +165,11 @@ Status SendBridgeOp::WorkerEntry(int32_t worker_id) {
 
     // Send msg to the main process by msg_queue_
     *current_step = SendBridgeOp::RowStep::kBeginSendMsg;
+<<<<<<< HEAD
     RETURN_IF_NOT_OK(msg_queue_.MsgSnd(777, send_queue_.GetShmID(), send_queue_.GetShmSize()));
+=======
+    RETURN_IF_NOT_OK(msg_queue_.MsgSnd(kWorkerSendDataMsg, send_queue_.GetShmID(), send_queue_.GetShmSize()));
+>>>>>>> upstream/br_base
     *current_step = SendBridgeOp::RowStep::kAfterSendMsg;
 
     *current_sample += 1;
@@ -180,7 +187,11 @@ Status SendBridgeOp::WorkerEntry(int32_t worker_id) {
     }
     // Get msg from the main process by msg_queue_
     *current_step = SendBridgeOp::RowStep::kBeginReceiveMsg;
+<<<<<<< HEAD
     auto ret = msg_queue_.MsgRcv(999);
+=======
+    auto ret = msg_queue_.MsgRcv(kMasterSendDataMsg);
+>>>>>>> upstream/br_base
     if (ret != Status::OK()) {
       *current_step = SendBridgeOp::RowStep::kAfterReceiveMsg;
       tree_->SetFinished();  // the independent dataset process will exit

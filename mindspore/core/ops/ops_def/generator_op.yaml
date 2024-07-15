@@ -5,11 +5,26 @@ generator:
             dtype: int
         inputs:
             dtype: tuple[tensor]
+<<<<<<< HEAD
             arg_handler: generator_handler
     returns:
         outputs: 
             dtype: tuple[tensor]
+=======
+    returns:
+        seed: 
+            dtype: tensor
+        offset: 
+            dtype: tensor
+        state: 
+            dtype: tensor
+>>>>>>> upstream/br_base
     labels:
         side_effect_mem: True
     function:
         disable: True
+<<<<<<< HEAD
+=======
+    dispatch:
+        enable: True
+>>>>>>> upstream/br_base

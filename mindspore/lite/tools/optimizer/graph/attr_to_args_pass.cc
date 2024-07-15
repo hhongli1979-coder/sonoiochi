@@ -138,6 +138,11 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "axis",
      "output_num",
    }},
+  {"SplitD",
+   {
+     "split_dim",
+     "num_split",
+   }},
   {"ResizeBicubic",
    {
      "align_corners",
@@ -188,6 +193,29 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
    {
      "axis",
    }},
+  {"FusedInferAttentionScore",
+   {
+     "num_heads",
+     "scale_value",
+     "pre_tokens",
+     "next_tokens",
+     "input_layout",
+     "num_key_value_heads",
+     "sparse_mode",
+     "inner_precise",
+     "block_size",
+     "antiquant_mode",
+     "softmax_lse_flag",
+   }},
+  {"IncreFlashAttention",
+   {
+     "num_heads",
+     "input_layout",
+     "scale_value",
+     "num_key_value_heads",
+     "block_size",
+     "inner_precise",
+   }},
   {"GridSampler3D",
    {
      "interpolation_mode",
@@ -218,6 +246,18 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "transpose_x2",
      "dtype",
    }},
+<<<<<<< HEAD
+=======
+  {"GroupedMatmul",
+   {
+     "split_item",
+     "group_type",
+   }},
+  {"BinaryCrossEntropy",
+   {
+     "reduction",
+   }},
+>>>>>>> upstream/br_base
 };
 
 constexpr size_t kMatMulInputSizeWithBias = 6;  // primitive, x1, x2, bias, transpose_a, transpose_b

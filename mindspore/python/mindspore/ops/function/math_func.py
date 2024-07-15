@@ -35,7 +35,7 @@ from mindspore.ops.auto_generate import Cummin, BatchMatMul, LinSpaceExt, Norm
 from mindspore.ops import auto_generate
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import LuUnpack
-from mindspore.ops.operations.math_ops import Roll
+from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl
 from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
@@ -43,8 +43,9 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
-                                         log, log1p, neg, not_equal, pow, round, isfinite, argmax, mean_ext_op,
-                                         sum_ext_op, prod_ext_op, all, atan2_ext, trunc)
+                                         log, log1p, neg, not_equal, pow, round, isfinite, argmax_ext, mean_ext_op,
+                                         sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
+                                         acosh_ext, median_ext_op, median_dim_op, trunc)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -1263,6 +1264,7 @@ def logical_and(input, other):
     return logical_and_(input, other)
 
 
+<<<<<<< HEAD
 def sign(input):
     r"""
     Returns an element-wise indication of the sign of a number.
@@ -1306,6 +1308,8 @@ def sign(input):
     return sign_(input)
 
 
+=======
+>>>>>>> upstream/br_base
 def signbit(input):
     r"""
     Determine the symbol of each element. If the element value is less than 0,
@@ -1379,7 +1383,7 @@ def sgn(input):
     non_zero_modulus = ops.masked_fill(modulus, zeros_mask, ops.cast(1, modulus.dtype))
     zeros_modulus = ops.zeros_like(non_zero_modulus)
     complex_modulus = ops.Complex()(non_zero_modulus, zeros_modulus)
-    res = input / complex_modulus
+    res = tensor_div(input, complex_modulus)
     return res
 
 
@@ -1708,6 +1712,16 @@ def arccosh(input):
     return acosh_(input)
 
 
+def arccosh_ext(input):
+    r"""
+    Alias for :func:`mindspore.ops.acosh_ext`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    return acosh_ext(input)
+
+
 def arcsin(x):
     r"""
     Alias for :func:`mindspore.ops.asin`.
@@ -1755,6 +1769,26 @@ def arctan2(input, other):
         [0.        0.7853982]
     """
     return atan2_(input, other)
+
+def arctan2_ext(input, other):
+    r"""
+    Alias for :func:`mindspore.ops.atan2_ext`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> import numpy as np
+        >>> x = Tensor(np.array([0, 1]), mindspore.float32)
+        >>> y = Tensor(np.array([1, 1]), mindspore.float32)
+        >>> output = ops.arctan2_ext(x, y)
+        >>> print(output)
+        [0.        0.7853982]
+    """
+    return atan2_ext(input, other)
+
 
 def arctan2_ext(input, other):
     r"""
@@ -1830,6 +1864,16 @@ def arccos(input):
         ``Ascend`` ``GPU`` ``CPU``
     """
     return acos(input)
+
+
+def arccos_ext(input):
+    """
+    Alias for :func:`mindspore.ops.acos_ext` .
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    return acos_ext(input)
 
 
 def arcsinh(input):
@@ -2115,7 +2159,7 @@ def inverse(input):
 
     Args:
         input (Tensor): A matrix to be calculated. Input `input` must be at least two dimensions, and the size of
-            the last two dimensions must be the same size.
+            the last two dimensions must be the same size. And the matrix must be invertible.
 
     Returns:
         Tensor, has the same type and shape as input `input`.
@@ -2138,6 +2182,36 @@ def inverse(input):
     """
     _check_is_tensor("input", input, "inverse")
     return matrix_inverse_(input)
+
+
+def inverse_ext(input):
+    """
+    Compute the inverse of the input matrix.
+
+    Args:
+        input (Tensor): A matrix to be calculated. Input `input` must be at least two dimensions, and the size of
+            the last two dimensions must be the same size.
+
+    Returns:
+        Tensor, has the same type and shape as input `input`.
+
+    Raises:
+        ValueError: If the size of the last two dimensions of `input` is not the same.
+        ValueError: If `input` is not empty and its dimensions are less than 2.
+        ValueError: If the dimensions of `input` are larger than 6.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
+        >>> x = Tensor([[1., 2.], [3., 4.]], mstype.float32)
+        >>> print(ops.inverse_ext(x))
+        [[-2.   1. ]
+         [ 1.5 -0.5]]
+    """
+    return matrix_inverse_ext(input)
 
 
 def invert(x):
@@ -2594,7 +2668,7 @@ def linspace_ext(start, end, steps, *, dtype=None):
         >>> start = Tensor(1, mindspore.float32)
         >>> end = Tensor(10, mindspore.float32)
         >>> steps = 5
-        >>> output = ops.linspace_ext(start, end, steps, dtype=mindspore.float32)
+        >>> output = ops.function.math_func.linspace_ext(start, end, steps, dtype=mindspore.float32)
         >>> print(output)
         [ 1.    3.25  5.5   7.75 10.  ]
     """
@@ -3157,6 +3231,7 @@ def eq(input, other):
 
     Note:
         - `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+        - The input must be two Tensors, or a Tensor and a Scalar.
         - The shapes of the inputs can be broadcasted to each other.
 
     Args:
@@ -3586,6 +3661,51 @@ def fmin(input, other):
     """
     fmin_ = Fmin()
     return fmin_(input, other)
+
+
+def median_ext(input, dim=None, keepdim=False):
+    r"""
+    Output the median on the specified dimension ``dim`` and its corresponding index.
+    If ``dim`` is None, calculate the median of all elements in the Tensor.
+
+    Args:
+        input (Tensor): A Tensor of any dimension whose data type is uint8, int16, int32, int64, float16 or float32.
+        dim (int, optional): The dimension need to reduce. Default: ``None`` .
+        keepdim (bool, optional): Whether the output tensor need to retain ``dim`` dimension or not.
+            Default: ``False`` .
+
+    Returns:
+        - y (Tensor) - Output median, with the same data type as ``input`` .
+
+          - If ``dim`` is ``None`` , ``y`` only has one element.
+          - If ``keepdim`` is ``True`` , the ``y`` has the same shape as the ``input`` except the shape
+            of ``y`` in dimension `dim` is size 1.
+          - Otherwise, the ``y`` lacks `dim` dimension than input.
+
+        - indices (Tensor) - The index of the median. Shape is consistent with ``y`` , with a data type of int64.
+
+    Raises:
+        TypeError: If dtype of ``input`` is not one of the following: uint8, int16, int32, int64, float16 or float32.
+        TypeError: If input ``input`` is not a Tensor.
+        TypeError: If ``dim`` is not a int.
+        TypeError: If ``keepdim`` is not a bool.
+        ValueError: If ``dim`` is not in range of [-x.dim, x.dim-1].
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([[0.57, 0.11, 0.21],[0.38, 0.50, 0.57], [0.36, 0.16, 0.44]]).astype(np.float32))
+        >>> y = ops.function.math_func.median_ext(x, dim=0, keepdim=False)
+        >>> print(y)
+        (Tensor(shape=[3], dtype=Float32, value= [ 3.79999995e-01,  1.59999996e-01,  4.39999998e-01]),
+        Tensor(shape=[3], dtype=Int64, value= [1, 2, 2]))
+    """
+    if dim is None:
+        return median_ext_op(input)
+    return median_dim_op(input, dim, keepdim)
 
 
 def median(input, axis=-1, keepdims=False):
@@ -5281,26 +5401,6 @@ def frac(x):
 #####################################
 
 
-@_primexpr
-def _create_cummin_perm(axis, x_shape):
-    """Insure axis is in [-len(x_shape),len(s_shape)-1]"""
-
-    def _check(axis, len_axis):
-        if not isinstance(axis, int):
-            raise TypeError(f"The date type of 'axis' must be Int, but got {axis}.")
-        if axis < -len_axis or axis > len_axis:
-            raise ValueError(f"The value of axis must be in [{-len_axis}, {len_axis}], but got {axis}.")
-
-    len_axis = len(x_shape)
-    _check(axis, len_axis)
-    prem = [i for i in range(len_axis)]
-    if axis < 0:
-        axis = axis + len_axis
-    prem[0], prem[axis] = axis, 0
-    prem = tuple(prem)
-    return prem
-
-
 def cummin(input, axis):
     r"""
     Returns a tuple (values,indices) where 'values' is the cumulative minimum value of input Tensor `input`
@@ -5341,17 +5441,8 @@ def cummin(input, axis):
     """
     if isinstance(axis, bool):
         raise TypeError(f"For 'cummin', the date type of 'axis' must be Int, but got {axis}.")
-    cummin_op = _get_cache_prim(Cummin)(axis=0)
-    if axis == 0:
-        out1, out2 = cummin_op(input)
-    else:
-        x_shape = shape_(input)
-        prem = _create_cummin_perm(axis, x_shape)
-        input = transpose_(input, prem)
-        out1, out2 = cummin_op(input)
-        out1 = transpose_(out1, prem)
-        out2 = transpose_(out2, prem)
-    return [out1, out2]
+    cummin_op = _get_cache_prim(Cummin)(axis=axis)
+    return cummin_op(input)
 
 
 def cumsum(x, axis, dtype=None):
@@ -6768,7 +6859,11 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+<<<<<<< HEAD
         >>> output = ops.mean_ext(x, 1, keep_dims=True)
+=======
+        >>> output = ops.function.math_func.mean_ext(x, 1, keep_dims=True)
+>>>>>>> upstream/br_base
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -6777,25 +6872,41 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
         ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
         ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
         ... mindspore.float32)
+<<<<<<< HEAD
         >>> output = ops.mean_ext(x)
+=======
+        >>> output = ops.function.math_func.mean_ext(x)
+>>>>>>> upstream/br_base
         >>> print(output)
         5.0
         >>> print(output.shape)
         ()
         >>> # case 2: Reduces a dimension along the axis 0
+<<<<<<< HEAD
         >>> output = ops.mean_ext(x, 0, True)
+=======
+        >>> output = ops.function.math_func.mean_ext(x, 0, True)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[[4. 4. 4. 4. 4. 4.]
         [5. 5. 5. 5. 5. 5.]
         [6. 6. 6. 6. 6. 6.]]]
         >>> # case 3: Reduces a dimension along the axis 1
+<<<<<<< HEAD
         >>> output = ops.mean_ext(x, 1, True)
+=======
+        >>> output = ops.function.math_func.mean_ext(x, 1, True)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[[2. 2. 2. 2. 2. 2.]]
         [[5. 5. 5. 5. 5. 5.]]
         [[8. 8. 8. 8. 8. 8.]]]
         >>> # case 4: Reduces a dimension along the axis 2
+<<<<<<< HEAD
         >>> output = ops.mean_ext(x, 2, True)
+=======
+        >>> output = ops.function.math_func.mean_ext(x, 2, True)
+>>>>>>> upstream/br_base
         >>> print(output)
         [[[ 2.]
         [ 2.]
@@ -7318,7 +7429,7 @@ def norm_ext(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         ``Ascend``
 
     Note:
-        Currently, it only support `ops.norm_ext(A)`.
+        Currently, it only support `ops.function.math_func.norm_ext(A)`.
 
     Examples:
         >>> import mindspore as ms
@@ -7327,7 +7438,7 @@ def norm_ext(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         >>> # Exclude 0 from original data for 0 is invalid input when `ord` is negative.
         >>> x = data_range[data_range != 0]
         >>> y = x.reshape(5, 5)
-        >>> print(ops.norm_ext(x))
+        >>> print(ops.function.math_func.norm_ext(x))
         38.327538
         >>> print(ops.norm(x, 0))
         25.0
@@ -7743,6 +7854,11 @@ def gumbel_softmax(logits, tau=1.0, hard=False, dim=-1):
     _check_logits_shape(logits)
     logits_dtype = dtype_(logits)
     _check_input_dtype("logits", logits_dtype, [mstype.float16, mstype.float32], "gumbel_softmax")
+    valid_types = [mstype.float16, mstype.float32]
+    if logits_dtype not in valid_types:
+        names = [t.__name__ if hasattr(t, "__name__") else t for t in valid_types]
+        logits_dtype = logits_dtype.__name__ if hasattr(logits_dtype, '__name__') else repr(logits_dtype)
+        raise TypeError(f"For 'gumbel_softmax', the 'logits' should be one of '{names}', but got type '{logits_dtype}'")
     _check_attr_dtype("tau", tau, [float], "gumbel_softmax")
     _check_attr_dtype("hard", hard, [bool], "gumbel_softmax")
     _check_attr_dtype("dim", dim, [int], "gumbel_softmax")
@@ -8031,8 +8147,6 @@ def matmul(input, other):
     Note:
         Numpy arguments `out`, `casting`, `order`, `subok`, `signature`, and `extobj` are
         not supported.
-        On GPU, the supported dtypes are np.float16 and np.float32.
-        On CPU, the supported dtypes are np.float16 and np.float32.
         The dtype of `input` and `other` must be same.
         On Ascend, the rank of `input` or `other` must be between 1 and 6.
 
@@ -8053,7 +8167,7 @@ def matmul(input, other):
         ValueError: If the last dimension of `input` is not the same size as the
             second-to-last dimension of `other`, or if a scalar value is passed in.
         ValueError: If the shape of `input` and `input` could not broadcast together.
-        RuntimeError: If the rank of `input` or `other` is less than 1 or greater than 6.
+        RuntimeError: If the rank of `input` or `other` is less than 1 or greater than 6 on the Ascend platform.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -8543,16 +8657,12 @@ def roll(input, shifts, dims=None):
         >>> import mindspore as ms
         >>> from mindspore import ops
         >>> from mindspore import Tensor
-        >>> input_x = Tensor(np.array([0, 1, 2, 3, 4]).astype(np.float32))
-        >>> output = ops.roll(input_x, shifts=2, dims=0)
+        >>> input = Tensor(np.array([0, 1, 2, 3, 4]).astype(np.float32))
+        >>> output = ops.roll(input, shifts=2, dims=0)
         >>> print(output)
         [3. 4. 0. 1. 2.]
     """
-    _shape = input.shape
-    if dims is None:
-        flatten_x = input.reshape(-1)
-        return Roll(shifts, 0)(flatten_x).reshape(_shape)
-    return Roll(shifts, dims)(input)
+    return roll_impl(input, shifts, dims)
 
 
 def xdivy(x, y):
@@ -10148,7 +10258,7 @@ def tanhshrink(input):
         raise TypeError(f"For tanhshrink, the input must be a Tensor, but got {type(input)}.")
 
     if input.dtype in mstype.int_type + mstype.uint_type:
-        input = input.astype(mstype.float64)
+        input = input.astype(mstype.float32)
     return input - tanh_(input)
 
 
@@ -11589,7 +11699,6 @@ __all__ = [
     'addcdiv',
     'addcmul',
     'angle',
-    'argmax',
     'argmin',
     'arccosh',
     'arcsin',
@@ -11607,7 +11716,6 @@ __all__ = [
     'le',
     'lerp',
     'norm',
-    'norm_ext',
     'vector_norm',
     'matrix_norm',
     'tensor_gt',
@@ -11677,7 +11785,6 @@ __all__ = [
     'matrix_determinant',
     'det',
     'linspace',
-    'linspace_ext',
     'logspace',
     'lu_solve',
     'matrix_solve',
@@ -11765,7 +11872,6 @@ __all__ = [
     'amin',
     'amax',
     'mean',
-    'mean_ext',
     'prod',
     'all',
     'any',

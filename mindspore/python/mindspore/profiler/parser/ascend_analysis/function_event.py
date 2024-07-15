@@ -79,14 +79,22 @@ class CANNEvent(BaseEvent):
 
     def to_json(self):
         """Cast to trace event."""
+<<<<<<< HEAD
         if self.ph == 'M':
+=======
+        if self.ph == Constant.META_EVENT:
+>>>>>>> upstream/br_base
             res = {'name': self.name, 'pid': self.pid, 'tid': self.tid,
                    'args': self.args, 'ph': self.ph}
             if self.cat:
                 res.update({'cat': self.cat})
             return res
 
+<<<<<<< HEAD
         if self.ph == 'X':
+=======
+        if self.ph == Constant.COMPLETE_EVENT:
+>>>>>>> upstream/br_base
             if self.parent is not None:
                 self.args.update({'mindspore_op': self.parent.name})
             res = {'name': self.name, 'pid': self.pid, 'tid': self.tid,
@@ -95,6 +103,7 @@ class CANNEvent(BaseEvent):
                 res.update({'cat': self.cat})
             return res
 
+<<<<<<< HEAD
         if self.ph == 's':
             return {"ph": self.ph, "name": self.name, "id": self.id, "pid": self.pid,
                     "tid": self.tid, "ts": str(self.ts), "cat": self.cat}
@@ -103,9 +112,21 @@ class CANNEvent(BaseEvent):
             return {"ph": self.ph, "name": self.name, "id": self.id, "pid": self.pid,
                     "tid": self.tid, "ts": str(self.ts), "cat": self.cat, 'bp': "e"}
         return {}
+=======
+        if self.ph == Constant.START_FLOW:
+            return {"ph": self.ph, "name": self.name, "id": self.id, "pid": self.pid,
+                    "tid": self.tid, "ts": str(self.ts), "cat": self.cat}
+
+        if self.ph == Constant.END_FLOW:
+            return {"ph": self.ph, "name": self.name, "id": self.id, "pid": self.pid,
+                    "tid": self.tid, "ts": str(self.ts), "cat": self.cat, 'bp': "e"}
+        return {'name': self.name, 'pid': self.pid, 'tid': self.tid,
+                'ts': str(self.ts), 'args': self.args, 'ph': self.ph}
+>>>>>>> upstream/br_base
 
 
 class MindSporeOpEnum(Enum):
+    """MindSporeOp index enum"""
     START_NS = 0
     END_NS = 1
     SEQUENCE_UNMBER = 2
@@ -114,7 +135,12 @@ class MindSporeOpEnum(Enum):
     END_THREAD_ID = 5
     FORWORD_THREAD_ID = 6
     FLOW_ID = 7
+<<<<<<< HEAD
     IS_ASYNC = 8
+=======
+    STEP_ID = 8
+    IS_ASYNC = 9
+>>>>>>> upstream/br_base
 
 
 class MindSporeOpEvent(BaseEvent):
@@ -128,7 +154,11 @@ class MindSporeOpEvent(BaseEvent):
         Constant.OP_NAME: 3, Constant.INPUT_SHAPES: 5, Constant.INPUT_DTYPES: 4,
         Constant.CALL_STACK: 6, Constant.MODULE_HIERARCHY: 7, Constant.FLOPS: 8
     }
+<<<<<<< HEAD
     _fix_data_format = "<3q5Q?"
+=======
+    _fix_data_format = "<3q6Q?"
+>>>>>>> upstream/br_base
 
     def _init_params(self):
         """Initialize the attribute value of MindSporeOpEvent."""
@@ -140,6 +170,10 @@ class MindSporeOpEvent(BaseEvent):
         self.end_us = ProfilerInfoParser.get_local_time(fix_size_data[MindSporeOpEnum.END_NS.value])
         self.dur = self.end_us - self.ts
         self.flow_id = int(fix_size_data[MindSporeOpEnum.FLOW_ID.value])
+<<<<<<< HEAD
+=======
+        self.step = int(fix_size_data[MindSporeOpEnum.STEP_ID.value])
+>>>>>>> upstream/br_base
         self.args = self.__get_args(fix_size_data)
 
     def __get_args(self, fix_size_data) -> Dict:
