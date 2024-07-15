@@ -86,7 +86,6 @@ tensor::BaseTensorPtr CustomAscendCustomize(const std::shared_ptr<OpRunner> &op,
   std::vector<BaseTensorPtr> tensors_tensor_list_vector = ConvertValueTupleToVector<BaseTensorPtr>(tensors_tensor_list);
 
   auto device_context = op->device_context();
-  const auto &device_name = device_context->device_context_key_.device_name_;
   PyBoostUtils::PrepareOpInputs(device_context, op->stream_id(), tensors_tensor_list_vector);
   for (size_t i = 0; i < tensors_tensor_list_vector.size(); i++) {
     MS_LOG(ERROR) << "debug tensor: " << tensors_tensor_list_vector[i]->ToStringRepr();
