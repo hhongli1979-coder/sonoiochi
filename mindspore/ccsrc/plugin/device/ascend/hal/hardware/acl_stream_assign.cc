@@ -106,7 +106,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
     MS_LOG(INFO) << "Not stream assign when pynative forward.";
     return;
   }
-  bool enable_multi_stream = false;
+  std::set<uint32_t> stream_ids;
   for (const auto &node : kernels) {
     if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
       continue;
@@ -132,7 +132,6 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
     auto is_pp_interleave = parallel_context->pipeline_interleave();
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       AddStreamIdForCommunicationOp(node, is_pp_interleave);
-      enable_multi_stream = true;
     } else {
       static bool add_more_stream = common::GetEnv("add_more_stream") == "1";
       if (add_more_stream) {
@@ -144,8 +143,9 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
       }
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
+    stream_ids.insert(AnfAlgo::GetStreamId(node));
   }
-  kernel_graph->set_enable_multi_stream(enable_multi_stream);
+  kernel_graph->set_enable_multi_stream(stream_ids.size() > 1);
   for (size_t i = 1; i < kernels.size(); ++i) {
     if (common::AnfAlgo::GetCNodeName(kernels[i - 1]) == kMemSetOpName) {
       auto stream_id = AnfAlgo::GetStreamId(kernels[i]);
@@ -303,7 +303,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   }
   for (const auto &stream : streams_set) {
     AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, stream, &new_exec_orders, &no_event_streams);
-  }
+  } 
   for (auto &kernel : new_exec_orders) {
     MS_LOG(WARNING) << "new exec order : " << kernel->fullname_with_scope();
   }
