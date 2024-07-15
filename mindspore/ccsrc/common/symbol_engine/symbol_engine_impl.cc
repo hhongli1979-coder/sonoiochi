@@ -187,6 +187,16 @@ SymbolEngineImplPtr SymbolEngineImpl::Build(const FuncGraphPtr &func_graph) {
   return engine;
 }
 
+SymbolEnginePIJITPtr SymbolEnginePIJIT::Build(const FuncGraphPtr &func_graph) {
+  if (func_graph->symbol_engine() != nullptr) {
+    CleanSymbols(func_graph);
+  }
+  auto engine = std::make_shared<SymbolEnginePIJIT>(func_graph);
+  func_graph->set_symbol_engine(engine);
+  engine->BuildImpl();
+  return engine;
+}
+
 void SymbolEngineImpl::BuildNodesSymbol(const FuncGraphPtr &fg, const AnfNodePtrList &cnodes) {
   for (auto &node : cnodes) {
     auto cnode = node->cast<CNodePtr>();
@@ -240,6 +250,14 @@ void SymbolEngineImpl::BuildImpl() {
   visited_graph_.clear();
   generalized_shape_.clear();
   generalized_value_.clear();
+}
+
+void SymbolEnginePIJIT::BuildImpl() {
+  auto func_graph = func_graph_.lock();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_LOG(DEBUG) << "Build " << ToString() << " with graph " << func_graph->ToString();
+  emitter_ = std::make_unique<OperationEmitter>(&ops_);
+  visited_graph_[func_graph.get()] = 1;
 }
 
 void SymbolEngineImpl::PreBuildSpecialNode(const CNodePtr &cnode) {
@@ -703,6 +721,109 @@ void SymbolEngineImpl::BuildCNodeSymbol(const CNodePtr &cnode) {
     MS_EXCEPTION_IF_NULL(sym_shape);
     MS_LOG(DEBUG) << "Set shape for node: " << cnode->fullname_with_scope() << ". symbol: " << sym_shape->ToString();
     abstract->SetSymbolicShape(sym_shape->as_sptr<ListSymbol>());
+  }
+}
+
+DependStatus SymbolEngineImpl::GetDependStatus(const CNodePtr &cnode, const PrimitivePtr &prim) {
+  auto shape_depends = GetShapeDepends(prim, cnode->size() - 1);
+  auto value_depends = GetValueDepends(prim, cnode->size() - 1);
+  AbstractBasePtrList inputs = ExtractInputsAbstract(cnode);
+  DependStatus depend_status{true, true};
+  for (size_t i = 1; i < cnode->size(); i++) {
+    if (shape_depends.empty() || (shape_depends[i-1] == DependOn::kShape && inputs[i-1]->GetSymbolicShape() == nullptr)) {
+      depend_status.shape = false;
+    }
+    if (value_depends.empty() || (value_depends[i-1] == DependOn::kValue && !cnode->input(i)->isa<ValueNode>() && inputs[i-1]->GetSymbolicValue() == nullptr)) {
+      depend_status.value= false;
+    }
+  }
+  MS_LOG(ERROR) << "The depend status of " << cnode->DebugString() << "(" << cnode->fullname_with_scope()
+                  << "): shape-depend=" << depend_status.shape << ", value-depend=" << depend_status.value;
+  return depend_status;
+}
+
+bool SymbolEnginePIJIT::CheckCondition(const AbstractBasePtrList &inputs, const BoolSymbolPtr condition) {
+  if (condition->HasData()) {
+    return condition->value();
+  }
+  if (!Infer(inputs)) {
+    MS_LOG(ERROR) << "infer failed.";
+    return false;
+  }
+
+  MS_LOG(ERROR) << "infer success.";
+  if (condition->HasData()) {
+    MS_LOG(ERROR) << "condition is: " << condition->value();
+    return condition->value();
+  }
+  return false;
+}
+
+AbstractBasePtrList SymbolEnginePIJIT::ExtractInputsAbstractHint(const CNodePtr &cnode) {
+  AbstractBasePtrList hint_inputs;
+  hint_inputs.reserve(cnode->size());
+  (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(hint_inputs),
+                       [this](const AnfNodePtr &node) {
+                         MS_EXCEPTION_IF_NULL(node);
+                         auto abs = this->GetHint(node);
+                         if (abs == nullptr) {
+                           if (node->isa<ValueNode>()) {
+                             abs = node->cast_ptr<ValueNode>()->value()->ToAbstract();
+                             node->set_abstract(abs);
+                             MS_LOG(DEBUG) << "Set new abstract for input node " << node->DebugString();
+                           } else {
+                             // Do not raise exception here, this input may not be used by operation.
+                             MS_LOG(INFO) << "The input " << node->DebugString() << " has null abstract.";
+                           }
+                         }
+                         return abs;
+                       });
+  return hint_inputs;
+}
+
+void SymbolEnginePIJIT::BuildCNodeSymbol(const CNodePtr &cnode) {
+  MS_LOG(ERROR) << "BuildCNodeSymbol: " << cnode->fullname_with_scope()
+                  << " : " << cnode->DebugString();
+  PrimitivePtr prim;
+  prim = GetCNodePrimitive(cnode);
+  if (prim == nullptr) {
+    prim = std::make_shared<Primitive>("_UnsupportedCNode");
+  }
+  AbstractBasePtrList inputs = ExtractInputsAbstract(cnode);
+  AbstractBasePtrList hint_inputs = ExtractInputsAbstractHint(cnode);
+  auto abstract = CloneAbstractIfSymbolExists(cnode);
+  auto real_abs = abstract->Clone();
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (HasAbstractAny(inputs, abstract)) {
+    MS_LOG(DEBUG) << "The input or output of " << cnode->fullname_with_scope()
+                  << " has AbstractAny, which is not supported by symbol engine. node: " << cnode->DebugString();
+    return;
+  }
+
+  auto builder = OperationBuilderInfoRegistry::GetBuilder(prim->name(), emitter_.get());
+
+  auto depend_status = GetDependStatus(cnode, prim);
+  if (depend_status.value) {
+    MS_LOG(ERROR) << "Build value for node " << cnode->fullname_with_scope() << ".   " << cnode->DebugString();
+    auto sym_value = BuildCNodeSymbolicValue(builder.get(), prim, inputs, abstract, cnode);
+    auto real_sym_value = BuildCNodeSymbolicValue(builder.get(), prim, hint_inputs, abstract, cnode);
+    MS_LOG(ERROR) << "Set value for node: " << cnode->fullname_with_scope() << ". symbol: " << sym_value->ToString();
+    MS_LOG(ERROR) << "Set real value for node: " << cnode->fullname_with_scope() << ". symbol: " << real_sym_value->ToString();
+    abstract->SetSymbolicValue(sym_value);
+    real_abs->SetSymbolicValue(real_sym_value);
+    SetHintMap(cnode, real_abs);
+  }
+
+  if (depend_status.shape) {
+    MS_LOG(ERROR) << "Build shape for node " << cnode->fullname_with_scope() << ".   " << cnode->DebugString();
+    auto sym_shape = BuildCNodeSymbolicShape(builder.get(), prim, inputs, abstract, cnode);
+    auto real_sym_shape = BuildCNodeSymbolicShape(builder.get(), prim, hint_inputs, abstract, cnode);
+    MS_EXCEPTION_IF_NULL(sym_shape);
+    MS_LOG(ERROR) << "Set shape for node: " << cnode->fullname_with_scope() << ". symbol: " << sym_shape->ToString();
+    MS_LOG(ERROR) << "Set real shape for node: " << cnode->fullname_with_scope() << ". real symbol: " << real_sym_shape->ToString();
+    abstract->SetSymbolicShape(sym_shape->as_sptr<ListSymbol>());
+    real_abs->SetSymbolicShape(real_sym_shape->as_sptr<ListSymbol>());
+    SetHintMap(cnode, real_abs);
   }
 }
 

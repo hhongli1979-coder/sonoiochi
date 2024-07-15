@@ -3988,5 +3988,148 @@ bool MindGraphBuilder::DoItemAccess(const Instr &instr) {
   }
   return res;
 }
+
+int MindGraphBuilder::GetConditionValue(ValueNode *cond) {
+  AObject *cond_value = cond->GetVobj();
+  int ret = -1;
+  if (cond_value == nullptr || cond_value->GetPyObject().ptr() == nullptr) {
+    return ret;
+  }
+  py::object value = cond_value->GetPyObject();
+  auto node = FGBuilder()->GetNodeByObject(value);
+  if (node != nullptr && node->abstract()->GetSymbolicValue() != nullptr) {
+    MS_LOG(ERROR) << node->ToString();
+    MS_LOG(ERROR) << node->abstract()->GetSymbolicValue()->ToString();
+    auto engine = FGBuilder()->symbol_engine();
+    if (engine != nullptr) {
+      // JUST FOR TEST
+      auto abs_shape_ptr = std::make_shared<abstract::Shape>(abstract::Shape(ShapeVector{2,2}));
+      auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(TypeId::kNumberTypeFloat16), abs_shape_ptr);
+      AbstractBasePtrList abs_list{abstract ,abstract };
+
+      auto cond_symbol = node->abstract()->GetSymbolicValue()->as_sptr<BoolSymbol>();
+      auto res = engine->CheckCondition(abs_list, cond_symbol);
+      MS_LOG(ERROR) << "========> " << res;
+      // JUST FOR TEST END
+      auto hint = engine->GetHint(node);
+      if (hint->GetSymbolicValue()->as<BoolSymbol>()->value()) {
+        MS_LOG(ERROR) << "SYMBOL GUARD TRUE";
+        return 1;
+      }
+    }
+  }
+  if (CheckValueValid(cond_value)) {
+    ret = PyObject_IsTrue(value.ptr());
+    PyErr_Clear();
+  }
+  return ret;
+}
+
+bool MindGraphBuilder::TraceRunControl(const Instr &instr) {
+  MS_EXCEPTION_IF_NULL(instr.extra_jump());
+  Opcode opcode(instr.op());
+  ValueNode *cond_node = nullptr;
+  int cond = -1;
+  int jump_to = -1;
+  if (opcode == JUMP_FORWARD || opcode == JUMP_ABSOLUTE) {
+    cur_bci_ = instr.extra_jump()->bci();
+    return true;
+  } else if (opcode == FOR_ITER) {
+    return TraceRunForIter(instr);
+  } else if (opcode == POP_JUMP_IF_FALSE || opcode == POP_JUMP_IF_TRUE) {
+    cond_node = pop();
+    MS_LOG(ERROR) << "---------------";
+    MS_LOG(ERROR) << cond_node->ToString();
+    cond = GetConditionValue(cond_node);
+    MS_LOG(ERROR) << cond;
+    jump_to = ((cond == 0) ^ (opcode == POP_JUMP_IF_TRUE)) ? instr.extra_jump()->bci() : cur_bci_ + 1;
+  } else if (opcode == JUMP_IF_FALSE_OR_POP || opcode == JUMP_IF_TRUE_OR_POP) {
+    cond_node = seek(0);
+    cond = GetConditionValue(cond_node);
+    bool jump = (cond == 0) ^ (opcode == JUMP_IF_TRUE_OR_POP);
+    cond_node = jump ? seek(0) : pop();
+    jump_to = jump ? instr.extra_jump()->bci() : cur_bci_ + 1;
+  } else {
+    graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceByteCode_Unsupported);
+    return false;
+  }
+
+  // if branch
+  if (!IsSatisfyPruneLimit(cond, graph_, cond_node)) {
+    LogPrunBranch(cond_node, instr, graph_->Config());
+    graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceIf_Unsupported);
+    return false;
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(jump_to != -1, "error jump bci");
+  cur_bci_ = jump_to;
+  return true;
+}
+/*
+bool MindGraphBuilder::IsSatisfyPruneLimit(int cond, Graph *graph_, ValueNode *cond_node) {
+  if (cond == -1) {
+    return false;
+  }
+  int limit_prune = graph_->Config().getIntConfig(GraphJitConfig::kMaxPruneCase);
+  if (limit_prune >= 0 && limit_prune < graph_->GetPruneBranchCount()) {
+    return false;
+  }
+  if (IsConstantBoolValue(cond_node)) {
+    return true;
+  }
+
+  AObject *cond_value = cond_node->GetVobj();
+  py::object value = cond_value->GetPyObject();
+  auto node = FGBuilder()->GetNodeByObject(value);
+  auto sym_cond = node->abstract()->GetSymbolicValue();
+  if (node != nullptr && sym_cond != nullptr) {
+
+    CustomizedTracePtr ptr = std::make_shared<CustomizedTrace>(
+    Py_True,
+    [&sym_cond](PTraceContext context) -> PyObject * {
+      static pynative::PyNativeExecutor *pynative_exec = nullptr;
+      if (pynative_exec == nullptr) {
+        pynative_exec = pynative::PyNativeExecutor::GetInstance().get();
+      }
+      auto inputs_abs = ...;
+      auto engine = ...;
+      bool res = engine->CheckCondition(inputs_abs, sym_cond);
+
+      PyObject *ret = res ? Py_True : Py_False;
+      Py_INCREF(ret);
+      return ret;
+    },
+    []() -> std::string {
+        return std::string("TEST SYMBOL GUARD");
+    });
+  guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GEqual, true);
+  if (detach) {
+    ptr->Detach();
+  }
+
+  }
+
+  auto tr = graph_->TraceValueNode(cond_node);
+  if (tr == nullptr) {
+    if (graph_->Config().getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0) {
+      PyObject *bool_value = cond_node->GetVobj()->GetPyObject().ptr();
+      if ((bool_value == Py_True || bool_value == Py_False) && TryGuardEscape(cond_node)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  PyObject *bool_value = cond_node->GetVobj()->GetPyObject().ptr();
+  if (bool_value != Py_True && bool_value != Py_False) {
+    bool strict = graph_->Config().GetBoolConfig(GraphJitConfig::kStrictTrace);
+    auto bool_type = CreateOpTrace(reinterpret_cast<PyObject *>(&PyBool_Type), LOAD_CONST, -1, {}, "", "", strict);
+    tr = CreateOpTrace(cond ? Py_True : Py_False, CALL_FUNCTION, 1, {bool_type, tr}, "", "", strict);
+  } else {
+    cond_node->SetConstantValue(true);
+  }
+  graph_->GetGuard()->GetGuard()->GuardOn(tr, GuardLevel::GId);
+  return true;
+}
+*/
+
 }  // namespace pijit
 }  // namespace mindspore

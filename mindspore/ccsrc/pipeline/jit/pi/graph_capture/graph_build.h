@@ -233,7 +233,7 @@ class GraphBuilder {
   bool TraceRunForIterZip(int jump_bci);
 
   // bytecode operations
-  bool TraceRunControl(const Instr &instr);
+  virtual bool TraceRunControl(const Instr &instr);
   bool TraceRunForIter(const Instr &instr);
   bool DoUnpack(const Instr &instr);
   bool DoCall(const Instr &instr);
@@ -331,6 +331,8 @@ class MindGraphBuilder : public GraphBuilder {
   bool HandleKWParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame) override;
   bool UnpackCallExDict(std::vector<ValueNode *> *params, CallNode *call_node) override;
   bool HandleCallClass(CallNode *call_node) override;
+  bool TraceRunControl(const Instr &instr) override;
+  int GetConditionValue(ValueNode *cond);
 
  private:
   std::vector<py::object> GetNewArgs(CallNode *call_node, AObject *vobj = nullptr);

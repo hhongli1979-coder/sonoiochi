@@ -82,7 +82,7 @@ class COMMON_EXPORT SymbolEngineImpl : public SymbolEngine {
   void SetInputDependStatus(const CNodePtr &cnode, bool current_depend_value);
 
   // build symbol engine
-  void BuildImpl();
+  virtual void BuildImpl();
   SymbolPtr BuildCNodeSymbolicShape(OperationBuilder *builder, const PrimitivePtr &prim,
                                     const AbstractBasePtrList &inputs, const AbstractBasePtr &abstract,
                                     const CNodePtr &cnode);
@@ -95,11 +95,12 @@ class COMMON_EXPORT SymbolEngineImpl : public SymbolEngine {
                                     const std::unordered_map<std::string, std::string> &symbol_expr_map);
 
   void BuildNodesSymbol(const FuncGraphPtr &fg, const AnfNodePtrList &cnodes);
-  void BuildCNodeSymbol(const CNodePtr &cnode);
+  virtual void BuildCNodeSymbol(const CNodePtr &cnode);
   bool SetParamSymbols(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index, size_t visit_cnt);
   bool HasAbstractAny(const AbstractBasePtrList &inputs, const AbstractBasePtr &output);
   bool GeneralizeParamShape(const AnfNodePtr &param, const AbstractBasePtr &input_abs);
   bool GeneralizeParamValue(const AnfNodePtr &param, const AbstractBasePtr &input_abs);
+  DependStatus GetDependStatus(const CNodePtr &cnode, const PrimitivePtr &prim);
 
   std::string name_;
   AnfNodePtrList cnodes_;
@@ -115,6 +116,39 @@ class COMMON_EXPORT SymbolEngineImpl : public SymbolEngine {
 };
 
 using SymbolEngineImplPtr = std::shared_ptr<symshape::SymbolEngineImpl>;
+class COMMON_EXPORT SymbolEnginePIJIT: public SymbolEngineImpl {
+ public:
+  explicit SymbolEnginePIJIT(const FuncGraphPtr &fg) : SymbolEngineImpl(fg) {}
+  ~SymbolEnginePIJIT() = default;
+  MS_DECLARE_PARENT(SymbolEnginePIJIT, SymbolEngineImpl)
+
+  /// \brief Build SymbolEngine, and set to the FuncGraph.
+  static std::shared_ptr<symshape::SymbolEnginePIJIT> Build(const FuncGraphPtr &func_graph);
+  void BuildImpl();
+  void BuildCNodeSymbol(const CNodePtr &cnode);
+  void SetHintMap(const AnfNodePtr node, const AbstractBasePtr s) { hint_map_[node] = s; }
+  AbstractBasePtr GetHint(const AnfNodePtr node) { 
+    if (node == nullptr) {
+      return nullptr;
+    }
+    if (hint_map_.find(node) == hint_map_.end()) {
+      return nullptr;
+    }
+    return hint_map_[node]; 
+  }
+  void DumpHintMap() {
+    for (auto [k,v] : hint_map_) {
+      MS_LOG(ERROR) << k << " : " << k->ToString() << " : " << v->ToString();
+    }
+  }
+  bool CheckCondition(const AbstractBasePtrList &inputs, const BoolSymbolPtr condition);
+
+private:
+  AbstractBasePtrList ExtractInputsAbstractHint(const CNodePtr &cnode);
+  std::map<AnfNodePtr, AbstractBasePtr> hint_map_;
+};
+using SymbolEnginePIJITPtr = std::shared_ptr<symshape::SymbolEnginePIJIT>;
+
 /// \brief nodes have same digital shape may use same abstract object, but their symbolic shape may not same, clone a
 /// new abstract for symbolic info.
 COMMON_EXPORT AbstractBasePtr CloneAbstractIfSymbolExists(const AbstractBasePtr &abs);
