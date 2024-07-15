@@ -29,6 +29,7 @@ namespace {
 void LaunchCustomAclnn(std::string aclnn_name, const std::shared_ptr<OpRunner> &op,
                        std::vector<BaseTensorPtr> input_tensor, std::vector<BaseTensorPtr> output_tensor) {
   MS_EXCEPTION_IF_NULL(op);
+  MS_LOG(ERROR) << "Run device task custom " << aclnn_name << " start";
   auto device_context = op->device_context();
   auto stream_id = op->stream_id();
   // Get inputs kernel tensors
@@ -72,6 +73,7 @@ void LaunchCustomAclnn(std::string aclnn_name, const std::shared_ptr<OpRunner> &
                                                              output_tensor[0]);
     }
   }
+  MS_LOG(ERROR) << "Run device task custom " << aclnn_name << " end";
 }
 }  // namespace
 
@@ -79,8 +81,8 @@ tensor::BaseTensorPtr CustomAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                             const ValueTuplePtr &tensors_tensor_list) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(tensors_tensor_list);
+  MS_LOG(ERROR) << "Start custom ascend customize";
   OpRunner::InferOpOutput(op, tensors_tensor_list);
-  MS_LOG(ERROR) << "after infer output";
   // ValueTuple to std::vector
   // ValueTuple to std::vector
   std::vector<BaseTensorPtr> tensors_tensor_list_vector = ConvertValueTupleToVector<BaseTensorPtr>(tensors_tensor_list);
@@ -99,7 +101,7 @@ tensor::BaseTensorPtr CustomAscendCustomize(const std::shared_ptr<OpRunner> &op,
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, tensors_tensor_list_vector]() {
     auto primitive = op->primitive();
     auto aclnn_name = GetValue<std::string>(primitive->GetAttr("reg_op_name"));
-    MS_LOG(DEBUG) << "Run device task custom " << aclnn_name << " start";
+
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -107,7 +109,6 @@ tensor::BaseTensorPtr CustomAscendCustomize(const std::shared_ptr<OpRunner> &op,
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     LaunchCustomAclnn(aclnn_name, op, tensors_tensor_list_vector, op->outputs());
-    MS_LOG(DEBUG) << "Run device task custom " << aclnn_name << " end";
   }));
   return op->output(0);
 }
