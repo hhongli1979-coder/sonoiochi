@@ -292,6 +292,9 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   std::vector<CNodePtr> new_exec_orders;
   std::set<size_t> streams_set;
   for (auto &kernel : exec_kernels) {
+    MS_LOG(WARNING) << "exec order : " << kernel->fullname_with_scope();
+  }
+  for (auto &kernel : exec_kernels) {
     auto process_stream_id = AnfAlgo::GetStreamId(kernel);
     if (process_stream_id != kDefaultStreamIndex) {
       streams_set.insert(process_stream_id);
@@ -300,6 +303,9 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   }
   for (const auto &stream : streams_set) {
     AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, stream, &new_exec_orders, &no_event_streams);
+  }
+  for (auto &kernel : new_exec_orders) {
+    MS_LOG(WARNING) << "new exec order : " << kernel->fullname_with_scope();
   }
   CNodePtr last_kernel = nullptr;
   for (auto &kernel : exec_kernels) {
@@ -341,6 +347,9 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
       (void)std::copy(after_iter->second.begin(), after_iter->second.end(), std::back_inserter(new_exec_orders));
     }
   }
+  for (auto &kernel : new_exec_orders) {
+    MS_LOG(WARNING) << "processed new exec order : " << kernel->fullname_with_scope();
+  }
   auto graph_output = kernel_graph->output();
   auto graph_output_iter = recv_before_node.find(graph_output);
   if (graph_output_iter != recv_before_node.end()) {
@@ -349,6 +358,9 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   }
   for (const auto &stream : streams_set) {
     AddBoundarySendRecvKernel(kernel_graph, stream, kDefaultStreamIndex, &new_exec_orders, &no_event_streams);
+  }
+  for (auto &kernel : new_exec_orders) {
+    MS_LOG(WARNING) << "final new exec order : " << kernel->fullname_with_scope();
   }
 
   kernel_graph->set_execution_order(new_exec_orders);
@@ -430,6 +442,7 @@ CNodePtr AclStreamAssign::CreateSendApplyKernel(const NotNull<KernelGraphPtr> &g
   common::AnfAlgo::SetNodeAttr(kAttrEventId, MakeValue(event_id), send_node_ptr);
   common::AnfAlgo::SetNodeAttr(kAttrRecordWaitEventStreamPairId, MakeValue(event_generate_id), send_node_ptr);
   AnfAlgo::SetStreamId(stream_id, send_node_ptr.get());
+  MS_LOG(WARNING) << "Create send node : " << send_node_ptr->fullname_with_scope() << ", stream id : " << stream_id;
   return send_node_ptr;
 }
 
@@ -480,6 +493,13 @@ void AclStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, 
     process_iter->second.push_back(recv_cnode);
   }
   SetForSwitchInline(kernel_graph, send_cnode, recv_cnode, node_before_send, node_after_recv);
+  MS_LOG(WARNING) << "Insert events for parallel_cnode : " << parallel_cnode->fullname_with_scope()
+                  << ", node before send : " << node_before_send->fullname_with_scope()
+                  << ", node after recv : " << node_after_recv
+                  << ", send stream id : " << AnfAlgo::GetStreamId(node_before_send)
+                  << ", recv stream id : " << AnfAlgo::GetStreamId(node_after_recv)
+                  << ", send node : " << send_cnode->fullname_with_scope()
+                  << ", recv node : " << recv_cnode->fullname_with_scope();
 }
 
 CNodePtr AclStreamAssign::GetTargetRecvKernel(const std::vector<CNodePtr> &recv_ops, int64_t target_micro,
@@ -596,6 +616,7 @@ void AclStreamAssign::GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kern
   constexpr size_t INDEX_TWO = 2;
   auto exec_kernels = kernel_graph->execution_order();
   mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> kernel_io_exec_info_map;
+  // 这个函数将当前图中节点的输入/输出关系整理到kernel_io_exec_info_map中
   GenKernelIoExecInfoMap(kernel_graph, &kernel_io_exec_info_map);
   auto recvs = GetAllRecvs(exec_kernels);
   for (auto &process_kernel : exec_kernels) {
