@@ -24,6 +24,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
 #include "include/backend/optimizer/optimizer.h"
+#include "backend/common/pass/add_parallel_group_id_attr.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/optimizer/ge/all_to_all_v_for_ge.h"
 #include "plugin/device/ascend/optimizer/ge/maketuple_depend_remover.h"
@@ -50,6 +51,7 @@
 #include "plugin/device/ascend/optimizer/ge/inputs_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/maketuple_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/add_cast_for_ge.h"
+#include "plugin/device/ascend/optimizer/ge/bce_with_logits_loss_for_ge.h"
 #include "plugin/device/ascend/optimizer/ge/scalar_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/tuple_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/add_noop_to_es_grad.h"
@@ -104,6 +106,7 @@ void GEBackendOptimization(const KernelGraphPtr &kernel_graph) {
   opt_ge_pm->AddPass(std::make_shared<opt::UnfoldMaketuple>("unfold_nested_maketuple"));
   opt_ge_pm->AddPass(std::make_shared<opt::BroadCastForSelect>());
   opt_ge_pm->AddPass(std::make_shared<opt::AddNoOpToESGrad>());
+  opt_ge_pm->AddPass(std::make_shared<opt::BCEWithLogitsLossForGe>());
 
   optimizer->AddPassManager(opt_ge_pm);
   (void)optimizer->Optimize(kernel_graph);
@@ -147,6 +150,7 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
   opt_acl_pm->AddPass(std::make_shared<opt::ConvertPadV3Paddings>());
   opt_acl_pm->AddPass(std::make_shared<opt::ConvertPadV3GradPaddings>());
   opt_acl_pm->AddPass(std::make_shared<opt::ResizeBilinearAddAttr>());
+  opt_acl_pm->AddPass(std::make_shared<opt::AddParallelGroupIdAttr>());
   optimizer->AddPassManager(opt_acl_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();

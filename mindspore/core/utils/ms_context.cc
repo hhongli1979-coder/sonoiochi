@@ -56,7 +56,6 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
 #ifndef ENABLE_SECURITY
   set_param<int>(MS_CTX_SAVE_GRAPHS_FLAG, 0);
   set_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH, ".");
-  set_param<bool>(MS_CTX_ENABLE_COMPILE_CACHE, false);
   set_param<std::string>(MS_CTX_COMPILE_CACHE_PATH, "");
 #else
   // Need set a default value for arrays even if running in the security mode.
@@ -304,8 +303,11 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
     MS_LOG(INFO) << "ms set context device target:" << device_target;
     seter_(device_target);
   }
-  if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
-    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default.";
+  if (device_target == "Ascend" && !CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
+    MS_LOG(INFO) << "Set memory_optimize_level to O1 as default on ascend";
+    int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO1;
+  } else if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
+    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default on other device";
     int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
   }
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
@@ -468,6 +470,7 @@ void MsContext::SetJitLevel(const std::string &jit_level) const {
 }
 
 std::string MsContext::GetJitLevel() const {
+  static bool first_call = true;
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string jit_level = "";
   auto iter = jit_config.find("jit_level");
@@ -476,22 +479,34 @@ std::string MsContext::GetJitLevel() const {
   }
 
   auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
-  auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
   auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
   if (jit_level.empty()) {
     if (!global_jit_level.empty()) {
       jit_level = global_jit_level;
     } else if (device_target == kAscendDevice && mode == kGraphMode) {
-      jit_level = kAttrJitLevelO2;
+      jit_level = ascend_soc_version() == kAscendVersion910 ? kAttrJitLevelO2 : kAttrJitLevelO0;
     } else {
       jit_level = kAttrJitLevelO0;
     }
   }
 
   if (mode == kPynativeMode && jit_level == kAttrJitLevelO2) {
-    MS_LOG(WARNING) << "Pynative mode can not set jit_level to O2, use O0 instead.";
-    return kAttrJitLevelO0;
+    if (first_call) {
+      MS_LOG(WARNING) << "Pynative mode can not set jit_level to O2, use O0 instead.";
+    }
+    jit_level = kAttrJitLevelO0;
   }
+
+  // If use rank table startup method, set jit level to O2.
+  if (!common::UseDynamicCluster() && !common::GetEnv("RANK_TABLE_FILE").empty() && jit_level != kAttrJitLevelO2) {
+    if (first_call) {
+      MS_LOG(WARNING) << "Set jit level to O2 for rank table startup method.";
+    }
+    jit_level = kAttrJitLevelO2;
+  }
+  first_call = false;
+
   return jit_level;
 }
 
@@ -521,7 +536,7 @@ bool MsContext::IsKByKExecutorMode() const {
   }
 
   if (mode == kGraphMode) {
-    if (common::GetEnv("GRAPH_OP_RUN") == "1" || jit_level == kAttrJitLevelO0 || jit_level == kAttrJitLevelO1) {
+    if (jit_level == kAttrJitLevelO0 || jit_level == kAttrJitLevelO1) {
       PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor in the GRAPH mode.");
       return true;
     }
@@ -620,6 +635,7 @@ void MsContext::InitDigitalTypeDefaultValue() {
   set_param<int>(MS_CTX_SAVE_CKPT_STEPS, 0);
   set_param<int>(MS_CTX_LAST_TRIGGERED_STEP, 0);
   set_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL, 0);
+  set_param<int>(MS_CTX_ENABLE_COMPILE_CACHE, -1);
   set_param<int>(MS_CTX_DEBUG_LEVEL, kLevelRelease);
   set_param<float>(MS_CTX_MAX_DEVICE_MEMORY, kDefaultMaxDeviceMemory);
   set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, kDefaultMempoolBlockSize);
@@ -658,21 +674,35 @@ inline std::string SetToString(const std::set<std::string> &kernel_list) {
 
 void MsContext::SetMsInternalEnableCustomKernelList() {
   const std::string kDefaultEnabledOpList =
-    "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,AddRmsNorm,AddLayerNorm";
+    "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,AddRmsNorm,AddLayerNorm,MatMulAllReduce,"
+    "InferenceMatmulSplit";
   auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
-  bool is_enalbe_internal_op = true;
+  bool is_enable_internal_op = true;
   if (internal_op_boost_env == "off") {
-    is_enalbe_internal_op = false;
+    is_enable_internal_op = false;
   }
 
-  ms_internal_enable_custom_kernel_list_.clear();
-  if (is_enalbe_internal_op) {
-    SplitString(kDefaultEnabledOpList, ',', &ms_internal_enable_custom_kernel_list_);
+  std::set<std::string> enable_fusion_list;
+  if (is_enable_internal_op) {
+    SplitString(kDefaultEnabledOpList, ',', &enable_fusion_list);
   }
 
   std::string env = common::GetEnv("MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST");
   if (!env.empty()) {
-    SplitString(env, ',', &ms_internal_enable_custom_kernel_list_);
+    SplitString(env, ',', &enable_fusion_list);
+  }
+
+  std::set<std::string> disable_fusion_list;
+  env = common::GetEnv("MS_INTERNAL_DISABLE_CUSTOM_KERNEL_LIST");
+  if (!env.empty()) {
+    SplitString(env, ',', &disable_fusion_list);
+  }
+
+  ms_internal_enable_custom_kernel_list_.clear();
+  for (const auto &fusion_name : enable_fusion_list) {
+    if (disable_fusion_list.find(fusion_name) == disable_fusion_list.end()) {
+      ms_internal_enable_custom_kernel_list_.emplace(fusion_name);
+    }
   }
 
   MS_LOG(INFO) << "Enable internal kernel list: " << SetToString(ms_internal_enable_custom_kernel_list_);

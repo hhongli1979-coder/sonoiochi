@@ -33,6 +33,8 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
+constexpr uint32_t kEventThreshold = 60000;
+
 void SetForSwitchInline(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &send_cnode,
                         const CNodePtr &recv_cnode, const AnfNodePtr &pre_node, const AnfNodePtr &next_node) {
   if (pre_node == nullptr || next_node == nullptr) {
@@ -64,7 +66,8 @@ void SetForSwitchInline(const NotNull<KernelGraphPtr> &kernel_graph, const CNode
 
 void AddStreamIdForCommunicationOp(const AnfNodePtr &node, bool is_pp_interleave) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!is_pp_interleave) {
+  static const auto enable_less_mem_vpp = common::GetEnv("ENABLE_LESS_MEM_VPP");
+  if (!is_pp_interleave || enable_less_mem_vpp != "1") {
     AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
     common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
   } else {
@@ -144,6 +147,12 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
     }
   }
   InsertEventForNonTaskSink(kernel_graph);
+  auto event_num = AscendStreamMng::GetInstance().cur_event_num();
+  if (event_num > kEventThreshold) {
+    MS_LOG(WARNING) << "The number of events is " << event_num
+                    << ", which may cause the event resources on device are exhausted. Please use export "
+                       "MS_DEV_RUNTIME_CONF=\"inline:false\".";
+  }
 }
 
 void AclStreamAssign::GenKernelIoExecInfoMap(
@@ -499,7 +508,8 @@ void AclStreamAssign::InsertEventsForSendOp(const NotNull<KernelGraphPtr> &kerne
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto is_pp_interleave = parallel_context->pipeline_interleave();
   auto pp_scheduler = parallel_context->pipeline_scheduler();
-  if (!is_pp_interleave || pp_scheduler != parallel::kPipeline1F1B) {
+  static const auto enable_less_mem_vpp = common::GetEnv("ENABLE_LESS_MEM_VPP");
+  if (!is_pp_interleave || pp_scheduler != parallel::kPipeline1F1B || enable_less_mem_vpp != "1") {
     return;
   }
   if (!IsPrimitiveCNode(kernel, std::make_shared<Primitive>(kSendOpName))) {
@@ -547,7 +557,8 @@ static std::tuple<std::vector<CNodePtr>, int64_t, int64_t> GetAllRecvs(const std
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto is_pp_interleave = parallel_context->pipeline_interleave();
   auto pp_scheduler = parallel_context->pipeline_scheduler();
-  if (!is_pp_interleave || pp_scheduler != parallel::kPipeline1F1B) {
+  static const auto enable_less_mem_vpp = common::GetEnv("ENABLE_LESS_MEM_VPP");
+  if (!is_pp_interleave || pp_scheduler != parallel::kPipeline1F1B || enable_less_mem_vpp != "1") {
     return std::make_tuple(recv_ops, chunk_num, micro_size);
   }
   for (const auto &process_kernel : exec_kernels) {

@@ -59,6 +59,7 @@
 #include "frontend/parallel/pass/overlap_recompute_allgather_and_flashattention_grad.h"
 #include "frontend/parallel/pass/assign_add_opt.h"
 #include "frontend/parallel/pass/float32_redistribution.h"
+#include "frontend/parallel/pass/swap_dp_allreduce_reducescatter.h"
 #include "frontend/parallel/pass/merge_cast_opt.h"
 #include "frontend/parallel/pass/remove_cast_before_assign_add.h"
 #include "frontend/parallel/pass/bias_add_comm_swap.h"
@@ -503,6 +504,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"merge_comm", opt::OptPassConfig(parallel::MergeComm)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"matmul_add_comm_reduction", opt::OptPassConfig(parallel::MatmulAddCommReduction)},
+                         {"virtual_shard_identity", opt::OptPassConfig({irpass.virtual_shard_identity_})},
                          {"virtual_dataset", virtual_dataset},
                          {"get_grad_eliminate_", get_grad},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
@@ -572,9 +574,7 @@ OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib 
     irpass.tuple_list_convert_item_index_to_positive_,
   });
 
-  opt::OptPassConfig d_2 = opt::OptPassConfig({irpass.partial_unused_args_eliminate_});
-
-  OptPassGroupMap map_a({{"d_1", d_1}, {"d_2", d_2}, {"renormalize", opt::OptPassConfig::Renormalize()}});
+  OptPassGroupMap map_a({{"d_1", d_1}, {"renormalize", opt::OptPassConfig::Renormalize()}});
 
   return map_a;
 }
@@ -817,6 +817,19 @@ bool AssignAddOpt(const ResourcePtr &resource) {
   return true;
 }
 
+bool PartialUnusedArgsEliminatePass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  auto opt = opt::irpass::PartialUnusedArgsEliminate();
+  auto changed = opt(func_graph);
+  if (changed) {
+    OptPassGroupMap map({{"renormalize", opt::OptPassConfig({opt::OptPassConfig::Renormalize()})}});
+    auto renormalize = opt::Optimizer::MakeOptimizer("renormalize", resource, map);
+    (void)renormalize->step(func_graph, false);
+  }
+  return true;
+}
+
 bool MergeCastOpt(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::MergeCastOpt(resource->func_graph());
@@ -826,6 +839,12 @@ bool MergeCastOpt(const ResourcePtr &resource) {
 bool ForceFp32Comm(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::Float32Redistribution(resource->func_graph());
+  return true;
+}
+
+bool SwapDpAllReduceReduceScatterPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::SwapDpAllreduceReduceScatter(resource->func_graph());
   return true;
 }
 
@@ -928,6 +947,12 @@ bool BeginEndOverlapInlinePass(const ResourcePtr &resource) {
 bool OverlapGradMatmulAndGradAllreduce(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::OverlapGradMatmulAndGradAllreduce(resource->func_graph());
+  return true;
+}
+
+bool OverlapOptShardGradInPipelinePass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OverlapOptShardGradInPipeline(resource->func_graph());
   return true;
 }
 
@@ -1216,10 +1241,12 @@ std::vector<PassItem> kVmPasses = {
   {"opt_after_cconv", OptPassAfterCconvGroup},
   {"remove_dup_value", RemoveValueNodeDuplicationsPass},
   {"tuple_transform", OptPassTransformGraphGroup},
+  {"partial_unused_args_eliminate", PartialUnusedArgsEliminatePass},
   {"add_cache_embedding", AddCacheEmbeddingPass},
   {"add_recomputation", AddRecomputationPass},
   {"cse_after_recomputation", OptAfterRecomputeGroup},
   {"environ_conv", EnvironConversionPass},
+  {"swap_dp_allreduce_reducescatter", SwapDpAllReduceReduceScatterPass},
   {"bias_add_comm_swap", BiasAddCommSwap},
   {"label_micro_interleaved_index", LabelMicroInterleavedIndexPass},
   {"label_fine_grained_interleaved_index", LabelFineGrainedInterleavedIndexPass},
@@ -1235,6 +1262,7 @@ std::vector<PassItem> kVmPasses = {
   {"comm_op_add_attrs", CommOpAddAttrs},
   {"add_comm_op_reuse_tag", AddCommOpReusePass},
   {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
+  {"overlap_opt_shard_grad_in_pipeline", OverlapOptShardGradInPipelinePass},
   {"grouped_pairwise_exchange_alltoall", GroupedPairwiseExchangeAllToAllPass},
   {"overlap_recompute_and_grad_model_parallel", OverlapRecomputeAndGradModelParallel},
   {"overlap_grad_matmul_and_grad_allreduce", OverlapGradMatmulAndGradAllreduce},

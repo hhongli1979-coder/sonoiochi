@@ -88,6 +88,14 @@ static AbstractBasePtr GetRealAbstract(const AnfNodePtr &node) {
   return node->abstract();
 }
 
+FuncGraphPtr FindNodeGraph(const CNodePtr &cnode) {
+  auto graph = cnode->func_graph();
+  if (IsValueNode<FuncGraph>(cnode->input(0))) {
+    graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+  }
+  return graph;
+}
+
 void PipelineTransformer::UpdateParameterSharedInfo(const AnfNodePtr &node, const AnfNodePtr &communcate_op,
                                                     bool is_send) {
   MS_EXCEPTION_IF_NULL(node);
@@ -223,7 +231,6 @@ bool PipelineTransformer::MainGraph() {
   }
   MS_LOG(INFO) << "Enable micro-fold, the folded cell is " << shared_cell_->ToString();
   enable_share_cell_ = true;
-
   return true;
 }
 
@@ -689,7 +696,8 @@ AnfNodeIndexSet GetActualOpUsers(const AnfNodePtr &node, NodeUsersMap *node_user
                           << "'s range.";
       }
       temp_node = temp_params[IntToSize(index - 1)];
-    } else if (IsPrimitiveCNode(cuser, prim::kPrimLoad) || IsPrimitiveCNode(cuser, prim::kPrimCast)) {
+    } else if (IsPrimitiveCNode(cuser, prim::kPrimLoad) || IsPrimitiveCNode(cuser, prim::kPrimCast) ||
+               IsPrimitiveCNode(cuser, prim::kPrimMirrorSilentCheck)) {
       temp_node = cuser;
     }
     if (temp_node) {
@@ -778,12 +786,12 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
     const auto &node_users_map = manager_->node_users();
     auto users = GetParameterLoadUsers(parameter, node_users_map);
     for (auto &user : users) {
+      if (!is_train_ && !enable_share_cell_) {
+        continue;
+      }
       auto node = user.first;
       auto cnode = node->cast<CNodePtr>();
-      auto graph = node->func_graph();
-      if (IsValueNode<FuncGraph>(cnode->input(0))) {
-        graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
-      }
+      auto graph = FindNodeGraph(cnode);
       if (graph == root_ || graph->stage() == -1 || parameter_stage.count(stage_) == 0) {
         continue;
       }
@@ -792,7 +800,7 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
         MS_LOG(INFO) << "parameter: " << parameter->ToString() << " doesn't have micro batch";
         micro = MakeValue(int64_t(0));
       }
-      if (stage_ == *parameter_stage.begin()) {
+      if (stage_ == *(parameter_stage.begin())) {
         auto user_stage = graph->stage();
         auto stage_info = node->user_data<NodeStageInfo>();
         if (stage_info) {
@@ -807,9 +815,6 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
         auto send_out = InsertSend(parameter, user_stage, stage_, micro);
         sends.push_back(send_out.depend);
       } else {
-        if (!is_train_ && !enable_share_cell_) {
-          continue;
-        }
         auto receive = Reuse(parameter, *parameter_stage.begin(), recvs, SRC_RANK);
         if (receive) {
           manager_->SetEdge(node, user.second, receive);
@@ -951,7 +956,11 @@ std::pair<ValueListPtr, TypePtr> GetShapeType(const AnfNodePtr &node, const Shap
     auto graph_output = graph->output();
     type = graph_output->Type();
   } else {
-    type = node->Type();
+    if (node->isa<CNode>() && IsPrimitiveCNode(node->cast<CNodePtr>(), prim::kPrimDepend)) {
+      type = cnode->input(1)->Type();
+    } else {
+      type = node->Type();
+    }
   }
   MS_EXCEPTION_IF_NULL(type);
 
@@ -1001,6 +1010,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   AnfNodePtr care_node;
   bool is_param = true;
   auto op_info_pair = GetOpInfoPair(parameter, parameter, &care_node, &is_param);
+  MS_EXCEPTION_IF_NULL(op_info_pair.first);
   auto tensor_info = GetTensorInfo(op_info_pair, is_param);
   auto index = op_info_pair.second;
   auto op_info = op_info_pair.first;
@@ -1065,6 +1075,12 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
     if (enable_share_cell_ || !is_train_) {
       auto recv_tensor = TensorConstructUtils::CreateZerosTensor(kFloat16, {1});
       recv_input = {NewValueNode(recv_tensor)};
+    } else {
+      if (virtual_param_ == nullptr) {
+        MS_LOG(EXCEPTION)
+          << "For Pipeline Parallel, each stage must have at least one parameter that needs to be trained, but stage: "
+          << stage_ << " has none.";
+      }
     }
   }
   auto recv = CreateCNodeByInputsAndAttr(graph, RECEIVE, RECEIVE, recv_input, attrs);
@@ -1794,9 +1810,8 @@ void PipelineTransformer::CutGraph() {
   MS_EXCEPTION_IF_NULL(graph);
   auto send_recv_cut_border = CutBorder(graph);
   std::vector<AnfNodePtr> send_ops;
-  if (is_train_ || enable_share_cell_) {
-    (void)(send_ops.insert(send_ops.end(), send_recv_shared_param.first.begin(), send_recv_shared_param.first.end()));
-  }
+
+  (void)(send_ops.insert(send_ops.end(), send_recv_shared_param.first.begin(), send_recv_shared_param.first.end()));
   (void)(send_ops.insert(send_ops.end(), send_recv_cut_border.first.begin(), send_recv_cut_border.first.end()));
   if (IsLastStage() && !enable_share_cell_) {
     return;
@@ -1817,9 +1832,8 @@ void PipelineTransformer::CutGraph() {
     HandleGraphOutputs(send_ops);
   }
   std::vector<AnfNodePtr> recv_ops;
-  if (is_train_ || enable_share_cell_) {
-    (void)(recv_ops.insert(recv_ops.end(), send_recv_shared_param.second.begin(), send_recv_shared_param.second.end()));
-  }
+
+  (void)(recv_ops.insert(recv_ops.end(), send_recv_shared_param.second.begin(), send_recv_shared_param.second.end()));
   (void)(recv_ops.insert(recv_ops.end(), send_recv_cut_border.second.begin(), send_recv_cut_border.second.end()));
   HandleGraphInputs(recv_ops);
 }

@@ -166,6 +166,7 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void FreeMemory(void *ptr) const = 0;
   virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                const std::vector<size_t> &keep_addr_sizes) const = 0;
+  virtual void DefragMemory() {}
 
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
@@ -324,6 +325,8 @@ class BACKEND_EXPORT DeviceResManager {
   DeviceContext *device_context_{nullptr};
 
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
+
+  std::mutex device_events_mutex_;
 
   DeviceEventPtrList device_events_{};
 

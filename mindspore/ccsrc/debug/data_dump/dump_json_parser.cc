@@ -528,7 +528,8 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleMode)) {
     auto sample_mode = CheckJsonKeyExist(*e2e_dump_setting, kSampleMode);
     ParseSampleMode(*sample_mode);
-    if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleNum)) {
+    if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleNum) &&
+        sample_mode_ == static_cast<uint32_t>(DUMP_HEAD_AND_TAIL)) {
       auto sample_num = CheckJsonKeyExist(*e2e_dump_setting, kSampleNum);
       ParseSampleNum(*sample_num);
     }
@@ -745,6 +746,10 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     auto kernel_str = kernel.dump();
     MS_LOG(INFO) << "Need dump kernel:" << kernel_str;
     kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), '\"'), kernel_str.end());
+    kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), ' '), kernel_str.end());
+    if (kernel_str == "") {
+      continue;
+    }
     if (static_cast<int>(kernel_str.find("name-regex(")) == 0 &&
         static_cast<int>(kernel_str.rfind(")")) == static_cast<int>(kernel_str.length()) - kBracketsOffset) {
       std::string kernel_reg_exp = kernel_str.substr(
@@ -767,6 +772,10 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     kernel_strings_.try_emplace({kernel_str, 0});
     if (!ret) {
       MS_LOG(WARNING) << "Duplicate dump kernel name:" << kernel_str;
+    }
+    if (kernel_strings_.empty()) {
+      kernel_types_.try_emplace({"", 0});
+      kernel_strings_.try_emplace({"", 0});
     }
   }
 }
@@ -856,8 +865,12 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
         MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 3, 4";
       }
       break;
-    case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW):
+    case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW): {
+      if (e2e_dump_enabled_) {
+        dump_mode_ = static_cast<uint32_t>(DUMP_ALL);
+      }
       break;
+    }
     case static_cast<uint32_t>(DUMP_LITE_EXCEPTION): {
       auto context = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(context);
@@ -870,6 +883,11 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
         if (e2e_dump_enabled_ && iteration_ != "all") {
           MS_LOG(WARNING) << "For e2e exception dump, it is not support to specify iteration, set iteration to all.";
           iteration_ = "all";
+        }
+        if (e2e_dump_enabled_ && sample_mode_ != 0) {
+          MS_LOG(WARNING) << "For e2e exception dump, it is not support to sample dump, set sample_mode to 0, the "
+                             "whole tensor would be saved when exception occur.";
+          sample_mode_ = 0;
         }
         break;
       } else {

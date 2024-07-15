@@ -34,8 +34,8 @@
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "abstract/abstract_value.h"
 #include "include/common/utils/parallel_context.h"
+#include "abstract/abstract_value.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
@@ -78,6 +78,7 @@ namespace pipeline {
 namespace {
 const auto kFirstInput = 1;
 const auto kSecondInput = 2;
+const auto kLazyInlineThershold = 64;
 
 bool ExistControlFlow(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -836,6 +837,7 @@ void GeneralizeReusingGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &
   }
 
   // Update call nodes
+  auto no_inline_flag = reusing_graph->has_flag(FUNC_GRAPH_FLAG_NO_INLINE);
   auto cnodes_index = fg->func_graph_cnodes_index();
   for (auto &cnode_index : cnodes_index) {
     MS_EXCEPTION_IF_NULL(cnode_index.first);
@@ -844,6 +846,9 @@ void GeneralizeReusingGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &
     auto cell_func_graph = old_cnode->func_graph();
     MS_EXCEPTION_IF_NULL(cell_func_graph);
     UpdateCellFuncGraph(cell_func_graph, reusing_graph, top_func_graph);
+
+    // optimize FuncGraph::scope() performance
+    cell_func_graph->set_flag(FUNC_GRAPH_FLAG_NO_CHILD_GRAPH, no_inline_flag);
   }
 }
 
@@ -1416,6 +1421,78 @@ bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<Anf
   return true;
 }
 
+bool IsCellReuse(const AnfNodePtr &input) {
+  if (IsValueNode<FuncGraph>(input)) {
+    auto fg = GetValueNode<FuncGraphPtr>(input);
+    MS_EXCEPTION_IF_NULL(fg);
+    if (fg->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void ProcessCanNotInline(const FuncGraphPtr &func_graph, const std::shared_ptr<MsContext> &context_ptr) {
+  auto graphs = func_graph->func_graphs_used_total();
+  (void)graphs.insert(func_graph);
+  bool exist_while =
+    std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
+  if (exist_while && context_ptr->CellReuseLevel() == CellReuseLevel::kLazyInline) {
+    MS_LOG(INFO) << "Set no inline because graph has while.";
+    context_ptr->SetCellReuseLevel(CellReuseLevel::kNoInline);
+  }
+
+  auto cant_inline_cell_reuse = [](const FuncGraphPtr &fg) -> bool {
+    if (!fg->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
+      return false;
+    }
+    MS_LOG(INFO) << "Cell reuse graph: " << fg->ToString();
+    // cell reuse func graph has switch
+    if (!fg->switch_nodes().empty()) {
+      MS_LOG(INFO) << "Set no inline because cell reuse graph has switch, " << fg->ToString();
+      return true;
+    }
+    // cell reuse sub graph has switch or cell reuse
+    for (auto &sub_graph : fg->func_graphs_used_total()) {
+      if (!sub_graph->switch_nodes().empty() || sub_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
+        MS_LOG(INFO) << "Set no inline because cell reuse sub graph has switch or nested cell reuse, "
+                     << sub_graph->ToString();
+        return true;
+      }
+    }
+    return false;
+  };
+  if (std::any_of(graphs.cbegin(), graphs.cend(), cant_inline_cell_reuse)) {
+    MS_LOG(INFO) << "Set no inline because cell reuse graph has switch or nested cell reuse.";
+    context_ptr->SetCellReuseLevel(CellReuseLevel::kNoInline);
+  }
+  if (!common::IsEnableRuntimeConfig(common::kRuntimeInline)) {
+    const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
+    size_t micro_num = 0;
+    for (auto &node : all_nodes) {
+      if (!node->isa<CNode>()) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      if (IsCellReuse(cnode->input(0))) {
+        micro_num++;
+      }
+    }
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(parallel_context);
+    auto stages = parallel_context->pipeline_stage_split_num();
+    if (stages <= 1) {
+      return;
+    }
+    MS_LOG(INFO) << "Cell reuse micro num: " << micro_num;
+    if (micro_num > kLazyInlineThershold) {
+      MS_LOG(INFO) << "Set no inline because cell reuse micro num is greater than " << kLazyInlineThershold
+                   << ", micro num: " << micro_num;
+      context_ptr->SetCellReuseLevel(CellReuseLevel::kNoInline);
+    }
+  }
+}
+
 void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr, std::string *kbk_reason) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -1427,16 +1504,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr, s
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
     backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
   };
-
-  auto graphs = func_graph->func_graphs_used_total();
-  (void)graphs.insert(func_graph);
-  bool exist_while =
-    std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-  if (exist_while && context_ptr->CellReuseLevel() == CellReuseLevel::kLazyInline) {
-    MS_LOG(INFO) << "Set no inline because graph has while.";
-    context_ptr->SetCellReuseLevel(CellReuseLevel::kNoInline);
-  }
-
+  ProcessCanNotInline(func_graph, context_ptr);
   auto jit_level = pipeline::GetJitLevel();
   func_graph->set_attr(kAttrJitLevel, MakeValue<std::string>(jit_level));
   auto jit_config = PhaseManager::GetInstance().jit_config();
@@ -1551,17 +1619,9 @@ void SetRunMode(const ResourcePtr &resource) {
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
-  bool using_cm = common::UseDynamicCluster() && common::GetEnv("MS_HCCL_CM_INIT") == "1";
-  if (using_cm && context_ptr->IsKByKExecutorMode()) {
-    MS_LOG(INTERNAL_EXCEPTION)
-      << "You are setting 'MS_HCCL_CM_INIT' and 'jit_level' to 'O0/O1' at the same time, which will cause confilct "
-         "because 'MS_HCCL_CM_INIT' means running in sink mode, but 'O0/O1' of 'jit_level' means running kernel by "
-         "kernel. Please unset either of them and rerun the task.";
-  }
   if ((!is_task_sink ||
        (context_ptr->IsKByKExecutorMode() && common::AnfAlgo::IsDynamicGraph(resource->func_graph()))) &&
-      mode == kGraphMode && enable_hccl && (!common::UseHostCollective() || using_cm) &&
-      common::GetEnv(kSimulationLevel).empty()) {
+      mode == kGraphMode && enable_hccl && !common::UseHostCollective() && common::GetEnv(kSimulationLevel).empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Current execution mode is 'kernelbykernel', reason: " << kbk_reason
                                << ", but you're launching job using 'ranktable', which "
                                   "does not support 'kernelbykernel' mode.\n Please refer to link: "
@@ -1925,7 +1985,6 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
 
     // Eliminate the virtual mirror node
     (void)actions.emplace_back(std::make_pair(kEliminateSpecialOpNode, EliminateSpecialOpNode));
-    (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
 
 #if defined(__linux__) && defined(WITH_BACKEND)
     if (!pipeline::IsPhaseExport(phase)) {
@@ -1939,6 +1998,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
       }
     }
 #endif
+
+    // Mind Compiler finish.
+    (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
   }
 
   if (erase_parse) {

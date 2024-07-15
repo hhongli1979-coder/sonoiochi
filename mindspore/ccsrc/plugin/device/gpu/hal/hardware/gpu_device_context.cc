@@ -529,7 +529,6 @@ void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
   if (graph->is_dynamic_shape()) {
     MS_LOG(INFO) << "Dynamic shape skip some fusion pass";
     pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
-    pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
   } else {
     pm->AddPass(std::make_shared<opt::ClipByNormFission>());
     pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());
@@ -544,7 +543,6 @@ void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
     }
     pm->AddPass(std::make_shared<opt::CombineOptimizerFusion>(kCombineOptimizerOpName));
     pm->AddPass(std::make_shared<opt::ReplaceMomentumCastFusion>());
-    pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
     pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
     pm->AddPass(std::make_shared<opt::NeighborExchangeV2Fusion>());
     pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradFusion>());
@@ -561,7 +559,6 @@ void RunOpOptimize(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-  pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
   pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(kernel_graph);
@@ -962,9 +959,9 @@ bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
   auto ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
   // Sync running.
   auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
-      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !res_manager_->SyncAllStreams()) {
+  static bool sync_stream = common::IsEnableRuntimeConfig(common::kRuntimeSynchronize);
+  if ((sync_stream || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) &&
+      !res_manager_->SyncAllStreams()) {
     return false;
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
@@ -1073,6 +1070,7 @@ DeviceEventPtr GPUDeviceResManager::CreateEventWithFlag(bool enable_timing, bool
     (blocking ? cudaEventBlockingSync : cudaEventDefault) | (enable_timing ? cudaEventDefault : cudaEventDisableTiming);
   auto event = std::make_shared<GpuEvent>(flag);
   MS_EXCEPTION_IF_NULL(event);
+  std::lock_guard<std::mutex> lock(device_events_mutex_);
   device_events_.push_back(event);
   return event;
 }

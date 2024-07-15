@@ -159,6 +159,9 @@ bool CollectiveManager::Initialize() {
   if (device_type != kAscendDevice && !need_host_collective_) {
     MS_LOG(EXCEPTION) << kDetailedFailureReason;
   }
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode && !need_host_collective_) {
+    MS_LOG(EXCEPTION) << "Ranktable startup method doesn't support pynative mode. Please switch to msrun method.";
+  }
 
   MS_LOG(INFO) << "Start initializing collective communication for backend: " << device_type << "...";
 
@@ -330,6 +333,7 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
         std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
       }
     }
+    MS_LOG(INFO) << "Successfully send/fetch unqiueid for communication group " << group_name;
   }
 
   // Step 5: Initialize communication group on the device side.
@@ -340,10 +344,11 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   };
   MS_LOG(WARNING) << "Begin initialize communication group on the device side: " << group_name;
 
-  // Timeout limit 600 seconds to wait finish initializing device communication group.
-  const int64_t kTimeToWait = 600;
+  // Timeout limit in seconds to wait finish initializing device communication group.
+  int64_t comm_init_timout = GetCommunicatorInitTimeout();
+  MS_LOG(INFO) << "Communicator initializing timeout is " << comm_init_timout << " seconds.";
   // Initialize communication group on the device side in thread with timeout limit.
-  ret = ExecuteFuncInThread(init_device_comm_group_func, kTimeToWait, "init_device_comm_group_func",
+  ret = ExecuteFuncInThread(init_device_comm_group_func, comm_init_timout, "init_device_comm_group_func",
                             "to initialize communicator for group " + group_name);
   if (!ret) {
     MS_LOG(ERROR) << "Failed to create comm group on device side for " << group_name;
@@ -557,6 +562,7 @@ bool CollectiveManager::AssignLocalRank() {
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
   RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->AllGatherHostHashName(host_hash, &all_host_hashs_),
                            "AllGather for host names failed.");
+  MS_LOG(INFO) << "Successfully get all nodes' hostname.";
 
   // Accumulate rank id.
   // In disaster recovery scenario, this function will enter multiple times when the network is reconfigured, so old
@@ -583,10 +589,13 @@ bool CollectiveManager::AssignLocalRank() {
 
 bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) {
   // Set local rank id to 0 and local group size to 8 in simulation mode. These two values should not affect compiling.
+  uint32_t local_rank = 0;
+  uint32_t local_rank_size = 8;
   MS_LOG(WARNING) << "Create dummy communication group with group name: " << group_name
                   << ", group ranks: " << group_ranks << ". Real group size: 1.";
-  RETURN_IF_FALSE_WITH_LOG(dummy_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, 0, 8),
-                           "Failed to create dummy communication group " + group_name);
+  RETURN_IF_FALSE_WITH_LOG(
+    dummy_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, local_rank, local_rank_size),
+    "Failed to create dummy communication group " + group_name);
 
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   // If this is Ascend backend and uses host collective(OpenMPI or Dynamic Cluster/msrun), initialize real HCCL
@@ -595,8 +604,9 @@ bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, con
     MS_LOG(WARNING) << "Create Ascend communication group with group name: " << group_name
                     << ", group ranks: " << group_ranks
                     << ". Real HCCL communicator will be initialized with group size 1.";
-    RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, 0, 8),
-                             "Failed to create dummy device communication group " + group_name);
+    RETURN_IF_FALSE_WITH_LOG(
+      device_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, local_rank, local_rank_size),
+      "Failed to create dummy device communication group " + group_name);
 
     CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
     size_t root_info_size = 0;
@@ -609,6 +619,17 @@ bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, con
     }
   }
   return true;
+}
+
+int64_t CollectiveManager::GetCommunicatorInitTimeout() {
+  // The default timeout is 600 seconds.
+  int64_t default_comm_init_timeout = 600;
+  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_type == kAscendDevice) {
+    std::string str_comm_init_timeout = common::GetEnv("HCCL_CONNECT_TIMEOUT");
+    return str_comm_init_timeout.empty() ? default_comm_init_timeout : std::stoi(str_comm_init_timeout);
+  }
+  return default_comm_init_timeout;
 }
 }  // namespace collective
 }  // namespace distributed

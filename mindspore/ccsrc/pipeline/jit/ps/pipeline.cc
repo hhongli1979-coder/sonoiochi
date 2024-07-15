@@ -55,6 +55,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/python_utils.h"
+#include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
@@ -91,7 +92,7 @@
 #include "kernel/graph_kernel/graph_kernel_builder_manager.h"
 #include "kernel/graph_kernel_info.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
-#include "mindspore/core/ops/symbol_ops_impl/getnext.h"
+#include "mindspore/core/symbolic_shape/symbol_info.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 #include "pipeline/jit/ps/load_mindir.h"
 #include "load_mindir/infer_mindir.h"
@@ -435,13 +436,113 @@ void ResetId(const ResourcePtr &resource) {
   }
 #endif
   mindspore::id_generator::reset_id();
-  auto manager = resource->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  for (const auto &node : manager->all_nodes()) {
+  const auto &all_nodes = TopoSort(resource->func_graph()->get_return(), SuccDeeperSimple);
+  for (const auto &node : all_nodes) {
     if (node != nullptr && node->isa<CNode>()) {
       const auto &cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       cnode->set_fullname_with_scope("");
+    }
+  }
+}
+
+void CheckShapeConsistency(const abstract::ShapePtr &compile_shape, const abstract::ShapePtr &args_shape,
+                           const std::string &target_str, size_t index) {
+  MS_EXCEPTION_IF_NULL(compile_shape);
+  MS_EXCEPTION_IF_NULL(args_shape);
+  if (*compile_shape == *args_shape) {
+    return;
+  }
+
+  auto compile_shape_vec = compile_shape->shape();
+  auto args_shape_vec = args_shape->shape();
+
+  if (!IsDynamicRank(compile_shape_vec)) {
+    if (!args_shape_vec.empty() && compile_shape_vec.size() != args_shape_vec.size()) {
+      MS_EXCEPTION(ValueError) << "For " << target_str << " and tuple(list) in " << target_str << ", the dims of "
+                               << index + 1 << "th input must be the same as expected, "
+                               << "but got expected: " << compile_shape_vec.size()
+                               << ", and input: " << args_shape_vec.size() << "!";
+    }
+
+    for (size_t i = 0; i < compile_shape_vec.size(); ++i) {
+      if (compile_shape_vec[i] == abstract::Shape::kShapeDimAny || compile_shape_vec[i] == args_shape_vec[i]) {
+        continue;
+      }
+      MS_EXCEPTION(ValueError) << "For " << target_str << " and tuple(list) in " << target_str << ", the shape of "
+                               << index + 1 << "th input must be the same as expected, "
+                               << "but got expected: " << compile_shape_vec[i] << ", and input: " << args_shape_vec[i]
+                               << "!";
+    }
+  }
+}
+
+inline void CheckSizeConsistency(const AbstractBasePtrList &compile_abstracts,
+                                 const AbstractBasePtrList &args_abstracts, const std::string &target_str,
+                                 bool dynamic_len = false) {
+  if (!dynamic_len && compile_abstracts.size() != args_abstracts.size()) {
+    MS_EXCEPTION(ValueError) << "For " << target_str << " and tuple(list) in " << target_str
+                             << ", the length of input must be equal to expected one, but got expected: "
+                             << compile_abstracts.size() << " and input: " << args_abstracts.size() << "!";
+  }
+  if (dynamic_len && compile_abstracts.empty()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "For " << target_str << ", the dynamic_len compile arguments should not be empty!";
+  }
+}
+
+void CheckAbstractConsistency(const AbstractBasePtrList &compile_abstracts, const AbstractBasePtrList &args_abstracts,
+                              const std::string &target_str, bool dynamic_len = false) {
+  CheckSizeConsistency(compile_abstracts, args_abstracts, target_str, dynamic_len);
+  for (size_t i = 0; i < args_abstracts.size(); ++i) {
+    auto compile_abs = dynamic_len ? compile_abstracts[0] : compile_abstracts[i];
+    auto args_abs = args_abstracts[i];
+    auto is_compile_var = compile_abs->BuildValue()->ContainsValueAny();
+    auto is_args_var = args_abs->BuildValue()->ContainsValueAny();
+    if (is_compile_var != is_args_var) {
+      MS_EXCEPTION(TypeError) << "For " << target_str << " or tuple(list) in " << target_str << ", the " << i + 1
+                              << "th should be " << (is_compile_var ? "mutable" : "static") << " one, but got "
+                              << (is_args_var ? "mutable" : "static") << "!";
+    }
+
+    if (is_compile_var) {
+      if (compile_abs->isa<abstract::AbstractTensor>() && args_abs->isa<abstract::AbstractTensor>()) {
+        auto compile_tensor = compile_abs->cast<abstract::AbstractTensorPtr>();
+        auto args_tensor = args_abs->cast<abstract::AbstractTensorPtr>();
+
+        // Check shape's consistency.
+        auto compile_shape = compile_tensor->shape();
+        auto args_shape = args_tensor->shape();
+        CheckShapeConsistency(compile_shape, args_shape, target_str, i);
+
+        auto compile_element = compile_tensor->element();
+        auto args_element = args_tensor->element();
+        if (!common::IsEqual(compile_element, args_element)) {
+          MS_EXCEPTION(TypeError) << "For " << target_str << " or tuple(list) in " << target_str << ", the " << i + 1
+                                  << "th type should be " << compile_tensor->BuildType()->ToString() << ", but got "
+                                  << args_tensor->BuildType()->ToString() << "!";
+        }
+      } else if (compile_abs->isa<abstract::AbstractSequence>() && args_abs->isa<abstract::AbstractSequence>()) {
+        auto compile_sequence = compile_abs->cast<abstract::AbstractSequencePtr>();
+        auto args_sequence = args_abs->cast<abstract::AbstractSequencePtr>();
+        CheckAbstractConsistency(compile_sequence->elements(), args_sequence->elements(), target_str,
+                                 compile_sequence->dynamic_len());
+      } else {
+        if (!common::IsEqual(compile_abs, args_abs)) {
+          MS_EXCEPTION(ValueError) << "For " << target_str << " or tuple(list) in " << target_str << ", the " << i + 1
+                                   << "th should be" << compile_abs->ToString() << ", but got " << args_abs->ToString()
+                                   << "!";
+        }
+      }
+    } else if (compile_abs->isa<abstract::AbstractList>() && args_abs->isa<abstract::AbstractList>()) {
+      auto compile_sequence = compile_abs->cast<abstract::AbstractSequencePtr>();
+      auto args_sequence = args_abs->cast<abstract::AbstractSequencePtr>();
+      CheckAbstractConsistency(compile_sequence->elements(), args_sequence->elements(), target_str);
+    } else {
+      if (!common::IsEqual(compile_abs, args_abs)) {
+        MS_EXCEPTION(ValueError) << "For " << target_str << " or tuple(list) in " << target_str << ", the " << i + 1
+                                 << "th should be" << compile_abs->ToString() << ", but got " << args_abs->ToString()
+                                 << "!";
+      }
     }
   }
 }
@@ -477,6 +578,41 @@ void CheckArgsValid(const py::object &source, const py::tuple &args) {
                    << py::str(args[i]) << "'.";
     }
   }
+}
+
+void GraphExecutorPy::CheckArgumentsConsistency(const py::tuple &compile_args, const py::tuple &args_list,
+                                                const py::object &target) {
+  if ((!py::isinstance<py::str>(target))) {
+    MS_EXCEPTION(TypeError) << "The `target` must be string!";
+  }
+  std::string target_str = py::cast<std::string>(target);
+  if (compile_args.size() != args_list.size()) {
+    MS_EXCEPTION(ValueError) << "For " << target_str
+                             << ", the length of input must be equal to expected one, but got expected: "
+                             << compile_args.size() << " and input: " << args_list.size() << "!";
+  }
+
+  AbstractBasePtrList compile_abstracts;
+  compile_abstracts.reserve(compile_args.size());
+  AbstractBasePtrList args_abstracts;
+  args_abstracts.reserve(compile_args.size());
+  for (size_t i = 0; i < compile_args.size(); ++i) {
+    ValuePtr compile_args_converted = nullptr;
+    if (!parse::ConvertData(compile_args[i], &compile_args_converted)) {
+      MS_LOG(INTERNAL_EXCEPTION) << "ConvertData for " << i << "th compiling argument failed, the argument type is "
+                                 << compile_args[i].get_type() << ", value is '" << py::str(compile_args[i]) << "'.";
+    }
+    compile_abstracts.push_back(ArgsToAbstract(compile_args[i], compile_args_converted));
+
+    ValuePtr args_converted = nullptr;
+    if (!parse::ConvertData(args_list[i], &args_converted)) {
+      MS_LOG(INTERNAL_EXCEPTION) << "ConvertData for " << i << "th input argument failed, the argument type is "
+                                 << args_list[i].get_type() << ", value is '" << py::str(args_list[i]) << "'.";
+    }
+    args_abstracts.push_back(ArgsToAbstract(args_list[i], args_converted));
+  }
+
+  CheckAbstractConsistency(compile_abstracts, args_abstracts, target_str, false);
 }
 
 py::object GraphExecutorPy::GenerateArgumentsKey(const py::object &obj, const py::tuple &args, const py::dict &kwargs,
@@ -1005,9 +1141,6 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   if (parallel_context->hccl_test_available()) {
     parallel::g_device_manager = nullptr;
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphs();
   (void)profiler::CollectHostInfo(kCompiler, kPipelineClean, kPipelineClean, 0, 0, 1);
   ProcessStatus::GetInstance().RecordEnd();
@@ -1018,6 +1151,9 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
 
 bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs,
                                    const std::string &phase, bool use_vm, bool trace_flag) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   PhaseManager::GetInstance().set_phase(phase);
   phase_ = phase;
 
@@ -1076,6 +1212,9 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
 
 bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                                    const py::object &phase, bool use_vm) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   // Check if the phase is valid.
   if ((!py::isinstance<py::str>(phase))) {
     MS_LOG(ERROR) << "The `phase` must be string.";
@@ -1148,8 +1287,6 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   if (is_parallel_mode) {
     ParallelPostProcess(phase_, use_compile_cache);
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
 #endif
@@ -1216,7 +1353,7 @@ void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs,
 }
 
 void GraphExecutorPy::ConvertSymbolicShape(const py::tuple &args, AbstractBasePtrList *args_abs) {
-  std::vector<symshape::ops::SymbolInfoList> symbol_infos;
+  std::vector<symshape::SymbolInfoList> symbol_infos;
   symbol_infos.reserve(args_abs->size());
   bool has_dyn_shape = false;
   bool is_parallel = parallel::IsSemiOrAutoParallelMode();
@@ -1226,7 +1363,7 @@ void GraphExecutorPy::ConvertSymbolicShape(const py::tuple &args, AbstractBasePt
     if (iter == cur_convert_input_.end()) {
       continue;
     }
-    auto &info_list = symbol_infos.emplace_back(symshape::ops::SymbolInfoList{});
+    auto &info_list = symbol_infos.emplace_back(symshape::SymbolInfoList{});
     if (!iter->second.first->isa<MetaTensor>()) {
       continue;
     }
@@ -1277,7 +1414,7 @@ void GraphExecutorPy::ConvertSymbolicShape(const py::tuple &args, AbstractBasePt
   MS_LOG(DEBUG) << "after parallel symbol";
   parallel::PrintSymbolInfo(symbol_infos);
 
-  auto symbolic_shape_list = symshape::ops::BuildSymbolicShapeBySymbolInfo(*args_abs, symbol_infos);
+  auto symbolic_shape_list = symshape::BuildSymbolicShapeBySymbolInfo(*args_abs, symbol_infos);
   for (size_t i = 0; i < symbolic_shape_list.size(); i++) {
     // when the same tensor object is used in set_inputs interface, the inputs may shared a same Abstract object.
     // but for dynamic shape, the same "-1" in abstract can be different symbolic shape.
@@ -1482,14 +1619,7 @@ void Pipeline::Run() {
   MS_LOG(INFO) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
   FuncGraphPtr user_graph = nullptr;
-#if defined(__linux__) && defined(WITH_BACKEND)
-  std::string last_compile_action = kDistributedSplit;
-  if (pipeline::IsPhaseExport(PhaseManager::GetInstance().phase())) {
-    last_compile_action = kValidate;
-  }
-#else
-  std::string last_compile_action = kValidate;
-#endif
+  const std::string last_compile_action = kValidate;
   bool already_print_profile = false;
   static const auto compile_profile_finish_action = common::GetCompileConfig("COMPILE_PROFILE_FINISH_ACTION");
   ProfileExecute(MsProfile::GetProfile(), [this, &user_graph, &last_compile_action, &already_print_profile]() {

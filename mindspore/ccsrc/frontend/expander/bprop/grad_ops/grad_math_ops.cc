@@ -1082,8 +1082,7 @@ REG_BPROP_BUILDER("Log1p").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("Erf").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
-  auto half_root_pi =
-    ib->Cast(ib->RealDiv(ib->Tensor(2, ib->GetDtype(x)), (ib->Sqrt(ib->Tensor(pi, ib->GetDtype(x))))), ib->GetDtype(x));
+  auto half_root_pi = ib->Tensor(2 / sqrt(pi), ib->GetDtype(x));
   auto x_square = ib->Emit("Square", {x});
   auto dx = ib->Mul((ib->Mul(dout, half_root_pi)), (ib->Exp(ib->Emit("Neg", {x_square}))));
   return {dx};
@@ -1864,7 +1863,8 @@ DEF_PURE_SHAPE_CALC(g_reduce_prod)
     return {output_shape_kept_dims, tile_scaling, pack_shape, perm, InvertPermutation(perm)};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    if (!unknown_inputs.empty()) {
+    auto input_shape = inputs.at(0);
+    if (IsDynamicRank(input_shape) || !unknown_inputs.empty()) {
       return {-1, -1, 2, -1, -1};
     }
     auto size = SizeToLong(inputs.at(0).size());

@@ -29,8 +29,8 @@ from mindspore.ops.operations.random_ops import RandomShuffle, RandomChoiceWithM
 from mindspore.common.api import _function_forbid_reuse
 from mindspore.ops.auto_generate import randperm
 from mindspore.common.generator import default_generator
-from mindspore.ops.auto_generate import UniformExt, NormalTensorTensor,\
-     NormalTensorFloat, NormalFloatTensor, NormalFloatFloat
+from mindspore.ops.auto_generate import UniformExt, NormalTensorTensor, \
+    NormalTensorFloat, NormalFloatTensor, NormalFloatFloat, RandExt, RandLikeExt
 
 normal_tensor_tensor_op = NormalTensorTensor()
 normal_tensor_float_op = NormalTensorFloat()
@@ -43,6 +43,9 @@ reshape_ = P.Reshape()
 shape_ = P.Shape()
 top_k_ = P.TopK()
 uniform_ = UniformExt()
+rand_ext_ = RandExt()
+rand_like_ext_ = RandLikeExt()
+generator_step_ = Tensor(10, mstype.int64)
 
 
 @constexpr
@@ -265,16 +268,17 @@ def uniform_ext(tensor, a, b, generator=None):
 
     Examples:
         >>> import mindspore
-        >>> x = mindspore.ops.ones((4, 2))
+        >>> from mindspore import ops
+        >>> x = ops.ones((4, 2))
         >>> generator = mindspore.Generator()
         >>> generator.manual_seed(100)
-        >>> result = mindspore.ops.uniform_ext(x, 1., 2., generator)
+        >>> result = ops.function.random_func.uniform_ext(x, 1., 2., generator)
         >>> print(result.shape)
         (4, 2)
     """
     if generator is None:
         generator = default_generator
-    seed, offset = generator._step(1)  # pylint: disable=protected-access
+    seed, offset = generator._step(generator_step_)  # pylint: disable=protected-access
     return uniform_(tensor, a, b, seed, offset)
 
 
@@ -683,18 +687,19 @@ def is_cpu_backend():
     """Check if the CPU is used"""
     return context.get_context('device_target') == 'CPU'
 
+
 def normal_ext(mean=0.0, std=1.0, size=None, generator=None):
     r"""
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
     Args:
-        mean (Union[float, Tensor]): Mean value of each element, the shape of the 'mean' tensor
-        should be the same as that of the 'std' tensor. Default: ``0.0``.
-        std (Union[float, Tensor]): Standard deviation for each element, the shape of the 'std' tensor
-        should be the same as that of the 'mean' tensor. The value of std should be greater than or equal to 0.
-        Default: ``1.0``.
-        size (tuple): output size, where 'mean' and 'std' are constants. Default: ``None``.
-        generator (generator): MindSpore generator. Default: ``None``.
+        mean (Union[float, Tensor], optional): Mean value of each element, the shape of the 'mean' tensor
+            should be the same as that of the 'std' tensor. Default: ``0.0``.
+        std (Union[float, Tensor], optional): Standard deviation for each element, the shape of the 'std' tensor
+            should be the same as that of the 'mean' tensor. The value of std should be greater than or equal to 0.
+            Default: ``1.0``.
+        size (tuple, optional): output size, where 'mean' and 'std' are constants. Default: ``None``.
+        generator (generator, optional): MindSpore generator. Default: ``None``.
 
     Returns:
         Outputs a tensor with the same shape as 'mean',
@@ -713,13 +718,13 @@ def normal_ext(mean=0.0, std=1.0, size=None, generator=None):
         >>> from mindspore import Tensor
         >>> mean = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
         >>> std = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
-        >>> output = ops.normal_ext(mean, std)
+        >>> output = ops.function.random_func.normal_ext(mean, std)
         >>> print(output.shape)
         (3,)
     """
     if generator is None:
         generator = default_generator
-    seed, offset = generator._step(1)  # pylint: disable=protected-access
+    seed, offset = generator._step(generator_step_)  # pylint: disable=protected-access
 
     is_mean_tensor = isinstance(mean, Tensor)
     is_std_tensor = isinstance(std, Tensor)
@@ -1039,6 +1044,76 @@ def rand_like(input, seed=None, *, dtype=None):
     rand_op = _set_prim_op_user_data(rand_op, "random_cache", False)
     output = rand_op(shape)
     return cast_(output, dtype)
+
+
+@_function_forbid_reuse
+def rand_ext(*size, generator=None, dtype=None):
+    r"""
+    Returns a new tensor that fills numbers from the uniform distribution over an interval :math:`[0, 1)`
+    based on the given shape and dtype.
+
+    Args:
+        size (Union[int, tuple(int), list(int)]): Shape of the new tensor, e.g. :math:`(2, 3)` or :math:`2`.
+
+    Keyword Args:
+        generator (:class:`mindspore.Generator`, optional): a pseudorandom number generator.
+            Default: ``None``, uses the default pseudorandom number generator.
+        dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be float type. If None,
+            `mindspore.float32` will be applied. Default: ``None`` .
+
+    Returns:
+        Tensor, with the designated shape and dtype, filled with random numbers from the uniform distribution on
+        the interval :math:`[0, 1)`.
+
+    Raises:
+        ValueError: If `dtype` is not a `mstype.float_type` type.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore.ops as ops
+        >>> print(ops.function.random_func.rand_ext(2, 3).shape)
+        (2, 3)
+    """
+    if not generator:
+        generator = default_generator
+    seed, offset = generator._step(generator_step_)  # pylint: disable=protected-access
+    return rand_ext_(size, seed, offset, dtype)
+
+
+@_function_forbid_reuse
+def rand_like_ext(input, *, dtype=None):
+    r"""
+    Returns a new tensor that fills numbers from the uniform distribution over an interval :math:`[0, 1)`
+    based on the given dtype and shape of the input tensor.
+
+    Args:
+        input (Tensor): Input Tensor to specify the output shape and its default dtype.
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be float type. If None,
+            the same dtype of `input` will be applied. Default: ``None`` .
+
+    Returns:
+        Tensor, with the designated shape and dtype, filled with random numbers from the uniform distribution on
+        the interval :math:`[0, 1)`.
+
+    Raises:
+        ValueError: If `dtype` is not a `mstype.float_type` type.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor([[2, 3, 4], [1, 2, 3]])
+        >>> print(ops.function.random_func.rand_like_ext(a, dtype=ms.float32).shape)
+        (2, 3)
+    """
+    seed, offset = default_generator._step(generator_step_)  # pylint: disable=protected-access
+    return rand_like_ext_(input, seed, offset, dtype)
 
 
 @_function_forbid_reuse
@@ -1455,9 +1530,10 @@ def _check_param(op_name, param_name, param_value):
 
 
 __all__ = [
-    'standard_laplace', 'random_categorical', 'uniform', 'uniform_ext', 'standard_normal', 'random_gamma',
+    'standard_laplace', 'random_categorical', 'uniform', 'standard_normal', 'random_gamma',
     'uniform_candidate_sampler', 'random_poisson', 'log_uniform_candidate_sampler', 'shuffle', 'choice_with_mask',
-    'normal_ext', 'normal', 'laplace', 'gamma', 'poisson', 'multinomial', 'rand', 'rand_like', 'randn', 'randn_like',
+    'normal', 'laplace', 'gamma', 'poisson', 'multinomial', 'rand', 'rand_like',
+    'randn', 'randn_like',
     'randint', 'randint_like', 'multinomial_with_replacement', 'randperm'
 ]
 __all__.sort()

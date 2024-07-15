@@ -67,8 +67,7 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, index_select_ext, \
-    fold_ext, unfold_ext
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, slice_ext_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 
@@ -287,7 +286,7 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
     `step` up to but not including `end`.
 
     Args:
-        start (Union[float, int], optional): The start of the interval.
+        start (Union[float, int], optional): The start of the interval. Default: ``0`` .
         end (Union[float, int], optional): The end of the interval, exclusive.
             Default: ``None`` . If ``None`` , it defaults to the value of `start`, and 0 is used as the starting value.
         step (Union[float, int], optional): The step size with which the array element increments. Default: ``1`` .
@@ -330,11 +329,11 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
         [7 5 3]
         >>> print(output.dtype)
         Int64
-        >>> output = ops.arange_ext(ms.Tensor(12.0, dtype=ms.float64), 2, ms.Tensor(-1.0, dtype=ms.float32))
+        >>> output = ops.arange_ext(12, 2, -1, dtype=ms.bfloat16))
         >>> print(output)
         [12. 11. 10.  9.  8.  7.  6.  5.  4.  3.]
         >>> print(output.dtype)
-        Float32
+        BFloat16
     """
     if end is None:
         start, end = 0, start
@@ -1079,7 +1078,9 @@ def zeros_like(input, *, dtype=None):
 
 def ones_like_ext(input, *, dtype=None):
     """
-    Returns a Tensor with a value of 1 and its shape is the same as the input.
+    Creates a tensor filled with 1, with the same shape as input, and its data type is determined by the given dtype.
+
+    If `dtype = None`, the tensor will have the same dtype as input `input`.
 
     Args:
         input (Tensor): Tensor of any dimension.
@@ -1101,7 +1102,7 @@ def ones_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))
-        >>> output = ops.mint.ones_like(x)
+        >>> output = ops.function.array_func.ones_like_ext(x)
         >>> print(output)
         [[1 1]
          [1 1]]
@@ -1111,7 +1112,7 @@ def ones_like_ext(input, *, dtype=None):
 
 def zeros_like_ext(input, *, dtype=None):
     r"""
-    Creates a tensor filled with 0, with the same size as input, and the given dtype.
+    Creates a tensor filled with 0, with the same size as input. Its data type is determined by the given dtype.
 
     If `dtype = None`, the tensor will have the same dtype as input `input`.
 
@@ -1136,7 +1137,7 @@ def zeros_like_ext(input, *, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(4).reshape(2, 2))
-        >>> output = ops.mint.zeros_like(x, dtype=mindspore.float32)
+        >>> output = ops.function.array_func.zeros_like_ext(x, dtype=mindspore.float32)
         >>> print(output)
         [[0. 0.]
          [0. 0.]]
@@ -2906,7 +2907,7 @@ def sort_ext(input, *, dim=-1, descending=False, stable=False):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
-        >>> output = ops.sort_ext(x)
+        >>> output = ops.function.array_func.sort_ext(x)
         >>> # The output below is based on the Ascend platform.
         >>> print(output)
         (Tensor(shape=[3, 3], dtype=Float16, value=
@@ -3400,12 +3401,12 @@ def scatter_add_ext(input, dim, index, src):
 
     Args:
         input (Tensor): The target tensor. The rank must be at least 1.
-        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(input). Default: ``0``.
+        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(`input`). Default: ``0``.
         index (Tensor): The index of `input` to do scatter operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input`. Except for the dimension specified by `dim`,
-            the size of each dimension of index must be less than or equal to the size of
-            the corresponding dimension of input.
-        src (Tensor): The tensor doing the scatter operation with `input`, has the same type as `input` as `index` and
+            the size of each dimension of `index` must be less than or equal to the size of
+            the corresponding dimension of `input`.
+        src (Tensor): The tensor doing the scatter operation with `input`, has the same type as `input` and
             the size of each dimension must be greater than or equal to that of `index`.
 
     Returns:
@@ -3414,8 +3415,10 @@ def scatter_add_ext(input, dim, index, src):
     Raises:
         TypeError: If `index` is neither int32 nor int64.
         ValueError: If anyone of the rank among `input`, `index` and `src` less than 1.
-        ValueError: If the shape of `src` is not equal to the shape of `index`.
-        ValueError: If the rank of `src` is not equal to the rank of `input`.
+        ValueError: If the rank of `input`, `index` and `src` is not the same.
+        ValueError: If, outside dimension `dim`, the size of any dimension of `index` is greater than the size of
+            the corresponding dimension of `input` .
+        ValueError: If the size of any dimension of `src` is less than that of `index`.
 
     Supported Platforms:
         ``Ascend``
@@ -3427,29 +3430,29 @@ def scatter_add_ext(input, dim, index, src):
         >>> input = Tensor(np.array([[1, 2, 3, 4, 5]]), dtype=ms.float32)
         >>> src = Tensor(np.array([[8, 8]]), dtype=ms.float32)
         >>> index = Tensor(np.array([[2, 4]]), dtype=ms.int64)
-        >>> out = ops.scatter_add_ext(input=input, dim=1, index=index, src=src)
+        >>> out = ops.function.array_func.scatter_add_ext(input=input, dim=1, index=index, src=src)
         >>> print(out)
         [[1. 2. 11. 4. 13.]]
         >>> input = Tensor(np.zeros((5, 5)), dtype=ms.float32)
         >>> src = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), dtype=ms.float32)
         >>> index = Tensor(np.array([[0, 0, 0], [2, 2, 2], [4, 4, 4]]), dtype=ms.int64)
-        >>> out = ops.scatter_add_ext(input=input, dim=0, index=index, src=src)
+        >>> out = ops.function.array_func.scatter_add_ext(input=input, dim=0, index=index, src=src)
         >>> print(out)
         [[1. 2. 3. 0. 0.]
-        [0. 0. 0. 0. 0.]
-        [4. 5. 6. 0. 0.]
-        [0. 0. 0. 0. 0.]
-        [7. 8. 9. 0. 0.]]
+         [0. 0. 0. 0. 0.]
+         [4. 5. 6. 0. 0.]
+         [0. 0. 0. 0. 0.]
+         [7. 8. 9. 0. 0.]]
         >>> input = Tensor(np.zeros((5, 5)), dtype=ms.float32)
         >>> src = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), dtype=ms.float32)
         >>> index = Tensor(np.array([[0, 2, 4], [0, 2, 4], [0, 2, 4]]), dtype=ms.int64)
-        >>> out = ops.scatter_add_ext(input=input, dim=1, index=index, src=src)
+        >>> out = ops.function.array_func.scatter_add_ext(input=input, dim=1, index=index, src=src)
         >>> print(out)
         [[1. 0. 2. 0. 3.]
-        [4. 0. 5. 0. 6.]
-        [7. 0. 8. 0. 9.]
-        [0. 0. 0. 0. 0.]
-        [0. 0. 0. 0. 0.]]
+         [4. 0. 5. 0. 6.]
+         [7. 0. 8. 0. 9.]
+         [0. 0. 0. 0. 0.]
+         [0. 0. 0. 0. 0.]]
     """
     return scatter_add_ext_op(input, dim, index, src)
 
@@ -4881,8 +4884,8 @@ def split_ext(tensor, split_size_or_sections, axis=0):
 
     Raises:
         TypeError: If argument `tensor` is not Tensor.
-        TypeError: If argument `axis` is not Tensor.
-        ValueError: If argument `axis` is out of range of :math:`[-tensor.ndim, tensor.ndim)` .
+        TypeError: If argument `axis` is not int.
+        ValueError: If argument `axis` is out of range of :[-tensor.ndim, tensor.ndim).
         TypeError: If each element in `split_size_or_sections` is not integer.
         TypeError: If argument `split_size_or_sections` is not int, tuple(int) or list(int).
         ValueError: The sum of `split_size_or_sections` is not equal to x.shape[axis].
@@ -4894,7 +4897,7 @@ def split_ext(tensor, split_size_or_sections, axis=0):
         >>> import numpy as np
         >>> from mindspore import ops, Tensor
         >>> input_x = np.arange(9).astype("float32")
-        >>> output = ops.split(Tensor(input_x), 3)
+        >>> output = ops.split_ext(Tensor(input_x), 3)
         >>> print(output)
         (Tensor(shape=[3], dtype=Float32, value= [ 0.00000000e+00,  1.00000000e+00,  2.00000000e+00]),
          Tensor(shape=[3], dtype=Float32, value= [ 3.00000000e+00,  4.00000000e+00,  5.00000000e+00]),
@@ -5605,10 +5608,12 @@ def narrow_ext(input, dim, start, length):
         Tensor.
 
     Raises:
-        TypeError: If the input is not a tensor or tuple or list of tensors.
+        ValueError: If dim is out of range [-input.ndim, input.ndim).
+        ValueError: If start is out of range [-input.shape[dim], input.shape[dim]].
+        ValueError: It length is out of range [0, input.shape[dim]-start].
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import mindspore
@@ -5783,8 +5788,8 @@ def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
         A Tensor, with same type as `input` . And its shape is as described above.
 
     Raises:
-        TypeError: If `kernel_size`, `dilation`, `padding`, `stride` data type is not int, tuple or list.
-        ValueError: If `kernel_size`, `dilation`, `stride` value is not
+        TypeError: If `output_size`, `kernel_size`, `stride`, `dilation`, `padding` data type is not int, tuple or list.
+        ValueError: If `output_size`, `kernel_size`, `dilation`, `stride` value is not
             greater than zero or elements number more than `2`.
         ValueError: If `padding` value is less than zero or elements number more than `2`.
         ValueError: If `input.shape[1] != kernel_size[0] * kernel_size[1]`
@@ -6122,7 +6127,7 @@ def nonzero(input, as_tuple=False):
     Return the positions of all non-zero values.
 
     Args:
-        input (Tensor): The input Tensor, its rank should be greater than or eaqual to 1.
+        input (Tensor): The input Tensor, its rank should be greater than or equal to 1.
         as_tuple (bool, optional): Whether the output is tuple.
             If ``False`` , return Tensor. Default: ``False`` .
             If ``True`` , return Tuple of Tensor, only support ``Ascend`` .
@@ -6576,16 +6581,21 @@ def repeat_interleave(input, repeats, axis=None):
 
 def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
     r"""
-    Repeat elements of a tensor.
+    Repeat elements of a tensor along an axis, like `numpy.repeat`.
 
     Args:
-        input (Tensor): the input tensor.
-        repeats (Union[int, list, tuple, Tensor]) the number of repetitions for each element
-        dim (int, optional) the dim along wich to repeat, if None, defaults to 0.
-        output_size (int, optional): Calculated output size along specified dim.
+        input (Tensor): The tensor to repeat values for. Must be of type: float16,
+            float32, int8, uint8, int16, int32, or int64.
+        repeats (Union[int, tuple, list, Tensor]): The number of times to repeat, must be positive.
+        dim (int, optional): The dim along which to repeat, Default: ``None``. if dims is None,
+            the input Tensor will be flattened and the output will alse be flattened.
+        output_size (int, optional): Total output size for the given axis (e.g. sum of repeats),
+            Default: ``None``.
 
     Returns:
-        Tensor, one-hot tensor.
+        One tensor with values repeated along the specified dim. If input has shape
+        :math:`(s1, s2, ..., sn)` and dim is i, the output will have shape :math:`(s1, s2, ...,
+        si * repeats, ..., sn)`. The output type will be the same as the type of `input`.
 
     Supported Platforms:
         ``Ascend``
@@ -6593,17 +6603,14 @@ def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import mint
-        >>> from mindspore import Tensor
-        >>> tensor = Tensor(np.array([0, 1, 2], [3, 4, 5]), mindspore.int32)
-        >>> repeats = 2
-        >>> dim = 0
-        >>> output = mint.repeat_interleave(tensor, repeats, dim)
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([[0, 1, 2], [3, 4, 5]]), mindspore.int32)
+        >>> output = ops.function.array_func.repeat_interleave_ext(input, repeats=2, dim=0)
         >>> print(output)
-        [[0. 1. 2.]
-        [0. 1. 2.]
-        [3. 4. 5.]
-        [3. 4. 5.]]
+        [[0 1 2]
+         [0 1 2]
+         [3 4 5]
+         [3 4 5]]
     """
     if isinstance(repeats, int):
         return repeat_interleave_int_(input, repeats, dim, output_size)
@@ -6754,10 +6761,8 @@ __all__ = [
     'ger',
     'ones',
     'ones_like',
-    'ones_like_ext',
     'zeros',
     'zeros_like',
-    'zeros_like_ext',
     'shape',
     'shape_',
     'reverse',
@@ -6765,7 +6770,6 @@ __all__ = [
     'hamming_window',
     'chunk',
     'full',
-    'full_ext',
     'full_like',
     'dyn_shape',
     'rank',
@@ -6824,7 +6828,6 @@ __all__ = [
     'narrow',
     'ravel',
     'scatter_add',
-    'scatter_add_ext',
     'scatter_mul',
     'scatter_max',
     'scatter_min',
@@ -6852,7 +6855,6 @@ __all__ = [
     'dsplit',
     'index_fill',
     'index_select',
-    'index_select_ext',
     'max',
     'argmax',
     'min',
@@ -6880,11 +6882,8 @@ __all__ = [
     'moveaxis',
     'aminmax',
     'sort',
-    'sort_ext',
     'top_k',
     'deepcopy',
     'flip',
-    'unfold_ext',
-    'fold_ext'
 ]
 __all__.sort()

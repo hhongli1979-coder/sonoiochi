@@ -86,19 +86,20 @@ class AdamW(Optimizer):
        \end{aligned}
 
     .. warning::
-        This is an experimental optimizer API that is subject to change.
-        This module must be used with lr scheduler module in `LRScheduler Class
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.experimental.html#lrscheduler-class>`_ .
+        - This is an experimental optimizer API that is subject to change.
+          This module must be used with lr scheduler module in `LRScheduler Class
+          <https://www.mindspore.cn/docs/en/master/api_python/mindspore.experimental.html#lrscheduler-class>`_ .
+        - For Ascend, it is only supported on platforms above Atlas A2.
 
     Args:
         params (Union[list(Parameter), list(dict)]): list of parameters to optimize or dicts defining
-            parameter groups
-        lr (Union[int, float, Tensor], optional): learning rate. Default: ``1e-3``.
+            parameter groups.
+        lr (float, optional): learning rate. Default: ``1e-3``.
         betas (Tuple[float, float], optional): The exponential decay rate for the moment estimations.
             Default: ``(0.9, 0.999)``.
         eps (float, optional): term added to the denominator to improve
-            numerical stability. Default: ``1e-8``.
-        weight_decay (float, optional): weight decay (L2 penalty). Default: ``0.``.
+            numerical stability. Must be greater than 0. Default: ``1e-8``.
+        weight_decay (float, optional): weight decay (L2 penalty). Default: ``1e-2.``.
         amsgrad (bool, optional): whether to use the AMSGrad algorithm. Default: ``False``.
 
     Keyword Args:
@@ -109,9 +110,9 @@ class AdamW(Optimizer):
         - **gradients** (tuple[Tensor]) - The gradients of `params`.
 
     Raises:
-        ValueError: If the learning rate is not int, float or Tensor.
+        ValueError: If the learning rate is not float.
         ValueError: If the learning rate is less than 0.
-        ValueError: If the `eps` is less than 0.0.
+        ValueError: If the `eps` is less than 0.
         ValueError: If the `betas` not in the range of [0, 1).
         ValueError: If the `weight_decay` is less than 0.
 
@@ -164,7 +165,7 @@ class AdamW(Optimizer):
         self.increase_tensor = Tensor(1, mstype.float32)
         self.assignadd = P.AssignAdd()
         self.op_cast = P.Cast()
-        self.adamw_opt = gen.AdamWeightDecayExt()
+        self.adamw_opt = gen.AdamW()
 
     def construct(self, gradients):
         self.assignadd(self.state_step, self.increase_tensor)
@@ -173,10 +174,8 @@ class AdamW(Optimizer):
             maximize = group.get("maximize")
             start_id = self.group_start_id[group_id]
             end_id = self.group_start_id[group_id + 1]
-            lr = self.lrs[group_id]
-            if isinstance(group.get("lr"), float):
-                lr = self.op_cast(group.get("lr"), mstype.float32)
-            grads = tuple([grad if not maximize else F.neg(grad) for grad in gradients[start_id: end_id]])
+            lr = group.get("lr")
+            grads = tuple(gradients[start_id: end_id])
 
             self.hyper_map(F.partial(_optim_adamw_opt, self.adamw_opt, beta1, beta2, float(lr),
                                      group.get("eps"), group.get("weight_decay"), self.state_step,

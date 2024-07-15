@@ -1218,7 +1218,6 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
     (void)need_gc_top_cell_list_.emplace_back(top_cell_);
     ClearBpropTask();
     top_cell_->ClearMetaGradInfo();
-    AsyncClearTopCell();
 
     // If top cell is pipeline top cell, finded_top_cell_ will be itself;
     // Otherwise, it ir top cell in already_run_top_cell_;
@@ -1227,6 +1226,8 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
       top_cell_ = finded_top_cell_;
       finded_top_cell_ = nullptr;
     }
+    // Top cell clean must after pipeline forward output replace, because replace_info can not be clear
+    AsyncClearTopCell();
     top_cell_->UpdateTopCellInfo(false, false, false);
     return RunGradGraph();
   }
@@ -1531,6 +1532,7 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const autograd::GradAttr &grad_attr,
   // If set_inputs, but has constrol flow, we need run by actor.
   bprop_graph->set_flag(kFlagEnableRunGraphBySingleOp,
                         auto_grad_cell->bprop_graph_run_by_single_op() && !bprop_graph->has_flag(kFlagIsControlFlow));
+  top_cell()->set_use_dynamic_shape_process(bprop_graph->has_flag(kFlagEnableRunGraphBySingleOp));
   if (top_cell()->has_call_graph()) {
     bprop_graph->set_flag(kFlagPyNativeWithJitCallGraph, true);
   }
@@ -1938,6 +1940,7 @@ void GradExecutor::ClearRes() {
   dynamic_inputs_cells_.clear();
   need_gc_top_cell_list_.clear();
   dynamic_shape()->Clear();
+  jit()->Clear();
 }
 
 void GradExecutor::AsyncClearTopCell() {

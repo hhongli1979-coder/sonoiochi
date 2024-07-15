@@ -128,6 +128,22 @@ class VirtualOutputEliminater : public AnfVisitor {
   }
 };
 
+// {prim::kPrimAShardIdentity, X} -> X
+class AShardIdentityEliminater : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (!IsPrimitiveCNode(node, prim::kPrimAShardIdentity) || node->func_graph() == nullptr ||
+        parallel::HasNestedMetaFg(node->func_graph())) {
+      return nullptr;
+    }
+    auto _cnode = node->cast<CNodePtr>();
+    if (_cnode == nullptr) {
+      return nullptr;
+    }
+    return _cnode->input(1);
+  }
+};
+
 // {ParallelVirtualNode, X, Y...} -> X
 class ParallelVirtualNodeEliminater : public AnfVisitor {
  public:

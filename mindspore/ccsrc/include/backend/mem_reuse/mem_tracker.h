@@ -177,6 +177,7 @@ class BACKEND_EXPORT MemTracker {
                                    const std::string &file_name, size_t line_num) = 0;
 
   virtual void Dump() = 0;
+  virtual void UpdateProfilingPos() = 0;
   virtual void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) = 0;
   virtual bool IsEnabled() = 0;
   virtual ~MemTracker() = default;
@@ -204,6 +205,7 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   void UpdateDevicePtrInfo(DeviceMemPtr device_ptr, MemType mem_type, const std::string &task_name,
                            const std::string &file_name, size_t line_num) override;
   void Dump() override;
+  void UpdateProfilingPos() override;
   void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) override;
 
   bool IsEnabled() override { return true; }
@@ -230,7 +232,8 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   size_t last_profiling_pos_{0};  // Prevent the same data from being dumped.
   // for dump
   bool has_dump = false;
-  bool has_set_path = false;
+  bool is_init_enable_hccl_ = false;
+  bool enable_hccl_ = false;
   std::vector<TaskInfoPtr> task_list_;
   std::vector<MemInfoPtr> mem_info_list_;
   std::vector<MemBlockInfoPtr> mem_block_list_;
@@ -272,6 +275,7 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
   void UpdateDevicePtrInfo(DeviceMemPtr device_ptr, MemType mem_type, const std::string &task_name,
                            const std::string &file_name, size_t line_num) override {}
   void Dump() override {}
+  void UpdateProfilingPos() override {}
   void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) {}
   bool IsEnabled() override { return false; }
   MemoryTrackerDisabled(const MemoryTrackerDisabled &) = delete;

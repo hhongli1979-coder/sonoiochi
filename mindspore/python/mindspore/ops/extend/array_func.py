@@ -21,9 +21,10 @@ Array Operators
 from mindspore.common import Tensor
 from mindspore.ops.operations.array_ops import ArgMaxWithValue, ArgMinWithValue
 from mindspore.ops._primitive_cache import _get_cache_prim
-from mindspore.ops.auto_generate.gen_ops_prim import gather_d_op, OneHotExt
+from mindspore.ops.auto_generate.gen_ops_prim import gather_d_op
 from mindspore.ops.auto_generate.gen_ops_def import max_, min_
-
+from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim
+one_hot_ext_impl = _PyboostOneHotExtPrim()
 
 # define Primitive global variables
 
@@ -47,7 +48,7 @@ def gather(input, dim, index):
         index (Tensor): The index tensor, with int32 or int64 data type. An valid `index` should be:
 
             - `index.rank == input.rank`;
-            - `index.shape[axis] <= input.shape[axis]` where axis goes through all dimensions of `input` except `dim`;
+            - for `axis != dim`, `index.shape[axis] <= input.shape[axis]`;
             - the value of `index` is in range `[-input.shape[dim], input.shape[dim])`.
 
     Returns:
@@ -71,7 +72,7 @@ def gather(input, dim, index):
         >>> output = ops.extend.gather(input, 1, index)
         >>> print(output)
         [[-0.1 -0.1]
-        [ 0.5  0.5]]
+         [0.5   0.5]]
     """
     return gather_d_op(input, dim, index)
 
@@ -91,7 +92,7 @@ def max(input, dim=None, keepdim=False):
         and same dtype as `input`.
 
         tuple (Tensor) if `dim` is not the default value ``None`` , tuple of 2 tensors, containing the maximum
-        value of the input tensor along the given dimension `dim` and the corresponding index:
+        value of the input tensor along the given dimension `dim` and the corresponding index.
 
         - **values (Tensor)** - The maximum value of input tensor along the given dimension `dim`, with same dtype as
           `input`. If `keepdim` is ``True`` , the shape of output tensors is :math:`(input_1, input_2, ...,
@@ -140,7 +141,7 @@ def min(input, dim=None, keepdim=False):
         and same dtype as `input`.
 
         tuple (Tensor) if `dim` is not the default value ``None`` , tuple of 2 tensors, containing the minimum value
-        of the input tensor along the given dimension `dim` and the corresponding index:
+        of the input tensor along the given dimension `dim` and the corresponding index.
 
         - **values (Tensor)** - The minimum value of input tensor along the given dimension `dim`, with same dtype as
           `input`. If `keepdim` is ``True`` , the shape of output tensors is :math:`(input_1, input_2, ...,
@@ -183,7 +184,7 @@ def one_hot(tensor, num_classes):
     Args:
         tensor (Tensor): A tensor of indices. Tensor of shape :math:`(X_0, \ldots, X_n)`.
             Data type must be int32 or int64.
-        num_classes (Union[int, Tensor]): A scalar defining the depth of the one-hot dimension.
+        num_classes (int): A scalar defining the depth of the one-hot dimension.
 
     Returns:
         Tensor, one-hot tensor.
@@ -211,8 +212,7 @@ def one_hot(tensor, num_classes):
     """
     on_value = Tensor(1, dtype=tensor.dtype)
     off_value = Tensor(0, dtype=tensor.dtype)
-    onehot = _get_cache_prim(OneHotExt)(-1)
-    return onehot(tensor, num_classes, on_value, off_value)
+    return one_hot_ext_impl(tensor, num_classes, on_value, off_value, -1)
 
 
 __all__ = ['gather', 'max', 'min', 'one_hot']

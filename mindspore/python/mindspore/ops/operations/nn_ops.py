@@ -32,12 +32,13 @@ from mindspore.ops.primitive import PrimitiveWithCheck
 from mindspore.ops.primitive import prim_attr_register
 from ..auto_generate import (CeLU, Flatten, LogSoftmax, ReLU, ReLU6, Dense, Tanh,
                              Elu, Sigmoid, Softmax, SoftplusExt, HSwish, HSigmoid, AvgPool, BiasAdd,
-                             NLLLoss, OneHot, GeLU, FastGeLU, PReLU,
+                             NLLLoss, OneHot, GeLU, FastGeLU, PReLU, RmsNorm,
                              GridSampler3D, GridSampler2D, LayerNorm, LayerNormExt, HShrink, AdamWeightDecay, Dropout,
                              ApplyRotaryPosEmb, PagedAttention, PagedAttentionMask, ReshapeAndCache,
                              FlashAttentionScore, Embedding, UpsampleNearest1D, UpsampleNearest2D,
                              UpsampleNearest3D, UpsampleTrilinear3D,
-                             UpsampleBilinear2D, UpsampleLinear1D)
+                             UpsampleBilinear2D, UpsampleLinear1D,
+                             BinaryCrossEntropy, BCEWithLogitsLoss)
 from .manually_defined import BatchNorm
 
 
@@ -3206,105 +3207,6 @@ class SigmoidCrossEntropyWithLogits(Primitive):
         self.init_prim_io_names(inputs=['predict', 'target'], outputs=['loss'])
 
 
-class BCEWithLogitsLoss(PrimitiveWithInfer):
-    r"""
-    Adds sigmoid activation function to input `logits`, and uses the given logits to compute binary cross entropy
-    between the logits and the label.
-
-    Sets input logits as :math:`X`, input label as :math:`Y`, input weight as :math:`W`, output as :math:`L`. Then,
-
-    .. math::
-
-        \begin{array}{ll} \\
-            p_{ij} = sigmoid(X_{ij}) = \frac{1}{1 + e^{-X_{ij}}} \\
-            L_{ij} = -[Y_{ij}log(p_{ij}) + (1 - Y_{ij})log(1 - p_{ij})]
-        \end{array}
-
-    :math:`i` indicates the :math:`i^{th}` sample, :math:`j` indicates the category. Then,
-
-    .. math::
-        \ell(x, y) = \begin{cases}
-        L, & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
-        \end{cases}
-
-    :math:`\ell` indicates the method of calculating the loss. There are three methods:
-    the first method is to provide the loss value directly,
-    the second method is to calculate the average value of all losses,
-    and the third method is to calculate the sum of all losses.
-
-    This operator will multiply the output by the corresponding weight.
-    The tensor `weight` assigns different weights to each piece of data in the batch,
-    and the tensor `pos_weight` adds corresponding weights to the positive examples of each category.
-
-    In addition, it can trade off recall and precision by adding weights to positive examples.
-    In the case of multi-label classification the loss can be described as:
-
-    .. math::
-        \begin{array}{ll} \\
-            p_{ij,c} = sigmoid(X_{ij,c}) = \frac{1}{1 + e^{-X_{ij,c}}} \\
-            L_{ij,c} = -[P_{c}Y_{ij,c} * log(p_{ij,c}) + (1 - Y_{ij,c})log(1 - p_{ij,c})]
-        \end{array}
-
-    where c is the class number (c>1 for multi-label binary classification, c=1 for single-label binary classification),
-    n is the number of the sample in the batch and :math:`P_c` is the weight of the positive answer for the class c.
-    :math:`P_c>1` increases the recall, :math:`P_c<1` increases the precision.
-
-    Args:
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
-
-            - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the weighted mean of elements in the output.
-            - ``'sum'``: the output elements will be summed.
-
-    Inputs:
-        - **logits** (Tensor) - Input logits. Data type must be float16 or float32.
-          Tensor of shape :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **label** (Tensor) - Ground truth label, has the same shape as `logits`.
-          Data type must be float16 or float32.
-        - **weight** (Tensor) - A rescaling weight applied to the loss of each batch element. It can be
-          broadcast to a tensor with shape of `logits`. Data type must be float16 or float32.
-        - **pos_weight** (Tensor) - A weight of positive examples. Must be a vector with length equal to the
-          number of classes. It can be broadcast to a tensor with shape of `logits`.
-          Data type must be float16 or float32.
-
-    Outputs:
-        Tensor or Scalar, if `reduction` is ``'none'``, it's a tensor with the same shape and type as input `logits`.
-        Otherwise, the output is a scalar.
-
-    Raises:
-        TypeError: If any input is not Tensor.
-        TypeError: If data type of any input is neither float16 nor float32.
-        TypeError: If data type of `reduction` is not string.
-        ValueError: If `weight` or `pos_weight` can not be broadcast to a tensor with shape of `logits`.
-        ValueError: If `reduction` is not one of ``'none'``, ``'mean'`` or ``'sum'``.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]), mindspore.float32)
-        >>> label = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
-        >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
-        >>> pos_weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
-        >>> loss = ops.BCEWithLogitsLoss()
-        >>> output = loss(logits, label, weight, pos_weight)
-        >>> print(output)
-        0.3463612
-    """
-
-    @prim_attr_register
-    def __init__(self, reduction='mean'):
-        """Initialize BCEWithLogitsLoss"""
-        super().__init__("BCEWithLogitsLoss")
-        self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
-
-
 class Pad(Primitive):
     r"""
     Pads the input tensor according to the paddings.
@@ -4409,86 +4311,6 @@ class KLDivLoss(Primitive):
             raise ValueError(f"'{self.name}' unknown device target: '{device_target}'")
 
         self.reduction = validator.check_string(reduction, support_mode, 'reduction', self.name)
-
-
-class BinaryCrossEntropy(Primitive):
-    r"""
-    Computes the binary cross entropy between the logits and the labels.
-
-    Sets logits as :math:`x`, labels as :math:`y`, output as :math:`\ell(x, y)`.
-    Let,
-
-    .. math::
-        L = \{l_1,\dots,l_N\}^\top, \quad
-        l_n = - w_n \left[ y_n \cdot \log x_n + (1 - y_n) \cdot \log (1 - x_n) \right]
-
-    In which, :math:`L` indicates the loss of all batch_sizes, :math:`l` indicates the loss of one batch_size,
-    and n indicates one batch_size in the 1-N range, :math:`w_n` indicates the
-    weight of :math:`n`-th batch of binary cross entropy. Then,
-
-    .. math::
-        \ell(x, y) = \begin{cases}
-        L, & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
-        \end{cases}
-
-    .. warning::
-        - The value of :math:`x` must range from 0 to 1.
-
-    Args:
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
-
-            - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the weighted mean of elements in the output.
-            - ``'sum'``: the output elements will be summed.
-
-    Inputs:
-        - **logits** (Tensor) - The predictive value whose data type must be float16 or float32,
-          The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **labels** (Tensor) - The target value which has the same shape and data type as `logits`.
-        - **weight** (Tensor, optional) - A rescaling weight applied to the loss of each batch element.
-          And it must have the same shape and data type as `logits`. Default: ``None`` .
-
-    Outputs:
-        Tensor or Scalar. Returns Tensor that has the same dtype and shape as `logits` if `reduction` is 'none'.
-        Otherwise, returns a scalar Tensor.
-
-    Raises:
-        TypeError: If dtype of `logits`, `labels` or `weight` (if given) is neither float16 nor float32.
-        ValueError: If `reduction` is not one of ``'none'``, ``'mean'`` or ``'sum'``.
-        ValueError: If shape of `labels` is not the same as `logits` or `weight` (if given).
-        TypeError: If `logits`, `labels` or `weight` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, nn, ops
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.binary_cross_entropy = ops.BinaryCrossEntropy()
-        ...     def construct(self, logits, labels, weight):
-        ...         result = self.binary_cross_entropy(logits, labels, weight)
-        ...         return result
-        ...
-        >>> net = Net()
-        >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
-        >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
-        >>> weight = Tensor(np.array([1, 2, 2]), mindspore.float32)
-        >>> output = net(logits, labels, weight)
-        >>> print(output)
-        0.38240486
-    """
-
-    @prim_attr_register
-    def __init__(self, reduction='mean'):
-        """Initialize BinaryCrossEntropy."""
-        self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
 
 class ApplyAdaMax(Primitive):
@@ -9834,43 +9656,6 @@ class IncreFlashAttention(Primitive):
                                         "dequant_scale1", "quant_scale1", "dequant_scale2", "quant_scale2",
                                         "quant_offset2", "antiquant_scale", "antiquant_offset", "block_table"],
                                 outputs=["attention_out"])
-
-
-class RmsNorm(Primitive):
-    r"""
-    The RmsNorm operator is a normalization operation, and its formula is:
-
-    .. math::
-        y=\frac{x_i}{\sqrt{\frac{1}{n}}\sum_{i=1}^{n}{ x_i^2}+\varepsilon  }\gamma_i
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Args:
-        epsilon (float): prevent division by 0, default value is `1e-6`
-
-    Inputs:
-        - **input_x** (Tensor) - Input data of RmsNorm, support data type: float16, float32, bfloat16.
-        - **gamma** (Tensor) - Support data type: float16, float32, bfloat16.
-
-    Outputs:
-        - **y** (Tensor) - Has the same type and shape with `input_x`.
-        - **rstd** (Tensor) - Has the same type with `input_x`, used by gradient calculation.
-
-    Raises:
-        TypeError: If data type of `input_x` is not one of the following: float16, float32, bfloat16.
-        TypeError: If data type of `gamma` is not one of the following: float16, float32, bfloat16.
-        TypeError: If data type of "input_x" is not the same with the data type of "gamma"
-
-    Supported Platforms:
-        ``Ascend``
-    """
-
-    @prim_attr_register
-    def __init__(self, epsilon=1e-6):
-        """Initialize Dense."""
-        validator.check_value_type("epsilon", epsilon, [float], self.name)
-        self.init_prim_io_names(inputs=['x', 'gamma'], outputs=["y", "rstd"])
 
 
 class AllFinite(Primitive):

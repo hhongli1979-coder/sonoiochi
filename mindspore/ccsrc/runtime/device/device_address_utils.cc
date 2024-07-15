@@ -53,6 +53,12 @@ device::DeviceAddressPtr CreateDeviceAddressForScalarAndString(const DeviceConte
     auto value = GetValue<std::string>(node_value);
     // Allocate one more byte to '/0'
     size_t tensor_size = value.size() + 1;
+    if (device_context->device_context_key().device_name_ == kAscendDevice) {
+      // size of ge::StringHead which defined in Ascend/latest.aarch64-linux/include/types.h
+      constexpr size_t GE_STRING_HEAD_SIZE = 16;
+      // NOTE: on Ascend, string type need a head of type ge::StringHead
+      tensor_size += GE_STRING_HEAD_SIZE;
+    }
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, tensor_size, kOpFormat_DEFAULT, kObjectTypeString, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
@@ -889,9 +895,12 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
   MS_EXCEPTION_IF_NULL(device_address);
   device_address->set_is_view(is_view);
 
-  auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
-                                                 device_address.get());
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    auto mem_type =
+      tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
+                                                   device_address.get());
+  }
   if (device_address->GetMutablePtr() != nullptr) {
     if (!is_view || device_address->GetDeviceType() != device::DeviceType::kCPU || device_address->from_mem_pool()) {
       return;
@@ -899,12 +908,13 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
     // If not from the pool, the lifetime of the device ptr is guaranteed elsewhere.
     // Before applying for a new address, clear the address. Otherwise a warnging is generated.
     device_address->set_ptr(nullptr);
-    if (device_context->GetDeviceType() != device_address->GetDeviceType()) {
-      const auto new_device_context = runtime::OpRunner::GetDeviceContext(kCPUDevice);
-      MS_EXCEPTION_IF_NULL(new_device_context);
-      if (!new_device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-        MS_LOG(EXCEPTION) << "Allocate memory failed";
-      }
+    const auto new_device_context = device_context->GetDeviceType() == device_address->GetDeviceType()
+                                      ? device_context
+                                      : runtime::OpRunner::GetDeviceContext(kCPUDevice);
+
+    MS_EXCEPTION_IF_NULL(new_device_context);
+    if (!new_device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   } else {
     if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
@@ -1319,7 +1329,7 @@ device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
 
 void DeviceAddressUtils::GetCrossStreamAddressInfoFromInput(
   size_t op_stream_id, std::vector<std::pair<uint32_t, void *>> *cross_stream_addresses,
-  const tensor::TensorPtr &tensor) {
+  const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->device_address() == nullptr) {
     return;

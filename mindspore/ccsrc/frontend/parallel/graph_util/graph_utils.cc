@@ -122,8 +122,8 @@ AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::str
 
     auto param_ptr = param->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_ptr);
-    if (param_ptr->name().find(weight_name) != std::string::npos &&
-        param_ptr->name().find(ACCU_GRADS) != std::string::npos) {
+    auto accu_grads_name = std::string(ACCU_GRADS) + "." + weight_name;
+    if (param_ptr->name() == accu_grads_name) {
       MS_LOG(INFO) << "Find the accumulation grad node: " << param_ptr->name();
       return param;
     }
@@ -469,7 +469,8 @@ AnfNodePtr ConvertConstParamToDynamic(const TensorRedistributionPtr &tensor_redi
   }
   std::vector<AnfNodePtr> shape_input;
   if (reshape_mode == ReshapeMode::FROM_ORIGIN_SLICE_TO_FROM_LAYOUT_SLICE ||
-      reshape_mode == ReshapeMode::TO_ORIGIN_SLICE_TO_TO_LAYOUT_SLICE) {
+      reshape_mode == ReshapeMode::TO_ORIGIN_SLICE_TO_TO_LAYOUT_SLICE ||
+      reshape_mode == ReshapeMode::FROM_ORIGIN_BASE_SLICE_TO_TO_ORIGIN_BASE_SLICE) {
     MatchingAccordingToPrime(shape_vec, dyn_dims_mapping, tensor_redistribution, func_graph, &shape_input,
                              reshape_mode);
   } else {
@@ -1176,12 +1177,28 @@ Status UpdateReshapeShapeValue(const CNodePtr &reshape_cnode, const CNodePtr &sh
   return Status::SUCCESS;
 }
 
+bool SkipSupplyForReshape(const CNodePtr &cnode) {
+  if (!IsReshapeOp(cnode)) {
+    return false;
+  }
+  auto prim = GetCNodePrimitive(cnode);
+  if (prim->HasAttr(SKIP_REDISTRIBUTION)) {
+    bool skip_redistribution = GetValue<bool>(prim->GetAttr(SKIP_REDISTRIBUTION));
+    return skip_redistribution;
+  }
+  return false;
+}
+
 Status UpdateShapeNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(cnode);
   // Step1. Get shape input tensor layout. cnode is Shape op.
   auto input_of_shape = cnode->input(1);
   auto input_cnode = input_of_shape->cast<CNodePtr>();
   if (input_cnode == nullptr) {
+    return Status::SUCCESS;
+  }
+  if (SkipSupplyForReshape(input_cnode)) {
+    MS_LOG(INFO) << "Skip " << cnode->fullname_with_scope() << ", because its input is reshape.";
     return Status::SUCCESS;
   }
   if (IsValueNode<FuncGraph>(input_cnode->input(0))) {

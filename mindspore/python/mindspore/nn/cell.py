@@ -34,7 +34,7 @@ from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache
 from mindspore.common.api import _generate_branch_control_input, _convert_python_data, _get_args_for_run_predict
-from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args, _check_compile_consistency
+from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import Cast
@@ -962,8 +962,6 @@ class Cell(Cell_):
         if not kwargs:
             self._dynamic_shape_inputs = inputs
             self._check_construct_args(*inputs)
-            # TODO(tronzhang): It may error for no actually args here. So just set in fullmode,
-            #                  which means that incremental mode is lacking dynamic input.
             if context._get_mode() == context.PYNATIVE_MODE:
                 _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
         else:
@@ -1010,9 +1008,7 @@ class Cell(Cell_):
                     raise TypeError(
                         f"For 'set_inputs' and tuple(list) in 'set_inputs',the type of {index + 1}th input must "
                         f"be Tensor, but got {type(net_input)}.")
-                is_param_set_input = isinstance(set_input, Parameter)
-                is_param_net_input = isinstance(net_input, Parameter)
-                if (is_param_set_input and not is_param_net_input) or (is_param_net_input and not is_param_set_input):
+                if isinstance(set_input, Parameter) != isinstance(net_input, Parameter):
                     raise TypeError(
                         f"For 'set_inputs' and tuple(list) in 'set_inputs', the {index + 1}th input must be the same "
                         f"as expected, but got expected: {type(set_input)} and input: {type(net_input)}.")
@@ -1039,7 +1035,7 @@ class Cell(Cell_):
         if self._dynamic_shape_inputs is not None:
             logger.debug("Compiled Graph with dynamic shape")
             compile_args = _generate_dyn_compile_args(args, self._dynamic_shape_inputs)
-            _check_compile_consistency(compile_args, args, "set_inputs")
+            _cell_graph_executor._graph_executor.check_argument_consistency(compile_args, args, "set_inputs")
             self._check_parameter_consistency(compile_args, args)
             Validator.check_symbolic_shape(compile_args, args)
             self.saved_dynamic_shape = compile_args
@@ -1088,6 +1084,7 @@ class Cell(Cell_):
 
     def exec_checkpoint_graph(self):
         """Executes GE saving checkpoint graph operation."""
+        logger.warning("'exec_checkpoint_graph' function is deprecated.")
         self.add_flags(ge_sync_data=True)
         _cell_graph_executor(self, phase='save')
 

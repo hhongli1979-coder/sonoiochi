@@ -41,9 +41,9 @@ from mindspore.ops.operations.nn_ops import ChannelShuffle
 from mindspore.ops.operations.nn_ops import TripletMarginLoss
 from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple, ListToTensor
 from mindspore.common.api import _function_forbid_reuse
-from mindspore.ops.auto_generate import log_softmax, dense, prelu, celu, relu, fast_gelu, silu, elu, sigmoid, relu6, elu_ext
-from mindspore.ops.auto_generate import group_norm_op, layer_norm_ext_op, batch_norm_ext_op
-from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op,
+from mindspore.ops.auto_generate import log_softmax, dense, prelu, celu, relu, fast_gelu, silu, elu, sigmoid, relu6
+from mindspore.ops.auto_generate import group_norm_op, rms_norm, layer_norm_ext_op, batch_norm_ext_op
+from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op, # pylint: disable=W0611
                                          replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
                                          constant_pad_nd_op, dropout_ext_op, reverse_v2_impl)
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
@@ -104,6 +104,7 @@ check_int_const = validator.check_is_int
 check_non_negative_float_const = validator.check_non_negative_float
 check_string_const = constexpr(validator.check_string)
 
+generator_step_ = Tensor(1, mstype.int64)
 
 def adaptive_avg_pool2d(input, output_size):
     r"""
@@ -569,7 +570,7 @@ def avg_pool2d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, 
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
             >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
-            >>> output = ops.avg_pool2d_ext(x, kernel_size=2, stride=1)
+            >>> output = ops.function.nn_func.avg_pool2d_ext(x, kernel_size=2, stride=1)
             >>> print(output)
             [[[[ 2.5   3.5   4.5]
             [ 6.5   7.5   8.5]]
@@ -1221,12 +1222,12 @@ def max_unpool3d(x, indices, kernel_size, stride=None, padding=0, output_size=No
     return out
 
 
-def binary_cross_entropy_with_logits(logits, label, weight=None, pos_weight=None, reduction='mean'):
+def binary_cross_entropy_with_logits(input, target, weight=None, pos_weight=None, reduction='mean'):
     r"""
-    Adds sigmoid activation function to input `logits`, and uses the given logits to compute binary cross entropy
-    between the logits and the label.
+    Adds sigmoid activation function to input `input` as logits, and uses the given logits to compute binary cross
+    entropy between the `input` and the `target`.
 
-    Sets input logits as :math:`X`, input label as :math:`Y`, input weight as :math:`W`, output as :math:`L`. Then,
+    Sets input `input` as :math:`X`, input target as :math:`Y`, input weight as :math:`W`, output as :math:`L`. Then,
 
     .. math::
 
@@ -1267,14 +1268,14 @@ def binary_cross_entropy_with_logits(logits, label, weight=None, pos_weight=None
     :math:`P_c>1` increases the recall, :math:`P_c<1` increases the precision.
 
     Args:
-        logits (Tensor): Input logits. Data type must be float16 or float32.
-        label (Tensor): Ground truth label, has the same shape as `logits`.
+        input (Tensor): Input `input`. Data type must be float16 or float32.
+        target (Tensor): Ground truth label, has the same shape as `input`.
           Data type must be float16 or float32.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element. It can be
-          broadcast to a tensor with shape of `logits`. Data type must be float16 or float32.
+          broadcast to a tensor with shape of `input`. Data type must be float16 or float32.
           Default: ``None``, `weight` is a Tensor whose value is ``1``.
         pos_weight (Tensor, optional): A weight of positive examples. Must be a vector with length equal to the
-          number of classes. It can be broadcast to a tensor with shape of `logits`.
+          number of classes. It can be broadcast to a tensor with shape of `input`.
           Data type must be float16 or float32. Default: ``None``, `pos_weight` is a Tensor whose value is ``1``.
         reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
             ``'sum'`` . Default: ``'mean'`` .
@@ -1284,14 +1285,14 @@ def binary_cross_entropy_with_logits(logits, label, weight=None, pos_weight=None
             - ``'sum'``: the output elements will be summed.
 
     Returns:
-        Tensor or Scalar, if `reduction` is ``'none'``, it's a tensor with the same shape and type as input `logits`.
+        Tensor or Scalar, if `reduction` is ``'none'``, it's a tensor with the same shape and type as input `input`.
         Otherwise, the output is a scalar.
 
     Raises:
-        TypeError: If input `logits`, `label`, `weight`, `pos_weight` is not Tensor.
-        TypeError: If data type of input `logits`, `label`, `weight`, `pos_weight` is neither float16 nor float32.
+        TypeError: If input `input`, `target`, `weight`, `pos_weight` is not Tensor.
+        TypeError: If data type of input `input`, `target`, `weight`, `pos_weight` is neither float16 nor float32.
         TypeError: If data type of input `reduction` is not string.
-        ValueError: If `weight` or `pos_weight` can not be broadcast to a tensor with shape of `logits`.
+        ValueError: If `weight` or `pos_weight` can not be broadcast to a tensor with shape of `input`.
         ValueError: If `reduction` is not one of ``'none'``, ``'mean'`` or ``'sum'``.
 
     Supported Platforms:
@@ -1301,21 +1302,17 @@ def binary_cross_entropy_with_logits(logits, label, weight=None, pos_weight=None
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
-        >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]), mindspore.float32)
-        >>> label = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
+        >>> input = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]), mindspore.float32)
+        >>> target = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
         >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
         >>> pos_weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
-        >>> output = ops.binary_cross_entropy_with_logits(logits, label, weight, pos_weight)
+        >>> output = ops.binary_cross_entropy_with_logits(input, target, weight, pos_weight)
         >>> print(output)
         0.3463612
     """
 
-    if weight is None:
-        weight = ops.ones_like(logits)
-    if pos_weight is None:
-        pos_weight = ops.ones_like(logits)
     bce_with_logits_loss_op = _get_cache_prim(NN_OPS.BCEWithLogitsLoss)(reduction)
-    return bce_with_logits_loss_op(logits, label, weight, pos_weight)
+    return bce_with_logits_loss_op(input, target, weight, pos_weight)
 
 
 @_function_forbid_reuse
@@ -1393,14 +1390,14 @@ def dropout_ext(input, p=0.5, training=True):
         >>> import mindspore
         >>> from mindspore import Tensor, ops
         >>> input = Tensor(((20, 16), (50, 50)), mindspore.float32)
-        >>> output = ops.dropout_ext(input, p=0.5)
+        >>> output = ops.function.nn_func.dropout_ext(input, p=0.5)
         >>> print(output.shape)
         (2, 2)
     """
     check_bool_const(training, "training", "dropout_ext")
     if training is False:
         return input
-    seed, offset = default_generator._step(1)  # pylint: disable=protected-access
+    seed, offset = default_generator._step(generator_step_)  # pylint: disable=protected-access
     out, _ = dropout_ext_op(input, p, seed, offset)
     return out
 
@@ -3075,15 +3072,14 @@ def softmax_ext(input, dim=None, dtype=None):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
-        >>> output = ops.softmax_ext(input)
+        >>> output = ops.function.nn_func.softmax_ext(input)
         >>> print(output)
         [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
     """
-
+    dim = -1 if dim is None else dim
     if not isinstance(dim, int):
         type_dim = type(dim).__name__
         raise TypeError(f" the type of 'dim' must be 'int', but got '{dim}' with type '{type_dim}'.")
-    dim = -1 if dim is None else dim
     if dtype is not None:
         input = ops.cast(input, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(dim)
@@ -3241,51 +3237,6 @@ def softplus(input, beta=1, threshold=20): # pylint:disable=redefined-outer-name
     scaling_input = beta * input
     op_output = (1 / beta) * softplus_(scaling_input)
     return ops.select(input * beta > threshold, input, op_output)
-
-
-def softplus_ext(input, beta=1, threshold=20): # pylint:disable=redefined-outer-name
-    r"""
-    Applies softplus function to `input` element-wise.
-
-    The softplus function is shown as follows, x is the element of `input` :
-
-    .. math::
-
-        \text{output} = \frac{1}{beta}\log(1 + \exp(\text{beta * x}))
-
-    When :math:`input * beta > threshold`, the implementation converts to the linear function
-    to ensure numerical stability.
-
-    Args:
-        input (Tensor) - Tensor of any dimension.
-            Supported dtypes:
-
-            - Ascend: float16, float32, bfloat16
-
-        beta (number, optional) - The :math:`\beta` value in softplus function. Default: ``1`` .
-        threshold (number, optional) - When :math:`input * beta > threshold`, converting softplus to a linear function.
-            Default: ``20`` .
-
-    Returns:
-        Tensor, with the same type and shape as the `input` .
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If the dtype of `input` is not float16, float32, bfloat16.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> input = Tensor(np.array([0.1, 0.2, 30, 25]), mindspore.float32)
-        >>> output = mint.softplus(input)
-        >>> print(output)
-        [0.74439657 0.7981388 30. 25.]
-    """
-    return _get_cache_prim(ops.auto_generate.SoftplusExt)()(input, beta, threshold)
 
 
 def selu(input_x):
@@ -3730,7 +3681,7 @@ def pad_ext(input, pad, mode='constant', value=0.0):
         >>> from mindspore import ops
         >>> import numpy as np
         >>> x = ms.Tensor(np.arange(1 * 2 * 2 * 2).reshape((1, 2, 2, 2)), dtype=ms.float64)
-        >>> output = ops.pad_ext(x, [1, 0, 0, 1], mode='constant', value=6.0)
+        >>> output = ops.function.nn_func.pad_ext(x, [1, 0, 0, 1], mode='constant', value=6.0)
         >>> print(output)
         [[[[6. 0. 1.]
            [6. 2. 3.]
@@ -6151,18 +6102,23 @@ def adaptive_avg_pool1d(input, output_size):
 
 
 def layer_norm(input, normalized_shape, weight=None, bias=None, eps=1e-5):
-    r"""Applies the Layer Normalization to the input tensor.
+    r"""Applies the Layer Normalization on the mini-batch input.
 
-    This operator will normalize the input tensor on given axis. LayerNorm is described in the paper
+    Layer normalization is widely used in recurrent neural networks. Apply normalization to the mini-batch
+    input of a single training case. LayerNorm is described in the paper
     `Layer Normalization <https://arxiv.org/abs/1607.06450>`_.
 
-    .. math::
-        y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
+    Unlike batch normalization, layer normalization performs the exact same calculations at training and
+    test time. Applies to all channels and pixels, even batch_size=1. The formula is as follows:
 
-    where :math:`\gamma` is weight, :math:`\beta` is bias, :math:`\epsilon` is eps.
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    where :math:`\gamma` is the weight value learned through training, :math:`\beta` is the bias value
+    learned through training.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, \ldots)`. The input of LayerNorm.
+        input (Tensor): The shape of input is `(N, *)`, where `*` represents any additional dimension.
         normalized_shape (Union(int, tuple[int], list[int])): The normalized shape of `input` for LayerNorm.
           `normalized_shape` equal to `input_shape[begin_norm_axis:]`, where `begin_norm_axis` represents the axis
           where normalization begins.
@@ -6174,7 +6130,7 @@ def layer_norm(input, normalized_shape, weight=None, bias=None, eps=1e-5):
           Default: ``1e-5`` .
 
     Returns:
-        - **output** (Tensor) - The normalized input, has the same type and shape as the `input`.
+        Tensor. The normalized tensor, has the same type and shape as the `input`.
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -6284,6 +6240,7 @@ def batch_norm_ext(input, running_mean, running_var, weight=None, bias=None, tra
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, C, *)`, with bfloat16, float16 or float32 data type.
+            For Atlas training products, the shape must be 2-4 dimensions currently.
         running_mean (Tensor): The shape :math:`(C,)`, with bfloat, float16 or float32 data type.
         running_var (Tensor): The shape :math:`(C,)`, with bfloat, float16 or float32 data type.
         weight (Tensor, optional): The shape :math:`(C,)`, with bfloat, float16 or float32 data type, Default: ``None``.
@@ -6316,7 +6273,7 @@ def batch_norm_ext(input, running_mean, running_var, weight=None, bias=None, tra
         >>> running_var = Tensor([0.1, 0.2], mindspore.float32)
         >>> weight = Tensor([2.0, 2.0], mindspore.float32)
         >>> bias = Tensor([-1.0, -1.0], mindspore.float32)
-        >>> output = ops.batch_norm_ext(input_x, running_mean, running_var, weight, bias)
+        >>> output = ops.function.nn_func.batch_norm_ext(input_x, running_mean, running_var, weight, bias)
         >>> print(output)
         [[ 2.1621194  1.2360122]
          [14.810596  10.180061 ]]
@@ -6465,6 +6422,7 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
     Args:
         logits (Tensor): The predictive value whose data type must be float16 or float32.
         labels (Tensor): The target value which has the same shape and data type as `logits`.
+            And the data type is float16 or float32.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
             Its shape must be able to broadcast to that of `logits` and `labels`.
             And it must have the same shape and data type as `logits`. Default: ``None`` . If set to ``None`` ,
@@ -7114,7 +7072,7 @@ def gelu(input, approximate='none'):
         >>> x = Tensor([1.0, 2.0, 3.0], mindspore.float32)
         >>> result = ops.gelu(x)
         >>> print(result)
-        [0.841192 1.9545976 2.9963627]
+        [0.8413447 1.9544997 2.9959505]
     """
     if approximate not in ['none', 'tanh']:
         raise ValueError("For ops.gelu, approximate value should be either 'none' or 'tanh'.")
@@ -8124,7 +8082,6 @@ __all__ = [
     'avg_pool2d',
     'avg_pool3d',
     'batch_norm',
-    'batch_norm_ext',
     'bias_add',
     'bidense',
     'binary_cross_entropy',
@@ -8171,7 +8128,6 @@ __all__ = [
     'softmin',
     'pdist',
     'pad',
-    'pad_ext',
     'prelu',
     'mirror_pad',
     'cross_entropy',
@@ -8200,7 +8156,6 @@ __all__ = [
     'multilabel_margin_loss',
     'multilabel_soft_margin_loss',
     'elu',
-    'elu_ext',
     'gelu',
     'hinge_embedding_loss',
     'gaussian_nll_loss',
@@ -8215,8 +8170,6 @@ __all__ = [
     'channel_shuffle',
     'hardsigmoid',
     'group_norm',
-    'dropout_ext',
-    'softmax_ext',
-    'avg_pool2d_ext',
+    'rms_norm',
 ]
 __all__.sort()

@@ -17,7 +17,7 @@ import numpy as np
 import mindspore as ms
 from mindspore import Tensor
 from mindspore import ops
-from mindspore import mint
+from mindspore.ops.function.array_func import repeat_interleave_ext as repeat_interleave
 from mindspore import jit, JitConfig
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
@@ -45,7 +45,7 @@ def generate_expect_backward_output(input_tensor, repeats, dim):
 
 @test_utils.run_with_cell
 def repeat_interleave_forward(input_tensor, repeats, dim, output_size=None):
-    return mint.repeat_interleave(input_tensor, repeats, dim, output_size)
+    return repeat_interleave(input_tensor, repeats, dim, output_size)
 
 @test_utils.run_with_cell
 def repeat_interleave_backward(input_tensor, repeats, dim, output_size=None):
@@ -117,9 +117,12 @@ def test_repeat_interleave_forward_tensor(mode, dim):
     if mode == 'pynative':
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
         output = repeat_interleave_forward(Tensor(x), Tensor(repeats), dim)
+        output2 = repeat_interleave_forward(Tensor(x), repeats, dim)
     elif mode == 'KBK':
         output = (jit(repeat_interleave_forward, jit_config=JitConfig(jit_level="O0")))(Tensor(x), Tensor(repeats), dim)
+        output2 = (jit(repeat_interleave_forward, jit_config=JitConfig(jit_level="O0")))(Tensor(x), repeats, dim)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+    np.testing.assert_allclose(output2.asnumpy(), expect, rtol=1e-3)
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
@@ -134,17 +137,21 @@ def test_repeat_interleave_backward_tensor(mode, dim):
     """
     x = generate_random_input((2, 4), np.float32)
     if dim is None:
-        repeats = np.random.randint(10, size=8)
+        repeats = np.random.randint(10, size=8).tolist()
     else:
         repeats = [np.random.randint(1, 5) for i in range(x.shape[dim])]
     expect = generate_expect_backward_output(x, repeats, dim)
     if mode == 'pynative':
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
         output = repeat_interleave_backward(Tensor(x), Tensor(repeats), dim)
+        output2 = repeat_interleave_backward(Tensor(x), repeats, dim)
     elif mode == 'KBK':
         output = (jit(repeat_interleave_backward, jit_config=JitConfig(jit_level="O0")))(
             Tensor(x), Tensor(repeats), dim)
+        output2 = (jit(repeat_interleave_backward, jit_config=JitConfig(jit_level="O0")))(
+            Tensor(x), repeats, dim)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+    np.testing.assert_allclose(output2.asnumpy(), expect, rtol=1e-3)
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training

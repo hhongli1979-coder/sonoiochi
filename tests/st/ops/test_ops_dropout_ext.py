@@ -21,7 +21,7 @@ import mindspore.common.dtype as mstype
 from mindspore import ops
 from mindspore.ops.auto_generate import dropout_ext_op
 from mindspore.nn import DropoutExt
-from mindspore.ops.function import dropout_ext
+from mindspore.ops.function.nn_func import dropout_ext
 from mindspore.nn import Cell
 from tests.st.utils import test_utils
 
@@ -206,9 +206,11 @@ class DropoutExtCell(Cell):
     def __init__(self):
         super().__init__()
         self.dropout_ext = dropout_ext_op
+        self.seed = ms.Tensor(1, mstype.int64)
+        self.offset = ms.Tensor(1, mstype.int64)
 
     def construct(self, x, p):
-        return self.dropout_ext(x, p)
+        return self.dropout_ext(x, p, self.seed, self.offset)
 
 
 @pytest.mark.level1
@@ -237,22 +239,22 @@ def test_ops_DropoutExt_normal(context_mode):
 
     x = np.array(np.random.random((256, 128)), np.float32)
 
-    output, mask = dropout_cell(ms.tensor(x), p)
+    output, mask = dropout_cell(ms.tensor(x), ms.mutable(p))
     compare_func(x, p, output, mask)
 
     x = np.array(np.random.random((128, 256)), np.float32)
 
-    output, mask = dropout_cell(ms.tensor(x), p)
+    output, mask = dropout_cell(ms.tensor(x), ms.mutable(p))
     compare_func(x, p, output, mask)
 
     dropout_cell.set_inputs(ms.tensor(shape=None, dtype=ms.float32), ms.mutable(p))
 
     x = np.array(np.random.random((128, 128, 128)), np.float32)
 
-    output, mask = dropout_cell(ms.tensor(x), p)
+    output, mask = dropout_cell(ms.tensor(x), ms.mutable(p))
     compare_func(x, p, output, mask)
 
     x = np.array(np.random.random((16, 16, 16, 16)), np.float32)
 
-    output, mask = dropout_cell(ms.tensor(x), p)
+    output, mask = dropout_cell(ms.tensor(x), ms.mutable(p))
     compare_func(x, p, output, mask)

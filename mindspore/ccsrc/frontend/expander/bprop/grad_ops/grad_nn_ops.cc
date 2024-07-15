@@ -819,13 +819,33 @@ REG_BPROP_BUILDER("DropoutExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(p), ib->OutZeros(seed), ib->OutZeros(offset)};
 });
 
-REG_BPROP_BUILDER("BinaryCrossEntropy").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("BinaryCrossEntropy").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
   auto weight = ib->GetInput(kIndex2);
-  auto dout = ib->GetInput(kIndex4);
-  auto dx = ib->Emit("BinaryCrossEntropyGrad", {x, y, dout, weight}, {{"reduction", ib->GetAttr("reduction")}});
-  return {dx, ib->OutZeros(y), ib->OutZeros(weight)};
+  auto reduction = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto dx = ib->Emit("BinaryCrossEntropyGrad", {x, y, dout, weight, reduction});
+  NodePtr dy = nullptr;
+  if (y->need_compute_grad_out()) {
+    bool weight_type_none = ib->GetDtype(weight)->isa<TypeNone>();
+    dy = ib->Mul(ib->Sub(ib->Log(ib->Sub(ib->Tensor(1, ib->GetDtype(x)), x)), ib->Log(x)), dout);
+    if (!weight_type_none) {
+      dy = ib->Mul(dy, weight);
+    }
+    auto reduction_value = GetValue<int64_t>(reduction->BuildValue());
+    if (reduction_value == 1) {
+      if (IsDynamic(ib->GetShape(dx))) {
+        auto res = ib->DynSize(y, ib->GetDtype(dy));
+        dy = ib->RealDiv(dy, res);
+      } else {
+        dy = ib->RealDiv(dy, ib->Tensor(ib->GetSize(y), ib->GetDtype(y)));
+      }
+    }
+  } else {
+    dy = ib->OutZeros(y);
+  }
+  return {dx, dy, ib->OutZeros(weight), ib->OutZeros(reduction)};
 });
 
 REG_BPROP_BUILDER("DropoutGrad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
@@ -2027,7 +2047,12 @@ REG_BPROP_BUILDER("SoftmaxBackward").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) 
   auto dim = ib->GetInput(kIndex2);
   auto grad = ib->GetInput(kIndex4);
 
-  auto grad_dout = ib->Emit("SoftmaxBackward", {grad, output, dim});
+  NodePtr grad_dout{nullptr};
+  if (grad_output->need_compute_grad_out()) {
+    grad_dout = ib->Emit("SoftmaxBackward", {grad, output, dim});
+  } else {
+    grad_dout = ib->OutZeros(grad_output);
+  }
 
   // grad_out = grad_output * grad - (output * grad_output).sum(dim, true) * grad -
   // grad_output * (output * grad).sum(dim, true)
@@ -2039,7 +2064,12 @@ REG_BPROP_BUILDER("SoftmaxBackward").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) 
     auto grad_out = part1 - part2 - part3;
     return grad_out;
   };
-  auto grad_out = softmax_double_backward_func();
+  NodePtr grad_out{nullptr};
+  if (output->need_compute_grad_out()) {
+    grad_out = softmax_double_backward_func();
+  } else {
+    grad_out = ib->OutZeros(output);
+  }
 
   return {grad_dout, grad_out, ib->OutZeros(dim)};
 });
@@ -2225,48 +2255,58 @@ REG_BPROP_BUILDER("Conv2DBackpropFilter").SetUnusedInputs({i2, i3}).SetBody(BODY
 });
 
 REG_BPROP_BUILDER("BCEWithLogitsLoss").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
-  auto reduction = GetValue<std::string>(ib->GetAttr("reduction"));
-  auto predict = ib->GetInput(kIndex0);
+  // input, target, weight, posWeight, reduction, out, dout
+  auto dout = ib->GetInput(kIndex6);
+  auto input = ib->GetInput(kIndex0);
   auto target = ib->GetInput(kIndex1);
   auto weight = ib->GetInput(kIndex2);
-  auto pos_weight = ib->GetInput(kIndex3);
-  auto dout = ib->GetInput(kIndex5);
-  auto sigmoid_input = ib->Emit("Sigmoid", {predict});
-  NodePtr dx;
-  if (predict->need_compute_grad_out()) {
-    auto t = ib->Mul(target, pos_weight);
-    dx = ib->Mul(ib->Sub(ib->Mul(ib->Sub(ib->Add(t, ib->Tensor(1, ib->GetDtype(t))), target), sigmoid_input), t), dout);
-    dx = ib->Mul(dx, weight);
-    if (reduction == "mean") {
-      if (IsDynamic(ib->GetShape(dx))) {
-        auto res = ib->DynSize(dx, ib->GetDtype(dx));
-        dx = ib->RealDiv(dx, res);
-      } else {
-        dx = ib->RealDiv(dx, ib->Tensor(ib->GetSize(dx), ib->GetDtype(dx)));
-      }
+  auto posweight = ib->GetInput(kIndex3);
+  auto reduction = ib->GetInput(kIndex4);
+  bool posweight_type_none = ib->GetDtype(posweight)->isa<TypeNone>();
+  bool weight_type_none = ib->GetDtype(weight)->isa<TypeNone>();
+
+  NodePtr grad_input = nullptr;
+  if (input->need_compute_grad_out()) {
+    if (ib->GetDtype(input) != ib->GetDtype(target)) {
+      MS_LOG(DEBUG) << "For 'BinaryCrossEntropyWithLogitsBackward', cast 'input' dtype to 'target' dtype, input: "
+                    << input->ToString() << ", target: " << target->ToString();
+      target = ib->Cast(target, ib->GetDtype(input));
     }
+    grad_input = ib->Emit("BinaryCrossEntropyWithLogitsBackward", {dout, input, target, weight, posweight, reduction});
   } else {
-    dx = ib->OutZeros(predict);
+    grad_input = ib->OutZeros(input);
   }
 
-  NodePtr grad_target;
+  NodePtr grad_target = nullptr;
   if (target->need_compute_grad_out()) {
-    grad_target = ib->Mul(ib->Sub(ib->Log(ib->Sub(ib->Tensor(1, ib->GetDtype(sigmoid_input)), sigmoid_input)),
-                                  ib->Mul(pos_weight, ib->Log(sigmoid_input))),
-                          dout);
-    grad_target = ib->Mul(grad_target, weight);
-    if (reduction == "mean") {
-      if (IsDynamic(ib->GetShape(dx))) {
+    if (!posweight_type_none) {
+      auto sigmoid_input = ib->Emit("Sigmoid", {input});
+      grad_target = ib->Mul(ib->Sub(ib->Log(ib->Sub(ib->Tensor(1, ib->GetDtype(sigmoid_input)), sigmoid_input)),
+                                    ib->Mul(posweight, ib->Log(sigmoid_input))),
+                            dout);
+    } else {
+      grad_target = ib->Mul(input, ib->Emit("Neg", {dout}));
+    }
+
+    if (!weight_type_none) {
+      grad_target = ib->Mul(grad_target, weight);
+    }
+
+    auto reduction_value = reduction->BuildValue();
+    auto reduction_int_value = ops::GetScalarValue<int64_t>(reduction_value);
+    if (reduction_int_value == Reduction::MEAN) {
+      if (IsDynamic(ib->GetShape(grad_input))) {
         auto res2 = ib->DynSize(target, ib->GetDtype(grad_target));
-        grad_target = ib->RealDiv(grad_target, res2);
+        grad_target = ib->Div(grad_target, res2);
       } else {
-        grad_target = ib->RealDiv(grad_target, ib->Tensor(ib->GetSize(target), ib->GetDtype(grad_target)));
+        grad_target = ib->Div(grad_target, ib->Tensor(ib->GetSize(target), ib->GetDtype(grad_target)));
       }
     }
   } else {
     grad_target = ib->OutZeros(target);
   }
-  return {dx, grad_target, ib->OutZeros(weight), ib->OutZeros(pos_weight)};
+
+  return {grad_input, grad_target, ib->OutZeros(weight), ib->OutZeros(posweight), ib->OutZeros(reduction)};
 });
 
 REG_BPROP_BUILDER("KLDivLoss").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -2863,18 +2903,20 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
           g_scale_value, g_pre_tokens, g_next_tokens,     g_inner_precise,    g_input_layout, g_sparse_mode};
 }));
 
-REG_BPROP_BUILDER("RmsNorm").SetBody((BODYFUNC(ib) {
+REG_BPROP_BUILDER("RmsNorm").SetUnusedInputs({i2}).SetBody((BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto gamma = ib->GetInput(kIndex1);
-  auto out = ib->GetInput(kIndex2);
-  auto dout = ib->GetInput(kIndex3);
+  auto eps = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
   auto rstd = ib->TupleGetItem(out, kIndex1);
   auto dy = ib->TupleGetItem(dout, kIndex0);
 
   auto grad = ib->Emit("RmsNormGrad", {dy, x, rstd, gamma});
   auto dx = ib->TupleGetItem(grad, kIndex0);
-  auto dgamma = ib->TupleGetItem(grad, kIndex1);
-  return {dx, dgamma};
+  auto dgamma_raw = ib->TupleGetItem(grad, kIndex1);
+  auto dgamma = ib->Cast(dgamma_raw, ib->GetDtype(gamma));
+  return {dx, dgamma, ib->OutZeros(eps)};
 }));
 
 REG_BPROP_BUILDER("AvgPool2D").SetBody((BODYFUNC(ib) {
