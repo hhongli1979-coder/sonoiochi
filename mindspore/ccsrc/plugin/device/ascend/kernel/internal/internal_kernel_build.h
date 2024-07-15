@@ -17,6 +17,8 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_BUILD_H_
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "kernel/kernel.h"
 
@@ -24,6 +26,8 @@ namespace mindspore {
 namespace kernel {
 KernelModPtr InternalKernelBuild(const AnfNodePtr &anf_node);
 bool IsRegisteredInternalKernel(const AnfNodePtr &anf_node);
+void GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node, std::vector<std::string> *input_formats,
+                                               std::vector<std::string> *output_formats);
 }  // namespace kernel
 }  // namespace mindspore
 
