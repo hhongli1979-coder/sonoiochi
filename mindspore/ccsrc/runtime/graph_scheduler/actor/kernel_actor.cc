@@ -1170,6 +1170,7 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
       MS_LOG(DEBUG) << "Input kernel tensor device ptr is nullptr.";
       continue;
     }
+    MS_LOG(WARNING) << "cross stream address emplace back stream id " << input_kernel_tensor->stream_id() ;
     (void)cross_stream_addresses_.emplace_back(input_kernel_tensor->stream_id(), input_kernel_tensor->device_ptr());
     if (!is_multi_stream_safe_) {
       (void)cross_stream_kernel_tensors.emplace_back(input_kernel_tensor);
@@ -1220,6 +1221,7 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
   auto stream_id = kernel_info_->stream_id();
   if (stream_id != kDefaultStreamIndex) {
     for (const auto &output_kernel_tensor : output_kernel_tensors_) {
+      MS_LOG(WARNING) << "cross stream address emplace back stream id " << stream_id;
       cross_stream_addresses_.emplace_back(stream_id, output_kernel_tensor->device_ptr());
     }
   }

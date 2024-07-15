@@ -89,6 +89,8 @@ std::mutex &MultiStreamController::GetStreamMutex(const DeviceContext *device_co
 bool MultiStreamController::RecordEvent(const DeviceContext *device_context, int64_t task_id_on_stream,
                                         uint32_t user_stream_id,
                                         const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses) {
+  MS_LOG(WARNING) << "Record event, task id on stream : " << task_id_on_stream
+                  << ", user stream id : " << user_stream_id;
   auto mem_manager = device_context->device_res_manager_->mem_manager();
   if (mem_manager == nullptr) {
     MS_LOG(WARNING) << "mem_manager_ is nullptr.";
@@ -106,6 +108,8 @@ bool MultiStreamController::RecordEvent(const DeviceContext *device_context, int
 
 bool MultiStreamController::WaitEvent(const DeviceContext *device_context, int64_t task_id_on_stream,
                                       uint32_t user_stream_id, uint32_t memory_stream_id) {
+  MS_LOG(WARNING) << "Wait event, task id on stream : " << task_id_on_stream << ", user stream id : " << user_stream_id
+                  << ", memory stream id : " << memory_stream_id;
   auto mem_manager = device_context->device_res_manager_->mem_manager();
   if (mem_manager == nullptr) {
     MS_LOG(WARNING) << "mem_manager_ is nullptr.";
@@ -132,6 +136,8 @@ bool MultiStreamController::WaitEvent(const DeviceContext *device_context, int64
 
 bool MultiStreamController::DispatchRecordWaitEvent(const DeviceContext *device_context, uint32_t user_stream_id,
                                                     uint32_t memory_stream_id) {
+  MS_LOG(WARNING) << "DispatchRecordWaitEvent user stream id : " << user_stream_id
+                  << ", memory stream id : " << memory_stream_id;
   if (event_pools_.count(device_context) == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "device context has not initialized.";
   }
