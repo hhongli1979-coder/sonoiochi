@@ -135,7 +135,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
     } else {
       static bool add_more_stream = common::GetEnv("add_more_stream") == "1";
       if (add_more_stream) {
-        auto id = (node->fullname_with_scope().size() & 1) == 0 ? kDefaultStreamIndex : 3;
+        auto id = node->fullname_with_scope().find("Sub-op") == std::string::npos ? 3 : 0;
         MS_LOG(INFO) << "TEST set stream id : " << id << " for node : " << node->fullname_with_scope();
         AnfAlgo::SetStreamId(id, node.get());
       } else {
