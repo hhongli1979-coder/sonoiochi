@@ -146,17 +146,6 @@ class IrBprop {
   // Used for dict inputs
   void UpdateNextEdgeForDict(const IrFunctionNodePtr &fn, const AnfNodePtr &din, const ValuePtr &input_arg,
                              const AbstractBasePtr &abs);
-
-  // Set din for corresponding input
-  AnfNodePtr TraceInput(const IrFunctionNodePtr &fn, const ValuePtr &out_value,
-                        const abstract::AbstractBasePtr &out_abs, const tensor::BaseTensorPtr &input_tensor,
-                        const AnfNodePtr &din);
-
-  // Used for dict input
-  AnfNodePtr TraceInputForDict(const IrFunctionNodePtr &fn, const ValuePtr &out_value,
-                               const abstract::AbstractBasePtr &out_abs, const tensor::BaseTensorPtr &input_tensor,
-                               const AnfNodePtr &din);
-
   // Get last node variable
   OrderedSet<IrVariablePtr>::reverse_iterator GetLastNodeReverseIter();
 

@@ -363,10 +363,10 @@ void IrBprop::BackPropagate() {
     }
     MS_LOG(DEBUG) << "Begin backpropagate: " << variable->ToString();
     const auto &fn = variable->ir_function_node();
-    // If zeroslike not used in funcgraph, we need replace the zeroslike placeholder with real zeroslike value.
-    if (static_cast<bool>(MS_UNLIKELY(PyNativeAlgo::AutoGrad::IsZerosLikeNode(fn->accumulate_dout())))) {
-      fn->set_accumulate_dout(PyNativeAlgo::AutoGrad::BuildSpecialNode(
-        fn->tape(), variable->out_value(), fn->accumulate_dout()->abstract(), SpecialType::kZerosLikeType));
+    // If accumulate_dout not used in funcgraph, we need replace the  placeholder with real zeroslike value.
+    if (static_cast<bool>(MS_UNLIKELY(fn->accumulate_dout() == nullptr))) {
+      fn->set_accumulate_dout(PyNativeAlgo::AutoGrad::BuildSpecialNode(fn->tape(), variable->out_value(), nullptr,
+                                                                       SpecialType::kZerosLikeType));
     }
     // If register hook by weight, and weight in recompute cell.So, hook will execute, which is not expect.
     if (!is_run_recompute_) {
@@ -380,12 +380,12 @@ void IrBprop::BackPropagate() {
     const auto &next_edges = fn->next_edges();
     for (const auto &next_edge : next_edges) {
       const auto &last_variable = next_edge.first;
-      const auto &din = next_edge.second;
+      const auto &gradient = next_edge.second;
 #ifndef ENABLE_TEST
       // VM no need run pass
-      pass_forward_->ConvertMakeTupleInputToDynamicInput(din, seen, bprop_graph_run_by_single_op_);
+      pass_forward_->ConvertMakeTupleInputToDynamicInput(gradient.din, seen, bprop_graph_run_by_single_op_);
 #endif
-      last_variable->ir_function_node()->UpdateAccumulativeDout(din);
+      last_variable->ir_function_node()->UpdateAccumulativeDout(gradient, last_variable->out_value(), false);
       last_variable->set_is_need_propagate(true);
     }
   }
@@ -416,10 +416,10 @@ AbstractBasePtr IrBprop::BuildForwardLastNode() {
       sens_variable->set_is_need_grad(false);
     }
   }
-  UpdateNextEdge(fn, zeros_like_node, ad_param_->sens_value_, fn->accumulate_dout()->abstract());
+  UpdateNextEdge(fn, zeros_like_node, ad_param_->sens_value_, zeros_like_node->abstract());
   (void)ad_param_->variable_adjoint_set_.insert(sens_variable);
   ad_param_->last_variable_ = sens_variable;
-  return fn->accumulate_dout()->abstract();
+  return zeros_like_node->abstract();
 }
 
 FuncGraphPtr IrBprop::GetBpropGraphFromFprop(const GradParamPtr &grad_param) {
@@ -508,7 +508,8 @@ FuncGraphPtr IrBprop::GetBpropGraphFromExpander(const GradParamPtr &grad_param) 
     ad_param_->last_variable_ = ad_param_->anfnode_to_variable_adjoint_[ad_param_->last_node_];
     auto ad_graph_dout = ad_param_->tape_->add_parameter();
     ad_graph_dout->set_abstract(ad_param_->last_node_->abstract());
-    ad_param_->last_variable_->ir_function_node()->UpdateAccumulativeDout(ad_graph_dout);
+    ad_param_->last_variable_->ir_function_node()->UpdateAccumulativeDout(GradientWithIndex(0, ad_graph_dout),
+                                                                          ad_param_->last_variable_->out_value(), true);
     (void)BackPropagate();
   } else {
     // Just have a return node
@@ -520,7 +521,8 @@ FuncGraphPtr IrBprop::GetBpropGraphFromExpander(const GradParamPtr &grad_param) 
     // Update dout
     MS_EXCEPTION_IF_NULL(ad_param_->last_variable_);
     if (ad_param_->last_variable_->is_need_grad()) {
-      ad_param_->last_variable_->ir_function_node()->UpdateAccumulativeDout(ad_graph_dout);
+      ad_param_->last_variable_->ir_function_node()->UpdateAccumulativeDout(
+        GradientWithIndex(0, ad_graph_dout), ad_param_->last_variable_->out_value(), true);
     }
     (void)BackPropagate();
   }
@@ -951,9 +953,7 @@ void IrBprop::UpdateNextEdge(const IrFunctionNodePtr &fn, const AnfNodePtr &din,
       return;
     }
     auto real_din = HandleRealToComplex(input_tensor, abs, din, fn->tape());
-    auto new_din = TraceInput(fn, variable->out_value(), variable->ir_function_node()->accumulate_dout()->abstract(),
-                              input_tensor, real_din);
-    fn->AddNextEdge(variable, new_din);
+    fn->AddNextEdge(variable, GradientWithIndex(auto_grad_meta_data->output_index(), real_din));
   } else if (input_arg->isa<ValueSequence>()) {
     auto value_seq = input_arg->cast<ValueSequencePtr>()->value();
     const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>();
@@ -986,95 +986,6 @@ void IrBprop::UpdateNextEdge(const IrFunctionNodePtr &fn, const AnfNodePtr &din,
     MS_LOG(DEBUG) << "It is not tensor, not need derivation " << input_arg->ToString();
     return;
   }
-}
-
-AnfNodePtr IrBprop::TraceInput(const IrFunctionNodePtr &fn, const ValuePtr &out_value,
-                               const abstract::AbstractBasePtr &out_abs, const tensor::BaseTensorPtr &input_tensor,
-                               const AnfNodePtr &din) {
-  MS_EXCEPTION_IF_NULL(out_value);
-  MS_EXCEPTION_IF_NULL(out_abs);
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  MS_EXCEPTION_IF_NULL(din);
-
-  // The node corresponding output tensor is the same as the currently used tensor
-  if (out_value->isa<tensor::BaseTensor>()) {
-    // out_value is be used, may be it is one of multiple output
-    auto out_tensor = out_value->cast<tensor::BaseTensorPtr>();
-    if (input_tensor->id() == out_tensor->id()) {
-      return din;
-    }
-    return PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, out_value, out_abs, SpecialType::kZerosLikeType);
-  } else if (out_value->isa<ValueSequence>()) {
-    // The corresponding output of node is ValueSequence, but used one of it
-    AnfNodePtrList inputs;
-    (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-    auto value_seq = out_value->cast<ValueSequencePtr>();
-    auto abs_seq = out_abs->cast<abstract::AbstractSequencePtr>();
-    if (abs_seq == nullptr) {
-      MS_LOG(EXCEPTION) << "Get output abstract " << out_abs->ToString() << ", not abstract sequence";
-    }
-    int index = -1;
-    for (size_t i = 0; i < value_seq->size(); ++i) {
-      // Find the value's din, if value equal to sub_value, means value be used, is it will get din; Otherwise value's
-      // din is zero , which set by second branch condition above
-      auto new_din = TraceInput(fn, value_seq->value()[i], abs_seq->elements()[i], input_tensor, din);
-      (void)inputs.emplace_back(new_din);
-
-      // if exist din == fake_dout, we record it in user vector
-      if (din == fn->fake_dout() && new_din == din) {
-        index = static_cast<int>(inputs.size()) - 1;
-      }
-    }
-    auto new_din = ad_param_->tape_->FuncGraph::NewCNode(inputs);
-    new_din->set_abstract(out_abs);
-    if (index != -1) {
-      LazyAddUser(fn->fake_dout(), new_din, index);
-    }
-    return new_din;
-  } else if (out_value->isa<ValueDictionary>()) {
-    return TraceInputForDict(fn, out_value, out_abs, input_tensor, din);
-  }
-  MS_LOG(DEBUG) << "Get non tensor input " << out_value->ToString();
-  return PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, out_value, out_abs, SpecialType::kZerosLikeType);
-}
-
-AnfNodePtr IrBprop::TraceInputForDict(const IrFunctionNodePtr &fn, const ValuePtr &out_value,
-                                      const abstract::AbstractBasePtr &out_abs,
-                                      const tensor::BaseTensorPtr &input_tensor, const AnfNodePtr &din) {
-  // The corresponding output of node is ValueDictionary, but used one of it
-  AnfNodePtrList key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
-  AnfNodePtrList value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
-  abstract::AbstractBasePtrList local_key_abs_inputs;
-  abstract::AbstractBasePtrList local_value_abs_inputs;
-  auto value_dict = out_value->cast<ValueDictionaryPtr>();
-  auto abs_dict = out_abs->cast<abstract::AbstractDictionaryPtr>();
-  MS_EXCEPTION_IF_NULL(abs_dict);
-  int index = -1;
-  for (size_t i = 0; i < value_dict->size(); ++i) {
-    // Find the value's din, if value equal to sub_value, means value be used, is it will get din; Otherwise value's
-    // din is zero, which set by second branch condition above
-    (void)key_inputs.emplace_back(
-      PyNativeAlgo::Common::CreateValueNodeByValue(value_dict->value()[i].first, abs_dict->elements()[i].first));
-    (void)local_key_abs_inputs.emplace_back(abs_dict->elements()[i].first);
-    auto new_din = TraceInput(fn, value_dict->value()[i].second, abs_dict->elements()[i].second, input_tensor, din);
-    (void)value_inputs.emplace_back(new_din);
-    (void)local_value_abs_inputs.emplace_back(abs_dict->elements()[i].second);
-
-    // if exist din == fake_dout, we record it in user vector
-    if (din == fn->fake_dout() && new_din == din) {
-      index = static_cast<int>(value_inputs.size()) - 1;
-    }
-  }
-  auto local_key_node = ad_param_->tape_->NewCNode(key_inputs);
-  local_key_node->set_abstract(std::make_shared<abstract::AbstractTuple>(local_key_abs_inputs));
-  auto local_value_node = ad_param_->tape_->NewCNode(value_inputs);
-  local_value_node->set_abstract(std::make_shared<abstract::AbstractTuple>(local_value_abs_inputs));
-  auto new_din = ad_param_->tape_->NewCNode({NewValueNode(prim::kPrimMakeDict), local_key_node, local_value_node});
-  new_din->set_abstract(abs_dict);
-  if (index != -1) {
-    LazyAddUser(fn->fake_dout(), new_din, index);
-  }
-  return new_din;
 }
 
 void IrBprop::AddTupleGetItemUser(const AnfNodePtr &node, const CNodePtr &user, size_t index) {

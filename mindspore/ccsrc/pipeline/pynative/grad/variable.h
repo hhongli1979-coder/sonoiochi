@@ -44,6 +44,12 @@ struct GradAttr {
   bool weight_param_is_tuple;
 };
 
+struct GradientWithIndex {
+  GradientWithIndex(size_t output_index, AnfNodePtr din) : output_index(output_index), din(std::move(din)) {}
+  size_t output_index;
+  AnfNodePtr din;
+};
+
 class Variable;
 struct Edge {
   /// \brief Constructor.
@@ -134,12 +140,12 @@ using BackwardNodePtr = std::shared_ptr<BackwardNode>;
 class IrFunctionNode {
  public:
   IrFunctionNode(KernelGraphPtr tape, const AnfNodePtr &dout)
-      : tape_(std::move(tape)), accumulate_dout_(dout), fake_dout_(dout) {}
-  void AddNextEdge(const std::shared_ptr<Variable> &next_variable, const AnfNodePtr &din);
-  void UpdateAccumulativeDout(const AnfNodePtr &new_dout);
-  [[nodiscard]] const std::vector<std::pair<std::shared_ptr<Variable>, AnfNodePtr>> &next_edges() const {
-    return next_edges_;
-  }
+      : tape_(std::move(tape)), accumulate_dout_(nullptr), fake_dout_(dout) {}
+  void AddNextEdge(const std::shared_ptr<Variable> &next_variable, const GradientWithIndex &din_pair);
+  void UpdateAccumulativeDout(const GradientWithIndex &din_pair, const ValuePtr &align_value, bool is_align);
+  void SetAccumulateDoutAlign(const GradientWithIndex &gradient, const ValuePtr &align_value, bool is_align);
+  AnfNodePtr AlignShape(const ValuePtr &out_value, const GradientWithIndex &din_pair, size_t &seq_idx);
+  const std::vector<std::pair<std::shared_ptr<Variable>, GradientWithIndex>> &next_edges() const { return next_edges_; }
   const KernelGraphPtr &tape() { return tape_; }
   [[nodiscard]] const AnfNodePtr &accumulate_dout() const { return accumulate_dout_; }
   void set_accumulate_dout(const AnfNodePtr &accumulate_dout) { accumulate_dout_ = accumulate_dout; }
@@ -147,6 +153,8 @@ class IrFunctionNode {
   [[nodiscard]] const AnfNodePtr &fake_dout() const { return fake_dout_; }
 
  private:
+  AnfNodePtr HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node, size_t &seq_index,
+                      size_t output_index);
   AnfNodePtr HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node);
   // Bprop func graph
   const KernelGraphPtr tape_;
@@ -155,7 +163,7 @@ class IrFunctionNode {
   // First we generate a fake dout
   const AnfNodePtr fake_dout_;
   // The pair.first is a variable, pair.second is dout of variable
-  std::vector<std::pair<std::shared_ptr<Variable>, AnfNodePtr>> next_edges_;
+  std::vector<std::pair<std::shared_ptr<Variable>, GradientWithIndex>> next_edges_;
   // Replace next_edges where din == dout in brprop function
   std::vector<int> need_replace_edges_;
 };
