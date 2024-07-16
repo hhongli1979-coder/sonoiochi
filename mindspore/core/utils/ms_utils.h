@@ -85,6 +85,7 @@ const char kRuntimeAllfinite[] = "all_finite";
 const char kRuntimeParalletAssignAddOpt[] = "parallel_assignadd_opt";
 // Runtime debug config.
 const char kRuntimeSynchronize[] = "synchronize";
+const char kKeepCommOrder[] = "keep_comm_order";
 const char kRuntimeMemoryTrack[] = "memory_track";
 const char kRuntimeMemoryStat[] = "memory_statistics";
 const char kRuntimeCompileStat[] = "compile_statistics";

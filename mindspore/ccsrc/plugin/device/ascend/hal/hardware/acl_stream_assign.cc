@@ -304,14 +304,23 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
     if (process_stream_id != kDefaultStreamIndex) {
       AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, process_stream_id, &new_exec_orders,
                                 &no_event_streams, last_kernel, kernel);
-      auto it = producer_streams.find(kernel);
-      if (it != producer_streams.end()) {
-        for (auto record_stream_id : it->second) {
-          if (record_stream_id == kDefaultStreamIndex) {
-            continue;
+      if (common::IsEnableRuntimeConfig(common::kKeepCommOrder)) {
+        for (const auto &stream : streams_set) {
+          if (process_stream_id != stream) {
+            AddBoundarySendRecvKernel(kernel_graph, stream, process_stream_id, &new_exec_orders, &no_event_streams,
+                                      last_kernel, kernel);
           }
-          AddBoundarySendRecvKernel(kernel_graph, record_stream_id, process_stream_id, &new_exec_orders,
-                                    &no_event_streams, last_kernel, kernel);
+        }
+      } else {
+        auto it = producer_streams.find(kernel);
+        if (it != producer_streams.end()) {
+          for (auto record_stream_id : it->second) {
+            if (record_stream_id == kDefaultStreamIndex) {
+              continue;
+            }
+            AddBoundarySendRecvKernel(kernel_graph, record_stream_id, process_stream_id, &new_exec_orders,
+                                      &no_event_streams, last_kernel, kernel);
+          }
         }
       }
     }
