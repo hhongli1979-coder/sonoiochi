@@ -187,7 +187,6 @@ ValuePtrList CallBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
     (*grad_in)[kIndex0] = (*(hook.second))(grad_in->front());
   }
   MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
-  auto_grad_meta->ClearBackwardHooks();
   return *grad_in;
 }
 
@@ -327,6 +326,8 @@ ValuePtrList GraphRoot::BuildFlattenSensGradient(const ValuePtrList &sens_gradie
 FuncGrad::FuncGrad(const ValuePtrList &input_param_values, size_t op_num_in_bprop_graph, bool grad_by_value,
                    bool is_run_recompute) {
   MS_LOG(DEBUG) << "Start FuncGrad, input size: " << input_param_values.size();
+  variable_set_.reserve(op_num_in_bprop_graph);
+  dependencies_.reserve(op_num_in_bprop_graph);
   for (size_t i = 0; i < input_param_values.size(); ++i) {
     const auto &input_param_value = input_param_values[i];
     auto func_node = std::make_shared<BackwardNode>("input" + std::to_string(i));
@@ -401,7 +402,7 @@ void FuncGrad::BuildForwardLastNode(const ValuePtr &sens_gradient) {
   }
   auto root = std::make_shared<GraphRoot>("GraphRoot");
   auto flatten_args = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(sens_value_);
-  root->UpdateNextEdges(flatten_args);
+  root->UpdateNextEdges(flatten_args, &dependencies_);
   root_gradients_ = root->BuildFlattenSensGradient(root_gradient_value);
   auto sens_variable = std::make_shared<FuncVariable>(root, false);
   if (root_gradients_.empty()) {
@@ -448,7 +449,7 @@ BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param)
     grad_param->is_jit_graph, grad_param->use_dynamic_shape_process, grad_param->jit_out_has_dict);
   auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(grad_param->op_grad_info->input_value);
   ConstructParameterNodes(flatten_inputs);
-  fn->UpdateNextEdges(flatten_inputs);
+  fn->UpdateNextEdges(flatten_inputs, &dependencies_);
   return fn;
 }
 
@@ -599,7 +600,7 @@ BackwardNodePtr FuncGrad::BuildHookBackwardNode(const PrimitivePtr &prim, const 
   VectorRef args = GeneratePythonArgs(op_grad_info);
   auto fn = std::make_shared<HookBackwardNode>(prim->name(), bprop_cut, std::move(args), op_grad_info->output_size,
                                                op_grad_info->out_abs);
-  fn->UpdateNextEdges(flatten_inputs);
+  fn->UpdateNextEdges(flatten_inputs, &dependencies_);
   return fn;
 }
 
@@ -607,7 +608,7 @@ BackwardNodePtr FuncGrad::BuildFakeBackwardNode(const PrimitivePtr &prim, const 
                                                 const OpGradInfoPtr &op_grad_info) {
   MS_EXCEPTION_IF_NULL(prim);
   auto fn = std::make_shared<FakeBackwardNode>(prim->name(), op_grad_info->output_size);
-  fn->UpdateNextEdges(flatten_inputs);
+  fn->UpdateNextEdges(flatten_inputs, &dependencies_);
   return fn;
 }
 
@@ -705,6 +706,7 @@ ValuePtr FuncGrad::GetWeightGrad(const tensor::BaseTensorPtr &weight) {
   }
   auto variable = auto_grad_meta_data->variable();
   const auto &func_variable = std::dynamic_pointer_cast<FuncVariable>(variable);
+  MS_LOG(DEBUG) << "Get variable " << (variable != nullptr ? variable->ToString() : "is nullptr");
   if (variable != nullptr && variable->is_need_grad()) {
     // If weight used in the forward network, but requires_grad is false, return zero like.
     if (func_variable->grad() == nullptr ||
@@ -715,7 +717,8 @@ ValuePtr FuncGrad::GetWeightGrad(const tensor::BaseTensorPtr &weight) {
     auto weight_grad = func_variable->grad();
     return weight_grad;
   }
-  MS_LOG(INFO) << "parameter does not need grad, tensor: " << PyNativeAlgo::Common::GetIdByValue(weight);
+  MS_LOG(INFO) << "weight not participate in forward calculation, but requires grad, id: "
+               << PyNativeAlgo::Common::GetIdByValue(weight);
   return func_impl_->Zeros(weight);
 }
 
@@ -725,10 +728,6 @@ void FuncGrad::ClearGrads(const tensor::BaseTensorPtrList &weights) {
     input.second->set_grad(nullptr);
   }
   cell_inputs_.clear();
-  // Clear weights grad info
-  for (const auto &weight : weights) {
-    weight->set_auto_grad_meta_data(nullptr);
-  }
 }
 
 ValuePtrList FuncGrad::OnsLike(const ValuePtr &sens) {

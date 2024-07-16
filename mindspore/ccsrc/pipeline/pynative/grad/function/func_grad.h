@@ -158,6 +158,7 @@ class FuncGrad : public AutoGrad {
   ValuePtr sens_value_{nullptr};
   FuncVariablePtr last_variable_{nullptr};
   ValuePtrList root_gradients_;
+  std::unordered_map<Variable *, int> dependencies_;
 };
 }  // namespace mindspore::pynative::autograd
 
