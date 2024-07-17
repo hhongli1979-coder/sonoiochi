@@ -34,7 +34,7 @@ class TestPartition : public UT::Common {
               std::vector<int64_t> edge_tail);
   void InitEdge(std::shared_ptr<Graph> graph, int vHead, int vTail);
   void InitNode(std::shared_ptr<Graph> graph, int num_node);
-  TensorParam *MakeTensor(int n, int c, int h, int w);
+  TensorParam MakeTensor(int n, int c, int h, int w);
   std::shared_ptr<Graph> MakeMatMulData(int numNode);
 };
 
@@ -71,15 +71,14 @@ void TestPartition::InitEdge(std::shared_ptr<Graph> graph, int vHead, int vTail)
 }
 
 // Local function for Create() to crate Tensor
-TensorParam *TestPartition::MakeTensor(int n, int c, int h, int w) {
-  TensorParam *p_tensor = new TensorParam;
-  p_tensor->tensor_type = kFloat32;
-  p_tensor->tensor_shape.shape_n = n;
-  p_tensor->tensor_shape.shape_c = c;
-  p_tensor->tensor_shape.shape_h = h;
-  p_tensor->tensor_shape.shape_w = w;
+TensorParam TestPartition::MakeTensor(int n, int c, int h, int w) {
+  TensorParam tp;
+  tp.tensor_shape.shape_n = n;
+  tp.tensor_shape.shape_c = c;
+  tp.tensor_shape.shape_h = h;
+  tp.tensor_shape.shape_w = w;
 
-  return p_tensor;
+  return std::move(tp);
 };
 
 // Local function for Create() to create MatMul Operator
@@ -116,78 +115,29 @@ std::shared_ptr<Graph> TestPartition::MakeMatMulData(int numNode) {
   for (int i = 0; i < numNode; i++) {
     if (0 == i) {
       graph->nodes[i].info = InfoType::kConstant;
-      TensorParam *p_tensor_out = new TensorParam;
-      p_tensor_out->tensor_type = kFloat32;
-      p_tensor_out->tensor_shape.shape_w = ARRAY_B;
-      p_tensor_out->tensor_shape.shape_h = ARRAY_A;
-
-      graph->nodes[i].tensor_parm = *p_tensor_out;
+      graph->nodes[i].tensor_parm = MakeTensor(1, 1, ARRAY_A, ARRAY_B);
 
     } else if (0 == i % 4) {
       graph->nodes[i].info = InfoType::kApplication;
       graph->nodes[i].apply.op_type = OperatorType::kRecMatMul;
-
-      TensorParam *p_tensor0 = new TensorParam;
-      p_tensor0->tensor_type = kFloat32;
-      p_tensor0->tensor_shape.shape_w = ARRAY_C;
-      p_tensor0->tensor_shape.shape_h = ARRAY_A;
-
-      TensorParam *p_tensor1 = new TensorParam;
-      p_tensor1->tensor_type = kFloat32;
-      p_tensor1->tensor_shape.shape_w = ARRAY_B;
-      p_tensor1->tensor_shape.shape_h = ARRAY_C;
-
-      TensorParam *p_tensor_out = new TensorParam;
-      p_tensor_out->tensor_type = kFloat32;
-      p_tensor_out->tensor_shape.shape_w = ARRAY_B;
-      p_tensor_out->tensor_shape.shape_h = ARRAY_A;
-
-      graph->nodes[i].apply.arguments[0] = *p_tensor0;
-      graph->nodes[i].apply.arguments[1] = *p_tensor1;
-      graph->nodes[i].tensor_parm = *p_tensor_out;
+      graph->nodes[i].apply.arguments[0] = MakeTensor(1, 1, ARRAY_A, ARRAY_C);
+      graph->nodes[i].apply.arguments[1] = MakeTensor(1, 1, ARRAY_C, ARRAY_B);
+      graph->nodes[i].tensor_parm = MakeTensor(1, 1, ARRAY_A, ARRAY_B);
 
     } else if (1 == i % 4) {
       graph->nodes[i].info = InfoType::kConstant;
-
-      TensorParam *p_tensor_out = new TensorParam;
-      p_tensor_out->tensor_type = kFloat32;
-      p_tensor_out->tensor_shape.shape_w = ARRAY_C;
-      p_tensor_out->tensor_shape.shape_h = ARRAY_B;
-
-      graph->nodes[i].tensor_parm = *p_tensor_out;
+      graph->nodes[i].tensor_parm = MakeTensor(1, 1, ARRAY_B, ARRAY_C);
 
     } else if (2 == i % 4) {
       graph->nodes[i].info = InfoType::kApplication;
       graph->nodes[i].apply.op_type = OperatorType::kRecMatMul;
-
-      TensorParam *p_tensor0 = new TensorParam;
-      p_tensor0->tensor_type = kFloat32;
-      p_tensor0->tensor_shape.shape_w = ARRAY_B;
-      p_tensor0->tensor_shape.shape_h = ARRAY_A;
-
-      TensorParam *p_tensor1 = new TensorParam;
-      p_tensor1->tensor_type = kFloat32;
-      p_tensor1->tensor_shape.shape_w = ARRAY_C;
-      p_tensor1->tensor_shape.shape_h = ARRAY_B;
-
-      TensorParam *p_tensor_out = new TensorParam;
-      p_tensor_out->tensor_type = kFloat32;
-      p_tensor_out->tensor_shape.shape_w = ARRAY_C;
-      p_tensor_out->tensor_shape.shape_h = ARRAY_A;
-
-      graph->nodes[i].apply.arguments[0] = *p_tensor0;
-      graph->nodes[i].apply.arguments[1] = *p_tensor1;
-      graph->nodes[i].tensor_parm = *p_tensor_out;
+      graph->nodes[i].apply.arguments[0] = MakeTensor(1, 1, ARRAY_A, ARRAY_B);
+      graph->nodes[i].apply.arguments[1] = MakeTensor(1, 1, ARRAY_B, ARRAY_C);
+      graph->nodes[i].tensor_parm = MakeTensor(1, 1, ARRAY_A, ARRAY_C);
 
     } else if (3 == i % 4) {
       graph->nodes[i].info = InfoType::kConstant;
-
-      TensorParam *p_tensor_out = new TensorParam;
-      p_tensor_out->tensor_type = kFloat32;
-      p_tensor_out->tensor_shape.shape_w = ARRAY_B;
-      p_tensor_out->tensor_shape.shape_h = ARRAY_C;
-
-      graph->nodes[i].tensor_parm = *p_tensor_out;
+      graph->nodes[i].tensor_parm = MakeTensor(1, 1, ARRAY_C, ARRAY_B);
     };
   };
   return graph;
