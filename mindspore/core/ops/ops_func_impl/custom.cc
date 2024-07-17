@@ -36,7 +36,7 @@ constexpr auto kFuncName = "func_name";
 constexpr auto kAOTFuncType = "aot";
 constexpr auto kRegOpName = "reg_op_name";
 
-py::dict GetInferByPy(std::string op_name, const PrimitivePtr &primitive,
+py::dict GetInferByPy(const std::string &op_name, const PrimitivePtr &primitive,
                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   if (!primitive->isa<PrimitivePy>()) {
@@ -143,9 +143,8 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr CustomFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  //  constexpr auto kCppInferShapeAttr = "cpp_infer_shape";
-
-  auto output = GetInferByPy(primitive, input_args);
+  auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
+  auto output = GetInferByPy(op_type, primitive, input_args);
   auto res_dtype = output[ATTR_DTYPE].cast<TypePtr>();
   if (res_dtype == nullptr) {
     MS_LOG(EXCEPTION)
