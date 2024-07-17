@@ -71,4 +71,3 @@ def test_fmin_op_backward(context_mode, data_type):
     expect_out = np.array([[1., 1., 0.], [0., 0., 1.]]).astype(np.float32)
     np.testing.assert_allclose(grads[0].asnumpy(), expect_out[0], rtol=1e-3)
     np.testing.assert_allclose(grads[1].asnumpy(), expect_out[1], rtol=1e-3)
-    
