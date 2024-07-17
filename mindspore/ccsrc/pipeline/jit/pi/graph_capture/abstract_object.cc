@@ -262,8 +262,29 @@ AbstractObjectBase::Type AbstractObjectBase::GetMsType(PyTypeObject *tp) {
 
 AObject *AbstractObjectBase::Convert(const AbstractWrapperPtr &wrapper) {
   // TODO(LiangZhibo): Need to delete wrapper to python object precess later.
+  //if (wrapper != nullptr && wrapper->abstract() != nullptr && wrapper->abstract()->isa<abstract::AbstractTensor>()) {
+  //  return MakeAObject(wrapper);
+  //}
   py::object res = AbstractWrapper::ConvertToPyObject(wrapper);
   return Convert(res.ptr());
+}
+
+AObject *AbstractObjectBase::MakeAObject(const AbstractWrapperPtr& wrapper) {
+  AObject *res;
+  if (wrapper == nullptr || wrapper->abstract() == nullptr) {
+    res = Resource::Current()->pool()->New<AbstractObjectBase>(kTypeAnyValue);
+  } else {
+    auto abstract = wrapper->abstract();
+    if (abstract->isa<abstract::AbstractTensor>()) {
+      MS_LOG(ERROR) << "#############################";
+      res = Resource::Current()->pool()->New<AbstractTensor>(py::object(), false);
+    } else {
+      res = Resource::Current()->pool()->New<AbstractObjectBase>(kTypeAnyValue);
+    }
+  }
+
+  //res->SetTypeObject(o == nullptr ? tp : Py_TYPE(o));
+  return res;
 }
 
 AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyTypeObject *tp, PyObject *o, RecMap *m) {
