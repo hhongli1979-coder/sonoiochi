@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_ACME_OP_CACHE_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_ACME_OP_CACHE_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_ACME_GLUE_ACME_TILING_CACHE_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_ACME_GLUE_ACME_TILING_CACHE_H_
 
 #include <string>
 #include <vector>
@@ -23,7 +23,7 @@
 #include "mindspore/core/ir/primitive.h"
 #include "kernel/kernel.h"
 #include "acme/include/acme.h"
-#include "plugin/device/ascend/kernel/internal/acme/tiling_mem_mgr.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/tiling_mem_mgr.h"
 
 namespace mindspore {
 namespace kernel {
@@ -62,4 +62,4 @@ class AcmeTilingCache {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_ACME_OP_CACHE_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_ACME_GLUE_OP_CACHE_H_

@@ -14,20 +14,19 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/add.h"
+#ifndef MS_KERNELS_INTERNAL_KERNEL_ACME_OP_CREATOR_H_
+#define MS_KERNELS_INTERNAL_KERNEL_ACME_OP_CREATOR_H_
 
-#include <memory>
-#include "kernel/kernel.h"
+#include "acme/include/acme_op.h"
+#include "acme/include/op_param.h"
 
 namespace mindspore {
-namespace kernel {
-acme::AcmeOpPtr AcmeAdd::CreateKernel(acme::InputsImmutableInfoList inputs_ii,
-                                      acme::OutputsImmutableInfoList outputs_ii,
-                                      const std::vector<KernelTensor *> &ms_inputs,
-                                      const std::vector<KernelTensor *> &ms_outputs) {
-  const std::string op_name = "Add";
-  return acme::CreateAddOp(inputs_ii, outputs_ii, op_name);
-}
-// MS_ACME_KERNEL_FACTORY_REG(Add, AcmeAdd);
-}  // namespace kernel
+namespace acme {
+AcmeOpPtr CreateMatmulOp(const InputsImmutableInfoList &inputs_ii, const OutputsImmutableInfoList &outputs_ii,
+                         const MatmulParam &param);
+AcmeOpPtr CreateAddOp(const InputsImmutableInfoList &inputs_ii, const OutputsImmutableInfoList &outputs_ii);
+AcmeOpPtr CreateCastOp(const InputsImmutableInfoList &inputs_ii, const OutputsImmutableInfoList &outputs_ii);
+}  // namespace acme
 }  // namespace mindspore
+
+#endif  // MS_KERNELS_INTERNAL_KERNEL_ACME_OP_CREATOR_H_

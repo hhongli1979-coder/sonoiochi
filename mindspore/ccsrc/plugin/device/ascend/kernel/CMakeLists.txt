@@ -54,10 +54,14 @@ file(GLOB_RECURSE INTERNAL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "internal/*.cc"
 )
 
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/internal/)
+
 if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME})
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/include)
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include)
+    set_directory_properties(PROPERTIES COMPILE_OPTIONS "-Wno-unused;-Wno-error=sign-compare"
+                             DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/internal/acme)
 
     set(SRC_IN_910B ${SRC_IN_910B} ${INTERNAL_SRC_LIST})
 else()
