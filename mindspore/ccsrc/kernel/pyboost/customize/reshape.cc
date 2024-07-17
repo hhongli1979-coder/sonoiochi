@@ -26,6 +26,9 @@ namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr ReshapeCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                        const ValueTuplePtr &shape, const std::string &device_target) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kRunOp,
+                                     "Reshape", false);
   MS_LOG(DEBUG) << "Call start";
   MS_EXCEPTION_IF_NULL(input_tensor);
   op->GenerateInputAbstract(input_tensor, shape);
