@@ -21,22 +21,44 @@
 #endif
 
 #include "include/common/utils/utils.h"
-#include "mindspore/core/ops/framework_ops.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
-#include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
 #include "utils/file_utils.h"
 #include "utils/custom_aot_extra.h"
 #include "mindspore/core/ops/custom.h"
 
 namespace mindspore::ops {
+namespace {
+constexpr auto kCppInferShapeAttr = "cpp_infer_shape";
+constexpr auto kFuncName = "func_name";
+constexpr auto kAOTFuncType = "aot";
+
+py::dict GetInferByPy(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  if (!primitive->isa<PrimitivePy>()) {
+    MS_LOG(EXCEPTION) << "The prim is not a PrimitivePy. Prim name: " << primitive->name();
+  }
+  // cppcheck-suppress unreadVariable
+  py::gil_scoped_acquire acquire;
+  auto prim_py = dyn_cast<PrimitivePy>(primitive);
+  auto py_args = PreparePyInputs(input_args);
+  return prim_py->RunInfer(py_args);
+}
+}  // namespace
 
 BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
 #if !defined(_WIN32) && !defined(_WIN64)
-  constexpr auto kFuncName = "func_name";
-  constexpr auto kAOTFuncType = "aot";
+
+  if (!primitive->HasAttr(kCppInferShapeAttr)) {
+    auto out_dict = GetInferByPy(primitive, input_args);
+    auto shape_obj = out_dict[ATTR_SHAPE];
+    auto res_vec = shape_obj.cast<ShapeVector>();
+    auto res_shape = std::make_shared<abstract::Shape>(res_vec);
+    return res_shape;
+  }
+
   auto func_type = GetValue<std::string>(primitive->GetAttr(kAttrFuncType));
   const auto &exec_info = GetValue<std::string>(primitive->GetAttr(kFuncName));
   if (func_type != kAOTFuncType) {
@@ -62,7 +84,6 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   std::vector<int64_t *> input_shapes;
   std::vector<int> ndims;
-
   std::vector<std::vector<int64_t>> shape_list;
 
   for (size_t idx = 0; idx < input_args.size(); idx++) {
@@ -110,22 +131,9 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr CustomFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   //  constexpr auto kCppInferShapeAttr = "cpp_infer_shape";
-  constexpr auto kDTypeAttr = "dtype";
-  if (!primitive->isa<PrimitivePy>()) {
-    MS_LOG(EXCEPTION) << "The prim is not a PrimitivePy. Prim name: " << primitive->name();
-  }
-  // cppcheck-suppress unreadVariable
-  py::gil_scoped_acquire acquire;
-  auto prim_py = dyn_cast<PrimitivePy>(primitive);
-  auto py_args = PreparePyInputs(input_args);
-  auto output = prim_py->RunInfer(py_args);
 
-  // TODO(jiaorui): infer shape and infer type by python
-  //  if (!primitive->HasAttr(kCppInferShapeAttr)) {
-  //    return abstract::PyInferRes2Abstract(prim_py, output);
-  //  }
-
-  auto res_dtype = output[kDTypeAttr].cast<TypePtr>();
+  auto output = GetInferByPy(primitive, input_args);
+  auto res_dtype = output[ATTR_DTYPE].cast<TypePtr>();
   if (res_dtype == nullptr) {
     MS_LOG(EXCEPTION)
       << "For custom ops with cpp infer shape functions, we support the case that the output is a tensor."
