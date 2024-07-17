@@ -353,7 +353,7 @@ struct GraphSummary {
   std::string ToString() const {
     std::stringstream ss;
     ss << "const_memory_size[" << const_memory_size << "], feature_memory_size[" << feature_memory_size
-       << "stable_feature_memory_size[" << stable_feature_memory_size << "], dynamic_feature_memory_size["
+       << "], stable_feature_memory_size[" << stable_feature_memory_size << "], dynamic_feature_memory_size["
        << dynamic_feature_memory_size << "], is_feature_memory_refreshable[" << is_feature_memory_refreshable
        << "], stream_num[" << stream_num << "], event_num[" << event_num << "], output size[" << output_shapes.size()
        << "], is_static[" << is_static << "]";
