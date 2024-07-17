@@ -516,7 +516,7 @@ def test_resnet_infer_compile_cache():
     """
     Feature: Support compile cache in inference scenarios.
     Description: Support compile cache in inference scenarios.
-    Expectation: Run success.
+    Expectation: Run success. test
     """
     run_twice_with_same_network("run_resnet_infer.py", "./resnet_infer", "resnet_infer_first.txt",
                                 "resnet_infer_second.txt")
