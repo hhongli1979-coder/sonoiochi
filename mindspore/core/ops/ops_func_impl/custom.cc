@@ -64,6 +64,7 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
 #if !defined(_WIN32) && !defined(_WIN64)
   auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
+  MS_LOG(ERROR) << "Start infer shape for " << op_type;
   if (!primitive->HasAttr(kCppInferShapeAttr)) {
     auto out_dict = GetInferByPy(op_type, primitive, input_args);
     auto shape_obj = out_dict[ATTR_SHAPE];
@@ -144,6 +145,7 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr CustomFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
+  MS_LOG(ERROR) << "Start infer type for " << op_type;
   auto output = GetInferByPy(op_type, primitive, input_args);
   auto res_dtype = output[ATTR_DTYPE].cast<TypePtr>();
   if (res_dtype == nullptr) {

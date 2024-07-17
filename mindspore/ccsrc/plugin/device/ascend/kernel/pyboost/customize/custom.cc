@@ -83,10 +83,11 @@ tensor::BaseTensorPtr CustomAscendCustomize(const std::shared_ptr<OpRunner> &op,
   MS_EXCEPTION_IF_NULL(tensors_tensor_list);
   MS_LOG(ERROR) << "Start custom ascend customize";
   OpRunner::InferOpOutput(op, tensors_tensor_list);
+  MS_LOG(ERROR) << "End infer output";
   // ValueTuple to std::vector
   // ValueTuple to std::vector
   std::vector<BaseTensorPtr> tensors_tensor_list_vector = ConvertValueTupleToVector<BaseTensorPtr>(tensors_tensor_list);
-
+  MS_LOG(ERROR) << "debug after convert";
   auto device_context = op->device_context();
   PyBoostUtils::PrepareOpInputs(device_context, op->stream_id(), tensors_tensor_list_vector);
   for (size_t i = 0; i < tensors_tensor_list_vector.size(); i++) {
