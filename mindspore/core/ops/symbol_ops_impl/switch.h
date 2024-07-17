@@ -22,6 +22,7 @@ namespace mindspore {
 namespace symshape {
 namespace ops {
 constexpr auto kControlFlowJoin = "ControlFlowJoin";
+MS_CORE_API SymbolPtr JoinIntSymbol(const SymbolPtr &s1, const SymbolPtr &s2, const OpPtr &op = nullptr);
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore
