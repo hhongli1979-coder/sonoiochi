@@ -289,6 +289,20 @@ void InitCostGraph() {
   ignore_candidate_.clear();
 }
 
+void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
+                           mindspore::HashMap<std::string, ValuePtr> attrs) {
+  // In this case, when attrs has out_strategy, the out_strategy will be set to operator
+  StrategyPtr strategyPtr;
+  if (!OutStrategyFound(attrs)) {
+    return;
+  }
+  strategyPtr = parallel::ExtractStrategy(attrs[OUT_STRATEGY]);
+  if (strategyPtr == nullptr) {
+    return;
+  }
+  operator_info->set_out_strategy(strategyPtr);
+}
+
 void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
                            mindspore::HashMap<std::string, ValuePtr> attrs, bool, StrategyMap *stra_map,
                            const std::string &strategy_key_name) {
@@ -420,6 +434,9 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
   auto attrs = prim->attrs();
   if (ParallelContext::GetInstance()->strategy_search_mode() != kRecursiveProgramming) {
+    if (OutStrategyFound(attrs)) {
+      SetOutStrategyToOperator(operator_info, prim, attrs);
+    }
     if ((StrategyFound(attrs) && prim->name() != CAST) || load_strategy_from_ckpt) {
       SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
       return operator_info;
