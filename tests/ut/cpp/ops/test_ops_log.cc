@@ -40,9 +40,8 @@ tensor::TensorPtr CreateLogBoolTensor() {
   return tensor;
 }
 }  // namespace
-OP_FUNC_IMPL_TEST_DECLARE(Log, EltwiseOpParams);
-
-OP_FUNC_IMPL_TEST_CASES(
+OP_FUNC_IMPL_INFER_TEST_DECLARE(Log, EltwiseOpParams);
+OP_FUNC_IMPL_INFER_TEST_CASES(
   Log,
   testing::Values(
     EltwiseOpParams{{2, 3}, kBool, {2, 3}, kFloat32, {}},
