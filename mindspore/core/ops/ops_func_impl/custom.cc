@@ -27,22 +27,35 @@
 #include "utils/file_utils.h"
 #include "utils/custom_aot_extra.h"
 #include "mindspore/core/ops/custom.h"
+#include "mindspore/core/abstract/abstract_value.h"
 
 namespace mindspore::ops {
 namespace {
 constexpr auto kCppInferShapeAttr = "cpp_infer_shape";
 constexpr auto kFuncName = "func_name";
 constexpr auto kAOTFuncType = "aot";
+constexpr auto kRegOpName = "reg_op_name";
 
-py::dict GetInferByPy(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+py::dict GetInferByPy(std::string op_name, const PrimitivePtr &primitive,
+                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   if (!primitive->isa<PrimitivePy>()) {
     MS_LOG(EXCEPTION) << "The prim is not a PrimitivePy. Prim name: " << primitive->name();
   }
+  if (input_args.size() != 1) {
+    MS_LOG(EXCEPTION) << "Custom op [" << op_name << "] input args size is not equal 1, but is " << input_args.size();
+  }
+  auto input = input_args[0];
+  if (!input->isa<abstract::AbstractTuple>()) {
+    MS_LOG(EXCEPTION) << "Custom op [" << op_name
+                      << "] input abstract type is not tuple, abstract: " << input->ToString();
+  }
+  auto tuple_input = input->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(input);
   // cppcheck-suppress unreadVariable
   py::gil_scoped_acquire acquire;
   auto prim_py = dyn_cast<PrimitivePy>(primitive);
-  auto py_args = PreparePyInputs(input_args);
+  auto py_args = PreparePyInputs(tuple_input->elements());
   return prim_py->RunInfer(py_args);
 }
 }  // namespace
@@ -50,9 +63,9 @@ py::dict GetInferByPy(const PrimitivePtr &primitive, const std::vector<AbstractB
 BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
 #if !defined(_WIN32) && !defined(_WIN64)
-
+  auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
   if (!primitive->HasAttr(kCppInferShapeAttr)) {
-    auto out_dict = GetInferByPy(primitive, input_args);
+    auto out_dict = GetInferByPy(op_type, primitive, input_args);
     auto shape_obj = out_dict[ATTR_SHAPE];
     auto res_vec = shape_obj.cast<ShapeVector>();
     auto res_shape = std::make_shared<abstract::Shape>(res_vec);
@@ -74,12 +87,12 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
     auto path = exec_info.substr(0, pos);
     auto real_path = FileUtils::GetRealPath(path.c_str());
     if (!real_path.has_value()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', couldn't find the AOT binary file under path: " << path;
+      MS_LOG(EXCEPTION) << "For '" << op_type << "', couldn't find the AOT binary file under path: " << path;
     }
     file_path = real_path.value();
     func_name = exec_info.substr(pos + 1);
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', user defined function path '" << exec_info << "' is illegal.";
+    MS_LOG(EXCEPTION) << "For '" << op_type << "', user defined function path '" << exec_info << "' is illegal.";
   }
 
   std::vector<int64_t *> input_shapes;
@@ -98,7 +111,7 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   void *handle = dlopen(file_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
   if (!handle) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', dlopen file under path" << file_path
+    MS_LOG(EXCEPTION) << "For '" << op_type << "', dlopen file under path" << file_path
                       << "throw the error: " << dlerror();
   }
   AotExtraImpl attrs;
