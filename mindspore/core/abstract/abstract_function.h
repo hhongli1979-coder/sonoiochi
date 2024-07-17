@@ -91,6 +91,8 @@ class MS_CORE_API AbstractFuncUnion final : public AbstractFunction {
 
   AbstractFunctionPtr Copy() const override { MS_LOG(INTERNAL_EXCEPTION) << "Cannot Copy from AbstractFuncUnion"; }
 
+  AbstractFuncAtomPtrList func_list() { return func_list_; }
+
  private:
   AbstractFuncAtomPtrList func_list_;
 };

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -467,48 +467,45 @@ class SideEffectFinder {
     scc_map_ = std::move(scc_finder.scc_map());
   }
 
-  // Gets branch graph from a switch cnode at given input index.
-  FuncGraphPtr GetSwitchBranch(const CNodePtr &cnode, size_t index) const {
-    MS_EXCEPTION_IF_NULL(cnode);
-    const auto &branch_node = cnode->input(index);
-    AnfNodePtr branch_fg_node = branch_node;
-    if (IsPrimitiveCNode(branch_node, prim::kPrimPartial)) {
-      auto branch_abs = branch_node->abstract();
-      constexpr auto recursive_level = 2;
-      MS_LOG(DEBUG) << "branch_node: " << branch_node->DebugString(recursive_level)
-                    << ", abstract: " << (branch_abs != nullptr ? branch_abs->ToString() : "null");
-      auto branch_cnode = branch_node->cast_ptr<CNode>();
-      MS_EXCEPTION_IF_NULL(branch_cnode);
-      branch_fg_node = branch_cnode->input(1);
-      MS_EXCEPTION_IF_NULL(branch_fg_node);
-      MS_LOG(DEBUG) << "branch_fg_node: " << branch_fg_node->DebugString(recursive_level);
+  FuncGraphPtr GetFuncFromAbstract(const abstract::AbstractBasePtr abs) const {
+    auto func_graph_abstract = dyn_cast<abstract::FuncGraphAbstractClosure>(abs);
+    if (func_graph_abstract != nullptr) {
+      MS_EXCEPTION_IF_NULL(func_graph_abstract);
+      if (!func_graph_abstract->specialized()) {
+        MS_LOG(WARNING) << "Unspecialized func graph, partial abs: " << abs->ToString()
+                        << ", partial fn abs: " << func_graph_abstract->ToString();
+      } else {
+        auto func = func_graph_abstract->func_graph();
+        return func;
+      }
     }
-    return GetValueNode<FuncGraphPtr>(branch_fg_node);
+    return nullptr;
   }
 
   // Gets branch graphs from a switch cnode.
   std::vector<FuncGraphPtr> GetSwitchBranches(const CNodePtr &cnode) const {
     MS_EXCEPTION_IF_NULL(cnode);
-    constexpr size_t switch_cnode_size = 4;
-    constexpr size_t true_index = 2;
-    constexpr size_t false_index = 3;
-    // Check size.
-    if (cnode->size() != switch_cnode_size) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid switch: " << cnode->DebugString();
-    }
-    // Add both branches, in some case, only one branch is set.
+    auto cnode_abs = cnode->abstract();
+    MS_EXCEPTION_IF_NULL(cnode_abs);
     std::vector<FuncGraphPtr> branches;
-    auto true_branch = GetSwitchBranch(cnode, true_index);
-    if (true_branch != nullptr) {
-      (void)branches.emplace_back(true_branch);
+    if (cnode_abs->isa<abstract::FuncGraphAbstractClosure>()) {
+      auto func = GetFuncFromAbstract(cnode_abs);
+      if (func != nullptr) {
+        (void)branches.emplace_back(func);
+        return branches;
+      }
     }
-    auto false_branch = GetSwitchBranch(cnode, false_index);
-    if (false_branch != nullptr) {
-      (void)branches.emplace_back(false_branch);
-    }
-    if (branches.empty()) {
-      constexpr auto recursive_level = 2;
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid switch: " << cnode->DebugString(recursive_level);
+
+    if (cnode_abs->isa<abstract::AbstractFuncUnion>()) {
+      auto func_union_abstract = dyn_cast<abstract::AbstractFuncUnion>(cnode_abs);
+      auto func_list = func_union_abstract->func_list();
+      for (auto func_abs : func_list) {
+        auto func = GetFuncFromAbstract(func_abs);
+        if (func != nullptr) {
+          (void)branches.emplace_back(func);
+        }
+      }
+      return branches;
     }
     return branches;
   }
@@ -687,140 +684,20 @@ class SideEffectFinder {
   // Gets branch graphs from a switch_layer cnode.
   std::vector<FuncGraphPtr> GetSwitchLayerBranches(const CNodePtr &cnode) {
     MS_EXCEPTION_IF_NULL(cnode);
-    constexpr size_t func_tuple_index = 2;
-    constexpr int recursive_level = 2;
-    if (cnode->size() <= func_tuple_index) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid switch_layer: " << cnode->DebugString(recursive_level);
-    }
-    auto func_tuple = cnode->input(func_tuple_index);
-    return GetGraphsFromTuple(func_tuple);
-  }
-
-  FuncGraphPtr GetGraphFromSwitchWithDeadNode(const CNodePtr &cnode) const {
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto input = cnode->input(0);
-    MS_EXCEPTION_IF_NULL(input);
-    if (!IsPrimitiveCNode(input, prim::kPrimSwitch)) {
-      return nullptr;
-    }
-    auto node = input->cast_ptr<CNode>();
-    if (node->size() < kSwitchInputSize) {
-      MS_LOG(EXCEPTION) << "Switch inputs size: " << node->size() << "less than " << kSwitchInputSize;
-    }
-    auto cond_node = node->input(kSwitchCondIndex);
-    auto cond_abs = cond_node->abstract();
-    MS_EXCEPTION_IF_NULL(cond_abs);
-    auto cond_abs_val = cond_abs->BuildValue();
-    MS_EXCEPTION_IF_NULL(cond_abs_val);
-    if (cond_abs_val->ContainsValueAny()) {
-      return nullptr;
-    }
-    auto cond_abs_bool_val = dyn_cast<BoolImm>(cond_abs_val);
-    MS_EXCEPTION_IF_NULL(cond_abs_bool_val);
-    auto branch =
-      cond_abs_bool_val->value() ? node->input(kSwitchTrueBranchIndex) : node->input(kSwitchFalseBranchIndex);
-    return GetValueNode<FuncGraphPtr>(branch);
-  }
-
-  // Get and trace graphs from a tuple of func node for switch_layer.
-  std::vector<FuncGraphPtr> GetGraphsFromTuple(const AnfNodePtr &func_tuple) {
-    // The functions make tuple CNode.
-    if (IsPrimitiveCNode(func_tuple, prim::kPrimMakeTuple)) {
-      return GetGraphsFromMakeTuple(func_tuple->cast<CNodePtr>());
-    }
-    // The functions value tuple.
-    if (IsValueNode<ValueTuple>(func_tuple)) {
-      return GetGraphsFromValueTuple(func_tuple->cast<ValueNodePtr>());
-    }
-    // Trace tuple from parameter.
-    auto para = dyn_cast<Parameter>(func_tuple);
-    if (para != nullptr) {
-      std::vector<FuncGraphPtr> graphs;
-      ForEachRealArguments(para,
-                           [this, &graphs](const AnfNodePtr &arg) { graphs = std::move(GetGraphsFromTuple(arg)); });
-      return graphs;
-    }
-    // Trace tuple returned from func graph call.
-    auto cnode = dyn_cast<CNode>(func_tuple);
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto func_graph = GetFuncGraph(cnode);
-    if (func_graph != nullptr) {
-      return GetGraphsFromTuple(func_graph->output());
-    }
-    // Trace tuple returned from func graph call including switch with dead node.
-    func_graph = GetGraphFromSwitchWithDeadNode(cnode);
-    if (func_graph != nullptr) {
-      return GetGraphsFromTuple(func_graph->output());
-    }
-    MS_LOG(INTERNAL_EXCEPTION) << "Invalid input for switch_layer: func_graph is nullptr.";
-  }
-
-  // Get graphs from a tuple of funcs make node for switch_layer.
-  std::vector<FuncGraphPtr> GetGraphsFromMakeTuple(const CNodePtr &make_tuple) const {
-    MS_EXCEPTION_IF_NULL(make_tuple);
-    constexpr int recursive_level = 2;
-    if (make_tuple->size() <= 1) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid make_tuple for switch_layer: " << make_tuple->DebugString(recursive_level);
-    }
-    std::vector<FuncGraphPtr> graphs;
-    graphs.reserve(make_tuple->size() - 1);
-    for (size_t i = 1; i < make_tuple->size(); ++i) {
-      auto func_graph = GetValueNode<FuncGraphPtr>(make_tuple->input(i));
-      if (func_graph == nullptr) {
-        MS_LOG(WARNING) << "Non-graph found in switch_layer input: " << make_tuple->DebugString(recursive_level)
-                        << ", index: " << i;
-        continue;
+    auto cnode_abs = cnode->abstract();
+    MS_EXCEPTION_IF_NULL(cnode_abs);
+    std::vector<FuncGraphPtr> branches;
+    if (cnode_abs->isa<abstract::AbstractFuncUnion>()) {
+      auto func_union_abstract = dyn_cast<abstract::AbstractFuncUnion>(cnode_abs);
+      auto func_list = func_union_abstract->func_list();
+      for (auto func_abs : func_list) {
+        auto func = GetFuncFromAbstract(func_abs);
+        if (func != nullptr) {
+          (void)branches.emplace_back(func);
+        }
       }
-      graphs.push_back(func_graph);
     }
-    return graphs;
-  }
-
-  // Get graphs from a tuple of functions value tuple for switch_layer.
-  std::vector<FuncGraphPtr> GetGraphsFromValueTuple(const ValueNodePtr &value_node) const {
-    MS_EXCEPTION_IF_NULL(value_node);
-    const auto &value = value_node->value();
-    MS_EXCEPTION_IF_NULL(value);
-    auto value_tuple = value->cast_ptr<ValueTuple>();
-    MS_EXCEPTION_IF_NULL(value_tuple);
-    std::vector<FuncGraphPtr> graphs;
-    graphs.reserve(value_tuple->size());
-    const auto &tuple_elements = value_tuple->value();
-    for (size_t i = 0; i < tuple_elements.size(); ++i) {
-      const auto &tuple_element = tuple_elements[i];
-      MS_EXCEPTION_IF_NULL(tuple_element);
-      auto func_graph = tuple_element->cast<FuncGraphPtr>();
-      if (func_graph == nullptr) {
-        MS_LOG(WARNING) << "Non-graph found in switch_layer input: " << value_node->DebugString() << ", index: " << i;
-        continue;
-      }
-      graphs.push_back(func_graph);
-    }
-    return graphs;
-  }
-
-  // Trace effect info from tuple_getitem cnode.
-  EffectInfo TraceGetItemEffectInfo(const CNodePtr &cnode, std::stack<ValuePtr> *indexes) {
-    MS_EXCEPTION_IF_NULL(cnode);
-    MS_EXCEPTION_IF_NULL(indexes);
-    constexpr size_t tuple_or_list_or_dict_input = 1;
-    constexpr size_t index_input = 2;
-    constexpr size_t cnode_size = 3;
-    if (cnode->size() != cnode_size) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid getitem: " << cnode->DebugString();
-    }
-    // Get item index.
-    auto &index_node = cnode->input(index_input);
-    auto index_value = dyn_cast<ValueNode>(index_node);
-    if (index_value == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "getitem with non-const index, cnode: " << cnode->DebugString();
-    }
-
-    // Get tuple, list or dict value.
-    const auto &tuple_or_list_or_dict_node = cnode->input(tuple_or_list_or_dict_input);
-    // Push tuple, list or dict index.
-    indexes->push(index_value->value());
-    return TraceTupleListOrDictEffectInfo(tuple_or_list_or_dict_node, indexes);
+    return branches;
   }
 
   EffectInfo TraceTupleListOrDictEffectInfo(const AnfNodePtr &node, std::stack<ValuePtr> *indexes) {
@@ -968,7 +845,15 @@ class SideEffectFinder {
     // Trace the case of tuple, list or dict nested.
     if (IsPrimitiveEquals(prim, prim::kPrimTupleGetItem) || IsPrimitiveEquals(prim, prim::kPrimListGetItem) ||
         IsPrimitiveEquals(prim, prim::kPrimDictGetItem)) {
-      return TraceGetItemEffectInfo(cnode, indexes);
+      EffectInfo info{EffectInfo::kDetected, false, false, false, false};
+      auto abs = cnode->abstract();
+      if (abs != nullptr) {
+        auto func = GetFuncFromAbstract(abs);
+        if (func != nullptr) {
+          info = ObtainEffectInfoForFuncGraph(func);
+        }
+      }
+      return info;
     }
     if (IsPrimitiveEquals(prim, prim::kPrimDictGetValues) && IsPrimitiveCNode(cnode->input(1), prim::kPrimMakeDict)) {
       auto make_dict_cnode = cnode->input(1)->cast<CNodePtr>();
@@ -1069,8 +954,16 @@ class SideEffectFinder {
     if (IsPrimitiveEquals(prim, prim::kPrimTupleGetItem) || IsPrimitiveEquals(prim, prim::kPrimListGetItem) ||
         IsPrimitiveEquals(prim, prim::kPrimDictGetItem)) {
       // Trace tuple_getitem or list_getitem or dict_getitem.
-      std::stack<ValuePtr> indexes;
-      return TraceGetItemEffectInfo(cnode, &indexes);
+      EffectInfo info{EffectInfo::kDetected, false, false, false, false};
+      auto abs = cnode->abstract();
+      if (abs != nullptr) {
+        auto func = GetFuncFromAbstract(abs);
+        if (func != nullptr) {
+          info = ObtainEffectInfoForFuncGraph(func);
+        }
+      }
+      MS_LOG(INFO) << "CNode has no side effect: " << cnode->DebugString();
+      return info;
     }
 
     if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList)) {
