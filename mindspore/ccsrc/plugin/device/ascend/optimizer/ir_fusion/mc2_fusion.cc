@@ -133,8 +133,8 @@ const BaseRef MC2FusionBase::DefinePattern() const {
 AnfNodePtr MC2FusionBase::HandleKbKMode(const AnfNodePtr &node, const FuncGraphPtr &func_graph,
                                         const EquivPtr &equiv) const {
   const std::string mc2_conf = common::GetRunTimeConfigValue(common::kMC2Conf);
-  if (mc2_conf == kKbKMC2NotFusion) {
-    MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2NotFusion << ", not enable fusion.";
+  if (mc2_conf == kKbKMC2NotFusion || mc2_conf.empty()) {
+    MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2NotFusion << "or empty, not enable fusion.";
     return nullptr;
   }
 
@@ -151,20 +151,14 @@ AnfNodePtr MC2FusionBase::HandleKbKMode(const AnfNodePtr &node, const FuncGraphP
                   << node->fullname_with_scope();
     return nullptr;
   }
-  if (mc2_conf == kKbKMC2FusionFull) {
-    MS_LOG(DEBUG) << "In kbk mode, mc2 fusion level is " << kKbKMC2FusionFull << ", apply to all node.";
-    auto fusion_node = CreateFusionCNode(func_graph, node, equiv);
-    if (fusion_node == nullptr) {
-      MS_LOG(DEBUG) << "In kbk mode, " << node->fullname_with_scope() << " not fusion.";
-      return nullptr;
-    }
-    MS_LOG(DEBUG) << "In kbk mode, " << node->fullname_with_scope()
-                  << " fusion success, node name: " << fusion_node->fullname_with_scope();
-    return fusion_node;
+  auto fusion_node = CreateFusionCNode(func_graph, node, equiv);
+  if (fusion_node == nullptr) {
+    MS_LOG(DEBUG) << "In kbk mode, " << node->fullname_with_scope() << " not fusion.";
+    return nullptr;
   }
-
-  MS_LOG(DEBUG) << "In kbk mode, mc2 fusion level is " << mc2_conf << ", not support.";
-  return nullptr;
+  MS_LOG(DEBUG) << "In kbk mode, " << node->fullname_with_scope()
+                << " fusion success, node name: " << fusion_node->fullname_with_scope();
+  return fusion_node;
 }
 
 const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,

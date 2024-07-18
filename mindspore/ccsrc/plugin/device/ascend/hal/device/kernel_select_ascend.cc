@@ -376,11 +376,10 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
     }
   }
 
-  // By default, the calculation follows aclnn in the kbk scenario. If LCCL is enabled, another logic is used.
-  static std::set<std::string> kAscendcKernelList = {"AllFinite", "AllGatherMatmul", "MatMulAllReduce",
-                                                     "MatmulReduceScatter"};
-  if (common::GetEnv("MS_ENABLE_LCCL") == "1") {
-    kAscendcKernelList = {"AllFinite"};
+  static std::set<std::string> kAscendcKernelList = {"AllFinite"};
+  //  In the kbk scenario, if lccl is not enabled, MC2 follows the logic of aclnn.
+  if (common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    kAscendcKernelList = {"AllFinite", "AllGatherMatmul", "MatMulAllReduce", "MatmulReduceScatter"};
   }
 
   if (kAscendcKernelList.count(op_name) != 0) {

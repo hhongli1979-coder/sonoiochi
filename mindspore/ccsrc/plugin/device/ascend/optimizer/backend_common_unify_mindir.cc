@@ -137,9 +137,10 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::FlashAttentionFusionV1>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::FlashAttentionFusionV2>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulReduceScatterFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AllGatherMatmulFusion>());
   // for kbk mode or infer prefill
   auto phase = PhaseManager::GetInstance().phase();
-  if (is_kbk_mode || phase.rfind("prefill") != std::string::npos ) {
+  if (is_kbk_mode || phase.rfind("prefill") != std::string::npos) {
     (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatMulAllReduceFusion>());
   }
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::CentralizationMindIR>());
