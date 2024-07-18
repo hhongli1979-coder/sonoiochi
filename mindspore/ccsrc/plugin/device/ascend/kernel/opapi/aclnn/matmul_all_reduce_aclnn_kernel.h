@@ -35,6 +35,8 @@ class MatMulAllReduceAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
+  const std::string kAttrNameTransposeA = "transpose_a";
+  const std::string kAttrNameTransposeB = "transpose_b";
   void InitializeCommonAttributes();
   std::pair<KernelTensor *, bool> input_a_;
   std::pair<KernelTensor *, bool> input_b_;

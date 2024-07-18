@@ -22,8 +22,8 @@
 namespace mindspore {
 namespace kernel {
 void MatMulAllReduceAscend::InitializeCommonAttributes() {
-  trans_a_ = GetRequiredAttr<bool>(kAttrIsTransA);
-  trans_b_ = GetRequiredAttr<bool>(kAttrIsTransB);
+  trans_a_ = GetRequiredAttr<bool>(kAttrNameTransposeA);
+  trans_b_ = GetRequiredAttr<bool>(kAttrNameTransposeB);
   group_ = GetRequiredAttr<std::string>(kAttrGroup);
   hccl_inner_comm_name_ = GetCommName(group_);
   reduce_op_ = GetRequiredAttr<std::string>(kAttrOp);
