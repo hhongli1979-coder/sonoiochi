@@ -96,11 +96,13 @@ Buffer ModelConverter::BuildAirModel(const transform::DfGraphPtr &graph,
                                      const std::map<std::string, std::string> &init_options,
                                      const std::map<std::string, std::string> &build_options) const {
   ge::ModelBufferData model;
+  MS_LOG(ERROR) << "start aclgrphBuildInitialize";
   auto ret = ge::aclgrphBuildInitialize(init_options);
   if (ret != ge::SUCCESS) {
     MS_LOG(ERROR) << "Call aclgrphBuildInitialize fail: " << CALL_ASCEND_API(aclGetRecentErrMsg);
     return Buffer();
   }
+  MS_LOG(ERROR) << "aclgrphBuildInitialize success";
 
   ret = ge::aclgrphBuildModel(*graph, build_options, model);
   if (ret != ge::SUCCESS) {
@@ -108,8 +110,10 @@ Buffer ModelConverter::BuildAirModel(const transform::DfGraphPtr &graph,
     ge::aclgrphBuildFinalize();
     return Buffer();
   }
+  MS_LOG(ERROR) << "aclgrphBuildModel success";
 
   ge::aclgrphBuildFinalize();
+  MS_LOG(ERROR) << "aclgrphBuildFinalize success";
   return Buffer(model.data.get(), model.length);
 }
 
