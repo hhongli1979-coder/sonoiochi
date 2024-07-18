@@ -16,7 +16,6 @@
 
 #include "plugin/device/ascend/kernel/pyboost/auto_generate/custom.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
-#include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn/custom_aclnn_kernel_factory.h"
@@ -29,7 +28,8 @@ namespace {
 void LaunchCustomAclnn(std::string aclnn_name, const std::shared_ptr<OpRunner> &op,
                        std::vector<BaseTensorPtr> input_tensor, std::vector<BaseTensorPtr> output_tensor) {
   MS_EXCEPTION_IF_NULL(op);
-  MS_LOG(ERROR) << "Run device task custom " << aclnn_name << " start";
+  MS_LOG(DEBUG) << "Run device task custom " << aclnn_name << " start";
+  MS_VLOG(VL_CUSTOM_OP) << "Run device task custom " << aclnn_name << " start";
   auto device_context = op->device_context();
   auto stream_id = op->stream_id();
   // Get inputs kernel tensors
@@ -73,7 +73,8 @@ void LaunchCustomAclnn(std::string aclnn_name, const std::shared_ptr<OpRunner> &
                                                              output_tensor[0]);
     }
   }
-  MS_LOG(ERROR) << "Run device task custom " << aclnn_name << " end";
+  MS_LOG(DEBUG) << "Run device task custom " << aclnn_name << " end";
+  MS_VLOG(VL_CUSTOM_OP) << "Run device task custom " << aclnn_name << " end";
 }
 }  // namespace
 
@@ -81,21 +82,20 @@ tensor::BaseTensorPtr CustomAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                             const ValueTuplePtr &tensors_tensor_list) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(tensors_tensor_list);
-  MS_LOG(ERROR) << "Start custom ascend customize";
+  MS_LOG(DEBUG) << "Start custom ascend customize";
+  MS_VLOG(VL_CUSTOM_OP) << "Start custom ascend customize";
   OpRunner::InferOpOutput(op, tensors_tensor_list);
-  MS_LOG(ERROR) << "End infer output";
   // ValueTuple to std::vector
   // ValueTuple to std::vector
   std::vector<BaseTensorPtr> tensors_tensor_list_vector = ConvertValueTupleToVector<BaseTensorPtr>(tensors_tensor_list);
-  MS_LOG(ERROR) << "debug after convert";
   auto device_context = op->device_context();
   PyBoostUtils::PrepareOpInputs(device_context, op->stream_id(), tensors_tensor_list_vector);
   for (size_t i = 0; i < tensors_tensor_list_vector.size(); i++) {
-    MS_LOG(ERROR) << "debug tensor: " << tensors_tensor_list_vector[i]->ToStringRepr();
+    MS_VLOG(VL_CUSTOM_OP) << "debug tensor: " << tensors_tensor_list_vector[i]->ToStringRepr();
   }
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), op->outputs());
   for (size_t i = 0; i < op->outputs().size(); i++) {
-    MS_LOG(ERROR) << "output debug tensor: " << op->outputs()[i]->ToStringRepr();
+    MS_VLOG(VL_CUSTOM_OP) << "output debug tensor: " << op->outputs()[i]->ToStringRepr();
   }
 
   // Async

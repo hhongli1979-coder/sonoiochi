@@ -36,12 +36,7 @@ constexpr auto kFuncName = "func_name";
 constexpr auto kAOTFuncType = "aot";
 constexpr auto kRegOpName = "reg_op_name";
 
-py::dict GetInferByPy(const std::string &op_name, const PrimitivePtr &primitive,
-                      const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  if (!primitive->isa<PrimitivePy>()) {
-    MS_LOG(EXCEPTION) << "The prim is not a PrimitivePy. Prim name: " << primitive->name();
-  }
+std::vector<AbstractBasePtr> GetInputAbstract(std::string op_name, const std::vector<AbstractBasePtr> &input_args) {
   if (input_args.size() != 1) {
     MS_LOG(EXCEPTION) << "Custom op [" << op_name << "] input args size is not equal 1, but is " << input_args.size();
   }
@@ -51,12 +46,26 @@ py::dict GetInferByPy(const std::string &op_name, const PrimitivePtr &primitive,
                       << "] input abstract type is not tuple, abstract: " << input->ToString();
   }
   auto tuple_input = input->cast<abstract::AbstractTuplePtr>();
-  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(tuple_input);
+  return tuple_input->elements();
+}
+
+abstract::ShapePtr GetInferByPy(const std::string &op_name, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  if (!primitive->isa<PrimitivePy>()) {
+    MS_LOG(EXCEPTION) << "The prim is not a PrimitivePy. Prim name: " << primitive->name();
+  }
+  auto inputs = GetInputAbstract(op_name, input_args);
   // cppcheck-suppress unreadVariable
   py::gil_scoped_acquire acquire;
   auto prim_py = dyn_cast<PrimitivePy>(primitive);
-  auto py_args = PreparePyInputs(tuple_input->elements());
-  return prim_py->RunInfer(py_args);
+  auto py_args = PreparePyInputs(inputs);
+  auto out_dict = prim_py->RunInfer(py_args);
+  auto shape_obj = out_dict[ATTR_SHAPE];
+  auto res_vec = shape_obj.cast<ShapeVector>();
+  auto res_shape = std::make_shared<abstract::Shape>(res_vec);
+  return res_shape;
 }
 }  // namespace
 
@@ -64,13 +73,10 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
 #if !defined(_WIN32) && !defined(_WIN64)
   auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
-  MS_LOG(ERROR) << "Start infer shape for " << op_type;
+  MS_LOG(DEBUG) << "Start infer shape for " << op_type;
+  MS_VLOG(VL_CUSTOM_OP) << "Start infer shape for " << op_type;
   if (!primitive->HasAttr(kCppInferShapeAttr)) {
-    auto out_dict = GetInferByPy(op_type, primitive, input_args);
-    auto shape_obj = out_dict[ATTR_SHAPE];
-    auto res_vec = shape_obj.cast<ShapeVector>();
-    auto res_shape = std::make_shared<abstract::Shape>(res_vec);
-    return res_shape;
+    return GetInferByPy(op_type, primitive, input_args);
   }
 
   auto func_type = GetValue<std::string>(primitive->GetAttr(kAttrFuncType));
@@ -145,8 +151,17 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr CustomFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
-  MS_LOG(ERROR) << "Start infer type for " << op_type;
-  auto output = GetInferByPy(op_type, primitive, input_args);
+  MS_LOG(DEBUG) << "Start infer type for " << op_type;
+  MS_VLOG(VL_CUSTOM_OP) << "Start infer type for " << op_type;
+  if (!primitive->isa<PrimitivePy>()) {
+    MS_LOG(EXCEPTION) << "The prim is not a PrimitivePy. Prim name: " << primitive->name();
+  }
+  auto inputs = GetInputAbstract(op_type, input_args);
+  // cppcheck-suppress unreadVariable
+  py::gil_scoped_acquire acquire;
+  auto prim_py = dyn_cast<PrimitivePy>(primitive);
+  auto py_args = PreparePyInputs(inputs);
+  auto output = prim_py->RunInfer(py_args);
   auto res_dtype = output[ATTR_DTYPE].cast<TypePtr>();
   if (res_dtype == nullptr) {
     MS_LOG(EXCEPTION)
