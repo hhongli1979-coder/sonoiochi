@@ -58,10 +58,7 @@ class InternalMatmulSplitOut3 : public InternalInferenceMultiMatmulBase {
   InternalMatmulSplitOut3() : InternalInferenceMultiMatmulBase("InternalMatmulSplitOut3") {}
   ~InternalMatmulSplitOut3() = default;
 };
-
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulSplitOut3, InternalMatmulSplitOut3);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatmulSplitOut3, INPUT_NUM_2, INDEX_0, INDEX_1);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatmulSplitOut3, OUTPUT_NUM_3, INDEX_0, INDEX_1, INDEX_2);
 
 // MatmulSplitOut2
 class InternalMatmulSplitOut2 : public InternalInferenceMultiMatmulBase {
@@ -69,10 +66,7 @@ class InternalMatmulSplitOut2 : public InternalInferenceMultiMatmulBase {
   InternalMatmulSplitOut2() : InternalInferenceMultiMatmulBase("InternalMatmulSplitOut2") {}
   ~InternalMatmulSplitOut2() = default;
 };
-
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulSplitOut2, InternalMatmulSplitOut2);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatmulSplitOut2, INPUT_NUM_2, INDEX_0, INDEX_1);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatmulSplitOut2, OUTPUT_NUM_2, INDEX_0, INDEX_1);
 
 // QuantbatchmatmulSplitOut3
 class InternalQuantbatchmatmulSplitOut3 : public InternalInferenceMultiMatmulBase {
@@ -80,10 +74,7 @@ class InternalQuantbatchmatmulSplitOut3 : public InternalInferenceMultiMatmulBas
   InternalQuantbatchmatmulSplitOut3() : InternalInferenceMultiMatmulBase("InternalQuantbatchmatmulSplitOut3") {}
   ~InternalQuantbatchmatmulSplitOut3() = default;
 };
-
 MS_INTERNAL_KERNEL_FACTORY_REG(QuantbatchmatmulSplitOut3, InternalQuantbatchmatmulSplitOut3);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(QuantbatchmatmulSplitOut3, INPUT_NUM_4, INDEX_0, INDEX_1, INDEX_3, INDEX_4);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(QuantbatchmatmulSplitOut3, OUTPUT_NUM_3, INDEX_0, INDEX_1, INDEX_2);
 
 // MatmulBiasSplitOut2
 class InternalMatmulBiasSplitOut2 : public InternalInferenceMultiMatmulBase {
@@ -91,10 +82,7 @@ class InternalMatmulBiasSplitOut2 : public InternalInferenceMultiMatmulBase {
   InternalMatmulBiasSplitOut2() : InternalInferenceMultiMatmulBase("InternalMatmulBiasSplitOut2") {}
   ~InternalMatmulBiasSplitOut2() = default;
 };
-
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulBiasSplitOut2, InternalMatmulBiasSplitOut2);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatmulBiasSplitOut2, INPUT_NUM_3, INDEX_0, INDEX_1, INDEX_3);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatmulBiasSplitOut2, OUTPUT_NUM_2, INDEX_0, INDEX_1);
 
 // MatmulBiasSplitSiluOut2
 class InternalMatmulBiasSplitSiluOut2 : public InternalInferenceMultiMatmulBase {
@@ -102,10 +90,7 @@ class InternalMatmulBiasSplitSiluOut2 : public InternalInferenceMultiMatmulBase 
   InternalMatmulBiasSplitSiluOut2() : InternalInferenceMultiMatmulBase("InternalMatmulBiasSplitSiluOut2") {}
   ~InternalMatmulBiasSplitSiluOut2() = default;
 };
-
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulBiasSplitSiluOut2, InternalMatmulBiasSplitSiluOut2);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatmulBiasSplitSiluOut2, INPUT_NUM_3, INDEX_0, INDEX_1, INDEX_3);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatmulBiasSplitSiluOut2, OUTPUT_NUM_2, INDEX_0, INDEX_1);
 
 // QuantbatchmatmulSplitOut2
 class InternalQuantbatchmatmulSplitOut2 : public InternalInferenceMultiMatmulBase {
@@ -113,10 +98,7 @@ class InternalQuantbatchmatmulSplitOut2 : public InternalInferenceMultiMatmulBas
   InternalQuantbatchmatmulSplitOut2() : InternalInferenceMultiMatmulBase("InternalQuantbatchmatmulSplitOut2") {}
   ~InternalQuantbatchmatmulSplitOut2() = default;
 };
-
 MS_INTERNAL_KERNEL_FACTORY_REG(QuantbatchmatmulSplitOut2, InternalQuantbatchmatmulSplitOut2);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(QuantbatchmatmulSplitOut2, INPUT_NUM_4, INDEX_0, INDEX_1, INDEX_3, INDEX_4);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(QuantbatchmatmulSplitOut2, OUTPUT_NUM_2, INDEX_0, INDEX_1);
 
 // QuantbatchmatmulSplitSiluOut2
 class InternalQuantbatchmatmulSplitSiluOut2 : public InternalInferenceMultiMatmulBase {
@@ -124,10 +106,7 @@ class InternalQuantbatchmatmulSplitSiluOut2 : public InternalInferenceMultiMatmu
   InternalQuantbatchmatmulSplitSiluOut2() : InternalInferenceMultiMatmulBase("InternalQuantbatchmatmulSplitSiluOut2") {}
   ~InternalQuantbatchmatmulSplitSiluOut2() = default;
 };
-
 MS_INTERNAL_KERNEL_FACTORY_REG(QuantbatchmatmulSplitSiluOut2, InternalQuantbatchmatmulSplitSiluOut2);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(QuantbatchmatmulSplitSiluOut2, INPUT_NUM_4, INDEX_0, INDEX_1, INDEX_3, INDEX_4);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(QuantbatchmatmulSplitSiluOut2, OUTPUT_NUM_2, INDEX_0, INDEX_1);
 
 // MatmulBiasSplitOut3
 class InternalMatmulBiasSplitOut3 : public InternalInferenceMultiMatmulBase {
@@ -135,10 +114,7 @@ class InternalMatmulBiasSplitOut3 : public InternalInferenceMultiMatmulBase {
   InternalMatmulBiasSplitOut3() : InternalInferenceMultiMatmulBase("InternalMatmulBiasSplitOut3") {}
   ~InternalMatmulBiasSplitOut3() = default;
 };
-
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulBiasSplitOut3, InternalMatmulBiasSplitOut3);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatmulBiasSplitOut3, INPUT_NUM_3, INDEX_0, INDEX_1, INDEX_3);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatmulBiasSplitOut3, OUTPUT_NUM_3, INDEX_0, INDEX_1, INDEX_2);
 
 // MatmulSplitSiluOut2
 class InternalMatmulSplitSiluOut2 : public InternalInferenceMultiMatmulBase {
@@ -146,9 +122,6 @@ class InternalMatmulSplitSiluOut2 : public InternalInferenceMultiMatmulBase {
   InternalMatmulSplitSiluOut2() : InternalInferenceMultiMatmulBase("InternalMatmulSplitSiluOut2") {}
   ~InternalMatmulSplitSiluOut2() = default;
 };
-
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulSplitSiluOut2, InternalMatmulSplitSiluOut2);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatmulSplitSiluOut2, INPUT_NUM_2, INDEX_0, INDEX_1);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatmulSplitSiluOut2, OUTPUT_NUM_2, INDEX_0, INDEX_1);
 }  // namespace kernel
 }  // namespace mindspore
