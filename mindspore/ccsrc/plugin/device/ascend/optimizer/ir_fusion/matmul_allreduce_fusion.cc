@@ -198,7 +198,7 @@ AnfNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &
 const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &func_graph,
                                                 const mindspore::AnfNodePtr &node,
                                                 const mindspore::EquivPtr &equiv) const {
-  if(isKbkAclnnMode()) {
+  if (isKbkAclnnMode()) {
     const std::string mc2_conf = common::GetRunTimeConfigValue(common::kMC2Conf);
     if (mc2_conf == kKbKMC2NotFusion || mc2_conf.empty()) {
       MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2NotFusion << " or empty, not enable fusion.";
@@ -218,7 +218,7 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
                     << node->fullname_with_scope();
       return nullptr;
     }
-  }else {
+  } else {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     if (!ms_context->IsEnableInferBoost()) {

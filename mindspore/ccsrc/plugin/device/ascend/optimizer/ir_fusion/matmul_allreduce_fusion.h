@@ -34,7 +34,7 @@ class MatMulAllReduceFusion : public PatternProcessPass {
   virtual AnfNodePtr CreateMatMulAllReduceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
   bool ShouldSkipFusionForKbkMode(const mindspore::AnfNodePtr &node) const;
   bool ShouldSkipFusionForLcclMode(const mindspore::AnfNodePtr &node) const;
-    PrimitivePtr CreateMatMulAllReducePrim(const PrimitivePtr &allreduce_prim, const CNodePtr &matmul_node) const;
+  PrimitivePtr CreateMatMulAllReducePrim(const PrimitivePtr &allreduce_prim, const CNodePtr &matmul_node) const;
 
  protected:
   const std::string kAttrNameGroup = "group";
