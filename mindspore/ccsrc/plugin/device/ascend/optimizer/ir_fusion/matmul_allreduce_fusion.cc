@@ -36,6 +36,23 @@
 #include "utils/phase.h"
 
 namespace mindspore::opt {
+template <typename T>
+T GetInputValueFromCNode(const CNodePtr &cnode, size_t index) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto inputs = cnode->inputs();
+  if (index >= inputs.size()) {
+    MS_LOG(EXCEPTION) << "The input index (" << index << ") is exceed of inputs size (" << inputs.size() << ").";
+  }
+  auto input_node = inputs[index];
+  MS_EXCEPTION_IF_NULL(input_node);
+  if (!input_node->isa<ValueNode>()) {
+    MS_LOG(EXCEPTION) << "The " << index << "-th input is not a value node.";
+  }
+  auto value = input_node->cast<ValueNodePtr>()->value();
+  MS_EXCEPTION_IF_NULL(value);
+  return GetValue<T>(value);
+}
+
 uint32_t GetRankSize(const std::string &group) {
   uint32_t rank_size;
   if (!CommManager::GetInstance().GetRankSize(group, &rank_size)) {
@@ -146,6 +163,15 @@ AnfNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &
   MS_ASSERT(input_y_node != nullptr);
 
   if (isKbkAclnnMode()) {
+    auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
+    auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+    // current only support b tans
+    MS_CHECK_TRUE_RET(!is_trans_a, {});
+
+    auto reduce_op = allreduce_prim->GetAttr(kAttrNameOp);
+    // current only support "sum"
+    MS_CHECK_TRUE_RET(reduce_op->isa<StringImm>() && reduce_op->cast<StringImmPtr>()->value() == "sum", {});
+
     //  Currently, the aclnn scenario under kbk only supports f16 and bf16
     std::vector<TypeId> valid_type_list = {kFloat16->type_id(), kBFloat16->type_id()};
     MS_CHECK_TRUE_RET(IsNodesDTypeSameAndValid({input_x_node, input_y_node}, valid_type_list), {});
