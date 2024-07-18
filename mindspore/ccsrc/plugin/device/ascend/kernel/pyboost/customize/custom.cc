@@ -19,32 +19,37 @@
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn/custom_aclnn_kernel_factory.h"
+#include "runtime/device/device_address_utils.h"
 
-namespace mindspore {
-namespace kernel {
-namespace pyboost {
+namespace mindspore::kernel::pyboost {
 namespace {
 
-void LaunchCustomAclnn(std::string aclnn_name, const std::shared_ptr<OpRunner> &op,
-                       std::vector<BaseTensorPtr> input_tensor, std::vector<BaseTensorPtr> output_tensor) {
+std::vector<KernelTensor *> GetKernelTensor(std::vector<BaseTensorPtr> tensors) {
+  std::vector<KernelTensor *> kernel_tensors;
+  for (const auto &tensor : tensors) {
+    runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
+    auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    MS_EXCEPTION_IF_NULL(device_address);
+    kernel_tensors.emplace_back(device_address->kernel_tensor().get());
+  }
+  return kernel_tensors;
+}
+
+void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRunner> &op,
+                       std::vector<BaseTensorPtr> input_tensors, std::vector<BaseTensorPtr> output_tensors) {
   MS_EXCEPTION_IF_NULL(op);
   MS_LOG(DEBUG) << "Run device task custom " << aclnn_name << " start";
   MS_VLOG(VL_CUSTOM_OP) << "Run device task custom " << aclnn_name << " start";
-  auto device_context = op->device_context();
-  auto stream_id = op->stream_id();
-  // Get inputs kernel tensors
-  const auto &input_address_info =
-    PyBoostUtils::GetAddressInfo(device_context, stream_id, op->input_abs(), input_tensor);
-  // Get outputs kernel tensors
-  const auto &output_address_info =
-    PyBoostUtils::GetAddressInfo(device_context, stream_id, {op->output_abs()}, output_tensor);
 
-  auto arg_num = input_tensor.size() + output_tensor.size();
+  auto input_kernel_tensors = GetKernelTensor(input_tensors);
+  auto output_kernel_tensors = GetKernelTensor(output_tensors);
+  auto arg_num = input_tensors.size() + output_tensors.size();
   // TODO(jiaorui)  create custom kernel cache?
   auto kernel_mod = GetCustomAclnnKernelMod(aclnn_name, arg_num);
-
+  auto stream_id = op->stream_id();
+  auto device_context = op->device_context();
   // KernelMod resize
-  if (kernel_mod->Resize(input_address_info.first, output_address_info.first) == kernel::KRET_RESIZE_FAILED) {
+  if (kernel_mod->Resize(input_kernel_tensors, output_kernel_tensors) == kernel::KRET_RESIZE_FAILED) {
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Ascend kernel op [" << aclnn_name
                                << "] resize failed.";
   }
@@ -58,8 +63,7 @@ void LaunchCustomAclnn(std::string aclnn_name, const std::shared_ptr<OpRunner> &
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);
     auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);
-    if (!kernel_mod->Launch(input_address_info.first, workspace_kernel_tensors, output_address_info.first,
-                            stream_ptr)) {
+    if (!kernel_mod->Launch(input_kernel_tensors, workspace_kernel_tensors, output_kernel_tensors, stream_ptr)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name: " << aclnn_name;
     }
     // TODO(jiaorui) LaunchKernel different   no sync
@@ -69,8 +73,8 @@ void LaunchCustomAclnn(std::string aclnn_name, const std::shared_ptr<OpRunner> &
         MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;
       }
     } else {
-      runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, input_tensor,
-                                                             output_tensor[0]);
+      runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, input_tensors,
+                                                             output_tensors[0]);
     }
   }
   MS_LOG(DEBUG) << "Run device task custom " << aclnn_name << " end";
@@ -113,6 +117,4 @@ tensor::BaseTensorPtr CustomAscendCustomize(const std::shared_ptr<OpRunner> &op,
   }));
   return op->output(0);
 }
-}  // namespace pyboost
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel::pyboost
