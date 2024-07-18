@@ -1,0 +1,143 @@
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""LLMBoost APIs."""
+
+import os
+import numpy as np
+from mindspore import load_checkpoint
+from mindspore.common import Tensor, dtype
+from mindspore.ops.boost.llm_boost import LLMBoost
+
+def RoundUp(val: int, align: int) -> int:
+    if align == 0:
+        return 0
+    return -(val // -align) * align
+
+def TransformNdToNz(nd_mat: np.ndarray, block_size: tuple = (16, 16), transpose: bool = True) -> np.ndarray:
+    """ Transforms tensor format from Nd to Nz """
+    if transpose:
+        nd_mat = np.transpose(nd_mat)
+    r = RoundUp(nd_mat.shape[0], block_size[0])
+    c = RoundUp(nd_mat.shape[1], block_size[1])
+    r_pad = r - nd_mat.shape[0]
+    c_pad = c - nd_mat.shape[1]
+    nd_mat = np.pad(nd_mat, ((0, r_pad), (0, c_pad)))
+    nz_mat = np.transpose(np.reshape(
+        nd_mat, (r, c // block_size[1], block_size[1])), (1, 0, 2))
+    nz_mat = nz_mat.reshape(r, c)
+    return nz_mat
+
+class LlamaBoostAscendNative(LLMBoost):
+    r"""
+    Implements an Llama model in a single kernel.
+    it forwards the python functions to the C++ binded object
+    """
+    def __init__(self, config):
+        super().__init__(config)
+        print("============================")
+        print("Initializing LlamaBoostAscendNative ")
+        print("==========-=================")
+
+    def _get_from_dict(self, dictionary, name):
+        """ internal function to get a specific tensor from the dictionary """
+        return [value for key, value in dictionary.items() if name in key][0]
+
+    def _prepare_single_layer(self, ckpt, config, id):
+        """ prepares the dictionary of weights of a single layer """
+        weight_prefix = 'model.layers.'
+        is_last = (id == config.num_layers-1)
+        layer = 'layers.' + str(id) + '.'
+        l_dict = {key: value for key, value in ckpt.items() if layer in key}
+        if config.n_kv_heads is None:
+            config.n_kv_heads = config.num_heads
+        hidden_size = config.hidden_size
+        start = 0
+        end = config.hidden_size
+        kv_start = 0
+        kv_end = int(config.hidden_size*config.n_kv_heads/config.num_heads)
+        ffn_hid = [value for key, value in l_dict.items() if "w3" in key][0].shape[0]
+        ffn_start = 0
+        ffn_end = ffn_hid
+        rank_size = int(os.getenv('RANK_SIZE', '1'))
+        #Emir if (config.parallel_mode != 2): # 2 - AUTO_PARALLEL
+        hid_size = end
+        kv_hid_size = kv_end
+        embed_size = config.vocab_size
+        rank_id = int(os.getenv('RANK_ID', '0'))
+        if (hid_size % rank_size == 0) and (ffn_hid % rank_size == 0) and (embed_size % rank_size == 0):
+            start = int(rank_id * hid_size / rank_size)
+            end = int((rank_id + 1) * hid_size / rank_size)
+            kv_start = int(rank_id * kv_hid_size / rank_size)
+            kv_end = int((rank_id + 1) * kv_hid_size / rank_size)
+            ffn_start = int(rank_id * ffn_hid / rank_size)
+            ffn_end = int((rank_id + 1) * ffn_hid / rank_size)
+        else:
+            raise RuntimeError("hidden size and ffn hidden size must be divided by rank size without remainder.  \
+                                hidden_size: ", hid_size, " ffn_hidden_size: ", ffn_hid, " rank_size: ", rank_size)
+        wq = self._get_from_dict(l_dict, "wq")[start:end, 0:hidden_size].asnumpy()
+        wk = self._get_from_dict(l_dict, "wk")[kv_start:kv_end, :].asnumpy()
+        wv = self._get_from_dict(l_dict, "wv")[kv_start:kv_end, :].asnumpy()
+        self.dictionary[weight_prefix + str(id) + ".attention.wo.weight"] = \
+            Tensor(TransformNdToNz(self._get_from_dict(l_dict, "wo")[:, start:end].asnumpy()))
+        self.dictionary[weight_prefix + str(id) + ".feed_forward.w2.weight"] = \
+            Tensor(TransformNdToNz(self._get_from_dict(l_dict, "w2")[:, ffn_start:ffn_end].asnumpy()))
+        self.dictionary[weight_prefix + str(id) + ".attention_norm.weight"] = \
+            Tensor(self._get_from_dict(l_dict, "attention_norm").asnumpy(), dtype=dtype.float16)
+        self.dictionary[weight_prefix + str(id) + ".ffn_norm.weight"] = \
+            Tensor(self._get_from_dict(l_dict, "ffn_norm").asnumpy(), dtype=dtype.float16)
+        w1 = self._get_from_dict(l_dict, "w1")[ffn_start:ffn_end, :].asnumpy()
+        w3 = self._get_from_dict(l_dict, "w3")[ffn_start:ffn_end, :].asnumpy()
+        self.dictionary[weight_prefix + str(id) + ".feed_forward.w13.weight"] = \
+            Tensor(TransformNdToNz(np.concatenate((w1, w3))))
+        if is_last:
+            self.dictionary['lm_head.weight'] = Tensor(TransformNdToNz(ckpt['lm_head.weight'][:, start:end].asnumpy()))
+
+        if config.num_heads == config.n_kv_heads:
+            self.dictionary[weight_prefix + str(id) + ".attention.wqkv.weight"] = \
+                Tensor(TransformNdToNz(np.concatenate((wq, wk, wv))))
+        else:
+            self.dictionary[weight_prefix + str(id) + ".attention.wq.weight"] = Tensor(TransformNdToNz(wq))
+            self.dictionary[weight_prefix + str(id) + ".attention.wkv.weight"] = \
+                Tensor(TransformNdToNz(np.concatenate((wk, wv))))
+
+    def _prepare_cos_sin_arrays(self, config, theta=10000):
+        """ prepares the cosine and sine arrays """
+        head_dim = config.hidden_size // config.num_heads
+        max_position_embedding = \
+            config.max_position_embedding if config.max_position_embedding is not None else config.seq_length
+        freqs_base = np.arange(0, head_dim, 2)[: (head_dim // 2)].astype(np.float32)
+        freqs = 1.0 / (theta ** (freqs_base / head_dim))
+        t = np.arange(0, max_position_embedding, 1).astype(np.float32)
+        freqs = np.outer(t, freqs)
+        emb = np.concatenate((freqs, freqs), axis=-1)
+        freqs_cos = Tensor(np.cos(emb), dtype=dtype.float16)
+        sin = np.sin(emb)
+        sin[:, :int(emb.shape[1]/2)] = -sin[:, :int(emb.shape[1]/2)]
+        self.dictionary['model.cos.weight'] = freqs_cos
+        freqs_sin = Tensor(sin, dtype=dtype.float16)
+        self.dictionary['model.sin.weight'] = freqs_sin
+
+    def load_ckpt(self, ckpt_filename):
+        """ load the checkpoint """
+        self.dictionary = {}
+        checkpoint_dictionary = load_checkpoint(ckpt_filename)
+        self.dictionary['model.tok_embeddings.embedding_weight'] = \
+            Tensor(checkpoint_dictionary['model.tok_embeddings.embedding_weight'].asnumpy())
+        self.dictionary['model.norm_out.weight'] = \
+            Tensor(checkpoint_dictionary['model.norm_out.weight'].asnumpy(), dtype=dtype.float16)
+        self._prepare_cos_sin_arrays(self.config)
+        for layer_id in range(self.config.num_layers):
+            self._prepare_single_layer(checkpoint_dictionary, self.config, layer_id)
+        self.binder.set_weights(self.dictionary)
