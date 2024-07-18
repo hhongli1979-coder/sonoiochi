@@ -16,6 +16,7 @@
 
 #include "pipeline/pynative/grad/grad.h"
 #include <algorithm>
+#include <unordered_set>
 #include "ops/conv_pool_op_name.h"
 #include "ops/nn_op_name.h"
 #include "ops/math_op_name.h"
@@ -329,14 +330,14 @@ void FreeSpecialOpValue(const std::string &op_name, const FrontendOpRunInfoPtr &
     //    so if y is a valuenode, the dy is useless, we can free x in ahead.
     bool x_is_const_value = PyNativeAlgo::Common::IsConstant(op_run_info->op_grad_info->input_value_grad_type[kIndex0]);
     bool y_is_const_value = PyNativeAlgo::Common::IsConstant(op_run_info->op_grad_info->input_value_grad_type[kIndex1]);
-    if (x_is_const_value && op_run_info->base_op_run_info.expanded_input_values[kIndex1]->isa<tensor::BaseTensor>()) {
-      op_run_info->op_grad_info->input_value[kIndex1] = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(
-        op_run_info->base_op_run_info.expanded_input_values[kIndex1]);
+    if (x_is_const_value && op_run_info->op_grad_info->input_value[kIndex1]->isa<tensor::BaseTensor>()) {
+      op_run_info->op_grad_info->input_value[kIndex1] =
+        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->input_value[kIndex1]);
       MS_LOG(DEBUG) << "Clear device address for inputs[1] of " << op_name;
     }
-    if (y_is_const_value && op_run_info->base_op_run_info.expanded_input_values[kIndex0]->isa<tensor::BaseTensor>()) {
-      op_run_info->op_grad_info->input_value[kIndex0] = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(
-        op_run_info->base_op_run_info.expanded_input_values[kIndex0]);
+    if (y_is_const_value && op_run_info->op_grad_info->input_value[kIndex0]->isa<tensor::BaseTensor>()) {
+      op_run_info->op_grad_info->input_value[kIndex0] =
+        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->input_value[kIndex0]);
       MS_LOG(DEBUG) << "Clear device address for inputs[0] of " << op_name;
     }
   } else if (kDivOp.find(op_name) != kDivOp.end()) {
@@ -375,7 +376,6 @@ void FreeUselessValue(const FrontendOpRunInfoPtr &op_run_info, const GradParamPt
       }
     }
   }
-
   // Free special op memory
   FreeSpecialOpValue(op_run_info->op_grad_info->op_prim->name(), op_run_info, &op_run_info->op_grad_info->out_value);
 }
@@ -775,8 +775,8 @@ void GradExecutor::MakeNewTopCell(const InputArgsInfoPtr &input_args_info) {
                                                     top_input_args_info_->input_arg_base_shape_vec, true);
   }
   top_cell_->set_has_bprop_cut_op(input_args_info->has_custom_bprop);
-  top_cell_->set_grad_first(grad_first_);
-  grad_first_ = false;
+  top_cell_->set_grad_first(call_grad_api_first_);
+  call_grad_api_first_ = false;
   MS_LOG(DEBUG) << "New top cell, fg ptr " << fg.get() << ", top cell ptr " << top_cell_.get() << " with input args id "
                 << top_cell_->input_args_id();
 
@@ -910,7 +910,7 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
 void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   auto out_tensor = ConvertOutputValueToTensor(input_args_info->out_value, !top_cell()->jit_out_has_dict());
   std::vector<std::string> output_tensors_id;
-  PyNativeAlgo::DataConvert::ConvertValueTensorId(out_tensor, &output_tensors_id);
+  PyNativeAlgo::DataConvert::GetTensorIdFromOutputValue(out_tensor, &output_tensors_id);
   top_cell()->set_outputs_ids(std::move(output_tensors_id));
   if (out_tensor != nullptr) {
     input_args_info->out_value = out_tensor;
@@ -1215,7 +1215,6 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
     (void)need_gc_top_cell_list_.emplace_back(top_cell_);
     ClearBpropTask();
     top_cell_->ClearMetaGradInfo();
-    AsyncClearTopCell();
 
     // If top cell is pipeline top cell, finded_top_cell_ will be itself;
     // Otherwise, it ir top cell in already_run_top_cell_;
@@ -1224,6 +1223,8 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
       top_cell_ = finded_top_cell_;
       finded_top_cell_ = nullptr;
     }
+    // Top cell clean must after pipeline forward output replace, because replace_info can not be clear
+    AsyncClearTopCell();
     top_cell_->UpdateTopCellInfo(false, false, false);
     return RunGradGraph();
   }
@@ -1320,7 +1321,7 @@ bool GradExecutor::ReplacePipelineTopCellForwardOutput() {
   UpdatePipelineTopCellFowardTensor(pipeline_ir_top_cell->replace_info(), top_cell_->replace_info());
   pipeline_ir_top_cell->set_shadow_top_cell(top_cell_.get());
   top_cell_ = pipeline_ir_top_cell;
-  MS_LOG(DEBUG) << "Run no need compile ir top cell " << top_cell_;
+  MS_LOG(DEBUG) << "Run no need compile pipeline ir top cell " << top_cell_;
   return true;
 }
 
@@ -1568,8 +1569,8 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   // reason for this design is that if grad(net)(input) calls first and decrease 1 in EndGraphImpl, it will cause
   // matching problems during RunGrad due to the presence of Gradopration information in already_run_cell_id is not the
   // same. Gradopration information include grad order for distinguish high-order.
-  // Use flag: grad_first_ for distinguish this two scenarios. If scenarios 1 is taked, grad_first_ will not take
-  // effect, otherwise, it works.
+  // Use flag: call_grad_api_first_ for distinguish this two scenarios. If scenarios 1 is taked, call_grad_api_first_
+  // will not take effect, otherwise, it works.
   bool neee_increase_grad_order = NeedIncreaseGradOrder(obj_id);
 
   // Include grad position
@@ -1627,7 +1628,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
     }
   }
   if (!forward_run) {
-    grad_first_ = true;
+    call_grad_api_first_ = true;
   }
   forward_run ? MS_LOG(DEBUG) << "Top cell have already ran with input args id " << input_args_id
               : MS_LOG(DEBUG) << "Top cell no run before with input args id " << input_args_id;
@@ -1718,6 +1719,7 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
     ClearGradRes();
     return;
   }
+  top_cell_->ClearMetaGradInfo();
   MS_LOG(DEBUG) << "Do high grad";
   // first_grad_fg maybe modified in auto grad, and first_grad_fg can be used multiple times
   auto first_grad_fg = cur_run_bprop_graph;

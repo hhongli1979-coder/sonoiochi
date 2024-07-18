@@ -102,7 +102,9 @@ bool IsConstant(const ValuePtr &value) {
   if (value->isa<tensor::BaseTensor>()) {
     const auto &tensor = value->cast<tensor::BaseTensorPtr>();
     auto auto_grad_meta_data = tensor->auto_grad_meta_data();
-    MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
+    if (auto_grad_meta_data == nullptr) {
+      return true;
+    }
     if (auto_grad_meta_data->input_type() == InputType::kParameter ||
         auto_grad_meta_data->input_type() == InputType::kInput) {
       return false;
@@ -409,10 +411,6 @@ FuncGraphPtr IrGrad::Finish(const tensor::BaseTensorPtrList &weights, const std:
   // Replace Parameter of primal func graph with parameter of ad_param()->tape_;
   ReplacePrimalParameter(grad_attr.has_sens);
   PyNativeAlgo::Common::DumpGraphIR("before_final_opt.ir", ad_param()->tape_);
-  // Clear weights grad info
-  for (const auto &weight : weights) {
-    weight->set_auto_grad_meta_data(nullptr);
-  }
   return ad_param()->tape_;
 }
 
@@ -441,11 +439,10 @@ CNodePtr IrGrad::ConstructBpropGraphInput(const GradParamPtr &grad_param, const 
     if (!ir_bprop_->bprop_graph_run_by_single_op()) {
       ir_bprop()->set_bprop_graph_run_by_single_op([&grad_param]() {
         auto tensor = grad_param->op_grad_info->out_value->template cast<tensor::BaseTensorPtr>();
-        if (tensor == nullptr) {
+        if (tensor == nullptr || tensor->auto_grad_meta_data() == nullptr) {
           return false;
         }
         auto auto_grad_meta = tensor->auto_grad_meta_data();
-        MS_EXCEPTION_IF_NULL(auto_grad_meta);
         return auto_grad_meta->is_register_hook();
       }());
     }
@@ -480,13 +477,14 @@ AnfNodePtr IrGrad::BuildKNodeForCNodeInput(const ValuePtr &input, const abstract
   if (input->isa<tensor::BaseTensor>()) {
     const auto &tensor = input->cast<tensor::BaseTensorPtr>();
     const auto &auto_grad_meta_data = tensor->auto_grad_meta_data();
-    MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
-    auto k_node = auto_grad_meta_data->k_node();
-    if (k_node != nullptr) {
-      return k_node;
-    }
-    if (PyNativeAlgo::Common::IsParam(auto_grad_meta_data->input_type())) {
-      return ir_bprop_->MapParameter(input, abs);
+    if (auto_grad_meta_data != nullptr) {
+      auto k_node = auto_grad_meta_data->k_node();
+      if (k_node != nullptr) {
+        return k_node;
+      }
+      if (PyNativeAlgo::Common::IsParam(auto_grad_meta_data->input_type())) {
+        return ir_bprop_->MapParameter(input, abs);
+      }
     }
   } else if (input->isa<ValueSequence>() && !IsConstant(input)) {
     AnfNodePtrList inputs;
@@ -582,7 +580,9 @@ void IrGrad::UpdateSensParameter(const ValuePtr &value) {
   if (value->isa<tensor::BaseTensor>()) {
     const auto &sens_tensor = value->cast<tensor::BaseTensorPtr>();
     const auto &auto_grad_meta_data = sens_tensor->auto_grad_meta_data();
-    MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
+    if (auto_grad_meta_data == nullptr) {
+      return;
+    }
     const auto variable = auto_grad_meta_data->variable();
     // Return input parameter or weight parameter for net, if v is parameter just entry once
     if (auto_grad_meta_data->input_type() == InputType::kParameter && variable == nullptr) {
@@ -639,6 +639,7 @@ void IrGrad::SetSensAndWeights(const tensor::BaseTensorPtrList &weights, bool ha
   for (auto &weight : ad_param_->weights_used_in_graph_) {
     auto tensor = PyNativeAlgo::Common::GetTensorFromParam(weight);
     MS_EXCEPTION_IF_NULL(tensor);
+    // Need get grad, but not used in bprop graph
     if (need_grad_weights_.find(tensor->id()) == need_grad_weights_.end()) {
       UpdateTapeParameter(tensor);
     }
@@ -650,6 +651,7 @@ AnfNodePtr IrGrad::GetGradNodeByIndex(const tensor::BaseTensorPtr &tensor) {
   auto auto_grad_meta_data = tensor->auto_grad_meta_data();
   MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
   auto variable = auto_grad_meta_data->variable();
+  MS_LOG(DEBUG) << "Get variable " << (variable != nullptr ? variable->ToString() : "is nullptr");
   if (variable != nullptr && variable->is_need_grad()) {
     // If weight used in the forward network, but requires_grad is false, return zero like.
     if (tensor->param_info() != nullptr && !tensor->param_info()->requires_grad()) {
@@ -660,7 +662,8 @@ AnfNodePtr IrGrad::GetGradNodeByIndex(const tensor::BaseTensorPtr &tensor) {
     MS_EXCEPTION_IF_NULL(ir_variable);
     return ir_variable->RealDout();
   }
-  MS_LOG(INFO) << "parameter does not need grad, tensor: " << PyNativeAlgo::Common::GetIdByValue(tensor);
+  MS_LOG(INFO) << "weight not participate in forward calculation, but requires grad, id: "
+               << PyNativeAlgo::Common::GetIdByValue(tensor);
   return PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param()->tape_, tensor, nullptr, SpecialType::kZerosLikeType);
 }
 

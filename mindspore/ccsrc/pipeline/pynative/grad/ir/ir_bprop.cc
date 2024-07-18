@@ -410,9 +410,8 @@ AbstractBasePtr IrBprop::BuildForwardLastNode() {
   auto sens_variable = std::make_shared<IrVariable>(fn, ad_param_->sens_value_);
   if (ad_param_->sens_value_->isa<tensor::BaseTensor>()) {
     const auto &sens_tensor = ad_param_->sens_value_->cast<tensor::BaseTensorPtr>();
-    const auto &auto_grad_meta_data = sens_tensor->auto_grad_meta_data();
-    MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
-    if (PyNativeAlgo::Common::IsConstant(auto_grad_meta_data->input_type())) {
+    if (const auto &auto_grad_meta_data = sens_tensor->auto_grad_meta_data();
+        auto_grad_meta_data == nullptr || PyNativeAlgo::Common::IsConstant(auto_grad_meta_data->input_type())) {
       sens_variable->set_is_need_grad(false);
     }
   }
@@ -641,7 +640,9 @@ void IrBprop::CreateParameterAdjoint(const GradParamPtr &grad_param) const {
                                                graph_parameters[i]->abstract(), SpecialType::kZerosLikeType);
     auto func_node = std::make_shared<IrFunctionNode>(ad_param_->tape_, zeros_like_dout);
     // Copy to avoid corrupt real input grad info.
-    auto op_arg = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(grad_param->op_grad_info->input_value[i]);
+    auto op_arg =
+      PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(grad_param->op_grad_info->input_value[i], true);
+    MS_LOG(DEBUG) << "Clear auto grad meta info for graph parameters";
     ClearGradMetaData(op_arg);
     auto adjoint = std::make_shared<IrVariable>(func_node, op_arg, true);
     adjoint->set_k_node(param);
@@ -944,8 +945,11 @@ void IrBprop::UpdateNextEdge(const IrFunctionNodePtr &fn, const AnfNodePtr &din,
   if (input_arg->isa<tensor::BaseTensor>()) {
     tensor::BaseTensorPtr input_tensor = nullptr;
     input_tensor = input_arg->cast<tensor::BaseTensorPtr>();
-    auto auto_grad_meta_data = input_tensor->auto_grad_meta_data();
-    MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
+    const auto &auto_grad_meta_data = input_tensor->auto_grad_meta_data();
+    // Get scalar tensor
+    if (auto_grad_meta_data == nullptr) {
+      return;
+    }
     auto variable = auto_grad_meta_data->variable();
     if (variable == nullptr || !variable->is_need_grad()) {
       return;
