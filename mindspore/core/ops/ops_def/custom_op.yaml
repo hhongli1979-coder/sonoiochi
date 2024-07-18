@@ -6,7 +6,7 @@ custom:
       type_cast: list[tensor]
   returns:
     out:
-      dtype: tuple[tensor]
+      dtype: tensor
   function:
     disable: True
   class:
