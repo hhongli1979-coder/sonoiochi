@@ -139,6 +139,7 @@ from .array_func import (
     index_select,
     index_select_ext,
     max,
+    max_ex,
     argmax_ex,
     min,
     min_ex,
