@@ -1074,7 +1074,8 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
 
   // Cpu not support stream lock with LaunchKernel.
   if (!ActorDispatcher::enable_multi_stream() || is_multi_stream_process_skipped_) {
-    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope()
+                  << ", stream id : " << kernel_info_->stream_id();
     auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
@@ -1087,14 +1088,16 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     std::lock_guard<std::mutex> lock(
       multi_stream_controller->GetStreamMutex(device_contexts_[0], kernel_info_->stream_id()));
     ProcessMultiStreamBeforeKernelLaunch(context);
-    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope()
+                  << ", stream id : " << kernel_info_->stream_id();
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
     ProcessMultiStreamAfterKernelLaunch(context);
   } else {
     ProcessMultiStreamBeforeKernelLaunch(context);
-    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope()
+                  << ", stream id : " << kernel_info_->stream_id();
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
