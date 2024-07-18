@@ -22,6 +22,7 @@ os.environ["MS_ENABLE_LCCL"] = "1"
 os.environ["MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST"] = "MatMulAllReduce"
 os.environ["CUSTOM_MATMUL_SHUFFLE"] = "on"
 os.environ["RUN_MODE"] = "predict"
+os.environ["MS_ALLOC_CONF"] = "enable_vmm:False"
 TOELERANCE = 5e-2
 PEAK_MEMORY_NAME = "Actual peak memory usage (with fragments):"
 

@@ -25,6 +25,7 @@ from mindformers import LlamaConfig, TransformerOpParallelConfig, LlamaForCausal
 from mindformers.tools.register import MindFormerConfig
 from mindspore import set_seed
 from mindspore import Profiler
+from mindspore import context
 
 
 TOELERANCE = 5e-2
@@ -82,6 +83,8 @@ def build_model(config_path, batch_size=1, model_parallel=1, use_bf16=False):
     init_context(use_parallel=config.use_parallel,
                  context_config=config.context,
                  parallel_config=config.parallel)
+
+    context.set_context(mempool_block_size="5GB")
 
     model_config = LlamaConfig(**config.model.model_config)
 
