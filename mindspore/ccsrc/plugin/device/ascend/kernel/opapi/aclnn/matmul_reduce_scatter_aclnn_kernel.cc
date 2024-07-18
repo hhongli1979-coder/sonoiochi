@@ -57,9 +57,8 @@ bool MatmulReduceScatterAscend::Launch(const std::vector<KernelTensor *> &inputs
 
   input_a_.first = inputs[kIndex0];
   input_b_.first = inputs[kIndex1];
-  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, input_a_, input_b_, bias_, hccl_inner_comm_name_, reduce_op_,
-                                      comm_turn_, stream_mode_, outputs[kIndex0]));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, input_a_, input_b_, bias_, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
+        outputs[kIndex0]);
   return true;
 }
 

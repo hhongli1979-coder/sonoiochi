@@ -58,9 +58,8 @@ bool AllGatherMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
 
   input_a_.first = inputs[kIndex0];
   input_b_.first = inputs[kIndex1];
-  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, input_a_, input_b_, bias_, hccl_inner_comm_name_,
-                                      gather_index_, comm_turn_, stream_mode_, outputs[kIndex0], outputs[kIndex1]));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, input_a_, input_b_, bias_, hccl_inner_comm_name_, gather_index_, comm_turn_,
+        stream_mode_, outputs[kIndex0], outputs[kIndex1]);
   return true;
 }
 
