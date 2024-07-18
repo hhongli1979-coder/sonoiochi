@@ -58,10 +58,12 @@ from mindspore.common.file_system import FileSystem, _register_basic_file_system
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore.experimental import MapParameter
 from mindspore.ops import Cast
-from mindspore.parallel._cell_wrapper import get_allgather_cell
+from mindspore.parallel._cell_wrapper import get_allgather_cell, _single_parameter_broadcast
 from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_tensor_slice_index
 from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
-from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices, _is_in_auto_parallel_mode
+from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices, _is_in_auto_parallel_mode,\
+    _get_device_num
+from mindspore.parallel._auto_parallel_context import _get_auto_parallel_context
 from mindspore.parallel._parallel_serialization import _convert_to_list, _convert_to_layout, _build_searched_strategy, \
     _restore_group_info_list
 from mindspore.parallel._ps_context import _set_checkpoint_load_status, _store_warm_up_ptr_by_tensor, \
@@ -71,7 +73,6 @@ from mindspore.train._utils import read_proto
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
     split_mindir, split_dynamic_mindir
 from mindspore.common.generator import Generator
-from mindspore.train._utils import get_parameter_redundancy, remove_param_redundancy
 from mindspore.parallel.parameter_broadcast import parameter_broadcast
 from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
 
@@ -1138,7 +1139,7 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
 
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
                     dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None,
-                    crc_check=False):
+                    crc_check=False, param_layout=None):
     """
     Load checkpoint info from a specified file.
 
@@ -1245,7 +1246,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     if _warm_up_host_cache_enabled(parameter_dict):
         (is_worker, net_dict, warm_up_dict) = _warm_up_host_cache(parameter_dict, net)
     if net is not None:
-        load_param_into_net(net, parameter_dict, strict_load)
+        load_param_into_net(net, parameter_dict, strict_load, param_layout)
     if _warm_up_host_cache_enabled(parameter_dict):
         _warm_up_host_cache_post_process(is_worker, net_dict, warm_up_dict)
 
@@ -1484,7 +1485,7 @@ def _check_load_param_into_net(net, parameter_dict):
         parameter_dict.pop("random_op")
 
 
-def load_param_into_net(net, parameter_dict, strict_load=False):
+def load_param_into_net(net, parameter_dict, strict_load=False, param_layout=None):
     """
     Load parameters into network, return parameter list that are not loaded in the network.
 
@@ -1562,14 +1563,13 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
                        "'parameter_dict', please check whether the network structure is consistent "
                        "when training and loading checkpoint.".format(len(param_not_load)))
         logger.warning("{} are not loaded.".format(param_not_load))
-    if os.getenv("AITURBO") == "1" and net.parameter_layout_dict is not None:
-        param_layout = net.parameter_layout_dict
-        param_redundancy = get_parameter_redundancy(param_layout)
-        remove_param_redundancy_dict = remove_param_redundancy(param_redundancy)
-        target_parameter_name_set = set(parameter_dict.keys())
-        for rank_id, param_name_set in remove_param_redundancy_dict:
-            if param_name_set == target_parameter_name_set:
-                parameter_broadcast(net, param_layout, rank_id)
+    if param_layout is not None:
+        rank_id = get_rank()
+        device_num = _get_device_num()
+        stage_num = _get_auto_parallel_context("pipeline_stages")
+        chunk_size = device_num // stage_num
+        initial_rank = (rank_id // chunk_size) * chunk_size
+        _single_parameter_broadcast(net, param_layout, rank_id, initial_rank)
     return param_not_load, ckpt_not_load
 
 
