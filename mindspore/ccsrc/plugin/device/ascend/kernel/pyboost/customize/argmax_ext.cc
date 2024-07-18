@@ -29,15 +29,16 @@ tensor::BaseTensorPtr ArgMaxAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                             const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim) {
   OpRunner::InferOpOutput(op, input_x_tensor, dim, keepdim);
   int64_t dim_imm = 0;
-  bool keepdim_imm = GetValue<bool>(keepdim);
-
-  auto reshape_op = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
-  auto input_x_imm = reshape_op->Call(
-    input_x_tensor, std::make_shared<ValueTuple>(std::vector<ValuePtr>({std::make_shared<Int64Imm>(-1)})));
-
-  if (dim.has_value()) {
+  bool keepdim_imm = false;
+  auto input_x_imm = input_x_tensor;
+  if (dim != std::nullopt) {
     dim_imm = GetValue<int64_t>(dim.value());
-    input_x_imm = input_x_tensor;
+    keepdim_imm = GetValue<bool>(keepdim);
+  } else {
+    auto in_shape = input_x_tensor->shape();
+    int input_flatten_size = std::accumulate(in_shape.begin(), in_shape.end(), 1, std::multiplies<int64_t>());
+    input_x_imm = std::make_shared<BaseTensor>(*input_x_tensor);
+    input_x_imm->set_shape(ShapeVector{input_flatten_size});
   }
   // No need to convert input
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_x_imm);
