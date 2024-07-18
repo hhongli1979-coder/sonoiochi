@@ -21,13 +21,12 @@
 
 namespace mindspore {
 namespace kernel {
-acme::AcmeOpPtr AcmeAdd::CreateKernel(acme::InputsImmutableInfoList inputs_ii,
-                                      acme::OutputsImmutableInfoList outputs_ii,
+acme::AcmeOpPtr AcmeAdd::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
+                                      const acme::OutputsImmutableInfoList &outputs_ii,
                                       const std::vector<KernelTensor *> &ms_inputs,
                                       const std::vector<KernelTensor *> &ms_outputs) {
-  const std::string op_name = "Add";
-  return acme::CreateAddOp(inputs_ii, outputs_ii, op_name);
+  return acme::CreateAddOp(inputs_ii, outputs_ii, acme::kAcmeAddOpName);
 }
-// MS_ACME_KERNEL_FACTORY_REG(Add, AcmeAdd);
+MS_ACME_KERNEL_FACTORY_REG(Add, acme::kAcmeAddOpName, AcmeAdd);
 }  // namespace kernel
 }  // namespace mindspore

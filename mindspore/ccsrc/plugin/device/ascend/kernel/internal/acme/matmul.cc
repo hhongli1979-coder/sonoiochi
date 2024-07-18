@@ -22,18 +22,17 @@
 
 namespace mindspore {
 namespace kernel {
-acme::AcmeOpPtr AcmeMatmul::CreateKernel(acme::InputsImmutableInfoList inputs, acme::OutputsImmutableInfoList outputs,
+acme::AcmeOpPtr AcmeMatmul::CreateKernel(const acme::InputsImmutableInfoList &inputs,
+                                         const acme::OutputsImmutableInfoList &outputs,
                                          const std::vector<KernelTensor *> &ms_inputs,
                                          const std::vector<KernelTensor *> &ms_outputs) {
   acme::MatmulParam param;
   auto input_len = ms_inputs.size();
   param.transpose_a = ms_inputs[input_len - kIndex2]->GetValueWithCheck<bool>();
   param.transpose_b = ms_inputs[input_len - kIndex1]->GetValueWithCheck<bool>();
-  param.enable_shuffle = false; // the real definition is in acme
-  const std::string op_name = "MatMul";
-  return acme::CreateMatmulOp(inputs, outputs, param, op_name);
+  return acme::CreateMatmulOp(inputs, outputs, param, acme::kAcmeMatMulOpName);
 }
-MS_ACME_KERNEL_FACTORY_REG(MatMul, AcmeMatmul);
+MS_ACME_KERNEL_FACTORY_REG(MatMul, acme::kAcmeMatMulOpName, AcmeMatmul);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatMul, INPUT_NUM_2, INDEX_0, INDEX_1);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatMul, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
