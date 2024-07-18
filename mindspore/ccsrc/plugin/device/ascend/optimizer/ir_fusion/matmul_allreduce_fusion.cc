@@ -164,7 +164,6 @@ AnfNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &
 
   if (isKbkAclnnMode()) {
     auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
-    auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
     // current only support b tans
     MS_CHECK_TRUE_RET(!is_trans_a, {});
 
