@@ -65,6 +65,8 @@ bool DeviceResManager::DestroyEvent(const DeviceEventPtr &event) {
     return false;
   }
 
+  return true;
+
   std::lock_guard<std::mutex> lock(device_events_mutex_);
   const auto &iter = std::find(device_events_.begin(), device_events_.end(), event);
   if (iter == device_events_.end()) {

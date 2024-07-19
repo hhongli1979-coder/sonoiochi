@@ -28,22 +28,22 @@ namespace mindspore {
 namespace hal {
 CommHandlePy::~CommHandlePy() {
   // TODO  need?
-  if (device_ctx_ != nullptr && event_ != nullptr) {
-    // pynative::DispatchOp(
-    // std::make_shared<pynative::PassthroughFrontendTask>([device_ctx = device_ctx_, event = event_]() {
-    auto destroy_fn = [device_ctx = device_ctx_, event = event_]() {
-      MS_LOG(DEBUG) << "DestroyEvent, event:" << event;
-      if (device_ctx != nullptr && device_ctx->initialized()) {
-        device_ctx->device_res_manager_->DestroyEvent(event);
-      }
-    };
-    if (!runtime::OpExecutor::NeedSync()) {
-      runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-        std::make_shared<runtime::PassthroughDeviceTask>(destroy_fn));
-    } else {
-      destroy_fn();
-    }
-    // }));
+  if (device_ctx_ != nullptr) {
+    pynative::DispatchOp(
+      std::make_shared<pynative::PassthroughFrontendTask>([device_ctx = device_ctx_, event = event_]() {
+        auto destroy_fn = [device_ctx, event]() {
+          MS_LOG(DEBUG) << "DestroyEvent, event:" << event;
+          if (device_ctx != nullptr && device_ctx->initialized()) {
+            device_ctx->device_res_manager_->DestroyEvent(event);
+          }
+        };
+        if (!runtime::OpExecutor::NeedSync()) {
+          runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
+            std::make_shared<runtime::PassthroughDeviceTask>(destroy_fn));
+        } else {
+          destroy_fn();
+        }
+      }));
   }
 }
 
@@ -89,8 +89,9 @@ void CommHandlePy::Wait() {
                     << ", event:" << event << ", task_id_on_stream:" << *task_id_on_stream;
       // Release cross stream memory event, mark record_stream_id is use stream id, wait stream id is memory stream
       // id.
-      (void)device::MultiStreamController::GetInstance()->WaitEvent(device_ctx, *task_id_on_stream, *record_stream_id,
-                                                                    cur_stream_id);
+      // (void)device::MultiStreamController::GetInstance()->WaitEvent(device_ctx, *task_id_on_stream,
+      // *record_stream_id,
+      //                                                               cur_stream_id);
     };
     if (!runtime::OpExecutor::NeedSync()) {
       runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::make_shared<runtime::PassthroughDeviceTask>(wait_fn));

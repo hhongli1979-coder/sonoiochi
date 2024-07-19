@@ -530,8 +530,8 @@ DeviceEventPtr GeDeviceResManager::CreateEventWithFlag(bool enable_timing, bool 
   auto flag = enable_timing ? (ACL_EVENT_TIME_LINE | ACL_EVENT_SYNC) : ACL_EVENT_SYNC;
   auto event = std::make_shared<AscendEvent>(flag);
   MS_EXCEPTION_IF_NULL(event);
-  std::lock_guard<std::mutex> lock(device_events_mutex_);
-  device_events_.push_back(event);
+  // std::lock_guard<std::mutex> lock(device_events_mutex_);
+  // device_events_.push_back(event);
   return event;
 }
 

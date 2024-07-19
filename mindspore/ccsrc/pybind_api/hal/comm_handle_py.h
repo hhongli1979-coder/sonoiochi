@@ -40,6 +40,8 @@ class CommHandlePy {
   void RecordEvent(size_t stream_id);
   void Wait();
 
+  DeviceEventPtr event() const {return event_;}
+
  private:
   DeviceEventPtr event_{nullptr};
   // Transfer between multi-stage pipelines
