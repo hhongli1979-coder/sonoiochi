@@ -195,6 +195,7 @@ Status FlashAttentionScoreInfo::InitAttnMaskStrategies() {
     auto attn_mask_shape = inputs_shape_.at(GetStrategyRealIndex(ops::kFlashAttentionScoreInputAttnMaskIndex));
     int64_t s1_split_num_attn_mask = is_attn_mask_compressed_ ? 1 : s1_split_num_;
     int64_t s2_split_num_attn_mask = enable_ring_attention_ ? s1_split_num_attn_mask : 1;
+    s2_split_num_attn_mask = enable_flash_sp_ ? s1_split_num_attn_mask : s2_split_num_attn_mask;
     if (attn_mask_shape.size() == kSizeTwo) {
       // attn_mask_shape: (S1, S2)
       expect_strategies_[ops::kFlashAttentionScoreInputAttnMaskIndex] = {s1_split_num_attn_mask,
@@ -282,6 +283,7 @@ Status FlashAttentionScoreInfo::InitExpectedStrategies() {
 Status FlashAttentionScoreInfo::InitQKVTensorMap() {
   int64_t kv_head_num_map = kv_split_ ? dev_matrix_n1_dim_ : -1;
   auto dev_matrix_s2_dim = enable_ring_attention_ ? dev_matrix_s1_dim_ : -1;
+  dev_matrix_s2_dim = enable_flash_sp_ ? dev_matrix_s1_dim_ : dev_matrix_s2_dim;
   switch (input_layout_) {
     case FASInputLayoutMode::BSH:
       inputs_tensor_map_[ops::kFlashAttentionScoreInputQueryIndex] = {dev_matrix_batch_dim_, dev_matrix_s1_dim_,
@@ -380,6 +382,7 @@ Status FlashAttentionScoreInfo::InitAttnMaskSplittableInputs() {
     auto attn_mask_shape = inputs_shape_.at(GetStrategyRealIndex(ops::kFlashAttentionScoreInputAttnMaskIndex));
     int64_t attn_s1_group = is_attn_mask_compressed_ ? 0 : s1_group;
     int64_t attn_s2_group = enable_ring_attention_ ? attn_s1_group : 0;
+    attn_s2_group = enable_flash_sp_ ? attn_s1_group : attn_s2_group;
     if (attn_mask_shape.size() == kSizeTwo) {
       // attn_mask_shape: (S1, S2)
       splittable_inputs_[ops::kFlashAttentionScoreInputAttnMaskIndex] = {attn_s1_group, attn_s2_group};
@@ -402,6 +405,7 @@ Status FlashAttentionScoreInfo::InitSplittableInputs() {
   int64_t n1_group = 1;
   int64_t n2_group = kv_split_ ? n1_group : 0;
   int64_t s2_group = enable_ring_attention_ ? s1_group : 0;
+  s2_group = enable_flash_sp_ ? s1_group : s2_group;
   switch (input_layout_) {
     case FASInputLayoutMode::BSH:
       splittable_inputs_[ops::kFlashAttentionScoreInputQueryIndex] = {batch_group, s1_group, n1_group};
@@ -683,7 +687,28 @@ Status FlashAttentionScoreInfo::GetAttrs() {
       MS_LOG(ERROR) << "enable_ring_attention should be bool";
     }
   }
-  if (enable_ring_attention_) {
+  auto enable_ra_send_recv_iter = attrs_.find(ENABLE_RA_SEND_RECV);
+  if (enable_ra_send_recv_iter != attrs_.end()) {
+    MS_EXCEPTION_IF_NULL(enable_ra_send_recv_iter->second);
+    if (enable_ra_send_recv_iter->second->isa<BoolImm>()) {
+      enable_ra_send_recv_ = enable_ra_send_recv_iter->second->cast<BoolImmPtr>()->value();
+    }
+  }
+  if (!enable_ring_attention_ && enable_ra_send_recv_) {
+    MS_LOG(EXCEPTION) << "only in ring attention can set send/recv";
+  }
+  auto enable_flash_sp_iter = attrs_.find("enable_flash_sp");
+  if (enable_flash_sp_iter != attrs_.end()) {
+    MS_EXCEPTION_IF_NULL(enable_flash_sp_iter->second);
+    if (enable_flash_sp_iter->second->isa<BoolImm>()) {
+      enable_flash_sp_ = enable_flash_sp_iter->second->cast<BoolImmPtr>()->value();
+      enable_load_balance_ = false;
+      MS_LOG(WARNING) << "enable_flash_sp_: " << enable_flash_sp_;
+    } else {
+      MS_LOG(ERROR) << "enable_flash_sp should be bool";
+    }
+  }
+  if (enable_ring_attention_ || enable_flash_sp_) {
     if (input_layout_ != FASInputLayoutMode::BSH && input_layout_ != FASInputLayoutMode::BNSD) {
       MS_LOG(ERROR) << "Ring attention currently only supports BSH and BNSD layout";
     }
@@ -759,7 +784,7 @@ Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
     }
   } else {
     auto s2_split_num = key_strategy[qkv_seq_dim_];
-    if (s2_split_num != 1 && !enable_ring_attention_) {
+    if (s2_split_num != 1 && !enable_ring_attention_ && !enable_flash_sp_) {
       MS_LOG(ERROR) << name_ << ": The S-Dimension of input 'key' cannot be split, but got the strategy of key is "
                     << key_strategy;
       return FAILED;
@@ -776,6 +801,7 @@ Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
   n1_split_num_ = query_strategy[qkv_head_dim_];
 
   s2_split_num_ = enable_ring_attention_ ? s1_split_num_ : 1;
+  s2_split_num_ = enable_flash_sp_ ? s1_split_num_ : s2_split_num_;
 
   n2_split_num_ = key_strategy[qkv_head_dim_];
 
