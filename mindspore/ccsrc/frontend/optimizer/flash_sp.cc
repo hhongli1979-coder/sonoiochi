@@ -68,7 +68,6 @@ FlashSPInfo::FlashSPInfo(CNodePtr fa_score_node) {
   MS_EXCEPTION_IF_NULL(flash_score_info_ptr);
 
   flashsp_num_ = flash_score_info_ptr->s1_split_num();
-  is_input_passed_ = flash_score_info_ptr->is_input_passed();
   dev_rank_id_ = g_device_manager->global_rank();
 
   auto rankList = flash_score_info_ptr->GetSPRankList();
@@ -80,6 +79,7 @@ FlashSPInfo::FlashSPInfo(CNodePtr fa_score_node) {
   }
   send_rank_id_ = rankList[(pos + 1) % rankList.size()];
   recv_rank_id_ = rankList[(pos + rankList.size() - 1) % rankList.size()];
+  actual_seq_length_size_ = flash_score_info_ptr->GetActualSeqLengthSize();
 }
 namespace {
 using CNodePtrPair = std::pair<CNodePtr, CNodePtr>;
@@ -292,7 +292,7 @@ CNodePtr NewCastNode(const AnfNodePtr &tensor_node, const TypeId &dtype) {
   return cast_node;
 }
 
-CNodePtr NewTransposeNode(const AnfNodePtr &tensor_node, const AnfNodePtr &tuple, ShapeVector output_shape) {
+CNodePtr NewTransposeNode(const AnfNodePtr &tensor_node, const AnfNodePtr &tuple) {
   MS_EXCEPTION_IF_NULL(tensor_node);
   MS_EXCEPTION_IF_NULL(tuple);
   std::vector<AnfNodePtr> transpose_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimTranspose->name())),
@@ -334,6 +334,121 @@ tensor::TensorPtr make_mask_tensor(TypeId type_id, ShapeVector shape, uint8_t va
     }
   }
   return mask_tensor;
+}
+
+CNodePtr NewRangeNode(const FuncGraphPtr &fg, int64_t actual_size) {
+  MS_EXCEPTION_IF_NULL(fg);
+  constexpr int range_op_max_value = 1000000;
+  std::vector<AnfNodePtr> range_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimRange->name())),
+                                          NewValueNode<int64_t>(1), NewValueNode<int64_t>(actual_size + 1),
+                                          NewValueNode<int64_t>(1), NewValueNode<int64_t>(range_op_max_value)};
+  auto node_range = fg->NewCNode(range_inputs);
+  MS_EXCEPTION_IF_NULL(node_range);
+  return node_range;
+}
+
+CNodePtr NewRollNode(const AnfNodePtr &actual_seq) {
+  MS_EXCEPTION_IF_NULL(actual_seq);
+  std::vector<AnfNodePtr> roll_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimRoll->name())), actual_seq,
+                                         parallel::CreateTuple({1}), parallel::CreateTuple({0})};
+  auto node_roll = actual_seq->func_graph()->NewCNode(roll_inputs);
+  MS_EXCEPTION_IF_NULL(node_roll);
+  return node_roll;
+}
+
+CNodePtr NewRepeatNode(const AnfNodePtr &range, const AnfNodePtr &repeat_nums, int64_t output_size) {
+  MS_EXCEPTION_IF_NULL(range);
+  MS_EXCEPTION_IF_NULL(repeat_nums);
+  std::vector<AnfNodePtr> repeat_inputs = {
+    NewValueNode(std::make_shared<Primitive>(prim::kPrimRepeatInterleaveTensor->name())), range, repeat_nums,
+    NewValueNode<int64_t>(0), NewValueNode<int64_t>(output_size)};
+  auto node_repeat = repeat_nums->func_graph()->NewCNode(repeat_inputs);
+  MS_EXCEPTION_IF_NULL(node_repeat);
+  return node_repeat;
+}
+
+CNodePtr NewEqualNode(const AnfNodePtr &tensor1, const AnfNodePtr &tensor2) {
+  MS_EXCEPTION_IF_NULL(tensor1);
+  MS_EXCEPTION_IF_NULL(tensor2);
+  std::vector<AnfNodePtr> equal_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimEqual->name())), tensor1,
+                                          tensor2};
+  auto node_equal = tensor1->func_graph()->NewCNode(equal_inputs);
+  MS_EXCEPTION_IF_NULL(node_equal);
+  return node_equal;
+}
+
+CNodePtr NewTriuNode(const AnfNodePtr &tensor, const AnfNodePtr &diag) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(diag);
+  std::vector<AnfNodePtr> triu_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimTriu->name())), tensor,
+                                         diag};
+  auto node_triu = tensor->func_graph()->NewCNode(triu_inputs);
+  MS_EXCEPTION_IF_NULL(node_triu);
+  return node_triu;
+}
+
+void GenerateActualMask(int index, int64_t rank_id, int64_t sp_num, int64_t actual_shape, const ShapeVector &s_shape,
+                        const AnfNodePtr &actual_node, vector<AnfNodePtr> *node_masks) {
+  AnfNodePtr actual_input = nullptr;
+  auto actual_cnode = actual_node->cast<CNodePtr>();
+  if (actual_cnode != nullptr && actual_cnode->inputs().size() > 1) {
+    actual_input = actual_cnode->input(1);  // fa actual seq input is ValueToTuple, so get it first input
+  }
+  if (actual_input == nullptr || actual_shape == 0) {
+    MS_LOG(INFO) << "Input of actual_seq_length is required when enable eod reset attention mask.";
+    return;
+  }
+
+  auto node_range = NewRangeNode(actual_input->func_graph(), actual_shape);
+
+  auto node_roll = NewRollNode(actual_input);
+
+  auto node_sub = NewSubNode(actual_input, node_roll);
+
+  tensor::TensorPtr const_tensor =
+    std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{actual_shape});
+  int64_t *int_data = reinterpret_cast<int64_t *>(const_tensor->data_c());
+  int_data[0] = sp_num * s_shape[0];
+  for (int i = 1; i < actual_shape; ++i) {
+    int_data[i] = 0;
+  }
+  auto const_seq = NewValueNode(MakeValue(const_tensor));
+
+  auto node_add = NewAddNode(node_sub, const_seq);
+
+  auto node_repeat = NewRepeatNode(node_range, node_add, sp_num * s_shape[0]);
+
+  auto node_split = NewSplitNode(node_repeat, 0, sp_num);
+
+  auto node_get_tuple_w = NewTupleGetItemNode(node_split, index);
+
+  auto node_get_tuple_h = NewTupleGetItemNode(node_split, rank_id);
+
+  auto node_w_tile = NewTileNode(node_get_tuple_w, parallel::CreateTuple({s_shape[0], 1}));
+
+  auto node_reshape = NewReshapeNode(node_get_tuple_h, {s_shape[0], 1}, TypeId::kNumberTypeInt64);
+
+  auto node_h_tile = NewTileNode(node_reshape, parallel::CreateTuple({1, s_shape[1]}));
+
+  auto node_equal = NewEqualNode(node_h_tile, node_w_tile);
+
+  std::vector<AnfNodePtr> logical_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimLogicalNot->name()))};
+  if (rank_id * s_shape[0] == index * s_shape[1]) {
+    auto node_tran_triu = NewTransposeNode(node_equal, parallel::CreateTuple({1, 0}));
+    auto node_tril = NewTriuNode(node_tran_triu, NewValueNode<int64_t>(0));
+    auto node_tran_tril = NewTransposeNode(node_tril, parallel::CreateTuple({1, 0}));
+    logical_inputs.emplace_back(node_tran_tril);
+  } else if (rank_id * s_shape[0] < index * s_shape[1]) {
+    auto value_node0 =
+      NewValueNode(MakeValue(make_mask_tensor(TypeId::kNumberTypeInt64, {s_shape[0], s_shape[1]}, 0, false)));
+    logical_inputs.emplace_back(value_node0);
+  } else {
+    logical_inputs.emplace_back(node_equal);
+  }
+
+  auto node_logical = node_equal->func_graph()->NewCNode(logical_inputs);
+
+  node_masks->emplace_back(node_logical);
 }
 
 AnfNodePtr GetActualMask(int index, int64_t rank_id, TypeId mask_dtype, ShapeVector mask_shape) {
@@ -415,8 +530,8 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
     attention_output =
       NewReshapeNode(attention_output, {fa_b, fa_s1, fa_n1, fa_h1 / fa_n1}, TypeId::kNumberTypeFloat16);
     AnfNodePtr tmp_tup = parallel::CreateTuple({0, 2, 1, 3});
-    (*acc_attention) = NewTransposeNode(*acc_attention, tmp_tup, {fa_b, fa_n1, fa_s1, fa_h1 / fa_n1});
-    attention_output = NewTransposeNode(attention_output, tmp_tup, {fa_b, fa_n1, fa_s1, fa_h1 / fa_n1});
+    (*acc_attention) = NewTransposeNode(*acc_attention, tmp_tup);
+    attention_output = NewTransposeNode(attention_output, tmp_tup);
   }
   (*acc_attention) = NewCastNode(*acc_attention, TypeId::kNumberTypeFloat32);
   attention_output = NewCastNode(attention_output, TypeId::kNumberTypeFloat32);
@@ -427,7 +542,7 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
   common::AnfAlgo::SetNodeAttr("FLASH_INDEX", GetFlashIndexString(fa_index, index), *acc_attention);
   if (input_layout == FASInputLayoutMode::BSH) {
     auto tmp_tup1 = parallel::CreateTuple({0, 2, 1, 3});
-    (*acc_attention) = NewTransposeNode(*acc_attention, tmp_tup1, {fa_b, fa_s1, fa_n1, fa_h1 / fa_n1});
+    (*acc_attention) = NewTransposeNode(*acc_attention, tmp_tup1);
     (*acc_attention) = NewReshapeNode(*acc_attention, {fa_b, fa_s1, fa_h1}, TypeId::kNumberTypeFloat32);
   }
   (*history_max) = temp_max;
@@ -444,17 +559,13 @@ CNodePtr CreateReplaceFSPGraph(const FuncGraphManagerPtr &manager,
 
   auto key_node = fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputKeyIndex + 1);
   auto value_node = fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputValueIndex + 1);
+  auto attn_node = fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputAttnMaskIndex + 1);
+  auto actual_node =
+    fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputActualSeqQlenIndex + 1);
 
+  int64_t actual_shape_size = fsp_info->actual_seq_length_size();
   int64_t sp_num = fsp_info->GetSPNum(), rank_id = fsp_info->GetRankId();
   int64_t send_rank_id = fsp_info->GetSendRankId(), recv_rank_id = fsp_info->GetRecvRankId();
-  std::vector<bool> is_input_passed = fsp_info->GetIsInputPassed();
-
-  CNodePtr attn_mask_split_node;
-  if (is_input_passed[ops::kFlashAttentionScoreInputAttnMaskIndex]) {
-    auto attn_mask_node =
-      fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputAttnMaskIndex + 1);
-    attn_mask_split_node = NewSplitNode(attn_mask_node, kIndex1, sp_num);  // mask has been split in 0 dim by sp_num?
-  }
 
   std::shared_ptr<OperatorInfo> operator_info = fa_score_node->user_data<parallel::OperatorInfo>();
   auto flash_score_info_ptr = std::dynamic_pointer_cast<FlashAttentionScoreInfo>(operator_info);
@@ -472,6 +583,11 @@ CNodePtr CreateReplaceFSPGraph(const FuncGraphManagerPtr &manager,
   int64_t fa_b, fa_s1, fa_h1, fa_s2;
   GetBSHFromShape(input_layout, q_shape, kv_shape, &fa_b, &fa_s1, &fa_h1, &fa_s2);
 
+  auto pos = GetPosInSpDevice(flash_score_info_ptr, rank_id);
+  vector<AnfNodePtr> node_masks;
+  for (int i = 0; i < sp_num; ++i) {
+    GenerateActualMask(i, pos, sp_num, actual_shape_size, {fa_s1, fa_s2}, actual_node, &node_masks);
+  }
   CNodePtr local_fa_node, kv_received_tuple, softmax_max, softmax_sum, softmax_out, attention_output;
   CNodePtr history_max, history_sum, acc_attention;
   AnfNodePtr actual_mask;
@@ -490,18 +606,20 @@ CNodePtr CreateReplaceFSPGraph(const FuncGraphManagerPtr &manager,
         NewNeighborExchangeNode(kv_concat_tuple, {send_rank_id}, {recv_rank_id}, fa_index, i, neigh_shape);
     }
 
-    auto pos = GetPosInSpDevice(flash_score_info_ptr, rank_id);
-    // the index of flash_score_info_ptr->GetSPRankList() where the rank_id locates
-    if (is_input_passed[ops::kFlashAttentionScoreInputAttnMaskIndex] && attn_mask_split_node != nullptr) {
-      auto pos_index = GetUDMaskIndex(i, pos, sp_num);
+    auto pos_index = GetUDMaskIndex(i, pos, sp_num);
+    fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputKeyIndex] = key_node;
+    fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputValueIndex] = value_node;
+    if (!IsValueNode<None>(attn_node)) {
+      auto attn_mask_split_node = NewSplitNode(attn_node, kIndex1, sp_num);  // mask has been split in 0 dim by sp_num?
       actual_mask = NewTupleGetItemNode(attn_mask_split_node, pos_index);
+    } else if (IsValueNode<None>(attn_node) && !node_masks.empty()) {  // eod reset attention mask
+      actual_mask = node_masks[pos_index];
     } else {
       actual_mask = GetActualMask(i, pos, TypeId::kNumberTypeUInt8, Shape{fa_s1, fa_s2});
     }
-    fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputKeyIndex] = key_node;
-    fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputValueIndex] = value_node;
-    fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputAttnMaskIndex] = actual_mask;
-
+    if (actual_mask != nullptr) {
+      fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputAttnMaskIndex] = actual_mask;
+    }
     local_fa_node = NewFlashAttentionScoreNode(fa_inputs, fa_index, i);
     common::AnfAlgo::CopyNodeAttrs(fa_score_node, local_fa_node);
 
