@@ -639,12 +639,17 @@ void CodeGenerator::BuildOper(ValueNode *node, int index) {
   }
 }
 
-void CodeGenerator::Init() {
+void CodeGenerator::Init(bool is_captured_code) {
   const int size = SizeToInt(nodes_->inputs.size());
   code_.co_nlocals = size;
   for (int i = 0; i < size; ++i) {
     ValueNode *param = nodes_->inputs[i];
     locals_map_[param] = i;
+
+    if (is_captured_code && param->GetOpcode() == LOAD_DEREF) {
+      // Graph parameter may be a closure variable (non-local value), and opcode would be LOAD_DEREF
+      continue;
+    }
     MS_EXCEPTION_IF_CHECK_FAIL(!IsNonLocalValue(param), "got nonlocal parameter node: " + param->ToString());
   }
 }
@@ -714,7 +719,7 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
                                                 int argc, unsigned code_flag) const {
   CodeGenerator code_gen(&captured_);
   code_gen.SetGlobals(GetGlobals());
-  code_gen.Init();
+  code_gen.Init(true);
   code_gen.AddInstrs(std::move(load_oper));
   code_gen.Build();
   code_gen.GenReturn();
@@ -1167,9 +1172,16 @@ void GraphParameterBuilder::Init(const std::vector<ValueNode *> &args, const std
 
 void GraphParameterBuilder::Build(const std::unordered_map<ValueNode *, int> &locals) {
   auto Load = [&locals](ValueNode *param) {
+    // 1.Search from local variables
     auto iter = locals.find(param);
-    MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
-    return std::make_unique<Instr>(LOAD_FAST, iter->second);
+    if (iter != locals.end()) {
+      return std::make_unique<Instr>(LOAD_FAST, iter->second);
+    }
+    // 2.Maybe a closure variable
+    if (param->GetOpcode() == LOAD_DEREF) {
+      return std::make_unique<Instr>(LOAD_DEREF, param->GetOparg());
+    }
+    MS_EXCEPTION_IF_CHECK_FAIL(false, "Can't find graph parameters from interpret-locals and closures");
   };
 
   /**
