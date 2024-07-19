@@ -59,6 +59,7 @@
 #include "frontend/parallel/pass/overlap_recompute_allgather_and_flashattention_grad.h"
 #include "frontend/parallel/pass/assign_add_opt.h"
 #include "frontend/parallel/pass/float32_redistribution.h"
+#include "frontend/parallel/pass/swap_dp_allreduce_reducescatter.h"
 #include "frontend/parallel/pass/merge_cast_opt.h"
 #include "frontend/parallel/pass/remove_cast_before_assign_add.h"
 #include "frontend/parallel/pass/bias_add_comm_swap.h"
@@ -841,6 +842,12 @@ bool ForceFp32Comm(const ResourcePtr &resource) {
   return true;
 }
 
+bool SwapDpAllReduceReduceScatterPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::SwapDpAllreduceReduceScatter(resource->func_graph());
+  return true;
+}
+
 bool RemoveCastBeforeAssignAdd(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::RemoveCastBeforeAssignAdd(resource->func_graph());
@@ -940,6 +947,12 @@ bool BeginEndOverlapInlinePass(const ResourcePtr &resource) {
 bool OverlapGradMatmulAndGradAllreduce(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::OverlapGradMatmulAndGradAllreduce(resource->func_graph());
+  return true;
+}
+
+bool OverlapOptShardGradInPipelinePass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OverlapOptShardGradInPipeline(resource->func_graph());
   return true;
 }
 
@@ -1233,6 +1246,7 @@ std::vector<PassItem> kVmPasses = {
   {"add_recomputation", AddRecomputationPass},
   {"cse_after_recomputation", OptAfterRecomputeGroup},
   {"environ_conv", EnvironConversionPass},
+  {"swap_dp_allreduce_reducescatter", SwapDpAllReduceReduceScatterPass},
   {"bias_add_comm_swap", BiasAddCommSwap},
   {"label_micro_interleaved_index", LabelMicroInterleavedIndexPass},
   {"label_fine_grained_interleaved_index", LabelFineGrainedInterleavedIndexPass},
@@ -1248,6 +1262,7 @@ std::vector<PassItem> kVmPasses = {
   {"comm_op_add_attrs", CommOpAddAttrs},
   {"add_comm_op_reuse_tag", AddCommOpReusePass},
   {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
+  {"overlap_opt_shard_grad_in_pipeline", OverlapOptShardGradInPipelinePass},
   {"grouped_pairwise_exchange_alltoall", GroupedPairwiseExchangeAllToAllPass},
   {"overlap_recompute_and_grad_model_parallel", OverlapRecomputeAndGradModelParallel},
   {"overlap_grad_matmul_and_grad_allreduce", OverlapGradMatmulAndGradAllreduce},

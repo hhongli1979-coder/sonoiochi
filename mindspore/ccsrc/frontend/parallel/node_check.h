@@ -22,6 +22,8 @@
 namespace mindspore {
 namespace parallel {
 bool IsInBatchParallelBlackList(const PrimitivePtr &prim);
+bool IsFromParallelOptimizerRs(const AnfNodePtr &node);
+bool IsFromGradMirrorAR(const AnfNodePtr &node);
 }  // namespace parallel
 }  // namespace mindspore
 
