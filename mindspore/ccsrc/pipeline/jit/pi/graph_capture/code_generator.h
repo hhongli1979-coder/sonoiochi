@@ -101,7 +101,9 @@ class CodeGenerator {
   void EraseUnusedInstr();
 
   // initialize local map of parameters
-  void Init();
+  // If NodeSet is captured code, then is_captured_code should be true. Otherwise (NodeSet is interpret code),
+  // is_captured_code should be false
+  void Init(bool is_captured_code = false);
 
   // build bytecode by nodes
   void Build();
