@@ -95,12 +95,13 @@ def check_ge_dump_structure_acl(dump_path, num_iteration, device_num=1, check_ov
     assert os.path.isdir(dump_path)
     iteration_path = os.path.join(dump_path, str(num_iteration))
     assert os.path.isdir(iteration_path)
+    dump_device_num = 0
     sub_paths = os.listdir(iteration_path)
     for sub_path in sub_paths:
         time_path = os.path.join(iteration_path, sub_path)
         assert os.path.isdir(time_path)
         device_paths = os.listdir(time_path)
-        assert len(device_paths) == device_num
+        dump_device_num += len(device_paths)
         for device_path in device_paths:
             assert device_path.isdigit()
             abs_device_path = os.path.join(time_path, device_path)
@@ -109,6 +110,7 @@ def check_ge_dump_structure_acl(dump_path, num_iteration, device_num=1, check_ov
                 check_acldump_wholegraph(abs_device_path, check_overflow, saved_data)
             else:
                 check_aclnn_dump(abs_device_path)
+    assert dump_device_num == device_num
 
 
 def run_ge_dump(test_name):
