@@ -36,6 +36,7 @@ class InferenceSwiGLUFusion : public PatternProcessPass {
  private:
   bool Init() const;
   CNodePtr CreateSwiGLUNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv) const;
+  bool CheckInputDim(const AnfNodePtr &input_node, const AnfNodePtr &axis_node) const;
 
  protected:
   mutable VarPtr input_ = nullptr;

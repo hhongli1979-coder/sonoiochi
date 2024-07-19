@@ -26,6 +26,7 @@ namespace kernel {
 internal::OpParamPtr InternalActivation::CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                                        const std::vector<KernelTensor *> &outputs) {
   internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
+  dim_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
   SetComputeType(param_ptr);
   return param_ptr;
 }
@@ -57,6 +58,7 @@ class InternalSwiGLU : public InternalActivation {
   void SetComputeType(internal::OpParamPtr param_ptr) override {
     param_ptr->opId = internal::OpId::SwiGLU;
     internal::ActivationParam op_param;
+    op_param.dim = dim_;
     op_param.activationType = internal::ActivationParam::ACTIVATION_SWIGLU_FORWARD;
     param_ptr->specificParam = op_param;
   }
