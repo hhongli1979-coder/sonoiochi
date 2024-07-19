@@ -387,4 +387,12 @@ if [[ ${Run_benchmark_ge_status} != 0 ]]; then
 fi
 echo "Run_Benchmark success"
 Print_Benchmark_Result $run_benchmark_result_file
+
+python ${basepath}/../st/python/test_single_op.py
+RET=$?
+if [ ${RET} -ne 0 ]; then
+    echo "run python failed!"
+    exit ${RET}
+fi
+
 exit 0
