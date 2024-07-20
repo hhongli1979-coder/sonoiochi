@@ -13,10 +13,9 @@ from mindspore.parallel._tensor import _get_tensor_strategy, _construct_from_to_
     _get_needed_rank_transform_operator_map_by_layouts, \
     _generate_transform_operator_stack, _apply_tensor_transform_operators, _construct_tensor_layout_for_opt_shard, \
     _extract_layout_item
-from mindspore.parallel.checkpoint_transform import rank_list_for_transform
 from safetensors import safe_open
 from mindspore.parallel._parallel_serialization import _convert_to_list, _convert_to_layout, _build_searched_strategy, \
-    _restore_group_info_list
+    _restore_group_info_list, _load_protobuf_strategy
 
 from tqdm import tqdm
 from safetensors.numpy import save_file, load_file
@@ -52,7 +51,7 @@ def _process_file(file_info):
     save_file(param_dict_numpy, dst_file)
 
 
-def ms_to_safetensors(file_path, save_path=None, name_map=None, reg_match=None, processes_num=1):
+def ckpt_to_safetensors(file_path, save_path=None, name_map=None, file_name_regex=None, processes_num=1):
     """
     Converts MindSpore checkpoint files into safetensors format and saves them to `save_path`.
 
@@ -60,7 +59,7 @@ def ms_to_safetensors(file_path, save_path=None, name_map=None, reg_match=None, 
         file_path (str): Path to the directory containing checkpoint files or a single checkpoint file (.ckpt).
         save_path (str, optional): Directory path where safetensors files will be saved. Defaults: ``None``.
         name_map (dict, optional): Dictionary mapping original parameter names to new names. Defaults: ``None``.
-        reg_match (str, optional): Regular expression used to match the file that needs to be converted.
+        file_name_regex (str, optional): Regular expression used to match the file that needs to be converted.
                                    Defaults: ``None``.
         processes_num (int, optional): Number of processes to use for parallel processing. Defaults: 1.
     Raises:
@@ -72,41 +71,50 @@ def ms_to_safetensors(file_path, save_path=None, name_map=None, reg_match=None, 
 
     Examples:
         >>> import mindspore as ms
-        >>> ms.ms_to_safetensors("./ckpt_save_path")
-        >>> ms.ms_to_safetensors("./ckpt_save_path/rank0/checkpoint_0.ckpt")
-        >>> ms.ms_to_safetensors(file_path="./ckpt_save_path/rank0/checkpoint_0.ckpt", save_path="./new_path/")
+        >>> ms.ckpt_to_safetensors("./ckpt_save_path")
+        >>> ms.ckpt_to_safetensors("./ckpt_save_path/rank0/checkpoint_0.ckpt")
+        >>> ms.ckpt_to_safetensors(file_path="./ckpt_save_path/rank0/checkpoint_0.ckpt", save_path="./new_path/")
         >>> namemap = {"lin.weight":"new_name"}
-        >>> ms.ms_to_safetensors("./ckpt_save_path/rank0/checkpoint_0.ckpt", "./new_path/", namemap)
+        >>> ms.ckpt_to_safetensors("./ckpt_save_path/rank0/checkpoint_0.ckpt", "./new_path/", namemap)
     """
     is_dir = os.path.isdir(file_path)
     is_file = os.path.isfile(file_path)
     if not is_dir and not is_file:
-        raise ValueError(f"For 'ms_to_safetensors', the input path must be a valid path or file, but got {file_path}")
+        raise ValueError(f"For 'ckpt_to_safetensors', the input path must be a valid path or file, but got {file_path}")
     if save_path and os.path.splitext(save_path)[1]:
-        raise ValueError(f"For 'ms_to_safetensors', the save_path must be a directory, but got '{save_path}'")
+        raise ValueError(f"For 'ckpt_to_safetensors', the save_path must be a directory, but got '{save_path}'")
     if not isinstance(name_map, dict):
         raise ValueError(
-            f"For 'ms_to_safetensors', the type of 'name_map' must be a directory, but got '{type(name_map)}'")
+            f"For 'ckpt_to_safetensors', the type of 'name_map' must be a directory, but got '{type(name_map)}'")
 
     if is_dir:
         tasks = []
-        for root, _, files in os.walk(file_path):
-            dst_root = os.path.join(save_path, os.path.relpath(root, file_path)) if save_path else root
-            os.makedirs(dst_root, exist_ok=True)
-            for file in files:
-                if file.endswith(".ckpt"):
-                    if reg_match is None or (reg_match is not None and re.findall(reg_match, file)):
-                        cur_ckpt_path = os.path.join(root, file)
-                        tasks.append((cur_ckpt_path, name_map, dst_root, file))
+        for root, dirs, files in os.walk(file_path):
+            if root == file_path:
+                rank_dirs = [d for d in dirs if d.startswith('rank')]
+                if not rank_dirs:
+                    raise ValueError(
+                        f"For 'ckpt_to_safetensors', no directories starting with 'rank' found in {file_path}")
+
+                for rank_dir in rank_dirs:
+                    rank_dir_path = os.path.join(root, rank_dir)
+                    dst_root = os.path.join(save_path,
+                                            os.path.relpath(rank_dir_path, file_path)) if save_path else rank_dir_path
+                    os.makedirs(dst_root, exist_ok=True)
+                    for file in os.listdir(rank_dir_path):
+                        if file.endswith(".ckpt"):
+                            if file_name_regex is None or (
+                                    file_name_regex and re.findall(file_name_regex, file)):
+                                cur_ckpt_path = os.path.join(rank_dir_path, file)
+                                tasks.append((cur_ckpt_path, name_map, dst_root, file))
 
         with mp.Pool(processes=processes_num) as pool:
             list(tqdm(pool.imap(_process_file, tasks), total=len(tasks)))
-
     elif is_file:
         if not file_path.endswith(".ckpt"):
-            raise ValueError(f"For 'ms_to_safetensors', the input file must be a .ckpt file, but got {file_path}")
-        if reg_match is not None and not re.findall(reg_match, file_path):
-            raise ValueError(f"For 'ms_to_safetensors', the input file does not match the regular expression.")
+            raise ValueError(f"For 'ckpt_to_safetensors', the input file must be a .ckpt file, but got {file_path}")
+        if file_name_regex is not None and not re.findall(file_name_regex, file_path):
+            raise ValueError(f"For 'ckpt_to_safetensors', the input file does not match the regular expression.")
         if save_path and not os.path.exists(save_path):
             os.makedirs(save_path, exist_ok=True)
 
@@ -124,7 +132,7 @@ def _process_file_safetensors(file_info):
     ms.save_checkpoint(param_dict_tensor, dst_file)
 
 
-def safetensors_to_ms(file_path, save_path=None, name_map=None, reg_match=None, processes_num=1):
+def safetensors_to_ckpt(file_path, save_path=None, name_map=None, file_name_regex=None, processes_num=1):
     """
     Converts safetensors files into MindSpore checkpoint format and saves them to `save_path`.
 
@@ -132,7 +140,7 @@ def safetensors_to_ms(file_path, save_path=None, name_map=None, reg_match=None, 
         file_path (str): Path to the directory containing safetensors files or a single safetensors file (.safetensors).
         save_path (str, optional): Directory path where checkpoint files will be saved. Defaults: ``None``.
         name_map (dict, optional): Dictionary mapping original parameter names to new names. Defaults: ``None``.
-        reg_match (str, optional): Regular expression used to match the file that needs to be converted.
+        file_name_regex (str, optional): Regular expression used to match the file that needs to be converted.
                                    Defaults: ``None``.
         processes_num (int, optional): Number of processes to use for parallel processing. Defaults: 1.
 
@@ -145,42 +153,50 @@ def safetensors_to_ms(file_path, save_path=None, name_map=None, reg_match=None, 
 
     Examples:
         >>> import mindspore as ms
-        >>> ms.safetensors_to_ms("./safetensors_save_path")
-        >>> ms.safetensors_to_ms("./safetensors_save_path/rank0/checkpoint_0.safetensors")
-        >>> ms.safetensors_to_ms(file_path="./safetensors_save_path/rank0/checkpoint_0.safetensors", save_path="./new_path/")
+        >>> ms.safetensors_to_ckpt("./safetensors_save_path")
+        >>> ms.safetensors_to_ckpt("./safetensors_save_path/rank0/checkpoint_0.safetensors")
+        >>> ms.safetensors_to_ckpt(file_path="./safetensors_save_path/rank0/checkpoint_0.safetensors", save_path="./new_path/")
         >>> namemap = {"lin.weight":"new_name"}
-        >>> ms.safetensors_to_ms("./safetensors_save_path/rank0/checkpoint_0.safetensors",  "./new_path/", namemap)
+        >>> ms.safetensors_to_ckpt("./safetensors_save_path/rank0/checkpoint_0.safetensors",  "./new_path/", namemap)
     """
     is_dir = os.path.isdir(file_path)
     is_file = os.path.isfile(file_path)
     if not is_dir and not is_file:
-        raise ValueError(f"For 'safetensors_to_ms', the input path must be a valid path or file, but got {file_path}")
+        raise ValueError(f"For 'safetensors_to_ckpt', the input path must be a valid path or file, but got {file_path}")
     if save_path and os.path.splitext(save_path)[1]:
-        raise ValueError(f"For 'safetensors_to_ms', the save_path must be a directory, but got '{save_path}'")
+        raise ValueError(f"For 'safetensors_to_ckpt', the save_path must be a directory, but got '{save_path}'")
     if not isinstance(name_map, dict):
         raise ValueError(
-            f"For 'ms_to_safetensors', the type of 'name_map' must be a directory, but got '{type(name_map)}'")
+            f"For 'ckpt_to_safetensors', the type of 'name_map' must be a directory, but got '{type(name_map)}'")
 
     if is_dir:
         tasks = []
-        for root, _, files in os.walk(file_path):
-            dst_root = os.path.join(save_path, os.path.relpath(root, file_path)) if save_path else root
-            os.makedirs(dst_root, exist_ok=True)
-            for file in files:
-                if file.endswith(".safetensors"):
-                    if reg_match is None or (reg_match is not None and re.findall(reg_match, file)):
-                        cur_safe_path = os.path.join(root, file)
-                        tasks.append((cur_safe_path, name_map, dst_root, file))
+        for root, dirs, files in os.walk(file_path):
+            if root == file_path:
+                rank_dirs = [d for d in dirs if d.startswith('rank')]
+                if not rank_dirs:
+                    raise ValueError(
+                        f"For 'safetensors_to_ckpt', no directories starting with 'rank' found in {file_path}")
+                for rank_dir in rank_dirs:
+                    rank_dir_path = os.path.join(root, rank_dir)
+                    dst_root = os.path.join(save_path,
+                                            os.path.relpath(rank_dir_path, file_path)) if save_path else rank_dir_path
+                    os.makedirs(dst_root, exist_ok=True)
+                    for file in os.listdir(rank_dir_path):
+                        if file.endswith(".safetensors"):
+                            if file_name_regex is None or (
+                                    file_name_regex and re.findall(file_name_regex, file)):
+                                cur_safe_path = os.path.join(rank_dir_path, file)
+                                tasks.append((cur_safe_path, name_map, dst_root, file))
 
         with mp.Pool(processes=processes_num) as pool:
             list(tqdm(pool.imap(_process_file_safetensors, tasks), total=len(tasks)))
-
     elif is_file:
         if not file_path.endswith(".safetensors"):
             raise ValueError(
-                f"For 'safetensors_to_ms', the input file must be a .safetensors file, but got {file_path}")
-        if reg_match is not None and not re.findall(reg_match, file_path):
-            raise ValueError(f"For 'safetensors_to_ms', the input file does not match the regular expression.")
+                f"For 'safetensors_to_ckpt', the input file must be a .safetensors file, but got {file_path}")
+        if file_name_regex is not None and not re.findall(file_name_regex, file_path):
+            raise ValueError(f"For 'safetensors_to_ckpt', the input file does not match the regular expression.")
         if save_path and not os.path.exists(save_path):
             os.makedirs(save_path, exist_ok=True)
 
@@ -211,44 +227,95 @@ def _check_output_format(output_format):
                          f"'safetensors' or 'ckpt', but got {output_format}.")
 
 
-def transform_safetensors(src_safetensors_dir, dst_safetensors_dir, ckpt_prefix, src_strategy_file=None,
-                          dst_strategy_file=None, needed_rank_list_map=None, slice_num=1, output_format="safetensors"):
+def _split_protobuf_strategy(merged_strategy_file):
+    # 读取合并的策略文件
+    dst_parallel_strategy_map = _load_protobuf_strategy(merged_strategy_file)
+    if not dst_parallel_strategy_map.parallel_strategy_item or not dst_parallel_strategy_map.parallel_layout_item:
+        raise ValueError(f"The merged strategy file {merged_strategy_file} is empty")
+
+    src_dict = {}
+    for layout_item in dst_parallel_strategy_map.parallel_layout_item:
+        stage, _ = layout_item.param_name.split('-', 1)
+        stage = int(stage)
+        if stage not in src_dict:
+            src_dict[stage] = {}
+        parameter_name = layout_item.param_name
+        layout = layout_item.parallel_layouts
+        src_dict[stage][parameter_name] = layout
+    return src_dict
+
+
+def _transform_safetensors(src_safetensors_dir, dst_safetensors_dir, ckpt_prefix, src_strategy_file=None,
+                           dst_strategy_file=None, process_num=1, output_format="safetensors"):
     _check_transform_safetensors(src_safetensors_dir, ckpt_prefix, src_strategy_file, dst_strategy_file)
     _check_output_format(output_format)
     _make_dir(dst_safetensors_dir, "path")
     all_safetensor_files_map = _collect_safetensor_files(src_safetensors_dir)
-    # build only once
-    src_strategy_dict = _build_searched_strategy(src_strategy_file)
-    dst_strategy_dict = _build_searched_strategy(dst_strategy_file)
 
+    dst_strategy_dict = _build_searched_strategy(dst_strategy_file)
+    pipeline_stage_num = _extract_pipeline_stage_num(src_strategy_file)
+    dst_stage_num = _extract_pipeline_stage_num(dst_strategy_file)
+
+    if pipeline_stage_num > 1 and dst_stage_num == 1:
+        # 拆分 src_strategy_file
+        stage_dict = _split_protobuf_strategy(src_strategy_file)
+
+        # 并行处理各个 stage 的转换
+        processes = []
+        manager = mp.Manager()
+        transform_param_dict_with_name = manager.dict()
+        for stage, src_strategy_dict in stage_dict.items():
+            p = mp.Process(target=_transform_stage_safetensors,
+                           args=(src_strategy_dict, dst_strategy_dict, ckpt_prefix,
+                                 dst_safetensors_dir, output_format, all_safetensor_files_map, process_num,
+                                 transform_param_dict_with_name))
+            p.start()
+            processes.append(p)
+        for p in processes:
+            p.join()
+
+        # 保存最终转换的 SafeTensors 文件
+        _save_final_safetensors(transform_param_dict_with_name, output_format)
+    else:
+        src_strategy_dict = _build_searched_strategy(src_strategy_file)
+        _transform_stage_safetensors(src_strategy_dict, dst_strategy_dict, ckpt_prefix,
+                                     dst_safetensors_dir, output_format, all_safetensor_files_map, process_num,
+                                     transform_param_dict_with_name=None)
+
+
+def _transform_stage_safetensors(src_strategy_dict, dst_strategy_dict, ckpt_prefix,
+                                 dst_safetensors_dir, output_format, all_safetensor_files_map, process_num,
+                                 transform_param_dict_with_name):
     src_stage_device_num = _get_device_num_from_strategy(src_strategy_dict)
     dst_stage_device_num = _get_device_num_from_strategy(dst_strategy_dict)
 
     origin_src_strategy_list = _extract_layout_map(src_strategy_dict)
     origin_dst_strategy_list = _extract_layout_map(dst_strategy_dict)
 
-    if needed_rank_list_map is None:
-        needed_rank_list_map = _find_needed_ranks(src_strategy_dict, dst_strategy_dict)
-        for needed_rank_list, rank in needed_rank_list_map.items():
-            for needed_rank in needed_rank_list.split("-"):
-                if int(needed_rank) not in all_safetensor_files_map:
-                    raise ValueError("The safetensor file of rank{} is needed for converting rank{}'s safetensor, "
-                                     "but it is missing.".format(needed_rank, rank))
-    if slice_num > len(needed_rank_list_map):
-        ms.log.warning("The value of slice_num cannot be greater than that of needed_rank_list_map.")
-        slice_num = len(needed_rank_list_map)
-    if slice_num <= 1:
-        _transform_safetensors(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
-                               dst_stage_device_num, src_strategy_dict, dst_strategy_dict, origin_src_strategy_list,
-                               origin_dst_strategy_list, ckpt_prefix, dst_safetensors_dir, output_format)
+    needed_rank_list_map = _find_needed_ranks(src_strategy_dict, dst_strategy_dict)
+    for needed_rank_list, rank in needed_rank_list_map.items():
+        for needed_rank in needed_rank_list.split("-"):
+            if int(needed_rank) not in all_safetensor_files_map:
+                raise ValueError("The safetensor file of rank{} is needed for converting rank{}'s safetensor, "
+                                 "but it is missing.".format(needed_rank, rank))
+    if process_num > len(needed_rank_list_map):
+        ms.log.warning("The value of process_num cannot be greater than that of needed_rank_list_map.")
+        process_num = len(needed_rank_list_map)
+    if process_num <= 1:
+        _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
+                                      dst_stage_device_num, src_strategy_dict, dst_strategy_dict,
+                                      origin_src_strategy_list,
+                                      origin_dst_strategy_list, ckpt_prefix, dst_safetensors_dir, output_format,
+                                      transform_param_dict_with_name)
     else:
         _transform_safetensors_with_parallel(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
                                              dst_stage_device_num, src_strategy_dict, dst_strategy_dict,
                                              origin_src_strategy_list, origin_dst_strategy_list, ckpt_prefix,
-                                             dst_safetensors_dir, slice_num, output_format)
+                                             dst_safetensors_dir, process_num, output_format,
+                                             transform_param_dict_with_name)
 
 
-def _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, slice_num):
+def _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, process_num):
     # Calculate the size of each file.
     rank_size = dict()
     for rank_id, file_name in all_safetensor_files_map.items():
@@ -267,19 +334,19 @@ def _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, sl
         part_total.append(tmp_part)
     # Sort each part by size.
     part_total = sorted(part_total, key=lambda x: x[1], reverse=True)
-    part_list = [[] for _ in range(slice_num)]
-    part_size = [[] for _ in range(slice_num)]
+    part_list = [[] for _ in range(process_num)]
+    part_size = [[] for _ in range(process_num)]
     for [index, size] in part_total:
         min_sum = float('inf')
         min_idx = -1
-        for ele in range(slice_num):
+        for ele in range(process_num):
             if sum(part_size[ele]) < min_sum:
                 min_sum = sum(part_size[ele])
                 min_idx = ele
         part_list[min_idx].append(index)
         part_size[min_idx].append(size)
 
-    part_list_dict = [dict() for _ in range(slice_num)]
+    part_list_dict = [dict() for _ in range(process_num)]
     for index, (k, v) in enumerate(needed_rank_list_map.items()):
         for idd, ele in enumerate(part_list):
             if index in ele:
@@ -291,23 +358,26 @@ def _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, sl
 def _transform_safetensors_with_parallel(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
                                          dst_stage_device_num, src_strategy_dict, dst_strategy_dict,
                                          origin_src_strategy_list, origin_dst_strategy_list, ckpt_prefix,
-                                         dst_safetensors_dir, slice_num, output_format):
-    part_list_dict = _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, slice_num)
+                                         dst_safetensors_dir, process_num, output_format,
+                                         transform_param_dict_with_name):
+    part_list_dict = _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, process_num)
     processes = []
-    for i in range(slice_num):
-        p = mp.Process(target=_transform_safetensors, args=(
+    for i in range(process_num):
+        p = mp.Process(target=_transform_safetensors_single, args=(
             part_list_dict[i], all_safetensor_files_map, src_stage_device_num, dst_stage_device_num,
             src_strategy_dict, dst_strategy_dict, origin_src_strategy_list, origin_dst_strategy_list,
-            ckpt_prefix, dst_safetensors_dir, output_format))
+            ckpt_prefix, dst_safetensors_dir, output_format, transform_param_dict_with_name))
         p.start()
         processes.append(p)
     for p in processes:
         p.join()
 
 
-def _transform_safetensors(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num, dst_stage_device_num,
-                           src_strategy_dict, dst_strategy_dict, origin_src_strategy_list, origin_dst_strategy_list,
-                           ckpt_prefix, dst_safetensors_dir, output_format):
+def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
+                                  dst_stage_device_num,
+                                  src_strategy_dict, dst_strategy_dict, origin_src_strategy_list,
+                                  origin_dst_strategy_list,
+                                  ckpt_prefix, dst_safetensors_dir, output_format, transform_param_dict_with_name):
     for needed_rank_list_key, transform_rank_list in needed_rank_list_map.items():
         param_total_dict = defaultdict(dict)
         param_attr_dict = defaultdict(dict)
@@ -339,14 +409,31 @@ def _transform_safetensors(needed_rank_list_map, all_safetensor_files_map, src_s
             if not os.path.exists(save_safetensor_file_dir):
                 _make_dir(save_safetensor_file_dir, "path")
             save_file_name = os.path.join(save_safetensor_file_dir, save_safetensor_file)
-            if output_format == "safetensors":
-                save_file(transform_param_dict, save_file_name)
+            if transform_param_dict_with_name is not None:
+                if save_file_name not in transform_param_dict_with_name:
+                    transform_param_dict_with_name[save_file_name] = transform_param_dict
+                else:
+                    transform_param_dict_with_name[save_file_name].update(transform_param_dict)
             else:
-                transform_param_dict = _load_and_transform(transform_param_dict, None, None,
-                                                           transform_func=lambda v, name: ms.Parameter(v, name=name))
-                ms.save_checkpoint(transform_param_dict, save_file_name)
+                if output_format == "safetensors":
+                    save_file(transform_param_dict, save_file_name)
+                else:
+                    transform_param_dict = _load_and_transform(transform_param_dict, None, None,
+                                                               transform_func=lambda v, name: ms.Parameter(v,
+                                                                                                           name=name))
+                    ms.save_checkpoint(transform_param_dict, save_file_name)
             del param_total_dict_keys
         del param_total_dict
+
+
+def _save_final_safetensors(transform_param_dict_with_name, output_format):
+    for save_file_name, transform_param_dict in transform_param_dict_with_name.items():
+        if output_format == "safetensors":
+            save_file(transform_param_dict, save_file_name)
+        else:
+            transform_param_dict = _load_and_transform(transform_param_dict, None, None,
+                                                       transform_func=lambda v, name: ms.Parameter(v, name=name))
+            ms.save_checkpoint(transform_param_dict, save_file_name)
 
 
 def transform_safetensors_by_stage(src_safetensors_dir, dst_safetensors_dir, ckpt_prefix,
@@ -450,7 +537,7 @@ def transform_safetensors_by_rank(rank_id, safetensor_files_map, save_safetensor
     save_file(transform_param_dict, save_safetensor_file_name)
 
 
-def _collect_safetensor_files(src_safetensors_dir):
+def _collect_safetensor_files(src_safetensors_dir, format='safetensors'):
     safetensors_rank_dir_list = os.path.join(src_safetensors_dir, "rank_[0-9]*")
     all_safetensor_files_map = {}
     for safetensor_dir in glob.glob(safetensors_rank_dir_list):
@@ -463,7 +550,7 @@ def _collect_safetensor_files(src_safetensors_dir):
                            format(safetensor_dir))
             continue
         rank_id = int(rank_id_str)
-        safetensor_file_name = os.path.join(safetensor_dir, "*.safetensors")
+        safetensor_file_name = os.path.join(safetensor_dir, f"*.{format}")
         rank_ckpts = glob.glob(safetensor_file_name)
         rank_ckpts.sort()
         for safetensor_file in rank_ckpts:
@@ -480,7 +567,7 @@ def _find_needed_ranks(src_strategy_dict, dst_strategy_dict):
     dst_stage_num = _extract_pipeline_stage_num(dst_strategy_dict)
     dst_device_num = dst_stage_device_num * dst_stage_num
     for rank in tqdm(range(dst_device_num)):
-        needed_rank_list = rank_list_for_transform(rank, src_strategy_dict, dst_strategy_dict)
+        needed_rank_list = ms.rank_list_for_transform(rank, src_strategy_dict, dst_strategy_dict)
         needed_rank_list_key = "-".join([str(r) for r in needed_rank_list])
         needed_rank_list_map[needed_rank_list_key].append(rank)
     return needed_rank_list_map
@@ -569,5 +656,5 @@ def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, s
     return transform_param_dict
 
 
-__all__ = ["transform_safetensors", "transform_safetensors_by_stage",
-           "transform_safetensors_by_rank", "ms_to_safetensors", "safetensors_to_ms"]
+__all__ = ["_transform_safetensors", "transform_safetensors_by_stage",
+           "transform_safetensors_by_rank", "ckpt_to_safetensors", "safetensors_to_ckpt"]
