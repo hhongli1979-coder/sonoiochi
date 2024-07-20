@@ -28,6 +28,7 @@
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 #include "utils/phase.h"
+#include "utils/llm_manager.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -356,6 +357,8 @@ void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorP
 }  // namespace
 
 mindspore::HashSet<const tensor::Tensor *> DataPrepareActor::tensors_need_reprepare_ = {};
+
+std::atomic<size_t> DataPrepareActor::execution_count_ = 0;
 
 void DataPrepareActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
@@ -827,6 +830,29 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
   host_tensor_queue_->Push(host_tensors);
 }
 
+void UpdateLLMMaxSequenceLength(const std::vector<TensorPtr> &host_tensors, bool &isDyn) {
+  auto &llm_manager = LLMManager::GetInstance();
+  auto seq_length_idx = llm_manager.get_seq_length_graph_input_index();
+  // seq_length_idx >= 0 means enable multi-level seq length
+  if (seq_length_idx < 0) {
+    return;
+  }
+  auto seq_length_tensor = host_tensors[seq_length_idx];
+  auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
+  auto seq_lenght_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
+  int32_t max_seq_length = 0;
+  for (size_t i = 0; i < seq_lenght_values_num; i++) {
+    auto v = seq_length_values[i];
+    if (v > max_seq_length) {
+      max_seq_length = v;
+    }
+  }
+  if (llm_manager.update_round_up_max_seq_length(max_seq_length)) {
+    isDyn = true;
+  }
+  MS_LOG(INFO) << "Current round_up_max_seq_length is " << llm_manager.get_current_round_up_max_seq_length();
+}
+
 void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   size_t host_data_size = host_data_source_actor_->data_nodes().size();
@@ -898,6 +924,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   MS_EXCEPTION_IF_NULL(ms_context);
   static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
   if (enable_infer_boost && has_dynamic_shape_ && EnableKbkSubGraphExecute()) {
+    UpdateLLMMaxSequenceLength(host_tensors, isDyn);
     ActorDispatcher::set_enable_static_shape(!isDyn);
 
     const auto &phase = PhaseManager::GetInstance().phase();
@@ -1443,6 +1470,19 @@ void DataPrepareActor::PreprocessBeforePrepareData() const {
 #if defined(__linux__) && defined(WITH_BACKEND)
   EmbeddingCacheScheduler::GetInstance().IncreaseGraphStep(GetAID());
 #endif
+
+  // Try to defrag memory.
+  auto defrag_memory_step_freq = GetDefragMemoryStepFreq();
+  if (++execution_count_ % defrag_memory_step_freq == 0) {
+    std::set<const DeviceContext *> defrag_memory_contexts;
+    for (auto &device_context : graph_compiler_info_->device_contexts_) {
+      MS_EXCEPTION_IF_NULL(device_context);
+      if ((defrag_memory_contexts.count(device_context) == 0)) {
+        device_context->device_res_manager_->DefragMemory();
+      }
+      (void)defrag_memory_contexts.insert(device_context);
+    }
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore
