@@ -25,12 +25,12 @@
 
 namespace mindspore::ops {
 class MIND_API CustomFuncImpl : public OpFuncImpl {
-public:
-CustomFuncImpl() = default;
-~CustomFuncImpl() = default;
+ public:
+  CustomFuncImpl() = default;
+  ~CustomFuncImpl() = default;
 
-BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 
 using CustomFuncImplPtr = std::shared_ptr<CustomFuncImpl>;

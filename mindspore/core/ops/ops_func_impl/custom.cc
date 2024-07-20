@@ -15,6 +15,8 @@
  */
 
 #include "ops/ops_func_impl/custom.h"
+#include <algorithm>
+#include <string>
 
 #if !defined(_WIN32) && !defined(_WIN64)
 #include <dlfcn.h>
@@ -36,7 +38,8 @@ constexpr auto kFuncName = "func_name";
 constexpr auto kAOTFuncType = "aot";
 constexpr auto kRegOpName = "reg_op_name";
 
-std::vector<AbstractBasePtr> GetInputAbstract(std::string op_name, const std::vector<AbstractBasePtr> &input_args) {
+std::vector<AbstractBasePtr> GetInputAbstract(const std::string &op_name,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   if (input_args.size() != 1) {
     MS_LOG(EXCEPTION) << "Custom op [" << op_name << "] input args size is not equal 1, but is " << input_args.size();
   }

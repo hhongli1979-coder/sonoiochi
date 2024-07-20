@@ -19,12 +19,12 @@
 #include <string>
 #include <utility>
 #include <memory>
+#include <map>
 #include "ops/base_operator.h"
 #include "transform/acl_ir/acl_convert.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn/custom_aclnn_kernel.h"
 namespace mindspore {
 namespace kernel {
-namespace {
 constexpr size_t kTensorNum1 = 1;
 constexpr size_t kTensorNum2 = 2;
 constexpr size_t kTensorNum3 = 3;
@@ -56,7 +56,6 @@ std::map<size_t, std::function<std::shared_ptr<AclnnKernelMod>(const std::string
   {kTensorNum10, &CreateCustomAclnnKernelModInstance<kTensorNum10>},
   {kTensorNum11, &CreateCustomAclnnKernelModInstance<kTensorNum11>},
   {kTensorNum12, &CreateCustomAclnnKernelModInstance<kTensorNum12>}};
-}  // namespace
 
 inline std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(std::string op_type, size_t arg_num) {
   MS_LOG(INFO) << "Create custom aclnn kernel mod, op type : " << op_type << ", arg num : " << arg_num;

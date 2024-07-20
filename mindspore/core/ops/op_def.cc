@@ -26,7 +26,6 @@ OpDefPtr GetOpDef(const std::string &op_name) {
       return nullptr;
     }
   }
-  auto ms_context = MsContext::GetInstance();
   auto it = gOpDefTable.find(op_name);
   if (it != gOpDefTable.end()) {
     return it->second;

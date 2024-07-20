@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
+#include "plugin/device/ascend/kernel/pyboost/customize/custom.h"
+#include <string>
 #include "plugin/device/ascend/kernel/pyboost/auto_generate/custom.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
-#include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn/custom_aclnn_kernel_factory.h"
 #include "runtime/device/device_address_utils.h"

@@ -72,8 +72,8 @@ def test_custom_add_aclnn(context_mode):
     z = np.random.rand(8, 2048).astype(np.float16)
     net = AddCustomAclnnNet("aclnnAddCustom", lambda x, _: x, None)
     out = net(Tensor(x), Tensor(y), Tensor(z))
-    # expect_out = x + y + y - z
-    # assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
+    expect_out = x + y + y - z
+    assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
 
 
 @pytest.mark.parametrize('context_mode', [ms.PYNATIVE_MODE])
@@ -133,5 +133,5 @@ def test_custom_add_aclnn_bprop(context_mode):
     net = AddCustomAclnnNet("aclnnAddCustom", lambda x, _: x, bprop)
     base_net = BaseNet()
     dx = ops.GradOperation()(net)(Tensor(x), Tensor(y), Tensor(z))
-    # expect_dx = ops.GradOperation()(base_net)(Tensor(x), Tensor(y), Tensor(z))
-    # assert np.allclose(dx.asnumpy(), expect_dx.asnumpy(), 0.001, 0.001)
+    expect_dx = ops.GradOperation()(base_net)(Tensor(x), Tensor(y), Tensor(z))
+    assert np.allclose(dx.asnumpy(), expect_dx.asnumpy(), 0.001, 0.001)
