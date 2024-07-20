@@ -372,7 +372,8 @@ class FileWriter:
                 for i in range(len(self._paths)):
                     if not self._workers[i].is_alive():
                         raise RuntimeError("Worker process(pid:{}) has stopped abnormally. Please check " \
-                                           "the above log".format(self._workers[i].pid))
+                                           "the above log. Exitcode: {}".format(self._workers[i].pid,
+                                                                                self._workers[i].exitcode))
                 continue
             return
 
@@ -500,11 +501,14 @@ class FileWriter:
         for i in range(len(self._paths)):
             if self._workers[i].is_alive():
                 alive_count += 1
+            else:
+                logger.error("Prallel worker exit with code: {}".format(self._workers[i].exitcode))
         if alive_count != len(self._paths):
             raise RuntimeError("Parallel write worker error, please check the above log.")
 
         # send EOF to worker process
         for i in range(len(self._paths)):
+            logger.error("try to put the {}th EOF".format(i))
             while True:
                 try:
                     self._queue.put("EOF", block=False)
@@ -512,9 +516,11 @@ class FileWriter:
                     time.sleep(1)
                     if not self._workers[i].is_alive():
                         raise RuntimeError("Worker process(pid:{}) has stopped abnormally. Please check " \
-                                           "the above log".format(self._workers[i].pid))
+                                           "the above log. Exitcode: {}".format(self._workers[i].pid,
+                                                                                self._workers[i].exitcode))
                     continue
                 break
+            logger.error("success put the {}th EOF".format(i))
 
         # wait the worker processing
         while True:
@@ -522,6 +528,8 @@ class FileWriter:
             for i in range(len(self._paths)):
                 if self._workers[i].is_alive():
                     alive_count += 1
+                else:
+                    logger.error("process exitcode: {}".format(self._workers[i].exitcode))
             if alive_count == 0:
                 break
             time.sleep(1)
@@ -539,7 +547,8 @@ class FileWriter:
                     continue
                 elif self._workers[index].exitcode != 0:
                     raise RuntimeError("Worker process(pid:{}) has stopped abnormally. Please check " \
-                                       "the above log".format(self._workers[index].pid))
+                                       "the above log. Exitcode: {}".format(self._workers[index].pid,
+                                                                            self._workers[index].exitcode))
                 break
 
         if self._index_generator:
@@ -611,7 +620,7 @@ class FileWriter:
                 if schema_content[field]["type"] not in VALUE_TYPE_MAP[field_type]:
                     error_data_dic[i] = "for schema, {} th data is wrong, " \
                                         "data type: '{}' for field: '{}' is not matched." \
-                                        .format(i, schema_content[field]["type"], field)
+                        .format(i, schema_content[field]["type"], field)
                     continue
 
                 if field_type == 'ndarray':
@@ -624,14 +633,14 @@ class FileWriter:
                     elif schema_content[field]['type'] != str(v[field].dtype):
                         error_data_dic[i] = "for schema, {} th data is wrong, " \
                                             "data type: '{}' for field: '{}' is not matched." \
-                                            .format(i, str(v[field].dtype), field)
+                            .format(i, str(v[field].dtype), field)
                     else:
                         try:
                             np.reshape(v[field], schema_content[field]['shape'])
                         except ValueError:
                             error_data_dic[i] = "for schema, {} th data is wrong, " \
                                                 "data shape: '{}' for field: '{}' is not matched." \
-                                                .format(i, str(v[field].shape), field)
+                                .format(i, str(v[field].shape), field)
         error_data_dic = sorted(error_data_dic.items(), reverse=True)
         for i, v in error_data_dic:
             raw_data.pop(i)
@@ -680,6 +689,7 @@ class FileWriter:
 
     def _write_worker(self, i, in_queue):
         """The worker do the data check and write to disk for parallel mode"""
+        logger.error("write worker {} begin".format(i))
         while True:
             # try to get new raw_data from master
             try:
@@ -689,6 +699,7 @@ class FileWriter:
 
             # get EOF from master, worker should commit and stop
             if raw_data == "EOF":
+                logger.error("write worker {} got EOF".format(i))
                 ret = self._writers[i].commit()
                 if ret != SUCCESS:
                     raise RuntimeError("Commit the {}th shard of MindRecord file failed.".format(i))
@@ -703,3 +714,5 @@ class FileWriter:
 
             self._verify_based_on_schema(raw_data)
             self._writers[i].write_raw_data(raw_data, True, False)
+
+        logger.error("write worker {} quit".format(i))

@@ -159,18 +159,23 @@ void BindShardWriter(py::module *m) {
              uint32_t start = x * step;
              uint32_t end = ((x + 1) * step) < blob_data.size() ? ((x + 1) * step) : blob_data.size();
              thread_set[x] = std::thread([&vector_blob_data, &blob_data, start, end]() {
+               MS_LOG(ERROR) << "start thread to process from start: " << start << " to end: " << end;
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
                pthread_setname_np(
                  pthread_self(),
                  std::string("ParallelConvert" + std::to_string(start) + ":" + std::to_string(end)).c_str());
 #endif
+               MS_LOG(ERROR) << "blob_data size: " << blob_data.size() << ", start: " << start << ", end: " << end;
                for (auto i = start; i < end; i++) {
+                 MS_LOG(ERROR) << "in loop, i: " << i << ", start: " << start << ", end: " << end;
                  char *buffer = nullptr;
                  ssize_t length = 0;
+                 MS_LOG(ERROR) << "begin PYBIND11_BYTES_AS_STRING_AND_SIZE";
                  if (PYBIND11_BYTES_AS_STRING_AND_SIZE(blob_data[i].ptr(), &buffer, &length) != 0) {
                    MS_LOG(ERROR) << "Unable to extract bytes contents!";
                    return FAILED;
                  }
+                 MS_LOG(ERROR) << "finish PYBIND11_BYTES_AS_STRING_AND_SIZE";
                  vector<uint8_t> blob_data_item(length);
                  if (length < SECUREC_MEM_MAX_LEN) {
                    int ret_code = memcpy_s(&blob_data_item[0], length, buffer, length);
@@ -187,15 +192,20 @@ void BindShardWriter(py::module *m) {
                  }
                  vector_blob_data[i] = blob_data_item;
                }
+               MS_LOG(ERROR) << "finish thread to process from start: " << start << " to end: " << end;
                return SUCCESS;
              });
            }
 
            // wait for the threads join
            for (int x = 0; x < parallel_convert; ++x) {
+             MS_LOG(ERROR) << "begin join thread: " << x << ", total: " << parallel_convert;
              thread_set[x].join();
+             MS_LOG(ERROR) << "finish join thread: " << x << ", total: " << parallel_convert;
            }
+           MS_LOG(ERROR) << "begin WriteRawData";
            THROW_IF_ERROR(s.WriteRawData(raw_data_json, vector_blob_data, sign, parallel_writer));
+           MS_LOG(ERROR) << "finish WriteRawData";
            return SUCCESS;
          })
     .def("commit", [](ShardWriter &s) {
