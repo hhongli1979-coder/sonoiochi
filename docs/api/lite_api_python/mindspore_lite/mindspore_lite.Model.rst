@@ -118,6 +118,13 @@ mindspore_lite.Model
             - **ValueError** -  `inputs` 的size不等于 `dims` 的size。
             - **RuntimeError** - 调整输入形状的大小失败。
 
+    .. py:method:: get_model_info(key)
+
+        获取模型信息
+
+        参数：
+            - **key** (string) - 获取模型信息关键字，当前支持user_info, input_shape, dynamic_dims
+            
     .. py:method:: update_weights(weights)
 
         对模型中的常量Tensor进行权重更新。
