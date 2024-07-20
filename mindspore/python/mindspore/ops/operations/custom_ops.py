@@ -1067,5 +1067,10 @@ class Custom(ops.PrimitiveWithInfer):
         return infer_shape, infer_dtype, infer_value
 
     def __call__(self, *args):
-        # TODO(jiaorui) ascend backend
-        return _convert_stub(pyboost_custom(self, [args]))
+        should_elim, output = self.check_elim(*args)
+        if should_elim:
+            return output
+        if context.get_context("device_target") == "Ascend":
+            return _convert_stub(pyboost_custom(self, [args]))
+        else:
+            return ops._run_op(self, self.name, args)

@@ -41,7 +41,9 @@ class AddCustomAclnnNet(Cell):
         self.sub = P.Sub()
 
     def construct(self, x, y, z):
-        res = self.custom_add(x, y)
+        res = self.add(x, y)
+        res = self.custom_add(res, y)
+        res = self.sub(res, z)
         return res
 
 
