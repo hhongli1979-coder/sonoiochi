@@ -80,7 +80,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
 
  private:
   void UpdateDropoutGenMaskSliceShapeAndSeed(const CNodePtr &reshape_cnode);
-  void CheckInputInRingAttention();
+  Status CheckInputInRingAttention();
   void InitIsInputPassed();
   Status InitQKVTensorMap();
   Status InitInputsTensorMap();
