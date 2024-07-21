@@ -196,7 +196,7 @@ int64_t FlashAttentionScoreInfo::GetActualSeqLengthSize() {
     if (actual_size.size() != 1) {
       MS_LOG(EXCEPTION) << name_ << "Shape of actual seq length should be 1.";
     }
-    return actual_size[0];
+    return actual_size[0] / batch_split_num_;
   }
   return 0;
 }
