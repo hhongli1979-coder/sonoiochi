@@ -29,9 +29,14 @@ internal::OpParamPtr InternalRmsNorm::CreateOpParam(const std::vector<KernelTens
   internal::NormParam rmsnorm_param;
   param_ptr->opId = internal::OpId::RmsNorm;
 
-  rmsnorm_param.normType = internal::NormParam::RMS_NORM_FORWARD;
   rmsnorm_param.epsilon = inputs[kIndex2]->GetValueWithCheck<float>();
   rmsnorm_param.inGamma = true;
+
+  if (soc_ == "ascend310p") {
+    rmsnorm_param.normType = internal::NormParam::RMS_NORM;
+  } else {
+    rmsnorm_param.normType = internal::NormParam::RMS_NORM_FORWARD;
+  }
 
   param_ptr->specificParam = rmsnorm_param;
   return param_ptr;
