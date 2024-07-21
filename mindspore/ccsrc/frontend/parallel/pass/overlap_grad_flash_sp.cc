@@ -73,9 +73,13 @@ void FindTargetNode(std::vector<AnfNodePtr> *origin_nodes_topological, std::map<
                     std::map<std::string, AnfNodePtr> *grad_send_qkv_map,
                     std::map<std::string, AnfNodePtr> *grad_recv_qkv_map,
                     std::map<std::string, AnfNodePtr> *grad_send_oml_map,
-                    std::map<std::string, AnfNodePtr> *grad_recv_oml_map) {
+                    std::map<std::string, AnfNodePtr> *grad_recv_oml_map,
+                    CNodePtr *loss_node) {
   for (auto &anf_node : *origin_nodes_topological) {
     CNodePtr node = anf_node->cast<CNodePtr>();
+    if (node != nullptr && node->HasPrimalAttr(FLASH_LOSS_NODE)) {
+      (*loss_node) = node;
+    }
     if (!IsPrimitiveCNode(node, prim::kPrimSend) && !IsPrimitiveCNode(node, prim::kPrimReceive) &&
         !IsPrimitiveCNode(node, prim::kPrimFlashAttentionScoreGrad)) {
       continue;
@@ -164,9 +168,9 @@ void OverlapGradFlashSP(const FuncGraphPtr &graph) {
     grad_recv_oml_map;
   auto ret = graph->get_return();
   auto origin_nodes_topological = DeepScopedGraphSearch(ret);
-
+  CNodePtr loss_node;
   FindTargetNode(&origin_nodes_topological, &grad_fa_map, &grad_send_qkv_map, &grad_recv_qkv_map, &grad_send_oml_map,
-                 &grad_recv_oml_map);
+                 &grad_recv_oml_map, &loss_node);
 
   for (auto it = grad_fa_map.begin(); it != grad_fa_map.end(); ++it) {
     if (grad_send_qkv_map.find(it->first) == grad_send_qkv_map.end() &&
@@ -221,6 +225,9 @@ void OverlapGradFlashSP(const FuncGraphPtr &graph) {
       if (grad_fa_input_node != nullptr && grad_fa_input_node->func_graph() != nullptr) {
         grad_first_comm_node_input = CreateDepend(grad_first_comm_node_input, grad_fa_input_node, grad_first_comm_node);
       }
+    }
+    if (loss_node != nullptr) {
+      grad_first_comm_node_input = CreateDepend(grad_first_comm_node_input, loss_node, grad_first_comm_node);
     }
     manager->SetEdge(grad_first_comm_node, 1, grad_first_comm_node_input);
 

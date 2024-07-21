@@ -57,9 +57,12 @@ std::string GetNewStr(std::string origin_str) {
 
 void FindTargetNode(std::vector<AnfNodePtr> *origin_nodes_topological, std::map<std::string, AnfNodePtr> *grad_fa_map,
                     std::map<std::string, AnfNodePtr> *grad_recv_map,
-                    std::map<std::string, AnfNodePtr> *grad_send_map) {
+                    std::map<std::string, AnfNodePtr> *grad_send_map, CNodePtr *loss_node) {
   for (auto &anf_node : *origin_nodes_topological) {
     CNodePtr node = anf_node->cast<CNodePtr>();
+    if (node != nullptr && node->HasPrimalAttr(FLASH_LOSS_NODE)) {
+      (*loss_node) = node;
+    }
     if (!IsPrimitiveCNode(node, prim::kPrimSend) && !IsPrimitiveCNode(node, prim::kPrimReceive) &&
         !IsPrimitiveCNode(node, prim::kPrimFlashAttentionScoreGrad)) {
       continue;
@@ -113,8 +116,9 @@ void OverlapGradRingAttention(const FuncGraphPtr &graph) {
   std::map<std::string, AnfNodePtr> grad_fa_map, grad_send_map, grad_recv_map;
   auto ret = graph->get_return();
   auto origin_nodes_topological = DeepScopedGraphSearch(ret);
+  CNodePtr loss_node;
 
-  FindTargetNode(&origin_nodes_topological, &grad_fa_map, &grad_recv_map, &grad_send_map);
+  FindTargetNode(&origin_nodes_topological, &grad_fa_map, &grad_recv_map, &grad_send_map, &loss_node);
   for (auto it = grad_send_map.begin(); it != grad_send_map.end(); ++it) {
     // if (grad_fa_map.find(it->first) == grad_fa_map.end() || grad_recv_map.find(it->first) == grad_recv_map.end()) {
     //   continue;
@@ -140,6 +144,9 @@ void OverlapGradRingAttention(const FuncGraphPtr &graph) {
         if (grad_fa_input_node != nullptr && grad_fa_input_node->func_graph() != nullptr) {
           grad_send_input = CreateDepend(grad_send_input, grad_fa_input_node, grad_send_node);
         }
+      }
+      if (loss_node != nullptr) {
+        grad_send_input = CreateDepend(grad_send_input, loss_node, grad_send_node);
       }
       manager->SetEdge(grad_send_node, 1, grad_send_input);
 
@@ -174,6 +181,9 @@ void OverlapGradRingAttention(const FuncGraphPtr &graph) {
         if (grad_fa_input_node != nullptr && grad_fa_input_node->func_graph() != nullptr) {
           grad_recv_input = CreateDepend(grad_recv_input, grad_fa_input_node, grad_recv_node);
         }
+      }
+      if (loss_node != nullptr) {
+        grad_recv_input = CreateDepend(grad_recv_input, loss_node, grad_recv_node);
       }
       manager->SetEdge(grad_recv_node, 1, grad_recv_input);
 
