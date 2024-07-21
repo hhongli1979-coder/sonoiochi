@@ -32,6 +32,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "utils/heterogeneous_info_manager.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "runtime/graph_scheduler/rpc_node_scheduler.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
@@ -171,7 +172,22 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
       host_shape = real_host_tensor->shape();
     }
     if (taken_over_by_swap_manager) {
-      device_tensor->SetStorageInfo(GetStorageInfo(real_host_tensor, device_tensor, device_context));
+      auto storage_info = GetStorageInfo(real_host_tensor, device_tensor, device_context);
+      device_tensor->SetStorageInfo(storage_info);
+      if (node->isa<Parameter>()) {
+        const auto swap_key = HeterogeneousInfoManager::GetInstance().GetOffloadParameterSwapKey(node->cast<ParameterPtr>());
+        auto heterogeneous_info = std::make_shared<HeterogeneousInfo>();
+        heterogeneous_info->host_ptr_ = storage_info.host_ptr_;
+        heterogeneous_info->temporarily_on_cpu_ = false;
+        heterogeneous_info->file_name_ = storage_info.file_name_;
+        heterogeneous_info->temporarily_on_disk_ = storage_info.file_name_mutable_;
+        HeterogeneousInfoManager::GetInstance().Update(swap_key, heterogeneous_info);
+        MS_LOG(INFO) << "Update parameter[" << node->fullname_with_scope() << "] heterogeneous info,: "
+                     << ", host ptr: " << heterogeneous_info->host_ptr_
+                     << ", temporarily_on_cpu_: " << heterogeneous_info->temporarily_on_cpu_
+                     << ", file_name_: " << heterogeneous_info->file_name_
+                     << ", heterogeneous_info: " << heterogeneous_info->temporarily_on_disk_;
+      }
     } else if (!device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
                                                 real_host_tensor->device_info().host_format_,
                                                 real_host_tensor->data_ptr())) {

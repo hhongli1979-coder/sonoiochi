@@ -17,6 +17,8 @@
 #include <utility>
 #include <algorithm>
 #include <deque>
+
+#include "backend/common/pass/insert_swap.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/profiler.h"
 #include "mindspore/core/ops/array_ops.h"
@@ -912,6 +914,8 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   InlineCallGraph(kernel_graph);
   memo.clear();
   InlineSwitchGraph(kernel_graph, &memo);
+  auto swap_pass = std::make_shared<opt::InsertSwap>();
+  swap_pass->Run(graph);
   OptimizeExecutionOrder(NOT_NULL(graph));
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 1);
 }
