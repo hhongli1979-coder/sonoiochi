@@ -352,7 +352,14 @@ constexpr char INNER_PRECISE[] = "inner_precise";
 constexpr char INPUT_LAYOUT[] = "input_layout";
 constexpr char SPARSE_MODE[] = "sparse_mode";
 constexpr char ENABLE_RING_ATTENTION[] = "enable_ring_attention";
+constexpr char ENABLE_RA_SEND_RECV[] = "enable_ra_send_recv";
+constexpr char ENABLE_FLASH_SP[] = "enable_flash_sp";
 constexpr char FLASH_INDEX[] = "FLASH_INDEX";
+constexpr char RING_ATTENTION_INDEX[] = "RING_ATTENTION_INDEX";
+constexpr char RING_ATTENTION_POS[] = "RING_ATTENTION_POS";
+constexpr char FLASH_SP_COMM_TYPE[] = "FLASH_SP_COMM_TYPE";
+constexpr char FLASH_SP_COMM_QKV[] = "FLASH_SP_COMM_QKV";
+constexpr char FLASH_SP_COMM_OML[] = "FLASH_SP_COMM_OML";
 constexpr char KEEP_ALIVE[] = "keep_alive";
 
 // Operator
@@ -473,6 +480,7 @@ constexpr char FUSE_BATCH_NORM_EX[] = "FusedBatchNormEx";
 constexpr char BATCH_NORM[] = "BatchNorm";
 constexpr char SYNC_BATCH_NORM[] = "SyncBatchNorm";
 constexpr char LAYER_NORM[] = "LayerNorm";
+constexpr char LAYER_NORM_V3[] = "LayerNormV3";
 constexpr char RMS_NORM[] = "RmsNorm";
 constexpr char POOLING[] = "Pooling";
 constexpr char CAST[] = "Cast";
