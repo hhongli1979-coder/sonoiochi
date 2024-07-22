@@ -55,8 +55,8 @@ PyObject *EvalNewCode(PyThreadState *ts, PyCodeObject *new_co, EvalFrameObject *
   PyFunctionObject *old_func = EvalFrameGetFunction(old_f);
   PyFunctionObject *func = FunctionNew(old_func, new_co);
   Py_DECREF(old_func);
-
   EvalFrameObject *new_f = EvalFramePushAndInit(ts, func, nullptr);
+  Py_DECREF(func);
 
   PyObject **new_fast = EvalFrameGetFastLocals(new_f);
   PyObject **old_fast = EvalFrameGetFastLocals(old_f);
