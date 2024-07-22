@@ -53,7 +53,7 @@ namespace mindspore {
 namespace pijit {
 
 void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard);
-void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard, bool detach);
+void AddGuardForParam(const PyFrameWrapper &f, OptGuardPtr guard, bool detach);
 void AddGuardForGlobals(const PyFrameObject *f, OptGuardPtr guard, bool detach);
 static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach);
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode);
@@ -410,7 +410,7 @@ static PyFrameObject *PrepareCallCompiledCallable(PyThreadState *tstate, const P
 static void GuardForFrame(const PyFrameObject *frame, const OptCodePtr &oc, const GraphJitConfig &conf) {
   const char *code_name = PyUnicode_AsUTF8(frame->f_code->co_name);
   AddConfigToGuard(conf, oc->GetGuard());
-  AddGuardForParam(frame, oc->GetGuard(), conf.GetBoolConfig(GraphJitConfig::kGuardDetachObject));
+  AddGuardForParam(PyFrameWrapper(frame), oc->GetGuard(), conf.GetBoolConfig(GraphJitConfig::kGuardDetachObject));
   AddGradFlagForParam(pynative::PyNativeExecutor::GetInstance()->grad_flag(), oc->GetGuard(),
                       conf.GetBoolConfig(GraphJitConfig::kGuardDetachObject));
   if (conf.GetBoolConfig(GraphJitConfig::kPrintGuard)) {
@@ -461,7 +461,7 @@ static void MarkBreak(Graph *g) {
 }
 
 std::vector<py::object> GetAllArgs(JitCompileResults *jcr) {
-  auto all_args = PackArgs(jcr->origin_frame());
+  auto all_args = PackArgs(jcr->origin_frame().frame());
   constexpr size_t arg_index = 0;
   constexpr size_t vargs_index = 1;
   constexpr size_t kwargs_index = 2;
@@ -525,11 +525,10 @@ static auto TraceRun(JitCompileResults *jcr) {
   if (conf.GetBoolConfig(GraphJitConfig::kTraceFlag)) {
     auto mg = std::dynamic_pointer_cast<MindGraphBuilder>(g);
     MS_EXCEPTION_IF_NULL(mg);
-    auto code = jcr->origin_frame()->f_code;
-    int args_count = code->co_argcount + code->co_kwonlyargcount;
-    bool has_vargs = code->co_flags & CO_VARARGS;
-    bool has_kwargs = code->co_flags & CO_VARKEYWORDS;
-    (void)mg->FGAddTopInputs(args_count, has_vargs, has_kwargs);
+    bool has_vargs;
+    bool has_kwargs;
+    int args_count = GetCodeArgCount(jcr->origin_frame().Code(), &has_vargs, &has_kwargs);
+    (void)mg->FGAddTopInputs(args_count - has_vargs - has_kwargs, has_vargs, has_kwargs);
   }
 
   (void)g->TraceRun();
@@ -541,7 +540,7 @@ static void Inline(JitCompileResults *jcr, const GraphBuilderPtr &g) {
   GraphJitConfig &conf = *jcr->conf();
   // One stage should skip inline process.
   if (!conf.GetBoolConfig(GraphJitConfig::kTraceFlag)) {
-    BytecodeInliner inliner(g->GetGraph(), py::cast<py::dict>(jcr->origin_frame()->f_globals));
+    BytecodeInliner inliner(g->GetGraph(), py::cast<py::dict>(jcr->origin_frame().Globals()));
     inliner.Run();
   }
 }
@@ -582,7 +581,7 @@ static void GraphCapture(JitCompileResults *jcr) {
     g->DumpDFG();
   }
 
-  py::object new_code = MakeCodeFromCodeGen(g, analyzer, jcr->origin_frame()->f_globals);
+  py::object new_code = MakeCodeFromCodeGen(g, analyzer, jcr->origin_frame().Globals().ptr());
   if (new_code.ptr() != nullptr) {
     jcr->code()->SetPythonCode(new_code);
     jcr->set_stat(JitCompileResults::GRAPH_CALLABLE);
@@ -608,9 +607,9 @@ static void GraphCapture(JitCompileResults *jcr) {
 
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode) {
   if (code == nullptr) {
-    code = c->origin_frame()->f_code;
+    code = c->origin_frame().Code();
   }
-  std::string name = Utils::GetPyName(c->origin_frame()->f_code->co_name);
+  std::string name = Utils::GetPyName(c->origin_frame().Code()->co_name);
   std::string changed_name = Utils::GetPyName(code->co_name);
   int code_size = SizeToInt((PyBytes_GET_SIZE(code->co_code)) / sizeof(_Py_CODEUNIT));
   c->tbs()->PushTbs({name, changed_name, code_size, is_graph_mode});
@@ -643,41 +642,21 @@ void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
   guard->UpdateConfig(bool_cfg, int_cfg);
 }
 
-void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
-  int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
-  PyObject *vargs = NULL;
-  PyObject *kwargs = NULL;
-  if (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARARGS) {
-    vargs = f->f_localsplus[argc];
-  }
-  if (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARKEYWORDS) {
-    kwargs = f->f_localsplus[argc + (vargs ? 1 : 0)];
-  }
+void AddGuardForParam(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool detach) {
+  PyObject **fast = wrapper.FastLocal();
+  int argc = GetCodeArgCount(wrapper.Code());
   for (int i = 0; i < argc; ++i) {
-    if (f->f_localsplus[i] == nullptr) {
+    if (fast[i] == nullptr) {
       continue;
     }
-    RootTracePtr ptr = std::make_shared<RootTrace>(f->f_localsplus[i], mindspore::pijit::TraceType::Param, i);
+    RootTracePtr ptr = std::make_shared<RootTrace>(fast[i], mindspore::pijit::TraceType::Param, i);
     guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
     if (detach) {
       ptr->Detach();
     }
   }
-  if (vargs != NULL) {
-    RootTracePtr ptr = std::make_shared<RootTrace>(f->f_localsplus[argc], mindspore::pijit::TraceType::Param, argc);
-    guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
-    if (detach) {
-      ptr->Detach();
-    }
-  }
-  if (kwargs != NULL) {
-    RootTracePtr ptr = std::make_shared<RootTrace>(f->f_localsplus[argc + (vargs ? 1 : 0)],
-                                                   mindspore::pijit::TraceType::Param, argc + (vargs ? 1 : 0));
-    guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
-    if (detach) {
-      ptr->Detach();
-    }
-  }
+#if !IS_PYTHON_3_11_PLUS
+  PyFrameObject *f = wrapper.frame();
   for (int i = 0; f->f_code->co_cell2arg && i < PyTuple_GET_SIZE(f->f_code->co_cellvars); ++i) {
     Py_ssize_t arg = f->f_code->co_cell2arg[i];
     if (arg != CO_CELL_NOT_AN_ARG) {
@@ -698,6 +677,7 @@ void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
       ptr->Detach();
     }
   }
+#endif  // !IS_PYTHON_3_11_PLUS
 }
 
 void AddGuardForGlobals(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
@@ -772,7 +752,7 @@ static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach) 
 static std::string CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *func, const PyFrameObject *frame) {
   std::string phase = GetFuncGraphPhase(*frame, jcr->code());
   MS_LOG(DEBUG) << "Phase is " << phase << "!";
-  CallableGraph callable = mindspore::pijit::Compiler::Compile(*func, *frame, phase);
+  CallableGraph callable = mindspore::pijit::Compiler::Compile(*func, PyFrameWrapper(frame), phase);
   if (callable == nullptr) {
     jcr->set_stat(JitCompileResults::NEVER_COMPILE);
     return std::string();
@@ -876,18 +856,18 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameObject *frame) {
 
 extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
 static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
-  if (UnsupportedCodeTypeCheck(c->origin_frame()->f_code)) {
+  PyCodeObject *code = c->origin_frame().Code();
+  if (UnsupportedCodeTypeCheck(code)) {
     return false;
   }
-  ShapeContext sc(c->origin_frame(), c->input_signature().ptr());
-  std::string code_str = py::str(reinterpret_cast<PyObject *>(c->origin_frame()->f_code));
-  MS_LOG(DEBUG) << "---start compile " << code_str << "---";
+  ShapeContext sc(c->origin_frame().frame(), c->input_signature().ptr());
+  MS_LOG(DEBUG) << "---start compile " << py::str(reinterpret_cast<PyObject *>(code)) << "---";
 
   // new guard code
   c->set_code(c->codehub()->AddOptTarget(OptOption::CreateOptionByPoint(c)));
   AddConfigToGuard(*c->conf(), c->code()->GetGuard());
 
-  py::object frame = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(c->origin_frame()));
+  py::object frame = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(c->origin_frame().frame()));
   if (c->stat() == JitCompileResults::GRAPH_CANDIDATE) {
     TimeRecorder time_recorder("kTimeCompileCapture", kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kCapture, runtime::ProfilerEvent::kCaptureProcess,
@@ -897,7 +877,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     GraphCapture(c);
     sc.ApplySignature();
     if (c->stat() == JitCompileResults::GRAPH_CAPTURED) {
-      PyFrameObject *f = PrepareCallCompiledCallable(tstate, c->origin_frame(), c);
+      PyFrameObject *f = PrepareCallCompiledCallable(tstate, c->origin_frame().frame(), c);
       frame = py::reinterpret_steal<py::object>(reinterpret_cast<PyObject *>(f));
     }
     if (c->conf()->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
@@ -929,7 +909,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   if (c->conf()->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
     GRAPH_JIT_LOG_F("%s\n", c->tbs()->Dump().c_str());
 
-    GRAPH_JIT_LOG_F("generated guard at %s\n", code_str.c_str());
+    GRAPH_JIT_LOG_F("generated guard at %s\n", std::string(py::str(reinterpret_cast<PyObject *>(code))).c_str());
     GRAPH_JIT_LOG_F("%s\n", c->code()->GetGuard()->ToString().c_str());
   }
   if (c->stat() != JitCompileResults::GRAPH_CALLABLE) {
@@ -1267,7 +1247,7 @@ static bool CheckGuard(JitCompileResults *c, const PyFrameObject *f) {
   std::map<size_t, bool> fail;
   OptOptionPtr opt = OptOption::CreateOptionByPoint(c);
   auto set = c->codehub()->GetOptTarget(opt);
-  set = OptStrategy::MakeGuardListStrategyByFrame(f, set);
+  set = OptStrategy::MakeGuardListStrategyByFrame(set);
   for (size_t i = set.size(); i != 0; i--) {
     auto oc = set[i - 1];
     OptGuardPtr guard = oc->GetGuard();
@@ -1397,7 +1377,7 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, PyFrameO
       }
     /* fallthrough */
     case JitCompileResults::GRAPH_CANDIDATE:
-      MS_EXCEPTION_IF_CHECK_FAIL(c->origin_frame() == nullptr || c->origin_frame() == frame,
+      MS_EXCEPTION_IF_CHECK_FAIL(c->origin_frame().frame() == nullptr || c->origin_frame().frame() == frame,
                                  "check recursive call compiling function");
       c->set_origin_frame(frame);
       if (c->conf()->GetBoolConfig(GraphJitConfig::kCompileWithoutCapture)) {

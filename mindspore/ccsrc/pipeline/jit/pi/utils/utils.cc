@@ -23,6 +23,7 @@
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pi/utils/opcode_util.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "pipeline/jit/pi/utils/opcode_declare.h"
 
 namespace mindspore {
 namespace pijit {
@@ -243,6 +244,7 @@ PyObject *RetFrame(PyThreadState *, PyFrameObject *f, int) {
 #endif
 
 PyFrameObject *Utils::PrepareFrame(PyObject *callable, PyObject *args, PyObject *kwargs) {
+#if !IS_PYTHON_3_11_PLUS
   if (callable == nullptr || args == nullptr) {
     return nullptr;
   }
@@ -256,6 +258,7 @@ PyFrameObject *Utils::PrepareFrame(PyObject *callable, PyObject *args, PyObject 
   }
   MS_LOG(DEBUG) << "prepare frame for " << std::string(py::str(callable)) << " failed because "
                 << Utils::ReportPythonException();
+#endif
   return nullptr;
 }
 
