@@ -46,7 +46,7 @@ tensor::BaseTensorPtr DropoutExtAscendCustomize(const std::shared_ptr<OpRunner> 
     MS_EXCEPTION_IF_NULL(tensor_type);
     auto dtype = tensor_type->element()->type_id();
     MS_LOG(DEBUG) << "DropoutExt input dtype = " << TypeIdToString(dtype);
-
+    MS_LOG(ERROR) << "DropoutExt: " << p_value << " " << seed_value << " " << offset_value;
     LAUNCH_ACLNN(aclnnDropoutGenMaskV2, device_context, op->stream_id(), input_shape, p_value, seed_value, offset_value,
                  dtype, outputs[kIndex1]);
     LAUNCH_ACLNN(aclnnDropoutDoMask, device_context, op->stream_id(), input, outputs[kIndex1], p_value,
