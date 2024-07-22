@@ -220,7 +220,7 @@ def test_ge_dump():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.env_single
 @security_off_wrap
 def test_ge_dump_acl():
     """
@@ -234,7 +234,7 @@ def test_ge_dump_acl():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.env_single
 @security_off_wrap
 def test_ge_dump_acl_assign_ops_by_regex():
     """
@@ -583,7 +583,7 @@ def run_ge_dump_acl_dynamic_shape(test_name):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.env_single
 @security_off_wrap
 def test_ge_dump_acl_dynamic_shape():
     """
@@ -618,7 +618,7 @@ def run_overflow_acl_dump():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.env_single
 @security_off_wrap
 def test_overflow_acl_dump():
     """
@@ -632,7 +632,7 @@ def test_overflow_acl_dump():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.env_single
 @security_off_wrap
 def test_acl_statistic_dump():
     """
@@ -647,7 +647,7 @@ def test_acl_statistic_dump():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.env_single
 @security_off_wrap
 def test_acl_tensor_dump():
     """
@@ -677,7 +677,7 @@ def test_acl_full_dump():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.env_single
 @security_off_wrap
 def test_acl_dump_complex64():
     """
@@ -691,7 +691,7 @@ def test_acl_dump_complex64():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.env_single
 @security_off_wrap
 def test_acl_dump_complex128():
     """
