@@ -155,7 +155,8 @@ void *GeDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const 
   if (swap_manager_ != nullptr) {
     return swap_manager_->AllocDeviceMemory(size, stream_id);
   }
-  return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
+  auto align_size = device::MemoryManager::GetCommonAlignSize(size)
+  return AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem, need_recycle, stream_id);
 }
 
 size_t GeDeviceResManager::GetMaxUsedMemorySize() const {
