@@ -24,10 +24,8 @@ namespace mindspore {
 namespace pijit {
 namespace py = pybind11;
 
-std::vector<py::object> PackArgs(const PyFrameObject *frame);
-
-void AutoGrad(PyFrameObject *f, PyObject *ret);
-PyObject *CallCodeHook(PyThreadState *tstate, PyFrameObject *f, JitCompileResults *c);
+void AutoGrad(EvalFrameObject *f, PyObject *ret);
+PyObject *CallCodeHook(PyThreadState *tstate, EvalFrameObject *f, JitCompileResults *c);
 
 }  // namespace pijit
 }  // namespace mindspore

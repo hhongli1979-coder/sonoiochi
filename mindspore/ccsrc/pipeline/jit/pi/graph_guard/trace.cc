@@ -33,6 +33,7 @@
 #include "pipeline/jit/pi/graph_capture/abstract_object.h"
 #include "pipeline/jit/pi/pi_jit_config.h"
 #include "pipeline/jit/pi/external.h"
+#include "pipeline/jit/pi/utils/opcode_declare.h"
 
 namespace mindspore {
 namespace pijit {
@@ -456,6 +457,7 @@ PyObject *RootTrace::RetrieveName(PTraceContext context) {
 
 PyObject *RootTrace::RetrieveClassDeref(PTraceContext context) {
   PyObject *ret = nullptr;
+#if !IS_PYTHON_3_11_PLUS
   Py_ssize_t idx = idx_ - PyTuple_GET_SIZE(context->f_code->co_cellvars);
   if (idx >= 0 && idx < PyTuple_GET_SIZE(context->f_code->co_freevars)) {
     PyObject *name = PyTuple_GET_ITEM(context->f_code->co_freevars, idx);
@@ -471,6 +473,7 @@ PyObject *RootTrace::RetrieveClassDeref(PTraceContext context) {
       Py_XINCREF(ret);
     }
   }
+#endif
   return ret;
 }
 
@@ -2674,13 +2677,14 @@ bool UnsupportedTrace::Support(TraceType tt) { return tt == TraceType::Unsupport
 
 PyObject *GetObjectFromTrace(const PyFrameObject *frame, TracePtr trace, std::map<size_t, PyObject *> *cache,
                              bool perf) {
+#if !IS_PYTHON_3_11_PLUS
   TraceContext context = {frame->f_globals,    frame->f_builtins, frame->f_locals,
                           frame->f_localsplus, frame->f_code,     cache};
   if (trace != nullptr) {
     return trace->Retrieve(&context, perf);
-  } else {
-    return nullptr;
   }
+#endif
+  return nullptr;
 }
 }  // namespace pijit
 }  // namespace mindspore
