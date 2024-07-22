@@ -351,6 +351,13 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
   }
 
   (void)variable_set_.insert(variable);
+  if (fn->name() == "DropoutExt" || fn->name() == "dropout") {
+  //   std::vector<ValuePtr> a{grad_param->op_grad_info->out_value};
+  //   MS_LOG(ERROR) << PyNativeAlgo::Common::PrintDebugInfo(a, "Get dropout output " + std::to_string(num_++) + ": ",
+  //                                                         true);
+    MS_LOG(ERROR) << "Get dropout num " << num_;
+      num_++;
+  }
   SetFlattenTensorGradMetaData(PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value),
                                variable);
   MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
@@ -431,6 +438,7 @@ void FuncGrad::BackPropagate() {
   mindspore::HashMap<BackwardNode *, ValuePtrList> input_buffer;
   (void)input_buffer.insert({root_fn.get(), root_gradients_});
   MS_LOG(DEBUG) << "Is running recompute grad " << is_run_recompute_;
+  MS_LOG(ERROR) << "Get drop out op nums " << (num_ - 1);
   for (auto iter = last_node_reverse_iter; iter != variable_set_.rend(); ++iter) {
     const auto &variable = *iter;
     const auto &fn = variable->func_node();
@@ -446,13 +454,23 @@ void FuncGrad::BackPropagate() {
       MS_LOG(EXCEPTION) << "Fn not has gradient";
     }
     auto &gradient_in = input_buffer[fn.get()];
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
+    if (fn->name() == "DropoutExt" || fn->name() == "dropout") {
+      // MS_LOG(ERROR) << PyNativeAlgo::Common::PrintDebugInfo(
+      //   gradient_in, "Begin dropout " + std::to_string(--num_) + " gradient in: ", true);
+      runtime::OpExecutor::GetInstance().WaitAll();
+      device::DeviceContextManager::GetInstance().SyncAllStreams();
+    }
     // If register hook by weight, and weight in recompute cell.So, hook will execute, which is not expect.
     if (!is_run_recompute_) {
       gradient_in = CallBackwardHooks(fn->op_output(), &gradient_in);
     }
     auto gradient_out = fn->CallBackward(gradient_in);
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
+    if (fn->name() == "DropoutExt" || fn->name() == "dropout") {
+    //   MS_LOG(ERROR) << PyNativeAlgo::Common::PrintDebugInfo(
+    //     gradient_out, "Begin dropout " + std::to_string(--num_) + " gradient output: ", true);
+      runtime::OpExecutor::GetInstance().WaitAll();
+      device::DeviceContextManager::GetInstance().SyncAllStreams();
+    }
     if (gradient_out.size() != fn->next_edges().size()) {
       MS_LOG(EXCEPTION) << "Fn gradient size should be same as next edges size";
     }
