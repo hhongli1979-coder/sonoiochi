@@ -22,9 +22,9 @@
 
 namespace mindspore {
 namespace ops {
-OP_FUNC_IMPL_TEST_DECLARE(LogSoftmaxGrad, MultiInputOpParams);
+OP_FUNC_IMPL_INFER_TEST_DECLARE(LogSoftmaxGrad, MultiInputOpParams);
 
-OP_FUNC_IMPL_TEST_CASES(
+OP_FUNC_IMPL_INFER_TEST_CASES(
   LogSoftmaxGrad,
   testing::Values(
     MultiInputOpParams{{{2, 3}, {2, 3}}, {kFloat32, kFloat32}, {{2, 3}}, {kFloat32}, {CreateScalar<int64_t>(-1)}},
@@ -38,7 +38,6 @@ OP_FUNC_IMPL_TEST_CASES(
     MultiInputOpParams{{{-2}, {-1, -1}}, {kFloat32, kFloat32}, {{-1, -1}}, {kFloat32}, {CreateScalar(kValueAny)}},
     MultiInputOpParams{{{-1, -1}, {-2}}, {kFloat32, kFloat32}, {{-1, -1}}, {kFloat32}, {CreateScalar(kValueAny)}},
     MultiInputOpParams{{{-2}, {-2}}, {kFloat32, kFloat32}, {{-2}}, {kFloat32}, {CreateScalar(kValueAny)}},
-    MultiInputOpParams{{{-2}, {-2}}, {kFloat32, kFloat32}, {{-2}}, {kFloat32}, {CreateScalar<int64_t>(2)}}
-  ));
+    MultiInputOpParams{{{-2}, {-2}}, {kFloat32, kFloat32}, {{-2}}, {kFloat32}, {CreateScalar<int64_t>(2)}}));
 }  // namespace ops
 }  // namespace mindspore
