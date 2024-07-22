@@ -149,6 +149,9 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
         MS_LOG(INFO) << "Mapped too much memory, physical_handle_size_ : " << physical_handle_size_
                      << ", max_size : " << max_size << ", addr : " << addr << ", size : " << size << ".";
         MoveBackMappedHandle(&mapped_vmm_handle, &vmm_map_, &cached_handle_sets_);
+        if (common::IsNeedProfileMemory()) {
+          return size;
+        }
         return 0;
       }
 
