@@ -40,6 +40,7 @@ constexpr size_t kFAGRealShiftCompressionDim = 1024;
 constexpr size_t kInputFlashAttentionScoreAttnMaskCompressionDim = 2048;
 constexpr auto kEnableRingAttention = "enable_ring_attention";
 constexpr auto kEnableFlashSP = "enable_flash_sp";
+constexpr auto kEnableRASendRecv = "enable_ra_send_recv";
 
 // None indicates that the optional input is not passed
 bool IsFlashAttentionScoreOptionalInputNotPass(const AbstractBasePtr &input) {
@@ -140,6 +141,12 @@ void CheckFlashAttentionScoreSparseMode(const PrimitivePtr &primitive, const std
         enable_ring_attention = enable_ring_attention_valueptr->cast<BoolImmPtr>()->value();
       } else {
         MS_LOG(EXCEPTION) << "enable_ring_attention should be bool";
+      }
+    }
+    if (primitive->HasAttr(kEnableRASendRecv)) {
+      auto enable_ra_sendrecv_valueptr = primitive->GetAttr(kEnableRASendRecv);
+      if (!(enable_ra_sendrecv_valueptr->isa<BoolImm>())) {
+        MS_LOG(EXCEPTION) << "enable_ra_sendrecv should be bool";
       }
     }
     bool enable_flash_sp = false;
