@@ -23,6 +23,9 @@ from mindspore.ops import ReduceOp, cat
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.primitive import _primexpr
 from mindspore import hal
+from mindspore._c_expression import CommHandle as CommHandle_
+from mindspore import jit_class
+
 
 __all__ = [
     'all_reduce',
@@ -43,6 +46,12 @@ __all__ = [
 
 import mindspore.ops.operations as P
 
+@jit_class
+class CommHandleGraph(CommHandle_):
+    def wait(self):
+        pass
+
+default_handle = CommHandleGraph()
 
 def _check_split_sizes_sequence(tensor, sequence):
     if sequence == []:
@@ -798,6 +807,18 @@ def barrier(group=GlobalComm.WORLD_COMM_GROUP):
     return _op()
 
 
+def _deal_comm_outputs(output, async_op):
+    if isinstance(output, tuple):
+        if async_op:
+            output[1].wait()
+            return (output[0], None)
+        return output
+    else:
+        if async_op:
+            return (output, None)
+        return (output, default_handle)
+
+
 def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
     """
     Send tensors to the specified dest_rank.
@@ -845,20 +866,11 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
     """
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For isend, the input tensor must be tensor")
-    _dst = get_group_rank_from_world_rank(dst, group)
+    #_dst = get_group_rank_from_world_rank(dst, group)
+    _dst = dst
     _op = _get_cache_prim(P.Send)(tag, _dst, group, group)
     output = _op(tensor)
-    if isinstance(output, tuple):
-        output[1].wait()
-        return (output[0], None)
-    return (output, None)
-    # ev = hal.communication_stream().record_event()
-
-    # if not async_op:
-    #     ev.wait()
-    #     return (output, None)
-
-    # return (output, ev)
+    return _deal_comm_outputs(output, async_op)
 
 
 def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
@@ -921,21 +933,13 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
         [[ 0.  1.]
          [ 2.  3.]]
     """
-    _src = get_group_rank_from_world_rank(src, group)
+    #_src = get_group_rank_from_world_rank(src, group)
+    _src = src
     shape = tensor.shape
     dtype = tensor.dtype
-    _op = _get_cache_prim(P.Receive)(tag, _src, shape, dtype, group)
+    _op = _get_cache_prim(P.Receive)(tag, _src, shape, dtype, group, group)
     output = _op(tensor)
-
-    if isinstance(output, tuple):
-        output[1].wait()
-        return (output[0], None)
-    return (output, None)
-    # if not async_op:
-    #     ev.wait()
-    #     return (output, None)
-
-    # return (output, ev)
+    return _deal_comm_outputs(output, async_op)
 
 
 def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=None):

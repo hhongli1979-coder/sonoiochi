@@ -24,7 +24,9 @@ from mindspore.communication.management import get_rank, get_group_size, GlobalC
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import PrimitiveWithInfer, PrimitiveWithCheck, Primitive, prim_attr_register
 from mindspore.common.api import context
-from mindspore.ops.auto_generate.gen_ops_prim import InnerCommIsend, InnerCommIrecv
+from mindspore._c_expression import pyboost_inner_comm_irecv, pyboost_inner_comm_isend
+from mindspore.common._stub_tensor import _convert_stub
+from mindspore.ops_generate.gen_ops_inner_prim import DtypeToEnum
 
 class ReduceOp:
     """
@@ -1361,8 +1363,6 @@ class Barrier(PrimitiveWithInfer):
         return mstype.float32
 
 
-inner_send = InnerCommIsend()
-
 class Send(PrimitiveWithInfer):
     """
     Send tensors to the specified dest_rank.
@@ -1444,9 +1444,11 @@ class Send(PrimitiveWithInfer):
         return x_dtype
     
     def __call__(self, x):
-        return inner_send(x, self.rank, self.group, self.sr_tag)
+        out, handle = pyboost_inner_comm_isend(self, [x, self.rank, self.group, self.sr_tag])
+        return (_convert_stub(out), handle)
 
-inner_recv = InnerCommIrecv()
+
+dtype_to_type_id = DtypeToEnum()
 
 
 class Receive(PrimitiveWithInfer):
@@ -1539,7 +1541,8 @@ class Receive(PrimitiveWithInfer):
         return self.get_attr_dict()['dtype']
     
     def __call__(self, x):
-        return inner_recv(x, self.tag, self.rank, self.shape, self.group, self.dtype)
+        out, handle = pyboost_inner_comm_irecv(self, [x, self.tag, self.rank, self.shape, self.group, dtype_to_type_id('InnerCommIrecv', 'dtype', self.dtype)])
+        return (_convert_stub(out), handle)
 
 
 class _MirrorOperator(PrimitiveWithInfer):

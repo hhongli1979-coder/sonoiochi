@@ -11,6 +11,7 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
     auto node = stub::MakeTopNode(top_type);
     auto comm_handle_py = std::make_shared<hal::CommHandlePy>(runtime::OpRunner::GetDeviceContext(op_run_info->base_op_run_info.device_target));
     auto comm_handle_py_obj = py::cast(comm_handle_py);
+    const py::object &output_obj = py::make_tuple(node.first, comm_handle_py_obj);
     GilReleaseWithCheck release_gil;
     op_run_info->stub_output = node.second;
     op_run_info->source_type = converter.source_type();
@@ -55,7 +56,7 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
       )
     );
     MS_LOG(DEBUG) << "Run ${func_name} end";
-    return py::make_tuple(node.first, comm_handle_py_obj);
+    return output_obj;
   #else
     return PyNativeAlgo::PyBoost::RunPyFunction(prim, args);
   #endif
