@@ -5,6 +5,8 @@ operators that can be used for constructor function of Cell
 
 For more information about dynamic shape support status, please refer to `Dynamic Shape Support Status of primitive Interface <https://mindspore.cn/docs/en/master/note/dynamic_shape_primitive.html>`_ .
 
+For more information about the support for the bfloat16 data type, please refer to `Support List <https://mindspore.cn/docs/en/master/note/bfloat16_support.html>`_ .
+
 For the details about the usage constraints of each operator in the operator parallel process,
 refer to `Usage Constraints During Operator Parallel <https://www.mindspore.cn/docs/en/master/note/operator_list_parallel.html>`_ .
 
@@ -63,8 +65,6 @@ Neural Network
     mindspore.ops.MaxPool
     mindspore.ops.MaxPool3D
     mindspore.ops.MaxPool3DWithArgmax
-    mindspore.ops.MaxPoolWithArgmax
-    mindspore.ops.MaxPoolWithArgmaxV2
     mindspore.ops.MaxUnpool2D
     mindspore.ops.MaxUnpool3D
     mindspore.ops.MirrorPad
@@ -72,7 +72,6 @@ Neural Network
     mindspore.ops.EmbeddingLookup
     mindspore.ops.Padding
     mindspore.ops.ResizeBicubic
-    mindspore.ops.ResizeBilinear
     mindspore.ops.ResizeNearestNeighbor
 
 Loss Function
@@ -218,6 +217,16 @@ Text Processing
     :template: classtemplate.rst
 
     mindspore.ops.NoRepeatNGram
+
+Feature Value Detection
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.silent_check.ASDBase
 
 Mathematical Operators
 ------------------------
@@ -606,13 +615,10 @@ Communication Operator
 
 Distributed training involves communication operations for data transfer. For more details, refer to `Distributed Set Communication Primitives <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html>`_ .
 
-Note that the APIs in the following list need to preset communication environment variables. For
-the Ascend devices, users need to prepare the rank table, set rank_id and device_id. Please see the `rank table Startup \
-<https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_ for more details.
-For the GPU device, users need to prepare the host file and mpi, please see the `mpirun Startup \
-<https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_.
-For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster Startup \
-<https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
+Note that the APIs in the following list need to preset communication environment variables. For Ascend/GPU/CPU devices,
+it is recommended to use the msrun startup method without any third-party or configuration file dependencies.
+Please see the `msrun start up \
+<https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_ for more details.
 
 .. msplatwarnautosummary::
     :toctree: ops
@@ -622,10 +628,16 @@ For the CPU device, users need to write a dynamic cluster startup script, please
     mindspore.ops.AllGather
     mindspore.ops.AllReduce
     mindspore.ops.AlltoAll
+    mindspore.ops.Barrier
     mindspore.ops.Broadcast
+    mindspore.ops.CollectiveGather
+    mindspore.ops.CollectiveScatter
     mindspore.ops.NeighborExchangeV2
+    mindspore.ops.Receive
     mindspore.ops.ReduceOp
     mindspore.ops.ReduceScatter
+    mindspore.ops.Reduce
+    mindspore.ops.Send
 
 Debugging Operator
 ------------------
@@ -639,6 +651,7 @@ Debugging Operator
     mindspore.ops.ImageSummary
     mindspore.ops.ScalarSummary
     mindspore.ops.TensorSummary
+    mindspore.ops.TensorDump
     mindspore.ops.Print
     mindspore.ops.NPUAllocFloatStatus
     mindspore.ops.NPUClearFloatStatus

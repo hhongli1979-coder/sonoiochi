@@ -5,3 +5,8 @@ approvers:
 - kisnwang
 - huangxinjing
 - AllenXiao_O
+- liuchongming74
+- HulkTang
+
+options:
+    no_parent_owners: true

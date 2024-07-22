@@ -20,6 +20,7 @@
 #include "ops/math_op_name.h"
 #include "ops/nn_optimizer_op_name.h"
 #include "utils/ms_context.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 
 namespace mindspore::graphkernel::inner {
 namespace ascend {
@@ -40,6 +41,23 @@ class FuseReduceBwd : public FusePattern {
     }
     for (auto &[a, r] : dom->users_with_relation()) {
       if (a->pattern() <= NodePattern::BROADCAST && r == EdgeRelation::INJECTIVE && !HasCircle(dom, a)) {
+        (void)fused_areas_.emplace_back(a);
+      }
+    }
+    return !fused_areas_.empty();
+  }
+};
+
+class FuseSlice : public FusePattern {
+ public:
+  FuseSlice() : FusePattern("slice") { direction_ = FuseDirection::BACKWARD; }
+  ~FuseSlice() = default;
+
+ protected:
+  bool Check(const AreaPtr &dom) override { return dom->dom()->op() == "Slice" || dom->dom()->op() == "StridedSlice"; }
+  bool Match(const AreaPtr &dom) override {
+    for (auto &[a, r] : dom->users_with_relation()) {
+      if (a->pattern() < NodePattern::BROADCAST && r == EdgeRelation::INJECTIVE && !HasCircle(dom, a)) {
         (void)fused_areas_.emplace_back(a);
       }
     }
@@ -96,30 +114,114 @@ class FuseTransdata : public FusePattern {
            a->size() == 1 && a->dom()->op() == kCastOpName && !a->is_output();
   }
 };
+
+class FuseElemAny : public FusePattern {
+ public:
+  FuseElemAny() : FusePattern("elemany_addn") {}
+  ~FuseElemAny() = default;
+
+ protected:
+  bool Check(const AreaPtr &dom) override { return dom->dom()->op() == "ElemAny"; }
+  bool Match(const AreaPtr &dom) override {
+    for (auto &[a, r] : dom->inputs_with_relation()) {
+      if (a->pattern() <= NodePattern::BROADCAST && r == EdgeRelation::INJECTIVE && !HasCircle(dom, a)) {
+        (void)fused_areas_.emplace_back(a);
+      }
+    }
+    return !fused_areas_.empty();
+  }
+};
 }  // namespace ascend
 
+namespace dvm {
+class FuseReduceFwd : public FusePattern {
+ public:
+  FuseReduceFwd(FuseType fuse_type, size_t size_limit)
+      : FusePattern("reduce_fwd"), fuse_type_(fuse_type), size_limit_(size_limit) {
+    direction_ = FuseDirection::FORWARD;
+    name_ += (fuse_type == FuseType::kWidth ? "_width" : "_depth");
+  }
+  ~FuseReduceFwd() = default;
+  static FusePatternPtr CreateDepthMatcher(size_t size_limit) {
+    return std::make_shared<FuseReduceFwd>(FuseType::kDepth, size_limit);
+  }
+  static FusePatternPtr CreateWidthMatcher(size_t size_limit) {
+    return std::make_shared<FuseReduceFwd>(FuseType::kWidth, size_limit);
+  }
+
+ protected:
+  bool Check(const AreaPtr &dom) override {
+    if (dom->pattern() != NodePattern::REDUCE) {
+      return false;
+    }
+    return fuse_type_ == FuseType::kWidth || dom->input_num() == 1;
+  }
+  bool Match(const AreaPtr &dom) override {
+    for (auto &[a, r] : dom->inputs_with_relation()) {
+      if (fuse_type_ == FuseType::kDepth && a->user_num() != 1) {
+        continue;
+      }
+      if (a->size() > size_limit_) {
+        continue;
+      }
+      if (a->pattern() <= NodePattern::BROADCAST) {
+        if (r != EdgeRelation::INJECTIVE && (a->user_num() != 1 || a->is_output())) {
+          continue;
+        }
+        if (fuse_type_ == FuseType::kWidth && HasCircle(a, dom)) {
+          continue;
+        }
+        (void)fused_areas_.emplace_back(a);
+      }
+    }
+    return !fused_areas_.empty();
+  }
+
+  FuseType fuse_type_;
+  size_t size_limit_;
+};
+}  // namespace dvm
+
 void SplitModelAscend::InitFusePatterns() {
-  AddPattern(std::make_shared<FuseVirtualNode>(), true);
-  AddPattern(std::make_shared<FuseReshape>(), true);
-  AddPattern(FuseElemwiseBroadcastFwd::CreateDepthMatcher(), true);
-  AddPattern(FuseElemwiseBroadcastFwd::CreateWidthMatcher(), true);
-  AddPattern(FuseReduceFwd::CreateDepthMatcher(inner::ascend::kReduceFusionDepth), true);
-  AddPattern(FuseReduceFwd::CreateWidthMatcher(inner::ascend::kReduceFusionDepth), true);
-  AddPattern(FuseElemwiseBroadcastBwd::CreateDepthMatcher(inner::ascend::kBroadcastFusionDepth), true);
-  AddPattern(FuseElemwiseBroadcastBwd::CreateWidthMatcher(inner::ascend::kBroadcastFusionDepth), true);
-  AddPattern(std::make_shared<inner::ascend::FuseMatMul>(), true);
-  AddPattern(std::make_shared<inner::ascend::FuseReduceBwd>(), true);
-  AddPattern(std::make_shared<inner::ascend::FuseTransdata>(), true);
+  is_dvm_ = (GraphKernelFlags::GetInstance().kernel_generator == "DVM");
+  if (is_dvm_) {
+    // fuse pattern for dvm
+    AddPattern(std::make_shared<FuseVirtualNode>(), true);
+    AddPattern(std::make_shared<FuseReshape>(), true);
+    AddPattern(FuseElemwiseBroadcastFwd::CreateDepthMatcher(), true);
+    AddPattern(FuseElemwiseBroadcastFwd::CreateWidthMatcher(), true);
+    AddPattern(inner::dvm::FuseReduceFwd::CreateDepthMatcher(inner::ascend::kReduceFusionDepth), true);
+    AddPattern(inner::dvm::FuseReduceFwd::CreateWidthMatcher(inner::ascend::kReduceFusionDepth), true);
+    AddPattern(FuseElemwiseBroadcastBwd::CreateDepthMatcher(inner::ascend::kBroadcastFusionDepth), true);
+    AddPattern(FuseElemwiseBroadcastBwd::CreateWidthMatcher(inner::ascend::kBroadcastFusionDepth), true);
+    AddPattern(std::make_shared<inner::ascend::FuseElemAny>(), true);
+    AddPattern(std::make_shared<inner::ascend::FuseSlice>(), true);
+  } else {
+    // fuse pattern for akg
+    AddPattern(std::make_shared<FuseVirtualNode>(), true);
+    AddPattern(std::make_shared<FuseReshape>(), true);
+    AddPattern(FuseElemwiseBroadcastFwd::CreateDepthMatcher(), true);
+    AddPattern(FuseElemwiseBroadcastFwd::CreateWidthMatcher(), true);
+    AddPattern(FuseReduceFwd::CreateDepthMatcher(inner::ascend::kReduceFusionDepth), true);
+    AddPattern(FuseReduceFwd::CreateWidthMatcher(inner::ascend::kReduceFusionDepth), true);
+    AddPattern(FuseElemwiseBroadcastBwd::CreateDepthMatcher(inner::ascend::kBroadcastFusionDepth), true);
+    AddPattern(FuseElemwiseBroadcastBwd::CreateWidthMatcher(inner::ascend::kBroadcastFusionDepth), true);
+    AddPattern(std::make_shared<inner::ascend::FuseMatMul>(), true);
+    AddPattern(std::make_shared<inner::ascend::FuseReduceBwd>(), true);
+    AddPattern(std::make_shared<inner::ascend::FuseTransdata>(), true);
+  }
 }
 
 AreaMode SplitModelAscend::GetDefaultAreaMode(const PrimOpPtr &node) const {
   if (node != nullptr) {
-    if (node->op() == kReshapeOpName || node->op() == kAssignOpName) {
+    auto node_name = node->op();
+    if (node_name == kReshapeOpName || node_name == kAssignOpName) {
+      return AreaMode::BASIC;
+    }
+    if (is_dvm_ && (node_name == kTransposeOpName || node_name == kCastOpName)) {
       return AreaMode::BASIC;
     }
   }
   return AreaMode::COMPOSITE;
 }
-
-SPLIT_MODEL_REGISTER(kAscendDevice, SplitModelAscend);
 }  // namespace mindspore::graphkernel::inner

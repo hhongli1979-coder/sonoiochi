@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,13 +44,23 @@ class ReshapeInfo : public OperatorInfo {
         input_layout_set_flag_(false),
         output_layout_set_flag_(false) {}
   ~ReshapeInfo() override = default;
-  Status Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) override;
+  Status Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy,
+              const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts = {},
+              const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts = {}) override;
   void SetInputLayout(const TensorLayout &input_layout) {
     input_layout_ = input_layout;
+    if (input_layout_.fine_grain_block_index() >= 0) {
+      GetCNodePrimitive(cnode_)->AddAttr(kAttrFineGrainedInterleavedBlockIndex,
+                                         MakeValue<int64_t>(input_layout_.fine_grain_block_index()));
+    }
     input_layout_set_flag_ = true;
   }
   void SetOutputLayout(const TensorLayout &output_layout) {
     output_layout_ = output_layout;
+    if (output_layout_.fine_grain_block_index() >= 0) {
+      GetCNodePrimitive(cnode_)->AddAttr(kAttrFineGrainedInterleavedBlockIndex,
+                                         MakeValue<int64_t>(output_layout_.fine_grain_block_index()));
+    }
     output_layout_set_flag_ = true;
   }
   void SetCostForReshape(const mindspore::parallel::StrategyPtr &strategy);
@@ -59,6 +69,7 @@ class ReshapeInfo : public OperatorInfo {
   void set_next_operator_name(const std::string &next_name) { next_operator_name_ = next_name; }
   void set_pre_operator_index(int64_t pre_index) { pre_operator_index_ = pre_index; }
   void set_next_operator_index(int64_t next_index) { next_operator_index_ = next_index; }
+  StrategyPtr get_input_shard_strategy();
   Status GenerateStrategyCosts(
     const std::vector<std::shared_ptr<StrategyWithCost>> &pre_stra_costs,
     std::vector<std::pair<std::vector<std::shared_ptr<StrategyWithCost>>, int64_t>> next_costs_index, int64_t out_index,
@@ -80,6 +91,9 @@ class ReshapeInfo : public OperatorInfo {
   TensorLayout GetInputLayoutBySWCIndex(int64_t swc_index) const;
   TensorLayout GetOutputLayoutBySWCIndex(int64_t swc_index) const;
 
+  bool InterleavedParallel() const { return interleaved_parallel_; }
+  TensorRedistributionPtr ReshapeRedistribution();
+
  protected:
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferMirrorOps() override;
@@ -98,6 +112,7 @@ class ReshapeInfo : public OperatorInfo {
   Status InferDefaultLayout(const Shape &shape, TensorLayout *const layout);
   std::vector<int64_t> GetInputShape(const AnfNodePtr &shape_input_node);
   void ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &shape_input_node);
+  void ChangeDstShape();
 
   int64_t dev_num_;
   int64_t pre_operator_index_;
@@ -111,6 +126,7 @@ class ReshapeInfo : public OperatorInfo {
   bool output_layout_set_flag_;
   bool is_generating_costs_ = false;
   bool is_skip_ = false;
+  bool interleaved_parallel_ = false;
   std::string pre_operator_name_;
   std::string next_operator_name_;
 };

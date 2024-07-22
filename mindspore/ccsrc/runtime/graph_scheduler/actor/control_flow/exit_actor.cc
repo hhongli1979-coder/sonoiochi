@@ -18,6 +18,7 @@
 #include "runtime/graph_scheduler/actor/control_flow/exit_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore {
 namespace runtime {
@@ -48,6 +49,10 @@ void ExitActor::Init() {
 
 void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  if (!WaitRuntimePipelineFinish(context)) {
+    MS_LOG(INFO) << "Run failed and early stop.";
+    return;
+  }
   ControlActor::FetchInput(context);
 
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
@@ -89,7 +94,6 @@ void ExitActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   // 1.Send output in base class.
   ControlActor::SendOutput(context);
 
-  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kSendOutput, GetAID().Name());
   // 2.Send output data in output branch.
   const auto &branch_data_iter = output_branch_data_.find(output_branch_id_);
   if (branch_data_iter != output_branch_data_.end()) {
@@ -137,6 +141,7 @@ void ExitActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
                             IntToSize(arrow->to_input_index_), context);
     }
   }
+  last_step_created_device_tensors_.clear();
 }
 
 void ExitActor::IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const context) {
@@ -198,7 +203,7 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<DeviceTensor> *const cont
     if (real_indexes[i].second) {
       std::vector<DeviceTensor *> addr_list;
       for (size_t index : indexes) {
-        if (index > input_device_tensors_.size()) {
+        if (index >= input_device_tensors_.size()) {
           std::string error_info = "Invalid real index:" + std::to_string(index) + " for index:" + std::to_string(i) +
                                    " total size:" + std::to_string(input_device_tensors_.size()) +
                                    " for actor:" + GetAID().Name();
@@ -249,22 +254,49 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<DeviceTensor> *const cont
   }
 }
 
-namespace {
-void SetFromMemPoolFlag(const DeviceTensorPtr &device_tensor, size_t to_index,
-                        const std::vector<std::pair<AID, DataArrow *>> &input_data_arrow_aids) {
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  const auto &iter =
-    std::find_if(input_data_arrow_aids.begin(), input_data_arrow_aids.end(), [to_index](const auto &pair) {
-      return pair.second != nullptr && pair.second->to_input_index_ == SizeToInt(to_index);
-    });
-  if (iter != input_data_arrow_aids.end() &&
-      iter->first.Name().find(kAnyTypeKernelActorNameSuffix) != std::string::npos) {
-    MS_LOG(DEBUG) << "Set from memory pool flag for ptr:" << device_tensor->GetPtr()
-                  << " in device address:" << device_tensor;
-    device_tensor->set_from_mem_pool(true);
+bool ExitActor::IsNeedCopyDeviceAddress(DeviceTensor *const input_device_tensor, size_t index) {
+  if ((input_device_tensor == nullptr) || (!is_need_copy_device_tensors_[index])) {
+    return false;
+  }
+
+  if (is_need_dynamic_checks_[index]) {
+    if (input_device_tensor->dynamic_ref_count() != INT32_MAX) {
+      return false;
+    }
+    const auto &node = input_device_tensor->GetNodeIndex().first;
+    if (node != nullptr) {
+      if (!node->isa<CNode>()) {
+        MS_LOG(DEBUG) << "Input device address:" << input_device_tensor << " ptr:" << input_device_tensor->GetPtr()
+                      << " for node:" << node->DebugString() << " is not need replace ptr for actor:" << GetAID();
+        return false;
+      }
+      const auto &iter = ref_out_in_map_.find(input_device_tensor->GetNodeIndex());
+      if (iter != ref_out_in_map_.end() && iter->second.first != nullptr && (!iter->second.first->isa<CNode>())) {
+        MS_LOG(DEBUG) << "Input device address:" << input_device_tensor << " ptr:" << input_device_tensor->GetPtr()
+                      << " for node:" << node->DebugString()
+                      << " is a ref node of:" << iter->second.first->DebugString()
+                      << " not need replace ptr for actor:" << GetAID();
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+void ExitActor::UpdateDeviceOutputData() {
+  for (size_t i = 0; i < output_data_by_output_index_.size(); ++i) {
+    if (output_data_by_output_index_[i].empty()) {
+      continue;
+    }
+
+    const auto &device_tensor = input_device_tensors_[i];
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    for (auto &output_data : output_data_by_output_index_[i]) {
+      MS_EXCEPTION_IF_NULL(output_data);
+      output_data->data_ = device_tensor;
+    }
   }
 }
-}  // namespace
 
 void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
@@ -274,7 +306,8 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
   }
   if (input_device_tensors_.size() != is_need_copy_device_tensors_.size() ||
       input_device_tensors_.size() != is_dynamic_shapes_.size() ||
-      input_device_tensors_.size() != device_contexts_.size()) {
+      input_device_tensors_.size() != device_contexts_.size() ||
+      input_device_tensors_.size() != is_need_dynamic_checks_.size()) {
     std::string error_info = "Invalid input device tensor size:" + std::to_string(input_device_tensors_.size()) +
                              " need tensor size:" + std::to_string(is_need_copy_device_tensors_.size()) +
                              " need dynamic shape size:" + std::to_string(is_dynamic_shapes_.size()) +
@@ -284,10 +317,17 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
   }
 
   std::vector<DeviceTensor *> new_device_tensors;
+  mindspore::HashMap<DeviceTensor *, DeviceTensor *> device_tensor_map;
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     auto &input_device_tensor = input_device_tensors_[i];
-    if ((input_device_tensor == nullptr) || (!is_need_copy_device_tensors_[i])) {
+    if (!IsNeedCopyDeviceAddress(input_device_tensor, i)) {
       (void)new_device_tensors.emplace_back(input_device_tensor);
+      continue;
+    }
+
+    auto iter = device_tensor_map.find(input_device_tensor);
+    if (iter != device_tensor_map.end()) {
+      (void)new_device_tensors.emplace_back(iter->second);
       continue;
     }
 
@@ -304,29 +344,26 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     const KernelWithIndex &node_with_index = input_device_tensor->GetNodeIndex();
     MS_EXCEPTION_IF_NULL(node_with_index.first);
     // Create the new device tensor to take over the input_device_tensors which are the outputs of kernel graphs.
-    DeviceTensorPtr new_device_tensor = nullptr;
-    if (!is_dynamic_shapes_[i]) {
-      new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
-        nullptr, input_device_tensor->GetSize(), input_device_tensor->format(), input_device_tensor->type_id(),
-        input_device_tensor->host_shape(), input_device_tensor->user_data());
-      MS_LOG(DEBUG) << "Create device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id();
-    } else {
-      // If there is a dynamic shape, the shape in the kernel should be used.
-      MS_LOG(DEBUG) << "Update dynamic shape in kernel output:" << node_with_index.first->DebugString()
-                    << " for actor:" << GetAID();
-      const auto &host_shape = common::AnfAlgo::GetOutputInferShape(node_with_index.first, node_with_index.second);
-      new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
-        nullptr, input_device_tensor->GetSize(), input_device_tensor->format(), input_device_tensor->type_id(),
-        host_shape, input_device_tensor->user_data());
-      MS_LOG(DEBUG) << "Create device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id();
-    }
+    const auto &kernel_tensor = input_device_tensor->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    auto new_kernel_tensor = kernel_tensor->CloneKernelTensor();
+    MS_EXCEPTION_IF_NULL(new_kernel_tensor);
+    new_kernel_tensor->set_device_ptr(nullptr);
+    DeviceTensorPtr new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
     MS_EXCEPTION_IF_NULL(new_device_tensor);
+    MS_LOG(DEBUG) << "Actor:" << GetAID() << " create new device tensor:" << new_device_tensor
+                  << " type:" << new_device_tensor->type_id() << " by input device tensor:" << input_device_tensor
+                  << " shape:"
+                  << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString())
+                  << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString());
     const auto &swap_manager = device_context->device_res_manager_->swap_manager();
     if (swap_manager != nullptr) {
       swap_manager->AddSwappableTensor(new_device_tensor);
     }
     (void)created_device_tensors_.emplace_back(new_device_tensor);
     (void)new_device_tensors.emplace_back(new_device_tensor.get());
+    device_tensor_map[input_device_tensor] = new_device_tensor.get();
+    new_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
     new_device_tensor->SetNodeIndex(node_with_index.first, node_with_index.second);
     new_device_tensor->set_from_persistent_mem(input_device_tensor->from_persistent_mem());
     // The device address which is created by actor uses the dynamic ref count.
@@ -336,8 +373,11 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
 
     // If the address ptr can't be changed, then alloc the new device memory and copy the data.
     if (input_device_tensor->is_ptr_persisted()) {
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "CopyDeviceAddress", "");
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
+                                                     new_device_tensor->GetSize(), new_device_tensor.get());
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
-      if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get())) {
+      if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                     GetAID().Name(), new_device_tensor->GetSize());
       }
@@ -347,8 +387,8 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     } else {
       // Move the device ptr from input_device_tensor to new_device_tensor.
       input_device_tensor->Swap(new_device_tensor.get());
-      if (!new_device_tensor->from_mem_pool()) {
-        SetFromMemPoolFlag(new_device_tensor, i, input_data_arrow_aids_);
+      if (new_device_tensor->deleter() == nullptr) {
+        new_device_tensor->set_from_mem_pool(true);
       }
     }
     MS_LOG(DEBUG) << GetAID().Name() << " creates the dynamic ref device address:" << new_device_tensor.get()
@@ -357,19 +397,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
                   << " with index:" << node_with_index.second;
   }
   input_device_tensors_.swap(new_device_tensors);
-
-  for (size_t i = 0; i < output_data_by_output_index_.size(); ++i) {
-    if (output_data_by_output_index_[i].empty()) {
-      continue;
-    }
-
-    const auto &device_tensor = input_device_tensors_[i];
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    for (auto &output_data : output_data_by_output_index_[i]) {
-      MS_EXCEPTION_IF_NULL(output_data);
-      output_data->data_ = device_tensor;
-    }
-  }
+  UpdateDeviceOutputData();
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -62,6 +62,7 @@ void ParallelContext::Reset() {
   strategy_ckpt_load_file_ = "";
   strategy_ckpt_save_file_ = "";
   enable_parallel_optimizer_ = false;
+  force_fp32_communication_ = false;
   all_reduce_fusion_split_indices_.clear();
   all_reduce_fusion_split_sizes_.clear();
   strategy_search_mode_ = kRecursiveProgramming;
@@ -82,7 +83,19 @@ void ParallelContext::Reset() {
   reducescatter_fusion_threshold_mb_ = kFusionThreshold;
   fusion_threshold_is_set_ = true;
   fusion_mode_ = kFusionAuto;
+  group_ckpt_save_file_ = "";
+  pipeline_micro_size_ = 1;
+  dataset_repeat_dim_right_ = false;
+  hccl_test_available_ = false;
+  enable_micro_interleaved_ = false;
+  enable_fine_grained_micro_interleaved_ = false;
+  do_transform_ = false;
+  direct_split_ = false;
+  pipeline_result_broadcast_ = false;
   stra_file_only_trainable_params_ = true;
+  pipeline_interleave_ = false;
+  pipeline_scheduler_ = kPipeline1F1B;
+  auto_pipeline_ = false;
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {
@@ -142,6 +155,14 @@ void ParallelContext::set_gradient_fp32_sync(bool gradient_fp32_sync) { gradient
 void ParallelContext::set_loss_repeated_mean(bool loss_repeated_mean) { loss_repeated_mean_ = loss_repeated_mean; }
 
 void ParallelContext::set_pipeline_stage_split_num(const int64_t stage_num) { pipeline_stage_split_num_ = stage_num; }
+
+void ParallelContext::set_pipeline_interleave(const bool pipeline_interleave) {
+  pipeline_interleave_ = pipeline_interleave;
+}
+
+void ParallelContext::set_pipeline_scheduler(const std::string &pipeline_scheduler) {
+  pipeline_scheduler_ = pipeline_scheduler;
+}
 
 void ParallelContext::set_pipeline_segment_split_num(const int64_t segment_num) {
   pipeline_segment_split_num_ = segment_num;
@@ -265,7 +286,7 @@ void ParallelContext::ParallelParameterContextRestoreShape(const FuncGraphPtr &f
   }
   auto shape = param_info->parameter_shape();
   if (shape.empty()) {
-    MS_LOG(WARNING) << "The parameter " << param_node->name() << "'s parameter_shape in param_info is empty";
+    MS_LOG(INFO) << "The parameter " << param_node->name() << "'s parameter_shape in param_info is empty";
     return;
   }
   std::shared_ptr<abstract::BaseShape> base_shape = std::make_shared<abstract::Shape>(shape);
@@ -293,9 +314,15 @@ void ParallelContext::set_enable_micro_interleaved(const bool enable_micro_inter
   enable_micro_interleaved_ = enable_micro_interleaved;
 }
 
+void ParallelContext::set_enable_fine_grained_micro_interleaved(const bool enable_fine_grained_micro_interleaved) {
+  enable_fine_grained_micro_interleaved_ = enable_fine_grained_micro_interleaved;
+}
+
 void ParallelContext::set_pipeline_micro_size(const size_t pipeline_micro_size) {
   pipeline_micro_size_ = pipeline_micro_size;
 }
+
+void ParallelContext::set_auto_pipeline(const bool auto_pipeline) { auto_pipeline_ = auto_pipeline; }
 
 void ParallelContext::set_do_transform(const bool do_transform) { do_transform_ = do_transform; }
 

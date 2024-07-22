@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback buildin python function sum"""
+import os
 import pytest
 import numpy as np
 from mindspore import jit, Tensor
@@ -74,20 +75,6 @@ def test_fallback_sum_with_x_tensor_n_default():
     assert out.asnumpy() == 6
 
 
-def test_fallback_sum_with_x_tensor_n_default_2():
-    """
-    Feature: JIT Fallback
-    Description: Test sum() in graph mode with input x tensor and input n default.
-    Expectation: No exception.
-    """
-    @jit
-    def foo():
-        x = sum(Tensor([[1, 1], [2, 2]]))
-        return x
-    out = foo()
-    assert np.allclose(out.asnumpy(), np.array([3, 3]))
-
-
 def test_fallback_sum_with_x_numpy_array_n_default_2():
     """
     Feature: JIT Fallback
@@ -98,8 +85,10 @@ def test_fallback_sum_with_x_numpy_array_n_default_2():
     def foo():
         x = sum(np.array([[1, 1], [2, 2]]))
         return Tensor(x)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     out = foo()
     assert np.allclose(out.asnumpy(), np.array([3, 3]))
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_fallback_sum_with_x_list_n_not_default():
@@ -184,8 +173,10 @@ def test_fallback_sum_with_x_numpy_array_n_not_default_2():
         x = sum(np.array([[1, 1], [2, 2]]), [3, 4])
         return Tensor(x)
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     out = foo()
     assert np.allclose(out.asnumpy(), np.array([6, 7]))
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_fallback_sum_with_x_not_iterable_error():

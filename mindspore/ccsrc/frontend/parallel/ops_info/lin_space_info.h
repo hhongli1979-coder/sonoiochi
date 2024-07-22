@@ -48,15 +48,30 @@ class LinSpaceInfo : public OperatorInfo {
   Status InferTensorMap() override;
   Status InferMirrorOps() override;
   Status InferForwardCommunication() override { return SUCCESS; }
-
- private:
+  Status CheckStrategyForDynamicShape(const StrategyPtr &strategy) override;
   void InferSliceId();
-  Status ComputeReplaceGraph(const CNodePtr &cnode);
+  virtual Status ComputeReplaceGraph(const CNodePtr &cnode);
   int64_t GetSplitNum();
 
   int64_t slice_id_ = 0;
   int64_t split_num_ = 0;
   int64_t output_size_ = 0;
+};
+
+class LinSpaceExtInfo : public LinSpaceInfo {
+ public:
+  LinSpaceExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                  const PrimitiveAttrs &attrs)
+      : LinSpaceInfo(name, inputs_shape, outputs_shape, attrs) {}
+
+  ~LinSpaceExtInfo() override = default;
+
+  Status GetAttrs() override;
+
+ protected:
+  std::shared_ptr<Strategies> GenerateBatchStrategies() override;
+  Status ComputeReplaceGraph(const CNodePtr &cnode) override;
+  AnfNodePtr dtype_;
 };
 }  // namespace parallel
 }  // namespace mindspore

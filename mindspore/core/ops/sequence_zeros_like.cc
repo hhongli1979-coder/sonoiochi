@@ -36,6 +36,33 @@
 
 namespace mindspore {
 namespace ops {
+ValuePtr MakeScalarZero(const AbstractBasePtr &abs) {
+  auto type_id = abs->GetType()->type_id();
+  ValuePtr value{nullptr};
+  switch (type_id) {
+    case TypeId::kNumberTypeFloat:
+    case TypeId::kNumberTypeFloat32:
+      value = MakeValue<float>(0);
+      break;
+    case TypeId::kNumberTypeFloat64:
+    case TypeId::kNumberTypeDouble:
+      value = MakeValue<double>(0);
+      break;
+    case TypeId::kNumberTypeInt64:
+      value = MakeValue<int64_t>(0);
+      break;
+    case TypeId::kNumberTypeBool:
+      value = MakeValue<bool>(false);
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "For SequenceZerosLike with sequence[scalar], "
+                        << "only support bool, float, double and int64_t, "
+                        << "but got " << abs->ToString();
+      break;
+  }
+  return value;
+}
+
 AbstractBasePtr MakeSequenceZeros(const abstract::AbstractSequencePtr &seq_abs) {
   if (seq_abs->dynamic_len()) {
     return seq_abs;
@@ -45,14 +72,15 @@ AbstractBasePtr MakeSequenceZeros(const abstract::AbstractSequencePtr &seq_abs) 
   for (const auto &seq_element : seq_elements) {
     if (seq_element->isa<abstract::AbstractTensor>()) {
       (void)abs.emplace_back(TensorConstructUtils::CreateZerosTensor(
-                               seq_element->BuildType(), seq_element->BuildShape()->cast<abstract::ShapePtr>()->shape())
+                               seq_element->GetType(), seq_element->GetShape()->cast<abstract::ShapePtr>()->shape())
                                ->ToAbstract());
     } else if (seq_element->isa<abstract::AbstractScalar>()) {
-      (void)abs.emplace_back(std::make_shared<abstract::AbstractScalar>(MakeValue(0), seq_element->BuildType()));
+      (void)abs.emplace_back(
+        std::make_shared<abstract::AbstractScalar>(MakeScalarZero(seq_element), seq_element->GetType()));
     } else if (seq_element->isa<abstract::AbstractTuple>() || seq_element->isa<abstract::AbstractList>()) {
       (void)abs.emplace_back(MakeSequenceZeros(seq_element->cast<abstract::AbstractSequencePtr>()));
     } else {
-      MS_EXCEPTION(TypeError) << "For 'SequenceZerosLike' is not supported " << seq_abs->BuildType()->ToString() << '.';
+      MS_EXCEPTION(TypeError) << "For 'SequenceZerosLike' is not supported " << seq_abs->GetType()->ToString() << '.';
     }
   }
   if (seq_abs->isa<abstract::AbstractTuple>()) {
@@ -83,11 +111,11 @@ class SequenceZerosLikeInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
-    return SequenceZerosLikeInferInner(primitive, input_args)->BuildShape();
+    return input_args[kIndex0]->GetShape()->Clone();
   }
 
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    return SequenceZerosLikeInferInner(prim, input_args)->BuildType();
+    return input_args[kIndex0]->GetType()->Clone();
   }
 
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,

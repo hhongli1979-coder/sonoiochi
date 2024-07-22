@@ -199,7 +199,7 @@ Status UnsortedSegmentOpInfo::InferForwardCommunication() {
   if (CreateGroupByTensorMap(tmp_group_tensor_map, &group_list) != SUCCESS) {
     ReportError(name_ + ": Create group failed.");
     return FAILED;
-  } else if (group_list.empty()) {
+  } else if (group_list.empty() || group_list.front().GetDevNum() <= kSizeOne) {
     MS_LOG(INFO) << name_ << " : Forward all reduce is not required.";
     return SUCCESS;
   }
@@ -265,7 +265,8 @@ Status UnsortedSegmentMinInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
                                      gen_g.virtual_input_node(), CreatInt64Imm(num_segments)});
   auto expandim_output = gen_g.PushBack({gen_g.NewOpInst(EXPAND_DIMS), segment_min, CreatInt64Imm(0)});
   auto all_gather_output = gen_g.PushBack({gen_g.NewOpInst(ALL_GATHER), expandim_output});
-  auto final_output = gen_g.PushBack({gen_g.NewOpInst(REDUCE_MIN), all_gather_output, CreatInt64Imm(0)});
+  auto final_output =
+    gen_g.PushBack({gen_g.NewOpInst(REDUCE_MIN), all_gather_output, CreateTuple({0}), CreateBoolImm(false)});
 
   std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(segment_min, 1),
                                                              std::make_pair(segment_min, 2)};
@@ -300,7 +301,8 @@ Status UnsortedSegmentMaxInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
                                      gen_g.virtual_input_node(), CreatInt64Imm(num_segments)});
   auto expandim_output = gen_g.PushBack({gen_g.NewOpInst(EXPAND_DIMS), segment_max, CreatInt64Imm(0)});
   auto all_gather_output = gen_g.PushBack({gen_g.NewOpInst(ALL_GATHER), expandim_output});
-  auto final_output = gen_g.PushBack({gen_g.NewOpInst(REDUCE_MAX), all_gather_output, CreatInt64Imm(0)});
+  auto final_output =
+    gen_g.PushBack({gen_g.NewOpInst(REDUCE_MAX), all_gather_output, CreateTuple({0}), CreateBoolImm(false)});
 
   std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(segment_max, 1),
                                                              std::make_pair(segment_max, 2)};

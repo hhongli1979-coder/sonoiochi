@@ -60,12 +60,6 @@ constexpr char kHostNames[] = "hostnames";
 // For port number conversion.
 static const int kDecimal = 10;
 
-// The timeout(second) for heartbeat from compute graph node to meta server.
-static const uint64_t kDefaultNodeTimeout = 30;
-
-// The timeout for initializing the cluster topology.
-static const std::chrono::milliseconds kTopoInitTimeout = std::chrono::milliseconds(1000 * 60 * 10);
-
 // All kinds of messages sent between compute graph nodes and meta server node.
 enum class MessageName {
   kRegistration,
@@ -85,10 +79,24 @@ enum class MessageName {
 // The retry and interval configuration used for the macro `EXECUTE_WITH_RETRY`.
 static const size_t kExecuteRetryNum = 210;
 // The retry number of cgn and msn for reconnecting.
-static const size_t kCgnExecuteRetryNum = 60;
+static const size_t kCgnExecuteRetryNum = 210;
 static const size_t kMsnExecuteRetryNum = 210;
 static const size_t kNoRetry = 1;
 static const uint32_t kExecuteInterval = 3;
+
+// Cluster building time out window in second. Default: 30 minutes.
+constexpr char kEnvTopoTimeOut[] = "MS_TOPO_TIMEOUT";
+static const size_t kDefaultTopoTimeOut = 30 * 60;
+
+// The timeout(second) window for heartbeat from compute graph node to meta server. Default: 300 seconds.
+constexpr char kEnvNodeTimeOut[] = "MS_NODE_TIMEOUT";
+static const size_t kDefaultNodeTimeout = 300;
+
+constexpr char kEnvRetryIntervalLower[] = "MS_RETRY_INTERVAL_LOWER";
+static const size_t kDefaultRetryInterLower = 3;
+
+constexpr char kEnvRetryIntervalUpper[] = "MS_RETRY_INTERVAL_UPPER";
+static const size_t kDefaultRetryInterUpper = 5;
 
 #define EXECUTE_WITH_RETRY(func, retry, interval, err_msg)                     \
   do {                                                                         \

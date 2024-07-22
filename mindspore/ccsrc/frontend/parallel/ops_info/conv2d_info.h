@@ -71,6 +71,7 @@ class Conv2DInfo : public OperatorInfo {
   OperatorAttrs CreateNeighborExchangeV2Attrs();
   OperatorAttrs CreateConv2DAttrs();
   virtual void ComputeReplaceGraph(const CNodePtr &cnode);
+  Status CheckStrategyForDynamicShape(const StrategyPtr &strategy) override;
 
   int64_t out_channel_ = 1;
   std::vector<int64_t> kernel_size_;               // two integers
@@ -179,6 +180,7 @@ class Conv2DBackpropInputInfo : public Conv2DInfo {
   int64_t ComputeOverlapBottomSizeByRankBias(int64_t rank_bias) override;
   int64_t ComputeOverlapLeftSizeByRankBias(int64_t rank_bias) override;
   int64_t ComputeOverlapRightSizeByRankBias(int64_t rank_bias) override;
+  Status CheckStrategyForDynamicShape(const StrategyPtr &strategy) override;
 
  private:
   Shape out_shape_;
@@ -193,7 +195,18 @@ class Conv2DTransposeInfo : public Conv2DBackpropInputInfo {
   ~Conv2DTransposeInfo() override = default;
 };
 
-constexpr size_t IN_CHANNEL_INDEX = 1;
+class ConvolutionInfo : public Conv2DInfo {
+ public:
+  ConvolutionInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                  const PrimitiveAttrs &attrs)
+      : Conv2DInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~ConvolutionInfo() override = default;
+
+ protected:
+  Status GetAttrs() override { return SUCCESS; }
+  Status CheckStrategy(const StrategyPtr &strategy) override;
+};
+
 using Conv2DBackpropInputInfoPtr = std::shared_ptr<Conv2DBackpropInputInfo>;
 }  // namespace parallel
 }  // namespace mindspore

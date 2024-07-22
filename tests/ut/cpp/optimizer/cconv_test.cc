@@ -38,7 +38,9 @@ void CheckNoFreeVariables(FuncGraphPtr root) {
       ASSERT_EQ(node->func_graph(), g);
       auto cnode = node->cast<CNodePtr>();
       if (cnode != nullptr) {
-        for (auto &inp : cnode->inputs()) {
+        for (auto &weak_input : cnode->weak_inputs()) {
+          auto inp = weak_input.lock();
+          MS_EXCEPTION_IF_NULL(inp);
           ASSERT_TRUE(inp->func_graph() == nullptr || inp->func_graph() == g);
         }
       }
@@ -58,15 +60,11 @@ class TestCconv : public UT::Common {
 
   virtual void SetUp();
 
-  virtual void TearDown();
-
  public:
   UT::PyFuncGraphFetcher getPyFun;
 };
 
 void TestCconv::SetUp() {}
-
-void TestCconv::TearDown() {}
 
 TEST_F(TestCconv, TestStraight) {
   FuncGraphPtr func_graph = getPyFun.CallAndParseRet("get_test_cconv_fn", "test_straight");

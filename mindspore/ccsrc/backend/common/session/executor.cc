@@ -27,20 +27,6 @@
 using mindspore::tensor::TensorPy;
 namespace mindspore::session {
 namespace {
-void GetNeedNotifyTensors(const VectorRef *outputs, std::set<TensorPtr> *result) {
-  MS_EXCEPTION_IF_NULL(outputs);
-  MS_EXCEPTION_IF_NULL(result);
-  for (auto &item : *outputs) {
-    if (utils::isa<VectorRefPtr>(item)) {
-      auto vector_ref = utils::cast<VectorRef>(item);
-      GetNeedNotifyTensors(&vector_ref, result);
-    } else if (utils::isa<tensor::TensorPtr>(item)) {
-      auto tensor = utils::cast<tensor::TensorPtr>(item);
-      result->emplace(tensor);
-    }
-  }
-}
-
 bool TensorInVector(const VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
   for (auto &item : *outputs) {
@@ -58,12 +44,6 @@ bool TensorInVector(const VectorRef *outputs) {
 
 bool IsTaskReady(const std::shared_ptr<RunGraphTask> &task) {
   MS_EXCEPTION_IF_NULL(task);
-  for (auto &input : task->input_need_wait_tensors_) {
-    MS_EXCEPTION_IF_NULL(input);
-    if (input->NeedWait()) {
-      return false;
-    }
-  }
   auto session = task->session_;
   MS_EXCEPTION_IF_NULL(session);
   auto graph = session->GetGraph(task->graph_id_);
@@ -71,33 +51,6 @@ bool IsTaskReady(const std::shared_ptr<RunGraphTask> &task) {
     return graph->IsPreGraphFinished();
   }
   return true;
-}
-
-void WaitLockedInputs(const std::shared_ptr<RunGraphTask> &task) {
-  bool need_lock = false;
-  for (auto &tensor : task->input_tensors_) {
-    if (tensor->NeedWait()) {
-      if (tensor->IsGraphOutput()) {
-        task->input_need_wait_tensors_.emplace_back(tensor);
-      } else {
-        need_lock = true;
-      }
-    }
-  }
-  if (need_lock) {
-    mindspore::ScopedLongRunning long_running;
-    for (auto &input_tensor : task->input_tensors_) {
-      if (input_tensor->NeedWait() && !input_tensor->IsGraphOutput()) {
-        MsException::Instance().CheckException();
-        input_tensor->Wait();
-      }
-    }
-    MsException::Instance().CheckException();
-  }
-  // need lock input parameters for optimizer
-  for (auto &need_lock_tensor : task->input_need_lock_tensors_) {
-    need_lock_tensor->SetNeedWait(true);
-  }
 }
 }  // namespace
 
@@ -141,24 +94,7 @@ void RunGraphTask::Run() {
   }
   MS_LOG(INFO) << "End run graph " << graph_id_;
   graph->OnRunGraphFinished();
-  std::set<TensorPtr> need_notify_tensors(input_need_lock_tensors_.begin(), input_need_lock_tensors_.end());
-  GetNeedNotifyTensors(&outputs_, &need_notify_tensors);
-  for (const auto &tensor : need_notify_tensors) {
-    if (tensor != nullptr) {
-      tensor->SetNeedWait(false);
-    }
-  }
   ExecutorManager::Instance().OnEvent(ExecutorEvent::kRunGraphFinished);
-}
-
-void RunOpTask::Run() {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->RunOpImpl(graph_info_, op_run_info_, input_tensors_, &outputs_, tensors_mask_);
-}
-
-void RunOpsInGraphTask::Run() {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->RunOpsInGraphImpl(graph_id_, input_tensors_, &outputs_);
 }
 
 void CreateCommGroupTask::Run() { result_ = CommManager::GetInstance().CreateGroupSync(group_name_, ranks_); }
@@ -371,7 +307,6 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   task->session_ = session;
   task->graph_id_ = graph_id;
   task->input_tensors_ = inputs;
-  task->input_need_lock_tensors_ = session->GetInputNeedLockTensors(graph_id, inputs);
   auto graph = session->GetGraph(task->graph_id_);
   if (graph != nullptr && !graph->IsPostGraphFinished()) {
     mindspore::ScopedLongRunning long_running;
@@ -400,10 +335,6 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
     RunTask(task, true, true);
     return;
   }
-  WaitLockedInputs(task);
-  for (const auto &tensor_node : task->tensor_to_node_) {
-    tensor_node.first->SetNeedWait(true);
-  }
   {
     std::lock_guard<std::mutex> lock(pending_task_mutex_);
     if (!IsTaskReady(task)) {
@@ -413,57 +344,6 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
     }
   }
   RunTask(task, false);
-}
-
-void Executor::RunOp(const SessionPtr &session, const BackendOpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
-                     vector<TensorPtr> *input_tensors, VectorRef *outputs, const std::vector<int64_t> &tensors_mask) {
-  MS_EXCEPTION_IF_NULL(session);
-  MS_EXCEPTION_IF_NULL(outputs);
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  auto ms_context = MsContext::GetInstance();
-  auto target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target == kGPUDevice) {
-    for (auto &tensor : *input_tensors) {
-      if (tensor->NeedWait()) {
-        tensor->Wait();
-      }
-    }
-    {
-      // Release GIL before calling into (potentially long-running) C++ code
-      if (Py_IsInitialized() != 0) {
-        py::gil_scoped_release release;
-        session->RunOpImpl(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
-      } else {
-        session->RunOpImpl(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
-      }
-    }
-  } else {
-    auto task = std::make_shared<RunOpTask>();
-    task->session_ = session;
-    task->op_run_info_ = op_run_info;
-    task->graph_info_ = graph_info;
-    task->input_tensors_ = input_tensors;
-    task->tensors_mask_ = tensors_mask;
-    for (auto &tensor : *input_tensors) {
-      if (tensor->NeedWait()) {
-        tensor->Wait();
-      }
-    }
-    RunTask(task, true, true);
-    *outputs = task->outputs_;
-  }
-}
-
-void Executor::RunOpsInGraph(const SessionPtr &session, const GraphId &graph_id,
-                             const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
-  MS_EXCEPTION_IF_NULL(session);
-  MS_EXCEPTION_IF_NULL(outputs);
-  auto task = std::make_shared<RunOpsInGraphTask>();
-  task->session_ = session;
-  task->graph_id_ = graph_id;
-  task->input_tensors_ = inputs;
-  RunTask(task, true, true);
-  *outputs = task->outputs_;
 }
 
 bool Executor::CreateCommGroup(const std::string &group_name, const std::vector<uint32_t> &ranks) {

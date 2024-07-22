@@ -20,41 +20,36 @@
 #include <vector>
 #include <string>
 #include <map>
+#include "mindapi/base/types.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-enum ReductionType { kNone, kMean, kSum };
 
 class BinaryCrossEntropyCpuKernelMod : public NativeCpuKernelMod {
  public:
   BinaryCrossEntropyCpuKernelMod() = default;
   ~BinaryCrossEntropyCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override;
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs) override;
 
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   template <typename T>
-  void LaunchToScalar(const int &input_size, const ReductionType &reduction, T *loss, T *tmp_loss) const;
+  void LaunchToScalar(const int &input_size, const Reduction &reduction, T *loss, T *tmp_loss) const;
   template <typename T>
-  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+  void LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
 
   TypeId dtype_{kTypeUnknown};
   size_t input_size_{1};
-  ReductionType reduction_{kNone};
-  bool weight_defined_{false};  // true: there are 3 inputs, false: there are 2 inputs(no [weight])
+  Reduction reduction_{Reduction::MEAN};
 };
 }  // namespace kernel
 }  // namespace mindspore

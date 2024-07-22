@@ -15,7 +15,6 @@
 
 import numpy as np
 import pytest
-
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor, Parameter
@@ -45,7 +44,7 @@ def get_output(x2, y2, enable_graph_kernel=False):
 
 def assign_add():
     x2 = Tensor(np.arange(1 * 3 * 3 * 3).reshape(1, 3, 3, 3).astype(np.float32))
-    y2 = Tensor(np.arange(1 * 3 * 3 * 3).reshape(1, 3, 3, 3).astype(np.float32))
+    y2 = Tensor(np.arange(1 * 3 * 3 * 3).reshape(1, 3, 3, 3).astype(np.float16))
 
     expect = get_output(x2, y2, False)
     output = get_output(x2, y2, True)
@@ -60,14 +59,24 @@ def assign_add():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_assign_add_gpu():
+    """
+    Feature: test graph kernel AssignAdd
+    Description: run test case on GPU
+    Expectation: the result match with expect
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     assign_add()
 
 
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_assign_add_ascend():
+    """
+    Feature: test graph kernel AssignAdd
+    Description: run test case on Ascend
+    Expectation: the result match with expect
+    """
+    context.set_context(jit_level='O0')
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     assign_add()

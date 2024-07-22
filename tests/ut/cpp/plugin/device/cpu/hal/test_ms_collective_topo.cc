@@ -40,13 +40,14 @@ TEST_F(TestMSCollectiveTopo, InitCollectiveTopoNode) {
   common::SetEnv(distributed::cluster::topology::kEnvMetaServerPort, server_port.c_str());
 
   size_t total_node_num = 8;
+  common::SetEnv("MS_WORKER_NUM", std::to_string(total_node_num).c_str());
   std::vector<std::shared_ptr<distributed::cluster::topology::ComputeGraphNode>> cgns;
-  distributed::cluster::topology::MetaServerNode msn("meta_server_node", "scheduler", total_node_num);
+  distributed::cluster::topology::MetaServerNode msn("meta_server_node", "MS_SCHED", total_node_num);
   ASSERT_TRUE(msn.Initialize());
 
   for (size_t i = 0; i < total_node_num; ++i) {
     auto cgn = std::make_shared<distributed::cluster::topology::ComputeGraphNode>(
-      "compute_graph_node_" + std::to_string(i + 1), "worker");
+      "compute_graph_node_" + std::to_string(i + 1), "MS_WORKER");
     ASSERT_TRUE(cgn->Initialize());
     cgns.push_back(cgn);
   }

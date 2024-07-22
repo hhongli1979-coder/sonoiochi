@@ -33,9 +33,11 @@ class AscendMemoryPool : public DynamicMemPoolBestFit {
 
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override;
   bool FreeDeviceMem(const DeviceMemPtr &addr) override;
+  size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr) override;
   size_t GetMaxUsedMemSize() const override;
   size_t free_mem_size() override;
   uint64_t total_mem_size() const override;
+  std::string GetMemoryPoolType() const override { return "Ascend"; }
   // Set mem pool block size
   void SetMemPoolBlockSize(size_t available_device_mem_size) override;
 
@@ -51,7 +53,7 @@ class AscendMemoryPool : public DynamicMemPoolBestFit {
 
  protected:
   // Calculate memory block required alloc size when adding the memory block.
-  size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false) override;
+  size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle) override;
 
   // The related interface of device memory eager free.
   const bool IsEnableEagerFree() const override;
@@ -60,7 +62,7 @@ class AscendMemoryPool : public DynamicMemPoolBestFit {
   size_t FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) override;
 
  private:
-  AscendMemoryPool() = default;
+  AscendMemoryPool();
   std::mutex mutex_;
   // overflow memory info, key is kernel, val is memory ptr
   mindspore::HashMap<std::string, void *> overflow_memory_info_map_;

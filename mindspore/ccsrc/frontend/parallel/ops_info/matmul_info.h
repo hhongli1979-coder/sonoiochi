@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@
 #include "utils/ms_utils.h"
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/operator_costmodel.h"
+#include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/strategy.h"
 
@@ -52,6 +53,8 @@ class MatMulBase : public OperatorInfo {
   Status CheckBatchDimensions(const Dimensions &long_strategy, const Dimensions &short_strategy);
   Shape GetCommonShape(const Dimensions &mat_a_strategy, const Dimensions &mat_b_strategy) const;
 
+  bool three_d_tp_ = false;
+  bool enable_nd_tp_ = false;
   bool candidate_flag_ = false;
   bool transpose_a_ = false;
   bool transpose_b_ = false;
@@ -73,11 +76,29 @@ class MatMul : public MatMulBase {
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status CheckOutputStrategy(const StrategyPtr &out_strategy) override;
   Status InferOutputTensorMap() override;
+  Status InferOutputTensorInfo() override;
+  Status InferForwardCommunicationByLayout() override;
   Status CheckLayoutConfig() override;
+  Status CheckInputLayout() override;
+  Status CheckOutputLayout() override;
+  virtual Status ComputeReplaceGraphForInterleaved(const CNodePtr &cnode);
 
  private:
+  Status ComputeNDTPReplaceGraph(const CNodePtr &cnode);
+  int64_t GetAllGatherDim(size_t all_gather_tensor_axis, const TensorLayout &input_layout, size_t tensor_index);
+  AnfNodePtr ComputePreAllGatherGraph(const CNodePtr &cnode, GenerateGraph *gen_g,
+                                      const std::vector<Group> &device_group_list, int64_t all_gather_tensor_axis,
+                                      const AnfNodePtr &all_gather_node, bool transpose);
+  AnfNodePtr ComputePostMatMulGraph(const CNodePtr &cnode, GenerateGraph *gen_g, const AnfNodePtr &matmul,
+                                    const TensorLayout &input_layout, int64_t scatter_tensor_axis);
+  TensorLayout InferNDTPOutputLayout();
+  Status CheckNDTPInputLayout(const TensorLayout &a_in_layout, const TensorLayout &b_in_layout);
+  Status Check3DTPInputLayout(const TensorLayout &a_in_layout, const TensorLayout &b_in_layout, size_t axis0_0,
+                              size_t axis0_1, size_t axis1_0, size_t axis1_1);
   void CheckPCLMatMul(const Shape &mat_a_strategy, const Shape &mat_b_strategy);
   Status CheckInputStrategy(const Shape &mat_a_strategy, const Shape &mat_b_strategy);
+  TensorLayout InferOutputLayout();
+  TensorLayout output_infer_tensor_layout_;
 };
 
 class MatMulInfo : public MatMul {
@@ -97,6 +118,25 @@ class BatchMatMulInfo : public MatMul {
   ~BatchMatMulInfo() override = default;
 
   std::shared_ptr<Strategies> GenerateBatchStrategies() override;
+};
+
+class MatMulExtInfo : public BatchMatMulInfo {
+ public:
+  MatMulExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                const PrimitiveAttrs &attrs)
+      : BatchMatMulInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~MatMulExtInfo() override = default;
+
+ protected:
+  Status GetAttrs() override;
+};
+
+class BatchMatMulExtInfo : public MatMulExtInfo {
+ public:
+  BatchMatMulExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                     const PrimitiveAttrs &attrs)
+      : MatMulExtInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~BatchMatMulExtInfo() override = default;
 };
 }  // namespace parallel
 }  // namespace mindspore

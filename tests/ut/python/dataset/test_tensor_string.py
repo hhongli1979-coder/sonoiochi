@@ -367,6 +367,7 @@ def test_process_string_pipeline():
     Description: Test processing string and bytes data
     Expectation: The output is as expected
     """
+
     def generate_and_process_string(dtype):
         data = np.array([["apple"], ["orange"], ["banana"], ["1"], ["2"], ["3"], ["a"], ["b"], ["c"]], dtype=dtype)
         dataset = ds.NumpySlicesDataset(data, column_names=["text"])

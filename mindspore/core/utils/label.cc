@@ -18,18 +18,21 @@
 
 #include <vector>
 #include "utils/info.h"
+#include "utils/compile_config.h"
 
 namespace {
 using mindspore::DebugInfoPtr;
+using mindspore::NodeDebugInfo;
 using mindspore::TraceInfoPtr;
 using mindspore::trace::TraceLabelType;
 
-static const TraceLabelType global_trace_type = (mindspore::common::GetEnv("MS_DEV_TRACE_LABEL_WITH_UNIQUE_ID") == "1")
-                                                  ? TraceLabelType::kWithUniqueId
-                                                  : TraceLabelType::kShortSymbol;
+bool *WithUniqueIdPtr() {
+  static bool with_unique_id = mindspore::common::GetCompileConfig("TRACE_LABEL_WITH_UNIQUE_ID") == "1";
+  return &with_unique_id;
+}
 
 TraceLabelType GetCurrentTraceLabelType() {
-  if (mindspore::common::GetEnv("MS_DEV_TRACE_LABEL_WITH_UNIQUE_ID") == "1") {
+  if (*WithUniqueIdPtr()) {
     return TraceLabelType::kWithUniqueId;
   }
   return TraceLabelType::kShortSymbol;
@@ -79,6 +82,7 @@ NameWithTrace CollectTraceInfos(const DebugInfoPtr &debug_info, TraceLabelType t
   NameWithTrace name_and_traces;
   // Find debug info after Resolve/ExpandJ/GenMetaFuncGraph/GenerateVarArg/GenerateKwArg, it is a new node.
   MS_EXCEPTION_IF_NULL(debug_info);
+  const auto &shadow_debug_infos_map = debug_info->shadow_debug_infos_map();
   auto root_info = debug_info;
   while (root_info != nullptr) {
     if (root_info->trace_info() == nullptr) {
@@ -92,15 +96,50 @@ NameWithTrace CollectTraceInfos(const DebugInfoPtr &debug_info, TraceLabelType t
         root_info->trace_info()->isa<mindspore::TraceGenerateKwArg>()) {
       break;
     }
-    name_and_traces.trace_labels.push_back(GetTraceName(root_info->trace_info(), trace_label));
+    const auto trace_name = GetTraceName(root_info->trace_info(), trace_label);
+    if (!trace_name.empty()) {
+      (void)name_and_traces.trace_labels.emplace_back(trace_name);
+    }
+    // Insert shadow debug info.
+    auto iter = shadow_debug_infos_map.find(root_info);
+    if (iter != shadow_debug_infos_map.end()) {
+      DebugInfoPtr shadowed_debug_info = iter->first;
+      DebugInfoPtr shadow_debug_info = iter->second;
+      MS_LOG(DEBUG) << "Insert debug info, root_info: " << root_info << "/" << root_info->name() << "/"
+                    << root_info->debug_name() << ", shadow_debug_info: " << shadow_debug_info << "/"
+                    << shadow_debug_info->name() << "/" << shadow_debug_info->debug_name()
+                    << ", shadowed_debug_info: " << shadowed_debug_info << "/" << shadowed_debug_info->name() << "/"
+                    << shadowed_debug_info->debug_name();
+      const auto shadow_trace_name = GetTraceName(shadow_debug_info->trace_info(), trace_label);
+      if (!shadow_trace_name.empty()) {
+        (void)name_and_traces.trace_labels.emplace_back(shadow_trace_name);
+      }
+    }
     root_info = root_info->trace_info()->debug_info();
   }
 
   if (!root_info->name().empty()) {
     name_and_traces.root_name = root_info->name();
-  } else {
-    name_and_traces.root_name = root_info->debug_name();
+    return name_and_traces;
   }
+  // If it's node debug info and no trace label, use current node debug info.
+  auto node_root_info = std::dynamic_pointer_cast<NodeDebugInfo>(root_info);
+  if (node_root_info != nullptr && name_and_traces.trace_labels.empty()) {
+    root_info = debug_info;
+    // Use shadow debug info's name.
+    if (!shadow_debug_infos_map.empty()) {
+      name_and_traces.root_name = root_info->debug_name();
+      for (const auto &shadow_pair : shadow_debug_infos_map) {
+        DebugInfoPtr shadow_debug_info = shadow_pair.second;
+        if (!shadow_debug_info->name().empty()) {
+          name_and_traces.root_name += '$';
+          name_and_traces.root_name += shadow_debug_info->name();
+        }
+      }
+      return name_and_traces;
+    }
+  }
+  name_and_traces.root_name = root_info->debug_name();
   return name_and_traces;
 }
 
@@ -135,7 +174,14 @@ std::string LabelString(const DebugInfoPtr &debug_info, TraceLabelType trace_lab
 
 namespace mindspore {
 namespace trace {
-TraceLabelType GetGlobalTraceLabelType() { return global_trace_type; }
+void SetWithUniqueId(bool enabled) { *WithUniqueIdPtr() = enabled; }
+
+TraceLabelType GetGlobalTraceLabelType() {
+  static const TraceLabelType global_trace_type =
+    (mindspore::common::GetCompileConfig("TRACE_LABEL_WITH_UNIQUE_ID") == "1") ? TraceLabelType::kWithUniqueId
+                                                                               : TraceLabelType::kShortSymbol;
+  return global_trace_type;
+}
 
 std::string Label(const DebugInfoPtr &debug_info, TraceLabelType trace_label) {
   if ((GetGlobalTraceLabelType() == TraceLabelType::kWithUniqueId) ||

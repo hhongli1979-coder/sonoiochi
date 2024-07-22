@@ -34,6 +34,35 @@
 #include "utils/ms_context.h"
 
 namespace mindspore::graphkernel {
+ListSymbolPtr GkUtils::GetOutputSymbolicShape(const AnfNodePtr &node, size_t i) {
+  if (node == nullptr) {
+    return nullptr;
+  }
+  auto abstract = node->abstract();
+  if (abstract == nullptr) {
+    return nullptr;
+  }
+  auto symbol_shape = abstract->GetSymbolicShape();
+  if (symbol_shape == nullptr) {
+    return nullptr;
+  }
+  if (abstract->isa<abstract::AbstractSequence>()) {
+    // multiple outputs
+    if (i >= symbol_shape->size()) {
+      MS_LOG(WARNING) << "Output idx '" << i << "' is out of range [0, " << symbol_shape->size()
+                      << ") for node: " << node->ToString();
+      return nullptr;
+    }
+    auto shape_i = symbol_shape->symbols()[i];
+    if (shape_i == nullptr) {
+      return nullptr;
+    }
+    return shape_i->as_sptr_noexcept<ListSymbol>();
+  }
+  // single output
+  return symbol_shape;
+}
+
 std::string GkUtils::ExtractGraphKernelName(const AnfNodePtrList &nodes, const std::string &prefix,
                                             const std::string &postfix) {
   std::stringstream name;
@@ -127,9 +156,9 @@ std::vector<PrimitivePtr> GkUtils::FilterExcludedOps(const std::vector<Primitive
   if (!give_hint && final_filter_ops.size() > 0) {
     give_hint = true;
     for (size_t i = 0; i < final_filter_ops.size(); ++i) {
-      MS_LOG(WARNING) << "For op : " << final_filter_ops[i]
-                      << " can not be enabled in GraphKernel because the current device's computing capacity is "
-                      << major_compute_capability << ", which is != " << limited_capacity_ops[final_filter_ops[i]];
+      MS_LOG(INFO) << "For op : " << final_filter_ops[i]
+                   << " can not be enabled in GraphKernel because the current device's computing capacity is "
+                   << major_compute_capability << ", which is != " << limited_capacity_ops[final_filter_ops[i]];
     }
   }
   return dst_ops;
@@ -168,7 +197,8 @@ bool GkUtils::IsKeepBasicNode(const AnfNodePtr &node) {
                   [&prim](const std::string &attr_name) -> bool { return prim->HasAttr(attr_name); })) {
     return true;
   }
-  return false;
+  auto cnode = node->cast<CNodePtr>();
+  return (cnode != nullptr && cnode->HasAttr("keep_basic"));
 }
 
 CNodePtr GkUtils::NewRealCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph,
@@ -228,21 +258,22 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, 
                              return iter->second;
                            } else {
                              auto node_type = inp->NodeType();
-                             if (node_type != inner::NType::Tensor && node_type != inner::NType::Scalar) {
+                             if (node_type != inner::NType::Tensor && node_type != inner::NType::Scalar &&
+                                 node_type != inner::NType::Tuple) {
                                MS_LOG(EXCEPTION)
                                  << "Node " << inp->debug_name() << " should be a Tensor or Scalar node";
                              }
                              ValuePtr inp_value = nullptr;
                              if (node_type == inner::NType::Tensor) {
                                inp_value = inp->As<inner::ConstTensorNode>()->data();
-                             } else {
+                             } else if (node_type == inner::NType::Scalar) {
                                inp_value = inp->As<inner::ConstScalarNode>()->data();
+                             } else {
+                               inp_value = inp->As<inner::ConstTupleNode>()->data();
                              }
                              auto value_node = NewValueNode(inp_value);
                              value_node->set_abstract(inp_value->ToAbstract());
-                             if (node_type == inner::NType::Tensor) {
-                               cb->SetBasicNodeKernelInfo(value_node, {{inp->shape, inp->type, inp->format}});
-                             }
+                             cb->SetBasicNodeKernelInfo(value_node, {{inp->shape, inp->type, inp->format}});
                              return value_node;
                            }
                          });
@@ -292,6 +323,9 @@ tensor::TensorPtr InputValue2Tensor(ValuePtr input_value) {
     input_tensor = std::make_shared<tensor::Tensor>(input_vec);
   } else if (input_value->isa<tensor::Tensor>()) {
     input_tensor = input_value->cast<tensor::TensorPtr>();
+  } else if (input_value->isa<BoolImm>()) {
+    auto input_bool = GetValue<bool>(input_value);
+    input_tensor = std::make_shared<tensor::Tensor>(input_bool);
   } else {
     MS_LOG(EXCEPTION) << "Unsupported Type in InputValue2Tensor";
   }
@@ -317,7 +351,8 @@ inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
       auto shape = cb->GetOutputShape(node, i);
       auto type = cb->GetOutputType(node, i);
       auto format = cb->GetOutputFormat(node, i);
-      listinfo.push_back(inner::NodeBase({shape, type, format}));
+      auto symbol_shape = GkUtils::GetOutputSymbolicShape(node, i);
+      listinfo.push_back(inner::NodeBase({shape, type, format, symbol_shape}));
     }
     return listinfo;
   };
@@ -348,7 +383,7 @@ inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
       auto input_value = input_value_node->value();
       constexpr size_t idx = 2;
       inner::NodePtr input_node;
-      if (IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem) && i == idx) {
+      if ((IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem)) && i == idx) {
         input_node = std::make_shared<inner::ConstScalarNode>(input_value);
       } else {
         auto tensor = InputValue2Tensor(input_value);
@@ -416,7 +451,8 @@ void GkUtils::GetValidKernelNodes(const FuncGraphPtr &func_graph, AnfNodePtrList
     if (IsPrimitiveCNode(todos.back(), prim::kPrimMakeTuple)) {
       auto fg_output = todos.back()->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(fg_output);
-      (void)output_list->insert(output_list->cend(), fg_output->inputs().cbegin() + 1, fg_output->inputs().cend());
+      auto output_inputs = fg_output->inputs();
+      (void)output_list->insert(output_list->cend(), output_inputs.cbegin() + 1, output_inputs.cend());
     } else {
       (void)output_list->emplace_back(func_graph->output());
     }
@@ -438,5 +474,16 @@ AnfNodePtrList GkUtils::GetGraphKernelNodes(const FuncGraphPtr &func_graph) {
   AnfNodePtrList node_list;
   (void)std::copy_if(todos.cbegin(), todos.cend(), std::back_inserter(node_list), AnfUtils::IsGraphKernel);
   return node_list;
+}
+
+bool GkUtils::UseAkgCceLib(const AnfNodePtr &node) {
+  if (node->isa<CNode>()) {
+    auto cnode = dyn_cast_ptr<CNode>(node);
+    if (cnode == nullptr) {
+      return false;
+    }
+    return cnode->HasAttr("use_akg_cce");
+  }
+  return false;
 }
 }  // namespace mindspore::graphkernel

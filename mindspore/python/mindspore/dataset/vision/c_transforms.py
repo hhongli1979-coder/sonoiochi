@@ -283,7 +283,7 @@ class AutoContrast(ImageTensorOperation):
         self.ignore = ignore
 
     def parse(self):
-        return cde.AutoContrastOperation(self.cutoff, self.ignore)
+        return cde.AutoContrastOperation(self.cutoff, self.ignore, "CPU")
 
 
 class BoundingBoxAugment(ImageTensorOperation):
@@ -442,7 +442,7 @@ class ConvertColor(ImageTensorOperation):
         self.convert_mode = convert_mode
 
     def parse(self):
-        return cde.ConvertColorOperation(DE_C_CONVERT_COLOR_MODE.get(self.convert_mode))
+        return cde.ConvertColorOperation(DE_C_CONVERT_COLOR_MODE.get(self.convert_mode), "CPU")
 
 
 class Crop(ImageTensorOperation):
@@ -484,7 +484,7 @@ class Crop(ImageTensorOperation):
         self.size = size
 
     def parse(self):
-        return cde.CropOperation(self.coordinates, self.size)
+        return cde.CropOperation(self.coordinates, self.size, "CPU")
 
 
 class CutMixBatch(ImageTensorOperation):
@@ -635,7 +635,7 @@ class Equalize(ImageTensorOperation):
         super().__init__()
 
     def parse(self):
-        return cde.EqualizeOperation()
+        return cde.EqualizeOperation("CPU")
 
 
 class GaussianBlur(ImageTensorOperation):
@@ -681,7 +681,7 @@ class GaussianBlur(ImageTensorOperation):
         self.sigma = sigma
 
     def parse(self):
-        return cde.GaussianBlurOperation(self.kernel_size, self.sigma)
+        return cde.GaussianBlurOperation(self.kernel_size, self.sigma, "CPU")
 
 
 class HorizontalFlip(ImageTensorOperation):
@@ -705,7 +705,7 @@ class HorizontalFlip(ImageTensorOperation):
         super().__init__()
 
     def parse(self):
-        return cde.HorizontalFlipOperation()
+        return cde.HorizontalFlipOperation("CPU")
 
 
 class HWC2CHW(ImageTensorOperation):
@@ -760,7 +760,7 @@ class Invert(ImageTensorOperation):
         super().__init__()
 
     def parse(self):
-        return cde.InvertOperation()
+        return cde.InvertOperation("CPU")
 
 
 class MixUpBatch(ImageTensorOperation):
@@ -952,7 +952,7 @@ class Pad(ImageTensorOperation):
         self.padding_mode = padding_mode
 
     def parse(self):
-        return cde.PadOperation(self.padding, self.fill_value, DE_C_BORDER_TYPE.get(self.padding_mode))
+        return cde.PadOperation(self.padding, self.fill_value, DE_C_BORDER_TYPE.get(self.padding_mode), "CPU")
 
 
 class RandomAdjustSharpness(ImageTensorOperation):
@@ -2422,7 +2422,7 @@ class Rotate(ImageTensorOperation):
 
     def parse(self):
         return cde.RotateOperation(self.degrees, DE_C_INTER_MODE.get(self.resample), self.expand, self.center,
-                                   self.fill_value)
+                                   self.fill_value, "CPU")
 
 
 class SlicePatches(ImageTensorOperation):
@@ -2638,4 +2638,4 @@ class VerticalFlip(ImageTensorOperation):
         super().__init__()
 
     def parse(self):
-        return cde.VerticalFlipOperation()
+        return cde.VerticalFlipOperation("CPU")

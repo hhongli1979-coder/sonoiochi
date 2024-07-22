@@ -34,7 +34,7 @@ namespace mindspore {
 namespace opt {
 namespace irpass {
 static inline void CheckSwitchCallValid(const CNodePtr &switch_call) {
-  if (switch_call->inputs().size() > 1) {
+  if (switch_call->size() > 1) {
     // Means call switch(arg1, ...) has args.
     constexpr auto recursive_count = 2;
     MS_LOG(INTERNAL_EXCEPTION) << "After switch_call_monad_eliminater pass, the call switch node should not has args."
@@ -153,8 +153,8 @@ static inline std::pair<mindspore::HashSet<size_t>, mindspore::HashMap<size_t, s
         // Erase the unused element in returned MakeTuple CNode.
         auto user_cnode = dyn_cast<CNode>(user);
         MS_EXCEPTION_IF_NULL(user_cnode);
-        auto zero_value = NewValueNode(MakeValue(0));
-        zero_value->set_abstract(std::make_shared<abstract::AbstractScalar>(std::make_shared<Int32Imm>(0)));
+        auto zero_value = NewValueNode(MakeValue<int64_t>(0));
+        zero_value->set_abstract(std::make_shared<abstract::AbstractScalar>(std::make_shared<Int64Imm>(0)));
         user_cnode->set_input(IntToSize(pos), zero_value);
       }
     }
@@ -165,6 +165,7 @@ static inline std::pair<mindspore::HashSet<size_t>, mindspore::HashMap<size_t, s
   const auto &var_arg_node = fg->GetVariableArgParameter();
   const auto &kw_arg_node = fg->GetVariableKwargParameter();
   const auto &kw_only_args = fg->GetKwOnlyArgsParameters();
+  const size_t fv_position = parameters.size() - fg->fv_param_count();
   for (size_t i = 0; i < parameters.size(); i++) {
     const auto &param_i = parameters[i];
     if (unused_parameter_indexes.find(i) == unused_parameter_indexes.end()) {
@@ -187,6 +188,9 @@ static inline std::pair<mindspore::HashSet<size_t>, mindspore::HashMap<size_t, s
           fg->set_kwonlyargs_count(fg->kwonlyargs_count() - 1);
           (void)unused_parameter_indexes.erase(i);
         }
+      }
+      if (i >= fv_position) {
+        fg->set_fv_param_count(fg->fv_param_count() - 1);
       }
       MS_LOG(DEBUG) << "Erase parameter: " << param_i->DebugString() << ", index: " << i;
     }
@@ -223,6 +227,10 @@ static inline void AdjustCallerArgs(const FuncGraphPtr &called, const CNodePtr &
       caller->size() > (1 + IntToSize(called->GetPositionalArgsCount()) + called->fv_param_count())) {
     size_t start_offset = IntToSize(called->GetPositionalArgsCount()) + arg_start_index;
     size_t end_offset = called->fv_param_count();
+    if (start_offset > new_args.size()) {
+      MS_LOG(INTERNAL_EXCEPTION) << "The start_offset is " << start_offset << ", which exceeds the number of new args "
+                                 << new_args.size() << ".";
+    }
     (void)new_args.erase(new_args.cbegin() + SizeToLong(start_offset), new_args.cend() - SizeToLong(end_offset));
   }
 
@@ -322,6 +330,109 @@ class ParameterEliminator {
 
  private:
   bool eliminate_only_returned_parameter_{false};
+};
+
+class PartialUnusedArgsEliminate {
+ public:
+  PartialUnusedArgsEliminate() = default;
+  virtual ~PartialUnusedArgsEliminate() = default;
+  bool operator()(const FuncGraphPtr &func_graph) {
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    bool changed = false;
+    auto fgs = func_graph->func_graphs_used_total();
+    for (const auto &fg : fgs) {
+      MS_EXCEPTION_IF_NULL(fg);
+      std::vector<CNodePtr> partial_nodes;
+      if (!GetUserPartialNodes(fg, &partial_nodes)) {
+        continue;
+      }
+      std::vector<size_t> unused_parameter_idx;
+      std::vector<AnfNodePtr> new_parameters;
+      const auto &node_users = manager->node_users();
+      const auto &origin_parameters = fg->parameters();
+      bool added_forward_u = fg->has_flag(kFuncGraphFlagAddedForwardU);
+      AnfNodePtr unused_arg_u = nullptr;
+      for (size_t i = 0; i < origin_parameters.size(); ++i) {
+        auto origin_para = origin_parameters[i];
+        auto iter = node_users.find(origin_para);
+        // Currently, we don't eliminate the function parameter node because it will produce DeadNode after renormalize.
+        if (!HasAbstractFunction(origin_para) && (iter == node_users.end() || iter->second.empty())) {
+          (void)unused_parameter_idx.emplace_back(i);
+        } else if (added_forward_u && HasAbstractUMonad(origin_para) && i < origin_parameters.size() - 1) {
+          // The fv u monad from fprop should be replaced with the forward u added by pass 'add_forward_monad_depend.h'.
+          (void)unused_parameter_idx.emplace_back(i);
+          unused_arg_u = origin_para;
+        } else {
+          (void)new_parameters.emplace_back(origin_para);
+        }
+      }
+      if (unused_parameter_idx.empty()) {
+        continue;
+      }
+      mindspore::HashMap<AnfNodePtr, AnfNodePtr> repl;
+      if (!GetPartialRepl(partial_nodes, unused_parameter_idx, &repl)) {
+        continue;
+      }
+      if (unused_arg_u != nullptr) {
+        (void)manager->Replace(unused_arg_u, origin_parameters[origin_parameters.size() - 1]);
+      }
+      fg->set_parameters(new_parameters);
+      auto tr = manager->Transact();
+      for (auto &item : repl) {
+        (void)tr.Replace(item.first, item.second);
+      }
+      tr.Commit();
+      changed = true;
+    }
+    return changed;
+  }
+
+ private:
+  static bool HasAbstractFunction(const AnfNodePtr &node) {
+    return node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractFunction>();
+  }
+
+  static bool GetUserPartialNodes(const FuncGraphPtr &fg, std::vector<CNodePtr> *partial_nodes) {
+    for (const auto &node_and_idx : fg->func_graph_cnodes_index()) {
+      auto user_node = node_and_idx.first->first;
+      if (!IsPrimitiveCNode(user_node, prim::kPrimPartial)) {
+        return false;
+      }
+      (void)partial_nodes->emplace_back(user_node->cast<CNodePtr>());
+    }
+    return true;
+  }
+
+  static bool GetPartialRepl(const std::vector<CNodePtr> &partial_nodes,
+                             const std::vector<size_t> &unused_parameter_idx,
+                             mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl) {
+    constexpr auto kPartialFirstArgIndex = 2;
+    for (const auto &partial : partial_nodes) {
+      const auto &origin_partial_inputs = partial->inputs();
+      std::vector<AnfNodePtr> new_partial_inputs;
+      size_t j = 0;
+      for (size_t i = 0; i < origin_partial_inputs.size(); ++i) {
+        if (j < unused_parameter_idx.size() && i >= kPartialFirstArgIndex &&
+            i - kPartialFirstArgIndex == unused_parameter_idx[j]) {
+          ++j;
+          continue;
+        } else {
+          (void)new_partial_inputs.emplace_back(origin_partial_inputs[i]);
+        }
+      }
+      // The unused parameter should be one of the partial inputs.
+      if (j < unused_parameter_idx.size()) {
+        return false;
+      }
+      auto partial_fg = partial->func_graph();
+      MS_EXCEPTION_IF_NULL(partial_fg);
+      auto new_partial = partial_fg->NewCNode(new_partial_inputs);
+      (void)repl->emplace(partial, new_partial);
+    }
+    return true;
+  }
 };
 }  // namespace irpass
 }  // namespace opt

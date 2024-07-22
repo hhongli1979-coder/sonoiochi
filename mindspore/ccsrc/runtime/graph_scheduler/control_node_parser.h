@@ -173,6 +173,8 @@ class ControlNodeParser {
   int FetchBranchIDByCallNode(const AnfNodePtr &call_node);
   // Fetch the kernel graph which the kernel belongs.
   KernelGraphPtr FetchKernelGraphByFrontNode(const AnfNodePtr &kernel);
+  KernelWithIndex FetchBackendOutputByKernelGraph(const KernelGraphPtr &graph,
+                                                  const KernelWithIndex &front_node_with_index);
   // Fetch the backend kernel of front node.
   KernelWithIndex FetchBackendNodeByFrontNode(const KernelWithIndex &node_with_index);
   FuncGraphPtr FetchFuncGraphByKernelGraph(const KernelGraph *const graph);
@@ -182,6 +184,7 @@ class ControlNodeParser {
   // Create tensor for value like scalar or monad U.
   tensor::TensorPtr CreateTensorForValue(const ValuePtr &value);
   void AddControlNodeTensor(const tensor::TensorPtr &tensor) { (void)control_node_tensors_.emplace_back(tensor); }
+  void PrintParseInfo();
 
  private:
   friend class GraphScheduler;
@@ -231,7 +234,9 @@ class ControlNodeParser {
   void ParseDeviceContextForReturnNode(const DeviceContext *default_context);
   void ParseDeviceContextForCallNode(const std::vector<AnfNodePtr> &control_nodes);
   void ParseDeviceContextForPartialNode(const std::vector<AnfNodePtr> &control_nodes);
-
+  void FetchDeviceContextByNode(const std::vector<KernelWithIndex> &output_nodes,
+                                std::vector<const DeviceContext *> *return_device_contexts,
+                                const FuncGraphPtr &func_graph, const DeviceContext *default_context);
   // In the actor model, when the funcgraph comes to an end temporarily, the exit of the funcgraph needs to notify
   // the entrance actor so that it can process next parameters. This is used to obtain the nodes corresponding to all
   // actors in the funcgraph that need to send control messages to the entrance.
@@ -296,6 +301,7 @@ class ControlNodeParser {
   // stack to d.
   mindspore::HashMap<AnfNodePtr, size_t> node_to_level_;
   CallNodeToFuncGraph call_node_to_func_graphs_;
+  FuncGraphToCallNode func_graph_to_call_nodes_;
   // The front value node saves all value nodes that are not in the kernel graph. These nodes are generally the
   // input of the control node.
   NodeWithDeviceContext front_value_nodes_;

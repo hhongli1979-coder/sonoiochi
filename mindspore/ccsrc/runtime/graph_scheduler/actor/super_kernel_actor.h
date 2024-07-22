@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,10 @@
 #include <queue>
 #include "runtime/graph_scheduler/actor/debug_aware_actor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
+#include "runtime/graph_scheduler/actor/kernel_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/hardware/device_context.h"
 #include "ir/anf.h"
 
@@ -44,9 +48,15 @@ class SuperKernelActor : public DebugAwareActor {
   SuperKernelActor(const std::string &name, const KernelGraphPtr &graph, const DeviceContext *device_context,
                    const AID &memory_manager_aid, const AID *debug_aid, const AID *recorder_aid,
                    KernelTransformType type = KernelTransformType::kSuperKernelActor)
-      : DebugAwareActor(name, type, recorder_aid, memory_manager_aid, debug_aid), graph_(graph) {
+      : DebugAwareActor(name, type, recorder_aid, memory_manager_aid, debug_aid, nullptr), graph_(graph) {
     (void)device_contexts_.emplace_back(device_context);
     input_device_tensors_.resize(graph->input_nodes().size());
+    enable_kbk_sub_graph_execute_ = EnableKbkSubGraphExecute();
+    enable_trace_memory_ = EnableTraceMemory();
+    kernel_async_infer_aid_ = KernelAsyncInferActor::GetInstance()->GetAID();
+    kernel_async_resize_aid_ = KernelAsyncResizeActor::GetInstance()->GetAID();
+    kernel_async_launch_aid_ = KernelAsyncLaunchActor::GetInstance()->GetAID();
+    somas_info_ = graph_->MutableSomasInfo();
   }
   ~SuperKernelActor() override = default;
 
@@ -78,6 +88,15 @@ class SuperKernelActor : public DebugAwareActor {
   std::queue<std::vector<DeviceTensor *>> memory_free_lists_;
 
  private:
+  bool CopyInputDataPersistedHandle(const DeviceContext *device_context, DeviceTensor *input_device_tensor,
+                                    const DeviceTensorPtr &node_device_tensor, size_t i);
+  void RunGraphKernelByKernel(OpContext<DeviceTensor> *const context);
+
+  void UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *const context);
+  void SetTraceMemoryForKernel(const KernelActorPtr &kernel_actor);
+
+  void FetchPersistentDeviceTensor();
+
   friend class GraphScheduler;
   KernelGraphPtr graph_;
 
@@ -93,6 +112,26 @@ class SuperKernelActor : public DebugAwareActor {
   std::vector<DeviceTensorPtr> copy_input_device_tensors_;
   // Record the device address to the output node of graph.
   std::map<DeviceAddress *, OutputMemoryInfo> device_address_to_node_;
+
+  // For kerkel by kernl execute a sub garph.
+  void BuildKernelActors();
+  // Cache the kernel input index whose input is graph's input.
+  void ParseInputIndex();
+
+  void CalcRefCount();
+
+  // Kernel by kernel sub graph execute mode need not send actor message.
+  bool enable_kbk_sub_graph_execute_;
+  bool already_fetch_persistent_device_tensor_{false};
+  std::vector<KernelActorPtr> kernel_actors_;
+  mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, size_t>>> kernel_input_to_graph_input_indices_;
+  SomasInfo *somas_info_;
+
+  AID kernel_async_infer_aid_;
+  AID kernel_async_resize_aid_;
+  AID kernel_async_launch_aid_;
+
+  bool enable_trace_memory_;
 };
 
 using SuperKernelActorPtr = std::shared_ptr<SuperKernelActor>;

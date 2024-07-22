@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,6 +41,13 @@ class TensorLayout {
   std::string OriginToString() const;
   Status Init(const Arrangement &device_arrangement, const Map &tensor_map, const Arrangement &tensor_shape);
   Status InitFromVector(const Shape &device_arrangement, const Shape &tensor_map, const Shape &tensor_shape);
+  Status InitFromExtendVector(const Shape &device_matrix, const std::vector<Shape> &tensor_map,
+                              const Shape &tensor_shape, bool interleaved_parallel = false,
+                              bool check_device_num = true);
+
+  Status UpdateTensorShape(size_t index, int64_t update_value) {
+    return this->tensor_shape_.UpdateTensorShape(index, update_value);
+  }
 
   bool skip_redistribution() const { return skip_redistribution_; }
 
@@ -63,6 +70,10 @@ class TensorLayout {
   Map tensor_map() const { return tensor_map_; }
 
   Arrangement tensor_shape() const { return tensor_shape_; }
+
+  Arrangement base_tensor_shape() const {
+    return !tensor_shape_before_.array().empty() ? tensor_shape_before_ : tensor_shape_;
+  }
 
   Arrangement tensor_shape_origin() const { return tensor_shape_origin_; }
 
@@ -90,11 +101,15 @@ class TensorLayout {
 
   bool IsSameWithoutSplit(const TensorLayout &t1) const;
 
+  bool IsInterleavedParallel() const;
+
   bool TensorShapeCanBeExpanded(const Arrangement &expand_shape) const;
 
   std::shared_ptr<Arrangement> ComputeExpandedTensorShape(const Arrangement &expand_shape) const;
 
   Arrangement slice_shape() const;
+
+  Arrangement base_slice_shape() const;
 
   Shape shard_strategy() const;
 
@@ -107,6 +122,8 @@ class TensorLayout {
   Status GenerateOptShardSliceShape();
 
   Shape opt_shard_slice_shape() { return opt_shard_slice_shape_; }
+
+  void set_opt_shard_slice_shape(Shape opt_slice_shape) { opt_shard_slice_shape_ = std::move(opt_slice_shape); }
 
   void set_opt_shard_group(std::string name) { opt_shard_group_ = std::move(name); }
 
@@ -128,6 +145,29 @@ class TensorLayout {
 
   bool is_shared_param() const { return is_shared_param_; }
 
+  void set_tensor_shape_before(const Shape &tensor_shape_before) { tensor_shape_before_.Init(tensor_shape_before); }
+
+  RankList InferRepeatedGroup();
+
+  Arrangement tensor_shape_before() const { return tensor_shape_before_; }
+
+  std::vector<Shape> tensor_map_before() const { return tensor_map_before_; }
+
+  int64_t GetSliceNumByTensorDimensionIndex(uint64_t idx) const;
+
+  TensorLayout LayoutForRedistribution() const;
+
+  std::vector<int64_t> GetVirtualRank() const;
+
+  Arrangement device_arrangement_interleaved() { return device_arrangement_interleaved_; }
+
+  void set_device_arrangement_interleaved(Arrangement device_arrangement_interleaved) {
+    device_arrangement_interleaved_ = device_arrangement_interleaved;
+  }
+
+  void set_fine_grain_block_index(int64_t fine_grain_block_index) { fine_grain_block_index_ = fine_grain_block_index; }
+
+  int64_t fine_grain_block_index() { return fine_grain_block_index_; }
   // Key for user data.
   constexpr static char key[] = "TLayout";
 
@@ -138,20 +178,23 @@ class TensorLayout {
   bool IsValidTensorLayout() const;
   void RemoveElementEqualToOneInDeviceArrangement();
   int64_t GetSliceDeviceDimensionByTensorDimensionIndex(uint64_t idx) const;
-  int64_t GetSliceNumByTensorDimensionIndex(uint64_t idx) const;
   bool TensorShapeDimensionIsDividedBySplitDeviceDimension() const;
   int64_t GetTensorDimensionIndexByDeviceDimensionIndex(int64_t idx) const;
 
   Arrangement device_arrangement_origin_;
   Arrangement tensor_shape_origin_;
+  Arrangement device_arrangement_interleaved_;
   Arrangement device_arrangement_;
   Arrangement tensor_shape_;
+  Arrangement tensor_shape_before_;
   Map tensor_map_;
   Map tensor_map_origin_;
+  std::vector<Shape> tensor_map_before_;
   bool skip_redistribution_ = false;
   bool uniform_split_ = true;
   bool layout_transfer_ = false;
   int64_t field_size_ = 0;
+  int64_t fine_grain_block_index_ = -1;
   Shape opt_shard_slice_shape_;
   std::string opt_shard_group_ = "";         // for allgather
   std::string opt_shard_mirror_group_ = "";  // for mirror ops

@@ -26,6 +26,9 @@
 #include "mindspore/core/ir/anf.h"
 #include "hccl/hccl_types.h"
 #include "include/common/utils/parallel_context.h"
+#include "kernel/kernel.h"
+
+using mindspore::kernel::KernelTensor;
 
 namespace ge {
 class OpsKernelInfoStore;
@@ -44,6 +47,11 @@ struct HcclAllToAllVParams {
   std::vector<uint64_t> sdispls;
   std::vector<uint64_t> recvcounts;
   std::vector<uint64_t> rdispls;
+};
+
+struct HcclAllToAllParams {
+  uint64_t sendcount;
+  uint64_t recvcount;
 };
 
 enum HcclMode { kGraph, kPynative, kKernelByKernel };
@@ -66,13 +74,6 @@ class HcclAdapter {
   HcclResult HcclGetLocalRankSize(const std::string &group, uint32_t *local_rank_size) const;
   HcclResult HcclGetWorldRankFromGroupRank(const std::string &group, uint32_t local_rank, uint32_t *world_rank) const;
   HcclResult HcclGetGroupRankFromWorldRank(uint32_t world_rank, const std::string &group, uint32_t *local_rank) const;
-
-  // for ge node
-  bool GenTask(const AnfNodePtr &node, HcclDataType datatype, std::vector<HcclTaskInfo> *task_info_lists) const;
-  int64_t CalcWorkspaceSize(const AnfNodePtr &node, HcclDataType datatype) const;
-  void *GetHcclOpsKernelInfoStore() const;
-  static std::string GetHcclType(const AnfNodePtr &node);
-
   // for single op
   HcclResult HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root, aclrtStream stream,
                            HcclComm comm) const;
@@ -88,9 +89,13 @@ class HcclAdapter {
                       const aclrtStream stream, HcclComm comm) const;
   HcclResult HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank, const aclrtStream stream,
                       HcclComm comm) const;
-  HcclResult HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params, HcclDataType dataType,
+  HcclResult HcclAllToAllv(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params, HcclDataType dataType,
+                           const aclrtStream stream, HcclComm comm) const;
+  HcclResult HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclAllToAllParams params, HcclDataType dataType,
                           const aclrtStream stream, HcclComm comm) const;
   HcclResult HcclBarrier(const aclrtStream stream, HcclComm comm) const;
+  HcclResult HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint32_t itemNum, HcclComm comm,
+                                 aclrtStream stream) const;
 
   // for enqueue op
   HcclResult HcclExecEnqueueOp(const ::HcomOperation &op_info, const HExecCallBack &callback) const;
@@ -145,6 +150,8 @@ class HcclAdapter {
   HcclGetRankIdFunObj single_op_hccl_get_rank_id_ = nullptr;
   HcclGetRankSizeFunObj single_op_hccl_get_rank_size_ = nullptr;
   HcclAlltoAllVFunObj launch_hccl_all_to_allv_ = nullptr;
+  HcclAlltoAllFunObj launch_hccl_all_to_all_ = nullptr;
+  HcclBatchSendRecvFunObj launch_hccl_batch_isend_irecv_ = nullptr;
 
   HcomCreateGroupFunObj hccl_create_group_ = nullptr;
   HcomDestroyGroupFunObj hccl_destroy_group_ = nullptr;

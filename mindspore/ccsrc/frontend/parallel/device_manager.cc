@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -216,8 +216,9 @@ Status IsFeasibleDeiveList(const RankList &rank_list) {
 Status DeviceManager::CheckDeviceList(const RankList &rank_list) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend == kAscendDevice || backend == kDavinciDevice) {
+  auto backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto soc_version = ms_context->ascend_soc_version();
+  if (backend == kAscendDevice && (soc_version.empty() || soc_version == kAscendVersion910)) {
     return IsFeasibleDeiveList(rank_list);
   }
   return SUCCESS;
@@ -239,6 +240,9 @@ Status DeviceManager::Init(const RankList &devices, int64_t global_device_rank, 
                   << stage_map.size() << ", and the size of devices : " << devices.size();
     return FAILED;
   }
+
+  devices_.clear();
+  stage_devices_.clear();
 
   for (auto &dev : devices) {
     std::shared_ptr<Device> one = std::make_shared<Device>(dev);
@@ -408,7 +412,7 @@ std::string DeviceManager::GenerateGroupNameByRanks(RankList ranks) {
     if (group_to_rank_.find(group_name) == group_to_rank_.end()) {
       rank_to_group_[rank_list_name] = group_name;
       group_to_rank_[group_name] = rank_list_name;
-      MS_LOG(INFO) << "The rank list name is " << rank_list_name << "nd group name is " << group_name;
+      MS_LOG(INFO) << "The rank list name is " << rank_list_name << " and group name is " << group_name;
     } else {
       MS_LOG(EXCEPTION) << "Hash collision, the current rank list: " << rank_list_name
                         << "the old rank list:" << group_to_rank_.find(group_name)->second

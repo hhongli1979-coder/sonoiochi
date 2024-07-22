@@ -50,6 +50,9 @@ MetaServerNode::~MetaServerNode() {
 }
 
 bool MetaServerNode::Initialize() {
+  // Init metadata for the cluster.
+  SetMetaData();
+
   // Init the address of meta server node.
   RETURN_IF_FALSE_WITH_LOG(FillMetaServerAddress(&meta_server_addr_),
                            "Failed to init the address of meta server node.");
@@ -104,6 +107,17 @@ bool MetaServerNode::Finalize(bool force) {
     finalized_ = true;
     MsException::Instance().CheckException();
     return true;
+  }
+}
+
+void MetaServerNode::SetMetaData() {
+  // The validation check happened in cluster_context.cc, so we don't validating in this method.
+  if (!common::GetEnv(kEnvWorkerNum).empty()) {
+    role_expect_num_[kEnvRoleOfWorker] = IntToUint(std::stoi(common::GetEnv(kEnvWorkerNum)));
+  }
+  if (!common::GetEnv(kEnvServerNum).empty()) {
+    role_expect_num_[kEnvRoleOfServer] = IntToUint(std::stoi(common::GetEnv(kEnvServerNum)));
+    role_expect_num_[kEnvRoleOfPServer] = IntToUint(std::stoi(common::GetEnv(kEnvServerNum)));
   }
 }
 
@@ -190,6 +204,17 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
       rank_id = AllocateRankId(role);
     }
 
+    // Check validation of this registered node.
+    std::string reject_reason = "";
+    if (!CheckRankIdValidation(node_id, role, rank_id, host_ip, &reject_reason)) {
+      RegistrationRespMessage reg_resp_msg;
+      reg_resp_msg.set_success(false);
+      reg_resp_msg.set_error_reason(reject_reason);
+      auto response =
+        CreateMessage(meta_server_addr_.GetUrl(), MessageName::kInvalidNode, reg_resp_msg.SerializeAsString());
+      return response.release();
+    }
+
     std::shared_ptr<NodeInfo> node_info = std::make_shared<NodeInfo>(node_id);
     MS_ERROR_IF_NULL_W_RET_VAL(node_info, rpc::NULL_MSG);
     node_info->host_name = host_name;
@@ -200,7 +225,9 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     (void)time(&(node_info->last_update));
     nodes_[node_id] = node_info;
     MS_LOG(WARNING) << "The new node: " << node_id << "(role: " << role << ")"
-                    << ", rank id: " << rank_id << " is registered successfully.";
+                    << ", rank id: " << rank_id << ", hostname: " << node_info->host_name << ", ip: " << host_ip
+                    << " is registered successfully. Currently registered node number: " << nodes_.size()
+                    << ", expected node number: " << total_node_num_;
     (void)TransitionToInitialized();
 
     RegistrationRespMessage reg_resp_msg;
@@ -213,6 +240,24 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     MS_EXCEPTION_IF_NULL(message);
     return message.release();
   } else {
+    if (!recovery::IsEnableRecovery()) {
+      MS_LOG(WARNING) << "Node " << node_id << " registered repeatedly. It's host ip is " << host_ip
+                      << ". Reject this node.";
+      RegistrationRespMessage reg_resp_msg;
+      reg_resp_msg.set_success(false);
+      reg_resp_msg.set_error_reason(
+        "Repeated registration node: " + node_id +
+        " to the scheduler. Please check if there's another scheduler process with port:" +
+        std::to_string(meta_server_addr_.port) +
+        " still running, or this is an extra node for distributed job. You can run command: 'netstat -anp|grep " +
+        std::to_string(meta_server_addr_.port) +
+        "' to check residual scheduler process. If another residual scheduler's still running, please kill it or "
+        "change '--master_port' to a unoccupied port number of 'msrun' command and "
+        "retry.");
+      auto response =
+        CreateMessage(meta_server_addr_.GetUrl(), MessageName::kInvalidNode, reg_resp_msg.SerializeAsString());
+      return response.release();
+    }
     auto node_info = nodes_[node_id];
     MS_EXCEPTION_IF_NULL(node_info);
     node_info->host_ip = host_ip;
@@ -257,6 +302,7 @@ MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message)
     return response.release();
   }
   (void)nodes_.erase(node_id);
+  MS_LOG(WARNING) << "Node " << node_id << " has unregistered.";
   if (nodes_.size() == 0) {
     topo_state_ = TopoState::kFinished;
   }
@@ -395,6 +441,11 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
   }
 
   retval[kHostNames] = hostnames;
+  try {
+    MS_LOG(DEBUG) << "Host names are " << retval.dump();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Failed to dump host names json " << e.what();
+  }
   auto response = CreateMessage(meta_server_addr_.GetUrl(), result, retval.dump());
   MS_EXCEPTION_IF_NULL(response);
   return response.release();
@@ -407,17 +458,6 @@ void MetaServerNode::UpdateTopoState() {
 
       // Update the state of topology.
       if (topo_state_ == TopoState::kInitializing) {
-        // Set the state of topo to `kFailed` if the topology is still in process of initializtion but timed out.
-        if (ElapsedTime(start_time_) > kTopoInitTimeout) {
-          if (recovery::IsEnableRecovery()) {
-            MS_LOG(ERROR) << "Start Scheduler node timeout.";
-            topo_state_ = TopoState::kFailed;
-            continue;
-          } else {
-            MS_LOG(EXCEPTION) << "Start Scheduler node timeout.";
-          }
-        }
-
         if (TransitionToInitialized()) {
           continue;
         }
@@ -429,27 +469,33 @@ void MetaServerNode::UpdateTopoState() {
         }
       }
 
-      // Update the state of compute graph nodes.
-      size_t abnormal_node_num = 0;
-      for (auto iter = nodes_.begin(); iter != nodes_.end(); ++iter) {
-        auto node_id = iter->first;
-        auto node_info = iter->second;
-        MS_EXCEPTION_IF_NULL(node_info);
-        time_t now = time(&now);
-        auto elapsed = difftime(now, node_info->last_update);
-        if (elapsed > node_timeout_) {
-          node_info->state = NodeState::kTimeout;
-          ++abnormal_node_num;
-          MS_LOG(ERROR) << "The node: " << node_id << " is timed out.";
+      if (!disable_heartbeat_) {
+        // Update the state of compute graph nodes if heartbeat is enabled.
+        size_t abnormal_node_num = 0;
+        std::vector<std::string> time_out_node_ids = {};
+        for (auto iter = nodes_.begin(); iter != nodes_.end(); ++iter) {
+          auto node_id = iter->first;
+          auto node_info = iter->second;
+          MS_EXCEPTION_IF_NULL(node_info);
+          time_t now = time(&now);
+          auto elapsed = difftime(now, node_info->last_update);
+          if (elapsed > node_timeout_) {
+            node_info->state = NodeState::kTimeout;
+            ++abnormal_node_num;
+            time_out_node_ids.push_back(node_id);
+            MS_LOG(ERROR) << "The node: " << node_id
+                          << " is timed out. It may exit with exception, please check this node's log.";
+          }
         }
-      }
-      abnormal_node_num_ = abnormal_node_num;
-      if (abnormal_node_num_ > 0 && !recovery::IsEnableRecovery()) {
-        MS_LOG(EXCEPTION) << "The total number of timed out node is " << abnormal_node_num_;
+        abnormal_node_num_ = abnormal_node_num;
+        if (abnormal_node_num_ > 0 && !recovery::IsEnableRecovery()) {
+          MS_LOG(EXCEPTION) << "The total number of timed out node is " << abnormal_node_num_
+                            << ". Timed out node list is: " << time_out_node_ids << ", worker " << time_out_node_ids[0]
+                            << " is the first one timed out, please check its log.";
+        }
       }
 
       nodes_mutex_.unlock();
-
       static const size_t interval = 3;
       (void)sleep(interval);
     }
@@ -590,19 +636,53 @@ bool MetaServerNode::Persist() {
 
 uint32_t MetaServerNode::AllocateRankId(const std::string &role) {
   std::shared_lock<std::shared_mutex> lock(rank_mutex_);
+  if (role_expect_num_.find(role) == role_expect_num_.end()) {
+    MS_LOG(WARNING) << "Role: " << role << " is invalid.";
+    return UINT32_MAX;
+  }
   if (next_rank_ids_.count(role) == 0) {
     next_rank_ids_[role] = 0;
   } else {
+    // If this role's rank id has exceeded, do not increase next_rank_ids_ and return an exceeded rank id. The caller
+    // will check rank id's validation and reject this request.
+    if (next_rank_ids_[role] == role_expect_num_[role] - 1) {
+      return next_rank_ids_[role] + 1;
+    }
     next_rank_ids_[role] += 1;
   }
   return next_rank_ids_[role];
 }
 
+bool MetaServerNode::CheckRankIdValidation(const std::string &node_id, const std::string &role, uint32_t rank_id,
+                                           const std::string &host_ip, std::string *reject_reason) {
+  if (role_expect_num_.find(role) == role_expect_num_.end()) {
+    MS_LOG(WARNING) << "Registered node role: " << role << " is invalid.";
+    return false;
+  }
+  // Whether rank id has already exists.
+  bool rank_id_exist = std::any_of(nodes_.begin(), nodes_.end(), [&role, &rank_id](const auto &n) {
+    return n.second->role == role && n.second->rank_id == rank_id;
+  });
+  // Whether rank id exceeds upper bound.
+  bool is_extra_node = (rank_id >= role_expect_num_[role]);
+  if (rank_id_exist) {
+    *reject_reason = "Rank id:" + std::to_string(rank_id) + " for role:" + role + " exists.";
+  }
+  if (is_extra_node) {
+    *reject_reason = "This node is extra or rank id exceeds. Total node number for role " + role + " is " +
+                     std::to_string(role_expect_num_[role]) + " but got rank id " + std::to_string(rank_id);
+  }
+  if (rank_id_exist || is_extra_node) {
+    MS_LOG(WARNING) << "Rejecting registration request for node " << node_id << " from host " << host_ip
+                    << ". Rejection reason: " << *reject_reason;
+    return false;
+  }
+  return true;
+}
+
 void MetaServerNode::ReassignNodeRank() {
-  if (common::GetEnv("MS_HCCL_CM_INIT") != "1" &&
-      std::all_of(nodes_.begin(), nodes_.end(), [](const auto &node) { return common::IsStrNumeric(node.first); })) {
-    MS_LOG(WARNING)
-      << "Rank ids are already set by numeric node ids, and this is not CM initialization. No need to reassign them.";
+  if (std::all_of(nodes_.begin(), nodes_.end(), [](const auto &node) { return common::IsStrNumeric(node.first); })) {
+    MS_LOG(WARNING) << "Rank ids are already set by numeric node ids. No need to reassign them.";
     for (const auto &n : nodes_) {
       const std::shared_ptr<NodeInfo> &node_info = n.second;
       const std::string &role = node_info->role;

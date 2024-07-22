@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -54,26 +54,29 @@ const char kOutput[] = "output";
 const char kPynativeGraphId[] = "graph_id";
 const char kActorInfo[] = "actor_info";
 const char kCompiler[] = "Compiler";
+const char kBootstrap[] = "bootstrap";
 const char kParse[] = "parse";
 const char kSymbolResolve[] = "symbol_resolve";
 const char kSetMixedPrecisionFlag[] = "set_mixed_precision_flag";
 const char kCombineLikeGraphs[] = "combine_like_graphs";
 const char kGraphReusing[] = "graph_reusing";
-const char kMetaUnpackPrepare[] = "meta_unpack_prepare";
 const char kPreCConv[] = "pre_cconv";
-const char kAbstractSpecialize[] = "abstract_specialize";
-const char kPackExpand[] = "pack_expand";
+const char kTypeInference[] = "type_inference";
 const char kAutoMonad[] = "auto_monad";
 const char kInline[] = "inline";
 const char kPreAutoParallel[] = "pre_auto_parallel";
 const char kPipelineSplit[] = "pipeline_split";
+const char kPipelineParallelScheduler[] = "pipeline_parallel_scheduler";
 const char kOptimize[] = "optimize";
 const char kAutoMonadReorder[] = "auto_monad_reorder";
 const char kGetJitBpropGraph[] = "get_jit_bprop_graph";
+const char kRewriterAfterJitBprop[] = "rewriter_after_jit_bprop_graph";
 const char kEliminateSpecialOpNode[] = "eliminate_special_op_node";
 const char kValidate[] = "validate";
 const char kLoadMindir[] = "load_mindir";
-const char kDistribtuedSplit[] = "distribtued_split";
+const char kInferMindir[] = "infer_mindir";
+const char kModifyMindirGraph[] = "modify_mindir_graph";
+const char kDistributedSplit[] = "distribtued_split";
 const char kTaskEmit[] = "task_emit";
 const char kExecute[] = "execute";
 const char kAbstractAnalyze[] = "AbstractAnalyze";
@@ -112,8 +115,8 @@ class Resource : public ResourceBase {
   const abstract::AbstractBasePtrList &args_abs() const { return args_abs_; }
   void set_args_abs(const abstract::AbstractBasePtrList &args_abs) { args_abs_ = args_abs; }
 
-  const std::vector<ValuePtr> &arguments() const { return arguments_; }
-  void set_arguments(const std::vector<ValuePtr> &arguments) { arguments_ = arguments; }
+  const ValuePtrList &arguments() const { return arguments_; }
+  void set_arguments(const ValuePtrList &arguments) { arguments_ = arguments; }
 
   void set_vm_loop(const bool &flag, const int64_t size) {
     vm_loop_flag_ = flag;
@@ -128,7 +131,8 @@ class Resource : public ResourceBase {
 
   // Get the cached func_graph and parameters layout map.
   void GetCompileCacheResource(const py::list &compile_cache_dep_files, const py::dict &weights,
-                               const std::string &queue_name, size_t compile_cache_id, bool *compile_cache_consistent);
+                               const std::string &queue_name, size_t compile_cache_id, bool *compile_cache_consistent,
+                               bool has_python_script);
   void CacheFuncGraph() const;
   bool EnableCompileCache() const { return compile_cache_manager_ != nullptr; }
 

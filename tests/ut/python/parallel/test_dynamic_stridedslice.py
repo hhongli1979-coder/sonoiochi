@@ -26,9 +26,11 @@ def setup_function():
 
 
 class Net(Cell):
-    def __init__(self, weight):
+    def __init__(self, weight, strategy=None):
         super().__init__()
         self.strided_slice = P.StridedSlice()
+        if strategy is not None:
+            self.strided_slice.shard(strategy)
         self.weight = Parameter(weight, "w1")
         self.strides = (1, 1)
         self.gather = P.Gather()
@@ -58,7 +60,7 @@ def compile_net(net, _x1, _b1):
     train_net.set_inputs(_x1, _b1)
     phase, _ = _cell_graph_executor.compile(train_net, _x1, _b1)
     context.reset_auto_parallel_context()
-    return phase
+    return phase, train_net
 
 
 def test_dynamic_stridedslice():
@@ -69,8 +71,31 @@ def test_dynamic_stridedslice():
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     net = Net(_w1)
-    phase = compile_net(net, _x1, _b1)
+    phase, _ = compile_net(net, _x1, _b1)
     validator = ParallelValidator(net, phase)
 
     # check inputs
     assert validator.check_node_inputs_has('Gather-0', ['StridedSlice-0'], graph_id=1)
+
+
+def test_dynamic_stridedslice_handle_begin_end():
+    """
+    Features: StridedSlice dynamic
+    Description:
+    Expectation: No raise RuntimeError
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    strategy = (((1, 8),))
+    net = Net(_w1, strategy)
+
+    from mindspore import Symbol
+    s1 = Symbol(divisor=1)
+    s2 = Symbol(divisor=8)
+    _x = Tensor(shape=[s1, s2], dtype=ms.int32)
+    _b = Tensor(shape=[s1, s2], dtype=ms.int32)
+
+    phase, _ = compile_net(net, _x, _b)
+    validator = ParallelValidator(net, phase)
+
+    # check inputs
+    assert validator.check_node_inputs_has('Gather-0', ['Concat-0'], graph_id=1)

@@ -17,16 +17,18 @@
 from __future__ import absolute_import
 from __future__ import division
 
+import os
 from types import FunctionType, MethodType
 
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
     _get_parallel_mode, _get_enable_parallel_optimizer, _is_pynative_parallel
-from mindspore.context import ParallelMode
+from mindspore.context import ParallelMode, GRAPH_MODE, get_context
 from mindspore import _checkparam as validator
 from mindspore import ops, nn
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import _primexpr
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -454,7 +456,7 @@ class GetNextSingleOp(Cell):
         queue_name (str): Queue name to fetch the data.
 
     Outputs:
-        tuple[Tensor], the data get from Dataset.
+        tuple[Tensor], the data gets from Dataset.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -619,7 +621,7 @@ class MicroBatchInterleaved(Cell):
 
 class PipelineCell(Cell):
     """
-    Wrap the network with Micro Batch.
+    Slice MiniBatch into finer-grained MicroBatch for use in pipeline-parallel training.
 
     Note:
         micro_size must be greater or equal to pipeline stages.
@@ -673,7 +675,7 @@ class PipelineCell(Cell):
 
 class GradAccumulationCell(Cell):
     """
-    Wrap the network with Micro Batch.
+    Wrap the network with Micro Batch to enable the grad accumulation in semi_auto_parallel/auto_parallel mode.
 
     Args:
         network (Cell): The target network to wrap.
@@ -683,8 +685,11 @@ class GradAccumulationCell(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> net = Net()
-        >>> net = GradAccumulationCell(net, 4)
+        >>> import mindspore.nn as nn
+        >>> # Define the network structure of LeNet5. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+        >>> net = LeNet5()
+        >>> net = nn.GradAccumulationCell(net, 4)
     """
     def __init__(self, network, micro_size):
         super(GradAccumulationCell, self).__init__(auto_prefix=False)
@@ -723,7 +728,7 @@ class GradAccumulationCell(Cell):
 
 def _pipeline_clear_grad(accu_grad, grad):
     accu_grad = F.depend(accu_grad, grad)
-    zeros = F.tensor_mul(accu_grad, 0.0)
+    zeros = F.zeros_like(accu_grad)
     return F.assign(accu_grad, zeros)
 
 
@@ -737,6 +742,18 @@ class _TrainGradAccuStepCell(TrainOneStepCell):
         self.hyper_map = ops.HyperMap()
         self.opt_shard = _get_enable_parallel_optimizer()
         self._get_attr_from_cell(network)
+        self.enable_mindio = False
+        mode = get_context("mode")
+        device_type = get_context("device_target")
+        if device_type != "Ascend" or mode != GRAPH_MODE:
+            return
+        graceful_exit = os.getenv("MS_ENABLE_MINDIO_GRACEFUL_EXIT")
+        ttp_lib_path = os.getenv("MS_MINDIO_TTP_LIB_PATH")
+        ttp_path_check = ttp_lib_path is not None and os.path.isfile(ttp_lib_path)
+        if graceful_exit == "true" and ttp_path_check:
+            self.g_one = Tensor([0.1])
+            self.allreduce_sum = ops.AllReduce()
+            self.enable_mindio = True
 
     def construct(self, *inputs):
         if not self.sense_flag:
@@ -745,6 +762,11 @@ class _TrainGradAccuStepCell(TrainOneStepCell):
         sens = ops.fill(ops.DType()(loss), ops.Shape()(loss), self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
         accu_grads = ops.depend(self.accu_grads, grads)
+        if self.enable_mindio:
+            g_one = ops.depend(self.g_one, accu_grads)
+            g_one_res = self.allreduce_sum(g_one)
+            accu_grads = ops.depend(accu_grads, g_one_res)
+            grads = ops.depend(grads, g_one_res)
         if self.opt_shard:
             succ = self.optimizer(grads)
         else:
@@ -759,6 +781,11 @@ class _TrainGradAccuStepCell(TrainOneStepCell):
         loss = self.network(*inputs)
         grads = self.grad_no_sens(self.network, self.weights)(*inputs)
         accu_grads = ops.depend(self.accu_grads, grads)
+        if self.enable_mindio:
+            g_one = ops.depend(self.g_one, accu_grads)
+            g_one_res = self.allreduce_sum(g_one)
+            accu_grads = ops.depend(accu_grads, g_one_res)
+            grads = ops.depend(grads, g_one_res)
         if self.opt_shard:
             succ = self.optimizer(grads)
         else:
@@ -767,6 +794,27 @@ class _TrainGradAccuStepCell(TrainOneStepCell):
         clear = self.hyper_map(_pipeline_clear_grad, accu_grads, grads)
         loss = ops.depend(loss, clear)
         return loss
+
+
+class AllreduceGraph(Cell):
+    """
+    A allreduce graph to broadcast parameters.
+    """
+    def __init__(self, inputs, group_name):
+        super(AllreduceGraph, self).__init__()
+        self.input_num = len(inputs)
+        self.inputs = inputs
+        self.allreduces = []
+        self.assigns = []
+        for _ in range(self.input_num):
+            self.allreduces.append(ops.AllReduce(op="sum", group=group_name))
+            self.assigns.append(ops.Assign())
+
+    def construct(self):
+        for i in range(self.input_num):
+            res = self.allreduces[i](self.inputs[i])
+            self.assigns[i](self.inputs[i], res)
+        return self.inputs
 
 
 class VirtualDatasetCellTriple(Cell):

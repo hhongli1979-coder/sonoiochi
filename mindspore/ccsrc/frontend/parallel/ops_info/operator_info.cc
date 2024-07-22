@@ -28,6 +28,8 @@
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/graph_util/graph_utils.h"
+#include "mindspore/core/ops/sequence_ops.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "ir/tensor.h"
@@ -138,7 +140,7 @@ Status OperatorInfo::CheckStrategyByVector(const Shapes &stra, const Shapes &inp
     Shape sub_input_shape = inputs_shape.at(i);
     size_t strategy_len = sub_strategy.size();
     size_t inputs_len = sub_input_shape.size();
-    MS_LOG(INFO) << "Compare: sub_input_shape:" << sub_input_shape << " sub_strategy: " << sub_strategy;
+    MS_LOG(DEBUG) << "Compare: sub_input_shape:" << sub_input_shape << " sub_strategy: " << sub_strategy;
     if (strategy_len != inputs_len) {
       MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", strategy len: " << strategy_len
                     << " is not equal to inputs len: " << inputs_len << ", index: " << i;
@@ -155,8 +157,20 @@ Status OperatorInfo::CheckStrategyByVector(const Shapes &stra, const Shapes &inp
 
       int64_t shape_value = sub_input_shape.at(j);
       if (shape_value != -1 && (shape_value % strategy_value) != 0) {
-        MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape " << shape_value
-                      << " cannot be divisible by strategy value " << strategy_value;
+        if (dynamic_shape_flag_) {
+          Shapes origin_shapes = inputs_shape_clone_;
+          if (strategy_ != nullptr) {  // if strategy_ is not null, means that check output strategy
+            origin_shapes = outputs_shape_clone_;
+          }
+          MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape or divisor "
+                        << shape_value << " at " << j << " cannot be divisible by strategy value " << strategy_value
+                        << ", shape is " << ShapeToString(origin_shapes[i]) << ", divisor is "
+                        << ShapeToString(sub_input_shape);
+        } else {
+          MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape " << shape_value
+                        << " at " << j << " cannot be divisible by strategy value " << strategy_value << ", shape is "
+                        << ShapeToString(sub_input_shape);
+        }
         return FAILED;
       }
 
@@ -201,6 +215,8 @@ void OperatorInfo::ResetQueueMember() {
     inputs_tensor_map_.clear();
     dev_matrix_shape_.clear();
   }
+  strategy_ = nullptr;
+  out_strategy_ = nullptr;
 }
 
 Status OperatorInfo::CheckLayoutConfigBase() {
@@ -343,12 +359,79 @@ Status OperatorInfo::GetLayoutConfig() {
   return CheckLayoutConfigBase();
 }
 
+bool OperatorInfo::IsDynamicShape() {
+  for (auto &input_shape : inputs_shape_) {
+    auto in_it = std::find_if(input_shape.cbegin(), input_shape.cend(), [&](const int64_t ele) { return ele == -1; });
+    if (in_it != input_shape.end()) {
+      return True;
+    }
+  }
+
+  for (auto &output_shape : outputs_shape_) {
+    auto out_it =
+      std::find_if(output_shape.cbegin(), output_shape.cend(), [&](const int64_t ele) { return ele == -1; });
+    if (out_it != output_shape.end()) {
+      return True;
+    }
+  }
+  return False;
+}
+
+bool OperatorInfo::IsDynamicRank() {
+  for (auto &input_shape : inputs_shape_) {
+    auto in_it = std::find_if(input_shape.cbegin(), input_shape.cend(), [&](const int64_t ele) { return ele == -2; });
+    if (in_it != input_shape.end()) {
+      return True;
+    }
+  }
+
+  for (auto &output_shape : outputs_shape_) {
+    auto out_it =
+      std::find_if(output_shape.cbegin(), output_shape.cend(), [&](const int64_t ele) { return ele == -2; });
+    if (out_it != output_shape.end()) {
+      return True;
+    }
+  }
+  return False;
+}
+
+bool OperatorInfo::IsSelfDefineShard() {
+  bool self_define_shard = false;
+  auto attr_iter = attrs_.find(parallel::SELF_DEFINE_SHARD);
+  if (attr_iter != attrs_.end()) {
+    self_define_shard = attr_iter->second->cast<BoolImmPtr>()->value();
+  }
+  return self_define_shard;
+}
+
+Status OperatorInfo::GetRepeatedNumInDevMatrixRight() {
+  bool repeated_num_right = true;
+  auto iter = attrs_.find(REPEATED_NUM_IN_DEV_MATRIX_RIGHT);
+  if (iter != attrs_.end()) {
+    MS_EXCEPTION_IF_NULL(iter->second);
+    if (iter->second->isa<BoolImm>()) {
+      repeated_num_right = iter->second->cast<BoolImmPtr>()->value();
+      MS_LOG(INFO) << name_ << ": attr " << REPEATED_NUM_IN_DEV_MATRIX_RIGHT << " will be set to "
+                   << repeated_num_right;
+    } else {
+      MS_LOG(ERROR) << name_ << ": The value of " << REPEATED_NUM_IN_DEV_MATRIX_RIGHT << " is not bool.";
+      return FAILED;
+    }
+  }
+  repeated_num_in_dev_matrix_right_ = repeated_num_right;
+  return SUCCESS;
+}
+
 Status OperatorInfo::InferAttrs() {
   if (infer_attrs_completed_) {
     return SUCCESS;
   }
 
   if (GetAttrs() != SUCCESS) {
+    return FAILED;
+  }
+
+  if (GetRepeatedNumInDevMatrixRight() != SUCCESS) {
     return FAILED;
   }
 
@@ -359,6 +442,19 @@ Status OperatorInfo::InferAttrs() {
   if (is_layout_config_ && CheckLayoutConfig() != SUCCESS) {
     return FAILED;
   }
+
+  self_define_shard_ = IsSelfDefineShard();
+  is_dynamic_shape_ = IsDynamicShape();
+  is_dynamic_rank_ = IsDynamicRank();
+  if (is_dynamic_rank_) {
+    MS_LOG(ERROR) << name_
+                  << ": it does not support dynamic rank now, the inupts' shape: " << ShapesToString(inputs_shape_)
+                  << ", the outputs' shape: " << ShapesToString(outputs_shape_);
+    return FAILED;
+  }
+
+  inputs_shape_clone_ = inputs_shape_;
+  outputs_shape_clone_ = outputs_shape_;
 
   infer_attrs_completed_ = true;
   return SUCCESS;
@@ -404,13 +500,134 @@ Status OperatorInfo::InferMirrorOps() {
   return SUCCESS;
 }
 
+Status OperatorInfo::InferMirrorOpsByLayout() {
+  mirror_ops_.clear();
+  if (inputs_shape_.empty()) {
+    MS_LOG(INFO) << name_ << ": The inputs size is empty";
+    return SUCCESS;
+  }
+
+  bool group_is_empty = true;
+  for (size_t i = 0; i < inputs_tensor_info_.size(); ++i) {
+    auto input_tensor_layout = inputs_tensor_info_[i].tensor_layout();
+    auto repeated_rank_list = input_tensor_layout.InferRepeatedGroup();
+
+    OperatorVector mirror_op;
+    if (repeated_rank_list.size() == 1) {
+      MS_LOG(INFO) << name_ << ": The mirror group is empty, the input index is " << i;
+      mirror_ops_.push_back(mirror_op);
+      continue;
+    }
+    if (is_auto_parallel_) {
+      if (g_device_manager->CheckDeviceList(repeated_rank_list) != SUCCESS) {
+        MS_LOG(INFO) << name_ << ": Try to create communication group : " << repeated_rank_list
+                     << " failed in auto parallel mode, "
+                        "this error can be ignored in parallel strategies searching step";
+        return FAILED;
+      }
+      return SUCCESS;
+    }
+
+    Group mirror_group;
+    if (g_device_manager->CreateGroup(repeated_rank_list, &mirror_group) != SUCCESS) {
+      MS_LOG(ERROR) << name_
+                    << ": Create communication group by tensor_map failed, the rank_list is: " << repeated_rank_list
+                    << ", the full_name of node is: " << cnode_->fullname_with_scope();
+      return FAILED;
+    }
+    group_is_empty = false;
+    mirror_op = CreateMirrorOps(mirror_group.name(), mirror_group.GetDevNum());
+    mirror_ops_.push_back(mirror_op);
+  }
+
+  if (group_is_empty) {
+    mirror_ops_.clear();
+    MS_LOG(INFO) << name_ << ": No need to insert mirror ops";
+  }
+  return SUCCESS;
+}
+
+TensorInfoBasePtr CreateTensorInfo(const Shape &device_matrix, const ShapeBasePtr &inputs_shape,
+                                   const ShapeBasePtr &inputs_tensor_map) {
+  TensorInfoBasePtr out_tensor_info;
+  if (inputs_shape->is_list()) {
+    std::vector<TensorInfoBasePtr> tensor_info_list;
+    for (int64_t i = 0; i < SizeToLong(inputs_shape->size()); ++i) {
+      auto tensor_map = inputs_tensor_map->GetElement(i);
+      auto shape = inputs_shape->GetElement(i);
+      auto input_tensor_info = CreateTensorInfo(device_matrix, shape, tensor_map);
+      tensor_info_list.emplace_back(input_tensor_info);
+    }
+    out_tensor_info = std::make_shared<TensorInfoList>(tensor_info_list);
+  } else {
+    TensorLayout input_layout;
+    input_layout.InitFromVector(device_matrix, inputs_tensor_map->GetValue(), inputs_shape->GetValue());
+    TensorInfo input_tensor_info(input_layout);
+    out_tensor_info = std::make_shared<TensorInfoValue>(input_tensor_info);
+  }
+  return out_tensor_info;
+}
+
+Status OperatorInfo::InferTensorInfoNew() {
+  size_t real_input_index = 0;
+  for (size_t i = 0; i < inputs_tensor_map_new_.size(); ++i) {
+    // Insert placeholder TensorInfo for optional input
+    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+           input_value_[real_input_index]->isa<None>()) {
+      (void)inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
+      ++real_input_index;
+    }
+    auto input_tensor_info = CreateTensorInfo(dev_matrix_shape_, inputs_shape_new_[i], inputs_tensor_map_new_[i]);
+    inputs_tensor_info_new_.emplace_back(input_tensor_info);
+    ++real_input_index;
+  }
+
+  for (size_t i = 0; i < outputs_tensor_map_new_.size(); ++i) {
+    auto output_tensor_info = CreateTensorInfo(dev_matrix_shape_, outputs_shape_new_[i], outputs_tensor_map_new_[i]);
+    outputs_tensor_info_new_.emplace_back(output_tensor_info);
+  }
+  return SUCCESS;
+}
+
+void OperatorInfo::UpdateOutputTensorInfoForInterleaved() {
+  if (!std::any_of(inputs_tensor_info_.begin(), inputs_tensor_info_.end(), [](const TensorInfo &input_tensor_info) {
+        return input_tensor_info.tensor_layout().IsInterleavedParallel();
+      })) {
+    return;
+  }
+  if (std::any_of(outputs_tensor_info_.begin(), outputs_tensor_info_.end(), [](const TensorInfo &output_tensor_info) {
+        return output_tensor_info.tensor_layout().IsInterleavedParallel();
+      })) {
+    return;
+  }
+  auto interleaved_num = ParallelContext::GetInstance()->fine_grained_micro_interleaved_size();
+  auto output_dev_matrix = outputs_tensor_info_[kIndex0].tensor_layout().device_arrangement_origin().array();
+  output_dev_matrix[output_dev_matrix.size() - 1] = interleaved_num;
+  Arrangement out_device_arrangement_interleaved;
+  out_device_arrangement_interleaved.Init(output_dev_matrix);
+  auto new_tensor_layout = outputs_tensor_info_[kIndex0].tensor_layout();
+  new_tensor_layout.set_device_arrangement_interleaved(out_device_arrangement_interleaved);
+  TensorInfo new_output_tensor_info(new_tensor_layout);
+  outputs_tensor_info_[kIndex0] = new_output_tensor_info;
+}
+
 Status OperatorInfo::InferTensorInfo() {
+  if (!inputs_shape_new_.empty()) {
+    return InferTensorInfoNew();
+  }
   if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
     MS_LOG(ERROR) << name_ << ": Invalid args";
     return FAILED;
   }
 
+  size_t real_input_index = 0;
   for (size_t i = 0; i < inputs_tensor_map_.size(); ++i) {
+    // Insert placeholder TensorInfo for optional input
+    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+           input_value_[real_input_index]->isa<None>()) {
+      (void)inputs_tensor_info_.emplace_back(TensorInfo());
+      ++real_input_index;
+    }
     TensorLayout input_layout;
     if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[i], inputs_shape_[i]) != SUCCESS) {
       MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed, the index is " << i;
@@ -418,6 +635,7 @@ Status OperatorInfo::InferTensorInfo() {
     }
     TensorInfo input_tensor_info(input_layout);
     inputs_tensor_info_.push_back(input_tensor_info);
+    ++real_input_index;
   }
 
   for (size_t i = 0; i < outputs_tensor_map_.size(); ++i) {
@@ -470,6 +688,35 @@ void OperatorInfo::SetRepeatedCalcDevMatrix() {
   }
 }
 
+void OperatorInfo::ResetTupleTensorMapIfRepeatedCalc(NewTensorMaps *tensor_map_new) {
+  MS_EXCEPTION_IF_NULL(tensor_map_new);
+  for (auto &tensor_map : *tensor_map_new) {
+    if (tensor_map->is_list()) {
+      std::vector<ShapeBasePtr> new_list;
+      for (auto &elements : tensor_map->GetAllElements()) {
+        std::vector<int64_t> new_shape;
+        for (auto &element : elements) {
+          if (element != MAP_NONE) {
+            element += 1;
+          }
+          new_shape.emplace_back(element);
+        }
+        new_list.emplace_back(std::make_shared<ShapeValue>(new_shape));
+      }
+      tensor_map->set_shape(std::make_shared<ShapeList>(new_list));
+    } else {
+      std::vector<int64_t> new_shape;
+      for (auto &element : tensor_map->GetValue()) {
+        if (element != MAP_NONE) {
+          element += 1;
+        }
+        new_shape.emplace_back(element);
+      }
+      tensor_map->set_shape(std::make_shared<ShapeValue>(new_shape));
+    }
+  }
+}
+
 // If repeated calculation, and the repeated_calc_num is inserted to the last dimension of the dev-matrix,
 // the index value of tensor map needs to be increased by 1.
 void OperatorInfo::ResetTensorMapIfRepeatedCalc() {
@@ -495,6 +742,9 @@ void OperatorInfo::ResetTensorMapIfRepeatedCalc() {
       element += 1;
     }
   }
+
+  ResetTupleTensorMapIfRepeatedCalc(&inputs_tensor_map_new_);
+  ResetTupleTensorMapIfRepeatedCalc(&outputs_tensor_map_new_);
 }
 
 // use for loss repeated calculation
@@ -519,6 +769,45 @@ Operator CreateDivOp(float scale) {
   constexpr size_t parameter_pos = 2;
   mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(scale);
   ValuePtr scale_value = MakeValue(tensor_ptr);
+  (void)operator_param.emplace_back(std::make_pair(std::make_pair(Y, scale_value), parameter_pos));
+  OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
+
+  Operator op = std::make_pair(operator_name, operator_arg);
+  return op;
+}
+
+Operator CreateScalarFloorDivOp(int64_t div_num) {
+  OperatorName operator_name = SCALAR_FLOOR_DIV;
+  OperatorAttrs operator_attrs;
+  OperatorParams operator_param;
+  constexpr size_t parameter_pos = 2;
+  ValuePtr scale_value = MakeValue(div_num);
+  (void)operator_param.emplace_back(std::make_pair(std::make_pair(Y, scale_value), parameter_pos));
+  OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
+
+  Operator op = std::make_pair(operator_name, operator_arg);
+  return op;
+}
+
+Operator CreateScalarDivOp(int64_t div_num) {
+  OperatorName operator_name = SCALAR_DIV;
+  OperatorAttrs operator_attrs;
+  OperatorParams operator_param;
+  constexpr size_t parameter_pos = 2;
+  ValuePtr scale_value = MakeValue(std::make_shared<Int64Imm>(div_num));
+  (void)operator_param.emplace_back(std::make_pair(std::make_pair(Y, scale_value), parameter_pos));
+  OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
+
+  Operator op = std::make_pair(operator_name, operator_arg);
+  return op;
+}
+
+Operator CreateScalarMulOp(int64_t scalar) {
+  OperatorName operator_name = SCALAR_MUL;
+  OperatorAttrs operator_attrs;
+  OperatorParams operator_param;
+  constexpr size_t parameter_pos = 2;
+  ValuePtr scale_value = MakeValue(std::make_shared<Int64Imm>(scalar));
   (void)operator_param.emplace_back(std::make_pair(std::make_pair(Y, scale_value), parameter_pos));
   OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
 
@@ -559,11 +848,22 @@ Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &
 }
 
 Operator CreateCastOp(TypePtr type) {
-  Param param_type = std::make_pair(std::make_pair(DTYPE, type), 2);
+  auto type_id = MakeValue(static_cast<int64_t>(type->type_id()));
+  Param param_type = std::make_pair(std::make_pair(DTYPE, type_id), 2);
   OperatorAttrs attrs;
   OperatorParams params = {param_type};
   OperatorArgs args = std::make_pair(attrs, params);
   Operator op_cast = std::make_pair(CAST, args);
+  return op_cast;
+}
+
+Operator CreateScalarCastOp(TypePtr type) {
+  auto type_id = MakeValue(static_cast<int64_t>(type->type_id()));
+  Param param_type = std::make_pair(std::make_pair(DTYPE, type_id), 2);
+  OperatorAttrs attrs;
+  OperatorParams params = {param_type};
+  OperatorArgs args = std::make_pair(attrs, params);
+  Operator op_cast = std::make_pair(SCALAR_CAST, args);
   return op_cast;
 }
 
@@ -674,6 +974,8 @@ Operator CreateMicroStepAllGatherOp(const std::string &group) {
 Operator CreateGetTensorSliceOp(const TensorLayout &tensor_layout) {
   Shape tensor_map = tensor_layout.tensor_map().array();
   Shape dev_matrix_shape = tensor_layout.device_arrangement().array();
+  Shape slice_shape = tensor_layout.base_slice_shape().array();
+  Shape full_shape = tensor_layout.tensor_shape().array();
   OperatorName operator_name = GET_TENSOR_SLICE;
 
   OperatorAttrs attrs;
@@ -681,7 +983,11 @@ Operator CreateGetTensorSliceOp(const TensorLayout &tensor_layout) {
   Param dev_mat_param = std::make_pair(std::make_pair(DEV_MAT, dev_mat_value), 2);
   ValuePtr tensor_map_value = MakeValue(tensor_map);
   Param tensor_map_param = std::make_pair(std::make_pair(TENSOR_MAP, tensor_map_value), 3);
-  OperatorParams params = {dev_mat_param, tensor_map_param};
+  ValuePtr slice_shape_value = MakeValue(slice_shape);
+  Param slice_shape_param = std::make_pair(std::make_pair(SLICE_SHAPE, slice_shape_value), 4);
+  ValuePtr full_shape_value = MakeValue(full_shape);
+  Param full_shape_param = std::make_pair(std::make_pair(FULL_SHAPE, full_shape_value), 5);
+  OperatorParams params = {dev_mat_param, tensor_map_param, slice_shape_param, full_shape_param};
   OperatorArgs operator_arg = std::make_pair(attrs, params);
 
   Operator op = std::make_pair(operator_name, operator_arg);
@@ -743,7 +1049,9 @@ Status OperatorInfo::CreateGroupByTensorMap(const Shape &tensor_map, std::vector
     return FAILED;
   }
 
-  if (group_devices.size() == 1) {
+  if (group_devices.size() == 1 && !((ParallelContext::GetInstance()->grad_accumulation_step() > 1 ||
+                                      ParallelContext::GetInstance()->pipeline_stage_split_num() > 1) &&
+                                     ParallelContext::GetInstance()->enable_parallel_optimizer())) {
     MS_LOG(INFO) << name_ << ": The dev size is 1, no need to create group.";
     return SUCCESS;
   }
@@ -775,7 +1083,7 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
   }
   CheckGlobalDeviceManager();
   int64_t rank = g_device_manager->global_rank();
-  DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
+  DeviceMatrix dev_matrix(rank, stage_device_list_, tensor_layout->device_arrangement_origin().array());
   RankList group_devices;
   Shape tensor_map = tensor_layout->origin_tensor_map().array();
   if (dev_matrix.GetDevicesByTensorMap(tensor_map, &group_devices) != SUCCESS) {
@@ -786,12 +1094,12 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
     MS_LOG(INFO) << name_ << ": The dev size is 1, no need to create group.";
     return SUCCESS;
   }
+  int64_t repeated_size = SizeToLong(group_devices.size());
   int64_t optimizer_weight_shard_size = ParallelContext::GetInstance()->optimizer_weight_shard_size();
   MS_EXCEPTION_IF_ZERO("optimizer_weight_shard_size", optimizer_weight_shard_size);
-  if (optimizer_weight_shard_size != -1) {
+  if (optimizer_weight_shard_size != -1 && repeated_size > optimizer_weight_shard_size) {
     // not fully use opt shard
     int64_t index = std::find(group_devices.begin(), group_devices.end(), rank) - group_devices.begin();
-    int64_t repeated_size = SizeToLong(group_devices.size());
     if (repeated_size % optimizer_weight_shard_size != 0 || repeated_size < optimizer_weight_shard_size) {
       MS_LOG(WARNING) << "Parallel optimizer:"
                       << " optimizer_weight_shard_size " << optimizer_weight_shard_size
@@ -859,6 +1167,9 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
   auto integrated_save = ParallelContext::GetInstance()->optimizer_weight_shard_aggregated_save();
   if (!integrated_save) {
     tensor_layout->set_opt_weight_shard_size(LongToInt(optimizer_weight_shard_size));
+    if (optimizer_weight_shard_size > 0 && group_devices.size() < LongToSize(optimizer_weight_shard_size)) {
+      tensor_layout->set_opt_weight_shard_size(SizeToInt(group_devices.size()));
+    }
     MS_EXCEPTION_IF_ZERO("SizeToLong(group_devices.size()) - 1", SizeToLong(group_devices.size()) - 1);
     int64_t opt_weight_shard_step =
       (group_devices.back() - group_devices.front()) / (SizeToLong(group_devices.size()) - 1);
@@ -869,6 +1180,59 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
   return SUCCESS;
 }
 
+static void InsertDivOpToNodeInput(const CNodePtr &node, int64_t div_num, size_t index, const string &instance_name) {
+  MS_EXCEPTION_IF_NULL(node);
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  // instance the div operator
+  Operator div_op = CreateScalarFloorDivOp(div_num);
+
+  // Insert it as the input of the node
+  AnfNodePtr input = node->input(index);
+  MS_EXCEPTION_IF_NULL(input);
+  InsertNode(div_op, node, index, node->input(index), func_graph, instance_name);
+}
+
+void OperatorInfo::ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tuple_index) {
+  if (!IsPrimitiveCNode(cnode->input(make_tuple_index), prim::kPrimMakeTuple)) {
+    MS_LOG(EXCEPTION) << name_ << ": the dst shape is not make tuple";
+  }
+  size_t input_dim = inputs_shape_[0].size();
+  auto shard_size = strategy_->GetInputDim()[0];
+  if (input_dim != shard_size.size()) {
+    MS_LOG(EXCEPTION) << name_ << ": the input dim is " << input_dim << ", but the size of strategy is "
+                      << shard_size.size();
+  }
+
+  auto make_tuple = cnode->input(make_tuple_index);
+  auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
+  for (size_t i = 0; i < input_dim; ++i) {
+    if (shard_size[i] <= 1) {
+      continue;
+    }
+    auto value_node = GetValueNode(make_tuple_cnode->input(i + 1));
+    if (value_node == nullptr) {
+      std::string instance_name = name_ + "div";
+      InsertDivOpToNodeInput(make_tuple_cnode, shard_size[i], i + 1, instance_name);
+    } else if (value_node->isa<Int64Imm>()) {
+      MS_EXCEPTION_IF_ZERO("shard_size", shard_size[i]);
+      auto origin_value = GetValue<int64_t>(value_node);
+      if (origin_value < 0 || origin_value % shard_size[i] != 0) {
+        MS_LOG(EXCEPTION) << name_ << ": the origin value is " << origin_value << ", can not be div by shard size "
+                          << shard_size[i] << ", the make tuple index of this op is " << make_tuple_index
+                          << ", the input index of make_tuple is " << i + 1;
+      }
+      int64_t replace_value = GetValue<int64_t>(value_node) / shard_size[i];
+      auto replace_value_ptr = MakeValue(replace_value);
+      auto replace_value_node = std::make_shared<ValueNode>(replace_value_ptr);
+      auto manager = make_tuple->func_graph()->manager();
+      manager->SetEdge(make_tuple, i + 1, replace_value_node);
+    } else {
+      MS_LOG(EXCEPTION) << name_ << ": the input of make_tuple is value node but not int64, the index is " << (i + 1);
+    }
+  }
+}
+
 Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
   if (group == nullptr) {
     MS_LOG(ERROR) << name_ << ": The group is null.";
@@ -877,8 +1241,18 @@ Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
   CheckGlobalDeviceManager();
   int64_t rank = g_device_manager->global_rank();
   DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
+
+  return CreateGroupByDimWithDevMatrix(&dev_matrix, axis, group);
+}
+
+Status OperatorInfo::CreateGroupByDimWithDevMatrix(DeviceMatrix *dev_matrix, size_t axis, std::vector<Group> *group) {
+  if (group == nullptr) {
+    MS_LOG(ERROR) << name_ << ": The group is null.";
+    return FAILED;
+  }
+  CheckGlobalDeviceManager();
   RankList group_devices;
-  if (dev_matrix.GetDevicesAlongDim(SizeToUlong(axis), &group_devices) != SUCCESS) {
+  if (dev_matrix->GetDevicesAlongDim(SizeToUlong(axis), &group_devices) != SUCCESS) {
     return FAILED;
   }
 
@@ -890,7 +1264,7 @@ Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
     if (g_device_manager->CheckDeviceList(group_devices) != SUCCESS) {
       MS_LOG(INFO) << name_ << ": Try to create communication group : " << group_devices
                    << " failed in auto parallel mode, "
-                      "this error can be ignored in parallel strategies searching step";
+                   << "this error can be ignored in parallel strategies searching step";
       return FAILED;
     }
     return SUCCESS;
@@ -902,6 +1276,8 @@ Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
                   << ", the full_name of node is: " << cnode_->fullname_with_scope();
     return FAILED;
   }
+  MS_LOG(INFO) << name_ << ": Create communication group by dim " << axis
+               << " success, the rank_list is: " << group_devices;
   group->push_back(g);
   return SUCCESS;
 }
@@ -918,7 +1294,13 @@ Shape GetSliceShape(const Shape &tensor_shape, const Dimensions &strategy) {
   return slice_shape;
 }
 
-Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
+Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy,
+                          const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                          const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts) {
+  if (!in_tensor_layouts.empty()) {
+    return InitWithTensorLayout(in_tensor_layouts, out_tensor_layouts);
+  }
+
   if (InitWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
     MS_LOG(ERROR) << name_ << " : Init failed.";
     return FAILED;
@@ -929,6 +1311,17 @@ Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out
 }
 
 Status OperatorInfo::InitForCostModel(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
+  Status status =
+    ExtractUserConfigLayout(attrs_, inputs_shape_, outputs_shape_, &in_tensor_layouts, &out_tensor_layouts);
+  if (status != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failure:operator " << name_ << " extract configured layout failed.";
+  }
+  if (!in_tensor_layouts.empty()) {
+    out_tensor_layouts = {};
+    return InitWithTensorLayout(in_tensor_layouts, out_tensor_layouts);
+  }
   if (InitForCostModelWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
     ReportError(name_ + " : Init for cost model failed.");
     return FAILED;
@@ -936,6 +1329,32 @@ Status OperatorInfo::InitForCostModel(const StrategyPtr &in_strategy, const Stra
 
   MS_LOG(INFO) << name_ << " : Init for cost model success.";
   return SUCCESS;
+}
+
+void OperatorInfo::DivisorsReplaceShapes() {
+  if (!dynamic_shape_flag_) {
+    return;
+  }
+
+  inputs_shape_ = inputs_divisor_;
+  outputs_shape_ = outputs_divisor_;
+}
+
+void OperatorInfo::ResumeShapes() {
+  if (!dynamic_shape_flag_) {
+    return;
+  }
+
+  inputs_shape_ = inputs_shape_clone_;
+  outputs_shape_ = outputs_shape_clone_;
+}
+
+void OperatorInfo::DynamicShapeCheckStrategyLog() {
+  if (!dynamic_shape_flag_) {
+    return;
+  }
+  MS_LOG(ERROR) << name_ << ": the origin shape of inputs is " << ShapesToString(inputs_shape_clone_)
+                << ", but the divisor info of inputs is " << ShapesToString(inputs_divisor_);
 }
 
 // auto insert repeated_calculation_num for dev_matrix_shape when repeated_calculation_num > 1
@@ -957,9 +1376,17 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &in_st
 
   // if layout is configured, no need to check strategy and infer dev matrix
   if (!is_layout_config_) {
+    DivisorsReplaceShapes();  // in dynamic shape, using divisors replace to shapes before CheckStrategy
     // must be after InferAttrs()
     if (CheckStrategy(in_strategy) != SUCCESS) {
+      DynamicShapeCheckStrategyLog();
       FILTER_LOG(is_auto_parallel_) << name_ << ": CheckStrategy failed.";
+      return FAILED;
+    }
+    ResumeShapes();  // in dynamic shape, resume shapes after CheckStrategy
+
+    if (is_dynamic_shape_ && CheckStrategyForDynamicShape(in_strategy) != SUCCESS) {
+      MS_LOG(ERROR) << name_ << ": Check strategy for dynamic shape failed";
       return FAILED;
     }
     strategy_ = in_strategy;
@@ -968,7 +1395,7 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &in_st
       MS_LOG(ERROR) << name_ << ": The output strategy is invalid";
       return FAILED;
     }
-    out_strategy_ = out_strategy;
+    set_out_strategy(out_strategy);
 
     if (InferDevMatrixShape() != SUCCESS) {
       MS_LOG(ERROR) << name_ << ": InferDevMatrixShape failed.";
@@ -1045,6 +1472,87 @@ Status OperatorInfo::InitWithAutoRepeatCalc(const StrategyPtr &in_strategy, cons
   }
 
   InferReplaceOps();
+  return SUCCESS;
+}
+
+Status OperatorInfo::CheckInputLayout() {
+  MS_LOG(ERROR) << "Current op " << name_
+                << " does not support config layout. Please check "
+                   "https://www.mindspore.cn/docs/zh-CN/r2.3.0rc2/note/operator_list_parallel.html to get limitation "
+                   "and more details";
+  // Check self_define_shard attribute
+  if (!self_define_shard_) {
+    MS_LOG(ERROR) << "Please set add_prim_attr('self_define_shard', True) to " << name_
+                  << " to config layout for this ops";
+    return FAILED;
+  }
+  return FAILED;
+}
+
+Status OperatorInfo::InitWithTensorLayout(const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                                          const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts) {
+  ResetQueueMember();
+
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferAttrs failed.";
+    return FAILED;
+  }
+
+  size_t real_input_index = 0;
+  for (const auto &input_layout : in_tensor_layouts) {
+    // Insert placeholder TensorInfo for optional input
+    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+           input_value_[real_input_index]->isa<None>()) {
+      (void)inputs_tensor_info_.emplace_back(TensorInfo());
+      ++real_input_index;
+    }
+    TensorInfo input_tensor_info(*input_layout);
+    inputs_tensor_info_.push_back(input_tensor_info);
+    ++real_input_index;
+  }
+  if (CheckInputLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": CheckInputLayout failed.";
+    return FAILED;
+  }
+  for (const auto &output_layout : out_tensor_layouts) {
+    TensorInfo output_tensor_info(*output_layout);
+    outputs_tensor_info_.push_back(output_tensor_info);
+  }
+
+  if (outputs_tensor_info_.size() != outputs_shape_.size()) {
+    outputs_tensor_info_.clear();
+    // Need be override
+    if (InferOutputTensorInfo() != SUCCESS) {
+      MS_LOG(ERROR) << name_ << ": InferOutputTensorLayout failed.";
+      return FAILED;
+    }
+  }
+
+  if (outputs_tensor_info_.size() != outputs_shape_.size()) {
+    MS_LOG(ERROR) << name_ << ": the output tensor layout num " << outputs_tensor_info_.size()
+                  << " dose not match the output num " << outputs_shape_.size();
+    return FAILED;
+  }
+
+  if (CheckOutputLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": CheckLayout failed.";
+    return FAILED;
+  }
+
+  // Need be override
+  if (InferForwardCommunicationByLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferForwardCommunication failed.";
+    return FAILED;
+  }
+
+  if (InferMirrorOpsByLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferMirrorOps failed.";
+    return FAILED;
+  }
+  if (InferVirtualDivOpsByLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferVirtualDivOps failed.";
+    return FAILED;
+  }
   return SUCCESS;
 }
 
@@ -1136,6 +1644,11 @@ void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op, con
 }
 
 std::shared_ptr<Strategies> OperatorInfo::GenerateBatchStrategiesWithCheck() {
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
+  }
+  DivisorsReplaceShapes();  // in dynamic shape, using divisors replace to shapes before GenerateBatchStrategies
+
   std::shared_ptr<Strategies> batch_strategy = GenerateBatchStrategies();
   if (batch_strategy->size() != inputs_shape_.size()) {
     MS_LOG(WARNING) << "The inputs size:" << inputs_shape_.size()
@@ -1167,6 +1680,8 @@ std::shared_ptr<Strategies> OperatorInfo::GenerateBatchStrategiesWithCheck() {
   for (auto &pair : changed_pos) {
     batch_strategy->at(pair.first).at(pair.second) = shard_size;
   }
+
+  ResumeShapes();
   return batch_strategy;
 }
 
@@ -1955,7 +2470,10 @@ Status OperatorInfo::InferAsLossDivisor() {
     as_loss_divisor_ = 1;
     return SUCCESS;
   }
-
+  if (!inputs_shape_new_.empty()) {
+    MS_LOG(ERROR) << name_ << ": For Tuple input ops, please override this function";
+    return FAILED;
+  }
   if (outputs_tensor_map_.empty()) {
     MS_LOG(ERROR) << name_ << ": The outputs tensor map is empty.";
     return FAILED;
@@ -1983,9 +2501,70 @@ Status OperatorInfo::InferAsLossDivisor() {
   return SUCCESS;
 }
 
+Status OperatorInfo::InferAsLossDivisorByLayout() {
+  if (!ParallelContext::GetInstance()->loss_repeated_mean()) {
+    as_loss_divisor_ = 1;
+    return SUCCESS;
+  }
+
+  if (outputs_tensor_info_.empty()) {
+    MS_LOG(ERROR) << name_ << ": The outputs tensor info is empty.";
+    return FAILED;
+  }
+
+  if (outputs_tensor_info_.size() > 1) {
+    MS_LOG(ERROR) << name_ << ": The output size is " << outputs_tensor_info_.size()
+                  << ", need to override this function ";
+    return FAILED;
+  }
+
+  TensorMaps outputs_tensor_map = outputs_tensor_info_[0].tensor_layout().tensor_map_before();
+  if (outputs_tensor_map.empty()) {
+    MS_LOG(INFO) << name_ << ": out_dev_matrix_shape is empty";
+    as_loss_divisor_ = stage_device_size_;
+    MS_LOG(INFO) << name_ << ": The output is a scalar, use the dev size " << as_loss_divisor_ << ", loss divisor.";
+    return SUCCESS;
+  }
+
+  auto out_dev_matrix_shape = outputs_tensor_info_[0].tensor_layout().device_arrangement_origin().array();
+  if (out_dev_matrix_shape.empty()) {
+    out_dev_matrix_shape = dev_matrix_shape_;
+  }
+  Shape squashed_tensor_map;
+  for (const auto &tensor_map : outputs_tensor_map) {
+    std::copy(tensor_map.begin(), tensor_map.end(), std::back_inserter(squashed_tensor_map));
+  }
+  as_loss_divisor_ = ComputeRepeatDeviceNumByTensorMap(out_dev_matrix_shape, squashed_tensor_map);
+  MS_LOG(INFO) << name_ << ": the dev matrix shape is " << ShapeToString(out_dev_matrix_shape)
+               << ", the output tensor map is " << ShapeToString(squashed_tensor_map) << ", loss divisor is "
+               << as_loss_divisor_;
+  return SUCCESS;
+}
+
 // If the operator is used as a loss, a div node is inserted for the grad of all its inputs.
 Status OperatorInfo::InferVirtualDivOps() {
   if (InferAsLossDivisor() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferAsLossDivisor failed.";
+    return FAILED;
+  }
+
+  if (as_loss_divisor_ <= 0) {
+    MS_LOG(ERROR) << name_ << ": Invalid loss divisor: " << as_loss_divisor_;
+    return FAILED;
+  } else if (as_loss_divisor_ == 1) {
+    MS_LOG(INFO) << name_ << ": The loss divisor is 1, no need to create virtual div op.";
+    return SUCCESS;
+  }
+
+  virtual_div_op_.clear();
+  // if loss is repeated calculation, insert div op
+  Operator op = CreateVirtualDivOp(as_loss_divisor_);
+  virtual_div_op_.push_back(op);
+  return SUCCESS;
+}
+
+Status OperatorInfo::InferVirtualDivOpsByLayout() {
+  if (InferAsLossDivisorByLayout() != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": InferAsLossDivisor failed.";
     return FAILED;
   }
@@ -2113,7 +2692,9 @@ Status OperatorInfo::GenerateStrategies(int64_t stage_id) {
     return FAILED;
   }
 
+  DivisorsReplaceShapes();  // in dynamic shape, using divisors replace to shapes before CheckStrategy and so on
   std::vector<StrategyPtr> sp_vector = GenerateOpStrategies(stage_id);
+  ResumeShapes();  // resume shapes
 
   size_t success = 0;
   for (auto &sp : sp_vector) {

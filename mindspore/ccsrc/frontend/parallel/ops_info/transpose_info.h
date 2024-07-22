@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,18 +39,25 @@ class TransposeInfo : public OperatorInfo {
   ~TransposeInfo() override = default;
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
+  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
  protected:
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferMirrorOps() override;
+  Status CheckInputLayout() override;
+  Status CheckOutputLayout() override;
   Status InferForwardCommunication() override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status InferOutputTensorMap() override;
+  Status InferOutputTensorInfo() override;
   Status GetAttrs() override;
 
  private:
+  TensorLayout InferOutputLayout();
+  TensorLayout output_infer_tensor_layout_;
   Status ComputeAxis();
+  Status ComputeReplaceGraphForInterleaved(const CNodePtr &cnode);
   std::vector<int64_t> axis_v_;
   Dimensions input_strategy_;
 };

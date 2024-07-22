@@ -15,6 +15,7 @@
  */
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #include <utility>
+#include <random>
 #include <nlohmann/json.hpp>
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
@@ -63,8 +64,8 @@ bool ComputeGraphNode::Initialize() {
   // Register itself to meta server node.
   bool success = false;
   if (!enable_ssl) {
-    success = ReconnectIfNeeded(std::bind(&ComputeGraphNode::Register, this),
-                                "Failed to register and try to reconnect to the meta server.", kCgnExecuteRetryNum);
+    success = ReconnectWithTimeoutWindow(std::bind(&ComputeGraphNode::Register, this),
+                                         "Failed to register and try to reconnect to the meta server.", topo_timeout_);
   } else {
     const auto &server_url = meta_server_addr_.GetUrl();
     size_t retry = 10;
@@ -158,6 +159,7 @@ bool ComputeGraphNode::Register() {
   MS_EXCEPTION_IF_NULL(hb_client_);
   MS_EXCEPTION_IF_NULL(tcp_client_);
   const auto &server_url = meta_server_addr_.GetUrl();
+  MS_LOG(INFO) << "Start connecting heartbeat client.";
   if (!hb_client_->IsConnected(server_url)) {
     if (!hb_client_->Connect(server_url, kNoRetry)) {
       MS_LOG(WARNING) << "Failed to connect to the meta server node url: " << server_url;
@@ -165,6 +167,7 @@ bool ComputeGraphNode::Register() {
     }
   }
 
+  MS_LOG(INFO) << "Start connecting business client.";
   if (!tcp_client_->IsConnected(server_url)) {
     if (!tcp_client_->Connect(server_url, kNoRetry)) {
       MS_LOG(WARNING) << "Failed to connect to the meta server node url: " << server_url;
@@ -192,7 +195,8 @@ bool ComputeGraphNode::Register() {
   auto message = CreateMessage(server_url, MessageName::kRegistration, content);
   MS_EXCEPTION_IF_NULL(message);
 
-  MessageBase *response = hb_client_->ReceiveSync(std::move(message));
+  const uint32_t timeout = 10;
+  MessageBase *response = hb_client_->ReceiveSync(std::move(message), timeout);
   if (response == nullptr) {
     return false;
   }
@@ -209,8 +213,8 @@ bool ComputeGraphNode::Register() {
     MS_LOG(INFO) << "The compute graph node: " << node_id_ << " has been registered successfully.";
     return true;
   } else {
-    MS_LOG(INFO) << "Failed to register the compute graph node: " << node_id_;
-    return false;
+    MS_LOG(EXCEPTION) << "Failed to register the compute graph node: " << node_id_
+                      << ". Reason: " << reg_resp_msg.error_reason();
   }
 }
 
@@ -224,7 +228,7 @@ bool ComputeGraphNode::Unregister() {
   auto message = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kUnregistration, content);
   MS_EXCEPTION_IF_NULL(message);
 
-  const uint32_t timeout = 6;
+  const uint32_t timeout = 10;
   MessageBase *response = hb_client_->ReceiveSync(std::move(message), timeout);
   if (response == nullptr) {
     return false;
@@ -241,17 +245,19 @@ bool ComputeGraphNode::Unregister() {
 }
 
 bool ComputeGraphNode::Heartbeat() {
+  std::random_device rd;
+  std::mt19937 gen(rd());
+  int random_time_lower =
+    common::GetEnv("MS_RETRY_INTERVAL_LOWER").empty() ? 3 : std::stoi(common::GetEnv("MS_RETRY_INTERVAL_LOWER"));
+  int random_time_upper =
+    common::GetEnv("MS_RETRY_INTERVAL_UPPER").empty() ? 5 : std::stoi(common::GetEnv("MS_RETRY_INTERVAL_UPPER"));
+  std::uniform_int_distribution<> distrib(random_time_lower, random_time_upper);
+  MS_LOG(INFO) << "Interval of heartbeat lower and upper are " << random_time_lower << " and " << random_time_upper;
   try {
     MS_EXCEPTION_IF_NULL(hb_client_);
 
     MS_LOG(INFO) << "The heartbeat thread is started.";
-    uint32_t interval = 3;
-    uint32_t timeout = 10;
-
     while (enable_hb_) {
-      if (topo_state_ == TopoState::kInitializing && ElapsedTime(start_time_) > kTopoInitTimeout) {
-        MS_LOG(EXCEPTION) << "Building networking for " << role_ << " failed.";
-      }
       HeartbeatMessage hb_msg;
       hb_msg.set_node_id(node_id_);
 
@@ -260,7 +266,7 @@ bool ComputeGraphNode::Heartbeat() {
       auto message = CreateMessage(server_url, MessageName::kHeartbeat, content);
       MS_EXCEPTION_IF_NULL(message);
 
-      MessageBase *response = hb_client_->ReceiveSync(std::move(message), timeout);
+      MessageBase *response = hb_client_->ReceiveSync(std::move(message));
       if (response == nullptr) {
         MS_LOG(ERROR)
           << "Failed to send heartbeat message to meta server node and try to reconnect to the meta server.";
@@ -281,6 +287,13 @@ bool ComputeGraphNode::Heartbeat() {
         HeartbeatRespMessage resp_msg;
         (void)resp_msg.ParseFromArray(body.c_str(), SizeToInt(body.length()));
         topo_state_ = static_cast<TopoState>(resp_msg.topo_state());
+        if (topo_state_ == TopoState::kInitialized && disable_heartbeat_) {
+          MS_LOG(WARNING)
+            << "After cluster is initialized, disconnect heartbeat client if MS_DISABLE_HEARTBEAT is set to 1.";
+          (void)hb_client_->Disconnect(meta_server_addr_.GetUrl());
+          break;
+        }
+
         auto nodes_num = resp_msg.nodes_num();
         auto abnormal_nodes_num = resp_msg.abnormal_nodes_num();
         if (abnormal_nodes_num > 0 && !recovery::IsEnableRecovery()) {
@@ -295,10 +308,10 @@ bool ComputeGraphNode::Heartbeat() {
         delete response;
       }
 
+      uint32_t interval = distrib(gen);
+      MS_LOG(DEBUG) << "Heart beat interval " << interval;
       (void)sleep(interval);
     }
-
-    MS_LOG(INFO) << "The heartbeat thread is finished.";
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
   }
@@ -322,6 +335,23 @@ bool ComputeGraphNode::ReconnectIfNeeded(const std::function<bool(void)> &func, 
   return success;
 }
 
+bool ComputeGraphNode::ReconnectWithTimeoutWindow(const std::function<bool(void)> &func, const std::string &error,
+                                                  size_t time_out) {
+  size_t time_out_in_milli = time_out * 1000;
+  size_t start_tick = LongToSize(CURRENT_TIMESTAMP_MILLI.count());
+  bool success = false;
+  while (!success && LongToSize(CURRENT_TIMESTAMP_MILLI.count()) - start_tick <= time_out_in_milli) {
+    success = func();
+    if (!success) {
+      // Retry to reconnect to the meta server.
+      MS_LOG(WARNING) << error;
+      (void)sleep(kExecuteInterval);
+      (void)Reconnect();
+    }
+  }
+  return success;
+}
+
 bool ComputeGraphNode::Reconnect() {
   MS_ERROR_IF_NULL_W_RET_VAL(tcp_client_, false);
   MS_ERROR_IF_NULL_W_RET_VAL(hb_client_, false);
@@ -337,12 +367,14 @@ bool ComputeGraphNode::Reconnect() {
 
   // Reconnect to the meta server node.
   if (!tcp_client_->IsConnected(server_url)) {
+    MS_LOG(INFO) << "Start reconnecting business client.";
     (void)tcp_client_->Connect(server_url, kNoRetry);
   }
   if (!tcp_client_->IsConnected(server_url)) {
     return false;
   }
   if (!hb_client_->IsConnected(server_url)) {
+    MS_LOG(INFO) << "Start reconnecting heartbeat client.";
     (void)hb_client_->Connect(server_url, kNoRetry);
   }
   return hb_client_->IsConnected(server_url);
@@ -386,7 +418,7 @@ bool ComputeGraphNode::PutMetadata(const std::string &name, const void *value, c
   return SendMessageToMSN(std::to_string(static_cast<int>(MessageName::kWriteMetadata)), metadata.SerializeAsString());
 }
 
-std::string ComputeGraphNode::GetMetadata(const std::string &name, uint32_t timeout) {
+std::string ComputeGraphNode::GetMetadata(const std::string &name, uint32_t) {
   MetadataMessage metadata;
   metadata.set_name(name);
 
@@ -395,7 +427,7 @@ std::string ComputeGraphNode::GetMetadata(const std::string &name, uint32_t time
   MS_EXCEPTION_IF_NULL(message);
 
   MS_EXCEPTION_IF_NULL(tcp_client_);
-  auto retval = tcp_client_->ReceiveSync(std::move(message), timeout);
+  auto retval = tcp_client_->ReceiveSync(std::move(message));
   if (retval != rpc::NULL_MSG && (retval->name == std::to_string(static_cast<int>(MessageName::kValidMetadata)))) {
     (void)metadata.ParseFromArray(retval->body.c_str(), SizeToInt(retval->body.length()));
     return metadata.value();
@@ -403,7 +435,7 @@ std::string ComputeGraphNode::GetMetadata(const std::string &name, uint32_t time
   return "";
 }
 
-bool ComputeGraphNode::DeleteMetadata(const std::string &name, uint32_t timeout) {
+bool ComputeGraphNode::DeleteMetadata(const std::string &name, uint32_t) {
   MetadataMessage metadata;
   metadata.set_name(name);
 
@@ -413,7 +445,7 @@ bool ComputeGraphNode::DeleteMetadata(const std::string &name, uint32_t timeout)
   MS_EXCEPTION_IF_NULL(message);
 
   MS_EXCEPTION_IF_NULL(tcp_client_);
-  auto retval = tcp_client_->ReceiveSync(std::move(message), timeout);
+  auto retval = tcp_client_->ReceiveSync(std::move(message));
   if (retval != rpc::NULL_MSG && (retval->name == std::to_string(static_cast<int>(MessageName::kValidMetadata)))) {
     return true;
   } else {
@@ -513,7 +545,25 @@ bool ComputeGraphNode::ExchangeMetadata(const std::string &biz, const size_t &ra
 std::vector<std::string> ComputeGraphNode::GetHostNames(const std::string &role) {
   auto retval = RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)), role);
   if (retval != nullptr) {
-    nlohmann::json hostnames = nlohmann::json::parse(*retval);
+    MS_LOG(INFO) << "Worker gets host names " << *retval;
+    nlohmann::json hostnames;
+    size_t retry_num = 60;
+    do {
+      try {
+        if (retval != nullptr) {
+          hostnames = nlohmann::json::parse(*retval);
+        } else {
+          MS_LOG(ERROR) << "Get hostnames from sched failed, receive empty message.";
+        }
+        break;
+      } catch (const std::exception &e) {
+        MS_LOG(ERROR) << "Worker failed to parse hostname json " << e.what() << ". Retry number: " << retry_num;
+        retval = RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)), role);
+        retry_num--;
+        (void)sleep(kExecuteInterval);
+      }
+    } while (retry_num != 0);
+    MS_LOG(DEBUG) << "Successfully get hostnames from scheduler: " << hostnames.dump();
     return hostnames.at(kHostNames).get<std::vector<std::string>>();
   } else {
     return std::vector<std::string>();
@@ -527,13 +577,13 @@ void ComputeGraphNode::set_abnormal_callback(std::shared_ptr<std::function<void(
 const std::string &ComputeGraphNode::client_ip() const { return client_ip_; }
 
 std::shared_ptr<std::string> ComputeGraphNode::RetrieveMessageFromMSN(const std::string &msg_name,
-                                                                      const std::string &msg_body, uint32_t timeout) {
+                                                                      const std::string &msg_body, uint32_t) {
   MS_EXCEPTION_IF_NULL(tcp_client_);
 
   auto message = CreateMessage(meta_server_addr_.GetUrl(), msg_name, msg_body);
   MS_EXCEPTION_IF_NULL(message);
 
-  auto retval = tcp_client_->ReceiveSync(std::move(message), timeout);
+  auto retval = tcp_client_->ReceiveSync(std::move(message));
   if (retval != rpc::NULL_MSG) {
     return std::make_shared<std::string>(retval->body);
   }

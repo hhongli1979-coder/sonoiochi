@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,7 @@
 #include "pipeline/jit/ps/base.h"
 #include "frontend/parallel/strategy.h"
 #include "include/common/visible.h"
+#include "mindrt/include/fork_utils.h"
 
 namespace mindspore {
 // namespace to support pipeline structures definition
@@ -76,12 +77,15 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
 
   bool Compile(const py::object &source, const py::tuple &args, const py::dict &kwargs, const py::object &phase,
                bool use_vm);
+  bool CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs, const std::string &phase,
+                    bool use_vm, bool trace_flag = false);
   py::object Run(const py::tuple &args, const py::object &phase);
 
   const std::string &phase() const { return phase_; }
   void SaveCompiledGraph(const std::string &phase);
   void ConvertArgs(const py::tuple &args, const py::dict &kwargs, bool is_auto_parallel,
                    abstract::AbstractBasePtrList *args_abs, std::vector<ValuePtr> *arguments);
+  void ConvertSymbolicShape(const py::tuple &args, AbstractBasePtrList *args_abs);
   void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *const arg_list);
   ResourcePtr GetResource(const std::string &phase);
   FuncGraphPtr GetFuncGraph(const std::string &phase);
@@ -102,7 +106,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase) const;
   void ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt = py::none(),
                    char *key = nullptr);
-  void InitParams(const py::dict &init_params, const std::string &phase) const;
+  bool InitParams(const py::dict &init_params, const std::string &phase) const;
   py::dict GetParams(const std::string &phase);
   py::bytes GetRandomStatus(const std::string &phase) const;
   void UpdataParamNodeDefaultInput(const std::string &phase,
@@ -110,6 +114,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void PyExePath(const py::object &py_exe_path) const;
   void KernelBuildServerDir(const py::object &kernel_build_server_dir) const;
   py::dict GetParameterLayout(const std::string &phase);
+  py::tuple FlopsCollection(const std::string &phase);
   // Get CNode name, input node name and attribute from each graph
   py::dict GetParallelGraphInfo(const std::string &phase);
   py::dict GetCNodeStrategy(const std::string &phase);
@@ -136,8 +141,18 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   // Generate a key for mapping function graph
   py::object GenerateArgumentsKey(const py::object &obj, const py::tuple &args, const py::dict &kwargs,
                                   bool enable_tuple_broaden = false);
+  // Check consistency of two arguments for mapping function graph
+  void CheckArgumentsConsistency(const py::tuple &compile_args, const py::tuple &args_list, const py::object &target);
+  void ClearCompileArgumentsResource();
 
   void ClearCurConvertInput();
+  void ParentBeforeFork();
+  void ParentAfterFork();
+  void ChildAfterFork();
+
+  void IncGraphCellCount() { ++graph_cell_count_; }
+  void DecGraphCellCount() { --graph_cell_count_; }
+  size_t graph_cell_count() const { return graph_cell_count_; }
 
  private:
   GraphExecutorPy() = default;
@@ -158,6 +173,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   bool CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs, const py::object &phase,
                     bool use_vm);
   py::object RunInner(const py::tuple &args, const py::object &phase);
+  void ClearRunArgumentsResource(size_t input_arg_size, VectorRef *arg_list);
 
   std::map<std::string, ExecutorInfoPtr> info_;
   static std::shared_ptr<GraphExecutorPy> executor_;
@@ -174,6 +190,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::dict weights_;
   std::map<PyObject *, std::pair<ValuePtr, AbstractBasePtr>> cur_convert_input_;
   bool executor_running_{false};
+  // Temporary solution, disable boost infer when there is a graph cell instance.
+  size_t graph_cell_count_{0};
 };
 using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 
@@ -221,10 +239,14 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode);
 py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_len, const std::string &dec_mode);
+py::bytes PyDecryptData(char *model_data, size_t data_size, char *key, size_t key_len, const std::string &dec_mode);
 bool PyIsCipherFile(const std::string &file_path);
 void FinalizeCluster();
 FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int branch_control_input,
                                     char *dec_key, const size_t key_len, const std::string &dec_mode);
+void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, const tensor::TensorPtr &block_mapping,
+               const bool &type);
+bool IsPhaseExport(const std::string &phase);
 }  // namespace pipeline
 }  // namespace mindspore
 

@@ -47,8 +47,11 @@ class OptimizeIRPassLib {
   SubstitutionPtr tuple_list_set_item_eliminator_;
   SubstitutionPtr tuple_list_get_set_item_eliminator_;
   SubstitutionPtr tuple_list_get_item_depend_reorder_;
+  SubstitutionPtr list_to_tuple_eliminator_;
+  SubstitutionPtr tuple_to_list_eliminator_;
   SubstitutionPtr tuple_list_convert_item_index_to_positive_;
   SubstitutionPtr make_slice_get_slice_eliminator_;
+  SubstitutionPtr slice_to_tuple_;
   SubstitutionPtr dict_get_item_eliminator_;
   SubstitutionPtr dict_get_item_const_eliminator_;
   SubstitutionPtr dict_set_item_eliminator_;
@@ -63,6 +66,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr same_eliminate_;
   SubstitutionPtr check_bprop_eliminate_;
   SubstitutionPtr reset_defer_inline_;
+  SubstitutionPtr const_output_eliminate_;
   SubstitutionPtr depend_value_elim_;
   SubstitutionPtr all_reduce_const_elim_;
   SubstitutionPtr mini_step_allgather_replace_;
@@ -106,9 +110,11 @@ class OptimizeIRPassLib {
 
   // Gradient irpasses
   SubstitutionPtr minmaximum_grad_;
+  SubstitutionPtr j_node_and_user_rematch_;
 
   // inline
   SubstitutionPtr inline_;
+  SubstitutionPtr halfway_inline_;
   SubstitutionPtr inline_without_move_;
   SubstitutionPtr replace_applicator_;
   SubstitutionPtr specialize_transform_;
@@ -129,6 +135,9 @@ class OptimizeIRPassLib {
 
   // virtual output
   SubstitutionPtr virtual_output_eliminate_;
+
+  // virtual shard identity
+  SubstitutionPtr virtual_shard_identity_;
 
   // PipelineSplit
   SubstitutionPtr parallel_virtual_node_;
@@ -172,6 +181,12 @@ class OptimizeIRPassLib {
   // Recompute
   SubstitutionPtr set_cell_output_no_recompute_;
   SubstitutionPtr remove_not_recompute_node_;
+
+  // Optimize with SymbolEngine
+  SubstitutionPtr elim_not_effective_node_;
+  SubstitutionPtr elim_shapecalc_of_broadcastargs_;
+  SubstitutionPtr opt_reshape_;
+  SubstitutionPtr fold_const_symbol_;
 };
 
 // the collection of irpass for resolve action
@@ -180,13 +195,6 @@ class ResolveIRPassLib {
   ResolveIRPassLib();
   ~ResolveIRPassLib() = default;
   SubstitutionPtr resolver_;
-};
-
-class MetaUnpackPrepareLib {
- public:
-  MetaUnpackPrepareLib();
-  ~MetaUnpackPrepareLib() = default;
-  SubstitutionPtr meta_unpack_prepare_;
 };
 
 class GradPartialPassLib {

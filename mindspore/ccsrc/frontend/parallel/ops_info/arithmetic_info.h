@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,16 +38,26 @@ class ArithmeticBase : public OperatorInfo {
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   void ReComputeBatchSplitFlagList() override;
+  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
  protected:
+  Status CheckInputLayout() override;
+  Status CheckOutputLayout() override;
+  Status InferOutputTensorInfo() override;
   Status GetAttrs() override { return SUCCESS; }
   Status CheckStrategy(const StrategyPtr &strategy) override;
+  Status BaseCheckStrategy(const StrategyPtr &strategy);
   Status InferForwardCommunication() override { return SUCCESS; }
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status InferOutputTensorMap() override;
   Status CheckLayoutConfig() override;
   Shapes InferExpandShape();
+  virtual Status ComputeReplaceGraphForInterleaved(const CNodePtr &cnode);
+
+ private:
+  TensorLayout InferOutputLayout();
+  TensorLayout output_infer_tensor_layout_;
 };
 
 class SubInfo : public ArithmeticBase {
@@ -57,11 +67,30 @@ class SubInfo : public ArithmeticBase {
   ~SubInfo() override = default;
 };
 
+class SubExtInfo : public ArithmeticBase {
+ public:
+  SubExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+             const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<SubCost>()) {}
+  ~SubExtInfo() override = default;
+};
+
 class AddInfo : public ArithmeticBase {
  public:
   AddInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape, const PrimitiveAttrs &attrs)
       : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<TensorAddCost>()) {}
   ~AddInfo() override = default;
+
+ protected:
+  Status InferForwardCommunicationByLayout() override { return SUCCESS; }
+};
+
+class AddExtInfo : public ArithmeticBase {
+ public:
+  AddExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+             const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<TensorAddCost>()) {}
+  ~AddExtInfo() override = default;
 };
 
 class MulInfo : public ArithmeticBase {
@@ -83,6 +112,14 @@ class ModInfo : public ArithmeticBase {
   ModInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape, const PrimitiveAttrs &attrs)
       : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<ModCost>()) {}
   ~ModInfo() override = default;
+};
+
+class DivModInfo : public ArithmeticBase {
+ public:
+  DivModInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+             const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<ModCost>()) {}
+  ~DivModInfo() override = default;
 };
 
 class RealDivInfo : public ArithmeticBase {
@@ -351,6 +388,7 @@ class MaskedFillInfo : public ArithmeticBase {
   Status GetAttrs() override;
   Status InferTensorMap() override;
   Status InferMirrorOps() override;
+  Status CheckStrategy(const StrategyPtr &strategy) override;
 
  private:
   size_t input_size_ = 0;

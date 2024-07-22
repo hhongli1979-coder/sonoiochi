@@ -17,6 +17,13 @@
     :exclude-members: infer_value, infer_shape, infer_dtype, target
     :members:
 
+{% elif "mindspore.experimental.optim" in fullname and "lr_scheduler" not in fullname and objname[0].istitle() %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :exclude-members: infer_value, infer_shape, infer_dtype, implementation
+    :members:
+
 {% elif fullname=="mindspore.Tensor" %}
 {{ fullname | underline }}
 
@@ -220,6 +227,7 @@
     mindspore.Tensor.mm
     mindspore.Tensor.movedim
     mindspore.Tensor.moveaxis
+    mindspore.Tensor.move_to
     mindspore.Tensor.msort
     mindspore.Tensor.mT
     mindspore.Tensor.mul
@@ -272,6 +280,7 @@
     mindspore.Tensor.round
     mindspore.Tensor.rot90
     mindspore.Tensor.rsqrt
+    mindspore.Tensor.register_hook
     mindspore.Tensor.scatter
     mindspore.Tensor.scatter_add
     mindspore.Tensor.scatter_div
@@ -295,12 +304,15 @@
     mindspore.Tensor.size
     mindspore.Tensor.slice_scatter
     mindspore.Tensor.slogdet
+    mindspore.Tensor.softmax
     mindspore.Tensor.sort
     mindspore.Tensor.split
     mindspore.Tensor.sqrt
     mindspore.Tensor.square
     mindspore.Tensor.squeeze
     mindspore.Tensor.std
+    mindspore.Tensor.storage_offset
+    mindspore.Tensor.stride
     mindspore.Tensor.strides
     mindspore.Tensor.sub
     mindspore.Tensor.subtract
@@ -331,6 +343,7 @@
     mindspore.Tensor.type_as
     mindspore.Tensor.unbind
     mindspore.Tensor.unfold
+    mindspore.Tensor.uniform
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max
@@ -349,7 +362,14 @@
 {{ fullname | underline }}
 
 .. autoclass:: {{ name }}
-    :exclude-members: infer_value, infer_shape, infer_dtype, auto_parallel_compile_and_run, load_parameter_slice, set_auto_parallel, set_parallel_input_with_inputs
+    :exclude-members: infer_value, infer_shape, infer_dtype, auto_parallel_compile_and_run, load_parameter_slice, set_auto_parallel, set_parallel_input_with_inputs, exec_checkpoint_graph
+    :members:
+
+{% elif fullname=="mindspore.ops.Custom" %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :exclude-members: infer_value, infer_shape, infer_dtype, get_bprop
     :members:
 
 {% elif objname[0].istitle() %}

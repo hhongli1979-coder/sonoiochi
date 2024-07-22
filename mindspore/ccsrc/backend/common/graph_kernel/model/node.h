@@ -28,6 +28,7 @@
 #include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/visible.h"
+#include "mindspore/core/symbolic_shape/symbol.h"
 
 namespace mindspore::graphkernel::inner {
 enum class NType {
@@ -36,6 +37,7 @@ enum class NType {
   Parameter,
   Tensor,
   Scalar,
+  Tuple,
   Output,
 };
 
@@ -47,6 +49,7 @@ struct BACKEND_EXPORT NodeBase {
   DShape shape;
   TypeId type;
   DFormat format;
+  ListSymbolPtr symbolic_shape{nullptr};
 };
 using NodeBaseList = std::vector<NodeBase>;
 
@@ -120,11 +123,23 @@ class BACKEND_EXPORT ConstTensorNode : public Node {
 
 class ConstScalarNode : public Node {
  public:
-  explicit ConstScalarNode(const ValuePtr &data)
-      : Node({DShape({}), data->type()->type_id(), kOpFormat_DEFAULT}), data_(data) {}
+  explicit ConstScalarNode(const ValuePtr &data);
   ~ConstScalarNode() = default;
 
   NType NodeType() override { return NType::Scalar; }
+  const ValuePtr data() const { return data_; }
+  abstract::AbstractBasePtr ToAbstract() const override { return data_->ToAbstract(); }
+
+ protected:
+  ValuePtr data_;
+};
+
+class ConstTupleNode : public Node {
+ public:
+  explicit ConstTupleNode(const ValuePtr &data, const size_t len);
+  ~ConstTupleNode() = default;
+
+  NType NodeType() override { return NType::Tuple; }
   const ValuePtr data() const { return data_; }
   abstract::AbstractBasePtr ToAbstract() const override { return data_->ToAbstract(); }
 

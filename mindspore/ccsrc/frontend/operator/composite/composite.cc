@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -93,6 +93,12 @@ HyperMap::HyperMap(bool reverse, const std::shared_ptr<MultitypeFuncGraph> &fn_l
 HyperMap::HyperMap(const HyperMap &h)
     : MetaFuncGraph("hyper_map"), fn_leaf_(h.fn_leaf_), reverse_(h.reverse_), nonleaf_(h.nonleaf_) {
   Init();
+}
+
+void HyperMap::SetObjectForFnLeaf(const py::object &leaf_object) {
+  if (fn_leaf_ != nullptr) {
+    fn_leaf_->set_meta_obj(leaf_object);
+  }
 }
 
 AnfNodePtr HyperMap::FullMake(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
@@ -593,6 +599,7 @@ FuncGraphPtr PyExecuteGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
 
   // Make fprop first result, PyExecute's forward result.
   AnfNodePtr out = fg->NewCNodeInOrder(params);
+  InterpretNodeRecorder::GetInstance().PushPyExecuteNode(out);
 
   // Make fprop second result, PyExecute's backward function.
   FuncGraphPtr bprop = std::make_shared<FuncGraph>();
@@ -742,7 +749,7 @@ bool EnableGradForScalar(const AbstractBasePtr &abs) {
 bool CanGradArgument(const AbstractTuplePtr &tuple_arg, size_t pos) {
   MS_EXCEPTION_IF_NULL(tuple_arg);
   return tuple_arg->size() > pos && (*tuple_arg)[pos] != nullptr &&
-         ((*tuple_arg)[pos]->BuildValue() == kValueAny || EnableGradForScalar((*tuple_arg)[pos]));
+         ((*tuple_arg)[pos]->BuildValue()->ContainsValueAny() || EnableGradForScalar((*tuple_arg)[pos]));
 }
 
 void GenerateFuncGraphByPosition(const FuncGraphPtr &fg, const AbstractTuplePtr &tuple_arg, const AbstractTuplePtr &pos,
@@ -1284,6 +1291,7 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
     TraceGuard guard(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
     k_child = GetGrad(j, weights, position, forward_graph->parameters(),
                       forward_graph->has_flag("enable_tuple_grad_first"), is_weights_empty_or_none);
+    k_child->set_flag(FUNC_GRAPH_FLAG_ARGS_NO_EXPAND, true);
   }
   grad_fg->set_output(NewValueNode(k_child));
 
@@ -1792,7 +1800,8 @@ FuncGraphPtr TupleGetItemTensor::GenerateFuncGraph(const AbstractBasePtrList &ar
     const auto &elements = tuple_abs->elements();
     if (std::all_of(elements.begin(), elements.end(), [](const AbstractBasePtr &e) {
           MS_EXCEPTION_IF_NULL(e);
-          return e->isa<abstract::FuncGraphAbstractClosure>() || e->isa<abstract::PartialAbstractClosure>();
+          return e->isa<abstract::FuncGraphAbstractClosure>() || e->isa<abstract::PartialAbstractClosure>() ||
+                 e->isa<abstract::PrimitiveAbstractClosure>();
         })) {
       ret_graph->set_output(ret_graph->NewCNodeInOrder({NewValueNode(prim::kPrimSwitchLayer), index, tuple}));
       return ret_graph;
@@ -1862,7 +1871,10 @@ FuncGraphPtr Shard::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) 
   MS_EXCEPTION_IF_NULL(real_fn);
   FuncGraphPtr origin_graph = real_fn->func_graph();
   MS_EXCEPTION_IF_NULL(origin_graph);
-  origin_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+  auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (execution_mode == kPynativeMode) {
+    origin_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+  }
   FuncGraphPtr shard_fg = nullptr;
   {
     TraceGuard g(std::make_shared<TraceShard>(origin_graph->debug_info()));
@@ -2020,6 +2032,217 @@ FuncGraphPtr ZerosLike::GenerateFuncGraph(const AbstractBasePtrList &args_abs_li
                          return arg->BuildType();
                        });
   return hyper_map.GenerateFromTypes(types);
+}
+
+// IterConvert is used when the input is need to convert to Iterable object.
+FuncGraphPtr IterConverter::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  constexpr auto input_size = 1;
+  abstract::CheckArgsSize("IterConverter", args_abs_list, input_size);
+  auto fg = std::make_shared<FuncGraph>();
+  fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  auto input_abs = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abs);
+  if (input_abs->isa<abstract::AbstractAny>() || input_abs->BuildValue()->isa<parse::InterpretedObject>()) {
+    const std::vector<std::string> funcs_str{"tuple"};
+    auto ret_node = fallback::GeneratePyInterpretWithAbstract(fg, funcs_str, input_size);
+    fg->set_output(ret_node);
+    return fg;
+  }
+
+  auto input_type = input_abs->BuildType();
+  MS_EXCEPTION_IF_NULL(input_type);
+  auto type_id = input_type->type_id();
+  std::vector<int64_t> iterable_valid_types{
+    TypeId::kObjectTypeString,     TypeId::kObjectTypeTuple,    TypeId::kObjectTypeList,  TypeId::kObjectTypeDictionary,
+    TypeId::kObjectTypeTensorType, TypeId::kObjectTypeFunction, TypeId::kMetaTypeExternal};
+  bool iterable = std::any_of(iterable_valid_types.begin(), iterable_valid_types.end(),
+                              [type_id](int64_t valid_type) { return valid_type == type_id; });
+  if (!iterable) {
+    MS_EXCEPTION(TypeError) << "'" << TypeIdToString(type_id, true) << "' object is not iterable";
+  }
+
+  auto input = fg->add_parameter();
+  if (input_abs->isa<AbstractDictionary>()) {
+    auto ret_node = fg->NewCNode({NewValueNode(prim::kPrimDictGetKeys), input});
+    fg->set_output(ret_node);
+    return fg;
+  }
+  fg->set_output(input);
+  return fg;
+}
+
+// HasNext is used to check whether the input has next element input.
+FuncGraphPtr HasNext::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  constexpr auto input_size = 1;
+  abstract::CheckArgsSize("HasNext", args_abs_list, input_size);
+  auto fg = std::make_shared<FuncGraph>();
+  fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  auto input_abs = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abs);
+  auto input = fg->add_parameter();
+  if (input_abs->isa<abstract::AbstractAny>() || input_abs->BuildValue()->isa<parse::InterpretedObject>()) {
+    AnfNodePtrList local_key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    AnfNodePtrList local_value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    std::stringstream script_buffer;
+    script_buffer << "__import__('mindspore').common._utils._jit_fallback_has_next_func(";
+    const std::string data_str = "__data__";
+    script_buffer << data_str << ")";
+    (void)local_key_inputs.emplace_back(NewValueNode(data_str));
+    (void)local_value_inputs.emplace_back(input);
+    const auto &script = script_buffer.str();
+    auto local_key_node = fg->NewCNode(local_key_inputs);
+    auto local_value_node = fg->NewCNode(local_value_inputs);
+    auto local_dict_node = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), local_key_node, local_value_node});
+    auto ret = fallback::CreatePyInterpretCNode(fg, script, py::dict(), local_dict_node);
+    fg->set_output(ret);
+    return fg;
+  }
+  const std::string module = "mindspore._extends.parse.standard_method";
+  const std::string func_name = "ms_hasnext";
+  py::function fn = python_adapter::GetPyFn(module, func_name);
+  auto prim_func = parse::ParsePythonCode(fn);
+  auto ret = fg->NewCNode({NewValueNode(prim_func), input});
+  fg->set_output(ret);
+  return fg;
+}
+
+// HasNext is used to check whether the input has next element input.
+FuncGraphPtr Next::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  constexpr auto input_size = 1;
+  abstract::CheckArgsSize("Next", args_abs_list, input_size);
+  auto fg = std::make_shared<FuncGraph>();
+  fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  auto input_abs = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abs);
+  auto input = fg->add_parameter();
+  if (input_abs->isa<abstract::AbstractAny>() || input_abs->BuildValue()->isa<parse::InterpretedObject>()) {
+    AnfNodePtrList local_key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    AnfNodePtrList local_value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    std::stringstream script_buffer;
+    script_buffer << "__import__('mindspore').common._utils._jit_fallback_next_func(";
+    const std::string data_str = "__data__";
+    script_buffer << data_str << ")";
+    (void)local_key_inputs.emplace_back(NewValueNode(data_str));
+    (void)local_value_inputs.emplace_back(input);
+    const auto &script = script_buffer.str();
+    auto local_key_node = fg->NewCNode(local_key_inputs);
+    auto local_value_node = fg->NewCNode(local_value_inputs);
+    auto local_dict_node = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), local_key_node, local_value_node});
+    auto ret = fallback::CreatePyInterpretCNode(fg, script, py::dict(), local_dict_node);
+    fg->set_output(ret);
+    return fg;
+  }
+  const std::string module = "mindspore._extends.parse.standard_method";
+  const std::string func_name = input_abs->isa<abstract::AbstractDictionary>() ? "dict_next" : "ms_next";
+  py::function fn = python_adapter::GetPyFn(module, func_name);
+  auto prim_func = parse::ParsePythonCode(fn);
+  auto ret = fg->NewCNode({NewValueNode(prim_func), input});
+  fg->set_output(ret);
+  return fg;
+}
+
+FuncGraphPtr TupleFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  if (args_abs_list.size() > 1) {
+    MS_LOG(EXCEPTION) << "For 'TupleFunc', the number of input should be 0 or 1, but got " << args_abs_list.size();
+  }
+  auto fg = std::make_shared<FuncGraph>();
+  fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  if (args_abs_list.size() == 0) {
+    auto ret = fg->NewCNode({NewValueNode(prim::kPrimMakeTuple)});
+    fg->set_output(ret);
+    return fg;
+  }
+
+  auto input_abs = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abs);
+  auto input = fg->add_parameter();
+  if (fallback::ContainsSequenceAnyType(input_abs)) {
+    AnfNodePtrList local_key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    AnfNodePtrList local_value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    std::stringstream script_buffer;
+    script_buffer << "tuple(";
+    const std::string data_str = "__data__";
+    script_buffer << data_str << ")";
+    (void)local_key_inputs.emplace_back(NewValueNode(data_str));
+    (void)local_value_inputs.emplace_back(input);
+    const auto &script = script_buffer.str();
+    auto local_key_node = fg->NewCNode(local_key_inputs);
+    auto local_value_node = fg->NewCNode(local_value_inputs);
+    auto local_dict_node = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), local_key_node, local_value_node});
+    auto ret = fallback::CreatePyInterpretCNode(fg, script, py::dict(), local_dict_node);
+    fg->set_output(ret);
+    return fg;
+  } else if (input_abs->isa<abstract::AbstractTuple>()) {
+    fg->set_output(input);
+    return fg;
+  } else if (input_abs->isa<abstract::AbstractList>()) {
+    // list to tuple
+    if (fallback::SequenceAllElementsIsScalar(input_abs)) {
+      auto prim = std::make_shared<Primitive>("ListToTuple");
+      auto list_to_tuple = fg->NewCNode({NewValueNode(prim), input});
+      fg->set_output(list_to_tuple);
+      return fg;
+    }
+  }
+  const std::string module = "mindspore._extends.parse.standard_method";
+  const std::string func_name = "tuple_func";
+  py::function fn = python_adapter::GetPyFn(module, func_name);
+  auto prim_func = parse::ParsePythonCode(fn);
+  auto ret = fg->NewCNode({NewValueNode(prim_func), input});
+  fg->set_output(ret);
+  return fg;
+}
+
+FuncGraphPtr ListFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  if (args_abs_list.size() > 1) {
+    MS_LOG(EXCEPTION) << "For 'ListFunc', the number of input should be 0 or 1, but got " << args_abs_list.size();
+  }
+  auto fg = std::make_shared<FuncGraph>();
+  fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  if (args_abs_list.size() == 0) {
+    auto ret = fg->NewCNode({NewValueNode(prim::kPrimMakeList)});
+    fg->set_output(ret);
+    return fg;
+  }
+
+  auto input_abs = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abs);
+  auto input = fg->add_parameter();
+  if (fallback::ContainsSequenceAnyType(input_abs)) {
+    AnfNodePtrList local_key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    AnfNodePtrList local_value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    std::stringstream script_buffer;
+    script_buffer << "list(";
+    const std::string data_str = "__data__";
+    script_buffer << data_str << ")";
+    (void)local_key_inputs.emplace_back(NewValueNode(data_str));
+    (void)local_value_inputs.emplace_back(input);
+    const auto &script = script_buffer.str();
+    auto local_key_node = fg->NewCNode(local_key_inputs);
+    auto local_value_node = fg->NewCNode(local_value_inputs);
+    auto local_dict_node = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), local_key_node, local_value_node});
+    auto ret = fallback::CreatePyInterpretCNode(fg, script, py::dict(), local_dict_node);
+    fg->set_output(ret);
+    return fg;
+  } else if (input_abs->isa<abstract::AbstractList>()) {
+    fg->set_output(input);
+    return fg;
+  } else if (input_abs->isa<abstract::AbstractTuple>()) {
+    // tuple to list
+    if (fallback::SequenceAllElementsIsScalar(input_abs)) {
+      auto prim = std::make_shared<Primitive>("TupleToList");
+      auto tuple_to_list = fg->NewCNode({NewValueNode(prim), input});
+      fg->set_output(tuple_to_list);
+      return fg;
+    }
+  }
+  const std::string module = "mindspore._extends.parse.standard_method";
+  const std::string func_name = "list_func";
+  py::function fn = python_adapter::GetPyFn(module, func_name);
+  auto prim_func = parse::ParsePythonCode(fn);
+  auto ret = fg->NewCNode({NewValueNode(prim_func), input});
+  fg->set_output(ret);
+  return fg;
 }
 }  // namespace prim
 }  // namespace mindspore

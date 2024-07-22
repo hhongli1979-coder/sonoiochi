@@ -32,21 +32,19 @@ const size_t DIM_SIZE_1 = 1;
 const size_t DIM_SIZE_5 = 5;
 }  // namespace
 
-bool MaxPool3DGradWithArgmaxCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
-                                               const std::vector<KernelTensorPtr> &inputs,
-                                               const std::vector<KernelTensorPtr> &outputs) {
-  MS_EXCEPTION_IF_NULL(base_operator);
-  kernel_name_ = base_operator->GetPrim()->name();
+bool MaxPool3DGradWithArgmaxCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                               const std::vector<KernelTensor *> &outputs) {
+  x_dtype_ = inputs[kZero]->dtype_id();
+  argmax_dtype_ = inputs[kTwo]->dtype_id();
 
-  x_dtype_ = inputs[kZero]->GetDtype();
-  argmax_dtype_ = inputs[kTwo]->GetDtype();
-
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::MaxPool3DGradWithArgmax>(base_operator);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
-  ksize_list_ = kernel_ptr->get_kernel_size();
-  strides_list_ = kernel_ptr->get_strides();
-  pads_list_ = kernel_ptr->get_pads();
-  dilation_list_ = kernel_ptr->get_dilation();
+  MS_EXCEPTION_IF_CHECK_FAIL(primitive_->HasAttr(ops::kKSize), "no attribute ksize");
+  ksize_list_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr(ops::kKSize));
+  MS_EXCEPTION_IF_CHECK_FAIL(primitive_->HasAttr(ops::kStrides), "no attribute strides");
+  strides_list_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr(ops::kStrides));
+  MS_EXCEPTION_IF_CHECK_FAIL(primitive_->HasAttr(ops::kPads), "no attribute pads");
+  pads_list_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr(ops::kPads));
+  MS_EXCEPTION_IF_CHECK_FAIL(primitive_->HasAttr(ops::kDilation), "no attribute dilation");
+  dilation_list_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr(ops::kDilation));
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -58,17 +56,15 @@ bool MaxPool3DGradWithArgmaxCpuKernelMod::Init(const BaseOperatorPtr &base_opera
   return true;
 }
 
-int MaxPool3DGradWithArgmaxCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
-                                                const std::vector<KernelTensorPtr> &inputs,
-                                                const std::vector<KernelTensorPtr> &outputs,
-                                                const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+int MaxPool3DGradWithArgmaxCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                                const std::vector<KernelTensor *> &outputs) {
+  if (int ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
 
-  x_shape_ = inputs[kZero]->GetDeviceShapeAdaptively();
-  grads_shape_ = inputs[kOne]->GetDeviceShapeAdaptively();
-  y_shape_ = outputs[kZero]->GetDeviceShapeAdaptively();
+  x_shape_ = inputs[kZero]->GetDeviceShapeVector();
+  grads_shape_ = inputs[kOne]->GetDeviceShapeVector();
+  y_shape_ = outputs[kZero]->GetDeviceShapeVector();
   return KRET_OK;
 }
 
@@ -83,7 +79,7 @@ template <typename DATA_T, typename INDICES_T>
 void MaxPool3DGradWithArgmaxCpuKernelMod::MaxPool3DGradWithArgmaxSingleCompute(
   DATA_T *input_grad, INDICES_T *input_argmax, DATA_T *output_y, size_t iD, size_t iH, size_t iW, size_t oD, size_t oH,
   size_t oW, size_t kD, size_t kH, size_t kW, size_t sD, size_t sH, size_t sW, size_t pD, size_t pH, size_t pW,
-  size_t dD, size_t dH, size_t dW) {
+  size_t dD, size_t dH, size_t dW, size_t input_grads_len, size_t input_argmax_len, size_t output_y_len) {
   DATA_T *in_grad = input_grad;
   DATA_T *out_y = output_y;
   INDICES_T *argmax = input_argmax;
@@ -97,11 +93,16 @@ void MaxPool3DGradWithArgmaxCpuKernelMod::MaxPool3DGradWithArgmaxSingleCompute(
       for (j = 0; j < oW; j++) {
         /* retrieve position of max */
         size_t index = ti * oH * oW + i * oW + j;
-        size_t maxp = argmax[index];
+        size_t maxp = 0;
+        if (index < input_argmax_len) {
+          maxp = argmax[index];
+        }
 
         if (maxp != -kOne) {
           /* update gradient */
-          out_y[maxp] += in_grad[index];
+          if (maxp < output_y_len && index < input_grads_len) {
+            out_y[maxp] += in_grad[index];
+          }
         }
       }
     }
@@ -147,14 +148,19 @@ void MaxPool3DGradWithArgmaxCpuKernelMod::CheckPadsValue(size_t k_width, size_t 
 }
 
 template <typename DATA_T, typename INDICES_T>
-bool MaxPool3DGradWithArgmaxCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                       const std::vector<AddressPtr> &,
-                                                       const std::vector<AddressPtr> &outputs) {
+bool MaxPool3DGradWithArgmaxCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                                       const std::vector<KernelTensor *> &,
+                                                       const std::vector<KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaxPool3DGradWithArgmaxInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaxPool3DGradWithArgmaxOutputsNum, kernel_name_);
-  auto input_grads = static_cast<DATA_T *>(inputs[kOne]->addr);
-  auto input_argmax = static_cast<INDICES_T *>(inputs[kTwo]->addr);
-  auto output_y = static_cast<DATA_T *>(outputs[kZero]->addr);
+  auto input_grads = static_cast<DATA_T *>(inputs[kOne]->device_ptr());
+  auto input_argmax = static_cast<INDICES_T *>(inputs[kTwo]->device_ptr());
+  auto output_y = static_cast<DATA_T *>(outputs[kZero]->device_ptr());
+
+  size_t input_grads_len = inputs[kOne]->size() / sizeof(DATA_T);
+  size_t input_argmax_len = inputs[kTwo]->size() / sizeof(INDICES_T);
+  size_t output_y_len = outputs[kZero]->size() / sizeof(DATA_T);
+
   auto input_shape_vec = x_shape_;
   auto output_shape_vec = grads_shape_;
   const size_t in_width = static_cast<size_t>(input_shape_vec[kFour]);
@@ -237,10 +243,10 @@ bool MaxPool3DGradWithArgmaxCpuKernelMod::LaunchKernel(const std::vector<Address
   }  // attributes limitations
   (void)OutPutInitKernel(output_y, length);
   for (size_t i = 0; i < batch; i++) {
-    MaxPool3DGradWithArgmaxSingleCompute(input_grads + i * out_stride, input_argmax + i * out_stride,
-                                         output_y + i * in_stride, in_depth, in_height, in_width, out_depth, out_height,
-                                         out_width, k_depth, k_height, k_width, s_depth, s_height, s_width, p_depth,
-                                         p_height, p_width, d_depth, d_height, d_width);
+    MaxPool3DGradWithArgmaxSingleCompute(
+      input_grads + i * out_stride, input_argmax + i * out_stride, output_y + i * in_stride, in_depth, in_height,
+      in_width, out_depth, out_height, out_width, k_depth, k_height, k_width, s_depth, s_height, s_width, p_depth,
+      p_height, p_width, d_depth, d_height, d_width, input_grads_len, input_argmax_len, output_y_len);
   }
   return true;
 }

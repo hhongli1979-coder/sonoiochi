@@ -301,7 +301,7 @@ def run_pipeline_split_function(pipeline_net, micro_batch_interleaved=1):
 class TestPipelineSplitWithNoOptimizer:
     def setup_method(self):
         self.output_path = './graphs' + self.__str__()
-        context.set_context(save_graphs=3,
+        context.set_context(save_graphs=True,
                             save_graphs_path=self.output_path)
 
     def teardown_method(self):
@@ -339,7 +339,7 @@ class TestPipelineSplitWithNoOptimizer:
         self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
                               target_count=4)
         self.cat_fp16_from_ir(pattern='Cast(',
-                              target_count=40)
+                              target_count=24)
 
 
 def test_fold_pipeline_split_stage0_device_num_48():

@@ -17,8 +17,13 @@
  */
 
 #include "ir/graph_utils.h"
-#include <utility>
+
+#include <algorithm>
 #include <deque>
+#include <memory>
+#include <set>
+#include <utility>
+
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/hash_map.h"
@@ -28,28 +33,76 @@
 #include "include/common/utils/utils.h"
 
 namespace mindspore {
+namespace {
 // Dump the circle from the strike node `next`.
 static size_t DumpSortingCircleList(const std::deque<AnfNodePtr> &todo, const AnfNodePtr &next, SeenNum seen) {
   size_t pos = 0;
   auto circle_node_it = std::find(todo.begin(), todo.end(), next);
-  for (; circle_node_it != todo.end(); circle_node_it++) {
+  for (; circle_node_it != todo.end(); ++circle_node_it) {
     auto circle_node = *circle_node_it;
     if (circle_node->seen_ == seen) {
       MS_LOG(ERROR) << "#" << pos << ": " << circle_node->DebugString();
-      pos++;
+      ++pos;
     }
   }
   return pos;
 }
 
-std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, const IncludeFunc &include) {
-  constexpr auto kVecReserve = 64;
-  constexpr auto kRecursiveLevel = 2;
-  std::vector<AnfNodePtr> res;
+static DumpIRPrividerFunction dump_ir_privider{nullptr};
+DumpIRPrividerFunction DumpIRPrivider() { return dump_ir_privider; }
+
+static DumpIRStorageFunction dump_ir_storage{nullptr};
+DumpIRStorageFunction DumpIRStorage() { return dump_ir_storage; }
+
+// DumpIR for all func graphs in the circle, and print circle indicators in the IR file.
+void DumpSortingCircleIr(const std::deque<AnfNodePtr> &todo, const AnfNodePtr &next, SeenNum seen) {
+  if (DumpIRPrivider() == nullptr || DumpIRStorage() == nullptr) {
+    MS_LOG(DEBUG) << "DumpIR privider is null";
+    return;
+  }
+  std::set<FuncGraphPtr> func_graph_set;
+  size_t pos = 0;
+  auto circle_node_it = std::find(todo.begin(), todo.end(), next);
+  for (; circle_node_it != todo.end(); ++circle_node_it) {
+    auto circle_node = *circle_node_it;
+    if (circle_node->seen_ == seen) {
+      if (circle_node->func_graph() != nullptr && func_graph_set.count(circle_node->func_graph()) == 0) {
+        (void)func_graph_set.emplace(circle_node->func_graph());
+      }
+      circle_node->set_user_data<size_t>(kTopoSortCircle, std::make_shared<size_t>(pos));
+      ++pos;
+    }
+  }
+  if (func_graph_set.empty()) {
+    MS_LOG(ERROR) << "At least one func graph if there's a TopoSort circle.";
+    return;
+  }
+  std::ostringstream graph_buffer;
+  graph_buffer << "# ===========================================================================\n"
+               << "# Graph cycle exists during TopoSort.\n"
+               << "# Total graphs: " << func_graph_set.size() << "\n#\n"
+               << "# You can search ------------------------> " << (pos - 1) << ",\n"
+               << "# to locate the node who leads to the circle.\n"
+               << "# ===========================================================================\n\n";
+  for (const auto &graph : func_graph_set) {
+    DumpIRPrivider()(graph_buffer, graph, false, 0, true);
+  }
+  DumpIRStorage()("TOPO_SORT_CIRCLE_GRAPHS_" + std::to_string(func_graph_set.size()) + ".ir", graph_buffer.str(), "");
+}
+}  // namespace
+
+void SetDumpIRPrivider(const DumpIRPrividerFunction &func) { dump_ir_privider = func; }
+
+void SetDumpIRStorage(const DumpIRStorageFunction &func) { dump_ir_storage = func; }
+
+AnfNodePtrList TopoSort(const AnfNodePtr &root, const SuccFunc &succ, const IncludeFunc &include,
+                        bool exclude_circle_node) {
+  AnfNodePtrList res;
   if (root == nullptr) {
     return res;
   }
-  res.reserve(kVecReserve);
+  constexpr auto vector_reserve_size = 64;
+  res.reserve(vector_reserve_size);
   auto seen = NewSeenGeneration();
   std::deque<AnfNodePtr> todo;
   (void)todo.emplace_back(root);
@@ -70,7 +123,8 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
     }
     node->seen_ = seen;
     if (incl == FOLLOW) {
-      for (auto &next : succ(node)) {
+      for (auto &weak_next : succ(node)) {
+        auto next = weak_next.lock();
         if (next == nullptr || next->extra_seen_ == seen) {
           continue;
         }
@@ -82,17 +136,38 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
         if (fg != nullptr && fg->return_node() == next) {
           continue;
         }
+        constexpr auto recursive_level = 2;
+        if (exclude_circle_node) {
+          MS_LOG(INFO) << "Graph cycle exists, exclude circle strike node: " << next->DebugString(recursive_level);
+          continue;
+        }
         // To dump all nodes in a circle.
-        MS_LOG(ERROR) << "Graph cycle exists. Circle is: ";
+        MS_LOG(ERROR) << "Graph cycle exists, strike node: " << next->DebugString(recursive_level) << "\nCircle is: ";
         auto circle_len = DumpSortingCircleList(todo, next, seen);
+        DumpSortingCircleIr(todo, next, seen);
         MS_LOG(INTERNAL_EXCEPTION) << "Graph cycle exists, size: " << circle_len
-                                   << ", strike node: " << next->DebugString(kRecursiveLevel);
+                                   << ", strike node: " << next->DebugString(recursive_level);
       }
     } else if (incl > EXCLUDE) {  // Not NOFOLLOW or EXCLUDE
       MS_LOG(INTERNAL_EXCEPTION) << "The result of include(node) must be one of: \"follow\", \"nofollow\", \"exclude\"";
     }
   }
   return res;
+}
+
+// @deprecated
+// To use 'AnfNodePtrList TopoSort(const AnfNodePtr &, const SuccFunc &, const IncludeFunc &, bool)' instead.
+AnfNodePtrList TopoSort(const AnfNodePtr &root, const DeprecatedSuccFunc &deprecated_succ, const IncludeFunc &include,
+                        bool exclude_circle_node) {
+  SuccFunc compatible_adapter_succ = [&deprecated_succ](const AnfNodePtr &node) -> AnfNodeWeakPtrList {
+    auto nodes = deprecated_succ(node);
+    AnfNodeWeakPtrList weak_nodes;
+    weak_nodes.reserve(nodes.size());
+    std::transform(nodes.cbegin(), nodes.cend(), std::back_inserter(weak_nodes),
+                   [](const AnfNodePtr &node) -> AnfNodeWeakPtr { return AnfNodeWeakPtr(node); });
+    return weak_nodes;
+  };
+  return TopoSort(root, compatible_adapter_succ, include, exclude_circle_node);
 }
 
 // Search all CNode in root's graph only.
@@ -106,8 +181,11 @@ std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const CNodePtr &root) {
   (void)cnodes.emplace_back(root);
   for (size_t i = 0; i < cnodes.size(); ++i) {
     CNodePtr &node = cnodes[i];
-    auto &inputs = node->inputs();
-    for (auto &input : inputs) {
+    for (auto &weak_input : node->weak_inputs()) {
+      auto input = weak_input.lock();
+      if (input == nullptr) {
+        MS_LOG(INTERNAL_EXCEPTION) << "The input is null, node: " << node << "/" << node->DebugString();
+      }
       if (input->seen_ == seen) {
         continue;
       }
@@ -132,16 +210,17 @@ CNodePtr BroadFirstSearchFirstOf(const std::vector<CNodePtr> &roots, const Match
     if (match_predicate(top)) {
       return top;
     }
-    auto inputs = top->inputs();
-    for (auto &item : inputs) {
-      if (item->seen_ == seen) {
+    for (auto &weak_input : top->weak_inputs()) {
+      auto input = weak_input.lock();
+      MS_EXCEPTION_IF_NULL(input);
+      if (input->seen_ == seen) {
         continue;
       }
 
-      if (item->isa<CNode>()) {
-        todo.push_back(item->cast<CNodePtr>());
+      if (input->isa<CNode>()) {
+        todo.push_back(input->cast<CNodePtr>());
       }
-      item->seen_ = seen;
+      input->seen_ = seen;
     }
   }
   return nullptr;
@@ -171,8 +250,8 @@ std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(const FuncGraphPtr &root, co
 }
 
 // To get CNode inputs to a vector as successors for TopoSort().
-static void FetchCNodeSuccessors(const CNodePtr &cnode, std::vector<AnfNodePtr> *vecs) {
-  auto &inputs = cnode->inputs();
+static void FetchCNodeSuccessors(const CNodePtr &cnode, AnfNodeWeakPtrList *vecs) {
+  auto &inputs = cnode->weak_inputs();
   vecs->reserve(vecs->size() + inputs.size());
 
   // To keep sort order from left to right in default, if kAttrTopoSortRhsFirst not set.
@@ -186,31 +265,8 @@ static void FetchCNodeSuccessors(const CNodePtr &cnode, std::vector<AnfNodePtr> 
   }
 }
 
-std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr &node) {
-  std::vector<AnfNodePtr> vecs;
-  if (node == nullptr) {
-    return vecs;
-  }
-
-  auto graph = GetValuePtr<FuncGraph>(node);
-  if (graph != nullptr) {
-    auto &res = graph->return_node();
-    if (res != nullptr) {
-      vecs.push_back(res);
-    }
-    return vecs;
-  } else if (node->func_graph() != nullptr) {
-    if (node->isa<CNode>()) {
-      FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
-    }
-    return vecs;
-  }
-
-  return vecs;
-}
-
-std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node) {
-  std::vector<AnfNodePtr> vecs;
+AnfNodeWeakPtrList SuccDeeperSimple(const AnfNodePtr &node) {
+  AnfNodeWeakPtrList vecs;
   if (node == nullptr) {
     return vecs;
   }
@@ -227,8 +283,8 @@ std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node) {
   return vecs;
 }
 
-std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node) {
-  std::vector<AnfNodePtr> vecs;
+AnfNodeWeakPtrList SuccIncoming(const AnfNodePtr &node) {
+  AnfNodeWeakPtrList vecs;
   auto cnode = dyn_cast<CNode>(node);
   if (cnode != nullptr) {
     FetchCNodeSuccessors(cnode, &vecs);
@@ -236,12 +292,12 @@ std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node) {
   return vecs;
 }
 
-std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node) {
+AnfNodeWeakPtrList SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node) {
   auto cnode = dyn_cast<CNode>(node);
   if (cnode == nullptr) {
     return {};
   }
-  std::vector<AnfNodePtr> vecs;
+  AnfNodeWeakPtrList vecs;
   const auto &inputs = cnode->inputs();
   // Check if free variables used.
   for (const auto &input : inputs) {
@@ -259,8 +315,8 @@ std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &
   return vecs;
 }
 
-std::vector<AnfNodePtr> SuccWithFilter(const GraphFilterFunc &graph_filter, const AnfNodePtr &node) {
-  std::vector<AnfNodePtr> vecs;
+AnfNodeWeakPtrList SuccWithFilter(const GraphFilterFunc &graph_filter, const AnfNodePtr &node) {
+  AnfNodeWeakPtrList vecs;
   if (node == nullptr) {
     return vecs;
   }
@@ -280,11 +336,20 @@ std::vector<AnfNodePtr> SuccWithFilter(const GraphFilterFunc &graph_filter, cons
   return vecs;
 }
 
-const std::vector<AnfNodePtr> &GetInputs(const AnfNodePtr &node) {
-  static std::vector<AnfNodePtr> empty_inputs;
+const AnfNodePtrList GetInputs(const AnfNodePtr &node) {
+  static AnfNodePtrList empty_inputs;
   auto cnode = dyn_cast_ptr<CNode>(node);
   if (cnode != nullptr) {
     return cnode->inputs();
+  }
+  return empty_inputs;
+}
+
+const AnfNodeWeakPtrList &GetWeakInputs(const AnfNodePtr &node) {
+  static AnfNodeWeakPtrList empty_inputs;
+  auto cnode = dyn_cast_ptr<CNode>(node);
+  if (cnode != nullptr) {
+    return cnode->weak_inputs();
   }
   return empty_inputs;
 }

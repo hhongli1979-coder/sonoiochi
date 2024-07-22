@@ -49,6 +49,7 @@ class ControlNodeScheduler {
 
   // The control flow actor will generate some data in the loop body execution, so need clear on the end of execution.
   void ClearActorData(const ControlActorSet *control_actor_set) const;
+  void Optimize(const ActorSetPtr &actor_set, const GraphCompilerInfo &graph_compiler_info) const;
 
  private:
   // Interface to create control actors.
@@ -71,7 +72,7 @@ class ControlNodeScheduler {
                                   const GraphCompilerInfo &graph_compiler_info) const;
   void LinkArrowByCallNode(const AnfNodePtr &call_node, ControlActor *const to_actor,
                            const KernelWithIndex &from_node_with_index, const KernelWithIndex &to_node_with_index,
-                           const ControlNodeParserPtr &parser) const;
+                           const GraphCompilerInfo &graph_compiler_info) const;
   void LinkArrowByKernel(const AnfNodePtr &kernel, ControlActor *const to_actor,
                          const KernelWithIndex &from_node_with_index, const KernelWithIndex &to_node_with_index,
                          const GraphCompilerInfo &graph_compiler_info) const;
@@ -95,6 +96,7 @@ class ControlNodeScheduler {
   void LinkControlArrowForLoopCountActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void LinkDataArrowForOutputActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void LinkControlArrowForKernelActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
+  void LinkOutputControlArrowForActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void LinkControlArrowForCustomActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void LinkControlArrowByKernelGraphGroup(const GraphCompilerInfo &graph_compiler_info) const;
   void LinkControlArrowByAutoMonad(ControlActor *to_actor, const AnfNodePtr &from_node,

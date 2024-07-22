@@ -36,7 +36,7 @@ def check_affine(method):
         [degrees, translate, scale, shear, resample, fill_value], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(degrees, (int, float), "degrees")
-        check_degrees(degrees)
+        check_value(degrees, [-180, 180], "degrees")
 
         type_check(translate, (list, tuple), "translate")
         if len(translate) != 2:
@@ -54,6 +54,9 @@ def check_affine(method):
                 raise TypeError("The length of shear should be 2.")
             for i, _ in enumerate(shear):
                 type_check(shear[i], (int, float), "shear[{}]".format(i))
+                check_value(shear[i], [-180, 180], "shear[{}]".format(i))
+        else:
+            check_value(shear, [-180, 180], "shear")
 
         type_check(resample, (Inter,), "resample")
 
@@ -182,6 +185,7 @@ def check_padding(padding):
     """Parsing the padding arguments and check if it is legal."""
     type_check(padding, (tuple, list, numbers.Number), "padding")
     if isinstance(padding, numbers.Number):
+        type_check(padding, (int,), "padding")
         check_value(padding, (0, INT32_MAX), "padding")
     if isinstance(padding, (tuple, list)):
         if len(padding) not in (2, 4):
@@ -282,7 +286,15 @@ def check_erase(method):
         check_pos_int32(height, "height")
         check_pos_int32(width, "width")
         type_check(inplace, (bool,), "inplace")
-        check_fill_value(value)
+        type_check(value, (float, int, tuple), "value")
+        if isinstance(value, (float, int)):
+            value = tuple([value] * 3)
+        type_check_list(value, (float, int), "value")
+        if isinstance(value, tuple) and len(value) == 3:
+            for i, val in enumerate(value):
+                check_value(val, (UINT8_MIN, UINT8_MAX), "value[{}]".format(i))
+        else:
+            raise TypeError("value should be a single integer/float or a 3-tuple.")
 
         return method(self, *args, **kwargs)
 

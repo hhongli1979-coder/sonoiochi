@@ -17,8 +17,6 @@
 
 #include <string>
 
-#include "acl/acl_rt.h"
-
 #include "minddata/dataset/kernels/image/dvpp/utils/dvpp_video.h"
 #include "minddata/dataset/kernels/image/dvpp/utils/ResourceManager.h"
 #include "minddata/dataset/kernels/image/dvpp/utils/MDAclProcess.h"
@@ -27,6 +25,8 @@
 #include "minddata/dataset/core/device_tensor_ascend910b.h"
 #endif
 #include "minddata/dataset/include/dataset/constants.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 void *PluginCreateDvppVideo(aclrtContext context, uint8_t *data, uint32_t size, uint32_t width, uint32_t height,
                             uint32_t type, uint32_t out_format, const std::string &output) {
@@ -279,46 +279,11 @@ APP_ERROR PluginSetCropParas(void *acl_process, uint32_t width, uint32_t height)
 }
 
 int PluginaclrtMemcpy(void *dst, size_t dest_max, const void *src, size_t count, int kind) {
-  return aclrtMemcpy(dst, dest_max, src, count, static_cast<aclrtMemcpyKind>(kind));
+  return CALL_ASCEND_API(aclrtMemcpy, dst, dest_max, src, count, static_cast<aclrtMemcpyKind>(kind));
 }
 
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
 // Ascend910B
-APP_ERROR PluginDvppResize(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
-                           std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output, int32_t output_height,
-                           int32_t output_width, double fx, double fy, mindspore::dataset::InterpolationMode mode) {
-  if (input == nullptr) {
-    return APP_ERR_ACL_FAILURE;
-  }
-  if (output == nullptr) {
-    return APP_ERR_ACL_FAILURE;
-  }
-  return DvppResize(input, output, output_height, output_width, fx, fy, mode);
-}
-
-APP_ERROR PluginDvppDecode(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
-                           std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output) {
-  if (input == nullptr) {
-    return APP_ERR_ACL_FAILURE;
-  }
-  if (output == nullptr) {
-    return APP_ERR_ACL_FAILURE;
-  }
-  return DvppDecode(input, output);
-}
-
-APP_ERROR PluginDvppNormalize(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
-                              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
-                              std::vector<float> mean, std::vector<float> std, bool is_hwc) {
-  if (input == nullptr) {
-    return APP_ERR_ACL_FAILURE;
-  }
-  if (output == nullptr) {
-    return APP_ERR_ACL_FAILURE;
-  }
-  return DvppNormalize(input, output, mean, std, is_hwc);
-}
-
 APP_ERROR PluginDvppAdjustBrightness(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
                                      std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
                                      float factor) {
@@ -365,6 +330,246 @@ APP_ERROR PluginDvppAdjustSaturation(const std::shared_ptr<mindspore::dataset::D
   return DvppAdjustSaturation(input, output, factor);
 }
 
+APP_ERROR PluginDvppAdjustSharpness(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                                    std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output, float factor) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppAdjustSharpness(input, output, factor);
+}
+
+APP_ERROR PluginDvppAffine(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                           std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
+                           const std::vector<float> &matrix, uint32_t interpolation_mode, uint32_t padding_mode,
+                           const std::vector<float> &fill) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppAffine(input, output, matrix, interpolation_mode, padding_mode, fill);
+}
+
+APP_ERROR PluginDvppAutoContrast(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                                 std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
+                                 const std::vector<float> &cutoff, const std::vector<uint32_t> &ignore) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppAutoContrast(input, output, cutoff, ignore);
+}
+
+APP_ERROR PluginDvppConvertColor(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                                 std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
+                                 mindspore::dataset::ConvertMode convertMode) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppConvertColor(input, output, convertMode);
+}
+
+APP_ERROR PluginDvppCrop(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                         std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output, uint32_t top,
+                         uint32_t left, uint32_t height, uint32_t width) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppCrop(input, output, top, left, height, width);
+}
+
+APP_ERROR PluginDvppDecode(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                           std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppDecode(input, output);
+}
+
+APP_ERROR PluginDvppEqualize(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                             std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppEqualize(input, output);
+}
+
+APP_ERROR PluginDvppErase(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                          std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output, uint32_t top,
+                          uint32_t left, uint32_t height, uint32_t width, const std::vector<float> &value) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppErase(input, output, top, left, height, width, value);
+}
+
+APP_ERROR PluginDvppGaussianBlur(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                                 std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
+                                 const std::vector<int64_t> &kernel_size, const std::vector<float> &sigma,
+                                 uint32_t padding_mode) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppGaussianBlur(input, output, kernel_size, sigma, padding_mode);
+}
+
+APP_ERROR PluginDvppHorizontalFlip(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                                   std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppHorizontalFlip(input, output);
+}
+
+APP_ERROR PluginDvppInvert(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                           std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppInvert(input, output);
+}
+
+APP_ERROR PluginDvppNormalize(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
+                              std::vector<float> mean, std::vector<float> std, bool is_hwc) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppNormalize(input, output, mean, std, is_hwc);
+}
+
+APP_ERROR PluginDvppPad(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                        std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
+                        const std::vector<int64_t> &padding, uint32_t padding_mode, const std::vector<float> &fill) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppPad(input, output, padding, padding_mode, fill);
+}
+
+APP_ERROR PluginDvppPerspective(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                                std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
+                                const std::vector<std::vector<int32_t>> &start_points,
+                                const std::vector<std::vector<int32_t>> &end_points,
+                                mindspore::dataset::InterpolationMode interpolation) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppPerspective(input, output, start_points, end_points, interpolation);
+}
+
+APP_ERROR PluginDvppPosterize(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output, uint8_t bits) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppPosterize(input, output, bits);
+}
+
+APP_ERROR PluginDvppResize(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                           std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output, int32_t output_height,
+                           int32_t output_width, double fx, double fy, mindspore::dataset::InterpolationMode mode) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppResize(input, output, output_height, output_width, fx, fy, mode);
+}
+
+APP_ERROR PluginDvppResizedCrop(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                                std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output, int32_t top,
+                                int32_t left, int32_t height, int32_t width, int32_t output_height,
+                                int32_t output_width, mindspore::dataset::InterpolationMode mode) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppResizedCrop(input, output, top, left, height, width, output_height, output_width, mode);
+}
+
+APP_ERROR PluginDvppRotate(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                           std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output, float degrees,
+                           mindspore::dataset::InterpolationMode mode, bool expand, const std::vector<float> &center,
+                           const std::vector<float> &fill) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppRotate(input, output, degrees, mode, expand, center, fill);
+}
+
+APP_ERROR PluginDvppSolarize(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                             std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
+                             const std::vector<float> &threshold) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppSolarize(input, output, threshold);
+}
+
+APP_ERROR PluginDvppVerticalFlip(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                                 std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppVerticalFlip(input, output);
+}
+
+// acl
 APP_ERROR PluginGetSocName(std::string *soc_name) { return mindspore::dataset::GetSocName(soc_name); }
 
 APP_ERROR PluginCreateAclTensor(const int64_t *view_dims, uint64_t view_dims_num, mindspore::TypeId data_type,
@@ -393,5 +598,32 @@ APP_ERROR PluginCreateAclTensor(const int64_t *view_dims, uint64_t view_dims_num
 
   return mindspore::dataset::CreateAclTensor(view_dims, view_dims_num, data_type, stride, offset, storage_dims,
                                              storage_dims_num, tensor_data, is_hwc, acl_tensor);
+}
+
+APP_ERROR PluginDestroyTensor(void *tensor) {
+  if (tensor == nullptr) {
+    MS_LOG(ERROR) << "Input tensor is null.";
+    return APP_ERR_ACL_FAILURE;
+  }
+
+  return mindspore::dataset::DestroyTensor(tensor);
+}
+
+APP_ERROR PluginDestroyFloatArray(void *float_array) {
+  if (float_array == nullptr) {
+    MS_LOG(ERROR) << "Input float_array is null.";
+    return APP_ERR_ACL_FAILURE;
+  }
+
+  return mindspore::dataset::DestroyFloatArray(float_array);
+}
+
+APP_ERROR PluginDestroyIntArray(void *int_array) {
+  if (int_array == nullptr) {
+    MS_LOG(ERROR) << "Input int_array is null.";
+    return APP_ERR_ACL_FAILURE;
+  }
+
+  return mindspore::dataset::DestroyIntArray(int_array);
 }
 #endif

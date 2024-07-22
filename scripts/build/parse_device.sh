@@ -59,15 +59,21 @@ parse_device()
       fi
       # building 310 package by giving specific -V 310 instruction
       if [[ "X$DEVICE_VERSION" == "X310" ]]; then
-        ENABLE_ACL="on"
-        export ENABLE_AKG="off"
+        export ENABLE_D="on"
+        export ENABLE_AKG="on"
+        export ENABLE_ACL="on"
+        ENABLE_CPU="on"
+        export ENABLE_MPI="on"
+        export ENABLE_INTERNAL_KERNELS="on"
       # universal ascend package, building 910b package by giving specific -V 910b instruction
       elif [[ "X$DEVICE_VERSION" == "X910" || "X$DEVICE_VERSION" == "X910b" ]]; then
         export ENABLE_D="on"
         export ENABLE_ACL="on"
         ENABLE_CPU="on"
         export ENABLE_MPI="on"
-        export ASCEND_VERSION="$DEVICE_VERSION"
+        export ENABLE_INTERNAL_KERNELS="on"
+        export ASCEND_GLOBAL_LOG_LEVEL=3
+        export ASCEND_SLOG_PRINT_TO_STDOUT=1
       else
         echo "Invalid value ${DEVICE_VERSION} for option -V"
         usage
@@ -90,5 +96,10 @@ parse_device()
     # check llvm version for akg
     HAS_LLVM=`bash ${BASEPATH}/scripts/build/akg_find_llvm.sh`
     export USE_LLVM=$HAS_LLVM
+  fi
+  export ENABLE_DVM="off"
+  source ${BASEPATH}/scripts/build/check_binary_file.sh
+  if [[ "X$ENABLE_INTERNAL_KERNELS" == "Xon" ]]; then
+    source ${BASEPATH}/scripts/build/check_and_build_ms_kernels_internal.sh
   fi
 }

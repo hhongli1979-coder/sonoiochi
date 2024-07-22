@@ -17,63 +17,38 @@
 #include "frontend/parallel/ops_info/broadcast_to_info.h"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "pipeline/jit/ps/resource.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
-#include "pipeline/jit/ps/resource.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 
 namespace mindspore {
 namespace parallel {
-Status BroadcastToInfo::GetAttrs() {
-  out_shape_.clear();
-  auto shape_iter = attrs_.find(SHAPE);
-  if (shape_iter != attrs_.end()) {
-    MS_EXCEPTION_IF_NULL(shape_iter->second);
-    auto var = shape_iter->second->cast<ValueTuplePtr>();
-    if (var == nullptr) {
-      MS_LOG(ERROR) << name_ << ": shape format is wrong! Need ValueSequence";
-      return FAILED;
-    }
-    for (auto &ele : var->value()) {
-      if (!ele->isa<Int64Imm>()) {
-        MS_LOG(ERROR) << name_ << ": The element of shape must be int";
-        return FAILED;
-      }
-      out_shape_.push_back(static_cast<int64_t>(GetValue<int64_t>(ele)));
-    }
-  } else {
-    MS_LOG(ERROR) << name_ << ": Can not find the shape attr";
-    return FAILED;
-  }
-  if (out_shape_.empty()) {
-    MS_LOG(ERROR) << name_ << ": shape cannot be empty";
-    return FAILED;
-  }
-
-  return SUCCESS;
-}
-
 Status BroadcastToInfo::CheckStrategy(const StrategyPtr &strategy) {
   MS_EXCEPTION_IF_NULL(strategy);
-  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Invalid strategy";
+  is_stand_alone_ = false;
+  Shapes stra = strategy->GetInputDim();
+  if (stra.empty()) {
+    MS_LOG(ERROR) << name_ << ": the strategy is empty";
     return FAILED;
   }
-  auto input_dim = strategy->GetInputDim();
-  auto stra = input_dim.at(0);
-  auto in_shape = inputs_shape_.at(0);
-  for (size_t i = 0; i < stra.size(); ++i) {
-    if ((in_shape[i] == 1) && (stra[i] != 1)) {
-      MS_LOG(ERROR) << name_ << ": dimension with size 1 is not splitable.";
-      return FAILED;
-    }
+  int64_t shard_num = std::accumulate(stra[0].begin(), stra[0].end(), 1, std::multiplies<int64_t>());
+  is_stand_alone_ = (shard_num == 1);
+  if (is_stand_alone_) {
+    return SUCCESS;
   }
+  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Invalid strategy " << stra;
+    return FAILED;
+  }
+
   return SUCCESS;
 }
 
@@ -110,6 +85,32 @@ Status BroadcastToInfo::InferTensorMap() {
   }
   (void)std::copy(in_tensor_map.begin(), in_tensor_map.end(), std::back_inserter(out_tensor_map));
   outputs_tensor_map_.push_back(out_tensor_map);
+  return SUCCESS;
+}
+
+Status BroadcastToInfo::InferMirrorOps() {
+  mirror_ops_.clear();
+
+  if (inputs_tensor_map_.empty()) {
+    MS_LOG(ERROR) << name_ << ": the inputs tensor map is empty";
+    return FAILED;
+  }
+
+  std::vector<Group> group;
+  if (CreateGroupByTensorMap(inputs_tensor_map_[0], &group) != SUCCESS) {
+    ReportError(name_ + ": Create group failed");
+    mirror_ops_.clear();
+    return FAILED;
+  }
+
+  OperatorVector mirror_op;
+  if (group.empty()) {
+    return SUCCESS;
+  }
+
+  mirror_op = CreateMirrorOps(group[0].name(), group[0].GetDevNum());
+  mirror_ops_.push_back(mirror_op);
+
   return SUCCESS;
 }
 
@@ -160,18 +161,29 @@ Status BroadcastToInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
     return FAILED;
   }
 
-  Shape to_shape = outputs_tensor_info_[0].slice_shape();
-  Attr attr_shape = std::make_pair(SHAPE, MakeValue(to_shape));
-  OperatorAttrs attrs = {attr_shape};
-  auto new_broadcast_to = gen_g.PushBack({gen_g.NewOpInst(BROADCAST_TO, attrs), gen_g.virtual_input_node()});
-  std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(new_broadcast_to, 1)};
-  replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
-    std::make_pair(input_nodes, new_broadcast_to));
+  if (!is_dynamic_shape_) {  // static shape
+    Shape to_shape = outputs_tensor_info_[0].slice_shape();
+    auto new_broadcast_to =
+      gen_g.PushBack({gen_g.NewOpInst(BROADCAST_TO), gen_g.virtual_input_node(), CreateTuple(to_shape)});
+    std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(new_broadcast_to, 1)};
+    replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
+      std::make_pair(input_nodes, new_broadcast_to));
+    return SUCCESS;
+  }
 
+  // dynamic shape
+  if (!IsPrimitiveCNode(cnode->input(DST_SHAPE_INDEX), prim::kPrimMakeTuple)) {
+    MS_LOG(EXCEPTION) << name_ << ": the dst shape is not make tuple";
+  }
+
+  ChangeMakeTupleConstant(cnode, DST_SHAPE_INDEX);
   return SUCCESS;
 }
 
 ReplaceGraphPtr BroadcastToInfo::replace_graph(const CNodePtr &cnode) {
+  if (is_stand_alone_) {
+    return nullptr;
+  }
   if (ComputeReplaceGraph(cnode) != SUCCESS) {
     MS_LOG(EXCEPTION) << name_ << ": ComputeReplaceGraph failed.";
   }

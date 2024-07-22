@@ -23,6 +23,7 @@
 #include "minddata/dataset/engine/datasetops/source/sampler/mind_record_sampler.h"
 #include "minddata/dataset/engine/ir/datasetops/cache_lookup_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/mindrecord_sampler_ir.h"
+#include "minddata/dataset/engine/ir/datasetops/source/samplers/skip_first_epoch_sampler_ir.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 
@@ -77,13 +78,6 @@ void MindDataNode::Print(std::ostream &out) const { out << (Name() + "(file:" + 
 
 Status MindDataNode::ValidateParams() {
   RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
-  constexpr size_t max_len = 4096;
-  if (!search_for_pattern_ && dataset_files_.size() > max_len) {
-    std::string err_msg =
-      "MindDataset: length of dataset_file must be less than or equal to 4096, dataset_file length: " +
-      std::to_string(dataset_file_.size());
-    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
 
   RETURN_IF_NOT_OK(
     ValidateEnum("MindDataset", "ShuffleMode", shuffle_mode_,
@@ -194,7 +188,12 @@ Status MindDataNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
                                  "Internal error. CacheLookupNode's sampler should be a MindRecordSamplerObj object");
     RETURN_IF_NOT_OK(mr_sampler->GetShardReader(&shard_reader));
   } else {
-    auto mr_sampler = std::dynamic_pointer_cast<MindRecordSamplerObj>(sampler_);
+    auto mindrecord_sampler = sampler_;
+    // In checkpoint recovery, a SkipFirstEpochSampler will be inserted, so MindRecordSampler will be its child
+    if (std::dynamic_pointer_cast<SkipFirstEpochSamplerObj>(mindrecord_sampler) != nullptr) {
+      mindrecord_sampler = mindrecord_sampler->GetChild()[0];
+    }
+    auto mr_sampler = std::dynamic_pointer_cast<MindRecordSamplerObj>(mindrecord_sampler);
     CHECK_FAIL_RETURN_UNEXPECTED(mr_sampler != nullptr,
                                  "Internal error. MindDataNode's sampler should be a MindRecordSamplerObj object");
     RETURN_IF_NOT_OK(mr_sampler->GetShardReader(&shard_reader));

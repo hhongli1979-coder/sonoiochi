@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "backend/common/graph_kernel/split_model/fuse_pattern.h"
-#include <sstream>
 #include "ops/nn_optimizer_op_name.h"
 #include "ops/array_op_name.h"
 
@@ -109,9 +108,33 @@ bool FuseElemwiseBroadcastFwd::Match(const AreaPtr &dom) {
       if (fuse_type_ == FuseType::kWidth && HasCircle(a, dom)) {
         continue;
       }
-      if (a->compute_size() == dom->compute_size()) {
+      if (a->ComputeSizeEqual(dom)) {
         (void)fused_areas_.emplace_back(a);
       }
+    }
+  }
+  return !fused_areas_.empty();
+}
+
+bool FuseDynElemwiseBroadcastFwd::Check(const AreaPtr &dom) {
+  if (dom->pattern() != NodePattern::ELEMWISE && dom->pattern() != NodePattern::BROADCAST) {
+    return false;
+  }
+  return fuse_type_ == FuseType::kWidth || dom->input_num() == 1;
+}
+
+bool FuseDynElemwiseBroadcastFwd::Match(const AreaPtr &dom) {
+  for (auto &[a, r] : dom->inputs_with_relation()) {
+    // depth match only support one to one pattern
+    if (fuse_type_ == FuseType::kDepth && a->user_num() != 1) {
+      continue;
+    }
+    if (a->pattern() <= NodePattern::BROADCAST && r <= EdgeRelation::BROADCAST) {
+      // it's unnecessary to check circle for depth match
+      if (fuse_type_ == FuseType::kWidth && HasCircle(a, dom)) {
+        continue;
+      }
+      (void)fused_areas_.emplace_back(a);
     }
   }
   return !fused_areas_.empty();
@@ -133,6 +156,33 @@ bool FuseReduceFwd::Match(const AreaPtr &dom) {
       continue;
     }
     if (a->pattern() <= NodePattern::ELEMWISE && r == EdgeRelation::INJECTIVE) {
+      // it's unnecessary to check circle for depth match
+      if (fuse_type_ == FuseType::kWidth && HasCircle(a, dom)) {
+        continue;
+      }
+      (void)fused_areas_.emplace_back(a);
+    }
+  }
+  return !fused_areas_.empty();
+}
+
+bool FuseDynReduceFwd::Check(const AreaPtr &dom) {
+  if (dom->pattern() != NodePattern::REDUCE) {
+    return false;
+  }
+  return fuse_type_ == FuseType::kWidth || dom->input_num() == 1;
+}
+
+bool FuseDynReduceFwd::Match(const AreaPtr &dom) {
+  for (auto &input : dom->inputs_with_relation()) {
+    auto a = input.first;
+    if (fuse_type_ == FuseType::kDepth && a->user_num() != 1) {
+      continue;
+    }
+    if (a->size() > size_limit_) {
+      continue;
+    }
+    if (a->pattern() <= NodePattern::BROADCAST) {
       // it's unnecessary to check circle for depth match
       if (fuse_type_ == FuseType::kWidth && HasCircle(a, dom)) {
         continue;
@@ -167,8 +217,7 @@ bool FuseElemwiseBroadcastBwd::Match(const AreaPtr &dom) {
       return false;
     }
     if (fuse_type_ == FuseType::kWidth) {
-      if (!fused_areas_.empty() && (IsDynamic(fused_areas_[0]->dom()->shape) || IsDynamic(a->dom()->shape) ||
-                                    fused_areas_[0]->compute_size() != a->compute_size())) {
+      if (!fused_areas_.empty() && !fused_areas_[0]->ComputeSizeEqual(a)) {
         return false;
       }
       if (HasCircle(dom, a)) {

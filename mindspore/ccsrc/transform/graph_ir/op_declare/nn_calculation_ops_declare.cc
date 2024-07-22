@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,12 +19,14 @@
 #include <vector>
 #include "ops/conv_pool_ops.h"
 #include "ops/nn_ops.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore::transform {
 // BiasAddGrad
-INPUT_MAP(BiasAddGrad) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(BiasAddGrad) = {{"format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
-OUTPUT_MAP(BiasAddGrad) = {{0, OUTPUT_DESC(y)}};
+INPUT_MAP(BiasAddGrad) = {{kIndex1, INPUT_DESC(x)}};
+ATTR_MAP(BiasAddGrad) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(BiasAddGrad) = {{kIndex2, ATTR_DESC(data_format, AnyTraits<GEDataFormat>())}};
+OUTPUT_MAP(BiasAddGrad) = {{kIndex0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(BiasAddGrad, prim::kPrimBiasAddGrad->name(), ADPT_DESC(BiasAddGrad))
 
 // Conv2D
@@ -224,7 +226,7 @@ ATTR_MAP(DeformableOffsetsGrad) = {
   {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"ksize", ATTR_DESC(ksize, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"data_format", ATTR_DESC(data_format, AnyTraits<std::string>())},
+  {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
   {"dilations", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"deformable_groups", ATTR_DESC(deformable_groups, AnyTraits<int64_t>())},
   {"modulated", ATTR_DESC(modulated, AnyTraits<bool>())}};
@@ -306,4 +308,13 @@ ATTR_MAP(Conv2DTranspose) = {
   {"offset", ATTR_DESC(offset_x, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Conv2DTranspose) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Conv2DTransposeV2, kNameConv2DTransposeV2, ADPT_DESC(Conv2DTranspose))
+
+// EmbeddingDenseBackward
+INPUT_MAP(EmbeddingDenseGrad) = {{kIndex1, INPUT_DESC(grad)}, {kIndex2, INPUT_DESC(indices)}};
+INPUT_ATTR_MAP(EmbeddingDenseGrad) = {{kIndex3, ATTR_DESC(num_weights, AnyTraits<int64_t>())},
+                                      {kIndex4, ATTR_DESC(padding_idx, AnyTraits<int64_t>())},
+                                      {kIndex5, ATTR_DESC(scale_grad_by_freq, AnyTraits<bool>())}};
+ATTR_MAP(EmbeddingDenseGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(EmbeddingDenseGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(EmbeddingDenseBackward, ops::kNameEmbeddingDenseBackward, ADPT_DESC(EmbeddingDenseGrad))
 }  // namespace mindspore::transform

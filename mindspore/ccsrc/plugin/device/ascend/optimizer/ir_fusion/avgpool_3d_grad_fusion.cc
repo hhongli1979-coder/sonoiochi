@@ -187,8 +187,9 @@ const AnfNodePtr AvgPool3DGradFusion::Process(const FuncGraphPtr &func_graph, co
   auto avg_pool_3d_grad_node = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(avg_pool_3d_grad_node);
   if (common::AnfAlgo::IsDynamicShape(avg_pool_3d_grad_node)) {
-    MS_LOG(EXCEPTION) << "AvgPool3DGrad don't support dynamic shape in ascend yet, node: "
-                      << avg_pool_3d_grad_node->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, avg_pool_3d_grad_node)
+      << "AvgPool3DGrad don't support dynamic shape in ascend yet, node: "
+      << avg_pool_3d_grad_node->fullname_with_scope();
   }
   if (avg_pool_3d_grad_node->size() != kAvgPool3DGradInputNum + 1) {
     MS_LOG(INFO) << "The node " << avg_pool_3d_grad_node->DebugString() << " is not equal to " << kAvgPool3DGradInputNum
@@ -210,8 +211,9 @@ const AnfNodePtr AvgPool3DGradFusion::Process(const FuncGraphPtr &func_graph, co
     return nullptr;
   }
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimAvgPool3DGradD->name()))};
-  (void)new_inputs.insert(new_inputs.cend(), avg_pool_3d_grad_node->inputs().cbegin() + 1,
-                          avg_pool_3d_grad_node->inputs().cend());
+  auto avg_pool_3d_grad_node_inputs = avg_pool_3d_grad_node->inputs();
+  (void)new_inputs.insert(new_inputs.cend(), avg_pool_3d_grad_node_inputs.cbegin() + 1,
+                          avg_pool_3d_grad_node_inputs.cend());
   // assist node 1
   auto kd = kernel_size[kDim2];
   auto kh = kernel_size[kDim3];

@@ -184,6 +184,7 @@ function Convert() {
           done
         fi
         if [[ ${cfg_file_name} =~ "_with_config_cloud_ascend" ]]; then
+            input_format=""
             spec_shapes=""
             config_file="${ascend_config_path}/${model_name}.config"
         fi
@@ -192,6 +193,9 @@ function Convert() {
         fi
         if [[ ${extra_info} =~ "online_convert" ]]; then
           optimize="none"
+        fi
+        if [[ ${extra_info} =~ "large_model" ]]; then
+            input_format=""
         fi
         # start running converter
         echo "Convert ${model_name} ${quant_type} ......"

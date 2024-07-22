@@ -23,11 +23,11 @@ import mindspore
 import mindspore.context as context
 import mindspore.dataset as ds
 import mindspore.nn as nn
+import mindspore.common.dtype as mstype
 from mindspore import Model
 from mindspore import Profiler
 from mindspore import Tensor
 from mindspore.ops import operations as P
-import mindspore.common.dtype as mstype
 from tests.security_utils import security_off_wrap
 
 
@@ -70,9 +70,7 @@ class Net1(nn.Cell):
         self.select = P.Select()
         self.reshape = P.Reshape()
         self.xlogy = P.Xlogy()
-        self.logit = P.Logit(eps=1e-5)
         self.tril = P.Tril(10)
-        self.hsigmoid = P.HSigmoid()
         self.cast = P.Cast()
         self.expand_dims = P.ExpandDims()
         self.dense = nn.Dense(1, 3, activation='relu')
@@ -85,9 +83,7 @@ class Net1(nn.Cell):
         a = self.select(input_cond, a, b)
         a = self.reshape(a, shape)
         b = self.reshape(b, shape)
-        a = self.logit(a)
         a = self.tril(a)
-        a = self.hsigmoid(a)
 
         output = self.xlogy(a, b)
         output = self.expand_dims(output, -1)
@@ -106,13 +102,21 @@ def test_ascend_profiling():
     """Test ascend profiling"""
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     with tempfile.TemporaryDirectory() as tmpdir:
-        profiler = Profiler(output_path=tmpdir, l2_cache=True)
+        profiler = Profiler(output_path=tmpdir, l2_cache=True, data_simplification=False)
         add = Net()
         add(Tensor(x), Tensor(y))
         profiler.analyse()
-        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/summary/op_summary*")) == 1
-        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/summary/op_statistic*")) == 1
+        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/mindstudio_profiler_output/op_summary*")) == 1
+        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/mindstudio_profiler_output/op_statistic*")) == 1
         assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/data/l2_cache.data*")) >= 2
+    with tempfile.TemporaryDirectory() as tmpdir:
+        profiler = Profiler(output_path=tmpdir, l2_cache=True, data_simplification=True)
+        add = Net()
+        add(Tensor(x), Tensor(y))
+        profiler.analyse()
+        assert glob.glob(f"{tmpdir}/profiler*/*PROF*/host/sqlite*") == []
+        assert glob.glob(f"{tmpdir}/profiler*/*PROF*/mindstudio_profiler_output") == []
+        assert glob.glob(f"{tmpdir}/profiler*/*PROF*/mindstudio_profiler_log") == []
 
 
 @pytest.mark.level0
@@ -160,7 +164,7 @@ def test_shape():
         assert len(glob.glob(f"{tmpdir}/profiler*/dynamic_shape_*.json")) == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -172,6 +176,7 @@ def test_collect_custom_aicpu():
     Expectation: The file aicpu_intermediate_*.csv generated successfully and s1 == s2
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(jit_level="O2")
     with tempfile.TemporaryDirectory() as tmpdir:
         profiler = Profiler(output_path=tmpdir)
         net = Net1()
@@ -179,10 +184,10 @@ def test_collect_custom_aicpu():
         profiler.analyse()
         aicpu_intermediate_file_list = glob.glob(f"{tmpdir}/profiler/aicpu_intermediate_*.csv")
         assert len(aicpu_intermediate_file_list) == 1
-        s1 = {'Select', 'Logit', 'Tril', 'HSigmoid', 'Xlogy', 'Cast'}
+        s1 = {'Cast', 'Select', 'Xlogy'}
         s2 = set()
         with open(aicpu_intermediate_file_list[0], 'r') as fr:
             reader = csv.DictReader(fr)
             for row in reader:
-                s2.add(row.get('op_type'))
+                s2.add(row.get('kernel_type'))
         assert s1 == s2

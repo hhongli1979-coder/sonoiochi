@@ -42,7 +42,7 @@ using DATA_INFO = std::vector<std::pair<DataType, TensorShape>>;
 using DATA_INFO_QUEUE = Queue<DATA_INFO>;
 using mindspore::device::DataQueueItem;
 using mindspore::device::DataQueueStatus;
-constexpr int32_t kTimeOutMilliSeconds = 25000;
+constexpr int32_t kTimeOutMilliSeconds = 60000;
 const int kDataInfoQueueCapacity = 128;
 
 class DataQueueOp : public PipelineOp {
@@ -68,6 +68,7 @@ class DataQueueOp : public PipelineOp {
   Status EoeReceived(int32_t worker_id) override;
 
   void StopSend() {
+    MS_LOG(INFO) << "Received signal to stop sending data to device.";
     stop_send_ = true;
     send_finished_ = true;
   }
@@ -82,6 +83,8 @@ class DataQueueOp : public PipelineOp {
   Status ClearDevice();
 
   Status GetDataInfo(DATA_INFO *data_info);
+
+  Status GetMbufQueueSize(size_t *queue_size);
 
   std::vector<std::vector<double>> GetSendInfo();
 

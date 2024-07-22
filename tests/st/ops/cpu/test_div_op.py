@@ -50,17 +50,21 @@ def test_two_tensors_add():
               np.float32, np.float64, np.uint16, np.uint32, np.uint64)
     for dtype in dtypes:
         output = Tensor(x.astype(dtype)) / Tensor(y.astype(dtype))
-        expect_result = (x / y).astype(dtype)
+        expect_result = np.divide(x.astype(dtype), y.astype(dtype))
+        if dtype in (np.int8, np.int16, np.int32, np.int64, np.uint16, np.uint32, np.uint64):
+            expect_result = expect_result.astype(np.float32)
         assert output.asnumpy().dtype == expect_result.dtype
         assert np.array_equal(output.asnumpy(), expect_result)
 
     # Test for dynamic shape of div.
+    x = np.arange(2 * 3 * 2).reshape((2, 3, 2)).astype(np.float32)
+    y = np.arange(88, 2 * 3 * 2 + 88).reshape((2, 3, 2)).astype(np.float32)
     input_x_dyn = Tensor(shape=[2, None, 2], dtype=mstype.float32)
     input_y_dyn = Tensor(shape=[2, 3, None], dtype=mstype.float32)
     div_dyn_net = NetDiv()
     div_dyn_net.set_inputs(input_x_dyn, input_y_dyn)
-    dyn_output = div_dyn_net(Tensor(x.astype(np.float32)), Tensor(y.astype(np.float32)))
-    expect_dync_result = (x / y).astype(np.float32)
+    dyn_output = div_dyn_net(Tensor(x), Tensor(y))
+    expect_dync_result = x / y
     assert np.array_equal(dyn_output.asnumpy(), expect_dync_result)
 
 

@@ -16,11 +16,27 @@
 
 #include "plugin/device/ascend/kernel/hccl/hcom_all_reduce.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "runtime/rt.h"
 
 namespace mindspore {
 namespace kernel {
-bool HcomAllReduceKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                 const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool HcomAllReduceKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  bool ret = HcclKernel::Init(inputs, outputs);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Failed to init HcomAllReduceKernel";
+  }
+#ifdef ENABLE_INTERNAL_KERNELS
+  if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    lccl_all_reduce_func_ = DlsymFuncObj(AllReduce, lowlatency_comm_lib_handle_);
+    MS_EXCEPTION_IF_NULL(lccl_all_reduce_func_);
+  }
+#endif
+  return true;
+}
+
+bool HcomAllReduceKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                                 const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_LOG(DEBUG) << "HcclAllReduce launch";
   if (inputs.empty() || outputs.empty() || hccl_data_type_list_.empty()) {
     MS_LOG(ERROR) << "Invalid AllReduce input, output or data type size (" << inputs.size() << ", " << outputs.size()
@@ -30,12 +46,32 @@ bool HcomAllReduceKernel::Launch(const std::vector<AddressPtr> &inputs, const st
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(outputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllReduce(
-    inputs[0]->addr, outputs[0]->addr, hccl_count_, hccl_data_type_list_[0], op_type_, stream_ptr, comm_);
+
+#ifdef ENABLE_INTERNAL_KERNELS
+  if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    auto lccl_result = lccl_all_reduce_func_(lccl_ptr_, inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_,
+                                             hccl_data_type_list_[0], op_type_, stream_ptr);
+    if (lccl_result != Lcal::LCAL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "LCCL AllReduce failed.";
+    }
+  } else {
+    auto hccl_result =
+      hccl::HcclAdapter::GetInstance().HcclAllReduce(inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_,
+                                                     hccl_data_type_list_[0], op_type_, stream_ptr, comm_);
+    if (hccl_result != HCCL_SUCCESS) {
+      MS_LOG(ERROR) << "HcclAllReduce failed, ret:" << hccl_result;
+      return false;
+    }
+  }
+#else
+  auto hccl_result =
+    hccl::HcclAdapter::GetInstance().HcclAllReduce(inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_,
+                                                   hccl_data_type_list_[0], op_type_, stream_ptr, comm_);
   if (hccl_result != HCCL_SUCCESS) {
     MS_LOG(ERROR) << "HcclAllReduce failed, ret:" << hccl_result;
     return false;
   }
+#endif
   return true;
 }
 }  // namespace kernel

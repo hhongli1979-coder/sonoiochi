@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
@@ -77,6 +78,10 @@ Status ArithmeticBase::CheckStrategy(const StrategyPtr &strategy) {
   if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
     return FAILED;
   }
+  return BaseCheckStrategy(strategy);
+}
+
+Status ArithmeticBase::BaseCheckStrategy(const StrategyPtr &strategy) {
   Shapes input_shapes = InferExpandShape();
   Strategies expand_strategy = ExpandStrategy(strategy);
   Dimensions sub_a_strategy = expand_strategy.at(0);
@@ -86,6 +91,10 @@ Status ArithmeticBase::CheckStrategy(const StrategyPtr &strategy) {
 
   for (size_t i = 0; i < input_a_shape.size(); ++i) {
     if ((sub_a_strategy[i] != sub_b_strategy[i]) && (input_a_shape[i] != 1) && (input_b_shape[i] != 1)) {
+      if ((input_a_shape[i] == -1 || input_b_shape[i] == -1) && (sub_a_strategy[i] == 1 || sub_b_strategy[i] == 1)) {
+        MS_LOG(WARNING) << name_ << ": the dim " << i << " is dynamic and broadcast, ignore the check";
+        continue;
+      }
       MS_LOG(ERROR) << name_ << " : Invalid strategy.";
       return FAILED;
     }
@@ -108,6 +117,80 @@ Status ArithmeticBase::InferDevMatrixShape() {
   dev_matrix_shape_ = dev_shape;
 
   return SUCCESS;
+}
+
+Status ArithmeticBase::ComputeReplaceGraphForInterleaved(const CNodePtr &cnode) {
+  GenerateGraph gen_g = GenerateGraph(attrs_);
+  if (gen_g.Init(cnode) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << "GenerateGraph Init failed";
+    return FAILED;
+  }
+  auto interleaved_num = ParallelContext::GetInstance()->fine_grained_micro_interleaved_size();
+  Attr output_nums_attr = {"output_nums", MakeValue(interleaved_num)};
+  OperatorAttrs virtual_converter_begin_attrs = {output_nums_attr};
+
+  bool first_input_interleaved = inputs_tensor_info_[kIndex0].tensor_layout().IsInterleavedParallel();
+  bool second_input_interleaved = inputs_tensor_info_[kIndex1].tensor_layout().IsInterleavedParallel();
+
+  std::vector<AnfNodePtr> virtual_converter_end_inputs_vector;
+  std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes;
+
+  if (first_input_interleaved && second_input_interleaved) {
+    // take first as begin 1
+    auto virtual_converter_begin_1 = gen_g.PushBack(
+      {gen_g.NewOpInst(VIRTUAL_CONVERTER_BEGIN, virtual_converter_begin_attrs), gen_g.virtual_input_node()});
+    input_nodes.push_back(std::make_pair(virtual_converter_begin_1, 1));
+    // take second as begin 2
+    auto virtual_converter_begin_2 = gen_g.PushBack(
+      {gen_g.NewOpInst(VIRTUAL_CONVERTER_BEGIN, virtual_converter_begin_attrs), gen_g.virtual_input_node()});
+    input_nodes.push_back(std::make_pair(virtual_converter_begin_2, kIndexTwo));
+    for (int64_t i = 0; i < interleaved_num; ++i) {
+      auto tuple_get_item_1 =
+        gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), virtual_converter_begin_1, CreatInt64Imm(i)});
+      auto tuple_get_item_2 =
+        gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), virtual_converter_begin_2, CreatInt64Imm(i)});
+      auto arithmetic = gen_g.PushBack({gen_g.NewOpInst(prim_name_), tuple_get_item_1, tuple_get_item_2});
+      virtual_converter_end_inputs_vector.push_back(arithmetic);
+    }
+  } else {
+    auto virtual_converter_begin = gen_g.PushBack(
+      {gen_g.NewOpInst(VIRTUAL_CONVERTER_BEGIN, virtual_converter_begin_attrs), gen_g.virtual_input_node()});
+    int64_t take_input = first_input_interleaved ? kIndexOne : kIndexTwo;
+    input_nodes.push_back(std::make_pair(virtual_converter_begin, take_input));
+    for (int64_t i = 0; i < interleaved_num; ++i) {
+      auto tuple_get_item = gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), virtual_converter_begin, CreatInt64Imm(i)});
+      AnfNodePtr arithmetic;
+      if (first_input_interleaved) {
+        arithmetic = gen_g.PushBack({gen_g.NewOpInst(prim_name_), tuple_get_item, gen_g.virtual_input_node()});
+        input_nodes.push_back(std::make_pair(arithmetic, kIndexTwo));
+      } else {
+        arithmetic = gen_g.PushBack({gen_g.NewOpInst(prim_name_), gen_g.virtual_input_node(), tuple_get_item});
+        input_nodes.push_back(std::make_pair(arithmetic, 1));
+      }
+      virtual_converter_end_inputs_vector.push_back(arithmetic);
+    }
+  }
+  Attr input_nums_attr = {"input_nums", MakeValue(interleaved_num)};
+  OperatorAttrs virtual_converter_end_attrs = {input_nums_attr};
+  std::vector<AnfNodePtr> virtual_converter_end_inputs = {
+    gen_g.NewOpInst(VIRTUAL_CONVERTER_END, virtual_converter_end_attrs)};
+  std::copy(virtual_converter_end_inputs_vector.begin(), virtual_converter_end_inputs_vector.end(),
+            std::back_inserter(virtual_converter_end_inputs));
+  auto virtual_converter_end = gen_g.PushBack(virtual_converter_end_inputs);
+  replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
+    std::make_pair(input_nodes, virtual_converter_end));
+  return SUCCESS;
+}
+
+ReplaceGraphPtr ArithmeticBase::replace_graph(const CNodePtr &cnode) {
+  if (inputs_tensor_info_[kIndex0].tensor_layout().IsInterleavedParallel() ||
+      inputs_tensor_info_[kIndex1].tensor_layout().IsInterleavedParallel()) {
+    if (ComputeReplaceGraphForInterleaved(cnode) != SUCCESS) {
+      MS_LOG(EXCEPTION) << name_ << " splitting micro interleaved failed.";
+    }
+    return replace_graph_;
+  }
+  return replace_graph_;
 }
 
 TensorMap SetExpandTensorMap(const Shape &strategy, const Shape &dev_matrix_shape) {
@@ -249,6 +332,120 @@ Status ArithmeticBase::InferTensorMap() {
 }
 
 Status ArithmeticBase::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
+
+void ExpandSmallerShapes(const Shapes *bigger_size_shapes, Shapes *smaller_size_shapes) {
+  size_t insert_num = bigger_size_shapes->size() - smaller_size_shapes->size();
+  Shape map_none_shape(1, MAP_NONE);
+  for (size_t num = 0; num < insert_num; ++num) {
+    (void)smaller_size_shapes->insert(smaller_size_shapes->cbegin(), map_none_shape);
+  }
+}
+
+Status ArithmeticBase::InferOutputTensorInfo() {
+  output_infer_tensor_layout_ = InferOutputLayout();
+  if (output_infer_tensor_layout_.tensor_shape_before().array() != outputs_shape_[kIndex0]) {
+    MS_LOG(ERROR) << "The infer output shape " << output_infer_tensor_layout_.tensor_shape_before().array()
+                  << " dose not match the output shape " << outputs_shape_[kIndex0];
+    return FAILED;
+  }
+  TensorInfo output_tensor_info(output_infer_tensor_layout_);
+  outputs_tensor_info_.push_back(output_tensor_info);
+  return SUCCESS;
+}
+
+Status ArithmeticBase::CheckInputLayout() {
+  // Check all device matrix should be the same
+  if (inputs_tensor_info_.size() != kSizeTwo) {
+    MS_LOG(ERROR) << "The size of input_tensor_layout for " << name_ << " is " << inputs_tensor_info_.size()
+                  << " rather than 2.";
+    return FAILED;
+  }
+  auto in_layout0 = inputs_tensor_info_[kIndex0].tensor_layout();
+  auto in_layout1 = inputs_tensor_info_[kIndex1].tensor_layout();
+  if (in_layout0.device_arrangement_origin().array() != in_layout1.device_arrangement_origin().array()) {
+    MS_LOG(ERROR) << "The device_matrix of input0 " << in_layout0.device_arrangement_origin().array()
+                  << " dose not equal to device_matrix of input1 " << in_layout1.device_arrangement_origin().array();
+    return FAILED;
+  }
+
+  Shapes input_shapes = InferExpandShape();
+  Shape input_shape_0 = input_shapes.at(0);
+  Shape input_shape_1 = input_shapes.at(1);
+
+  Shapes tensormap0 = in_layout0.tensor_map_before();
+  Shapes tensormap1 = in_layout1.tensor_map_before();
+  if (tensormap0.size() > tensormap1.size()) {
+    (void)ExpandSmallerShapes(&tensormap0, &tensormap1);
+  } else {
+    (void)ExpandSmallerShapes(&tensormap1, &tensormap0);
+  }
+
+  for (size_t i = 0; i < input_shape_0.size(); ++i) {
+    if (tensormap0[i] != tensormap1[i] && input_shape_0[i] != 1 && input_shape_1[i] != 1) {
+      MS_LOG(ERROR) << name_ << " : Invalid strategy. The " << i << "th dim of input 0 tensor map is " << tensormap0[i]
+                    << " is not equal to input 1 tensor map " << tensormap1[i] << ", also " << i
+                    << "th input_shape0 and input_shape1 are not equal to 1 which is " << input_shape_0[i] << " and "
+                    << input_shape_1[i];
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+
+TensorLayout ArithmeticBase::InferOutputLayout() {
+  auto in_layout0 = inputs_tensor_info_[kIndex0].tensor_layout();
+  auto in_layout1 = inputs_tensor_info_[kIndex1].tensor_layout();
+  Shapes tensormap0 = in_layout0.tensor_map_before();
+  Shapes tensormap1 = in_layout1.tensor_map_before();
+
+  Shapes input_shapes = InferExpandShape();
+  Shape input_a_shape = input_shapes.at(0);
+  Shape input_b_shape = input_shapes.at(1);
+
+  for (size_t i = 0; i < input_a_shape.size(); ++i) {
+    input_a_shape[i] = (input_a_shape[i] == 1) ? input_b_shape[i] : input_a_shape[i];
+  }
+
+  Shapes output_tensormap;
+  Shape map_none_shape(1, MAP_NONE);
+  size_t len_diff = 0;
+  if (tensormap0.size() > tensormap1.size()) {
+    output_tensormap = tensormap0;
+    len_diff = tensormap0.size() - tensormap1.size();
+    for (size_t i = 0; i < tensormap1.size(); ++i) {
+      output_tensormap[i + len_diff] =
+        tensormap0[i + len_diff] == map_none_shape ? tensormap1[i] : tensormap0[i + len_diff];
+    }
+  } else {
+    output_tensormap = tensormap1;
+    len_diff = tensormap1.size() - tensormap0.size();
+    for (size_t i = 0; i < tensormap0.size(); ++i) {
+      output_tensormap[i + len_diff] =
+        tensormap1[i + len_diff] == map_none_shape ? tensormap0[i] : tensormap1[i + len_diff];
+    }
+  }
+
+  TensorLayout output_tensor_layout;
+  output_tensor_layout.InitFromExtendVector(in_layout0.device_arrangement_origin().array(), output_tensormap,
+                                            input_a_shape);
+  return output_tensor_layout;
+}
+
+Status ArithmeticBase::CheckOutputLayout() {
+  if (outputs_tensor_info_.size() != kSizeOne) {
+    MS_LOG(ERROR) << "The size of output_tensor_layout for " << name_ << " is " << outputs_tensor_info_.size()
+                  << " rather than 1.";
+    return FAILED;
+  }
+
+  if (output_infer_tensor_layout_.tensor_shape_before().array().empty()) {
+    MS_LOG(ERROR) << "Parameter of output tensor layout for " << name_ << " is not allowed to be set by users.";
+    return FAILED;
+  }
+  MS_LOG(INFO) << name_ << ": Using output tensor layout infer by input tensor layout.";
+  UpdateOutputTensorInfoForInterleaved();
+  return SUCCESS;
+}
 
 std::vector<StrategyPtr> ArithmeticBase::GenerateOpStrategies(int64_t stage_id) {
   Shape input0_split(inputs_shape_[0].size(), 1);
@@ -440,7 +637,24 @@ void LerpInfo::ReComputeBatchSplitFlagList() {
   (expand_weight_shape.at(0) != 1) ? (split_flag_list_[2] = true) : (split_flag_list_[2] = false);
 }
 
+Status MaskedFillInfo::CheckStrategy(const StrategyPtr &strategy) {
+  auto stra = strategy->GetInputDim();
+  if (stra.size() == kSizeThree) {
+    // The input strategy may be 2 or 3 in work script, so pop one here marking sure there are 2 in latter procession.
+    stra.pop_back();
+  }
+  if (CheckStrategyByVector(stra, inputs_shape_) != SUCCESS) {
+    return FAILED;
+  }
+
+  return BaseCheckStrategy(strategy);
+}
+
 Status MaskedFillInfo::GetAttrs() {
+  if (inputs_shape_.size() == kSizeThree) {
+    // For ArithmeticBase, the target inputs size is 2, so pop one here...
+    inputs_shape_.pop_back();
+  }
   input_size_ = inputs_shape_.size();
   if (input_size_ != 2 && input_size_ != 3) {
     MS_LOG(ERROR) << name_ << ": inputs_shape_.size() must be 2 or 3, but got size " << input_size_;
@@ -525,5 +739,8 @@ REGISTER(GcdInfo);
 REGISTER(LerpInfo);
 REGISTER(SquaredDifferenceInfo);
 REGISTER(MaskedFillInfo);
+REGISTER(AddExtInfo);
+REGISTER(SubExtInfo);
+REGISTER(DivModInfo);
 }  // namespace parallel
 }  // namespace mindspore

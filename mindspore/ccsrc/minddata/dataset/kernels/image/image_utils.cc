@@ -329,15 +329,35 @@ const unsigned char kPngMagic[] = "\x89\x50\x4E\x47";
 constexpr dsize_t kPngMagicLen = 4;
 
 bool IsNonEmptyJPEG(const std::shared_ptr<Tensor> &input) {
-  return input->SizeInBytes() > kJpegMagicLen && memcmp(input->GetBuffer(), kJpegMagic, kJpegMagicLen) == 0;
+  if (input->type() == DataType::DE_BYTES) {
+    uint32_t len = 0;
+    if (input->GetStringLength(&len) != Status::OK()) {
+      MS_LOG(ERROR) << "Get string length from bytes field failed.";
+      return false;
+    }
+    return len > kJpegMagicLen && memcmp(input->GetStringsBuffer(), kJpegMagic, kJpegMagicLen) == 0;
+  }
+  return input->SizeInBytes() > kJpegMagicLen && memcmp(input->GetMutableBuffer(), kJpegMagic, kJpegMagicLen) == 0;
 }
 
 bool IsNonEmptyPNG(const std::shared_ptr<Tensor> &input) {
-  return input->SizeInBytes() > kPngMagicLen && memcmp(input->GetBuffer(), kPngMagic, kPngMagicLen) == 0;
+  if (input->type() == DataType::DE_BYTES) {
+    uint32_t len = 0;
+    if (input->GetStringLength(&len) != Status::OK()) {
+      MS_LOG(ERROR) << "Get string length from bytes field failed.";
+      return false;
+    }
+    return len > kPngMagicLen && memcmp(input->GetStringsBuffer(), kPngMagic, kPngMagicLen) == 0;
+  }
+  return input->SizeInBytes() > kPngMagicLen && memcmp(input->GetMutableBuffer(), kPngMagic, kPngMagicLen) == 0;
 }
 
 Status Decode(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   RETURN_IF_NOT_OK(CheckUnsupportedImage(input));
+
+  if (input->type() == DataType::DE_BYTES && input->shape().NumOfElements() != 1) {
+    RETURN_STATUS_UNEXPECTED("Decode: couldn't decode bytes field with multi dims.");
+  }
 
   Status ret;
   if (IsNonEmptyJPEG(input)) {
@@ -529,7 +549,13 @@ Status JpegCropAndDecode(const std::shared_ptr<Tensor> &input, std::shared_ptr<T
   jerr.pub.error_exit = JpegErrorExitCustom;
   try {
     jpeg_create_decompress(&cinfo);
-    JpegSetSource(&cinfo, input->GetBuffer(), input->SizeInBytes());
+    if (input->type() == DataType::DE_BYTES) {
+      uint32_t len = 0;
+      RETURN_IF_NOT_OK(input->GetStringLength(&len));
+      JpegSetSource(&cinfo, input->GetStringsBuffer(), len);
+    } else {
+      JpegSetSource(&cinfo, input->GetMutableBuffer(), input->SizeInBytes());
+    }
     (void)jpeg_read_header(&cinfo, TRUE);
     RETURN_IF_NOT_OK(JpegSetColorSpace(&cinfo));
     jpeg_calc_output_dimensions(&cinfo);
@@ -1204,13 +1230,12 @@ Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
       }
       *output = input;
     } else {
-      std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
+      RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
+      std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(*output);
       if (!input_cv->mat().data) {
         RETURN_STATUS_UNEXPECTED("[Internal ERROR] AdjustGamma: load image failed.");
       }
       cv::Mat input_img = input_cv->mat();
-      std::shared_ptr<CVTensor> output_cv;
-      RETURN_IF_NOT_OK(CVTensor::CreateEmpty(input_cv->shape(), input_cv->type(), &output_cv));
       uchar LUT[256] = {};
       auto kMaxPixelValueFloat = static_cast<float>(kMaxBitValue);
       for (int i = 0; i <= kMaxBitValue; i++) {
@@ -1234,11 +1259,59 @@ Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
           (*it)[2] = LUT[(*it)[2]];
         }
       }
-      output_cv->mat() = input_img * 1;
-      *output = std::static_pointer_cast<Tensor>(output_cv);
+      *output = std::static_pointer_cast<Tensor>(input_cv);
     }
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("AdjustGamma: " + std::string(e.what()));
+  }
+  return Status::OK();
+}
+
+Status AdjustSharpness(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float alpha) {
+  try {
+    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
+    cv::Mat input_img = input_cv->mat();
+    if (!input_cv->mat().data) {
+      RETURN_STATUS_UNEXPECTED("[Internal ERROR] Sharpness: load image failed.");
+    }
+
+    if (input_cv->Rank() == 1 || input_cv->mat().dims > 2) {
+      RETURN_STATUS_UNEXPECTED("Sharpness: shape of input is not <H,W,C> or <H,W>, but got rank: " +
+                               std::to_string(input_cv->Rank()));
+    }
+
+    /// creating a smoothing filter. 1, 1, 1,
+    ///                              1, 5, 1,
+    ///                              1, 1, 1
+
+    const float filterMid = 5.0;
+    const float filterSum = 13.0;
+    cv::Mat filter = cv::Mat(3, 3, CV_32F, cv::Scalar::all(1.0 / filterSum));
+    filter.at<float>(1, 1) = filterMid / filterSum;
+
+    /// applying filter on channels
+    cv::Mat result = cv::Mat();
+    cv::filter2D(input_img, result, -1, filter);
+
+    auto height = static_cast<int>(input_cv->shape()[0]);
+    auto width = static_cast<int>(input_cv->shape()[1]);
+
+    /// restoring the edges
+    input_img.row(0).copyTo(result.row(0));
+    input_img.row(height - 1).copyTo(result.row(height - 1));
+    input_img.col(0).copyTo(result.col(0));
+    input_img.col(width - 1).copyTo(result.col(width - 1));
+
+    /// blend based on alpha : (alpha_ *input_img) +  ((1.0-alpha_) * result);
+    cv::addWeighted(input_img, alpha, result, 1.0 - alpha, 0.0, result);
+
+    std::shared_ptr<CVTensor> output_cv;
+    RETURN_IF_NOT_OK(CVTensor::CreateFromMat(result, input_cv->Rank(), &output_cv));
+    RETURN_UNEXPECTED_IF_NULL(output_cv);
+
+    *output = std::static_pointer_cast<Tensor>(output_cv);
+  } catch (const cv::Exception &e) {
+    RETURN_STATUS_UNEXPECTED("Sharpness: " + std::string(e.what()));
   }
   return Status::OK();
 }
@@ -1259,6 +1332,7 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
                                std::to_string(input_cv->Rank()));
     }
     // Reshape to extend dimension if rank is 2 for algorithm to work. then reshape output to be of rank 2 like input
+    auto input_rank = input_cv->Rank();
     if (input_cv->Rank() == kMinImageRank) {
       RETURN_IF_NOT_OK(input_cv->ExpandDim(kMinImageRank));
     }
@@ -1322,7 +1396,9 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateFromMat(result, input_cv->Rank(), &output_cv));
     (*output) = std::static_pointer_cast<Tensor>(output_cv);
-    RETURN_IF_NOT_OK((*output)->Reshape(input_cv->shape()));
+    if (input_rank == kMinImageRank) {
+      (*output)->Squeeze();
+    }
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("AutoContrast: " + std::string(e.what()));
   }
@@ -1391,6 +1467,7 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
       RETURN_STATUS_UNEXPECTED("Equalize: image rank should be 2 or 3,  but got: " + std::to_string(input_cv->Rank()));
     }
     // For greyscale images, extend dimension if rank is 2 and reshape output to be of rank 2.
+    auto input_rank = input_cv->Rank();
     if (input_cv->Rank() == kMinImageRank) {
       RETURN_IF_NOT_OK(input_cv->ExpandDim(kMinImageRank));
     }
@@ -1416,10 +1493,62 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateFromMat(result, input_cv->Rank(), &output_cv));
     (*output) = std::static_pointer_cast<Tensor>(output_cv);
-    RETURN_IF_NOT_OK((*output)->Reshape(input_cv->shape()));
+    if (input_rank == kMinImageRank) {
+      (*output)->Squeeze();
+    }
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("Equalize: " + std::string(e.what()));
   }
+  return Status::OK();
+}
+
+Status Invert(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
+  try {
+    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
+    cv::Mat input_img = input_cv->mat();
+    if (!input_cv->mat().data) {
+      RETURN_STATUS_UNEXPECTED("[Internal ERROR] Invert: load image failed.");
+    }
+
+    std::shared_ptr<CVTensor> output_cv;
+    RETURN_IF_NOT_OK(CVTensor::CreateEmpty(input_cv->shape(), input_cv->type(), &output_cv));
+    RETURN_UNEXPECTED_IF_NULL(output_cv);
+
+    constexpr auto kMaxPixel = 255.0;
+    output_cv->mat() = cv::Scalar::all(kMaxPixel) - input_img;
+    *output = std::static_pointer_cast<Tensor>(output_cv);
+  } catch (const cv::Exception &e) {
+    RETURN_STATUS_UNEXPECTED("Invert: " + std::string(e.what()));
+  }
+  return Status::OK();
+}
+
+Status Posterize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, uint8_t bits) {
+  std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
+  if (!input_cv->mat().data) {
+    RETURN_STATUS_UNEXPECTED("[Internal ERROR] Posterize: load image failed.");
+  }
+  if (input_cv->Rank() != 3 && input_cv->Rank() != 2) {
+    RETURN_STATUS_UNEXPECTED("Posterize: input image is not in shape of <H,W,C> or <H,W>, but got rank: " +
+                             std::to_string(input_cv->Rank()));
+  }
+  uint8_t mask_value = ~((uint8_t)(1 << (8 - bits)) - 1);
+  std::vector<uint8_t> lut_vector;
+  for (std::size_t i = 0; i < 256; i++) {
+    lut_vector.push_back(i & mask_value);
+  }
+  cv::Mat in_image = input_cv->mat();
+
+  cv::Mat output_img;
+  CHECK_FAIL_RETURN_UNEXPECTED(in_image.depth() == CV_8U || in_image.depth() == CV_8S,
+                               "Posterize: data type of input image should be int8 or uint8, "
+                               "but got " +
+                                 input_cv->type().ToString());
+  cv::LUT(in_image, lut_vector, output_img);
+  std::shared_ptr<CVTensor> result_tensor;
+
+  RETURN_IF_NOT_OK(CVTensor::CreateFromMat(output_img, input_cv->Rank(), &result_tensor));
+  *output = std::static_pointer_cast<Tensor>(result_tensor);
   return Status::OK();
 }
 
@@ -1482,7 +1611,8 @@ Status CutOut(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
               int32_t box_width, int32_t num_patches, bool bounded, bool random_color, std::mt19937 *rnd,
               std::vector<uint8_t> fill_colors, bool is_hwc) {
   try {
-    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
+    RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
+    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(*output);
     RETURN_IF_NOT_OK(ValidateCutOutImage(input_cv, is_hwc, box_height, box_width));
     uint32_t channel_index = is_hwc ? kChannelIndexHWC : kChannelIndexCHW;
     uint32_t height_index = is_hwc ? 0 : 1;
@@ -1543,7 +1673,7 @@ Status CutOut(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
       }
     }
 
-    *output = std::static_pointer_cast<Tensor>(input);
+    *output = std::static_pointer_cast<Tensor>(input_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("CutOut: " + std::string(e.what()));
@@ -1553,7 +1683,7 @@ Status CutOut(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 }
 
 Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t top, int32_t left,
-             int32_t height, int32_t width, const std::vector<uint8_t> &value, bool inplace) {
+             int32_t height, int32_t width, const std::vector<float> &value, bool inplace) {
   try {
     std::vector<dsize_t> size;
     RETURN_IF_NOT_OK(ImageSize(input, &size));
@@ -1566,7 +1696,13 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
         ", image width: " + std::to_string(image_w));
     }
 
-    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
+    std::shared_ptr<CVTensor> input_cv;
+    if (!inplace) {
+      RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
+      input_cv = CVTensor::AsCVTensor(*output);
+    } else {
+      input_cv = CVTensor::AsCVTensor(input);
+    }
     cv::Mat input_img = input_cv->mat();
 
     int32_t h_start = top;
@@ -1579,17 +1715,28 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
     int32_t true_width = max_width - w_start;
     int32_t true_height = max_height - h_start;
 
-    uint8_t fill_r = value[kRIndex];
-    uint8_t fill_g = value[kGIndex];
-    uint8_t fill_b = value[kBIndex];
+    float fill_r = value[kRIndex];
+    float fill_g = value[kRIndex];
+    float fill_b = value[kRIndex];
+    const size_t kMaxFillValuesSize = 3;
+    if (value.size() == kMaxFillValuesSize) {
+      fill_r = value[kRIndex];
+      fill_g = value[kGIndex];
+      fill_b = value[kBIndex];
+    }
 
     cv::Rect idx = cv::Rect(w_start, h_start, true_width, true_height);
     cv::Scalar fill_color = cv::Scalar(fill_r, fill_g, fill_b);
     (void)input_img(idx).setTo(fill_color);
 
-    std::shared_ptr<CVTensor> output_cv;
-    RETURN_IF_NOT_OK(CVTensor::CreateFromMat(input_img, input_cv->Rank(), &output_cv));
-    *output = std::static_pointer_cast<Tensor>(output_cv);
+    if (!inplace) {
+      *output = std::static_pointer_cast<Tensor>(input_cv);
+    } else {
+      std::shared_ptr<CVTensor> output_cv;
+      RETURN_IF_NOT_OK(CVTensor::CreateFromMat(input_img, input_cv->Rank(), &output_cv));
+      *output = std::static_pointer_cast<Tensor>(output_cv);
+    }
+
     return Status::OK();
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("Erase: " + std::string(e.what()));
@@ -1671,7 +1818,8 @@ Status Perspective(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
 Status RandomLighting(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rnd_r, float rnd_g,
                       float rnd_b) {
   try {
-    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
+    RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
+    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(*output);
     cv::Mat input_img = input_cv->mat();
 
     if (!input_cv->mat().data) {
@@ -1709,10 +1857,7 @@ Status RandomLighting(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tens
       }
     }
 
-    std::shared_ptr<CVTensor> output_cv;
-    RETURN_IF_NOT_OK(CVTensor::CreateFromMat(input_img, input_cv->Rank(), &output_cv));
-
-    *output = std::static_pointer_cast<Tensor>(output_cv);
+    *output = std::static_pointer_cast<Tensor>(input_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("RandomLighting: " + std::string(e.what()));
@@ -1848,7 +1993,13 @@ Status GetJpegImageInfo(const std::shared_ptr<Tensor> &input, int *img_width, in
   jerr.pub.error_exit = JpegErrorExitCustom;
   try {
     jpeg_create_decompress(&cinfo);
-    JpegSetSource(&cinfo, input->GetBuffer(), input->SizeInBytes());
+    if (input->type() == DataType::DE_BYTES) {
+      uint32_t len = 0;
+      RETURN_IF_NOT_OK(input->GetStringLength(&len));
+      JpegSetSource(&cinfo, input->GetStringsBuffer(), len);
+    } else {
+      JpegSetSource(&cinfo, input->GetMutableBuffer(), input->SizeInBytes());
+    }
     (void)jpeg_read_header(&cinfo, TRUE);
     jpeg_calc_output_dimensions(&cinfo);
     RETURN_IF_NOT_OK(CheckJpegExit(&cinfo));
@@ -1927,7 +2078,7 @@ Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     }
 
     std::vector<float_t> matrix;
-    RETURN_IF_NOT_OK(GetAffineMatrix(input, &matrix, degrees, translation, scale, shear));
+    RETURN_IF_NOT_OK(GetAffineMatrix(input_cv, &matrix, degrees, translation, scale, shear));
     cv::Mat affine_mat(matrix);
     affine_mat = affine_mat.reshape(1, {2, 3});
 
@@ -2408,7 +2559,11 @@ Status WriteFile(const std::string &filename, const std::shared_ptr<Tensor> &dat
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
   if (data_size > 0) {
-    data_buffer = (const char *)data->GetBuffer();
+    if (data->type() == DataType::DE_BYTES) {
+      data_buffer = (const char *)data->GetStringsBuffer();
+    } else {
+      data_buffer = (const char *)data->GetMutableBuffer();
+    }
     if (data_buffer == nullptr) {
       err_msg = "WriteFile: Invalid data->GetBufferSize() , should not be nullptr.";
       RETURN_STATUS_UNEXPECTED(err_msg);
@@ -2626,18 +2781,29 @@ Status DumpImageAndAppendStatus(const std::shared_ptr<Tensor> &image, const Stat
   std::string file_name = "./abnormal_image.";
   std::string file_suffix;
   std::string error_info = local_status.GetErrDescription();
-  if (image->SizeInBytes() == 0) {
+
+  uint32_t image_length = 0;
+  uchar *image_ptr = nullptr;
+  if (image->type() == DataType::DE_BYTES) {
+    RETURN_IF_NOT_OK(image->GetStringLength(&image_length));
+    image_ptr = image->GetStringsBuffer();
+  } else {
+    image_length = image->SizeInBytes();
+    image_ptr = image->GetMutableBuffer();
+  }
+
+  if (image_length == 0) {
     return local_status;
   }
 
-  if (memcmp(image->GetBuffer(), kJpegMagic, kJpegMagicLen) == 0) {  // support
+  if (memcmp(image_ptr, kJpegMagic, kJpegMagicLen) == 0) {  // support
     file_suffix = "jpg";
-  } else if (memcmp(image->GetBuffer(), kPngMagic, kPngMagicLen) == 0) {  // support
+  } else if (memcmp(image_ptr, kPngMagic, kPngMagicLen) == 0) {  // support
     file_suffix = "png";
-  } else if (memcmp(image->GetBuffer(), kBmpMagic, kBmpMagicLen) == 0) {  // support
+  } else if (memcmp(image_ptr, kBmpMagic, kBmpMagicLen) == 0) {  // support
     file_suffix = "bmp";
-  } else if (memcmp(image->GetBuffer(), kTiffMagic1, kTiffMagicLen) == 0 ||  // support
-             memcmp(image->GetBuffer(), kTiffMagic2, kTiffMagicLen) == 0) {
+  } else if (memcmp(image_ptr, kTiffMagic1, kTiffMagicLen) == 0 ||  // support
+             memcmp(image_ptr, kTiffMagic2, kTiffMagicLen) == 0) {
     file_suffix = "tif";
   } else {
     file_suffix = "exception";
@@ -2669,10 +2835,17 @@ Status CheckUnsupportedImage(const std::shared_ptr<Tensor> &image) {
     RETURN_STATUS_UNEXPECTED("Image file size is 0.");
   }
 
-  if (memcmp(image->GetBuffer(), kGifMagic, kGifMagicLen) == 0) {  // unsupported
+  uchar *image_ptr = nullptr;
+  if (image->type() == DataType::DE_BYTES) {
+    image_ptr = image->GetStringsBuffer();
+  } else {
+    image_ptr = image->GetMutableBuffer();
+  }
+
+  if (memcmp(image_ptr, kGifMagic, kGifMagicLen) == 0) {  // unsupported
     file_suffix = "gif";
     unsupport_flag = true;
-  } else if (memcmp(image->GetBuffer() + 7, kWebpMagic, kWebpMagicLen) == 0) {  // unsupported: skip the 7 bytes
+  } else if (memcmp(image_ptr + 7, kWebpMagic, kWebpMagicLen) == 0) {  // unsupported: skip the 7 bytes
     file_suffix = "webp";
     unsupport_flag = true;
   }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,20 +15,19 @@
  */
 
 #include "frontend/parallel/tensor_layout/redistribution_operator_infer.h"
-
 #include <utility>
-
 #include "frontend/parallel/device_manager.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
 #include "include/common/utils/parallel_context.h"
 
 namespace mindspore {
 namespace parallel {
 Status RedistributionOperatorInfer::Init(const TensorLayout &tensor_layout, const Map &out_tensor_map,
-                                         RankList dev_list, bool is_cost_model) {
+                                         RankList dev_list, bool is_cost_model, bool is_dynamic_shape) {
   in_tensor_map_ = tensor_layout.tensor_map();
   dev_mat_ = tensor_layout.device_arrangement();
-
-  if (in_tensor_map_.GetDimSize() == 0 || out_tensor_map.GetDimSize() != in_tensor_map_.GetDimSize()) {
+  if (!is_dynamic_shape &&
+      (in_tensor_map_.GetDimSize() == 0 || out_tensor_map.GetDimSize() != in_tensor_map_.GetDimSize())) {
     MS_LOG(ERROR) << "Invalid input when initialize RedistributionOperatorInfer!";
     return Status::FAILED;
   }
@@ -40,10 +39,12 @@ Status RedistributionOperatorInfer::Init(const TensorLayout &tensor_layout, cons
   operator_list_.clear();
   operator_vector_.clear();
   output_info_vector_.clear();
-
-  if (constructor_.Init(dev_list_, dev_mat_.array(), is_cost_model) != Status::SUCCESS) {
+  if (constructor_.Init(dev_list_, dev_mat_.array(), is_cost_model, is_dynamic_shape) != Status::SUCCESS) {
     MS_LOG(ERROR) << "Init constructor failed";
     return Status::FAILED;
+  }
+  if (virtual_rank_ >= 0) {
+    constructor_.SetVirtualRank(virtual_rank_);
   }
   constructor_.UpdateTensorShape(cur_tensor_layout_.slice_shape().array());
 
@@ -57,7 +58,45 @@ Status RedistributionOperatorInfer::Init(const TensorLayout &tensor_layout, cons
   return Status::SUCCESS;
 }
 
+Status RedistributionOperatorInfer::MergePartialToFullForReshapeHasMultiDynamicAxis() {
+  for (size_t i = 0; i < this->in_tensor_map_.array().size(); ++i) {
+    int64_t matrix_index = this->in_tensor_map_.GetDimByIdx(i);
+    if (matrix_index == -1) {
+      continue;
+    }
+    int64_t shard_value = this->dev_mat_.GetDimByReverseIdx(LongToSize(matrix_index));
+    Args args = {
+      SizeToLong(i),  // TRANSFER_CONCAT_TENSOR_DIM_INDEX
+      matrix_index,   // TRANSFER_CONCAT_DEV_DIM_INDEX
+      shard_value     // TRANSFER_CONCAT_SPLIT_COUNT_INDEX
+    };
+    if (InsertOperator(CONCAT_BY_AXIS, args) == Status::FAILED) {
+      return Status::FAILED;
+    }
+  }
+  return Status::SUCCESS;
+}
+
+Status RedistributionOperatorInfer::SegmentFullShapeToPartial() {
+  // According to out layout tensor map, insert split.
+  for (size_t i = 0; i < this->out_tensor_map_.array().size(); ++i) {
+    int64_t matrix_index = this->out_tensor_map_.GetDimByIdx(i);
+    if (matrix_index == -1) {
+      continue;
+    }
+    constructor_.UpdateTensorShape(cur_tensor_layout_.tensor_shape().array());
+    // Insert Split on each dim.
+    Args args = {dev_mat_.GetDimByReverseIdx(LongToSize(matrix_index)), SizeToLong(i), matrix_index};
+    if (InsertOperator(SPLIT_BY_AXIS, args) == Status::FAILED) {
+      MS_LOG(ERROR) << "Insert SplitByAxis Error!";
+      return Status::FAILED;
+    }
+  }
+  return Status::SUCCESS;
+}
+
 Status RedistributionOperatorInfer::InferRedistributionOperator() {
+  this->constructor_.UpdateTensorShape(cur_tensor_layout_.slice_shape().array());
   while (!map_.empty()) {
     size_t len_global = operator_list_.size();
 
@@ -269,20 +308,20 @@ Status RedistributionOperatorInfer::TransferConcatByAxis(const Args &args) {
     return Status::FAILED;
   } else {
     operator_vector_.push_back(constructor_.GetOperator());
-    output_info_vector_.push_back(std::make_pair(false, 0));
+    (void)output_info_vector_.emplace_back(false, 0);
   }
   if (tensor_dim != 0) {
     if (constructor_.SplitOP(split_count) != Status::SUCCESS) {
       return Status::FAILED;
     } else {
       operator_vector_.push_back(constructor_.GetOperator());
-      output_info_vector_.push_back(std::make_pair(true, split_count));
+      (void)output_info_vector_.emplace_back(true, split_count);
     }
     if (constructor_.ConcatOP(tensor_dim) != Status::SUCCESS) {
       return Status::FAILED;
     } else {
       operator_vector_.push_back(constructor_.GetOperator());
-      output_info_vector_.push_back(std::make_pair(false, 0));
+      (void)output_info_vector_.emplace_back(false, 0);
     }
   }
   if (cur_tensor_layout_.UpdateTensorMap(LongToSize(tensor_dim), NONE) == Status::FAILED) {

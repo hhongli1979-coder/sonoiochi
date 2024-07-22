@@ -19,11 +19,17 @@
 #include <iomanip>
 #include <utility>
 #include "utils/file_utils.h"
+#include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
+#ifdef ENABLE_DEBUGGER
+#include "include/backend/debug/profiler/profiling.h"
+#include "common/debug/profiler/profiling_framework_data.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
 static const int kPrecisionDigits = 2;
+static const double kNsToUs = 1000;
 
 // The string of json file.
 static const char kJsonName[] = "name";
@@ -33,6 +39,10 @@ static const char kJsonTid[] = "tid";
 static const char kJsonTs[] = "ts";
 static const char kJsonDur[] = "dur";
 static const char kJsonPhX[] = "X";
+static const char kJsonArgs[] = "args";
+static const char kJsonFlowId[] = "flow_id";
+static const char kJsonPyStack[] = "py-stack";
+static const char kNameFlow[] = "flow";
 
 // The env of runtime profiler.
 static const char kEnableRuntimeProfiler[] = "MS_ENABLE_RUNTIME_PROFILER";
@@ -42,61 +52,6 @@ static const char kRuntimeProfilerTopNum[] = "MS_ENABLE_PROFILER_TOP_NUM";
 static const char kJsonFileName[] = "RuntimeProfilerJson";
 static const char kSummaryInfoFileName[] = "RuntimeProfilerSummary";
 static const char kDetailInfoFileName[] = "RuntimeProfilerDetail";
-
-static const std::map<ProfilerStage, std::string> kProfilerStageString = {
-  {ProfilerStage::kDefault, "Default"},
-  {ProfilerStage::kPython, "Python"},
-  {ProfilerStage::kRunGraph, "RunGraph"},
-  {ProfilerStage::kRunGradGraph, "RunGradGraph"},
-  {ProfilerStage::kRunOp, "RunOp"},
-  {ProfilerStage::kAsnumpy, "Asnumpy"},
-  {ProfilerStage::kCompileGradGraph, "CompileGradGraph"},
-  {ProfilerStage::kWaitPipeline, "WaitPipeline"},
-  {ProfilerStage::kSyncStream, "SyncStream"},
-};
-
-static const std::map<ProfilerModule, std::string> kProfilerModuleString = {
-  {ProfilerModule::kDefault, "Default"},
-  {ProfilerModule::kRuntime, "RuntimeFramework"},
-  {ProfilerModule::kPynative, "PynativeFramework"},
-  {ProfilerModule::kKernel, "Kernel"},
-  {ProfilerModule::kPython, "Python"},
-  {ProfilerModule::kOther, "Other"},
-};
-
-static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
-  {ProfilerEvent::kDefault, "Default"},
-  {ProfilerEvent::kKernelInfer, "KernelInfer"},
-  {ProfilerEvent::kKernelResize, "KernelResize"},
-  {ProfilerEvent::kKernelLaunch, "KernelLaunch"},
-  {ProfilerEvent::kKernelUpdate, "KernelUpdate"},
-  {ProfilerEvent::kGraphLaunch, "GraphLaunch"},
-  {ProfilerEvent::kInputProcess, "InputProcess"},
-  {ProfilerEvent::kOutputProcess, "OutputProcess"},
-  {ProfilerEvent::kWaitTaskFinish, "WaitTaskFinish"},
-  {ProfilerEvent::kPreLaunch, "PreLaunch"},
-  {ProfilerEvent::kPostLaunch, "PostLaunch"},
-  {ProfilerEvent::kSendOutput, "SendOutput"},
-  {ProfilerEvent::kMemoryAlloc, "MemoryAlloc"},
-  {ProfilerEvent::kMemoryFree, "MemoryFree"},
-  {ProfilerEvent::kCopyData, "CopyData"},
-  {ProfilerEvent::kStreamSync, "StreamSync"},
-  // Inner event.
-  {ProfilerEvent::kKernelInferInner, "KernelInferInner"},
-  {ProfilerEvent::kKernelInferDataSync, "KernelInferDataSync"},
-  // PyNative events
-  {ProfilerEvent::kPyNativeFrontendTask, "FrontendTask"},
-  {ProfilerEvent::kPyNativeBackendTask, "BackendTask"},
-  {ProfilerEvent::kPyNativeDeviceTask, "DeviceTask"},
-  {ProfilerEvent::kPyNativeBpropTask, "BpropTask"},
-  {ProfilerEvent::kPyNativeGilAcquire, "AcquireGil"},
-  {ProfilerEvent::kPyNativeCast, "PyNativeCast"},
-  {ProfilerEvent::kPyNativeInfer, "PyNativeInfer"},
-  {ProfilerEvent::kPyNativeOpCompile, "OpCompile"},
-  {ProfilerEvent::kPyNativeGradExpander, "Expander"},
-  {ProfilerEvent::kPyNativeGradUpdateSens, "UpdateSens"},
-  {ProfilerEvent::kPyNativeGradClearTopCell, "ClearTopCell"},
-  {ProfilerEvent::kPyNativeGradClearAutoGradCell, "ClearAutoGradCell"}};
 
 namespace {
 std::string GetRealPathName(const std::string &name) {
@@ -108,27 +63,56 @@ std::string GetRealPathName(const std::string &name) {
   }
   return real_path.value();
 }
+
+uint64_t GetClockTimeNs() {
+  auto ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
 }  // namespace
 
 ProfilerRecorder::ProfilerRecorder(ProfilerModule module, ProfilerEvent event, const std::string &op_name,
-                                   bool is_inner_event) {
-  if (!ProfilerAnalyzer::GetInstance().profiler_enable()) {
+                                   bool is_inner_event, bool need_py_stack, uint64_t flow_id) {
+  auto &profiler = ProfilerAnalyzer::GetInstance();
+  if (!profiler.profiler_enable()) {
     return;
   }
-  data_ = std::make_unique<Data>(module, event, ProfilerAnalyzer::GetInstance().GetBriefName(op_name),
-                                 ProfilerAnalyzer::GetInstance().GetTimeStamp(), is_inner_event);
+  data_ = std::make_unique<Data>(module, event, profiler.GetBriefName(op_name),
+                                 !profiler.enable_by_env() && need_py_stack ? GetPythonStackStr_() : std::string(),
+                                 profiler.GetTimeStamp(), flow_id, is_inner_event);
 }
 
 ProfilerRecorder::~ProfilerRecorder() {
-  if (!ProfilerAnalyzer::GetInstance().profiler_enable()) {
+  auto &profiler = ProfilerAnalyzer::GetInstance();
+  if (!profiler.profiler_enable()) {
     return;
   }
   if (data_ == nullptr) {
     return;
   }
-  ProfilerAnalyzer::GetInstance().RecordData(
-    std::make_shared<ProfilerData>(data_->module_, data_->event_, data_->op_name_, data_->is_inner_event_,
-                                   data_->start_time_, ProfilerAnalyzer::GetInstance().GetTimeStamp()));
+  profiler.RecordData(std::make_shared<ProfilerData>(data_->module_, data_->event_, data_->op_name_,
+                                                     data_->is_inner_event_, data_->start_time_,
+                                                     profiler.GetTimeStamp(), data_->flow_id_, data_->py_stack_));
+}
+
+PythonProfilerRecorder::PythonProfilerRecorder(const std::string &record_name)
+    : start_time_(0),
+      record_name_(record_name),
+      module_(ProfilerModule::kPython),
+      event_(ProfilerEvent::kPythonObserved) {}
+
+void PythonProfilerRecorder::record_start() {
+  if (runtime::ProfilerAnalyzer::GetInstance().profiler_enable()) {
+    start_time_ = runtime::ProfilerAnalyzer::GetInstance().GetTimeStamp();
+  }
+}
+
+void PythonProfilerRecorder::record_end() {
+  if (runtime::ProfilerAnalyzer::GetInstance().profiler_enable()) {
+    auto end_time = runtime::ProfilerAnalyzer::GetInstance().GetTimeStamp();
+    runtime::ProfilerAnalyzer::GetInstance().RecordData(
+      std::make_shared<runtime::ProfilerData>(module_, event_, record_name_, false, start_time_, end_time));
+  }
 }
 
 ProfilerStageRecorder::ProfilerStageRecorder(ProfilerStage stage) {
@@ -156,7 +140,7 @@ void ProfilerAnalyzer::Initialize() {
   if (init_) {
     return;
   }
-  std::unique_lock<std::mutex> lock(data_mutex_);
+  std::unique_lock<SpinLock> lock(data_mutex_);
   init_ = true;
 
   if (common::GetEnv(kEnableRuntimeProfiler) != "1") {
@@ -178,18 +162,10 @@ void ProfilerAnalyzer::Initialize() {
   detail_info_file_name_ = GetRealPathName(kDetailInfoFileName + now_time + ".csv");
 }
 
-std::string ProfilerAnalyzer::GetTidString(const std::thread::id &tid) const {
-  auto iter = thread_id_to_name_.find(tid);
-  if (iter != thread_id_to_name_.end()) {
-    return iter->second;
-  }
-  std::stringstream ss;
-  ss << tid;
-  return ss.str();
-}
+bool ProfilerAnalyzer::profiler_enable() const { return profiler_enable_ || mi_profiler_enable_; }
 
 void ProfilerAnalyzer::SetThreadIdToName(const std::thread::id &id, const std::string &name) {
-  std::unique_lock<std::mutex> lock(data_mutex_);
+  std::unique_lock<SpinLock> lock(data_mutex_);
   thread_id_to_name_[id] = name;
 }
 
@@ -215,7 +191,7 @@ void ProfilerAnalyzer::ProcessData() {
 }
 
 void ProfilerAnalyzer::Clear() noexcept {
-  std::unique_lock<std::mutex> lock(data_mutex_);
+  std::unique_lock<SpinLock> lock(data_mutex_);
   if (!init_ || !profiler_enable_ || data_line_.empty()) {
     return;
   }
@@ -231,10 +207,18 @@ void ProfilerAnalyzer::Clear() noexcept {
   init_ = false;
 }
 
+void ProfilerAnalyzer::EnableMiProfile() { mi_profiler_enable_ = true; }
+
 uint64_t ProfilerAnalyzer::GetTimeStamp() const noexcept {
-  auto now_time = std::chrono::steady_clock::now();
-  int64_t us_time_stamp = std::chrono::duration_cast<std::chrono::microseconds>(now_time.time_since_epoch()).count();
-  return static_cast<uint64_t>(us_time_stamp);
+  if (profiler_enable_) {
+    return GetClockTimeNs();
+  }
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__) && \
+  defined(ENABLE_DEBUGGER)
+  return profiler::GetClockSyscnt();
+#else
+  return 0;
+#endif
 }
 
 // For example: ScopeName(XX/XX/ReLU-op1) --> BriefName(ReLU)
@@ -249,18 +233,39 @@ std::string ProfilerAnalyzer::GetBriefName(const std::string &scope_name) const 
 }
 
 void ProfilerAnalyzer::RecordData(const ProfilerDataPtr &data) noexcept {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   MS_EXCEPTION_IF_NULL(data);
-  std::unique_lock<std::mutex> lock(data_mutex_);
-  (void)data_.emplace_back(data);
+  std::unique_lock<SpinLock> lock(data_mutex_);
+  if (profiler_enable_) {
+    (void)data_.emplace_back(data);
+  }
+  if (mi_profiler_enable_) {
+#if defined(ENABLE_DEBUGGER)
+    auto ascend_profiler = mindspore::profiler::Profiler::GetInstance(kAscendDevice);
+    if (ascend_profiler != nullptr && ascend_profiler->EnableHostStack()) {
+      profiler::ascend::ProfilingFrameworkData::RecordHostProfile(data, step_);
+    }
+#endif
+  }
+#endif
+}
+
+void ProfilerAnalyzer::RecordFlowData(uint64_t flow_id) {
+  if (!ProfilerAnalyzer::GetInstance().profiler_enable()) {
+    return;
+  }
+  ProfilerAnalyzer::GetInstance().RecordData(std::make_shared<ProfilerData>(
+    ProfilerModule::kDefault, ProfilerEvent::kDefault, kNameFlow, true, ProfilerAnalyzer::GetInstance().GetTimeStamp(),
+    ProfilerAnalyzer::GetInstance().GetTimeStamp(), flow_id));
 }
 
 void ProfilerAnalyzer::StartStep() {
   Initialize();
-  if (!profiler_enable_) {
+  if (!profiler_enable()) {
     return;
   }
 
-  std::unique_lock<std::mutex> lock(data_mutex_);
+  std::unique_lock<SpinLock> lock(data_mutex_);
   ++step_;
   // Reset the saved data.
   data_.clear();
@@ -309,11 +314,11 @@ void ProfilerAnalyzer::ProcessModuleSummaryData(const ProfilerDataSpan &span) {
 }
 
 void ProfilerAnalyzer::EndStep() {
-  if (!profiler_enable_) {
+  if (!profiler_enable()) {
     return;
   }
 
-  std::unique_lock<std::mutex> lock(data_mutex_);
+  std::unique_lock<SpinLock> lock(data_mutex_);
   if (data_.empty()) {
     return;
   }
@@ -335,9 +340,15 @@ void ProfilerAnalyzer::SaveJsonData(const ProfilerDataPtr &data) {
   }
   json_data[kJsonPh] = kJsonPhX;
   json_data[kJsonPid] = std::to_string(data->pid_);
-  json_data[kJsonTid] = GetTidString(data->tid_);
-  json_data[kJsonTs] = data->start_time_;
-  json_data[kJsonDur] = data->dur_time_;
+  json_data[kJsonTid] = std::to_string(data->tid_);
+  json_data[kJsonTs] = static_cast<double>(data->start_time_) / kNsToUs;
+  json_data[kJsonDur] = static_cast<double>(data->dur_time_) / kNsToUs;
+  nlohmann::json args;
+  args[kJsonFlowId] = data->flow_id_;
+  if (!data->py_stack_.empty()) {
+    args[kJsonPyStack] = data->py_stack_;
+  }
+  json_data[kJsonArgs] = args;
 
   (void)json_infos_.emplace_back(json_data);
 }
@@ -399,7 +410,7 @@ void ProfilerAnalyzer::AnalyzeModuleSummaryData(const ProfilerDataPtr &data) {
 void ProfilerAnalyzer::AnalyzeEventSummaryData(const ProfilerDataPtr &data) {
   MS_EXCEPTION_IF_NULL(data);
   if (module_infos_.count(data->module_) == 0) {
-    MS_LOG(ERROR) << "Summarize Unknown module : " << data->module_ << ", will skip current data.";
+    MS_LOG(INFO) << "Summarize Unknown module : " << data->module_ << ", will skip current data.";
     return;
   }
 
@@ -451,14 +462,14 @@ void ProfilerAnalyzer::DumpDetailData(const size_t step, const ProfilerDataSpan 
     return;
   }
 
-  ofs << "[Step:" << step << " step_time:" << step_time_ << "us, module_total_time:" << module_total_time_ << "us]\n";
+  ofs << "[Step:" << step << " step_time:" << step_time_ << "ns, module_total_time:" << module_total_time_ << "ns]\n";
   for (auto &data : span) {
     MS_EXCEPTION_IF_NULL(data);
     std::string title_name = data->is_stage_ ? ("stage:" + kProfilerStageString.at(data->stage_))
                                              : ("module:" + kProfilerModuleString.at(data->module_));
     ofs << title_name << ", event:" << kProfilerEventString.at(data->event_) << ", op:" << data->op_name_
         << ", start_time:" << data->start_time_ << ", end_time:" << data->end_time_ << ", dur_time:," << data->dur_time_
-        << ",us, tid:" << GetTidString(data->tid_) << ", pid:" << data->pid_ << "\n";
+        << ",ns, tid:" << std::to_string(data->tid_) << ", pid:" << data->pid_ << "\n";
   }
   ofs << "\n";
 
@@ -468,8 +479,8 @@ void ProfilerAnalyzer::DumpDetailData(const size_t step, const ProfilerDataSpan 
 void ProfilerAnalyzer::DumpSummaryData(const size_t step) const {
   // Fill the summary info.
   std::stringstream string_stream;
-  string_stream << "[Step:" << step << ", step_time:" << step_time_ << "us, module_total_time:" << module_total_time_
-                << "us]\n";
+  string_stream << "[Step:" << step << ", step_time:" << step_time_ << "ns, module_total_time:" << module_total_time_
+                << "ns]\n";
   DumpModuleSummaryData(string_stream);
   DumpStageSummaryData(string_stream);
   std::cout << string_stream.str() << std::endl;
@@ -500,8 +511,8 @@ void ProfilerAnalyzer::DumpStageSummaryData(std::stringstream &string_stream) co
     auto &stage_statistics_info = order_stage_info.second;
     string_stream << "Stage:" << stage_statistics_info->name_ << std::fixed << std::setprecision(kPrecisionDigits)
                   << ", total_time:" << stage_statistics_info->total_time_
-                  << "us, average_time:" << stage_statistics_info->average_time_
-                  << "us, total_count:" << stage_statistics_info->count_
+                  << "ns, average_time:" << stage_statistics_info->average_time_
+                  << "ns, total_count:" << stage_statistics_info->count_
                   << ", percent:" << stage_statistics_info->percent_ << "%\n";
     string_stream << "\n";
   }
@@ -526,8 +537,8 @@ void ProfilerAnalyzer::DumpModuleSummaryData(std::stringstream &string_stream) c
     auto &module_statistics_info = order_module_info.second->module_statistics_info_;
     string_stream << "Module:" << module_statistics_info->name_ << std::fixed << std::setprecision(kPrecisionDigits)
                   << ", total_time:" << module_statistics_info->total_time_
-                  << "us, average_time:" << module_statistics_info->average_time_
-                  << "us, total_count:" << module_statistics_info->count_
+                  << "ns, average_time:" << module_statistics_info->average_time_
+                  << "ns, total_count:" << module_statistics_info->count_
                   << ", percent:" << module_statistics_info->percent_ << "%\n";
     DumpEventSummaryData(order_module_info.second->event_infos_, string_stream);
   }
@@ -557,8 +568,8 @@ void ProfilerAnalyzer::DumpEventSummaryData(const std::map<ProfilerEvent, Profil
     auto &event_statistics_info = order_event_info.second->event_statistics_info_;
     string_stream << "  Event:" << event_statistics_info->name_ << std::fixed << std::setprecision(kPrecisionDigits)
                   << ", total_time:" << event_statistics_info->total_time_
-                  << "us, average_time:" << event_statistics_info->average_time_
-                  << "us, total_count:" << event_statistics_info->count_
+                  << "ns, average_time:" << event_statistics_info->average_time_
+                  << "ns, total_count:" << event_statistics_info->count_
                   << ", percent:" << event_statistics_info->percent_ << "%\n";
     DumpOpSummaryData(order_event_info.second->op_infos_, string_stream);
   }
@@ -568,8 +579,8 @@ void ProfilerAnalyzer::DumpEventSummaryData(const std::map<ProfilerEvent, Profil
     auto &event_statistics_info = order_inner_event_info.second->event_statistics_info_;
     string_stream << "  EventInner:" << event_statistics_info->name_ << std::fixed
                   << std::setprecision(kPrecisionDigits) << ", total_time:" << event_statistics_info->total_time_
-                  << "us, average_time:" << event_statistics_info->average_time_
-                  << "us, total_count:" << event_statistics_info->count_ << "\n";
+                  << "ns, average_time:" << event_statistics_info->average_time_
+                  << "ns, total_count:" << event_statistics_info->count_ << "\n";
     DumpOpSummaryData(order_inner_event_info.second->op_infos_, string_stream);
   }
 
@@ -604,8 +615,8 @@ void ProfilerAnalyzer::DumpOpSummaryData(const mindspore::HashMap<std::string, P
     auto &op_statistics_info = order_op_info.second;
     string_stream << "      Op:" << op_statistics_info->name_ << std::fixed << std::setprecision(kPrecisionDigits)
                   << ", total_time:" << op_statistics_info->total_time_
-                  << "us, average_time:" << op_statistics_info->average_time_
-                  << "us, total_count:" << op_statistics_info->count_;
+                  << "ns, average_time:" << op_statistics_info->average_time_
+                  << "ns, total_count:" << op_statistics_info->count_;
     if (op_statistics_info->is_inner_info_) {
       string_stream << "\n";
     } else {
@@ -623,8 +634,8 @@ void ProfilerAnalyzer::DumpOpSummaryData(const mindspore::HashMap<std::string, P
     auto &op_statistics_info = order_op_info.second;
     string_stream << "      Op:" << op_statistics_info->name_ << std::fixed << std::setprecision(kPrecisionDigits)
                   << ", average_time:" << op_statistics_info->average_time_
-                  << "us, total_time:" << op_statistics_info->total_time_
-                  << "us, total_count:" << op_statistics_info->count_;
+                  << "ns, total_time:" << op_statistics_info->total_time_
+                  << "ns, total_count:" << op_statistics_info->count_;
     if (op_statistics_info->is_inner_info_) {
       string_stream << "\n";
     } else {

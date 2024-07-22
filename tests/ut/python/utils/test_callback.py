@@ -30,7 +30,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.optim import Momentum
 from mindspore.train import ModelCheckpoint, RunContext, LossMonitor, Callback, CheckpointConfig, \
-    LambdaCallback, History
+    LambdaCallback, History, MindIOTTPAdapter
 from mindspore.train.callback import _InternalCallbackParam, _CallbackManager, _checkpoint_cb_for_save_op, _set_cur_net
 from mindspore.train.callback._checkpoint import _chg_ckpt_file_name_if_same_exist
 
@@ -370,6 +370,76 @@ def test_callbackmanager_exit_called():
     assert mock_exit.call_count == 2
 
 
+def prefix_func(cb_params):
+    return str(cb_params.cur_step_num) + "_custom_file"
+
+
+def directory_func(cb_params):
+    return "./custom_ckpt"
+
+
+def custom_checkpoint_dir_and_prefix(prefix, directory):
+    train_config = CheckpointConfig(
+        save_checkpoint_steps=16,
+        save_checkpoint_seconds=100,
+        keep_checkpoint_max=0,
+        keep_checkpoint_per_n_minutes=1)
+    ckpt_cb = ModelCheckpoint(prefix=prefix, directory=directory, config=train_config)
+    cb_params = _InternalCallbackParam()
+    net = Net()
+    loss = nn.SoftmaxCrossEntropyWithLogits()
+    optim = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    network_ = WithLossCell(net, loss)
+    _train_network = TrainOneStepCell(network_, optim)
+    cb_params.train_network = _train_network
+    cb_params.epoch_num = 10
+    cb_params.cur_epoch_num = 4
+    cb_params.cur_step_num = 128
+    cb_params.batch_num = 32
+    run_context = RunContext(cb_params)
+    ckpt_cb.begin(run_context)
+    ckpt_cb.step_end(run_context)
+
+
+def test_checkpoint_custom_dir_and_prefix():
+    """
+    Feature: callback
+    Description: Test checkpoint save ckpt with custom dir and custom prefix
+    Expectation: run success
+    """
+    custom_checkpoint_dir_and_prefix(prefix_func, directory_func)
+    ckpt_name = './custom_ckpt/128_custom_file.ckpt'
+    assert os.path.exists(ckpt_name)
+    os.chmod(ckpt_name, stat.S_IWRITE)
+    os.remove(ckpt_name)
+
+
+def test_checkpoint_custom_dir():
+    """
+    Feature: callback
+    Description: Test checkpoint save ckpt with custom dir
+    Expectation: run success
+    """
+    custom_checkpoint_dir_and_prefix("100", directory_func)
+    ckpt_name = './custom_ckpt/100-4_32.ckpt'
+    assert os.path.exists(ckpt_name)
+    os.chmod(ckpt_name, stat.S_IWRITE)
+    os.remove(ckpt_name)
+
+
+def test_checkpoint_custom_prefix():
+    """
+    Feature: callback
+    Description: Test checkpoint save ckpt with custom prefix
+    Expectation: run success
+    """
+    custom_checkpoint_dir_and_prefix(prefix_func, "./ckpt_path")
+    ckpt_name = './ckpt_path/128_custom_file.ckpt'
+    assert os.path.exists(ckpt_name)
+    os.chmod(ckpt_name, stat.S_IWRITE)
+    os.remove(ckpt_name)
+
+
 def test_callbackmanager_exit_called_when_raises():
     """
     Feature: callback
@@ -526,3 +596,55 @@ def test_lambda():
         callbacklist.on_train_step_end(run_context)
         callbacklist.on_train_epoch_end(run_context)
         callbacklist.on_train_end(run_context)
+
+
+def test_mindio_ttp_adapter():
+    """
+    Feature: callback.
+    Description: Test mindio adapter callback.
+    Expectation: run success.
+    """
+    with pytest.raises(ModuleNotFoundError):
+        mindio_cb = MindIOTTPAdapter(
+            controller_ip="192.168.0.1",
+            controller_port=8080,
+            ckpt_save_path='./ckpt'
+        )
+    _mock = mock.Mock()
+    modules = {"mindio_ttp": _mock, "mindio_ttp.framework_ttp": _mock.module}
+    with mock.patch.dict("sys.modules", modules):
+        context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+        mindio_cb = MindIOTTPAdapter(
+            controller_ip="192.168.0.1",
+            controller_port=8080,
+            ckpt_save_path='./ckpt')
+        assert mindio_cb.enable is False
+
+        os.environ["MS_ENABLE_MINDIO_GRACEFUL_EXIT"] = 'true'
+        os.environ["MS_MINDIO_TTP_LIB_PATH"] = os.path.abspath(__file__)
+        mindio_cb = MindIOTTPAdapter(
+            controller_ip="192.168.0.1",
+            controller_port=8080,
+            ckpt_save_path='./ckpt')
+        assert mindio_cb.enable is True
+
+        cb_params = _InternalCallbackParam()
+        cb_params.cur_epoch_num = 4
+        cb_params.epoch_num = 4
+        cb_params.cur_step_num = 2
+        cb_params.dataset_sink_mode = True
+        cb_params.sink_size = 1
+        run_context = RunContext(cb_params)
+        mindio_cb.on_train_step_end(run_context)
+        assert mindio_cb.enable is False
+
+        mindio_cb = MindIOTTPAdapter(
+            controller_ip="192.168.0.1",
+            controller_port=8080,
+            ckpt_save_path='./ckpt')
+        assert mindio_cb.enable is True
+        context.set_auto_parallel_context(
+            parallel_mode=context.ParallelMode.SEMI_AUTO_PARALLEL, pipeline_stages=2)
+        # for no distribution environment is init, runtime errors occur
+        with pytest.raises(RuntimeError):
+            mindio_cb.on_train_step_end(run_context)

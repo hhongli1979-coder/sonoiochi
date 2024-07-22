@@ -36,14 +36,12 @@ class MaxPool3DGradWithArgmaxCpuKernelMod : public NativeCpuKernelMod {
   MaxPool3DGradWithArgmaxCpuKernelMod() = default;
   ~MaxPool3DGradWithArgmaxCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override {
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs) override {
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
@@ -63,18 +61,19 @@ class MaxPool3DGradWithArgmaxCpuKernelMod : public NativeCpuKernelMod {
   void MaxPool3DGradWithArgmaxSingleCompute(DATA_T *input_grad, INDICES_T *input_argmax, DATA_T *output_y, size_t iD,
                                             size_t iH, size_t iW, size_t oD, size_t oH, size_t oW, size_t kD, size_t kH,
                                             size_t kW, size_t sD, size_t sH, size_t sW, size_t pD, size_t pH, size_t pW,
-                                            size_t dD, size_t dH, size_t dW);
+                                            size_t dD, size_t dH, size_t dW, size_t input_grads_len,
+                                            size_t input_argmax_len, size_t output_y_len);
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   template <typename DATA_T, typename INDICES_T>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                    const std::vector<AddressPtr> &outputs);
+  bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                    const std::vector<KernelTensor *> &outputs);
   using MaxPool3DGradWithArgmaxFunc =
-    std::function<bool(MaxPool3DGradWithArgmaxCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
+    std::function<bool(MaxPool3DGradWithArgmaxCpuKernelMod *, const std::vector<kernel::KernelTensor *> &,
+                       const std::vector<kernel::KernelTensor *> &, const std::vector<kernel::KernelTensor *> &)>;
   static std::vector<std::pair<KernelAttr, MaxPool3DGradWithArgmaxFunc>> func_list_;
   MaxPool3DGradWithArgmaxFunc kernel_func_;
   std::vector<int64_t> x_shape_;

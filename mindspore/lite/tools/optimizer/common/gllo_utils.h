@@ -108,13 +108,21 @@ AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index);
 STATUS TransFilterFormat(const tensor::TensorPtr &tensor, schema::Format src_format, schema::Format dst_format);
 
 ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::TensorPtr &tensor_info,
-                                const std::string &node_name);
+                                const std::string &node_name, bool keep_origin_dtype = false);
 
 ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
                                         const std::string &node_name, bool empty_shape = false);
 
+ParameterPtr BuildInt64ValueParameterNode(const FuncGraphPtr &func_graph, const int64_t &data,
+                                          const std::string &node_name, bool empty_shape = false);
+
+ValueNodePtr BuildIntVecValueNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data);
+
 ParameterPtr BuildIntVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
                                       const std::string &node_name);
+
+ParameterPtr BuildInt64VecParameterNode(const FuncGraphPtr &func_graph, const std::vector<int64_t> &data,
+                                        const std::string &node_name);
 
 ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<int32_t>> &data,
                                         const std::string &node_name);
@@ -124,6 +132,9 @@ ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const 
 
 ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<float> &data,
                                         const std::string &node_name);
+
+ParameterPtr BuildFloat16ValueParameterNode(const FuncGraphPtr &func_graph, const float &data,
+                                            const std::string &node_name, bool empty_shape);
 
 ParameterPtr BuildFloat16VecParameterNode(const FuncGraphPtr &func_graph, const std::vector<float16> &data,
                                           const std::string &node_name);
@@ -142,6 +153,10 @@ CNodePtr GenReshapeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_
 
 CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &indices,
                        const std::string &cnode_name, const std::vector<int> &axis = {0});
+
+CNodePtr GenGatherNodeDynamicIndex(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
+                                   const AnfNodePtr &indices_node, const std::string &cnode_name,
+                                   const std::vector<int> &axis);
 
 CNodePtr GenConcatNode(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &input_node_vec,
                        const std::string &cnode_name, int64_t axis = 0);
@@ -188,6 +203,10 @@ inline bool IsSpecifiedNode(const BaseRef &n) {
   }
   return false;
 }
+
+tensor::TensorPtr GetTensorFromParameterNode(const EquivPtr &equiv, const VarPtr &input);
+const float GetFloatParameterValue(const EquivPtr &equiv, const VarPtr &input);
+const int GetIntParameterValue(const EquivPtr &equiv, const VarPtr &input);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_COMMON_GLLO_UTILS_H_

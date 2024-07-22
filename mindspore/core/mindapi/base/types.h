@@ -71,6 +71,11 @@ enum ActivationType : int64_t {
   GELU = 19,
   GLU = 20,
   UNKNOWN = 21,
+  FASTGELU = 22,
+  SILU = 23,
+  GEGLU = 24,
+  SWIGLU = 25,
+  REGLU = 26,
 };
 
 enum ReduceMode : int64_t {
@@ -99,12 +104,14 @@ enum Reduction : int64_t {
   REDUCTION_SUM = 0,
   MEAN = 1,
   NONE = 2,
+  UPDATE = 3,
 };
 
 enum PadMode : int64_t {
   PAD = 0,
   SAME = 1,
   VALID = 2,
+  FULL = 3,
 };
 
 enum class LshProjectionType : int64_t {
@@ -124,5 +131,11 @@ enum PoolMode : int64_t {
   MAX_POOLING = 0,
   MEAN_POOLING = 1,
 };
+
+enum NormMode : int64_t { BACKWARD = 0, FORWARD = 1, ORTHO = 2 };
+
+// float is a float64 in python. But for some historical reason, python float is converted to float32 in
+using pyfloat = float;
+using pyint = int32_t;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDAPI_BASE_TYPES_H_

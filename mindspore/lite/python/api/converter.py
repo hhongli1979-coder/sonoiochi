@@ -621,30 +621,30 @@ class Converter:
     @property
     def weight_fp16(self):
         """
-        Get the status whether the model will be saved as the Float16 data type.
+        Get the status whether the model will be saved as the float16 data type.
 
         Returns:
-            bool, whether the model will be saved as the Float16 data type. If it is ``True``, the const Tensor of the
-            Float32 in the model will be saved as the Float16 data type during Converter, and the generated model
+            bool, whether the model will be saved as the float16 data type. If it is ``True``, the const Tensor of the
+            float32 in the model will be saved as the float16 data type during Converter, and the generated model
             size will be compressed. Then, according to `Context.CPU` 's `precision_mode` parameter determines the
             inputs' data type to perform inference. The priority of `weight_fp16` is very low. For example, if
             quantization is enabled, for the weight of the quantized, `weight_fp16` will not take effect again.
-            `weight_fp16` only effective for the const Tensor in Float32 data type.
+            `weight_fp16` only effective for the const Tensor in float32 data type.
         """
         return self._converter.get_weight_fp16()
 
     @weight_fp16.setter
     def weight_fp16(self, weight_fp16):
         """
-        Set whether the model will be saved as the Float16 data type.
+        Set whether the model will be saved as the float16 data type.
 
         Args:
-            weight_fp16 (bool): If it is True, the const Tensor of the Float32 in the model will be saved as the Float16
+            weight_fp16 (bool): If it is True, the const Tensor of the float32 in the model will be saved as the float16
                 data type during Converter, and the generated model size will be compressed. Then, according to
                 `Context.CPU` 's `precision_mode` parameter determines the inputs' data type to perform inference. The
                 priority of `weight_fp16` is very low. For example, if quantization is enabled, for the weight of the
                 quantized, `weight_fp16` will not take effect again. `weight_fp16` only effective for the const Tensor
-                in Float32 data type.
+                in float32 data type.
 
         Raises:
             TypeError: `weight_fp16` is not a bool.
@@ -730,7 +730,8 @@ class Converter:
                 For the configuration parameters related to post training quantization, please refer to
                 `quantization <https://www.mindspore.cn/lite/docs/en/master/use/post_training_quantization.html>`_ .
                 For the configuration parameters related to extension, please refer to
-                `extension  <https://www.mindspore.cn/lite/docs/en/master/use/nnie.html#extension-configuration>`_ .
+                `extension  <https://www.mindspore.cn/lite/docs/en/master/use/converter_register.
+                html#extension-configuration>`_ .
                 For example, "/home/user/model.cfg". Default: ``""``, indicating that no configuration file.
 
         Raises:
@@ -814,7 +815,8 @@ class Converter:
                 `quantization <https://www.mindspore.cn/lite/docs/en/master/use/post_training_quantization.html>`_ .
 
                 For the configuration parameters related to extension, please refer to
-                `extension  <https://www.mindspore.cn/lite/docs/en/master/use/nnie.html#extension-configuration>`_ .
+                `extension  <https://www.mindspore.cn/lite/docs/en/master/use/converter_register.
+                html#extension-configuration>`_ .
 
                 - ``"common_quant_param"``: Common quantization parameter.
                 - ``"mixed_bit_weight_quant_param"``: Mixed bit weight quantization parameter.
@@ -831,7 +833,8 @@ class Converter:
                 `quantization <https://www.mindspore.cn/lite/docs/en/master/use/post_training_quantization.html>`_ .
 
                 For the configuration parameters related to extension, please refer to
-                `extension  <https://www.mindspore.cn/lite/docs/en/master/use/nnie.html#extension-configuration>`_ .
+                `extension  <https://www.mindspore.cn/lite/docs/en/master/use/converter_register.
+                html#extension-configuration>`_ .
 
         Raises:
             TypeError: `section` is not a str.

@@ -16,8 +16,10 @@
 
 #include "src/litert/kernel/ascend/src/model_infer.h"
 #include "common/log_adapter.h"
-#include "acl/acl.h"
 #include "src/litert/kernel/ascend/src/acl_mem_manager.h"
+#include "transform/symbol/acl_mdl_symbol.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore::kernel {
 namespace acl {
@@ -36,7 +38,8 @@ ModelInfer::ModelInfer(const Buffer &om_data, const AclModelOptions &options,
       options_(options),
       model_process_(options),
       config_info_(config_info),
-      acl_env_(nullptr) {}
+      acl_env_(nullptr),
+      device_id_(0) {}
 
 STATUS ModelInfer::Init() {
   if (init_flag_) {
@@ -49,15 +52,15 @@ STATUS ModelInfer::Init() {
     MS_LOG(ERROR) << "Acl init failed.";
     return lite::RET_ERROR;
   }
-  int32_t device_id = options_.device_id;
-  aclError ret = aclrtSetDevice(device_id);
+  device_id_ = options_.device_id;
+  aclError ret = CALL_ASCEND_API(aclrtSetDevice, device_id_);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Acl open device " << device_id << " failed, ret " << ret;
+    MS_LOG(ERROR) << "Acl open device " << device_id_ << " failed, ret " << ret;
     return lite::RET_ERROR;
   }
-  MS_LOG(INFO) << "Open device " << device_id << " success.";
+  MS_LOG(INFO) << "Open device " << device_id_ << " success.";
 
-  ret = aclrtCreateContext(&context_, device_id);
+  ret = CALL_ASCEND_API(aclrtCreateContext, &context_, device_id_);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Acl create context failed, ret " << ret;
     return lite::RET_ERROR;
@@ -65,16 +68,16 @@ STATUS ModelInfer::Init() {
   MS_LOG(INFO) << "Create context success.";
 
   aclrtRunMode run_mode;
-  ret = aclrtGetRunMode(&run_mode);
+  ret = CALL_ASCEND_API(aclrtGetRunMode, &run_mode);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Acl get run mode failed, ret " << ret;
     return lite::RET_ERROR;
   }
   bool is_device = (run_mode == ACL_DEVICE);
   model_process_.SetIsDevice(is_device);
-  MS_LOG(INFO) << "Get run mode success is device input/output " << is_device;
+  MS_LOG(INFO) << "Get run mode success is device input/output " << is_device << " Init acl success, device id "
+               << device_id_;
 
-  MS_LOG(INFO) << "Init acl success, device id " << device_id;
   init_flag_ = true;
   return lite::RET_OK;
 }
@@ -85,7 +88,7 @@ STATUS ModelInfer::Finalize() {
     return lite::RET_OK;
   }
 
-  aclError rt_ret = aclrtSetCurrentContext(context_);
+  aclError rt_ret = CALL_ASCEND_API(aclrtSetCurrentContext, context_);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Set the ascend device context failed, ret " << rt_ret;
     return lite::RET_ERROR;
@@ -98,7 +101,7 @@ STATUS ModelInfer::Finalize() {
     }
   }
   if (context_ != nullptr) {
-    rt_ret = aclrtDestroyContext(context_);
+    rt_ret = CALL_ASCEND_API(aclrtDestroyContext, context_);
     if (rt_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Destroy context failed, ret " << rt_ret;
     }
@@ -106,7 +109,7 @@ STATUS ModelInfer::Finalize() {
   }
   MS_LOG(INFO) << "End to destroy context.";
 
-  rt_ret = aclrtResetDevice(options_.device_id);
+  rt_ret = CALL_ASCEND_API(aclrtResetDevice, options_.device_id);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Reset device " << options_.device_id << " failed, ret " << rt_ret;
   }
@@ -140,7 +143,7 @@ STATUS ModelInfer::Load() {
     load_flag_ = true;
   }
 
-  aclError rt_ret = aclrtSetCurrentContext(context_);
+  aclError rt_ret = CALL_ASCEND_API(aclrtSetCurrentContext, context_);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Set the ascend device context failed, ret = " << rt_ret;
     return lite::RET_ERROR;
@@ -162,12 +165,12 @@ STATUS ModelInfer::LoadAclModel(const Buffer &om_data) {
       MS_LOG(ERROR) << "Call aclmdlQuerySizeFromMem failed, ret = " << acl_ret;
       return lite::RET_ERROR;
     }
-    AclMemManager::GetInstance().UpdateWorkspace(work_size, weight_size);
+    AclMemManager::GetInstance().UpdateWorkspace(work_size, weight_size, device_id_);
     return lite::RET_OK;
   } else if (IsEnableMultiModelSharingMem()) {
     AclModelMemInfo acl_work_mem_info;
     AclModelMemInfo acl_weight_mem_info;
-    auto ret = AclMemManager::GetInstance().GetModelWorkMem(&acl_work_mem_info);
+    auto ret = AclMemManager::GetInstance().GetModelWorkMem(&acl_work_mem_info, device_id_);
     if (ret != lite::RET_OK) {
       MS_LOG(ERROR) << "Get work mem failed.";
       return ret;
@@ -188,7 +191,7 @@ STATUS ModelInfer::LoadAclModel(const Buffer &om_data) {
     }
     model_process_.SetSharingWorkspaceFlag(true);
   } else {
-    auto acl_ret = aclmdlLoadFromMem(om_data.Data(), om_data.DataSize(), &acl_model_id);
+    auto acl_ret = CALL_ASCEND_API(aclmdlLoadFromMem, om_data.Data(), om_data.DataSize(), &acl_model_id);
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Call aclmdlLoadFromMem failed, ret = " << acl_ret;
       return lite::RET_ERROR;
@@ -199,7 +202,7 @@ STATUS ModelInfer::LoadAclModel(const Buffer &om_data) {
   model_process_.set_model_id(acl_model_id);
   auto ret = model_process_.PreInitModelResource();
   if (ret != lite::RET_OK) {
-    (void)aclmdlUnload(acl_model_id);
+    (void)CALL_ASCEND_API(aclmdlUnload, acl_model_id);
     MS_LOG(ERROR) << "Pre init model resource failed.";
     return ret;
   }

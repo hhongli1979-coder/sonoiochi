@@ -152,11 +152,28 @@ Status ShardReader::VerifyDataset(sqlite3 **db, const string &file) {
   }
 
   // sqlite3_open create a database if not found, use sqlite3_open_v2 instead of it
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+  // use "unix-none" to avoid flock and achieve better performance on shared storage platform
+  CHECK_FAIL_RETURN_UNEXPECTED_MR(
+    sqlite3_open_v2(path_utf8.data(), db, SQLITE_OPEN_READONLY, "unix-none") == SQLITE_OK,
+    "Invalid file, failed to open mindrecord meta file. Please check whether the meta file: " + file +
+      ".db exists and do not rename the mindrecord file and meta file.");
+#else
   CHECK_FAIL_RETURN_UNEXPECTED_MR(
     sqlite3_open_v2(path_utf8.data(), db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK,
     "Invalid file, failed to open mindrecord meta file. Please check whether the meta file: " + file +
       ".db exists and do not rename the mindrecord file and meta file.");
+#endif
   MS_LOG(DEBUG) << "Succeed to open meta file, path: " << file << ".db.";
+
+  // starting a transaction during a read-only select operation can solve the problem of frequently
+  // accessing *-journal / *-wal files.
+  auto sql_code = sqlite3_exec(*db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
+  if (sql_code != SQLITE_OK) {
+    sqlite3_free(*db);
+    RETURN_STATUS_UNEXPECTED_MR("Execute SQL statement `BEGIN TRANSACTION;` failed, SQLite result code: " +
+                                std::to_string(sql_code));
+  }
 
   string sql = "SELECT NAME from SHARD_NAME;";
   std::vector<std::vector<std::string>> name;
@@ -323,6 +340,13 @@ void ShardReader::FileStreamsOperator() {
   }
   for (int i = static_cast<int>(database_paths_.size()) - 1; i >= 0; --i) {
     if (database_paths_[i] != nullptr) {
+      auto sql_code = sqlite3_exec(database_paths_[i], "END TRANSACTION;", nullptr, nullptr, nullptr);
+      if (sql_code != SQLITE_OK) {
+        sqlite3_close(database_paths_[i]);
+        MS_LOG(ERROR) << "Execute SQL statement `END TRANSACTION;` failed, SQLite result code: "
+                      << std::to_string(sql_code);
+        continue;
+      }
       auto ret = sqlite3_close(database_paths_[i]);
       if (ret != SQLITE_OK) {
         MS_LOG(ERROR) << "[Internal ERROR] Failed to close meta file, " << ret << ".";
@@ -367,35 +391,34 @@ std::vector<std::tuple<int, int, int, uint64_t>> ShardReader::ReadRowGroupSummar
   if (shard_count <= 0) {
     return row_group_summary;
   }
-  if (shard_count <= kMaxFileCount) {
-    uint32_t total_count = 0;
-    for (int shard_id = 0; shard_id < shard_count; ++shard_id) {
-      // return -1 when page's size equals to 0.
-      auto last_page_id = shard_header_->GetLastPageId(shard_id);
-      if (static_cast<int>(last_page_id) == -1) {
-        // Empty mindrecord file which does not contain any samples
-        MS_LOG(WARNING) << "The mindrecord file: " << file_paths_[shard_id]
-                        << " does not contain any samples, pls remove it.";
-        row_group_summary.emplace_back(shard_id, 0, 0, 0);
-        shard_sample_count_.push_back(total_count);
+
+  uint32_t total_count = 0;
+  for (int shard_id = 0; shard_id < shard_count; ++shard_id) {
+    // return -1 when page's size equals to 0.
+    auto last_page_id = shard_header_->GetLastPageId(shard_id);
+    if (static_cast<int>(last_page_id) == -1) {
+      // Empty mindrecord file which does not contain any samples
+      MS_LOG(WARNING) << "The mindrecord file: " << file_paths_[shard_id]
+                      << " does not contain any samples, pls remove it.";
+      row_group_summary.emplace_back(shard_id, 0, 0, 0);
+      shard_sample_count_.push_back(total_count);
+      continue;
+    }
+    for (uint64_t page_id = 0; page_id <= last_page_id; ++page_id) {
+      std::shared_ptr<Page> page_ptr;
+      (void)shard_header_->GetPage(shard_id, page_id, &page_ptr);
+      if (page_ptr->GetPageType() != kPageTypeBlob) {
         continue;
       }
-      for (uint64_t page_id = 0; page_id <= last_page_id; ++page_id) {
-        std::shared_ptr<Page> page_ptr;
-        (void)shard_header_->GetPage(shard_id, page_id, &page_ptr);
-        if (page_ptr->GetPageType() != kPageTypeBlob) {
-          continue;
-        }
-        uint64_t start_row_id = page_ptr->GetStartRowID();
-        if (start_row_id > page_ptr->GetEndRowID()) {
-          return std::vector<std::tuple<int, int, int, uint64_t>>();
-        }
-        uint64_t number_of_rows = page_ptr->GetEndRowID() - start_row_id;
-        total_count += number_of_rows;
-        row_group_summary.emplace_back(shard_id, page_ptr->GetPageTypeID(), start_row_id, number_of_rows);
+      uint64_t start_row_id = page_ptr->GetStartRowID();
+      if (start_row_id > page_ptr->GetEndRowID()) {
+        return std::vector<std::tuple<int, int, int, uint64_t>>();
       }
-      shard_sample_count_.push_back(total_count);
+      uint64_t number_of_rows = page_ptr->GetEndRowID() - start_row_id;
+      total_count += number_of_rows;
+      row_group_summary.emplace_back(shard_id, page_ptr->GetPageTypeID(), start_row_id, number_of_rows);
     }
+    shard_sample_count_.push_back(total_count);
   }
 
   return row_group_summary;
@@ -542,6 +565,9 @@ void ShardReader::GetClassesInShard(sqlite3 *db, int shard_id, const std::string
   if (db == nullptr) {
     return;
   }
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+  pthread_setname_np(pthread_self(), std::string(__func__ + std::to_string(shard_id)).c_str());
+#endif
   std::vector<std::vector<std::string>> columns;
   char *errmsg = nullptr;
   int ret = sqlite3_exec(db, common::SafeCStr(sql), SelectCallback, &columns, &errmsg);
@@ -1095,9 +1121,24 @@ int64_t ShardReader::GetNumClasses(const std::string &category_field) {
       path_utf8 = file_paths_[x] + ".db";
     }
 
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+    // use "unix-none" to avoid flock and achieve better performance on shared storage platform
+    int rc = sqlite3_open_v2(path_utf8.data(), &db, SQLITE_OPEN_READONLY, "unix-none");
+#else
     int rc = sqlite3_open_v2(path_utf8.data(), &db, SQLITE_OPEN_READONLY, nullptr);
+#endif
     if (SQLITE_OK != rc) {
       MS_LOG(ERROR) << "[Internal ERROR] Failed to open meta file: " << file_paths_[x] + ".db, " << sqlite3_errmsg(db);
+      return -1;
+    }
+
+    // starting a transaction during a read-only select operation can solve the problem of frequently
+    // accessing *-journal / *-wal files.
+    auto sql_code = sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
+    if (sql_code != SQLITE_OK) {
+      sqlite3_free(db);
+      MS_LOG(ERROR) << "Execute SQL statement `BEGIN TRANSACTION;` failed, SQLite result code: "
+                    << std::to_string(sql_code);
       return -1;
     }
     threads[x] = std::thread(&ShardReader::GetClassesInShard, this, db, x, sql, category_ptr);
@@ -1304,10 +1345,6 @@ Status ShardReader::CreateTasksByRow(const std::vector<std::tuple<int, int, int,
   RETURN_IF_NOT_OK_MR(ReadAllRowGroup(selected_columns_, &row_group_ptr));
   auto &offsets = std::get<0>(*row_group_ptr);
   auto &local_columns = std::get<1>(*row_group_ptr);
-  CHECK_FAIL_RETURN_UNEXPECTED_MR(shard_count_ <= kMaxFileCount,
-                                  "Invalid data, the number of mindrecord files should be less than or equal to " +
-                                    std::to_string(kMaxFileCount) + " but got: " + std::to_string(shard_count_) +
-                                    ".\nPlease adjust the number of mindrecord files.");
   int sample_count = 0;
   for (int shard_id = 0; shard_id < shard_count_; shard_id++) {
     sample_count += offsets[shard_id].size();
@@ -1324,6 +1361,9 @@ Status ShardReader::CreateTasksByRow(const std::vector<std::tuple<int, int, int,
   uint32_t current_offset = 0;
   for (uint32_t shard_id = 0; shard_id < shard_count_; shard_id++) {
     init_tasks_thread[shard_id] = std::thread([this, &offsets, &local_columns, shard_id, current_offset]() {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+      pthread_setname_np(pthread_self(), std::string("ParallelCreateTasks" + std::to_string(shard_id)).c_str());
+#endif
       auto offset = current_offset;
       for (uint32_t i = 0; i < offsets[shard_id].size(); i += 1) {
         tasks_.InsertTask(offset, TaskType::kCommonTask, offsets[shard_id][i][0], offsets[shard_id][i][1],
@@ -1344,10 +1384,6 @@ Status ShardReader::CreateTasksByRow(const std::vector<std::tuple<int, int, int,
 Status ShardReader::CreateLazyTasksByRow(const std::vector<std::tuple<int, int, int, uint64_t>> &row_group_summary,
                                          const std::vector<std::shared_ptr<ShardOperator>> &operators) {
   CheckIfColumnInIndex(selected_columns_);
-  CHECK_FAIL_RETURN_UNEXPECTED_MR(shard_count_ <= kMaxFileCount,
-                                  "Invalid data, the number of mindrecord files should be less than or equal to " +
-                                    std::to_string(kMaxFileCount) + " but got: " + std::to_string(shard_count_) +
-                                    ".\nPlease adjust the number of mindrecord files.");
   uint32_t sample_count = shard_sample_count_[shard_sample_count_.size() - 1];
   MS_LOG(DEBUG) << "Succeed to get " << sample_count << " records from dataset.";
 
@@ -1365,6 +1401,9 @@ Status ShardReader::CreateLazyTasksByRow(const std::vector<std::tuple<int, int, 
     uint32_t shard_count =
       shard_id == 0 ? shard_sample_count_[0] : shard_sample_count_[shard_id] - shard_sample_count_[shard_id - 1];
     init_tasks_thread[shard_id] = std::thread([this, shard_id, current_offset, shard_count]() {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+      pthread_setname_np(pthread_self(), std::string("ParallelCreateLazyTasks" + std::to_string(shard_id)).c_str());
+#endif
       for (uint32_t i = current_offset; i < shard_count + current_offset; ++i) {
         // here "i - current_offset" indicate the sample id in the shard
         tasks_.InsertTask(i, TaskType::kCommonTask, shard_id, i - current_offset, {}, json());
@@ -1380,10 +1419,6 @@ Status ShardReader::CreateLazyTasksByRow(const std::vector<std::tuple<int, int, 
 
 Status ShardReader::CreateSlowTasksByRow() {
   CheckIfColumnInIndex(selected_columns_);
-  CHECK_FAIL_RETURN_UNEXPECTED_MR(shard_count_ <= kMaxFileCount,
-                                  "Invalid data, the number of mindrecord files should be less than or equal to " +
-                                    std::to_string(kMaxFileCount) + " but got: " + std::to_string(shard_count_) +
-                                    ".\nPlease adjust the number of mindrecord files.");
   uint32_t sample_count = shard_sample_count_[shard_sample_count_.size() - 1];
   MS_LOG(DEBUG) << "Succeed to get " << sample_count << " records from dataset.";
   tasks_.padded_sample_ = num_padded_;
@@ -1519,7 +1554,7 @@ Status ShardReader::ConsumerOneTask(int64_t task_id, uint32_t consumer_id,
   // read the blob from data file
   std::shared_ptr<Page> page_ptr;
   RETURN_IF_NOT_OK_MR(shard_header_->GetPageByGroupId(group_id, shard_id, &page_ptr));
-  MS_LOG(DEBUG) << "[Internal ERROR] Success to get page by group id: " << group_id;
+  MS_LOG(DEBUG) << "Success to get page by group id: " << group_id;
 
   // Pack image list
   std::vector<uint8_t> images(blob_end - blob_start);
@@ -1548,8 +1583,7 @@ Status ShardReader::ConsumerOneTask(int64_t task_id, uint32_t consumer_id,
 void ShardReader::ConsumerByRow(int consumer_id) {
   // Set thread name
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-  auto thread_id = kThreadName + std::to_string(consumer_id);
-  prctl(PR_SET_NAME, common::SafeCStr(thread_id), 0, 0, 0);
+  pthread_setname_np(pthread_self(), std::string(__func__ + std::to_string(consumer_id)).c_str());
 #endif
 
   // Loop forever
@@ -1598,13 +1632,13 @@ void ShardReader::ConsumerByRow(int consumer_id) {
   }
 }
 
-std::vector<std::tuple<std::vector<uint8_t>, json>> ShardReader::GetNext() {
+std::vector<std::tuple<std::map<std::string, std::vector<uint8_t>>, json>> ShardReader::GetNext() {
   if (interrupt_) {
-    return std::vector<std::tuple<std::vector<uint8_t>, json>>();
+    return std::vector<std::tuple<std::map<std::string, std::vector<uint8_t>>, json>>();
   }
 
   if (deliver_id_ >= static_cast<int>(tasks_.SizeAfterSampling())) {
-    return std::vector<std::tuple<std::vector<uint8_t>, json>>();
+    return std::vector<std::tuple<std::map<std::string, std::vector<uint8_t>>, json>>();
   }
 
   std::shared_ptr<std::vector<std::tuple<std::vector<uint8_t>, json>>> res;
@@ -1612,7 +1646,7 @@ std::vector<std::tuple<std::vector<uint8_t>, json>> ShardReader::GetNext() {
     std::unique_lock<std::mutex> lck(mtx_delivery_);
     cv_iterator_.wait(lck, [this] { return interrupt_ || (delivery_map_.count(deliver_id_) > 0); });
     if (interrupt_) {
-      return std::vector<std::tuple<std::vector<uint8_t>, json>>();
+      return std::vector<std::tuple<std::map<std::string, std::vector<uint8_t>>, json>>();
     }
     res = delivery_map_[deliver_id_];
     delivery_map_.erase(deliver_id_++);
@@ -1620,7 +1654,33 @@ std::vector<std::tuple<std::vector<uint8_t>, json>> ShardReader::GetNext() {
 
   cv_delivery_.notify_all();
 
-  return *res;
+  // extract every blob field from blob data
+  std::vector<std::tuple<std::map<std::string, std::vector<uint8_t>>, json>> res_with_blobs;
+  for (auto iter = res->begin(); iter != res->end(); iter++) {
+    std::map<std::string, std::vector<uint8_t>> key_with_blob_fields;
+    auto shard_column = GetShardColumn();
+    auto schema = shard_header_->GetSchemas();  // current, we only support 1 schema yet
+    auto blob_fields = schema[0]->GetBlobFields();
+    for (auto blob_field : blob_fields) {
+      const unsigned char *data = nullptr;
+      std::unique_ptr<unsigned char[]> data_ptr;
+      uint64_t n_bytes = 0;
+      mindrecord::ColumnDataType column_data_type = mindrecord::ColumnNoDataType;
+      uint64_t column_data_type_size = 1;
+      std::vector<int64_t> column_shape;
+      if (shard_column->GetColumnValueByName(blob_field, std::get<0>(*iter), std::get<1>(*iter), &data, &data_ptr,
+                                             &n_bytes, &column_data_type, &column_data_type_size,
+                                             &column_shape) != Status::OK()) {
+        MS_LOG(ERROR) << "[Internal ERROR] Failed to extract blob fields from blob data";
+        return std::vector<std::tuple<std::map<std::string, std::vector<uint8_t>>, json>>();
+      }
+      key_with_blob_fields[blob_field] = std::vector<uint8_t>(data, data + n_bytes);
+    }
+
+    res_with_blobs.emplace_back(std::move(key_with_blob_fields), std::move(std::get<1>(*iter)));
+  }
+
+  return res_with_blobs;
 }
 
 Status ShardReader::GetNextById(const int64_t &task_id, const int32_t &consumer_id,
@@ -1681,12 +1741,12 @@ void ShardReader::ShuffleTask() {
     if (std::dynamic_pointer_cast<ShardShuffle>(op) && has_sharding == false) {
       auto s = (*op)(tasks_);
       if (s.IsError()) {
-        MS_LOG(WARNING) << "[Internal ERROR] Failed to redo randomSampler in new epoch.";
+        MS_LOG(WARNING) << "Failed to redo randomSampler in new epoch.";
       }
     } else if (std::dynamic_pointer_cast<ShardDistributedSample>(op)) {
       auto s = (*op)(tasks_);
       if (s.IsError()) {
-        MS_LOG(WARNING) << "[Internal ERROR] Failed to redo distributeSampler in new epoch.";
+        MS_LOG(WARNING) << "Failed to redo distributeSampler in new epoch.";
       }
     }
   }

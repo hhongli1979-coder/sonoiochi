@@ -17,10 +17,12 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_CONTEXT_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_CONTEXT_H_
 
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
-#include <memory>
-#include <map>
+#include <unordered_map>
+
 #include "include/backend/device_type.h"
 #include "include/backend/device_address.h"
 #include "runtime/device/gsm/swap_manager.h"
@@ -31,8 +33,12 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/hardware/deprecated_interface.h"
 #include "runtime/device/auto_mem_offload.h"
+#include "runtime/device/memory_manager.h"
 #include "include/backend/optimizer/graph_optimizer.h"
-#include "runtime/pynative/async/task.h"
+#include "runtime/pipeline/task/task.h"
+#include "ir/device_event.h"
+#include "utils/ms_context.h"
+#include "ir/tensor.h"
 #ifdef __APPLE__
 #include "mindrt/include/async/spinlock.h"
 #endif
@@ -41,6 +47,7 @@ namespace mindspore {
 namespace device {
 using mindspore::kernel::AddressPtr;
 using mindspore::kernel::KernelMod;
+using mindspore::kernel::KernelTensor;
 
 const size_t kDeviceContextsNumOne = 1;
 const size_t kDeviceContextsNumTwo = 2;
@@ -62,7 +69,8 @@ class KernelExecutor;
 // DeviceContext is unified interface of interaction with device.
 class DeviceContext {
  public:
-  explicit DeviceContext(const DeviceContextKey &device_context_key) : device_context_key_(device_context_key) {}
+  explicit DeviceContext(const DeviceContextKey &device_context_key)
+      : device_context_key_(device_context_key), initialized_(false) {}
   virtual ~DeviceContext() = default;
 
   // Initialize the device context.
@@ -75,7 +83,7 @@ class DeviceContext {
   // mark the unsupported node as "NotSupport" through SetCNodeNotSupported()
   // For further usage, each device can add a attribute kAttrGraphSplitGroup to the node, and give different
   // group_name (the type must be a std::string, default is 'DefaultGroup') to the attribute, which means the
-  // continuous nodes with the same group_name will be splited into one subgraph.
+  // continuous nodes with the same group_name will be split into one subgraph.
   virtual bool PartitionGraph(const FuncGraphPtr &func_graph) const { return false; }
 
   // Analysis the function graph and select the appropriate run mode for the graph
@@ -105,6 +113,16 @@ class DeviceContext {
   // todo: delete
   virtual DeprecatedInterface *GetDeprecatedInterface() { return nullptr; }
 
+  // Return whether this device context is initialized.
+  bool initialized() const {
+#ifdef __APPLE__
+    std::lock_guard<SpinLock> spin_lock(init_lock_);
+#else
+    std::lock_guard<std::mutex> lock(init_mutex_);
+#endif
+    return initialized_;
+  }
+
   DeviceContextKey device_context_key_;
   std::unique_ptr<DeviceResManager> device_res_manager_;
   std::unique_ptr<GraphExecutor> graph_executor_;
@@ -116,6 +134,7 @@ class DeviceContext {
 #else
   inline static std::mutex init_mutex_;
 #endif
+  bool initialized_;
 
  private:
   std::shared_ptr<KernelExecutor> kernel_executor_;
@@ -143,8 +162,11 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void ResetStreamAndCtx() {}
 
   // Relevant function to allocate and free device memory of raw ptr.
-  virtual void *AllocateMemory(size_t size) const = 0;
+  virtual void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const = 0;
   virtual void FreeMemory(void *ptr) const = 0;
+  virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
+                               const std::vector<size_t> &keep_addr_sizes) const = 0;
+  virtual void DefragMemory() {}
 
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
@@ -156,9 +178,29 @@ class BACKEND_EXPORT DeviceResManager {
   }
 
   // Relevant function to allocate and free device memory of DeviceAddress.
-  virtual bool AllocateMemory(DeviceAddress *const &address) const;
+  virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
   virtual void FreeMemory(DeviceAddress *const &address) const;
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
+
+  // Relevant function to manage memory statistics
+  virtual size_t GetTotalMemStatistics() const { return 0; }
+  virtual size_t GetTotalUsedMemStatistics() const { return 0; }
+  virtual size_t GetTotalIdleMemStatistics() const { return 0; }
+  virtual size_t GetTotalEagerFreeMemStatistics() const { return 0; }
+  virtual size_t GetUsedMemPeakStatistics() const { return 0; }
+  virtual size_t GetReservedMemPeakStatistics() const { return 0; }
+  virtual std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const { return {}; }
+  virtual std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const { return {}; }
+  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  GetCommonMemBlocksInfoStatistics() const {
+    return {};
+  }
+  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  GetPersistentMemBlocksInfoStatistics() const {
+    return {};
+  }
+  virtual void ResetMaxMemoryReserved() const {};
+  virtual void ResetMaxMemoryAllocated() const {};
 
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
@@ -175,31 +217,65 @@ class BACKEND_EXPORT DeviceResManager {
   // Allocate continuous device memory according to size list.
   // Communication operators may need continuous memory for input and output
   // to optimize the communication performance.
-  virtual std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
+  virtual std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list,
+                                                       uint32_t stream_id = kDefaultStreamIndex) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  // Create concrete device address according different device type.
-  virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
-                                               TypeId type_id, const ShapeVector &shape,
-                                               const UserDataPtr &user_data = nullptr) const = 0;
+  // Create concrete device address according different device type using KernelTensor.
+  virtual DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+  virtual void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
+                      bool blocking, bool *return_self) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+
+  virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
+                                               const Format &format, TypeId type_id, const std::string &device_name,
+                                               uint32_t device_id, uint32_t stream_id) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
 
   // Create a stream with assigning a stream id, the assigned stream id will be written to the parameter '*stream_id'.
   virtual bool CreateStream(size_t *stream_id) const {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    MS_LOG(WARNING) << "Unimplemented interface: 'CreateStream'.";
+    *stream_id = kSizeZero;
     return false;
   }
 
-  virtual void *GetStream(size_t stream_id) const {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
-    return nullptr;
-  };
+  // Create a stream with priority.
+  virtual bool CreateStreamWithPriority(size_t *stream_id, int32_t priority) const {
+    *stream_id = kSizeZero;
+    return false;
+  }
+
+  virtual size_t QueryStreamSize() const { return 0L; }
+  virtual std::vector<uint32_t> GetStreamIds() const { return {}; }
+
+  // If multi-stream used in pynative mode, other streams must be sync before the graph
+  // is executed. Otherwise, out-of-order occurs. Therefore this flag is added.
+  // This solution is a temporary solution, this flag will be removed after multi-stream is
+  // supported in graph mode.
+  virtual bool single_op_multi_stream_enable() const { return false; }
+  virtual void set_single_op_multi_stream_enable(bool single_op_multi_stream_enable) {}
+
+  // Get the stream pointer by stream_id.
+  virtual void *GetStream(size_t stream_id) const { return nullptr; };
+
+  // Set currently using stream id.
+  virtual void SetCurrentStreamId(size_t stream_id) { return; }
+
+  // Get currently using stream id.
+  virtual size_t GetCurrentStreamId() const { return kSizeZero; }
+
+  virtual void *GetStream() const { return nullptr; };
 
   // Destroy a stream bound to the input parameter "stream_id".
-  virtual bool DestroyStream(size_t stream_id) const {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
-    return false;
-  }
+  virtual bool DestroyStream(size_t stream_id) const { return false; }
+
+  // Query tasks' completion status of a stream.
+  virtual bool QueryStream(size_t stream_id) const { return true; }
 
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
   // Using 'SyncStream' to block thread and wait for completing all tasks on specific stream.
@@ -208,7 +284,25 @@ class BACKEND_EXPORT DeviceResManager {
   // Since the current entry for creating streams is not unified, the implementation of the 'SyncStream' and
   // "SyncAllStreams" interfaces are implemented by subclasses.
   virtual bool SyncStream(size_t stream_id) const { return true; }
+
   virtual bool SyncAllStreams() const { return true; }
+
+  virtual bool SyncNotDefaultStreams() const { return true; }
+
+  // Return default stream id. Normally it's 0.
+  virtual size_t DefaultStream() const { return 0; }
+
+  // Create device event for runtime.
+  virtual DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) { return nullptr; }
+
+  // Create device event with flag.
+  virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) { return nullptr; };
+
+  // Destroy specified device event.
+  virtual bool DestroyEvent(const DeviceEventPtr &event);
+
+  // Destroy all device events.
+  virtual bool DestroyAllEvents();
 
   // Dynamically load collective communication library.
   // Currently, four types are supported: OpenMPI and self developed framework for CPU. NCCL for GPU. HCCL for Ascend.
@@ -218,6 +312,8 @@ class BACKEND_EXPORT DeviceResManager {
   CollectiveCommunicationLib *collective_comm_lib() const { return collective_comm_lib_; }
 
   std::shared_ptr<SwapManager> swap_manager() const { return swap_manager_; }
+
+  std::shared_ptr<MemoryManager> mem_manager() const { return mem_manager_; }
 
  protected:
   // Ensure the thread safety for allocating device memory.
@@ -229,6 +325,12 @@ class BACKEND_EXPORT DeviceResManager {
   DeviceContext *device_context_{nullptr};
 
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
+
+  std::mutex device_events_mutex_;
+
+  DeviceEventPtrList device_events_{};
+
+  std::shared_ptr<MemoryManager> mem_manager_{nullptr};
 
  private:
   template <class... Args>
@@ -247,6 +349,7 @@ class GraphExecutor {
   }
   virtual std::string GetRandomStatus(const std::vector<FuncGraphPtr> &graphs) { return ""; }
   virtual size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const { return 0; }
+  virtual void InitGraphInfo(const FuncGraphPtr &graph) { return; };
 
  protected:
   DeviceContext *device_context_{nullptr};
@@ -257,6 +360,8 @@ class GraphExecutor {
 
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 };
+
+using CallbackFunc = std::function<void(void)>;
 
 class BACKEND_EXPORT KernelExecutor {
  public:
@@ -271,16 +376,22 @@ class BACKEND_EXPORT KernelExecutor {
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const {}
+  virtual kernel::KernelModPtr CreateKernelMod(const std::string &op_name) const { MS_LOG(EXCEPTION) << "Unrealized"; };
 
   // Adjust kernel graph before run graph.
   virtual void PreprocessBeforeRun(const FuncGraphPtr &graph) const {}
 
-  // Launch a kernel via 'KernelMod' of the kernel.
-  virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                            const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
-                            size_t stream_id) const {
+  // Launch a kernel via 'KernelMod' of the kernel, use KernelTensor input type.
+  virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
+                            const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
+                            KernelMod *kernel_mod, void *stream) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
+  // Launch callback.
+  virtual bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id) const {
+    callback_func();
+    return true;
+  };
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
   virtual void AddMindIRPass(const KernelGraphPtr &graph) const {};
@@ -290,10 +401,9 @@ class BACKEND_EXPORT KernelExecutor {
 
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 
-  virtual bool ExecuteKernelTask(const pynative::KernelTaskType &task_type,
+  virtual bool ExecuteKernelTask(const runtime::KernelTaskType &task_type,
                                  const device::DeviceAddressPtrList &input_addr_list,
-                                 const TensorStorageInfoPtrList &input_storage_list,
-                                 const device::DeviceAddressPtrList &output_addr_list) const {
+                                 const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const {
     return false;
   };
 

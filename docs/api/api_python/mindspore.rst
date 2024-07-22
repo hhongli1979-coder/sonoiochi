@@ -38,6 +38,7 @@ mindspore
     mindspore.pytype_to_dtype
     mindspore.get_py_obj_dtype
     mindspore.QuantDtype
+    mindspore.common.np_dtype
 
 运行环境
 ---------
@@ -69,6 +70,19 @@ mindspore
     mindspore.set_seed
     mindspore.get_seed
 
+随机状态管理
+--------------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.get_rng_state
+    mindspore.Generator
+    mindspore.initial_seed
+    mindspore.manual_seed
+    mindspore.seed
+    mindspore.set_rng_state
+
 序列化
 -------
 
@@ -77,13 +91,16 @@ mindspore
 
     mindspore.async_ckpt_thread_status
     mindspore.build_searched_strategy
+    mindspore.check_checkpoint
     mindspore.convert_model
     mindspore.export
     mindspore.load
     mindspore.load_checkpoint
+    mindspore.load_checkpoint_async
     mindspore.load_distributed_checkpoint
     mindspore.load_mindir
     mindspore.load_param_into_net
+    mindspore.load_segmented_checkpoints
     mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
     mindspore.obfuscate_model
@@ -126,7 +143,12 @@ mindspore
 .. mscnautosummary::
     :toctree: mindspore
 
+    mindspore.Layout
+    mindspore.parameter_broadcast
+    mindspore.recompute
+    mindspore.reshard
     mindspore.shard
+    mindspore.sync_pipeline_shared_parameters
 
 即时编译
 --------
@@ -143,6 +165,7 @@ mindspore
     mindspore.mutable
     mindspore.constexpr
     mindspore.lazy_inline
+    mindspore.no_inline
 
 工具
 -----
@@ -154,6 +177,7 @@ mindspore
     :toctree: mindspore
 
     mindspore.DatasetHelper
+    mindspore.Symbol
     mindspore.connect_network_with_dataset
     mindspore.data_sink
 

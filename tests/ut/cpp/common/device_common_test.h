@@ -48,12 +48,12 @@ using device::DeviceAddressPtr;
 using device::DeviceContextKey;
 using device::DeviceContextRegister;
 using device::DeviceType;
-using device::UserDataPtr;
 using kernel::AddressPtr;
 using session::KernelGraph;
 
 class TestDeviceAddress : public DeviceAddress {
  public:
+  TestDeviceAddress(const KernelTensorPtr &kernel_tensor) : DeviceAddress(kernel_tensor) {}
   TestDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
   TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
                     uint32_t device_id)
@@ -86,14 +86,25 @@ class TestDeviceResManager : public device::DeviceResManager {
   TestDeviceResManager() = default;
   ~TestDeviceResManager() override = default;
 
-  virtual bool AllocateMemory(DeviceAddress *const &address, size_t size) const { return true; }
+  virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const { return true; }
   virtual void FreeMemory(DeviceAddress *const &address) const {}
-  virtual void *AllocateMemory(size_t size) const { return nullptr; }
+  virtual void *AllocateMemory(size_t size, const uint32_t stream_id = UINT32_MAX) const { return nullptr; }
   virtual void FreeMemory(void *const ptr) const {}
+  virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
+                               const std::vector<size_t> &keep_addr_sizes) const {}
   virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                TypeId type_id, const ShapeVector &shape,
                                                const UserDataPtr &user_data = nullptr) const {
     return std::make_shared<TestDeviceAddress>(device_ptr, device_size, format, type_id, "CPU", 0);
+  }
+
+  DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    if (kernel_tensor->device_name().empty()) {
+      kernel_tensor->set_device_name(device_context_->device_context_key().device_name_);
+      kernel_tensor->set_device_id(device_context_->device_context_key().device_id_);
+    }
+    return std::make_shared<TestDeviceAddress>(kernel_tensor);
   }
 };
 

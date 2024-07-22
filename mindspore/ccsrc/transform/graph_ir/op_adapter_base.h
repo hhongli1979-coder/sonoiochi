@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,9 +30,10 @@
 #include "ir/primitive.h"
 #include "ir/value.h"
 #include "graph/operator_reg.h"
-#include "external/ge/ge_api.h"
+#include "ge/ge_api.h"
 #include "graph/tensor.h"
 #include "graph/types.h"
+#include "mindapi/base/format.h"
 
 namespace ge {
 class CustomOperator : public Operator {
@@ -139,7 +140,7 @@ class BaseOpAdapter {
  public:
   virtual ~BaseOpAdapter() {}
   virtual OperatorPtr generate(const AnfNodePtr &anf) = 0;
-  virtual OperatorPtr generate(const std::string &type) { return std::make_shared<::ge::Operator>(type); }
+  virtual OperatorPtr generate(const std::string &type) const { return std::make_shared<::ge::Operator>(type); }
   virtual OperatorPtr generateDynOutputOp(const AnfNodePtr &anf) { return nullptr; }
   virtual void setDynamicOutputNum(const OperatorPtr &op, size_t dyn_output_size) { return; }
   virtual void setSubgraph(const OperatorPtr &op, std::shared_ptr<std::vector<DfGraph>> subgraphs) = 0;
@@ -209,6 +210,105 @@ enum AttrType {
 struct GeEnum {};
 struct TFType {};
 struct GEType {};
+struct GEEnumToStr {};
+
+class GEDataFormat {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    const auto &enum_string = FormatEnumToString(static_cast<mindspore::Format>(id));
+    if (enum_string.empty()) {
+      MS_LOG(EXCEPTION) << "Invalid data format " << id;
+    }
+    return enum_string;
+  }
+};
+
+class AscendQuantRoundMode {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> round_mode = {"round", "trunc", "floor", "ceil"};
+    if (id < 0 || id >= static_cast<int64_t>(round_mode.size())) {
+      MS_LOG(EXCEPTION) << "Invalid AscendQuant round mode " << id;
+      return "";
+    }
+    return round_mode[id];
+  }
+};
+
+class FASInputLayoutMode {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> input_layout_modes = {"BSH", "BNSD", "SBH", "BSND", "TND"};
+    if (id < 0 || id >= static_cast<int64_t>(input_layout_modes.size())) {
+      MS_LOG(EXCEPTION) << "Invalid input layout mode " << id;
+      return "";
+    }
+    return input_layout_modes[id];
+  }
+};
+
+class FFNActivationMode {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> activation_mode = {
+      "no_activation", "relu", "sigmoid", "relu6",   "elu",      "leaky_relu",    "abs",    "relu1",     "softsign",
+      "softplus",      "tanh", "selu",    "hswish",  "hsigmoid", "thresholdrelu", "linear", "hard_tanh", "sign",
+      "swish",         "gelu", "glu",     "unknown", "fastgelu", "silu",          "geglu",  "swiglu",    "reglu"};
+    if (id < 0 || id >= static_cast<int64_t>(activation_mode.size())) {
+      MS_LOG(EXCEPTION) << "Invalid moe ffn activation " << id;
+      return "";
+    }
+    return activation_mode[id];
+  }
+};
+
+class ScatterReduceMode {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> reduce_mode = {"sum", "mean", "none", "update"};
+    if (id < 0 || id >= static_cast<int64_t>(reduce_mode.size())) {
+      MS_LOG(EXCEPTION) << "Invalid reduce mode " << id;
+      return "";
+    }
+    return reduce_mode[id];
+  }
+};
+
+class GEPadMod {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> pad_mods = {"PAD", "SAME", "VALID"};
+    if (id < 0 || id >= static_cast<int64_t>(pad_mods.size())) {
+      MS_LOG(EXCEPTION) << "Invalid pad mod " << id;
+      return "";
+    }
+    return pad_mods[id];
+  }
+};
+
+class GEReduction {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> reductions = {"sum", "mean", "none"};
+    if (id < 0 || id >= static_cast<int64_t>(reductions.size())) {
+      MS_LOG(EXCEPTION) << "Invalid reduction " << id;
+      return "";
+    }
+    return reductions[id];
+  }
+};
+
+class GECoordinateTransformMode {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> modes = {"asymmetric", "align_corners", "half_pixel", "crop_and_resize"};
+    if (id < 0 || id >= static_cast<int64_t>(modes.size())) {
+      MS_LOG(EXCEPTION) << "Invalid CoordinateTransformMode " << id;
+      return "";
+    }
+    return modes[id];
+  }
+};
 
 // declare Any type
 template <typename T>

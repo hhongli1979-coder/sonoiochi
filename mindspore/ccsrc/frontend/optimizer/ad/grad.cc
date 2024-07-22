@@ -23,6 +23,7 @@
 #include "ir/func_graph_cloner.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
+#include "include/common/utils/parallel_context.h"
 
 namespace mindspore {
 namespace ad {
@@ -119,15 +120,15 @@ FuncGraphVector LiftFvMulti(const pipeline::ResourceBasePtr &resource, const Fun
   return PartialEliminateMulti(resource, new_fgs);
 }
 
-bool ForwardInputsEqual(const std::vector<AnfNodePtr> &first_inputs, const std::vector<AnfNodePtr> &second_inputs) {
+bool ForwardInputsEqual(const AnfNodeWeakPtrList &first_inputs, const AnfNodeWeakPtrList &second_inputs) {
   if (first_inputs.size() != second_inputs.size()) {
     return false;
   }
   for (size_t i = 1; i < first_inputs.size(); ++i) {
-    if (HasAbstractMonad(first_inputs[i]) && HasAbstractMonad(second_inputs[i])) {
+    if (HasAbstractMonad(first_inputs[i].lock()) && HasAbstractMonad(second_inputs[i].lock())) {
       continue;
     }
-    if (first_inputs[i] != second_inputs[i]) {
+    if (first_inputs[i].lock() != second_inputs[i].lock()) {
       return false;
     }
   }
@@ -147,18 +148,17 @@ AnfNodePtr GetJUser(const FuncGraphManagerPtr &manager, const AnfNodePtr &j_node
 }
 }  // namespace
 
-FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer, bool is_top) {
+FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer, bool is_top,
+                              BpropAutoMonadLevel level) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto gradkv = func_graph->transforms().find("grad");
   if (gradkv != func_graph->transforms().end()) {
     return gradkv->second.func_graph();
   }
-
   const auto &resources = optimizer->resource();
   auto manager_ptr = resources->manager();
   MS_EXCEPTION_IF_NULL(manager_ptr);
   manager_ptr->AddFuncGraph(func_graph);
-
   auto multi_graph_sink = [&func_graph](const FuncGraphPtr &f) {
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
       if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
@@ -181,6 +181,7 @@ FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::Optimiz
   f->MapMorphism();
   f->Finish();
   auto res = f->k_graph();
+  res->set_attr(kAttrBpropAutoMonadLevel, MakeValue<int>(level));
   auto tape = f->tape();
   tape->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
   if (is_top) {
@@ -192,7 +193,8 @@ FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::Optimiz
   return res;
 }
 
-FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer, bool is_top) {
+FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer, bool is_top,
+                  BpropAutoMonadLevel level) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto gradkv = func_graph->transforms().find("grad");
   if (gradkv != func_graph->transforms().end()) {
@@ -211,14 +213,20 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optim
   } else {
     lift_fv_before_grad = false;
   }
-  return GradOneFuncGraph(grad_fg, optimizer, is_top);
+  return GradOneFuncGraph(grad_fg, optimizer, is_top, level);
 }
 
 FuncGraphVector GradMultiFuncGraph(const FuncGraphVector &func_graphs, const opt::OptimizerPtr &optimizer,
                                    bool is_top) {
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  const bool is_parallel_mode =
+    parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+  BpropAutoMonadLevel bprop_auto_monad_level = is_parallel_mode ? kLevelTop : kLevelWhole;
   FuncGraphVector grad_fgs;
   if (func_graphs.size() == 1) {
-    auto grad_fg = Grad(func_graphs[0], optimizer, is_top);
+    auto grad_fg = Grad(func_graphs[0], optimizer, is_top, bprop_auto_monad_level);
     grad_fgs.push_back(grad_fg);
     return grad_fgs;
   }
@@ -228,7 +236,6 @@ FuncGraphVector GradMultiFuncGraph(const FuncGraphVector &func_graphs, const opt
   for (const auto &func_graph : func_graphs) {
     manager_ptr->AddFuncGraph(func_graph);
   }
-
   FuncGraphVector before_grad_fgs;
   if (optimizer->is_first_order_j()) {
     lift_fv_before_grad = true;
@@ -237,9 +244,8 @@ FuncGraphVector GradMultiFuncGraph(const FuncGraphVector &func_graphs, const opt
     before_grad_fgs = func_graphs;
     lift_fv_before_grad = false;
   }
-
   for (const auto &func_graph : before_grad_fgs) {
-    auto grad_fg = GradOneFuncGraph(func_graph, optimizer, is_top);
+    auto grad_fg = GradOneFuncGraph(func_graph, optimizer, is_top, bprop_auto_monad_level);
     grad_fgs.push_back(grad_fg);
   }
   return grad_fgs;
@@ -291,10 +297,10 @@ bool MergeForward(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
     if (first_j_user == nullptr) {
       continue;
     }
-    const auto &first_forward_inputs = first_j_user->cast<CNodePtr>()->inputs();
+    const auto &first_forward_inputs = first_j_user->cast<CNodePtr>()->weak_inputs();
     for (size_t i = 1; i < j_nodes.size(); ++i) {
       auto j_user = GetJUser(manager, j_nodes[i]);
-      const auto &forward_inputs = j_user->cast<CNodePtr>()->inputs();
+      const auto &forward_inputs = j_user->cast<CNodePtr>()->weak_inputs();
       if (!ForwardInputsEqual(first_forward_inputs, forward_inputs)) {
         continue;
       }

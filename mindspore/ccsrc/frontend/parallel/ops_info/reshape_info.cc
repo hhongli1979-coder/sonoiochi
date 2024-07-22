@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,10 +26,11 @@
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/graph_util/graph_utils.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
-#include "include/common/utils/convert_utils.h"
 #include "utils/log_adapter.h"
+#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace parallel {
@@ -93,7 +94,7 @@ std::vector<int64_t> ReshapeInfo::GetInputShape(const AnfNodePtr &shape_input_no
   } else if (IsPrimitiveCNode(shape_input_node, prim::kPrimMakeTuple)) {
     auto shape_input_cnode = shape_input_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(shape_input_cnode);
-    for (size_t i = 1; i < shape_input_cnode->inputs().size(); ++i) {
+    for (size_t i = 1; i < shape_input_cnode->size(); ++i) {
       auto input_node = shape_input_cnode->input(i);
       MS_EXCEPTION_IF_NULL(input_node);
       if (input_node->isa<ValueNode>()) {
@@ -117,7 +118,9 @@ std::vector<int64_t> ReshapeInfo::GetInputShape(const AnfNodePtr &shape_input_no
   return origin_dst_shape;
 }
 
-bool OnlyOneDimDynamicShape(const Shape &shape) { return (std::count(shape.cbegin(), shape.cend(), -1) == 1); }
+bool OnlyOneDimDynamicShape(const Shape &shape) {
+  return (std::count(shape.cbegin(), shape.cend(), DYNAMIC_DIM_VAL) == 1);
+}
 
 int64_t AccumulateShape(const Shape &shape) {
   return std::accumulate(shape.cbegin(), shape.cend(), 1, std::multiplies<int64_t>());
@@ -129,7 +132,7 @@ size_t DynamicShapeIndex(const Shape &shape) {
   }
 
   for (size_t i = 0; i < shape.size(); ++i) {
-    if (shape[i] == -1) {
+    if (shape[i] == LongToInt(DYNAMIC_DIM_VAL)) {
       return i;
     }
   }
@@ -151,12 +154,14 @@ Status ReshapeInfo::ComputeReplaceOpForDynamicShape() {
   auto accumulate_shape_out = AccumulateShape(replace_shape_out);
   if (accumulate_shape_in < accumulate_shape_out) {
     replace_value = accumulate_shape_in / accumulate_shape_out;
-    (void)std::replace(replace_shape_in.begin(), replace_shape_in.end(), -1, 1);
-    (void)std::replace(replace_shape_out.begin(), replace_shape_out.end(), -1, LongToInt(replace_value));
+    (void)std::replace(replace_shape_in.begin(), replace_shape_in.end(), LongToInt(DYNAMIC_DIM_VAL), 1);
+    (void)std::replace(replace_shape_out.begin(), replace_shape_out.end(), LongToInt(DYNAMIC_DIM_VAL),
+                       LongToInt(replace_value));
   } else {
     replace_value = accumulate_shape_out / accumulate_shape_in;
-    (void)std::replace(replace_shape_in.begin(), replace_shape_in.end(), -1, LongToInt(replace_value));
-    (void)std::replace(replace_shape_out.begin(), replace_shape_out.end(), -1, 1);
+    (void)std::replace(replace_shape_in.begin(), replace_shape_in.end(), LongToInt(DYNAMIC_DIM_VAL),
+                       LongToInt(replace_value));
+    (void)std::replace(replace_shape_out.begin(), replace_shape_out.end(), LongToInt(DYNAMIC_DIM_VAL), 1);
   }
 
   if (fake_in.InitFromVector(input_layout_.device_arrangement_origin().array(),
@@ -195,7 +200,7 @@ Status ReshapeInfo::ComputeReplaceOpForDynamicShape() {
       return FAILED;
     }
     size_t index = DynamicShapeIndex(output_layout_.tensor_shape_origin().array());  // find the dynamic dimension
-    dst_shape[index] = -1;                                                           // reset the dynamic dimension
+    dst_shape[index] = DYNAMIC_DIM_VAL;                                              // reset the dynamic dimension
     replace_op_.front().second.second.front().first.second = MakeValue(dst_shape);
     return SUCCESS;
   }
@@ -215,7 +220,7 @@ bool DstShapeIsConstant(const AnfNodePtr &shape_input_node) {
   if (IsPrimitiveCNode(shape_input_node, prim::kPrimMakeTuple)) {
     auto shape_input_cnode = shape_input_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(shape_input_cnode);
-    for (size_t i = 1; i < shape_input_cnode->inputs().size(); ++i) {
+    for (size_t i = 1; i < shape_input_cnode->size(); ++i) {
       auto input_node = shape_input_cnode->input(i);
       MS_EXCEPTION_IF_NULL(input_node);
       if (input_node->isa<ValueNode>()) {
@@ -252,11 +257,10 @@ void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &s
   // but the size of out_strategy's size may be not equal to the size of dst shape for reshape1,
   // here find the total shard num in the constant part of the original shape,
   // and find a constant shape from the dst shape that can be divided by it and perform the division
-  if (out_strategy.size() != (make_tuple_cnode->inputs().size() - 1)) {
+  if (out_strategy.size() != (make_tuple_cnode->size() - 1)) {
     MS_LOG(WARNING) << name_ << ": It may be a scene of two consecutive reshapes， the out_strategy size is "
-                    << out_strategy.size() << ", but the size of make_tuple's input is "
-                    << make_tuple_cnode->inputs().size() - 1 << ", the input shape is " << inputs_shape_[0]
-                    << ", the output shape is " << outputs_shape_[0];
+                    << out_strategy.size() << ", but the size of make_tuple's input is " << make_tuple_cnode->size() - 1
+                    << ", the input shape is " << inputs_shape_[0] << ", the output shape is " << outputs_shape_[0];
     Shape input_shape = inputs_shape_[0];
     if (input_shape.size() != out_strategy.size()) {
       MS_LOG(EXCEPTION) << name_ << ": the size of input shape is not equal to the size of out_strategy";
@@ -271,7 +275,7 @@ void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &s
     if (constant_shard_num <= 1) {
       return;
     }
-    for (size_t i = 1; i < make_tuple_cnode->inputs().size(); ++i) {
+    for (size_t i = 1; i < make_tuple_cnode->size(); ++i) {
       auto input_node = make_tuple_cnode->input(i);
       MS_EXCEPTION_IF_NULL(input_node);
       auto value_node = GetValueNode(input_node);
@@ -291,7 +295,7 @@ void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &s
   }
 
   // common reshape, handle the constant part of the dst shape, div by the corresponding out_strategy
-  for (size_t i = 1; i < make_tuple_cnode->inputs().size(); ++i) {
+  for (size_t i = 1; i < make_tuple_cnode->size(); ++i) {
     if (out_strategy[i - 1] <= 1) {
       continue;
     }
@@ -314,8 +318,75 @@ void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &s
   }
 }
 
+TensorRedistributionPtr ReshapeInfo::ReshapeRedistribution() {
+  TensorRedistributionPtr tensor_redistribution = this->CreateReshapeTensorRedistribution(!is_generating_costs_, true);
+  RankList dev_list = stage_device_list();
+  if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list) == FAILED) {
+    MS_LOG(EXCEPTION) << name_ << ": tensor_redistribution init failed.";
+  }
+  return tensor_redistribution;
+}
+
+bool SpecialPatternInTransformer(const TensorLayout &from_layout, const TensorLayout &to_layout) {
+  auto from_tensor_shape = from_layout.tensor_shape();
+  auto to_tensor_shape = to_layout.tensor_shape();
+  auto from_dev_mat = from_layout.device_arrangement();
+  auto to_dev_mat = to_layout.device_arrangement();
+  auto from_tensor_map = from_layout.tensor_map();
+  auto to_tensor_map = to_layout.tensor_map();
+  if (from_dev_mat.array() != to_dev_mat.array()) {
+    return false;
+  }
+  // Reshape (bs, d1*d2, d3) -> (bs, d1, d2, d3) and only shard on 1,2 axis.
+  if (from_tensor_shape.array().size() != SIZE_THREE && to_tensor_shape.array().size() != SIZE_FOUR) {
+    return false;
+  }
+  bool is_same_batch_dim = from_tensor_shape.GetDimByIdx(0) == to_tensor_shape.GetDimByIdx(0);
+  bool is_from_dyn_on_last_two_dim =
+    from_tensor_shape.GetDimByIdx(INDEX_ONE) == -1 && from_tensor_shape.GetDimByIdx(INDEX_TWO) == -1;
+  bool is_to_dyn_on_last_two_dim =
+    to_tensor_shape.GetDimByIdx(INDEX_TWO) == -1 && to_tensor_shape.GetDimByIdx(INDEX_THREE) == -1;
+  if (is_same_batch_dim && is_from_dyn_on_last_two_dim && is_to_dyn_on_last_two_dim) {
+    bool same_shard_on_front_two_dim = from_tensor_map.GetDimByIdx(0) == to_tensor_map.GetDimByIdx(0) &&
+                                       from_tensor_map.GetDimByIdx(1) == to_tensor_map.GetDimByIdx(1);
+    return same_shard_on_front_two_dim;
+  }
+  return false;
+}
+
+bool SkipTensorRedistribution(const TensorLayout &from_layout, const TensorLayout &to_layout) {
+  // If only one axis is sharded, and it's const axis, use past solution.
+  size_t from_shard_axis_cnt = 0;
+  size_t to_shard_axis_cnt = 0;
+  size_t from_index = 0;
+  size_t to_index = 0;
+  for (size_t i = 0; i < from_layout.tensor_map().array().size(); ++i) {
+    if (from_layout.tensor_map().GetDimByIdx(i) != -1) {
+      from_shard_axis_cnt += 1;
+      from_index = i;
+    }
+  }
+  for (size_t i = 0; i < to_layout.tensor_map().array().size(); ++i) {
+    if (to_layout.tensor_map().GetDimByIdx(i) != -1) {
+      to_shard_axis_cnt += 1;
+      to_index = i;
+    }
+  }
+  bool only_shard_on_one_axis = from_shard_axis_cnt == 1 && to_shard_axis_cnt == 1;
+  bool only_shard_on_const_axis =
+    from_layout.tensor_shape().GetDimByIdx(from_index) != -1 && to_layout.tensor_shape().GetDimByIdx(to_index) != -1;
+  if (only_shard_on_one_axis && only_shard_on_const_axis) {
+    return true;
+  }
+  return false;
+}
+
 Status ReshapeInfo::ComputeReplaceOp() {
+  MS_LOG(INFO) << "Infer reshape redistribution for " << this->cnode_->fullname_with_scope() << "." << std::endl
+               << "input_layout_: " << this->input_layout_.ToString() << std::endl
+               << "output_layout_: " << this->output_layout_.ToString();
   if (is_skip_) {
+    MS_LOG(DEBUG) << "Skip reshape redistribution for " << cnode_->fullname_with_scope() << std::endl;
     if (DstShapeIsConstant(cnode_->input(2))) {
       ConstructOperator constructor;
       replace_op_ = constructor.SkipRedisReshapeOP(output_layout_.slice_shape().array());
@@ -326,7 +397,6 @@ Status ReshapeInfo::ComputeReplaceOp() {
       replace_op_.clear();
       replace_op_info_.clear();
       MS_LOG(WARNING) << name_ << ": dst shape is dynamic, and skip redistribution";
-
       // need to modify the dst shape
       ChangeDynamicDstShapeForSkipRedistribution(cnode_->input(2));
     }
@@ -337,17 +407,15 @@ Status ReshapeInfo::ComputeReplaceOp() {
       replace_op_info_.clear();
       return SUCCESS;
     }
-    // handle dynamic shape, now the dynamic dimension can not be split
-    auto input_shape = input_layout_.tensor_shape_origin().array();
-    auto output_shape = output_layout_.tensor_shape_origin().array();
-    if (OnlyOneDimDynamicShape(input_shape) && OnlyOneDimDynamicShape(output_shape)) {
-      return ComputeReplaceOpForDynamicShape();
-    }
+    auto reshape_input = this->cnode_->input(1);
+    MS_EXCEPTION_IF_CHECK_FAIL(reshape_input != nullptr,
+                               "input of Reshape " + this->cnode_->fullname_with_scope() + " is nullptr.");
 
-    // handle static shape
     RankList dev_list = stage_device_list();
-    TensorRedistribution tensor_redistribution(!is_generating_costs_, true);
-    if (tensor_redistribution.Init(input_layout_, output_layout_, dev_list) == FAILED) {
+    TensorRedistributionPtr tensor_redistribution =
+      this->CreateReshapeTensorRedistribution(!is_generating_costs_, true);
+    tensor_redistribution->SetPreAndNextCNode(reshape_input, this->cnode_);
+    if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list) == FAILED) {
       if (is_generating_costs_) {
         MS_LOG(DEBUG) << name_ << ": tensor_redistribution init failed.";
       } else {
@@ -358,11 +426,36 @@ Status ReshapeInfo::ComputeReplaceOp() {
     MS_LOG(DEBUG) << name_ << ": input " << input_layout_.ToString();
     MS_LOG(DEBUG) << name_ << ": output " << output_layout_.ToString();
     MS_LOG(DEBUG) << name_ << ": dev_list " << dev_list.size();
-
-    RedistributionOpListPtr redistribution_oplist_ptr = tensor_redistribution.InferTensorRedistributionOperatorList();
-    if (!is_generating_costs_) {
+    RedistributionOpListPtr redistribution_oplist_ptr;
+    Shape output_tensor_shape = this->output_layout_.tensor_shape().array();
+    if (this->input_layout_.tensor_shape().array().size() != this->output_layout_.tensor_shape().array().size() &&
+        std::count(output_tensor_shape.begin(), output_tensor_shape.end(), -1) > 1) {
+      // If only one axis is sharded, and it's const axis, use past solution.
+      if (SpecialPatternInTransformer(this->input_layout_, this->output_layout_)) {
+        MS_LOG(INFO) << "Match special pattern in transformer.";
+        replace_op_.clear();
+        replace_op_info_.clear();
+        return SUCCESS;
+      }
+      if (SkipTensorRedistribution(this->input_layout_, this->output_layout_)) {
+        MS_LOG(WARNING) << "Skip tensor redistribution for " << this->cnode_->fullname_with_scope();
+        replace_op_.clear();
+        replace_op_info_.clear();
+        ChangeDynamicDstShapeForSkipRedistribution(cnode_->input(2));
+        return SUCCESS;
+      }
+      // use naive method. Do AllGather on each dim.
+      tensor_redistribution->set_original_reshape_shape(this->cnode_->input(INDEX_TWO));
+      MS_LOG(INFO) << this->name_
+                   << " has more than 1 dynamic axis. shape: " << this->cnode_->input(INDEX_TWO)->fullname_with_scope();
+      redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorListForMultiDynamicReshape();
+    } else {
+      tensor_redistribution->set_original_reshape_shape(nullptr);
+      redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorList();
+    }
+    if (!is_generating_costs_ && !tensor_redistribution->IsAssembledStaticShape()) {
       redistribution_oplist_ptr = TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(
-        redistribution_oplist_ptr, tensor_redistribution.input_shape());
+        redistribution_oplist_ptr, tensor_redistribution->input_shape());
     }
     if (redistribution_oplist_ptr == nullptr) {
       if (is_generating_costs_) {
@@ -372,26 +465,40 @@ Status ReshapeInfo::ComputeReplaceOp() {
       }
       return FAILED;
     }
+    if (!redistribution_oplist_ptr->first.empty() && tensor_redistribution->original_reshape_shape() == nullptr &&
+        tensor_redistribution->IsAssembledStaticShape()) {
+      auto func_graph = this->cnode_->func_graph();
+      tensor_redistribution->CreateAssembledDynamicMapping(this->cnode_, reshape_input, func_graph, INDEX_ONE);
+    }
     replace_op_ = redistribution_oplist_ptr->first;
     replace_op_info_ = redistribution_oplist_ptr->second;
   }
   MS_LOG(DEBUG) << name_ << ": replace op size = " << replace_op_.size();
   if (replace_op_.size() == 1 && replace_op_.front().first == RESHAPE) {
-    int64_t shape_dim = 2;
-    auto value = replace_op_.front().second.second.front().first.second;
-    Shape dst_shape = GetValue<std::vector<int64_t>>(value);
-    Shape origin_dst_shape = GetInputShape(cnode_->input(LongToSize(shape_dim)));
-    if (dst_shape.size() == origin_dst_shape.size()) {
-      for (size_t i = 0; i < dst_shape.size(); ++i) {
-        if (origin_dst_shape[i] != dst_shape[i] && origin_dst_shape[i] != -1) {
-          return SUCCESS;
-        }
-      }
-      MS_LOG(INFO) << "The reshape would not change the target shape.";
-      replace_op_.front().second.second.front().first.second = MakeValue(origin_dst_shape);
-    }
+    ChangeDstShape();
   }
   return SUCCESS;
+}
+
+void ReshapeInfo::ChangeDstShape() {
+  int64_t shape_dim = 2;
+  auto value = replace_op_.front().second.second.front().first.second;
+  Shape dst_shape = GetValue<std::vector<int64_t>>(value);
+  Shape origin_dst_shape = GetInputShape(cnode_->input(LongToSize(shape_dim)));
+  if (dst_shape.size() == origin_dst_shape.size()) {
+    for (size_t i = 0; i < dst_shape.size(); ++i) {
+      if (origin_dst_shape[i] != dst_shape[i] && origin_dst_shape[i] != DYNAMIC_DIM_VAL) {
+        return;
+      }
+    }
+    int64_t dyn_dim_cnt = std::count(origin_dst_shape.cbegin(), origin_dst_shape.cend(), DYNAMIC_DIM_VAL);
+    if (dyn_dim_cnt > 1) {
+      MS_LOG(DEBUG) << name_ << ": Don't need to replace reshape's target shape.";
+      return;
+    }
+    MS_LOG(INFO) << name_ << ": The reshape would not change the target shape.";
+    replace_op_.front().second.second.front().first.second = MakeValue(origin_dst_shape);
+  }
 }
 
 /*
@@ -521,7 +628,10 @@ Status ReshapeInfo::InferDefaultLayout(const Shape &shape, TensorLayout *const l
   return Status::SUCCESS;
 }
 
-Status ReshapeInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
+Status ReshapeInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy,
+                         const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                         const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts) {
+  MS_LOG(DEBUG) << "Init for " << this->cnode()->fullname_with_scope();
   auto reshape_skip_redis_iter = attrs_.find(SKIP_REDISTRIBUTION);
   if (reshape_skip_redis_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(reshape_skip_redis_iter->second);
@@ -572,6 +682,11 @@ Status ReshapeInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out_
       return FAILED;
     }
   }
+  if (input_layout_.GetVirtualRank().size() > 1 || output_layout_.GetVirtualRank().size() > 1) {
+    interleaved_parallel_ = true;
+    return SUCCESS;
+  }
+
   Status status = ComputeReplaceOp();
   if (status != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": ComputeReplaceOp failed.";
@@ -838,6 +953,19 @@ TensorLayout ReshapeInfo::GetOutputLayoutBySWCIndex(int64_t swc_index) const {
   }
   const auto &swc = strategy_cost_[LongToSize(swc_index)];
   return std::move(swc->outputs_ptr[0].tensor_layout());
+}
+
+StrategyPtr ReshapeInfo::get_input_shard_strategy() {
+  StrategyPtr ret = nullptr;
+  if (input_layout_set_flag_ && g_device_manager != nullptr) {
+    Strategies strategy;
+    Dimensions dim;
+    int64_t stage_id = g_device_manager->stage_id();
+    dim = input_layout_.shard_strategy();
+    strategy.push_back(dim);
+    ret = NewStrategy(stage_id, strategy);
+  }
+  return ret;
 }
 
 REGISTER(ReshapeInfo);

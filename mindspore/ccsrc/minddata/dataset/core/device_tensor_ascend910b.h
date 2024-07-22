@@ -40,12 +40,13 @@ class DATASET_API DeviceTensorAscend910B {
   // create device_tensor by empty
   static Status CreateDeviceTensor(const TensorShape &shape, const DataType &type,
                                    device::DeviceContext *device_context, const size_t &stream_id,
-                                   std::shared_ptr<DeviceTensorAscend910B> *out, bool is_hwc = true);
+                                   std::shared_ptr<DeviceTensorAscend910B> *out, bool is_hwc = true,
+                                   std::vector<int> channels = {1, 3});
 
   // create device_tensor by host tensor
   static Status CreateDeviceTensor(std::shared_ptr<Tensor> tensor, device::DeviceContext *device_context,
                                    const size_t &stream_id, std::shared_ptr<DeviceTensorAscend910B> *out,
-                                   bool is_hwc = true);
+                                   bool is_hwc = true, std::vector<int> channels = {1, 3});
 
   ~DeviceTensorAscend910B();
 
@@ -67,12 +68,23 @@ class DATASET_API DeviceTensorAscend910B {
 
   Status ToHostTensor(std::shared_ptr<Tensor> *host_tensor);
 
+  bool AddWorkSpace(void *workspace);
+
+  bool AddMaintenFloatArrayMemory(void *float_array);
+
+  bool AddMaintenIntArrayMemory(void *int_array);
+
+  bool ReleaseDeviceMemory();
+
  private:
   // Ascend910B resource
   device::DeviceContext *device_context_;
   size_t stream_id_;
   void *device_address_;
-  void *tensor_;  // aclTensor
+  void *tensor_;                      // aclTensor which point to device_address_
+  void *workspace_;                   // used by step1 with dvpp HostAPI
+  std::vector<void *> float_arrays_;  // used by dvpp in execution
+  std::vector<void *> int_arrays_;    // used by dvpp in execution
   TensorShape tensor_shape_;
   DataType data_type_;
   bool is_hwc_;

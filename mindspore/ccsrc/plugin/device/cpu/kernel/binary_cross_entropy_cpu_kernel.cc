@@ -16,17 +16,16 @@
 
 #include "plugin/device/cpu/kernel/binary_cross_entropy_cpu_kernel.h"
 #include <map>
-#include "mindspore/core/ops/binary_cross_entropy.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kBceInputsNumWithWeight = 3;
+constexpr size_t kBceInputsNumWithWeight = 4;
 constexpr size_t kBceOutputsNum = 1;
 }  // namespace
 
 template <typename T>
-void BinaryCrossEntropyCpuKernelMod::LaunchToScalar(const int &input_size, const ReductionType &reduction, T *loss,
+void BinaryCrossEntropyCpuKernelMod::LaunchToScalar(const int &input_size, const Reduction &reduction, T *loss,
                                                     T *tmp_loss) const {
   if (input_size % 2 == 1) {
     tmp_loss[0] += tmp_loss[input_size - 1];
@@ -42,7 +41,7 @@ void BinaryCrossEntropyCpuKernelMod::LaunchToScalar(const int &input_size, const
   }
 
   loss[0] = tmp_loss[0];
-  if (reduction == kMean) {
+  if (reduction == Reduction::MEAN) {
     loss[0] /= static_cast<T>(input_size);
   }
 }
@@ -58,19 +57,19 @@ inline void CheckInput(T x) {
 }
 
 template <typename T>
-void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                  const std::vector<AddressPtr> &outputs) {
-  const auto *input_x = reinterpret_cast<T *>(inputs[0]->addr);
-  const auto *input_y = reinterpret_cast<T *>(inputs[1]->addr);
-  const T *weight = weight_defined_ ? reinterpret_cast<T *>(inputs[2]->addr) : nullptr;
-  auto *loss = reinterpret_cast<T *>(outputs[0]->addr);
+void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                                  const std::vector<KernelTensor *> &outputs) {
+  const auto *input_x = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  const auto *input_y = reinterpret_cast<T *>(inputs[1]->device_ptr());
+  const T *weight = reinterpret_cast<T *>(inputs[2]->device_ptr());
+  auto *loss = reinterpret_cast<T *>(outputs[0]->device_ptr());
   std::vector<T> tmp_loss(input_size_);
   auto epsilon = static_cast<T>(1e-12);
   auto one = static_cast<T>(1);
 
   std::function<void(size_t, size_t)> func;
-  if (reduction_ == kNone) {
-    if (weight_defined_) {
+  if (reduction_ == Reduction::NONE) {
+    if (weight != nullptr) {
       func = [&](size_t start, size_t end) -> void {
         for (size_t i = start; i < end; i++) {
           CheckInput(input_x[i]);
@@ -90,7 +89,7 @@ void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
       };
     }
   } else {
-    if (weight_defined_) {
+    if (weight != nullptr) {
       func = [&](size_t start, size_t end) -> void {
         for (size_t i = start; i < end; i++) {
           CheckInput(input_x[i]);
@@ -112,16 +111,19 @@ void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
   }
   ParallelLaunchAutoSearch(func, input_size_, this, &parallel_search_info_);
 
-  if (reduction_ != kNone) {
+  if (reduction_ != Reduction::NONE && input_size_ > 0) {
     LaunchToScalar<T>(input_size_, reduction_, loss, tmp_loss.data());
   }
 }
 
-bool BinaryCrossEntropyCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                            const std::vector<AddressPtr> &outputs) {
-  const size_t expect_inputs_num = weight_defined_ ? kBceInputsNumWithWeight : kBceInputsNumWithWeight - 1;
+bool BinaryCrossEntropyCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                            const std::vector<KernelTensor *> &,
+                                            const std::vector<KernelTensor *> &outputs) {
+  const size_t expect_inputs_num = kBceInputsNumWithWeight;
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), expect_inputs_num, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBceOutputsNum, kernel_name_);
+  auto reduction = inputs[kIndex3]->GetValueWithCheck<int64_t>();
+  reduction_ = static_cast<Reduction>(reduction);
   if (dtype_ == kNumberTypeFloat32) {
     LaunchKernel<float>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat16) {
@@ -133,35 +135,15 @@ bool BinaryCrossEntropyCpuKernelMod::Launch(const std::vector<AddressPtr> &input
   return true;
 }
 
-bool BinaryCrossEntropyCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
-                                          const std::vector<KernelTensorPtr> &inputs,
-                                          const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::BinaryCrossEntropy>(base_operator);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(ERROR) << "cast BinaryCrossEntropy ops failed!";
-    return false;
-  }
-  kernel_name_ = kernel_ptr->name();
-  size_t input_num = inputs.size();
-  weight_defined_ = (input_num == kBceInputsNumWithWeight);
-  dtype_ = inputs[kIndex0]->GetDtype();
-
-  const auto reduction = kernel_ptr->get_reduction();
-  if (reduction == Reduction::NONE) {
-    reduction_ = kNone;
-  } else if (reduction == Reduction::MEAN) {
-    reduction_ = kMean;
-  } else {
-    reduction_ = kSum;
-  }
+bool BinaryCrossEntropyCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                          const std::vector<KernelTensor *> &outputs) {
+  dtype_ = inputs[kIndex0]->dtype_id();
   return true;
 }
 
-int BinaryCrossEntropyCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
-                                           const std::vector<KernelTensorPtr> &inputs,
-                                           const std::vector<KernelTensorPtr> &outputs,
-                                           const std::map<uint32_t, tensor::TensorPtr> &) {
-  int ret = KernelMod::Resize(base_operator, inputs, outputs);
+int BinaryCrossEntropyCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                           const std::vector<KernelTensor *> &outputs) {
+  int ret = KernelMod::Resize(inputs, outputs);
   if (ret != 0) {
     return ret;
   }
@@ -174,19 +156,18 @@ int BinaryCrossEntropyCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 }
 
 std::vector<KernelAttr> BinaryCrossEntropyCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> kernel_attr_list = {
-    KernelAttr()
-      .AddInputAttr(kNumberTypeFloat16)
-      .AddInputAttr(kNumberTypeFloat16)
-      .AddInputAttr(kNumberTypeFloat16)
-      .AddOutputAttr(kNumberTypeFloat16),
-    KernelAttr()
-      .AddInputAttr(kNumberTypeFloat32)
-      .AddInputAttr(kNumberTypeFloat32)
-      .AddInputAttr(kNumberTypeFloat32)
-      .AddOutputAttr(kNumberTypeFloat32),
-    KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)};
+  static std::vector<KernelAttr> kernel_attr_list = {KernelAttr()
+                                                       .AddInputAttr(kNumberTypeFloat16)
+                                                       .AddInputAttr(kNumberTypeFloat16)
+                                                       .AddOptionalInputAttr(kNumberTypeFloat16)
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeFloat16),
+                                                     KernelAttr()
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddOptionalInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeFloat32)};
 
   return kernel_attr_list;
 }

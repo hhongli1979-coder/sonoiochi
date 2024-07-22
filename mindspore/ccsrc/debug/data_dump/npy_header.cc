@@ -93,13 +93,14 @@ std::string NpyHeader::shape_to_str() const {
 
 // dtype description corresponding to tensor type
 const mindspore::HashMap<TypeId, DtypeDescr> type_desc_map = {
-  {kNumberTypeBool, DtypeDescr{'|', 'b', 1}},     {kNumberTypeInt8, DtypeDescr{'|', 'i', 1}},
-  {kNumberTypeInt16, DtypeDescr{'<', 'i', 2}},    {kNumberTypeInt32, DtypeDescr{'<', 'i', 4}},
-  {kNumberTypeInt64, DtypeDescr{'<', 'i', 8}},    {kNumberTypeUInt8, DtypeDescr{'|', 'u', 1}},
-  {kNumberTypeUInt16, DtypeDescr{'<', 'u', 2}},   {kNumberTypeUInt32, DtypeDescr{'<', 'u', 4}},
-  {kNumberTypeUInt64, DtypeDescr{'<', 'u', 8}},   {kNumberTypeFloat16, DtypeDescr{'<', 'f', 2}},
-  {kNumberTypeFloat32, DtypeDescr{'<', 'f', 4}},  {kNumberTypeFloat64, DtypeDescr{'<', 'f', 8}},
-  {kNumberTypeBFloat16, DtypeDescr{'<', 'h', 2}},
+  {kNumberTypeBool, DtypeDescr{'|', 'b', 1}},      {kNumberTypeInt8, DtypeDescr{'|', 'i', 1}},
+  {kNumberTypeInt16, DtypeDescr{'<', 'i', 2}},     {kNumberTypeInt32, DtypeDescr{'<', 'i', 4}},
+  {kNumberTypeInt64, DtypeDescr{'<', 'i', 8}},     {kNumberTypeUInt8, DtypeDescr{'|', 'u', 1}},
+  {kNumberTypeUInt16, DtypeDescr{'<', 'u', 2}},    {kNumberTypeUInt32, DtypeDescr{'<', 'u', 4}},
+  {kNumberTypeUInt64, DtypeDescr{'<', 'u', 8}},    {kNumberTypeFloat16, DtypeDescr{'<', 'f', 2}},
+  {kNumberTypeFloat32, DtypeDescr{'<', 'f', 4}},   {kNumberTypeFloat64, DtypeDescr{'<', 'f', 8}},
+  {kNumberTypeBFloat16, DtypeDescr{'<', 'T', 2}},  {kNumberTypeComplex128, DtypeDescr{'<', 'c', 16}},
+  {kNumberTypeComplex64, DtypeDescr{'<', 'c', 8}},
 };
 }  // namespace
 
@@ -114,7 +115,7 @@ void int_to_byte(size_t number, char *byte, size_t length) {
 std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool fortran_order) {
   auto type_desc = type_desc_map.find(type_id);
   if (type_desc == type_desc_map.end()) {
-    MS_LOG(INFO) << "Not support dump the " << TypeIdToType(type_id)->ToString() << " data to npy file.";
+    MS_LOG(WARNING) << "Not support dump the " << TypeIdToType(type_id)->ToString() << " data to npy file.";
     return std::string();
   }
 

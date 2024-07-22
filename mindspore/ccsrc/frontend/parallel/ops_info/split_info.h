@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,6 +38,7 @@ class SplitInfo : public OperatorInfo {
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   std::shared_ptr<Strategies> GenerateBatchStrategies() override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
+  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
  protected:
   Status GetAttrs() override;
@@ -46,10 +47,17 @@ class SplitInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status InferAsLossDivisor() override;
-  virtual std::string GetSplitAxisAttrName() const { return AXIS; }
+  Status InferMirrorOps() override;
+  Status CheckInputLayout() override;
+  Status CheckOutputLayout() override;
+  Status InferOutputTensorInfo() override;
+  void UpdateOutputTensorInfoForInterleaved() override;
+  virtual Status ComputeReplaceGraphForInterleaved(const CNodePtr &cnode);
+  Status InferAsLossDivisorByLayout() override;
 
- private:
   size_t axis_ = 0;
+  size_t skip_redistribution_ = false;
+  TensorLayout output_infer_tensor_layout_;
 };
 
 class SplitVInfo : public SplitInfo {
@@ -60,7 +68,23 @@ class SplitVInfo : public SplitInfo {
   ~SplitVInfo() override = default;
 
  protected:
-  std::string GetSplitAxisAttrName() const override { return SPLIT_DIM; };
+  Status GetAttrs() override;
+  Status InferMirrorOps() override { return OperatorInfo::InferMirrorOps(); }
+};
+class SplitWithSizeInfo : public SplitInfo {
+ public:
+  SplitWithSizeInfo(const std::string &operator_name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                    const PrimitiveAttrs &attrs)
+      : SplitInfo(operator_name, inputs_shape, outputs_shape, attrs) {}
+  ~SplitWithSizeInfo() override = default;
+  void ReplaceNodeInputOrAttrs() override;
+};
+class SplitTensorInfo : public SplitInfo {
+ public:
+  SplitTensorInfo(const std::string &operator_name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                  const PrimitiveAttrs &attrs)
+      : SplitInfo(operator_name, inputs_shape, outputs_shape, attrs) {}
+  ~SplitTensorInfo() override = default;
 };
 }  // namespace parallel
 }  // namespace mindspore

@@ -23,6 +23,7 @@
 #include <set>
 #include "ops/nn_op_name.h"
 #include "ops/structure_ops.h"
+#include "ops/op_def.h"
 #include "ops/math_ops.h"
 #include "ops/array_ops.h"
 #include "mindspore/core/utils/anf_utils.h"
@@ -30,9 +31,7 @@
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "frontend/expander/bprop/bprop.h"
-#include "frontend/expander/pack/packfunc.h"
 #include "pybind_api/ir/primitive_py.h"
-#include "backend/common/graph_kernel/adapter/expander.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -65,6 +64,10 @@ const std::map<std::string, std::vector<std::string>> op2attrs = {
 
 ValuePtr ConvertPrimToPrimPy(const PrimitivePtr &primc) {
   if (primc == nullptr || primc->isa<PrimitivePy>()) {
+    return nullptr;
+  }
+  // If it is primitive function, no need convert because primitive function are all C++ infer.
+  if (mindspore::ops::IsPrimitiveFunction(primc->name())) {
     return nullptr;
   }
   if (abstract::GetFrontendPrimitiveInferImpl(primc).has_value()) {
@@ -122,7 +125,8 @@ class PrimpyConverter {
       auto new_prim = ConvertPrimToPrimPy(primitive);
       AnfNodePtrList inputs = {NewValueNode(new_prim)};
       auto cnode = dyn_cast_ptr<CNode>(node);
-      (void)inputs.insert(inputs.cend(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
+      auto cnode_inputs = cnode->inputs();
+      (void)inputs.insert(inputs.cend(), cnode_inputs.cbegin() + 1, cnode_inputs.cend());
       auto new_cnode = graph->NewCNodeInOrder(inputs);
       (void)mng->Replace(node, new_cnode);
     }
@@ -138,58 +142,6 @@ bool ConvertPrimToPrimPy(const FuncGraphPtr &graph) {
   return c.Run(graph);
 }
 
-using graphkernel::ExpanderDecorator;
-using graphkernel::ExpanderPtr;
-class PrimToPrimPyDecorator : public ExpanderDecorator {
- public:
-  explicit PrimToPrimPyDecorator(const ExpanderPtr &decorated) : ExpanderDecorator(decorated) {}
-  ~PrimToPrimPyDecorator() override = default;
-  static ExpanderPtr Creator(const ExpanderPtr &decorated) {
-    return std::static_pointer_cast<Expander>(std::make_shared<PrimToPrimPyDecorator>(decorated));
-  }
-  AnfNodePtr Run(const AnfNodePtr &node) override {
-    auto new_node = decorated_->Run(node);
-    if (new_node == nullptr) {
-      return nullptr;
-    }
-    auto new_cnode = dyn_cast<CNode>(new_node);
-    auto expand_fg = GetCNodeFuncGraph(new_cnode);
-    if (!ConvertPrimToPrimPy(expand_fg)) {
-      return nullptr;
-    }
-    new_cnode->set_input(0, NewValueNode(expand_fg));
-    return new_cnode;
-  }
-};
-
-AnfNodePtr TryExpandCNodeFE(const AnfNodePtr &node) {
-  if (!graphkernel::CanExpandFallback(node)) {
-    return nullptr;
-  }
-  auto primitive = GetCNodePrimitive(node);
-  if (primitive == nullptr) {
-    return nullptr;
-  }
-  auto expander = graphkernel::GetExpander(node);
-  expander = PrimToPrimPyDecorator::Creator(expander);
-  auto new_node = expander->Run(node);
-  auto expand_fg = GetCNodeFuncGraph(new_node);
-  if (expand_fg == nullptr) {
-    return nullptr;
-  }
-#ifdef ENABLE_DUMP_IR
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kIntroductory)) {
-    DumpIR("expand_fe_" + GetCNodeFuncName(node->cast<CNodePtr>()) + ".ir", expand_fg);
-  }
-#endif
-  return new_node;
-}
-
-void ClearAllCache() {
-  ClearAllPackCache();
-  bprop::ClearBpropOpGraphMap();
-}
+void ClearAllCache() { bprop::ClearBpropOpGraphMap(); }
 }  // namespace expander
 }  // namespace mindspore

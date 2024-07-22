@@ -37,10 +37,6 @@ HcclResult HcclAdapter::HcclGetWorldRankFromGroupRank(const std::string &, uint3
 HcclResult HcclAdapter::HcclGetGroupRankFromWorldRank(uint32_t, const std::string &, uint32_t *) const {
   return HCCL_SUCCESS;
 }
-bool HcclAdapter::GenTask(const AnfNodePtr &, HcclDataType, std::vector<HcclTaskInfo> *) const { return true; }
-int64_t HcclAdapter::CalcWorkspaceSize(const AnfNodePtr &, HcclDataType) const { return 0; }
-void *HcclAdapter::GetHcclOpsKernelInfoStore() const { return nullptr; }
-std::string HcclAdapter::GetHcclType(const AnfNodePtr &) { return ""; }
 HcclResult HcclAdapter::HcclBroadcast(void *, uint64_t, HcclDataType, uint32_t, aclrtStream, HcclComm) const {
   return HCCL_SUCCESS;
 }
@@ -64,7 +60,11 @@ HcclResult HcclAdapter::HcclRecv(void *, uint64_t, HcclDataType, uint32_t, aclrt
 HcclResult HcclAdapter::HcclExecEnqueueOp(const ::HcomOperation &op_info, const HExecCallBack &callback) const {
   return HCCL_SUCCESS;
 }
-HcclResult HcclAdapter::HcclAllToAll(void *, void *, hccl::HcclAllToAllVParams, HcclDataType, aclrtStream,
+HcclResult HcclAdapter::HcclAllToAllv(void *, void *, hccl::HcclAllToAllVParams, HcclDataType, aclrtStream,
+                                      HcclComm) const {
+  return HCCL_SUCCESS;
+}
+HcclResult HcclAdapter::HcclAllToAll(void *, void *, hccl::HcclAllToAllParams, HcclDataType, aclrtStream,
                                      HcclComm) const {
   return HCCL_SUCCESS;
 }
@@ -73,8 +73,6 @@ bool HcclAdapter::UseHcclCM() const { return false; }
 
 bool HcclAdapter::IsSameServer(const std::vector<uint32_t> &rank_ids) const { return false; }
 
-std::string HcclAdapter::GetHcomGroup(const CNodePtr &) const {
-  return "";
-}
+std::string HcclAdapter::GetHcomGroup(const CNodePtr &) const { return ""; }
 }  // namespace hccl
 }  // namespace mindspore

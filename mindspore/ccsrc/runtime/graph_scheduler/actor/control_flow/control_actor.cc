@@ -16,6 +16,8 @@
 
 #include "runtime/graph_scheduler/actor/control_flow/control_actor.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
+#include "ops/framework_ops.h"
 #include "utils/profile.h"
 
 namespace mindspore {
@@ -103,8 +105,22 @@ void ControlActor::IncreaseDynamicRefCount(const OpRealParameterWithBranchID &op
 size_t ControlActor::FetchNodePosition(const KernelWithIndex &node) const {
   const auto &iter = find(formal_parameters_.begin(), formal_parameters_.end(), node);
   if (iter == formal_parameters_.end()) {
-    MS_LOG(EXCEPTION) << "Invalid formal parameter:" << (node.first != nullptr ? node.first->DebugString() : "")
-                      << " index:" << node.second << " for actor:" << GetAID();
+    const auto &load_iter =
+      std::find_if(formal_parameters_.begin(), formal_parameters_.end(), [&node](const KernelWithIndex &pair) {
+        return pair.first != nullptr && common::AnfAlgo::CheckPrimitiveType(pair.first, prim::kPrimLoad) &&
+               pair.first->cast<CNodePtr>()->input(1) == node.first && node.second == 0;
+      });
+    if (load_iter != formal_parameters_.end()) {
+      return load_iter - formal_parameters_.begin();
+    }
+    for (const auto &formal_parameter : formal_parameters_) {
+      MS_LOG(WARNING) << "Actor:" << GetAID() << " formal parameter:"
+                      << (formal_parameter.first != nullptr ? formal_parameter.first->DebugString() : "")
+                      << " index:" << formal_parameter.second << " node ptr:" << formal_parameter.first;
+    }
+    MS_LOG_WITH_NODE(EXCEPTION, node.first)
+      << "Invalid formal parameter:" << (node.first != nullptr ? node.first->DebugString() : "")
+      << " node ptr:" << node.first << " index:" << node.second << " for actor:" << GetAID();
   }
   return iter - formal_parameters_.begin();
 }
@@ -120,6 +136,10 @@ void ControlActor::Run(OpContext<DeviceTensor> *const context) {
     }
 
     FetchInput(context);
+    if (IsRunningFailed(context)) {
+      MS_LOG(INFO) << "Run failed and early stop.";
+      return;
+    }
 
     // Note that IncreaseDynamicRefCounts must be in front of SendMemoryFreeReq. SendMemoryFreeReq will decreasing the
     // dynamic ref count. Avoid the illegal timing problem that the dynamic reference count is decremented and then
@@ -128,7 +148,6 @@ void ControlActor::Run(OpContext<DeviceTensor> *const context) {
     SendMemoryFreeReq(context);
 
     EraseInput(context);
-    UpdateDynamicShapeInParameter();
     SendOutput(context);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
@@ -417,8 +436,18 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
         {device_tensor->device_name(), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther, 0);
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "UpdateOutputData", "");
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
+                                                     device_tensor->GetSize(), device_tensor.get());
+      auto data_stream_id = data->stream_id();
+      auto device_tensor_stream_id = device_tensor->stream_id();
+      if (device_tensor_stream_id != data_stream_id) {
+        MS_LOG(INFO) << "Rewrite device tesnor stream id from : " << device_tensor_stream_id
+                     << " to data stream id : " << data_stream_id << ".";
+        device_tensor->set_stream_id(data_stream_id);
+      }
       if ((device_tensor->GetPtr() == nullptr) &&
-          (!device_context->device_res_manager_->AllocateMemory(device_tensor.get()))) {
+          (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex))) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                     formal_parameter.first->DebugString(), device_tensor->GetSize());
       }
@@ -449,7 +478,6 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
   // Send data in base class.
   AbstractActor::SendOutput(context);
 
-  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kSendOutput, GetAID().Name());
   // Send Partial.
   for (const auto &partial_arrow : output_partial_arrows_) {
     MS_EXCEPTION_IF_NULL(partial_arrow);
@@ -470,41 +498,10 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
     actor->set_start_time(GetTime());
   }
 }
-
-void ControlActor::UpdateDynamicShapeInParameter() {
-  ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelInfer, GetAID().Name());
-  for (size_t i = 0; i < backend_parameters_.size(); ++i) {
-    if (backend_parameters_[i].empty() || input_device_tensors_[i] == nullptr) {
-      continue;
-    }
-
-    auto node = input_device_tensors_[i]->GetNodeIndex().first;
-    ShapeVector shape = input_device_tensors_[i]->host_shape();
-    if (node != nullptr) {
-      shape = trans::GetRuntimePaddingShape(node, input_device_tensors_[i]->GetNodeIndex().second);
-    }
-    for (const auto &parameter : backend_parameters_[i]) {
-      if (common::AnfAlgo::IsDynamicSequence(parameter)) {
-        std::vector<ShapeVector> shapes = {shape};
-        if (!shape.empty()) {
-          shapes = std::vector<ShapeVector>(*shape.begin(), ShapeVector(shape.begin() + 1, shape.end()));
-        }
-        if (node != nullptr) {
-          shapes = BaseShapeToShapeVector(node->Shape());
-        }
-        std::vector<TypeId> types = std::vector(shapes.size(), input_device_tensors_[i]->type_id());
-        common::AnfAlgo::SetScalarTupleOutputInferType(types, shapes, parameter);
-        continue;
-      }
-      common::AnfAlgo::SetOutputInferTypeAndShape({input_device_tensors_[i]->type_id()}, {shape}, parameter.get());
-    }
-  }
-}
 namespace {
-CNodePtr CreateRealMakeTuple(const std::vector<DeviceTensor *> &addr_list) {
+CNodePtr CreateRealMakeTuple(const std::vector<DeviceTensor *> &addr_list, const FuncGraphPtr &func_graph) {
   std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimRealMakeTuple)};
-  FuncGraphPtr func_graph = nullptr;
-  auto new_cnode = std::make_shared<CNode>(inputs, func_graph);
+  auto new_cnode = func_graph->NewCNode(inputs);
   std::vector<std::string> formats;
   MS_EXCEPTION_IF_NULL(new_cnode);
   std::vector<abstract::AbstractBasePtr> abs_list;
@@ -548,10 +545,10 @@ void CheckDeviceAddressConsist(OpContext<DeviceTensor> *const context, const std
   const auto &device_name = addr_list[0]->device_name();
   for (size_t i = 1; i < addr_list.size(); ++i) {
     MS_EXCEPTION_IF_NULL(addr_list[i]);
-    if (size != addr_list[i]->GetSize() || device_name != addr_list[i]->device_name() ||
-        type != addr_list[i]->type_id()) {
-      MS_LOG(ERROR) << "Failed to merge two device address, addr1 size:" << size << " shape:" << shape
-                    << " device name:" << device_name << " type:" << type << " addr2 size:" << addr_list[i]->GetSize()
+    if (size != addr_list[i]->GetSize() || type != addr_list[i]->type_id()) {
+      MS_LOG(ERROR) << "Failed to merge two device address, addr1:" << addr_list[0] << " size:" << size
+                    << " shape:" << shape << " device name:" << device_name << " type:" << type
+                    << " addr2:" << addr_list[i] << " size:" << addr_list[i]->GetSize()
                     << " shape:" << addr_list[i]->host_shape() << " device name:" << addr_list[i]->device_name()
                     << " type" << addr_list[i]->type_id() << " for actor:" << actor_name;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Failed to merge two device address");
@@ -569,28 +566,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (addr_list.empty()) {
-    // Create device address for empty tuple.
-    // Fetch the default device context for empty sequence.
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-    const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
-      nullptr, 0, kOpFormat_DEFAULT, TypeId::kNumberTypeInt64, {});
-    MS_EXCEPTION_IF_NULL(new_device_tensor);
-    new_device_tensor->set_dynamic_ref_count(0);
-    new_device_tensor->set_original_ref_count(SIZE_MAX);
-    new_device_tensor->ResetRefCount();
-    if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get())) {
-      SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
-                                                  GetAID().Name(), new_device_tensor->GetSize());
-    }
-    created_device_tensors_.emplace_back(new_device_tensor);
-    (*device_tensor) = new_device_tensor.get();
-    MS_LOG(DEBUG) << "actor:" << GetAID() << " create new device address:" << new_device_tensor
-                  << " for empty addr list";
+    MergeEmptyAddressDeviceAddress(context, addr_list, device_tensor);
     return;
   }
 
@@ -604,20 +580,32 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
     {addr_list[0]->device_name(), addr_list[0]->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, total_size, addr_list[0]->format(), addr_list[0]->type_id(), total_shape);
+
+  abstract::BaseShapePtrList shape_list(addr_list.size(), addr_list[0]->kernel_tensor()->GetShape());
+  auto tuple_shape = std::make_shared<abstract::TupleShape>(shape_list);
+  TypePtrList type_list(addr_list.size(), addr_list[0]->kernel_tensor()->GetType());
+  auto tuple_type = std::make_shared<Tuple>(type_list);
+  MS_LOG(DEBUG) << "Create kernel tensor by shape:" << tuple_shape->ToString() << " type:" << tuple_type->ToString()
+                << " in device address:" << addr_list[0];
+  const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
+    tuple_shape, tuple_type, nullptr, nullptr, total_size, addr_list[0]->format(), addr_list[0]->type_id(), total_shape,
+    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  kernel_tensor->set_stream_id(addr_list[0]->stream_id());
+  const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(new_device_tensor);
 
   MS_LOG(DEBUG) << "Create device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id();
-  if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get())) {
+  if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                 GetAID().Name(), new_device_tensor->GetSize());
   }
   MS_EXCEPTION_IF_NULL(new_device_tensor->GetMutablePtr());
 
   // Create a new real maketuple node for new device address.
-  auto new_cnode = CreateRealMakeTuple(addr_list);
+  FuncGraphPtr fg = std::make_shared<FuncGraph>();
+  auto new_cnode = CreateRealMakeTuple(addr_list, fg);
   AnfAlgo::SetOutputAddr(new_device_tensor, 0, new_cnode.get());
+  created_new_graphs_.emplace_back(fg);
   created_new_nodes_.emplace_back(new_cnode);
   new_device_tensor->SetNodeIndex(new_cnode, 0);
   new_device_tensor->set_from_persistent_mem(addr_list[0]->from_persistent_mem());
@@ -626,18 +614,45 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   new_device_tensor->ResetRefCount();
 
   // Merge device address list into a single device address.
-  const auto &tmp_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
-    new_device_tensor->GetMutablePtr(), addr_list[0]->GetSize(), addr_list[0]->format(), addr_list[0]->type_id(),
-    shape);
+  auto tmp_kernel_tensor = std::make_shared<kernel::KernelTensor>(
+    new_device_tensor->GetMutablePtr(), addr_list[0]->GetSize(), kernel::GetFormatFromStrToEnum(addr_list[0]->format()),
+    addr_list[0]->type_id(), shape, device_context->device_context_key().device_name_,
+    device_context->device_context_key().device_id_);
+  tmp_kernel_tensor->set_stream_id(addr_list[0]->stream_id());
+  const auto &tmp_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(tmp_kernel_tensor);
   MS_EXCEPTION_IF_NULL(tmp_device_tensor);
-  MS_LOG(DEBUG) << "Create device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id();
+  MS_LOG(DEBUG) << "Create device tensor:" << tmp_device_tensor << " type:" << tmp_device_tensor->type_id();
+  std::shared_ptr<int64_t> max_task_id_on_stream = nullptr;
   for (size_t i = 0; i < addr_list.size(); ++i) {
-    if (!tmp_device_tensor->SyncDeviceToDevice(addr_list[i])) {
+    auto device_tensor_addr = addr_list[i];
+    auto task_id_on_stream = device_tensor_addr->kernel_tensor()->task_id_on_stream();
+    if (task_id_on_stream != nullptr) {
+      if (max_task_id_on_stream == nullptr) {
+        max_task_id_on_stream = task_id_on_stream;
+      } else {
+        if (*max_task_id_on_stream < *task_id_on_stream) {
+          max_task_id_on_stream = task_id_on_stream;
+        }
+      }
+    }
+    bool ret = false;
+    if (addr_list[i]->device_name() == addr_list[0]->device_name()) {
+      ret = tmp_device_tensor->SyncDeviceToDevice(addr_list[i]);
+    } else if (addr_list[0]->device_name() == kCPUDevice) {
+      ret = addr_list[i]->SyncDeviceToHost(addr_list[i]->GetSize(), tmp_device_tensor->GetMutablePtr());
+    } else if (addr_list[i]->device_name() == kCPUDevice) {
+      ret = tmp_device_tensor->SyncHostToDevice(addr_list[i]->GetSize(), addr_list[i]->GetMutablePtr());
+    } else {
+      MS_LOG(ERROR) << "Invalid device name for addr1:" << addr_list[0] << " name:" << addr_list[0]->device_name()
+                    << " and addr2:" << addr_list[i] << " name:" << addr_list[i]->device_name();
+    }
+    if (!ret) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Sync device to device failed.");
     }
     tmp_device_tensor->set_ptr((reinterpret_cast<char *>(tmp_device_tensor->GetMutablePtr())) +
                                addr_list[0]->GetSize());
   }
+  new_device_tensor->kernel_tensor()->set_task_id_on_stream(max_task_id_on_stream);
   tmp_device_tensor->set_ptr(nullptr);
   created_device_tensors_.emplace_back(new_device_tensor);
   MS_LOG(DEBUG) << "actor:" << GetAID() << " create new device address:" << new_device_tensor
@@ -645,6 +660,37 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
                 << " device address shape:" << new_device_tensor->host_shape();
   (*device_tensor) = new_device_tensor.get();
   return;
+}
+
+void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<DeviceTensor> *const context,
+                                                  const std::vector<DeviceTensor *> &addr_list,
+                                                  DeviceTensor **device_tensor) {
+  // Create device address for empty tuple.
+  // Fetch the default device context for empty sequence.
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+
+  auto tuple_shape = std::make_shared<abstract::TupleShape>();
+  auto tuple_type = std::make_shared<Tuple>();
+  const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
+    tuple_shape, tuple_type, nullptr, nullptr, 0, kOpFormat_DEFAULT, TypeId::kNumberTypeInt64, ShapeVector(),
+    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+  MS_EXCEPTION_IF_NULL(new_device_tensor);
+  new_device_tensor->set_dynamic_ref_count(0);
+  new_device_tensor->set_original_ref_count(SIZE_MAX);
+  new_device_tensor->ResetRefCount();
+  if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
+    SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
+                                                GetAID().Name(), new_device_tensor->GetSize());
+  }
+  created_device_tensors_.emplace_back(new_device_tensor);
+  (*device_tensor) = new_device_tensor.get();
+  MS_LOG(DEBUG) << "actor:" << GetAID() << " create new device address:" << new_device_tensor << " for empty addr list";
 }
 }  // namespace runtime
 }  // namespace mindspore

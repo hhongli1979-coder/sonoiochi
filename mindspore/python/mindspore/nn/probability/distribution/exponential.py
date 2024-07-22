@@ -30,7 +30,7 @@ class Exponential(Distribution):
     and the probability density function:
 
     .. math::
-        f(x, \lambda) = \lambda \exp(-\lambda x),
+        f(x, \lambda) = \lambda \exp(-\lambda x)
 
     where :math:`\lambda` is the rate of the distribution.
 
@@ -152,7 +152,7 @@ class Exponential(Distribution):
         if self.rate is not None:
             check_greater_zero(self.rate, 'rate')
 
-        self.minval = np.finfo(np.float).tiny
+        self.minval = np.finfo(np.float_).tiny
 
         # ops needed for the class
         self.exp = exp_generic

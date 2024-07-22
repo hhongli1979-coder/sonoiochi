@@ -16,6 +16,7 @@
 
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
 #include <algorithm>
+#include <vector>
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
@@ -82,13 +83,13 @@ class InferHostAndDevice : public CppInfer {
 };
 
 FallbackIRBuilder::FallbackIRBuilder(const std::string &name, const FuncGraphPtr &fg, const SelectKernelFunc &func)
-    : Emitter(fg, std::make_shared<InferHostAndDevice>(func, &success_),
-              std::make_shared<Scope>(std::string("Expand/_") + name)),
+    : IrEmitter(fg, std::make_shared<InferHostAndDevice>(func, &success_),
+                std::make_shared<Scope>(std::string("Expand/_") + name)),
       name_(name) {}
 AnfNodePtr FallbackIRBuilder::Run(const CNodePtr &cnode, const IRBuilderHandle &handle) {
   inputs_.resize(cnode->size() - 1);
-  (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), inputs_.begin(),
-                       [this](const AnfNodePtr &no) { return this->NewNode(no); });
+  (void)std::transform(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(), inputs_.begin(),
+                       [this](const AnfNodeWeakPtr &no) { return this->NewIrNode(no.lock()); });
   attrs_ptr_ = &(GetCNodePrimitive(cnode)->attrs());
   auto outputs = handle.func(this);
   if (!success_ || outputs.empty()) {
@@ -110,32 +111,58 @@ ValuePtr FallbackIRBuilder::GetAttr(const std::string &attr) const {
   return nullptr;
 }
 
-void FallbackIRBuilder::ConvertConstInputToTensorInput(const PrimitivePtr &p, NodePtrList *inputs_ptr) {
-  static const PrimitiveSet nochange_prims = {prim::kPrimMakeTuple, prim::kPrimTupleGetItem, prim::kPrimDepend,
-                                              prim::kPrimStack};
-  if (nochange_prims.find(p) != nochange_prims.end()) {
-    return;
+int64_t FallbackIRBuilder::GetSize(const NodePtr &node) const {
+  auto shape = GetShape(node);
+  return std::accumulate(shape.begin(), shape.end(), 1LL, std::multiplies<int64_t>());
+}
+// DEF_PURE_SHAPE_CALC's name cannot be same now
+DEF_PURE_SHAPE_CALC(g_dyn_size_2)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray { return {{abstract::ShapeSize(inputs.at(0))}}; })
+  .SetInfer([](const ShapeArray &, const HashSet<size_t> &) -> ShapeVector { return {1}; });
+
+NodePtr FallbackIRBuilder::DynSize(const NodePtr &node) {
+  if (!IsDynamic(GetShape(node))) {
+    return Tensor(GetSize(node), kInt64);
   }
-  auto &inputs = *inputs_ptr;
-  for (size_t i = 0; i < inputs.size(); i++) {
-    if (!inputs[i]->isa<ValueNode>()) {
-      continue;
+  return SequenceToTensor(ShapeCalc(g_dyn_size_2, {node})[0]);
+}
+
+NodePtr FallbackIRBuilder::DynSize(const NodePtr &node, const TypePtr &type) {
+  return Cast(SequenceToTensor(DynSize(node)), type);
+}
+
+NodePtr FallbackIRBuilder::SequenceToTensor(const NodePtr &node, const TypePtr &dtype) {
+  auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractSequence>()) {
+    if (node->input_type() == InputType::kConstant) {
+      return Tensor(GetIntList(node), dtype);
     }
-    const auto &value = inputs[i]->get<ValueNodePtr>()->value();
-    if (value->isa<Scalar>()) {
-      inputs[i] = EmitValue(ScalarToTensor(value->cast<ScalarPtr>()));
-    } else if (value->isa<ValueTuple>()) {
-      inputs[i] = EmitValue(opt::CreateTupleTensor(value->cast<ValueTuplePtr>()));
-    } else if (value->isa<ValueList>()) {
-      inputs[i] = EmitValue(opt::CreateTupleTensor(std::make_shared<ValueTuple>(value->cast<ValueListPtr>()->value())));
+    if (abs->isa<abstract::AbstractTuple>()) {
+      return Emit(kTupleToTensorOpName, {node, Value(static_cast<int64_t>(dtype->type_id()))});
+    } else {
+      return Emit(kListToTensorOpName, {node, Value(dtype)});
     }
+  }
+  return node;
+}
+
+std::vector<int64_t> FallbackIRBuilder::GetIntList(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->data_sync();
+    return CheckAndConvertUtils::CheckTensorIntValue("tensor", value, "bprop");
+  } else {
+    return CheckAndConvertUtils::CheckIntOrTupleInt("value", value, "bprop");
   }
 }
 
-NodePtr FallbackIRBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
-  auto new_inputs = inputs;
-  ConvertConstInputToTensorInput(prim, &new_inputs);
-  return Emitter::EmitOp(prim, new_inputs);
+std::vector<int64_t> FallbackIRBuilder::GetIntList(const NodePtr &node) {
+  auto value = node->BuildValue();
+  MS_EXCEPTION_IF_NULL(value);
+  return GetIntList(value);
 }
 }  // namespace expander
 }  // namespace mindspore

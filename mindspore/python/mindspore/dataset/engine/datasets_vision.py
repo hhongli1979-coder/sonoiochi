@@ -2799,8 +2799,8 @@ class ManifestDataset(MappableDataset, VisionBaseDataset):
 
     Manifest file contains a list of files included in a dataset, including basic file info such as File name and File
     ID, along with extended file metadata. Manifest is a data format file supported by Huawei Modelarts. For details,
-    see `Specifications for Importing the Manifest File <https://support.huaweicloud.com/engineers-modelarts/
-    modelarts_23_0009.html>`_ .
+    see `Specifications for Importing the Manifest File <https://support.huaweicloud.com/intl/en-us/dataprepare-modelarts/
+    dataprepare-modelarts-0015.html>`_ .
 
     .. code-block::
 
@@ -4503,10 +4503,10 @@ class VOCDataset(MappableDataset, VisionBaseDataset):
     The generated dataset with different `task` setting has different output columns:
 
     - `task` = :py:obj:`Detection` , output columns: :py:obj:`[image, dtype=uint8]` ,
-        :py:obj:`[bbox, dtype=float32]` , :py:obj:`[label, dtype=uint32]` ,
-        :py:obj:`[difficult, dtype=uint32]` , :py:obj:`[truncate, dtype=uint32]` .
+      :py:obj:`[bbox, dtype=float32]` , :py:obj:`[label, dtype=uint32]` ,
+      :py:obj:`[difficult, dtype=uint32]` , :py:obj:`[truncate, dtype=uint32]` .
     - `task` = :py:obj:`Segmentation` , output columns: :py:obj:`[image, dtype=uint8]` ,
-        :py:obj:`[target,dtype=uint8]` .
+      :py:obj:`[target,dtype=uint8]` .
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.

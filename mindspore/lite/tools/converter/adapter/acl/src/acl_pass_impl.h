@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,7 +38,7 @@ using mindspore::lite::STATUS;
 class AclPassImpl {
  public:
   explicit AclPassImpl(const std::shared_ptr<ConverterPara> &param);
-  ~AclPassImpl() = default;
+  virtual ~AclPassImpl() = default;
 
   virtual bool Run(const FuncGraphPtr &func_graph);
 
@@ -46,8 +46,11 @@ class AclPassImpl {
   /* build func graph */
   virtual STATUS BuildGraph(const FuncGraphPtr &func_graph);
   /* pre or post pass */
+  void AdjustDuplicateNodeName(const FuncGraphPtr &func_graph);
+  STATUS RunAclOptimizerPass(const FuncGraphPtr &func_graph);
   STATUS PreProcGraph(const FuncGraphPtr &func_graph);
   STATUS PostProcGraph(const FuncGraphPtr &func_graph);
+  STATUS PostProcCustomOp(const FuncGraphPtr &func_graph);
   /* map func graph */
   STATUS DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager);
   STATUS ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_data);

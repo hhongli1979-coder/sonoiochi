@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NPU_LOSS_SCALE_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NPU_LOSS_SCALE_OPS_DECLARE_H_
 
-#include "inc/ops/npu_loss_scale_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
+#include "transform/graph_ir/custom_op_proto/all_finite.h"
 #include "utils/hash_map.h"
 
 DECLARE_OP_ADAPTER(NPUGetFloatStatus)
@@ -35,4 +35,7 @@ DECLARE_OP_USE_OUTPUT(NPUGetFloatStatusV2)
 
 DECLARE_OP_ADAPTER(NPUClearFloatStatusV2)
 DECLARE_OP_USE_OUTPUT(NPUClearFloatStatusV2)
+
+DECLARE_OP_ADAPTER(AllFinite)
+DECLARE_OP_USE_OUTPUT(AllFinite)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NPU_LOSS_SCALE_OPS_DECLARE_H_

@@ -374,7 +374,7 @@ Math operations include basic and advanced math operations on tensors, and they 
        [4 6]
        [4 6]]
 
-- Matrics multiplication
+- Matrix multiplication
 
   The following code implements the operation of multiplying two matrices `input_x` and `input_y`:
 

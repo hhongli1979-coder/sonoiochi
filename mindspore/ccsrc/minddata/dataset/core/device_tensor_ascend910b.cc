@@ -33,13 +33,16 @@ DeviceTensorAscend910B::DeviceTensorAscend910B(const TensorShape &shape, const D
       stream_id_(stream_id),
       device_address_(nullptr),
       tensor_(nullptr),
+      workspace_(nullptr),
+      float_arrays_({}),
+      int_arrays_({}),
       tensor_shape_(shape),
       data_type_(type),
       is_hwc_(is_hwc) {}
 
 DeviceTensorAscend910B::~DeviceTensorAscend910B() {}
 
-Status ValidShape(TensorShape *input_shape, bool is_hwc) {
+Status ValidShape(TensorShape *input_shape, bool is_hwc, std::vector<int> channels = {1, 3}) {
   // change the shape from HWC to 1HWC
   if (input_shape->Rank() == 1) {                                                    // no expand
     MS_LOG(DEBUG) << "The input is not RGB which is no need convert to 1HWC/1CHW.";  // used by Dvpp Decode
@@ -50,22 +53,29 @@ Status ValidShape(TensorShape *input_shape, bool is_hwc) {
   const auto kChannelIndexNHWC = 3;
   const auto kDefaultImageChannel = 3;
   if (is_hwc) {
+    std::string delimiter = ", ";
+    std::ostringstream oss;
+    if (!channels.empty()) {
+      oss << channels[0];
+      for (size_t i = 1; i < channels.size(); ++i) {
+        oss << delimiter << channels[i];
+      }
+    }
+    std::string result = oss.str();
     // change the shape from HWC to 1HWC
     if (input_shape->Rank() == kMinImageRank) {  // expand HW to 1HW1
       *input_shape = input_shape->AppendDim(1);
       *input_shape = input_shape->PrependDim(1);
     } else if (input_shape->Rank() == kDefaultImageRank) {  // expand HWC to 1HWC
-      if (input_shape->AsVector()[kChannelIndexHWC] != 1 &&
-          input_shape->AsVector()[kChannelIndexHWC] != kDefaultImageChannel) {
-        RETURN_STATUS_UNEXPECTED("The channel of the input tensor of shape [H,W,C] is not 1 or 3, but got: " +
-                                 std::to_string(input_shape->AsVector()[kChannelIndexHWC]));
+      if (std::find(channels.begin(), channels.end(), input_shape->AsVector()[kChannelIndexHWC]) == channels.end()) {
+        RETURN_STATUS_UNEXPECTED("The channel of the input tensor of shape [H,W,C] is not " + result +
+                                 ", but got: " + std::to_string(input_shape->AsVector()[kChannelIndexHWC]));
       }
       *input_shape = input_shape->PrependDim(1);
     } else if (input_shape->Rank() == kDefaultImageRank + 1) {  // NHWC
-      if (input_shape->AsVector()[kChannelIndexNHWC] != 1 &&
-          input_shape->AsVector()[kChannelIndexNHWC] != kDefaultImageChannel) {
-        RETURN_STATUS_UNEXPECTED("The channel of the input tensor of shape [N,H,W,C] is not 1 or 3, but got: " +
-                                 std::to_string(input_shape->AsVector()[kChannelIndexNHWC]));
+      if (std::find(channels.begin(), channels.end(), input_shape->AsVector()[kChannelIndexNHWC]) == channels.end()) {
+        RETURN_STATUS_UNEXPECTED("The channel of the input tensor of shape [N,H,W,C] is not " + result +
+                                 ", but got: " + std::to_string(input_shape->AsVector()[kChannelIndexNHWC]));
       }
       if (input_shape->AsVector()[0] != 1) {
         RETURN_STATUS_UNEXPECTED("The input tensor NHWC should be 1HWC or HWC.");
@@ -102,12 +112,13 @@ Status ValidShape(TensorShape *input_shape, bool is_hwc) {
 // create device_tensor by empty
 Status DeviceTensorAscend910B::CreateDeviceTensor(const TensorShape &shape, const DataType &type,
                                                   device::DeviceContext *device_context, const size_t &stream_id,
-                                                  std::shared_ptr<DeviceTensorAscend910B> *out, bool is_hwc) {
+                                                  std::shared_ptr<DeviceTensorAscend910B> *out, bool is_hwc,
+                                                  std::vector<int> channels) {
   RETURN_UNEXPECTED_IF_NULL(device_context);
   RETURN_UNEXPECTED_IF_NULL(out);
 
   TensorShape input_shape(shape);
-  RETURN_IF_NOT_OK(ValidShape(&input_shape, is_hwc));
+  RETURN_IF_NOT_OK(ValidShape(&input_shape, is_hwc, channels));
 
   *out = std::make_shared<DeviceTensorAscend910B>(input_shape, type, device_context, stream_id, is_hwc);
 
@@ -146,13 +157,13 @@ Status DeviceTensorAscend910B::CreateDeviceTensor(const TensorShape &shape, cons
 // create device_tensor by host tensor
 Status DeviceTensorAscend910B::CreateDeviceTensor(std::shared_ptr<Tensor> tensor, device::DeviceContext *device_context,
                                                   const size_t &stream_id, std::shared_ptr<DeviceTensorAscend910B> *out,
-                                                  bool is_hwc) {
+                                                  bool is_hwc, std::vector<int> channels) {
   RETURN_UNEXPECTED_IF_NULL(tensor);
   RETURN_UNEXPECTED_IF_NULL(device_context);
   RETURN_UNEXPECTED_IF_NULL(out);
 
   RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(tensor->shape(), tensor->type(), device_context,
-                                                              stream_id, out, is_hwc));
+                                                              stream_id, out, is_hwc, channels));
 
   CHECK_FAIL_RETURN_UNEXPECTED(
     tensor->SizeInBytes() == (*out)->GetShape().NumOfElements() * (*out)->GetType().SizeInBytes(),
@@ -187,6 +198,87 @@ Status DeviceTensorAscend910B::ToHostTensor(std::shared_ptr<Tensor> *host_tensor
   (*host_tensor)->Squeeze();
 
   return Status::OK();
+}
+
+bool DeviceTensorAscend910B::AddWorkSpace(void *workspace) {
+  if (workspace == nullptr) {
+    MS_LOG(ERROR) << "The input workspace is nullptr.";
+    return false;
+  }
+  if (workspace_ != nullptr) {
+    MS_LOG(ERROR) << "The workspace_ is not nullptr, please don't re-add workspace to the current DeviceTensor.";
+    return false;
+  }
+  workspace_ = workspace;
+  return true;
+}
+
+bool DeviceTensorAscend910B::AddMaintenFloatArrayMemory(void *float_array) {
+  if (float_array == nullptr) {
+    MS_LOG(ERROR) << "The input float_array is nullptr.";
+    return false;
+  }
+  float_arrays_.push_back(float_array);
+  return true;
+}
+
+bool DeviceTensorAscend910B::AddMaintenIntArrayMemory(void *int_array) {
+  if (int_array == nullptr) {
+    MS_LOG(ERROR) << "The input int_array is nullptr.";
+    return false;
+  }
+  int_arrays_.push_back(int_array);
+  return true;
+}
+
+bool DeviceTensorAscend910B::ReleaseDeviceMemory() {
+  // release the device memory of the data
+  if (device_address_ != nullptr) {
+    device_context_->device_res_manager_->FreeMemory(device_address_);
+    device_address_ = nullptr;
+  }
+
+  // release the acl_tensor
+  if (tensor_ != nullptr) {
+    auto ret = AclAdapter::GetInstance().DestroyTensor(tensor_);
+    if (ret != APP_ERR_OK) {
+      MS_LOG(ERROR) << "Destroy acl tensor failed.";
+      return false;
+    }
+    tensor_ = nullptr;
+  }
+
+  // release the device memory of the workspace
+  if (workspace_ != nullptr) {
+    device_context_->device_res_manager_->FreeMemory(workspace_);
+    workspace_ = nullptr;
+  }
+
+  // release the float arrays
+  for (auto &float_array : float_arrays_) {
+    if (float_array != nullptr) {
+      auto ret = AclAdapter::GetInstance().DestroyFloatArray(float_array);
+      if (ret != APP_ERR_OK) {
+        MS_LOG(ERROR) << "Destroy float array failed.";
+        return false;
+      }
+    }
+    float_array = nullptr;
+  }
+
+  // release the int arrays
+  for (auto &int_array : int_arrays_) {
+    if (int_array != nullptr) {
+      auto ret = AclAdapter::GetInstance().DestroyIntArray(int_array);
+      if (ret != APP_ERR_OK) {
+        MS_LOG(ERROR) << "Destroy int array failed.";
+        return false;
+      }
+    }
+    int_array = nullptr;
+  }
+
+  return true;
 }
 }  // namespace dataset
 }  // namespace mindspore

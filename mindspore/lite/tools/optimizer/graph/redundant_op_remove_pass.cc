@@ -255,8 +255,8 @@ int RemoveRedundantOpPass::ReplaceTupleGetItem(const AnfNodePtr &anf_node, const
   }
   auto cnode = anf_node->cast<CNodePtr>();
   MS_ASSERT(cnode != nullptr);
-  if (cnode->inputs().size() != kInputSizeThree) {
-    MS_LOG(ERROR) << "TupleGetItem should have 3 inputs, got " << cnode->inputs().size();
+  if (cnode->size() != kInputSizeThree) {
+    MS_LOG(ERROR) << "TupleGetItem should have 3 inputs, got " << cnode->size();
     return RET_ERROR;
   }
   if (!CheckPrimitiveType(cnode->input(1), kPrimIdentity)) {
@@ -270,7 +270,7 @@ int RemoveRedundantOpPass::ReplaceTupleGetItem(const AnfNodePtr &anf_node, const
   }
   MS_CHECK_TRUE_MSG(!CastToInt(index_vnode->cast<ValueNodePtr>()->value()).empty(), RET_ERROR, "value is empty");
   int index = CastToInt(index_vnode->cast<ValueNodePtr>()->value()).front();
-  int input_cnode_inputs_size = static_cast<int>(get_item_input_cnode->inputs().size());
+  int input_cnode_inputs_size = static_cast<int>(get_item_input_cnode->size());
   if ((index + 1) >= input_cnode_inputs_size) {
     MS_LOG(ERROR) << "value node index is out of range.";
     return lite::RET_ERROR;
@@ -432,7 +432,7 @@ int RemoveRedundantOpPass::FlattenMakeTuple(const FuncGraphPtr &func_graph, cons
       new_inputs.push_back(inputs[0]);
       bool has_make_tuple = false;
       if (lite::GetFlattenInputsIfMakeTuple(cnode, &new_inputs, &has_make_tuple) != RET_OK) {
-        MS_LOG_WARNING << "Failed to get flatten inputs of cnode, node " << cnode->fullname_with_scope();
+        MS_LOG(WARNING) << "Failed to get flatten inputs of cnode, node " << cnode->fullname_with_scope();
         continue;
       }
       if (has_make_tuple) {
@@ -445,7 +445,7 @@ int RemoveRedundantOpPass::FlattenMakeTuple(const FuncGraphPtr &func_graph, cons
     } else if (opt::CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
       auto real_node = opt::GetTupleGetItemRealInput(cnode);
       if (!real_node) {
-        MS_LOG_WARNING << "Failed to get tuple real input, node " << cnode->fullname_with_scope();
+        MS_LOG(WARNING) << "Failed to get tuple real input, node " << cnode->fullname_with_scope();
         continue;
       }
       auto real_node_as_cnode = real_node->cast<CNodePtr>();

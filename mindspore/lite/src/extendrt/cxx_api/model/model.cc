@@ -17,6 +17,7 @@
 #include "include/api/context.h"
 #include "extendrt/cxx_api/model/model_impl.h"
 #include "src/common/config_file.h"
+#include "src/common/common.h"
 #ifdef ENABLE_OPENSSL
 #include "src/common/decrypt.h"
 #include "src/common/file_utils.h"
@@ -80,7 +81,7 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
     }
     return kSuccess;
   } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
+    MS_LOG(ERROR) << "Catch exception: " << exe.what();
     return kCoreFailed;
   }
 }
@@ -98,7 +99,7 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
     }
     return kSuccess;
   } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
+    MS_LOG(ERROR) << "Catch exception: " << exe.what();
     return kCoreFailed;
   }
 }
@@ -138,7 +139,7 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
       return kSuccess;
     } catch (const std::exception &exe) {
       delete[] model_buf;
-      MS_LOG_ERROR << "Catch exception: " << exe.what();
+      MS_LOG(ERROR) << "Catch exception: " << exe.what();
       return kCoreFailed;
     }
   } else {
@@ -149,7 +150,7 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
       }
       return kSuccess;
     } catch (const std::exception &exe) {
-      MS_LOG_ERROR << "Catch exception: " << exe.what();
+      MS_LOG(ERROR) << "Catch exception: " << exe.what();
       return kCoreFailed;
     }
   }
@@ -184,7 +185,7 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
       }
       return kSuccess;
     } catch (const std::exception &exe) {
-      MS_LOG_ERROR << "Catch exception: " << exe.what();
+      MS_LOG(ERROR) << "Catch exception: " << exe.what();
       return kCoreFailed;
     }
   } else {
@@ -195,7 +196,7 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
       }
       return kSuccess;
     } catch (const std::exception &exe) {
-      MS_LOG_ERROR << "Catch exception: " << exe.what();
+      MS_LOG(ERROR) << "Catch exception: " << exe.what();
       return kCoreFailed;
     }
   }
@@ -225,7 +226,7 @@ Status Model::Resize(const std::vector<MSTensor> &inputs, const std::vector<std:
   try {
     return impl_->Resize(inputs, dims);
   } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
+    MS_LOG(ERROR) << "Catch exception: " << exe.what();
     return kCoreFailed;
   }
 }
@@ -249,7 +250,7 @@ Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor>
   try {
     return impl_->Predict(inputs, outputs, before, after);
   } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
+    MS_LOG(ERROR) << "Catch exception: " << exe.what();
     return kCoreFailed;
   }
 }
@@ -283,7 +284,7 @@ std::vector<MSTensor> Model::GetInputs() {
   try {
     return impl_->GetInputs();
   } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
+    MS_LOG(ERROR) << "Catch exception: " << exe.what();
     return {};
   }
 }
@@ -296,7 +297,7 @@ std::vector<MSTensor> Model::GetOutputs() {
   try {
     return impl_->GetOutputs();
   } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
+    MS_LOG(ERROR) << "Catch exception: " << exe.what();
     return {};
   }
 }
@@ -309,7 +310,7 @@ MSTensor Model::GetInputByTensorName(const std::vector<char> &name) {
   try {
     return impl_->GetInputByTensorName(CharToString(name));
   } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
+    MS_LOG(ERROR) << "Catch exception: " << exe.what();
     return {};
   }
 }
@@ -371,6 +372,10 @@ Status Model::UpdateConfig(const std::vector<char> &section,
 
 bool Model::CheckModelSupport(DeviceType device_type, ModelType model_type) {
   return ModelImpl::CheckModelSupport(device_type, model_type);
+}
+
+Status Model::UpdateWeights(const std::vector<std::vector<MSTensor>> &new_weights) {
+  return impl_->UpdateWeights(new_weights);
 }
 
 Status Model::UpdateWeights(const std::vector<MSTensor> &new_weights) {
@@ -458,5 +463,33 @@ Status Train(int epochs, std::shared_ptr<dataset::Dataset> ds, std::vector<Train
 Status Evaluate(std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCallBack *> cbs) {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return kLiteNotSupport;
+}
+
+std::vector<char> Model::GetModelInfo(const std::vector<char> &key) {
+  std::vector<char> ret;
+  auto string_key = CharToString(key);
+  if (string_key != lite::KModelUserInfo && string_key != lite::KModelInputShape &&
+      string_key != lite::kDynamicDimsKey) {
+    MS_LOG(WARNING) << "Unsupported key, only user info, input_shape and dynamicDims are supported.";
+    return ret;
+  }
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return ret;
+  }
+  auto model_info = impl_->GetModelInfo();
+  auto it = model_info.find(CharToString(key));
+  if (it == model_info.end()) {
+    return ret;
+  }
+  return StringToChar(it->second);
+}
+
+Status Model::Finalize() {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null!";
+    return kLiteNullptr;
+  }
+  return impl_->Finalize();
 }
 }  // namespace mindspore

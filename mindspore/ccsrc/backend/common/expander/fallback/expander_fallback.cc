@@ -19,6 +19,7 @@
 #include <queue>
 #include <map>
 #include <memory>
+#include "base/base.h"
 #include "ops/op_name.h"
 #include "utils/ms_utils.h"
 #include "utils/anf_utils.h"
@@ -26,7 +27,6 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
-#include "backend/common/graph_kernel/adapter/expander.h"
 
 namespace mindspore {
 namespace expander {
@@ -105,24 +105,12 @@ bool IbTryExpandCNode(const IRBuilderHandle &handle, const CNodePtr &cnode, cons
     }
   }
 #endif
-  if (!(*cnode->abstract() == *output->abstract())) {
+  if (!(*cnode->abstract()->Broaden() == *output->abstract())) {
     MS_LOG(WARNING) << "After expanding cnode " << cnode->fullname_with_scope() << ", the new abstract of "
                     << output->fullname_with_scope() << " does not match original cnode's abstract. "
                     << "new: " << output->abstract()->ToString() << ", old: " << cnode->abstract()->ToString();
   }
   (void)mng->Replace(cnode, output);
-  return true;
-}
-
-bool GkTryExpandCNode(const AnfNodePtr &node, const SelectKernelFunc &func) {
-  auto mng = node->func_graph()->manager();
-  MS_EXCEPTION_IF_NULL(mng);
-  auto cnode = graphkernel::TryExpandCNode(node, func);
-  if (cnode == nullptr) {
-    return false;
-  }
-  (void)mng->Replace(node, cnode);
-  graphkernel::InlineExpandFuncGraph(cnode, GetCNodeFuncGraph(cnode));
   return true;
 }
 
@@ -140,7 +128,7 @@ bool TryExpandCNode(const AnfNodePtr &node, const std::function<bool(const CNode
   }
   const auto *handle = IRBuilderFactory::Instance().GetBuilder(AnfUtils::GetCNodeName(node));
   if (handle == nullptr) {
-    return GkTryExpandCNode(node, func);
+    return false;
   }
   return IbTryExpandCNode(*handle, node->cast<CNodePtr>(), func);
 }

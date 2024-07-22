@@ -84,9 +84,7 @@ class MS_CORE_API Cloner {
   const UpdateInfoPtr update_info() const { return update_info_; }
 
   // set call node debug info of InlineClone.
-  void set_inline_call_node_debug_info(const NodeDebugInfoPtr &call_debug_info) {
-    inline_call_node_debug_info_ = call_debug_info;
-  }
+  void set_inline_call_node(const AnfNodePtr &call_node) { inline_call_node_ = call_node; }
 
   bool preset_abstract() const { return preset_abstract_; }
   void set_preset_abstract(bool preset_abstract) { preset_abstract_ = preset_abstract; }
@@ -117,15 +115,15 @@ class MS_CORE_API Cloner {
   void GenParameters(const FuncGraphPtr &func_graph);
   void CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) const;
   ParameterPtr AddParameter(const FuncGraphPtr &func_graph, const AnfNodePtr &node, bool is_add = true);
-  void OrderParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &inputs, size_t arg_start_index);
+  void OrderParameters(const FuncGraphPtr &func_graph, const AnfNodeWeakPtrList &inputs, size_t arg_start_index);
   CNodePtr SetPartialEdges(const FuncGraphPtr &func_graph, const CNodePtr &cnode, FuncGraphTransaction *tx);
   void SetEdges(const FuncGraphPtr &func_graph, FuncGraphTransaction *tx);
   void SetEdgesBfs(const FuncGraphPtr &root_fg, FuncGraphTransaction *tx);
-  void AddParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &params, AnfNodePtrList *const lift_params,
-                     AnfNodePtrList *const input_params);
-  void AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &func_graph, const AnfNodePtrList &params);
+  void AddParameters(const FuncGraphPtr &func_graph, const AnfNodeWeakPtrList &params,
+                     AnfNodeWeakPtrList *const lift_params, AnfNodeWeakPtrList *const input_params);
+  void AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &func_graph, const AnfNodeWeakPtrList &params);
   void LiftParameters(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &func_graph,
-                      const AnfNodePtrList &params);
+                      const AnfNodeWeakPtrList &params);
   void Lift(const std::vector<FuncGraphPtr> &sorted);
   void LiftParameters(const FuncGraphVector &todo_func_graphs);
   bool IsLiftTopFuncGraph(const FuncGraphPtr &func_graph);
@@ -143,18 +141,17 @@ class MS_CORE_API Cloner {
   FuncGraphSet graph_set_;
   ScopePtr scope_;
   UpdateInfoPtr update_info_;
-  NodeDebugInfoPtr inline_call_node_debug_info_{nullptr};
+  AnfNodePtr inline_call_node_{nullptr};
   CloneType type_;
   std::vector<CloneInfo> todo_;
   mindspore::HashMap<FuncGraphPtr, bool> status_;
   mindspore::HashMap<FuncGraphPtr, NodeToNodeMap> replicated_map_node_;
   mindspore::HashMap<FuncGraphPtr, mindspore::HashMap<FuncGraphPtr, AnfNodePtr>> replicated_map_func_graph_;
-  mindspore::HashMap<FuncGraphPtr, AnfNodePtrList> replicated_func_graph_params_;
+  mindspore::HashMap<FuncGraphPtr, AnfNodeWeakPtrList> replicated_func_graph_params_;
 };
 
 MS_CORE_API AnfNodePtr InlineClone(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph,
-                                   const AnfNodePtrList &func_graph_args, const ScopePtr &scope = nullptr,
-                                   const NodeDebugInfoPtr &call_debug_info = nullptr);
+                                   const AnfNodePtrList &func_graph_args, const AnfNodePtr &call_node = nullptr);
 
 MS_CORE_API FuncGraphPtr LiftingClone(const FuncGraphPtr &func_graph, bool preset_abstract = true,
                                       const GraphFilterFunc &lifting_func_graph_filter = GraphFilterFunc());

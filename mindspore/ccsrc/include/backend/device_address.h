@@ -31,6 +31,7 @@
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/device_type.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace device {
@@ -65,6 +66,10 @@ class RuntimeUtils;
 namespace mindspore {
 namespace device {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
+using kernel::AddressCommon;
+using kernel::AddressCommonPtr;
+using kernel::KernelTensor;
+using kernel::KernelTensorPtr;
 
 struct StorageInfo {
   void *host_ptr_{nullptr};
@@ -84,7 +89,6 @@ enum class DeviceAddressStatus {
   kInHostToFile,
   kInFileToHost
 };
-using UserDataPtr = std::shared_ptr<UserData>;
 
 // The flag of device address.
 constexpr size_t kDeviceAddressFlagInit = 0;
@@ -92,36 +96,88 @@ constexpr size_t kDeviceAddressFlagInit = 0;
 constexpr size_t kDeviceAddressFlagRefNode = 1;
 // Indicates that it is the device address of node which has no user.
 constexpr size_t kDeviceAddressFlagNotUsed = 2;
+// Indicates that it is the device address of node has init arg and do not need device address.
+constexpr size_t kDeviceAddressFlagIgnoreDevicePtr = 4;
+// Indicates that it is the ptr of device address is nullptr.
+constexpr size_t kDeviceAddressFlagNullptr = 8;
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
-  explicit DeviceAddress(void *ptr, size_t size) : ptr_(ptr), size_(size) {}
-  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
-      : ptr_(ptr), size_(size), format_(format), type_id_(type_id) {}
+  explicit DeviceAddress(const KernelTensorPtr &kernel_tensor)
+      : kernel_tensor_(kernel_tensor), address_common_(kernel_tensor_->address_common()) {}
+
+  explicit DeviceAddress(void *ptr, size_t size) {
+    address_common_ = std::make_shared<AddressCommon>(ptr, size);
+    kernel_tensor_ = std::make_shared<KernelTensor>();
+  }
+  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id) {
+    kernel_tensor_ = std::make_shared<KernelTensor>();
+    address_common_ = kernel_tensor_->address_common();
+    address_common_->pointer_ref_count_->set_ptr(ptr);
+    address_common_->size_ = size;
+    address_common_->dtype_id_ = type_id;
+    kernel_tensor_->SetStringFormat(format);
+  }
   explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                          const KernelWithIndex &node_index)
-      : ptr_(ptr), size_(size), format_(format), type_id_(type_id), node_index_(node_index) {}
+      : node_index_(node_index) {
+    kernel_tensor_ = std::make_shared<KernelTensor>();
+    address_common_ = kernel_tensor_->address_common();
+    address_common_->pointer_ref_count_->set_ptr(ptr);
+    address_common_->size_ = size;
+    address_common_->dtype_id_ = type_id;
+    kernel_tensor_->SetStringFormat(format);
+  }
 
-  explicit DeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id)
-      : ptr_(ptr), size_(size), device_name_(device_name), device_id_(device_id) {}
+  explicit DeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id) {
+    kernel_tensor_ = std::make_shared<KernelTensor>();
+    address_common_ = kernel_tensor_->address_common();
+    address_common_->pointer_ref_count_->set_ptr(ptr);
+    address_common_->size_ = size;
+    address_common_->device_name_ = device_name;
+    kernel_tensor_->set_device_id(device_id);
+  }
   explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name,
-                         uint32_t device_id)
-      : ptr_(ptr), size_(size), format_(format), type_id_(type_id), device_name_(device_name), device_id_(device_id) {}
+                         uint32_t device_id) {
+    kernel_tensor_ = std::make_shared<KernelTensor>();
+    address_common_ = kernel_tensor_->address_common();
+    address_common_->pointer_ref_count_->set_ptr(ptr);
+    address_common_->size_ = size;
+    address_common_->device_name_ = device_name;
+    address_common_->dtype_id_ = type_id;
+    kernel_tensor_->SetStringFormat(format);
+    kernel_tensor_->set_device_id(device_id);
+  }
+  explicit DeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
+                         const std::string &device_name, uint32_t device_id, uint32_t stream_id) {
+    address_common_ =
+      std::make_shared<AddressCommon>(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id);
+  }
   explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                          const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
-      : ptr_(ptr),
-        size_(size),
-        format_(format),
-        type_id_(type_id),
-        node_index_(node_index),
-        device_name_(device_name),
-        device_id_(device_id) {}
-  virtual ~DeviceAddress() {
-    if (!from_mem_pool_ && deleter_ && ptr_ != nullptr) {
-      deleter_(static_cast<uint8_t *>(ptr_));
-    }
-    ptr_ = nullptr;
+      : node_index_(node_index) {
+    kernel_tensor_ = std::make_shared<KernelTensor>();
+    address_common_ = kernel_tensor_->address_common();
+    address_common_->pointer_ref_count_->set_ptr(ptr);
+    address_common_->size_ = size;
+    address_common_->device_name_ = device_name;
+    address_common_->dtype_id_ = type_id;
+    kernel_tensor_->SetStringFormat(format);
+    kernel_tensor_->set_device_id(device_id);
   }
+
+  virtual ~DeviceAddress() {
+    if (!from_mem_pool() && deleter_ && GetDevicePtr() != nullptr) {
+      deleter_(static_cast<uint8_t *>(GetDevicePtr()));
+      SetDevicePtr(nullptr);
+    } else {
+      address_common_->pointer_ref_count_ = nullptr;
+    }
+  }
+  virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const { return true; }
+
+  virtual bool AsyncHostToDevice(size_t size, const void *host_ptr) const { return true; }
+  virtual bool AsyncDeviceToHost(size_t size, void *host_ptr) const { return true; }
 
   // Asynchronously copy host memory to device side.
   virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }
@@ -136,14 +192,29 @@ class DeviceAddress : public mindspore::DeviceSync {
   virtual bool AsyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
     return true;
   }
+  virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
+  virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
+  virtual void DeviceSynchronizerInit() { MS_LOG(EXCEPTION) << "Not implemented."; }
+
+  // Get kernel tensor pointer.
+  const KernelTensorPtr &kernel_tensor() const { return kernel_tensor_; }
+  void set_kernel_tensor(const KernelTensorPtr &kernel_tensor) {
+    kernel_tensor_ = kernel_tensor;
+    address_common_ = kernel_tensor_->address_common();
+  }
+
+  void set_device_synchronizer(const DeviceSynchronizerPtr &device_synchronizer) {
+    MS_EXCEPTION_IF_NULL(kernel_tensor_);
+    kernel_tensor_->set_device_synchronizer(device_synchronizer);
+  }
 
   const void *GetPtr() const {
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    return ptr_;
+    return GetDevicePtr();
   }
   void set_ptr(void *ptr) {
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    ptr_ = ptr;
+    address_common_->pointer_ref_count_->set_ptr(ptr);
     if (ptr != nullptr) {
       const auto &storage_info = GetStorageInfo();
       if (storage_info.host_ptr_ == nullptr && storage_info.file_name_.empty()) {
@@ -151,21 +222,24 @@ class DeviceAddress : public mindspore::DeviceSync {
       }
     }
   }
-  size_t GetSize() const { return size_; }
-  void SetSize(size_t size) { size_ = size; }
+  size_t GetSize() const { return size(); }
+  void SetSize(size_t size) { address_common_->size_ = size; }
 
-  const std::string &format() const { return format_; }
-  void set_format(const std::string &format) { format_ = format; }
+  std::string format() const { return kernel::GetFormatFromEnumToStr(address_common_->format_); }
+  void set_format(const std::string &format) { address_common_->format_ = kernel::GetFormatFromStrToEnum(format); }
   const std::string &padding_type() const { return padding_type_; }
   void set_padding_type(const std::string &padding_type) { padding_type_ = padding_type; }
-  TypeId type_id() const { return type_id_; }
-  bool from_mem_pool() const { return from_mem_pool_; }
-  void set_from_mem_pool(bool from_mem_pool) { from_mem_pool_ = from_mem_pool; }
+  TypeId type_id() const { return address_common_->dtype_id_; }
+  void set_type_id(TypeId type_id) { address_common_->dtype_id_ = type_id; }
+  bool from_mem_pool() const { return address_common_->pointer_ref_count_->from_mem_pool(); }
+  void set_from_mem_pool(bool from_mem_pool) const {
+    address_common_->pointer_ref_count_->set_from_mem_pool(from_mem_pool);
+  }
+  virtual void set_communication_ptr(uint8_t *communication_ptr) { MS_LOG(EXCEPTION) << "Not implemented error."; }
   bool is_ptr_persisted() const { return is_ptr_persisted_; }
   void set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
-  void set_host_shape(const ShapeVector &shape) { host_shape_ = shape; }
-  void set_type_id(TypeId type_id) { type_id_ = type_id; }
-  ShapeVector host_shape() const { return host_shape_; }
+  void set_host_shape(const ShapeVector &shape) { kernel_tensor_->set_host_shape(shape); }
+  const ShapeVector &host_shape() const { return kernel_tensor_->host_shape(); }
   void set_device_shape(const ShapeVector &shape) { device_shape_ = shape; }
   const ShapeVector &device_shape() const { return device_shape_; }
   bool from_persistent_mem() const { return from_persistent_mem_; }
@@ -178,10 +252,27 @@ class DeviceAddress : public mindspore::DeviceSync {
   virtual DeviceType GetDeviceType() const { return DeviceType::kUnknown; }
   void *GetMutablePtr() const override {
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    return ptr_;
+    return GetDevicePtr();
   }
-  std::string device_name() const { return device_name_; }
-  uint32_t device_id() const { return device_id_; }
+  // Get the shape vector for Tensor/Sequence/Scalar.
+  const ShapeVector &GetShapeVector() const { return address_common_->shape_vector_; }
+
+  const TensorStorageInfoPtr GetTensorStorageInfo() const override {
+    if (address_common_ == nullptr) {
+      return nullptr;
+    }
+
+    return address_common_->tensor_storage_info_;
+  }
+  void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info) {
+    address_common_->tensor_storage_info_ = tensor_storage_info;
+  }
+
+  const std::string &device_name() const { return address_common_->device_name_; }
+  uint32_t device_id() const { return address_common_->device_id_; }
+
+  void set_stream_id(uint32_t stream_id) { address_common_->stream_id_ = stream_id; }
+  const uint32_t stream_id() const { return address_common_->stream_id_; }
 
   void AddHeldByNode(const std::weak_ptr<ValueNode> &value_node) { (void)held_by_nodes_.emplace_back(value_node); }
   std::vector<std::weak_ptr<ValueNode>> held_by_nodes() const { return held_by_nodes_; }
@@ -193,21 +284,41 @@ class DeviceAddress : public mindspore::DeviceSync {
                                        : KernelWithIndex{node_index_.first.lock(), node_index_.second};
   }
 
-  // The related interface of dynamic reference count operation.
-  void set_dynamic_ref_count(int32_t dynamic_ref_conut) { dynamic_ref_count_ = dynamic_ref_conut; }
-  int32_t dynamic_ref_count() const { return dynamic_ref_count_; }
-  void IncreaseDynamicRefCount(const std::string &op_object) {
-    if (dynamic_ref_count_ < INT32_MAX) {
-      (void)++dynamic_ref_count_;
-      MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << dynamic_ref_count_ << " for ptr:" << ptr_;
+  size_t IncreaseCounter() { return address_common_->pointer_ref_count_->IncreaseCounter(); }
+  size_t DecreaseCounter() { return address_common_->pointer_ref_count_->DecreaseCounter(); }
+
+  // The related interface of reference count operation.
+  void set_original_ref_count(size_t original_ref_count) const override {
+    address_common_->pointer_ref_count_->set_original_ref_count(original_ref_count);
+  }
+  size_t original_ref_count() const override { return address_common_->pointer_ref_count_->original_ref_count(); }
+  void set_ref_count(size_t ref_count) const override { address_common_->pointer_ref_count_->set_ref_count(ref_count); }
+  size_t ref_count() const override { return address_common_->pointer_ref_count_->ref_count(); }
+  void ResetRefCount() override { address_common_->pointer_ref_count_->ResetRefCount(); }
+
+  void IncreaseOriginalRefCount() {
+    if (original_ref_count() < SIZE_MAX) {
+      address_common_->pointer_ref_count_->IncreaseOriginalRefCount();
     }
   }
-  void DecreaseDynamicRefCount(const std::string &op_object) {
-    if (dynamic_ref_count_ <= 0) {
-      MS_LOG(EXCEPTION) << "The dynamic reference count is invalid value:" << dynamic_ref_count_;
+  void DecreaseOriginalRefCount() {
+    if ((original_ref_count() < SIZE_MAX) && (original_ref_count() > 0)) {
+      address_common_->pointer_ref_count_->DecreaseOriginalRefCount();
     }
-    (void)--dynamic_ref_count_;
-    MS_LOG(DEBUG) << op_object << " decreases dynamic ref count to:" << dynamic_ref_count_ << " for ptr:" << ptr_;
+  }
+  size_t DecreaseRefCount() { return address_common_->pointer_ref_count_->DecreaseRefCount(); }
+
+  // The related interface of dynamic reference count operation.
+  void set_dynamic_ref_count(int32_t dynamic_ref_count) {
+    address_common_->pointer_ref_count_->set_dynamic_ref_count(dynamic_ref_count);
+  }
+
+  int32_t dynamic_ref_count() const { return address_common_->pointer_ref_count_->dynamic_ref_count(); }
+  void IncreaseDynamicRefCount(const std::string &op_object) {
+    address_common_->pointer_ref_count_->IncreaseDynamicRefCount(op_object);
+  }
+  int32_t DecreaseDynamicRefCount(const std::string &op_object) {
+    return address_common_->pointer_ref_count_->DecreaseDynamicRefCount(op_object);
   }
 
   virtual bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
@@ -217,7 +328,7 @@ class DeviceAddress : public mindspore::DeviceSync {
 #ifdef ENABLE_DEBUGGER
   virtual bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                              const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
-                             uint32_t root_graph_id, bool force_update, bool trans_flag) const {
+                             uint32_t root_graph_id, bool force_update, bool trans_flag, bool async_copy = true) const {
     return true;
   }
 #endif
@@ -225,23 +336,43 @@ class DeviceAddress : public mindspore::DeviceSync {
   // Return whether DeviceAddress has a valid ptr.
   virtual bool IsPtrValid() const {
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    return ptr_ != nullptr;
+    return GetDevicePtr() != nullptr;
   }
 
+  bool IsNotNeedAlloc() const { return IsPtrValid() || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed); }
+
+  using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
   // Return the valid device ptr.
   virtual void *GetValidPtr(size_t) {
-    if (user_data_ == nullptr || sync_user_data_handler_ == nullptr) {
-      return ptr_;
+    if (user_data() == nullptr || (!need_sync_user_data_)) {
+      return GetDevicePtr();
     }
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    if (sync_user_data_handler_ == nullptr) {
-      return ptr_;
+    if (!need_sync_user_data_) {
+      return GetDevicePtr();
     }
-    if (sync_user_data_handler_ != nullptr) {
-      sync_user_data_handler_(this);
+    auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
+    if (sync_handler == nullptr) {
+      MS_LOG(WARNING) << "For device address:" << this << ", the sync user data handler is null.";
+      return GetDevicePtr();
     }
-    sync_user_data_handler_ = nullptr;
-    return ptr_;
+    (*sync_handler)(this);
+    need_sync_user_data_ = false;
+    return GetDevicePtr();
+  }
+
+  inline void TouchSyncHandler() {
+    if (!need_sync_user_data_ || kernel_tensor_->user_data() == nullptr) {
+      return;
+    }
+    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+    auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
+    if (sync_handler == nullptr) {
+      MS_LOG(WARNING) << "For device address:" << this << ", the sync user data handler is null.";
+      return;
+    }
+    (*sync_handler)(this);
+    need_sync_user_data_ = false;
   }
 
   // Offload data from device to host and free device memory
@@ -269,17 +400,26 @@ class DeviceAddress : public mindspore::DeviceSync {
     if (other == this) {
       return;
     }
-    other->ptr_ = ptr_;
-    other->from_mem_pool_ = from_mem_pool_;
+    other->SetDevicePtr(GetDevicePtr());
+
+    other->set_from_mem_pool(this->from_mem_pool());
     other->set_deleter(deleter());
-    other->set_sync_user_data_handler(sync_user_data_handler_);
-    ptr_ = nullptr;
-    from_mem_pool_ = false;
+    other->set_need_sync_user_data(need_sync_user_data_);
+    SetDevicePtr(nullptr);
+    this->set_from_mem_pool(false);
     deleter_ = nullptr;
+    kernel_tensor()->set_task_id_on_stream(other->kernel_tensor()->task_id_on_stream());
+    kernel_tensor()->set_managed_by_somas(other->kernel_tensor()->managed_by_somas());
   }
 
   virtual void set_swappable(bool) {}
   virtual bool swappable() { return false; }
+
+  // Get user data maintained by the DeviceAddress.
+  const UserDataPtr &user_data() const override { return kernel_tensor_->user_data(); }
+
+  // Set user data to the DeviceAddress.
+  void set_user_data(const UserDataPtr &user_data) override { kernel_tensor_->set_user_data(user_data); }
 
   // Free the ptr in user data when the ref count is 0.
   virtual void ClearUserData() {}
@@ -294,24 +434,32 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
   std::function<void(uint8_t *)> deleter() const { return deleter_; }
 
-  using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
   // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
   // user data to device ptr.
-  SyncUserDataHandler sync_user_data_handler() { return sync_user_data_handler_; }
-  void set_sync_user_data_handler(SyncUserDataHandler handler) { sync_user_data_handler_ = handler; }
+  bool need_sync_user_data() { return need_sync_user_data_; }
+  void set_need_sync_user_data(bool need_sync_user_data) { need_sync_user_data_ = need_sync_user_data; }
+
+  const PointerRefCountPtr &pointer_ref_count() const { return address_common_->pointer_ref_count_; }
+  void set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt) {
+    MS_EXCEPTION_IF_NULL(ptr_ref_cnt);
+    address_common_->pointer_ref_count_ = ptr_ref_cnt;
+  }
+
+  void set_is_view(bool is_view) { is_view_ = is_view; }
+  bool is_view() const { return is_view_; }
+  AddressCommonPtr address_common() const { return address_common_; }
 
  protected:
-  const void *ptr() const { return ptr_; }
-  size_t size() const { return size_; }
+  KernelTensorPtr kernel_tensor_{nullptr};
+  // address basic info
+  AddressCommonPtr address_common_{nullptr};
+  size_t size() const { return address_common_->size_; }
 
-  mutable void *ptr_{nullptr};
-  size_t size_{0};
-  string format_{"DefaultFormat"};
-  std::string padding_type_;
-  TypeId type_id_{kNumberTypeFloat16};
-  mutable bool from_mem_pool_{false};
-  uint8_t *communication_ptr_{nullptr};
-  ShapeVector host_shape_{};
+  void *GetDevicePtr() const { return address_common_->pointer_ref_count_->ptr(); }
+  void SetDevicePtr(void *ptr) const { address_common_->pointer_ref_count_->set_ptr(ptr); }
+
+  void SetTypeId(TypeId type) const { address_common_->dtype_id_ = type; }
+
   ShapeVector device_shape_{};
   // {node, out_index}
   std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
@@ -325,22 +473,23 @@ class DeviceAddress : public mindspore::DeviceSync {
   // Thread lock for ptr_.
   mutable std::recursive_mutex ptr_mutex_;
 
-  // The device address generated in the control flow scene uses dynamic_ref_count_.
-  std::atomic_int32_t dynamic_ref_count_{INT32_MAX};
-
-  // The key of device context.
-  std::string device_name_{""};
-  uint32_t device_id_{0};
   bool from_persistent_mem_{false};
   bool need_recycle_{false};
+
+  // The padding type corresponds to data format.
+  std::string padding_type_;
 
   // The device address flag.
   size_t flag_{0};
 
+  // Indicating whether the address is the input of view op.
+  // If yes, the device address cannot be reused with the host address in CPU.
+  bool is_view_{false};
+
   // The flag identify where data is stored
   mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
   // Handler for sync data from user data.
-  SyncUserDataHandler sync_user_data_handler_{nullptr};
+  bool need_sync_user_data_{false};
   // The specified deleter to release memory
   std::function<void(uint8_t *)> deleter_;
   friend class KernelRuntime;

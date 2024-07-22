@@ -38,7 +38,8 @@ static const std::set<OperatorType> EliminateOpType = {
   OperatorType::kRecSoftmax,      OperatorType::kRecOneHot,        OperatorType::kRecExpandDims,
   OperatorType::kRecStridedSlice, OperatorType::kRecCum,           OperatorType::kRecLayerNorm,
   OperatorType::kRecFlatten,      OperatorType::kRecBatchParallel, OperatorType::kRecStandAlone,
-  OperatorType::kRecPadV3,        OperatorType::kRecBatchMatMul};
+  OperatorType::kRecPadV3,        OperatorType::kRecBatchMatMul,   OperatorType::kFlashAttentionScore,
+  OperatorType::kRecRmsNorm};
 
 const std::map<std::string, OperatorType> DictOpType{
   {MATMUL, OperatorType::kRecMatMul},
@@ -55,6 +56,7 @@ const std::map<std::string, OperatorType> DictOpType{
   {BIAS_ADD, OperatorType::kRecBiasAdd},
   {BATCH_NORM, OperatorType::kRecBatchNorm},
   {LAYER_NORM, OperatorType::kRecLayerNorm},
+  {RMS_NORM, OperatorType::kRecRmsNorm},
   {SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS, OperatorType::kRecSparseSoftmaxCrossEntropyWithLogits},
   {ONEHOT, OperatorType::kRecOneHot},
   {SQUEEZE, OperatorType::kRecSqueeze},
@@ -79,8 +81,8 @@ const std::map<std::string, OperatorType> DictOpType{
   // Activation OP
   {ACTIVATION, OperatorType::kRecReLU},
   {RELU, OperatorType::kRecReLU},
+  {SILU, OperatorType::kRecReLU},
   {"ReLU6", OperatorType::kRecReLU},
-  {"ReLUV2", OperatorType::kRecReLU},
   {SIGMOID, OperatorType::kRecReLU},
   {SIGMOID_CROSS_ENTROPY_WITH_LOGITS, OperatorType::kRecReLU},
   {"HSigmoid", OperatorType::kRecReLU},
@@ -91,6 +93,7 @@ const std::map<std::string, OperatorType> DictOpType{
   {SOFTSIGN, OperatorType::kRecReLU},
   {PRELU, OperatorType::kRecPReLU},
   // Elm-wise OP
+  {SPLIT, OperatorType::kRecElmWiseOp},
   {TRANSPOSE, OperatorType::kRecElmWiseOp},
   {L2_NORMALIZE, OperatorType::kRecElmWiseOp},
   {ADD, OperatorType::kRecElmWiseOp},
@@ -185,7 +188,11 @@ const std::map<std::string, OperatorType> DictOpType{
   {"Concat", OperatorType::kRecElmWiseOp},
   {"Tile", OperatorType::kRecElmWiseOp},
   {MASKED_FILL, OperatorType::kRecElmWiseOp},
-  {GATHERD, OperatorType::kRecBatchParallel}};
+  {FILLV2, OperatorType::kRecElmWiseOp},
+  {SCATTER_UPDATE, OperatorType::kRecElmWiseOp},
+  {KV_CACHE_MGR, OperatorType::kRecElmWiseOp},
+  {GATHERD, OperatorType::kRecBatchParallel},
+  {FLASH_ATTENTION_SCORE, OperatorType::kFlashAttentionScore}};
 
 const TensorParam MakeTensor(int64_t n, int64_t c, int64_t h, int64_t w);
 
@@ -217,7 +224,8 @@ void Eliminate_Aux(size_t node_index, const std::shared_ptr<Graph> &graph,
 
 std::shared_ptr<Graph> EliminateGraph(const std::shared_ptr<Graph> &graph,
                                       const std::shared_ptr<std::vector<std::vector<size_t>>> &eli_list,
-                                      const std::shared_ptr<std::vector<size_t>> &index_list);
+                                      const std::shared_ptr<std::vector<size_t>> &index_list,
+                                      const bool dyn_shape_tmp_fix);
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // PARALLEL_AUTO_PARALLEL_REC_PARSE_GRAPH_H_

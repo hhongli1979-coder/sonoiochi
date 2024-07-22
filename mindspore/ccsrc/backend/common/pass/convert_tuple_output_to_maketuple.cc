@@ -21,6 +21,7 @@
 #include "include/backend/kernel_graph.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
@@ -42,10 +43,14 @@ AnfNodePtr ConvertTupleInputToMakeTuple(const FuncGraphPtr &graph, const AnfNode
   }
   MS_EXCEPTION_IF_NULL(kernel_graph);
   if (kernel_graph->FindTupleParameterToMakeTupleMap(tuple_anf)) {
+    if (tuple_anf->isa<ValueNode>()) {
+      kernel_graph->RemoveValueNodeFromGraph(tuple_anf->cast<ValueNodePtr>());
+    }
     return kernel_graph->FindTupleParameterToMakeTupleMap(tuple_anf);
   }
   auto make_tuple = kernel_graph->TransTupleToMakeTuple(tuple_anf);
   MS_EXCEPTION_IF_NULL(make_tuple);
+  make_tuple->set_scope(tuple_anf->scope());
   kernel_graph->InsertTupleParameterToMakeTupleMap(tuple_anf, make_tuple);
   // replace graph inputs if input is a parameter
   kernel_graph->ReplaceGraphInput(tuple_anf, make_tuple);
@@ -53,17 +58,19 @@ AnfNodePtr ConvertTupleInputToMakeTuple(const FuncGraphPtr &graph, const AnfNode
 }
 
 bool IsKerenlGraphOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
-  const auto &outputs =
-    common::AnfAlgo::GetAllOutputIndexByReturnTypes(func_graph->output(), {prim::kPrimTupleGetItem});
-  return std::find_if(outputs.begin(), outputs.end(), [&node](const auto &output) { return output.first == node; }) !=
-         outputs.end();
+  const auto &outputs = common::AnfAlgo::GetAllOutputIndexByReturnTypes(func_graph->output());
+  return std::find_if(outputs.begin(), outputs.end(), [&node](const auto &output) {
+           const auto &real_pair = common::AnfAlgo::VisitKernelWithReturnType(node, 0);
+           return output.first == node || (real_pair.first == output.first && real_pair.second == output.second);
+         }) != outputs.end();
 }
 
 bool IsNeedConvert(const FuncGraphPtr &func_graph, const AnfNodePtr &input) {
   MS_EXCEPTION_IF_NULL(input);
-  return (input->Type() != nullptr && AnfUtils::IsRealKernel(input) && common::AnfAlgo::IsTupleOutput(input) &&
+  return (input->Type() != nullptr && common::AnfAlgo::IsTupleOutput(input) &&
           !common::AnfAlgo::CheckPrimitiveType(input, prim::kPrimCall) &&
-          (input->isa<Parameter>() || input->isa<ValueNode>() || IsKerenlGraphOutput(func_graph, input)) &&
+          (input->isa<Parameter>() || (input->isa<ValueNode>() && !AnfAlgo::IsSequenceOutputOfScalar(input)) ||
+           IsKerenlGraphOutput(func_graph, input)) &&
           (!common::AnfAlgo::IsDynamicSequence(input)));
 }
 }  // namespace
@@ -91,15 +98,16 @@ const AnfNodePtr ConvertTupleOutputToMaketuple::Process(const FuncGraphPtr &func
   if (IsPrimitiveCNode(cnode, prim::kPrimUpdateState) || IsPrimitiveCNode(cnode, prim::kPrimBpropCut)) {
     return nullptr;
   }
-
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   bool cnode_input_changed = false;
-  for (size_t i = 0; i < cnode->inputs().size(); ++i) {
+  for (size_t i = kIndex1; i < cnode->size(); ++i) {
     const auto &input = cnode->inputs()[i];
     if (IsNeedConvert(func_graph, input)) {
       MS_LOG(INFO) << "Convert tuple input to make tuple for node:" << node->fullname_with_scope()
                    << ", input node:" << input->fullname_with_scope();
       auto new_input = ConvertTupleInputToMakeTuple(func_graph, input);
-      cnode->set_input(i, new_input);
+      manager->SetEdge(cnode, i, new_input);
       cnode_input_changed = true;
     }
   }

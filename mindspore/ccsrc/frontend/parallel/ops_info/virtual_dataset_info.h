@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,7 +34,9 @@ class VirtualDatasetInfo : public OperatorInfo {
                      const PrimitiveAttrs &attrs)
       : OperatorInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<VirtualDatasetCost>()) {}
   ~VirtualDatasetInfo() override = default;
-  Status Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) override;
+  Status Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy,
+              const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts = {},
+              const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts = {}) override;
   Status InitForCostModel(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) override;
 
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
@@ -47,10 +49,17 @@ class VirtualDatasetInfo : public OperatorInfo {
   Status InferForwardCommunication() override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
+  Status InferTensorMapNew();
   Status GetAttrs() override;
   Status InferAsLossDivisor() override;
   size_t max_size_strategy_dim_ = 0;
   int64_t shard_num_ = 1;
+
+ private:
+  ShapeBasePtr ObtainTensorMap(const ShapeBasePtr &stra, const size_t &slice_dim, const Shape &dev_mat);
+  Status GetSquashedStrategyAndShape(const StrategyPtr &stra, std::vector<std::vector<int64_t>> *squashed_stra,
+                                     std::vector<std::vector<int64_t>> *squashed_shape);
+  std::vector<int64_t> max_size_strategy_;
 };
 }  // namespace parallel
 }  // namespace mindspore

@@ -25,19 +25,20 @@
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/arithmetic_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 #include "frontend/optimizer/irpass/arithmetic_simplify.h"
 #include "frontend/optimizer/irpass/branch_culling.h"
 #include "frontend/optimizer/irpass/cast_eliminate.h"
 #include "frontend/optimizer/irpass/get_grad_eliminate.h"
 #include "frontend/optimizer/irpass/print_converter.h"
 #include "frontend/optimizer/irpass/environ_eliminate.h"
-#include "frontend/optimizer/irpass/meta_fg_var_prepare.h"
 #include "frontend/optimizer/irpass/inline.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/load_eliminate.h"
 #include "frontend/optimizer/irpass/stopgrad_eliminate.h"
 #include "frontend/optimizer/irpass/incorporate_call.h"
 #include "frontend/optimizer/irpass/item_tuple_or_list_eliminate.h"
+#include "frontend/optimizer/irpass/seqence_to_sequence_op_eliminate.h"
 #include "frontend/optimizer/irpass/item_dict_eliminate.h"
 #include "frontend/optimizer/irpass/merge_addn.h"
 #include "frontend/optimizer/irpass/accumulaten_eliminate.h"
@@ -66,6 +67,10 @@
 #include "frontend/optimizer/irpass/convert_tensor_eliminate.h"
 #include "frontend/optimizer/irpass/recompute.h"
 #include "frontend/optimizer/irpass/grad_partial_transform.h"
+#include "frontend/optimizer/irpass/symbol_engine_optimizer.h"
+#include "frontend/optimizer/irpass/const_output_eliminate.h"
+#include "frontend/optimizer/irpass/slice_to_tuple.h"
+#include "frontend/optimizer/irpass/j_node_and_user_rematch.h"
 
 namespace mindspore {
 namespace opt {
@@ -73,7 +78,7 @@ namespace irpass {
 OptimizeIRPassLib::OptimizeIRPassLib() {
   arithmetic_simplify_ = MakeSubstitution(std::make_shared<ArithmeticSimplify>(), "arithmetic_simplify",
                                           {prim::kPrimScalarAdd, prim::kPrimScalarMul, prim::kPrimAdd,
-                                           prim::kPrimIdentity, prim::kPrimMomentum, prim::kPrimMul, prim::kPrimPow});
+                                           prim::kPrimidentity, prim::kPrimMomentum, prim::kPrimMul, prim::kPrimPow});
   special_op_eliminate_ = MakeSubstitution(
     std::make_shared<SpecialOpEliminater>(), "special_op_eliminate",
     {prim::kPrimInsertGradientOf, prim::kPrimHookBackward, prim::kPrimCellBackwardHook, prim::kPrimPrintShapeType});
@@ -107,11 +112,17 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   tuple_list_get_item_depend_reorder_ =
     MakeSubstitution(std::make_shared<TupleListGetitemDependReorder>(), "tuple_list_get_item_depend_reorder",
                      {prim::kPrimTupleGetItem, prim::kPrimListGetItem});
+  list_to_tuple_eliminator_ =
+    MakeSubstitution(std::make_shared<ListToTupleEliminator>(), "list_to_tuple_eliminator_", {prim::kPrimListToTuple});
+  tuple_to_list_eliminator_ =
+    MakeSubstitution(std::make_shared<TupleToListEliminator>(), "tuple_to_list_eliminator_", {prim::kPrimTupleToList});
   tuple_list_convert_item_index_to_positive_ = MakeSubstitution(
     std::make_shared<TupleListConvertItemIndexToPositive>(), "tuple_list_convert_item_index_to_positive",
     {prim::kPrimTupleGetItem, prim::kPrimTupleSetItem, prim::kPrimListGetItem, prim::kPrimListSetItem});
   make_slice_get_slice_eliminator_ = MakeSubstitution(std::make_shared<MakeSliceSliceGetItemEliminator>(),
                                                       "make_slice_get_slice_eliminator", {prim::kPrimSliceGetItem});
+  slice_to_tuple_ = MakeSubstitution(std::make_shared<SliceToTuple>(), "make_slice_get_slice_eliminator",
+                                     {prim::kPrimSliceGetItem, prim::kPrimMakeSlice});
   dict_get_item_eliminator_ =
     MakeSubstitution(std::make_shared<DictGetitemEliminator>(), "dict_get_item_eliminator", prim::kPrimDictGetItem);
   dict_get_item_const_eliminator_ = MakeSubstitution(std::make_shared<DictGetitemConstEliminator>(),
@@ -140,6 +151,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
     MakeSubstitution(std::make_shared<CheckBpropEliminater>(), "check_bprop_eliminate", prim::kPrimCheckBprop);
   reset_defer_inline_ =
     MakeSubstitution(std::make_shared<ResetDeferInline>(), "reset_defer_inline", IsValueNode<FuncGraph>);
+  const_output_eliminate_ =
+    MakeSubstitution(std::make_shared<ConstOutputEliminater>(), "const_output_eliminate", IsValueNode<FuncGraph>);
   depend_value_elim_ = MakeSubstitution(std::make_shared<DependValueElim>(), "depend_value_elim", prim::kPrimDepend);
   all_reduce_const_elim_ =
     MakeSubstitution(std::make_shared<AllReduceConstElim>(), "reduce_all_const_elim", prim::kPrimAllReduce);
@@ -167,7 +180,11 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // Ref eliminate
   replace_old_param_ = MakeSubstitution(std::make_shared<ReplaceOldParam>(), "replace_old_param", IsParam);
+
+  // Gradient
   minmaximum_grad_ = MakeSubstitution(std::make_shared<MinMaximumGrad>(), "minmaximum_grad", prim::kPrimTupleGetItem);
+  j_node_and_user_rematch_ =
+    MakeSubstitution(std::make_shared<JNodeAndUserRematch>(), "j_node_and_user_rematch", IsCNode);
 
   // branch culling
   switch_simplify_ = MakeSubstitution(std::make_shared<SwitchSimplify>(), "switch_simplify", prim::kPrimSwitch);
@@ -236,11 +253,15 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   virtual_output_eliminate_ =
     MakeSubstitution(std::make_shared<VirtualOutputEliminater>(), "virtual_output_eliminate", prim::kPrimVirtualOutput);
 
+  // Virtual Shard Identity
+  virtual_shard_identity_ = MakeSubstitution(std::make_shared<AShardIdentityEliminater>(), "shard_identity_eliminate",
+                                             prim::kPrimAShardIdentity);
+
   // PipelineSplit
-  parallel_virtual_node_ =
-    MakeSubstitution(std::make_shared<ParallelVirtualNodeEliminater>(), "parallel_virtual_node",
-                     {prim::kPrimVirtualAssignAdd, prim::kPrimVirtualPipelineEnd, prim::kPrimVirtualAccuGrad,
-                      prim::kPrimMirrorMicroStep, prim::kPrimVirtualAdd, prim::kPrimMirrorMiniStep});
+  parallel_virtual_node_ = MakeSubstitution(
+    std::make_shared<ParallelVirtualNodeEliminater>(), "parallel_virtual_node",
+    {prim::kPrimVirtualAssignAdd, prim::kPrimVirtualPipelineEnd, prim::kPrimVirtualAccuGrad, prim::kPrimMirrorMicroStep,
+     prim::kPrimVirtualAdd, prim::kPrimMirrorMiniStep, prim::kPrimMirrorSilentCheck});
 
   // Convert
   print_tuple_wrapper_ =
@@ -251,7 +272,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // tuple parameter graph transform
   call_graph_tuple_transform_ =
-    MakeSubstitution(std::make_shared<CallGraphTupleTransform>(), "graph_param_transform", IsNode);
+    MakeSubstitution(std::make_shared<CallGraphSequenceTransform>(), "graph_param_transform", IsNode);
 
   // RowTensor Eliminate
   row_tensor_eliminate_ = MakeSubstitution(
@@ -287,16 +308,19 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
                                                    "set_cell_output_no_recompute", IsValueNode<FuncGraph>);
   remove_not_recompute_node_ =
     MakeSubstitution(std::make_shared<RemoveNotRecomputeNode>(), "remove_not_recompute_node", IsCNode);
+
+  // Optimize with SymbolEngine
+  elim_shapecalc_of_broadcastargs_ = MakeSubstitution(std::make_shared<ElimShapeCalcOnBroadcastArgsGrad>(),
+                                                      "elim_shapecalc_of_broadcastargs", prim::kPrimReduceSum);
+  elim_not_effective_node_ = MakeSubstitution(std::make_shared<ElimNotEffectiveNode>(), "elim_not_effective", IsCNode);
+  opt_reshape_ = MakeSubstitution(std::make_shared<OptReshape>(), "opt_reshape", prim::kPrimReshape);
+  fold_const_symbol_ = MakeSubstitution(std::make_shared<FoldConstSymbol>(), "fold_const_symbol", IsCNode);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {
   // In resolver_, some patterns have priority over others.
   resolver_ = MakeSubstitution(std::make_shared<Resolver>(), "getattr_setattr_resolve",
                                {prim::kPrimGetAttr, prim::kPrimSetAttr, prim::kPrimResolve}, opt::CHECK_RENORM, true);
-}
-
-MetaUnpackPrepareLib::MetaUnpackPrepareLib() {
-  meta_unpack_prepare_ = MakeSubstitution(std::make_shared<MetaFgVarPrepare>(), "meta_unpack_prepare", IsCNode);
 }
 
 GradPartialPassLib::GradPartialPassLib() {

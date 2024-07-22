@@ -16,7 +16,8 @@
 import copy
 import numpy as np
 
-from mindspore.common.dtype import dtype_to_nptype
+import mindspore.common.dtype as mstype
+from mindspore._c_expression import typing
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops.vm_impl_registry import vm_impl_registry as vm_impl_getters
@@ -39,7 +40,7 @@ def vm_impl_zeroslike(self):
 @vm_impl_getters.register(P.Zeros)
 def vm_impl_zeros(self):
     def vm_impl(x, y):
-        out = np.zeros(x)
+        out = np.zeros(x, mstype.dtype_to_nptype(typing.type_id_to_type(y)))
         return Tensor(out)
 
     return vm_impl
@@ -48,7 +49,7 @@ def vm_impl_zeros(self):
 @vm_impl_getters.register(P.Ones)
 def vm_impl_ones(self):
     def vm_impl(x, y):
-        out = np.ones(x)
+        out = np.ones(x, mstype.dtype_to_nptype(typing.type_id_to_type(y)))
         return Tensor(out)
 
     return vm_impl
@@ -86,16 +87,17 @@ def vm_impl_logical_not(self):
 
     return vm_impl
 
+
 @vm_impl_getters.register(P.MatMul)
 def vm_impl_mat_mul(self):
     """Generate vm_impl function for MatMul."""
 
-    def vm_impl(x, w):
+    def vm_impl(x, w, transpose_a, transpose_b):
         x = x.asnumpy()
         w = w.asnumpy()
-        if self.transpose_a:
+        if transpose_a:
             x = x.transpose()
-        if self.transpose_b:
+        if transpose_b:
             w = w.transpose()
         z = x @ w
         return Tensor(z)
@@ -241,12 +243,13 @@ def vm_impl_div(self):
 def vm_impl_reduce_mean(self):
     """Generate vm_impl function for ReduceMean."""
 
-    def vm_impl(x, axis):
+    def vm_impl(x, axis, keep_dims):
         x = x.asnumpy()
         out = vm.mean(x, axis)
         return Tensor(out)
 
     return vm_impl
+
 
 @vm_impl_getters.register(P.ReduceMax)
 def vm_impl_reduce_max(self):
@@ -260,6 +263,7 @@ def vm_impl_reduce_max(self):
         return Tensor(out)
 
     return vm_impl
+
 
 @vm_impl_getters.register(P.Equal)
 def vm_impl_equal(self):
@@ -287,7 +291,7 @@ def vm_impl_not_equal(self):
     return vm_impl
 
 
-@vm_impl_getters.register(P.Greater)
+@vm_impl_getters.register("Greater")
 def vm_impl_greater(self):
     """Generate vm_impl function for Greater."""
 
@@ -335,18 +339,5 @@ def vm_impl_less(self):
         y = y.asnumpy()
         out = vm.less(x, y)
         return Tensor(np.array(out))
-
-    return vm_impl
-
-
-@vm_impl_getters.register(P.ScalarCast)
-def vm_impl_scalar_cast(self):
-    """Generate vm_impl function for ScalarCast"""
-
-    def vm_impl(x, t):
-        np_type = dtype_to_nptype(t)
-        value = np_type(x)
-        cast_value = value.item()
-        return cast_value
 
     return vm_impl

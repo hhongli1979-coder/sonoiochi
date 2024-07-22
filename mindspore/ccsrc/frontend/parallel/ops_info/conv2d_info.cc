@@ -33,6 +33,12 @@
 
 namespace mindspore {
 namespace parallel {
+namespace {
+constexpr size_t kHDimensionIndex = 2;
+constexpr size_t kWDimensionIndex = 3;
+constexpr size_t kRank4 = 4;
+}  // namespace
+
 Status Conv2DInfo::CheckAttrsBase() {
   if (format_ != NCHW) {
     MS_LOG(ERROR) << name_ << ": The format must be 'NCHW', but got " << format_;
@@ -156,15 +162,16 @@ void Conv2DInfo::AdjustPadList() {
   }
 
   if (useless_len_2th_dim > pad_list_[1]) {
-    MS_LOG(EXCEPTION) << name_ << ": The useless len for 2th dim (" << useless_len_2th_dim
-                      << ") can not larger than pad_list[1] (" << pad_list_[1] << ")";
+    pad_list_[1] = 0;
+  } else {
+    pad_list_[1] -= useless_len_2th_dim;
   }
   if (useless_len_3th_dim > pad_list_[3]) {
-    MS_LOG(EXCEPTION) << name_ << ": The useless len for 3th dim (" << useless_len_3th_dim
-                      << ") can not larger than pad_list[3] (" << pad_list_[3] << ")";
+    pad_list_[3] = 0;
+  } else {
+    pad_list_[3] -= useless_len_3th_dim;
   }
-  pad_list_[1] -= useless_len_2th_dim;
-  pad_list_[3] -= useless_len_3th_dim;
+
   pad_list_adjusted_ = true;
   MS_LOG(INFO) << name_ << ": After adjusting, the pad_list is " << pad_list_;
 }
@@ -391,6 +398,16 @@ Status Conv2DInfo::CheckStrategy(const StrategyPtr &strategy) {
     }
   }
 
+  return SUCCESS;
+}
+
+Status Conv2DInfo::CheckStrategyForDynamicShape(const StrategyPtr &strategy) {
+  Strategies strategies = strategy->GetInputDim();
+  if (h_dim_need_exchange_overlap_ || w_dim_need_exchange_overlap_) {
+    MS_LOG(ERROR) << name_ << ": it does not support dynamic shape if it need to exchange overlap, the strategy is "
+                  << ShapesToString(strategies) << ", the inputs' shape: " << ShapesToString(inputs_shape_);
+    return FAILED;
+  }
   return SUCCESS;
 }
 
@@ -734,7 +751,7 @@ Status Conv2DInfo::InferTensorMap() {
 // Conv2DBackpropInputInfo: dev_matrix is (n, o, h, w, i), if out channel is split, it need to insert all reduce
 Status Conv2DInfo::InferForwardCommunication() {
   forward_op_.clear();
-  size_t relevant_dim_index = IN_CHANNEL_INDEX;
+  size_t relevant_dim_index = CONV_IN_CHANNEL_INDEX;
   if (repeated_calc_num_ > 1 && !repeated_num_in_dev_matrix_right_) {
     // if repeated calculation and repeated num in the left of dev matrix, the index of relevant dimension should add 1
     relevant_dim_index += 1;
@@ -751,7 +768,7 @@ Status Conv2DInfo::InferForwardCommunication() {
     return FAILED;
   }
 
-  if (group_list.empty()) {
+  if (group_list.empty() || group_list.front().GetDevNum() <= kSizeOne) {
     MS_LOG(INFO) << name_ << ": Forward all reduce is not required";
     return SUCCESS;
   }
@@ -1179,6 +1196,12 @@ Status Conv2DBackpropInputInfo::CheckHWStrategy(int64_t h_strategy, int64_t w_st
   return SUCCESS;
 }
 
+Status Conv2DBackpropInputInfo::CheckStrategyForDynamicShape(const StrategyPtr &) {
+  MS_LOG(ERROR) << name_
+                << ": it does not support dynamic shape now, the inputs' shape: " << ShapesToString(inputs_shape_);
+  return FAILED;
+}
+
 Status Conv2DBackpropInputInfo::InferDevMatrixShape() {
   // the strategy is ((n, o, h, w), (o, i, 1, 1))
   // the dev matrix is (n, o, h, w, i)
@@ -1554,8 +1577,44 @@ void Conv2DBackpropInputInfo::InferNewPadList() {
 
 void Conv2DBackpropInputInfo::ReplaceNodeInputOrAttrs() { UpdateOutShape(); }
 
+Status ConvolutionInfo::CheckStrategy(const StrategyPtr &strategy) {
+  if (CheckStrategyBase(strategy) != SUCCESS) {
+    return FAILED;
+  }
+
+  std::vector<Dimensions> stra = strategy->GetInputDim();
+  Dimensions input_strategy = stra[0];
+  Dimensions weight_strategy = stra[1];
+  if (input_strategy.size() != kRank4 || weight_strategy.size() != kRank4) {
+    MS_LOG(ERROR) << name_
+                  << ": The size of input strategy or weight strategy must be 4, but the size of input strategy is "
+                  << input_strategy.size() << ", the size of weight strategy is " << weight_strategy.size();
+    return FAILED;
+  }
+
+  if (input_strategy[1] != weight_strategy[0]) {
+    MS_LOG(ERROR) << name_ << ": The shard num of c-out for input strategy is " << input_strategy[1]
+                  << ", but the shard num of c-out for weight strategy is " << weight_strategy[0];
+    return FAILED;
+  }
+
+  if (weight_strategy[kHDimensionIndex] != 1 || weight_strategy[kWDimensionIndex] != 1) {
+    MS_LOG(ERROR) << name_ << ": The kernel size can not be split, but the strategy for kernel size is ("
+                  << weight_strategy[kHDimensionIndex] << ", " << weight_strategy[kWDimensionIndex] << ")";
+    return FAILED;
+  }
+
+  if (input_strategy[kHDimensionIndex] != 1 || input_strategy[kWDimensionIndex] != 1) {
+    MS_LOG(ERROR) << name_ << ": Do not support split H or W dimension.";
+    return FAILED;
+  }
+
+  return SUCCESS;
+}
+
 REGISTER(Conv2DInfo);
 REGISTER(Conv2DBackpropInputInfo);
 REGISTER(Conv2DTransposeInfo);
+REGISTER(ConvolutionInfo);
 }  // namespace parallel
 }  // namespace mindspore

@@ -16,17 +16,10 @@
 
 #include "minddata/dataset/engine/datasetops/build_vocab_op.h"
 
-#include <algorithm>
-#include <iomanip>
-#include <limits>
-#include <string>
-#include <unordered_map>
-#include <utility>
 #include "minddata/dataset/core/config_manager.h"
 
 namespace mindspore {
 namespace dataset {
-
 BuildVocabOp::BuildVocabOp(std::shared_ptr<Vocab> vocab, std::vector<std::string> col_names,
                            std::pair<int64_t, int64_t> freq_r, int64_t top_k, const std::vector<std::string> &tokens,
                            bool prepend, int32_t num_workers, int32_t op_conn_size)
@@ -85,8 +78,8 @@ Status BuildVocabOp::operator()() {
   RETURN_IF_NOT_OK(distributor_queue_->Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(collector_queue_->Register(tree_->AllTasks()));
   // launch worker threads and collector thread
-  RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&BuildVocabOp::WorkerEntry, this, std::placeholders::_1), "", id()));
+  RETURN_IF_NOT_OK(tree_->LaunchWorkers(
+    num_workers_, std::bind(&BuildVocabOp::WorkerEntry, this, std::placeholders::_1), Name() + "::WorkerEntry", id()));
   RETURN_IF_NOT_OK(
     tree_->AllTasks()->CreateAsyncTask("collector", std::bind(&BuildVocabOp::CollectorThread, this), nullptr, id()));
   TaskManager::FindMe()->Post();

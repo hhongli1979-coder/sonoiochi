@@ -99,6 +99,23 @@ def test_max_device_memory_size():
         context.set_context(max_device_memory="3.5G")
     context.set_context.__wrapped__(max_device_memory="3GB")
 
+def test_jit_config():
+    """"
+    Feature: test jit_config function
+    Description: Test case for simplest jit_config
+    Expectation: The results are as expected
+    """
+    context.set_context(jit_config={"jit_level": "O0"})
+    global_jit_config = context.get_jit_config()
+    assert global_jit_config["jit_level"] == "O0"
+    context.set_context(jit_config={"jit_level": "O1"})
+    global_jit_config = context.get_jit_config()
+    assert global_jit_config["jit_level"] == "O1"
+    context.set_context(jit_config={"jit_level": "O2"})
+    global_jit_config = context.get_jit_config()
+    assert global_jit_config["jit_level"] == "O2"
+    with pytest.raises(ValueError):
+        context.set_context(jit_config={"jit_level": ""})
 
 def test_ascend_config():
     """"
@@ -128,6 +145,12 @@ def test_ascend_config():
     with pytest.raises(ValueError):
         context.set_context(ascend_config={"jit_compile": 2})
     with pytest.raises(ValueError):
+        context.set_context(ascend_config={"exception_dump": "10"})
+    with pytest.raises(ValueError):
+        context.set_context(ascend_config={"exception_dump": 10})
+    with pytest.raises(ValueError):
+        context.set_context(ascend_config={"exception_dump": "xxx"})
+    with pytest.raises(ValueError):
         context.set_context(ascend_config={"atomic_clean_policy": "xxx"})
     with pytest.raises(ValueError):
         context.set_context(ascend_config={"atomic_clean_policy": 3})
@@ -141,9 +164,27 @@ def test_ascend_config():
         context.set_context(ascend_config={"op_precision_mode": 2})
     with pytest.raises(ValueError):
         context.set_context(ascend_config={"op_precision_mode": "./invalid_path"})
+    with pytest.raises(TypeError):
+        context.set_context(ascend_config={"op_debug_option": 2})
+    with pytest.raises(ValueError):
+        context.set_context(ascend_config={"op_debug_option": "xxx"})
+    with pytest.raises(TypeError):
+        context.set_context(ascend_config={"ge_options": 'x'})
+    with pytest.raises(TypeError):
+        context.set_context(ascend_config={"ge_options": 2})
+    with pytest.raises(ValueError):
+        context.set_context(ascend_config={"ge_options": {'x': 0}})
+    with pytest.raises(TypeError):
+        context.set_context(ascend_config={"ge_options": {'global': 1}})
+    with pytest.raises(TypeError):
+        context.set_context(ascend_config={"ge_options": {'global': {1: ''}}})
+    with pytest.raises(TypeError):
+        context.set_context(ascend_config={"ge_options": {'global': {'x': 0}}})
     context.set_context.__wrapped__(ascend_config={
         "precision_mode": "force_fp16", "jit_compile": True, "atomic_clean_policy": 1,
-        "matmul_allow_hf32": False, "conv_allow_hf32": True, "op_precision_mode": "./"})
+        "matmul_allow_hf32": False, "conv_allow_hf32": True, "op_precision_mode": "./", "op_debug_option": "oom",
+        "ge_options": {"global": {"ge.opSelectImplmode": "high_precision"},
+                       "session": {"ge.exec.atomicCleanPolicy": "0"}}})
 
 
 def test_print_file_path():

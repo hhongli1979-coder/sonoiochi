@@ -17,8 +17,9 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_MEMORY_FREE_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_MEMORY_FREE_ACTOR_H_
 
-#include <string>
 #include <memory>
+#include <set>
+#include <string>
 #include "runtime/graph_scheduler/actor/memory_aware_actor.h"
 
 namespace mindspore {
@@ -43,7 +44,20 @@ class MemoryFreeActor : public MemoryAwareActor {
   SomasInfo *somas_info() const { return somas_info_; }
 
  protected:
-  void Run(OpContext<DeviceTensor> *const context) override { PostRun(context); }
+  void Run(OpContext<DeviceTensor> *const context) override {
+    if (!WaitRuntimePipelineFinish(context)) {
+      MS_LOG(INFO) << "Run graph failed and please check error log.";
+      return;
+    }
+
+    try {
+      PostRun(context);
+    } catch (const std::exception &e) {
+      MsException::Instance().SetException();
+      MS_LOG(ERROR) << "Failed to execute memory free actor, and catch exception: " << e.what();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, e.what());
+    }
+  }
 
  private:
   friend class SchedulerHelper;

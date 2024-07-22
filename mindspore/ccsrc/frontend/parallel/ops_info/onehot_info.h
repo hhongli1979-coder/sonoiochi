@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -60,6 +60,14 @@ class OneHotInfo : public OperatorInfo {
   int64_t old_dev_matrix_back_ = 1;
   ValuePtr axis_value_ptr_;
   int64_t mod_rank_ = 0;
+};
+
+class OneHotExtInfo : public OneHotInfo {
+ public:
+  OneHotExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                const PrimitiveAttrs &attrs)
+      : OneHotInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~OneHotExtInfo() override = default;
 };
 }  // namespace parallel
 }  // namespace mindspore

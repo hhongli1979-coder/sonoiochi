@@ -21,6 +21,7 @@
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
+#include "runtime/graph_scheduler/actor/profiler_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/entrance_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
@@ -55,10 +56,19 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   current_count_++;
   MS_LOG(INFO) << "Loop count actor(" << GetAID().Name() << ") running, loop count: " << loop_count_
                << ", current count: " << current_count_ << ", total running count: " << total_running_count_;
+  if (!WaitRuntimePipelineFinish(context)) {
+    MS_LOG(INFO) << "Run graph failed and please check error log.";
+    return;
+  }
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr) {
     SendDebugReq(context);
+    return;
+  }
+
+  if (profiler_aid_ != nullptr) {
+    SendProfilerReq(context);
     return;
   }
 
@@ -86,16 +96,17 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
 }
 
 void LoopCountActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
-  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID());
+  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID(), total_running_count_);
+  OnDebugFinish(context);
+}
+
+void LoopCountActor::SendProfilerReq(OpContext<DeviceTensor> *const context) {
+  ActorDispatcher::SendSync(*profiler_aid_, &ProfilerActor::ProfilerOnStepEnd, context, &GetAID(),
+                            total_running_count_);
   OnDebugFinish(context);
 }
 
 void LoopCountActor::SendOutput(OpContext<DeviceTensor> *const context) {
-  // Only the multi thread execution can profile the ProfilerEvent::kSendOutput.
-  if (ActorDispatcher::is_multi_thread_execution()) {
-    ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kSendOutput, GetAID().Name());
-  }
-
   // Send recorder info.
   if (recorder_aid_ != nullptr) {
     ActorDispatcher::Send(*recorder_aid_, &RecorderActor::RecordOnStepEnd, context);

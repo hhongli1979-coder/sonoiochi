@@ -20,8 +20,23 @@
 
 namespace mindspore {
 namespace kernel {
-bool HcomAllBroadCastKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                    const std::vector<AddressPtr> &, void *stream_ptr) {
+bool HcomAllBroadCastKernel::Init(const std::vector<KernelTensor *> &inputs,
+                                  const std::vector<KernelTensor *> &outputs) {
+  bool ret = HcclKernel::Init(inputs, outputs);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Failed to init HcomAllBroadCastKernel";
+  }
+#ifdef ENABLE_INTERNAL_KERNELS
+  if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    lccl_broadcast_func_ = DlsymFuncObj(Broadcast, lowlatency_comm_lib_handle_);
+    MS_EXCEPTION_IF_NULL(lccl_broadcast_func_);
+  }
+#endif
+  return true;
+}
+
+bool HcomAllBroadCastKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                                    const std::vector<KernelTensor *> &, void *stream_ptr) {
   MS_LOG(DEBUG) << "HcomAllBroadCast launch";
   if (inputs.empty() || hccl_data_type_list_.empty()) {
     MS_LOG(ERROR) << "BroadCast param is empty";
@@ -29,12 +44,30 @@ bool HcomAllBroadCastKernel::Launch(const std::vector<AddressPtr> &inputs, const
   }
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+
+#ifdef ENABLE_INTERNAL_KERNELS
+  if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    auto lccl_result = lccl_broadcast_func_(lccl_ptr_, inputs[0]->device_ptr(), hccl_count_, hccl_data_type_list_[0],
+                                            root_id_, stream_ptr);
+    if (lccl_result != Lcal::LCAL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "LCCL Broadcast failed.";
+    }
+  } else {
+    auto hccl_result = hccl::HcclAdapter::GetInstance().HcclBroadcast(
+      inputs[0]->device_ptr(), hccl_count_, hccl_data_type_list_[0], root_id_, stream_ptr, comm_);
+    if (hccl_result != HCCL_SUCCESS) {
+      MS_LOG(ERROR) << "HcomBroadcastOp : hcom_broadcast failed, return: " << hccl_result;
+      return false;
+    }
+  }
+#else
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclBroadcast(
-    inputs[0]->addr, hccl_count_, hccl_data_type_list_[0], root_id_, stream_ptr, comm_);
+    inputs[0]->device_ptr(), hccl_count_, hccl_data_type_list_[0], root_id_, stream_ptr, comm_);
   if (hccl_result != HCCL_SUCCESS) {
     MS_LOG(ERROR) << "HcomBroadcastOp : hcom_broadcast failed, return: " << hccl_result;
     return false;
   }
+#endif
   return true;
 }
 }  // namespace kernel

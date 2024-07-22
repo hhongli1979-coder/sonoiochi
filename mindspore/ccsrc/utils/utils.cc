@@ -22,6 +22,7 @@
 #endif
 #include <set>
 #include <string>
+#include "include/common/utils/parallel_context.h"
 #include "ops/array_op_name.h"
 #include "ops/ascend_op_name.h"
 #include "ops/conv_pool_op_name.h"
@@ -37,6 +38,11 @@
 #include "ops/structure_op_name.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
+
+#if !defined(BUILD_LITE)
+#include "pybind11/pybind11.h"
+namespace py = pybind11;
+#endif
 
 namespace mindspore {
 namespace {
@@ -56,6 +62,47 @@ bool IsOneOfCacheBlackList(const std::string &name) {
 
   auto iter = kOpCacheBlackList.find(name);
   return iter != kOpCacheBlackList.end();
+}
+
+std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_() {
+  std::vector<std::tuple<std::string, int, std::string>> all_stacks;
+#if !defined(BUILD_LITE)
+  try {
+    const size_t func_name_index = 2;
+    const size_t min_frame_info_size = 3;
+    py::gil_scoped_acquire gil_acquire;
+    py::module traceback_module = py::module::import("traceback");
+    py::list extracted_stack = traceback_module.attr("extract_stack")();
+    for (size_t i = 0; i < extracted_stack.size(); ++i) {
+      py::tuple frame_info = extracted_stack[i].cast<py::tuple>();
+      if (frame_info.size() < min_frame_info_size) {
+        MS_LOG(ERROR) << "frame_info size is invalid, frame_info size:" << frame_info.size();
+        continue;
+      }
+      // frame_info: (filename, line number, function name, code_context)
+      std::string file_name = frame_info[0].cast<std::string>();
+      int line_number = frame_info[1].cast<int>();
+      std::string func_name = frame_info[func_name_index].cast<std::string>();
+      (void)all_stacks.emplace_back(std::tuple(file_name, line_number, func_name));
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Error while accessing Python stack: " << e.what();
+  }
+#endif
+
+  return all_stacks;
+}
+
+std::string GetPythonStackStr_() {
+  const auto &stacks = GetPythonStack_();
+  const size_t func_name_index = 2;
+
+  std::stringstream ss;
+  for (const auto &stack_info : stacks) {
+    ss << "File:" << std::get<0>(stack_info) << ";Line:" << std::get<1>(stack_info)
+       << ";Function:" << std::get<func_name_index>(stack_info) << '|';
+  }
+  return ss.str();
 }
 
 bool IsOneOf3DFormat(const std::string &format) {
@@ -256,11 +303,17 @@ bool IsOneOfDynRankNeedPadShape(const std::string &format) {
 }
 
 bool IsEnableRefMode() {
+  static bool ret = !(common::GetEnv("MS_DISABLE_REF_MODE") == "1");
+  return ret;
+}
+
+bool IsMemoryPoolRecycle() {
+  static bool optimize_mem = !common::IsDisableAlllocConfig(common::kAllocMemoryRecycle);
+  static bool enable_ref_mode = IsEnableRefMode();
   auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  static const bool is_enable_ge = context_ptr->backend_policy() == "ge";
-  return ((is_enable_ge && common::GetEnv("MS_DISABLE_REF_MODE") != "1") ||
-          !common::GetEnv("MS_DEV_FORCE_ACL").empty());
+  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  return optimize_mem && enable_ref_mode && mode == kGraphMode && task_sink;
 }
 
 size_t GetSystemMemorySize(const std::string &key) {
@@ -314,10 +367,79 @@ size_t GetSystemFreeDiskSize(const std::string &path) {
     MS_LOG(INFO) << "Failed to get disk directory " << path << " size, check whether the directory is created.";
     return 0;
   }
-  size_t block_size = disk_info.f_bsize;
-  size_t fb_size = disk_info.f_bfree;
+  size_t block_size = static_cast<size_t>(disk_info.f_bsize);
+  size_t fb_size = static_cast<size_t>(disk_info.f_bfree);
   return block_size * fb_size;
 #endif
 }
 
+bool SkipOrResetCopyAction(bool need_reset) {
+  static bool copy_action = false;
+  if (need_reset) {
+    MS_LOG(INFO) << "Step end, reset copy action flag";
+    copy_action = false;
+    return true;
+  }
+  if (!copy_action) {
+    copy_action = true;
+    return true;
+  }
+  return false;
+}
+
+bool SkipOrResetSyncAction(bool need_reset) {
+  static bool sync_action = false;
+  if (need_reset) {
+    MS_LOG(INFO) << "Step end, reset sync action flag";
+    sync_action = false;
+    return true;
+  }
+  if (!sync_action) {
+    sync_action = true;
+    return true;
+  }
+  return false;
+}
+
+std::vector<std::tuple<std::string, int, std::string>> GetPythonStack() {
+  std::vector<std::tuple<std::string, int, std::string>> all_stacks;
+#if !defined(BUILD_LITE)
+  try {
+    const size_t func_name_index = 2;
+    const size_t min_frame_info_size = 3;
+    py::gil_scoped_acquire gil_acquire;
+    py::module traceback_module = py::module::import("traceback");
+    py::list extracted_stack = traceback_module.attr("extract_stack")();
+    for (size_t i = 0; i < extracted_stack.size(); ++i) {
+      py::tuple frame_info = extracted_stack[i].cast<py::tuple>();
+      if (frame_info.size() < min_frame_info_size) {
+        MS_LOG(ERROR) << "frame_info size is invalid, frame_info size:" << frame_info.size();
+        continue;
+      }
+
+      // frame_info: (filename, line number, function name, code_context)
+      std::string file_name = frame_info[0].cast<std::string>();
+      int line_number = frame_info[1].cast<int>();
+      std::string func_name = frame_info[func_name_index].cast<std::string>();
+      (void)all_stacks.emplace_back(std::tuple(file_name, line_number, func_name));
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Error while accessing Python stack: " << e.what();
+  }
+#endif
+
+  return all_stacks;
+}
+
+std::string GetPythonStackStr() {
+  const auto &stacks = GetPythonStack();
+  const size_t func_name_index = 2;
+
+  std::stringstream ss;
+  for (const auto &stack_info : stacks) {
+    ss << "File:" << std::get<0>(stack_info) << ";Line:" << std::get<1>(stack_info)
+       << ";Function:" << std::get<func_name_index>(stack_info) << '|';
+  }
+  return ss.str();
+}
 }  // namespace mindspore

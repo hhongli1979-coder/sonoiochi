@@ -36,7 +36,7 @@ def get_output(*tensors):
     return output
 
 
-def test_basic():
+def run_basic():
     np.random.seed(0)
     tensors = []
     expect = np.array([0], np.float32)
@@ -50,18 +50,28 @@ def test_basic():
     assert np.allclose(expect, output, 1.e-4, 1.e-7)
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_basic_gpu():
+    """
+    Feature: test graph kernel AddN
+    Description: run test case on GPU
+    Expectation: the result match with expect
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU", enable_graph_kernel=True)
-    test_basic()
+    run_basic()
 
 
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_basic_ascend():
+    """
+    Feature: test graph kernel AddN
+    Description: run test case on Ascend
+    Expectation: the result match with expect
+    """
+    context.set_context(jit_level='O0')
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", enable_graph_kernel=True)
-    test_basic()
+    run_basic()

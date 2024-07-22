@@ -31,6 +31,7 @@
 #include "extendrt/infer_session.h"
 #include "src/common/config_infos.h"
 #include "mindapi/ir/common.h"
+#include "include/api/model_group.h"
 
 #ifndef _WIN32
 #include <dlfcn.h>
@@ -132,6 +133,13 @@ class ModelImpl {
   /// \return Status.
   Status Predict();
 
+  /// \brief Change the size and or content of weight tensors
+  ///
+  /// \param[in] weights A vector where model constant are arranged in sequence
+  ///
+  /// \return Status.
+  Status UpdateWeights(const std::vector<std::vector<MSTensor>> &weights);
+
   /// \brief Inference model witsh pre-process.
   ///
   /// \param[in] inputs A vector where model inputs are arranged in sequence.
@@ -189,6 +197,12 @@ class ModelImpl {
   std::string GetConfig(const std::string &section, const std::string &key);
 
   static bool CheckModelSupport(DeviceType device_type, ModelType model_type);
+  void SetModelInfo(const std::string &key, const std::string &value) { model_info_[key] = value; }
+
+  std::map<std::string, std::string> GetModelInfo() const { return model_info_; }
+
+  // release inference resource, only used for mindspore_lite's ascend backend now.
+  Status Finalize();
 
  private:
   /// \brief Model build by buffer implementation, unified model build flow.
@@ -220,7 +234,7 @@ class ModelImpl {
   ///
   void SetMsContext();
 
-  bool IsEnableModelSharing(const std::string &model_path);
+  bool IsEnableModelSharing(const std::string &model_path, ModelGroupFlag *model_group_flag);
 
   bool IsEnableModelSharing(const std::pair<const void *, size_t> &model_buff);
 
@@ -241,6 +255,7 @@ class ModelImpl {
   std::map<std::string, TypeId> execution_plan_;
   std::recursive_mutex mutex_;
   uint32_t graph_id_ = 0;
+  std::map<std::string, std::string> model_info_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_MODEL_MODEL_IMPL_H_

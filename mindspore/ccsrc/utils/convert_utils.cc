@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@
 #include "mindspore/core/ops/sparse_ops.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 bool ValueToBool(const ValuePtr &v, bool *value) {
@@ -287,6 +288,171 @@ tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar) {
   }
 }
 
+template <typename T>
+std::vector<T> ConvertValueListToVector(const ValuePtrList &seq_values) {
+  size_t element_num = seq_values.size();
+  std::vector<T> array_data(element_num);
+  for (size_t i = 0; i < element_num; i++) {
+    const auto &element = seq_values[i];
+    MS_EXCEPTION_IF_NULL(element);
+    array_data[i] = GetValue<T>(element);
+  }
+  return array_data;
+}
+
+tensor::TensorPtr SequenceToTensor(const ValueSequencePtr &sequence) {
+  MS_EXCEPTION_IF_NULL(sequence);
+  const auto &element_values = sequence->value();
+  if (element_values.empty()) {
+    std::vector<int32_t> array_data;
+    MS_LOG(WARNING) << "The value sequence is empty.";
+    return std::make_shared<tensor::Tensor>(std::move(array_data), TypeIdToType(kNumberTypeInt32));
+  }
+
+  const auto &first_element = element_values[0];
+  if (!first_element->isa<Scalar>()) {
+    MS_LOG(EXCEPTION) << "For sequence value, only sequence of scalar can convert to TensorValue, but got: "
+                      << sequence->ToString();
+  }
+
+  TypePtr data_type = first_element->type();
+  MS_EXCEPTION_IF_NULL(data_type);
+  TypeId type_id = data_type->type_id();
+  switch (type_id) {
+    case kNumberTypeInt32:
+      return std::make_shared<tensor::Tensor>(ConvertValueListToVector<int32_t>(element_values), data_type);
+    case kNumberTypeInt64:
+      return std::make_shared<tensor::Tensor>(ConvertValueListToVector<int64_t>(element_values), data_type);
+    case kNumberTypeFloat64:
+      return std::make_shared<tensor::Tensor>(ConvertValueListToVector<double>(element_values), data_type);
+    default:
+      MS_LOG(EXCEPTION) << "When convert sequence to tensor, the sequence type: " << data_type << " is invalid.";
+  }
+}
+
+namespace {
+KernelTensorValuePtr ConvertScalarToKernelTensorValue(const ValuePtr &scalar) {
+  MS_EXCEPTION_IF_NULL(scalar);
+  TypePtr data_type = scalar->type();
+  MS_EXCEPTION_IF_NULL(data_type);
+  TypeId type_id = data_type->type_id();
+  switch (type_id) {
+    case kNumberTypeBool:
+      return std::make_shared<KernelTensorValue>(GetValue<bool>(scalar), data_type);
+    case kNumberTypeInt8:
+      return std::make_shared<KernelTensorValue>(GetValue<int8_t>(scalar), data_type);
+    case kNumberTypeInt16:
+      return std::make_shared<KernelTensorValue>(GetValue<int16_t>(scalar), data_type);
+    case kNumberTypeInt32:
+      return std::make_shared<KernelTensorValue>(GetValue<int32_t>(scalar), data_type);
+    case kNumberTypeInt64:
+      return std::make_shared<KernelTensorValue>(GetValue<int64_t>(scalar), data_type);
+    case kNumberTypeUInt8:
+      return std::make_shared<KernelTensorValue>(GetValue<uint8_t>(scalar), data_type);
+    case kNumberTypeUInt16:
+      return std::make_shared<KernelTensorValue>(GetValue<uint16_t>(scalar), data_type);
+    case kNumberTypeUInt32:
+      return std::make_shared<KernelTensorValue>(GetValue<uint32_t>(scalar), data_type);
+    case kNumberTypeUInt64:
+      return std::make_shared<KernelTensorValue>(GetValue<uint64_t>(scalar), data_type);
+    case kNumberTypeFloat32:
+      return std::make_shared<KernelTensorValue>(GetValue<float>(scalar), data_type);
+    case kNumberTypeFloat64:
+      return std::make_shared<KernelTensorValue>(GetValue<double>(scalar), data_type);
+    default:
+      MS_LOG(EXCEPTION) << "When convert scalar to KernelTensorValue, the scalar type: " << data_type->ToString()
+                        << " is invalid.";
+  }
+}
+
+template <typename T>
+KernelTensorValuePtr ConvertValueListToKernelTensorValue(const ValuePtrList &seq_values, const TypePtr &type) {
+  MS_EXCEPTION_IF_NULL(type);
+  size_t element_num = seq_values.size();
+  std::vector<uint8_t> array_data(element_num * sizeof(T));
+  T *array_data_ptr = reinterpret_cast<T *>(array_data.data());
+  MS_EXCEPTION_IF_NULL(array_data_ptr);
+
+  for (size_t i = 0; i < element_num; i++) {
+    const auto &element = seq_values[i];
+    MS_EXCEPTION_IF_NULL(element);
+    array_data_ptr[i] = GetValue<T>(element);
+  }
+  return std::make_shared<KernelTensorValue>(std::move(array_data), type);
+}
+
+KernelTensorValuePtr ConvertSequenceToKernelTensorValue(const ValueSequencePtr &value_seq) {
+  MS_EXCEPTION_IF_NULL(value_seq);
+  const auto &element_values = value_seq->value();
+  std::vector<uint8_t> array_data;
+  if (element_values.empty()) {
+    MS_LOG(INFO) << "The value sequence is empty.";
+    return std::make_shared<KernelTensorValue>(std::move(array_data), value_seq->type());
+  }
+
+  const auto &first_element = element_values[0];
+  if (!first_element->isa<Scalar>()) {
+    MS_LOG(EXCEPTION) << "For sequence value, only sequence of scalar can convert to KernelTensorValue, but got: "
+                      << value_seq->ToString();
+  }
+
+  TypePtr data_type = first_element->type();
+  MS_EXCEPTION_IF_NULL(data_type);
+  TypeId type_id = data_type->type_id();
+
+  switch (type_id) {
+    case kNumberTypeBool:
+      return ConvertValueListToKernelTensorValue<bool>(element_values, value_seq->type());
+    case kNumberTypeInt8:
+      return ConvertValueListToKernelTensorValue<int8_t>(element_values, value_seq->type());
+    case kNumberTypeInt16:
+      return ConvertValueListToKernelTensorValue<int16_t>(element_values, value_seq->type());
+    case kNumberTypeInt32:
+      return ConvertValueListToKernelTensorValue<int32_t>(element_values, value_seq->type());
+    case kNumberTypeInt64:
+      return ConvertValueListToKernelTensorValue<int64_t>(element_values, value_seq->type());
+    case kNumberTypeUInt8:
+      return ConvertValueListToKernelTensorValue<uint8_t>(element_values, value_seq->type());
+    case kNumberTypeUInt16:
+      return ConvertValueListToKernelTensorValue<uint16_t>(element_values, value_seq->type());
+    case kNumberTypeUInt32:
+      return ConvertValueListToKernelTensorValue<uint32_t>(element_values, value_seq->type());
+    case kNumberTypeUInt64:
+      return ConvertValueListToKernelTensorValue<uint64_t>(element_values, value_seq->type());
+    case kNumberTypeFloat32:
+      return ConvertValueListToKernelTensorValue<float>(element_values, value_seq->type());
+    case kNumberTypeFloat64:
+      return ConvertValueListToKernelTensorValue<double>(element_values, value_seq->type());
+    default:
+      MS_LOG(EXCEPTION) << "When convert sequence to KernelTensorValue, the element type: " << data_type->ToString()
+                        << " is invalid.";
+  }
+}
+}  // namespace
+
+KernelTensorValuePtr ConvertValueToKernelTensorValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<Scalar>()) {
+    return ConvertScalarToKernelTensorValue(value);
+  } else if (value->isa<ValueSequence>()) {
+    auto value_seq = value->cast<ValueSequencePtr>();
+    return ConvertSequenceToKernelTensorValue(value_seq);
+  } else if (value->isa<tensor::BaseTensor>()) {
+    auto tensor_ptr = value->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    return std::make_shared<KernelTensorValue>(tensor_ptr->data_ptr(), tensor_ptr->type());
+  } else if (value->isa<StringImm>()) {
+    auto string_ptr = value->cast<StringImmPtr>();
+    MS_EXCEPTION_IF_NULL(string_ptr);
+    return std::make_shared<KernelTensorValue>(string_ptr, string_ptr->type());
+  } else if (value->isa<Type>()) {
+    return nullptr;
+  } else {
+    MS_LOG(WARNING) << "KernelTensorValue not support the value type: " << value->ToString();
+    return nullptr;
+  }
+}
+
 template <typename T, typename Scalar>
 ValuePtr GetTensorValue(const tensor::TensorPtr &tensor) {
   ValuePtr ret;
@@ -321,6 +487,11 @@ ValuePtr CreateValueFromTensor(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(data_type);
   TypeId type_id = data_type->type_id();
   switch (type_id) {
+    case kNumberTypeBool: {
+      ret = GetTensorValue<bool, BoolImm>(tensor);
+      break;
+    }
+
     case kNumberTypeInt8: {
       ret = GetTensorValue<int8_t, Int8Imm>(tensor);
       break;
@@ -377,11 +548,11 @@ ValuePtr CreateValueFromTensor(const tensor::TensorPtr &tensor) {
   return ret;
 }
 
-void TensorValueToTensor(const ValuePtr &value, std::vector<tensor::TensorPtr> *tensors) {
+void TensorValueToTensor(const ValuePtr &value, std::vector<tensor::BaseTensorPtr> *tensors) {
   MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(tensors);
-  if (value->isa<tensor::Tensor>()) {
-    auto tensor = value->cast<tensor::TensorPtr>();
+  if (value->isa<tensor::BaseTensor>()) {
+    auto tensor = value->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     tensors->emplace_back(tensor);
   } else if (value->isa<Scalar>()) {
@@ -402,9 +573,7 @@ size_t CountValueNum(const ValueSequencePtr &value_sequence) {
   size_t cnt = 0;
   const auto &value_list = value_sequence->value();
   for (const auto &value : value_list) {
-    if (value->isa<None>()) {
-      continue;
-    } else if (value->isa<ValueSequence>()) {
+    if (value->isa<ValueSequence>()) {
       cnt += CountValueNum(value->cast<ValueSequencePtr>());
     } else {
       cnt++;
@@ -521,5 +690,267 @@ ValuePtr UpdateValueByAttrDataType(const ValuePtr &value, const std::string &att
     }
   }
   return ret;
+}
+
+namespace {
+size_t GetHashId(int a, int b) { return a < b ? hash_combine(a, b) : hash_combine(b, a); }
+
+static const std::map<size_t, TypeId> tensor_tensor_convert_map = {
+  // Bool
+  {GetHashId(kNumberTypeBool, kNumberTypeBool), kNumberTypeBool},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt8), kNumberTypeInt8},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt8), kNumberTypeUInt8},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt16), kNumberTypeUInt16},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt32), kNumberTypeUInt32},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt64), kNumberTypeUInt64},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeBool, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeBool, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeBool, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Int8
+  {GetHashId(kNumberTypeInt8, kNumberTypeInt8), kNumberTypeInt8},
+  {GetHashId(kNumberTypeInt8, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt8, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt8, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt8, kNumberTypeUInt8), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt8, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt8, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt8, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt8, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt8, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt8, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Int16
+  {GetHashId(kNumberTypeInt16, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt16, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt16, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt16, kNumberTypeUInt8), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt16, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt16, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt16, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt16, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt16, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt16, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Int32
+  {GetHashId(kNumberTypeInt32, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt32, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt32, kNumberTypeUInt8), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt32, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt32, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt32, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt32, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt32, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt32, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Int64
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeUInt8), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeComplex128), kNumberTypeComplex128},
+  // UInt8
+  {GetHashId(kNumberTypeUInt8, kNumberTypeUInt8), kNumberTypeUInt8},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeUInt8, kNumberTypeComplex128), kNumberTypeComplex128},
+  // UInt16
+  {GetHashId(kNumberTypeUInt16, kNumberTypeUInt16), kNumberTypeUInt16},
+  // UInt32
+  {GetHashId(kNumberTypeUInt32, kNumberTypeUInt32), kNumberTypeUInt32},
+  // UInt64
+  {GetHashId(kNumberTypeUInt64, kNumberTypeUInt64), kNumberTypeUInt64},
+  // Float16
+  {GetHashId(kNumberTypeFloat16, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeBFloat16), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeFloat16, kNumberTypeComplex128), kNumberTypeComplex128},
+  // BFloat16
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeBFloat16, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Float32
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Float64
+  {GetHashId(kNumberTypeFloat64, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat64, kNumberTypeComplex64), kNumberTypeComplex128},
+  {GetHashId(kNumberTypeFloat64, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Complex64
+  {GetHashId(kNumberTypeComplex64, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeComplex64, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Complex128
+  {GetHashId(kNumberTypeComplex128, kNumberTypeComplex128), kNumberTypeComplex128},
+};
+
+static const std::map<size_t, TypeId> scalar_tensor_convert_map = {
+  // Scalar is bool.
+  {GetHashId(kNumberTypeBool, kNumberTypeBool), kNumberTypeBool},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt8), kNumberTypeInt8},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeBool, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt8), kNumberTypeUInt8},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt16), kNumberTypeUInt16},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt32), kNumberTypeUInt32},
+  {GetHashId(kNumberTypeBool, kNumberTypeUInt64), kNumberTypeUInt64},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeBool, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeBool, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeBool, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeBool, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Scalar is int.
+  {GetHashId(kNumberTypeInt64, kNumberTypeBool), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt8), kNumberTypeInt8},
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt16), kNumberTypeInt16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt32), kNumberTypeInt32},
+  {GetHashId(kNumberTypeInt64, kNumberTypeInt64), kNumberTypeInt64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeUInt8), kNumberTypeUInt8},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeInt64, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeInt64, kNumberTypeComplex128), kNumberTypeComplex128},
+  // Scalar is float.
+  {GetHashId(kNumberTypeFloat32, kNumberTypeBool), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeInt8), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeInt16), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeInt32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeInt64), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeUInt8), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat16), kNumberTypeFloat16},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat32), kNumberTypeFloat32},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeFloat64), kNumberTypeFloat64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeComplex64), kNumberTypeComplex64},
+  {GetHashId(kNumberTypeFloat32, kNumberTypeComplex128), kNumberTypeComplex128},
+};
+
+TypeId ConvertTypeForTensorsOrScalars(const TypeId &current, const TypeId &other, const size_t hash_id) {
+  auto iter = tensor_tensor_convert_map.find(hash_id);
+  if (iter != tensor_tensor_convert_map.end()) {
+    return iter->second;
+  }
+  MS_EXCEPTION(TypeError) << "Type implicit conversion between " << TypeIdToString(current) << " and "
+                          << TypeIdToString(other) << " is not supported.";
+}
+
+TypeId ConvertTypeBetweenTensorAndScalar(const TypeId &tensor_type_id, const TypeId &scalar_type_id,
+                                         const size_t hash_id) {
+  auto iter = scalar_tensor_convert_map.find(hash_id);
+  if (iter != scalar_tensor_convert_map.end()) {
+    return iter->second;
+  }
+  MS_EXCEPTION(TypeError) << "Type implicit conversion between Tensor[" << TypeIdToString(tensor_type_id) << "] and "
+                          << TypeIdToString(scalar_type_id) << " is not supported.";
+}
+
+TypeId GetConversionType(const TypeId &current, bool current_arg_is_tensor, bool is_parameter,
+                         const std::pair<TypeId, bool> &sig_type, const TypeId &ref_type_id) {
+  TypeId saved_type_id = sig_type.first;
+  bool saved_has_tensor = sig_type.second;
+  if (current == saved_type_id) {
+    return current;
+  }
+
+  if (current != kTypeUnknown && saved_type_id != kTypeUnknown) {
+    auto hash_id = GetHashId(current, saved_type_id);
+    // Tensor + Scalar, Scalar + Tensor
+    if (MS_UNLIKELY(current_arg_is_tensor ^ saved_has_tensor)) {
+      return ConvertTypeBetweenTensorAndScalar(current, saved_type_id, hash_id);
+    }
+    // Tensor + Tensor, Scalar + Scalar
+    if ((is_parameter || saved_type_id == ref_type_id) &&
+        hash_id == GetHashId(kNumberTypeFloat16, kNumberTypeBFloat16)) {
+      // "saved_type_id == ref_type_id": if Parameter exists, its type_id should be equal to the saved_type_id,
+      // otherwise it means that the wrong type cast will be performed on the Parameter.
+      static bool already_printed = false;
+      if (!already_printed) {
+        already_printed = true;
+        MS_LOG(WARNING) << "For operators with side effects, there is an implicit type conversion between "
+                        << TypeIdToString(current) << " and " << TypeIdToString(saved_type_id)
+                        << ", which may result in loss of precision. It is recommended to use Float32.";
+      }
+      return is_parameter ? current : saved_type_id;
+    }
+    return ConvertTypeForTensorsOrScalars(current, saved_type_id, hash_id);
+  }
+  return current != kTypeUnknown ? current : saved_type_id;
+}
+}  // namespace
+
+std::map<SignatureEnumDType, std::pair<TypeId, bool>> GetSignatureTypeMap(const std::vector<SignatureEnumDType> &dtypes,
+                                                                          const std::vector<TypeId> &args_type_id,
+                                                                          const std::vector<bool> &args_is_tensor,
+                                                                          const std::set<size_t> &write_indices) {
+  // {T0: (target_type_id=Int32, has_tensor=true), T1: (target_type_id=Float32, has_tensor=false), ...}
+  std::map<SignatureEnumDType, std::pair<TypeId, bool>> sig_type_map;
+  std::map<SignatureEnumDType, TypeId> ref_type_map;
+  size_t args_size = args_type_id.size();
+  for (size_t i = 0; i < args_size; ++i) {
+    bool is_parameter = write_indices.find(i) != write_indices.end();
+    const auto &it = sig_type_map.find(dtypes[i]);
+    if (it == sig_type_map.end()) {
+      (void)sig_type_map.insert(std::make_pair(dtypes[i], std::make_pair(args_type_id[i], args_is_tensor[i])));
+      (void)ref_type_map.insert(std::make_pair(dtypes[i], is_parameter ? args_type_id[i] : kTypeUnknown));
+    } else {
+      it->second.first =
+        GetConversionType(args_type_id[i], args_is_tensor[i], is_parameter, it->second, ref_type_map[dtypes[i]]);
+      it->second.second = args_is_tensor[i] || it->second.second;
+      if (is_parameter && ref_type_map[dtypes[i]] == kTypeUnknown) {
+        ref_type_map[dtypes[i]] = args_type_id[i];
+      }
+    }
+  }
+  return sig_type_map;
+}
+
+std::string ValueSimpleInfoToString(const ValueSimpleInfo &value_simple_info) {
+  std::ostringstream buf;
+  buf << "Value simple info element size : " << value_simple_info.size_;
+  for (size_t i = 0; i < value_simple_info.size_; ++i) {
+    buf << ". The " << i << "th shape: " << value_simple_info.shape_vector_[i] << ", dtype "
+        << value_simple_info.dtype_vector_[i];
+    if (!value_simple_info.object_type_vector_.empty()) {
+      buf << ", object type " << value_simple_info.object_type_vector_[i];
+    }
+  }
+  return buf.str();
+}
+
+abstract::AbstractBasePtr TransformValueSimpleInfoToAbstract(const ValueSimpleInfo &value_simple_info) {
+  if (value_simple_info.size_ < 1) {
+    MS_LOG(EXCEPTION) << "Simple infer info size must greater than 1, but got " << value_simple_info.size_;
+  }
+  abstract::AbstractBasePtr out_abs;
+  if (value_simple_info.size_ == 1 && !value_simple_info.is_tuple_output_) {
+    out_abs = std::make_shared<abstract::AbstractTensor>(value_simple_info.dtype_vector_[kIndex0],
+                                                         value_simple_info.shape_vector_[kIndex0]);
+  } else {
+    AbstractBasePtrList out_abs_list;
+    out_abs_list.resize(value_simple_info.size_);
+    for (size_t i = 0; i < value_simple_info.size_; ++i) {
+      out_abs_list[i] = std::make_shared<abstract::AbstractTensor>(value_simple_info.dtype_vector_[i],
+                                                                   value_simple_info.shape_vector_[i]);
+    }
+    out_abs = std::make_shared<abstract::AbstractTuple>(out_abs_list);
+  }
+  return out_abs;
 }
 }  // namespace mindspore

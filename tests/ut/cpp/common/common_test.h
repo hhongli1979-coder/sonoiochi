@@ -19,7 +19,9 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include "gtest/gtest.h"
+
 namespace UT {
 class Common : public testing::Test {
  public:

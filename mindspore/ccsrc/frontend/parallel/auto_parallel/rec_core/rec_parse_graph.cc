@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -79,10 +79,13 @@ Graph::NodeType MakeNewOperator(const std::vector<std::shared_ptr<OperatorInfo>>
   } else if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_ZERO) {
     NewOp.tensor_parm = MakeTensor(1, 1, 1, 1);
   } else {
-    MS_LOG(ERROR) << ops[iter_ops]->name() << ": output tensor shape is unexpected.";
+    MS_LOG(WARNING) << ops[iter_ops]->name() << ": output tensor shape is unexpected.";
   }
 
   CompleteOperatorInputs(ops, iter_ops, &NewOp);
+  MS_LOG(INFO) << "Node " << NewOp.name << "created successfully"
+               << " its input is " << ops[iter_ops]->inputs_shape() << " and its output is "
+               << ops[iter_ops]->outputs_shape() << ".";
   return NewOp;
 }
 
@@ -113,7 +116,7 @@ void CompleteOperatorInputs(const std::vector<std::shared_ptr<OperatorInfo>> &op
     } else if (ops[iter_ops]->inputs_shape()[iter_input_tensors].size() == 0) {
       NewTensor->apply.arguments[iter_input_tensors] = MakeTensor(1, 1, 1, 1);
     } else {
-      MS_LOG(ERROR) << ops[iter_ops]->name() << ": input tensor shape is unexpected.";
+      MS_LOG(WARNING) << ops[iter_ops]->name() << ": input tensor shape is unexpected.";
     }
   }
 }
@@ -121,9 +124,9 @@ void CompleteOperatorInputs(const std::vector<std::shared_ptr<OperatorInfo>> &op
 void Complete2DInputs(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
                       const size_t iter_input_tensors, Graph::NodeType *NewTensor) {
   if (NewTensor->apply.op_type == OperatorType::kRecMatMul) {
-    auto attrs = ops[iter_ops]->attrs();
-    bool transpose_a = attrs[TRANSPOSE_A]->cast<BoolImmPtr>()->value();
-    bool transpose_b = attrs[TRANSPOSE_B]->cast<BoolImmPtr>()->value();
+    auto input_value = ops[iter_ops]->input_value();
+    bool transpose_a = input_value[2]->cast<BoolImmPtr>()->value();
+    bool transpose_b = input_value[3]->cast<BoolImmPtr>()->value();
     if (transpose_a && (iter_input_tensors == 0)) {
       NewTensor->apply.arguments[iter_input_tensors] =
         MakeTensor(1, 1, ops[iter_ops]->inputs_shape()[iter_input_tensors][1],
@@ -146,9 +149,9 @@ void Complete2DInputs(const std::vector<std::shared_ptr<OperatorInfo>> &ops, con
 void Complete4DInputs(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
                       const size_t iter_input_tensors, Graph::NodeType *NewTensor) {
   if (NewTensor->apply.op_type == OperatorType::kRecBatchMatMul) {
-    auto attrs = ops[iter_ops]->attrs();
-    bool transpose_a = attrs[TRANSPOSE_A]->cast<BoolImmPtr>()->value();
-    bool transpose_b = attrs[TRANSPOSE_B]->cast<BoolImmPtr>()->value();
+    auto input_value = ops[iter_ops]->input_value();
+    bool transpose_a = input_value[2]->cast<BoolImmPtr>()->value();
+    bool transpose_b = input_value[3]->cast<BoolImmPtr>()->value();
     if (transpose_a && (iter_input_tensors == 0)) {
       NewTensor->apply.arguments[iter_input_tensors] =
         MakeTensor(ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ZERO],
@@ -431,13 +434,27 @@ void Eliminate_Aux_Outgoing(size_t node_index, const std::shared_ptr<Graph> &gra
   }
 }
 
+static void EraseEliminatedNode(std::vector<size_t> *nodes, const std::shared_ptr<std::vector<size_t>> &index_list) {
+  for (size_t j = nodes->size(); j > 0; j--) {
+    bool IsEliminated = (index_list->at(nodes->at(j - 1)) == SIZE_MAX);
+    if (IsEliminated) {
+      (void)nodes->erase(nodes->begin() + SizeToLong(j) - 1);
+    } else {
+      nodes->at(j - 1) = index_list->at(nodes->at(j - 1));
+    }
+  }
+}
+
 std::shared_ptr<Graph> EliminateGraph(const std::shared_ptr<Graph> &graph,
                                       const std::shared_ptr<std::vector<std::vector<size_t>>> &eli_list,
-                                      const std::shared_ptr<std::vector<size_t>> &index_list) {
+                                      const std::shared_ptr<std::vector<size_t>> &index_list,
+                                      const bool dyn_shape_tmp_fix) {
   MS_EXCEPTION_IF_NULL(graph);
   for (size_t node_index = 0; node_index < graph->nodes.size(); node_index++) {
     auto type = graph->nodes[node_index].apply.op_type;
-    if (EliminateOpType.find(type) != EliminateOpType.end()) {
+    if (dyn_shape_tmp_fix && type == OperatorType::kRecBatchMatMul) {
+      continue;
+    } else if (EliminateOpType.find(type) != EliminateOpType.end()) {
       Eliminate_Aux(node_index, graph, eli_list);
     }
   }
@@ -461,32 +478,11 @@ std::shared_ptr<Graph> EliminateGraph(const std::shared_ptr<Graph> &graph,
     }
     new_graph->nodes.push_back(graph->nodes[i]);
     auto *node_in = &new_graph->nodes[index_list->at(i)].node_in;
-    for (size_t j = node_in->size(); j > 0; j--) {
-      bool IsEliminated = (index_list->at(node_in->at(j - 1)) == SIZE_MAX);
-      if (IsEliminated) {
-        (void)node_in->erase(node_in->cbegin() + SizeToLong(j) - 1);
-      } else {
-        node_in->at(j - 1) = index_list->at(node_in->at(j - 1));
-      }
-    }
+    EraseEliminatedNode(node_in, index_list);
     auto *node_in_aux = &new_graph->nodes[index_list->at(i)].node_in_aux;
-    for (size_t j = node_in_aux->size(); j > 0; j--) {
-      bool IsEliminated = (index_list->at(node_in_aux->at(j - 1)) == SIZE_MAX);
-      if (IsEliminated) {
-        (void)node_in_aux->erase(node_in_aux->begin() + SizeToLong(j) - 1);
-      } else {
-        node_in_aux->at(j - 1) = index_list->at(node_in_aux->at(j - 1));
-      }
-    }
+    EraseEliminatedNode(node_in_aux, index_list);
     auto *node_out = &new_graph->nodes[index_list->at(i)].node_out;
-    for (size_t j = node_out->size(); j > 0; j--) {
-      bool IsEliminated = (index_list->at(node_out->at(j - 1)) == SIZE_MAX);
-      if (IsEliminated) {
-        (void)node_out->erase(node_out->cbegin() + SizeToLong(j) - 1);
-      } else {
-        node_out->at(j - 1) = index_list->at(node_out->at(j - 1));
-      }
-    }
+    EraseEliminatedNode(node_out, index_list);
   }
   return new_graph;
 }

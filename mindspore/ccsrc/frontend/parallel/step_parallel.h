@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@
 #include "utils/hash_map.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/parallel/strategy.h"
-#include "frontend/parallel/tensor_layout/tensor_redistribution.h"
+#include "frontend/parallel/ops_info/operator_info.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/auto_parallel/operator_costmodel.h"
@@ -39,7 +39,7 @@ using OperatorInfoPtr = std::shared_ptr<mindspore::parallel::OperatorInfo>;
 namespace mindspore {
 namespace parallel {
 const uint64_t kUSecondInSecond = 1000000;
-const int32_t RECURSION_LIMIT = 3;
+const int32_t RECURSION_LIMIT = 1000;
 
 struct LossNodeInfo {
   bool has_tuple_getitem = false;
@@ -47,10 +47,11 @@ struct LossNodeInfo {
   CNodePtr loss_node = nullptr;
 };
 
-std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, const std::string &instance_name);
 void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node);
+void ForwardCommunicationForMultiOut(OperatorVector forward_op, const CNodePtr &node);
 
-TensorLayout GetTensorInLayout(const AnfNodePtr &pre_node, int get_item_index);
+TensorLayout GetTensorInLayout(const AnfNodePtr &pre_node, std::vector<int> get_item_index);
+TensorLayout GetTensorInLayoutForNewShape(const AnfNodePtr &pre_node, std::vector<int> get_item_index);
 
 void MarkForwardCNode(const FuncGraphPtr &root);
 
@@ -67,6 +68,9 @@ std::set<FuncGraphPtr> ForwardGraph(const FuncGraphPtr &root);
 bool CreateGroupsByCkptFile(const std::string &file);
 
 void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes);
+
+std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_input_param);
+std::shared_ptr<TensorLayout> FindPrevLayoutByParameter(const AnfNodePtr &node, bool *is_input_param);
 }  // namespace parallel
 }  // namespace mindspore
 

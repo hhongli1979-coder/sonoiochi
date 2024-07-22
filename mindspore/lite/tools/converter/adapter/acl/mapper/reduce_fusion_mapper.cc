@@ -21,14 +21,13 @@
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
 #include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "tools/converter/adapter/acl/common/utils.h"
+#include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/log_util.h"
 #include "ops/op_utils.h"
-#include "ops/reduce_sum.h"
-#include "ops/reduce_mean.h"
-#include "ops/reduce_max.h"
-#include "ops/reduce_min.h"
-#include "ops/reduce_all.h"
+#include "ops/auto_generate/gen_lite_ops.h"
 #include "ops/lp_norm.h"
+#include "tools/lite_exporter/fetch_content.h"
+#include "ops/square_sum_v1.h"
 
 namespace mindspore {
 namespace lite {
@@ -97,6 +96,17 @@ STATUS ReduceFusionMapper::Mapper(const CNodePtr &cnode) {
     dst_prim = std::make_shared<acl::ReduceLogSum>();
   } else if (mode == static_cast<int64_t>(ReduceMode::Reduce_Log_Sum_Exp)) {
     dst_prim = std::make_shared<acl::ReduceLogSumExp>();
+  } else if (mode == static_cast<int64_t>(ReduceMode::Reduce_Sum_Square)) {
+    ops::SquareSumV1 reduce_sum_square_op;
+    dst_prim = reduce_sum_square_op.GetPrim();
+    auto axes_ptr = src_prim->GetAttr(ops::kAxes);
+    if (axes_ptr != nullptr) {
+      auto axes = GetValue<std::vector<int32_t>>(axes_ptr);
+      std::vector<int64_t> axes_vec;
+      std::transform(axes.begin(), axes.end(), std::back_inserter(axes_vec),
+                     [](int32_t x) { return static_cast<int64_t>(x); });
+      dst_prim->AddAttr(ops::kAxis, MakeValue<std::vector<int64_t>>(axes_vec));
+    }
   } else {
     MS_LOG(ERROR) << "Not support reduce mode " << static_cast<int64_t>(mode);
     return RET_ERROR;
@@ -112,6 +122,49 @@ STATUS ReduceFusionMapper::Mapper(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   return RET_OK;
+}
+
+STATUS GetAxes(const CNodePtr &cnode, int64_t mode, std::vector<int64_t> *axes, ParameterPtr axes_param,
+               DataInfo data_info) {
+  int data_len = 0;
+  std::vector<int> data_int;
+  std::vector<int64_t> data_int64;
+  if (data_info.data_type_ == kNumberTypeInt64) {
+    data_int64 = acl::GetInt64ParameterData(axes_param);
+    data_len = data_int64.size();
+  } else {
+    data_int = acl::GetIntParameterData(axes_param);
+    data_len = data_int.size();
+  }
+  if (cnode->size() == kNameReduceInputNum && mode == static_cast<int64_t>(ReduceMode::Reduce_Max) && data_len == 0) {
+    auto abstract = opt::GetCNodeInputAbstract(cnode, 1);
+    if (abstract == nullptr) {
+      MS_LOG(ERROR) << "GetCNodeInputAbstract in reduce_fusion!";
+      return lite::RET_ERROR;
+    }
+    std::vector<int64_t> shape = {};
+    if (opt::FetchShapeFromAbstract(abstract, &shape) != lite::RET_OK) {
+      MS_LOG(ERROR) << "FetchShapeFromAbstract failed!";
+      return lite::RET_ERROR;
+    }
+    int rank = shape.size();
+    if (data_info.data_type_ == kNumberTypeInt64) {
+      for (int dim = 0; dim < rank; dim++) {
+        data_int64.push_back(dim);
+      }
+    } else {
+      for (int dim = 0; dim < rank; dim++) {
+        data_int.push_back(dim);
+      }
+    }
+  }
+  if (data_info.data_type_ == kNumberTypeInt64) {
+    *axes = data_int64;
+  } else {
+    std::transform(data_int.begin(), data_int.end(), std::back_inserter(*axes),
+                   [](int32_t n) -> int64_t { return static_cast<int64_t>(n); });
+  }
+  return lite::RET_OK;
 }
 
 STATUS ReduceFusionMapper::AdjustInput(const CNodePtr &cnode, const PrimitivePtr &prim) {
@@ -151,10 +204,18 @@ STATUS ReduceFusionMapper::AdjustInput(const CNodePtr &cnode, const PrimitivePtr
   }
   ParameterPtr axes_param = axes_input->cast<ParameterPtr>();
   CHECK_NULL_RETURN(axes_param);
-  auto data = acl::GetIntParameterData(axes_param);
+  DataInfo data_info;
+  if (FetchFromDefaultParam(axes_param, converter::kFmkTypeMs, &data_info, true) != RET_OK) {
+    MS_LOG(ERROR) << "fetch information from default param failed!";
+    return lite::RET_ERROR;
+  }
+
   std::vector<int64_t> axes;
-  std::transform(data.begin(), data.end(), std::back_inserter(axes),
-                 [](int32_t n) -> int64_t { return static_cast<int64_t>(n); });
+  auto ret = GetAxes(cnode, mode, &axes, axes_param, data_info);
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "Get axes failed! ret:" << ret << "!";
+    return ret;
+  }
   ValueNodePtr value_node = NewValueNode<std::vector<int64_t>>(axes);
   std::vector<int64_t> shape_vec_shape = {};
   auto abstract = std::make_shared<abstract::AbstractTensor>(kInt64, shape_vec_shape);

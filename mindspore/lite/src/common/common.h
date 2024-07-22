@@ -92,6 +92,7 @@ static const char *const kCommonContextSection = "common_context";
 // gpu context
 static const char *const kGPUContextSection = "gpu_context";
 static const char *const kInputShapeKey = "input_shape";
+static const char *const kDynamicDimsSearchKey = "ge.dynamicDims";
 static const char *const kDynamicDimsKey = "dynamic_dims";
 static const char *const kOptimizeDimsKey = "opt_dims";
 static const char *const kPrecisionModeKey = "precision_mode";
@@ -108,6 +109,7 @@ static const char *const kGraphCompilerCacheDirKey = "model_cache_dir";
 static const char *const kModifyMixList = "mixprecision_list_path";
 static const char *const kEnableCustomOp = "enable_custom_op";
 static const char *const kPluginCustomOps = "plugin_custom_ops";
+static const char *const kOpAttrs = "op_attrs";
 static const char *const kAoeMode = "aoe_mode";
 static const char *const kProvider = "provider";
 static const char *const kAscendProviderGe = "ge";
@@ -147,7 +149,22 @@ static const char *const kConverterParams = "converter_params";
 static const char *const kConverterOutputFile = "output_file";
 // om converter options
 static const char *const kOMConverterOptionsSection = "om_converter";
+
+static const char *const KModelUserInfo = "user_info";
+static const char *const KModelInputShape = "input_shape";
+
+// for [ascend_context] [kvcache_input_layout]
+static const char *const kKVCacheLayoutBNSD = "BNSD";
+static const char *const kKVCacheLayoutBSH = "BSH";
+
+// for sharing mem
+static const char *const kInnerCommon = "inner_common";
+static const char *const kInnerSharingWorkspace = "inner_sharing_workspace";
+static const char *const kInnerModelPath = "inner_model_path";
+static const char *const kInnerWeightspace = "inner_weightspace";
+static const char *const kInnerWorkspace = "inner_workspace";
+static const char *const kInnerCalcWorkspaceSize = "inner_calc_workspace_size";
+static const char *const kInnerWeightspaceWorkspace = "inner_weightspace_workspace";
 }  // namespace lite
 }  // namespace mindspore
-
 #endif  // MINDSPORE_LITE_SRC_COMMON_COMMON_H_

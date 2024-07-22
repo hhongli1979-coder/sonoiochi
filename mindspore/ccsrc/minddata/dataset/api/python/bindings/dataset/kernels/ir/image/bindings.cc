@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
+#include "minddata/dataset/kernels/image/video_utils.h"
 
 #include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
@@ -36,6 +37,7 @@
 #include "minddata/dataset/kernels/ir/vision/cutmix_batch_ir.h"
 #include "minddata/dataset/kernels/ir/vision/cutout_ir.h"
 #include "minddata/dataset/kernels/ir/vision/decode_ir.h"
+#include "minddata/dataset/kernels/ir/vision/decode_video_ir.h"
 #include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/erase_ir.h"
 #include "minddata/dataset/kernels/ir/vision/gaussian_blur_ir.h"
@@ -92,7 +94,7 @@ namespace dataset {
 PYBIND_REGISTER(AdjustBrightnessOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::AdjustBrightnessOperation, TensorOperation,
                                    std::shared_ptr<vision::AdjustBrightnessOperation>>(*m, "AdjustBrightnessOperation")
-                    .def(py::init([](float brightness_factor, std::string device_target) {
+                    .def(py::init([](float brightness_factor, const std::string &device_target) {
                       auto adjust_brightness =
                         std::make_shared<vision::AdjustBrightnessOperation>(brightness_factor, device_target);
                       THROW_IF_ERROR(adjust_brightness->ValidateParams());
@@ -103,7 +105,7 @@ PYBIND_REGISTER(AdjustBrightnessOperation, 1, ([](const py::module *m) {
 PYBIND_REGISTER(AdjustContrastOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::AdjustContrastOperation, TensorOperation,
                                    std::shared_ptr<vision::AdjustContrastOperation>>(*m, "AdjustContrastOperation")
-                    .def(py::init([](float contrast_factor, std::string device_target) {
+                    .def(py::init([](float contrast_factor, const std::string &device_target) {
                       auto adjust_contrast =
                         std::make_shared<vision::AdjustContrastOperation>(contrast_factor, device_target);
                       THROW_IF_ERROR(adjust_contrast->ValidateParams());
@@ -126,7 +128,7 @@ PYBIND_REGISTER(
   AdjustHueOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::AdjustHueOperation, TensorOperation, std::shared_ptr<vision::AdjustHueOperation>>(
       *m, "AdjustHueOperation")
-      .def(py::init([](float hue_factor, std::string device_target) {
+      .def(py::init([](float hue_factor, const std::string &device_target) {
         auto adjust_hue = std::make_shared<vision::AdjustHueOperation>(hue_factor, device_target);
         THROW_IF_ERROR(adjust_hue->ValidateParams());
         return adjust_hue;
@@ -136,7 +138,7 @@ PYBIND_REGISTER(
 PYBIND_REGISTER(AdjustSaturationOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::AdjustSaturationOperation, TensorOperation,
                                    std::shared_ptr<vision::AdjustSaturationOperation>>(*m, "AdjustSaturationOperation")
-                    .def(py::init([](float saturation_factor, std::string device_target) {
+                    .def(py::init([](float saturation_factor, const std::string &device_target) {
                       auto ajust_saturation =
                         std::make_shared<vision::AdjustSaturationOperation>(saturation_factor, device_target);
                       THROW_IF_ERROR(ajust_saturation->ValidateParams());
@@ -147,8 +149,9 @@ PYBIND_REGISTER(AdjustSaturationOperation, 1, ([](const py::module *m) {
 PYBIND_REGISTER(AdjustSharpnessOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::AdjustSharpnessOperation, TensorOperation,
                                    std::shared_ptr<vision::AdjustSharpnessOperation>>(*m, "AdjustSharpnessOperation")
-                    .def(py::init([](float sharpness_factor) {
-                      auto adjust_sharpness = std::make_shared<vision::AdjustSharpnessOperation>(sharpness_factor);
+                    .def(py::init([](float sharpness_factor, const std::string &device_target) {
+                      auto adjust_sharpness =
+                        std::make_shared<vision::AdjustSharpnessOperation>(sharpness_factor, device_target);
                       THROW_IF_ERROR(adjust_sharpness->ValidateParams());
                       return adjust_sharpness;
                     }));
@@ -159,9 +162,9 @@ PYBIND_REGISTER(AffineOperation, 1, ([](const py::module *m) {
                     *m, "AffineOperation")
                     .def(py::init([](float degrees, const std::vector<float> &translation, float scale,
                                      const std::vector<float> &shear, InterpolationMode interpolation,
-                                     const std::vector<uint8_t> &fill_value) {
+                                     const std::vector<uint8_t> &fill_value, const std::string &device_target) {
                       auto affine = std::make_shared<vision::AffineOperation>(degrees, translation, scale, shear,
-                                                                              interpolation, fill_value);
+                                                                              interpolation, fill_value, device_target);
                       THROW_IF_ERROR(affine->ValidateParams());
                       return affine;
                     }));
@@ -183,8 +186,8 @@ PYBIND_REGISTER(
   AutoContrastOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::AutoContrastOperation, TensorOperation, std::shared_ptr<vision::AutoContrastOperation>>(
       *m, "AutoContrastOperation")
-      .def(py::init([](float cutoff, const std::vector<uint32_t> &ignore) {
-        auto auto_contrast = std::make_shared<vision::AutoContrastOperation>(cutoff, ignore);
+      .def(py::init([](float cutoff, const std::vector<uint32_t> &ignore, const std::string &device_target) {
+        auto auto_contrast = std::make_shared<vision::AutoContrastOperation>(cutoff, ignore, device_target);
         THROW_IF_ERROR(auto_contrast->ValidateParams());
         return auto_contrast;
       }));
@@ -217,8 +220,8 @@ PYBIND_REGISTER(
   ConvertColorOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::ConvertColorOperation, TensorOperation, std::shared_ptr<vision::ConvertColorOperation>>(
       *m, "ConvertColorOperation", "Tensor operation to change the color space of the image.")
-      .def(py::init([](ConvertMode convert_mode) {
-        auto convert = std::make_shared<vision::ConvertColorOperation>(convert_mode);
+      .def(py::init([](ConvertMode convert_mode, const std::string &device_target) {
+        auto convert = std::make_shared<vision::ConvertColorOperation>(convert_mode, device_target);
         THROW_IF_ERROR(convert->ValidateParams());
         return convert;
       }));
@@ -227,11 +230,12 @@ PYBIND_REGISTER(
 PYBIND_REGISTER(CropOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::CropOperation, TensorOperation, std::shared_ptr<vision::CropOperation>>(
                     *m, "CropOperation", "Tensor operation to crop images")
-                    .def(py::init([](std::vector<int32_t> coordinates, const std::vector<int32_t> &size) {
+                    .def(py::init([](std::vector<int32_t> coordinates, const std::vector<int32_t> &size,
+                                     const std::string &device_target) {
                       // In Python API, the order of coordinates is first top then left, which is different from
                       // those in CropOperation. So we need to swap the coordinates.
                       std::swap(coordinates[0], coordinates[1]);
-                      auto crop = std::make_shared<vision::CropOperation>(coordinates, size);
+                      auto crop = std::make_shared<vision::CropOperation>(coordinates, size, device_target);
                       THROW_IF_ERROR(crop->ValidateParams());
                       return crop;
                     }));
@@ -262,12 +266,23 @@ PYBIND_REGISTER(CutOutOperation, 1, ([](const py::module *m) {
 PYBIND_REGISTER(DecodeOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::DecodeOperation, TensorOperation, std::shared_ptr<vision::DecodeOperation>>(
                     *m, "DecodeOperation")
-                    .def(py::init([](bool rgb, std::string device_target) {
+                    .def(py::init([](bool rgb, const std::string &device_target) {
                       auto decode = std::make_shared<vision::DecodeOperation>(rgb, device_target);
                       THROW_IF_ERROR(decode->ValidateParams());
                       return decode;
                     }));
                 }));
+
+PYBIND_REGISTER(
+  DecodeVideoOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::DecodeVideoOperation, TensorOperation, std::shared_ptr<vision::DecodeVideoOperation>>(
+      *m, "DecodeVideoOperation")
+      .def(py::init([]() {
+        auto decode_video = std::make_shared<vision::DecodeVideoOperation>();
+        THROW_IF_ERROR(decode_video->ValidateParams());
+        return decode_video;
+      }));
+  }));
 
 PYBIND_REGISTER(EncodeJpegOperation, 1, ([](py::module *m) {
                   (void)m->def("encode_jpeg", ([](const std::shared_ptr<Tensor> &image, int quality) {
@@ -289,8 +304,8 @@ PYBIND_REGISTER(EqualizeOperation, 1, ([](const py::module *m) {
                   (void)
                     py::class_<vision::EqualizeOperation, TensorOperation, std::shared_ptr<vision::EqualizeOperation>>(
                       *m, "EqualizeOperation")
-                      .def(py::init([]() {
-                        auto equalize = std::make_shared<vision::EqualizeOperation>();
+                      .def(py::init([](const std::string &device_target) {
+                        auto equalize = std::make_shared<vision::EqualizeOperation>(device_target);
                         THROW_IF_ERROR(equalize->ValidateParams());
                         return equalize;
                       }));
@@ -300,8 +315,9 @@ PYBIND_REGISTER(EraseOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::EraseOperation, TensorOperation, std::shared_ptr<vision::EraseOperation>>(
                     *m, "EraseOperation")
                     .def(py::init([](int32_t top, int32_t left, int32_t height, int32_t width,
-                                     const std::vector<uint8_t> &value, bool inplace) {
-                      auto erase = std::make_shared<vision::EraseOperation>(top, left, height, width, value, inplace);
+                                     const std::vector<float> &value, bool inplace, const std::string &device_target) {
+                      auto erase = std::make_shared<vision::EraseOperation>(top, left, height, width, value, inplace,
+                                                                            device_target);
                       THROW_IF_ERROR(erase->ValidateParams());
                       return erase;
                     }));
@@ -311,11 +327,12 @@ PYBIND_REGISTER(
   GaussianBlurOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::GaussianBlurOperation, TensorOperation, std::shared_ptr<vision::GaussianBlurOperation>>(
       *m, "GaussianBlurOperation")
-      .def(py::init([](const std::vector<int32_t> &kernel_size, const std::vector<float> &sigma) {
-        auto gaussian_blur = std::make_shared<vision::GaussianBlurOperation>(kernel_size, sigma);
-        THROW_IF_ERROR(gaussian_blur->ValidateParams());
-        return gaussian_blur;
-      }));
+      .def(py::init(
+        [](const std::vector<int32_t> &kernel_size, const std::vector<float> &sigma, const std::string &device_target) {
+          auto gaussian_blur = std::make_shared<vision::GaussianBlurOperation>(kernel_size, sigma, device_target);
+          THROW_IF_ERROR(gaussian_blur->ValidateParams());
+          return gaussian_blur;
+        }));
   }));
 
 PYBIND_REGISTER(GetImageNumChannels, 1, ([](py::module *m) {
@@ -340,8 +357,8 @@ PYBIND_REGISTER(GetImageSize, 1, ([](py::module *m) {
 PYBIND_REGISTER(HorizontalFlipOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::HorizontalFlipOperation, TensorOperation,
                                    std::shared_ptr<vision::HorizontalFlipOperation>>(*m, "HorizontalFlipOperation")
-                    .def(py::init([]() {
-                      auto horizontal_flip = std::make_shared<vision::HorizontalFlipOperation>();
+                    .def(py::init([](const std::string &device_target) {
+                      auto horizontal_flip = std::make_shared<vision::HorizontalFlipOperation>(device_target);
                       THROW_IF_ERROR(horizontal_flip->ValidateParams());
                       return horizontal_flip;
                     }));
@@ -361,8 +378,8 @@ PYBIND_REGISTER(HwcToChwOperation, 1, ([](const py::module *m) {
 PYBIND_REGISTER(InvertOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::InvertOperation, TensorOperation, std::shared_ptr<vision::InvertOperation>>(
                     *m, "InvertOperation")
-                    .def(py::init([]() {
-                      auto invert = std::make_shared<vision::InvertOperation>();
+                    .def(py::init([](const std::string &device_target) {
+                      auto invert = std::make_shared<vision::InvertOperation>(device_target);
                       THROW_IF_ERROR(invert->ValidateParams());
                       return invert;
                     }));
@@ -407,8 +424,9 @@ PYBIND_REGISTER(PadOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::PadOperation, TensorOperation, std::shared_ptr<vision::PadOperation>>(
                     *m, "PadOperation")
                     .def(py::init([](const std::vector<int32_t> &padding, const std::vector<uint8_t> &fill_value,
-                                     BorderType padding_mode) {
-                      auto pad = std::make_shared<vision::PadOperation>(padding, fill_value, padding_mode);
+                                     BorderType padding_mode, const std::string &device_target) {
+                      auto pad =
+                        std::make_shared<vision::PadOperation>(padding, fill_value, padding_mode, device_target);
                       THROW_IF_ERROR(pad->ValidateParams());
                       return pad;
                     }));
@@ -431,8 +449,10 @@ PYBIND_REGISTER(
     (void)py::class_<vision::PerspectiveOperation, TensorOperation, std::shared_ptr<vision::PerspectiveOperation>>(
       *m, "PerspectiveOperation", "Tensor operation to apply perspective transformations on an image.")
       .def(py::init([](const std::vector<std::vector<int32_t>> &start_points,
-                       const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation) {
-        auto perspective = std::make_shared<vision::PerspectiveOperation>(start_points, end_points, interpolation);
+                       const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation,
+                       const std::string &device_target) {
+        auto perspective =
+          std::make_shared<vision::PerspectiveOperation>(start_points, end_points, interpolation, device_target);
         THROW_IF_ERROR(perspective->ValidateParams());
         return perspective;
       }));
@@ -442,8 +462,8 @@ PYBIND_REGISTER(
   PosterizeOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::PosterizeOperation, TensorOperation, std::shared_ptr<vision::PosterizeOperation>>(
       *m, "PosterizeOperation")
-      .def(py::init([](uint8_t bits) {
-        auto posterize = std::make_shared<vision::PosterizeOperation>(bits);
+      .def(py::init([](uint8_t bits, const std::string &device_target) {
+        auto posterize = std::make_shared<vision::PosterizeOperation>(bits, device_target);
         THROW_IF_ERROR(posterize->ValidateParams());
         return posterize;
       }));
@@ -788,6 +808,30 @@ PYBIND_REGISTER(ReadImageOperation, 1, ([](py::module *m) {
                                }));
                 }));
 
+PYBIND_REGISTER(ReadVideo, 1, ([](py::module *m) {
+                  (void)m->def(
+                    "read_video",
+                    ([](const std::string &filename, float start_pts, float end_pts, const std::string &pts_unit) {
+                      std::shared_ptr<Tensor> video_output;
+                      std::shared_ptr<Tensor> audio_output;
+                      std::map<std::string, std::string> metadata_output;
+                      THROW_IF_ERROR(mindspore::dataset::ReadVideo(filename, &video_output, &audio_output,
+                                                                   &metadata_output, start_pts, end_pts, pts_unit));
+                      return std::make_tuple(video_output, audio_output, metadata_output);
+                    }));
+                }));
+
+PYBIND_REGISTER(ReadVideoTimestampsOperation, 1, ([](py::module *m) {
+                  (void)m->def("read_video_timestamps", ([](const std::string &filename, const std::string &pts_unit) {
+                                 std::vector<int64_t> pts_int64_vector;
+                                 float video_fps;
+                                 float time_base;
+                                 THROW_IF_ERROR(mindspore::dataset::ReadVideoTimestamps(
+                                   filename, &pts_int64_vector, &video_fps, &time_base, pts_unit));
+                                 return std::make_tuple(pts_int64_vector, video_fps, time_base);
+                               }));
+                }));
+
 PYBIND_REGISTER(RescaleOperation, 1, ([](const py::module *m) {
                   (void)
                     py::class_<vision::RescaleOperation, TensorOperation, std::shared_ptr<vision::RescaleOperation>>(
@@ -826,9 +870,9 @@ PYBIND_REGISTER(
     (void)py::class_<vision::ResizedCropOperation, TensorOperation, std::shared_ptr<vision::ResizedCropOperation>>(
       *m, "ResizedCropOperation")
       .def(py::init([](int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
-                       InterpolationMode interpolation) {
+                       InterpolationMode interpolation, const std::string &device_target) {
         auto resized_crop =
-          std::make_shared<vision::ResizedCropOperation>(top, left, height, width, size, interpolation);
+          std::make_shared<vision::ResizedCropOperation>(top, left, height, width, size, interpolation, device_target);
         THROW_IF_ERROR(resized_crop->ValidateParams());
         return resized_crop;
       }));
@@ -849,9 +893,10 @@ PYBIND_REGISTER(RotateOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::RotateOperation, TensorOperation, std::shared_ptr<vision::RotateOperation>>(
                     *m, "RotateOperation")
                     .def(py::init([](float degrees, InterpolationMode resample, bool expand,
-                                     const std::vector<float> &center, const std::vector<uint8_t> &fill_value) {
-                      auto rotate =
-                        std::make_shared<vision::RotateOperation>(degrees, resample, expand, center, fill_value);
+                                     const std::vector<float> &center, const std::vector<uint8_t> &fill_value,
+                                     const std::string &device_target) {
+                      auto rotate = std::make_shared<vision::RotateOperation>(degrees, resample, expand, center,
+                                                                              fill_value, device_target);
                       THROW_IF_ERROR(rotate->ValidateParams());
                       return rotate;
                     }));
@@ -873,8 +918,8 @@ PYBIND_REGISTER(SolarizeOperation, 1, ([](const py::module *m) {
                   (void)
                     py::class_<vision::SolarizeOperation, TensorOperation, std::shared_ptr<vision::SolarizeOperation>>(
                       *m, "SolarizeOperation")
-                      .def(py::init([](const std::vector<float> &threshold) {
-                        auto solarize = std::make_shared<vision::SolarizeOperation>(threshold);
+                      .def(py::init([](const std::vector<float> &threshold, const std::string &device_target) {
+                        auto solarize = std::make_shared<vision::SolarizeOperation>(threshold, device_target);
                         THROW_IF_ERROR(solarize->ValidateParams());
                         return solarize;
                       }));
@@ -920,8 +965,8 @@ PYBIND_REGISTER(
   VerticalFlipOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::VerticalFlipOperation, TensorOperation, std::shared_ptr<vision::VerticalFlipOperation>>(
       *m, "VerticalFlipOperation")
-      .def(py::init([]() {
-        auto vertical_flip = std::make_shared<vision::VerticalFlipOperation>();
+      .def(py::init([](const std::string &device_target) {
+        auto vertical_flip = std::make_shared<vision::VerticalFlipOperation>(device_target);
         THROW_IF_ERROR(vertical_flip->ValidateParams());
         return vertical_flip;
       }));

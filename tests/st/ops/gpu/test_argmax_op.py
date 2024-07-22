@@ -47,9 +47,13 @@ class DynRankNet(nn.Cell):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_argmax_1d():
+    """
+    Feature: Test argmax functional api.
+    Description: Test argmax functional api for Graph and PyNative modes.
+    Expectation: the result match with expected result.
+    """
     for mode in [context.PYNATIVE_MODE, context.GRAPH_MODE]:
         context.set_context(mode=mode, device_target="GPU")
 
@@ -60,10 +64,14 @@ def test_argmax_1d():
         assert (output.asnumpy() == expect).all()
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
+@pytest.mark.level2
 @pytest.mark.env_onecard
 def test_argmax_2d():
+    """
+    Feature: Test argmax functional api.
+    Description: Test argmax functional api for Graph and PyNative modes.
+    Expectation: the result match with expected result.
+    """
     for mode in [context.PYNATIVE_MODE, context.GRAPH_MODE]:
         context.set_context(mode=mode, device_target="GPU")
 
@@ -84,9 +92,13 @@ def test_argmax_2d():
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_argmax_high_dims():
+    """
+    Feature: Test argmax functional api.
+    Description: Test argmax functional api for Graph and PyNative modes.
+    Expectation: the result match with expected result.
+    """
     for mode in [context.PYNATIVE_MODE, context.GRAPH_MODE]:
         context.set_context(mode=mode, device_target="GPU")
         for dim in range(3, 10):
@@ -106,8 +118,7 @@ class ArgmaxFuncNet(nn.Cell):
         return F.argmax(x, dim=-1)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
+@pytest.mark.level2
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_functional_argmax(mode):
@@ -125,7 +136,6 @@ def test_functional_argmax(mode):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_argmax_dynamic_shape():
     """
@@ -156,8 +166,7 @@ def test_argmax_dynamic_shape():
     assert (output.asnumpy() == expect).all()
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
+@pytest.mark.level2
 @pytest.mark.env_onecard
 def test_argmax_support_types():
     """
@@ -226,8 +235,7 @@ def test_argmax_support_types():
     assert out2_uint64 == 1 and out2_uint64.dtype == mstype.int64
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
+@pytest.mark.level2
 @pytest.mark.env_onecard
 def test_argmax_functional():
     """

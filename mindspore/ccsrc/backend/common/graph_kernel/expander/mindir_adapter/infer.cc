@@ -21,6 +21,7 @@
 #include "backend/common/graph_kernel/model/node.h"
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "include/backend/kernel_info.h"
 
 namespace mindspore::graphkernel::expander {
 void InferByDeviceInfo::InferOp(const NodePtr &node, const PrimitivePtr &prim, const NodePtrList &args) {
@@ -56,6 +57,12 @@ void InferByDeviceInfo::SetValue(const NodePtr &node) {
     inner_node_cache_[node] = std::make_shared<inner::ConstTensorNode>(tensor);
     Callback::Instance()->SetBasicNodeKernelInfo(node->as<AnfNodePtr>(),
                                                  {{tensor->shape(), tensor->data_type(), kOpFormat_DEFAULT}});
+  } else {
+    inner_node_cache_[node] = std::make_shared<inner::ConstScalarNode>(v);
+    auto type_ptr = v->type();
+    MS_EXCEPTION_IF_NULL(type_ptr);
+    Callback::Instance()->SetBasicNodeKernelInfo(node->as<AnfNodePtr>(),
+                                                 {{{}, type_ptr->type_id(), kOpFormat_DEFAULT}});
   }
 }
 
@@ -63,8 +70,15 @@ void InferByDeviceInfo::HandleInputs(const NodePtrList &inputs) {
   auto cb = Callback::Instance();
   for (auto &inp : inputs) {
     auto anfnode = inp->as<AnfNodePtr>();
-    auto value = anfnode->abstract()->BuildValue();
-    if (value->isa<tensor::Tensor>()) {
+    MS_EXCEPTION_IF_NULL(anfnode);
+    ValuePtr value = nullptr;
+    if (anfnode->isa<ValueNode>()) {
+      value = anfnode->cast<ValueNodePtr>()->value();
+    } else {
+      MS_EXCEPTION_IF_NULL(anfnode->abstract());
+      value = anfnode->abstract()->BuildValue();
+    }
+    if (value != nullptr && value->isa<tensor::Tensor>()) {
       auto tensor = value->cast<tensor::TensorPtr>();
       auto &t = inner_node_cache_[inp] = std::make_shared<inner::ConstTensorNode>(tensor);
       t->shape = tensor->shape();
@@ -98,11 +112,13 @@ void InferByHostInfo::InferOp(const NodePtr &node, const PrimitivePtr &prim, con
     }
     return abs;
   });
-  auto found = abstract::GetPrimitiveInferImpl(prim);
-  if (found.has_value() && found.value().IsImplInferShapeAndType()) {
-    cnode->set_abstract(found.value().InferShapeAndType(nullptr, prim, abs_list));
-  } else {
+
+  auto infered_abs_opt = abstract::TryInferAbstract(prim, abs_list);
+  if (!infered_abs_opt.has_value()) {
     MS_LOG(EXCEPTION) << "The infer function of [" << prim->name() << "] is not defined.";
   }
+  cnode->set_abstract(infered_abs_opt.value());
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  cnode->set_kernel_info(kernel_info);
 }
 }  // namespace mindspore::graphkernel::expander

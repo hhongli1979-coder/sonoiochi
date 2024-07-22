@@ -42,6 +42,7 @@ set(INSTALL_BIN_DIR "bin")
 set(INSTALL_CFG_DIR "config")
 set(INSTALL_LIB_DIR "lib")
 set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
+set(INSTALL_ASCEND_DIR "${INSTALL_PLUGIN_DIR}/ascend")
 # set package files
 install(
     TARGETS _c_expression
@@ -72,7 +73,7 @@ if(ENABLE_D OR ENABLE_GPU)
 endif()
 
 install(
-    TARGETS mindspore_core mindspore_common mindspore_backend
+    TARGETS mindspore_core mindspore_common mindspore_backend mindspore_np_dtype
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -114,6 +115,24 @@ if(ENABLE_MINDDATA)
             COMPONENT mindspore
         )
     endif()
+
+    if(ENABLE_FFMPEG)
+        install(FILES ${ffmpeg_LIBPATH}/libavcodec.so.59.37.100
+          DESTINATION ${INSTALL_LIB_DIR} RENAME libavcodec.so.59 COMPONENT mindspore)
+        install(FILES ${ffmpeg_LIBPATH}/libavdevice.so.59.7.100
+          DESTINATION ${INSTALL_LIB_DIR} RENAME libavdevice.so.59 COMPONENT mindspore)
+        install(FILES ${ffmpeg_LIBPATH}/libavfilter.so.8.44.100
+          DESTINATION ${INSTALL_LIB_DIR} RENAME libavfilter.so.8 COMPONENT mindspore)
+        install(FILES ${ffmpeg_LIBPATH}/libavformat.so.59.27.100
+          DESTINATION ${INSTALL_LIB_DIR} RENAME libavformat.so.59 COMPONENT mindspore)
+        install(FILES ${ffmpeg_LIBPATH}/libavutil.so.57.28.100
+          DESTINATION ${INSTALL_LIB_DIR} RENAME libavutil.so.57 COMPONENT mindspore)
+        install(FILES ${ffmpeg_LIBPATH}/libswresample.so.4.7.100
+          DESTINATION ${INSTALL_LIB_DIR} RENAME libswresample.so.4 COMPONENT mindspore)
+        install(FILES ${ffmpeg_LIBPATH}/libswscale.so.6.7.100
+          DESTINATION ${INSTALL_LIB_DIR} RENAME libswscale.so.6 COMPONENT mindspore)
+    endif()
+
     install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
       DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.4.5 COMPONENT mindspore)
     install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
@@ -200,6 +219,13 @@ if(ENABLE_D)
                 DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                 COMPONENT mindspore
         )
+        if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
+            install(
+                    TARGETS lowlatency_collective
+                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                    COMPONENT mindspore
+            )
+        endif()
     endif()
 endif()
 
@@ -290,12 +316,16 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/boost
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/common
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/ops
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/ops_generate
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/communication
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/profiler
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/rewrite
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/safeguard
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -333,6 +363,17 @@ if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
                 TARGETS akg
                 DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                 COMPONENT mindspore
+        )
+    endif()
+endif()
+
+if(ENABLE_D)
+    if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
+        set(_MS_INTERNAL_KERNEL_HOME $ENV{MS_INTERNAL_KERNEL_HOME})
+        install(
+            DIRECTORY ${_MS_INTERNAL_KERNEL_HOME}
+            DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+            COMPONENT mindspore
         )
     endif()
 endif()
@@ -389,7 +430,6 @@ install(
 ## config files
 install(
     FILES ${CMAKE_SOURCE_DIR}/config/op_info.config
-          ${CMAKE_SOURCE_DIR}/config/super_bar_config.json
     DESTINATION ${INSTALL_CFG_DIR}
     COMPONENT mindspore
 )
@@ -401,3 +441,14 @@ if(ENABLE_AIO)
         COMPONENT mindspore
     )
 endif()
+
+if(ENABLE_D)
+    install(
+        DIRECTORY
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
+        DESTINATION ${INSTALL_ASCEND_DIR}
+        COMPONENT mindspore
+    )
+endif()
+
+

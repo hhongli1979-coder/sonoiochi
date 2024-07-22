@@ -21,7 +21,10 @@
 #include <vector>
 #include <map>
 #include <queue>
+#include <string>
+#include <unordered_map>
 #include "backend/common/mem_reuse/mem_reuse.h"
+#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "runtime/device/common_somas_allocator.h"
 
 namespace mindspore {
@@ -54,14 +57,15 @@ class BACKEND_EXPORT MemoryManager {
   // param address is the address type of each device
   // param from_persistent_mem shows whether the tensor is a parameter in Pynative mode
   virtual bool MallocMemFromMemPool(const DeviceAddressPtr &address, size_t size);
-  virtual void *MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle = false);
+  virtual void *MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle = false,
+                                     uint32_t stream_id = kDefaultStreamIndex);
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
-  virtual uint8_t *MallocCommunicationMemFromMemPool(size_t size) { return nullptr; }
   virtual void FreeMemFromMemPool(const DeviceAddressPtr address);
   virtual void FreeMemFromMemPool(void *device_ptr);
   virtual bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
-                                              std::vector<size_t> size_list);
-  virtual std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list);
+                                              std::vector<size_t> size_list, uint32_t stream_id = kDefaultStreamIndex);
+  virtual std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list,
+                                                             uint32_t stream_id = kDefaultStreamIndex);
 
   static size_t GetCommonAlignSize(size_t input_size);
   static size_t GetCommunicationAlignSize(size_t input_size);
@@ -77,6 +81,59 @@ class BACKEND_EXPORT MemoryManager {
     return 0;
   }
 
+  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                   const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                   const DeviceEventPtr &event) {
+    if (memory_pool_ == nullptr) {
+      MS_LOG(WARNING) << "memory_pool_ is nullptr.";
+      return false;
+    }
+    return memory_pool_->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, event);
+  }
+  bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
+    if (memory_pool_ == nullptr) {
+      MS_LOG(WARNING) << "memory_pool_ is nullptr.";
+      return false;
+    }
+    return memory_pool_->WaitEvent(task_id_on_stream, user_stream_id, memory_stream_id);
+  }
+  bool WaitEvent(int64_t task_id_on_stream, uint32_t memory_stream_id) {
+    if (memory_pool_ == nullptr) {
+      MS_LOG(WARNING) << "memory_pool_ is nullptr.";
+      return false;
+    }
+    return memory_pool_->WaitEvent(task_id_on_stream, memory_stream_id);
+  }
+  bool SyncAllEvents() {
+    if (memory_pool_ == nullptr) {
+      MS_LOG(WARNING) << "memory_pool_ is nullptr.";
+      return false;
+    }
+    return memory_pool_->SyncAllEvents();
+  }
+
+  DynamicMemPoolBestFit *memory_pool() { return memory_pool_; }
+
+  // Relevant function to manage memory statistics
+  virtual size_t GetTotalMemStatistics() const { return 0; }
+  virtual size_t GetTotalUsedMemStatistics() const { return 0; }
+  virtual size_t GetTotalIdleMemStatistics() const { return 0; }
+  virtual size_t GetTotalEagerFreeMemStatistics() const { return 0; }
+  virtual size_t GetUsedMemPeakStatistics() const { return 0; }
+  virtual size_t GetReservedMemPeakStatistics() const { return 0; }
+  virtual std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const { return {}; }
+  virtual std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const { return {}; }
+  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  GetCommonMemBlocksInfoStatistics() const {
+    return {};
+  }
+  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
+  GetPersistentMemBlocksInfoStatistics() const {
+    return {};
+  }
+  virtual void ResetMaxMemoryReserved() const {}
+  virtual void ResetMaxMemoryAllocated() const {}
+
  protected:
   virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) = 0;
   virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem) {
@@ -84,6 +141,9 @@ class BACKEND_EXPORT MemoryManager {
   }
   virtual uint8_t *MallocDynamicMem(size_t size, bool communication_mem);
   SomasAllocatorPtr somas_allocator_ptr_{nullptr};
+
+  // Hold memory pool for common operations on memory.
+  DynamicMemPoolBestFit *memory_pool_{nullptr};
 };
 }  // namespace device
 }  // namespace mindspore

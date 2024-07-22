@@ -26,17 +26,42 @@ bool ExpandMetaFg::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr
   const auto &all_nodes = manager->all_nodes();
   // The expanding of meta fg may change the number of outer layer meta fgs.
   // So, find all kinds of candidate meta fgs together and then expands them.
-  for (auto expand_meta_fg_element : expand_meta_fg_list_) {
-    expand_meta_fg_element->GetMetaFgPrim(all_nodes);
+  for (auto &expand_meta_fg_element : expand_meta_fg_list_) {
+    expand_meta_fg_element.second->GetMetaFgPrim(all_nodes);
   }
-  bool ret = false;
-  for (auto expand_meta_fg_element : expand_meta_fg_list_) {
-    auto prim_nodes = expand_meta_fg_element->prim_nodes();
+  bool res = false;
+  for (auto &expand_meta_fg_element : expand_meta_fg_list_) {
+    auto prim_nodes = expand_meta_fg_element.second->prim_nodes();
     if (prim_nodes.size() != 0) {
-      ret = ret || (*expand_meta_fg_element)(func_graph, optimizer);
+      MS_LOG(INFO) << "Start expanding meta: " << expand_meta_fg_element.first;
+      auto change = (*expand_meta_fg_element.second)(func_graph, optimizer);
+      res = res || change;
+      MS_LOG(INFO) << "End expanding meta: " << expand_meta_fg_element.first << ", change: " << change;
     }
   }
-  return ret;
+  return res;
+}
+
+bool ExpandMetaShardFg::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  const auto &all_nodes = manager->all_nodes();
+  // The expanding of meta fg may change the number of outer layer meta fgs.
+  // So, find all shard meta fg and then expands them.
+  for (auto &expand_meta_fg_element : expand_meta_shard_fg_list_) {
+    expand_meta_fg_element.second->GetMetaFgPrim(all_nodes);
+  }
+  bool res = false;
+  for (auto &expand_meta_fg_element_ : expand_meta_shard_fg_list_) {
+    auto prim_nodes = expand_meta_fg_element_.second->prim_nodes();
+    if (prim_nodes.size() != 0) {
+      MS_LOG(INFO) << "Start expanding meta: " << expand_meta_fg_element_.first;
+      auto change = (*expand_meta_fg_element_.second)(func_graph, optimizer);
+      res = res || change;
+      MS_LOG(INFO) << "End expanding meta: " << expand_meta_fg_element_.first << ", change: " << change;
+    }
+  }
+  return res;
 }
 }  // namespace irpass
 }  // namespace opt

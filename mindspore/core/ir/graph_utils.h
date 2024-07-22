@@ -19,8 +19,10 @@
 #ifndef MINDSPORE_CORE_IR_GRAPH_UTILS_H_
 #define MINDSPORE_CORE_IR_GRAPH_UTILS_H_
 
-#include <vector>
 #include <functional>
+#include <string>
+#include <vector>
+
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/anf.h"
@@ -36,33 +38,36 @@ enum IncludeType { FOLLOW, NOFOLLOW, EXCLUDE };
 using IncludeFunc = std::function<IncludeType(const AnfNodePtr &)>;
 using FilterFunc = std::function<bool(const AnfNodePtr &)>;
 using GraphFilterFunc = std::function<bool(const FuncGraphPtr &)>;
-using SuccFunc = std::function<std::vector<AnfNodePtr>(AnfNodePtr)>;
-using SearchFunc = std::function<std::vector<AnfNodePtr>(const AnfNodePtr &, const IncludeFunc &)>;
+using SuccFunc = std::function<AnfNodeWeakPtrList(AnfNodePtr)>;
+using DeprecatedSuccFunc = std::function<AnfNodePtrList(AnfNodePtr)>;
 using MatchFunc = std::function<bool(const CNodePtr &)>;
 using NodeVisitFunc = std::function<void(const AnfNodePtr &)>;
 
-std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr &node);
-MS_CORE_API std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node);
-MS_CORE_API std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node);
-std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node);
-MS_CORE_API std::vector<AnfNodePtr> SuccWithFilter(const GraphFilterFunc &graph_filter, const AnfNodePtr &node);
+MS_CORE_API AnfNodeWeakPtrList SuccDeeperSimple(const AnfNodePtr &node);
+MS_CORE_API AnfNodeWeakPtrList SuccIncoming(const AnfNodePtr &node);
+AnfNodeWeakPtrList SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node);
+MS_CORE_API AnfNodeWeakPtrList SuccWithFilter(const GraphFilterFunc &graph_filter, const AnfNodePtr &node);
 
-MS_CORE_API const std::vector<AnfNodePtr> &GetInputs(const AnfNodePtr &node);
+MS_CORE_API const AnfNodePtrList GetInputs(const AnfNodePtr &node);
+MS_CORE_API const AnfNodeWeakPtrList &GetWeakInputs(const AnfNodePtr &node);
 
 inline IncludeType AlwaysInclude(const AnfNodePtr &) { return FOLLOW; }
 MS_CORE_API IncludeType IncludeBelongGraph(const FuncGraphPtr &fg, const AnfNodePtr &node);
 
-MS_CORE_API std::vector<AnfNodePtr> DeepScopedGraphSearch(const AnfNodePtr &root,
-                                                          const IncludeFunc &include = AlwaysInclude);
+MS_CORE_API AnfNodePtrList DeepScopedGraphSearch(const AnfNodePtr &root, const IncludeFunc &include = AlwaysInclude);
 
-MS_CORE_API std::vector<AnfNodePtr> DeepLinkedGraphSearch(const AnfNodePtr &root,
-                                                          const IncludeFunc &include = AlwaysInclude);
+MS_CORE_API AnfNodePtrList DeepLinkedGraphSearch(const AnfNodePtr &root, const IncludeFunc &include = AlwaysInclude);
 
-MS_CORE_API std::vector<AnfNodePtr> DeepScopedGraphSearchWithFilter(const AnfNodePtr &root, const IncludeFunc &include,
-                                                                    const FilterFunc &filter);
+MS_CORE_API AnfNodePtrList DeepScopedGraphSearchWithFilter(const AnfNodePtr &root, const IncludeFunc &include,
+                                                           const FilterFunc &filter);
 
-MS_CORE_API std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ = SuccIncoming,
-                                             const IncludeFunc &include = AlwaysInclude);
+MS_CORE_API AnfNodePtrList TopoSort(const AnfNodePtr &root, const SuccFunc &succ = SuccIncoming,
+                                    const IncludeFunc &include = AlwaysInclude, bool exclude_circle_node = false);
+
+// @deprecated
+// To use 'AnfNodePtrList TopoSort(const AnfNodePtr &, const SuccFunc &, const IncludeFunc &)' instead.
+MS_CORE_API AnfNodePtrList TopoSort(const AnfNodePtr &root, const DeprecatedSuccFunc &deprecated_succ,
+                                    const IncludeFunc &include = AlwaysInclude, bool exclude_circle_node = false);
 
 MS_CORE_API std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const CNodePtr &root);
 std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(const FuncGraphPtr &root,
@@ -70,6 +75,11 @@ std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(const FuncGraphPtr &root,
 
 MS_CORE_API CNodePtr BroadFirstSearchFirstOf(const std::vector<CNodePtr> &roots, const MatchFunc &match_predicate);
 
+using DumpIRPrividerFunction = void (*)(std::ostringstream &, const FuncGraphPtr &, bool, int, bool);
+MS_CORE_API void SetDumpIRPrivider(const DumpIRPrividerFunction &func);
+using DumpIRStorageFunction = void (*)(const std::string &, const std::string &, const std::string &);
+MS_CORE_API void SetDumpIRStorage(const DumpIRStorageFunction &func);
+constexpr auto kTopoSortCircle = "TopoSortCircle";
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_GRAPH_UTILS_H_

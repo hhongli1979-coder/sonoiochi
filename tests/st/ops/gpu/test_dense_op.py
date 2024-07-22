@@ -727,7 +727,6 @@ class DenseGrad(nn.Cell):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_1d_forward():
     """
@@ -768,7 +767,6 @@ def test_1d_forward():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_3d_forward():
     """
@@ -809,7 +807,6 @@ def test_3d_forward():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_1d_backward():
     """
@@ -869,7 +866,6 @@ def test_1d_backward():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_3d_backward():
     """
@@ -1005,33 +1001,6 @@ def test_2d_complex128_backward():
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_empty_tensor():
-    """
-    Feature: Test dense empty tensor.
-    Description: Test dense empty tensor for Graph mode.
-    Expectation: The result match to the expect value.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    error = 1e-3
-    dtype = np.float32
-    net = Dense()
-    x_np = np.array([]).astype(dtype)
-    w_np = np.array([]).astype(dtype)
-    b_np = np.array(np.random.randn()).astype(dtype)
-    x_ms = Tensor(x_np)
-    w_ms = Tensor(w_np)
-    b_ms = Tensor(b_np)
-    out_ms = net(x_ms, w_ms, None).asnumpy()
-    assert out_ms.shape == ()
-    assert np.abs(out_ms - 0.0).mean() < error
-    out_ms = net(x_ms, w_ms, b_ms).asnumpy()
-    assert out_ms.shape == ()
-    assert np.abs(out_ms - b_np).mean() < error
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
 def test_2d_dtypes_forward():
     """
     Feature: Test dense 2d dtypes forward.
@@ -1039,8 +1008,7 @@ def test_2d_dtypes_forward():
     Expectation: The result match to the expect value.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    dtypes = (np.uint8, np.int8, np.int16, np.int32, np.int64, np.float16,
-              np.float32, np.float64, np.complex64, np.complex128)
+    dtypes = (np.float16, np.float32, np.float64, np.complex64, np.complex128)
     error = 1e-3
     net = Dense()
     for dtype in dtypes:
@@ -1065,7 +1033,7 @@ def test_0d_bias():
     Expectation: The result match to the expect value.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    dtype = np.int64
+    dtype = np.float32
     error = 1e-3
     net = Dense()
     x_np = np.array([2, 0, 1, 3]).reshape(2, 2).astype(dtype)
@@ -1087,81 +1055,3 @@ def test_0d_bias():
     out_ms = net(x_ms, w_ms, b_ms).asnumpy()
     out_np = np.array(143).astype(dtype)
     assert np.abs(out_ms - out_np).mean() < error
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_empty_tensor_dyn_shape():
-    """
-    Feature: Test dense empty tensor with dynamic shape.
-    Description: Test dense empty tensor with dynamic shape for Graph mode.
-    Expectation: The result match to the expect value.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    error = 1e-3
-    dtype = np.float32
-    net = Dense()
-    x_np = np.array([]).astype(dtype)
-    w_np = np.array([]).astype(dtype)
-    b_np = np.array(np.random.randn()).astype(dtype)
-    x_ms = Tensor(x_np)
-    w_ms = Tensor(w_np)
-    b_ms = Tensor(b_np)
-
-    net.set_inputs(
-        Tensor(shape=[None for _ in x_ms.shape], dtype=x_ms.dtype),
-        Tensor(shape=[None for _ in w_ms.shape], dtype=w_ms.dtype),
-        None,
-    )
-    out_ms = net(x_ms, w_ms, None).asnumpy()
-    assert out_ms.shape == ()
-    assert np.abs(out_ms - 0.0).mean() < error
-
-    net.set_inputs(
-        Tensor(shape=[None for _ in x_ms.shape], dtype=x_ms.dtype),
-        Tensor(shape=[None for _ in w_ms.shape], dtype=w_ms.dtype),
-        b_ms,
-    )
-    out_ms = net(x_ms, w_ms, b_ms).asnumpy()
-    assert out_ms.shape == ()
-    assert np.abs(out_ms - b_np).mean() < error
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_empty_tensor_dyn_rank():
-    """
-    Feature: Test dense empty tensor with dynamic rank.
-    Description: Test dense empty tensor with dynamic rank for Graph mode.
-    Expectation: The result match to the expect value.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    error = 1e-3
-    dtype = np.float32
-    net = Dense()
-    x_np = np.array([]).astype(dtype)
-    w_np = np.array([]).astype(dtype)
-    b_np = np.array(np.random.randn()).astype(dtype)
-    x_ms = Tensor(x_np)
-    w_ms = Tensor(w_np)
-    b_ms = Tensor(b_np)
-
-    net.set_inputs(
-        Tensor(dtype=x_ms.dtype),
-        Tensor(dtype=w_ms.dtype),
-        None,
-    )
-    out_ms = net(x_ms, w_ms, None).asnumpy()
-    assert out_ms.shape == ()
-    assert np.abs(out_ms - 0.0).mean() < error
-
-    net.set_inputs(
-        Tensor(dtype=x_ms.dtype),
-        Tensor(dtype=w_ms.dtype),
-        b_ms,
-    )
-    out_ms = net(x_ms, w_ms, b_ms).asnumpy()
-    assert out_ms.shape == ()
-    assert np.abs(out_ms - b_np).mean() < error

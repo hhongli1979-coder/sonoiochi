@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
+#include "transform/graph_ir/op_adapter_util.h"
 
 #ifndef ENABLE_LITE_ACL
 #include "include/common/utils/python_adapter.h"
@@ -94,7 +95,7 @@ vector<int64_t> TransformUtil::ConvertIntToList(int64_t data, int size) {
     return list;
   }
   for (int i = 0; i < size; ++i) {
-    list.push_back(data);
+    list.emplace_back(data);
   }
   return list;
 }
@@ -104,6 +105,7 @@ static std::map<MeDataType, GeDataType> datatype_trans_map = {
   {MeDataType::kNumberTypeFloat32, GeDataType::DT_FLOAT},
   {MeDataType::kNumberTypeFloat64, GeDataType::DT_DOUBLE},
   {MeDataType::kNumberTypeBFloat16, GeDataType::DT_BF16},
+  {MeDataType::kNumberTypeInt4, GeDataType::DT_INT4},
   {MeDataType::kNumberTypeInt8, GeDataType::DT_INT8},
   {MeDataType::kNumberTypeInt16, GeDataType::DT_INT16},
   {MeDataType::kNumberTypeInt32, GeDataType::DT_INT32},
@@ -179,7 +181,7 @@ std::shared_ptr<GeTensorDesc> TransformUtil::GetGeTensorDesc(const ShapeVector &
   // convert me datatype to ge datatype
   GeDataType data_type = ConvertDataType(me_type);
   if (data_type == GeDataType::DT_UNDEFINED) {
-    MS_LOG(ERROR) << "undefined data type :" << me_type;
+    MS_LOG(WARNING) << "undefined data type :" << me_type;
     return nullptr;
   }
   auto desc = std::make_shared<GeTensorDesc>();
@@ -188,13 +190,21 @@ std::shared_ptr<GeTensorDesc> TransformUtil::GetGeTensorDesc(const ShapeVector &
     return nullptr;
   }
   // set ori shape and format.
-  desc->SetOriginShape(ori_ge_shape);
-  desc->SetOriginFormat(ori_ge_format);
+  // note: if ori_shape and ori_format have been set. the set_shape and set_format will run as device info, otherwise
+  // the set_shape and set_format will run as host info.
+  if (!std::any_of(ori_shape.cbegin(), ori_shape.cend(), [](const auto &dim) { return dim < 0; })) {
+    desc->SetOriginShape(ori_ge_shape);
+    desc->SetOriginFormat(ori_ge_format);
+  }
   desc->SetDataType(data_type);
 
   // set device shape and format, if value is empty, use ori shape and format replace.
   auto dev_ge_shape = dev_shape.empty() ? ori_ge_shape : GeShape(dev_shape);
   GeFormat dev_ge_format = dev_format.empty() ? ori_ge_format : ConvertFormat(dev_format, dev_ge_shape.GetDimNum());
+  if (me_type == MeDataType::kNumberTypeInt4) {
+    int64_t last_dim = dev_ge_shape.GetDimNum() - 1;
+    dev_ge_shape.SetDim(last_dim, dev_ge_shape.GetDim(last_dim) * 2);
+  }
   desc->SetShape(dev_ge_shape);
   desc->SetFormat(dev_ge_format);
 
@@ -241,7 +251,7 @@ GeTensorPtr ConvertStringTensor(const MeTensorPtr &tensor, const std::string &fo
   }
   GeTensorPtr tensor_ptr = nullptr;
   auto data_buff_size = tensor->data().nbytes();
-
+  py::gil_scoped_acquire gil;
   auto py_array = python_adapter::PyAdapterCallback::TensorToNumpy(*tensor);
   auto buf = py_array.request();
   auto data_ptr = static_cast<char *>(tensor->data().data());
@@ -355,8 +365,13 @@ GeTensorPtr TransformUtil::ConvertTensor(const MeTensorPtr &tensor, const std::s
       return nullptr;
     }
   }
-  MS_LOG(INFO) << "Convert Me Tensor to Ge Tensor success!";
+  MS_LOG(DEBUG) << "Convert Me Tensor to Ge Tensor success!";
   return tensor_ptr;
+}
+
+GeTensorPtr TransformUtil::ConvertScalar(const ValuePtr &val) {
+  auto ge_tensor = ConvertAnyUtil(val, AnyTraits<ValueAny>());
+  return make_shared<GeTensor>(ge_tensor);
 }
 
 std::vector<MeTensorPtr> TransformUtil::ConvertGeTensors(const std::vector<GeTensorPtr> &ge_tensors,

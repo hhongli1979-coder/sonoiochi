@@ -28,6 +28,9 @@ files:
     - jjfeing
     - guoqi1024
     - baochong
+    - kisnwang
+    - yuchaojie
+    - hwcaifubi
   
   ".*\\.md$":
     approvers:
@@ -41,3 +44,4 @@ files:
     - Hanshize
     - rudy_tan
     - luojianing1
+    - tjulyj33

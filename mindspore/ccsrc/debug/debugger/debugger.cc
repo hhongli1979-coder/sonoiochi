@@ -476,17 +476,7 @@ void Debugger::SendMultiGraphsAndClear(const KernelGraphPtr &graph_ptr) {
  * Description: Returns the rank_id for GPU and Ascend kernel-bykernel mindRT.
  */
 uint32_t Debugger::GetRankID() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
-  uint32_t rank_id = 0;
-  auto kernel_executor = device_context->GetKernelExecutor(false);
-  if (kernel_executor != nullptr) {
-    rank_id = kernel_executor->GetRankID();
-  }
+  uint32_t rank_id = GetRankId();
   return rank_id;
 }
 
@@ -585,11 +575,15 @@ void Debugger::DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
 
 /*
  * Feature group: Dump, Online debugger.
- * Target device group: Ascend, GPU and CPU.
+ * Target device group: GPU and CPU.
  * Runtime category: MindRT.
  * Description: Load and dump parameters and constant data, call postExecute and update dump iter.
  */
 void Debugger::PostExecuteGraphDebugger() {
+  if (device_target_ == kAscendDevice) {
+    MS_LOG(DEBUG) << "On Ascend, parameters and constant data is not dumped here.";
+    return;
+  }
   // On CPU, update dump iteration， Parameters and consts are not dumped here
   if (device_target_ == kCPUDevice) {
     DumpJsonParser::GetInstance().UpdateDumpIter();
@@ -1683,7 +1677,7 @@ void Debugger::UpdateStepNumGPU() {
 }
 
 void Debugger::ClearCurrentData() {
-  if ((device_target_ == kGPUDevice) && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration())) {
+  if (device::KernelRuntime::DumpDataEnabledIteration()) {
     if (debug_services_) {
       debug_services_->EmptyCurrentTensor();
     } else {

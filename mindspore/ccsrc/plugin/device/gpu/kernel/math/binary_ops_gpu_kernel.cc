@@ -22,8 +22,8 @@
 
 namespace mindspore {
 namespace kernel {
-bool BroadcastOptGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                    const std::vector<KernelTensorPtr> &outputs) {
+bool BroadcastOptGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                    const std::vector<KernelTensor *> &outputs) {
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
     return false;
@@ -45,10 +45,9 @@ bool BroadcastOptGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const 
   return true;
 }
 
-int BroadcastOptGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                     const std::vector<KernelTensorPtr> &outputs,
-                                     const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+int BroadcastOptGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                     const std::vector<KernelTensor *> &outputs) {
+  if (int ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
   auto in0_shape = inputs[kIndex0]->GetShapeVector();
@@ -82,8 +81,8 @@ int BroadcastOptGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
 }
 
 template <BinaryOpType op, typename In0_t, typename In1_t, typename Out_t>
-bool BroadcastOptGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<AddressPtr> &outputs) {
+bool BroadcastOptGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                            const std::vector<KernelTensor *> &outputs) {
   auto lhs = GetDeviceAddress<In0_t>(inputs, kIndex0);
   auto rhs = GetDeviceAddress<In1_t>(inputs, kIndex1);
   auto out = GetDeviceAddress<Out_t>(outputs, kIndex0);
@@ -146,6 +145,19 @@ std::vector<KernelAttr> BroadcastOptGpuKernelMod::GetOpSupport() {
     MS_REG_BROADCAST_OP_MIX_COMPLEX_TYPE(OP_TYPE, kNumberTypeFloat32, kNumberTypeComplex64, float, Complex<float>), \
     MS_REG_BROADCAST_OP_MIX_COMPLEX_TYPE(OP_TYPE, kNumberTypeFloat64, kNumberTypeComplex128, double, Complex<double>)
 
+#define MS_REG_BROADCAST_DIV_INT_TYPE(OP_TYPE, NUM_TYPE, TYPE) \
+  MS_REG_BROADCAST_OP_DIFF_TYPE(OP_TYPE, NUM_TYPE, NUM_TYPE, kNumberTypeFloat32, TYPE, TYPE, float)
+
+#define MS_REG_BROADCAST_DIV_INT_TO_FLOAT_TYPE(OP_TYPE)                  \
+  MS_REG_BROADCAST_DIV_INT_TYPE(OP_TYPE, kNumberTypeUInt8, uint8_t),     \
+    MS_REG_BROADCAST_DIV_INT_TYPE(OP_TYPE, kNumberTypeUInt16, uint16_t), \
+    MS_REG_BROADCAST_DIV_INT_TYPE(OP_TYPE, kNumberTypeUInt32, uint32_t), \
+    MS_REG_BROADCAST_DIV_INT_TYPE(OP_TYPE, kNumberTypeUInt64, uint64_t), \
+    MS_REG_BROADCAST_DIV_INT_TYPE(OP_TYPE, kNumberTypeInt8, int8_t),     \
+    MS_REG_BROADCAST_DIV_INT_TYPE(OP_TYPE, kNumberTypeInt16, int16_t),   \
+    MS_REG_BROADCAST_DIV_INT_TYPE(OP_TYPE, kNumberTypeInt32, int32_t),   \
+    MS_REG_BROADCAST_DIV_INT_TYPE(OP_TYPE, kNumberTypeInt64, int64_t)
+
 #define MS_REG_BROADCAST_COMP_OP_TYPE(OP_TYPE, NUM_TYPE, TYPE) \
   MS_REG_BROADCAST_OP_DIFF_TYPE(OP_TYPE, NUM_TYPE, NUM_TYPE, kNumberTypeBool, TYPE, TYPE, bool)
 
@@ -187,7 +199,7 @@ std::map<std::string, std::vector<std::pair<KernelAttr, BroadcastOptGpuKernelMod
      {MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kMul), MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kMul),
       MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::kMul)}},
     {"Div",
-     {MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kDiv), MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kDiv),
+     {MS_REG_BROADCAST_DIV_INT_TO_FLOAT_TYPE(BinaryOpType::kDiv), MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kDiv),
       MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::kDiv)}},
     {"Pow",
      {MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kPow), MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kPow),
@@ -248,8 +260,14 @@ std::map<std::string, std::vector<std::pair<KernelAttr, BroadcastOptGpuKernelMod
     {"GreaterEqual", {MS_REG_BROADCAST_COMPARE_OP_TYPE(BinaryOpType::kGreaterEqual)}},
     {"LessEqual", {MS_REG_BROADCAST_COMPARE_OP_TYPE(BinaryOpType::kLessEqual)}},
     {"NotEqual", {MS_REG_BROADCAST_COMPARE_OP_TYPE(BinaryOpType::kNotEqual)}},
-    {"LogicalAnd", {MS_REG_BROADCAST_OP_BOOL_TYPE(BinaryOpType::kLogicalAnd)}},
-    {"LogicalOr", {MS_REG_BROADCAST_OP_BOOL_TYPE(BinaryOpType::kLogicalOr)}},
+    {"LogicalAnd",
+     {MS_REG_BROADCAST_COMPARE_OP_TYPE(BinaryOpType::kLogicalAnd),
+      MS_REG_BROADCAST_COMP_OP_TYPE(BinaryOpType::kLogicalAnd, kNumberTypeComplex64, Complex<float>),
+      MS_REG_BROADCAST_COMP_OP_TYPE(BinaryOpType::kLogicalAnd, kNumberTypeComplex128, Complex<double>)}},
+    {"LogicalOr",
+     {MS_REG_BROADCAST_COMPARE_OP_TYPE(BinaryOpType::kLogicalOr),
+      MS_REG_BROADCAST_COMP_OP_TYPE(BinaryOpType::kLogicalOr, kNumberTypeComplex64, Complex<float>),
+      MS_REG_BROADCAST_COMP_OP_TYPE(BinaryOpType::kLogicalOr, kNumberTypeComplex128, Complex<double>)}},
 };
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Add,

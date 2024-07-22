@@ -23,7 +23,6 @@
 #include "plugin/device/cpu/kernel/nnacl/fp32/matmul_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
-#include "mindspore/core/ops/mat_mul.h"
 #include "plugin/device/cpu/kernel/matmul_cpu_kernel_func.h"
 #include "nnacl/tensor_c.h"
 #include "nnacl/kernel/init_exec_env.h"
@@ -32,12 +31,11 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kMatMulInputsNum = 2;
-constexpr size_t kMatMulWithBiasAddInputsNum = 3;
-constexpr size_t kBiasAddInputIndex = kMatMulWithBiasAddInputsNum - 1;
+constexpr size_t kMatMulInputsNum = 4;
+constexpr size_t kMatMulInputsCheckNum = 4;
+constexpr size_t kMatMulWithBiasAddInputsNum = 5;
 constexpr size_t kMatMulOutputsNum = 1;
-constexpr size_t kIndexOffset = 2;
-constexpr size_t kRankMin = 2;
+constexpr size_t kTransInputNum = 2;
 }  // namespace
 
 MatMulCpuKernelFunc::~MatMulCpuKernelFunc() {
@@ -64,24 +62,37 @@ MatMulCpuKernelFunc::~MatMulCpuKernelFunc() {
   }
 }
 
-void MatMulCpuKernelFunc::InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+void MatMulCpuKernelFunc::InitFunc(const PrimitivePtr &primitive, const std::vector<KernelTensorPtr> &inputs,
                                    const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->name();
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::MatMul>(base_operator);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast MatMul ops failed!";
-  }
-  trans_a_ = kernel_ptr->get_transpose_a();
-  trans_b_ = kernel_ptr->get_transpose_b();
+  kernel_name_ = primitive->name();
 
   in_size_ = inputs.size();
   out_size_ = outputs.size();
-  if (kernel_ptr->HasAttr(kAttrWithBiasAdd)) {
-    with_bias_add_ = GetValue<bool>(kernel_ptr->GetAttr(kAttrWithBiasAdd));
+  if (primitive->HasAttr(kAttrWithBiasAdd)) {
+    with_bias_add_ = GetValue<bool>(primitive->GetAttr(kAttrWithBiasAdd));
   }
-  if (kernel_ptr->HasAttr(kAttrWithRelu)) {
-    with_relu_ = GetValue<bool>(kernel_ptr->GetAttr(kAttrWithRelu));
+  if (primitive->HasAttr(kAttrWithRelu)) {
+    with_relu_ = GetValue<bool>(primitive->GetAttr(kAttrWithRelu));
   }
+
+  auto transpose_a_opt = inputs[in_size_ - 2]->GetOptionalValueWithCheck<bool>();
+  auto transpose_b_opt = inputs[in_size_ - 1]->GetOptionalValueWithCheck<bool>();
+  if (!transpose_a_opt.has_value() || !transpose_b_opt.has_value()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', transpose_a and transpose_b should be specified.";
+    return;
+  }
+  trans_a_ = transpose_a_opt.value();
+  trans_b_ = transpose_b_opt.value();
+
+  if (with_bias_add_) {
+    CHECK_KERNEL_INPUTS_NUM(in_size_, kMatMulWithBiasAddInputsNum, kernel_name_);
+  } else {
+    CHECK_KERNEL_INPUTS_NUM(in_size_, kMatMulInputsCheckNum, kernel_name_);
+  }
+  in_size_ = with_bias_add_ ? kMatMulWithBiasAddInputsNum - kTransInputNum : kMatMulInputsNum - kTransInputNum;
+  out_size_ = outputs.size();
+  CHECK_KERNEL_OUTPUTS_NUM(out_size_, kMatMulOutputsNum, kernel_name_);
+
   in_ = reinterpret_cast<TensorC **>(malloc(in_size_ * sizeof(TensorC *)));
   if (in_ == nullptr) {
     MS_LOG(EXCEPTION) << "malloc in_ for matmul kernel failed.";
@@ -98,7 +109,7 @@ void MatMulCpuKernelFunc::InitFunc(const BaseOperatorPtr &base_operator, const s
     for (size_t j = 0; j < inputs_shape_i.size(); j++) {
       in_[i]->shape_[j] = inputs_shape_i[j];
     }
-    in_[i]->data_type_ = inputs[i]->GetDtype();
+    in_[i]->data_type_ = inputs[i]->dtype_id();
   }
   for (size_t i = 0; i < out_size_; i++) {
     out_[i] = new TensorC;
@@ -107,7 +118,7 @@ void MatMulCpuKernelFunc::InitFunc(const BaseOperatorPtr &base_operator, const s
     for (size_t j = 0; j < outputs_shape_i.size(); j++) {
       out_[i]->shape_[j] = outputs_shape_i[j];
     }
-    out_[i]->data_type_ = outputs[i]->GetDtype();
+    out_[i]->data_type_ = outputs[i]->dtype_id();
   }
   op_parameter_ = new OpParameter;
   int thread_num = GetActorMgrInnerThreadPool()->GetKernelThreadNum();
@@ -136,6 +147,7 @@ bool MatMulCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> &inputs,
                                   const std::vector<kernel::AddressPtr> &,
                                   const std::vector<kernel::AddressPtr> &outputs) {
   if (kernel_ == nullptr) {
+    MS_LOG(ERROR) << "kernel_ is nullptr.";
     return false;
   }
   for (size_t i = 0; i < in_size_; i++) {
@@ -147,12 +159,12 @@ bool MatMulCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> &inputs,
   int ret = kernel_->Prepare(kernel_);
   if (ret != 0) {
     MS_LOG(ERROR) << "NNACL matmul/fc prepare failed. ret: " << ret;
-    return ret;
+    return false;
   }
   ret = kernel_->Resize(kernel_);
   if (ret != NNACL_OK) {
     MS_LOG(ERROR) << "NNACL matmul/fc resize failed. ret: " << ret;
-    return ret;
+    return false;
   }
   ret = kernel_->Compute(kernel_);
   if (ret != 0) {
@@ -162,11 +174,11 @@ bool MatMulCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> &inputs,
   return true;
 }
 
-int MatMulCpuKernelFunc::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                const std::vector<KernelTensorPtr> &outputs,
-                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+int MatMulCpuKernelFunc::Resize(const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs) {
   if (kernel_ == nullptr) {
-    return 0;
+    MS_LOG(ERROR) << "kernel_ is nullptr.";
+    return KRET_RESIZE_FAILED;
   }
 
   MatmulStruct *matmul = reinterpret_cast<MatmulStruct *>(kernel_);
@@ -184,7 +196,7 @@ int MatMulCpuKernelFunc::Resize(const BaseOperatorPtr &base_operator, const std:
     for (size_t j = 0; j < inputs_shape_i.size(); j++) {
       in_[i]->shape_[j] = inputs_shape_i[j];
     }
-    in_[i]->data_type_ = inputs[i]->GetDtype();
+    in_[i]->data_type_ = inputs[i]->dtype_id();
   }
   for (size_t i = 0; i < out_size_; i++) {
     auto outputs_shape_i = outputs[i]->GetShapeVector();
@@ -192,7 +204,7 @@ int MatMulCpuKernelFunc::Resize(const BaseOperatorPtr &base_operator, const std:
     for (size_t j = 0; j < outputs_shape_i.size(); j++) {
       out_[i]->shape_[j] = outputs_shape_i[j];
     }
-    out_[i]->data_type_ = outputs[i]->GetDtype();
+    out_[i]->data_type_ = outputs[i]->dtype_id();
   }
   return 0;
 }

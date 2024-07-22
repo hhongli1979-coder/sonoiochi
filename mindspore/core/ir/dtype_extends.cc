@@ -77,6 +77,7 @@ TypePtr TypeIdToType(TypeId id) {
                                                                 {kNumberTypeFloat64, kFloat64},
                                                                 {kNumberTypeBFloat16, kBFloat16},
                                                                 {kNumberTypeComplex64, kComplex64},
+                                                                {kNumberTypeInt4, kInt4},
                                                                 {kNumberTypeInt8, kInt8},
                                                                 {kNumberTypeInt16, kInt16},
                                                                 {kNumberTypeInt32, kInt32},
@@ -139,6 +140,59 @@ std::string TypeIdToString(TypeId id, bool to_lower) {
                          [](auto c) { return static_cast<char>(std::tolower(c)); });
   }
   return type;
+}
+
+size_t UnitSizeInBytes(TypeId id) {
+  size_t bytes = 0;
+  size_t complex_factor = 2;
+  switch (id) {
+    case kNumberTypeBool:
+    case kNumberTypeInt4:
+    case kNumberTypeInt8:
+    case kNumberTypeUInt8:
+      bytes = sizeof(int8_t);
+      break;
+    case kNumberTypeInt16:
+    case kNumberTypeUInt16:
+    case kNumberTypeFloat16:
+    case kNumberTypeBFloat16:
+      bytes = sizeof(int16_t);
+      break;
+    case kNumberTypeInt:
+    case kNumberTypeUInt:
+    case kNumberTypeInt32:
+    case kNumberTypeUInt32:
+    case kNumberTypeFloat:
+    case kNumberTypeFloat32:
+      bytes = sizeof(int32_t);
+      break;
+    case kNumberTypeUInt64:
+    case kNumberTypeInt64:
+    case kNumberTypeFloat64:
+      bytes = sizeof(int64_t);
+      break;
+    case kNumberTypeComplex64:
+      bytes = sizeof(float) * complex_factor;
+      break;
+    case kNumberTypeComplex128:
+      bytes = sizeof(double) * complex_factor;
+      break;
+    case kObjectTypeString:
+      bytes = sizeof(std::string);
+      break;
+    case kMetaTypeNone:
+    case kMetaTypeTypeType:
+    case kTypeUnknown:
+    case kObjectTypeMonad:
+    case kObjectTypeUMonad:
+    case kObjectTypeIOMonad:
+      bytes = 0;
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "Invalid types for UnitSizeInBytes : " << TypeIdToString(id) << ", type id: " << id;
+  }
+
+  return bytes;
 }
 
 namespace {
@@ -441,6 +495,8 @@ TypePtr GetTypeByStringStarts(const std::string &type_name) {
     {"uint", [](const std::string &type_name) -> TypePtr { return StringToNumberType<UInt>(type_name, "uint"); }},
     {"Float", [](const std::string &type_name) -> TypePtr { return StringToNumberType<Float>(type_name, "Float"); }},
     {"float", [](const std::string &type_name) -> TypePtr { return StringToNumberType<Float>(type_name, "float"); }},
+    {"BFloat", [](const std::string &type_name) -> TypePtr { return StringToNumberType<BFloat>(type_name, "BFloat"); }},
+    {"bfloat", [](const std::string &type_name) -> TypePtr { return StringToNumberType<BFloat>(type_name, "bfloat"); }},
     {"Complex", [](const std::string &tname) -> TypePtr { return StringToNumberType<Complex>(tname, "Complex"); }},
     {"complex", [](const std::string &tname) -> TypePtr { return StringToNumberType<Complex>(tname, "complex"); }},
     {"Tensor", [](const std::string &type_name) -> TypePtr { return TensorStrToType(type_name); }},

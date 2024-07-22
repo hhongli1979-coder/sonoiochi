@@ -30,6 +30,7 @@
 #include "include/common/utils/primitive_utils.h"
 #include "utils/check_convert_utils.h"
 #include "pipeline/pynative/pynative_execute.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace {
@@ -37,6 +38,8 @@ constexpr auto kBpropAttrName = "bprop";
 constexpr auto kCellHookAttrName = "cell_hook";
 constexpr auto kCellIDAttrName = "cell_id";
 constexpr auto kCustomOpBpropAttrName = "custom_op_bprop";
+constexpr auto kIsRecomputeAttr = "is_recompute";
+
 static uint64_t MakeId() {
   // Use atomic to make id generator thread safe.
   static std::atomic<uint64_t> last_id{1};
@@ -63,33 +66,6 @@ void SyncData(const py::object &arg) {
   }
 }
 
-void ConvertCTensorToPyTensor(const py::tuple &input_args, py::tuple *convert_args) {
-  MS_EXCEPTION_IF_NULL(convert_args);
-  if (input_args.size() != (*convert_args).size()) {
-    MS_LOG(EXCEPTION) << "The size of input_args: " << input_args.size()
-                      << " should be equal to the size of convert_args: " << (*convert_args).size();
-  }
-  for (size_t i = 0; i < input_args.size(); ++i) {
-    if (py::isinstance<tensor::Tensor>(input_args[i])) {
-      (*convert_args)[i] =
-        python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_args[i]);
-    } else if (py::isinstance<tensor::CSRTensor>(input_args[i])) {
-      (*convert_args)[i] = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE,
-                                                    parse::PYTHON_MOD_CONVERT_TO_MS_CSRTENSOR, input_args[i]);
-    } else if (py::isinstance<tensor::COOTensor>(input_args[i])) {
-      (*convert_args)[i] = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE,
-                                                    parse::PYTHON_MOD_CONVERT_TO_MS_COOTENSOR, input_args[i]);
-    } else if (py::isinstance<py::tuple>(input_args[i])) {
-      auto tuple_inp_arg = py::cast<py::tuple>(input_args[i]);
-      py::tuple convert_tuple_arg(tuple_inp_arg.size());
-      ConvertCTensorToPyTensor(tuple_inp_arg, &convert_tuple_arg);
-      (*convert_args)[i] = convert_tuple_arg;
-    } else {
-      (*convert_args)[i] = input_args[i];
-    }
-  }
-}
-
 py::tuple ConstructCellHookFnArgs(const std::string &cell_id, const py::object &grad_input,
                                   const py::object &grad_output) {
   constexpr size_t grad_input_index = 1;
@@ -104,11 +80,13 @@ py::tuple ConstructCellHookFnArgs(const std::string &cell_id, const py::object &
   // Get tuple args of cell hook function.
   py::tuple hook_fn_args(input_args_nums);
   hook_fn_args[0] = cell_id;
+  // Set grad in
   if (!py::isinstance<py::tuple>(py_grad_args[0])) {
     hook_fn_args[grad_input_index] = py::make_tuple(py_grad_args[0]);
   } else {
     hook_fn_args[grad_input_index] = py_grad_args[0];
   }
+  // Set grad out
   if (!py::isinstance<py::tuple>(py_grad_args[1])) {
     hook_fn_args[grad_output_index] = py::make_tuple(py_grad_args[1]);
   } else {
@@ -116,6 +94,17 @@ py::tuple ConstructCellHookFnArgs(const std::string &cell_id, const py::object &
   }
   return hook_fn_args;
 }
+
+bool ContainsWeights(const py::tuple &grads) {
+  if (grads.size() < kSizeTwo) {
+    return false;
+  }
+  if (!py::isinstance<py::tuple>(grads[0]) && !py::isinstance<py::dict>(grads[1])) {
+    return false;
+  }
+  return true;
+}
+
 struct RunPrimitivePyHookFunctionRegister {
   RunPrimitivePyHookFunctionRegister() {
     python_adapter::PyAdapterCallback::SetRunPrimitivePyHookFunctionHandler(
@@ -179,14 +168,11 @@ PrimitivePy::PrimitivePy(const py::object &python_obj)
 }
 
 PrimitivePy::~PrimitivePy() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, name(),
+                                     false);
   py::gil_scoped_acquire acquire_gil;
   python_obj_ = py::none();
   backward_hook_fn_.clear();
-}
-
-void PrimitivePy::set_signatures(const std::vector<Signature> &signatures) {
-  signatures_ = signatures;
-  set_has_signature(!signatures.empty());
 }
 
 py::function PrimitivePy::GetVmapRuleFunction(const bool, int axis_size) {
@@ -218,19 +204,11 @@ py::function PrimitivePy::GetTaylorRuleFunction() {
   return fn;
 }
 
-py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args, const std::string &bprop_cls_name) {
-  py::tuple grads;
-  if (py::isinstance<py::none>(grads_obj)) {
-    MS_EXCEPTION(TypeError) << "The 'grads_obj' is none.";
-  } else if (!py::isinstance<py::tuple>(grads_obj)) {
-    grads = py::make_tuple(grads_obj);
-  } else {
-    grads = py::cast<py::tuple>(grads_obj);
-  }
+void check_bprop_input_grads(const py::tuple &py_args, const py::tuple &grads, const std::string &bprop_cls_name,
+                             int filter_args_size) {
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG)) {
-    return grads;
+    return;
   }
-  constexpr int filter_args_size = 2;
   if (grads.size() != py_args.size() - filter_args_size) {
     MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name
                             << "', the number of return values(gradients) should be equal to the number of input "
@@ -266,7 +244,41 @@ py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args,
       }
     }
   }
-  return grads;
+}
+
+py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args, const std::string &bprop_cls_name) {
+  py::tuple grads;
+  if (py::isinstance<py::none>(grads_obj)) {
+    MS_EXCEPTION(TypeError) << "The python function output is none.";
+  } else if (!py::isinstance<py::tuple>(grads_obj)) {
+    MS_LOG(DEBUG) << "Wrap a tuple";
+    grads = py::make_tuple(grads_obj);
+  } else {
+    grads = py::cast<py::tuple>(grads_obj);
+  }
+  if (ContainsWeights(grads)) {
+    MS_LOG(DEBUG) << "Contain weights";
+    py::tuple input_grads = py::cast<py::tuple>(grads[0]);
+    py::dict weight_grads = py::cast<py::dict>(grads[1]);
+    check_bprop_input_grads(py_args, input_grads, bprop_cls_name, weight_grads.size() + 1);
+    if (weight_grads.empty()) {
+      return input_grads;
+    }
+    py::tuple all_grads(input_grads.size() + weight_grads.size());
+    for (size_t i = 0; i < input_grads.size(); ++i) {
+      all_grads[i] = input_grads[i];
+    }
+    size_t i = 0;
+    for (auto weight_grad : weight_grads) {
+      all_grads[i + input_grads.size()] = weight_grad.second;
+      ++i;
+    }
+    return all_grads;
+  } else {
+    MS_LOG(DEBUG) << "Not contain weights";
+    check_bprop_input_grads(py_args, grads, bprop_cls_name, kSizeTwo);
+    return grads;
+  }
 }
 
 void PrimitivePy::AddBpropCutPrim(const PrimitivePyPtr &bprop_cut_prim) {
@@ -353,32 +365,45 @@ void PrimitivePy::CheckHookConsistency(const py::object &grad_out, const py::obj
   }
 }
 
-BaseRef PrimitivePy::RunCellBpropFunction(const py::tuple &py_args) const {
+BaseRef PrimitivePy::RunCellCustomBpropFunction(const py::tuple &py_args) const {
   if (backward_hook_fn_.size() > 1) {
     MS_LOG(EXCEPTION) << "Multiple registration of bprop function is not supported.";
   }
-  SyncData(py_args);
   py::tuple converted_args(py_args.size());
   ConvertCTensorToPyTensor(py_args, &converted_args);
-  constexpr size_t non_inp_args_size = 2;  // out and dout.
+  MS_LOG(DEBUG) << "Get convert args size " << converted_args.size() << ", args are "
+                << ConvertPyObjToString(converted_args);
+  // If recompute, just discard dout; Otherwise, discat out and dout
+  bool is_recompute = HasAttr(kIsRecomputeAttr);
+  size_t non_inp_args_size = is_recompute ? kSizeOne : kSizeTwo;
+
   auto inp_args_size = py_args.size() - non_inp_args_size;
   py::tuple input_args(inp_args_size);
   for (size_t i = 0; i < inp_args_size; ++i) {
     input_args[i] = py_args[i];
   }
+  MS_LOG(DEBUG) << "Get cell input arg size " << inp_args_size;
   // Run bprop function.
   auto inst = pynative::PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   try {
-    MS_LOG(DEBUG) << "Run bprop function start.";
+    MS_LOG(DEBUG) << "Run cell custom bprop function start.";
     py::tuple grads;
+    MS_LOG(DEBUG) << "Get num of backward hook fn is " << backward_hook_fn_.size();
     for (const auto &elem : backward_hook_fn_) {
       inst->NewGraph(elem.second, input_args.cast<py::args>());
       py::object grads_obj = elem.second(*converted_args);
+      MS_LOG(DEBUG) << "Get cell hook output " << ConvertPyObjToString(grads_obj);
       grads = check_bprop_out(grads_obj, py_args, bprop_cls_name_);
-      inst->EndGraph(elem.second, grads_obj, input_args.cast<py::args>());
+      py::object out = grads_obj;
+      // If grads.size() > inp_args_size, that means exist weights.
+      if (grads.size() > inp_args_size) {
+        MS_LOG(DEBUG) << "Get grads size " << grads.size();
+        out = py::cast<py::tuple>(grads_obj)[0];
+      }
+      inst->EndGraph(elem.second, out, input_args.cast<py::args>());
     }
-    MS_LOG(DEBUG) << "Run bprop function end.";
+    MS_LOG(DEBUG) << "Run cell custom bprop function end.";
     return std::make_shared<PyObjectRef>(grads);
   } catch (std::exception &bt) {
     inst->ClearRes();
@@ -386,7 +411,7 @@ BaseRef PrimitivePy::RunCellBpropFunction(const py::tuple &py_args) const {
   }
 }
 
-BaseRef PrimitivePy::RunOpBpropFunction(const py::tuple &py_args) const {
+BaseRef PrimitivePy::RunCustomOpBpropFunction(const py::tuple &py_args) const {
   if (backward_hook_fn_.size() > 1) {
     MS_LOG(EXCEPTION) << "Multiple registration of bprop function is not supported.";
   }
@@ -394,12 +419,15 @@ BaseRef PrimitivePy::RunOpBpropFunction(const py::tuple &py_args) const {
   SyncData(py_args);
   py::tuple converted_args(py_args.size());
   ConvertCTensorToPyTensor(py_args, &converted_args);
+  MS_LOG(DEBUG) << "Get convert args size " << converted_args.size() << ", args are "
+                << ConvertPyObjToString(converted_args);
   try {
     MS_LOG(DEBUG) << "start execute custom op bprop";
     for (const auto &elem : backward_hook_fn_) {
       py::object grads_obj = elem.second(*converted_args);
       grads = check_bprop_out(grads_obj, py_args, bprop_cls_name_);
     }
+    MS_LOG(DEBUG) << "end execute custom op bprop";
     return std::make_shared<PyObjectRef>(grads);
   } catch (std::exception &bt) {
     std::rethrow_exception(std::current_exception());
@@ -407,8 +435,8 @@ BaseRef PrimitivePy::RunOpBpropFunction(const py::tuple &py_args) const {
 }
 
 BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
-  // Get the gradient passed to current bprop cut op.
   const auto args_size = py_args.size();
+  // Get the din passed to current bprop cut op.
   py::object grad_output = py_args[args_size - 1];
   // Get the cell id.
   auto cell_id = GetValue<std::string>(this->GetAttr(kCellIDAttrName));
@@ -416,24 +444,29 @@ BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
   if (iter != hook_grad_.end()) {
     // The second bprop_cut used to hook output gradient of cell.
     for (const auto &elem : backward_hook_fn_) {
+      MS_LOG(DEBUG) << "Run cell hook function start.";
       py::object code_obj = py::getattr(elem.second, "__code__");
       py::object co_name = py::getattr(code_obj, "co_name");
       if (std::string(py::str(co_name)) == "staging_specialize") {
         py::object name_obj = py::getattr(elem.second, "__name__");
         MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj) << " with '@jit' is not supported.";
       }
+      MS_LOG(DEBUG) << "Get cell dout " << ConvertPyObjToString(grad_output);
       SyncData(grad_output);
       const py::object grad_input = iter->second.second;
       py::tuple hook_fn_args = ConstructCellHookFnArgs(cell_id, grad_input, grad_output);
       py::object ret = elem.second(*hook_fn_args);
       if (!py::isinstance<py::none>(ret)) {
+        MS_LOG(DEBUG) << "Get hook output " << ConvertPyObjToString(ret);
         grad_output = UnpackRetValueOfCellHook(ret);
       }
       CheckHookConsistency(grad_output, py_args[args_size - 1], code_obj, co_name);
+      MS_LOG(DEBUG) << "Run cell hook function end.";
     }
     (void)hook_grad_.erase(cell_id);
   } else {
     // The first bprop_cut used to hook input gradient of cell.
+    MS_LOG(DEBUG) << "Get cell din " << ConvertPyObjToString(grad_output);
     SyncData(grad_output);
     hook_grad_[cell_id] = {backward_hook_fn_, grad_output};
   }
@@ -443,22 +476,42 @@ BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
   return std::make_shared<PyObjectRef>(grad_output);
 }
 
-BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
+BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args, bool is_tensor_hook) const {
+  py::tuple converted_args(py_args.size());
+  ConvertCTensorToPyTensor(py_args, &converted_args);
+  MS_LOG(DEBUG) << "Get convert args size " << converted_args.size() << ", args are "
+                << ConvertPyObjToString(converted_args);
   constexpr size_t grad_output_index = 2;
-  py::object grad_output = py_args[grad_output_index];
+  if (converted_args.size() != kSizeThree) {
+    MS_LOG(EXCEPTION) << "Bprop cut run must in the following format: input, output and dout";
+  }
+  py::object grad_output = converted_args[grad_output_index];
+  MS_LOG(DEBUG) << "Get grad output " << ConvertPyObjToString(grad_output);
   for (const auto &elem : backward_hook_fn_) {
-    py::object code_obj = py::getattr(elem.second, "__code__");
-    py::object co_name = py::getattr(code_obj, "co_name");
-    if (std::string(py::str(co_name)) == "staging_specialize") {
-      py::object name_obj = py::getattr(elem.second, "__name__");
-      MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj) << " with '@jit' is not supported.";
+    if (is_tensor_hook) {
+      MS_LOG(DEBUG) << "Run tensor hook function begin";
+      grad_output = elem.second(grad_output);
+      if (py::isinstance<py::none>(grad_output)) {
+        MS_EXCEPTION(ValueError) << "The bprop function output is None";
+      }
+      MS_LOG(DEBUG) << "Run tensor hook function end";
+    } else {
+      MS_LOG(DEBUG) << "Run hook function begin";
+      py::object code_obj = py::getattr(elem.second, "__code__");
+      py::object co_name = py::getattr(code_obj, "co_name");
+      if (std::string(py::str(co_name)) == "staging_specialize") {
+        py::object name_obj = py::getattr(elem.second, "__name__");
+        MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj) << " with '@jit' is not supported.";
+      }
+
+      py::object ret = elem.second(py::make_tuple(grad_output));
+      if (!py::isinstance<py::none>(ret)) {
+        MS_LOG(DEBUG) << "Get hook output " << ConvertPyObjToString(ret);
+        grad_output = ret;
+      }
+      CheckHookConsistency(grad_output, py_args[grad_output_index], code_obj, co_name);
+      MS_LOG(DEBUG) << "Run hook function end";
     }
-    SyncData(grad_output);
-    py::object ret = elem.second(py::make_tuple(grad_output));
-    if (!py::isinstance<py::none>(ret)) {
-      grad_output = ret;
-    }
-    CheckHookConsistency(grad_output, py_args[grad_output_index], code_obj, co_name);
   }
   grad_output = py::make_tuple(grad_output);
   return std::make_shared<PyObjectRef>(grad_output);
@@ -466,19 +519,30 @@ BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
 
 BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
   py::tuple py_args = ConvertDatatoPyTuple(args);
+  MS_LOG(DEBUG) << "Get input args size " << py_args.size() << ", args are " << ConvertPyObjToString(py_args);
+  // For cell has custom bprop function
   bool is_bprop = this->HasAttr(kBpropAttrName);
   if (is_bprop) {
-    return RunCellBpropFunction(py_args);
+    MS_LOG(DEBUG) << "Run cell custom bprop";
+    return RunCellCustomBpropFunction(py_args);
   }
+
+  // For cell register hook
   bool is_cell = this->HasAttr(kCellHookAttrName);
   if (is_cell) {
+    MS_LOG(DEBUG) << "Run cell hook";
     return RunCellHookFunction(py_args);
   }
+
+  // For custom op, which define custrcut and bprop
   bool is_custom_op_bprop = this->HasAttr(kCustomOpBpropAttrName);
   if (is_custom_op_bprop) {
-    return RunOpBpropFunction(py_args);
+    MS_LOG(DEBUG) << "Run custom op";
+    return RunCustomOpBpropFunction(py_args);
   }
-  return RunVariableHookFunction(py_args);
+
+  // For hook use, include hook op and tensor register hook
+  return RunVariableHookFunction(py_args, this->HasAttr("tensor_hook"));
 }
 
 py::function PrimitivePy::GetComputeFunction() const {
@@ -495,6 +559,9 @@ py::function PrimitivePy::GetComputeFunction() const {
   MS_LOG(DEBUG) << name() << ": get_vm_impl_fn";
   py::function get_fn = python_adapter::GetPyFn(vm_module, get_vm_impl_fn);
   py::function vm_fn = get_fn(python_obj_);
+  if (py::isinstance<py::none>(vm_fn)) {
+    vm_fn = get_fn(name());
+  }
   if (py::isinstance<py::none>(vm_fn)) {
     MS_LOG(DEBUG) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();
     vm_fn = mindspore::GetComputeFunction(Primitive::name());
@@ -643,13 +710,13 @@ PrimitivePyAdapter &PrimitivePyAdapter::operator=(const PrimitivePyAdapter &othe
 
 void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
   std::string attr_name = name;
-  ValuePtr converted_ret = nullptr;
+  ValuePtr converted_res = nullptr;
   if (py::isinstance<py::module>(obj)) {
     MS_LOG(EXCEPTION) << "Call 'add_attr' to add attribute to primitive failed,"
                       << " not support py::module to be attribute value; primitive name: " << this->name_
                       << ", attribute name: " << attr_name << " attribute value: " << py::str(obj);
   }
-  bool converted = parse::ConvertData(obj, &converted_ret);
+  bool converted = parse::ConvertData(obj, &converted_res);
   if (!converted) {
     MS_LOG(EXCEPTION) << "Call 'add_attr' to add attribute to primitive failed,"
                       << " convert python obj to MindSpore obj failed; primitive name: " << this->name_
@@ -659,15 +726,15 @@ void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
   if (kOpAttrNameReplaceMap.find(attr_name) != kOpAttrNameReplaceMap.end()) {
     attr_name = kOpAttrNameReplaceMap[attr_name];
   }
-  (void)CheckAndConvertUtils::ConvertAttrValueToInt(this->name_, name, &converted_ret);
+  (void)CheckAndConvertUtils::ConvertAttrValueToInt(this->name_, name, &converted_res);
   if (attr_name == "primitive_target") {
-    MS_EXCEPTION_IF_NULL(converted_ret);
-    if (!converted_ret->isa<StringImm>()) {
+    MS_EXCEPTION_IF_NULL(converted_res);
+    if (!converted_res->isa<StringImm>()) {
       MS_LOG(EXCEPTION) << "Call 'add_attr' to add attribute to primitive '" << this->name_
                         << "' failed, value of attribute 'primitive_target' must be CPU|GPU|Ascend but got "
                         << py::str(obj);
     }
-    auto target = GetValue<std::string>(converted_ret);
+    auto target = GetValue<std::string>(converted_res);
     if (!target.empty() && target != kCPUDevice && target != kGPUDevice && target != kAscendDevice &&
         target != "Device") {
       MS_LOG(EXCEPTION) << "Call 'add_attr' to add attribute to primitive '" << this->name_
@@ -676,10 +743,22 @@ void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
     }
   }
 
-  attrs_[attr_name] = converted_ret;
+  // If it's func graph, to reserve all used func graphs.
+  if (converted_res->isa<FuncGraph>()) {
+    const auto &fg = dyn_cast<FuncGraph>(converted_res);
+    MS_EXCEPTION_IF_NULL(fg);
+    fg->set_reserved(true);
+    auto manager = Manage({fg}, false);
+    const auto &total_used_fg = manager->func_graphs_used_total(fg);
+    for (const auto &used_fg : total_used_fg) {
+      used_fg->set_reserved(true);
+    }
+  }
+
+  attrs_[attr_name] = converted_res;
   auto prim = attached_primitive_.lock();
   if (prim != nullptr) {
-    (void)prim->AddAttr(attr_name, converted_ret);
+    (void)prim->AddAttr(attr_name, converted_res);
   }
 }
 
@@ -807,6 +886,23 @@ py::object PrimitivePyAdapter::GetUserData(const py::str &key) const {
   return primitive_data->obj;
 }
 
+void PrimitiveFunctionAdapter::set_label(const std::string &label, const py::object &value) {
+  ValuePtr converted_value = nullptr;
+  if (!parse::ConvertData(value, &converted_value)) {
+    MS_LOG(INTERNAL_EXCEPTION) << "For '" << PrimitiveFunctionAdapter::name() << "', Convert data failed.";
+  }
+  attached_primitive_function_->AddAttr(label, converted_value);
+}
+
+py::object PrimitiveFunctionAdapter::clone() {
+  const auto op_path = "mindspore.ops.primitive";
+  const auto func = "_create_primitive_function_obj";
+  py::object prim_func_adapter_obj = python_adapter::CallPyFn(op_path, func);
+  prim_func_adapter_obj.cast<PrimitiveFunctionAdapterPtr>()->set_attached_primitive_function(
+    attached_primitive_function_->Clone());
+  return prim_func_adapter_obj;
+}
+
 void RegPrimitive(const py::module *m) {
   (void)py::enum_<PrimType>(*m, "prim_type", py::arithmetic())
     .value("unknown", PrimType::kPrimTypeUnknown)
@@ -831,5 +927,16 @@ void RegPrimitive(const py::module *m) {
     .def("set_instance_name", &PrimitivePyAdapter::set_instance_name, "Set primitive instance name.")
     .def("set_user_data", &PrimitivePyAdapter::SetUserData, "Set primitive user data.")
     .def("get_user_data", &PrimitivePyAdapter::GetUserData, "Get primitive user data.");
+}
+
+void RegPrimitiveFunction(const py::module *m) {
+  (void)py::class_<PrimitiveFunctionAdapter, std::shared_ptr<PrimitiveFunctionAdapter>>(*m, "PrimitiveFunction_")
+    .def_readonly(PYTHON_PRIMITIVE_FUNCTION_FLAG, &PrimitiveFunctionAdapter::parse_info_)
+    .def(py::init<>())
+    .def_property_readonly("name", &PrimitiveFunctionAdapter::name, "Get function name.")
+    .def("has_label", &PrimitiveFunctionAdapter::has_label, "Has function attr.")
+    .def("set_label", &PrimitiveFunctionAdapter::set_label, "Set function attr.")
+    .def("get_label", &PrimitiveFunctionAdapter::get_label, "Get function attr.")
+    .def("clone", &PrimitiveFunctionAdapter::clone, "Clone a Primitive and create a PrimitiveFunctionAdapter.");
 }
 }  // namespace mindspore

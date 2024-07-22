@@ -28,6 +28,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "utils/info.h"
 #include "include/common/visible.h"
+#include "mindspore/core/symbolic_shape/symbol_info.h"
 
 namespace mindspore::parallel {
 constexpr char kStandalone[] = "stand_alone";
@@ -46,9 +47,13 @@ constexpr char kAllGroupParallel[] = "all_group_parallel";
 constexpr char kSameServerGroupParallel[] = "same_server_group_parallel";
 constexpr char kNoGroupParallel[] = "no_group_parallel";
 
-constexpr char kPynativeShard[] = "pynative_shard";
+constexpr char kHasShard[] = "has_shard";
+constexpr char kSharded[] = "sharded";
 constexpr char kSkipAutoParallelCompile[] = "skip_auto_parallel_compile";
 constexpr char kKeepInputUnchanged[] = "keep_input_unchanged";
+
+constexpr char kPipeline1F1B[] = "1f1b";
+constexpr char kPipelineGpipe[] = "gpipe";
 
 constexpr char kFusionAuto[] = "auto";
 constexpr char kFusionSize[] = "size";
@@ -101,6 +106,14 @@ class COMMON_EXPORT ParallelContext {
 
   void set_pipeline_stage_split_num(const int64_t stage_num);
   int64_t pipeline_stage_split_num() const { return pipeline_stage_split_num_; }
+
+  void set_pipeline_result_broadcast(const bool flag) { pipeline_result_broadcast_ = flag; }
+  bool pipeline_result_broadcast() const { return pipeline_result_broadcast_; }
+  void set_pipeline_interleave(const bool pipeline_interleave);
+  bool pipeline_interleave() const { return pipeline_interleave_; }
+
+  void set_pipeline_scheduler(const std::string &pipeline_scheduler);
+  std::string pipeline_scheduler() const { return pipeline_scheduler_; }
 
   void set_global_rank(int64_t global_rank);
   int64_t global_rank() const { return global_rank_; }
@@ -162,6 +175,11 @@ class COMMON_EXPORT ParallelContext {
   }
   bool enable_parallel_optimizer() const { return enable_parallel_optimizer_; }
 
+  void set_force_fp32_communication(bool force_fp32_communication) {
+    force_fp32_communication_ = force_fp32_communication;
+  }
+  bool force_fp32_communication() const { return force_fp32_communication_; }
+
   bool enable_fold_pipeline() const { return pipeline_segment_split_num_ > 1; }
 
   void set_pipeline_segment_split_num(const int64_t segments);
@@ -199,14 +217,28 @@ class COMMON_EXPORT ParallelContext {
   void set_enable_micro_interleaved(const bool);
   bool enable_micro_interleaved() const { return enable_micro_interleaved_; }
 
+  void set_enable_fine_grained_micro_interleaved(const bool);
+  bool enable_fine_grained_micro_interleaved() const { return enable_fine_grained_micro_interleaved_; }
+
+  void set_fine_grained_micro_interleaved_size(const int64_t fine_grained_micro_interleaved_size) {
+    fine_grained_micro_interleaved_size_ = fine_grained_micro_interleaved_size;
+  }
+  int64_t fine_grained_micro_interleaved_size() const { return fine_grained_micro_interleaved_size_; }
+
   void set_pipeline_micro_size(const size_t);
   size_t pipeline_micro_size() const { return pipeline_micro_size_; }
+
+  void set_auto_pipeline(const bool);
+  bool auto_pipeline() const { return auto_pipeline_; }
 
   void set_do_transform(const bool);
   bool do_transform() const { return do_transform_; }
 
   void set_stra_file_only_trainable_params(const bool);
   bool stra_file_only_trainable_params() const { return stra_file_only_trainable_params_; }
+
+  void set_symbol_infos(const std::vector<symshape::SymbolInfoList> &symbol_infos) { symbol_infos_ = symbol_infos; }
+  const std::vector<symshape::SymbolInfoList> &symbol_infos() const { return symbol_infos_; }
 
  private:
   ParallelContext();
@@ -228,7 +260,10 @@ class COMMON_EXPORT ParallelContext {
   std::string strategy_search_mode_;
   int64_t pipeline_stage_split_num_;
   int64_t pipeline_segment_split_num_;
+  bool pipeline_interleave_;
+  std::string pipeline_scheduler_;
   size_t pipeline_micro_size_;
+  bool auto_pipeline_;
   bool parameter_broadcast_;
   bool device_num_is_set_;
   bool fusion_threshold_is_set_;
@@ -248,6 +283,7 @@ class COMMON_EXPORT ParallelContext {
   std::string group_ckpt_save_file_;
   bool enable_parallel_optimizer_;
   bool enable_fold_pipeline_;
+  bool force_fp32_communication_;
   std::string communi_parallel_mode_;
   int64_t optimizer_weight_shard_size_;
   bool optimizer_weight_shard_aggregated_save_;
@@ -260,10 +296,14 @@ class COMMON_EXPORT ParallelContext {
   bool hccl_test_available_ = false;
   bool sharding_propagation_;
   bool enable_micro_interleaved_ = false;
+  bool enable_fine_grained_micro_interleaved_ = false;
+  int64_t fine_grained_micro_interleaved_size_ = -1;
   bool do_transform_ = false;
   bool stra_file_only_trainable_params_ = true;
   std::string fusion_mode_;
   bool direct_split_ = false;
+  bool pipeline_result_broadcast_ = false;
+  std::vector<symshape::SymbolInfoList> symbol_infos_;
 };
 }  // namespace mindspore::parallel
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_

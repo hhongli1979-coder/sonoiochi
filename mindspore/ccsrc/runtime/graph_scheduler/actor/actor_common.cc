@@ -16,24 +16,37 @@
 
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include <memory>
+#include <unordered_map>
 #include "ops/framework_op_name.h"
 #include "ops/framework_ops.h"
 #include "ops/structure_op_name.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "utils/ms_context.h"
+#include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
+#include "utils/phase.h"
+#ifndef BUILD_LITE
+#include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
 bool ActorDispatcher::is_multi_thread_execution_ = true;
+bool ActorDispatcher::enable_multi_stream_ = false;
+bool ActorDispatcher::has_kernel_need_user_data_ = false;
 bool ActorDispatcher::is_memory_allocation_sync_ = true;
 bool ActorDispatcher::is_memory_free_sync_ = true;
+bool ActorDispatcher::enable_runtime_multi_pipeline_ = false;
+bool ActorDispatcher::enable_async_launch_kernel_ = false;
+bool ActorDispatcher::disable_kbk_sub_graph_execute_ = false;
+bool ActorDispatcher::enable_static_shape_ = false;
+bool ActorDispatcher::enable_trace_dynamic_memory_ = false;
+bool ActorDispatcher::enable_use_trace_memory_ = false;
 
-bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
-  MS_EXCEPTION_IF_NULL(context);
-  return (context->error_info_ != "");
-}
+bool IsRunningFailed(const OpContext<DeviceTensor> *context) { return (context->error_info_ != ""); }
 
 void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num) {
   MS_EXCEPTION_IF_NULL(actor_thread_num);
@@ -68,17 +81,7 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread
   }
 }
 
-bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (strategy == GraphExecutionStrategy::kStep) {
-    return false;
-  }
-
-  if (node->isa<CNode>() && (common::AnfAlgo::GetCNodeName(node) == kGetNextOpName)) {
-    return true;
-  }
-  return false;
-}
+bool IsDeviceQueueDSActor(const AnfNodePtr &, GraphExecutionStrategy) { return false; }
 
 bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
                         const std::vector<AnfNodePtr> &host_parameters, GraphExecutionStrategy strategy) {
@@ -136,7 +139,7 @@ bool IsCustomActor(const AnfNodePtr &node) {
   return AnfUtils::IsCustomActorNode(node);
 }
 
-bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
+bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy) {
   MS_EXCEPTION_IF_NULL(node);
   if (IsCustomActor(node)) {
     return false;
@@ -146,11 +149,7 @@ bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
     return false;
   }
 
-  if (strategy == GraphExecutionStrategy::kStep) {
-    return true;
-  }
-
-  return (common::AnfAlgo::GetCNodeName(node) != kGetNextOpName);
+  return true;
 }
 
 bool IsSkippedKernelActor(const AnfNodePtr &node) {
@@ -165,6 +164,15 @@ bool IsRpcActor(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (IsKernelActor(node) && (common::AnfAlgo::GetCNodeName(node) == kRpcSendOpName ||
                               common::AnfAlgo::GetCNodeName(node) == kRpcRecvOpName)) {
+    return true;
+  }
+  return false;
+}
+
+bool IsInnerControlFlowActor(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (IsKernelActor(node) && (common::AnfAlgo::GetCNodeName(node) == "ConditionSwitch" ||
+                              common::AnfAlgo::GetCNodeName(node) == "ConditionGather")) {
     return true;
   }
   return false;
@@ -201,6 +209,9 @@ bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph)
   if (first_get_launch_skipped_env) {
     launch_skipped = common::GetEnv(kLaunchSkippedEnv);
     first_get_launch_skipped_env = false;
+    if (launch_skipped.empty() && !common::GetEnv(kSimulationLevel).empty()) {
+      launch_skipped = "ALL";
+    }
   }
 
   if (launch_skipped.empty()) {
@@ -226,6 +237,100 @@ bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph)
   }
 
   return false;
+}
+
+bool EnableAsyncInfer() {
+  static const char kEnableAsyncInferdEnv[] = "MS_ENABLE_ASYNC_INFER";
+  static bool ret = common::GetEnv(kEnableAsyncInferdEnv) == "1";
+  return ret;
+}
+
+bool EnableTraceMemory() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (!enable_infer_boost) {
+    return false;
+  }
+
+  if (!EnableKbkSubGraphExecute()) {
+    return false;
+  }
+
+  static const char kEnableTraceMemoryEnv[] = "MS_ENABLE_TRACE_MEMORY";
+  static bool ret = common::GetEnv(kEnableTraceMemoryEnv) == "1";
+  if (ret) {
+    MS_LOG(INFO) << "Enable trace memory to optimize dynamic memory manage performance.";
+  }
+  return ret;
+}
+
+void ResetTraceMemoryStatus() {
+  ActorDispatcher::set_enable_static_shape(false);
+  ActorDispatcher::set_enable_trace_dynamic_memory(false);
+  ActorDispatcher::set_enable_use_trace_memory(false);
+}
+
+bool EnableKbkSubGraphExecute() {
+  static const char kEnableKbkSubGraphExecutedEnv[] = "MS_ENABLE_KBK_SUBGRAPH_EXECUTE";
+  static bool disable_sub_graph_execute_mode = common::GetEnv(kEnableKbkSubGraphExecutedEnv) == "0";
+  if (disable_sub_graph_execute_mode) {
+    return false;
+  }
+
+  if (ActorDispatcher::disable_kbk_sub_graph_execute()) {
+    return false;
+  }
+
+  // Only support sub graph execution mode for inference.
+  // static const bool enable_internal_kernels = common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "on";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_internal_kernels = ms_context->IsEnableInferBoost();
+  return enable_internal_kernels;
+}
+
+size_t GetDefragMemoryStepFreq() {
+  static size_t defrag_memory_step_freq = 100L;
+
+  static std::once_flag init_flag;
+  std::call_once(init_flag, [&]() {
+    MS_LOG(INFO) << "Init defrag memory step freq.";
+    const auto &value = common::GetConfigValue(common::kAllocConf, common::kAllocDefragMemoryStepFreq);
+    MS_LOG(INFO) << "Config defrag memory step freq : " << value << ".";
+    if (value.size() != 0) {
+      std::stringstream sstream(value);
+      size_t config_value;
+      sstream >> config_value;
+      if (config_value != 0) {
+        defrag_memory_step_freq = config_value;
+      }
+    }
+    MS_LOG(INFO) << "Defrag memory step freq : " << defrag_memory_step_freq << ".";
+  });
+
+  return defrag_memory_step_freq;
+}
+
+bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, bool wait_kernel_launch_finish) {
+#ifndef BUILD_LITE
+  if (ActorDispatcher::enable_runtime_multi_pipeline()) {
+    KernelAsyncInferActor::GetInstance()->Wait();
+    KernelAsyncResizeActor::GetInstance()->Wait();
+  }
+
+  if (ActorDispatcher::enable_async_launch_kernel() && wait_kernel_launch_finish) {
+    KernelAsyncLaunchActor::GetInstance()->Wait();
+  }
+
+  if (ActorDispatcher::enable_async_launch_kernel() && IsRunningFailed(context)) {
+    MS_LOG(ERROR) << "Wait runtime pipeline finish and an error occurred: " << context->error_info_;
+    return false;
+  }
+  return true;
+#else
+  return true;
+#endif
 }
 
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
@@ -386,7 +491,15 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
       break;
     case KernelTransformType::kKernelActor:
       MS_EXCEPTION_IF_NULL(real_node);
-      actor_name = real_node->fullname_with_scope();
+      actor_name = GetActorIdByKernel(real_node);
+      break;
+    case KernelTransformType::kKernelInferActor:
+      MS_EXCEPTION_IF_NULL(real_node);
+      actor_name = kKernelInferActorNamePrefix + real_node->fullname_with_scope();
+      break;
+    case KernelTransformType::kKernelResizeActor:
+      MS_EXCEPTION_IF_NULL(real_node);
+      actor_name = kKernelResizeActorNamePrefix + real_node->fullname_with_scope();
       break;
     default:
       break;
@@ -440,6 +553,142 @@ std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &cnode, const Kern
 
 bool is_embedding_cache_server() {
   return ps::PSContext::instance()->cache_enable() && ps::PSContext::instance()->is_server();
+}
+
+void MemoryTraceManager::ReserveKernelMemoryBlocks(size_t size, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  (*kernel_memory_trace_blocks_)[device_context].reserve(size);
+}
+
+void MemoryTraceManager::PickMemoryTrackInfoForGraph(uint32_t graph_id) {
+  if (graph_to_kernel_memory_trace_blocks_.find(graph_id) == graph_to_kernel_memory_trace_blocks_.end()) {
+    graph_to_kernel_memory_trace_blocks_.emplace(
+      graph_id, std::make_shared<std::map<const DeviceContext *, std::vector<KernelMemoryTraceBlockPtr>>>());
+  }
+  kernel_memory_trace_blocks_ = graph_to_kernel_memory_trace_blocks_[graph_id];
+  MS_EXCEPTION_IF_NULL(kernel_memory_trace_blocks_);
+
+  if (graph_to_merged_memory_trace_blocks_.find(graph_id) == graph_to_merged_memory_trace_blocks_.end()) {
+    graph_to_merged_memory_trace_blocks_.emplace(
+      graph_id, std::make_shared<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>>());
+  }
+  merged_memory_trace_blocks_ = graph_to_merged_memory_trace_blocks_[graph_id];
+  MS_EXCEPTION_IF_NULL(merged_memory_trace_blocks_);
+
+  if (graph_to_kernel_blocks_.find(graph_id) == graph_to_kernel_blocks_.end()) {
+    graph_to_kernel_blocks_.emplace(
+      graph_id, std::make_shared<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>());
+  }
+  kernel_to_block_ = graph_to_kernel_blocks_[graph_id];
+  MS_EXCEPTION_IF_NULL(kernel_to_block_);
+}
+
+void MemoryTraceManager::AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockPtr &block,
+                                                   const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(block);
+  MS_EXCEPTION_IF_NULL(block->start_);
+  MS_EXCEPTION_IF_NULL(block->end_);
+  (*kernel_memory_trace_blocks_)[device_context].emplace_back(block);
+}
+
+const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>>
+  &MemoryTraceManager::GetMergeBlocks() {
+  return merged_memory_trace_blocks_;
+}
+
+const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>
+  &MemoryTraceManager::GetAllKernelBlocksnfo() {
+  return kernel_to_block_;
+}
+
+void MemoryTraceManager::MergeBlocks() {
+  merged_memory_trace_blocks_->clear();
+  for (auto &item : *kernel_memory_trace_blocks_) {
+    auto &device_context = item.first;
+    auto &kernel_memory_trace_blocks = item.second;
+    MergeBlocksForSameDeviceContext(&kernel_memory_trace_blocks, &((*merged_memory_trace_blocks_)[device_context]));
+    MS_LOG(DEBUG) << "The number of merged blocks is " << (*merged_memory_trace_blocks_)[device_context].size()
+                  << ", device type: " << device_context->device_context_key().device_name_;
+  }
+}
+
+void MemoryTraceManager::MergeBlocksForSameDeviceContext(
+  std::vector<KernelMemoryTraceBlockPtr> *kernel_memory_trace_blocks,
+  std::vector<MemoryTraceBlockPtr> *merged_memory_trace_blocks) {
+  MS_EXCEPTION_IF_NULL(kernel_memory_trace_blocks);
+  MS_EXCEPTION_IF_NULL(merged_memory_trace_blocks);
+  merged_memory_trace_blocks->clear();
+
+  if (kernel_memory_trace_blocks->empty()) {
+    MS_LOG(INFO) << "No block to merge.";
+    return;
+  }
+
+  std::sort(kernel_memory_trace_blocks->begin(), kernel_memory_trace_blocks->end(),
+            [](const KernelMemoryTraceBlockPtr &block1, const KernelMemoryTraceBlockPtr &block2) {
+              return (block1->start_ < block2->start_) ||
+                     ((block1->start_ == block2->start_) && (block1->end_ < block2->end_));
+            });
+  merged_memory_trace_blocks->emplace_back(std::make_shared<MemoryTraceBlock>((*kernel_memory_trace_blocks)[0]->start_,
+                                                                              (*kernel_memory_trace_blocks)[0]->size_));
+  (*kernel_memory_trace_blocks)[0]->in_memory_trace_block_index_ = 0;
+  for (size_t i = 1; i < kernel_memory_trace_blocks->size(); i++) {
+    auto &back = merged_memory_trace_blocks->back();
+    auto &block = (*kernel_memory_trace_blocks)[i];
+    if (block->start_ >= back->end_) {
+      merged_memory_trace_blocks->emplace_back(std::make_shared<MemoryTraceBlock>(block->start_, block->size_));
+    } else if (block->end_ > back->end_) {
+      back->end_ = block->end_;
+      back->size_ = back->end_ - back->start_;
+    }
+    block->in_memory_trace_block_index_ = merged_memory_trace_blocks->size() - 1;
+  }
+
+  // Reset offset
+  for (size_t i = 0; i < kernel_memory_trace_blocks->size(); i++) {
+    auto &kernel_mem_block = (*kernel_memory_trace_blocks)[i];
+    MS_EXCEPTION_IF_NULL(kernel_mem_block);
+    const auto &mem_block = (*merged_memory_trace_blocks)[kernel_mem_block->in_memory_trace_block_index_];
+    MS_EXCEPTION_IF_NULL(mem_block);
+    if (kernel_mem_block->start_ < mem_block->start_) {
+      MS_LOG(EXCEPTION) << "Invalid memory block, block start: " << kernel_mem_block->start_
+                        << ", block end: " << kernel_mem_block->end_ << ", mem block start: " << mem_block->start_
+                        << ", mem block end: " << mem_block->end_;
+    }
+
+    kernel_mem_block->offset_in_memory_trace_block_ = kernel_mem_block->start_ - mem_block->start_;
+    (*kernel_to_block_)[kernel_mem_block->kernel_].emplace_back(kernel_mem_block);
+  }
+}
+
+void MemoryTraceManager::Clear() {
+  kernel_memory_trace_blocks_->clear();
+  merged_memory_trace_blocks_->clear();
+  kernel_to_block_->clear();
+}
+
+bool IsTwoPhaseInfer() {
+  const auto &phase = PhaseManager::GetInstance().phase();
+  return phase.find("prefill") != std::string::npos || phase.find("increment") != std::string::npos;
+}
+
+std::unordered_map<AnfNode *, std::string> actor_ids;
+static size_t actor_index = 0;
+
+std::string GetActorIdByKernel(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (actor_ids.find(node.get()) == actor_ids.end()) {
+    MS_LOG(INFO) << "Cannot get actor id by node:" << node->fullname_with_scope();
+    return node->fullname_with_scope();
+  }
+  return actor_ids[node.get()];
+}
+
+std::string GenerateActorIdByKernel(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto id = std::to_string(actor_index++) + "_" + node->fullname_with_scope();
+  actor_ids[node.get()] = id;
+  return id;
 }
 }  // namespace runtime
 }  // namespace mindspore

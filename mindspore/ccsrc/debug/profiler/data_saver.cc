@@ -18,6 +18,7 @@
 #include <numeric>
 #include "sys/stat.h"
 #include "utils/ms_utils.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 namespace profiler {
@@ -216,6 +217,38 @@ void DataSaver::WriteFrameWork(const std::string &base_dir, const std::vector<Cu
   ofs.close();
   ChangeFileMode(file_path);
   MS_LOG(INFO) << "Write framework infos into file: " << file_path;
+}
+
+void DataSaver::ParseMemoryInfo(const MemoryInfoList &memory_info_list) {
+  for (auto memory_info : memory_info_list) {
+    memory_info_ += std::to_string(memory_info.time_stamp) + "," + std::to_string(memory_info.total_allocated) + "," +
+                    std::to_string(memory_info.total_reserved) + "," + std::to_string(memory_info.total_active) + "\n";
+  }
+}
+
+void DataSaver::WriteMemoryData(const std::string &saver_base_dir) {
+  std::string file_path = saver_base_dir + "/" + op_side_ + "_ms_memory_record_" + device_id_ + ".txt";
+  auto realpath = Common::CreatePrefixPath(file_path);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get realpath failed, path=" << file_path;
+    return;
+  }
+  std::ofstream ofs(realpath.value());
+  // check if the file is writable
+  if (!ofs.is_open()) {
+    MS_LOG(WARNING) << "Open file '" << file_path << "' failed!";
+    return;
+  }
+  try {
+    // write memory info into file
+    ofs << "Timestamp(ns),Total Allocated(Byte),Total Reserved(Byte),Total Active(Byte)\n";
+    ofs << memory_info_;
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Write " << file_path << "failed: " << e.what();
+  }
+  ofs.close();
+  ChangeFileMode(file_path);
+  memory_info_.clear();
 }
 
 void DataSaver::ChangeFileMode(const std::string &file_path) const {

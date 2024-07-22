@@ -52,6 +52,15 @@ Status BatchParallelInfo::CheckStrategy(const StrategyPtr &strategy) {
   return SUCCESS;
 }
 
+Status BatchParallelInfo::CheckStrategyForDynamicShape(const StrategyPtr &) {
+  if (need_replace_input_) {
+    MS_LOG(ERROR) << name_ << ": it does not support dynamic shape if it need to replace input, the inputs's shape: "
+                  << ShapesToString(inputs_shape_);
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
 Status BatchParallelInfo::InferDevMatrixShape() {
   dev_matrix_shape_.push_back(stage_device_size_);
 
@@ -88,7 +97,7 @@ Status BatchParallelInfo::InferTensorMap() {
   for (size_t i = 0; i < outputs_shape_.size(); i++) {
     Shape tensor_map_index;
     for (size_t j = 0; j < outputs_shape_[i].size(); ++j) {
-      if (i == 0 && j == 0) {
+      if (j == 0) {
         tensor_map_index.push_back(0);
       } else {
         tensor_map_index.push_back(MAP_NONE);

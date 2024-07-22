@@ -1,21 +1,15 @@
 approvers:
 - zhaizhiqiang
-- zhanghaibo5
 - zhang_xue_tong #
-- HilbertDavid
 - jpc_chenjianping
-- hangangqiang
-- liuchongming74
 - wang_shaocong
-- liulili-huawei
-reviewers:
 - yeyunpeng2020
+- YeFeng_24
+reviewers:
 - xu_anyue
-- gongdaguo1
-- yangruoqi713
 - ling_qiao_min
-- greatpanc
 - gengdongjie
+- zhuguodong
 
 options:
   no_parent_owners: true

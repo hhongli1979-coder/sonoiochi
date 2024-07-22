@@ -21,28 +21,33 @@
 #include <algorithm>
 #include <vector>
 #include <string>
+#include <utility>
 #include <random>
 #include <limits>
 #include <functional>
-#include "mindspore/core/ops/grid_sampler_2d.h"
-#include "mindspore/core/ops/grid_sampler_3d.h"
+#include "mindspore/core/ops/ops_func_impl/grid_sampler_2d.h"
+#include "mindspore/core/ops/ops_func_impl/grid_sampler_3d.h"
+#include "mindspore/core/ops/op_enum.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/grid_sampler_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
 class GridSampler2DGpuKernelMod : public NativeGpuKernelMod {
  public:
   GridSampler2DGpuKernelMod() { ResetResource(); }
   ~GridSampler2DGpuKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspaces,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+  template <typename T>
+  bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
+                    void *stream_ptr) {
     if (is_null_input_) {
       return true;
     }
+    interpolation_mode_ = static_cast<GridSamplerInterpolationMode>(inputs[kIndex2]->GetValueWithCheck<int64_t>());
+    padding_mode_ = static_cast<GridSamplerPaddingMode>(inputs[kIndex3]->GetValueWithCheck<int64_t>());
+    align_corners_ = inputs[kIndex4]->GetValueWithCheck<bool>();
     T *input_addr = GetDeviceAddress<T>(inputs, kIndex0);
     T *grid_addr = GetDeviceAddress<T>(inputs, kIndex1);
     T *output_addr = GetDeviceAddress<T>(outputs, kIndex0);
@@ -53,31 +58,23 @@ class GridSampler2DGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::GridSampler2D>(base_operator);
-    if (kernel_ptr == nullptr) {
-      MS_EXCEPTION(ValueError) << "For primitive[GridSampler2D], cast op from BaseOperator to GridSampler2D failed.";
-      return false;
-    }
-    kernel_name_ = kernel_ptr->name();
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), kGridSamplerInputNum, kernel_name_);
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kGridSamplerOutputNum, kernel_name_);
-    interpolation_mode_ = kGridSamplerInterpolationMap[kernel_ptr->get_interpolation_mode()];
-    padding_mode_ = kGridSamplerPaddingMap[kernel_ptr->get_padding_mode()];
-    align_corners_ = kernel_ptr->get_align_corners();
+    auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+    if (!is_match) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
+      return false;
+    }
+    kernel_func_ = func_list_[index].second;
     return true;
   }
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) {
-    int ret = KernelMod::Resize(base_operator, inputs, outputs);
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+    int ret = KernelMod::Resize(inputs, outputs);
     if (ret != 0) {
       return ret;
-    }
-    if (input_size_list_.size() != kGridSamplerInputNum) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal " << kGridSamplerInputNum << ".";
-      return KRET_RESIZE_FAILED;
     }
     auto convert_int64_shape_to_sizet_shape = [=](std::vector<int64_t> int64_shape) -> std::vector<size_t> {
       std::vector<size_t> size_t_shape;
@@ -133,12 +130,25 @@ class GridSampler2DGpuKernelMod : public NativeGpuKernelMod {
     padding_mode_ = GridSamplerPaddingMode::ZEROS;
     align_corners_ = false;
     is_null_input_ = false;
-    input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
   }
 
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kGridSamplerInputNum, kernel_name_);
+    CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kGridSamplerOutputNum, kernel_name_);
+    kernel_func_(this, inputs, outputs, stream_ptr);
+    return true;
+  }
+
+  std::vector<KernelAttr> GetOpSupport() override;
+
  private:
+  using KernelFunc = std::function<void(GridSampler2DGpuKernelMod *, const std::vector<KernelTensor *> &,
+                                        const std::vector<KernelTensor *> &, void *)>;
+  KernelFunc kernel_func_{};
+  static std::vector<std::pair<KernelAttr, KernelFunc>> func_list_;
   size_t size_;
   std::vector<size_t> input_shape_;
   std::vector<size_t> grid_shape_;
@@ -152,17 +162,20 @@ class GridSampler2DGpuKernelMod : public NativeGpuKernelMod {
   bool is_null_input_;
 };
 
-template <typename T>
 class GridSampler3DGpuKernelMod : public NativeGpuKernelMod {
  public:
   GridSampler3DGpuKernelMod() { ResetResource(); }
   ~GridSampler3DGpuKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspaces,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+  template <typename T>
+  bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
+                    void *stream_ptr) {
     if (is_null_input_) {
       return true;
     }
+    interpolation_mode_ = static_cast<GridSamplerInterpolationMode>(inputs[kIndex2]->GetValueWithCheck<int64_t>());
+    padding_mode_ = static_cast<GridSamplerPaddingMode>(inputs[kIndex3]->GetValueWithCheck<int64_t>());
+    align_corners_ = inputs[kIndex4]->GetValueWithCheck<bool>();
     T *input_addr = GetDeviceAddress<T>(inputs, kIndex0);
     T *grid_addr = GetDeviceAddress<T>(inputs, kIndex1);
     T *output_addr = GetDeviceAddress<T>(outputs, kIndex0);
@@ -172,31 +185,23 @@ class GridSampler3DGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::GridSampler3D>(base_operator);
-    if (kernel_ptr == nullptr) {
-      MS_EXCEPTION(ValueError) << "For primitive[GridSampler3D], cast op from BaseOperator to GridSampler3D failed.";
-      return false;
-    }
-    kernel_name_ = kernel_ptr->name();
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), kGridSamplerInputNum, kernel_name_);
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kGridSamplerOutputNum, kernel_name_);
-    interpolation_mode_ = kGridSamplerInterpolationMap[kernel_ptr->get_interpolation_mode()];
-    padding_mode_ = kGridSamplerPaddingMap[kernel_ptr->get_padding_mode()];
-    align_corners_ = kernel_ptr->get_align_corners();
+    auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+    if (!is_match) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
+      return false;
+    }
+    kernel_func_ = func_list_[index].second;
     return true;
   }
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) {
-    int ret = KernelMod::Resize(base_operator, inputs, outputs);
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+    int ret = KernelMod::Resize(inputs, outputs);
     if (ret != 0) {
       return ret;
-    }
-    if (input_size_list_.size() != kGridSamplerInputNum) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal " << kGridSamplerInputNum << ".";
-      return KRET_RESIZE_FAILED;
     }
     auto convert_int64_shape_to_sizet_shape = [=](std::vector<int64_t> int64_shape) -> std::vector<size_t> {
       std::vector<size_t> size_t_shape;
@@ -252,12 +257,23 @@ class GridSampler3DGpuKernelMod : public NativeGpuKernelMod {
     padding_mode_ = GridSamplerPaddingMode::ZEROS;
     align_corners_ = false;
     is_null_input_ = false;
-    input_size_list_.clear();
-    output_size_list_.clear();
     workspace_size_list_.clear();
   }
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kGridSamplerInputNum, kernel_name_);
+    CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kGridSamplerOutputNum, kernel_name_);
+    kernel_func_(this, inputs, outputs, stream_ptr);
+    return true;
+  }
+
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
+  using KernelFunc = std::function<void(GridSampler3DGpuKernelMod *, const std::vector<KernelTensor *> &,
+                                        const std::vector<KernelTensor *> &, void *)>;
+  KernelFunc kernel_func_{};
+  static std::vector<std::pair<KernelAttr, KernelFunc>> func_list_;
   std::vector<size_t> input_shape_;
   std::vector<size_t> grid_shape_;
   std::vector<size_t> output_shape_;

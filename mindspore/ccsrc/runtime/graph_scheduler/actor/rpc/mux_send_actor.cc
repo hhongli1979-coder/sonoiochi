@@ -19,23 +19,25 @@
 
 namespace mindspore {
 namespace runtime {
-bool MuxSendActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
+bool MuxSendActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch) {
+  if (is_skip_launch) {
+    return KernelActor::LaunchKernel(context, is_skip_launch);
+  }
   MS_ERROR_IF_NULL(client_);
-  if (!KernelActor::LaunchKernel(context)) {
+  if (!KernelActor::LaunchKernel(context, is_skip_launch)) {
     MS_LOG(ERROR) << "Launching kernel for send actor failed.";
     return false;
   }
 
   // Send input data(inter-process data is the input of the Send kernel) to peers.
-  if (launch_info_.inputs_.empty()) {
+  if (input_device_tensors_.empty()) {
     MS_LOG(ERROR) << "Send kernel has no output tensor.";
     return false;
   }
 
-  auto send_output = launch_info_.inputs_;
   MS_EXCEPTION_IF_NULL(mux_recv_actor_);
   std::string peer_server_url = mux_recv_actor_->from_actor_aid().Url();
-  auto message = BuildRpcMessage(send_output, peer_server_url);
+  auto message = BuildRpcMessage(peer_server_url);
   MS_EXCEPTION_IF_NULL(message);
   MS_LOG(INFO) << "Rpc actor send message to: " << peer_server_url;
   client_->SendAsync(std::move(message));

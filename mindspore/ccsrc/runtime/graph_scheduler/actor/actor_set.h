@@ -33,6 +33,8 @@
 #include "runtime/graph_scheduler/actor/data_source_actor.h"
 #include "runtime/graph_scheduler/actor/loop_count_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_infer_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_resize_actor.h"
 #include "runtime/graph_scheduler/actor/custom_actor.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "runtime/graph_scheduler/actor/any_type_kernel_actor.h"
@@ -44,6 +46,8 @@
 #include "runtime/graph_scheduler/actor/control_flow/entrance_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/exit_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/stack_actor.h"
+#include "runtime/graph_scheduler/actor/control_flow/condition_switch_actor.h"
+#include "runtime/graph_scheduler/actor/control_flow/condition_gather_actor.h"
 #include "runtime/graph_scheduler/actor/memory/memory_swap_actor.h"
 
 #ifdef ENABLE_RPC_ACTOR
@@ -100,9 +104,13 @@ using RpcActorSetWeakPtr = std::weak_ptr<RpcActorSet>;
 // The output actor is used to receive the output result of actor which represents the graph output.
 struct ActorSet {
   explicit ActorSet(const ActorInfo &name) : name_(name) {}
+  ~ActorSet() = default;
+
   DataPrepareActorPtr data_prepare_actor_{nullptr};
   std::vector<DataSourceActorPtr> data_source_actors_;
   std::vector<KernelActorPtr> kernel_actors_;
+  std::vector<KernelInferActorPtr> kernel_infer_actors_;
+  std::vector<KernelResizeActorPtr> kernel_resize_actors_;
   std::vector<CustomActorPtr> custom_actors_;
   std::vector<SuperKernelActorPtr> super_kernel_actors_;
   std::vector<AnyTypeKernelActorPtr> any_type_kernel_actors_;
@@ -118,6 +126,7 @@ struct ActorSet {
 #ifdef ENABLE_RPC_ACTOR
   RpcActorSetPtr rpc_actors_{nullptr};
 #endif
+  std::vector<AbstractActorPtr> all_actors_;
   ActorInfo name_;
   // The related statistics information of multi thread and single thread to decide whether use the multi thread.
   bool is_multi_thread_execution_{true};
@@ -126,6 +135,9 @@ struct ActorSet {
   double single_thread_execution_time_{0};
   // Record the execution state.
   bool is_execution_failed_{false};
+  bool has_dynamic_shape_{false};
+  bool has_kernel_need_user_data_{false};
+  bool enable_multi_stream_{false};
 };
 using ActorSetPtr = std::shared_ptr<ActorSet>;
 

@@ -33,12 +33,15 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/log_adapter.h"
+#include "utils/compile_config.h"
+#include "utils/trace_base.h"
 #include "ir/anf.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "abstract/abstract_value.h"
 #include "abstract/analysis_context.h"
 #include "abstract/abstract_function.h"
 #include "pipeline/jit/ps/parse/parse.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace abstract {
@@ -51,6 +54,10 @@ void ResetStackFrameDepth();
 void IncreaseStackFrameDepth();
 void DecreaseStackFrameDepth();
 size_t StackFrameDepth();
+
+// Extend current context with values for another graph.
+AnalysisContextPtr NewContext(const AnalysisContextPtr &current_context, const FuncGraphPtr &fg,
+                              const AbstractBasePtrList &args_abs_list);
 
 // Config to a certain node in a certain context.
 class AnfNodeConfig final : public Config {
@@ -65,17 +72,39 @@ class AnfNodeConfig final : public Config {
     if (context == nullptr) {
       return;
     }
-    auto fg = GetValuePtr<FuncGraph>(node);
+    auto fg = GetValueNode<FuncGraphPtr>(node);
     if (fg == nullptr && node != nullptr) {
-      fg = node->func_graph().get();
+      fg = node->func_graph();
     }
-    if (context->func_graph().get() == fg) {
+    if (context->func_graph() == fg) {
       // Usually `node` is CNode and not a FV, or top graph's ValueNodes.
       context_ = context;
     } else {
       // If `node` is FV, FuncGraph, or other graph ValueNodes.
       // Non-FuncGraph ValueNodes will always get a DummyContext since `fg` is null.
-      context_ = context->FindOwnOrParentContext(fg);
+      context_ = context->FindOwnOrParentContext(fg.get());
+      if (context_ == nullptr) {
+        FuncGraphPtr parent_graph = fg->parent();
+#ifdef ENABLE_DUMP_IR
+        const auto no_parent = parent_graph == nullptr;
+        DumpIR(std::string("EXCEPTION_NEW_CONTEXT_CURRENT_") + (no_parent ? "0" : "1") + "_" + fg->ToString() + ".ir",
+               fg);
+        if (!no_parent) {
+          DumpIR("EXCEPTION_NEW_CONTEXT_PARENT_" + parent_graph->ToString() + ".ir", parent_graph);
+        }
+#endif
+        // Context not found, it would be a bug in code so we raise exception.
+        std::ostringstream oss;
+        oss << "BUG: Failed to find context for: " << fg->ToString()
+            << ", parent: " << (parent_graph == nullptr ? "null" : parent_graph->ToString()) << " from contexts: ["
+            << context->ToString();
+        for (auto p = context->parent(); p != nullptr; p = p->parent()) {
+          oss << ", " << p->ToString();
+        }
+        oss << "] "
+            << ", node: " << node->DebugString() << ", " << trace::GetDebugInfoStr(fg->debug_info());
+        MS_LOG(INTERNAL_EXCEPTION) << oss.str();
+      }
     }
   }
 
@@ -255,7 +284,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
       : prim_constructors_(prim_evaluator_map),
         func_graph_manager_(func_graph_manager),
         forward_count_(0),
-        enable_recursive_eval_(common::GetEnv("MS_DEV_RECURSIVE_EVAL") == "1"),
+        enable_recursive_eval_(common::GetCompileConfig("RECURSIVE_EVAL") == "1"),
         check_side_effect_(false) {}
   virtual ~AnalysisEngine() = default;
 
@@ -275,6 +304,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
                                            const FuncGraphPtr &func_graph);
   AbstractBasePtr EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf) const;
   EvalResultPtr EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf);
+  EvalResultPtr ConvertClassTypeToFunc(const CNodePtr &cnode, const AbstractBasePtr &abs, const AnfNodeConfigPtr &conf);
   // Infer the result of fn(args).
   EvalResultPtr Execute(const AbstractFunctionPtr &func, const AbstractBasePtrList &args_abs_list);
   void Clear();
@@ -377,6 +407,8 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
 // the value 1234 would become ANYTHING.
 AbstractBasePtr FromValueInside(const ValuePtr &value, bool broaden = false);
 
+EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const AbstractBasePtrList &arg_specs);
+
 template <typename T>
 AbstractBasePtr FromValue(const T &value, bool broaden = false) {
   return FromValueInside(MakeValue(value), broaden);
@@ -391,7 +423,6 @@ void SynchronizeSequenceElementsUseFlagsForFuncGraphArgs(const AnalysisEnginePtr
                                                          const CNodePtr &cnode,
                                                          const AbstractFunctionPtr &base_func_graph_func,
                                                          const AnalysisContextPtr &fg_context);
-EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const AbstractBasePtrList &arg_specs);
 }  // namespace abstract
 }  // namespace mindspore
 

@@ -20,6 +20,7 @@
 #include <string>
 #include <unordered_set>
 #include <functional>
+#include <vector>
 
 #include "include/common/expander/core/node.h"
 #include "include/common/expander/core/emitter.h"
@@ -33,13 +34,14 @@ struct IRBuilderHandle {
   IRBuilderFunc func;
 };
 
-class FallbackIRBuilder : public Emitter {
+class FallbackIRBuilder : public IrEmitter {
  public:
   FallbackIRBuilder(const std::string &name, const FuncGraphPtr &fg, const SelectKernelFunc &func);
-  ~FallbackIRBuilder() = default;
+  ~FallbackIRBuilder() override = default;
 
   AnfNodePtr Run(const CNodePtr &cnode, const IRBuilderHandle &handle);
   ValuePtr GetAttr(const std::string &attr) const;
+  TypePtr GetDtype(const NodePtr &node) const { return node->dtype(); }
   template <typename S>
   S GetAttr(const std::string &attr) const {
     return GetValue<S>(GetAttr(attr));
@@ -53,11 +55,15 @@ class FallbackIRBuilder : public Emitter {
     return inputs_[i];
   }
   const NodePtrList &GetInputs() const { return inputs_; }
+  int64_t GetSize(const NodePtr &node) const;
+  ShapeVector GetShape(const NodePtr &node) const { return node->shape(); }
+  NodePtr DynSize(const NodePtr &node, const TypePtr &type);
+  NodePtr DynSize(const NodePtr &node);
+  NodePtr SequenceToTensor(const NodePtr &node, const TypePtr &dtype = kInt64);
+  std::vector<int64_t> GetIntList(const ValuePtr &value);
+  std::vector<int64_t> GetIntList(const NodePtr &node);
 
  protected:
-  NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) override;
-  void ConvertConstInputToTensorInput(const PrimitivePtr &p, NodePtrList *inputs_ptr);
-
   std::string name_;
   NodePtrList inputs_;
   const mindspore::HashMap<std::string, ValuePtr> *attrs_ptr_{nullptr};

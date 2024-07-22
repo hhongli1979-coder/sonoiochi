@@ -19,6 +19,7 @@
 #include <memory>
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
+#include "mindapi/base/shape_vector.h"
 
 namespace mindspore {
 namespace ops {
@@ -29,6 +30,9 @@ class MIND_API DynamicBroadcastGradientArgs : public BaseOperator {
   DynamicBroadcastGradientArgs() : BaseOperator(kNameDynamicBroadcastGradientArgs) {}
   void Init() const {}
 };
+
+MIND_API ShapeArray BroadcastGradientArgsInferValue(const ShapeVector &x_shape, const ShapeVector &y_shape,
+                                                    size_t ignore_offset = 0UL);
 }  // namespace ops
 }  // namespace mindspore
 

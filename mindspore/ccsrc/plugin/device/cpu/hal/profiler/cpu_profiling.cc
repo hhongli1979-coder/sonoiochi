@@ -121,10 +121,31 @@ void CPUProfiler::RecordFrameWorkInfo(const CNodePtr &kernel) {
     cur_kernel_info.op_type = op_name.substr(begin_iter, end_iter - begin_iter);
     cur_kernel_info.op_name = op_name.substr(begin_iter, op_name.length() - begin_iter);
   }
-  for (size_t i = 0; i < kernel->inputs().size(); i++) {
+  for (size_t i = 0; i < kernel->size(); i++) {
     if (kernel->input(i)->Shape() != nullptr) {
       cur_kernel_input_info.input_id = i;
       cur_kernel_input_info.shape = kernel->input(i)->Shape()->DumpText();
+      cur_kernel_info.cur_kernel_all_inputs_info.push_back(cur_kernel_input_info);
+    }
+  }
+  std::lock_guard<std::mutex> locker(kernel_mutex_);
+  all_kernel_info_.push_back(cur_kernel_info);
+}
+
+void CPUProfiler::RecordFrameWorkInfo(const std::string &op_name, const std::vector<BaseShapePtr> &input_shapes) {
+  CurKernelInputInfo cur_kernel_input_info;
+  CurKernelInfo cur_kernel_info;
+  auto begin_iter = op_name.rfind('/') + 1;
+  auto end_iter = op_name.rfind('-');
+  if (begin_iter != std::string::npos && end_iter != std::string::npos && begin_iter < end_iter) {
+    cur_kernel_info.op_type = op_name.substr(begin_iter, end_iter - begin_iter);
+    cur_kernel_info.op_name = op_name.substr(begin_iter, op_name.length() - begin_iter);
+  }
+  size_t input_size = input_shapes.size();
+  for (size_t i = 0; i < input_size; ++i) {
+    if (input_shapes[i] != nullptr) {
+      cur_kernel_input_info.input_id = i;
+      cur_kernel_input_info.shape = input_shapes[i]->DumpText();
       cur_kernel_info.cur_kernel_all_inputs_info.push_back(cur_kernel_input_info);
     }
   }
@@ -174,6 +195,7 @@ void CPUProfiler::SaveProfileData() {
     auto cpu_data_saver_inst = profiler::cpu::CpuDataSaver::GetInstance();
     MS_EXCEPTION_IF_NULL(cpu_data_saver_inst);
     cpu_data_saver_inst->ParseOpInfo(op_info_map_);
+    cpu_data_saver_inst->ParseMemoryInfo(memory_info_list_);
     cpu_data_saver_inst->WriteFile(profile_data_path_);
     if (!all_kernel_info_.empty()) {
       cpu_data_saver_inst->WriteFrameWork(profile_data_path_, all_kernel_info_);
@@ -208,6 +230,19 @@ void CPUProfiler::RecordGpuOneStepStartEndInfo() {
       gpu_instance->GetEnableFlag() && gpu_instance->GetOpTimeFlag()) {
     gpu_instance->RecordOneStepStartEndInfo();
   }
+}
+
+void CPUProfiler::RecordMemoryPoolInfo(const size_t total_allocated, const size_t total_reserved,
+                                       const size_t used_by_event_mem) {
+  if (!GetEnableFlag() || !GetProfileMemoryFlag()) {
+    return;
+  }
+  MemoryPoolInfo memory_info;
+  memory_info.time_stamp = GetHostMonoTimeStamp();
+  memory_info.total_allocated = total_allocated;
+  memory_info.total_reserved = total_reserved;
+  memory_info.total_active = total_allocated + used_by_event_mem;
+  memory_info_list_.push_back(memory_info);
 }
 }  // namespace cpu
 }  // namespace profiler

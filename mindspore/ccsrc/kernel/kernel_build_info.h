@@ -131,6 +131,8 @@ class BACKEND_EXPORT KernelBuildInfo {
 
   void SetOutputsDeviceType(const std::vector<TypeId> &outputs_device_type);
 
+  void SetInputsReshapeType(const std::vector<std::string> &input_reshape_type);
+
   OpPattern op_pattern() const { return op_pattern_; }
 
   std::vector<nlohmann::json> output_data_desc() const { return output_data_desc_; }
@@ -210,6 +212,7 @@ class BACKEND_EXPORT KernelBuildInfo::KernelBuildInfoBuilder {
       (void)kernel_build_info_->output_reshape_type_.emplace_back(kernel_build_info->GetOutputReshapeType(index));
     }
     kernel_build_info_->outputs_kernel_object_type_ = kernel_build_info->GetAllOutputKernelObjectTypes();
+    SetValid(kernel_build_info->valid());
   }
 
   ~KernelBuildInfoBuilder() = default;

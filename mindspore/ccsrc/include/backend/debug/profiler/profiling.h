@@ -72,6 +72,13 @@ struct HostProfileData {
   uint64_t time_stamp = 0;
 };
 
+struct MemoryPoolInfo {
+  uint64_t time_stamp = 0;
+  size_t total_allocated = 0;
+  size_t total_reserved = 0;
+  size_t total_active = 0;
+};
+
 class BACKEND_EXPORT ProfilerManager {
  public:
   static std::shared_ptr<ProfilerManager> &GetInstance();
@@ -110,12 +117,16 @@ class BACKEND_EXPORT Profiler {
   bool IsInitialized() const { return init_flag_; }
   virtual void Start() = 0;
   virtual void Stop() = 0;
+  virtual void StepStart(uint64_t /* step_id */, void * /* stream */) {}
+  virtual void StepStop() {}
   virtual void StepProfilingEnable(const bool enable_flag) = 0;
   virtual void OpDataProducerEnd() = 0;
   void RecordOneStepStartEndInfo();
   bool GetEnableFlag() const { return enable_flag_; }
   void EnableOpTime() { op_time_ = true; }
+  void EnableProfileMemory() { profile_memory_ = true; }
   bool GetOpTimeFlag() const { return op_time_; }
+  bool GetProfileMemoryFlag() const { return profile_memory_; }
   std::string GetProfilingOptions() const { return profiling_options_; }
   std::string ProfileDataPath() const { return profile_data_path_; }
   void RecordOneStepStartEndInfo(std::string op_name);
@@ -126,6 +137,7 @@ class BACKEND_EXPORT Profiler {
   bool GetParallelStrategyEnableFlag() const { return is_parallel_strategy; }
   void SyncEnable(const bool enable_flag);
   void DataProcessEnable(const bool enable_flag);
+  bool EnableHostStack() const { return host_stack_ && enable_flag_; }
 
  protected:
   void SetRunTimeData(const std::string &op_name, const float time_elapsed);
@@ -140,11 +152,13 @@ class BACKEND_EXPORT Profiler {
   std::pair<double, double> single_op_launch_start_time_end_time_;
   bool enable_flag_ = false;
   bool op_time_ = false;
+  bool profile_memory_ = false;
   bool has_find_ = false;
   bool is_parallel_strategy = false;
   bool init_flag_ = false;
   std::string profile_data_path_;
   std::unordered_map<std::string, OpInfo> op_info_map_;
+  std::vector<MemoryPoolInfo> memory_info_list_;
   OneStepStartEndInfo step_start_end_info_;
   std::vector<OneStepStartEndInfo> all_step_start_end_info_;
   std::vector<std::string> step_start_end_info_vector_;
@@ -156,6 +170,7 @@ class BACKEND_EXPORT Profiler {
   bool sync_enable_flag_ = true;
   bool data_process_enable_ = false;
   std::string op_type_ = "GetNext";
+  bool host_stack_ = false;
 
  private:
   static std::map<std::string, std::shared_ptr<Profiler>> &GetInstanceMap();
@@ -172,6 +187,11 @@ BACKEND_EXPORT void CollectHostInfo(
 #ifdef __linux__
 BACKEND_EXPORT void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path);
 #endif
+
+BACKEND_EXPORT uint64_t GetClockTime();
+
+BACKEND_EXPORT uint64_t GetClockSyscnt();
+
 }  // namespace profiler
 }  // namespace mindspore
 

@@ -46,7 +46,7 @@ DataType
 
   * **Numeric Type**
 
-    Currently, MindSpore supports ``Int`` type, ``Uint`` type, ``Float`` type and ``Complex`` type.
+    Currently, MindSpore supports ``int`` type, ``uint`` type, ``float`` type and ``complex`` type.
     The following table lists the details.
 
     ==============================================   =============================
@@ -89,6 +89,25 @@ DataType
     ``type_none``                   No matching return type, corresponding to the ``type(None)`` in Python.
     ``symbolic_key``                The value of a variable is used as a key of the variable in ``env_type`` .
     ``env_type``                    Used to store the gradient of the free variable of a function, where the key is the ``symbolic_key`` of the free variable's node and the value is the gradient.
+    ============================   =================
+
+.. class:: mindspore.common.np_dtype
+
+  ``np_dtype`` expands Numpy's data types.
+
+  The actual path of ``np_dtype`` is ``/mindspore/common/np_dtype.py``.
+  Run the following command to import the package:
+
+  .. code-block::
+
+      from mindspore.common import np_dtype
+
+  * **Numeric Type**
+
+    ============================   =================
+    Type                            Description
+    ============================   =================
+    ``bfloat16``                   The ``bfloat16`` data type under NumPy. This type is only used to construct Tensor of type ``bfloat16``, and does not guarantee the full computing power under Numpy. Takes effect only if the version of Numpy at runtime is not less than the version of Numpy at compilation.
     ============================   =================
 
 
@@ -137,6 +156,21 @@ Seed
     mindspore.set_seed
     mindspore.get_seed
 
+Random Number Generator
+-----------------------
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.get_rng_state
+    mindspore.Generator
+    mindspore.initial_seed
+    mindspore.manual_seed
+    mindspore.seed
+    mindspore.set_rng_state
+
 Serialization
 -------------
 
@@ -147,13 +181,16 @@ Serialization
 
     mindspore.async_ckpt_thread_status
     mindspore.build_searched_strategy
+    mindspore.check_checkpoint
     mindspore.convert_model
     mindspore.export
     mindspore.load
     mindspore.load_checkpoint
+    mindspore.load_checkpoint_async
     mindspore.load_distributed_checkpoint
     mindspore.load_mindir
     mindspore.load_param_into_net
+    mindspore.load_segmented_checkpoints
     mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
     mindspore.obfuscate_model
@@ -202,8 +239,13 @@ Parallel
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.Layout
+    mindspore.parameter_broadcast
+    mindspore.recompute
+    mindspore.reshard
     mindspore.shard
-
+    mindspore.sync_pipeline_shared_parameters
+    
 JIT
 ---
 
@@ -221,6 +263,7 @@ JIT
     mindspore.mutable
     mindspore.constexpr
     mindspore.lazy_inline
+    mindspore.no_inline
 
 Tool
 -----
@@ -234,6 +277,7 @@ Dataset Helper
     :template: classtemplate.rst
 
     mindspore.DatasetHelper
+    mindspore.Symbol
     mindspore.connect_network_with_dataset
     mindspore.data_sink
 

@@ -80,6 +80,8 @@ const char kCopyActorNameSignFromStore[] = "_device_tensor_store:";
 const char kMemSwapInActorNameSuffix[] = "_MemorySwapInActor";
 const char kMemSwapOutActorNameSuffix[] = "_MemorySwapOutActor";
 const char kMemSwapActorNamePrefix[] = "MemorySwapActor_";
+const char kKernelInferActorNamePrefix[] = "KernelInferActor_";
+const char kKernelResizeActorNamePrefix[] = "KernelResizeActor_";
 
 enum class KernelTransformType {
   kUnknown,
@@ -87,6 +89,8 @@ enum class KernelTransformType {
   kDeviceDataSourceActor,
   kHostDataSourceActor,
   kKernelActor,
+  kKernelInferActor,
+  kKernelResizeActor,
   kCustomActor,
   // Super kernel actor represents the sink executing of graph which is the combination of kernels.
   kSuperKernelActor,
@@ -112,12 +116,17 @@ enum class KernelTransformType {
   // Memory actor type.
   kMemoryAllocActor,
   kMemoryFreeActor,
-  kMemorySwapActor
+  kMemorySwapActor,
+  // Inner control flow actor type.
+  kConditionGatherActor,
+  kConditionSwitchActor
 };
 
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
   do {                                                         \
-    (op_context).error_info_ = message;                        \
+    if ((op_context).error_info_.empty()) {                    \
+      (op_context).error_info_ = message;                      \
+    }                                                          \
     (op_context).SetFailed(kFailure);                          \
     return;                                                    \
   } while (0);
@@ -133,7 +142,9 @@ enum class KernelTransformType {
     if ((strategy) == GraphExecutionStrategy::kStep) {                               \
       MS_LOG(EXCEPTION) << (message);                                                \
     }                                                                                \
-    (op_context).error_info_ = message;                                              \
+    if ((op_context).error_info_.empty()) {                                          \
+      (op_context).error_info_ = message;                                            \
+    }                                                                                \
     (op_context).SetFailed(kFailure);                                                \
     return;                                                                          \
   } while (0);
@@ -151,11 +162,94 @@ enum class KernelTransformType {
     }                                                                                                              \
     if ((strategy) == GraphExecutionStrategy::kStep) {                                                             \
       MS_LOG(EXCEPTION) << message;                                                                                \
+    } else {                                                                                                       \
+      MS_LOG(ERROR) << message;                                                                                    \
     }                                                                                                              \
-    (op_context).error_info_ = message;                                                                            \
+    if ((op_context).error_info_.empty()) {                                                                        \
+      (op_context).error_info_ = message;                                                                          \
+    }                                                                                                              \
     (op_context).SetFailed(kFailure);                                                                              \
     return;                                                                                                        \
   } while (0);
+
+enum MemoryType {
+  kOutputMem = 0,
+  kWorkspaceMem = 1,
+};
+
+struct KernelMemoryTraceBlock {
+  KernelMemoryTraceBlock(const CNodePtr &kernel, void *start, size_t size, MemoryType mem_type, size_t index)
+      : kernel_(kernel),
+        start_(reinterpret_cast<uint8_t *>(start)),
+        end_(reinterpret_cast<uint8_t *>(start) + size),
+        size_(size),
+        mem_type_(mem_type),
+        index_(index),
+        in_memory_trace_block_index_(0),
+        offset_in_memory_trace_block_(0) {}
+
+  CNodePtr kernel_;
+  uint8_t *start_;
+  uint8_t *end_;
+  size_t size_;
+  MemoryType mem_type_;
+  size_t index_;
+
+  size_t in_memory_trace_block_index_;
+  size_t offset_in_memory_trace_block_;
+};
+
+struct MemoryTraceBlock {
+  MemoryTraceBlock(uint8_t *start, size_t size) : start_(start), end_(start + size), size_(size) {}
+
+  uint8_t *start_;
+  uint8_t *end_;
+  size_t size_;
+};
+
+using KernelMemoryTraceBlockPtr = std::shared_ptr<KernelMemoryTraceBlock>;
+using MemoryTraceBlockPtr = std::shared_ptr<MemoryTraceBlock>;
+
+class MemoryTraceManager {
+ public:
+  static MemoryTraceManager &GetInstance() {
+    static MemoryTraceManager instance;
+    return instance;
+  }
+
+  void ReserveKernelMemoryBlocks(size_t size, const DeviceContext *device_context);
+
+  void PickMemoryTrackInfoForGraph(uint32_t graph_id);
+
+  void AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockPtr &block, const DeviceContext *device_context);
+
+  const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>> &GetMergeBlocks();
+
+  const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &GetAllKernelBlocksnfo();
+
+  void MergeBlocks();
+
+  void Clear();
+
+ private:
+  MemoryTraceManager() = default;
+  ~MemoryTraceManager() = default;
+  DISABLE_COPY_AND_ASSIGN(MemoryTraceManager);
+
+  void MergeBlocksForSameDeviceContext(std::vector<KernelMemoryTraceBlockPtr> *kernel_memory_trace_blocks,
+                                       std::vector<MemoryTraceBlockPtr> *merged_memory_trace_blocks);
+
+  std::shared_ptr<std::map<const DeviceContext *, std::vector<KernelMemoryTraceBlockPtr>>> kernel_memory_trace_blocks_;
+  std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>> merged_memory_trace_blocks_;
+  std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> kernel_to_block_;
+
+  std::map<uint32_t, std::shared_ptr<std::map<const DeviceContext *, std::vector<KernelMemoryTraceBlockPtr>>>>
+    graph_to_kernel_memory_trace_blocks_;
+  std::map<uint32_t, std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>>>
+    graph_to_merged_memory_trace_blocks_;
+  std::map<uint32_t, std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>>
+    graph_to_kernel_blocks_;
+};
 
 // Encapsulate the actor APIs associated with execution.
 class ActorDispatcher {
@@ -222,6 +316,14 @@ class ActorDispatcher {
   }
   static bool is_multi_thread_execution() { return is_multi_thread_execution_; }
 
+  static void set_enable_multi_stream(bool enable_multi_stream) { enable_multi_stream_ = enable_multi_stream; }
+  static bool enable_multi_stream() { return enable_multi_stream_; }
+
+  static bool has_kernel_need_user_data() { return has_kernel_need_user_data_; }
+  static void set_has_kernel_need_user_data(bool has_kernel_need_user_data) {
+    has_kernel_need_user_data_ = has_kernel_need_user_data;
+  }
+
   static bool is_memory_allocation_sync() { return is_memory_allocation_sync_; }
   static void set_is_memory_allocation_sync(bool is_memory_allocation_sync) {
     is_memory_allocation_sync_ = is_memory_allocation_sync;
@@ -230,9 +332,36 @@ class ActorDispatcher {
   static bool is_memory_free_sync() { return is_memory_free_sync_; }
   static void set_is_memory_free_sync(bool is_memory_free_sync) { is_memory_free_sync_ = is_memory_free_sync; }
 
-  // The first five executions are for warm-up, the next five executions are statistics of multi thread execution time,
-  // and the next next five executions are statistics of single thread execution time. The first 30 step which do search
-  // if there are cpu kernels.
+  static void set_enable_runtime_multi_pipeline(bool enable_runtime_multi_pipeline) {
+    enable_runtime_multi_pipeline_ = enable_runtime_multi_pipeline;
+  }
+  static void set_enable_static_shape(bool enable_static_shape) { enable_static_shape_ = enable_static_shape; }
+  static bool enable_static_shape() { return enable_static_shape_; }
+  static bool enable_runtime_multi_pipeline() { return enable_runtime_multi_pipeline_; }
+
+  static void set_enable_async_launch_kernel(bool enable_async_launch_kernel) {
+    enable_async_launch_kernel_ = enable_async_launch_kernel;
+  }
+  static bool enable_async_launch_kernel() { return enable_async_launch_kernel_; }
+
+  static void set_disable_kbk_sub_graph_execute(bool disable_kbk_sub_graph_execute) {
+    disable_kbk_sub_graph_execute_ = disable_kbk_sub_graph_execute;
+  }
+  static bool disable_kbk_sub_graph_execute() { return disable_kbk_sub_graph_execute_; }
+
+  static void set_enable_trace_dynamic_memory(bool enable_trace_dynamic_memory) {
+    enable_trace_dynamic_memory_ = enable_trace_dynamic_memory;
+  }
+  static bool enable_trace_dynamic_memory() { return enable_trace_dynamic_memory_; }
+
+  static void set_enable_use_trace_memory(bool enable_use_trace_memory) {
+    enable_use_trace_memory_ = enable_use_trace_memory;
+  }
+  static bool enable_use_trace_memory() { return enable_use_trace_memory_; }
+
+  // The first five executions are for warm-up, the next five executions are statistics of multi thread execution
+  // time, and the next next five executions are statistics of single thread execution time. The first 30 step which
+  // do search if there are cpu kernels.
   static constexpr size_t kMultiThreadExecutionCountBegin{31};
   static constexpr size_t kMultiThreadExecutionCountEnd{40};
   static constexpr size_t kSingleThreadExecutionCountBegin{41};
@@ -250,10 +379,23 @@ class ActorDispatcher {
   // that of single thread, so single thread execution is required at this time.
   static bool is_multi_thread_execution_;
 
+  // Indicate whether use multi stream to execute.
+  static bool enable_multi_stream_;
+
+  // Indicate whether the actor set which is running contains kernel which need user data.
+  static bool has_kernel_need_user_data_;
+
   // Decide whether alloc and free memory synchronously.
   // The memory manager actor will not send and recv message if true.
   static bool is_memory_allocation_sync_;
   static bool is_memory_free_sync_;
+
+  static bool enable_runtime_multi_pipeline_;
+  static bool enable_static_shape_;
+  static bool enable_async_launch_kernel_;
+  static bool disable_kbk_sub_graph_execute_;
+  static bool enable_trace_dynamic_memory_;
+  static bool enable_use_trace_memory_;
 };
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context);
@@ -279,6 +421,7 @@ bool IsSkippedKernelActor(const AnfNodePtr &node);
 
 bool IsRpcActor(const AnfNodePtr &node);
 
+bool IsInnerControlFlowActor(const AnfNodePtr &node);
 // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
 // related to the input of this kernel graph.
 bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph);
@@ -292,6 +435,23 @@ bool IsMemoryActor(KernelTransformType actor_type);
 
 // Judge whether skip the launch by the env MS_KERNEL_LAUNCH_SKIP.
 bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph);
+
+// Whether enable asynchronously infer shape and resize kernel mod by KernelInferActor and KernelResizeActor.
+bool EnableAsyncInfer();
+
+bool EnableTraceMemory();
+
+void ResetTraceMemoryStatus();
+
+// Kernel by kernel sub graph execute mode need not send actor message by kernel actor, just launch all kernels in
+// super kernel actor directly.
+bool EnableKbkSubGraphExecute();
+
+// If enable async launch kernel, wait all kernels launch task finish.
+// If enable infer->resize->launch pipeline, also wait all infer, resize and launch task finish.
+bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, bool wait_kernel_launch_finish = true);
+
+size_t GetDefragMemoryStepFreq();
 
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
@@ -317,6 +477,10 @@ std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &node, const Kerne
 
 // Check whether this process is parameter server and enable embedding cache.
 bool is_embedding_cache_server();
+
+bool IsTwoPhaseInfer();
+std::string GetActorIdByKernel(const AnfNodePtr &node);
+std::string GenerateActorIdByKernel(const AnfNodePtr &node);
 }  // namespace runtime
 }  // namespace mindspore
 

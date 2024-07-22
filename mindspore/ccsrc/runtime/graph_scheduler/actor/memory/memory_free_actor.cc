@@ -15,6 +15,7 @@
  */
 
 #include "runtime/graph_scheduler/actor/memory/memory_free_actor.h"
+
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 
 namespace mindspore {

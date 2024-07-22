@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
-#include <algorithm>
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
+#include <algorithm>
+#include <utility>
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
+#include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "runtime/mem.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
-#include "acl/acl_rt.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -30,6 +32,8 @@ namespace ascend {
 // The minimum unit size (8MB) of memory block used for dynamic extend in graph run mode.
 static const size_t ASCEND_COMMON_POOL_ALLOC_UNIT_SIZE_FOR_GRAPH_RUN_MODE = 8 << 20;
 constexpr char kGlobalOverflowWorkspace[] = "GLOBAL_OVERFLOW_WORKSPACE";
+
+AscendMemoryPool::AscendMemoryPool() { SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled()); }
 
 void AscendMemoryPool::SetMemPoolBlockSize(size_t available_device_mem_size) {
   auto ms_context = MsContext::GetInstance();
@@ -63,12 +67,25 @@ void AscendMemoryPool::SetMemPoolBlockSize(size_t available_device_mem_size) {
   }
 }
 
+namespace {
+bool NoAdditionalMemory() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  const auto is_cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
+  const auto is_multi_graph_sink = context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
+  const auto is_task_sink = context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  return (is_cell_reuse || is_multi_graph_sink) && is_task_sink;
+}
+}  // namespace
+
 size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle) {
   auto device_free_mem_size = free_mem_size();
   if (device_free_mem_size < size && common::IsNeedProfileMemory()) {
     device_free_mem_size = size;
   }
   if (device_free_mem_size < size) {
+    MS_LOG(INFO) << "The device memory is not enough, the free memory size is " << device_free_mem_size
+                 << ", but the alloc size is " << size;
     MS_LOG(INFO) << "The dynamic memory pool total size is "
                  << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
                  << "M, total used size is "
@@ -105,10 +122,7 @@ size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_
   }
 
   alloc_mem_size = std::min(alloc_mem_size, device_free_mem_size);
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  const auto is_cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
-  if (is_cell_reuse && !need_recycle) {
+  if (NoAdditionalMemory() && !need_recycle) {
     alloc_mem_size = std::min(alloc_mem_size, size);
   }
   return alloc_mem_size;
@@ -135,7 +149,7 @@ DeviceMemPtr AscendMemoryPool::AllocOverflowTensorMem(size_t size, bool from_per
   }
   DeviceMemPtr overflow_memory_ptr = AllocTensorMem(align_size, from_persistent_mem);
   MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
-  auto acl_ret = aclrtMemset(overflow_memory_ptr, align_size, 0, align_size);
+  auto acl_ret = CALL_ASCEND_API(aclrtMemset, overflow_memory_ptr, align_size, 0, align_size);
   if (acl_ret != ACL_RT_SUCCESS) {
     MS_LOG(EXCEPTION) << "Clear overflow memory failed, aclrtMemset size = " << align_size << ", ret = " << acl_ret;
   }
@@ -144,7 +158,7 @@ DeviceMemPtr AscendMemoryPool::AllocOverflowTensorMem(size_t size, bool from_per
 }
 
 size_t AscendMemoryPool::GetMaxUsedMemSize() const {
-  void *min_used_addr = GetMinUsedMemoryAddr();
+  void *min_used_addr = GetMinUsingMemoryAddr();
   if (min_used_addr == nullptr) {
     return 0;
   }
@@ -160,15 +174,37 @@ const bool AscendMemoryPool::IsEnableEagerFree() const {
 const bool AscendMemoryPool::SyncAllStreams() { return AscendStreamMng::GetInstance().SyncAllStreams(); }
 
 size_t AscendMemoryPool::AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) {
-  return AscendGmemAdapter::GetInstance().AllocDeviceMem(size, addr);
+  if (IsEnableVmm()) {
+    return AscendVmmAdapter::GetInstance().AllocDeviceMem(size, addr);
+  } else if (IsEnableEagerFree()) {
+    return AscendGmemAdapter::GetInstance().AllocDeviceMem(size, addr);
+  } else {
+    MS_LOG(EXCEPTION) << "Eager free and VMM are both disabled.";
+  }
 }
 
 size_t AscendMemoryPool::FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) {
-  return AscendGmemAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
+  if (IsEnableVmm()) {
+    return AscendVmmAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
+  } else if (IsEnableEagerFree()) {
+    return AscendGmemAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
+  } else {
+    MS_LOG(EXCEPTION) << "Eager free and VMM are both disabled.";
+  }
+}
+
+size_t AscendMemoryPool::MmapDeviceMem(const size_t size, const DeviceMemPtr addr) {
+  return AscendVmmAdapter::GetInstance().MmapDeviceMem(size, addr, total_mem_size());
 }
 
 bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   MS_EXCEPTION_IF_NULL(addr);
+  int64_t max_actual = ActualPeakStatistics();
+  MS_LOG(INFO) << "Max actual used memory size is " << max_actual;
+  AscendMemAdapter::GetInstance().UpdateActualPeakMemory(max_actual);
+  int64_t max_peak = UsedMemPeakStatistics();
+  MS_LOG(INFO) << "Max peak used memory size is " << max_peak;
+  AscendMemAdapter::GetInstance().UpdateUsedPeakMemory(max_peak);
   return AscendMemAdapter::GetInstance().FreeStaticDevMem(addr);
 }
 
@@ -178,9 +214,19 @@ void AscendMemoryPool::ResetIdleMemBuf() const {
     if (mem_mng->mem_block_list_.empty()) {
       return;
     }
-    for (const auto &it : mem_mng->idle_mem_buf_map_) {
-      MS_EXCEPTION_IF_NULL(it.second);
-      (void)aclrtMemset(it.second->device_addr_, it.first, 0, it.first);
+    const auto &stream_ids = mem_mng->GetStreamIds();
+    for (const auto stream_id : stream_ids) {
+      auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufIdle);
+      const auto &&iter = mem_mng->mem_bufs_.find(key);
+      if (iter == mem_mng->mem_bufs_.end()) {
+        continue;
+      }
+      const auto &mem_buf_map = iter->second;
+      for (auto &&idle_iter = mem_buf_map.begin(); idle_iter != mem_buf_map.end(); idle_iter++) {
+        auto &mem_buf = idle_iter->second;
+        MS_EXCEPTION_IF_NULL(mem_buf);
+        (void)CALL_ASCEND_API(aclrtMemset, mem_buf->device_addr_, mem_buf->size_, 0, mem_buf->size_);
+      }
     }
   };
   fn(persistent_mem());
@@ -189,7 +235,14 @@ void AscendMemoryPool::ResetIdleMemBuf() const {
 
 size_t AscendMemoryPool::free_mem_size() { return AscendMemAdapter::GetInstance().FreeDevMemSize(); }
 
-uint64_t AscendMemoryPool::total_mem_size() const { return AscendMemAdapter::GetInstance().MaxHbmSizeForMs(); }
+uint64_t AscendMemoryPool::total_mem_size() const {
+  static constexpr uint64_t kMaxHbmSize = 1LL << 40;
+  if (common::IsNeedProfileMemory()) {
+    return kMaxHbmSize;
+  } else {
+    return AscendMemAdapter::GetInstance().MaxHbmSizeForMs();
+  }
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

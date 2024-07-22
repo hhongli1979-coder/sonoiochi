@@ -54,6 +54,7 @@ class ParallelValidator:
         >>> assert validator.check_graph_structure(sub_graph, graph_id=1)
 
     """
+
     def __init__(self, net, phase):
         self._parameter_layout_dict = net.parameter_layout_dict
         self._graph_info_dict = _cell_graph_executor._graph_executor.get_parallel_graph_info(phase)
@@ -73,7 +74,7 @@ class ParallelValidator:
 
         if param_name not in self._parameter_layout_dict.keys():
             return False
-        return self._parameter_layout_dict[param_name] == layout
+        return self._parameter_layout_dict[param_name][:6] == layout
 
     def check_parameter_shape(self, param_name: str, shape: [tuple, list]) -> bool:
         """Verify parameter shape"""
@@ -106,7 +107,15 @@ class ParallelValidator:
         if node_name not in cnode_info_dict.keys():
             return False
         inputs = cnode_info_dict[node_name]['inputs']
-        return inputs == expect_inputs
+        if len(inputs) != len(expect_inputs):
+            return False
+        result = []
+        for i in range(len(expect_inputs)):
+            if isinstance(expect_inputs[i], (int, list, tuple)) and isinstance(inputs[i], str):
+                result.append(str(expect_inputs[i]) in inputs[i])
+                continue
+            result.append(expect_inputs[i] == inputs[i])
+        return all(result)
 
     def check_node_inputs_fuzzy_match(self, node_name: str, expect_inputs: [tuple, list], graph_id=0) -> bool:
         """Verify node inputs fuzzy match"""
@@ -124,9 +133,17 @@ class ParallelValidator:
             return False
 
         for i in range(inputs_len):
-            if inputs[i].find(expect_inputs[i]) == -1:
+            if isinstance(inputs[i], int):
+                if not isinstance(expect_inputs[i], int) or inputs[i] != expect_inputs[i]:
+                    return False
+            elif inputs[i].find(expect_inputs[i]) == -1:
                 return False
         return True
+
+    def _is_shape(self, input_shape, expect_input):
+        flag1 = [isinstance(i, int) for i in input_shape]
+        flag2 = [isinstance(i, int) for i in expect_input]
+        return all(flag1) and all(flag2)
 
     def check_node_inputs_has(self, node_name: str, expect_inputs: [tuple, list], graph_id=0) -> bool:
         """Verify node inputs fuzzy match"""
@@ -140,15 +157,16 @@ class ParallelValidator:
         inputs = cnode_info_dict[node_name]['inputs']
         expect_len = len(expect_inputs)
         inputs_len = len(inputs)
-
+        if self._is_shape(inputs, expect_inputs):
+            return inputs == expect_inputs
         for i in range(expect_len):
             found = False
             for j in range(inputs_len):
-                if isinstance(inputs[j], int):
+                if isinstance(inputs[j], int) or isinstance(expect_inputs[i], int):
                     if inputs[j] == expect_inputs[i]:
                         return True
                     continue
-                if inputs[j].find(expect_inputs[i]) != -1:
+                if isinstance(expect_inputs[i], str) and inputs[j].find(expect_inputs[i]) != -1:
                     found = True
                     break
             if found is False:

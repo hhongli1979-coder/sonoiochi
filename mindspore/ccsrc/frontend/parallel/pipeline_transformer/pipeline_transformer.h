@@ -62,9 +62,9 @@ class PipelineTransformer {
   void ElimGraphStage();
   void ModifyParameterList();
 
-  void CreateForwardGroup();
   AnfNodePtr GetArgumentsByParameter(const AnfNodePtr &parameter);
   void RemoveMonadNode();
+  bool HasNoUpdateParameter();
   AnfNodePtr CreateTupleZeroTensor(const AnfNodePtr &node, size_t index);
   std::vector<AnfNodePtr> GetLoadNodeByParam(const AnfNodePtr &param) const;
   AnfNodePtr ActualOp(const AnfNodePtr &node);
@@ -96,7 +96,8 @@ class PipelineTransformer {
   void RedundancyNode(const AnfNodePtr &node, mindspore::HashMap<CNodePtr, std::vector<AnfNodePtr>> *make_tuple_map);
   bool IsRedundancyParameter(const AnfNodePtr &parameter, const std::vector<AnfNodePtr> &non_cloned_parameters);
   void ElimParameter();
-  tensor::TensorPtr CreateZeroseOutput(const AnfNodePtr &node, size_t index);
+  void FreezeGradient();
+  AnfNodePtr CreateZeroseOutput(const AnfNodePtr &node, size_t index);
   AnfNodePtr GetZeroOutputs(const FuncGraphPtr &graph);
 
   std::pair<OperatorInfoPtr, int> GetOpInfoPair(const AnfNodePtr &node, const AnfNodePtr &graph_param,
@@ -117,23 +118,25 @@ class PipelineTransformer {
   bool GetStageByArgument(const CNodePtr &node, size_t index, const std::vector<AnfNodePtr> &parameters,
                           const NodeUsersMap &node_users_map, std::set<int64_t> *const parameter_stage);
   size_t GetBatchAxisForInput(const AnfNodeIndexSet &input_node_users) const;
+  void UpdateParameterSharedInfo(const AnfNodePtr &node, const AnfNodePtr &communcate_op, bool is_send);
+  void FillParameterStage(const CNodePtr &node, std::set<int64_t> *const parameter_stage);
   FuncGraphManagerPtr manager_;
-  int64_t stage_;
+  int64_t stage_ = 0;
   FuncGraphPtr root_;
   FuncGraphPtr main_graph_;
   FuncGraphPtr shared_cell_;
   AnfNodePtr virtual_dataset_;
-  int64_t global_rank_;
-  int64_t per_stage_rank_num_;
+  int64_t global_rank_ = 0;
+  int64_t per_stage_rank_num_ = 1;
   TypePtr type_ptr_;
   ValueListPtr shape_;
   AnfNodePtr virtual_param_;
   int64_t micro_size_ = 0;
-  std::vector<std::string> group_ = {};
   mindspore::HashMap<AnfNodePtr, std::set<int64_t>> parameter_color_map_ = {};
   bool is_train_{true};
   std::vector<AnfNodePtr> shared_cell_users_;
   bool enable_share_cell_ = false;
+  std::string world_group_;
 };
 
 bool IsInWhiteList(const CNodePtr &cnode);
@@ -141,17 +144,21 @@ std::pair<ValueListPtr, TypePtr> GetShapeType(const AnfNodePtr &node, const Shap
 
 class NodeStageInfo {
  public:
-  explicit NodeStageInfo(int64_t stage) : stage_(stage) {}
+  explicit NodeStageInfo(int64_t stage, int64_t chunk = 0) : stage_(stage), chunk_(chunk) {}
   ~NodeStageInfo() = default;
 
   int64_t stage() const { return stage_; }
+  int64_t chunk() const { return chunk_; }
+  void set_chunk(int64_t chunk) { chunk_ = chunk; }
 
   // Key for user data.
   constexpr static char key[] = "NodeStageInfo";
 
  private:
   int64_t stage_;
+  int64_t chunk_;
 };
+size_t MicroSize(const AnfNodeIndexSet &input_node_users);
 }  // namespace parallel
 }  // namespace mindspore
 
