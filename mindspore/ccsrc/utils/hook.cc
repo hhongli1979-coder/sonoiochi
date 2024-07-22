@@ -50,7 +50,8 @@ void RunHook(std::map<uint64_t, py::function> *hook_map, py::tuple *arg) {
       // Flatten input
       auto res = (it->second)(*(*arg));
       if (py::isinstance<py::none>(res)) {
-        MS_EXCEPTION(ValueError) << "Get None result for hook call";
+        ++it;
+        continue;
       }
       if (MS_UNLIKELY(py::isinstance<py::tuple>(res) || py::isinstance<py::list>(res))) {
         auto tuple = py::cast<py::tuple>(res);
