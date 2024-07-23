@@ -25,6 +25,7 @@ namespace transform {
 ORIGIN_METHOD(aclrtCreateContext, aclError, aclrtContext *, int32_t)
 ORIGIN_METHOD(aclrtCreateEvent, aclError, aclrtEvent *)
 ORIGIN_METHOD(aclrtCreateEventWithFlag, aclError, aclrtEvent *, uint32_t)
+ORIGIN_METHOD(aclrtCreateEventExWithFlag, aclError, aclrtEvent *, uint32_t)
 ORIGIN_METHOD(aclrtCreateStreamWithConfig, aclError, aclrtStream *, uint32_t, uint32_t)
 ORIGIN_METHOD(aclrtDestroyContext, aclError, aclrtContext)
 ORIGIN_METHOD(aclrtDestroyEvent, aclError, aclrtEvent)
@@ -77,6 +78,8 @@ ORIGIN_METHOD(aclrtCtxSetSysParamOpt, aclError, aclSysParamOpt, int64_t)
 extern aclrtCreateContextFunObj aclrtCreateContext_;
 extern aclrtCreateEventFunObj aclrtCreateEvent_;
 extern aclrtCreateEventWithFlagFunObj aclrtCreateEventWithFlag_;
+// aclrtCreateEventExWithFlag_ is a high performance interface compared to aclrtCreateEventWithFlag_
+extern aclrtCreateEventExWithFlagFunObj aclrtCreateEventExWithFlag_;
 extern aclrtCreateStreamWithConfigFunObj aclrtCreateStreamWithConfig_;
 extern aclrtDestroyContextFunObj aclrtDestroyContext_;
 extern aclrtDestroyEventFunObj aclrtDestroyEvent_;

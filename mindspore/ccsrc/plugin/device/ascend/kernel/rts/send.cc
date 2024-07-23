@@ -34,22 +34,18 @@ bool SendKernel::Init(const AnfNodePtr &anf_node) {
   }
   event_id_ = GetValue<uint32_t>(primitive->GetAttr(kAttrEventId));
 
-  if (common::AnfAlgo::HasNodeAttr(kAttrRecordEvent, anf_node->cast<CNodePtr>())) {
-    event_ = reinterpret_cast<aclrtEvent>(GetValue<uintptr_t>(primitive->GetAttr(kAttrRecordEvent)));
-  }
   MS_LOG(INFO) << "send op event id:" << event_id_;
   return true;
 }
 
 bool SendKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
                         const std::vector<KernelTensor *> &, void *stream_ptr) {
-  MS_EXCEPTION_IF_NULL(event_);
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto status = CALL_ASCEND_API(aclrtRecordEvent, event_, stream_ptr);
-  if (status != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Send op aclrtRecordEvent failed!";
-    return false;
-  }
+
+  auto event = lease_event_func_(event_id_);
+  MS_LOG(DEBUG) << "Record event : " << event << ", on stream : " << stream_ptr << ".";
+  event->set_record_stream(stream_ptr);
+  event->RecordEvent();
   return true;
 }
 }  // namespace kernel
