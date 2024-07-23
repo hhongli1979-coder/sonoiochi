@@ -36,11 +36,10 @@ bool FillTensorAscend::Launch(const std::vector<KernelTensor *> &inputs, const s
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   if (op_type_ == "aclnnInplaceFillScalar") {
-    ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, outputs[kIndex0], value_));
+    RunOp(stream_ptr, workspace, outputs[kIndex0], value_);
   } else {
-    ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, outputs[kIndex0], inputs[kIndex1]));
+    RunOp(stream_ptr, workspace, outputs[kIndex0], inputs[kIndex1]);
   }
-  RunOp(stream_ptr, workspace);
   return true;
 }
 
