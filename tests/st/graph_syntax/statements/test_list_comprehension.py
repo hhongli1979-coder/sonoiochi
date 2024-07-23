@@ -47,6 +47,31 @@ def test_list_comprehension_with_variable_tensor():
     assert res[2] == 4
 
 
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_nested_list_comprehension_with_variable_tensor():
+    """
+    Feature: Graph isinstance.
+    Description: Nested graph list comprehension syntax with variable input.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(a):
+        x = [i + j + 1 for i in a for j in a]
+        return x
+
+    res = foo(Tensor([1, 2]))
+    assert len(res) == 4
+    assert res[0] == 3
+    assert res[1] == 4
+    assert res[2] == 4
+    assert res[3] == 5
+
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -69,6 +94,32 @@ def test_list_comprehension_with_variable_dict():
     assert len(res) == 2
     assert res[0] == 3
     assert res[1] == 1
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_nested_list_comprehension_with_variable_dict():
+    """
+    Feature: Graph isinstance.
+    Description: Nested graph list comprehension syntax with variable input.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(a):
+        m = {"1": a, "2": a+1, "3": a-1}
+        x = [m[i]+m[j]+1 for i in m if i != "1" for j in m if j != "3"]
+        return x
+
+    res = foo(Tensor([1]))
+    assert len(res) == 4
+    assert res[0] == 4
+    assert res[1] == 5
+    assert res[2] == 2
+    assert res[3] == 3
 
 
 @pytest.mark.level2
@@ -100,6 +151,31 @@ def test_list_comprehension_with_variable_input():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
+def test_nested_list_comprehension_with_variable_input():
+    """
+    Feature: Graph isinstance.
+    Description: Nested graph list comprehension syntax with variable input.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(a):
+        x = [a for i in range(2) for j in range(2)]
+        return x
+
+    res = foo(Tensor([1, 2, 3]))
+    assert len(res) == 4
+    assert np.all(res[0].asnumpy() == np.array([1, 2, 3]))
+    assert np.all(res[1].asnumpy() == np.array([1, 2, 3]))
+    assert np.all(res[2].asnumpy() == np.array([1, 2, 3]))
+    assert np.all(res[3].asnumpy() == np.array([1, 2, 3]))
+
+
+@pytest.mark.level2
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_list_comprehension_with_variable_input_2():
     """
     Feature: Graph isinstance.
@@ -117,6 +193,31 @@ def test_list_comprehension_with_variable_input_2():
     assert np.all(res[0].asnumpy() == np.array([1, 2, 3]))
     assert np.all(res[1].asnumpy() == np.array([2, 3, 4]))
     assert np.all(res[2].asnumpy() == np.array([3, 4, 5]))
+
+
+@pytest.mark.level2
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_nested_list_comprehension_with_variable_input_2():
+    """
+    Feature: Graph isinstance.
+    Description: Nested graph list comprehension syntax with variable input.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(a):
+        x = [a + i + j for i in range(2) for j in range(2)]
+        return x
+
+    res = foo(Tensor([1, 2, 3]))
+    assert len(res) == 4
+    assert np.all(res[0].asnumpy() == np.array([1, 2, 3]))
+    assert np.all(res[1].asnumpy() == np.array([2, 3, 4]))
+    assert np.all(res[2].asnumpy() == np.array([2, 3, 4]))
+    assert np.all(res[3].asnumpy() == np.array([3, 4, 5]))
 
 
 @pytest.mark.level2
@@ -149,6 +250,32 @@ def test_list_comprehension_with_variable_input_3():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
+def test_nested_list_comprehension_with_variable_input_3():
+    """
+    Feature: Graph isinstance.
+    Description: Nested graph list comprehension syntax with variable input.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(a):
+        a = a + 10
+        x = [a + i + j for i in range(2) for j in range(2)]
+        return x
+
+    res = foo(Tensor([1, 2, 3]))
+    assert len(res) == 4
+    assert np.all(res[0].asnumpy() == np.array([11, 12, 13]))
+    assert np.all(res[1].asnumpy() == np.array([12, 13, 14]))
+    assert np.all(res[2].asnumpy() == np.array([12, 13, 14]))
+    assert np.all(res[3].asnumpy() == np.array([13, 14, 15]))
+
+
+@pytest.mark.level2
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_list_comprehension_with_variable_input_and_condition():
     """
     Feature: Graph isinstance.
@@ -159,6 +286,30 @@ def test_list_comprehension_with_variable_input_and_condition():
     @jit
     def foo(a):
         x = [a for i in range(5) if i%2 == 0]
+        return x
+
+    res = foo(Tensor([1, 2, 3]))
+    assert len(res) == 3
+    assert np.all(res[0].asnumpy() == np.array([1, 2, 3]))
+    assert np.all(res[1].asnumpy() == np.array([1, 2, 3]))
+    assert np.all(res[2].asnumpy() == np.array([1, 2, 3]))
+
+
+@pytest.mark.level2
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_nested_list_comprehension_with_variable_input_and_condition():
+    """
+    Feature: Graph isinstance.
+    Description: Nested graph list comprehension syntax with variable input and condition.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(a):
+        x = [a for i in range(5) if i%2 == 0 for j in range(2) if j < 1]
         return x
 
     res = foo(Tensor([1, 2, 3]))
@@ -190,6 +341,30 @@ def test_list_comprehension_with_variable_input_and_condition_2():
     assert np.all(res[0].asnumpy() == np.array([1, 2, 3]))
     assert np.all(res[1].asnumpy() == np.array([3, 4, 5]))
     assert np.all(res[2].asnumpy() == np.array([5, 6, 7]))
+
+@pytest.mark.level2
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_nested_list_comprehension_with_variable_input_and_condition_2():
+    """
+    Feature: Graph isinstance.
+    Description: Graph list comprehension syntax with variable input and condition.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(a):
+        x = [a + i for i in range(4) if i%2 == 0 for j in range(4) if j%2 == 1]
+        return x
+
+    res = foo(Tensor([1, 2, 3]))
+    assert len(res) == 4
+    assert np.all(res[0].asnumpy() == np.array([1, 2, 3]))
+    assert np.all(res[1].asnumpy() == np.array([1, 2, 3]))
+    assert np.all(res[2].asnumpy() == np.array([3, 4, 5]))
+    assert np.all(res[3].asnumpy() == np.array([3, 4, 5]))
 
 
 @pytest.mark.skip(reason="Join error msg change")
@@ -236,6 +411,27 @@ def test_list_comprehension_with_iterator_input():
     assert res == [(1, 4), (1, 5), (2, 4), (2, 5)]
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_nested_list_comprehension_with_iterator_input():
+    """
+    Feature: Graph syntax list comp.
+    Description: Nested graph list comprehension syntax.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo():
+        m = (1, 2)
+        n = (4,)
+        x = [i + j for i in itertools.product(m, n) for j in itertools.product(m, n)]
+        return x
+
+    res = foo()
+    assert res == [(1, 4, 1, 4), (1, 4, 2, 4), (2, 4, 1, 4), (2, 4, 2, 4)]
+
+
 @pytest.mark.skip(reason="AbstractAny cause dynamic length list exist")
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
@@ -252,6 +448,27 @@ def test_list_comprehension_with_iterator_input_2():
         m = (a, b)
         n = (c, d)
         x = [i for i in itertools.product(m, n)]
+        return x
+
+    foo(Tensor([1]), Tensor([2]), Tensor([3]), Tensor([4]))
+
+
+@pytest.mark.skip(reason="AbstractAny cause dynamic length list exist")
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_nested_list_comprehension_with_iterator_input_2():
+    """
+    Feature: Graph syntax list comp.
+    Description: Nested graph list comprehension syntax.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(a, b, c, d):
+        m = (a, b)
+        n = (c, d)
+        x = [i + j for i in itertools.product(m, n) for j in itertools.product(m, n)]
         return x
 
     foo(Tensor([1]), Tensor([2]), Tensor([3]), Tensor([4]))
