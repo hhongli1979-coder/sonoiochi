@@ -17,7 +17,7 @@
 #define MINDSPORE_PI_JIT_EVAL_FRAME_HOOK_H
 
 #include <vector>
-#include "pipeline/jit/pi/pydef.h"
+#include "pipeline/jit/pi/python_adapter/py_frame.h"
 
 namespace mindspore {
 namespace pijit {

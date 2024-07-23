@@ -178,7 +178,7 @@ class SkipBoostInferScope {
 }  // namespace
 
 CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameWrapper &frame, const std::string &phase) {
-  const PyCodeObject *code = frame.Code();
+  const PyCodeObject *code = frame.GetCode().ptr();
   std::string name = py::cast<std::string>(code->co_name);
   MS_EXCEPTION_IF_CHECK_FAIL(!phase.empty(), "Phase name should not be empty for function " + name + ".");
 

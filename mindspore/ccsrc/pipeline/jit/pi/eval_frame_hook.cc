@@ -21,13 +21,13 @@
 namespace mindspore {
 namespace pijit {
 
-#if !IS_PYTHON_3_11_PLUS  // limit this feature at python3.11+
 bool ApplyAutoJit(PyThreadState *ts, EvalFrameObject *f, PyObject **result) {
+#if !IS_PYTHON_3_11_PLUS  // limit this feature at python3.11+
   if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kAutoJit)) {
     return false;
   }
 
-  PyObject *code = reinterpret_cast<PyObject *>(EvalFrameGetCode(f));
+  PyObject *code = reinterpret_cast<PyObject *>(PyFrameWrapper(f).GetCode().ptr());
   auto c = GetJitCompileResults(code);
   if (c == nullptr) {
     if (!kPIJitConfigDefault.ShouldAutoJit(f)) {
@@ -38,8 +38,10 @@ bool ApplyAutoJit(PyThreadState *ts, EvalFrameObject *f, PyObject **result) {
   }
   *result = CallCodeHook(ts, f, c);
   return true;
-}
+#else
+  return false;
 #endif
+}
 
 bool ApplyAutoGrad(PyThreadState *ts, EvalFrameObject *f, PyObject **result) {
   if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kInferOnly)) {
@@ -52,11 +54,9 @@ bool ApplyAutoGrad(PyThreadState *ts, EvalFrameObject *f, PyObject **result) {
 
 PyFrameEvalHookManager::PyFrameEvalHookManager() : func_() {
   this->Register(ApplyAutoGrad);
-#if !IS_PYTHON_3_11_PLUS
   this->Register(ApplyAutoJit);
-#endif
   this->Register([](PyThreadState *ts, EvalFrameObject *f, PyObject **result) {
-    auto c = GetJitCompileResults(EvalFrameGetCode(f));
+    auto c = GetJitCompileResults(PyFrameWrapper(f).GetCode().ptr());
     *result = c != nullptr ? CallCodeHook(ts, f, c) : _PyEval_EvalFrameDefault(ts, f, 0);
     return true;
   });

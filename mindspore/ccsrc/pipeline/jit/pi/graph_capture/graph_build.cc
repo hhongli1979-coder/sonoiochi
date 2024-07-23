@@ -1524,12 +1524,14 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
 
 GraphBuilder::GraphBuilder(const PyFrameWrapper &f)
     : root_(this), parent_(nullptr), graph_(nullptr), current_block_(nullptr) {
-  PyCodeObject *co = f.Code();
-  int argc = GetCodeArgCount(co);
-  int nfrees = PyCode_GetNFreevars(co);
+  auto co_wrapper = f.GetCode();
+  PyCodeObject *co = co_wrapper.ptr();
+  int argc = co_wrapper.ArgCount();
+  int nfrees = co_wrapper.FreeVarsSize();
   int nlocals = co->co_nlocals;
-  int free_offset = f.FastLocalSize() - nfrees;
-  py::object varnames_release_handle = py::reinterpret_steal<py::object>(PyCode_GetVarnames(co));
+  int fast_local_size = co_wrapper.FastLocalSize();
+  int free_offset = fast_local_size - nfrees;
+  auto varnames_release_handle = co_wrapper.VarNames();
   PyObject *names = varnames_release_handle.ptr();
   PyObject **fast_locals = f.FastLocal();
 
@@ -1546,8 +1548,8 @@ GraphBuilder::GraphBuilder(const PyFrameWrapper &f)
     graph_->GetSideEffect()->data()->Track(fast_locals[i], n);
   }
 
-  frame_.ResizeClosure(f.FastLocalSize() - nlocals);
-  for (int fast_index = nlocals; fast_index < f.FastLocalSize(); fast_index++) {
+  frame_.ResizeClosure(fast_local_size - nlocals);
+  for (int fast_index = nlocals; fast_index < fast_local_size; fast_index++) {
     PyObject *cell = fast_locals[fast_index];
     if (cell == nullptr) {
       continue;
@@ -1735,9 +1737,9 @@ bool ApplyInlinePolicy(CallNode *call_node) {
     return false;
   }
 
-  PyCodeObject *co = g->GetCodeObj();
-  int ncells = PyCode_GetNCellvars(co);
-  int nfrees = PyCode_GetNFreevars(co);
+  PyCodeWrapper co(g->GetCodeObj());
+  int ncells = co.CellVarsSize();
+  int nfrees = co.FreeVarsSize();
 
   bool is_make_func = call_node->input(0)->GetOpcode() == MAKE_FUNCTION;
   if (is_make_func) {
@@ -1751,8 +1753,8 @@ bool ApplyInlinePolicy(CallNode *call_node) {
   }
   if (nfrees > 0) {
     // if inline, guard free variable
-    PyObject *freevars = PyCode_GetFreevars(co);
-    py::object freevars_release_handle = py::reinterpret_steal<py::object>(freevars);
+    auto freevars_handle = co.FreeVars();
+    PyObject *freevars = freevars_handle.ptr();
     return nfrees == 1 && std::string("__class__") == PyUnicode_AsUTF8(PyTuple_GET_ITEM(freevars, 0));
   }
   if (g->GetRetVal()->GetOpcode() == MAKE_FUNCTION) {
@@ -2001,31 +2003,19 @@ static py::object CopyPyFunc(const py::object &o) {
   MS_EXCEPTION_IF_CHECK_FAIL(PyFunction_Check(o.ptr()), "must be function");
   PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(o.ptr());
   PyCodeObject *code = reinterpret_cast<PyCodeObject *>(func->func_code);
-  PyObject *new_name = PyUnicode_FromFormat("%s%U", kPIJitCopyFuncKey, code->co_name);
-  py::object bytes = py::reinterpret_steal<py::object>(PyCode_GetCode(code));
-  py::object vars = py::reinterpret_steal<py::object>(PyCode_GetVarnames(code));
-  py::object cell = py::reinterpret_steal<py::object>(PyCode_GetCellvars(code));
-  py::object free = py::reinterpret_steal<py::object>(PyCode_GetFreevars(code));
-  PyCodeObject *new_code = PyCode_New(
-    code->co_argcount, code->co_kwonlyargcount, code->co_nlocals, code->co_stacksize, code->co_flags, bytes.ptr(),
-    code->co_consts, code->co_names, vars.ptr(), free.ptr(), cell.ptr(), code->co_filename, code->co_name,
-#if IS_PYTHON_3_11_PLUS
-    code->co_qualname, code->co_firstlineno, GetCodeLineTable(code), code->co_exceptiontable);
-#else
-    code->co_firstlineno, GetCodeLineTable(code));
-#endif
-  if (new_code == nullptr || new_name == nullptr) {
+  PyObject *new_name_object = PyUnicode_FromFormat("%s%U", kPIJitCopyFuncKey, code->co_name);
+  if (new_name_object == nullptr) {
     throw py::error_already_set();
   }
-  PyObject *new_func = PyFunction_NewWithQualName(reinterpret_cast<PyObject *>(new_code), func->func_globals, new_name);
+  py::object new_name = py::reinterpret_steal<py::object>(new_name_object);
+  py::object new_code = PyCodeWrapper(code).DeepCopy();
+  PyObject *new_func = PyFunction_NewWithQualName(new_code.ptr(), func->func_globals, new_name.ptr());
   PyFunctionObject *new_ff = reinterpret_cast<PyFunctionObject *>(new_func);
   REPLACE_PY_MEMBER(new_ff->func_closure, func->func_closure);
   REPLACE_PY_MEMBER(new_ff->func_defaults, func->func_defaults);
   REPLACE_PY_MEMBER(new_ff->func_kwdefaults, func->func_kwdefaults);
   REPLACE_PY_MEMBER(new_ff->func_annotations, func->func_annotations);
 
-  Py_DECREF(new_name);
-  Py_DECREF(new_code);
   return py::reinterpret_steal<py::object>(new_func);
 }
 
@@ -2128,10 +2118,10 @@ bool GraphBuilder::ReplaceCall(CallNode *call_node, const py::object &old_func) 
 
 MindGraphBuilder::MindGraphBuilder(const PyFrameWrapper &f) : GraphBuilder(f) {
   std::vector<std::string> comments;
-  PyCodeObject *co = f.Code();
-  const char *name = PyUnicode_AsUTF8(co->co_name);
-  const char *file = PyUnicode_AsUTF8(co->co_filename);
-  int first_line = co->co_firstlineno;
+  auto co = f.GetCode();
+  const char *name = co.Name();
+  const char *file = co.FileName();
+  int first_line = co.FirstLine();
 
   auto location = std::make_shared<Location>(file, first_line, 0, first_line, 0, "", std::move(comments));
   MS_EXCEPTION_IF_NULL(location);
@@ -2400,17 +2390,20 @@ bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extr
 
 bool GraphBuilder::PackKwParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame,
                                 std::vector<ValueNode *> *kwvargs) {
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func.ptr()));
+  PyCodeWrapper co(PyFunction_GET_CODE(func.ptr()));
   AObject *keys_info = params->back()->GetVobj();
   if (params->back()->GetOpcode() != LOAD_CONST || keys_info->GetType() != AObject::kTypeTuple) {
     return false;  // other case
   }
 
-  const int posonlyargcount = GetCodePositionOnlyArgCount(co);
-  py::object varnames_release_handle = py::reinterpret_steal<py::object>(PyCode_GetVarnames(co));
+  const int posonlyargcount = co.PositionOnlyArgCount();
+  py::object varnames = co.VarNames();
 
-  PyObject **vars = &PyTuple_GET_ITEM(varnames_release_handle.ptr(), 0);
-  const int argc = co->co_argcount + co->co_kwonlyargcount;
+  PyObject **vars = &PyTuple_GET_ITEM(varnames.ptr(), 0);
+  bool has_va;
+  bool has_kw_va;
+  int argc = co.ArgCount(&has_va, &has_kw_va);
+  argc = argc - has_va - has_kw_va;
   PyObject **kwnames = &PyTuple_GET_ITEM(keys_info->GetPyObject().ptr(), 0);
   const int k_cnt = PyTuple_GET_SIZE(keys_info->GetPyObject().ptr());
   // kwnames must be string
@@ -2443,7 +2436,7 @@ bool GraphBuilder::PackKwParams(const py::object &func, std::vector<ValueNode *>
   }
 
   params->resize(params->size() - 1 - k_cnt);
-  if (!(co->co_flags & CO_VARKEYWORDS)) {
+  if (!has_kw_va) {
     return kw_2_p_cnt == k_cnt;  // if not equal, too many key-word arguments
   }
   return true;
@@ -2477,7 +2470,7 @@ bool GraphBuilder::CheckAndSetDefaultParams(const py::object &func, FrameStates 
   PyObject *kwdefs = PyFunction_GET_KW_DEFAULTS(func.ptr());
 
   const int argc = co->co_argcount + co->co_kwonlyargcount;
-  py::object varnames_release_handle = py::reinterpret_steal<py::object>(PyCode_GetVarnames(co));
+  py::object varnames_release_handle = PyCodeWrapper(co).VarNames();
   PyObject *vars = varnames_release_handle.ptr();
 
   int defs_off = defs ? co->co_argcount - PyTuple_GET_SIZE(defs) : INT_MAX;
@@ -2617,7 +2610,7 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
   // python3.10 and lower only
   // after store all params
   // cell2arg
-  const Py_ssize_t ncells = PyCode_GetNCellvars(co);
+  const Py_ssize_t ncells = PyCodeWrapper(co).CellVarsSize();
   const Py_ssize_t *c2a_arr = co->co_cell2arg;
   for (int i = 0; c2a_arr != nullptr && i < ncells; ++i) {
     if (c2a_arr[i] != CO_CELL_NOT_AN_ARG) {
@@ -2700,11 +2693,11 @@ void GraphBuilder::ResolveClosure(const py::object &func_info, ValueNode *callab
   if (func_info.ptr() == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "When resolving closure, get func_info failed.";
   }
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func_info.ptr()));
+  PyCodeWrapper co(PyFunction_GET_CODE(func_info.ptr()));
   PyObject *closure = PyFunction_GET_CLOSURE(func_info.ptr());
 
-  int ncells = PyCode_GetNCellvars(co);
-  int nfrees = PyCode_GetNFreevars(co);
+  int ncells = co.CellVarsSize();
+  int nfrees = co.FreeVarsSize();
   frame->ResizeClosure(ncells + nfrees);
   for (int i = 0; i < ncells; i++) {
     CellVarNode *n = graph_->allocator().NewNode<CellVarNode>(CellVarNode::CellVar);
@@ -3240,8 +3233,8 @@ bool GraphBuilder::TraceRunControl(const Instr &instr) {
 }
 
 static void EliminateCellAccess(Graph *g) {
-  PyCodeObject *co = g->GetCodeObj();
-  int ncells = PyCode_GetNCellvars(co);
+  PyCodeWrapper co(g->GetCodeObj());
+  int ncells = co.CellVarsSize();
   if (ncells == 0) {
     return;
   }
@@ -3320,17 +3313,17 @@ static std::unique_ptr<GraphBuilder> GenerateRootGraph(const py::object &callabl
     PyErr_Clear();
     return nullptr;
   }
-  EvalFrameObject *ef = GetEvalFrame(frame);
-  PyCodeObject *co = EvalFrameGetCode(ef);
+  PyFrameWrapper ef(FrameConvert(frame));
+  PyCodeObject *co = ef.GetCode().ptr();
   auto jcr = JitCompileResults::Create(co);
   jcr->set_conf(std::make_shared<GraphJitConfig>(conf));
   jcr->set_code(jcr->codehub()->AddOptTarget(OptOption::CreateOptionByPoint(jcr)));
 
-  auto res = std::make_unique<GraphBuilder>(PyFrameWrapper(ef));
+  auto res = std::make_unique<GraphBuilder>(ef);
 
   auto code = res->GetGraph()->GetGuard();
   AddConfigToGuard(conf, code->GetGuard());
-  AddGuardForParam(PyFrameWrapper(ef), code->GetGuard(), conf.GetBoolConfig(GraphJitConfig::kGuardDetachObject));
+  AddGuardForParam(ef, code->GetGuard(), conf.GetBoolConfig(GraphJitConfig::kGuardDetachObject));
 
   Py_DECREF(frame);
   return res;

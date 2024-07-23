@@ -25,7 +25,7 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/jit/pi/utils/utils.h"
-#include "pipeline/jit/pi/pydef.h"
+#include "pipeline/jit/pi/python_adapter/pydef.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
 
 namespace mindspore {

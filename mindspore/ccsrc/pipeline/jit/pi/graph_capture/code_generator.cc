@@ -697,8 +697,9 @@ static std::vector<std::unique_ptr<Instr>> MakeFunc(const py::object &code, cons
 }
 
 std::vector<std::string> CodeBreakGenerator::GetClosureNames() const {
-  py::tuple cells = py::reinterpret_steal<py::tuple>(PyCode_GetCellvars(co_));
-  py::tuple frees = py::reinterpret_steal<py::tuple>(PyCode_GetFreevars(co_));
+  PyCodeWrapper co(co_);
+  py::tuple cells = co.CellVars();
+  py::tuple frees = co.FreeVars();
 
   std::vector<std::string> names;
   for (Py_ssize_t i = 0; i < PyTuple_GET_SIZE(cells.ptr()); ++i) {
@@ -746,7 +747,8 @@ void CodeBreakGenerator::CallCapturedCode(CodeGenerator *code_gen) {
   int flag = (param_info.vargs_ ? CO_VARARGS : 0) | (param_info.kwargs_ ? CO_VARKEYWORDS : 0);
   py::object code = MakeCapturedCode(std::move(param_info.sort_), param_info.args_.size(), flag);
 
-  int closures = PyCode_GetNCellvars(co_) + PyCode_GetNFreevars(co_);
+  PyCodeWrapper co(co_);
+  int closures = co.CellVarsSize() + co.FreeVarsSize();
   code_gen->AddInstrs(MakeFunc(code, "<pijit.compile>", closures));
   code_gen->AddInstrs(std::move(param_info.load_));
   if (flag) {
@@ -835,7 +837,7 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
     (signed)co_->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS),
     first_line,
     std::move(list),
-    py::cast<std::vector<std::string>>(py::reinterpret_steal<py::tuple>(PyCode_GetVarnames(co_))),
+    py::cast<std::vector<std::string>>(PyCodeWrapper(co_).VarNames()),
     std::vector<std::string>(),
     GetClosureNames(),
     MakeBrkName(PyUnicode_AsUTF8(co_->co_name), untracked_bci),
@@ -874,7 +876,8 @@ void CodeBreakGenerator::BreakAtIf(CodeGenerator *code_gen) const {
   int op = list[break_bci_]->op();
   int stack_effect = -1;
   int stack_count = SizeToInt(interpret_.outputs.size() - alive_locals_.size());
-  int closures = PyCode_GetNCellvars(co_) + PyCode_GetNFreevars(co_);
+  PyCodeWrapper co(co_);
+  int closures = co.CellVarsSize() + co.FreeVarsSize();
   py::object code;
 
   MS_EXCEPTION_IF_CHECK_FAIL(stack_count >= 1, "error stack");
@@ -928,7 +931,8 @@ void CodeBreakGenerator::BreakAtBlock(CodeGenerator *code_gen, int untracked_bci
   untracked_stack_effect = 0;
 
   py::object code = MakeUntrackedCode(untracked_bci, untracked_stack_effect);
-  int closures = PyCode_GetNCellvars(co_) + PyCode_GetNFreevars(co_);
+  PyCodeWrapper co(co_);
+  int closures = co.CellVarsSize() + co.FreeVarsSize();
   code_gen->AddInstrs(MakeFunc(code, "<pijit.resume>", closures));
 
   for (auto i : alive_locals_) {
@@ -973,7 +977,8 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
   }
 
   py::object code = MakeUntrackedCode(untracked_bci, untracked_stack_effect);
-  int closures = PyCode_GetNCellvars(co_) + PyCode_GetNFreevars(co_);
+  PyCodeWrapper co(co_);
+  int closures = co.CellVarsSize() + co.FreeVarsSize();
   code_gen->AddInstrs(MakeFunc(code, "<pijit.resume>", closures));
 
   ReconstructStack(code_gen, untracked_bci, untracked_stack_effect);
@@ -1076,9 +1081,11 @@ py::object CodeBreakGenerator::MakeCapturedCode() const {
 void CodeBreakGenerator::ExtendCodeInfo(CodeGenerator *cg, bool merge_kw_only) const {
   int argc = merge_kw_only ? (co_->co_argcount) + co_->co_kwonlyargcount : co_->co_argcount;
   int kw_only = merge_kw_only ? 0 : co_->co_kwonlyargcount;
-  auto varnames = py::reinterpret_steal<py::tuple>(PyCode_GetVarnames(co_));
-  auto cellvars = py::reinterpret_steal<py::tuple>(PyCode_GetCellvars(co_));
-  auto freevars = py::reinterpret_steal<py::tuple>(PyCode_GetFreevars(co_));
+
+  PyCodeWrapper co(co_);
+  auto varnames = co.VarNames();
+  auto cellvars = co.CellVars();
+  auto freevars = co.FreeVars();
   cg->SetArgsInfo(argc, kw_only);
   cg->SetLocalsCount(co_->co_nlocals);
   cg->SetCodeFlags(co_->co_flags);

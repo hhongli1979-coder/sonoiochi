@@ -348,9 +348,9 @@ static py::object FindClosure(const py::object &o, const std::vector<std::string
   if (!PyFunction_Check(func)) {
     return py::object();
   }
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func));
+  PyCodeWrapper co(PyFunction_GET_CODE(func));
   PyObject *closure = PyFunction_GET_CLOSURE(func);
-  py::object freevar_names = py::reinterpret_steal<py::object>(PyCode_GetFreevars(co));
+  auto freevar_names = co.FreeVars();
   Py_ssize_t i = PyTuple_GET_SIZE(freevar_names.ptr()) - 1;
   bool find = false;
   for (; i >= 0 && !find; --i) {

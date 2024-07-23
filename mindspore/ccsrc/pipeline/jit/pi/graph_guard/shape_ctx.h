@@ -18,7 +18,7 @@
 
 #include <memory>
 #include <vector>
-#include "pipeline/jit/pi/pydef.h"
+#include "pybind11/pybind11.h"
 
 #if !IS_PYTHON_3_11_PLUS
 

@@ -18,7 +18,7 @@
 #include <iomanip>
 #include "ir/tensor.h"
 #include "ir/map_tensor.h"
-#include "pipeline/jit/pi/pydef.h"
+#include "pipeline/jit/pi/python_adapter/pydef.h"
 #include "pybind11/pybind11.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pi/utils/opcode_util.h"

@@ -226,7 +226,7 @@ static bool EliminateSideEffect(Graph *top_graph, Graph *sub_graph) {
    * 3. eliminate closure access operations if function has cell or free variable
    */
   if (top_graph != sub_graph && sub_graph->GetFrame(0).GetClosures().size() != 0) {
-    py::tuple release_handle = py::reinterpret_steal<py::tuple>(PyCode_GetFreevars(sub_graph->GetCodeObj()));
+    py::tuple release_handle = PyCodeWrapper(sub_graph->GetCodeObj()).FreeVars();
     PyObject *frees = release_handle.ptr();
     if (PyTuple_GET_SIZE(frees) == 1 && std::string("__class__") == PyUnicode_AsUTF8(PyTuple_GET_ITEM(frees, 0))) {
       /**
@@ -448,9 +448,9 @@ void BytecodeInliner::EraseDeadLocal(const std::vector<ValueNode *> &alive_nodes
 }
 
 void BytecodeInliner::EliminateClosureSideEffect() {
-  PyCodeObject *co = graph_->GetCodeObj();
-  int ncells = PyCode_GetNCellvars(co);
-  int nfrees = PyCode_GetNFreevars(co);
+  PyCodeWrapper co(graph_->GetCodeObj());
+  int ncells = co.CellVarsSize();
+  int nfrees = co.FreeVarsSize();
   if (ncells + nfrees == 0) {
     return;
   }

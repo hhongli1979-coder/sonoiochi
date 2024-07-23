@@ -24,7 +24,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/pi/runtime.h"
 #include "utils/convert_utils_base.h"
-#include "pipeline/jit/pi/pydef.h"
+#include "pipeline/jit/pi/python_adapter/pydef.h"
 
 namespace mindspore {
 namespace pijit {

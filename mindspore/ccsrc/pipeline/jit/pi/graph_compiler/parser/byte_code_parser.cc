@@ -19,6 +19,7 @@
 #include <string>
 #include <utility>
 #include "pipeline/jit/pi/graph_compiler/pi_ir/debug_info.h"
+#include "pipeline/jit/pi/python_adapter/py_code.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -453,7 +454,8 @@ void ByteCodeParser::ParseWhile(const InstrPtr &cond, const py::list &body) {
 
 void ByteCodeParser::GeneratePostionalParameters() {
   MS_LOG(DEBUG) << "Generate function postional parameters ...";
-  py::tuple vars = py::reinterpret_steal<py::tuple>(PyCode_GetVarnames(const_cast<PyCodeObject *>(&code_)));
+  PyCodeWrapper co(const_cast<PyCodeObject *>(&code_));
+  py::tuple vars = co.VarNames();
   for (size_t index = 0; index < (size_t)code_.co_argcount; index++) {
     std::string name = py::cast<std::string>(vars[index]);
     ir::ParameterPtr param = std::make_shared<ir::Parameter>(index, name);
@@ -477,7 +479,8 @@ void ByteCodeParser::GenerateVariableParameter() {
   // Arguments order : { postional args, keyword only args, variable arg, keyword arg }
   auto index = code_.co_argcount + code_.co_kwonlyargcount;
 
-  py::tuple vars = py::reinterpret_steal<py::tuple>(PyCode_GetVarnames(const_cast<PyCodeObject *>(&code_)));
+  PyCodeWrapper co(const_cast<PyCodeObject *>(&code_));
+  py::tuple vars = co.VarNames();
   std::string name = py::cast<std::string>(vars[index]);
   // Parameters order : { postional parameters, keyword only parameters, variable parameter, keyword parameter }
   ir::ParameterPtr param = std::make_shared<ir::Parameter>(code_.co_argcount, name);
@@ -513,7 +516,8 @@ void ByteCodeParser::GenerateKeywordParameter() {
   auto index = code_.co_argcount + code_.co_kwonlyargcount;
   index += (func_->HasVarArg() ? 1 : 0);
 
-  py::tuple vars = py::reinterpret_steal<py::tuple>(PyCode_GetVarnames(const_cast<PyCodeObject *>(&code_)));
+  PyCodeWrapper co(const_cast<PyCodeObject *>(&code_));
+  py::tuple vars = co.VarNames();
   std::string name = py::cast<std::string>(vars[index]);
   ir::ParameterPtr param = std::make_shared<ir::Parameter>(index, name);
   // set arg as kw arg
@@ -829,7 +833,8 @@ void ByteCodeParser::ParseContainsOp(const InstrPtr &instr) {
 }
 
 void ByteCodeParser::ParseLoadFast(const InstrPtr &instr) {
-  py::tuple vars = py::reinterpret_steal<py::tuple>(PyCode_GetVarnames(const_cast<PyCodeObject *>(&code_)));
+  PyCodeWrapper co(const_cast<PyCodeObject *>(&code_));
+  py::tuple vars = co.VarNames();
   auto name = py::cast<py::object>(vars[instr->GetArg()]);
   ir::ValuePtr value = std::make_shared<ir::Value>(name, name.cast<std::string>(), ir::kScopeLocal);
   ir::NodePtr node = std::make_shared<ir::LoadValueNode>(instr->GetOpCode(), value);
@@ -838,8 +843,9 @@ void ByteCodeParser::ParseLoadFast(const InstrPtr &instr) {
 }
 
 void ByteCodeParser::ParseStoreName(const InstrPtr &instr) {
-  PyCodeObject *co = const_cast<PyCodeObject *>(&code_);
-  py::tuple names = py::reinterpret_steal<py::tuple>(PyCode_GetFastLocalNames(co));
+  PyCodeWrapper co_wrapper(const_cast<PyCodeObject *>(&code_));
+  auto co = &code_;
+  py::tuple names = co_wrapper.FastLocalNames();
 
   ir::OpCode op_code = instr->GetOpCode();
   py::object name;
@@ -849,10 +855,10 @@ void ByteCodeParser::ParseStoreName(const InstrPtr &instr) {
     scope = ir::kScopeLocal;
   } else if (op_code == STORE_DEREF) {
 #if IS_PYTHON_3_11_PLUS
-    bool is_free = instr->GetArg() >= (co->co_nlocalsplus - PyCode_GetNFreevars(co));
+    bool is_free = instr->GetArg() >= (co->co_nlocalsplus - co_wrapper.FreeVarsSize());
     int name_index = instr->GetArg();
 #else
-    bool is_free = instr->GetArg() >= PyCode_GetNCellvars(co);
+    bool is_free = instr->GetArg() >= co_wrapper.CellVarsSize();
     int name_index = instr->GetArg() + co->co_nlocals;
 #endif
     name = names[name_index];
@@ -922,14 +928,14 @@ void ByteCodeParser::ParseCallFunction(const InstrPtr &instr) {
 }
 
 void ByteCodeParser::ParseLoadClosure(const InstrPtr &instr) {
-  PyCodeObject *co = const_cast<PyCodeObject *>(&code_);
-  py::tuple locals_names = py::reinterpret_steal<py::tuple>(PyCode_GetFastLocalNames(co));
+  PyCodeWrapper co(const_cast<PyCodeObject *>(&code_));
+  py::tuple locals_names = co.FastLocalNames();
 #if IS_PYTHON_3_11_PLUS
-  int free_offset = co->co_nlocalsplus - PyCode_GetNFreevars(co);
+  int free_offset = co->co_nlocalsplus - co.FreeVarsSize();
   int names_offset = 0;
 #else
-  int free_offset = PyCode_GetNCellvars(co);
-  int names_offset = co->co_nlocals;
+  int free_offset = co.CellVarsSize();
+  int names_offset = co.ptr()->co_nlocals;
 #endif
 
   int index = instr->GetArg();
@@ -1038,21 +1044,22 @@ void ByteCodeParser::ParseDeleteSubscr(const InstrPtr &instr) {
 }
 
 void ByteCodeParser::ParseDeleteName(const InstrPtr &instr) {
-  PyCodeObject *co = const_cast<PyCodeObject *>(&code_);
-  py::tuple names = py::reinterpret_steal<py::tuple>(PyCode_GetFastLocalNames(co));
+  PyCodeWrapper co_wrapper(const_cast<PyCodeObject *>(&code_));
+  auto co = &code_;
+  py::tuple names = co_wrapper.FastLocalNames();
 
   ir::OpCode op_code = instr->GetOpCode();
   py::object name;
   ir::Scope scope;
-  if (op_code == STORE_FAST) {
+  if (op_code == DELETE_FAST) {
     name = names[instr->GetArg()];
     scope = ir::kScopeLocal;
-  } else if (op_code == STORE_DEREF) {
+  } else if (op_code == DELETE_DEREF) {
 #if IS_PYTHON_3_11_PLUS
-    bool is_free = instr->GetArg() >= (co->co_nlocalsplus - PyCode_GetNFreevars(co));
+    bool is_free = instr->GetArg() >= (co->co_nlocalsplus - co_wrapper.FreeVarsSize());
     int name_index = instr->GetArg();
 #else
-    bool is_free = instr->GetArg() >= PyCode_GetNCellvars(co);
+    bool is_free = instr->GetArg() >= co_wrapper.CellVarsSize();
     int name_index = instr->GetArg() + co->co_nlocals;
 #endif
     name = names[name_index];

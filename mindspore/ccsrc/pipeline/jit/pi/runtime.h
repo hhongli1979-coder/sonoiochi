@@ -17,7 +17,7 @@
 #define MINDSPORE_PI_JIT_RUNTIME_H
 
 #include <vector>
-#include "pipeline/jit/pi/pydef.h"
+#include "pipeline/jit/pi/python_adapter/pydef.h"
 #include "pipeline/jit/pi/jit_compile_results.h"
 
 namespace mindspore {

@@ -342,7 +342,7 @@ int Traceback::FindMaxNameLength(const std::list<Element> &tbs) const {
 }
 
 static void GuardForFrame(const PyFrameWrapper &f, const OptCodePtr &oc, const GraphJitConfig &conf) {
-  const char *code_name = PyUnicode_AsUTF8(f.Code()->co_name);
+  const char *code_name = f.GetCode().Name();
   AddConfigToGuard(conf, oc->GetGuard());
   AddGuardForParam(f, oc->GetGuard(), conf.GetBoolConfig(GraphJitConfig::kGuardDetachObject));
   AddGradFlagForParam(pynative::PyNativeExecutor::GetInstance()->grad_flag(), oc->GetGuard(),
@@ -461,7 +461,7 @@ static auto TraceRun(JitCompileResults *jcr) {
     MS_EXCEPTION_IF_NULL(mg);
     bool has_vargs;
     bool has_kwargs;
-    int args_count = GetCodeArgCount(jcr->origin_frame().Code(), &has_vargs, &has_kwargs);
+    int args_count = jcr->origin_frame().GetCode().ArgCount(&has_vargs, &has_kwargs);
     (void)mg->FGAddTopInputs(args_count - has_vargs - has_kwargs, has_vargs, has_kwargs);
   }
 
@@ -541,18 +541,18 @@ static void GraphCapture(JitCompileResults *jcr) {
 
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode) {
   if (code == nullptr) {
-    code = c->origin_frame().Code();
+    code = c->origin_frame().GetCode().ptr();
   }
-  std::string name = Utils::GetPyName(c->origin_frame().Code()->co_name);
+  std::string name = c->origin_frame().GetCode().Name();
   std::string changed_name = Utils::GetPyName(code->co_name);
   int code_size = _PyCode_NBYTES(code);
   c->tbs()->PushTbs({name, changed_name, code_size, is_graph_mode});
 }
 
 std::string GetFuncGraphPhase(const PyFrameWrapper &frame, const OptCodePtr &oc) {
-  PyCodeObject *co = frame.Code();
-  const char *co_name = PyUnicode_AsUTF8(co->co_name);
-  const char *co_filename = PyUnicode_AsUTF8(co->co_name);
+  PyCodeObject *co = frame.GetCode().ptr();
+  const char *co_name = frame.GetCode().Name();
+  const char *co_filename = frame.GetCode().FileName();
   std::string phase = std::string() + co_filename + "_" + std::to_string(co->co_firstlineno) + "_" + co_name;
   if (oc != nullptr) {
     phase += std::to_string(oc->GetGuard()->Info().Id());
@@ -579,7 +579,7 @@ void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
 
 void AddGuardForParam(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool detach) {
   PyObject **fast = wrapper.FastLocal();
-  int argc = GetCodeArgCount(wrapper.Code());
+  int argc = wrapper.GetCode().ArgCount();
   for (int i = 0; i < argc; ++i) {
     if (fast[i] == nullptr) {
       continue;
@@ -796,7 +796,7 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
 extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
 static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   const auto &frame = c->origin_frame();
-  PyCodeObject *code = frame.Code();
+  PyCodeObject *code = frame.GetCode().ptr();
   if (UnsupportedCodeTypeCheck(code)) {
     return false;
   }
@@ -926,14 +926,14 @@ static py::object CallCompiledCallable(PyThreadState *tstate, const PyFrameWrapp
       c->code()->GetPerf(OptPerf::PerfKind::kPerfPyNative)->GetStatistics()->GetTotalCount() <
         c->conf()->getIntConfig(GraphJitConfig::kPerfStatisticsCount)) {
     auto func = [&tstate, &f, &c]() {
-      auto res = EvalNewCode(tstate, c->code()->GetPythonCode(), f.frame());
+      auto res = f.EvalNewCode(tstate, c->code()->GetPythonCode());
       runtime::OpExecutor::GetInstance().WaitAll();
       return res;
     };
     runtime::OpExecutor::GetInstance().WaitAll();
     res = CallFunction(c->code()->GetPerf(OptPerf::PerfKind::kPerfPyNative), std::function(func));
   } else {
-    res = EvalNewCode(tstate, c->code()->GetPythonCode(), f.frame());
+    res = f.EvalNewCode(tstate, c->code()->GetPythonCode());
   }
   if (res == NULL && !PyErr_Occurred()) {
     PyErr_Format(PyExc_RuntimeError, "compiled function failed with unknown error");
@@ -1074,8 +1074,8 @@ static void SetExecStatus(const JitCompileResults *c, const PyFrameWrapper &f, b
   int graph_bytecode_min = c->conf()->getIntConfig(GraphJitConfig::kStaticGraphBytecodeMin);
   if (enable_statistics || (graph_bytecode_min > 0)) {
     auto globals = f.Globals();
-    auto code = f.GetCode();
-    PyObject_SetItem(globals.ptr(), code.ptr(), graph_preferred ? Py_True : Py_False);
+    auto code = reinterpret_cast<PyObject *>(f.GetCode().ptr());
+    PyObject_SetItem(globals.ptr(), code, graph_preferred ? Py_True : Py_False);
   }
 }
 
@@ -1112,9 +1112,9 @@ static py::object CallCompiledResults(PyThreadState *tstate, const PyFrameWrappe
   c->code()->Inc();
 
   if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf)) {
-    PyCodeObject *new_code = c->code()->GetPythonCode() ? c->code()->GetPythonCode() : f.Code();
-    PyCodeObject *cur_code = graph_preferred ? f.Code() : new_code;
-    py::object bytes = py::reinterpret_steal<py::object>(PyCode_GetCode(cur_code));
+    PyCodeObject *new_code = c->code()->GetPythonCode() ? c->code()->GetPythonCode() : f.GetCode().ptr();
+    PyCodeObject *cur_code = graph_preferred ? f.GetCode().ptr() : new_code;
+    py::object bytes = PyCodeWrapper(cur_code).Code();
     ByteCodeRunStatistic::GetInstance()->Count(bytes.ptr(), graph_preferred);
   }
 
@@ -1220,12 +1220,13 @@ py::tuple EliminateStubTensor(const py::tuple &args) {
 
 // bellowing code is used for debugging code generate, and will be remove soon
 py::object test_graph_ir_code_gen(const PyFrameWrapper &f) {
+  auto co_wrapper = f.GetCode();
   PyObject *globals = f.Globals().ptr();
-  PyCodeObject *co = f.Code();
+  PyCodeObject *co = co_wrapper.ptr();
   py::object f_locals = f.Locals();
   bool has_va;
   bool has_kw_va;
-  int arg_cnt = GetCodeArgCount(co, &has_va, &has_kw_va);
+  int arg_cnt = co_wrapper.ArgCount(&has_va, &has_kw_va);
 
   auto func = py::reinterpret_steal<py::object>(PyFunction_New(reinterpret_cast<PyObject *>(co), globals));
   mindspore::pijit::Utils::DisFuncObject(func.ptr());
@@ -1269,7 +1270,7 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, EvalFram
   if (c->conf()->GetBoolConfig(GraphJitConfig::kTestGraphIR)) {
     return test_graph_ir_code_gen(PyFrameWrapper(frame));
   }
-  PyCodeObject *co = EvalFrameGetCode(frame);
+  PyCodeObject *co = PyFrameWrapper(frame).GetCode().ptr();
   bool just_compiled = false;
   switch (c->stat()) {
     case JitCompileResults::NEVER_COMPILE:
@@ -1335,7 +1336,7 @@ py::list CollectGradientArguments(PyCodeObject *co, PyObject **fast_locals) {
   py::list arguments;
   bool has_va;
   bool has_kw_va;
-  auto argc = GetCodeArgCount(co, &has_va, &has_kw_va);
+  auto argc = PyCodeWrapper(co).ArgCount(&has_va, &has_kw_va);
   argc = argc - has_va - has_kw_va;
 
   // Collect Positional Arguments
@@ -1364,11 +1365,12 @@ void AutoGrad(EvalFrameObject *frame, PyObject *ret) {
     return;
   }
   PyFrameWrapper f(frame);
+  auto co_wrapper = f.GetCode();
   // must have a return value and prim must have argument
-  if (ret == nullptr || f.FastLocalSize() <= 0) {
+  if (ret == nullptr || co_wrapper.FastLocalSize() <= 0) {
     return;
   }
-  PyCodeObject *co = f.Code();
+  PyCodeObject *co = co_wrapper.ptr();
   const char *co_name = PyUnicode_AsUTF8(co->co_name);
   // the call function of primitive
   if (std::string(co_name) != "__call__") {
@@ -1396,13 +1398,13 @@ void AutoGrad(EvalFrameObject *frame, PyObject *ret) {
   grad::FunctionNode::RecordPrimitive(py::cast<py::object>(f_localsplus[0]), py::cast<py::object>(ret), inputs);
 }
 
-#if PY_VERSION_HEX < 0x03090000
-PyObject *EvalFrame(PyFrameObject *f, int exc) {
-  PyThreadState *tstate = PyThreadState_Get();
-#elif PY_VERSION_HEX < 0x030B0000
+#if IS_PYTHON_3_11_PLUS
+PyObject *EvalFrame(PyThreadState *tstate, _PyInterpreterFrame *f, int exc) {
+#elif IS_PYTHON_3_9_PLUS
 PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
 #else
-PyObject *EvalFrame(PyThreadState *tstate, _PyInterpreterFrame *f, int exc) {
+PyObject *EvalFrame(PyFrameObject *f, int exc) {
+  PyThreadState *tstate = PyThreadState_Get();
 #endif
 
   // exception handler
@@ -1471,8 +1473,8 @@ py::bool_ pi_jit_should_compile(const py::object &funcHandle, const py::object &
     return true;
   }
 
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(code);
-  py::object bytes = py::reinterpret_steal<py::object>(PyCode_GetCode(co));
+  pijit::PyCodeWrapper co(code);
+  py::object bytes = co.Code();
 
   auto raw_code_size = PyBytes_GET_SIZE(bytes.ptr());
   std::string raw_func_info_name = py::str(code).cast<std::string>();
