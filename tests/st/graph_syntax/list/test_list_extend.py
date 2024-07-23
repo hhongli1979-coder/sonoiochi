@@ -62,3 +62,28 @@ def test_list_extend_tensor_2():
     assert np.all(out[0] == 1)
     assert np.all(out[1].asnumpy() == ms.Tensor([1, 2]).asnumpy())
     assert np.all(out[2].asnumpy() == ms.Tensor([3, 4]).asnumpy())
+
+
+@pytest.mark.level2
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_list_extend_tensor_3():
+    """
+    Feature: list extend.
+    Description: support list extend.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def func():
+        x.extend(y)
+        return x
+
+    x = ms.mutable([ms.Tensor(1), ms.Tensor(2)], dynamic_len=True)
+    y = ms.Tensor([[3, 4], [5, 6]])
+    out = func()
+    assert isinstance(out, list)
+    assert len(out) == 4
+    assert np.all(out[0].asnumpy() == ms.Tensor(1).asnumpy())
+    assert np.all(out[1].asnumpy() == ms.Tensor(2).asnumpy())
+    assert np.all(out[2].asnumpy() == ms.Tensor([3, 4]).asnumpy())
+    assert np.all(out[3].asnumpy() == ms.Tensor([5, 6]).asnumpy())
