@@ -20,11 +20,14 @@
 #include <vector>
 #include <utility>
 #include <unordered_map>
+#include <fstream>
+#include "nlohmann/json.hpp"
 #include "utils/ms_exception.h"
 #include "proto/topology.pb.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "distributed/recovery/file_configuration.h"
 #include "distributed/cluster/topology/meta_server_node.h"
 #include "utils/convert_utils_base.h"
@@ -40,6 +43,7 @@ constexpr char kRecoveryFileName[] = "recovery.dat";
 constexpr char kHostName[] = "host_name";
 constexpr char kRole[] = "role";
 constexpr char kRankId[] = "rank_id";
+constexpr char kDeviceId[] = "device_id";
 
 MetaServerNode::~MetaServerNode() {
   try {
@@ -194,6 +198,7 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
   const auto &host_name = registration.host_name();
   const auto &host_ip = registration.host_ip();
   const auto &role = registration.role();
+  const auto &device_id = registration.device_id();
   std::unique_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) == nodes_.end()) {
     uint32_t rank_id;
@@ -221,11 +226,12 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     node_info->host_ip = host_ip;
     node_info->role = role;
     node_info->rank_id = rank_id;
+    node_info->device_id = device_id;
     node_info->state = NodeState::kRegistered;
     (void)time(&(node_info->last_update));
     nodes_[node_id] = node_info;
     MS_LOG(WARNING) << "The new node: " << node_id << "(role: " << role << ")"
-                    << ", rank id: " << rank_id
+                    << ", rank id: " << rank_id << ", device id: " << device_id
                     << " is registered successfully. Currently registered node number: " << nodes_.size()
                     << ", expected node number: " << total_node_num_;
     (void)TransitionToInitialized();
@@ -501,6 +507,9 @@ void MetaServerNode::UpdateTopoState() {
 
 bool MetaServerNode::TransitionToInitialized() {
   if (nodes_.size() == total_node_num_) {
+    // If RANK_TABLE_FILE is set, reassign rank ids based on provided rank table file.
+    ReassignNodeRankFromRanktablefile();
+
     // After all nodes are successfully registered, reassign rank ids so they could be continuous.
     ReassignNodeRank();
 
@@ -619,6 +628,7 @@ bool MetaServerNode::Persist() {
     node_state[kHostName] = iter->second->host_name;
     node_state[kRole] = iter->second->role;
     node_state[kRankId] = iter->second->rank_id;
+    node_state[kDeviceId] = iter->second->device_id;
     node_states[node_id] = node_state;
   }
 
@@ -672,6 +682,74 @@ bool MetaServerNode::CheckRankIdValidation(const std::string &node_id, const std
     return false;
   }
   return true;
+}
+
+void MetaServerNode::ReassignNodeRankFromRanktablefile() {
+  std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
+  if (!rank_table_file_path.empty()) {
+    MS_LOG(INFO) << "Start reassiging rank ids for nodes according to rank table file";
+    std::ifstream jsonFile(rank_table_file_path, std::ifstream::in);
+    MS_LOG(INFO) << "open the file, file path:" << rank_table_file_path;
+    if (!jsonFile.is_open()) {
+      MS_LOG(WARNING) << "Failed to open rank table file json file. Won't reassign rank id from rank table file.";
+      return;
+    }
+
+    nlohmann::json rank_table_file_data;
+    try {
+      rank_table_file_data = nlohmann::json::parse(jsonFile);
+      MS_LOG(INFO) << "+++++rank_table_file_data: " << rank_table_file_data;
+
+      if (rank_table_file_data.is_null()) {
+        MS_LOG(WARNING) << "Failed to read data from rank table file. Won't reassign rank id from rank table file.";
+        return;
+      }
+
+      std::map<std::string, std::vector<std::string>> mapped_rank_id;
+      for (const auto &server_list : rank_table_file_data["server_list"]) {
+        std::string host_nic_ip = server_list["host_nic_ip"];
+        for (const auto &device : server_list["device"]) {
+          std::string rank_id = device["rank_id"];
+          (void)mapped_rank_id[host_nic_ip].push_back(rank_id);
+        }
+      }
+
+      for (auto const &element : mapped_rank_id) {
+        MS_LOG(INFO) << "++++mapped_rank_id+++++++ key: " << element.first << "||||    value: " << element.second
+                     << std::endl;
+      }
+
+      for (auto &n : nodes_) {
+        std::shared_ptr<NodeInfo> &node_info = n.second;
+        const std::string &role = node_info->role;
+        uint32_t device_id = std::stoi(node_info->device_id);
+        MS_LOG(INFO) << "++++++++node_device_id: " << device_id;
+        if (mapped_rank_id.find(node_info->host_ip) == mapped_rank_id.end()) {
+          MS_LOG(WARNING) << "Current node's HOST_IP cannot be found in rank table file. Won't reassign rank id from "
+                             "rank table file.";
+          return;
+        } else {
+          if (device_id > (mapped_rank_id[node_info->host_ip].size() - 1)) {
+            MS_LOG(WARNING) << "Current node's DEVICE_ID exceeds total number of devices in rank table file. Won't "
+                               "reassign rank id from "
+                               "rank table file.";
+            return;
+          } else {
+            std::string new_rank = mapped_rank_id[node_info->host_ip][device_id];
+            MS_LOG(WARNING) << "Reassign rank id from rank table file, node id: " << node_info->node_id
+                            << ", role: " << role << ", with host ip: " << node_info->host_ip
+                            << ", old rank id: " << node_info->rank_id << ", new rank id: " << new_rank;
+            node_info->rank_id = std::stoi(new_rank);
+            (void)metadata_.insert(std::make_pair(role + node_info->node_id, std::to_string(node_info->rank_id)));
+          }
+        }
+      }
+    } catch (const std::exception &e) {
+      MS_LOG(WARNING) << "Rank table file is incorrect. Won't reassign rank id from rank table file. Json error: "
+                      << e.what();
+      return;
+    }
+  }
 }
 
 void MetaServerNode::ReassignNodeRank() {
