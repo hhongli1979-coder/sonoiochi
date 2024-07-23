@@ -29,6 +29,7 @@
 #include "pipeline/jit/pi/utils/utils.h"
 #include "pipeline/jit/pi/graph_guard/trace.h"
 #include "pipeline/jit/pi/graph_capture/abstract_wrapper.h"
+#include "pipeline/jit/pi/utils/opcode_declare.h"
 
 namespace mindspore {
 namespace pijit {
@@ -158,7 +159,7 @@ class ValueNode : public InstrNode {
 // simulate PyCellObject, oparg is index
 class CellVarNode : public ValueNode {
  public:
-  explicit CellVarNode(Type t) : ValueNode(t, nullptr, -1, CO_CELL_NOT_AN_ARG), val_(nullptr) {}
+  explicit CellVarNode(Type t) : ValueNode(t, nullptr, -1, -1), val_(nullptr) {}
 
   // If the cell contains an argument, then this should be the argument index. Plz refer to PyCodeObject.co_cell2arg.
   // If not an argument, then this index should be CO_CELL_NOT_AN_ARG.

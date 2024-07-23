@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "pipeline/jit/pi/graph_guard/shape_ctx.h"
+
+#if !IS_PYTHON_3_11_PLUS
+
 #include <algorithm>
 #include <map>
 #include "ir/tensor.h"
@@ -242,3 +245,5 @@ void ShapeContext::RevertSignature() {
 
 }  // namespace pijit
 }  // namespace mindspore
+
+#endif
