@@ -109,8 +109,9 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
   std::vector<int> ndims;
   std::vector<std::vector<int64_t>> shape_list;
 
-  for (size_t idx = 0; idx < input_args.size(); idx++) {
-    auto params_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(kernel_name, input_args, idx);
+  auto inputs = GetInputAbstract(op_type, input_args);
+  for (size_t idx = 0; idx < inputs.size(); idx++) {
+    auto params_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(kernel_name, inputs, idx);
     MS_EXCEPTION_IF_NULL(params_shape_ptr);
     auto params_shape = params_shape_ptr->shape();
     ndims.push_back(SizeToInt(params_shape.size()));
