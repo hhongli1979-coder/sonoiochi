@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/inferinfo/value_infer_info_adapter.h"
+#include "ops/infer_info/value_infer_info_adapter.h"
 #include "abstract/abstract_value.h"
 #include "utils/log_adapter.h"
 
@@ -102,7 +102,7 @@ ShapeVector ValueInferInfoAdapter::GetDynamicSequenceShape() {
   MS_LOG(EXCEPTION) << "Calling GetDynamicSequenceShape on a non-dynamic sequence, " << BaseDebugInfo();
 }
 
-ValuePtr ValueInferInfoAdapter::GetValuePtr() { return value_; }
+const ValuePtr ValueInferInfoAdapter::GetValuePtr() { return value_; }
 
 std::string ValueInferInfoAdapter::BaseDebugInfo() {
   RETURN_IF_OPTIONAL_HAS_VALUE(base_debug_info_);

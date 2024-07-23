@@ -57,7 +57,7 @@ class OpFuncImpl {
   /// \param[in] input_infos Operator's input InferInfo list.
   ///
   /// \return The inferred output shape array.
-  virtual ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoList &input_infos) const {
+  virtual ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
     MS_LOG(EXCEPTION) << "Not implement exception";
   }
 
@@ -87,7 +87,7 @@ class OpFuncImpl {
   /// \param[in] input_infos Operator's input InferInfo list.
   ///
   /// \return The inferred output type id.
-  virtual std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoList &input_infos) const {
+  virtual std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
     MS_LOG(EXCEPTION) << "Not implement exception";
   }
 
@@ -109,7 +109,7 @@ class OpFuncImpl {
   /// \param[in] input_args Operator's input arguments pointer list.
   ///
   /// \return OP_CHECK_SUCCESS if success, else OP_CHECK_RETRY.
-  virtual int32_t CheckValidation(const PrimitivePtr &primitive, const InferInfoList &input_infos) const {
+  virtual int32_t CheckValidation(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
     return OP_CHECK_SUCCESS;
   }
 
@@ -118,14 +118,19 @@ class OpFuncImpl {
   /// \return Set with indices of infer-depend value.
   virtual std::set<int64_t> GetValueDependArgIndices() const { return {}; }
 
-  virtual bool InferInfoInferRegistered() const { return false; }
+  virtual bool GeneralInferRegistered() const { return false; }
 };
 
 #define REGISTER_INFER_INFO_INFER(op_name) \
-  bool op_name##FuncImpl::InferInfoInferRegistered() const override { return true; }
+  bool op_name##FuncImpl::GeneralInferRegistered() const override { return true; }
 
 using OpFuncImplPtr = std::shared_ptr<OpFuncImpl>;
 using OpFuncImplRawPtr = OpFuncImpl *;
+
+class OpFrontendFuncImpl;
+using OpFrontendFuncImplPtr = std::shared_ptr<OpFrontendFuncImpl>;
+AbstractBasePtr DoGeneralInfer(const PrimitivePtr primitive, const AbstractBasePtrList &abstract_list,
+                                 const OpFrontendFuncImplPtr frontend_func_impl=nullptr);
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_OP_FUNC_IMPL_H

@@ -14,33 +14,33 @@
  * limitations under the License.
  */
 
-#include "ops/inferinfo/abstract_infer_info_adapter.h"
+#include "ops/infer_info/abstract_infer_info_adapter.h"
 #include "abstract/abstract_value.h"
 #include "utils/log_adapter.h"
 #include "ops/op_utils.h"
 
 namespace mindspore::ops {
-BaseShapePtr AbstractBaseInferInfoAdapter::GetShapePtr() {
+BaseShapePtr AbstractInferInfoAdapter::GetShapePtr() {
   RETURN_IF_OPTIONAL_HAS_VALUE(shape_ptr_);
   shape_ptr_ = abs_->GetShape();
   MS_EXCEPTION_IF_NULL(shape_ptr_.value());
   return shape_ptr_.value();
 }
 
-ShapeVector AbstractBaseInferInfoAdapter::GetShape() { return GetShapePtr()->GetShapeVector(); }
+ShapeVector AbstractInferInfoAdapter::GetShape() { return GetShapePtr()->GetShapeVector(); }
 
-bool AbstractBaseInferInfoAdapter::IsDynamic() { return GetShapePtr()->IsDynamic(); }
+bool AbstractInferInfoAdapter::IsDynamic() { return GetShapePtr()->IsDynamic(); }
 
-bool AbstractBaseInferInfoAdapter::IsDynamicRank() { return GetShapePtr()->IsDimUnknown(); }
+bool AbstractInferInfoAdapter::IsDynamicRank() { return GetShapePtr()->IsDimUnknown(); }
 
-TypePtr AbstractBaseInferInfoAdapter::GetTypePtr() {
+TypePtr AbstractInferInfoAdapter::GetTypePtr() {
   RETURN_IF_OPTIONAL_HAS_VALUE(type_ptr_);
   type_ptr_ = abs_->GetType();
   MS_EXCEPTION_IF_NULL(type_ptr_.value());
   return type_ptr_.value();
 }
 
-TypeId AbstractBaseInferInfoAdapter::GetType() {
+TypeId AbstractInferInfoAdapter::GetType() {
   if (MS_UNLIKELY(IsSequence())) {
     MS_LOG(EXCEPTION) << "Calling GetType on a sequence, " << BaseDebugInfo();
   }
@@ -61,19 +61,19 @@ TypeId AbstractBaseInferInfoAdapter::GetType() {
   return type;
 }
 
-bool AbstractBaseInferInfoAdapter::IsNone() {
+bool AbstractInferInfoAdapter::IsNone() {
   RETURN_IF_OPTIONAL_HAS_VALUE(is_none_);
   is_none_ = abs_->isa<None>();
   return is_none_.value();
 }
 
-bool AbstractBaseInferInfoAdapter::IsSequence() {
+bool AbstractInferInfoAdapter::IsSequence() {
   RETURN_IF_OPTIONAL_HAS_VALUE(is_sequence_);
   is_sequence_ = abs_->isa<abstract::AbstractSequence>();
   return is_sequence_.value();
 }
 
-bool AbstractBaseInferInfoAdapter::IsDynamicSequence() {
+bool AbstractInferInfoAdapter::IsDynamicSequence() {
   RETURN_IF_OPTIONAL_HAS_VALUE(is_dynamic_seq_);
   if (!IsSequence()) {
     MS_LOG(EXCEPTION) << "Calling IsDynamicSequence on a non-sequence, " << BaseDebugInfo();
@@ -84,7 +84,9 @@ bool AbstractBaseInferInfoAdapter::IsDynamicSequence() {
   return is_dynamic_seq_.value();
 }
 
-TypeId AbstractBaseInferInfoAdapter::GetDynamicSequenceType() {
+InferInfoPtrList AbstractInferInfoAdapter::GetSequenceElements() { return {}; }
+
+TypeId AbstractInferInfoAdapter::GetDynamicSequenceType() {
   if (!IsDynamicSequence()) {
     MS_LOG(EXCEPTION) << "Calling GetDynamicSequenceElement on a non-dynamic-sequence, " << BaseDebugInfo();
   }
@@ -97,7 +99,7 @@ TypeId AbstractBaseInferInfoAdapter::GetDynamicSequenceType() {
   return dynamic_element_type->type_id();
 }
 
-ShapeVector AbstractBaseInferInfoAdapter::GetDynamicSequenceShape() {
+ShapeVector AbstractInferInfoAdapter::GetDynamicSequenceShape() {
   if (!IsDynamicSequence()) {
     MS_LOG(EXCEPTION) << "Calling GetDynamicSequenceElement on a non-dynamic-sequence, " << BaseDebugInfo();
   }
@@ -108,14 +110,14 @@ ShapeVector AbstractBaseInferInfoAdapter::GetDynamicSequenceShape() {
   return element_shape_ptr->GetShapeVector();
 }
 
-ValuePtr AbstractBaseInferInfoAdapter::GetValuePtr() {
+const ValuePtr AbstractInferInfoAdapter::GetValuePtr() {
   RETURN_IF_OPTIONAL_HAS_VALUE(value_);
   value_ = abs_->GetValue();
   MS_EXCEPTION_IF_NULL(value_);
   return value_.value();
 }
 
-std::string AbstractBaseInferInfoAdapter::BaseDebugInfo() {
+std::string AbstractInferInfoAdapter::BaseDebugInfo() {
   RETURN_IF_OPTIONAL_HAS_VALUE(base_debug_info_);
   base_debug_info_ = "op type: " + op_type_ + ", input index: " + std::to_string(idx_);
   return base_debug_info_.value();

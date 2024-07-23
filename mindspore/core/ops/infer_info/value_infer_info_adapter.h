@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_VALUE_INFER_INFO_ADAPTER_H_
 #define MINDSPORE_CORE_OPS_VALUE_INFER_INFO_ADAPTER_H_
 
-#include "ops/inferinfo/infer_info.h"
+#include "ops/infer_info/infer_info.h"
 #include <vector>
 #include <memory>
 #include "mindapi/base/shape_vector.h"
@@ -25,11 +25,15 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore::ops {
-MS_CORE_API class ValueInferInfoAdapter : public InferInfo {
+class ValueInferInfoAdapter;
+using ValueInferInfoAdapterPtr = std::shared_ptr<ValueInferInfoAdapter>;
+class MS_CORE_API ValueInferInfoAdapter : public InferInfo {
  public:
   ValueInferInfoAdapter() = delete;
-  ValueInferInfoAdapter(ValuePtr &value, std::string op_type, size_t idx)
-      : value_(value), op_type_(op_type), idx_(idx){};
+  ValueInferInfoAdapter(const ValuePtr &value, const std::string &op_type, size_t idx)
+      : value_(value), op_type_(op_type), idx_(idx) {
+    MS_LOG(ERROR) << "Enter ValueInferInfoAdapter";
+  };
 
   // Shape
   ShapeVector GetShape() override;
@@ -50,11 +54,11 @@ MS_CORE_API class ValueInferInfoAdapter : public InferInfo {
   ShapeVector GetDynamicSequenceShape() override;
 
  private:
-  ValuePtr GetValuePtr() override;
+  const ValuePtr GetValuePtr() override;
   std::string BaseDebugInfo() override;
 
-  ValuePtr value_;
-  std::string op_type_;
+  const ValuePtr value_;
+  const std::string op_type_;
   size_t idx_;  // The index of the input/output.
 
   std::optional<TypeId> type_;

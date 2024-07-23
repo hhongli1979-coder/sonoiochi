@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_ABSTRACT_INFER_INFO_ADAPTER_H_
 #define MINDSPORE_CORE_OPS_ABSTRACT_INFER_INFO_ADAPTER_H_
 
-#include "ops/inferinfo/infer_info.h"
+#include "ops/infer_info/infer_info.h"
 #include <vector>
 #include <memory>
 #include "mindapi/base/shape_vector.h"
@@ -25,11 +25,15 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore::ops {
-MS_CORE_API class AbstractBaseInferInfoAdapter : public InferInfo {
+class AbstractInferInfoAdapter;
+using AbstractInferInfoAdapterPtr = std::shared_ptr<AbstractInferInfoAdapter>;
+class MS_CORE_API AbstractInferInfoAdapter : public InferInfo {
  public:
-  AbstractBaseInferInfoAdapter() = delete;
-  AbstractBaseInferInfoAdapter(AbstractBasePtr &abs, std::string op_type, size_t idx)
-      : abs_(abs), op_type_(op_type), idx_(idx){};
+  AbstractInferInfoAdapter() = delete;
+  AbstractInferInfoAdapter(const AbstractBasePtr &abs, const std::string &op_type, size_t idx)
+      : abs_(abs), op_type_(op_type), idx_(idx) {
+    MS_LOG(ERROR) << "Enter AbstractInferInfoAdapter";
+  };
 
   // Shape
   ShapeVector GetShape() override;
@@ -51,11 +55,11 @@ MS_CORE_API class AbstractBaseInferInfoAdapter : public InferInfo {
 
  private:
   std::string BaseDebugInfo() override;
-  ValuePtr GetValuePtr() override;
+  const ValuePtr GetValuePtr() override;
   BaseShapePtr GetShapePtr();
   TypePtr GetTypePtr();
 
-  AbstractBasePtr abs_;
+  const AbstractBasePtr abs_;
   const std::string op_type_;
   const size_t idx_;  // The index of the input/output.
 

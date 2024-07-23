@@ -28,6 +28,8 @@
 #include "kernel/pyboost/pyboost_kernel_extra_func.h"
 #include "mindspore/core/utils/simple_info.h"
 #include "include/common/pynative/abstract_converter.h"
+#include "ops/infer_info/value_infer_info_adapter.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace kernel {
@@ -41,6 +43,39 @@ AbstractBasePtr BACKEND_EXPORT ToAbstractNoValue(const BaseTensorPtr &tensor);
 class BACKEND_EXPORT PyBoostUtils {
  public:
   static AbstractBasePtr InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs);
+
+  template <typename... T>
+  static ValueSimpleInfoPtr InferByInferInfo(const PrimitivePtr &prim,
+                                                           std::vector<tensor::BaseTensorPtr> *outputs, const T &...t) {
+    MS_EXCEPTION_IF_NULL(prim);
+    const auto &op_type = prim->name();
+    MS_LOG(DEBUG) << "DoGeneralInfer for op " << op_type;
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferByOpDef,
+                                       op_type, false);
+    const auto op_def = mindspore::ops::GetOpDef(op_type);
+    if (!op_def || !op_def->func_impl_.GeneralInferRegistered()) {
+      return nullptr;
+    }
+    std::vector<ops::InferInfoPtr> input_infos;
+    size_t idx{0};
+    (input_infos.push_back(std::make_shared<ops::ValueInferInfoAdapter>(ops::ConvertValuePtr(t), op_type, idx++)), ...);
+    if (OP_CHECK_SUCCESS != op_def->func_impl_.CheckValidation(prim, input_infos)) {
+      MS_LOG(EXCEPTION) << "CheckValidation failed for op " << op_type;
+    }
+    auto shapes = op_def->func_impl_.InferShape(prim, input_infos);
+    auto types = op_def->func_impl_.InferType(prim, input_infos);
+    if (shapes.size() != types.size()) {
+      MS_LOG(EXCEPTION) << "Infer shape size " << shapes.size() << " not equal to infer type size " << types.size()
+                        << " for op " << prim->name();
+    }
+    auto value_simple_info = std::make_shared<ValueSimpleInfo>();
+    value_simple_info->shape_vector_ = shapes;
+    std::transform(types.begin(), types.end(), std::back_inserter(value_simple_info->dtype_vector_),
+                   [](const TypeId &type) { return TypeIdToType(type); });
+    value_simple_info->size_ = shapes.size();
+    return value_simple_info;
+  }
+
   static void DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask> &task);
 
   static DeviceSyncPtr ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync);

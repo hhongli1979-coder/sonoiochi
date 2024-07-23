@@ -26,10 +26,9 @@
 
 namespace mindspore::ops {
 class InferInfo;
-using InferInfoList = std::vector<InferInfo>;
 using InferInfoPtr = std::shared_ptr<InferInfo>;
 using InferInfoPtrList = std::vector<InferInfoPtr>;
-MS_CORE_API class InferInfo {
+class MS_CORE_API InferInfo {
  public:
   InferInfo() = default;
   virtual ~InferInfo() = default;
@@ -46,10 +45,10 @@ MS_CORE_API class InferInfo {
   template <class T>
   std::optional<T> GetScalarValue() {
     if (MS_UNLIKELY(IsNone())) {
-      MS_LOG(Exception) << "Calling GetScalarValue on a None object, " << BaseDebugInfo();
+      MS_LOG(EXCEPTION) << "Calling GetScalarValue on a None object, " << BaseDebugInfo();
     }
     if (MS_UNLIKELY(IsSequence())) {
-      MS_LOG(Exception) << "Calling GetScalarValue on a sequence." << BaseDebugInfo();
+      MS_LOG(EXCEPTION) << "Calling GetScalarValue on a sequence." << BaseDebugInfo();
     }
     return GetScalarValue<T>(GetValuePtr());
   }
@@ -57,10 +56,10 @@ MS_CORE_API class InferInfo {
   template <class T>
   std::optional<ArrayValue<T>> GetArrayValue() {
     if (MS_UNLIKELY(IsNone())) {
-      MS_LOG(Exception) << "Calling GetArrayValue on a None object, " << BaseDebugInfo();
+      MS_LOG(EXCEPTION) << "Calling GetArrayValue on a None object, " << BaseDebugInfo();
     }
     if (MS_UNLIKELY(IsSequence())) {
-      MS_LOG(Exception) << "Calling GetArrayValue on a sequence." << BaseDebugInfo();
+      MS_LOG(EXCEPTION) << "Calling GetArrayValue on a sequence." << BaseDebugInfo();
     }
     return GetArrayValue<T>(GetValuePtr());
   }
@@ -75,9 +74,11 @@ MS_CORE_API class InferInfo {
   virtual ShapeVector GetDynamicSequenceShape() = 0;
 
  protected:
-  virtual ValuePtr GetValuePtr() = 0;
+  virtual const ValuePtr GetValuePtr() = 0;
   // Debug
   virtual std::string BaseDebugInfo() = 0;
 };
+
+InferInfoPtrList ConvertAbstractListToInferInfoList(const AbstractBasePtrList &abstract_list, const std::string &op_type);
 }  // namespace mindspore::ops
 #endif  //  MINDSPORE_CORE_OPS_INFER_INFO_H_

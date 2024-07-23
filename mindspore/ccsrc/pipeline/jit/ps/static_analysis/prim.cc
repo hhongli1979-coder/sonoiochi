@@ -49,7 +49,7 @@
 #include "ops/structure_ops.h"
 #include "ops/array_op_name.h"
 #include "ops/op_utils.h"
-#include "ops/infer_info/abstract_infer.h"
+#include "ops/infer_info/abstract_infer_info_adapter.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -1273,25 +1273,16 @@ void PrimitiveFunctionEvaluator::CheckArgsSizeAndType(const AbstractBasePtrList 
 
 AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrList &args) {
   if (op_def_ != nullptr) {
-    (void)op_def_->func_impl_.CheckValidation(prim_func_, args);
-    if (frontend_func_impl_ != nullptr) {
-      auto infer_result = frontend_func_impl_->InferAbstract(prim_func_, args);
-      if (infer_result != nullptr) {
-        return infer_result;
-      }
-    }
-
-    if (op_def_->func_impl_.RegisteredInferInfoInfer()) {
-      std::vector<AbstractBaseInferInfo> infer_infos;
-      infer_infos.reserve(args.size());
-      const auto &op_type = op_def_.name_;
-      for (size_t i = 0; i < args.size(); ++i) {
-        infer_infos.emplace_back(args[i], op_type, i);
-      }
-      auto type = op_def->func_impl_.InferType(prim_func_, infer_infos);
-      auto shape = op_def->func_impl_.InferShape(prim_func_, infer_infos);
-      return MakeAbstract(shape, type);
+    if (op_def_->func_impl_.GeneralInferRegistered()) {
+      return DoGeneralInfer(prim_func_, args, frontend_func_impl_);
     } else {
+      (void)op_def_->func_impl_.CheckValidation(prim_func_, args);
+      if (frontend_func_impl_ != nullptr) {
+        auto infer_result = frontend_func_impl_->InferAbstract(prim_func_, args);
+        if (infer_result != nullptr) {
+          return infer_result;
+        }
+      }
       auto type = op_def_->func_impl_.InferType(prim_func_, args);
       auto shape = op_def_->func_impl_.InferShape(prim_func_, args);
       return MakeAbstract(shape, type);
