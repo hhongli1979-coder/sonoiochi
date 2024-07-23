@@ -29,6 +29,7 @@
 #include "kernel/kernel.h"
 #include "ops/framework_op_name.h"
 #include "ops/ascend_op_name.h"
+#include "ir/base_tensor.h"
 
 namespace mindspore {
 using kernel::KernelTensor;
@@ -67,11 +68,14 @@ class HcomUtil {
   static bool GetHcomCount(const PrimitivePtr &primitive, const vector<HcclDataType> &data_type_list,
                            const vector<ShapeVector> &shape_list, const size_t input_tensor_num,
                            const std::optional<int64_t> rank_size_opt, uint64_t *total_count);
+
+  static std::pair<uint64_t, ::HcclDataType> GetHcclCountAndTypeFromTensor(
+    const PrimitivePtr &primitive, const tensor::BaseTensorPtr &tensor_tensor,
+    const std::optional<int64_t> rank_size_opt = std::nullopt);
   static bool GetHcomOperationType(const PrimitivePtr &primitive, HcclReduceOp *op_type);
   static void GetHcomGroup(NotNull<const AnfNodePtr &> anf_node, NotNull<std::string *> group);
   static bool GetHcomReceiveType(const AnfNodePtr &anf_node, TypeId *receive_type);
   static void AdjustShapeByDataType(TypeId type_id, ShapeVector *shape);
-  static HcclComm GetHcomByGroup(const std::string &group_name);
 
   static inline bool IsReceiveOp(const std::string &kernel_name) {
     return kernel_name == mindspore::kReceiveOpName || kernel_name == mindspore::kMuxReceiveOpName;
@@ -105,9 +109,6 @@ class HcomUtil {
     *value_ptr = static_cast<DstType>(value);
     return true;
   }
-
- private:
-  inline static mindspore::HashMap<std::string, HcclComm> group_hccl_comm_map_;
 };
 }  // namespace mindspore
 

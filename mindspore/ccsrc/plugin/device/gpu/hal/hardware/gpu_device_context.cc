@@ -997,14 +997,8 @@ void *GPUDeviceResManager::GetStream(size_t stream_id) const {
 }
 
 size_t GPUDeviceResManager::GetCommunicationStreamID() const {
-  // TODO(wch) no CommunicationStream in gpu, need to create
-  /*
-  if (runtime_instance_ == nullptr) {
-    MS_LOG(WARNING) << "runtime_instance_ is nullptr, can not to get communication stream";
-    return nullptr;
-  }
-  return runtime_instance_->communication_stream();*/
-  MS_LOG(EXCEPTION) << "not impl yet.";
+  MS_LOG(WARNING) << "CommunicationStreamID is no create yet, return default stream.";
+  return GPUDeviceManager::GetInstance().default_stream_id();
 }
 
 bool GPUDeviceResManager::DestroyStream(size_t stream_id) const {

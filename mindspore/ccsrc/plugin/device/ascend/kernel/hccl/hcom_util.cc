@@ -48,17 +48,6 @@ void HcomUtil::AdjustShapeByDataType(TypeId type_id, ShapeVector *shape) {
   }
 }
 
-HcclComm HcomUtil::GetHcomByGroup(const std::string &group_name) {
-  auto iter = group_hccl_comm_map_.find(group_name);
-  if (iter == group_hccl_comm_map_.end()) {
-    auto comm = device::ascend::AscendCollectiveCommLib::GetInstance().HcclCommunicator(group_name);
-    group_hccl_comm_map_[group_name] = comm;
-    return comm;
-  }
-
-  return iter->second;
-}
-
 bool HcomUtil::GetHcomDataType(const std::string &kernel_name, const std::vector<KernelTensor *> &inputs,
                                const std::vector<KernelTensor *> &outputs, vector<HcclDataType> *data_type_list) {
   MS_EXCEPTION_IF_NULL(data_type_list);
@@ -155,6 +144,23 @@ bool HcomUtil::GetHcomCount(const PrimitivePtr &primitive, const vector<HcclData
   }
   *total_count = total_size;
   return true;
+}
+
+std::pair<uint64_t, ::HcclDataType> HcomUtil::GetHcclCountAndTypeFromTensor(
+  const PrimitivePtr &primitive, const tensor::BaseTensorPtr &tensor_tensor,
+  const std::optional<int64_t> rank_size_opt) {
+  auto type_id = tensor_tensor->data_type();
+  auto shape = tensor_tensor->shape();
+
+  auto hccl_type = HcomUtil::ConvertHcclType(type_id);
+  HcomUtil::AdjustShapeByDataType(type_id, &shape);
+
+  uint64_t hccl_count{0};
+  // Careful in kReduceScatterOpName
+  if (!HcomUtil::GetHcomCount(primitive, {hccl_type}, {shape}, 1, rank_size_opt, &hccl_count)) {
+    MS_LOG(EXCEPTION) << "GetHcomCount fail!";
+  }
+  return std::make_pair(hccl_count, hccl_type);
 }
 
 bool HcomUtil::GetHcomOperationType(const PrimitivePtr &primitive, HcclReduceOp *op_type) {

@@ -1,7 +1,7 @@
 #operator inner irecv
 inner_comm_irecv:
     args:
-        tensor:
+        input:
             dtype: tensor
         tag:
             dtype: int
@@ -13,8 +13,6 @@ inner_comm_irecv:
             dtype: str
         dtype:
             dtype: TypeId
-            arg_handler: dtype_to_type_id
-            default: None
     returns:
         output:
             dtype: tensor
@@ -22,4 +20,5 @@ inner_comm_irecv:
         disable: True
     dispatch:
         enable: True
+        is_comm_op: True
         Ascend: InnerCommIrecvAscend

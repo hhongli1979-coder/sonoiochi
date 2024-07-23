@@ -22,79 +22,56 @@
 #include "include/common/pybind_api/api_register.h"
 #include "pipeline/pynative/forward/forward_task.h"
 #include "pipeline/pynative/pynative_utils.h"
-#include "runtime/device/multi_stream_controller.h"
+#include "kernel/pyboost/comm_handle.h"
 
 namespace mindspore {
 namespace hal {
 CommHandlePy::~CommHandlePy() {
-  // TODO  need?
-  if (device_ctx_ != nullptr) {
-    pynative::DispatchOp(
-      std::make_shared<pynative::PassthroughFrontendTask>([device_ctx = device_ctx_, event = event_]() {
-        auto destroy_fn = [device_ctx, event]() {
-          MS_LOG(DEBUG) << "DestroyEvent, event:" << event;
-          if (device_ctx != nullptr && device_ctx->initialized()) {
-            device_ctx->device_res_manager_->DestroyEvent(event);
-          }
-        };
-        if (!runtime::OpExecutor::NeedSync()) {
-          runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-            std::make_shared<runtime::PassthroughDeviceTask>(destroy_fn));
-        } else {
-          destroy_fn();
-        }
-      }));
+  if (comm_handle_ == nullptr) {
+    return;
   }
-}
 
-DeviceEventPtr CommHandlePy::CreateEvent() {
-  MS_EXCEPTION_IF_NULL(device_ctx_);
-  device_ctx_->device_res_manager_->BindDeviceToCurrentThread(false);
-  event_ = device_ctx_->device_res_manager_->CreateEventWithFlag(false, false);
-  return event_;
-}
+  pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>([comm_handle = comm_handle_]() {
+    auto destroy_fn = [comm_handle]() {
+      runtime::OpExecutor::DispatchLaunchTask([device_ctx = comm_handle->device_ctx(), event = comm_handle->event()]() {
+        MS_EXCEPTION_IF_NULL(device_ctx);
+        MS_EXCEPTION_IF_NULL(event);
 
-void CommHandlePy::RecordEvent(size_t stream_id) {
-  // Call this function in device thread
-  event_->RecordEvent(stream_id);
-}
-
-void CommHandlePy::UpdateTaskId(size_t stream_id) {
-  device::MultiStreamController::GetInstance()->Refresh(device_ctx_);
-  auto task_id = device::MultiStreamController::GetInstance()->LaunchTaskIdOnStream(device_ctx_, stream_id);
-  *task_id_on_stream_ = task_id;
-  *record_stream_id_ = stream_id;
+        MS_LOG(DEBUG) << "DestroyEvent, event:" << event;
+        if (device_ctx != nullptr && device_ctx->initialized()) {
+          device_ctx->device_res_manager_->DestroyEvent(event);
+        }
+      });
+    };
+    if (!runtime::OpExecutor::NeedSync()) {
+      runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
+        std::make_shared<runtime::PassthroughNoWaitDeviceTask>(destroy_fn));
+    } else {
+      destroy_fn();
+    }
+  }));
 }
 
 void CommHandlePy::Wait() {
-  if (device_ctx_ == nullptr) {
+  if (comm_handle_ == nullptr) {
     return;
   }
+
+  MS_EXCEPTION_IF_NULL(device_ctx_);
   auto cur_stream_id = device_ctx_->device_res_manager_->GetCurrentStreamId();
   // Wait event async.
-  pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>([cur_stream_id, device_ctx = device_ctx_,
-                                                                            event = event_,
-                                                                            record_stream_id = record_stream_id_,
-                                                                            task_id_on_stream = task_id_on_stream_]() {
-    auto wait_fn = [cur_stream_id, device_ctx, event, record_stream_id, task_id_on_stream]() {
-      if (event == nullptr) {
-        return;
-      }
+  pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>([cur_stream_id,
+                                                                            comm_handle = comm_handle_]() {
+    auto wait_fn = [comm_handle, cur_stream_id]() {
+      runtime::OpExecutor::DispatchLaunchTask([comm_handle, cur_stream_id]() {
+        MS_EXCEPTION_IF_NULL(comm_handle);
+        comm_handle->WaitDeviceEvent(cur_stream_id);
+      });
 
-      auto cur_stream_ptr = device_ctx->device_res_manager_->GetStream(cur_stream_id);
-      event->set_wait_stream(cur_stream_ptr);
-      event->WaitEventWithoutReset();
-
-      MS_LOG(DEBUG) << "WaitEvent wait stream id:" << cur_stream_id << ", record_stream_id:" << *record_stream_id
-                    << ", event:" << event << ", task_id_on_stream:" << *task_id_on_stream;
-      // Release cross stream memory event, mark record_stream_id is use stream id, wait stream id is memory stream
-      // id.
-      // (void)device::MultiStreamController::GetInstance()->WaitEvent(device_ctx, *task_id_on_stream,
-      // *record_stream_id,
-      //                                                               cur_stream_id);
+      comm_handle->ReleaseMultiStreamEvent(cur_stream_id);
     };
     if (!runtime::OpExecutor::NeedSync()) {
-      runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::make_shared<runtime::PassthroughDeviceTask>(wait_fn));
+      runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::make_shared<runtime::PassthroughNoWaitDeviceTask>(wait_fn));
     } else {
       wait_fn();
     }

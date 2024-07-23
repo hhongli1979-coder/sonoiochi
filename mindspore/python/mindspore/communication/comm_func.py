@@ -17,6 +17,7 @@
 Defines communication operators with functional form.
 """
 from mindspore.communication import GlobalComm, get_group_rank_from_world_rank, get_group_size
+from mindspore.communication._comm_helper import _get_group_rank_from_world_rank_from_cache_helper
 from mindspore.common.tensor import Tensor
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops import ReduceOp, cat
@@ -866,8 +867,7 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
     """
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For isend, the input tensor must be tensor")
-    #_dst = get_group_rank_from_world_rank(dst, group)
-    _dst = dst
+    _dst = _get_group_rank_from_world_rank_from_cache_helper(dst, group)
     _op = _get_cache_prim(P.Send)(tag, _dst, group, group)
     output = _op(tensor)
     return _deal_comm_outputs(output, async_op)
@@ -933,8 +933,7 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
         [[ 0.  1.]
          [ 2.  3.]]
     """
-    #_src = get_group_rank_from_world_rank(src, group)
-    _src = src
+    _src = _get_group_rank_from_world_rank_from_cache_helper(src, group)
     shape = tensor.shape
     dtype = tensor.dtype
     _op = _get_cache_prim(P.Receive)(tag, _src, shape, dtype, group, group)

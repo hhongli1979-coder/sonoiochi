@@ -1,7 +1,7 @@
 #operator inner isend
 inner_comm_isend:
     args:
-        tensor:
+        input:
             dtype: tensor
         dst:
             dtype: int
@@ -16,4 +16,5 @@ inner_comm_isend:
         disable: True
     dispatch:
         enable: True
+        is_comm_op: True
         Ascend: InnerCommIsendAscend

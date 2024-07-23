@@ -9,16 +9,12 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 
     static auto top_type = PredictOutType(op_run_info);
     auto node = stub::MakeTopNode(top_type);
-    auto comm_handle_py = std::make_shared<hal::CommHandlePy>(runtime::OpRunner::GetDeviceContext(op_run_info->base_op_run_info.device_target));
-    auto comm_handle_py_obj = py::cast(comm_handle_py);
-    const py::object &output_obj = py::make_tuple(node.first, comm_handle_py_obj);
     GilReleaseWithCheck release_gil;
     op_run_info->stub_output = node.second;
     op_run_info->source_type = converter.source_type();
-    comm_handle_py->CreateEvent();
     DispatchOp(
       std::make_shared<FrontendTask>(
-        [${op_args}, comm_event = comm_handle_py->event()](const FrontendOpRunInfoPtr &op_run_info) {
+        [${op_args}](const FrontendOpRunInfoPtr &op_run_info) {
           MS_LOG(DEBUG) << "Run frontend task ${func_name} start";
           auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
           kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
@@ -28,7 +24,6 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 
           // Create op
           auto op = CREATE_PYBOOST_OP(${op_name}, op_run_info->base_op_run_info.device_target);
-          op->set_comm_end_event(comm_event);
 
           // Do mixed precision and implicit cast
           static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
@@ -56,7 +51,7 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
       )
     );
     MS_LOG(DEBUG) << "Run ${func_name} end";
-    return output_obj;
+    return node.first;
   #else
     return PyNativeAlgo::PyBoost::RunPyFunction(prim, args);
   #endif

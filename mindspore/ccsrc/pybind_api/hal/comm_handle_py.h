@@ -19,39 +19,32 @@
 
 #include <string>
 #include <memory>
-#include <unordered_map>
-#include "ir/device_event.h"
-#include "pybind_api/hal/stream_py.h"
-#include "mindapi/base/macros.h"
+#include "kernel/pyboost/comm_handle.h"
 
 namespace mindspore {
 namespace hal {
-
 class CommHandlePy {
  public:
   CommHandlePy() = default;
-  explicit CommHandlePy(const device::DeviceContext *device_ctx) : device_ctx_(device_ctx) {}
+
+  explicit CommHandlePy(const device::DeviceContext *device_ctx)
+      : device_ctx_(device_ctx), comm_handle_(std::make_shared<kernel::pyboost::CommHandle>(device_ctx)) {}
+
   ~CommHandlePy();
 
-  DeviceEventPtr CreateEvent();
-
-  void UpdateTaskId(size_t stream_id);
-
-  void RecordEvent(size_t stream_id);
   void Wait();
 
-  DeviceEventPtr event() const { return event_; }
+  kernel::pyboost::CommHandlePtr comm_handle() const {
+    MS_EXCEPTION_IF_NULL(comm_handle_);
+    return comm_handle_;
+  };
 
  private:
-  DeviceEventPtr event_{nullptr};
-  // Transfer between multi-stage pipelines
-  std::shared_ptr<int64_t> task_id_on_stream_ = std::make_shared<int64_t>(0L);
-  std::shared_ptr<size_t> record_stream_id_ = std::make_shared<size_t>(0);
-
   const device::DeviceContext *device_ctx_;
+  kernel::pyboost::CommHandlePtr comm_handle_;
 };
-using CommHandlePyPtr = std::shared_ptr<CommHandlePy>;
 
+using CommHandlePyPtr = std::shared_ptr<CommHandlePy>;
 }  // namespace hal
 }  // namespace mindspore
 

@@ -1541,7 +1541,8 @@ class Receive(PrimitiveWithInfer):
         return self.get_attr_dict()['dtype']
     
     def __call__(self, x):
-        out, handle = pyboost_inner_comm_irecv(self, [x, self.tag, self.rank, self.shape, self.group, dtype_to_type_id('InnerCommIrecv', 'dtype', self.dtype)])
+        out, handle = pyboost_inner_comm_irecv(self, [x, self.tag, self.rank, self.shape, self.group, 
+                                                      dtype_to_type_id('InnerCommIrecv', 'dtype', self.dtype)])
         return (_convert_stub(out), handle)
 
 

@@ -499,7 +499,8 @@ def generate_pyboost_functions(work_path, yaml_data):
             cast_args_str.append(cast_arg)
         type_num, same_type = gen_signature_same_type_table(op_proto.indexes, operator_data)
 
-        pyboost_func_str += template.PYBOOST_FUNCTION_TEMPLATE.replace(func_name=op_proto.pyboost_function_name,
+        funcion_tpl = template.PYBOOS_COMM_FUNCTION_TEMPLATE if op_proto.is_comm_op else template.PYBOOST_FUNCTION_TEMPLATE
+        pyboost_func_str += funcion_tpl.replace(func_name=op_proto.pyboost_function_name,
                                                                        op_def_name=op_def_name_str, same_type=same_type,
                                                                        type_num=type_num, parser_body=parser_body_str,
                                                                        op_name=op_name_str,
