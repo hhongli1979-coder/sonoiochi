@@ -29,14 +29,11 @@
 namespace mindspore {
 namespace kernel {
 
-class SoftmaxExtAscend : public AclnnKernelMod {
+class SoftmaxExtAscend final : public AclnnKernelMod {
  public:
-  SoftmaxExtAscend() : AclnnKernelMod(std::move("aclnnSoftmax")) { cast_kernel_tensor_ = new KernelTensor(); }
+  SoftmaxExtAscend() : AclnnKernelMod(std::move("aclnnSoftmax")) {}
 
-  ~SoftmaxExtAscend() {
-    delete cast_kernel_tensor_;
-    cast_kernel_tensor_ = nullptr;
-  }
+  ~SoftmaxExtAscend() = default;
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
@@ -46,37 +43,20 @@ class SoftmaxExtAscend : public AclnnKernelMod {
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
-  void SetWorkspaceForCast(const KernelTensor *input, const KernelTensor *output) {
-    const auto &target_type = output->dtype_id();
-    cast_hash_id_ = transform::CalcOpApiHash(cast_name_, input, target_type, output);
-    if (cache_hash_.count(cast_hash_id_) == 0) {
-      const bool use_huge_pages = false;
-      auto return_value = GEN_EXECUTOR_CUST(cast_name_, use_huge_pages, input, target_type, output);
-      UpdateCastWorkspace(std::get<kWsSizeIndex>(return_value), false);
-    } else {
-      auto return_value = GEN_EXECUTOR_BOOST(cast_name_, cast_hash_id_, input, target_type, output);
-      UpdateCastWorkspace(std::get<kWsSizeIndex>(return_value), true, std::get<kHashIdIndex>(return_value));
-    }
-  }
+  void SetWorkspaceForCast(const KernelTensor *input, const KernelTensor *output);
 
-  inline void UpdateCastWorkspace(uint64_t ws_size, bool boost, uint64_t new_hash_id = 0) {
-    cast_ws_size_ = ws_size;
-    if (ws_size != 0) {
-      workspace_size_list_.emplace_back(ws_size);
-    }
+  inline void UpdateCastWorkspace(uint64_t ws_size, bool boost, uint64_t new_hash_id = 0);
 
-    if (boost) {
-      cast_hash_id_ = new_hash_id;
-    }
-  }
+  void ApplyOutputWorkspaceForCast(const KernelTensor *output);
 
-  size_t ComputeCastOutputSize(const KernelTensor *output);
+  void LaunchCast(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                  const std::vector<KernelTensor *> &outputs, void *stream_ptr);
 
   bool cast_ws_size_{false};
   uint64_t cast_hash_id_{0};
   const std::string cast_name_{"aclnnCast"};
   bool is_need_cast_{false};
-  KernelTensor *cast_kernel_tensor_;
+  KernelTensorPtr cast_kernel_tensor_{nullptr};
 
   int64_t dim_{0};
 };
