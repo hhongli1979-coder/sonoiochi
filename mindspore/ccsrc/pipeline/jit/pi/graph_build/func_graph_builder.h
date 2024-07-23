@@ -24,6 +24,7 @@
 #include "ops/sequence_ops.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/parse/parse.h"
+#include "include/common/symbol_engine/symbol_engine_impl.h"
 
 namespace mindspore {
 class FuncGraphBuilder;
@@ -139,6 +140,8 @@ class FuncGraphBuilder {
   /// \return The graph constructed.
   FuncGraphPtr graph();
 
+  const symshape::SymbolEnginePIJITPtr symbol_engine() const { return std::dynamic_pointer_cast<symshape::SymbolEnginePIJIT>(graph_->symbol_engine()); }
+  
   /// \brief Clear abstract for nodes.
   void ClearNodeAbstract();
 
