@@ -24,6 +24,7 @@
 #include "runtime/device/device_address_utils.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/op_def.h"
+#include "ops/infer_info/value_infer_info.h"
 #include "runtime/pynative/op_executor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.h"
@@ -43,11 +44,15 @@ void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, const Ab
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
 }
 
-void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(type->type_id(), shape_vector);
+void CreateTensor(const TypeId &type_id, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(type_id, shape_vector);
   output_tensor->set_need_pipeline_sync(true);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
+}
+
+void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
+  CreateTensor(type->type_id(), shape_vector, outputs)
 }
 }  // namespace
 
@@ -120,6 +125,18 @@ tensor::BaseTensorPtr PyBoostUtils::ScalarToTensor(const ScalarPtr &scalar) {
       return std::make_shared<tensor::BaseTensor>(GetValue<double>(scalar), data_type);
     default:
       MS_LOG(EXCEPTION) << "When convert scalar to tensor, the scalar type: " << data_type << " is invalid.";
+  }
+}
+
+void PyBoostUtils::CreateOutputTensor(const ShapeArray &output_shapes, const std::vector<TypeId> &output_types,
+                                      std::vector<tensor::BaseTensorPtr> *outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyBoostCreateOutputTensor,
+                                     runtime::ProfilerRecorder::kNoName, false);
+  size_t elem_size = output_shapes.size();
+  for (size_t i = 0; i < elem_size; ++i) {
+    MS_LOG(DEBUG) << "Get tensor shape " << output_shapes[i] << ", type " << TypeIdToType(output_types[i])->ToString();
+    CreateTensor(output_shapes[i], output_types[i], outputs);
   }
 }
 
@@ -267,6 +284,31 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
       MS_LOG(EXCEPTION) << "Cannot found infer function for Op " << prim->name();
     }
   }
+}
+
+template <typename... T>
+bool PyBoostUtils::InferByInferInfo(const PrimitivePtr &prim, std::vector<tensor::BaseTensorPtr> &*outputs,
+                                    const T &...t) {
+  MS_EXCEPTION_IF_NULL(prim);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferByOpDef,
+                                     prim->name(), false);
+  const auto op_def = mindspore::ops::GetOpDef(prim->name());
+  if (!op_def || !op_def->func_impl_.RegisteredInferInfo()) {
+    return false;
+  }
+  std::vector<ValueInferInfo> input_infos;
+  const auto &op_type = op_def->name_;
+  input_infos.reserve(sizeof...(t));
+  size_t idx{0};
+  (input_infos.emplace_back(ConvertValuePtr(t), op_type, idx++), ...);
+  auto shapes = op_def->func_impl_.InferShape(prim, input_infos);
+  auto types = op_def->func_impl_.InferType(prim, input_infos);
+  if (shapes.size() != types.size()) {
+    MS_LOG(EXCEPTION) << "Infer shape size " << shapes.size() << " not equal to infer type size " << types.size()
+                        << " for op " << prim->name();
+  }
+  PyBoostUtils::CreateOutputTensor(shapes, types, outputs);
+  return true;
 }
 
 void PyBoostUtils::DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask> &task) {

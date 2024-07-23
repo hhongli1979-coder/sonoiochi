@@ -98,7 +98,10 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   void InferOutput(T &... args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferOutput,
                                        primitive_->name(), false);
-    if (output_value_simple_info_ = ops::InferBySimple(primitive_, args...); output_value_simple_info_ != nullptr) {
+    if (InferByInferInfo(primitive_, &outputs_, args...)) {
+      return;
+    } else if (output_value_simple_info_ = ops::InferBySimple(primitive_, args...);
+               output_value_simple_info_ != nullptr) {
       MS_LOG(DEBUG) << "Op " << primitive_->name() << " infer by simple, get output "
                     << ValueSimpleInfoToString(*output_value_simple_info_);
       PyBoostUtils::CreateOutputTensor(output_value_simple_info_, &outputs_);

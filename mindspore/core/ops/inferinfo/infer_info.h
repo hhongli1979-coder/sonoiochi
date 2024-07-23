@@ -26,7 +26,9 @@
 
 namespace mindspore::ops {
 class InferInfo;
+using InferInfoList = std::vector<InferInfo>;
 using InferInfoPtr = std::shared_ptr<InferInfo>;
+using InferInfoPtrList = std::vector<InferInfoPtr>;
 MS_CORE_API class InferInfo {
  public:
   InferInfo() = default;
