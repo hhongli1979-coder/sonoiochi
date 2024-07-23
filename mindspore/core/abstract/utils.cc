@@ -263,6 +263,31 @@ AbstractBasePtr MakeMonadAbstract(const MonadTypePtr &type) {
   MS_INTERNAL_EXCEPTION(UnknownError) << "Unsupported to convert type " << type->ToString() << " to monad abstract";
 }
 
+AbstractBasePtr MakeAbstract(const ShapeVector &shape, const TypeId &type) {
+  if (shape.empty()) {
+    return std::make_shared<abstract::AbstractScalar>(kValueAny, TypeIdToType(type));
+  } else {
+    auto shape_ptr = std::make_shared<Shape>(shape);
+    return MakeAbstractTensor(shape_ptr, TypeIdToType(type));
+  }
+}
+
+AbstractBasePtr MakeAbstract(const ShapeArray &shape, const std::vector<TypeId> &type) {
+  if (shape.size() == 0 && type.size() == 0) {
+    return std::make_shared<abstract::AbstractNone>();
+  }
+
+  std::vector<AbstractBasePtr> abstracts;
+  for (size_t i = 0; i < shape.size(); ++i) {
+    abstracts.push_back(MakeAbstract(shape[i], type[i]));
+  }
+  if (abstracts.size() == 1) {
+    return abstracts[0];
+  } else {
+    return std::make_shared<AbstractTuple>(abstracts);
+  }
+}
+
 AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type) {
   MS_EXCEPTION_IF_NULL(base_shape);
   MS_EXCEPTION_IF_NULL(type);

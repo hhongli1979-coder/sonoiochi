@@ -49,6 +49,7 @@
 #include "ops/structure_ops.h"
 #include "ops/array_op_name.h"
 #include "ops/op_utils.h"
+#include "ops/infer_info/abstract_infer.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -1280,9 +1281,21 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
       }
     }
 
-    auto type = op_def_->func_impl_.InferType(prim_func_, args);
-    auto shape = op_def_->func_impl_.InferShape(prim_func_, args);
-    return MakeAbstract(shape, type);
+    if (op_def_->func_impl_.RegisteredInferInfoInfer()) {
+      std::vector<AbstractBaseInferInfo> infer_infos;
+      infer_infos.reserve(args.size());
+      const auto &op_type = op_def_.name_;
+      for (size_t i = 0; i < args.size(); ++i) {
+        infer_infos.emplace_back(args[i], op_type, i);
+      }
+      auto type = op_def->func_impl_.InferType(prim_func_, infer_infos);
+      auto shape = op_def->func_impl_.InferShape(prim_func_, infer_infos);
+      return MakeAbstract(shape, type);
+    } else {
+      auto type = op_def_->func_impl_.InferType(prim_func_, args);
+      auto shape = op_def_->func_impl_.InferShape(prim_func_, args);
+      return MakeAbstract(shape, type);
+    }
   }
   MS_LOG(INTERNAL_EXCEPTION) << "Find infer function failed, primitive: " << prim_func_->ToString();
 }
