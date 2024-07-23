@@ -86,6 +86,28 @@ std::mutex &MultiStreamController::GetStreamMutex(const DeviceContext *device_co
   return stream_mutexes_[device_context][stream_id];
 }
 
+DeviceEvent *MultiStreamController::LeaseEvent(std::string device_name, uint32_t device_id, uint32_t event_id) {
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  const auto &iter = event_pools_.find(device_context);
+  if (iter == event_pools_.end()) {
+    MS_LOG(EXCEPTION) << "Unknown device name : " << device_name << ", device id : " << device_id << ".";
+  }
+  auto &event_pool = iter->second;
+  return event_pool->Lease(event_id);
+}
+
+bool MultiStreamController::ReturnEvent(std::string device_name, uint32_t device_id, uint32_t event_id) {
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  const auto &iter = event_pools_.find(device_context);
+  if (iter == event_pools_.end()) {
+    MS_LOG(EXCEPTION) << "Unknown device name : " << device_name << ", device id : " << device_id << ".";
+  }
+  auto &event_pool = iter->second;
+  return event_pool->Return(event_id);
+}
+
 bool MultiStreamController::RecordEvent(const DeviceContext *device_context, int64_t task_id_on_stream,
                                         uint32_t user_stream_id,
                                         const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses) {
@@ -232,46 +254,116 @@ EventPool::~EventPool() {
 DeviceEventPtr EventPool::Get() {
   MS_LOG(DEBUG) << "Event pool get start.";
   std::lock_guard<std::mutex> lock(mutex_);
+  auto event = SearchEvent();
+  MS_LOG(DEBUG) << "Get event, events_ size : " << events_.size() << ", total event size : " << size_
+                << ", event : " << event << ".";
+  return WrapEvent(event);
+}
+
+DeviceEvent *EventPool::Lease(uint32_t event_id) {
+  MS_LOG(DEBUG) << "Event pool lease start, event id : " << event_id << ", event size : " << size_ << ".";
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto &&iter = id_events_.find(event_id);
+  if (iter != id_events_.end()) {
+    MS_LOG(DEBUG) << "Lease with cache.";
+    return iter->second;
+  }
+
+  auto event = SearchEvent();
+  (void)id_events_.emplace(event_id, event);
+  return event;
+}
+
+bool EventPool::Return(uint32_t event_id) {
+  MS_LOG(DEBUG) << "Event pool return start, event id : " << event_id << ".";
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto &&iter = id_events_.find(event_id);
+  if (iter == id_events_.end()) {
+    MS_LOG(ERROR) << "Return event failed, event id : " << event_id << ".";
+    return false;
+  }
+
+  (void)id_events_.erase(iter);
+  events_.push_back(iter->second);
+  return true;
+}
+
+DeviceEvent *EventPool::SearchEvent() {
   DeviceEvent *event = nullptr;
   // Try to create event firstly before reached core size.
   if (size_ < core_size_) {
-    auto created_event = event_creator_();
-    if (created_event != nullptr && created_event->IsReady()) {
-      cached_events_.push_back(created_event);
-      size_++;
-      event = created_event.get();
-    }
+    event = GenerateEvent();
   }
   // Try to reuse event.
   if (event == nullptr) {
-    auto iter = events_.begin();
-    while (iter != events_.end()) {
-      auto event_in_list = *iter;
-      if (event_in_list == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "exception : event in list is nullptr, events_ size : " << events_.size() << ".";
-      }
-      if (event_in_list->QueryEvent()) {
-        event = event_in_list;
-        events_.erase(iter);
-        break;
-      }
-      iter++;
-    }
+    event = TryPullEvent();
   }
   // Reuse failed, try to create more event.
   if (event == nullptr) {
-    auto created_event = event_creator_();
-    if (created_event != nullptr && created_event->IsReady()) {
-      cached_events_.push_back(created_event);
-      event = created_event.get();
-      size_++;
-    } else {
-      MS_LOG(INTERNAL_EXCEPTION) << "Get event failed.";
+    event = GenerateEvent();
+    if (event == nullptr) {
+      // Enter this routine, means that all event has been in-used.
+      MS_LOG(WARNING) << "Get event failed, so try to sync event, which may take time.";
+      event = SyncPullEvent();
     }
   }
-  MS_LOG(DEBUG) << "Get event, events_ size : " << events_.size() << ", event : " << event << ".";
+  MS_EXCEPTION_IF_NULL(event);
+  return event;
+}
 
-  auto event_ptr = std::shared_ptr<DeviceEvent>(event, [&](DeviceEvent *e) {
+DeviceEvent *EventPool::GenerateEvent() {
+  MS_LOG(INFO) << "Generate event start, before size : " << size_ << ".";
+  const auto &event = event_creator_();
+  if (event != nullptr && event->IsReady()) {
+    cached_events_.push_back(event);
+    size_++;
+    return event.get();
+  } else {
+    MS_LOG(ERROR) << "Generate event failed, event : " << event << ".";
+  }
+  return nullptr;
+}
+
+DeviceEvent *EventPool::TryPullEvent() {
+  MS_LOG(DEBUG) << "TryPullEvent, event size : " << events_.size() << ".";
+  DeviceEvent *event = nullptr;
+  auto &&iter = events_.begin();
+  while (iter != events_.end()) {
+    auto candidate = *iter;
+    if (candidate == nullptr) {
+      MS_LOG(ERROR) << "Exception : event in list is nullptr, events_ size : " << events_.size() << ".";
+    } else if (candidate->QueryEvent()) {
+      event = candidate;
+      (void)events_.erase(iter);
+      break;
+    }
+    iter++;
+  }
+  return event;
+}
+
+DeviceEvent *EventPool::SyncPullEvent() {
+  MS_LOG(INFO) << "Sync pull event start, event size : " << events_.size() << ".";
+  DeviceEvent *event = nullptr;
+  auto &&iter = events_.begin();
+  while (iter != events_.end()) {
+    auto candidate = *iter;
+    if (candidate == nullptr) {
+      MS_LOG(ERROR) << "Exception : event in list is nullptr, events_ size : " << events_.size() << ".";
+    }
+    candidate->SyncEvent();
+    if (candidate->QueryEvent()) {
+      event = candidate;
+      (void)events_.erase(iter);
+      break;
+    }
+    iter++;
+  }
+  return event;
+}
+
+DeviceEventPtr EventPool::WrapEvent(DeviceEvent *event) {
+  return std::shared_ptr<DeviceEvent>(event, [&](DeviceEvent *e) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!expired_) {
       MS_LOG(DEBUG) << "Return event : " << e << ".";
@@ -280,7 +372,6 @@ DeviceEventPtr EventPool::Get() {
       MS_LOG(DEBUG) << "Return event : " << e << "failed.";
     }
   });
-  return event_ptr;
 }
 }  // namespace device
 }  // namespace mindspore

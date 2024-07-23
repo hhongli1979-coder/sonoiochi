@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/hardware/acl_stream_assign.h"
+
 #include <algorithm>
+#include <set>
+#include <tuple>
 #include <unordered_set>
 #include <utility>
-#include <tuple>
 
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
@@ -107,7 +109,8 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
     MS_LOG(INFO) << "Not stream assign when pynative forward.";
     return;
   }
-  bool enable_multi_stream = false;
+
+  std::set<uint32_t> stream_ids;
   for (const auto &node : kernels) {
     if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
       continue;
@@ -133,13 +136,13 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
     auto is_pp_interleave = parallel_context->pipeline_interleave();
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       AddStreamIdForCommunicationOp(node, is_pp_interleave);
-      enable_multi_stream = true;
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
+    stream_ids.insert(AnfAlgo::GetStreamId(node));
   }
-  kernel_graph->set_enable_multi_stream(enable_multi_stream);
+  kernel_graph->set_enable_multi_stream(stream_ids.size() > 1);
 
   for (size_t i = 1; i < kernels.size(); ++i) {
     if (common::AnfAlgo::GetCNodeName(kernels[i - 1]) == kMemSetOpName) {
@@ -217,12 +220,9 @@ void AclStreamAssign::AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &k
                                                 CNodePtr pre_cnode, CNodePtr next_cnode) {
   auto &resource_manager = AscendStreamMng::GetInstance();
   uint32_t event_id = resource_manager.ApplyNewEvent();
-  auto event = resource_manager.ApplyRtEvent();
   auto event_generate_id = ++event_generate_id_;
   auto send_node = CreateSendApplyKernel(kernel_graph, event_id, record_stream_id, event_generate_id);
-  common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), send_node);
   auto recv_node = CreateRecvApplyKernel(kernel_graph, event_id, record_stream_id, wait_stream_id, event_generate_id);
-  common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), recv_node);
   exec_order->push_back(send_node);
   exec_order->push_back(recv_node);
   (*no_event_streams)[wait_stream_id].erase(record_stream_id);
@@ -453,11 +453,9 @@ void AclStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, 
   MS_EXCEPTION_IF_NULL(kernel_recv);
   AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
   uint32_t event_id = resource_manager.ApplyNewEvent();
-  auto event = resource_manager.ApplyRtEvent();
   auto send_stream_id = AnfAlgo::GetStreamId(node_before_send);
   auto event_generate_id = ++event_generate_id_;
   auto send_cnode = CreateSendApplyKernel(kernel_graph, event_id, send_stream_id, event_generate_id);
-  common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), send_cnode);
   auto send_iter = kernel_send->find(node_before_send);
   if (send_iter == kernel_send->end()) {
     (*kernel_send)[node_before_send] = {send_cnode};
@@ -467,7 +465,6 @@ void AclStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, 
 
   CNodePtr recv_cnode = CreateRecvApplyKernel(kernel_graph, event_id, send_stream_id,
                                               AnfAlgo::GetStreamId(node_after_recv), event_generate_id);
-  common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), recv_cnode);
   auto process_iter = kernel_recv->find(node_after_recv);
   if (process_iter == kernel_recv->end()) {
     (*kernel_recv)[node_after_recv] = {recv_cnode};
