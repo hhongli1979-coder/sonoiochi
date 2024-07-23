@@ -574,12 +574,22 @@ bool CollectiveManager::AssignLocalRank() {
   host_comm_lib_instance_->SetLocalGroupSize(host_comm_lib_instance_->global_group_name(), local_group_size);
   // No need to reset device_id if library on device side is not supported, e.g., ascend.
   if (device_lib_supported_) {
-    MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, local_rank_id_);
-    MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_
-                 << ". device_id of ms_context is set.";
-    common::SetEnv("RANK_ID", std::to_string(global_rank_id_).c_str());
-    common::SetEnv("DEVICE_ID", std::to_string(local_rank_id_).c_str());
-    common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
+    // When starting with msrun and adding argument '--rank_table_file', device_id of ms_context will be set from env
+    // "DEVICE_ID"; here env "DEVICE_ID" is not equal to "local_rank_id_".
+    if (!common::GetEnv("RANK_TABLE_FILE").empty()) {
+      MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, std::stoi(common::GetEnv("DEVICE_ID")));
+      MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_
+                   << ". device_id of ms_context is set from env DEVICE_ID.";
+      common::SetEnv("RANK_ID", std::to_string(global_rank_id_).c_str());
+      common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
+    } else {
+      MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, local_rank_id_);
+      MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_
+                   << ". device_id of ms_context is set.";
+      common::SetEnv("RANK_ID", std::to_string(global_rank_id_).c_str());
+      common::SetEnv("DEVICE_ID", std::to_string(local_rank_id_).c_str());
+      common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
+    }
   }
 
   return true;
