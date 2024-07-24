@@ -232,7 +232,7 @@ def test_ge_dump_acl():
     os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_acl("test_acl_dump")
     del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
-    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
+    del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level0
@@ -250,7 +250,7 @@ def test_ge_dump_acl_assign_ops_by_regex():
     os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_acl("test_acl_dump_assign_ops_by_regex")
     del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
-    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
+    del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
 class ReluReduceMeanDenseRelu(Cell):
@@ -603,7 +603,7 @@ def test_ge_dump_acl_dynamic_shape():
     os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_acl_dynamic_shape("test_acl_dump_dynamic_shape")
     del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
-    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
+    del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
 def run_overflow_acl_dump():
@@ -642,7 +642,7 @@ def test_overflow_acl_dump():
     os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_overflow_acl_dump()
     del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
-    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
+    del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level0
@@ -661,7 +661,7 @@ def test_acl_statistic_dump():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_saved_data_dump_test('test_acl_dump', 'statistic', False)
     del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
-    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
+    del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level0
@@ -680,7 +680,7 @@ def test_acl_tensor_dump():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_saved_data_dump_test('test_acl_dump', 'tensor', False)
     del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
-    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
+    del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level1
@@ -713,7 +713,7 @@ def test_acl_dump_complex64():
     os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_complex("test_acl_dump_complex", "complex64", False)
     del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
-    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
+    del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level0
@@ -731,7 +731,7 @@ def test_acl_dump_complex128():
     os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_complex("test_acl_dump_complex", "complex128", False)
     del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
-    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
+    del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level1
