@@ -1374,7 +1374,7 @@ void AutoGrad(EvalFrameObject *frame, PyObject *ret) {
   grad::FunctionNode::RecordPrimitive(py::cast<py::object>(f_localsplus[0]), py::cast<py::object>(ret), inputs);
 }
 
-PY_FRAME_EVAL_FUNCTION(EvalFrame) {
+PyObject *EvalFrame(PY_FRAME_EVAL_FUNCTION_SIGNATURE) {
 #ifdef PY_FRAME_EVAL_FUNCTION_DECLARE_THREAD_STATE
   PY_FRAME_EVAL_FUNCTION_DECLARE_THREAD_STATE();
 #endif

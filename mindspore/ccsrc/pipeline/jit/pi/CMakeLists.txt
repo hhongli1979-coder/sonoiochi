@@ -4,8 +4,8 @@ file(GLOB_RECURSE _PIJIT_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "graph_guard/*.cc"
         "graph_build/*.cc"
         "utils/*.cc"
-        "py_adapter/*.c"
-        "py_adapter/*.cc"
+        "python_adapter/*.c"
+        "python_adapter/*.cc"
         "*.cc"
 )
 

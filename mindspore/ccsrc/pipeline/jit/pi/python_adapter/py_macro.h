@@ -18,6 +18,9 @@
 
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
+#include <frameobject.h>
+#endif
 
 #define IS_PYTHON_3_7_PLUS (PY_VERSION_HEX >= 0x03070000)
 #define IS_PYTHON_3_8_PLUS (PY_VERSION_HEX >= 0x03080000)

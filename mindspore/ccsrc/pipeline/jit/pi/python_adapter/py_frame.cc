@@ -220,8 +220,7 @@ py::tuple PyFrameWrapper::PackArgs() const {
     for (Py_ssize_t i = 0; i < ncells; ++i) {
       Py_ssize_t argi = co->co_cell2arg[i];
       if (argi != CO_CELL_NOT_AN_ARG) {
-        PyObject *cell = fast[co->co_nlocals + i];
-        PyObject *value = PyCell_GET(cell);
+        value = PyCell_GET(fast[co->co_nlocals + i]);
         assert(value != nullptr && PyList_GET_ITEM(args, argi) == nullptr && "must be uninitialized");
         Py_INCREF(value);
         PyList_SET_ITEM(args, argi, value);

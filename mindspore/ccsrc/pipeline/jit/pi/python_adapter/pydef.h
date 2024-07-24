@@ -19,7 +19,6 @@
 #include "pipeline/jit/pi/python_adapter/py_macro.h"
 
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
-#include "frameobject.h"
 
 extern "C" {
 typedef PyObject *(*_PyFrameEvalFunction)(PyFrameObject *, int);
@@ -47,11 +46,11 @@ using EvalFrameObject = PyFrameObject;
 #endif  // IS_PYTHON_3_11_PLUS
 
 #if IS_PYTHON_3_11_PLUS
-#define PY_FRAME_EVAL_FUNCTION(name) PyObject *name(PyThreadState *ts, _PyInterpreterFrame *f, int exc)
+#define PY_FRAME_EVAL_FUNCTION_SIGNATURE PyThreadState *ts, _PyInterpreterFrame *f, int exc
 #elif IS_PYTHON_3_9_PLUS
-#define PY_FRAME_EVAL_FUNCTION(name) PyObject *name(PyThreadState *ts, PyFrameObject *f, int exc)
+#define PY_FRAME_EVAL_FUNCTION_SIGNATURE PyThreadState *ts, PyFrameObject *f, int exc
 #else
-#define PY_FRAME_EVAL_FUNCTION(name) PyObject *name(PyFrameObject *f, int exc)
+#define PY_FRAME_EVAL_FUNCTION_SIGNATURE PyFrameObject *f, int exc
 #define PY_FRAME_EVAL_FUNCTION_DECLARE_THREAD_STATE() PyThreadState *ts = PyThreadState_Get()
 #endif
 

@@ -23,7 +23,7 @@ namespace mindspore {
 namespace pijit {
 
 /**
- * wrapper Frame object to fast access it's feild
+ * wrapper Frame object to fast access it's field
  */
 class PyFrameWrapper {
  public:
@@ -78,7 +78,8 @@ class PyFrameWrapper {
     return f;
   }
   static constexpr auto FastLocalIterFunc(std::nullptr_t) {
-    return [](PyObject *, size_t) constexpr {};
+    constexpr auto do_nothing = [](PyObject *, size_t) constexpr {};
+    return do_nothing;
   }
 
   EvalFrameObject *frame_;

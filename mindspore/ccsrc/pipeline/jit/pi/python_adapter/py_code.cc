@@ -25,7 +25,7 @@ PyCodeWrapper::PyCodeWrapper(const py::handle &ptr) : ptr_(reinterpret_cast<PyCo
   if (PyCode_Check(ptr.ptr())) {
     return;
   }
-  throw py::type_error(std::string() + "cast to PyCodeObject failed");
+  throw py::type_error("cast to PyCodeObject failed");
 }
 
 const char *PyCodeWrapper::Name() const { return PyUnicode_AsUTF8(ptr_->co_name); }
@@ -159,27 +159,13 @@ PyCodeWrapper::LocalKind PyCodeWrapper::FastLocalKind(int i) const {
 
 py::object PyCodeWrapper::DeepCopy() {
   PyCodeObject *co = this->ptr_;
-  PyCodeObject *new_code = PyCode_New(co->co_argcount,               // co_argcount
-                                      co->co_kwonlyargcount,         // co_kwonlyargcount
-                                      co->co_nlocals,                // co_nlocals
-                                      co->co_stacksize,              // co_stacksize
-                                      co->co_flags,                  // co_flags
-                                      Code().ptr(),                  // co_code
-                                      co->co_consts,                 // co_consts
-                                      co->co_names,                  // co_names
-                                      VarNames().ptr(),              // co_varnames
-                                      FreeVars().ptr(),              // co_freevars
-                                      CellVars().ptr(),              // co_cellvars
-                                      co->co_filename,               // co_filename
-                                      co->co_name,                   // co_name
+  PyCodeObject *new_code = PyCode_New(
+    co->co_argcount, co->co_kwonlyargcount, co->co_nlocals, co->co_stacksize, co->co_flags, Code().ptr(), co->co_consts,
+    co->co_names, VarNames().ptr(), FreeVars().ptr(), CellVars().ptr(), co->co_filename, co->co_name,
 #if IS_PYTHON_3_11_PLUS
-                                      co->co_qualname,               // qualname
-                                      co->co_firstlineno,            // co_firstlineno
-                                      code_wrapper.LineTab().ptr(),  // line table
-                                      co->co_exceptiontable);        // exception table
+    co->co_qualname, co->co_firstlineno, code_wrapper.LineTab().ptr(), co->co_exceptiontable);
 #else
-                                      co->co_firstlineno,  // co_firstlineno
-                                      LineTab().ptr());    // line table
+    co->co_firstlineno, LineTab().ptr());
 #endif
   if (new_code != nullptr) {
     return py::reinterpret_steal<py::object>(reinterpret_cast<PyObject *>(new_code));

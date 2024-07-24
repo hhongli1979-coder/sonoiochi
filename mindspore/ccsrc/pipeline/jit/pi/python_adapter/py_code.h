@@ -25,7 +25,7 @@ namespace pijit {
 namespace py = pybind11;
 
 /**
- * wrapper code object to fast access it's feild
+ * wrapper code object to fast access it's field
  */
 class PyCodeWrapper {
  public:

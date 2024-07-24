@@ -231,7 +231,7 @@ std::pair<py::object, py::object> Utils::PackCallStackArgs(const std::vector<py:
   return {pargs, kwargs};
 }
 
-PY_FRAME_EVAL_FUNCTION(RetFrame) {
+PyObject *RetFrame(PY_FRAME_EVAL_FUNCTION_SIGNATURE) {
   if (std::is_same<std::remove_pointer<decltype(f)>::type, PyFrameObject>::value) {
     Py_INCREF(f);
     return reinterpret_cast<PyObject *>(f);
