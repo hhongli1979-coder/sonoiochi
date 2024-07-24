@@ -41,8 +41,6 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
-#include <chrono>
-
 namespace py = pybind11;
 namespace mindspore {
 namespace device {
@@ -1142,7 +1140,7 @@ bool AscendDeviceAddress::CallAclrtMemcpy(void *dst, size_t host_size, const voi
 
   auto ret = CALL_ASCEND_API(aclrtMemcpy, dst, host_size, src, src_size, ACL_MEMCPY_DEVICE_TO_HOST);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(WARNING) << "liuzihan debug : aclrtMemcpy failed, error code: " << ret;
+    MS_LOG(WARNING) << "AclrtMemcpy failed, error code: " << ret;
   }
   return (ret != ACL_ERROR_NONE);
 }

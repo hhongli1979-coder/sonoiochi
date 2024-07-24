@@ -172,7 +172,7 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTe
     auto &dump_json_parser = DumpJsonParser::GetInstance();
     bool e2e_dump_enabled = dump_json_parser.e2e_dump_enabled();
     uint32_t op_debug_mode = dump_json_parser.op_debug_mode();
-    bool abnormal_dump = false;
+    // bool abnormal_dump = false;
     bool sync_ok = true;
     bool read_data = false;
     if (!e2e_dump_enabled) {
@@ -180,7 +180,7 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTe
       return;
     }
     if (op_debug_mode == DumpJsonParser::DUMP_LITE_EXCEPTION) {
-      abnormal_dump = true;
+      // abnormal_dump = true;
       sync_ok = device_ctx_->device_res_manager_->SyncAllStreams();
       if (!sync_ok) {
         MS_LOG(ERROR) << "Sync stream error! The node input will be dumped";
@@ -195,7 +195,7 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTe
     }
     if ((read_data && e2e_dump_enabled) || !sync_ok) {
       // ReadDataAndDump(cnode, input_device_tensors, output_device_tensors, exec_order_, device_context, abnormal_dump);
-      DumpDataViaCallback(cnode, input_device_tensors, output_device_tensors, exec_order_, device_context, abnormal_dump);
+      DumpDataViaCallback(cnode, input_device_tensors, output_device_tensors, device_context);
 
       if (!sync_ok) {
         MS_LOG(EXCEPTION) << "Sync stream error!";

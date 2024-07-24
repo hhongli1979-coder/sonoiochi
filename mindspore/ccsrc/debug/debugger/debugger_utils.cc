@@ -355,9 +355,13 @@ void LaunchDumpCallback(std::vector<TensorInfoForDump> &tensor_info_list, const 
       if (host_size == 0) {
         MS_LOG(WARNING) << "Dump tensor size is 0 for tensor: " << file_path << ". Skip it";
       }
-
+      size_t device_size = tensor_info.device_size;
+      if (host_size > device_size) {
+        MS_LOG(ERROR) << "Dump host size " << host_size << " greater than device size " << device_size;
+        continue;
+      }
       auto ret_rt_memcpy = tensor_info.device_tensor->CallAclrtMemcpy(out_tensor->data_c(), host_size, tensor_info.device_ptr, tensor_info.device_size);
-      MS_LOG(DEBUG) << "liuzihan debug: callback aclrtmemcpy " << ret_rt_memcpy << file_path;
+      MS_LOG(DEBUG) << "Callback aclrtmemcpy for " << file_path << ". result is: " << ret_rt_memcpy << file_path;
 
       if (dump_tensor) {
         DumpJsonParser::DumpToFile(file_path, out_tensor->data_c(), host_size, host_shape, host_type);
@@ -375,9 +379,9 @@ void LaunchDumpCallback(std::vector<TensorInfoForDump> &tensor_info_list, const 
     }
   };
 
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, stream_id);
+  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, stream_id, true);
   if (!callback_ret) {
-    MS_LOG(WARNING) << "liuzihan debug: ascend kbk dump callback fail";
+    MS_LOG(ERROR) << "Ascend kbk dump callback launch fail.";
   }
 }
 
@@ -409,7 +413,7 @@ inline ShapeVector GetKernelShapeVec(const CNodePtr &cnode, device::DeviceAddres
   return dump_shape;
 }
 
-void PrepareInputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_device_tensors, std::string file_path_prefix, const DeviceContext *device_context, uint32_t stream_id, std::vector<TensorInfoForDump> &tensor_info_list) {
+void PrepareInputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_device_tensors, std::vector<TensorInfoForDump> &tensor_info_list) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   bool trans_flag = GetTransFlag();
 
@@ -442,7 +446,7 @@ void PrepareInputDataViaCallback(const CNodePtr &cnode, std::vector<device::Devi
   }
 }
 
-void PrepareOutputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> output_device_tensors, std::string file_path_prefix, const DeviceContext *device_context, uint32_t stream_id, std::vector<TensorInfoForDump> &tensor_info_list) {
+void PrepareOutputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> output_device_tensors,std::vector<TensorInfoForDump> &tensor_info_list) {
   auto output_size = AnfAlgo::GetOutputTensorNum(cnode);
   auto node_name = common::AnfAlgo::GetCNodeName(cnode);
   bool trans_flag = GetTransFlag();
@@ -486,8 +490,8 @@ TensorInfoCommForDump GetTensorInfoCommFromCnode(const CNodePtr &cnode) {
 }
 
 void DumpDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_device_tensors,
-                     std::vector<device::DeviceAddress *> output_device_tensors, uint32_t exec_order,
-                     const DeviceContext *device_context, const bool abnormal_dump)
+                     std::vector<device::DeviceAddress *> output_device_tensors,
+                     const DeviceContext *device_context)
 {
   auto debugger = Debugger::GetInstance();
   if (!debugger) {
@@ -501,8 +505,8 @@ void DumpDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddres
   auto stream_id = tensor_info_comm.stream_id;
 
   std::vector<TensorInfoForDump> tensor_info_list;
-  PrepareInputDataViaCallback(cnode, input_device_tensors, tensor_info_comm.file_path_prefix, device_context, stream_id, tensor_info_list);
-  PrepareOutputDataViaCallback(cnode, output_device_tensors, tensor_info_comm.file_path_prefix, device_context, stream_id, tensor_info_list);
+  PrepareInputDataViaCallback(cnode, input_device_tensors, tensor_info_list);
+  PrepareOutputDataViaCallback(cnode, output_device_tensors, tensor_info_list);
 
 
   // if (calc_device_stat) {

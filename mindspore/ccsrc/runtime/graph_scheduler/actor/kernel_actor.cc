@@ -34,10 +34,6 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "utils/compile_config.h"
 
-#include <string>
-#include "include/backend/debug/data_dump/dump_json_parser.h"
-#include "backend/common/session/session_basic.h"
-
 namespace mindspore {
 namespace runtime {
 namespace {
