@@ -40,8 +40,8 @@ using KernelGraph = mindspore::session::KernelGraph;
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 
 namespace mindspore {
-using mindspore::TensorInfoForDump;
 using mindspore::TensorInfoCommForDump;
+using mindspore::TensorInfoForDump;
 
 /*
  * Feature group: Online debugger.
@@ -317,7 +317,8 @@ void ReadDataAndDump(const CNodePtr &cnode, std::vector<device::DeviceAddress *>
   }
 }
 
-inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::TensorPtr out_tensor, const TensorInfoForDump &tensor_info) {
+inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::TensorPtr out_tensor,
+                                                         const TensorInfoForDump &tensor_info) {
   std::shared_ptr<TensorData> tensor_data = std::make_shared<TensorData>();
   tensor_data->SetTensor(out_tensor);
   tensor_data->SetDataPtr(static_cast<char *>(out_tensor->data_c()));
@@ -328,25 +329,29 @@ inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::Tens
   return tensor_data;
 }
 
-void LaunchDumpCallback(std::vector<TensorInfoForDump> &tensor_info_list, const DeviceContext *device_context, uint32_t stream_id, TensorInfoCommForDump &tensor_info_comm)
-{
+void LaunchDumpCallback(std::vector<TensorInfoForDump> &tensor_info_list, const DeviceContext *device_context,
+                        uint32_t stream_id, TensorInfoCommForDump &tensor_info_comm) {
   bool dump_tensor = DumpJsonParser::GetInstance().IsTensorDump();
-  bool dump_host_stat = (DumpJsonParser::GetInstance().IsStatisticDump() && !DumpJsonParser::GetInstance().IsDeviceCalcStats());
+  bool dump_host_stat =
+    (DumpJsonParser::GetInstance().IsStatisticDump() && !DumpJsonParser::GetInstance().IsDeviceCalcStats());
   if (!dump_tensor && !dump_host_stat) {
     return;
   }
   device::CallbackFunc callback_func = [=]() {
-    for (const auto &tensor_info: tensor_info_list) {
+    for (const auto &tensor_info : tensor_info_list) {
       MS_EXCEPTION_IF_NULL(tensor_info.device_tensor);
 
       auto host_type = tensor_info.host_type;
-      if (host_type > TypeId::kNumberTypeEnd || host_type < TypeId::kNumberTypeBegin || host_type == kNumberTypeComplex64) {
+      if (host_type > TypeId::kNumberTypeEnd || host_type < TypeId::kNumberTypeBegin ||
+          host_type == kNumberTypeComplex64) {
         MS_LOG(INFO) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
-        continue;;
+        continue;
+        ;
       }
 
       uint64_t timestamp = Common::GetTimeStamp();
-      std::string file_path = tensor_info_comm.file_path_prefix + '.' + std::to_string(timestamp) + '.' + tensor_info.io + '.' + std::to_string(tensor_info.io_index) + '.' + tensor_info.format;
+      std::string file_path = tensor_info_comm.file_path_prefix + '.' + std::to_string(timestamp) + '.' +
+                              tensor_info.io + '.' + std::to_string(tensor_info.io_index) + '.' + tensor_info.format;
 
       auto host_shape = tensor_info.host_shape;
       mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
@@ -360,7 +365,8 @@ void LaunchDumpCallback(std::vector<TensorInfoForDump> &tensor_info_list, const 
         MS_LOG(ERROR) << "Dump host size " << host_size << " greater than device size " << device_size;
         continue;
       }
-      auto ret_rt_memcpy = tensor_info.device_tensor->CallAclrtMemcpy(out_tensor->data_c(), host_size, tensor_info.device_ptr, tensor_info.device_size);
+      auto ret_rt_memcpy = tensor_info.device_tensor->CallAclrtMemcpy(out_tensor->data_c(), host_size,
+                                                                      tensor_info.device_ptr, tensor_info.device_size);
       MS_LOG(DEBUG) << "Callback aclrtmemcpy for " << file_path << ". result is: " << ret_rt_memcpy << file_path;
 
       if (dump_tensor) {
@@ -371,11 +377,10 @@ void LaunchDumpCallback(std::vector<TensorInfoForDump> &tensor_info_list, const 
         auto tensor_data = PrepareStatTensorData(out_tensor, tensor_info);
 
         bool is_input = (tensor_info.io == "input");
-        TensorStatDump stat_dump(tensor_info_comm.op_type, tensor_info_comm.op_name, tensor_info_comm.task_id, stream_id, timestamp, is_input, tensor_info.io_index, 0);
+        TensorStatDump stat_dump(tensor_info_comm.op_type, tensor_info_comm.op_name, tensor_info_comm.task_id,
+                                 stream_id, timestamp, is_input, tensor_info.io_index, 0);
         stat_dump.DumpTensorStatsToFile(tensor_info_comm.dump_path, tensor_data);
       }
-
-
     }
   };
 
@@ -400,7 +405,8 @@ inline TypeId GetOutputKernelType(const CNodePtr &cnode, size_t j, bool trans_fl
   return type;
 }
 
-inline ShapeVector GetKernelShapeVec(const CNodePtr &cnode, device::DeviceAddress * device_tensor, size_t j, bool trans_flag) {
+inline ShapeVector GetKernelShapeVec(const CNodePtr &cnode, device::DeviceAddress *device_tensor, size_t j,
+                                     bool trans_flag) {
   auto dump_shape = device_tensor->kernel_tensor()->GetShapeVector();
   if (!trans_flag) {
     dump_shape = AnfAlgo::GetOutputDeviceShape(cnode, j, dump_shape);
@@ -413,7 +419,8 @@ inline ShapeVector GetKernelShapeVec(const CNodePtr &cnode, device::DeviceAddres
   return dump_shape;
 }
 
-void PrepareInputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_device_tensors, std::vector<TensorInfoForDump> &tensor_info_list) {
+void PrepareInputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_device_tensors,
+                                 std::vector<TensorInfoForDump> &tensor_info_list) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   bool trans_flag = GetTransFlag();
 
@@ -442,11 +449,13 @@ void PrepareInputDataViaCallback(const CNodePtr &cnode, std::vector<device::Devi
     auto host_format = kOpFormat_DEFAULT;
     auto format = trans_flag ? host_format : device_tensor->format();
 
-    tensor_info_list.emplace_back(TensorInfoForDump("input", j, format, type, dump_shape, device_tensor->GetSize(), device_tensor));
+    tensor_info_list.emplace_back(
+      TensorInfoForDump("input", j, format, type, dump_shape, device_tensor->GetSize(), device_tensor));
   }
 }
 
-void PrepareOutputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> output_device_tensors,std::vector<TensorInfoForDump> &tensor_info_list) {
+void PrepareOutputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> output_device_tensors,
+                                  std::vector<TensorInfoForDump> &tensor_info_list) {
   auto output_size = AnfAlgo::GetOutputTensorNum(cnode);
   auto node_name = common::AnfAlgo::GetCNodeName(cnode);
   bool trans_flag = GetTransFlag();
@@ -467,7 +476,8 @@ void PrepareOutputDataViaCallback(const CNodePtr &cnode, std::vector<device::Dev
 
     auto host_format = kOpFormat_DEFAULT;
     auto format = trans_flag ? host_format : device_tensor->format();
-    tensor_info_list.emplace_back(TensorInfoForDump("output", j, format, type, dump_shape, device_tensor->GetSize(), device_tensor));
+    tensor_info_list.emplace_back(
+      TensorInfoForDump("output", j, format, type, dump_shape, device_tensor->GetSize(), device_tensor));
   }
 }
 
@@ -490,9 +500,8 @@ TensorInfoCommForDump GetTensorInfoCommFromCnode(const CNodePtr &cnode) {
 }
 
 void DumpDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_device_tensors,
-                     std::vector<device::DeviceAddress *> output_device_tensors,
-                     const DeviceContext *device_context)
-{
+                         std::vector<device::DeviceAddress *> output_device_tensors,
+                         const DeviceContext *device_context) {
   auto debugger = Debugger::GetInstance();
   if (!debugger) {
     return;
@@ -508,13 +517,11 @@ void DumpDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddres
   PrepareInputDataViaCallback(cnode, input_device_tensors, tensor_info_list);
   PrepareOutputDataViaCallback(cnode, output_device_tensors, tensor_info_list);
 
-
   // if (calc_device_stat) {
   //   下发计算， launch callback 统计信息
   // }
 
   LaunchDumpCallback(tensor_info_list, device_context, stream_id, tensor_info_comm);
-
 }
 
 /*
