@@ -35,7 +35,9 @@ CommHandlePy::~CommHandlePy() {
     auto destroy_fn = [comm_handle]() {
       runtime::OpExecutor::DispatchLaunchTask([device_ctx = comm_handle->device_ctx(), event = comm_handle->event()]() {
         MS_EXCEPTION_IF_NULL(device_ctx);
-        MS_EXCEPTION_IF_NULL(event);
+        if (event == nullptr) {
+          return;
+        }
 
         MS_LOG(DEBUG) << "DestroyEvent, event:" << event;
         if (device_ctx != nullptr && device_ctx->initialized()) {
@@ -60,22 +62,23 @@ void CommHandlePy::Wait() {
   MS_EXCEPTION_IF_NULL(device_ctx_);
   auto cur_stream_id = device_ctx_->device_res_manager_->GetCurrentStreamId();
   // Wait event async.
-  pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>([cur_stream_id,
-                                                                            comm_handle = comm_handle_]() {
-    auto wait_fn = [comm_handle, cur_stream_id]() {
-      runtime::OpExecutor::DispatchLaunchTask([comm_handle, cur_stream_id]() {
-        MS_EXCEPTION_IF_NULL(comm_handle);
-        comm_handle->WaitDeviceEvent(cur_stream_id);
-      });
+  pynative::DispatchOp(
+    std::make_shared<pynative::PassthroughFrontendTask>([cur_stream_id, comm_handle = comm_handle_]() {
+      auto wait_fn = [comm_handle, cur_stream_id]() {
+        runtime::OpExecutor::DispatchLaunchTask([comm_handle, cur_stream_id]() {
+          MS_EXCEPTION_IF_NULL(comm_handle);
+          comm_handle->WaitDeviceEvent(cur_stream_id);
+        });
 
-      comm_handle->ReleaseMultiStreamEvent(cur_stream_id);
-    };
-    if (!runtime::OpExecutor::NeedSync()) {
-      runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::make_shared<runtime::PassthroughNoWaitDeviceTask>(wait_fn));
-    } else {
-      wait_fn();
-    }
-  }));
+        comm_handle->ReleaseMultiStreamEvent(cur_stream_id);
+      };
+      if (!runtime::OpExecutor::NeedSync()) {
+        runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
+          std::make_shared<runtime::PassthroughNoWaitDeviceTask>(wait_fn));
+      } else {
+        wait_fn();
+      }
+    }));
 }
 
 void RegCommHandle(py::module *m) {

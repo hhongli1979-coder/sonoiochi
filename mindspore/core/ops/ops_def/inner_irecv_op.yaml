@@ -22,3 +22,4 @@ inner_comm_irecv:
         enable: True
         is_comm_op: True
         Ascend: InnerCommIrecvAscend
+        GPU: InnerCommIrecvGPU

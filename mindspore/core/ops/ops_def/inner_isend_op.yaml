@@ -18,3 +18,4 @@ inner_comm_isend:
         enable: True
         is_comm_op: True
         Ascend: InnerCommIsendAscend
+        GPU: InnerCommIsendGPU

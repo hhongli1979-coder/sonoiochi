@@ -820,7 +820,7 @@ def _deal_comm_outputs(output, async_op):
         return (output, default_handle)
 
 
-def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
+def isend(tensor, dst=0, group=None, tag=0, async_op=False):
     """
     Send tensors to the specified dest_rank.
 
@@ -867,13 +867,15 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
     """
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For isend, the input tensor must be tensor")
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
     _dst = _get_group_rank_from_world_rank_from_cache_helper(dst, group)
     _op = _get_cache_prim(P.Send)(tag, _dst, group, group)
     output = _op(tensor)
     return _deal_comm_outputs(output, async_op)
 
 
-def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
+def irecv(tensor, src=0, group=None, tag=0, async_op=False):
     """
     Receive tensors from src.
 
@@ -933,6 +935,8 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
         [[ 0.  1.]
          [ 2.  3.]]
     """
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
     _src = _get_group_rank_from_world_rank_from_cache_helper(src, group)
     shape = tensor.shape
     dtype = tensor.dtype

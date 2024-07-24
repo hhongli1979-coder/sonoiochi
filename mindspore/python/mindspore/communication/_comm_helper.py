@@ -410,7 +410,7 @@ def _get_group_rank_from_world_rank_from_cache_helper(world_rank_id, group):
     if not isinstance(world_rank_id, int):
         raise TypeError("For 'get_group_rank_from_world_rank_from_cache', the argument 'world_rank_id' must be type of "
                         "int, but got 'world_rank_id' type : {}.".format(type(world_rank_id)))
-    
+
     if group == GlobalComm.WORLD_COMM_GROUP:
         # world_rank_id is same with group_rank_id in WORLD_COMM_GROUP
         return world_rank_id
