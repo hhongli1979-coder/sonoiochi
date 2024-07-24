@@ -37,6 +37,7 @@ class PyCodeWrapper {
   const char *Name() const;
   const char *FileName() const;
   int FirstLine() const;
+  int LocalSize() const;
   int ArgCount(bool *has_var_args = nullptr, bool *has_kw_var_args = nullptr) const;
   int PositionOnlyArgCount() const;
   int CellVarsSize() const;

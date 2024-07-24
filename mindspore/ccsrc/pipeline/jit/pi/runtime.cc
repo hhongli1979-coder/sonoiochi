@@ -585,11 +585,17 @@ void AddGuardForParam(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool det
       ptr->Detach();
     }
   };
-  auto ch = [&guard, &detach](PyObject *cell_or_local, int fast_index) {
+  auto ch = [&wrapper, &guard, &detach](PyObject *cell_or_local, int fast_index) {
     bool is_cell = PyCell_Check(cell_or_local);
     auto value = is_cell ? PyCell_GET(cell_or_local) : cell_or_local;
     auto type = is_cell ? TraceType::Deref : TraceType::Param;
-    RootTracePtr ptr = std::make_shared<RootTrace>(value, type, fast_index);
+#if IS_PYTHON_3_11_PLUS
+    int guard_retrieve_index = fast_index;
+    MS_LOG(ERROR) << "not implement in python3.11, retrieve deref index is error";
+#else
+    int guard_retrieve_index = fast_index - wrapper.GetCode().LocalSize();
+#endif
+    RootTracePtr ptr = std::make_shared<RootTrace>(value, type, guard_retrieve_index);
     guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
     if (detach) {
       ptr->Detach();
@@ -1370,7 +1376,7 @@ void AutoGrad(EvalFrameObject *frame, PyObject *ret) {
 
 PY_FRAME_EVAL_FUNCTION(EvalFrame) {
 #ifdef PY_FRAME_EVAL_FUNCTION_DECLARE_THREAD_STATE
-  PY_FRAME_EVAL_FUNCTION_DECLARE_THREAD_STATE
+  PY_FRAME_EVAL_FUNCTION_DECLARE_THREAD_STATE();
 #endif
   // exception handler
   if (exc != 0) {

@@ -206,7 +206,7 @@ py::tuple PyFrameWrapper::PackArgs() const {
   // set values
   PyObject *value;
   for (int i = 0; i < argc; i++) {
-    PyList_SET_ITEM(args, i, Py_NewRef(fast[i]));
+    PyList_SET_ITEM(args, i, Py_XNewRef(fast[i]));
   }
   PyTuple_SET_ITEM(ret, 0, Py_NewRef(args));
   value = (co->co_flags & CO_VARARGS) ? fast[argc++] : Py_None;

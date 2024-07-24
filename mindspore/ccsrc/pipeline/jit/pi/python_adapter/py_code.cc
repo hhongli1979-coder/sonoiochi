@@ -31,6 +31,7 @@ PyCodeWrapper::PyCodeWrapper(const py::handle &ptr) : ptr_(reinterpret_cast<PyCo
 const char *PyCodeWrapper::Name() const { return PyUnicode_AsUTF8(ptr_->co_name); }
 const char *PyCodeWrapper::FileName() const { return PyUnicode_AsUTF8(ptr_->co_filename); }
 int PyCodeWrapper::FirstLine() const { return ptr_->co_firstlineno; }
+int PyCodeWrapper::LocalSize() const { return ptr_->co_nlocals; }
 
 int PyCodeWrapper::ArgCount(bool *has_var_args, bool *has_kw_var_args) const {
   PyCodeObject *co = this->ptr_;
@@ -42,8 +43,8 @@ int PyCodeWrapper::ArgCount(bool *has_var_args, bool *has_kw_var_args) const {
 }
 
 int PyCodeWrapper::PositionOnlyArgCount() const {
+#if IS_PYTHON_3_8_PLUS
   PyCodeObject *co = this->ptr_;
-#if IS_PYTHON_3_7_PLUS
   return co->co_posonlyargcount;
 #else
   return 0;
