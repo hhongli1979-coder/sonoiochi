@@ -329,8 +329,8 @@ inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::Tens
   return tensor_data;
 }
 
-void LaunchDumpCallback(std::vector<TensorInfoForDump> &tensor_info_list, const DeviceContext *device_context,
-                        uint32_t stream_id, TensorInfoCommForDump &tensor_info_comm) {
+void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, const DeviceContext *device_context,
+                        uint32_t stream_id, const TensorInfoCommForDump &tensor_info_comm) {
   bool dump_tensor = DumpJsonParser::GetInstance().IsTensorDump();
   bool dump_host_stat =
     (DumpJsonParser::GetInstance().IsStatisticDump() && !DumpJsonParser::GetInstance().IsDeviceCalcStats());
@@ -346,7 +346,6 @@ void LaunchDumpCallback(std::vector<TensorInfoForDump> &tensor_info_list, const 
           host_type == kNumberTypeComplex64) {
         MS_LOG(INFO) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
         continue;
-        ;
       }
 
       uint64_t timestamp = Common::GetTimeStamp();
@@ -419,7 +418,8 @@ inline ShapeVector GetKernelShapeVec(const CNodePtr &cnode, device::DeviceAddres
   return dump_shape;
 }
 
-void PrepareInputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_device_tensors,
+void PrepareInputDataViaCallback(const CNodePtr &cnode,
+                                 const std::vector<device::DeviceAddress *> &input_device_tensors,
                                  std::vector<TensorInfoForDump> &tensor_info_list) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   bool trans_flag = GetTransFlag();
@@ -454,7 +454,8 @@ void PrepareInputDataViaCallback(const CNodePtr &cnode, std::vector<device::Devi
   }
 }
 
-void PrepareOutputDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> output_device_tensors,
+void PrepareOutputDataViaCallback(const CNodePtr &cnode,
+                                  const std::vector<device::DeviceAddress *> &output_device_tensors,
                                   std::vector<TensorInfoForDump> &tensor_info_list) {
   auto output_size = AnfAlgo::GetOutputTensorNum(cnode);
   auto node_name = common::AnfAlgo::GetCNodeName(cnode);
@@ -499,8 +500,8 @@ TensorInfoCommForDump GetTensorInfoCommFromCnode(const CNodePtr &cnode) {
   return tensor_info_comm;
 }
 
-void DumpDataViaCallback(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_device_tensors,
-                         std::vector<device::DeviceAddress *> output_device_tensors,
+void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<device::DeviceAddress *> &input_device_tensors,
+                         const std::vector<device::DeviceAddress *> &output_device_tensors,
                          const DeviceContext *device_context) {
   auto debugger = Debugger::GetInstance();
   if (!debugger) {
