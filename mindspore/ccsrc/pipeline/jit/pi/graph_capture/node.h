@@ -159,7 +159,7 @@ class ValueNode : public InstrNode {
 // simulate PyCellObject, oparg is index
 class CellVarNode : public ValueNode {
  public:
-  explicit CellVarNode(Type t) : ValueNode(t, nullptr, -1, -1), val_(nullptr) {}
+  explicit CellVarNode(Type t) : ValueNode(t, nullptr, -1, CO_CELL_NOT_AN_ARG), val_(nullptr) {}
 
   // If the cell contains an argument, then this should be the argument index. Plz refer to PyCodeObject.co_cell2arg.
   // If not an argument, then this index should be CO_CELL_NOT_AN_ARG.

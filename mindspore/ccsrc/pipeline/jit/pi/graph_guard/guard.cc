@@ -611,7 +611,6 @@ bool OptGuard::MatchShape(OptGuardPtr other) {
   return true;
 }
 
-#if !IS_PYTHON_3_11_PLUS
 static PyObject *FindItem(const std::vector<GuardItemPtr> &guardList, int idx, TraceType type, PyObject *obj) {
   auto iter = std::find_if(guardList.begin(), guardList.end(), [idx, type](GuardItemPtr item) {
     if (item->GetTrace()->GetTraceType() == type) {
@@ -630,11 +629,9 @@ static PyObject *FindItem(const std::vector<GuardItemPtr> &guardList, int idx, T
     return nullptr;
   }
 }
-#endif
 
 std::vector<PyObject *> OptGuard::ApplyDynamicShape(PyFrameObject *f) {
   std::vector<PyObject *> ret;
-#if !IS_PYTHON_3_11_PLUS
   int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
   PyObject *vargs = NULL;
   PyObject *kwargs = NULL;
@@ -685,12 +682,10 @@ std::vector<PyObject *> OptGuard::ApplyDynamicShape(PyFrameObject *f) {
       PyCell_SET(cell, new_obj);
     }
   }
-#endif  // !IS_PYTHON_3_11_PLUS
   return ret;
 }
 
 void OptGuard::RevertDynamicShape(PyFrameObject *f, const std::vector<PyObject *> &backup) {
-#if !IS_PYTHON_3_11_PLUS
   int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
   for (int i = 0; i < argc; ++i) {
     if (backup[i] != nullptr) {
@@ -716,7 +711,6 @@ void OptGuard::RevertDynamicShape(PyFrameObject *f, const std::vector<PyObject *
       PyCell_SET(cell, backup[f->f_code->co_nlocals + arg]);
     }
   }
-#endif  // !IS_PYTHON_3_11_PLUS
 }
 
 std::string OptGuard::ToString() const {

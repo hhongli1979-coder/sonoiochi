@@ -699,7 +699,6 @@ PyObject *SetLocalPyObject(ValueNode *node) {
 }
 
 std::pair<PyObject *, ValueNode *> GraphBuilder::SearchSelfPyObject(PyCodeObject *co) {
-#if !IS_PYTHON_3_11_PLUS
   if (co->co_argcount < 1) {
     return {nullptr, nullptr};
   }
@@ -721,9 +720,6 @@ std::pair<PyObject *, ValueNode *> GraphBuilder::SearchSelfPyObject(PyCodeObject
   }
   obj_value = std::make_pair(obj, value);
   return obj_value;
-#else
-  return {};
-#endif
 }
 
 ValueNode *GraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &instr) {
@@ -1564,12 +1560,10 @@ GraphBuilder::GraphBuilder(const PyFrameWrapper &f)
     n->SetVobj(AObject::Convert(cell));
     n->SetIndex(oparg);
     frame_.SetClosure(offset, n);
-#if !IS_PYTHON_3_11_PLUS
     if (t == AbstractNode::CellVar && co->co_cell2arg != nullptr && co->co_cell2arg[offset] != CO_CELL_NOT_AN_ARG) {
       MS_EXCEPTION_IF_NULL(cell_contents);
       n->SetFromParam(co->co_cell2arg[offset]);
     }
-#endif
     if (cell_contents == nullptr) {
       n->SetValue(&ValueNode::kUnboundLocal);
     } else {
@@ -1822,7 +1816,6 @@ bool CheckSupportCreateInstance(CallNode *call_node) {
 
 AObject *GraphBuilder::BuildSuperObject(PyCodeObject *co) {
   AObject *super_obj = nullptr;
-#if !IS_PYTHON_3_11_PLUS
   if (co->co_argcount == 0) {
     PyErr_SetString(PyExc_RuntimeError, "super(): no arguments");
     return nullptr;
@@ -1880,7 +1873,6 @@ AObject *GraphBuilder::BuildSuperObject(PyCodeObject *co) {
   PyObject *ret = PyObject_Call(reinterpret_cast<PyObject *>(&PySuper_Type), tuple_obj.ptr(), nullptr);
   super_obj = AObject::Convert(ret);
   Py_DECREF(ret);
-#endif
   return super_obj;
 }
 
@@ -2606,7 +2598,6 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
 
   MS_EXCEPTION_IF_CHECK_FAIL(params.size() == 0, "check parameters handle");
 
-#if !IS_PYTHON_3_11_PLUS
   // python3.10 and lower only
   // after store all params
   // cell2arg
@@ -2635,7 +2626,6 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
       // call_node->AddParam(n);
     }
   }
-#endif
   return true;
 }
 

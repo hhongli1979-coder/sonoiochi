@@ -20,8 +20,6 @@
 #include <vector>
 #include "pybind11/pybind11.h"
 
-#if !IS_PYTHON_3_11_PLUS
-
 namespace mindspore {
 namespace pijit {
 
@@ -46,7 +44,5 @@ using ShapeContextPtr = std::shared_ptr<ShapeContext>;
 
 }  // namespace pijit
 }  // namespace mindspore
-
-#endif  //! IS_PYTHON_3_11_PLUS
 
 #endif  // MINDSPORE_PI_JIT_SHAPE_CTX_H

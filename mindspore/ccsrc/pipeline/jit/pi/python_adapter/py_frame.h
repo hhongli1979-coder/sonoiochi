@@ -51,40 +51,36 @@ class PyFrameWrapper {
   PyObject *EvalNewCode(PyThreadState *, PyCodeObject *) const;
 
   template <typename LocalHandler, typename CellHandler, typename FreeHandler>
-  void ForEachFastLocal(LocalHandler lh, CellHandler ch, FreeHandler fh) {
+  void ForEachFastLocal(LocalHandler lh, CellHandler ch = nullptr, FreeHandler fh = nullptr) const {
     auto fast = FastLocal();
     auto code = GetCode();
     for (auto size = code.FastLocalSize(), i = 0; i < size; ++i) {
       auto k = code.FastLocalKind(i);
-      if (k == PyCodeWrapper::kCoFastLocal) {
-        lh(fast[i]);
-      } else if (k == PyCodeWrapper::kCoFastCell) {
-        ch(fast[i]);
-      } else if (k == PyCodeWrapper::kCoFastFree) {
-        fh(fast[i]);
+      if (fast[i] == nullptr) {
+        continue;
       }
-    }
-  }
-
-  template <typename LocalHandler, typename CellHandler, typename FreeHandler>
-  void ForEachFastLocalWithName(LocalHandler lh, CellHandler ch, FreeHandler fh) {
-    auto fast = FastLocal();
-    auto code = GetCode();
-    auto name_handle = code.FastLocalNames();
-    auto name = &PyTuple_GET_ITEM(name_handle.ptr(), 0);
-    for (auto size = code.FastLocalSize(), i = 0; i < size; ++i) {
-      auto k = code.FastLocalKind(i);
       if (k == PyCodeWrapper::kCoFastLocal) {
-        lh(fast[i]);
+        FastLocalIterFunc(lh)(fast[i], i);
       } else if (k == PyCodeWrapper::kCoFastCell) {
-        ch(fast[i]);
+        FastLocalIterFunc(ch)(fast[i], i);
       } else if (k == PyCodeWrapper::kCoFastFree) {
-        fh(fast[i]);
+        if (std::is_same<FreeHandler, nullptr_t>::value) {
+          break;
+        }
+        FastLocalIterFunc(fh)(fast[i], i);
       }
     }
   }
 
  private:
+  template <typename Func, typename = std::enable_if_t<!std::is_same<Func, nullptr_t>::value>>
+  static constexpr auto FastLocalIterFunc(Func f) {
+    return f;
+  }
+  static constexpr auto FastLocalIterFunc(std::nullptr_t) {
+    return [](PyObject *, size_t) constexpr {};
+  }
+
   EvalFrameObject *frame_;
 };
 

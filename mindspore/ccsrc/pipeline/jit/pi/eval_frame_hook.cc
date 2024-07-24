@@ -22,7 +22,6 @@ namespace mindspore {
 namespace pijit {
 
 bool ApplyAutoJit(PyThreadState *ts, EvalFrameObject *f, PyObject **result) {
-#if !IS_PYTHON_3_11_PLUS  // limit this feature at python3.11+
   if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kAutoJit)) {
     return false;
   }
@@ -38,9 +37,6 @@ bool ApplyAutoJit(PyThreadState *ts, EvalFrameObject *f, PyObject **result) {
   }
   *result = CallCodeHook(ts, f, c);
   return true;
-#else
-  return false;
-#endif
 }
 
 bool ApplyAutoGrad(PyThreadState *ts, EvalFrameObject *f, PyObject **result) {

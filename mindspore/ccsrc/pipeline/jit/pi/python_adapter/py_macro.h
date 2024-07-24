@@ -58,4 +58,8 @@ static inline PyObject *_Py_XNewRef(PyObject *op) {
 #endif
 #endif  // _Py_MAKECODEUNIT
 
+#ifndef CO_CELL_NOT_AN_ARG
+#define CO_CELL_NOT_AN_ARG -1
+#endif  // CO_CELL_NOT_AN_ARG
+
 #endif

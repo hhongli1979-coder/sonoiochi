@@ -578,48 +578,31 @@ void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
 }
 
 void AddGuardForParam(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool detach) {
-  PyObject **fast = wrapper.FastLocal();
-  int argc = wrapper.GetCode().ArgCount();
-  for (int i = 0; i < argc; ++i) {
-    if (fast[i] == nullptr) {
-      continue;
-    }
-    RootTracePtr ptr = std::make_shared<RootTrace>(fast[i], mindspore::pijit::TraceType::Param, i);
+  auto lh = [&guard, &detach](PyObject *value, int fast_index) {
+    RootTracePtr ptr = std::make_shared<RootTrace>(value, mindspore::pijit::TraceType::Param, fast_index);
     guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
     if (detach) {
       ptr->Detach();
     }
-  }
-#if !IS_PYTHON_3_11_PLUS
-  PyFrameObject *f = wrapper.frame();
-  for (int i = 0; f->f_code->co_cell2arg && i < PyTuple_GET_SIZE(f->f_code->co_cellvars); ++i) {
-    Py_ssize_t arg = f->f_code->co_cell2arg[i];
-    if (arg != CO_CELL_NOT_AN_ARG) {
-      auto cell = f->f_localsplus[f->f_code->co_nlocals + i];
-      RootTracePtr ptr = std::make_shared<RootTrace>(PyCell_GET(cell), mindspore::pijit::TraceType::Deref, i);
-      guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
-      if (detach) {
-        ptr->Detach();
-      }
-    }
-  }
-  for (int i = 0; i < PyTuple_GET_SIZE(f->f_code->co_freevars); ++i) {
-    Py_ssize_t arg = PyTuple_GET_SIZE(f->f_code->co_cellvars) + i;
-    auto cell = f->f_localsplus[f->f_code->co_nlocals + arg];
-    RootTracePtr ptr = std::make_shared<RootTrace>(PyCell_GET(cell), mindspore::pijit::TraceType::Deref, arg);
+  };
+  auto ch = [&guard, &detach](PyObject *cell_or_local, int fast_index) {
+    bool is_cell = PyCell_Check(cell_or_local);
+    auto value = is_cell ? PyCell_GET(cell_or_local) : cell_or_local;
+    auto type = is_cell ? TraceType::Deref : TraceType::Param;
+    RootTracePtr ptr = std::make_shared<RootTrace>(value, type, fast_index);
     guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
     if (detach) {
       ptr->Detach();
     }
-  }
-#endif  // !IS_PYTHON_3_11_PLUS
+  };
+  wrapper.ForEachFastLocal(lh, ch, ch);
 }
 
 void AddGuardForGlobals(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool detach) {
-#if !IS_PYTHON_3_10_PLUS
   EvalFrameObject *f = wrapper.frame();
-  const _Py_CODEUNIT *bytecodes = reinterpret_cast<_Py_CODEUNIT *>(PyBytes_AsString(co->co_code));
-  int size = (PyBytes_GET_SIZE(co->co_code)) / SizeToInt(sizeof(_Py_CODEUNIT));
+  PyCodeObject *co = wrapper.GetCode().ptr();
+  const _Py_CODEUNIT *bytecodes = _PyCode_CODE(co);
+  int size = _PyCode_NBYTES(co) / sizeof(_Py_CODEUNIT);
   unsigned int exarg = 0;
   for (int bci = 0; bci < size; ++bci) {
     int opcode = _Py_OPCODE(bytecodes[bci]);
@@ -658,7 +641,6 @@ void AddGuardForGlobals(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool d
       ptr->Detach();
     }
   }
-#endif
 }
 
 static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach) {
@@ -741,25 +723,21 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
   py::object func_handler = frame.GetFunction();
   PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(func_handler.ptr());
 
-#if !IS_PYTHON_3_11_PLUS
   std::vector<PyObject *> backup;
   if (enable_dynamicshape) {
     backup = jcr->code()->GetGuard()->ApplyDynamicShape(frame.frame());
     PyFrame_FastToLocals(frame.frame());
   }
-#endif
 
   RunEnvironment runEnvironment;
   runEnvironment.fetchAndSetRunEnv(jcr);
   std::string phase = CallGraphCompiler(jcr, func, frame);
   runEnvironment.resumePreviousRunEnv();
 
-#if !IS_PYTHON_3_11_PLUS
   if (enable_dynamicshape) {
     jcr->code()->GetGuard()->RevertDynamicShape(frame.frame(), backup);
     PyFrame_FastToLocals(frame.frame());
   }
-#endif
 
   if (jcr->conf()->GetBoolConfig(GraphJitConfig::kReuseGraph)) {
     auto graph_executor = mindspore::pipeline::GraphExecutorPy::GetInstance();
@@ -800,9 +778,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   if (UnsupportedCodeTypeCheck(code)) {
     return false;
   }
-#if !IS_PYTHON_3_11_PLUS
   ShapeContext sc(c->origin_frame().frame(), c->input_signature().ptr());
-#endif
   MS_LOG(DEBUG) << "---start compile " << py::str(reinterpret_cast<PyObject *>(code)) << "---";
 
   // new guard code
@@ -822,9 +798,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     }
     aobject_resource.Release();
   }
-#if !IS_PYTHON_3_11_PLUS
   sc.ApplySignature();
-#endif
 
   if (c->stat() == JitCompileResults::GRAPH_CAPTURED) {
     TimeRecorder time_recorder("kTimeCompileGraph", kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
@@ -1130,7 +1104,6 @@ static py::object CallCompiledResults(PyThreadState *tstate, const PyFrameWrappe
 }
 
 static bool CheckGuard(JitCompileResults *c, const PyFrameWrapper &f) {
-#if !IS_PYTHON_3_11_PLUS
   TimeRecorder time_recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
 
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kCapture, runtime::ProfilerEvent::kCaptureGuard,
@@ -1161,9 +1134,6 @@ static bool CheckGuard(JitCompileResults *c, const PyFrameWrapper &f) {
   }
   MS_LOG(DEBUG) << __FUNCTION__ << (c->code() != nullptr ? " success !" : " failed !");
   return c->code() != nullptr;
-#else
-  return true;
-#endif
 }
 
 class JitSyntaxLevelScope {
@@ -1398,20 +1368,15 @@ void AutoGrad(EvalFrameObject *frame, PyObject *ret) {
   grad::FunctionNode::RecordPrimitive(py::cast<py::object>(f_localsplus[0]), py::cast<py::object>(ret), inputs);
 }
 
-#if IS_PYTHON_3_11_PLUS
-PyObject *EvalFrame(PyThreadState *tstate, _PyInterpreterFrame *f, int exc) {
-#elif IS_PYTHON_3_9_PLUS
-PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
-#else
-PyObject *EvalFrame(PyFrameObject *f, int exc) {
-  PyThreadState *tstate = PyThreadState_Get();
+PY_FRAME_EVAL_FUNCTION(EvalFrame) {
+#ifdef PY_FRAME_EVAL_FUNCTION_DECLARE_THREAD_STATE
+  PY_FRAME_EVAL_FUNCTION_DECLARE_THREAD_STATE
 #endif
-
   // exception handler
   if (exc != 0) {
-    return _PyEval_EvalFrameDefault(tstate, f, exc);
+    return _PyEval_EvalFrameDefault(ts, f, exc);
   }
-  return PyFrameEvalHookManager::GetInstance()->RunHook(tstate, f);
+  return PyFrameEvalHookManager::GetInstance()->RunHook(ts, f);
 }
 }  // namespace pijit
 }  // namespace mindspore
