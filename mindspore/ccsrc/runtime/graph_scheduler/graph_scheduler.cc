@@ -1791,6 +1791,7 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const 
       continue;
     }
 
+    MS_LOG(WARNING)<<"test";
     UpdateRefCount(input_node, 0, true);
     KernelWithIndex from_kernel_with_output_idx = std::make_pair(input_node, 0);
     KernelWithIndex to_kernel_with_input_idx = std::make_pair(input_node, node_index);
