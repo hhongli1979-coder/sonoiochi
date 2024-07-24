@@ -228,7 +228,11 @@ def test_ge_dump_acl():
     Description: test async dump with default file_format value ("bin")
     Expectation: dump data are generated as protobuf file format (suffix with timestamp)
     """
+    os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = "1"
+    os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_acl("test_acl_dump")
+    del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
+    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level0
@@ -242,7 +246,11 @@ def test_ge_dump_acl_assign_ops_by_regex():
     Description: test async dump with default file_format value ("bin")
     Expectation: dump data are generated as protobuf file format (suffix with timestamp)
     """
+    os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = "1"
+    os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_acl("test_acl_dump_assign_ops_by_regex")
+    del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
+    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
 
 
 class ReluReduceMeanDenseRelu(Cell):
@@ -591,7 +599,11 @@ def test_ge_dump_acl_dynamic_shape():
     Description: test async dump with default file_format value ("bin")
     Expectation: dump data are generated as protobuf file format (suffix with timestamp)
     """
+    os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = "1"
+    os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_acl_dynamic_shape("test_acl_dump_dynamic_shape")
+    del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
+    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
 
 
 def run_overflow_acl_dump():
@@ -626,7 +638,11 @@ def test_overflow_acl_dump():
     Description: test acl dump with  overflow dump enabled.
     Expectation:overflow  dump data are generated.
     """
+    os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = "1"
+    os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_overflow_acl_dump()
+    del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
+    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level0
@@ -640,8 +656,12 @@ def test_acl_statistic_dump():
     Description: Test Ascend statistics dump
     Expectation: Statistics are stored in statistic.csv files
     """
+    os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = "1"
+    os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_saved_data_dump_test('test_acl_dump', 'statistic', False)
+    del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
+    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level0
@@ -655,8 +675,12 @@ def test_acl_tensor_dump():
     Description: Test Ascend tensor dump
     Expectation: Tensors are stored in npy files
     """
+    os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = "1"
+    os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_saved_data_dump_test('test_acl_dump', 'tensor', False)
+    del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
+    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level1
@@ -685,7 +709,11 @@ def test_acl_dump_complex64():
     Description: test acl dump with file_format set to npy in complex64 dtype
     Expectation: dump data are generated as npy files, and the value is correct
     """
+    os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = "1"
+    os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_complex("test_acl_dump_complex", "complex64", False)
+    del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
+    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level0
@@ -699,7 +727,11 @@ def test_acl_dump_complex128():
     Description: test acl dump with file_format set to npy in complex128 dtype
     Expectation: dump data are generated as npy files, and the value is correct
     """
+    os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = "1"
+    os.environ['ASCEND_HOST_LOG_FILE_NUM'] = "1000"
     run_ge_dump_complex("test_acl_dump_complex", "complex128", False)
+    del os.environ['ASCEND_GLOBAL_LOG_LEVEL']
+    del os.environ['ASCENDD_HOST_LOG_FILE_NUM']
 
 
 @pytest.mark.level1
