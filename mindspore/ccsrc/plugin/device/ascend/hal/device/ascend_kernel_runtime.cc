@@ -669,6 +669,7 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
     MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
     return false;
   }
+  MS_LOG(ERROR) << "MemcpyAsync kind " << kind << " stream is " << stream_;
   return true;
 }
 

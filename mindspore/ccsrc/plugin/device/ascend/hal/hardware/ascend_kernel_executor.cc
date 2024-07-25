@@ -357,7 +357,6 @@ bool AscendKernelExecutor::PySyncRuning() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
-      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) &&
       !res_manager_->SyncStream(kDefaultStreamIndex)) {
     return false;
   }
