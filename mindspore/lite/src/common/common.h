@@ -114,6 +114,8 @@ static const char *const kProvider = "provider";
 static const char *const kAscendProviderGe = "ge";
 static const char *const kParameterAsRefData = "parameter_as_refdata";
 static const char *const kModelCacheMode = "model_cache_mode";
+static const char *const kVariableWeightsFile = "variable_weights_file";
+static const char *const kMaxWeightBatch = "max_weight_batch";
 // ge options
 static const char *const kGeSessionOptionsSection = "ge_session_options";
 static const char *const kGeGraphOptionsSection = "ge_graph_options";
@@ -154,6 +156,9 @@ static const char *const KModelUserInfo = "user_info";
 // for [ascend_context] [kvcache_input_layout]
 static const char *const kKVCacheLayoutBNSD = "BNSD";
 static const char *const kKVCacheLayoutBSH = "BSH";
+
+// for lora
+static const char *const kBundleModel = "bundle_model";
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_COMMON_COMMON_H_

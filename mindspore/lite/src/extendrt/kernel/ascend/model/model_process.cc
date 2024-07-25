@@ -101,7 +101,7 @@ aclError ModelProcess::AclrtMemcpy(void *dst, size_t destMax, const void *src, s
 
 bool ModelProcess::PreInitModelResource() {
   model_desc_ = CALL_ASCEND_API(aclmdlCreateDesc);
-  aclError acl_ret = CALL_ASCEND_API(aclmdlGetDesc, model_desc_, model_id_);
+  aclError acl_ret = CALL_ASCEND_API(aclmdlGetDesc, model_desc_, infer_id_);
   if (acl_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Read model desc failed, ret = " << acl_ret;
     return false;
@@ -552,6 +552,10 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
   MS_LOG(INFO) << "multi_model_sharing_mem_prepare: " << options_->multi_model_sharing_mem_prepare;
   MS_LOG(INFO) << "multi_model_sharing_mem: " << options_->multi_model_sharing_mem;
   if (options_->multi_model_sharing_mem_prepare) {
+    if (options_->is_bundle_model) {
+      MS_LOG(ERROR) << "Model with variable don't support mem share!";
+      return false;
+    }
     auto acl_ret = aclmdlQuerySizeFromMem(om_data, om_data_size, &work_size, &weight_size);
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Call aclmdlQuerySizeFromMem failed, ret = " << acl_ret;
@@ -565,6 +569,10 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
     }
     return true;
   } else if (options_->multi_model_sharing_mem) {
+    if (options_->is_bundle_model) {
+      MS_LOG(ERROR) << "Bundle model don't support mem share!";
+      return false;
+    }
     MS_LOG(INFO) << "using sharing mem by model group.";
     auto acl_ret = aclmdlQuerySizeFromMem(om_data, om_data_size, &work_size, &weight_size);
     if (acl_ret != ACL_ERROR_NONE) {
@@ -590,10 +598,29 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
     }
     is_sharing_workspace_ = true;
   } else {
-    auto acl_ret = CALL_ASCEND_API(aclmdlLoadFromMem, om_data, om_data_size, &model_id_);
-    if (acl_ret != ACL_ERROR_NONE) {
-      MS_LOG(ERROR) << "Call aclmdlLoadFromMem failed, ret = " << acl_ret;
-      return false;
+    if (options_->is_bundle_model) {
+      auto acl_ret = aclmdlBundleLoadFromMem(om_data, om_data_size, &model_id_);
+      if (acl_ret != ACL_ERROR_NONE) {
+        MS_LOG(ERROR) << "Call aclmdlLoadFromMem failed, ret = " << acl_ret;
+        return false;
+      }
+      acl_ret = aclmdlBundleGetModelId(model_id_, 0, &infer_id_);
+      if (acl_ret != ACL_ERROR_NONE) {
+        MS_LOG(ERROR) << "Call aclmdlBundleGetModelId failed, ret = " << acl_ret;
+        return false;
+      }
+      acl_ret = aclmdlBundleGetModelId(model_id_, 2, &update_id_);
+      if (acl_ret != ACL_ERROR_NONE) {
+        MS_LOG(ERROR) << "Call aclmdlBundleGetModelId failed, ret = " << acl_ret;
+        return false;
+      }
+    } else {
+      auto acl_ret = CALL_ASCEND_API(aclmdlLoadFromMem, om_data, om_data_size, &model_id_);
+      if (acl_ret != ACL_ERROR_NONE) {
+        MS_LOG(ERROR) << "Call aclmdlLoadFromMem failed, ret = " << acl_ret;
+        return false;
+      }
+      infer_id_ = model_id_;
     }
   }
   // model init model resource
@@ -613,7 +640,12 @@ bool ModelProcess::UnLoad() {
     return true;
   }
   loaded_ = false;
-  auto ret = CALL_ASCEND_API(aclmdlUnload, model_id_);
+  aclError ret = ACL_ERROR_NONE;
+  if (options_->is_bundle_model) {
+    ret = aclmdlBundleUnload(model_id_);
+  } else {
+    ret = CALL_ASCEND_API(aclmdlUnload, model_id_);
+  }
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Unload model failed, ret = " << ret;
     return false;
@@ -838,9 +870,9 @@ bool ModelProcess::ResizeDynamicBatchAndImageSize(const std::vector<ShapeVector>
       return false;
     }
     MS_LOG(INFO) << "Set Batch size(" << batch_size << ") of input " << index << ".";
-    ret = CALL_ASCEND_API(aclmdlSetDynamicBatchSize, model_id_, inputs_, index, batch_size);
+    ret = CALL_ASCEND_API(aclmdlSetDynamicBatchSize, infer_id_, inputs_, index, batch_size);
     if (ret != ACL_ERROR_NONE) {
-      MS_LOG(ERROR) << "Set dynamic batch size failed, model_id is " << model_id_;
+      MS_LOG(ERROR) << "Set dynamic batch size failed, model_id is " << infer_id_;
       return false;
     }
   } else if (IsDynamicImageSize()) {
@@ -851,9 +883,9 @@ bool ModelProcess::ResizeDynamicBatchAndImageSize(const std::vector<ShapeVector>
       return false;
     }
     MS_LOG(INFO) << "Set Image size(" << height << "," << width << ") of input " << index << ".";
-    ret = aclmdlSetDynamicHWSize(model_id_, inputs_, index, height, width);
+    ret = aclmdlSetDynamicHWSize(infer_id_, inputs_, index, height, width);
     if (ret != ACL_ERROR_NONE) {
-      MS_LOG(ERROR) << "Set dynamic batch size failed, model_id is " << model_id_;
+      MS_LOG(ERROR) << "Set dynamic batch size failed, model_id is " << infer_id_;
       return false;
     }
   } else if (IsDynamicDims()) {
@@ -862,7 +894,7 @@ bool ModelProcess::ResizeDynamicBatchAndImageSize(const std::vector<ShapeVector>
       MS_LOG(ERROR) << "CheckAndGetDynamicDims failed.";
       return false;
     }
-    ret = aclmdlSetInputDynamicDims(model_id_, inputs_, index, &dynamic_dims);
+    ret = aclmdlSetInputDynamicDims(infer_id_, inputs_, index, &dynamic_dims);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclmdlSetInputDynamicDims failed.";
       return false;
@@ -1197,7 +1229,7 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensor *> &inputs,
     MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
     AclMemManager::GetInstance().Lock();
   }
-  acl_ret = CALL_ASCEND_API(aclmdlExecute, model_id_, inputs_, outputs_);
+  acl_ret = CALL_ASCEND_API(aclmdlExecute, infer_id_, inputs_, outputs_);
   if (is_sharing_workspace_) {
     MS_LOG(DEBUG) << "Unlock after aclmdlExecute.";
     AclMemManager::GetInstance().Unlock();
@@ -1231,6 +1263,123 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensor *> &inputs,
     FreeResourceOutput(&output_infos_, outputs);
   }
   MS_LOG(INFO) << "Execute model success";
+  return true;
+}
+
+bool GetSizeByDtype(aclDataType data_type, size_t *size) {
+  switch (data_type) {
+    case ACL_FLOAT:
+    case ACL_INT32:
+      *size = 4;
+      break;
+    case ACL_FLOAT16:
+      *size = 2;
+      break;
+    case ACL_INT8:
+    case ACL_UINT8:
+      *size = 1;
+      break;
+    default:
+      return false;
+  }
+  return true;
+}
+
+bool ModelProcess::CreateWeightsInput(const std::vector<KernelTensor *> &kernel_inputs, aclmdlDataset *acl_inputs) {
+  auto update_model_desc = CALL_ASCEND_API(aclmdlCreateDesc);
+  aclError acl_ret = CALL_ASCEND_API(aclmdlGetDesc, update_model_desc, update_id_);
+  if (acl_ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Read model desc failed, ret = " << acl_ret;
+    return false;
+  }
+  size_t input_size = CALL_ASCEND_API(aclmdlGetNumInputs, update_model_desc);
+  if (input_size != kernel_inputs.size()) {
+    MS_LOG(ERROR) << "variable weight num " << kernel_inputs.size() << "!="
+                  << "variable node num " << input_size << "!";
+    return false;
+  }
+  for (size_t i = 0; i < input_size; ++i) {
+    auto kernel_input = kernel_inputs[i];
+    auto shape = kernel_input->GetShapeVector();
+    aclDataType data_type = CALL_ASCEND_API(aclmdlGetInputDataType, update_model_desc, i);
+    size_t type_size = 0;
+    if (!GetSizeByDtype(data_type, &type_size)) {
+      MS_LOG(ERROR) << "Get size of data type :" << data_type << " failed!";
+      return false;
+    }
+    size_t tensor_size = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
+    size_t buffer_size = type_size * tensor_size;
+    void *data_mem_buffer = nullptr;
+    if (!CreateDataBuffer(&data_mem_buffer, buffer_size, acl_inputs)) {
+      MS_LOG(ERROR) << "Add input data buffer failed, buffer size " << buffer_size;
+      return false;
+    }
+    std::string input_name = CALL_ASCEND_API(aclmdlGetInputNameByIndex, update_model_desc, i);
+    aclFormat input_format = aclmdlGetInputFormat(update_model_desc, i);
+    aclTensorDesc *desc = CALL_ASCEND_API(aclCreateTensorDesc, data_type, shape.size(), shape.data(), input_format);
+    acl_ret = aclmdlSetDatasetTensorDesc(acl_inputs, desc, i);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "aclmdlSetDatasetTensorDesc failed, ret = " << acl_ret;
+      return false;
+    }
+    if (input_name.empty()) {
+      MS_LOG(WARNING) << "Get name of input " << i << " failed.";
+    }
+    auto host_data = kernel_input->GetHostData();
+    if (host_data == nullptr) {
+      MS_LOG(ERROR) << "host data is nullptr!";
+      return false;
+    }
+    auto data = host_data->addr;
+    if (data == nullptr) {
+      MS_LOG(ERROR) << "data is nullptr!";
+      return false;
+    }
+    auto size = host_data->size;
+    if (buffer_size != size) {
+      MS_LOG(ERROR) << "node value size:" << size << "!= input tensor size: " << buffer_size
+                    << ", node name:" << input_name << ", please check your datatype, currently only support float32!";
+    }
+    acl_ret = AclrtMemcpy(data_mem_buffer, buffer_size, data, size, ACL_MEMCPY_HOST_TO_DEVICE);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Acl memcpy input " << i << " data to device failed, src input size: " << size
+                    << ", dst device buffer size: " << buffer_size;
+      return false;
+    }
+    auto data_buffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, acl_inputs, i);
+    if (data_buffer == nullptr) {
+      MS_LOG(ERROR) << "Failed to get dataset buffer of input " << i;
+      return false;
+    }
+    acl_ret = aclUpdateDataBuffer(data_buffer, data_mem_buffer, buffer_size);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Failed to update Data Buffer of input " << i << ", buffer size: " << buffer_size
+                    << ", input shape: " << kernel_input->GetShapeVector();
+      return false;
+    }
+    MS_LOG(INFO) << "Name of input " << i << " is " << input_name;
+  }
+  return true;
+}
+
+bool ModelProcess::UpdateWeights(const std::vector<KernelTensor *> &kernel_weights) {
+  if (!loaded_) {
+    MS_LOG(ERROR) << "Model has not been loaded";
+    return false;
+  }
+  aclError acl_ret;
+  auto output = aclmdlCreateDataset();
+  auto input = aclmdlCreateDataset();
+  bool ret = CreateWeightsInput(kernel_weights, input);
+  if (!ret) {
+    MS_LOG(ERROR) << "create Weights input failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclmdlExecute, update_id_, input, output);
+  if (acl_ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Run update weights failed! ret:" << acl_ret;
+    return false;
+  }
   return true;
 }
 

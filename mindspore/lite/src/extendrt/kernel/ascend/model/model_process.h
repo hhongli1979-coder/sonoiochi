@@ -55,6 +55,7 @@ class ModelProcess {
   bool Load(const void *om_data, size_t om_data_size);
   bool UnLoad();
   bool PredictFromHost(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
+  bool UpdateWeights(const std::vector<KernelTensor *> &inputs);
 
   // override this method to avoid request/reply data copy
   void SetIsDevice(bool is_device) { is_run_on_device_ = is_device; }
@@ -102,6 +103,7 @@ class ModelProcess {
   void FreeResourceInput(std::vector<AclTensorInfo> acl_tensor_info);
   void FreeResourceOutput(std::vector<AclTensorInfo> *acl_tensor_info, const std::vector<KernelTensor *> &outputs);
   aclError AclrtMemcpy(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind);
+  bool CreateWeightsInput(const std::vector<KernelTensor *> &inputs, aclmdlDataset *lora_inputs);
 
   AclModelOptionsPtr options_;
   uint32_t model_id_ = UINT32_MAX;
@@ -130,6 +132,8 @@ class ModelProcess {
   std::set<void *> dyn_out_sys_buf_addr_;
   bool is_sharing_workspace_ = false;
   int32_t device_id_ = 0;
+  uint32_t infer_id_ = 0;
+  uint32_t update_id_ = 0;
 };
 }  // namespace acl
 }  // namespace mindspore::kernel

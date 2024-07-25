@@ -33,6 +33,7 @@ struct AclModelOptions {
   std::string profiling_path;
   bool multi_model_sharing_mem_prepare = false;
   bool multi_model_sharing_mem = false;
+  bool is_bundle_model = false;
   AclModelOptions() : device_id(0) {}
 };
 
