@@ -1020,7 +1020,9 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
     type = kernel_tensor->GetType()->Clone();
     value = kernel_tensor->GetValueTrack();
     info = kernel_tensor->tensor_storage_info();
-  } else {
+  }
+
+  if (value == nullptr) {
     std::tie(shape, type, value) = GetAbstractInfo(node_with_index.first, node_with_index.second);
   }
 
@@ -1057,7 +1059,7 @@ size_t AnfRuntimeAlgorithm::GetOutputAddressNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
   MS_EXCEPTION_IF_NULL(build_info);
-  return build_info->GetOutputNumWithoutMonad();
+  return build_info->GetOutputNum();
 }
 
 // set output device addr of anf_node
@@ -2484,5 +2486,16 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetLaunchIgnoredInputAddressIdx(const A
   }
 
   return ignored_input_addresses;
+}
+
+bool AnfRuntimeAlgorithm::IsNoRealKernelGraph(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  const auto &nodes = kernel_graph->execution_order();
+  for (auto &node : nodes) {
+    if (AnfUtils::IsRealKernel(node)) {
+      return false;
+    }
+  }
+  return true;
 }
 }  // namespace mindspore::session
