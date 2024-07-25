@@ -49,6 +49,9 @@ ORIGIN_METHOD(aclmdlSetDump, aclError, const char *)
 ORIGIN_METHOD(aclmdlSetDynamicBatchSize, aclError, uint32_t, aclmdlDataset *, size_t, uint64_t)
 ORIGIN_METHOD(aclmdlUnload, aclError, uint32_t)
 ORIGIN_METHOD(aclmdlQuerySizeFromMem, aclError, const void *, size_t, size_t *, size_t *)
+ORIGIN_METHOD(aclmdlBundleGetModelId, aclError, uint32_t, size_t, uint32_t *)
+ORIGIN_METHOD(aclmdlBundleLoadFromMem, aclError, const void *, size_t, uint32_t *)
+ORIGIN_METHOD(aclmdlBundleUnload, aclError, uint32_t)
 
 extern aclmdlAddDatasetBufferFunObj aclmdlAddDatasetBuffer_;
 extern aclmdlCreateDatasetFunObj aclmdlCreateDataset_;
@@ -78,6 +81,9 @@ extern aclmdlSetDumpFunObj aclmdlSetDump_;
 extern aclmdlSetDynamicBatchSizeFunObj aclmdlSetDynamicBatchSize_;
 extern aclmdlUnloadFunObj aclmdlUnload_;
 extern aclmdlQuerySizeFromMemFunObj aclmdlQuerySizeFromMem_;
+extern aclmdlBundleGetModelIdFunObj aclmdlBundleGetModelId_;
+extern aclmdlBundleLoadFromMemFunObj aclmdlBundleLoadFromMem_;
+extern aclmdlBundleUnloadFunObj aclmdlBundleUnload_;
 
 void LoadAclMdlApiSymbol(const std::string &ascend_path);
 }  // namespace transform

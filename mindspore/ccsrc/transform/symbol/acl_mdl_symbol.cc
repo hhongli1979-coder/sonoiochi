@@ -47,6 +47,9 @@ aclmdlSetDumpFunObj aclmdlSetDump_ = nullptr;
 aclmdlSetDynamicBatchSizeFunObj aclmdlSetDynamicBatchSize_ = nullptr;
 aclmdlUnloadFunObj aclmdlUnload_ = nullptr;
 aclmdlQuerySizeFromMemFunObj aclmdlQuerySizeFromMem_ = nullptr;
+aclmdlBundleGetModelIdFunObj aclmdlBundleGetModelId_ = nullptr;
+aclmdlBundleLoadFromMemFunObj aclmdlBundleLoadFromMem_ = nullptr;
+aclmdlBundleUnloadFunObj aclmdlBundleUnload_ = nullptr;
 
 void LoadAclMdlApiSymbol(const std::string &ascend_path) {
   std::string aclmdl_plugin_path = ascend_path + "lib64/libascendcl.so";
@@ -83,6 +86,9 @@ void LoadAclMdlApiSymbol(const std::string &ascend_path) {
   aclmdlSetDump_ = DlsymAscendFuncObj(aclmdlSetDump, handler);
   aclmdlSetDynamicBatchSize_ = DlsymAscendFuncObj(aclmdlSetDynamicBatchSize, handler);
   aclmdlUnload_ = DlsymAscendFuncObj(aclmdlUnload, handler);
+  aclmdlBundleGetModelId_ = DlsymAscendFuncObj(aclmdlBundleGetModelId, handler);
+  aclmdlBundleLoadFromMem_ = DlsymAscendFuncObj(aclmdlBundleLoadFromMem, handler);
+  aclmdlBundleUnload_ = DlsymAscendFuncObj(aclmdlBundleUnload, handler);
   MS_LOG(INFO) << "Load acl mdl api success!";
 }
 }  // namespace transform
