@@ -603,7 +603,7 @@ int KernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vect
     MS_EXCEPTION_IF_NULL(output);
     size_t type_size = UnitSizeInBytes(output->dtype_id());
     if (type_size == 0) {
-      MS_LOG(WARNING) << "The type size is 0, type: " << TypeIdToType(output->dtype_id())->ToString();
+      MS_LOG(INFO) << "The type size is 0, type: " << TypeIdToType(output->dtype_id())->ToString();
     }
 
     const auto &shape = output->GetShapeVector();

@@ -327,11 +327,11 @@ size_t AnfUtils::GetOutputTensorNum(const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(last_type);
     // Some nodes could have monad outputs like RpcRecv. We need to jump these outputs.
     if (NeedJumpMonadOutput(node) && last_type->isa<MonadType>()) {
-      for (size_t i = 0; i < tuple_type->elements().size(); i++) {
+      for (size_t i = tuple_type->elements().size() - 1; i >= 0; --i) {
         auto tuple_type_elem = tuple_type->elements()[i];
         MS_EXCEPTION_IF_NULL(tuple_type_elem);
-        if (tuple_type_elem->isa<MonadType>()) {
-          res = i;
+        if (!tuple_type_elem->isa<abstract::AbstractMonad>()) {
+          res = i + 1;
           break;
         }
       }

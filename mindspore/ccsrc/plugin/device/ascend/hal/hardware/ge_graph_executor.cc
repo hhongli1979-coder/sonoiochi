@@ -571,7 +571,18 @@ bool CacheFileExists(const std::string &name) {
 std::vector<GeTensor> CreateNewGeTensorList(const std::vector<KernelTensor *> &tensors) {
   std::vector<GeTensor> new_tensors;
   for (const auto &tensor : tensors) {
-    MS_EXCEPTION_IF_NULL(tensor);
+    // MS_EXCEPTION_IF_NULL(tensor);
+    // input monad is nullptr
+    if (tensor == nullptr) {
+      continue;
+    }
+    // remove monad
+    std::vector<TypeId> monad_type_id = {TypeId::kObjectTypeMonad, TypeId::kObjectTypeUMonad,
+                                         TypeId::kObjectTypeIOMonad};
+    if (std::any_of(monad_type_id.begin(), monad_type_id.end(),
+                    [&tensor](const TypeId type_id) { return type_id == tensor->dtype_id(); })) {
+      continue;
+    }
     auto ge_tensor_desc =
       transform::TransformUtil::GetGeTensorDesc(tensor->GetShapeVector(), tensor->dtype_id(), kOpFormat_DEFAULT);
     MS_EXCEPTION_IF_NULL(ge_tensor_desc);
@@ -969,6 +980,10 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
       continue;
     }
 
+    if (HasAbstractMonad(output_node)) {
+      continue;
+    }
+
     auto output_device_addr = CreateOutputDeviceAddress(kernel_graph, output_with_index, need_alloc_output_cnt);
     AnfAlgo::SetOutputAddr(output_device_addr, output_with_index.second, output_node.get());
     MS_LOG(INFO) << "Output node info: (name " << output_node->fullname_with_scope() << ", "
@@ -994,8 +1009,6 @@ void GeGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) {
 }
 
 bool GeGraphExecutor::BuildGraph(const KernelGraphPtr &graph, const transform::TensorOrderMap &tensor_order_map) {
-  std::set<KernelGraphPtr> memo;
-  GEGraphOptimization::GetInstance().OptimizeGEGraph(graph, &memo);
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   auto use_compile_cache = compile_cache_context.UseCompileCache();
   auto name = GetGraphName(graph);
@@ -1030,8 +1043,6 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   bool has_cache = CacheFileExists(name);
   if (use_compile_cache && has_cache) {
     MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
-    std::set<KernelGraphPtr> memo;
-    GEGraphOptimization::GetInstance().OptimizeGEGraph(graph, &memo);
     if (!BuildFakeGraph(graph)) {
       return false;
     }
@@ -1124,8 +1135,6 @@ bool GeGraphExecutor::CompileGraphForKernel(const KernelGraphPtr &graph) {
   bool has_cache = CacheFileExists(name);
   if (use_compile_cache && has_cache) {
     MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
-    std::set<KernelGraphPtr> memo;
-    GEGraphOptimization::GetInstance().OptimizeGEGraph(graph, &memo);
     if (!BuildFakeGraph(graph)) {
       return false;
     }
@@ -1171,7 +1180,6 @@ bool GeGraphExecutor::CompileGraphForKernel(const KernelGraphPtr &graph) {
     }
     dynamic_workspace_update_.insert(run_options.name);
     AddRefCorrespondPairs(graph, summary.io_indexes);
-    io_indexes_[run_options.name] = summary.io_indexes;
   }
   AllocMemory(graph);
 
@@ -1184,48 +1192,69 @@ bool GeGraphExecutor::CompileGraphForKernel(const KernelGraphPtr &graph) {
   return true;
 }
 
+void SetKernelGraphIoIndexes(const KernelGraphPtr &graph,
+                             const std::vector<std::pair<uint32_t, uint32_t>> &io_indexes) {}
+
 void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
-                                            const std::vector<std::pair<uint32_t, uint32_t>> &io_indexes) const {
+                                            const std::vector<std::pair<uint32_t, uint32_t>> &io_indexes) {
   MS_LOG(INFO) << "Start convert io_indexes to ref_map, kernel graph: " << graph->ToString();
   MS_EXCEPTION_IF_NULL(graph);
 
   std::map<session::AnfWithOutIndex, session::AnfWithOutIndex> ref_out_in_map = {};
   auto graph_inputs_all = graph->parameters();
   std::vector<AnfNodePtr> graph_inputs = {};
+  std::map<uint32_t, uint32_t> input_index_ge_to_kg;
+  uint32_t ge_index = 0;
+  uint32_t kg_index = 0;
   for (auto &node : graph_inputs_all) {
     MS_EXCEPTION_IF_NULL(node);
     auto abs = node->abstract();
     MS_EXCEPTION_IF_NULL(abs);
     if (HasAbstractMonad(node) || abs->isa<abstract::AbstractSequence>()) {
       MS_LOG(INFO) << "Input node: " << node->DebugString() << " is a monad or tuple/list parameter, skip.";
+      ++kg_index;
       continue;
     }
     graph_inputs.emplace_back(node);
+    input_index_ge_to_kg[ge_index] = kg_index;
+    ++kg_index;
+    ++ge_index;
   }
 
   std::vector<common::KernelWithIndex> graph_outputs_all = {};
   common::AnfAlgo::GetRealInputs(graph->get_return(), &graph_outputs_all);
   std::vector<common::KernelWithIndex> graph_outputs = {};
+  std::map<uint32_t, uint32_t> output_index_ge_to_kg;
 
+  ge_index = 0;
+  kg_index = 0;
   for (auto &node_with_index : graph_outputs_all) {
     if (common::AnfAlgo::IsNoOuputNode(node_with_index.first) || HasAbstractMonad(node_with_index.first)) {
       MS_LOG(INFO) << "Output node: " << node_with_index.first->fullname_with_scope()
                    << " is a no output node or monad node, skip.";
+      ++kg_index;
       continue;
     }
 
     graph_outputs.emplace_back(node_with_index);
+    output_index_ge_to_kg[ge_index] = kg_index;
+    ++kg_index;
+    ++ge_index;
   }
 
+  std::vector<std::pair<uint32_t, uint32_t>> kg_io_indexes;
   for (auto in_out_index : io_indexes) {
     if (in_out_index.first >= graph_inputs.size() || in_out_index.second >= graph_outputs.size()) {
       MS_LOG(EXCEPTION) << "The io_indexes out of range, input index: " << in_out_index.first
                         << ", output index: " << in_out_index.second << ", graph input size: " << graph_inputs.size()
                         << ", graph output size: " << graph_outputs.size();
     }
+
     session::AnfWithOutIndex origin_node = std::make_pair(graph_inputs[in_out_index.first], 0);
     session::AnfWithOutIndex final_node = graph_outputs[in_out_index.second];
     if (origin_node.first == final_node.first) {
+      kg_io_indexes.emplace_back(
+        std::make_pair(input_index_ge_to_kg[in_out_index.first], output_index_ge_to_kg[in_out_index.second]));
       MS_LOG(INFO) << "The origin node is same as final node, node: " << origin_node.first->fullname_with_scope();
       continue;
     }
@@ -1243,12 +1272,15 @@ void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
     }
 
     ref_out_in_map.emplace(final_node, origin_node);
+    kg_io_indexes.emplace_back(
+      std::make_pair(input_index_ge_to_kg[in_out_index.first], output_index_ge_to_kg[in_out_index.second]));
     MS_LOG(INFO) << "Convert io_index [" << in_out_index.first << ", " << in_out_index.second
                  << "] to ref_out_in_map, final_node: " << final_node.first->fullname_with_scope()
                  << ", index:" << final_node.second << ", origin_node: " << origin_node.first->fullname_with_scope()
                  << ", index: " << origin_node.second;
   }
 
+  io_indexes_[GetGraphName(graph)] = kg_io_indexes;
   graph->set_ref_out_in_map(ref_out_in_map);
 }
 
@@ -1273,10 +1305,11 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     const auto &tensor_order_map = GetDefaultParams(graph, &origin_shape);
     auto &compile_cache_context = CompileCacheContext::GetInstance();
     auto use_compile_cache = compile_cache_context.UseCompileCache();
+    std::set<KernelGraphPtr> memo;
+    GEGraphOptimization::GetInstance().OptimizeGEGraph(kg, &memo);
     if (use_compile_cache) {
       MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
-      std::set<KernelGraphPtr> memo;
-      GEGraphOptimization::GetInstance().OptimizeGEGraph(kg, &memo);
+
       if (!BuildFakeGraph(kg)) {
         profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, 1, 0, kCollectHostInfoEnd);
         return false;

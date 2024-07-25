@@ -85,8 +85,7 @@ class GeGraphExecutor : public GraphExecutor {
   std::vector<GeTensor> GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph) const;
   GeDeviceResManager *ResManager() const;
   void RunInitGraph(const std::string &graph_name);
-  void AddRefCorrespondPairs(const KernelGraphPtr &graph,
-                             const std::vector<std::pair<uint32_t, uint32_t>> &io_indexes) const;
+  void AddRefCorrespondPairs(const KernelGraphPtr &graph, const std::vector<std::pair<uint32_t, uint32_t>> &io_indexes);
   bool BuildGraph(const KernelGraphPtr &graph, const transform::TensorOrderMap &tensor_order_map);
   DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_graph,
                                              const KernelWithIndex &output_with_index,
@@ -96,6 +95,7 @@ class GeGraphExecutor : public GraphExecutor {
   bool IsNeedNotifyTTP(const FuncGraphPtr &graph);
   mindspore::HashMap<session::KernelGraph *, GeInputData> input_datas_;
   mindspore::HashMap<session::KernelGraph *, GeOutputData> output_datas_;
+  // io_index for kernel_graph
   mindspore::HashMap<std::string, std::vector<std::pair<uint32_t, uint32_t>>> io_indexes_;
   mindspore::HashMap<std::string, size_t> graph_use_memory_;
   mindspore::HashSet<std::string> dynamic_workspace_update_;

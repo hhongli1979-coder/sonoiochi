@@ -367,8 +367,7 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorMemSize(const AnfNodePtr &node, size_
 std::vector<std::string> AnfRuntimeAlgorithm::GetAllOutputFormats(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!AnfUtils::IsRealKernel(node)) {
-    MS_LOG(EXCEPTION) << "Not real kernel:"
-                      << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Not real kernel:" << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -381,8 +380,7 @@ std::vector<std::string> AnfRuntimeAlgorithm::GetAllOutputFormats(const AnfNodeP
 std::vector<std::string> AnfRuntimeAlgorithm::GetAllInputFormats(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!AnfUtils::IsRealKernel(node)) {
-    MS_LOG(EXCEPTION) << "Not real kernel:"
-                      << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Not real kernel:" << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -395,8 +393,7 @@ std::vector<std::string> AnfRuntimeAlgorithm::GetAllInputFormats(const AnfNodePt
 std::vector<TypeId> AnfRuntimeAlgorithm::GetAllInputDeviceTypes(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!AnfUtils::IsRealKernel(node)) {
-    MS_LOG(EXCEPTION) << "Not real kernel:"
-                      << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Not real kernel:" << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -409,8 +406,7 @@ std::vector<TypeId> AnfRuntimeAlgorithm::GetAllInputDeviceTypes(const AnfNodePtr
 std::vector<TypeId> AnfRuntimeAlgorithm::GetAllOutputDeviceTypes(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!AnfUtils::IsRealKernel(node)) {
-    MS_LOG(EXCEPTION) << "Not real kernel:"
-                      << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Not real kernel:" << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -423,8 +419,7 @@ std::vector<TypeId> AnfRuntimeAlgorithm::GetAllOutputDeviceTypes(const AnfNodePt
 std::string AnfRuntimeAlgorithm::GetOriginDataFormat(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!AnfUtils::IsRealKernel(node)) {
-    MS_LOG(EXCEPTION) << "Not real kernel:"
-                      << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Not real kernel:" << "#node [" << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   if (kernel_info == nullptr) {
@@ -466,8 +461,8 @@ std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t 
     format = build_info->GetOutputFormat(output_idx);
   }
   if (format == kernel::KernelBuildInfo::kInvalidFormat) {
-    MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "]"
-                      << " has a invalid output format" << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "]" << " has a invalid output format"
+                      << trace::DumpSourceLines(node);
   }
   return format;
 }
@@ -488,8 +483,8 @@ std::string AnfRuntimeAlgorithm::GetInputFormat(const AnfNodePtr &node, size_t i
   MS_EXCEPTION_IF_NULL(build_info);
   auto format = build_info->GetInputFormat(input_idx);
   if (format == kernel::KernelBuildInfo::kInvalidFormat) {
-    MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "]"
-                      << " input index:" << input_idx << " has a invalid input format\n"
+    MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "]" << " input index:" << input_idx
+                      << " has a invalid input format\n"
                       << trace::DumpSourceLines(node);
   }
   return format;
@@ -763,8 +758,8 @@ TypeId AnfRuntimeAlgorithm::GetInputDeviceDataType(const AnfNodePtr &node, size_
   MS_EXCEPTION_IF_NULL(build_info);
   auto dtype = build_info->GetInputDeviceType(input_idx);
   if (dtype == TypeId::kNumberTypeEnd) {
-    MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "]"
-                      << " has a invalid dtype." << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "]" << " has a invalid dtype."
+                      << trace::DumpSourceLines(node);
   }
   return dtype;
 }
@@ -1050,7 +1045,16 @@ size_t AnfRuntimeAlgorithm::GetOutputAddressNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
   MS_EXCEPTION_IF_NULL(build_info);
-  return build_info->GetOutputNumWithoutMonad();
+  return build_info->GetOutputNum();
+}
+
+size_t AnfRuntimeAlgorithm::GetInputAddressNum(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->select_kernel_build_info();
+  MS_EXCEPTION_IF_NULL(build_info);
+  return build_info->GetInputNumWithoutMonad();
 }
 
 // set output device addr of anf_node
@@ -2425,5 +2429,16 @@ ValueNodePtr AnfRuntimeAlgorithm::CreateTypeIdValueNodeToFuncGraph(const FuncGra
   auto type_id_value = std::make_shared<Int64Imm>(static_cast<int64_t>(data_type));
   type_id_value_node->set_abstract(type_id_value->ToAbstract());
   return type_id_value_node;
+}
+
+bool AnfRuntimeAlgorithm::IsNoRealKernelGraph(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  const auto &nodes = kernel_graph->execution_order();
+  for (auto &node : nodes) {
+    if (AnfUtils::IsRealKernel(node)) {
+      return false;
+    }
+  }
+  return true;
 }
 }  // namespace mindspore::session

@@ -1687,8 +1687,8 @@ bool AnfAlgo::IsDynamicValue(const AnfNodePtr &node) {
       }
       if (!cnode->input(*i + 1)->isa<ValueNode>()) {
         cnode->AddAttr(mindspore::ops::kHasDynamicValue, MakeValue(true));
-        MS_LOG(DEBUG) << "The input index[" << *i << "]"
-                      << " of node: " << cnode->fullname_with_scope() << " is a dynamic value input";
+        MS_LOG(DEBUG) << "The input index[" << *i << "]" << " of node: " << cnode->fullname_with_scope()
+                      << " is a dynamic value input";
         return true;
       }
     }
@@ -1939,6 +1939,48 @@ bool AnfAlgo::HasMonadInput(const AnfNodePtr &node) {
     if (HasAbstractMonad(input)) {
       return true;
     }
+  }
+  return false;
+}
+
+bool AnfAlgo::IsMonadInput(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &inputs = cnode->inputs();
+  if (index + 1 > inputs.size()) {
+    MS_LOG(EXCEPTION) << "For node: " << node->fullname_with_scope() << ", the index [" << index
+                      << "] is larger than node's input size: " << (inputs.size() - 1);
+  }
+  if (HasAbstractMonad(inputs[index])) {
+    return true;
+  }
+  return false;
+}
+
+bool AnfAlgo::IsMonadOutput(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(node_abs);
+  if (node_abs->isa<abstract::AbstractMonad>()) {
+    return true;
+  }
+  if (node_abs->isa<abstract::AbstractSequence>()) {
+    auto abs = node_abs->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(abs);
+    auto elements = abs->elements();
+    if (elements.size() <= index) {
+      MS_LOG(EXCEPTION) << "The index " << index
+                        << " is larger than the output num of node: " << node->fullname_with_scope()
+                        << ", output_num: " << elements.size();
+    }
+    auto ele = elements[index];
+    MS_EXCEPTION_IF_NULL(ele);
+    return ele->isa<abstract::AbstractMonad>();
   }
   return false;
 }

@@ -155,6 +155,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static std::vector<size_t> GetNodeInputSizeList(const AnfNodePtr &node);
 
   static size_t GetOutputAddressNum(const AnfNodePtr &node);
+  static size_t GetInputAddressNum(const AnfNodePtr &node);
   // set output device addr of anf_node
   static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
   // set workspace device addr of anf_node
@@ -305,6 +306,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   // create type id value node and add it to graph
   static ValueNodePtr CreateTypeIdValueNodeToKernelGraph(const FuncGraphPtr &func_graph, TypeId data_type);
   static ValueNodePtr CreateTypeIdValueNodeToFuncGraph(const FuncGraphPtr &func_graph, TypeId data_type);
+  static bool IsNoRealKernelGraph(const KernelGraphPtr &kernel_graph);
 };
 }  // namespace session
 

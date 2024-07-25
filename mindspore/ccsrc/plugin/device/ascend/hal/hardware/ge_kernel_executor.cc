@@ -173,16 +173,6 @@ kernel::KernelModPtr GenerateAkgKernelMod(const CNodePtr &kernel) {
 #endif
 }
 
-bool GraphWithNoRealKernel(const KernelGraphPtr &kernel_graph) {
-  const auto &nodes = kernel_graph->execution_order();
-  for (auto &node : nodes) {
-    if (AnfUtils::IsRealKernel(node)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 void SetAclDebugKernel() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1058,9 +1048,13 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   // use GE
   if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
     if (common::GetEnv("MS_DEV_GE_AS_KERNEL") == "1") {
+      // maybe other place better, later..........
+      std::set<KernelGraphPtr> memo;
+      GEGraphOptimization::GetInstance().OptimizeGEGraph(kernel_graph, &memo);
+      // kernel_graph->set_memory_managed_by_ge(true);
       return;
     }
-    if (GraphWithNoRealKernel(kernel_graph)) {
+    if (AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
       return;
     }
     MS_EXCEPTION_IF_NULL(graph_executor_);

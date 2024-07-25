@@ -31,16 +31,6 @@ namespace mindspore {
 namespace kernel {
 namespace {
 static const char kAlreadyCompile[] = "AlreadyCompile";
-
-bool GraphWithNoRealKernel(const KernelGraphPtr &kernel_graph) {
-  const auto &nodes = kernel_graph->execution_order();
-  for (auto &node : nodes) {
-    if (AnfUtils::IsRealKernel(node)) {
-      return false;
-    }
-  }
-  return true;
-}
 }  // namespace
 
 KernelModPtr GeOpBuild(const AnfNodePtr &anf_node, device::ascend::GeGraphExecutor *graph_executor) {
@@ -66,9 +56,14 @@ KernelModPtr GeOpBuild(const AnfNodePtr &anf_node, device::ascend::GeGraphExecut
       << trace::DumpSourceLines(anf_node);
   }
 
+  if (kernel_mod_ptr->Resize(input_kernel_tensors, output_kernel_tensors) == KRET_RESIZE_FAILED) {
+    MS_LOG_WITH_NODE(EXCEPTION, anf_node)
+      << "#dmsg#Kernel build failed:#dmsg#hostapi kernel op[" << anf_node->fullname_with_scope() << "] Resize failed.";
+  }
+
   auto inline_subgraph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrKernelGraph);
   MS_EXCEPTION_IF_NULL(inline_subgraph);
-  if (GraphWithNoRealKernel(inline_subgraph)) {
+  if (AnfAlgo::IsNoRealKernelGraph(inline_subgraph)) {
     kernel_mod_ptr->set_skip_run(true);
     return kernel_mod_ptr;
   }

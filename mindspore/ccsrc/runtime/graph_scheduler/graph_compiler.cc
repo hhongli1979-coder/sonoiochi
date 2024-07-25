@@ -420,6 +420,81 @@ GraphId CompileAnyTypeInputGraph(const KernelGraphPtr &graph, const AnfNodePtrLi
 }
 }  // namespace
 
+KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, device::DeviceType device_target) {
+  MS_LOG(ERROR) << "111111 start ConvertGraphToGeNode";
+
+  auto new_kernel_graph = session_->NewKernelGraph();
+  new_kernel_graph->set_device_target(device_target);
+
+  // add callinline
+  std::vector<AnfNodePtr> call_inline_inputs = {
+    NewValueNode(std::make_shared<Primitive>(prim::kPrimCallInline->name()))};
+
+  auto graph_inputs = kernel_graph->inputs();
+  auto new_graph_inputs = new_kernel_graph->MutableInputs();
+  MS_EXCEPTION_IF_NULL(new_graph_inputs);
+  for (auto &input : graph_inputs) {
+    MS_EXCEPTION_IF_NULL(input);
+
+    AnfNodePtr new_node;
+    MS_LOG(ERROR) << "node: " << input->DebugString() << ", ptr:" << input;
+    if (input->isa<Parameter>()) {
+      new_node = session_->CreateNewParameter(input, new_kernel_graph.get());
+    } else if (input->isa<CNode>()) {
+      auto input_cnode = input->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(input_cnode);
+      new_node = session_->CreateNewCNode(input_cnode, new_kernel_graph.get());
+    } else {
+      MS_LOG(EXCEPTION) << "node is not parameter or cnode.";
+    }
+    MS_EXCEPTION_IF_NULL(new_node);
+
+    bool is_in_map = false;
+    auto front_node = kernel_graph->GetFrontAnfByBackendAnf(input);
+    if (front_node != nullptr) {
+      new_kernel_graph->FrontBackendMapAdd(front_node, new_node);
+      MS_LOG(ERROR) << "node in front_end_map, node: " << input->DebugString() << ", ptr:" << input;
+      is_in_map = true;
+    }
+    auto Internal_front_node = kernel_graph->GetFrontNodeByInternalParameter(input);
+    if (Internal_front_node.first != nullptr) {
+      new_kernel_graph->CacheInternalParameterToFrontNode(new_node, Internal_front_node);
+      MS_LOG(ERROR) << "node in internal_map, node: " << input->DebugString() << ", ptr:" << input;
+      is_in_map = true;
+    }
+    auto front_node_with_index = kernel_graph->GetElementInTupleBackendFrontIndexMap(input);
+    if (front_node_with_index.first != nullptr) {
+      new_kernel_graph->AddToTupleBackendFrontAnfIndexMap(input, front_node_with_index);
+      MS_LOG(ERROR) << "node in tuple_map, node: " << input->DebugString() << ", ptr:" << input;
+      is_in_map = true;
+    }
+    if (!is_in_map) {
+      MS_LOG(EXCEPTION) << "node not in map, node: " << input->DebugString() << ", ptr:" << input;
+    }
+    new_graph_inputs->push_back(new_node);
+    call_inline_inputs.emplace_back(new_node);
+  }
+
+  auto call_inline = new_kernel_graph->NewCNode(call_inline_inputs);
+  MS_EXCEPTION_IF_NULL(call_inline);
+  call_inline->set_abstract(kernel_graph->get_return()->abstract());
+  common::AnfAlgo::SetNodeAttr(kAttrKernelGraph, MakeValue(kernel_graph), call_inline);
+
+  auto sub_graph_backe_front_map = kernel_graph->backend_front_anf_map();
+  for (auto iter = sub_graph_backe_front_map.begin(); iter != sub_graph_backe_front_map.end(); iter++) {
+    if (new_kernel_graph->GetBackendAnfByFrontAnf(iter->second) != nullptr) {
+      continue;
+    }
+    new_kernel_graph->FrontBackendMapAdd(iter->second, iter->first);
+  }
+
+  new_kernel_graph->SetInputNodes();
+  new_kernel_graph->set_parameters(new_kernel_graph->inputs());
+  new_kernel_graph->set_output(call_inline);
+  new_kernel_graph->SetExecOrderByDefault();
+  return new_kernel_graph;
+}
+
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
                                     const DeviceContext *device_context, device::RunMode run_mode,
@@ -433,9 +508,55 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
   auto kernel_graph =
     session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, IsEnableZeroCopy(run_in_pynative));
+
+  auto actual_run_mode = run_mode;
+
+  if (common::GetEnv("MS_DEV_GE_AS_KERNEL") == "1") {  // todo::other judgement
+    if (!run_in_pynative && IsEnableRefMode()) {       // !AnfAlgo::IsNoRealKernelGraph(kernel_graph)
+      if (actual_run_mode == device::RunMode::kUnknown) {
+        kernel_graph->set_run_mode(device_context->GetRunMode(kernel_graph));
+      } else {
+        kernel_graph->set_run_mode(actual_run_mode);
+      }
+      // ge optimize
+      opt::OptimizationWithoutBackend(kernel_graph);
+      // Unify the MindIR, must be before of the kernel_graph optimization.
+      auto kernel_executor = device_context->GetKernelExecutor(false);
+      if (kernel_executor != nullptr) {
+        kernel_executor->AddMindIRPass(kernel_graph);
+      }
+      device_context->GetKernelExecutor(false)->PreprocessBeforeRun(kernel_graph);
+      if (!AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
+#ifdef ENABLE_DUMP_IR
+        auto context_ptr = MsContext::GetInstance();
+        MS_EXCEPTION_IF_NULL(context_ptr);
+        if (context_ptr->CanDump(kIntroductory)) {
+          std::string file_name =
+            "hwopt_xxxx_before_convert_to_ge_node_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+          DumpIR(file_name, kernel_graph);
+        }
+#endif
+
+        // convert graph to ge_node
+        kernel_graph = ConvertGraphToGeNode(kernel_graph, device_target);
+        actual_run_mode = device::RunMode::kKernelMode;
+#ifdef ENABLE_DUMP_IR
+        if (context_ptr->CanDump(kIntroductory)) {
+          std::string file_name =
+            "hwopt_xxxx_after_convert_to_ge_node_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+          DumpIR(file_name, kernel_graph);
+        }
+#endif
+      } else {
+        kernel_graph->set_run_mode(device::RunMode::kKernelMode);
+      }
+    }
+  }
+  // auto graph_id = CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 1);
   SetGraphDependency(kernel_graph, segment);
-  return CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
+  // return graph_id;
+  return CompileGraph(kernel_graph, io_nodes, device_context, actual_run_mode, run_in_pynative);
 }
 
 GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
@@ -453,11 +574,13 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   kernel_graph->erase_flag(kFlagPyNativeRunInGraph);
   SetRunGraphBySingleOpFlag(kernel_graph);
   kernel_graph->UpdateGraphAquireGilAttr();
+
   if (run_mode == device::RunMode::kUnknown) {
     kernel_graph->set_run_mode(device_context->GetRunMode(kernel_graph));
   } else {
     kernel_graph->set_run_mode(run_mode);
   }
+
   auto manager = MakeManager({kernel_graph});
   if (manager) {
     manager->AddFuncGraph(kernel_graph);
