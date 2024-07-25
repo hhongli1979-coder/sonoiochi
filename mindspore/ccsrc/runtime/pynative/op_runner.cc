@@ -120,8 +120,14 @@ void SetDeviceAddress(const AnfNodePtr &input_node, const tensor::BaseTensorPtr 
   // The DeviceType and format of DeviceAddress is always the same after UpdateInputTensor
   if (tensor_address != nullptr && tensor_address != node_address) {
     auto address = tensor_address;
-    if (tensor_address->GetTensorStorageInfo() != nullptr) {
-      address = DeviceAddressUtils::ConvertContiguousDeviceAddress(device_context, tensor_address, is_sync);
+    const auto &storage_info = input_tensor->storage_info();
+    if (storage_info != nullptr) {
+      if (!storage_info->is_contiguous) {
+        address =
+          DeviceAddressUtils::HandleDisContiguousDeviceAddress(device_context, tensor_address, storage_info, is_sync);
+      } else {
+        address = DeviceAddressUtils::HandleContiguousDeviceAddress(device_context, tensor_address, storage_info);
+      }
       input_tensor->set_device_address(address);
     }
     AnfAlgo::SetOutputAddr(address, 0, input_node.get());
@@ -806,11 +812,13 @@ void OpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
 
 void OpRunner::LaunchKernelTask(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
                                 const device::DeviceAddressPtrList &input_addr_list,
-                                const device::DeviceAddressPtrList &output_addr_list, size_t stream_id) {
+                                const TensorStorageInfoPtrList &input_storage_info_list,
+                                const device::DeviceAddressPtrList &output_addr_list,
+                                const TensorStorageInfoPtrList &output_storage_info_list, const size_t &stream_id) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start, task_type:" << task_type;
-  if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(task_type, input_addr_list, output_addr_list,
-                                                                   stream_id)) {
+  if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
+        task_type, input_addr_list, input_storage_info_list, output_addr_list, output_storage_info_list, stream_id)) {
     MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << task_type;
   }
   MS_LOG(DEBUG) << "End";
@@ -949,13 +957,19 @@ void DynamicOpRunner::UpdateInputDeviceAddress(const OpCompilerInfoPtr &op_compi
     UpdateInputTensorForHeterogeneous(device_context, input_tensor, input_edge->origin_address_);
     const auto &device_sync = input_tensor->device_address();
     const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-
+    const auto &tensor_storage_info = input_tensor->storage_info();
     const auto &input_node = input_edge->node_with_index_.first;
     common::AnfAlgo::SetOutputInferTypeAndShape({input_tensor->data_type()}, {input_tensor->shape()}, input_node.get());
     if (device_address != nullptr) {
-      if (device_address->GetTensorStorageInfo() != nullptr) {
-        auto new_device_address =
-          DeviceAddressUtils::ConvertContiguousDeviceAddress(device_context, device_address, is_sync);
+      if (tensor_storage_info != nullptr) {
+        device::DeviceAddressPtr new_device_address;
+        if (tensor_storage_info->is_contiguous) {
+          new_device_address =
+            DeviceAddressUtils::HandleContiguousDeviceAddress(device_context, device_address, tensor_storage_info);
+        } else {
+          new_device_address = DeviceAddressUtils::HandleDisContiguousDeviceAddress(device_context, device_address,
+                                                                                    tensor_storage_info, is_sync);
+        }
         input_edge->address_ = new_device_address;
         input_tensor->set_device_address(new_device_address);
       } else {

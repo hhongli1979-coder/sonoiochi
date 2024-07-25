@@ -28,7 +28,7 @@ tensor::BaseTensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> 
   MS_LOG(DEBUG) << "Call start";
   MS_EXCEPTION_IF_NULL(input_tensor);
 
-  auto output_tensor = ContiguousTensorOpProcess(op, input_tensor);
+  auto output_tensor = ProcessOpTensorWithStorageInfo(op, input_tensor);
   if (output_tensor != nullptr) {
     return output_tensor;
   }

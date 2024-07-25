@@ -64,14 +64,15 @@ class BACKEND_EXPORT ValueConverter {
   static std::optional<TypePtr> ToDtypeOptional(const ValuePtrList &inputs, size_t i);
   static std::optional<ValueTuplePtr> ToValueTupleOptional(const ValuePtrList &inputs, size_t i);
 
-  static tensor::BaseTensorPtr ContiguousTensorValue(OpRunnerInfo *op_runner_info, const tensor::BaseTensorPtr &tensor);
-  static ValueTuplePtr ContiguousTensorValue(OpRunnerInfo *op_runner_info, const ValueTuplePtr &tuple);
+  static tensor::BaseTensorPtr HandleTensorWithStorageInfo(OpRunnerInfo *op_runner_info,
+                                                           const tensor::BaseTensorPtr &tensor);
+  static ValueTuplePtr HandleTensorWithStorageInfo(OpRunnerInfo *op_runner_info, const ValueTuplePtr &tuple);
   template <typename T>
-  static std::optional<T> ContiguousTensorValue(OpRunnerInfo *op_runner_info, const std::optional<T> &val) {
+  static std::optional<T> HandleTensorWithStorageInfo(OpRunnerInfo *op_runner_info, const std::optional<T> &val) {
     if (!val.has_value()) {
       return val;
     }
-    return std::make_optional<T>(ContiguousTensorValue(op_runner_info, val.value()));
+    return std::make_optional<T>(HandleTensorWithStorageInfo(op_runner_info, val.value()));
   }
 };
 }  // namespace mindspore::runtime

@@ -53,7 +53,7 @@ inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
 void GatherInfo(mindspore::kernel::KernelTensor *);
 void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
 void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &);
-void GatherInfo(const device::DeviceAddressPtr &);
+void GatherInfo(const DeviceAddressWithStorageInfoPtr &);
 
 void GatherInfo(const mindspore::tensor::BaseTensorPtr &);
 void GatherInfo(const std::optional<tensor::BaseTensorPtr> &);
@@ -198,7 +198,7 @@ bool HitCacheSingle(const char *aclnn_api, aclOpExecutor **executor, uint64_t *w
 void GatherHash(mindspore::kernel::KernelTensor *);
 void GatherHash(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
 void GatherHash(const std::vector<mindspore::kernel::KernelTensor *> &);
-void GatherHash(const device::DeviceAddressPtr &);
+void GatherHash(const DeviceAddressWithStorageInfoPtr &);
 
 void GatherHash(const mindspore::tensor::TensorPtr &);
 void GatherHash(const std::optional<tensor::TensorPtr> &);

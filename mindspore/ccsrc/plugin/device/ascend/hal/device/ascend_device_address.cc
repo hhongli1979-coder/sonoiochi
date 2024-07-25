@@ -400,6 +400,65 @@ bool AscendDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) co
   return true;
 }
 
+bool AscendDeviceAddress::SyncDeviceToHostWithOffset(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
+                                                     size_t offset) const {
+  MS_LOG(DEBUG) << "SyncDeviceToHost, Device(format:" << format() << ", type_id:" << TypeIdLabel(type_id())
+                << ", size:" << GetSize() << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size
+                << ", offset:" << offset << ")";
+  if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
+    return true;
+  }
+  BindDevice();
+  SyncStream();
+  if (!MoveToDevice(false)) {
+    MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
+  }
+  bool sync_ok = false;
+  ShapeVector host_shape = shape;
+  if (host_shape.empty()) {
+    (void)host_shape.emplace_back(1);
+  }
+  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+  if (basic_format.find(format()) != basic_format.end()) {
+    if (type_id() == type) {
+      CopyDeviceToHostWithOffset(host_ptr, size, offset);
+      sync_ok = true;
+    } else if (type_id() == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
+      if (mem_offloaded()) {
+        FloatToDouble(host_ptr, loadable_mem_->offload_ptr_, GetSize() / sizeof(float));
+        sync_ok = true;
+      } else {
+        sync_ok = SyncDeviceToHostAndFloatToFloat64(host_ptr, size, GetDevicePtr(), GetSize());
+      }
+    } else {
+      auto shape_size = abstract::ShapeSize(host_shape);
+      auto host = std::vector<uint8_t>(GetSize());
+      CopyDeviceToHostWithOffset(host.data(), GetSize(), offset);
+      const trans::TypeIdArgs type_args{host.data(), shape_size, type_id(), type, GetSize()};
+      sync_ok = trans::TransDataType(type_args, host_ptr);
+      if (!sync_ok) {
+        MS_LOG(ERROR) << "Trans data type failed.";
+        return false;
+      }
+    }
+  } else {
+    if (offset != 0) {
+      MS_LOG(EXCEPTION) << "Special format can't have offset,which is not zero";
+    }
+    if (IsOpNeedTransFormat(format())) {
+      sync_ok = SyncDeviceToHostAndConvertFormat(shape, size, type, host_ptr);
+    } else {
+      MS_LOG(INFO) << "Can not find format transfer function for :" << format();
+    }
+  }
+  if (!sync_ok) {
+    MS_LOG(ERROR) << "Unsupported to trans, dev_format:" << format() << ", dev_type:" << TypeIdLabel(type_id())
+                  << ", host_type:" << TypeIdLabel(type);
+    return false;
+  }
+  return sync_ok;
+}
+
 bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size, mindspore::TypeId type,
                                            void *host_ptr) const {
   MS_LOG(DEBUG) << "SyncDeviceToHost, Device(format:" << format() << ", type_id:" << TypeIdLabel(type_id())
@@ -905,6 +964,16 @@ void AscendDeviceAddress::ClearDeviceMemory() {
       AscendMemoryPool::GetInstance().FreeTensorMem(GetDevicePtr());
     }
     SetDevicePtr(nullptr);
+  }
+}
+void AscendDeviceAddress::CopyDeviceToHostWithOffset(void *dst, uint64_t size, size_t offset) const {
+  MS_EXCEPTION_IF_NULL(dst);
+  if (mem_offloaded()) {
+    MS_EXCEPTION_IF_NULL(loadable_mem_->offload_ptr_);
+    SyncMemory(dst, loadable_mem_->offload_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
+  } else {
+    MS_EXCEPTION_IF_NULL(GetDevicePtr());
+    SyncMemory(dst, GetMutablePtrWithOffset(offset), size, ACL_MEMCPY_DEVICE_TO_HOST);
   }
 }
 

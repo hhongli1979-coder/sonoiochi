@@ -48,13 +48,15 @@ void Gather(mindspore::kernel::KernelTensor *tensor) {
   }
 }
 
-void Gather(const device::DeviceAddressPtr &device_address) {
+void Gather(const DeviceAddressWithStorageInfoPtr &device_address_with_storage_info) {
+  const auto &device_address = device_address_with_storage_info->device_address_;
+  const auto &storage_info = device_address_with_storage_info->tensor_storage_info_;
   if (device_address == nullptr) {
     MemcpyToBuf("None", 5);
     return;
   }
 
-  const auto &shape = device_address->GetShapeVector();
+  const auto &shape = storage_info->ori_shape;
   const auto shape_size = shape.size();
   // view shape
   if (!shape.empty()) {
@@ -64,9 +66,7 @@ void Gather(const device::DeviceAddressPtr &device_address) {
   // data type
   auto dtype = device_address->type_id();
   MemcpyToBuf(&dtype, sizeof(int));
-
-  const auto &storage_info = device_address->address_common()->tensor_storage_info_;
-  if (storage_info != nullptr) {
+  if (device_address_with_storage_info->has_tensor_storage_info_) {
     // strides
     MemcpyToBuf(storage_info->strides.data(), static_cast<int64_t>(storage_info->strides.size() * sizeof(int64_t)));
 
@@ -121,9 +121,9 @@ void GatherInfo(mindspore::kernel::KernelTensor *tensor) {
   RefreshAddr(tensor);
 }
 
-void GatherInfo(const device::DeviceAddressPtr &device_address) {
-  Gather(device_address);
-  RefreshAddr(device_address);
+void GatherInfo(const DeviceAddressWithStorageInfoPtr &device_address_with_storage_info) {
+  Gather(device_address_with_storage_info);
+  RefreshAddr(device_address_with_storage_info->device_address_);
 }
 
 void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &tensor_and_trans) {
@@ -475,7 +475,7 @@ uint64_t calc_hash_id() {
 
 void GatherHash(mindspore::kernel::KernelTensor *tensor) { Gather(tensor); }
 
-void GatherHash(const device::DeviceAddressPtr &device_address) { Gather(device_address); }
+void GatherHash(const DeviceAddressWithStorageInfoPtr &device_address_with_storage_info) { Gather(device_address_with_storage_info); }
 
 void GatherHash(const std::pair<mindspore::kernel::KernelTensor *, bool> &tensor_and_trans) {
   auto tensor = tensor_and_trans.first;

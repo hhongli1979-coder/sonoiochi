@@ -618,9 +618,7 @@ void CreateKernelTensor(const std::vector<std::vector<tensor::TensorPtr>> &input
       if (tensor != nullptr && tensor->device_address() != nullptr) {
         auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
         MS_EXCEPTION_IF_NULL(device_address);
-        if (device_address->kernel_tensor() == nullptr) {
-          runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
-        }
+        runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
       }
     }
   }
@@ -1136,10 +1134,14 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
 
 void MindRTBackend::RunViewKernelTaskAsyncImpl(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
                                                const device::DeviceAddressPtrList &input_addr_list,
+                                               const TensorStorageInfoPtrList &input_storage_info_list,
                                                const device::DeviceAddressPtrList &output_addr_list,
+                                               const TensorStorageInfoPtrList &output_storage_info_list,
                                                const size_t &stream_id) {
-  static auto kernel_task_func = [stream_id, task_type, &input_addr_list, &output_addr_list, device_context]() {
-    runtime::OpRunner::LaunchKernelTask(task_type, device_context, input_addr_list, output_addr_list, stream_id);
+  static auto kernel_task_func = [stream_id, task_type, &input_addr_list, &input_storage_info_list, &output_addr_list,
+                                  &output_storage_info_list, device_context]() {
+    runtime::OpRunner::LaunchKernelTask(task_type, device_context, input_addr_list, input_storage_info_list,
+                                        output_addr_list, output_storage_info_list, stream_id);
   };
 
   runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
@@ -1150,6 +1152,8 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
                                       const runtime::KernelTaskType &task_type, bool enable_async) {
   device::DeviceAddressPtrList input_addr_list;
   device::DeviceAddressPtrList output_addr_list;
+  TensorStorageInfoPtrList input_storage_info_list;
+  TensorStorageInfoPtrList output_storage_info_list;
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
@@ -1164,18 +1168,15 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
       }
       auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(input_tensor->shape());
 
-      auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-        nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(), input_tensor->shape(),
-        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-      kernel_tensor->SetType(std::make_shared<TensorType>(input_tensor->Dtype()));
-      kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(input_tensor->shape()));
-      kernel_tensor->set_stream_id(base_op_run_info.stream_id);
-      MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-      auto input_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      auto input_addr = device_context->device_res_manager_->CreateDeviceAddress(
+        nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(),
+        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_,
+        base_op_run_info.stream_id);
 
       input_tensor->set_device_address(input_addr);
       RunAllocMemTask(device_context, input_tensor, enable_async, false);
       (void)input_addr_list.emplace_back(input_addr);
+      (void)input_storage_info_list.emplace_back(input_tensor->storage_info());
     } else {
       auto input_addr = std::static_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
       MS_EXCEPTION_IF_NULL(input_addr);
@@ -1184,21 +1185,23 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
       }
 
       (void)input_addr_list.emplace_back(input_addr);
+      (void)input_storage_info_list.emplace_back(input_tensor->storage_info());
     }
   }
 
-  std::transform(base_op_run_info.output_tensors.begin(), base_op_run_info.output_tensors.end(),
-                 std::back_inserter(output_addr_list), [](const auto &tensor) {
-                   return std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-                 });
+  for (const auto &output_tensor : base_op_run_info.output_tensors) {
+    (void)output_addr_list.emplace_back(
+      std::dynamic_pointer_cast<device::DeviceAddress>(output_tensor->device_address()));
+    (void)output_storage_info_list.emplace_back(output_tensor->storage_info());
+  }
 
   if (enable_async) {
-    RunViewKernelTaskAsyncImpl(task_type, device_context, input_addr_list, output_addr_list,
-                               base_op_run_info.stream_id);
+    RunViewKernelTaskAsyncImpl(task_type, device_context, input_addr_list, input_storage_info_list, output_addr_list,
+                               output_storage_info_list, base_op_run_info.stream_id);
   } else {
     WaitTaskFinish();
-    runtime::OpRunner::LaunchKernelTask(task_type, device_context, input_addr_list, output_addr_list,
-                                        base_op_run_info.stream_id);
+    runtime::OpRunner::LaunchKernelTask(task_type, device_context, input_addr_list, input_storage_info_list,
+                                        output_addr_list, output_storage_info_list, base_op_run_info.stream_id);
   }
 }
 

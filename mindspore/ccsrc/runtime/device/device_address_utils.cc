@@ -872,19 +872,19 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   auto tensor_size = LongToSize(tensor->data().nbytes());
   const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
+    nullptr, tensor_size, format, tensor->data_type(), device_context->device_context_key().device_name_,
+    device_context->device_context_key().device_id_, stream_id);
+  MS_EXCEPTION_IF_NULL(device_address);
+  tensor->set_device_address(device_address);
   if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
     // CPU or GPU need KernelTensor to LaunchKernel
-    CreateKernelTensor(device_address, tensor);
+    CreateKernelTensor(device_address, tensor, false);
   }
-
-  MS_EXCEPTION_IF_NULL(device_address);
   device_address->set_from_persistent_mem(tensor->is_parameter());
-  tensor->set_device_address(device_address);
   MS_LOG(DEBUG) << "Create input tensor device address " << device_address << " for " << index
                 << "th input, Shape: " << tensor->shape() << ", Type: " << TypeIdToType(tensor->data_type())->ToString()
-                << ", Size:" << tensor_size;
+                << ", Size:" << tensor_size
+                << ", Offset:" << (tensor->storage_info() == nullptr ? 0 : tensor->storage_info()->storage_offset);
 }
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor,
@@ -962,10 +962,11 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
 }
 
 void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
-                                            const tensor::BaseTensorPtr &tensor) {
+                                            const tensor::BaseTensorPtr &tensor, bool need_create_device_address) {
   MS_EXCEPTION_IF_NULL(device_address);
   MS_EXCEPTION_IF_NULL(tensor);
   if (device_address->kernel_tensor() != nullptr) {
+    device_address->kernel_tensor()->set_tensor_storage_info(tensor->storage_info());
     return;
   }
   const auto &address_common = device_address->address_common();
@@ -973,6 +974,23 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
   auto real_kernel_tensor = std::make_shared<kernel::KernelTensor>(
     address_common, std::make_shared<abstract::TensorShape>(tensor->shape()),
     std::make_shared<TensorType>(TypeIdToType(tensor->data_type())), nullptr, tensor->shape());
+  const auto &storage_info = tensor->storage_info();
+  real_kernel_tensor->set_tensor_storage_info(storage_info);
+  MS_LOG(DEBUG) << "Create KernelTensor:" << real_kernel_tensor->ToString()
+                << ", storage_info:" << (storage_info == nullptr ? "" : storage_info->ToString());
+  if (need_create_device_address && storage_info != nullptr && storage_info->is_contiguous) {
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_address->device_name(), device_address->device_id()});
+    MS_EXCEPTION_IF_NULL(device_context);
+    auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(real_kernel_tensor);
+    new_device_address->set_kernel_tensor(real_kernel_tensor);
+    new_device_address->DeviceSynchronizerInit();
+    new_device_address->set_device_shape(storage_info->shape);
+    new_device_address->set_original_ref_count(SIZE_MAX);
+    new_device_address->ResetRefCount();
+    tensor->set_device_address(new_device_address);
+    return;
+  }
   device_address->set_kernel_tensor(real_kernel_tensor);
   device_address->DeviceSynchronizerInit();
 }
@@ -1065,7 +1083,8 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
   MS_LOG(DEBUG) << "Create input tensor device address " << device_address << " for " << index
                 << "th input, Shape: " << shape->ToString()
                 << ", Type: " << TypeIdToType(tensor->data_type())->ToString() << ", host shape: " << tensor->shape()
-                << ", dev ptr " << device_address->GetPtr();
+                << ", dev ptr " << device_address->GetPtr()
+                << ", Offset:" << (tensor->storage_info() == nullptr ? 0 : tensor->storage_info()->storage_offset);
   return device_address;
 }
 
@@ -1162,17 +1181,18 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
     auto tensor_size = LongToSize(tensor->data().nbytes());
     const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-      nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
+      nullptr, tensor_size, format, tensor->data_type(), device_context->device_context_key().device_name_,
+      device_context->device_context_key().device_id_, stream_id);
     if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
       // CPU or GPU need KernelTensor to LaunchKernel
-      CreateKernelTensor(device_address, tensor);
+      CreateKernelTensor(device_address, tensor, false);
     }
     MS_EXCEPTION_IF_NULL(device_address);
     tensor->set_device_address(device_address);
     MS_LOG(DEBUG) << "Create output tensor device address " << device_address << " for " << i
                   << "th output, Shape: " << tensor->shape()
-                  << ", Type: " << TypeIdToType(tensor->data_type())->ToString() << ", Size:" << tensor_size;
+                  << ", Type: " << TypeIdToType(tensor->data_type())->ToString() << ", Size:" << tensor_size
+                  << ", Offset:" << (tensor->storage_info() == nullptr ? 0 : tensor->storage_info()->storage_offset);
   }
 }
 
@@ -1182,17 +1202,19 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
   MS_EXCEPTION_IF_NULL(output_tensor);
   const auto &format = GetFormatByTensorShape(device_context, output_tensor->shape());
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, size, output_tensor->shape(), format, output_tensor->data_type(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
+    nullptr, size, format, output_tensor->data_type(), device_context->device_context_key().device_name_,
+    device_context->device_context_key().device_id_, stream_id);
   if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
     // CPU or GPU need KernelTensor to LaunchKernel
-    CreateKernelTensor(device_address, output_tensor);
+    CreateKernelTensor(device_address, output_tensor, false);
   }
   MS_EXCEPTION_IF_NULL(device_address);
   output_tensor->set_device_address(device_address);
   MS_LOG(DEBUG) << "Create output tensor device address " << device_address << "the output, Shape: "
                 << static_cast<int64_t>(size / GetTypeByte(TypeIdToType(output_tensor->data_type())))
-                << ", Type: " << TypeIdToType(output_tensor->data_type())->ToString() << ", Size:" << size;
+                << ", Type: " << TypeIdToType(output_tensor->data_type())->ToString() << ", Size:" << size
+                << ", Offset:"
+                << (output_tensor->storage_info() == nullptr ? 0 : output_tensor->storage_info()->storage_offset);
 }
 
 device::DeviceAddressPtr DeviceAddressUtils::CreateDeviceAddress(const DeviceContext *device_context,
@@ -1233,8 +1255,8 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateWorkspaceAddressWithoutKernel
   const DeviceContext *device_context, size_t stream_id, const size_t &workspace_size) {
   MS_EXCEPTION_IF_NULL(device_context);
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, workspace_size, ShapeVector(), Format::DEFAULT_FORMAT, kTypeUnknown,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
+    nullptr, workspace_size, Format::DEFAULT_FORMAT, kTypeUnknown, device_context->device_context_key().device_name_,
+    device_context->device_context_key().device_id_, stream_id);
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kWorkSpace,
                                                  device_address->GetSize(), device_address.get());
@@ -1265,20 +1287,72 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateWorkspaceAddress(const Device
   return device_address;
 }
 
-void DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor) {
+void DeviceAddressUtils::HandleTensorWithStorageInfoSync(const tensor::BaseTensorPtr &tensor) {
   if (tensor == nullptr || tensor->storage_info() == nullptr) {
+    return;
+  }
+  if (tensor->storage_info()->is_contiguous) {
+    MS_LOG(DEBUG) << "Tensor storage_info is contiguous, id:" << tensor->id();
+    const auto &new_device_address = HandleContiguousDeviceAddress(
+      nullptr, std::static_pointer_cast<device::DeviceAddress>(tensor->device_address()), tensor->storage_info());
+    MS_EXCEPTION_IF_NULL(new_device_address);
+    tensor->set_device_address(new_device_address);
     return;
   }
 
   MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, need to contiguous, id:" << tensor->id();
-  const auto &new_device_address = ConvertContiguousDeviceAddress(
-    nullptr, std::static_pointer_cast<device::DeviceAddress>(tensor->device_address()), true);
+  const auto &new_device_address = HandleDisContiguousDeviceAddress(
+    nullptr, std::static_pointer_cast<device::DeviceAddress>(tensor->device_address()), tensor->storage_info(), true);
   MS_EXCEPTION_IF_NULL(new_device_address);
   tensor->set_device_address(new_device_address);
 }
 
-device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
-  const DeviceContext *input_device_context, const device::DeviceAddressPtr &old_device_address, bool is_sync) {
+device::DeviceAddressPtr DeviceAddressUtils::HandleContiguousDeviceAddress(
+  const DeviceContext *input_device_context, const device::DeviceAddressPtr &old_device_address,
+  const TensorStorageInfoPtr &old_storage_info) {
+  MS_EXCEPTION_IF_NULL(old_device_address);
+  MS_EXCEPTION_IF_NULL(old_storage_info);
+  if (!old_storage_info->is_contiguous) {
+    MS_EXCEPTION(ValueError) << "The DeviceAddress is DisContiguous.";
+  }
+
+  if (old_device_address->kernel_tensor() != nullptr) {
+    // Has KernelTensor means already HandleContiguousDeviceAddress.
+    MS_LOG(DEBUG) << "Already HandleContiguousDeviceAddress, device_address:" << old_device_address
+                  << ", storage_info:" << old_storage_info->ToString();
+    return old_device_address;
+  }
+
+  const DeviceContext *device_context = input_device_context == nullptr
+                                          ? runtime::OpRunner::GetDeviceContext(old_device_address->device_name())
+                                          : input_device_context;
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+
+  GilReleaseWithCheck release_gil;
+
+  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(old_device_address->address_common());
+  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(old_device_address->type_id())));
+  kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
+  kernel_tensor->set_stream_id(stream_id);
+
+  // contiguous need set offset
+  kernel_tensor->set_tensor_storage_info(old_storage_info);
+
+  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+  new_device_address->set_device_shape(old_storage_info->shape);
+  new_device_address->set_original_ref_count(SIZE_MAX);
+  new_device_address->ResetRefCount();
+  MS_LOG(DEBUG) << "HandleContiguousDeviceAddress, new device_address:" << new_device_address
+                << ", new kernel_tensor:" << kernel_tensor->ToString()
+                << ", storage_info:" << old_storage_info->ToString();
+
+  return new_device_address;
+}
+
+device::DeviceAddressPtr DeviceAddressUtils::HandleDisContiguousDeviceAddress(
+  const DeviceContext *input_device_context, const device::DeviceAddressPtr &old_device_address,
+  const TensorStorageInfoPtr &old_storage_info, bool is_sync) {
   MS_EXCEPTION_IF_NULL(old_device_address);
 
   const DeviceContext *device_context = input_device_context == nullptr
@@ -1288,18 +1362,15 @@ device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
 
   GilReleaseWithCheck release_gil;
-  const auto &old_storage_info = old_device_address->GetTensorStorageInfo();
   MS_EXCEPTION_IF_NULL(old_storage_info);
+  if (old_storage_info->is_contiguous) {
+    MS_EXCEPTION(ValueError) << "The DeviceAddress is Contiguous.";
+  }
 
   auto address_size = GetTypeByte(TypeIdToType(old_device_address->type_id())) * SizeOf(old_storage_info->shape);
-  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    nullptr, address_size, Format::DEFAULT_FORMAT, old_device_address->type_id(), old_storage_info->shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(old_device_address->type_id())));
-  kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
-  kernel_tensor->set_stream_id(stream_id);
-
-  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, address_size, Format::DEFAULT_FORMAT, old_device_address->type_id(),
+    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
   new_device_address->set_device_shape(old_storage_info->shape);
   new_device_address->set_original_ref_count(SIZE_MAX);
   new_device_address->ResetRefCount();
@@ -1307,15 +1378,17 @@ device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
   if (is_sync) {
     // ExecuteKernelTask sync, need to wait until all tasks in queue are complete.
     runtime::OpExecutor::GetInstance().WaitAll();
-    if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
-          runtime::KernelTaskType::kCONTIGUOUS_TASK, {old_device_address}, {new_device_address}, stream_id)) {
+    if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
+                                                                     {old_device_address}, {old_storage_info},
+                                                                     {new_device_address}, {}, stream_id)) {
       MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
     }
     runtime::OpExecutor::GetInstance().WaitAll();
   } else {
-    auto async_task = [device_context, old_device_address, new_device_address, stream_id]() {
-      if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
-            runtime::KernelTaskType::kCONTIGUOUS_TASK, {old_device_address}, {new_device_address}, stream_id)) {
+    auto async_task = [device_context, old_device_address, old_storage_info, new_device_address, stream_id]() {
+      if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
+                                                                       {old_device_address}, {old_storage_info},
+                                                                       {new_device_address}, {}, stream_id)) {
         MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
       }
     };

@@ -129,6 +129,41 @@ bool GPUDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const
     return GPUDeviceManager::GetInstance().SyncStream(stream);
   }
 }
+bool GPUDeviceAddress::SyncDeviceToHostWithOffset(const ShapeVector &, size_t size, TypeId, void *host_ptr,
+                                                  size_t offset) const {
+  // The input or output may be empty.
+  if ((size == 0) || (GetSize() == 0)) {
+    MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << GetSize();
+    return true;
+  }
+  if (size > GetSize()) {
+    MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << GetSize();
+    return true;
+  }
+
+  MS_EXCEPTION_IF_NULL(host_ptr);
+  auto ret = GPUDeviceManager::GetInstance().SyncAllStreams();
+  if (!ret) {
+#ifdef ENABLE_DUMP_IR
+    mindspore::RDR::TriggerAll();
+#endif
+    MS_LOG(ERROR) << "SyncStream failed";
+    return ret;
+  }
+  if (size != GetSize()) {
+    // nccl kernel input and output device address is aligned, may lead to host size is not equal to device size
+    MS_LOG(INFO) << "Sync memory size is inconsistent, host size: " << size << ", device size " << GetSize();
+  }
+  MoveToDevice(false);
+  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+  if (mem_offloaded()) {
+    MS_EXCEPTION_IF_NULL(loadable_mem_->offload_ptr_);
+    return GPUDeviceManager::GetInstance().CopyHostMemToHost(host_ptr, loadable_mem_->offload_ptr_, size);
+  } else {
+    MS_EXCEPTION_IF_NULL(GetDevicePtr());
+    return GPUDeviceManager::GetInstance().CopyDeviceMemToHost(host_ptr, GetMutablePtrWithOffset(offset), size);
+  }
+}
 
 bool GPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr) const {
   return SyncDeviceToHost(size, host_ptr);

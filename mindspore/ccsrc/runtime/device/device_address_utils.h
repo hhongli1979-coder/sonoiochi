@@ -38,7 +38,8 @@ namespace runtime {
 // Extract the methods related to DeviceAddress in GraphCompiler to the DeviceAddressUtils class.
 class BACKEND_EXPORT DeviceAddressUtils {
  public:
-  static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const tensor::BaseTensorPtr &tensor);
+  static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const tensor::BaseTensorPtr &tensor,
+                                 bool need_create_device_address = true);
   static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const AbstractBasePtr &abs);
   static void CreateKernelTensor(const ValuePtr &input_value);
   static void CreateKernelTensor(const tensor::TensorPtr &input_tensor);
@@ -147,12 +148,18 @@ class BACKEND_EXPORT DeviceAddressUtils {
                                                       const ShapeVector &real_shape, const size_t &stream_id);
 
   // Convert tensor to contiguous tensor.
-  static void ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor);
+  static void HandleTensorWithStorageInfoSync(const tensor::BaseTensorPtr &tensor);
+
+  // Create KernelTensor for Contiguous DeviceAddress which have offset.
+  static device::DeviceAddressPtr HandleContiguousDeviceAddress(const DeviceContext *input_device_context,
+                                                                const device::DeviceAddressPtr &old_device_address,
+                                                                const TensorStorageInfoPtr &old_storage_info);
 
   // Convert old_device_address to contiguous device address.
-  static device::DeviceAddressPtr ConvertContiguousDeviceAddress(const DeviceContext *device_context,
-                                                                 const device::DeviceAddressPtr &old_device_address,
-                                                                 bool is_sync);
+  static device::DeviceAddressPtr HandleDisContiguousDeviceAddress(const DeviceContext *device_context,
+                                                                   const device::DeviceAddressPtr &old_device_address,
+                                                                   const TensorStorageInfoPtr &old_storage_info,
+                                                                   bool is_sync);
 
   template <typename... T>
   static void ProcessCrossStreamAddress(const std::string &op_name, const DeviceContext *device_context,

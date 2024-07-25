@@ -49,9 +49,9 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
       : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
     SetDevicePtrDeleter();
   }
-  GPUDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
-                   const std::string &device_name, uint32_t device_id, uint32_t stream_id)
-      : LoadableDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
+  GPUDeviceAddress(void *ptr, size_t size, const Format &format, TypeId type_id, const std::string &device_name,
+                   uint32_t device_id, uint32_t stream_id)
+      : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id, stream_id) {
     SetDevicePtrDeleter();
   }
   ~GPUDeviceAddress() override;
@@ -60,6 +60,7 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
   bool SyncDeviceToHost(size_t size, void *host_ptr) const override;
   bool SyncHostToDevice(size_t size, const void *host_ptr) const override;
   bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const override;
+  bool SyncDeviceToHostWithOffset(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr, size_t offset) const override;
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
                         const std::string &format) const override;
   bool SyncDeviceToDevice(const DeviceSync *src_device_addr) const override;

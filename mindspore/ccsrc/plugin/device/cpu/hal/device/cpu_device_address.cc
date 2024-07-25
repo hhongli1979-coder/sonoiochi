@@ -138,6 +138,53 @@ bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::str
   return ret;
 }
 
+bool CPUDeviceAddress::SyncDeviceToHostWithOffset(const ShapeVector &, size_t size, TypeId type,
+                                                  void *host_ptr, size_t offset) const {
+  // The input or output may be empty.
+  if ((size == 0) || (GetSize() == 0)) {
+    MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << GetSize();
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(GetDevicePtr());
+  void *device_ptr = (uint8_t *)GetDevicePtr() + offset * UnitSizeInBytes(type);
+  if (host_ptr == GetDevicePtr()) {
+    MS_LOG(DEBUG) << "host_ptr is equal to device ptr, request ignored.";
+    return true;
+  }
+
+  if (type == type_id()) {
+    if (size > GetSize()) {
+      MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << GetSize();
+      return true;
+    }
+    auto ret_code = memcpy_s(host_ptr, size, device_ptr, size);
+    // Return ERANGE when the copy size is larger than SECUREC_MEM_MAX_LEN.
+    if (ret_code == ERANGE) {
+      ConvertSameType(host_ptr, device_ptr, size, type);
+    } else if (ret_code != EOK) {
+      MS_LOG(ERROR) << "Failed to copy tensor!";
+      return false;
+    } else {
+      return true;
+    }
+  } else if (type == kNumberTypeFloat16 && type_id() == kNumberTypeFloat32) {
+    FloatToHalf(host_ptr, device_ptr, size >> 1);
+  } else if (type == kNumberTypeFloat64 && type_id() == kNumberTypeFloat32) {
+    FloatToDouble(host_ptr, device_ptr, size / sizeof(double));
+  } else if (type == kNumberTypeFloat32 && type_id() == kNumberTypeFloat64) {
+    DoubleToFloat(host_ptr, device_ptr, size >> 1);
+  } else if (type == kNumberTypeInt16 && type_id() == kNumberTypeInt32) {
+    IntToShort(host_ptr, device_ptr, size >> 1);
+  } else if (type == kNumberTypeInt64 && type_id() == kNumberTypeInt32) {
+    IntToLong(host_ptr, device_ptr, size / sizeof(int64_t));
+  } else {
+    MS_LOG(ERROR) << "Types not match. Device type: " << TypeIdLabel(type_id()) << ", host type: " << TypeIdLabel(type)
+                  << " device_address:" << this << " !";
+    return false;
+  }
+  return true;
+}
+
 bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId type, void *host_ptr) const {
   // The input or output may be empty.
   if ((size == 0) || (GetSize() == 0)) {

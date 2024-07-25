@@ -904,7 +904,8 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   /// \brief Set contiguous callback function to this BaseTensor
   ///
   /// \param[in] contiguous_callback The callback from backend when need to make tensor contiguous.
-  void set_contiguous_callback(const std::function<DeviceSyncPtr(const DeviceSyncPtr &)> &contiguous_callback) {
+  void set_contiguous_callback(
+    const std::function<DeviceSyncPtr(const DeviceSyncPtr &, const TensorStorageInfoPtr &)> &contiguous_callback) {
     contiguous_callback_ = contiguous_callback;
   }
 
@@ -921,7 +922,14 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   /// \brief Get tensor storage info.
   ///
   /// \return BaseTensor storage info, the value is nullptr default.
-  const TensorStorageInfoPtr storage_info() const;
+  const TensorStorageInfoPtr storage_info() const { return tensor_storage_info_; }
+
+  /// \brief Set tensor storage info.
+  ///
+  /// \return void
+  void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info) {
+    tensor_storage_info_ = tensor_storage_info;
+  }
 
   /// \brief Set tensor abstract.
   ///
@@ -1000,8 +1008,9 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   TensorDataPtr data_{nullptr};
   // Tensor base shape which contain dynamic shape info.
   BaseShapePtr base_shape_ptr_{nullptr};
+  mutable TensorStorageInfoPtr tensor_storage_info_{nullptr};
   inline static std::function<void(void)> lazy_callback_{nullptr};
-  std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
+  std::function<DeviceSyncPtr(const DeviceSyncPtr &, const TensorStorageInfoPtr &)> contiguous_callback_{nullptr};
 };
 
 // Convert shape vector to string.

@@ -543,15 +543,16 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
     return;
   }
 #endif
-
-  if (op_run_info->is_view_op) {
-    // Some special inputs cannot run view op, so need continuous inputs firstly, and set flag to false.
-    for (size_t i = 0; i < op_run_info->op_grad_info->input_value.size(); i++) {
-      op_run_info->op_grad_info->input_value[i] = PyNativeAlgo::Common::ConvertToContiguousValue(
+  for (size_t i = 0; i < op_run_info->op_grad_info->input_value.size(); i++) {
+    if (op_run_info->is_view_op) {
+      // Some special inputs cannot run view op, so need continuous inputs firstly, and set flag to false.
+      op_run_info->op_grad_info->input_value[i] = PyNativeAlgo::Common::HandleValueWithStorageInfo(
         op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
+    } else {
+      runtime::DeviceAddressUtils::CreateKernelTensor(op_run_info->op_grad_info->input_value[i]);
     }
-    op_run_info->is_view_op = false;
   }
+  op_run_info->is_view_op = false;
 
   // Infer output abstract
   InferOutputAbstract(op_run_info);
@@ -979,18 +980,18 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::BaseTensorPtr &i
   cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, EnablePipeline(""), is_cpu_address_exist);
 }
 
-device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceSyncPtr &device_address,
-                                                                   const TensorStorageInfoPtr &storage_info) {
+device::DeviceAddressPtr ForwardExecutor::HandleTensorWithStorageInfoCallback(
+  const DeviceSyncPtr &device_address, const TensorStorageInfoPtr &storage_info) {
   MS_EXCEPTION_IF_NULL(device_address);
   // Gil might be release  by ACL, so release here to reduce conflict
   auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device_address);
   MS_EXCEPTION_IF_NULL(device_addr);
-  if (storage_info == nullptr) {
+  if (storage_info == nullptr || storage_info->is_contiguous) {
     return device_addr;
   }
 
   // as_numpy sync promise contiguous run_sync
-  return runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, device_addr, true);
+  return runtime::DeviceAddressUtils::HandleDisContiguousDeviceAddress(nullptr, device_addr, storage_info, true);
 }
 
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
@@ -1011,32 +1012,21 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   MS_EXCEPTION_IF_NULL(storage_info);
   auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
   output_tensor->set_need_pipeline_sync(true);
-  output_tensor->set_contiguous_callback([this](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
-    return TensorContiguousCallback(device_address, device_address->GetTensorStorageInfo());
-  });
+  output_tensor->set_tensor_storage_info(storage_info);
+  output_tensor->set_contiguous_callback(
+    [this](const DeviceSyncPtr &device_address, const TensorStorageInfoPtr &tensor_storage_info) -> DeviceSyncPtr {
+      return HandleTensorWithStorageInfoCallback(device_address, tensor_storage_info);
+    });
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
-  if (task_type == runtime::KernelTaskType::kCOPY_TASK) {
-    input_device_address->kernel_tensor()->set_tensor_storage_info(storage_info);
-  }
 
   // Create view output address
-  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
-    output_tensor->shape(), input_device_address->device_name(), input_device_address->device_id());
-  if (input_device_address->GetDeviceType() != device::DeviceType::kAscend) {
-    // Not transmitting host shape information under Ascend for better performance.
-    kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(output_tensor->data_type())));
-    kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(output_tensor->shape()));
-  }
-  kernel_tensor->set_tensor_storage_info(storage_info);
-  kernel_tensor->set_size(input_device_address->GetSize());
-  kernel_tensor->set_stream_id(input_device_address->stream_id());
-
   const auto &device_context = runtime::OpRunner::GetDeviceContext(input_device_address->device_name());
   MS_EXCEPTION_IF_NULL(device_context);
-  auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+  auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
+    input_device_address->device_name(), input_device_address->device_id(), input_device_address->stream_id());
   MS_EXCEPTION_IF_NULL(output_device_address);
 
   output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());

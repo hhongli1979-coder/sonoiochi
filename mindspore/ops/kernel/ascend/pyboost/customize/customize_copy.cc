@@ -21,12 +21,28 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+namespace {
+transform::DeviceAddressWithStorageInfoPtr MakeDeviceAddressWithStorageInfo(const device::DeviceAddressPtr &addr,
+                                                                            const TensorStorageInfoPtr &self_storage_info,
+                                                                            const TensorStorageInfoPtr &other_storage_info) {
+  auto res = std::make_shared<transform::DeviceAddressWithStorageInfo>();
+  res->tensor_storage_info_ = self_storage_info == nullptr ? other_storage_info : self_storage_info;
+  res->device_address_ = addr;
+  res->has_tensor_storage_info_ = self_storage_info != nullptr;
+  res->real_shape_ = res->tensor_storage_info_->shape;
+  return res;
+}
+}  // namespace
 // Unconventional pyboost writing. Please do not refer to this to implement other operators!
 void CustomizeCopyAscend(device::DeviceContext *device_context, const device::DeviceAddressPtr &input_addr,
-                         const device::DeviceAddressPtr &output_addr, const size_t &stream_id) {
+                         const TensorStorageInfoPtr &input_storage_info, const device::DeviceAddressPtr &output_addr,
+                         const TensorStorageInfoPtr &output_storage_info, const size_t &stream_id) {
   MS_LOG(DEBUG) << "Call start";
   MS_EXCEPTION_IF_NULL(input_addr);
   MS_EXCEPTION_IF_NULL(output_addr);
+  if (input_storage_info == nullptr && output_storage_info == nullptr) {
+    MS_LOG(EXCEPTION) << "input and output Storage_info is null";
+  }
 
   runtime::OpExecutor::GetInstance().WaitAll();
 
@@ -40,15 +56,17 @@ void CustomizeCopyAscend(device::DeviceContext *device_context, const device::De
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
-  const auto &input_storage_info = input_addr->address_common()->tensor_storage_info_;
-  const auto &output_storage_info = output_addr->address_common()->tensor_storage_info_;
   MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
                 << ", output_storage_info:" << (output_storage_info == nullptr ? "" : output_storage_info->ToString())
                 << ", input address size:" << input_addr->GetSize()
                 << ", output address size:" << output_addr->GetSize();
 
+  // copy op output should have storage info
+  auto copy_input = MakeDeviceAddressWithStorageInfo(input_addr, input_storage_info, output_storage_info);
+  auto copy_output = MakeDeviceAddressWithStorageInfo(output_addr, output_storage_info, input_storage_info);
+
   // Inplace output need be front
-  LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_id, output_addr, input_addr);
+  LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_id, copy_output, copy_input);
   MS_LOG(DEBUG) << "Launch end";
 }
 }  // namespace pyboost

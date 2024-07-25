@@ -148,10 +148,9 @@ class DeviceAddress : public mindspore::DeviceSync {
     kernel_tensor_->SetStringFormat(format);
     kernel_tensor_->set_device_id(device_id);
   }
-  explicit DeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
-                         const std::string &device_name, uint32_t device_id, uint32_t stream_id) {
-    address_common_ =
-      std::make_shared<AddressCommon>(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id);
+  explicit DeviceAddress(void *ptr, size_t size, const Format &format, TypeId type_id, const std::string &device_name,
+                         uint32_t device_id, uint32_t stream_id) {
+    address_common_ = std::make_shared<AddressCommon>(ptr, size, format, type_id, device_name, device_id, stream_id);
   }
   explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                          const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
@@ -171,7 +170,7 @@ class DeviceAddress : public mindspore::DeviceSync {
       deleter_(static_cast<uint8_t *>(GetDevicePtr()));
       SetDevicePtr(nullptr);
     } else {
-      address_common_->pointer_ref_count_ = nullptr;
+      address_common_ = nullptr;
     }
   }
   virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const { return true; }
@@ -254,20 +253,15 @@ class DeviceAddress : public mindspore::DeviceSync {
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
     return GetDevicePtr();
   }
-  // Get the shape vector for Tensor/Sequence/Scalar.
-  const ShapeVector &GetShapeVector() const { return address_common_->shape_vector_; }
-
-  const TensorStorageInfoPtr GetTensorStorageInfo() const override {
-    if (address_common_ == nullptr) {
-      return nullptr;
-    }
-
-    return address_common_->tensor_storage_info_;
+  void *GetRealPtr() const override {
+    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+    return address_common_->pointer_ref_count_->ptr();
   }
-  void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info) {
-    address_common_->tensor_storage_info_ = tensor_storage_info;
+  void *GetMutablePtrWithOffset(size_t offset) const {
+    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+    const auto &ptr = address_common_->pointer_ref_count_->ptr();
+    return offset == 0 ? ptr : (uint8_t *)ptr + offset * UnitSizeInBytes(address_common_->dtype_id_);
   }
-
   const std::string &device_name() const { return address_common_->device_name_; }
   uint32_t device_id() const { return address_common_->device_id_; }
 
@@ -447,7 +441,7 @@ class DeviceAddress : public mindspore::DeviceSync {
 
   void set_is_view(bool is_view) { is_view_ = is_view; }
   bool is_view() const { return is_view_; }
-  AddressCommonPtr address_common() const { return address_common_; }
+  const AddressCommonPtr &address_common() const { return address_common_; }
 
  protected:
   KernelTensorPtr kernel_tensor_{nullptr};
@@ -455,7 +449,15 @@ class DeviceAddress : public mindspore::DeviceSync {
   AddressCommonPtr address_common_{nullptr};
   size_t size() const { return address_common_->size_; }
 
-  void *GetDevicePtr() const { return address_common_->pointer_ref_count_->ptr(); }
+  void *GetDevicePtr() const {
+    if (kernel_tensor_ == nullptr) {
+      return address_common_->pointer_ref_count_->ptr();
+    }
+    const auto &ptr = address_common_->pointer_ref_count_->ptr();
+    auto offset =
+      kernel_tensor_->tensor_storage_info() == nullptr ? 0 : kernel_tensor_->tensor_storage_info()->storage_offset;
+    return (uint8_t *)ptr + offset * UnitSizeInBytes(address_common_->dtype_id_);
+  }
   void SetDevicePtr(void *ptr) const { address_common_->pointer_ref_count_->set_ptr(ptr); }
 
   void SetTypeId(TypeId type) const { address_common_->dtype_id_ = type; }

@@ -331,7 +331,7 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
 
     auto device_address = HandleAddressForHeterogeneous(tensor, value_node, device_context);
     device_address = std::dynamic_pointer_cast<device::DeviceAddress>(
-      kernel::pyboost::PyBoostUtils::ContiguousByDeviceAddress(device_address));
+      kernel::pyboost::PyBoostUtils::HandleDeviceAddressWithStorageInfo(device_address, tensor->storage_info()));
     runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
     tensor->set_device_address(device_address);
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);

@@ -22,10 +22,11 @@
 
 namespace mindspore::runtime {
 namespace {
-tensor::BaseTensorPtr GetContiguousTensor(OpRunnerInfo *op_runner_info, const tensor::BaseTensorPtr &tensor) {
+tensor::BaseTensorPtr HandleTensorWithStorageInfoImpl(OpRunnerInfo *op_runner_info,
+                                                      const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto device_address = tensor->device_address();
-  if (device_address == nullptr || device_address->GetTensorStorageInfo() == nullptr) {
+  if (device_address == nullptr || tensor->storage_info() == nullptr || tensor->storage_info()->is_contiguous) {
     return tensor;
   }
 
@@ -86,17 +87,17 @@ std::optional<ValueTuplePtr> ValueConverter::ToValueTupleOptional(const ValuePtr
   return ConvertOptional<ValueTuplePtr>(inputs, i);
 }
 
-tensor::BaseTensorPtr ValueConverter::ContiguousTensorValue(OpRunnerInfo *op_runner_info,
-                                                            const tensor::BaseTensorPtr &tensor) {
+tensor::BaseTensorPtr ValueConverter::HandleTensorWithStorageInfo(OpRunnerInfo *op_runner_info,
+                                                                  const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(op_runner_info);
   if (op_runner_info->device_target == kAscendDevice) {
     return tensor;
   }
 
-  return GetContiguousTensor(op_runner_info, tensor);
+  return HandleTensorWithStorageInfoImpl(op_runner_info, tensor);
 }
 
-ValueTuplePtr ValueConverter::ContiguousTensorValue(OpRunnerInfo *op_runner_info, const ValueTuplePtr &tuple) {
+ValueTuplePtr ValueConverter::HandleTensorWithStorageInfo(OpRunnerInfo *op_runner_info, const ValueTuplePtr &tuple) {
   MS_EXCEPTION_IF_NULL(op_runner_info);
   MS_EXCEPTION_IF_NULL(tuple);
   if (op_runner_info->device_target == kAscendDevice) {
@@ -119,7 +120,7 @@ ValueTuplePtr ValueConverter::ContiguousTensorValue(OpRunnerInfo *op_runner_info
     }
 
     const auto &tensor = val->cast<tensor::BaseTensorPtr>();
-    auto contiguous_tensor = GetContiguousTensor(op_runner_info, tensor);
+    auto contiguous_tensor = HandleTensorWithStorageInfoImpl(op_runner_info, tensor);
     if (contiguous_tensor != tensor) {
       need_rebuild_tuple = true;
       new_value_list[i] = contiguous_tensor;

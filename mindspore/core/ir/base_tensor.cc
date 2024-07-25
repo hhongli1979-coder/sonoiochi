@@ -87,6 +87,7 @@ BaseTensor::BaseTensor(const BaseTensor &tensor)
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       data_(tensor.data_),
       base_shape_ptr_(tensor.base_shape_ptr_),
+      tensor_storage_info_(tensor.tensor_storage_info_),
       contiguous_callback_(tensor.contiguous_callback_) {
   user_data_ = tensor.user_data_;
 }
@@ -101,6 +102,7 @@ BaseTensor::BaseTensor(const BaseTensor &tensor, TypeId data_type)
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       data_(MakeTensorData(data_type, tensor.shape_, tensor.data_->data(), tensor.data_type_)),
       base_shape_ptr_(tensor.base_shape_ptr_),
+      tensor_storage_info_(tensor.tensor_storage_info_),
       contiguous_callback_(tensor.contiguous_callback_) {
   user_data_ = tensor.user_data_;
 }
@@ -119,6 +121,7 @@ BaseTensor &BaseTensor::operator=(const BaseTensor &tensor) {
   contiguous_callback_ = tensor.contiguous_callback_;
   user_data_ = tensor.user_data_;
   base_shape_ptr_ = tensor.base_shape_ptr_;
+  tensor_storage_info_ = tensor.tensor_storage_info_;
   auto_grad_meta_data_ = tensor.auto_grad_meta_data_;
   return *this;
 }
@@ -248,22 +251,16 @@ void BaseTensor::ExecuteLazyTask() const {
     lazy_callback_();
   }
 
-  if (contiguous_callback_ != nullptr && storage_info() != nullptr) {
-    device_sync_ = contiguous_callback_(device_address());
+  if (device_address() != nullptr && contiguous_callback_ != nullptr && storage_info() != nullptr &&
+      !storage_info()->is_contiguous) {
+    device_sync_ = contiguous_callback_(device_address(), tensor_storage_info_);
     device_sync_->set_original_ref_count(SIZE_MAX);
     device_sync_->ResetRefCount();
+    tensor_storage_info_ = nullptr;
   }
 }
 
 DeviceSyncPtr BaseTensor::device_address() const { return device_sync_; }
-
-const TensorStorageInfoPtr BaseTensor::storage_info() const {
-  if (device_sync_ == nullptr) {
-    return nullptr;
-  }
-
-  return device_sync_->GetTensorStorageInfo();
-}
 
 bool BaseTensor::is_contiguous() const {
   const auto &storage = storage_info();
@@ -309,6 +306,7 @@ BaseTensor &BaseTensor::AssignValue(const BaseTensor &tensor) {
     contiguous_callback_ = tensor.contiguous_callback_;
     MetaTensor::operator=(tensor);
     device_sync_ = tensor.device_address();
+    tensor_storage_info_ = tensor.tensor_storage_info_;
     need_pipeline_sync_ = tensor.need_pipeline_sync_;
     is_forward_output_ = tensor.is_forward_output_;
     sync_status_ = tensor.sync_status_;
@@ -381,6 +379,9 @@ std::string BaseTensor::ToStringInternal(size_t limit_size) const {
   if (is_parameter_) {
     buf << ", name=" << param_info_->name();
   }
+  if (tensor_storage_info_) {
+    buf << ", storage_info=" << tensor_storage_info_->ToString();
+  }
   buf << ")";
   return buf.str();
 }
@@ -418,7 +419,8 @@ void BaseTensor::data_sync(bool need_wait) const {
   (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), LongToSize);
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
   auto address = device_sync_;
-  if (size != 0 && !address->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
+  const auto &offset = tensor_storage_info_ == nullptr ? 0 : tensor_storage_info_->storage_offset;
+  if (size != 0 && !address->SyncDeviceToHostWithOffset(shape(), size, data_type(), data_c(), offset)) {
     MS_LOG(INTERNAL_EXCEPTION) << "SyncDeviceToHost failed.";
   }
   if (!data_->file_path().empty()) {

@@ -549,7 +549,7 @@ def contiguous_tensor_value(op_proto: OpProto) -> str:
     if op_proto.is_view:
         return ''
     contiguous_template = CppTemplate(
-        "$arg_name = ValueConverter::ContiguousTensorValue(op_runner_info, $arg_name);\n")
+        "$arg_name = ValueConverter::HandleTensorWithStorageInfo(op_runner_info, $arg_name);\n")
     contiguous_func_str = ''
     need_contiguous_dtype = {'tensor', 'tuple[tensor]'}
     for arg in op_proto.op_args:

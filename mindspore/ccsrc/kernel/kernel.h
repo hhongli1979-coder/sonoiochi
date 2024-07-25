@@ -290,22 +290,20 @@ struct AddressCommon {
   AddressCommon() { pointer_ref_count_ = std::make_shared<PointerRefCount>(); }
   AddressCommon(void *device_ptr, size_t size)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)), size_(size) {}
-  AddressCommon(void *device_ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId dtype_id,
-                const std::string &device_name, uint32_t device_id, uint32_t stream_id = 0)
+  AddressCommon(void *device_ptr, size_t size, const Format &format, TypeId dtype_id, const std::string &device_name,
+                uint32_t device_id, uint32_t stream_id = 0)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)),
         stream_id_(stream_id),
         size_(size),
         format_(format),
         dtype_id_(dtype_id),
         device_name_(device_name),
-        device_id_(device_id),
-        shape_vector_(shape_vector) {}
+        device_id_(device_id) {}
   AddressCommon(const AddressCommon &other) {
     pointer_ref_count_ =
       other.pointer_ref_count_ != nullptr
         ? std::make_shared<PointerRefCount>(other.pointer_ref_count_->ptr(), other.pointer_ref_count_->deleter())
         : std::make_shared<PointerRefCount>();
-    tensor_storage_info_ = other.tensor_storage_info_;
     stream_id_ = other.stream_id_;
     size_ = other.size_;
     format_ = other.format_;
@@ -313,11 +311,9 @@ struct AddressCommon {
     device_id_ = other.device_id_;
     device_name_ = other.device_name_;
     dtype_id_ = other.dtype_id_;
-    shape_vector_ = other.shape_vector_;
     managed_by_somas_ = other.managed_by_somas_;
   }
   PointerRefCountPtr pointer_ref_count_;
-  TensorStorageInfoPtr tensor_storage_info_{nullptr};
   uint32_t stream_id_{0};
   size_t size_{0};
   Format format_{Format::DEFAULT_FORMAT};
@@ -327,15 +323,6 @@ struct AddressCommon {
   std::string device_name_;
   // Represents the device card id associated with the KernelTensor.
   uint32_t device_id_{0};
-  // The origin flatten shape vector for Tensor/Scalar/Tuple/List.
-  // 1. For Tensor type, means its shape. For example, a Tensor with shape (8, 16), shape_vector_ is {8, 16}.
-  // 2. For Scalar type, shape_vector_ is an empty ShapeVector, i.e. {}.
-  // 3. For Tuple/List (all elements must be Tensor with same shape or Scalar) type, the shape_vector_
-  // consists of the element number and the shape of element in Tuple/List. For example, if a Tuple of the structure
-  // ((8,16), (8,16)) contains two Tensors of shape (8, 16), then shape_vector_ is {2, 8, 16}, 2 means elements
-  // number in Tuple/List. A Tuple with a structure such as ((), ()) that contains two Scalar, the shape_vector_ of
-  // this Tuple is {2}.
-  ShapeVector shape_vector_{};
   bool managed_by_somas_{false};
 };
 using AddressCommonPtr = std::shared_ptr<AddressCommon>;
@@ -380,7 +367,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void SetShape(const abstract::BaseShapePtr &shape);
 
   // Get the shape vector for Tensor/Sequence/Scalar.
-  const ShapeVector &GetShapeVector() const { return address_common_->shape_vector_; }
+  const ShapeVector &GetShapeVector() const { return shape_vector_; }
 
   // Set the shape vector for Tensor/Sequence/Scalar.
   void SetShapeVector(const ShapeVector &shape_vector);
@@ -571,7 +558,15 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void set_deleter(const Deleter &deleter) { address_common_->pointer_ref_count_->set_deleter(deleter); }
 
   // Get pointer to the device side that corresponds to KernelTensor, used in runtime.
-  void *device_ptr() const { return address_common_->pointer_ref_count_->ptr(); }
+  void *device_ptr() const {
+    if (tensor_storage_info_ == nullptr) {
+      return address_common_->pointer_ref_count_->ptr();
+    }
+    const auto &offset = tensor_storage_info_->storage_offset;
+    const auto &data_ptr = (uint8_t *)address_common_->pointer_ref_count_->ptr();
+    return data_ptr + offset * UnitSizeInBytes(address_common_->dtype_id_);
+  }
+  void *real_ptr() const { return address_common_->pointer_ref_count_->ptr(); }
 
   // Set pointer to the device side that corresponds to KernelTensor, used in runtime.
   void set_device_ptr(void *ptr) { address_common_->pointer_ref_count_->set_ptr(ptr); }
@@ -645,10 +640,8 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   // max shape is only used in compute-depended ops
   ShapeVector GetMaxShape() const;
 
-  const TensorStorageInfoPtr tensor_storage_info() const { return address_common_->tensor_storage_info_; }
-  void set_tensor_storage_info(const TensorStorageInfoPtr &storage_info) {
-    address_common_->tensor_storage_info_ = storage_info;
-  }
+  const TensorStorageInfoPtr tensor_storage_info() const { return tensor_storage_info_; }
+  void set_tensor_storage_info(const TensorStorageInfoPtr &storage_info) { tensor_storage_info_ = storage_info; }
 
   const AddressCommonPtr address_common() const { return address_common_; }
   void set_address_common(const AddressCommonPtr &address_common) { address_common_ = address_common; }
@@ -711,6 +704,18 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // address basic info
   AddressCommonPtr address_common_{nullptr};
+
+  // view storage info
+  TensorStorageInfoPtr tensor_storage_info_{nullptr};
+  // The origin flatten shape vector for Tensor/Scalar/Tuple/List.
+  // 1. For Tensor type, means its shape. For example, a Tensor with shape (8, 16), shape_vector_ is {8, 16}.
+  // 2. For Scalar type, shape_vector_ is an empty ShapeVector, i.e. {}.
+  // 3. For Tuple/List (all elements must be Tensor with same shape or Scalar) type, the shape_vector_
+  // consists of the element number and the shape of element in Tuple/List. For example, if a Tuple of the structure
+  // ((8,16), (8,16)) contains two Tensors of shape (8, 16), then shape_vector_ is {2, 8, 16}, 2 means elements
+  // number in Tuple/List. A Tuple with a structure such as ((), ()) that contains two Scalar, the shape_vector_ of
+  // this Tuple is {2}.
+  ShapeVector shape_vector_{};
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 

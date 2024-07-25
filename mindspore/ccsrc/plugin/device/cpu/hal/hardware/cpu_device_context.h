@@ -40,8 +40,8 @@ class CPUDeviceResManager : public DeviceResManager {
                                                uint32_t stream_id = kDefaultStreamIndex) const override;
 
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const override;
-  DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
+  DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const Format &format, TypeId type_id,
+                                       const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id) const override;
 
   bool LoadCollectiveCommLib() override;
@@ -77,7 +77,10 @@ class CPUKernelExecutor : public KernelExecutor {
                     KernelMod *kernel_mod, void * /*stream*/) const override;
 
   bool ExecuteKernelTask(const runtime::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
-                         const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const override;
+                         const TensorStorageInfoPtrList &input_storage_info_list,
+                         const device::DeviceAddressPtrList &output_addr_list,
+                         const TensorStorageInfoPtrList &output_storage_info_list,
+                         const size_t &stream_id) const override;
 
  private:
   // Select the matching backend kernels according to the data type and format of input and output for all

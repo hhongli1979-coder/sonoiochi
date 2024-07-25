@@ -132,7 +132,10 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
 
   void UpdateOutputShape(const BaseTensorPtr &tensor, const ShapeVector &shape) {
     tensor->set_shape(shape);
-    std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->address_common()->shape_vector_ = shape;
+    const auto &device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    if (device_address->kernel_tensor() != nullptr) {
+      device_address->kernel_tensor()->SetShapeVector(shape);
+    }
   }
 
  protected:

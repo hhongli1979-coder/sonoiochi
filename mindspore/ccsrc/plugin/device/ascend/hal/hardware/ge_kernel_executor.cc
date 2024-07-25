@@ -1199,9 +1199,18 @@ bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_
   return true;
 }
 
+TensorStorageInfoPtr GetStorage(const TensorStorageInfoPtrList &storage_info_list, size_t idx) {
+  if (idx >= storage_info_list.size()) {
+    return nullptr;
+  }
+  return storage_info_list[idx];
+}
+
 bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
                                          const device::DeviceAddressPtrList &input_addr_list,
+                                         const TensorStorageInfoPtrList &input_storage_info_list,
                                          const device::DeviceAddressPtrList &output_addr_list,
+                                         const TensorStorageInfoPtrList &output_storage_info_list,
                                          const size_t &stream_id) const {
   MS_LOG(DEBUG) << "task_type:" << task_type;
   if (runtime::KernelTaskType::kCOPY_TASK == task_type) {
@@ -1212,14 +1221,16 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
     if (input_addr_list.size() != kCopyTaskInputsNum) {
       MS_LOG(EXCEPTION) << "input_addr_list.size() is invalid, input_addr_list.size():" << input_addr_list.size();
     }
-    kernel::pyboost::CustomizeCopyAscend(device_context_, input_addr_list[1], input_addr_list[0], stream_id);
+    kernel::pyboost::CustomizeCopyAscend(device_context_, input_addr_list[1], GetStorage(input_storage_info_list, 1),
+                                         input_addr_list[0], GetStorage(input_storage_info_list, 0), stream_id);
   } else {
     // For contiguous task, there must be at least one input and one output.
     if (input_addr_list.empty() || output_addr_list.empty()) {
       MS_LOG(EXCEPTION) << "input_addr_list.size() or output_addr_list.size() is invalid, input_addr_list.size():"
                         << input_addr_list.size() << ", output_addr_list.size():" << output_addr_list.size();
     }
-    kernel::pyboost::CustomizeCopyAscend(device_context_, input_addr_list[0], output_addr_list[0], stream_id);
+    kernel::pyboost::CustomizeCopyAscend(device_context_, input_addr_list[0], GetStorage(input_storage_info_list, 0),
+                                         output_addr_list[0], GetStorage(output_storage_info_list, 0), stream_id);
   }
 
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);

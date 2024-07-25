@@ -153,15 +153,20 @@ void PlantTupleParam(const FuncGraphPtr &bprop_graph, const abstract::AbstractSe
   }
 }
 
-ValuePtr GetContiguousGradTensor(const ValuePtr &v) {
+ValuePtr HandleGradTensorWithStorageInfo(const ValuePtr &v) {
   const auto &tensor = v->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->storage_info() == nullptr) {
     return nullptr;
   }
-
-  auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  auto old_device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(old_device_address);
+  if (tensor->storage_info()->is_contiguous) {
+    runtime::DeviceAddressUtils::CreateKernelTensor(old_device_address, tensor);
+    auto new_tensor = std::make_shared<tensor::Tensor>(*tensor);
+    return new_tensor;
+  }
+
   const auto &device_target = old_device_address->device_name();
   if (device_target != kAscendDevice) {
     // GPU/CPU contiguous tensor when convert stub node, contiguous before grad.
@@ -170,7 +175,7 @@ ValuePtr GetContiguousGradTensor(const ValuePtr &v) {
 
   MS_LOG(DEBUG) << "tensor id:" << tensor->id();
   auto stream_id = old_device_address->stream_id();
-  const auto &old_storage_info = old_device_address->GetTensorStorageInfo();
+  const auto &old_storage_info = tensor->storage_info();
   MS_EXCEPTION_IF_NULL(old_storage_info);
 
   const auto &device_context = runtime::OpRunner::GetDeviceContext(old_device_address->device_name());
@@ -192,7 +197,8 @@ ValuePtr GetContiguousGradTensor(const ValuePtr &v) {
   device::DeviceAddressPtrList output_addr_list{new_device_address};
   GilReleaseWithCheck release_gil;
   if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
-                                                                   input_addr_list, output_addr_list, stream_id)) {
+                                                                   input_addr_list, {old_storage_info},
+                                                                   output_addr_list, {}, stream_id)) {
     MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
   }
 
@@ -204,7 +210,7 @@ ValuePtr GetContiguousGradTensor(const ValuePtr &v) {
   return new_tensor;
 }
 
-void RefreshGradContiguousTensor(const FrontendOpRunInfoPtr &op_run_info, size_t index) {
+void RefreshGradTensorWithStorageInfo(const FrontendOpRunInfoPtr &op_run_info, size_t index) {
   const auto &unused_inputs = BpropExpander::GetUnusedInputs(op_run_info->op_grad_info->op_prim->name());
   // Input is not used in bprop, no need to contiguous.
   if (unused_inputs.find(index) != unused_inputs.end()) {
@@ -213,7 +219,7 @@ void RefreshGradContiguousTensor(const FrontendOpRunInfoPtr &op_run_info, size_t
 
   const auto &v = op_run_info->op_grad_info->input_value[index];
   if (v->isa<tensor::BaseTensor>()) {
-    const auto &new_tensor = GetContiguousGradTensor(v);
+    const auto &new_tensor = HandleGradTensorWithStorageInfo(v);
     if (new_tensor != nullptr) {
       op_run_info->op_grad_info->input_value[index] = new_tensor;
     }
@@ -226,7 +232,7 @@ void RefreshGradContiguousTensor(const FrontendOpRunInfoPtr &op_run_info, size_t
     bool need_refresh_tuple = false;
     std::vector<ValuePtr> new_vec(vec.size());
     for (size_t i = 0; i < vec.size(); i++) {
-      const auto &new_tensor = GetContiguousGradTensor(vec[i]);
+      const auto &new_tensor = HandleGradTensorWithStorageInfo(vec[i]);
       if (new_tensor == nullptr) {
         new_vec[i] = vec[i];
       } else {
@@ -259,8 +265,8 @@ const mindspore::HashSet<std::string> kNotRealOP{
   kPyExecuteOpName,
 };
 
-tensor::BaseTensorPtr GetContiguousTensor(const tensor::BaseTensorPtr &input_tensor, const std::string &device_target,
-                                          bool requires_grad) {
+tensor::BaseTensorPtr HandleDisContiguousTensorImpl(const tensor::BaseTensorPtr &input_tensor,
+                                                    const std::string &device_target, bool requires_grad) {
   auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_target);
   auto contiguous_tensor = contiguous_op->Call(input_tensor);
   if (requires_grad) {
@@ -696,10 +702,10 @@ void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
     op_run_info->op_grad_info->input_value[i] = StubNodeToValueInner(op_run_info->op_grad_info->input_value[i]);
     if (!op_run_info->is_view_op) {
       op_run_info->op_grad_info->input_value[i] =
-        ConvertToContiguousValue(op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
+        HandleValueWithStorageInfo(op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
     }
     kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
-    runtime::DeviceAddressUtils::CreateKernelTensor(op_run_info->op_grad_info->input_value[i]);
+    ;
   }
 }
 
@@ -715,17 +721,17 @@ tensor::BaseTensorPtr Common::StubNodeToTensor(const ValuePtr &v) {
   MS_LOG(EXCEPTION) << "It should be stub tensor, but got " << v->ToString();
 }
 
-ValuePtr Common::ConvertToContiguousValue(const ValuePtr &v, bool requires_grad) {
+ValuePtr Common::HandleValueWithStorageInfo(const ValuePtr &v, bool requires_grad) {
   MS_EXCEPTION_IF_NULL(v);
   if (v->isa<tensor::BaseTensor>()) {
     auto tensor = v->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    if (tensor->storage_info() == nullptr) {
+    if (tensor->storage_info() == nullptr || tensor->storage_info()->is_contiguous) {
       return tensor;
     }
 
-    auto contiguous_tensor = ConvertToContiguousTensor(tensor, requires_grad);
-    MS_LOG(DEBUG) << "ConvertToContiguousValue, old tensor id:" << tensor->id()
+    auto contiguous_tensor = HandleDisContiguousTensor(tensor, requires_grad);
+    MS_LOG(DEBUG) << "HandleValueWithStorageInfo, old tensor id:" << tensor->id()
                   << ", new tensor id:" << contiguous_tensor->id();
     return contiguous_tensor;
   }
@@ -738,7 +744,7 @@ ValuePtr Common::ConvertToContiguousValue(const ValuePtr &v, bool requires_grad)
     ValuePtrList value_list;
     (void)std::transform(
       values.begin(), values.end(), std::back_inserter(value_list),
-      [requires_grad](const ValuePtr &value) { return ConvertToContiguousValue(value, requires_grad); });
+      [requires_grad](const ValuePtr &value) { return HandleValueWithStorageInfo(value, requires_grad); });
     if (utils::isa<ValueTuple>(v)) {
       return std::make_shared<ValueTuple>(value_list);
     }
@@ -751,7 +757,7 @@ ValuePtr Common::ConvertToContiguousValue(const ValuePtr &v, bool requires_grad)
   }
 }
 
-tensor::BaseTensorPtr Common::ConvertToContiguousTensor(const tensor::BaseTensorPtr &tensor, bool requires_grad) {
+tensor::BaseTensorPtr Common::HandleDisContiguousTensor(const tensor::BaseTensorPtr &tensor, bool requires_grad) {
   MS_EXCEPTION_IF_NULL(tensor);
 
   // Tensor with storage info, need covert to contiguous in no-view op.
@@ -759,13 +765,13 @@ tensor::BaseTensorPtr Common::ConvertToContiguousTensor(const tensor::BaseTensor
   MS_EXCEPTION_IF_NULL(device_address);
   const auto &device_target = device_address->device_name();
 
-  return GetContiguousTensor(tensor, device_target, requires_grad);
+  return HandleDisContiguousTensorImpl(tensor, device_target, requires_grad);
 }
 
 tensor::BaseTensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad) {
   const auto &tensor = StubNodeToTensor(v);
   MS_EXCEPTION_IF_NULL(tensor);
-  if (!need_contiguous || tensor->storage_info() == nullptr) {
+  if (!need_contiguous || tensor->storage_info() == nullptr || tensor->storage_info()->is_contiguous) {
     return tensor;
   }
 
@@ -776,7 +782,7 @@ tensor::BaseTensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool ne
     return tensor;
   }
 
-  return GetContiguousTensor(tensor, device_target, requires_grad);
+  return HandleDisContiguousTensorImpl(tensor, device_target, requires_grad);
 }
 
 std::optional<tensor::BaseTensorPtr> Common::ConvertStubNodeToTensor(const std::optional<ValuePtr> &v,
@@ -1812,7 +1818,7 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPt
     op_run_info->op_grad_info->input_value_grad_type.resize(op_run_info->input_size);
     for (size_t index = 0; index < op_run_info->input_size; ++index) {
       // Inplace input_value with contiguous tensor.
-      RefreshGradContiguousTensor(op_run_info, index);
+      RefreshGradTensorWithStorageInfo(op_run_info, index);
       const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
       DataConvert::MarkInputs(op_run_info, input_object, index, forward->grad()->top_cell());
     }

@@ -39,6 +39,7 @@ class DeviceSync {
 
   // Used to sync data between host tensor and device address, additional need the data shape and data type.
   virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const = 0;
+  virtual bool SyncDeviceToHostWithOffset(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr, size_t offset) const = 0;
   virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
                                 const std::string &format) const = 0;
   virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const {
@@ -52,8 +53,8 @@ class DeviceSync {
   }
 
   virtual void *GetMutablePtr() const = 0;
+  virtual void *GetRealPtr() const =0;
   virtual void ClearDeviceMemory() = 0;
-  virtual const TensorStorageInfoPtr GetTensorStorageInfo() const = 0;
 
   // The related interface of reference count operation.
   virtual void set_original_ref_count(size_t original_ref_count) const = 0;
