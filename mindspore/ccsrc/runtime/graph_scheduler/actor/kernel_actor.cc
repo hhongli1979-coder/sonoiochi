@@ -1004,7 +1004,13 @@ void KernelActor::InferShape() {
   MS_LOG(DEBUG) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope()
                 << ", inputs: " << input_kernel_tensors_for_infer_;
   // 1. Infer operator's output's Shape.
-  auto base_shape = opt::dynamic_shape::InferShape(kernel_mod_->primitive(), input_kernel_tensors_for_infer_);
+  try {
+    auto base_shape = opt::dynamic_shape::InferShape(kernel_mod_->primitive(), input_kernel_tensors_for_infer_);
+  } catch (const std::exception &e) {
+    MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "Failed to InferShape for kernel: " << kernel_->fullname_with_scope()
+                                         << " and catch exception: " << e.what();
+  }
+
   MS_EXCEPTION_IF_NULL(base_shape);
   MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel_->fullname_with_scope()
                 << ", shape: " << base_shape->ToString();
