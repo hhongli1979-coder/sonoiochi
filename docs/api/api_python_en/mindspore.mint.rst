@@ -191,6 +191,7 @@ Other Operations
     mindspore.mint.flip
     mindspore.mint.repeat_interleave
     mindspore.mint.searchsorted
+    mindspore.mint.histc
 
 mindspore.mint.nn
 ------------------

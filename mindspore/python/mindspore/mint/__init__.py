@@ -277,6 +277,9 @@ from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
 # 301
 
+# 538
+from mindspore.ops.function.math_func import histc
+
 
 def add(input, other, *, alpha=1):
     r"""
@@ -1235,7 +1238,8 @@ __all__ = [
     # 304
 
     # 305
-
+    # 538
+    'histc',
 ]
 __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)
