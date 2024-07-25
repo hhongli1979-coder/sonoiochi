@@ -26,16 +26,25 @@
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "frontend/optimizer/optimizer.h"
+#include "pipeline/jit/ps/pass_config.h"
 #include "utils/log_adapter.h"
 #include "utils/compile_config.h"
 
 namespace mindspore {
 /* namespace to support opt */
 namespace opt {
+
+namespace {
+SubstitutionPtr RegisterSubstitution(const SubstitutionPtr &sub) {
+  OptPassConfigLib::Instance().RegisterSubstitution(sub);
+  return sub;
+}
+}  // namespace
+
 SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name, const PrimitivePtr &prim,
                                  const RenormAction &renorm_action, bool has_priority_pattern) {
   auto fn = [prim](const AnfNodePtr &node) -> bool { return IsPrimitiveCNode(node, prim); };
-  return std::make_shared<Substitution>(transform, name, fn, renorm_action, has_priority_pattern);
+  return RegisterSubstitution(std::make_shared<Substitution>(transform, name, fn, renorm_action, has_priority_pattern));
 }
 
 SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name,
@@ -56,13 +65,14 @@ SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std:
       return (prim->Hash() == hash) && (prim->name() == name);
     });
   };
-  return std::make_shared<Substitution>(transform, name, fn, renorm_action, has_priority_pattern);
+  return RegisterSubstitution(std::make_shared<Substitution>(transform, name, fn, renorm_action, has_priority_pattern));
 }
 
 SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name,
                                  const PredicateFuncType &predicate, const RenormAction &renorm_action,
                                  bool has_priority_pattern) {
-  return std::make_shared<Substitution>(transform, name, predicate, renorm_action, has_priority_pattern);
+  return RegisterSubstitution(
+    std::make_shared<Substitution>(transform, name, predicate, renorm_action, has_priority_pattern));
 }
 
 AnfNodePtr Substitution::operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) {
@@ -194,6 +204,10 @@ bool SubstitutionList::ApplyIRToSubstitutions(const OptimizerPtr &optimizer, con
   (void)todo.emplace_back(func_graph->return_node());
   bool changes = false;
   auto &all_nodes = manager->all_nodes();
+
+  auto pass_key = optimizer->name() + ".r" + std::to_string(optimizer->current_pass_.counter) + "." +
+                  optimizer->current_pass_.name + ".";
+
   while (!todo.empty()) {
     AnfNodePtr node = std::move(todo.front());
     todo.pop_front();
@@ -205,11 +219,16 @@ bool SubstitutionList::ApplyIRToSubstitutions(const OptimizerPtr &optimizer, con
 
     bool change = false;
     for (auto &substitution : list_) {
+      auto sub_key = pass_key + substitution->name_;
+      if (filter_pass(sub_key)) {
+        continue;
+      }
       auto res = DoTransform(optimizer, node, substitution);
       if (res != nullptr && res != node) {
         change = true;
         changes = true;
         node = res;
+        update_running_passes(sub_key);
         break;
       }
     }
@@ -284,6 +303,8 @@ bool SubstitutionList::ApplySubstitutionsToIR(const OptimizerPtr &optimizer, con
     }
   }
 
+  auto pass_key = optimizer->name() + ".r" + std::to_string(optimizer->current_pass_.counter) + "." +
+                  optimizer->current_pass_.name + ".";
   bool changes = false;
   bool loop = true;
   while (loop) {
@@ -291,8 +312,15 @@ bool SubstitutionList::ApplySubstitutionsToIR(const OptimizerPtr &optimizer, con
     for (size_t i = 0; i < list_.size(); i++) {
       const auto &substitution = list_[i];
       MS_LOG(INFO) << "Start substitution: " << substitution->name_;
+      auto sub_key = pass_key + substitution->name_;
+      if (filter_pass(sub_key)) {
+        continue;
+      }
       bool change = ApplySubstitutionToIR(optimizer, func_graph, substitution);
       MS_LOG(INFO) << "End substitution: " << substitution->name_ << ", change: " << change;
+      if (change) {
+        update_running_passes(sub_key);
+      }
       changes = changes || change;
       loop = loop || change;
 #ifdef ENABLE_DUMP_IR

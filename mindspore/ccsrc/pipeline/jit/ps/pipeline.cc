@@ -96,6 +96,7 @@
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 #include "pipeline/jit/ps/load_mindir.h"
 #include "load_mindir/infer_mindir.h"
+#include "pipeline/jit/ps/pass_config.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -2028,6 +2029,14 @@ void GraphExecutorPy::KernelBuildServerDir(const py::object &kernel_build_server
   auto ms_context = MsContext::GetInstance();
   ms_context->set_param<std::string>(MS_CTX_KERNEL_BUILD_SERVER_DIR, kernel_build_server_dir_s);
 }
+void GraphExecutorPy::set_optimize_config(const py::list &optimize_cfg) {
+  opt::OptPassConfigLib::Instance().set_optimize_config(optimize_cfg);
+}
+std::string GraphExecutorPy::get_optimize_config() { return opt::OptPassConfigLib::Instance().get_optimize_config(); }
+void GraphExecutorPy::set_config_passes(const py::list &passes) {
+  opt::OptPassConfigLib::Instance().set_config_passes(passes);
+}
+py::list GraphExecutorPy::get_running_passes() { return opt::OptPassConfigLib::Instance().get_running_passes(); }
 
 bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
                      const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
@@ -2678,6 +2687,8 @@ void ClearSingleton() {
 #endif
   CommManager::Clear();
   expander::ClearAllCache();
+  opt::OptPassConfigLib::Instance().Clear();
+
   MS_LOG(INFO) << "End clear singleton.";
 }
 
