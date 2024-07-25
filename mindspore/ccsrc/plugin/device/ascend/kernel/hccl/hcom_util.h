@@ -58,6 +58,14 @@ static map<HcclDataType, uint32_t> kConstOpHcomDataTypeSizeMap = {
   {HCCL_DATA_TYPE_FP64, sizeof(double)},         {HCCL_DATA_TYPE_BFP16, sizeof(float) / 2},
 };
 
+/* Correspondence between reduce str and enum in hcom  */
+static std::unordered_map<std::string, HcclReduceOp> kConstOpHcomReduceOpTypeMap = {
+  {"min", HCCL_REDUCE_MIN},
+  {"max", HCCL_REDUCE_MAX},
+  {"prod", HCCL_REDUCE_PROD},
+  {"sum", HCCL_REDUCE_SUM},
+};
+
 class HcomUtil {
  public:
   static ::HcclDataType ConvertHcclType(TypeId type_id);
@@ -70,8 +78,9 @@ class HcomUtil {
                            const std::optional<int64_t> rank_size_opt, uint64_t *total_count);
 
   static std::pair<uint64_t, ::HcclDataType> GetHcclCountAndTypeFromTensor(
-    const PrimitivePtr &primitive, const tensor::BaseTensorPtr &tensor_tensor,
+    const PrimitivePtr &primitive, const tensor::BaseTensorPtr &tensor,
     const std::optional<int64_t> rank_size_opt = std::nullopt);
+  static HcclReduceOp GetHcomReduceOpType(const std::string &reduce_op);
   static bool GetHcomOperationType(const PrimitivePtr &primitive, HcclReduceOp *op_type);
   static void GetHcomGroup(NotNull<const AnfNodePtr &> anf_node, NotNull<std::string *> group);
   static bool GetHcomReceiveType(const AnfNodePtr &anf_node, TypeId *receive_type);

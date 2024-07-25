@@ -42,7 +42,6 @@ DeviceEventPtr CommUtils::CreateOrGetCommBeginEvent(const device::DeviceContext 
   comm_begin_events_[{op_stream_id, comm_stream_id}] = event;
   return event;
 }
-
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

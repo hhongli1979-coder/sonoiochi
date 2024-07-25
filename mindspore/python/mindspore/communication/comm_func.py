@@ -17,6 +17,7 @@
 Defines communication operators with functional form.
 """
 from mindspore.communication import GlobalComm, get_group_rank_from_world_rank, get_group_size
+from mindspore.communication.management import _get_group
 from mindspore.communication._comm_helper import _get_group_rank_from_world_rank_from_cache_helper
 from mindspore.common.tensor import Tensor
 from mindspore._c_expression import Tensor as Tensor_
@@ -143,7 +144,7 @@ def _get_size(shape):
     return numel
 
 
-def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
+def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, async_op=False):
     """
     Reduce tensors across all devices in such a way that all deviceswill get the same final result,
     returns the tensor which is all reduced.
@@ -197,10 +198,11 @@ def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For all_reduce, the input tensor must be tensor")
     all_reduce_op = _get_cache_prim(P.AllReduce)(op=op, group=group)
-    return all_reduce_op(tensor)
+    output = all_reduce_op(tensor)
+    return _deal_comm_outputs(output, async_op)
 
 
-def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP):
+def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP, async_op=False):
     """
     Gathers tensors from the specified communication group and returns the tensor which is all gathered.
 
@@ -260,10 +262,11 @@ def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP):
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For all_gather_into_tensor, the input tensor must be tensor")
     all_gather_op = _get_cache_prim(P.AllGather)(group=group)
-    return all_gather_op(tensor)
+    output = all_gather_op(tensor)
+    return _deal_comm_outputs(output, async_op)
 
 
-def reduce_scatter_tensor(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
+def reduce_scatter_tensor(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, async_op=False):
     r"""
     Reduces and scatters tensors from the specified communication group and
     returns the tensor which is reduced and scattered.
@@ -324,7 +327,8 @@ def reduce_scatter_tensor(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_G
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For reduce_scatter_tensor, the input tensor must be tensor")
     reduce_scatter_op = _get_cache_prim(P.ReduceScatter)(op=op, group=group)
-    return reduce_scatter_op(tensor)
+    output = reduce_scatter_op(tensor)
+    return _deal_comm_outputs(output, async_op)
 
 
 def reduce(tensor, dst, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
@@ -810,17 +814,17 @@ def barrier(group=GlobalComm.WORLD_COMM_GROUP):
 
 def _deal_comm_outputs(output, async_op):
     if isinstance(output, tuple):
-        if async_op:
+        if not async_op:
             output[1].wait()
             return (output[0], None)
         return output
     else:
-        if async_op:
+        if not async_op:
             return (output, None)
         return (output, default_handle)
 
 
-def isend(tensor, dst=0, group=None, tag=0, async_op=False):
+def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
     """
     Send tensors to the specified dest_rank.
 
@@ -867,15 +871,14 @@ def isend(tensor, dst=0, group=None, tag=0, async_op=False):
     """
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For isend, the input tensor must be tensor")
-    if group is None:
-        group = GlobalComm.WORLD_COMM_GROUP
+    group = _get_group(group)
     _dst = _get_group_rank_from_world_rank_from_cache_helper(dst, group)
     _op = _get_cache_prim(P.Send)(tag, _dst, group, group)
     output = _op(tensor)
     return _deal_comm_outputs(output, async_op)
 
 
-def irecv(tensor, src=0, group=None, tag=0, async_op=False):
+def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
     """
     Receive tensors from src.
 
@@ -935,8 +938,7 @@ def irecv(tensor, src=0, group=None, tag=0, async_op=False):
         [[ 0.  1.]
          [ 2.  3.]]
     """
-    if group is None:
-        group = GlobalComm.WORLD_COMM_GROUP
+    group = _get_group(group)
     _src = _get_group_rank_from_world_rank_from_cache_helper(src, group)
     shape = tensor.shape
     dtype = tensor.dtype
@@ -945,7 +947,7 @@ def irecv(tensor, src=0, group=None, tag=0, async_op=False):
     return _deal_comm_outputs(output, async_op)
 
 
-def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=None):
+def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=None, async_op=False):
     """
     scatter and gather list of tensor to/from all rank according to input/output tensor list.
 
@@ -1035,12 +1037,13 @@ def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=Non
     _op = _get_cache_prim(P.AlltoAllV)(send_numel_list, recv_numel_list, group)
     send_flatten_tensor = cat(send_flatten_tensor)
     output = _op(send_flatten_tensor)
+    output, handle = _deal_comm_outputs(output, async_op)
     result = []
     offset = 0
     for numel, shape in zip(recv_numel_list, recv_shape_list):
         result.append(output[offset:offset + numel].reshape(shape))
         offset = offset + numel
-    return tuple(result)
+    return (tuple(result), handle)
 
 
 def _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, input_split_sizes, group):
@@ -1081,7 +1084,7 @@ def _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, 
 
 
 def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes=None,
-                                        input_split_sizes=None, group=None):
+                                        input_split_sizes=None, group=None, async_op=False):
     """
     scatter and gather input with split size to/from all rank, and return result in a single tensor.
 
@@ -1162,7 +1165,8 @@ def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes
     _op = _get_cache_prim(P.AlltoAllV)(send_numel_list, recv_numel_list, group)
     _input = tensor.reshape(-1)
     result = _op(_input)
+    result, handle = _deal_comm_outputs(result, async_op)
     if any(recv_numel_list):
         result = result.reshape((-1,) + recv_shape_without_first_dim)
 
-    return result
+    return result, handle

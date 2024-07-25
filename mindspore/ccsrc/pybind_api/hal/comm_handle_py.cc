@@ -36,6 +36,7 @@ CommHandlePy::~CommHandlePy() {
       runtime::OpExecutor::DispatchLaunchTask([device_ctx = comm_handle->device_ctx(), event = comm_handle->event()]() {
         MS_EXCEPTION_IF_NULL(device_ctx);
         if (event == nullptr) {
+          // event is nullptr in gpu and cpu
           return;
         }
 

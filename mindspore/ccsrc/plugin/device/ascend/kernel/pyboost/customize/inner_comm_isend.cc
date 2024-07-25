@@ -43,15 +43,15 @@ void InnerCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
 
     auto dst_imm = GetValue<int64_t>(dst);
     const auto &group_str = GetValue<std::string>(group);
-    auto device_address = std::static_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
-    MS_EXCEPTION_IF_NULL(device_address);
 
     auto comm_handle = op->comm_handle();
     auto comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamID();
+
+    auto data_ptr = runtime::DeviceAddressUtils::GetDevicePtrFromTensor(input_tensor);
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), input_tensor);
     runtime::OpExecutor::DispatchLaunchTask([device_context, op_stream_id = op->stream_id(), comm_handle,
-                                             comm_stream_id, hccl_count, hccl_data_type,
-                                             data_ptr = device_address->GetMutablePtr(), dst_imm, group_str]() {
+                                             comm_stream_id, hccl_count, hccl_data_type, data_ptr, dst_imm,
+                                             group_str]() {
       runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                          runtime::ProfilerEvent::kPyNativeLaunchTask, "Send", false);
 
