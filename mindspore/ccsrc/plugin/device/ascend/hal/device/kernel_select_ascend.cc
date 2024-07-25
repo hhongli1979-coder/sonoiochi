@@ -377,6 +377,11 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
   }
 
   static std::set<std::string> kAscendcKernelList = {"AllFinite"};
+  //  In the kbk scenario, if lccl is not enabled, MC2 follows the logic of aclnn.
+  if (common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    kAscendcKernelList = {"AllFinite", "AllGatherMatmul", "MatMulAllReduce", "MatmulReduceScatter"};
+  }
+
   if (kAscendcKernelList.count(op_name) != 0) {
     return true;
   }

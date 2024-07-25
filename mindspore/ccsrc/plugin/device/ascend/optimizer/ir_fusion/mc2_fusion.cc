@@ -19,6 +19,7 @@
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
+#include "ops/lite_ops.h"
 #include "ops/math_ops.h"
 #include "ops/other_ops.h"
 
@@ -30,6 +31,12 @@ enum MC2FusionLevel {
   kMC2FusionBackward = 2,
   kMC2FusionFull,
 };
+
+const char kKbKMC2NotFusion[] = "disable";
+const char kKbKMC2FusionForward[] = "enable_forward";
+const char kKbKMC2FusionBackend[] = "enable_backend";
+const char kKbKMC2FusionFull[] = "enable_all";
+
 bool IsForwardNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -56,9 +63,20 @@ bool IsBpropNode(const AnfNodePtr &node) {
   return node->fullname_with_scope().find("Gradients") == 0;
 }
 
-// Return true if rank_ids is a continuous 8p group.
-bool IsSingleNodeCommGroup(const std::vector<uint32_t> &rank_ids) {
+bool isKbkMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->IsKByKExecutorMode();
+}
+
+bool IsValidCommGroup(const std::vector<uint32_t> &rank_ids) {
   auto group_size = rank_ids.size();
+  if (isKbkMode()) {
+    // In kbk mode, only 2, 4, and 8 cards are currently supported.
+    return (group_size == kSizeTwo || group_size == kSizeFour || group_size == kSizeEight);
+  }
+
+  // In ge mode, only 8 cards are currently supported.
   if (group_size != kSizeEight) {
     return false;
   }
@@ -112,16 +130,39 @@ const BaseRef MC2FusionBase::DefinePattern() const {
   return pattern;
 }
 
-const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+AnfNodePtr MC2FusionBase::HandleKbKMode(const AnfNodePtr &node, const FuncGraphPtr &func_graph,
                                         const EquivPtr &equiv) const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto mc2_fusion_level = ms_context->get_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL);
-  if (mc2_fusion_level == kMC2NotFusion) {
-    MS_LOG(DEBUG) << "MC2 fusion level is 0, not enable fusion.";
+  const std::string mc2_conf = common::GetRunTimeConfigValue(common::kMC2Conf);
+  if (mc2_conf == kKbKMC2NotFusion || mc2_conf.empty()) {
+    MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2NotFusion << "or empty, not enable fusion.";
     return nullptr;
   }
 
+  if (mc2_conf == kKbKMC2FusionForward && !IsForwardNode(node)) {
+    MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2FusionForward
+                  << ", only apply to forward node. Skip node " << node->fullname_with_scope();
+    return nullptr;
+  }
+
+  if (mc2_conf == kKbKMC2FusionBackend && !(IsBpropNode(node) || IsRecomputeNode(node))) {
+    MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2FusionBackend
+                  << ", only apply to bprop and recompute node. "
+                     "Skip node "
+                  << node->fullname_with_scope();
+    return nullptr;
+  }
+  auto fusion_node = CreateFusionCNode(func_graph, node, equiv);
+  if (fusion_node == nullptr) {
+    MS_LOG(DEBUG) << "In kbk mode, " << node->fullname_with_scope() << " not fusion.";
+    return nullptr;
+  }
+  MS_LOG(DEBUG) << "In kbk mode, " << node->fullname_with_scope()
+                << " fusion success, node name: " << fusion_node->fullname_with_scope();
+  return fusion_node;
+}
+
+const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                        const EquivPtr &equiv) const {
   MS_LOG(DEBUG) << "Do " << name() << " fusion.";
   if (func_graph == nullptr || node == nullptr || equiv == nullptr) {
     MS_LOG(DEBUG) << "Func graph, node and equiv should be not nullptr, but some of them are nullptr";
@@ -131,6 +172,18 @@ const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const An
     MS_LOG(DEBUG) << "Node should be cnode, but it is not cnode.";
     return nullptr;
   }
+  if (isKbkMode()) {
+    return HandleKbKMode(node, func_graph, equiv);
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto mc2_fusion_level = ms_context->get_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL);
+  if (mc2_fusion_level == kMC2NotFusion) {
+    MS_LOG(DEBUG) << "MC2 fusion level is 0, not enable fusion.";
+    return nullptr;
+  }
+
   if (mc2_fusion_level == kMC2FusionForward && !IsForwardNode(node)) {
     MS_LOG(DEBUG) << "MC2 fusion level is " << kMC2FusionForward << ", only apply to forward node. Skip node "
                   << node->fullname_with_scope();
@@ -202,11 +255,12 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   auto rank_list_attr = reduce_scatter_prim->GetAttr(kAttrRankList);
   MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
   auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
-  // Only support 8p comm group currently.
-  MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
+  MS_CHECK_TRUE_RET(IsValidCommGroup(rank_list), {});
 
   auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+  MS_CHECK_TRUE_RET(!is_trans_a, {});
+
   matmul_reduce_scatter_prim->AddAttr(kAttrGroup, reduce_scatter_prim->GetAttr(kAttrGroup));
   matmul_reduce_scatter_prim->AddAttr(kAttrRankSize, reduce_scatter_prim->GetAttr(kAttrRankSize));
   matmul_reduce_scatter_prim->AddAttr(kAttrReduceOp, reduce_scatter_prim->GetAttr(kAttrOp));
@@ -276,7 +330,7 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
   MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
   auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
 
-  MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});  // Only support 8p comm group currently.
+  MS_CHECK_TRUE_RET(IsValidCommGroup(rank_list), {});
 
   auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);

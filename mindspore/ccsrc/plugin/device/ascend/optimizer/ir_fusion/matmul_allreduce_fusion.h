@@ -32,6 +32,8 @@ class MatMulAllReduceFusion : public PatternProcessPass {
 
  private:
   virtual AnfNodePtr CreateMatMulAllReduceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
+  bool ShouldSkipFusionForKbkMode(const mindspore::AnfNodePtr &node) const;
+  bool ShouldSkipFusionForLcclMode(const mindspore::AnfNodePtr &node) const;
   PrimitivePtr CreateMatMulAllReducePrim(const PrimitivePtr &allreduce_prim, const CNodePtr &matmul_node) const;
 
  protected:
@@ -41,6 +43,11 @@ class MatMulAllReduceFusion : public PatternProcessPass {
   const std::string kAttrNameTransposeA = "transpose_a";
   const std::string kAttrNameTransposeB = "transpose_b";
   const std::string kPhaseNamePrefill = "prefill";
+
+  const std::string kKbKMC2NotFusion = "disable";
+  const std::string kKbKMC2FusionForward = "enable_forward";
+  const std::string kKbKMC2FusionBackend = "enable_backend";
+  const std::string kKbKMC2FusionFull = "enable_all";
 };
 
 }  // namespace opt
