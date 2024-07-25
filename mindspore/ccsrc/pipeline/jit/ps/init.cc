@@ -55,6 +55,7 @@
 #include "include/common/profiler.h"
 
 #include "pipeline/jit/pi/external.h"
+#include "pipeline/jit/ps/llm_boost.h"
 #include "include/common/np_dtype/np_dtypes.h"
 
 namespace py = pybind11;
@@ -135,7 +136,15 @@ void RegFrameworkPythonProfileRecorder(py::module *m) {
     .def("record_start", &runtime::PythonProfilerRecorder::record_start, "record_start")
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
-
+void RegLLMBoost(const py::module *m) {
+  (void)py::class_<pipeline::LLMBoostBinder, std::shared_ptr<pipeline::LLMBoostBinder>>(*m, "LLMBoostBinder")
+    .def(py::init<const std::string &>())
+    .def("init", &pipeline::LLMBoostBinder::init, "init")
+    .def("set_weights", &pipeline::LLMBoostBinder::set_weights, "set_weights")
+    .def("forward", &pipeline::LLMBoostBinder::forward, py::arg("inputs"), "forward")
+    .def("add_flags", &pipeline::LLMBoostBinder::add_flags, py::arg("is_first_iteration") = py::bool_(false),
+         py::arg("training") = py::bool_(false), "add_flags");
+}
 }  // namespace profiler
 }  // namespace mindspore
 #endif  // ENABLE_SECURITY
@@ -181,6 +190,7 @@ void RegModule(py::module *m) {
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
+  mindspore::profiler::RegLLMBoost(m);
   mindspore::ops::RegOpEnum(m);
 }
 
