@@ -21,11 +21,6 @@
 
 namespace mindspore {
 namespace pynative {
-void TopCellInfo::RecordCellBackwardHookOp(const std::string &cell_order, const AnfNodePtr &hook_op) {
-  MS_EXCEPTION_IF_NULL(hook_op);
-  (void)cell_backward_hook_op_[cell_order].emplace_back(hook_op);
-}
-
 void TopCellInfo::GetOpInfo(const FrontendOpRunInfoPtr &op_run_info, bool is_jit_graph) const {
   // Dynamic shape no need do value node replace
   if (use_dynamic_shape_process() && !is_jit_graph) {

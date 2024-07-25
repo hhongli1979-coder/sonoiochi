@@ -1640,18 +1640,6 @@ class _PyNativeExecutor:
 
         return self._executor.is_first_cell()
 
-    def set_hook_changed(self, cell):
-        """
-        The flag of registering or removing a hook function on Cell instance.
-
-        Args:
-            cell (Cell): The cell instance.
-
-        Return:
-            None.
-        """
-        self._executor.set_hook_changed(cell)
-
     def constant_folding(self, *args):
         """
         Get value by infer value.

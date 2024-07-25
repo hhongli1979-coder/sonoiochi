@@ -16,6 +16,7 @@
 
 #include "pipeline/pynative/grad/grad.h"
 #include <algorithm>
+#include <unordered_set>
 #include "op_def/conv_pool_op_name.h"
 #include "op_def/nn_op_name.h"
 #include "op_def/math_op_name.h"
@@ -943,7 +944,6 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
 
   if (input_args_info->is_grad_topest_cell) {
     MS_LOG(DEBUG) << "Cur top last cell " << input_args_info->cell_id;
-    top_cell()->ClearCellHookOp();
   }
 
   top_cell()->CheckSubCellHookChanged();
@@ -1013,7 +1013,7 @@ void GradExecutor::GetCustomBpropPrim(const py::object &obj, const py::args &arg
       (void)input_args_info->input_arg_value_vec.emplace_back(PyNativeAlgo::DataConvert::PyObjToValue(args[i]));
     }
   }
-  fake_prim->AddBackwardHookFn(0, bprop_func);
+  fake_prim->SetHookFn(bprop_func, HookType::kCellCustomBprop);
 
   (void)fake_prim->AddAttr("cell_id", MakeValue(input_args_info->cell_id));
   (void)fake_prim->AddAttr(parse::CUSTOM_BPROP_NAME, MakeValue(true));
@@ -2167,19 +2167,6 @@ TopCellInfoPtr GradExecutor::GetTopCell(const std::string &already_run_cell_id, 
   return nullptr;
 }
 
-void GradExecutor::SetHookChanged(const py::object &cell) const {
-  if (top_cell_ == nullptr) {
-    return;
-  }
-  const auto &cell_id = PyNativeAlgo::PyParser::GetIdByPyObj(cell);
-  if (top_cell_->cell_id().find(cell_id) != std::string::npos) {
-    top_cell_->set_hook_changed(true);
-  }
-  if (RequiresGrad()) {
-    top_cell_->set_sub_cell_hook_changed(cell_id);
-  }
-}
-
 void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   RecordForwardGraph(op_run_info);
@@ -2278,62 +2265,14 @@ void GradExecutor::UpdateTopCellForwardTensorInfoInBpropGraph(const std::string 
   }
 }
 
-AnfNodePtr GradExecutor::GetRealInputNodeBySkipHook(const AnfNodePtr &input_node) const {
-  if (input_node == nullptr) {
-    MS_LOG(DEBUG) << "The input node is nullptr.";
-    return input_node;
-  }
-  const auto &cell_backward_hook_op = top_cell()->cell_backward_hook_op();
-  for (const auto &elem : cell_backward_hook_op) {
-    constexpr size_t cell_backward_hook_num = 2;
-    if (elem.second.size() < cell_backward_hook_num) {  // In cell own scope, no need to skip backward hook op.
-      continue;
-    }
-    // The input node is the first backward hook op of another cell, skip the backward hook op.
-    if (IsPrimitiveCNode(input_node, prim::kPrimCellBackwardHook) && input_node == elem.second[0]) {
-      // Single input.
-      auto backward_hook_op = input_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(backward_hook_op);
-      return backward_hook_op->input(1);
-    } else if (IsPrimitiveCNode(input_node, prim::kPrimTupleGetItem)) {
-      // Multi inputs.
-      auto tuple_get_item = input_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(tuple_get_item);
-      auto inp_in_tuple = tuple_get_item->input(1);
-      MS_EXCEPTION_IF_NULL(inp_in_tuple);
-      if (IsPrimitiveCNode(inp_in_tuple, prim::kPrimCellBackwardHook) && inp_in_tuple == elem.second[0]) {
-        constexpr size_t idx = 2;
-        auto idx_node = tuple_get_item->input(idx);
-        MS_EXCEPTION_IF_NULL(idx_node);
-        auto value_node = idx_node->cast<ValueNodePtr>();
-        MS_EXCEPTION_IF_NULL(value_node);
-        auto out_idx = GetValue<int64_t>(value_node->value());
-        auto backward_hook_op = inp_in_tuple->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(backward_hook_op);
-        return backward_hook_op->input(1 + LongToSize(out_idx));
-      }
-    }
-  }
-  return input_node;
-}
-
 CNodePtr GradExecutor::ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   AnfNodePtrList inputs;
   (void)inputs.emplace_back(NewValueNode(op_run_info->op_grad_info->op_prim));
   for (size_t i = 0; i < op_run_info->input_size; i++) {
-    AnfNodePtr input_node = nullptr;
-    const auto node = GetInput(op_run_info->op_grad_info->input_value[i], op_run_info->input_value_id[i]);
-    input_node = GetRealInputNodeBySkipHook(node);
-    // update abstract
-    if (input_node != nullptr) {
-      (void)inputs.emplace_back(input_node);
-    }
+    (void)inputs.emplace_back(GetInput(op_run_info->op_grad_info->input_value[i], op_run_info->input_value_id[i]));
   }
   const auto &cnode = curr_g()->NewCNodeInOrder(inputs);
-  if (IsPrimitiveCNode(cnode, prim::kPrimCellBackwardHook)) {
-    top_cell()->RecordCellBackwardHookOp(op_run_info->cell_obj_id, cnode);
-  }
   MS_LOG(DEBUG) << "Make CNode for " << op_run_info->base_op_run_info.op_name << ", new cnode is "
                 << cnode->DebugString();
   return cnode;
