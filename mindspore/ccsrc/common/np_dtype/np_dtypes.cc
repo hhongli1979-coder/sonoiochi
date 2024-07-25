@@ -21,6 +21,7 @@
 #include "numpy/ufuncobject.h"
 #include "base/float16.h"
 #include "base/bfloat16.h"
+#include "base/float8.h"
 #include "utils/log_adapter.h"
 
 #if NPY_API_VERSION < 0x0000000d
