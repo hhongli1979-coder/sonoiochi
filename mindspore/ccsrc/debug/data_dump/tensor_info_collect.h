@@ -26,8 +26,15 @@ namespace mindspore {
 
 class TensorInfoForDump {
  public:
-  TensorInfoForDump(std::string io, uint32_t io_index, std::string format, TypeId host_type, const ShapeVector &host_shape, size_t device_size, device::DeviceAddress *device_tensor):
-  io(io), io_index(io_index), format(format), host_type(host_type), host_shape(host_shape), device_size(device_size), device_tensor(device_tensor) {
+  TensorInfoForDump(std::string io, uint32_t io_index, std::string format, TypeId host_type,
+                    const ShapeVector &host_shape, size_t device_size, device::DeviceAddress *device_tensor)
+      : io(io),
+        io_index(io_index),
+        format(format),
+        host_type(host_type),
+        host_shape(host_shape),
+        device_size(device_size),
+        device_tensor(device_tensor) {
     this->device_ptr = device_tensor->GetPtr();
   }
 
@@ -39,15 +46,16 @@ class TensorInfoForDump {
   const ShapeVector host_shape;
   size_t device_size;
   device::DeviceAddress *device_tensor;
-  const void * device_ptr;
+  const void *device_ptr;
 };
 
 class TensorInfoCommForDump {
  public:
-  TensorInfoCommForDump(std::string dump_path, std::string op_type, std::string op_name, uint32_t task_id, uint32_t stream_id)
-    :dump_path(dump_path), op_type(op_type), op_name(op_name), task_id(task_id), stream_id(stream_id) {
-    this->file_path_prefix = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
-                      std::to_string(stream_id);
+  TensorInfoCommForDump(std::string dump_path, std::string op_type, std::string op_name, uint32_t task_id,
+                        uint32_t stream_id)
+      : dump_path(dump_path), op_type(op_type), op_name(op_name), task_id(task_id), stream_id(stream_id) {
+    this->file_path_prefix =
+      dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' + std::to_string(stream_id);
   }
 
   std::string dump_path;
@@ -58,5 +66,5 @@ class TensorInfoCommForDump {
   std::string file_path_prefix;
 };
 
-}
+}  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_TENSOR_INFO_COLLECT_H_

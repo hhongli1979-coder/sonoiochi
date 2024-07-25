@@ -420,7 +420,7 @@ inline ShapeVector GetKernelShapeVec(const CNodePtr &cnode, device::DeviceAddres
 
 void PrepareInputDataViaCallback(const CNodePtr &cnode,
                                  const std::vector<device::DeviceAddress *> &input_device_tensors,
-                                 std::vector<TensorInfoForDump> &tensor_info_list) {
+                                 std::vector<TensorInfoForDump> *tensor_info_list) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   bool trans_flag = GetTransFlag();
 
@@ -449,14 +449,14 @@ void PrepareInputDataViaCallback(const CNodePtr &cnode,
     auto host_format = kOpFormat_DEFAULT;
     auto format = trans_flag ? host_format : device_tensor->format();
 
-    tensor_info_list.emplace_back(
+    tensor_info_list->emplace_back(
       TensorInfoForDump("input", j, format, type, dump_shape, device_tensor->GetSize(), device_tensor));
   }
 }
 
 void PrepareOutputDataViaCallback(const CNodePtr &cnode,
                                   const std::vector<device::DeviceAddress *> &output_device_tensors,
-                                  std::vector<TensorInfoForDump> &tensor_info_list) {
+                                  std::vector<TensorInfoForDump> *tensor_info_list) {
   auto output_size = AnfAlgo::GetOutputTensorNum(cnode);
   auto node_name = common::AnfAlgo::GetCNodeName(cnode);
   bool trans_flag = GetTransFlag();
@@ -477,7 +477,7 @@ void PrepareOutputDataViaCallback(const CNodePtr &cnode,
 
     auto host_format = kOpFormat_DEFAULT;
     auto format = trans_flag ? host_format : device_tensor->format();
-    tensor_info_list.emplace_back(
+    tensor_info_list->emplace_back(
       TensorInfoForDump("output", j, format, type, dump_shape, device_tensor->GetSize(), device_tensor));
   }
 }
@@ -515,8 +515,8 @@ void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<device::Device
   auto stream_id = tensor_info_comm.stream_id;
 
   std::vector<TensorInfoForDump> tensor_info_list;
-  PrepareInputDataViaCallback(cnode, input_device_tensors, tensor_info_list);
-  PrepareOutputDataViaCallback(cnode, output_device_tensors, tensor_info_list);
+  PrepareInputDataViaCallback(cnode, input_device_tensors, &tensor_info_list);
+  PrepareOutputDataViaCallback(cnode, output_device_tensors, &tensor_info_list);
 
   // if (calc_device_stat) {
   //   下发计算， launch callback 统计信息
