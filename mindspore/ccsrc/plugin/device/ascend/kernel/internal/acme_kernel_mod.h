@@ -25,10 +25,10 @@
 #include "acme/tiling_mem_mgr.h"
 #include "plugin/factory/ms_factory.h"
 
-#include "plugin/device/ascend/kernel/internal/acme/acme_tiling_cache.h"
-#include "plugin/device/ascend/kernel/internal/acme/acme_spinlock.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/acme_tiling_cache.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/acme_spinlock.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
-#include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/acme_helper.h"
 #include "include/backend/debug/profiler/profiling.h"
 
 namespace mindspore {

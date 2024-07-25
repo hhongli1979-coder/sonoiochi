@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/acme_tiling_cache.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/acme_tiling_cache.h"
 
 #include "transform/acl_ir/op_api_cache.h"
 

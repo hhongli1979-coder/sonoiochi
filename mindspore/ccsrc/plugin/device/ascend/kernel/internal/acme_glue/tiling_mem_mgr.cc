@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/tiling_mem_mgr.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/tiling_mem_mgr.h"
 
 #include <algorithm>
 #include "mindspore/core/utils/ms_context.h"

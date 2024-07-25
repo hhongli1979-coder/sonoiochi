@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/add.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/add.h"
 
 #include <memory>
 #include "kernel/kernel.h"

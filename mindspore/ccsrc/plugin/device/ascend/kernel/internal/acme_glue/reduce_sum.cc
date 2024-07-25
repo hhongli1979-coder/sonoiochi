@@ -14,24 +14,25 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/transpose.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/reduce_sum.h"
 
 #include <memory>
 #include "kernel/kernel.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 
 namespace mindspore {
 namespace kernel {
-acme::AcmeOpPtr AcmeTranspose::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
+acme::AcmeOpPtr AcmeReduceSum::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
                                             const acme::OutputsImmutableInfoList &outputs_ii,
                                             const std::vector<KernelTensor *> &ms_inputs,
                                             const std::vector<KernelTensor *> &ms_outputs) {
-  acme::TransposeParam param;
+  acme::ReduceSumParam param;
   param.axes = ms_inputs[1]->GetValueWithCheck<std::vector<int64_t>>();
-  return acme::CreateTransposeOp(inputs_ii, outputs_ii, param, acme::kAcmeTransposeOpName);
+  return acme::CreateReduceSumOp(inputs_ii, outputs_ii, param, acme::kAcmeReduceSumOpName);
 }
 
-MS_ACME_KERNEL_FACTORY_REG(Transpose, acme::kAcmeTransposeOpName, AcmeTranspose);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(Transpose, INPUT_NUM_1, INDEX_0);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(Transpose, OUTPUT_NUM_1, INDEX_0);
+MS_ACME_KERNEL_FACTORY_REG(ReduceSum, acme::kAcmeReduceSumOpName, AcmeReduceSum);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(ReduceSum, INPUT_NUM_1, INDEX_0);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(ReduceSum, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore

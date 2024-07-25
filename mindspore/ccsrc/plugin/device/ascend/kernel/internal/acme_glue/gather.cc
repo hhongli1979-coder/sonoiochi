@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/gather.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/gather.h"
 
 #include <memory>
 #include "kernel/kernel.h"
