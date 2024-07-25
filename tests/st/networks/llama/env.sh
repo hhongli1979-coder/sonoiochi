@@ -42,3 +42,7 @@ export PYTHONPATH=${LOCAL_HIAI}/hccl/python/site-packages/:${PYTHONPATH}
 
 export DEVICE_MEMORY_CAPACITY=1073741824000
 export NOT_FULLY_USE_DEVICES=off
+
+BASE_PATH=$(cd "$(dirname $0)"; pwd)
+MF_PATH=${BASE_PATH}/../mindformers
+pip install -r ${MF_PATH}/requirements.txt

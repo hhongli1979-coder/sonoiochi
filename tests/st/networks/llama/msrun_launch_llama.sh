@@ -17,18 +17,21 @@ set -e
 BASE_PATH=$(cd "$(dirname $0)"; pwd)
 USE_DEVICE_NUM=$1
 TEST_MODE=$2
-MF_PATH=${BASE_PATH}/../mindformers
-pip install -r ${MF_PATH}/requirements.txt
-
-
-export MS_FORMAT_MODE=1
-export MS_GE_TRAIN=1
-export MS_ENABLE_REF_MODE=1
-export MS_ENABLE_GE=1
-export MS_DEV_CELL_REUSE=1
-export MS_GE_ATOMIC_CLEAN_POLICY=1
+PORT=$3
 
 export MS_MEMORY_POOL_RECYCLE=1
+if [[ ${TEST_MODE} == *"predict"* ]]; then
+    export MS_ENABLE_LCCL=1
+    export MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST="MatMulAllReduce"
+    export CUSTOM_MATMUL_SHUFFLE="on"
+    export RUN_MODE="predict"
+else
+    unset MS_ENABLE_LCCL
+    unset MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST
+    unset CUSTOM_MATMUL_SHUFFLE
+    unset RUN_MODE
+fi
 
-mpirun --allow-run-as-root -n ${USE_DEVICE_NUM} \
-  python ${BASE_PATH}/parallel_llama.py --${TEST_MODE} True >${TEST_MODE}.log 2>&1
+
+msrun --worker_num=${USE_DEVICE_NUM} --local_worker_num=${USE_DEVICE_NUM}  --master_port=${PORT} --log_dir=${TEST_MODE} --join=True \
+${BASE_PATH}/parallel_llama.py --${TEST_MODE} True >${TEST_MODE}.log 2>&1
