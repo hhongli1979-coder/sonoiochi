@@ -7,6 +7,8 @@ namespace datadump {
 
 class BACKEND_EXPORT Adapter {
 public:
+    virtual void HookOnStepBegin();
+    virtual void HookOnStepEnd();
     virtual void HookPreLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
                                const std::vector<DeviceTensor *> &output_device_tensors,
                                const DeviceContext *device_context);
@@ -19,7 +21,7 @@ public:
 
 class BACKEND_EXPORT AdapterManager {
 public:
-    static AdapterManager Instance();
+    static AdapterManager& Instance();
     
     void RegisterAdapter(device::DeviceType backend, const std::shared_ptr<Adapter> &adapter_ptr);
 

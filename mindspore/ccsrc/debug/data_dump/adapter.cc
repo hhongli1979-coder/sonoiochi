@@ -3,7 +3,7 @@
 namespace mindspore {
 namespace datadump {
 
-AdapterManager &AdapterManager::Instance() {
+AdapterManager& AdapterManager::Instance() {
     static AdapterManager adapter_manager;
     return adapter_manager;
 }

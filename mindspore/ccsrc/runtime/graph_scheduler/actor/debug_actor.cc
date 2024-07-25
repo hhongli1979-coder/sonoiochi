@@ -30,6 +30,9 @@
 #include "include/backend/debug/debugger/debugger.h"
 #include "debug/debugger/debugger_utils.h"
 #endif
+#ifdef ENABLE_HOOK
+#include "debug/debugger/hook_debugger.h"
+#endif
 #include "debug/data_dump/data_dumper.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
@@ -62,7 +65,7 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
       ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) ||
        (env_enable_str == dump_enable_str && !is_kbyk))) {
     bool is_init = false;
-    if ((env_enable_str == dump_enable_str) && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num))) {
+    if ((env_enable_str == dump_enable_str) && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num)) ) {
       is_init = true;
     } else {
       std::string dump_path = DumpJsonParser::GetInstance().path();
@@ -230,6 +233,9 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     if (common::GetEnv("MS_ACL_DUMP_CFG_PATH") == common::GetEnv("MINDSPORE_DUMP_CONFIG")) {
       ACLDump(device_id, graphs, is_kbyk);
+    } else if (common::GetEnv("MS_HOOK_ENBALE")) {
+      auto hookDebugger = HookDebugger::GetInstance();
+      hookDebugger->HookOnStepBegin(device_id, graphs, is_kbyk);
     }
   }
 #ifndef ENABLE_SECURITY
@@ -297,15 +303,19 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   step_count = total_running_count_;
+  device_ctx_->device_res_manager_->SyncAllStreams();
   if (dump_flag == true) {
     auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
     if (registered_dumper != nullptr) {
-      device_ctx_->device_res_manager_->SyncAllStreams();
       registered_dumper->Finalize();
     }
     dump_flag = false;
   }
-  device_ctx_->device_res_manager_->SyncAllStreams();
+  if (common::GetEnv("MS_HOOK_ENBALE")) {
+    auto hookDebugger = HookDebugger::GetInstance();
+    hookDebugger->HookOnStepEnd();
+  }
+
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
 #ifndef ENABLE_SECURITY
