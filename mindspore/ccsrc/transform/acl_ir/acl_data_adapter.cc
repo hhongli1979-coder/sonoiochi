@@ -1,4 +1,6 @@
 #include "debug/data_dump/adapter.h"
+#include "transform/acl_ir/hook_dynamic_loader.h"
+
 
 class AclDataAdapter : public Adapter {
 public:
@@ -11,5 +13,7 @@ public:
     void HookPreLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
                                const std::vector<DeviceTensor *> &output_device_tensors,
                                const DeviceContext *device_context);
-    void 
+    void HookPostLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
+                               const std::vector<DeviceTensor *> &output_device_tensors,
+                               const DeviceContext *device_context);
 };

@@ -7,7 +7,7 @@ namespace datadump {
 
 class BACKEND_EXPORT Adapter {
 public:
-    virtual void HookOnStepBegin();
+    virtual void HookOnStepBegin(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk);
     virtual void HookOnStepEnd();
     virtual void HookPreLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
                                const std::vector<DeviceTensor *> &output_device_tensors,
