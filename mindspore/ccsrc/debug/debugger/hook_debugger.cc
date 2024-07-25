@@ -1,27 +1,59 @@
+/**
+ * Copyright 2024 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #include "debug/debugger/hook_debugger.h"
 #include "debug/data_dump/adapter.h"
 
 namespace mindspore {
-    void HookDebugger::HookPreLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
-                  const std::vector<DeviceTensor *> &output_device_tensors,
-                  const DeviceContext *device_context) {
-    auto adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
-    if (adapter != nullptr) {
-        adapter->HookPreLaunch(cnode, input_device_tensors, output_device_tensors, device_context);
-    } else {
-        MS_LOG(WARNING) << "Ascend Adapter is not found!";
-    }
+namespace debugger {
+    HookDebugger& HookDebugger::GetInstance() {
+        static HookDebugger hook_debugger;
+        return hook_debugger;
     }
 
-    void HookDebugger::HookPostLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
-                  const std::vector<DeviceTensor *> &output_device_tensors,
-                  const DeviceContext *device_context) {
-    
-    auto adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
-    if (adapter != nullptr) {
-        adapter->HookPostLaunch(cnode, input_device_tensors, output_device_tensors, device_context);
-    } else {
-        MS_LOG(WARNING) << "Ascend Adapter is not found!";
+    void HookDebugger::HookOnStepBegin(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
+        std::vector<std::string> all_kernel_names;
+        for (const auto &graph : graphs) {
+            auto all_kernels = graph->execution_order();
+            std::for_each(all_kernels.begin(), all_kernels.end(),
+                        [&](const auto &k) { all_kernel_names.push_back(k->fullname_with_scope()); });
+        }
+
+        auto step_count_num = 0;
+        step_count_num = step_count;
+        if (step_count == 1 && is_dataset_sink == 1) {
+            step_count_num = 0;
+        }
+        if (!graphs.empty()) {
+            auto graph = graphs[0];
+            is_dataset_sink = graph->IsDatasetGraph();
+        }
+        auto &registered_adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
+        if (registered_adapter != nullptr) {
+            registered_adapter->AdaptOnStepBegin(device_id, step_count_num, all_kernel_names, is_kbyk);
+        }
     }
+
+    void HookDebugger::HookOnStepEnd() {
+        auto &registered_adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
+        if (registered_adapter != nullptr) {
+            registered_adapter->AdaptOnStepEnd();
+        } else {
+            MS_LOG(WARNING) << "Ascend Adapter is not found!";
+        }
     }
+}
 }
