@@ -793,7 +793,6 @@ std::vector<int> OnnxModelParser::SortOnnxNodeIndex(const onnx::GraphProto &onnx
       onnx_nodes_queue.push(i);
     }
   }
-  bool find = false;
   int pre_node_index = -1;
   while (!onnx_nodes_queue.empty()) {
     auto node_index = onnx_nodes_queue.front();
@@ -802,14 +801,8 @@ std::vector<int> OnnxModelParser::SortOnnxNodeIndex(const onnx::GraphProto &onnx
                     [&](const string &name) { return node_names.count(name) == 0 && !name.empty(); })) {
       onnx_nodes_queue.pop();
       onnx_nodes_queue.push(node_index);
-      if (!find && pre_node_index == node_index) {
-        MS_LOG(ERROR) << "sort onnx node failed.";
-        return {};
-      }
-      find = false;
       pre_node_index = pre_node_index == -1 ? node_index : pre_node_index;
     } else {
-      find = true;
       pre_node_index = pre_node_index == node_index ? -1 : pre_node_index;
       sorted_node_index.push_back(node_index);
       onnx_nodes_queue.pop();
