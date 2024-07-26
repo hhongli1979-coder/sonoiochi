@@ -69,7 +69,7 @@ FuncGraphPtr MetaFuncGraph::GenerateFuncGraph(const abstract::AbstractBasePtrLis
     FuncGraphPtr fg = GenerateFromTypes(types);
     MS_EXCEPTION_IF_NULL(fg);
     MS_LOG(DEBUG) << "MetaFuncgraph: cache miss for types: " << mindspore::ToString(args_abs_list)
-                 << ", g: " << fg->ToString();
+                  << ", g: " << fg->ToString();
     cache_[types] = fg;
     return fg;
   } else {
