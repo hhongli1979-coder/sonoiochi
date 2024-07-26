@@ -176,6 +176,8 @@ void GeDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs, 
 
 void GeDeviceResManager::DefragMemory() { AscendMemoryPool::GetInstance().DefragMemory(); }
 
+void GeDeviceResManager::DumpMemory() { AscendMemoryPool::GetInstance().DumpMemory(); }
+
 // Relevant function to manage memory statistics
 size_t GeDeviceResManager::GetTotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);

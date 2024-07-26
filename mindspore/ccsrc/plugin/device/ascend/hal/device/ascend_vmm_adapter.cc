@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
+#include <iostream>
 #include <map>
+#include <ostream>
 #include <vector>
 #include <tuple>
 
 #include "utils/convert_utils_base.h"
+#include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #include "transform/symbol/symbol_utils.h"
 #include "transform/symbol/acl_rt_symbol.h"
@@ -171,6 +174,7 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
         return 0;
       } else {
         physical_handle_size_++;
+        MS_LOG(WARNING) << "aclrtMallocPhysical handle size : " << physical_handle_size_;
         if (physical_handle_size_ * kVmmAlignSize >= max_size) {
           MS_LOG(WARNING) << "Mapped too much memory, physical_handle_size_ : " << physical_handle_size_
                           << ", max_size : " << max_size << ".";
@@ -190,10 +194,7 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
     iter++;
   }
 
-  static bool enable_trace_mem = common::IsEnableAlllocConfig(common::kAllocMemoryTracker);
-  if (enable_trace_mem) {
-    MS_LOG(INFO) << "Total physical memory handle size : " << physical_handle_size_ << ".";
-  }
+  std::cout << "Total physical memory handle size : " << physical_handle_size_ << "." << std::endl;
   return size;
 }
 
@@ -257,6 +258,54 @@ size_t AscendVmmAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_
   }
   MS_LOG(DEBUG) << "After eager free, cached_handle_sets_ size : " << cached_handle_sets_.size()
                 << ", expected free size : " << size << ", real size : " << ret_size << ".";
+  return ret_size;
+}
+
+void AscendVmmAdapter::DumpDeviceMem(const std::string &file_full_path) {
+  std::ofstream ofs(file_full_path, std::ofstream::app);
+  std::ostringstream oss;
+  oss << "addr\thandle\n";
+  for (auto &[addr, handle] : vmm_map_) {
+    oss << addr << "\t" << handle << "\n";
+  }
+  ofs << oss.str();
+}
+
+size_t AscendVmmAdapter::CheckEagerFreeHandles(const DeviceMemPtr addr, const size_t size) {
+  MS_LOG(INFO) << "CheckEagerFreeHandles addr : " << addr << ", size : " << size;
+  size_t ret_size = 0;
+  auto iter = vmm_map_.lower_bound(addr);
+  if (iter == vmm_map_.end()) {
+    MS_LOG(ERROR) << "Can not find the vmm segment.";
+    return 0;
+  }
+  auto vmm_start_addr = iter->first;
+  auto free_end_addr = AddressOffset(addr, size);
+  while (true) {
+    auto vmm_end_addr = AddressOffset(vmm_start_addr, kVmmAlignSize);
+    if (vmm_end_addr > free_end_addr) {
+      break;
+    }
+    if (iter == vmm_map_.end() || iter->first != vmm_start_addr) {
+      MS_LOG(ERROR) << "Can not find the vmm segment.";
+      return 0;
+    }
+    if (iter->second == nullptr) {
+      iter++;
+      vmm_start_addr = vmm_end_addr;
+      // Here nullptr may be huge, skip do logging.
+      continue;
+    } else {
+      MS_LOG(ERROR) << "CheckEagerFreeHandles failed, address : " << iter->first << " is not unmapped.";
+      ret_size += 1;
+    }
+
+    iter++;
+    vmm_start_addr = vmm_end_addr;
+  }
+  if (ret_size > 1) {
+    MS_LOG(ERROR) << "CheckEagerFreeHandles return : " << ret_size;
+  }
   return ret_size;
 }
 }  // namespace ascend

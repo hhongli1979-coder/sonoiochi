@@ -99,6 +99,7 @@ class GeDeviceResManager : public DeviceResManager {
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
   void DefragMemory() override;
+  void DumpMemory() override;
 
   size_t GetMaxUsedMemorySize() const override;
 
