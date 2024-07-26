@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FFN_CUST_PASS_H_
-#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FFN_CUST_PASS_H_
+#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FFN_CUSTOM_PASS_H_
+#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FFN_CUSTOM_PASS_H_
 
 #include <string>
 #include <memory>
@@ -26,16 +26,16 @@
 
 namespace mindspore {
 namespace opt {
-class FFNCustPass : public MultiplePatternProcessPass {
+class FFNCustomPass : public MultiplePatternProcessPass {
  public:
   typedef std::map<std::string, std::map<std::string, std::string>> op_attrs_type;
-  explicit FFNCustPass(const op_attrs_type &op_attrs_map, const std::string &name = "FFNCustPass",
-                       bool multigraph = true)
+  explicit FFNCustomPass(const op_attrs_type &op_attrs_map, const std::string &name = "FFNCustomPass",
+                         bool multigraph = true)
       : MultiplePatternProcessPass(name, multigraph) {
     op_attrs_map_ = op_attrs_map;
   }
 
-  ~FFNCustPass() override = default;
+  ~FFNCustomPass() override = default;
 
   std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
 
@@ -49,4 +49,4 @@ class FFNCustPass : public MultiplePatternProcessPass {
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FFN_CUST_PASS_H_
+#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FFN_CUSTOM_PASS_H_
