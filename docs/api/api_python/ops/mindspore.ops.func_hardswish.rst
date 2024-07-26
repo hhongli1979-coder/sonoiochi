@@ -21,10 +21,7 @@ mindspore.ops.hardswish
         :align: center
 
     参数：
-        - **input** (Tensor) - Hard Swish的输入。支持数据类型：
-
-          - Ascend：float16、float32、bfloat16。
-          - CPU/GPU：int8、int16、int32、int64、float16、float32、float64。
+        - **input** (Tensor) - Hard Swish的输入。
 
     返回：
         Tensor，shape和数据类型与输入相同。
