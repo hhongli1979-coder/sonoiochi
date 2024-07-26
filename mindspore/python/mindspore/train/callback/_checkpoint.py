@@ -188,6 +188,7 @@ class CheckpointConfig:
                  enc_mode='AES-GCM',
                  exception_save=False,
                  crc_check=False,
+                 remove_redundancy_param=False,
                  **kwargs):
 
         if save_checkpoint_steps is not None:
@@ -233,6 +234,8 @@ class CheckpointConfig:
         self._crc_check = Validator.check_isinstance('crc_check', crc_check, bool)
         self._map_param_inc = kwargs.get('incremental', False)
         self.enable_redundance = kwargs.get('enable_redundance', False)
+        self.remove_redundancy_param = Validator.check_isinstance('remove_redundancy_param', remove_redundancy_param,
+                                                                  bool)
 
     @property
     def save_checkpoint_steps(self):
@@ -654,6 +657,22 @@ class ModelCheckpoint(Callback):
                                 self._append_dict, self._config.enc_key, self._config.enc_mode,
                                 crc_check=self._config.crc_check, incremental=self._map_param_inc,
                                 global_step_num=cb_params.cur_step_num)
+            elif self._config.remove_redundancy_param:
+                param_layout = network.parameter_layout_dict
+                rank_id = get_rank()
+                device_num = _get_device_num()
+                stage_num = _get_auto_parallel_context("pipeline_stages")
+                chunk_size = device_num // stage_num
+                initial_rank = (rank_id // chunk_size) * chunk_size
+                param_redundancy_dict = get_parameter_redundancy(param_layout, initial_rank)
+                single_params = remove_param_redundancy(param_redundancy_dict)
+                save_param_names = single_params[rank_id]
+                def choice_func(x):
+                    return x in save_param_names
+                save_checkpoint(network, cur_file, False, self._config.async_save,
+                                self._append_dict, self._config.enc_key, self._config.enc_mode,
+                                crc_check=self._config.crc_check, incremental=self._map_param_inc,
+                                choice_func=choice_func)
             else:
                 save_checkpoint(network, cur_file, self._config.integrated_save, self._config.async_save,
                                 self._append_dict, self._config.enc_key, self._config.enc_mode,
