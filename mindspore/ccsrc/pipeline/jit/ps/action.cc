@@ -67,6 +67,8 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "frontend/optimizer/fallback_rewriter.h"
 #include "pipeline/jit/ps/load_mindir.h"
+#include "pipeline/jit/ps/pass_config.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -1206,7 +1208,15 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
     }));
   }
 #endif
-  auto ret = OptimizeAction(resource, kVmPasses);
+  bool ret;
+  auto customPasses = opt::OptPassConfigLib::Instance().GetPasses();
+  if (customPasses.empty()) {
+    ret = OptimizeAction(resource, kVmPasses);
+  } else {
+    MS_LOG(INFO) << "Use custom passes, size: " << customPasses.size();
+    ret = OptimizeAction(resource, customPasses);
+  }
+
   TraceManager::CloseParserDebugInfoFlag();
   return ret;
 }

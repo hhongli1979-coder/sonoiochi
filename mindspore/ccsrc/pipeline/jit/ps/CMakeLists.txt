@@ -2,6 +2,7 @@ file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "pipeline.cc"
     "resource.cc"
     "pass.cc"
+    "pass_config.cc"
     "action.cc"
     "validator.cc"
     "remove_value_node_dup.cc"
