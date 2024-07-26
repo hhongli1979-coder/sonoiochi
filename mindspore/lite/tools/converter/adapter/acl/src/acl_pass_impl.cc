@@ -977,6 +977,16 @@ STATUS AclPassImpl::BuildGraph(const FuncGraphPtr &func_graph) {
     return lite::RET_ERROR;
   }
   MS_LOG(DEBUG) << "Build graph success.";
+  if (func_graph->get_attr(lite::kDynamicDimsKey) != nullptr) {
+    MS_LOG(ERROR) << "get attr dynamic";
+    auto dynamic_dims = GetValue<std::string>(func_graph->get_attr(lite::kDynamicDimsKey));
+    MS_LOG(ERROR) << "dynamic dims:" << dynamic_dims;
+  }
+  if (func_graph->get_attr(lite::KModelInputShape) != nullptr) {
+    MS_LOG(ERROR) << "get attr input shape";
+    auto input_shape = GetValue<std::string>(func_graph->get_attr(lite::KModelInputShape));
+    MS_LOG(ERROR) << "input shape:" << input_shape;
+  }
   return lite::RET_OK;
 }
 
@@ -1196,6 +1206,16 @@ STATUS AclPassImpl::PostProcCustomOp(const FuncGraphPtr &func_graph) {
 }
 
 bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
+  if (func_graph->get_attr(lite::kDynamicDimsKey) != nullptr) {
+    MS_LOG(ERROR) << "get attr dynamic";
+    auto dynamic_dims = GetValue<std::string>(func_graph->get_attr(lite::kDynamicDimsKey));
+    MS_LOG(ERROR) << "dynamic dims:" << dynamic_dims;
+  }
+  if (func_graph->get_attr(lite::KModelInputShape) != nullptr) {
+    MS_LOG(ERROR) << "get attr input shape";
+    auto input_shape = GetValue<std::string>(func_graph->get_attr(lite::KModelInputShape));
+    MS_LOG(ERROR) << "input shape:" << input_shape;
+  }
   MS_LOG(INFO) << "Acl pass run start.";
   if (param_->fmk_type == converter::kFmkTypeOM) {
     // func_graph is already acl custom node
@@ -1267,6 +1287,16 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
   MS_LOG(INFO) << "Acl pass run end.";
+  if (func_graph->get_attr(lite::kDynamicDimsKey) != nullptr) {
+    MS_LOG(ERROR) << "get attr dynamic";
+    auto dynamic_dims = GetValue<std::string>(func_graph->get_attr(lite::kDynamicDimsKey));
+    MS_LOG(ERROR) << "dynamic dims:" << dynamic_dims;
+  }
+  if (func_graph->get_attr(lite::KModelInputShape) != nullptr) {
+    MS_LOG(ERROR) << "get attr input shape";
+    auto input_shape = GetValue<std::string>(func_graph->get_attr(lite::KModelInputShape));
+    MS_LOG(ERROR) << "input shape:" << input_shape;
+  }
   return true;
 }
 }  //  namespace opt

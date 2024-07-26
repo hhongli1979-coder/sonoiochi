@@ -290,10 +290,12 @@ FuncGraphPtr ModelImpl::LoadGraphByBufferImpl(const void *model_buff, size_t mod
     }
   }
   if (func_graph->get_attr(lite::kDynamicDimsKey) != nullptr) {
+    MS_LOG(ERROR) << "get attr dynamic";
     auto dynamic_dims = GetValue<std::string>(func_graph->get_attr(lite::kDynamicDimsKey));
     SetModelInfo(lite::kDynamicDimsKey, dynamic_dims);
   }
   if (func_graph->get_attr(lite::KModelInputShape) != nullptr) {
+    MS_LOG(ERROR) << "get attr input shape";
     auto input_shape = GetValue<std::string>(func_graph->get_attr(lite::KModelInputShape));
     SetModelInfo(lite::KModelInputShape, input_shape);
   }
