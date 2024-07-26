@@ -43,7 +43,9 @@ void CommHandle::UpdateTaskId(size_t stream_id) {
 
 void CommHandle::WaitDeviceEvent(size_t cur_stream_id) {
   MS_EXCEPTION_IF_NULL(device_ctx_);
-  MS_EXCEPTION_IF_NULL(event_);
+  if (event_ == nullptr) {
+    return;
+  }
 
   auto cur_stream_ptr = device_ctx_->device_res_manager_->GetStream(cur_stream_id);
   event_->set_wait_stream(cur_stream_ptr);
@@ -52,6 +54,9 @@ void CommHandle::WaitDeviceEvent(size_t cur_stream_id) {
 
 void CommHandle::ReleaseMultiStreamEvent(size_t cur_stream_id) {
   MS_EXCEPTION_IF_NULL(device_ctx_);
+  if (event_ == nullptr) {
+    return;
+  }
 
   MS_LOG(DEBUG) << "WaitEvent wait stream id:" << cur_stream_id << ", record_stream_id:" << *record_stream_id_
                 << ", event:" << event_ << ", task_id_on_stream:" << *task_id_on_stream_;

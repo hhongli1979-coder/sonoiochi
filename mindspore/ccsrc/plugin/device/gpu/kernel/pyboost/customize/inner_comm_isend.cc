@@ -22,12 +22,13 @@ namespace kernel {
 namespace pyboost {
 void InnerCommIsendGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                 const Int64ImmPtr &dst, const StringImmPtr &group, const Int64ImmPtr &tag) {
+  OpRunner::InferOpOutput(op, input_tensor);
+
   MS_LOG(DEBUG) << "InnerCommIsend Launch start";
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
 
-  // TODO output abs/output tensor
-  op->set_outputs({input_tensor});
-  op->set_output_abs(input_tensor->ToAbstract());
+  // Create device address for output tensors
+  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {

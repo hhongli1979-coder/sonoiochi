@@ -23,7 +23,7 @@ namespace pyboost {
 void InnerCommIrecvGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                 const Int64ImmPtr &tag, const Int64ImmPtr &src, const ValueTuplePtr &shape,
                                 const StringImmPtr &group, const Int64ImmPtr &dtype) {
-  OpRunner::InferOpOutput(op, input_tensor, tag, src, shape, group, dtype);
+  OpRunner::InferOpOutput(op, input_tensor);
 
   MS_LOG(DEBUG) << "InnerCommIrecv Launch start";
   // Create device address for output tensors
