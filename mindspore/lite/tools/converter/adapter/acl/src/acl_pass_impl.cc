@@ -895,6 +895,7 @@ STATUS AclPassImpl::SetGraphInputShape(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_data) {
+  MS_LOG(ERROR) << "====";
   if (om_data == nullptr) {
     MS_LOG(ERROR) << "Om data is nullptr.";
     return lite::RET_ERROR;
