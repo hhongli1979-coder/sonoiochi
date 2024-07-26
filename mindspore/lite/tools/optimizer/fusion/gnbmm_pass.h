@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_GNSNZ_FUSION_H_
-#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_GNSNZ_FUSION_H_
+#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_GNBMM_PASS_H_
+#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_GNBMM_PASS_H_
 
 #include <string>
 #include <memory>
@@ -23,28 +23,26 @@
 #include <unordered_map>
 #include "tools/optimizer/common/multiple_pattern_process_pass.h"
 #include "tools/optimizer/common/gllo_utils.h"
+
 namespace mindspore {
 namespace opt {
-class GNSNZFusion : public MultiplePatternProcessPass {
+
+class GNBMMPass : public MultiplePatternProcessPass {
  public:
-  explicit GNSNZFusion(const std::string &name = "GNSNZFusion", bool multigraph = true)
+  explicit GNBMMPass(const std::string &name = "GNBMMPass", bool multigraph = true)
       : MultiplePatternProcessPass(name, multigraph) {}
 
-  ~GNSNZFusion() override = default;
-
+  ~GNBMMPass() override = default;
   std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
-
   AnfNodePtr Process(const std::string &, const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
   CNodePtr ReshapeCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
-
-  CNodePtr CreateGroupNormSiluNodeForSD15(const std::string &pattern_name, const FuncGraphPtr &func_graph,
-                                          const AnfNodePtr &node, const EquivPtr &equiv, bool use_silu) const;
-
-  const VectorRef DefineGroupNormSiluPatternForSD15() const;
-  const VectorRef DefineGroupNormSiluPatternForSD15WithoutSilu() const;
+  CNodePtr CreateGNBMMNodeForSDXL(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                                  const AnfNodePtr &node, const EquivPtr &equiv) const;
+  const VectorRef DefineGNBMMPatternForSDXL() const;
 };
+
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_GNSNZ_FUSION_H_
+#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_GNBMM_PASS_H_

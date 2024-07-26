@@ -14,42 +14,37 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FFN_CUST_FUSION_H_
-#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FFN_CUST_FUSION_H_
+#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_GNSNZ_PASS_H_
+#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_GNSNZ_PASS_H_
 
 #include <string>
 #include <memory>
 #include <vector>
-#include <map>
 #include <unordered_map>
 #include "tools/optimizer/common/multiple_pattern_process_pass.h"
 #include "tools/optimizer/common/gllo_utils.h"
 namespace mindspore {
 namespace opt {
-class FFNCustFusion : public MultiplePatternProcessPass {
+class GNSNZPass : public MultiplePatternProcessPass {
  public:
-  typedef std::map<std::string, std::map<std::string, std::string>> op_attrs_type;
-  explicit FFNCustFusion(const op_attrs_type &op_attrs_map, const std::string &name = "FFNCustFusion",
-                         bool multigraph = true)
-      : MultiplePatternProcessPass(name, multigraph) {
-    op_attrs_map_ = op_attrs_map;
-  }
+  explicit GNSNZPass(const std::string &name = "GNSNZPass", bool multigraph = true)
+      : MultiplePatternProcessPass(name, multigraph) {}
 
-  ~FFNCustFusion() override = default;
+  ~GNSNZPass() override = default;
 
   std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
 
   AnfNodePtr Process(const std::string &, const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
-  const VectorRef DefineFFNPatterbForSD() const;
-  const VectorRef DefineFFNPatterbForSDConst() const;
+  CNodePtr ReshapeCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
 
-  bool CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &weight1, const AnfNodePtr &weight2) const;
-  CNodePtr CreateFFNFusionNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv) const;
+  CNodePtr CreateGroupNormSiluNodeForSD15(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                                          const AnfNodePtr &node, const EquivPtr &equiv, bool use_silu) const;
 
-  op_attrs_type op_attrs_map_;
+  const VectorRef DefineGroupNormSiluPatternForSD15() const;
+  const VectorRef DefineGroupNormSiluPatternForSD15WithoutSilu() const;
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FFN_CUST_FUSION_H_
+#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_GNSNZ_PASS_H_
