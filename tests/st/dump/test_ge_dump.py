@@ -40,7 +40,7 @@ from tests.security_utils import security_off_wrap
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.add = P.Add()
+        self.add = P.Mul()
 
     def construct(self, x_, y_):
         return self.add(x_, y_)
