@@ -51,6 +51,8 @@ void SetBuildInfo(const AnfNodePtr &cnode, const CNodePtr &new_node, const size_
   MS_EXCEPTION_IF_NULL(cnode);
   const std::string dev_fmt = AnfAlgo::GetOutputFormat(cnode, index);
   const auto origin_shape = AnfAlgo::GetOutputDetailShape(cnode, index);
+  MS_LOG(WARNING) << ">>> NODE: " << cnode->fullname_with_scope()
+                  << "ori shape is no_shape ? : " << origin_shape->isa<abstract::NoShape>();
   TypeId output_type = AnfAlgo::GetOutputDeviceDataType(cnode, index);
   TypeId input_type = output_type;
   if (need_cast) {
@@ -178,7 +180,9 @@ const AnfNodePtr InsertIdentity::Process(const FuncGraphPtr &func_graph, const A
   CNodePtr cnode = node->cast<CNodePtr>();
   CNodePtr new_cnode = cnode;
   std::vector<size_t> trans_inputs;
+  std::vector<size_t> T;
   std::unordered_set<size_t> cast_inputs;
+  MS_LOG(WARNING) << ">>>> start InsertIdentity::Process: " << node->fullname_with_scope();
   if (common::AnfAlgo::HasNodeAttr(kAttrAclSpecialInputFormat, cnode)) {
     trans_inputs = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAclSpecialInputFormat);
     common::AnfAlgo::EraseNodeAttr(kAttrAclSpecialInputFormat, node);
@@ -187,19 +191,25 @@ const AnfNodePtr InsertIdentity::Process(const FuncGraphPtr &func_graph, const A
     auto inconsistent_inputs = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAclInconsistentInputDtype);
     std::for_each(inconsistent_inputs.begin(), inconsistent_inputs.end(),
                   [&cast_inputs](size_t index) { cast_inputs.insert(index); });
+    T = inconsistent_inputs;
     common::AnfAlgo::EraseNodeAttr(kAttrAclInconsistentInputDtype, node);
   }
+  MS_LOG(WARNING) << ">>>>> trans_inputs:" << trans_inputs << ",cast_inputs: " << T;
+  MS_LOG(WARNING) << ">>> start InsertTransIdentityForInput";
   if (!trans_inputs.empty()) {
     new_cnode = InsertTransIdentityForInput(func_graph, cnode, trans_inputs, &cast_inputs);
   }
+  MS_LOG(WARNING) << ">>> start InsertCastIdentityForInput";
   if (!cast_inputs.empty()) {
     new_cnode = InsertCastIdentityForInput(func_graph, cnode, cast_inputs);
   }
 
+  MS_LOG(WARNING) << ">>> InsertIdentityForOutput";
   if (common::AnfAlgo::HasNodeAttr(kAttrAclSpecialFormat, cnode)) {
     common::AnfAlgo::EraseNodeAttr(kAttrAclSpecialFormat, node);
     new_cnode = InsertIdentityForOutput(func_graph, new_cnode);
   }
+  MS_LOG(WARNING) << "<<<< end.";
   return new_cnode;
 }
 }  // namespace opt
