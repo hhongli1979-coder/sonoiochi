@@ -40,7 +40,7 @@ from tests.security_utils import security_off_wrap
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.add = P.Mul()
+        self.add = P.Add()
 
     def construct(self, x_, y_):
         return self.add(x_, y_)
@@ -400,7 +400,7 @@ def run_saved_data_dump_test_bf16(scenario, saved_data):
         del os.environ['ENABLE_MS_GE_DUMP']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @security_off_wrap
@@ -416,7 +416,7 @@ def test_ge_statistic_dump_bfloat16():
     run_saved_data_dump_test_bf16('test_ge_dump', 'full')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -461,7 +461,7 @@ def run_saved_data_dump_test(scenario, saved_data, enable_ge_dump=True):
             del os.environ['ENABLE_MS_GE_DUMP']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -476,7 +476,7 @@ def test_ge_statistic_dump():
     run_saved_data_dump_test('test_ge_dump', 'statistic')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -506,7 +506,7 @@ def test_ge_full_dump():
     run_saved_data_dump_test('test_ge_dump', 'full')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -520,7 +520,7 @@ def test_ge_dump_npy():
     run_ge_dump("test_ge_dump_npy")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -534,7 +534,7 @@ def test_ge_dump_complex64():
     run_ge_dump_complex("test_ge_dump_npy", "complex64")
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
