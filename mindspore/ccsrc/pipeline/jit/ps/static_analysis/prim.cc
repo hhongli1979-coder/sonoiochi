@@ -266,9 +266,8 @@ EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   auto out_cnode = out_conf->node()->cast_ptr<CNode>();
   MS_EXCEPTION_IF_NULL(out_cnode);
   if (out_cnode->empty() || (out_cnode->size() - 1) != args_conf_list.size()) {
-    MS_LOG(EXCEPTION) << "UnpackGraphPrimitive"
-                      << " args size should equal to inputs size minus 1, but args size " << args_conf_list.size()
-                      << ", inputs size " << out_cnode->size();
+    MS_LOG(EXCEPTION) << "UnpackGraphPrimitive" << " args size should equal to inputs size minus 1, but args size "
+                      << args_conf_list.size() << ", inputs size " << out_cnode->size();
   }
   AbstractBasePtrList args_abs_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
@@ -406,9 +405,8 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
   auto out_cnode = out_conf->node()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(out_cnode);
   if (out_cnode->empty() || (out_cnode->size() - 1) != args_conf_list.size()) {
-    MS_LOG(EXCEPTION) << "MixedPrecisionCast"
-                      << " args size should equal to inputs size minus 1, but args size " << args_conf_list.size()
-                      << ", inputs size " << out_cnode->size();
+    MS_LOG(EXCEPTION) << "MixedPrecisionCast" << " args size should equal to inputs size minus 1, but args size "
+                      << args_conf_list.size() << ", inputs size " << out_cnode->size();
   }
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
                        [](const ConfigPtr &ref) -> AbstractBasePtr {
@@ -470,9 +468,8 @@ EvalResultPtr SwitchEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList
   auto out_cnode = out_conf->node()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(out_cnode);
   if (out_cnode->empty() || (out_cnode->size() - 1) != args_conf_list.size()) {
-    MS_LOG(EXCEPTION) << "For 'Switch',"
-                      << " the args size should equal to inputs size minus 1, but args size " << args_conf_list.size()
-                      << ", inputs size " << out_cnode->size();
+    MS_LOG(EXCEPTION) << "For 'Switch'," << " the args size should equal to inputs size minus 1, but args size "
+                      << args_conf_list.size() << ", inputs size " << out_cnode->size();
   }
 
   // Inputs: condition, true branch, false branch
@@ -539,9 +536,8 @@ EvalResultPtr SwitchLayerEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   auto out_cnode = out_conf->node()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(out_cnode);
   if (out_cnode->empty() || (out_cnode->size() - 1) != args_conf_list.size()) {
-    MS_LOG(EXCEPTION) << "For 'SwitchLayer',"
-                      << " the args size should equal to inputs size minus 1, but args size " << args_conf_list.size()
-                      << ", inputs size " << out_cnode->size();
+    MS_LOG(EXCEPTION) << "For 'SwitchLayer'," << " the args size should equal to inputs size minus 1, but args size "
+                      << args_conf_list.size() << ", inputs size " << out_cnode->size();
   }
 
   // Inputs: condition, true branch, false branch
@@ -2742,8 +2738,8 @@ AnfNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim,
   };
 
   auto new_cnode = CheckAndConvertPrimitiveArgs(prim, graph, args_pair, eval_func, is_preprocessed);
-  MS_LOG(INFO) << "Convert primitive args: " << prim->name() << ". node: " << out_conf->node()->DebugString()
-               << ", new_node: " << new_cnode->DebugString();
+  MS_LOG(DEBUG) << "Convert primitive args: " << prim->name() << ". node: " << out_conf->node()->DebugString()
+                << ", new_node: " << new_cnode->DebugString();
   return new_cnode;
 }
 
@@ -2826,8 +2822,8 @@ EvalResultPtr PrimitiveArgsToInputsEvaluator::EvalPrim(const AnalysisEnginePtr &
 
   new_node->set_debug_info(cnode->debug_info());
   auto new_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
-  MS_LOG(INFO) << "Convert primitive args to inputs: " << prim_->ToString() << ". node: " << cnode->DebugString()
-               << ", new node: " << new_node->DebugString();
+  MS_LOG(DEBUG) << "Convert primitive args to inputs: " << prim_->ToString() << ". node: " << cnode->DebugString()
+                << ", new node: " << new_node->DebugString();
   return engine->ForwardConfig(out_conf, new_conf);
 }
 
