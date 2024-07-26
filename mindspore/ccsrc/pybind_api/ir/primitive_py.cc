@@ -411,12 +411,18 @@ BaseRef PrimitivePy::RunCellCustomBpropFunction(const py::tuple &py_args) const 
   }
 }
 
-BaseRef PrimitivePy::RunCustomOpBpropFunction(const py::tuple &py_args) const {
+BaseRef PrimitivePy::RunCustomOpBpropFunction(const py::tuple &ori_py_args) const {
   if (backward_hook_fn_.size() > 1) {
     MS_LOG(EXCEPTION) << "Multiple registration of bprop function is not supported.";
   }
   py::tuple grads;
-  SyncData(py_args);
+  SyncData(ori_py_args);
+  auto input0 = py::cast<py::tuple>(ori_py_args[0]);
+  py::list list = py::cast<py::list>(input0);
+  for (size_t i = 1; i < ori_py_args.size(); i++) {
+    list.append(ori_py_args[i]);
+  }
+  auto py_args = py::cast<py::tuple>(list);
   py::tuple converted_args(py_args.size());
   ConvertCTensorToPyTensor(py_args, &converted_args);
   MS_LOG(DEBUG) << "Get convert args size " << converted_args.size() << ", args are "
