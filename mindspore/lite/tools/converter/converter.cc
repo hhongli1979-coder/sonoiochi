@@ -850,6 +850,7 @@ int CheckTrainModel(const std::shared_ptr<ConverterPara> &param) {
 
 int CheckDevice(const std::shared_ptr<ConverterPara> &param) {
   if (param != nullptr && !(param->device.empty())) {
+    MS_LOG(ERROR) << "device:" << param->device;
     std::set valid_values = {"Ascend310", "Ascend310P", "Ascend", "GPU"};
     if (std::find(valid_values.begin(), valid_values.end(), param->device) == valid_values.end()) {
       MS_LOG(ERROR) << "INPUT ILLEGAL: device is not in {GPU, Ascend, Ascend310, Ascend310P}, got " << param->device;
@@ -1044,7 +1045,9 @@ std::string ConvertMapToString(const std::map<std::string, std::vector<int64_t>>
 }
 
 int ConverterImpl::RecordSupportedDynamicDims(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph) {
-  if (param->device != "Ascend") {
+  MS_LOG(ERROR) << "RecordSupportedDynamicDims";
+  MS_LOG(ERROR) << "device:" << param->device;
+  if (param->device != "Ascend" && param->device != "Ascend310P" && param->device != "Ascend310") {
     return RET_OK;
   }
   std::string input_shape_config_str = "";
@@ -1062,8 +1065,10 @@ int ConverterImpl::RecordSupportedDynamicDims(const std::shared_ptr<ConverterPar
       dynamic_dim_str = acl_build_section.at(kDynamicDimsSearchKey);
     }
   }
+  MS_LOG(ERROR) << input_shape_config_str << ", " << dynamic_dim_str;
   if (input_shape_config_str != "") {
     func_graph->set_attr(kInputShapeKey, MakeValue(input_shape_config_str));
+    MS_LOG(ERROR) << "set input_shape";
   } else {
     auto input_shape_param = param->input_shape;
     if (input_shape_param.size() > 0) {
@@ -1073,6 +1078,7 @@ int ConverterImpl::RecordSupportedDynamicDims(const std::shared_ptr<ConverterPar
   }
   if (dynamic_dim_str != "") {
     func_graph->set_attr(kDynamicDimsKey, MakeValue(dynamic_dim_str));
+    MS_LOG(ERROR) << "set dynamic dims";
   }
   return RET_OK;
 }
@@ -1095,6 +1101,7 @@ int ConverterImpl::LoadPluginLib(const std::shared_ptr<ConverterPara> &param) {
 
 int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size,
                            bool not_save) {
+  MS_LOG(ERROR) << "device:" << param->device;
   if (param == nullptr) {
     MS_LOG(ERROR) << "Input param is nullptr";
     return RET_ERROR;

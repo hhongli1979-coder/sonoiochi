@@ -87,9 +87,9 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string encryptionStr = "false";
   bool encryption = false;
 #endif
-  std::string device;
-  std::string chip_name;
-  std::string optimizeTransformerStr;
+  std::string device = "";
+  std::string chip_name = "";
+  std::string optimizeTransformerStr = "";
   bool optimizeTransformer = false;
 };
 }  // namespace converter
