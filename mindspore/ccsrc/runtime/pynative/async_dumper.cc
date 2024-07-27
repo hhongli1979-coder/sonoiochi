@@ -1,0 +1,53 @@
+//
+// Created by jojo on 24-7-26.
+//
+
+#include "async_dumper.h"
+
+namespace mindspore {
+namespace pynative {
+constexpr size_t kHostBufByteSize = 16;
+constexpr size_t kHostBufByteSizeHalf = 8;
+
+AsyncDumper &AsyncDumper::Get() {
+  static AsyncDumper instance;
+  return instance;
+}
+
+struct DumpAddrInfo {
+  ShapeVector shape;
+  TypeId type_id;
+  void *dev_ptr;
+  size_t size;
+};
+
+void AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
+                       const std::string &name,
+                       const std::vector<tensor::BaseTensorPtr> &tensors) {
+  std::vector<DumpAddrInfo> dump_addr_infos;
+  for (const auto &tensor : tensors) {
+    const auto &addr_info = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->address_common();
+    DumpAddrInfo
+        dump_addr_info =
+        {addr_info->shape_vector_, addr_info->dtype_id_, addr_info->pointer_ref_count_->ptr(), addr_info->size_};
+    dump_addr_infos.emplace_back(std::move(dump_addr_info));
+  }
+  auto callback = [dump_addr_infos, name, device_context]() {
+    for (const auto &dump_info : dump_addr_infos) {
+      char host_buf[kHostBufByteSize] = {0};
+      auto real_copy_size = std::min(kHostBufByteSize, dump_info.size);
+
+      auto mem_cpy_ret = device_context->GetKernelExecutor(false)->CallAclrtMemcpy(host_buf, real_copy_size,
+                                                                                   dump_info.dev_ptr, real_copy_size);
+      if (!mem_cpy_ret) {
+        MS_LOG(ERROR) << "Callback aclrtmemcpy for " << name << ". result is: " << mem_cpy_ret;
+        return;
+      }
+      MS_LOG(WARNING) << "Dump op " << name << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
+                      << " 1 " << *(reinterpret_cast<size_t *>(host_buf + kHostBufByteSizeHalf));
+    }
+  };
+  device_context->GetKernelExecutor(false)->LaunchCallback(callback, stream_id, true);
+}
+}
+}

@@ -1018,6 +1018,21 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
   MS_LOG(DEBUG) << "Status record: end do somas.";
 }
 
+bool GeKernelExecutor::CallAclrtMemcpy(void *dst, size_t host_size, const void *src, size_t src_size) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->SetContext();
+
+  auto ret = CALL_ASCEND_API(aclrtMemcpy, dst, host_size, src, src_size, ACL_MEMCPY_DEVICE_TO_HOST);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(WARNING) << "AclrtMemcpy failed, error code: " << ret;
+  }
+  return (ret == ACL_ERROR_NONE);
+}
+
 void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();

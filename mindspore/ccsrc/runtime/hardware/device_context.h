@@ -392,6 +392,9 @@ class BACKEND_EXPORT KernelExecutor {
     callback_func();
     return true;
   };
+
+  virtual bool CallAclrtMemcpy(void *dst, size_t dst_size, const void *src, size_t src_size) { return true; }
+
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
   virtual void AddMindIRPass(const KernelGraphPtr &graph) const {};
