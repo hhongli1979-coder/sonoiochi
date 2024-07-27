@@ -152,7 +152,7 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
       cached_handle_sets_.erase(cached_handle_sets_.begin());
     } else {
       if (physical_handle_size_ * kVmmAlignSize >= max_size) {
-        MS_LOG(INFO) << "Mapped too much memory, physical_handle_size_ : " << physical_handle_size_
+        MS_LOG(WARNING) << "Mapped too much memory, physical_handle_size_ : " << physical_handle_size_
                      << ", max_size : " << max_size << ", addr : " << addr << ", size : " << size << ".";
         MoveBackMappedHandle(&mapped_vmm_handle, &vmm_map_, &cached_handle_sets_);
         return 0;
@@ -194,7 +194,11 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
     iter++;
   }
 
-  std::cout << "Total physical memory handle size : " << physical_handle_size_ << "." << std::endl;
+  static size_t last_physical_handle_size = 0;
+  if (last_physical_handle_size < physical_handle_size_) {
+    last_physical_handle_size = physical_handle_size_;
+    std::cout << "Total physical memory handle size : " << physical_handle_size_ << "." << std::endl;
+  }
   return size;
 }
 
@@ -272,7 +276,7 @@ void AscendVmmAdapter::DumpDeviceMem(const std::string &file_full_path) {
 }
 
 size_t AscendVmmAdapter::CheckEagerFreeHandles(const DeviceMemPtr addr, const size_t size) {
-  MS_LOG(INFO) << "CheckEagerFreeHandles addr : " << addr << ", size : " << size;
+  MS_LOG(DEBUG) << "CheckEagerFreeHandles addr : " << addr << ", size : " << size;
   size_t ret_size = 0;
   auto iter = vmm_map_.lower_bound(addr);
   if (iter == vmm_map_.end()) {

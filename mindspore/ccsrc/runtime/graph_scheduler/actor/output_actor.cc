@@ -360,6 +360,8 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
     tensor->set_device_address(tensor_device_address);
     output_node_to_tensor_device_address_[{output_node, output_index}] = tensor_device_address;
   }
+
+  tensor->set_need_release_device_mem(true);
   return tensor;
 }
 
@@ -415,7 +417,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
                                                      tensor_device_address->GetSize(), tensor_device_address.get());
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(output_node->fullname_with_scope(),
                                                          device::AllocatorType::kOther);
-      if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get(), 999)) {
+      if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get(), kDefaultStreamIndex)) {
         MS_LOG_WITH_NODE(EXCEPTION, output_node)
           << "Device(id:" << device_context->device_context_key().device_id_
           << ") memory isn't enough and alloc failed in output actor, kernel name: "

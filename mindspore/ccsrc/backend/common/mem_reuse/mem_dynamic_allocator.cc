@@ -124,6 +124,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
     // Alloc memory failed and dump the info.
     if (!device_addr) {
       DumpDynamicMemPoolStateInfo();
+      DumpMemory();
     }
   }
 
@@ -154,7 +155,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
       (void)mem_bufs_.insert(device_addr);
     }
   }
-  MS_LOG(INFO) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
+  MS_LOG(DEBUG) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
                 << ", persistent_mem:" << from_persistent_mem << ", stream id: " << stream_id
                 << ", address:" << device_addr << ", size:" << size << "B, total allocated mem:" << TotalMemStatistics()
                 << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
@@ -596,6 +597,11 @@ std::string GetPath() {
   auto enable_hccl = ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL);
   if (enable_hccl) {
     path += "/rank_" + GetRankID() + "/";
+
+    auto path_opt = Common::CreatePrefixPath(path);
+    if (!path_opt.has_value()) {
+      MS_LOG(ERROR) << "Create path : " << path << " failed.";
+    }
   } else {
     path += "/";
   }
@@ -606,8 +612,8 @@ void DynamicMemPoolBestFit::DumpMemory() {
   MS_LOG(INFO) << "dump operation";
   std::ostringstream operation_buf;
   operation_buf << "operation\tsize\taddress\n";
-  for (auto x : operations_){
-    operation_buf << x->operation_ << "\t" << x->size_<< "\t" << x->addr_ << "\n";
+  for (auto x : operations_) {
+    operation_buf << x->operation_ << "\t" << x->size_ << "\t" << x->addr_ << "\n";
   }
   operations_.clear();
   static std::atomic<size_t> kFileCount = 0;
@@ -723,8 +729,8 @@ void DynamicMemPoolBestFit::DumpMemory() {
         MS_EXCEPTION_IF_NULL(mem_buf);
         total_used_mem_in_mem_mng += mem_buf->size_;
         osstream << " Inuse mem_buf info: size[" << mem_buf->size_ << "] address[" << mem_buf->device_addr_
-                     << "] status[" << kBufStatusString.at(mem_buf->status_) << "] stream id[" << mem_buf->stream_id_
-                     << "].\n";
+                 << "] status[" << kBufStatusString.at(mem_buf->status_) << "] stream id[" << mem_buf->stream_id_
+                 << "].\n";
       }
     }
 
@@ -744,9 +750,11 @@ void DynamicMemPoolBestFit::DumpMemory() {
     return osstream.str();
   };
 
-  std::ofstream debug_info_ofs(GetPath() + "/MemoryDebugInfo" + std::to_string(kFileCount) + ".txt", std::ofstream::app);
+  std::ofstream debug_info_ofs(GetPath() + "/MemoryDebugInfo" + std::to_string(kFileCount) + ".txt",
+                               std::ofstream::app);
   debug_info_ofs << memopry_state_info.str();
-  debug_info_ofs << func(common_mem_, std::string(kCommonMem)) << func(persistent_mem_, std::string(kPersistentParamMem));
+  debug_info_ofs << func(common_mem_, std::string(kCommonMem))
+                 << func(persistent_mem_, std::string(kPersistentParamMem));
 
   DumpDeviceMem(GetPath() + "/MemoryDeviceInfo" + std::to_string(kFileCount) + ".txt");
 }
@@ -816,7 +824,7 @@ void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) 
     if (IsMemoryPoolRecycle()) {
       (void)mem_bufs_.erase(device_addr);
     }
-    MS_LOG(INFO) << "Free memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
+    MS_LOG(DEBUG) << "Free memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
                   << ", address:" << device_addr << ", total allocated mem:" << TotalMemStatistics()
                   << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
                   << "B, used by event mem:" << TotalUsedByEventMemStatistics()
@@ -1477,7 +1485,6 @@ size_t MemStatusManager::CalActualPeak() {
 }
 
 bool DynamicMemBuf::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event) {
-  MS_LOG(INFO) << "RecordEvent user stream id : " << user_stream_id << ", stream id : " << stream_id_ << ", address : " << device_addr_ << ".";
   MS_EXCEPTION_IF_NULL(event);
   if (events_ == nullptr) {
     events_ = std::make_shared<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>>();
@@ -1496,8 +1503,6 @@ bool DynamicMemBuf::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_
 }
 
 bool DynamicMemBuf::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id) {
-  MS_LOG(INFO) << "WaitEvent user stream id : " << user_stream_id << ", stream id : " << stream_id_
-               << ", address : " << device_addr_ << ".";
   if (events_ == nullptr) {
     return false;
   }
