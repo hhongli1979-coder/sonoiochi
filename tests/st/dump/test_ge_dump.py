@@ -645,7 +645,7 @@ def test_overflow_acl_dump():
     del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -664,7 +664,7 @@ def test_acl_statistic_dump():
     del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -698,7 +698,7 @@ def test_acl_full_dump():
     run_saved_data_dump_test('test_acl_dump', 'full', False)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -716,7 +716,7 @@ def test_acl_dump_complex64():
     del os.environ['ASCEND_HOST_LOG_FILE_NUM']
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
