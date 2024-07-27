@@ -629,17 +629,6 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
                                          << trace::DumpSourceLines(kernel_);
   }
 
-  // Record mem info, because async send may free device info.
-  if (recorder_aid_ != nullptr || debug_aid_ != nullptr) {
-    SetMemInfoForDebugAndRdr();
-  }
-
-  // Debug actor is blocked, must wait debug actor callback message to process continue.
-  if (debug_aid_ != nullptr) {
-    ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPostLaunch, kernel_, input_device_tensors_,
-                              output_device_tensors_, device_contexts_[0], context, &GetAID());
-  }
-
   PostLaunchKernel(context);
 }
 
@@ -919,17 +908,9 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
                                          << trace::DumpSourceLines(kernel_);
   }
 
-  if (debug_aid_ != nullptr || recorder_aid_ != nullptr) {
-    SetMemInfoForDebugAndRdr();
-
-    if (debug_aid_ != nullptr) {
-      ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPostLaunch, kernel_, input_device_tensors_,
-                                output_device_tensors_, device_contexts_[0], context, &GetAID());
-    }
-    if (recorder_aid_ != nullptr) {
-      ActorDispatcher::Send(*recorder_aid_, &RecorderActor::RecordInfo, kernel_->fullname_with_scope(), &mem_info_,
-                            device_contexts_[0], context);
-    }
+  if (recorder_aid_ != nullptr) {
+    ActorDispatcher::Send(*recorder_aid_, &RecorderActor::RecordInfo, kernel_->fullname_with_scope(), &mem_info_,
+                          device_contexts_[0], context);
   }
 
   if (is_dynamic_shape_ && kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
@@ -1040,6 +1021,19 @@ void TrackInputMemory(const std::vector<DeviceTensor *> &input_device_tensors, c
 }
 }  // namespace
 
+void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
+  // Record mem info, because async send may free device info.
+  if (recorder_aid_ != nullptr || debug_aid_ != nullptr) {
+    SetMemInfoForDebugAndRdr();
+  }
+
+  // Debug actor is blocked, must wait debug actor callback message to process continue.
+  if (debug_aid_ != nullptr) {
+    ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPostLaunch, kernel_, input_device_tensors_,
+                              output_device_tensors_, device_contexts_[0], context, &GetAID());
+  }
+}
+
 bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch) {
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     TrackInputMemory(input_device_tensors_, GetAID().Name(), depend_shape_input_list_);
@@ -1075,6 +1069,8 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+
+    DispatchDebugActor(context);
     return ret;
   }
 
@@ -1089,6 +1085,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
 
+    DispatchDebugActor(context);
     ProcessMultiStreamAfterKernelLaunch(context);
   } else {
     ProcessMultiStreamBeforeKernelLaunch(context);
@@ -1097,6 +1094,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
 
+    DispatchDebugActor(context);
     ProcessMultiStreamAfterKernelLaunch(context);
   }
   return ret;

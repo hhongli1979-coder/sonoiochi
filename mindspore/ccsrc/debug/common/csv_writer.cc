@@ -24,13 +24,30 @@
 #include "include/common/debug/common.h"
 
 namespace mindspore {
+
+CsvWriterManager &CsvWriterManager::GetInstance() {
+  static CsvWriterManager instance;
+  return instance;
+}
+
+std::mutex &CsvWriterManager::GetCsvMutex(const std::string &file_name) {
+  if (csv_mutex_map.find(file_name) == csv_mutex_map.end()) {
+    // const std::string key = file_name;
+    // csv_mutex_map.emplace(std::move(file_name), std::mutex());
+    csv_mutex_map[file_name];
+  }
+  MS_LOG(WARNING) << "size of csv mutex map " << csv_mutex_map.size();
+  return csv_mutex_map[file_name];
+}
+
 CsvWriter &CsvWriter::GetInstance() {
   static CsvWriter instance = CsvWriter();
   return instance;
 }
 
 bool CsvWriter::OpenFile(const std::string &path, const std::string &header, bool trunc) {
-  std::shared_lock<std::shared_mutex> lock(write_mutex_);
+  // std::shared_lock<std::shared_mutex> lock(write_mutex_);
+  std::lock_guard<std::mutex> lock(CsvWriterManager::GetInstance().GetCsvMutex(path));
   if (file_.is_open() && path == file_path_str_) {
     return true;
   }
