@@ -21,7 +21,7 @@ public:
 
 class BACKEND_EXPORT AdapterManager {
 public:
-    static AdapterManager& Instance();
+    AdapterManager& Instance();
     
     void RegisterAdapter(device::DeviceType backend, const std::shared_ptr<Adapter> &adapter_ptr);
 

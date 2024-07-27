@@ -2,33 +2,7 @@
 #include "debug/data_dump/adapter.h"
 
 namespace mindspore {
-    void HookDebugger::HookPreLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
-                  const std::vector<DeviceTensor *> &output_device_tensors,
-                  const DeviceContext *device_context) {
-    auto adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
-    if (adapter != nullptr) {
-        adapter->HookPreLaunch(cnode, input_device_tensors, output_device_tensors, device_context);
-    } else {
-        MS_LOG(WARNING) << "Ascend Adapter is not found!";
-    }
-    }
-
-    void HookDebugger::HookPostLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
-                  const std::vector<DeviceTensor *> &output_device_tensors,
-                  const DeviceContext *device_context) {
-    
-    auto adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
-    if (adapter != nullptr) {
-        adapter->HookPostLaunch(cnode, input_device_tensors, output_device_tensors, device_context);
-    } else {
-        MS_LOG(WARNING) << "Ascend Adapter is not found!";
-    }
-    }
-
     void HookDebugger::HookOnStepBegin(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
-        std::string env_enable_str = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
-        std::string dump_enable_str = common::GetEnv("MINDSPORE_DUMP_CONFIG");
-
         std::vector<std::string> all_kernel_names;
         for (const auto &graph : graphs) {
             auto all_kernels = graph->execution_order();
