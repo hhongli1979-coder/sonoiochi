@@ -370,6 +370,13 @@ def one_hot(tensor, num_classes=-1):
     """
     return one_hot_ext(tensor, num_classes)
 
+# 257
+
+# 258
+from mindspore.ops.function.nn_func import mse_loss_ext as mse_loss
+# 259
+
+
 __all__ = [
     'conv_transpose2d',
     'max_pool2d',
@@ -578,4 +585,11 @@ __all__ = [
     # 324
     'elu',
     # 325
+    
+    # 257
+
+    # 258
+    'mse_loss',
+    # 259
+
 ]
