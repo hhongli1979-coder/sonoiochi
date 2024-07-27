@@ -34,6 +34,7 @@ from mindspore.train.node_strategy_pb2 import ParallelStrategyMap as ckpt_strate
 from mindspore.train.lineage_pb2 import DatasetGraph, TrainLineage, EvaluationLineage, UserDefinedInfo
 from mindspore.parallel._parallel_serialization import _make_dir
 from mindspore.ops.operations import debug_ops
+from mindspore.nn.cell import Cell
 
 
 def _convert_type(types):
@@ -320,6 +321,11 @@ def get_parameter_redundancy(layout_obj, initial_rank=0):
     """
     if isinstance(layout_obj, str):
         parameter_layout = parse_strategy_ckpt(layout_obj)
+    elif isinstance(layout_obj, Cell):
+        from mindspore.communication.management import get_process_group_ranks
+        groups_ranks = (tuple(get_process_group_ranks()),)
+        param_redundancy_dict = {param.name: groups_ranks for _, param in layout_obj.parameters_and_names()}
+        return param_redundancy_dict
     else:
         parameter_layout = {}
         for k, v in layout_obj.items():
@@ -338,7 +344,7 @@ def get_parameter_redundancy(layout_obj, initial_rank=0):
         locate_list = redundancy_matrix.reshape((-1, len(slices))).tolist()
         redundancy_dict = {}
         for index, locate in enumerate(locate_list):
-            redundancy_dict.setdefault(tuple(locate), []).append(index+initial_rank)
+            redundancy_dict.setdefault(tuple(locate), []).append(index + initial_rank)
         redundancy_list = []
         for _, indices in sorted(redundancy_dict.items()):
             redundancy_list.append(tuple(indices))

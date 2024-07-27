@@ -1211,7 +1211,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
             that matches the custom condition will be loaded. If returns ``False`` , the Parameter that
             matches the custom condition will be removed. Default: ``None`` .
         crc_check (bool) : Whether to perform crc32 validation when loading checkpoint. Default: ``False`` .
-        remove_redundancy (bool) : Whether to enable loading of checkpoint saved with redundancy removal.
+        remove_redundancy (bool): Whether to enable loading of checkpoint saved with redundancy removal.
             Redundancy removal refers to eliminating redundant data in data parallelism mode. Default: ``False`` , means
             redundant-free loading is not enabled.
         format (str): Format of the input file, can be "ckpt" or "safetensors". Default: "ckpt".
@@ -1546,7 +1546,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
                             into net when parameter name's suffix in checkpoint file is the same as the
                             parameter in the network. When the types are inconsistent perform type conversion
                             on the parameters of the same type, such as float32 to float16. Default: ``False`` .
-        remove_redundancy (bool) : Whether to enable loading of checkpoint saved with redundancy removal.
+        remove_redundancy (bool): Whether to enable loading of checkpoint saved with redundancy removal.
             Redundancy removal refers to eliminating redundant data in data parallelism mode. Default: ``False`` , means
             redundant-free loading is not enabled.
 
@@ -1619,22 +1619,17 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
                        "redundancy removed. ".format(len(param_not_load)))
         logger.warning("{} are not loaded.".format(param_not_load))
     if remove_redundancy:
+        parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        if parallel_mode == "stand_alone":
+            raise TypeError(f"The deduplication feature for loading checkpoint can only be used "
+                            f"in parallel scenarios, but got {parallel_mode}.")
         param_layout = net.parameter_layout_dict
-        if not param_layout:
-            raise ValueError(f"For load remove_redundancy ckpt, the layout of the network should not be None, "
-                             f"but got {param_layout}")
-        param_dict_set = set(parameter_dict.keys())
-        param_layout_set = set(param_layout.keys())
-        if not ckpt_not_load or param_layout_set.issubset(param_dict_set):
-            logger.warning(f"For remove_redundancy ckpt loading, the currently loaded ckpt contains the full set of "
-                           f"parameters.")
-        else:
-            rank_id = get_rank()
-            device_num = _get_device_num()
-            stage_num = _get_auto_parallel_context("pipeline_stages")
-            chunk_size = device_num // stage_num
-            initial_rank = (rank_id // chunk_size) * chunk_size
-            _single_parameter_broadcast(net, param_layout, rank_id, initial_rank)
+        rank_id = get_rank()
+        device_num = _get_device_num()
+        stage_num = _get_auto_parallel_context("pipeline_stages")
+        chunk_size = device_num // stage_num
+        initial_rank = (rank_id // chunk_size) * chunk_size
+        _single_parameter_broadcast(net, param_layout, rank_id, initial_rank)
 
     return param_not_load, ckpt_not_load
 
