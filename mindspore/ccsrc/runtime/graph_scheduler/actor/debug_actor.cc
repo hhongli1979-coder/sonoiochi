@@ -56,10 +56,10 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
     is_dataset_sink = graph->IsDatasetGraph();
   }
   auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
-  if (DumpJsonParser::GetInstance().async_dump_enabled() && enable_ge_dump != "1" &&
-      DumpJsonParser::GetInstance().IsDumpIter(step_count_num)) {
+  if (DumpJsonParser::GetInstance().async_dump_enabled() &&
+      ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) || (enable_ge_dump != "1" && !is_kbyk))) {
     bool is_init = false;
-    if (!(DumpJsonParser::GetInstance().IsDumpIter(step_count_num))) {
+    if ((enable_ge_dump !="1") && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num))) {
       is_init = true;
     } else {
       std::string dump_path = DumpJsonParser::GetInstance().path();
@@ -221,7 +221,9 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   if ((profiler == nullptr || !profiler->IsInitialized()) &&
       device_ctx_->GetDeviceType() == device::DeviceType::kAscend) {
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    ACLDump(device_id, graphs, is_kbyk);
+    if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1") {
+      ACLDump(device_id, graphs, is_kbyk);
+    }
   }
 #ifndef ENABLE_SECURITY
   if (DumpJsonParser::GetInstance().e2e_dump_enabled() && !graphs.empty()) {
