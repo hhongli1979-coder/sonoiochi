@@ -76,6 +76,7 @@
 #include "tools/common/custom_ascend_utils.h"
 #include "tools/optimizer/graph/attr_to_args_pass.h"
 #include "tools/optimizer/fusion/ffn_fusion.h"
+#include "tools/optimizer/fusion/gnsnz_fusion.h"
 #include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
@@ -104,6 +105,7 @@ constexpr auto kCustomOpGeGluV2Fusion = "GeGluV2Fusion";
 constexpr auto kLayerNormV3Fusion = "LayerNormV3Fusion";
 constexpr auto kFuseAddAndLayernorm = "FuseAddAndLayernorm";
 constexpr auto kCustomOpFFNFusion = "FFNFusion";
+constexpr auto kCustomOpGNSNZFusion = "GNSNZFusion";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
 constexpr auto kFuncType = "func_type";
@@ -661,8 +663,13 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGeGluV2Fusion}), lite::RET_ERROR,
                       "GeGluV2 op pass failed.");
   }
-  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
-      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GNSNZ") != plugin_custom_ops.end() &&
+      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") == plugin_custom_ops.end()) {
+    MS_LOG(INFO) << "using GNSNZ";
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGNSNZFusion}), lite::RET_ERROR,
+                      "GNSNZ op pass failed.");
+  } else if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
+             find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using GroupNormSilu";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion}), lite::RET_ERROR,
                       "GroupNormSilu op pass failed.");
