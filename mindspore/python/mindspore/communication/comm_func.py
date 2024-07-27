@@ -824,7 +824,7 @@ def _deal_comm_outputs(output, async_op):
         return (output, default_handle)
 
 
-def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
+def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
     """
     Send tensors to the specified dest_rank.
 
@@ -875,10 +875,10 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
     _dst = _get_group_rank_from_world_rank_from_cache_helper(dst, group)
     _op = _get_cache_prim(P.Send)(tag, _dst, group, group)
     output = _op(tensor)
-    return _deal_comm_outputs(output, async_op)
+    return _deal_comm_outputs(output, True)
 
 
-def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=False):
+def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
     """
     Receive tensors from src.
 
@@ -944,7 +944,7 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0, async_op=Fals
     dtype = tensor.dtype
     _op = _get_cache_prim(P.Receive)(tag, _src, shape, dtype, group, group)
     output = _op(tensor)
-    return _deal_comm_outputs(output, async_op)
+    return _deal_comm_outputs(output, True)
 
 
 def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=None, async_op=False):

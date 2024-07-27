@@ -414,10 +414,11 @@ def _get_group_rank_from_world_rank_from_cache_helper(world_rank_id, group):
     if group == GlobalComm.WORLD_COMM_GROUP:
         # world_rank_id is same with group_rank_id in WORLD_COMM_GROUP
         return world_rank_id
-    try:
-        return _ExistingGroup.GROUP_RANKS[group][world_rank_id]
-    except KeyError:
-        raise KeyError("For 'get_group_rank_from_world_rank_from_cache', the argument 'group' and 'world_rank_id' is not "
+    if group not in _ExistingGroup.GROUP_RANKS:
+        raise KeyError("For 'get_group_rank_from_world_rank_from_cache', the argument 'group' is not "
+                       "found in GROUP_RANKS, 'group' : {}, 'world_rank_id' : {}".format(group, world_rank_id))
+    if world_rank_id not in _ExistingGroup.GROUP_RANKS[group]:
+        raise KeyError("For 'get_group_rank_from_world_rank_from_cache', the argument 'world_rank_id' is not "
                        "found in GROUP_RANKS, 'group' : {}, 'world_rank_id' : {}".format(group, world_rank_id))
 
 

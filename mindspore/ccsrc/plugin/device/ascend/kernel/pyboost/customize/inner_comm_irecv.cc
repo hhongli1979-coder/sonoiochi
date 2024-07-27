@@ -20,10 +20,8 @@
 #include <string>
 #include "kernel/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
-#include "kernel/pyboost/comm_utils.h"
+#include "plugin/device/ascend/kernel/pyboost/customize/comm_common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -34,41 +32,29 @@ void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
   OpRunner::InferOpOutput(op, input_tensor, tag, src, shape, group, dtype);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, src, group]() {
-    auto device_context = op->device_context();
-
+  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, src, group]() {
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+    PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+
     const auto &output_tensor = op->output(0);
-
-    auto src_imm = GetValue<int64_t>(src);
-    const auto &group_str = GetValue<std::string>(group);
-
-    auto comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamID();
-    const auto &comm = device::ascend::AscendCollectiveCommLib::GetInstance().GetHcomByGroup(group_str);
-    auto data_ptr = runtime::DeviceAddressUtils::GetDevicePtrFromTensor(output_tensor);
-
-    auto comm_handle = op->comm_handle();
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), output_tensor);
-    runtime::OpExecutor::DispatchLaunchTask([device_context, op_stream_id = op->stream_id(), comm_handle,
-                                             comm_stream_id, data_ptr, hccl_count, hccl_data_type, src_imm, comm]() {
-      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
-                                         runtime::ProfilerEvent::kPyNativeLaunchTask, "Recv", false);
+    auto src_imm = GetValue<int64_t>(src);
 
-      CommUtils::GetInstance().SyncOpStream(device_context, op_stream_id, comm_stream_id);
-      auto comm_stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(comm_stream_id);
-      auto hccl_result =
-        hccl::HcclAdapter::GetInstance().HcclRecv(data_ptr, hccl_count, hccl_data_type, src_imm, comm_stream_ptr, comm);
+    auto output_data_ptr = runtime::DeviceAddressUtils::GetDevicePtrFromTensor(output_tensor);
+    auto launch_func = [output_data_ptr, hccl_count, hccl_data_type, src_imm](const HcclComm &hccl_comm,
+                                                                              void *comm_stream_ptr) {
+      auto hccl_result = hccl::HcclAdapter::GetInstance().HcclRecv(output_data_ptr, hccl_count, hccl_data_type, src_imm,
+                                                                   comm_stream_ptr, hccl_comm);
       if (hccl_result != HCCL_SUCCESS) {
         MS_LOG(EXCEPTION) << "HcomRecv failed, ret:" << hccl_result;
       }
-      comm_handle->RecordEvent(comm_stream_id);
-    });
+    };
 
-    runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op->primitive()->name(), device_context, comm_stream_id,
-                                                           output_tensor);
-    comm_handle->UpdateTaskId(comm_stream_id);
-    MS_LOG(DEBUG) << "Run device task InnerCommIrecvAscendCustomize end";
+    auto post_func = [output_tensor, op](size_t comm_stream_id) {
+      runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op->primitive()->name(), op->device_context(),
+                                                             comm_stream_id, output_tensor);
+    };
+    CommonCommAscendFunc(op, input_tensor, group, launch_func, post_func);
   }));
 }
 
