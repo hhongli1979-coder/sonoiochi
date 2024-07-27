@@ -117,6 +117,7 @@ class TrainingChecker(Callback):
         loss = _get_loss_output(net_outputs)[0]
         cur_step_num = cb_params.cur_step_num
         cur_step_time = (time.time() - self.step_time) * 1000
+        cur_batch_num = cb_params.batch_num
 
         if cur_step_num > self.skip_step_num:
             self.total_time.append(cur_step_time)
@@ -131,6 +132,7 @@ class TrainingChecker(Callback):
 
         # when enable pp, loss will be only available on the last card
         if (not self.pipeline_parallel or self.is_last_stage) and not self.experiment_mode:
+            cur_step_num = cur_step_num if cur_batch_num == 20 else cur_step_num // cur_batch_num
             real_loss = self.loss_list_std[cur_step_num - 1]
             if self.loss_mode == 'abs':
                 loss_diff = abs(loss - real_loss)
