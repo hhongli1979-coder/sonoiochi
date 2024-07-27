@@ -28,7 +28,7 @@ while getopts "r:m:d:e:l:" opt; do
         exit 1;;
     esac
 done
-
+exit 1
 cur_path=$(pwd)
 echo "cur_path is "$cur_path
 # This value could not be set to ON.

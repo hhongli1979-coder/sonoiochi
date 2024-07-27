@@ -1044,6 +1044,7 @@ std::string ConvertMapToString(const std::map<std::string, std::vector<int64_t>>
 }
 
 int ConverterImpl::RecordSupportedDynamicDims(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph) {
+  MS_LOG(ERROR) << "device: " << param->device;
   if (param->device != "Ascend") {
     return RET_OK;
   }
