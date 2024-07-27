@@ -413,8 +413,9 @@ void OutputActor::UpdateOutputDeviceAddress() {
     if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
                                                      tensor_device_address->GetSize(), tensor_device_address.get());
-      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(output_node->fullname_with_scope(), device::AllocatorType::kOther);
-      if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get(), kDefaultStreamIndex)) {
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(output_node->fullname_with_scope(),
+                                                         device::AllocatorType::kOther);
+      if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get(), 999)) {
         MS_LOG_WITH_NODE(EXCEPTION, output_node)
           << "Device(id:" << device_context->device_context_key().device_id_
           << ") memory isn't enough and alloc failed in output actor, kernel name: "
