@@ -615,7 +615,7 @@ void DynamicMemPoolBestFit::DumpMemory() {
                               std::ofstream::app);
   operation_ofs << operation_buf.str();
 
-  MS_LOG(INFO) << "Dump state info.";
+  MS_LOG(INFO) << "Dump state info, count : " << kFileCount;
   size_t total_used_size_list[kAllocatorTypeNum] = {0};
   auto fn = [&](const MemStatusManagerPtr &mem_mng, const std::string &mem_type) -> std::string {
     MS_EXCEPTION_IF_NULL(mem_mng);
@@ -709,7 +709,7 @@ void DynamicMemPoolBestFit::DumpMemory() {
     const auto &stream_ids = mem_mng->GetStreamIds();
     // Dump all the used memory buf info.
     size_t total_used_mem_in_mem_mng = 0;
-    osstream << mem_type << " all idle_mem_bufs info: counts[" << stream_ids.size() << "].\n";
+    osstream << mem_type << " all used_mem_bufs info: counts[" << stream_ids.size() << "].\n";
     for (const auto &stream_id : stream_ids) {
       auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufUsed);
       const auto &&iter = mem_mng->mem_bufs_.find(key);
