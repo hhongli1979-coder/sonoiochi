@@ -23,6 +23,8 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations.comm_ops import AllGather
 from mindspore.communication import GlobalComm
 from mindspore.common import jit
+from mindspore.communication import create_group
+from mindspore.train._utils import get_parameter_redundancy, remove_param_redundancy
 
 _ALLGATHER_CELL = None
 
@@ -113,21 +115,12 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
     """
     Broadcast single parameter to other rank in data parallel dimension.
     """
-    if not layout:
-        return
-    import mindspore as ms
-    from mindspore import Tensor
-    from mindspore.communication import get_rank, create_group, get_group_size
-    from mindspore.train._utils import get_parameter_redundancy, remove_param_redundancy
-
-    origin_parallel_mode = ms.get_auto_parallel_context("parallel_mode")
-    if origin_parallel_mode not in ("semi_auto_parallel", "auto_parallel"):
-        return
-    if cur_rank != get_rank():
-        raise ValueError(f"For parameter broadcast, the cur_rank: {cur_rank} is wrong.")
-    if initial_rank % (get_group_size() / ms.get_auto_parallel_context("pipeline_stages")) != 0:
-        raise ValueError(f"For parameter broadcast, the initial_rank: {initial_rank} is wrong.")
-    param_redundancy = get_parameter_redundancy(layout, initial_rank)
+    from mindspore import Tensor, context
+    origin_parallel_mode = context.get_auto_parallel_context("parallel_mode")
+    if layout:
+        param_redundancy = get_parameter_redundancy(layout, initial_rank)
+    else:
+        param_redundancy = get_parameter_redundancy(net)
     if not param_redundancy:
         return
     single_params = remove_param_redundancy(param_redundancy)
@@ -140,12 +133,11 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
                 continue
             if cur_rank in item:
                 param_redundancy_reversed.setdefault(item, []).append(key)
-    if not param_redundancy_reversed:
-        return
-    if cur_rank not in single_params:
+    if not param_redundancy_reversed or cur_rank not in single_params:
         return
     net_param_dict = net.parameters_dict()
-    ms.set_auto_parallel_context(parallel_mode="hybrid_parallel")
+    if context.get_context("mode") == context.GRAPH_MODE:
+        context.set_auto_parallel_context(parallel_mode="hybrid_parallel")
     for group, params in param_redundancy_reversed.items():
         create_group(str(group), list(group))
         allreduce_input = []
@@ -154,11 +146,12 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
                 raise ValueError("For parameter broadcast, the param: {param} can not be found.")
             real_param = net_param_dict[param]
             if param not in single_params[cur_rank]:
-                real_param.set_data(Tensor(np.zeros(real_param.shape), dtype=real_param.dtype))
+                real_param.set_data(Tensor(np.zeros(real_param.shape), dtype=real_param.dtype), real_param.sliced)
             allreduce_input.append(real_param)
         if not allreduce_input:
             continue
         communicator = SingleCommunicator(str(group))
         for real_param in allreduce_input:
             real_param.set_data(communicator(real_param), real_param.sliced)
-    ms.set_auto_parallel_context(parallel_mode=origin_parallel_mode)
+    if context.get_context("mode") == context.GRAPH_MODE:
+        context.set_auto_parallel_context(parallel_mode=origin_parallel_mode)
