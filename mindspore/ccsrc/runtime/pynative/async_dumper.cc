@@ -33,6 +33,7 @@ void AsyncDumper::Dump(const device::DeviceContext *device_context, size_t strea
     dump_addr_infos.emplace_back(std::move(dump_addr_info));
   }
   auto callback = [dump_addr_infos, name, device_context]() {
+    int idx = 0;
     for (const auto &dump_info : dump_addr_infos) {
       char host_buf[kHostBufByteSize] = {0};
       auto real_copy_size = std::min(kHostBufByteSize, dump_info.size);
@@ -41,10 +42,47 @@ void AsyncDumper::Dump(const device::DeviceContext *device_context, size_t strea
                                                                                    dump_info.dev_ptr, real_copy_size);
       if (!mem_cpy_ret) {
         MS_LOG(ERROR) << "Callback aclrtmemcpy for " << name << ". result is: " << mem_cpy_ret;
-        return;
+        idx++;
+        continue;
       }
-      MS_LOG(WARNING) << "Dump op " << name << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
-                      << " 1 " << *(reinterpret_cast<size_t *>(host_buf + kHostBufByteSizeHalf));
+      MS_LOG(WARNING)
+      << "Dump op " << name << " dev ptr " << dump_info.dev_ptr << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
+      << " 1 " << *(reinterpret_cast<size_t *>(host_buf + kHostBufByteSizeHalf));
+      idx++;
+    }
+  };
+  device_context->GetKernelExecutor(false)->LaunchCallback(callback, stream_id, true);
+}
+
+void AsyncDumper::DumpKernelTensors(const device::DeviceContext *device_context,
+                                   size_t stream_id,
+                                   const std::string &name,
+                                   const vector<device::KernelTensor *> &kts) {
+  std::vector<DumpAddrInfo> dump_addr_infos;
+  for (const auto &kt : kts) {
+    const auto &addr_info = kt->address_common();
+    DumpAddrInfo
+        dump_addr_info =
+        {addr_info->shape_vector_, addr_info->dtype_id_, addr_info->pointer_ref_count_->ptr(), addr_info->size_};
+    dump_addr_infos.emplace_back(std::move(dump_addr_info));
+  }
+  auto callback = [dump_addr_infos, name, device_context]() {
+    int idx = 0;
+    for (const auto &dump_info : dump_addr_infos) {
+      char host_buf[kHostBufByteSize] = {0};
+      auto real_copy_size = std::min(kHostBufByteSize, dump_info.size);
+
+      auto mem_cpy_ret = device_context->GetKernelExecutor(false)->CallAclrtMemcpy(host_buf, real_copy_size,
+                                                                                   dump_info.dev_ptr, real_copy_size);
+      if (!mem_cpy_ret) {
+        MS_LOG(ERROR) << "Callback aclrtmemcpy for " << name << ". result is: " << mem_cpy_ret;
+        idx++;
+        continue;
+      }
+      MS_LOG(WARNING)
+      << "Dump op " << name << " dev ptr " << dump_info.dev_ptr << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
+      << " 1 " << *(reinterpret_cast<size_t *>(host_buf + kHostBufByteSizeHalf));
+      idx++;
     }
   };
   device_context->GetKernelExecutor(false)->LaunchCallback(callback, stream_id, true);

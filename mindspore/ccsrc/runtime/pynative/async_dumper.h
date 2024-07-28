@@ -27,6 +27,11 @@ class BACKEND_EXPORT AsyncDumper {
             const std::string &name,
             const std::vector<tensor::BaseTensorPtr> &tensors);
 
+  void DumpKernelTensors(const device::DeviceContext *device_context,
+                        size_t stream_id,
+                        const std::string &name,
+                        const vector<device::KernelTensor *> &kts);
+
  private:
   AsyncDumper() = default;
   ~AsyncDumper() = default;
