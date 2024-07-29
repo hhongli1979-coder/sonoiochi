@@ -14,14 +14,15 @@ erf:
                 - Ascend: float16, float32, float64, int64, bool.
 
         Returns:
-            Tensor, has the same shape as the `input`. 
+            Tensor. 
             The dtype of output is float32 when dtype of `input` is in
             [bool, int64]. Otherwise output has the same dtype as the `input`.
 
         :raise TypeError: If `input` is not a Tensor.
-        :raise TypeError:
-                * GPU/CPU: If dtype of `input` is not float16, float32, float64.
-                * Ascend: If dtype of `input` is not float16, float32, float64, int64, bool.
+        :raise TypeError: If dtype of `input` is not the following:
+
+                * GPU/CPU: float16, float32, float64.
+                * Ascend: float16, float32, float64, int64, bool.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
