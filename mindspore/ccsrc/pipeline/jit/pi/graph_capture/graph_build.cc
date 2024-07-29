@@ -159,11 +159,88 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {WITH_CLEANUP_FINISH, &GraphBuilder::DoException},
   {END_FINALLY, &GraphBuilder::DoException},
   {SETUP_EXCEPT, &GraphBuilder::DoException},
+  {BUILD_TUPLE_UNPACK, &GraphBuilder::DoBuildWithUnpack},
+  {BUILD_TUPLE_UNPACK_WITH_CALL, &GraphBuilder::DoBuildWithUnpack},
+  {BUILD_LIST_UNPACK, &GraphBuilder::DoBuildWithUnpack},
+  {BUILD_SET_UNPACK, &GraphBuilder::DoBuildWithUnpack},
+  {BUILD_MAP_UNPACK, &GraphBuilder::DoBuildWithUnpack},
+  {BUILD_MAP_UNPACK_WITH_CALL, &GraphBuilder::DoBuildWithUnpack},
 };
 
 bool GraphBuilder::DoOtherBytecode(const Instr &instr) {
   MS_LOG(ERROR) << "TODO: resolve for instruction " << instr.ToString();
   return false;
+}
+
+
+bool GraphBuilder::DoBuildWithUnpack(const Instr &instr) {
+  int opcode = instr.op();
+  int iterable_count = instr.arg();
+  std::vector<ValueNode *> iterables(frame_.GetStacks().end() - iterable_count, frame_.GetStacks().end());
+  std::vector<ValueNode *> result_elements;
+  for (int i = 0; i < iterable_count; i++) {
+    auto iterable = iterables[i];
+    auto op = iterable->GetOpcode();
+    if (op == BUILD_LIST || op == BUILD_TUPLE || op == BUILD_SET) {
+      result_elements.insert(result_elements.end(), iterable->getInputs().begin(), iterable->getInputs().end());
+      continue;
+    }
+    if (opcode == BUILD_MAP_UNPACK || opcode == BUILD_MAP_UNPACK_WITH_CALL) {
+      if (iterable->GetOpcode() == BUILD_MAP) {
+        result_elements.insert(result_elements.end(), iterable->getInputs().begin(), iterable->getInputs().end());
+      } else if (iterable->GetVobj()->GetPyObject().ptr() != nullptr) {
+        PyObject *map_object = iterable->GetVobj()->GetPyObject().ptr();
+        auto keys = py::reinterpret_steal<py::object>(PyDict_Keys(map_object));
+        Py_ssize_t key_size = PyList_GET_SIZE(keys.ptr());
+        for (Py_ssize_t j = 0; i < key_size; ++i) {
+          Instr instr_get_key(LOAD_CONST, 0, py::reinterpret_borrow<py::object>(PyList_GET_ITEM(keys.ptr(), j)));
+          this->DoLoadConst(instr_get_key);
+          this->push(iterable);
+          this->DoLoadConst(instr_get_key);
+          this->DoGetItem({BINARY_SUBSCR, 0});
+        }
+        std::vector<ValueNode *> elements = {frame_.GetStacks().end() - key_size * 2, frame_.GetStacks().end()};
+        popn(key_size * 2);
+        result_elements.insert(result_elements.end(), elements.begin(), elements.end());
+      } else {
+        std::cout << "DoBuildWithUnpack iterable->GetVobj()->GetPyObject().ptr() == nullptr" << std::endl;
+        return false;
+      }
+    } else {
+      AObject *seq = iterable->GetVobj();
+      PyObject *o = (seq == nullptr) ? nullptr : seq->GetPyObject().ptr();
+      Py_ssize_t size = (o == nullptr) ? -1 : PyObject_Size(o);
+      if (size == -1) {
+        std::cout << "DoBuildWithUnpack size == -1" << std::endl;
+        return false;
+      }
+      push(iterable);
+      if (DoUnpack({UNPACK_SEQUENCE, (int)size})) {
+        std::vector<ValueNode *> elements(frame_.GetStacks().end() - size, frame_.GetStacks().end());
+        result_elements.insert(result_elements.end(), elements.begin(), elements.end());
+        popn(size);
+      } else {
+        pop();
+        std::cout << "DoBuildWithUnpack DoUnpack failed" << std::endl;
+        return false;
+      }
+    }
+  }
+  popn(iterable_count);
+  for (auto ele : result_elements) {
+    push(ele);
+  }
+  int result_element_count = result_elements.size();
+  if (opcode == BUILD_TUPLE_UNPACK || opcode == BUILD_TUPLE_UNPACK_WITH_CALL) {
+    DoBuildOp({BUILD_TUPLE, result_element_count});
+  } else if (opcode == BUILD_LIST_UNPACK) {
+    DoBuildOp({BUILD_LIST, result_element_count});
+  } else if (opcode == BUILD_SET_UNPACK) {
+    DoBuildOp({BUILD_SET, result_element_count});
+  } else if (opcode == BUILD_MAP_UNPACK || opcode == BUILD_MAP_UNPACK_WITH_CALL) {
+    DoBuildOp({BUILD_MAP, result_element_count / 2});
+  }
+  return true;
 }
 
 bool GraphBuilder::ReplaceAll(ValueNode *old_node, ValueNode *new_node, bool *is_referenced) {
@@ -1451,6 +1528,45 @@ bool GraphBuilder::DoFormatValue(const Instr &instr) {
     arg.push_back(pop());
   }
   arg.insert(arg.begin(), pop());
+  constexpr unaryfunc conv_fn[] = {nullptr, PyObject_Str, PyObject_Repr, PyObject_ASCII};
+  constexpr size_t size = sizeof(conv_fn) / sizeof(conv_fn[0]);
+  size_t which_conversion = oparg & FVC_MASK;
+  bool have_fmt_spec = (oparg & FVS_MASK) == FVS_HAVE_SPEC;
+
+  ValueNode *fmt_spec_node = have_fmt_spec ? arg.back() : nullptr;
+  ValueNode *value_node = *arg.begin();
+  py::object value = value_node->GetVobj()->GetPyObject();
+  bool not_constant = std::any_of(arg.begin(), arg.end(), [](ValueNode *i) { return !i->IsConstantValue(); });
+
+  if (0 < which_conversion && which_conversion < size) {
+    if (not_constant) {
+      value = py::object();
+      value_node = nullptr;
+    } else {
+      value = py::reinterpret_steal<py::object>(conv_fn[which_conversion](value.ptr()));
+      value_node = NewValueNode(AObject::Convert(value), Instr{LOAD_CONST, 0});
+    }
+  }
+  ValueNode *result_node = nullptr;
+  if (value.ptr() != nullptr) {
+    if (PyUnicode_CheckExact(value.ptr()) && fmt_spec_node == nullptr) {
+      result_node = value_node;
+    } else if (not_constant) {
+      /* Actually call format(). */
+      result_node = nullptr;
+    } else {
+      /* Actually call format(). */
+      PyObject *po = NULL;
+      if (fmt_spec_node != nullptr) po = fmt_spec_node->GetVobj()->GetPyObject().ptr();
+      py::object result = py::reinterpret_steal<py::object>(PyObject_Format(value.ptr(), po));
+      result_node = NewValueNode(AObject::Convert(result), Instr{LOAD_CONST, 0});
+    }
+  }
+  if (result_node != nullptr) {
+    push(result_node);
+    return true;
+  }
+
   auto vo = AObject::MakeAObject(AObject::kTypeString);
   auto v = NewValueNode(vo, instr, arg);
   push(v);
@@ -1521,6 +1637,7 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
 GraphBuilder::GraphBuilder(const PyFrameObject *f)
     : root_(this), parent_(nullptr), graph_(nullptr), current_block_(nullptr) {
   PyCodeObject *co = f->f_code;
+  cur_bci_ = -1;
   int argc = co->co_argcount + co->co_kwonlyargcount;
   argc += (co->co_flags & CO_VARARGS) ? 1 : 0;
   argc += (co->co_flags & CO_VARKEYWORDS) ? 1 : 0;
@@ -2326,7 +2443,7 @@ bool GraphBuilder::UnpackCallExDict(std::vector<ValueNode *> *params, CallNode *
 bool GraphBuilder::UnpackDynamicLengthTupleByBytecode(std::vector<ValueNode *> *params, ValueNode *args_node,
                                                       CallNode *call_node) {
   // user-defined sequence, dynamic length tuple unpack
-  if (args_node->GetVobj() && args_node->GetVobj()->GetType() != AObject::kTypeTuple) {
+  if (args_node->GetVobj() && args_node->GetVobj()->GetType() != AObject::kTypeTuple && args_node->GetVobj()->GetType() != AObject::kTypeList) {
     return false;
   }
   AbstractTuple *tuple = static_cast<AbstractTuple *>(args_node->GetVobj());
@@ -2361,7 +2478,7 @@ bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extr
     return false;
   }
   *has_kw = params->size();
-  if (args_node->GetOpcode() != BUILD_TUPLE) {
+  if (args_node->GetOpcode() != BUILD_TUPLE && args_node->GetOpcode() != BUILD_LIST) {
     return UnpackDynamicLengthTupleByBytecode(params, args_node, call_node);
   }
   params->insert(params->begin(), args_node->getInputs().begin(), args_node->getInputs().end());
@@ -2816,6 +2933,9 @@ bool GuardIterInputs(Graph *graph, ValueNode *seq_node, Py_ssize_t seq_size = -1
       return false;
     }
     TracePtr tr = graph->TraceValueNode(input_node);
+    if (tr == nullptr) {
+      return graph->GuardValueNodeClosure(input_node);
+    }
     if (!(graph->GetGuard()->GetGuard()->GuardOn(tr, GuardLevel::GEqual))) {
       MS_LOG(INFO) << "Iterator guard fail: " << seq_node->ToString();
       return false;
@@ -3005,6 +3125,60 @@ bool GraphBuilder::TraceRunForIterZip(int jump_bci) {
   return true;
 }
 
+bool GraphBuilder::TraceRunForIterDictItems(int jump_bci) {
+  ValueNode *iter_node = seek(0);
+  ValueNode *dict_node;
+  int &index = iter_node->marker_;
+  if (index == 0) {
+    ValueNode *dict_item_node = iter_node->input(0);
+    if (dict_item_node->GetOpcode() == CALL_FUNCTION && dict_item_node->input(0)->GetOpcode() == LOAD_ATTR &&
+        dict_item_node->input(0)->GetName() == "items") {
+      // call expression "dict.items()"
+      push(dict_item_node->input(0)->input(0));
+    } else {
+      DoLoadConst({LOAD_CONST, 0, py::cast<py::object>(reinterpret_cast<PyObject *>(&PyDict_Type))});
+      push(dict_item_node);
+      DoCall({CALL_FUNCTION, 1});
+    }
+    std::swap(seek(0), seek(1));
+    dict_node = seek(1);
+    if (!dict_item_node->IsConstantValue()) {
+      MS_LOG(ERROR) << "guard dict keys failed node: [ << " << dict_item_node;
+    }
+  } else {
+    dict_node = seek(1);
+  }
+  py::object key;
+  py::object dict = dict_node->GetVobj()->GetPyObject();
+  if (dict.ptr() == nullptr) {
+    MS_LOG(INFO) << "infer failed \"dict(dict_items)\"";
+    return false;
+  }
+  auto it = dict.begin();
+  auto end = dict.end();
+  for (int i = 0; it != end && i < index; ++it, ++i) {
+  }
+  if (it != end) {
+    key = py::cast<py::object>(*it);
+  }
+  if (key.ptr() == nullptr) {
+    // for end
+    pop();  // iter node
+    pop();  // dict node
+    cur_bci_ = jump_bci;
+    return true;
+  }
+  ValueNode *key_node = NewValueNode(AObject::Convert(key), LOAD_CONST, -1, {});
+  push(key_node);
+  push(dict_node);
+  push(key_node);
+  DoItemAccess({BINARY_SUBSCR, 0});
+  DoBuildOp({BUILD_TUPLE, 2});
+  index++;
+  cur_bci_ = cur_bci_ + 1;
+  return true;
+}
+
 bool IsRangeType(ValueNode *iter_node) {
   if (iter_node->input(0)->GetOpcode() != CALL_FUNCTION) {
     return false;
@@ -3033,6 +3207,8 @@ bool GraphBuilder::TraceRunForIter(const Instr &instr) {
     succ = TraceRunForIterEnumerate(instr.extra_jump()->bci());
   } else if (iterable->GetTypeObject() == &PyZip_Type) {
     succ = TraceRunForIterZip(instr.extra_jump()->bci());
+  } else if (iterable->GetTypeObject() == &PyDictItems_Type) {
+    succ = TraceRunForIterDictItems(instr.extra_jump()->bci());
   } else {
     succ = TraceRunForIterSequence(instr.extra_jump()->bci(), IsRangeType(iter_node));
   }
@@ -3128,7 +3304,7 @@ bool IsSatisfyPruneLimit(int cond, Graph *graph_, ValueNode *cond_node) {
         return true;
       }
     }
-    return false;
+    return graph_->GuardValueNodeClosure(cond_node);
   }
   PyObject *bool_value = cond_node->GetVobj()->GetPyObject().ptr();
   if (bool_value != Py_True && bool_value != Py_False) {
@@ -3991,10 +4167,15 @@ bool MindGraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int 
     return false;
   }
   py::object object = args_node->GetVobj()->GetPyObject();
-  if (!py::isinstance<py::tuple>(object)) {
+  if (!py::isinstance<py::tuple>(object) && !py::isinstance<py::list>(object)) {
     return false;
   }
-  size_t args_len = py::len(py::cast<py::tuple>(object));
+  size_t args_len = 0;
+  if (py::isinstance<py::tuple>(object)) {
+    args_len = py::len(py::cast<py::tuple>(object));
+  } else {
+    args_len = py::len(py::cast<py::list>(object));
+  }
   if (args_len == 0) {
     return true;
   }

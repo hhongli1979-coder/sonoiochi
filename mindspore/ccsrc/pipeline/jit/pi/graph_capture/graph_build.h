@@ -231,11 +231,13 @@ class GraphBuilder {
   bool TraceRunForIterSequence(int jump_bci, bool is_range_type);
   bool TraceRunForIterEnumerate(int jump_bci);
   bool TraceRunForIterZip(int jump_bci);
+  bool TraceRunForIterDictItems(int jump_bci);
 
   // bytecode operations
   bool TraceRunControl(const Instr &instr);
   bool TraceRunForIter(const Instr &instr);
   bool DoUnpack(const Instr &instr);
+  bool DoBuildWithUnpack(const Instr &instr);
   bool DoCall(const Instr &instr);
   bool DoNop(const Instr &instr);
   bool DoReturn(const Instr &instr);
