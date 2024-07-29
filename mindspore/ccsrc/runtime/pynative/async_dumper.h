@@ -22,9 +22,8 @@ class BACKEND_EXPORT AsyncDumper {
  public:
   static AsyncDumper &Get();
 
-  void Dump(const device::DeviceContext *device_context,
+  uint64_t Dump(const device::DeviceContext *device_context,
             size_t stream_id,
-            uint64_t op_id,
             const std::string &name,
             const std::vector<tensor::BaseTensorPtr> &tensors);
 

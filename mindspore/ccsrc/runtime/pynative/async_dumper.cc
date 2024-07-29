@@ -9,6 +9,12 @@ namespace pynative {
 constexpr size_t kHostBufByteSize = 16;
 constexpr size_t kHostBufByteSizeHalf = 8;
 
+static uint64_t MakeAclnnId() {
+  // Use atomic to make id generator thread safe.
+  static std::atomic<uint64_t> last_id{1};
+  return last_id.fetch_add(1, std::memory_order_relaxed);
+}
+
 AsyncDumper &AsyncDumper::Get() {
   static AsyncDumper instance;
   return instance;
@@ -21,9 +27,9 @@ struct DumpAddrInfo {
   size_t size;
 };
 
-void AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
-                       uint64_t op_id, const std::string &name,
-                       const std::vector<tensor::BaseTensorPtr> &tensors) {
+uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
+                           const std::string &name,
+                           const std::vector<tensor::BaseTensorPtr> &tensors) {
   std::vector<DumpAddrInfo> dump_addr_infos;
   for (const auto &tensor : tensors) {
     const auto &addr_info = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->address_common();
@@ -32,6 +38,7 @@ void AsyncDumper::Dump(const device::DeviceContext *device_context, size_t strea
         {addr_info->shape_vector_, addr_info->dtype_id_, addr_info->pointer_ref_count_->ptr(), addr_info->size_};
     dump_addr_infos.emplace_back(std::move(dump_addr_info));
   }
+  auto op_id = MakeAclnnId();
   auto callback = [dump_addr_infos, name, device_context, op_id]() {
     int idx = 0;
     for (const auto &dump_info : dump_addr_infos) {
@@ -52,6 +59,8 @@ void AsyncDumper::Dump(const device::DeviceContext *device_context, size_t strea
     }
   };
   device_context->GetKernelExecutor(false)->LaunchCallback(callback, stream_id, true);
+  MS_LOG(WARNING) << "Disp " << op_id;
+  return op_id;
 }
 
 void AsyncDumper::DumpKernelTensors(const device::DeviceContext *device_context,

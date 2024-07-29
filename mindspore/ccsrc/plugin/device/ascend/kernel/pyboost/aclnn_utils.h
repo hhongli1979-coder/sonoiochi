@@ -26,12 +26,6 @@
 #include "transform/acl_ir/op_api_exec.h"
 #include "runtime/pynative/async_dumper.h"
 
-static uint64_t MakeAclnnId() {
-  // Use atomic to make id generator thread safe.
-  static std::atomic<uint64_t> last_id{1};
-  return last_id.fetch_add(1, std::memory_order_relaxed);
-}
-
 #define DUMP_BY_ADDRESS(device_context, stream_id, name, addrs) \
      pynative::AsyncDumper::Get().Dump(device_context, stream_id, name, addrs);
 
