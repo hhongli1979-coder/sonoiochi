@@ -274,7 +274,7 @@ from mindspore.ops.function.math_func import remainder_ext as remainder
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 
-
+from mindspore.ops.auto_generate import trunc
 # 301
 
 
