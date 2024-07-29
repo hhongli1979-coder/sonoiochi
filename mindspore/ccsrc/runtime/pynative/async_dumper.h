@@ -33,7 +33,7 @@ class BACKEND_EXPORT AsyncDumper {
   }
 
   template <typename... T>
-  uint64_t DumpAll(const device::DeviceContext *device_context,
+  void DumpAll(const device::DeviceContext *device_context,
                 size_t stream_id,
                 const std::string &name,
                 const T &... args) {
