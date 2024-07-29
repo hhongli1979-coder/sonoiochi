@@ -142,7 +142,7 @@ class CheckpointConfig:
         exception_save (bool): Whether to save the current checkpoint when an exception occurs. Default: ``False`` .
         crc_check (bool): Whether to perform crc32 calculation when saving checkpoint and save the calculation
                           result to the end of ckpt. Default: ``False`` .
-        remove_redundancy (bool) : Whether to enable saving the checkpoint with redundancy removal.
+        remove_redundancy (bool): Whether to enable saving the checkpoint with redundancy removal.
             Redundancy removal refers to eliminating redundant data in data parallelism mode. Default: ``False`` , means
             redundant-free saving is not enabled.
         format (str): Format of the output file, can be "ckpt" or "safetensors". Default: "ckpt".
@@ -679,25 +679,34 @@ class ModelCheckpoint(Callback):
                                 crc_check=self._config.crc_check, incremental=self._map_param_inc,
                                 global_step_num=cb_params.cur_step_num)
             elif self._config.remove_redundancy:
+                parallel_mode = context.get_auto_parallel_context("parallel_mode")
+                if parallel_mode == "stand_alone":
+                    raise TypeError(f"The deduplication feature for saving checkpoint can only be used "
+                                    f"in parallel scenarios, but got {parallel_mode}.")
                 param_layout = network.parameter_layout_dict
-                if not param_layout:
-                    raise ValueError(f"For save remove_redundancy ckpt, the layout of the network should not be None, "
-                                     f"but got {param_layout}")
                 rank_id = get_rank()
-                device_num = _get_device_num()
-                stage_num = _get_auto_parallel_context("pipeline_stages")
-                chunk_size = device_num // stage_num
-                initial_rank = (rank_id // chunk_size) * chunk_size
-                param_redundancy_dict = get_parameter_redundancy(param_layout, initial_rank)
-                single_params = remove_param_redundancy(param_redundancy_dict)
-                save_param_names = single_params.get(rank_id)
-                param_layout_set = set(param_layout.keys())
-                if save_param_names == param_layout.keys():
-                    logger.warning(f"For remove_redundancy save checkpoint, the saved parameters are non-redundant.")
+                if param_layout:
+                    device_num = _get_device_num()
+                    stage_num = _get_auto_parallel_context("pipeline_stages")
+                    chunk_size = device_num // stage_num
+                    initial_rank = (rank_id // chunk_size) * chunk_size
+                    param_redundancy_dict = get_parameter_redundancy(param_layout, initial_rank)
+                    single_params = remove_param_redundancy(param_redundancy_dict)
+                    save_param_names = single_params.get(rank_id)
+                    param_layout_set = set(param_layout.keys())
+                    if save_param_names == param_layout.keys():
+                        logger.warning(
+                            f"For remove_redundancy save checkpoint, the saved parameters are non-redundant.")
 
-                def choice_func(x):
-                    return x not in param_layout_set or x in save_param_names
+                    def choice_func(x):
+                        return x not in param_layout_set or x in save_param_names
+                else:
+                    param_redundancy_dict = get_parameter_redundancy(network)
+                    single_params = remove_param_redundancy(param_redundancy_dict)
+                    save_param_names = single_params.get(rank_id)
 
+                    def choice_func(x):
+                        return x in save_param_names
                 save_checkpoint(network, cur_file, False, self._config.async_save,
                                 self._append_dict, self._config.enc_key, self._config.enc_mode,
                                 crc_check=self._config.crc_check, incremental=self._map_param_inc,
