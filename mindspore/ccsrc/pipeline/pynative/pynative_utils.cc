@@ -304,6 +304,19 @@ std::string Common::GetIdByValue(const ValuePtr &v) {
     prefix.pop_back();
     prefix += ">";
     return prefix;
+  } else if (v->isa<ValueDictionary>()) {
+    auto dic_v = v->cast<ValueDictionaryPtr>();
+    string prefix = "Dictionary<";
+    if (dic_v->size() == 0) {
+      prefix = "Empty:";
+    } else {
+      for (const auto &v : dic_v->value()) {
+        prefix += GetIdByValue(v.second) + ":";
+      }
+    }
+    prefix.pop_back();
+    prefix += ">";
+    return prefix;
   }
   MS_LOG(DEBUG) << "Get type " << v->ToString();
   return v->ToString();
