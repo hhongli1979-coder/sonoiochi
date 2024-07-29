@@ -3,6 +3,7 @@
 //
 
 #include "async_dumper.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 
 namespace mindspore {
 namespace pynative {
@@ -57,8 +58,15 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
         idx++;
         continue;
       }
-      MS_LOG(WARNING)
-      << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr << " data 0 " << tmp_tensor->ToStringRepr();
+      MS_LOG(WARNING) << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr;
+
+      auto file_name = std::to_string(op_id);
+      file_name += "_";
+      file_name += name;
+      file_name += "_";
+      file_name += std::to_string(idx);
+      DumpJsonParser::DumpToFile(file_name, tmp_tensor->data_c(), host_tensor_size, dump_info.shape, dump_info.type_id);
+
       idx++;
     }
   };
