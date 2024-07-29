@@ -577,6 +577,17 @@ nlohmann::json SaveBackendParamToFrontendParamIndex(const KernelGraphPtr &kernel
 void SaveNodesKernelInfoAndParamsName(const KernelGraphPtr &kg, const std::vector<AnfNodePtr> &isolated_nodes,
                                       nlohmann::json *const kg_json) {
   std::vector<AnfNodePtr> nodes = TopoSort(kg->get_return(), SuccIncoming, AlwaysInclude);
+  // add node in graphkernel attributes.
+  for (auto node : kg->execution_order()) {
+    auto prim = GetCNodePrimitive(node);
+    for (auto attr : prim->attrs()) {
+      if (attr.first == "func_graph") {
+        auto g = attr.second->cast<FuncGraphPtr>();
+        AnfNodePtrList n = g->TopoSort(g->get_return());
+        nodes.insert(nodes.end(), n.begin(), n.end());
+      }
+    }
+  }
   nlohmann::json kernels_info_json;
   (void)(nodes.insert(nodes.end(), isolated_nodes.begin(), isolated_nodes.end()));
   const auto &params = kg->parameters();
@@ -715,6 +726,14 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
     kg_json[kCorrespondFrontendGraph] = front_graph->ToString();
   }
   kg_json[kBackendParamToFrontendParamIndex] = SaveBackendParamToFrontendParamIndex(kg, front_graph);
+  const auto &graph_output_map_json = SaveAnfIndexToAnfIndexMap(kg->graph_output_map());
+  if (!graph_output_map_json.empty()) {
+    kg_json[kGraphOutputToFrontNodeMap] = graph_output_map_json;
+  }
+  const auto &front_node_to_graph_output_map_json = SaveAnfIndexToAnfIndexMap(kg->front_node_to_graph_output_map());
+  if (!front_node_to_graph_output_map_json.empty()) {
+    kg_json[kFrontNodeToGraphOutputMap] = front_node_to_graph_output_map_json;
+  }
   return kg_json;
 }
 
@@ -2297,6 +2316,34 @@ void HandleGraphComplexAttr(const mindspore::HashMap<GraphId, std::shared_ptr<Ke
       MS_EXCEPTION_IF_NULL(second_node);
       graph->AddRefCorrespondPairs(AnfWithOutIndex(first_node, first_index),
                                    AnfWithOutIndex(second_node, second_index));
+    }
+  }
+  if (graph_json.contains(kGraphOutputToFrontNodeMap)) {
+    const auto &out_fornt_map_json = graph_json[kGraphOutputToFrontNodeMap];
+    for (const auto &iter : out_fornt_map_json) {
+      const auto &first_name = iter.at(0);
+      const auto &first_index = iter.at(kIndexOne);
+      const auto &second_name = iter.at(kIndexTwo);
+      const auto &second_index = iter.at(kIndexThree);
+      auto first_node = context.FindBackNodeByBackName(first_name);
+      MS_EXCEPTION_IF_NULL(first_node);
+      auto second_node = context.FindFrontNodeByFrontName(second_name);
+      MS_EXCEPTION_IF_NULL(second_node);
+      graph->AddOutFrontPairs(AnfWithOutIndex(first_node, first_index), AnfWithOutIndex(second_node, second_index));
+    }
+  }
+  if (graph_json.contains(kFrontNodeToGraphOutputMap)) {
+    const auto &front_out_map_json = graph_json[kFrontNodeToGraphOutputMap];
+    for (const auto &iter : front_out_map_json) {
+      const auto &first_name = iter.at(0);
+      const auto &first_index = iter.at(kIndexOne);
+      const auto &second_name = iter.at(kIndexTwo);
+      const auto &second_index = iter.at(kIndexThree);
+      auto first_node = context.FindFrontNodeByFrontName(first_name);
+      MS_EXCEPTION_IF_NULL(first_node);
+      auto second_node = context.FindBackNodeByBackName(second_name);
+      MS_EXCEPTION_IF_NULL(second_node);
+      graph->AddFrontOutPairs(AnfWithOutIndex(first_node, first_index), AnfWithOutIndex(second_node, second_index));
     }
   }
   if (graph_json.contains(kNodesKernelInfo)) {

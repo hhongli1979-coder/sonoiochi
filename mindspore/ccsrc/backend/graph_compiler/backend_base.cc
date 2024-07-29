@@ -479,6 +479,17 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
 }
 }  // namespace
 
+bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context) {
+  // try to use kbk compile cache
+  std::pair<bool, GraphId> res = graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context);
+  if (res.first) {
+    MS_LOG(WARNING) << "Use backend compile cache.";
+    graph_id_to_device_context_[res.second] = device_context;
+    return true;
+  }
+  return false;
+}
+
 const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -518,28 +529,28 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   device_context->Initialize();
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
 
-  // Current only ascend do need do checkout in PartitionGraph
-  bool all_support = device_context->PartitionGraph(func_graph);
-  PROF_START(CompileSubGraph);
-  if (all_support) {
-    auto run_mode = device_context->GetRunMode(func_graph);
-    if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
-      auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
-      graph_id_to_device_context_[graph_id] = device_context;
+  bool use_kbk_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);
+
+  if (!use_kbk_compile_cache) {
+    // Current only ascend do need do checkout in PartitionGraph
+    bool all_support = device_context->PartitionGraph(func_graph);
+    PROF_START(CompileSubGraph);
+    if (all_support) {
+      auto run_mode = device_context->GetRunMode(func_graph);
+      if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
+        auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
+        graph_id_to_device_context_[graph_id] = device_context;
+      } else {
+        CompileSubGraph(func_graph, device_context);
+      }
     } else {
-      // Build symbol engine for root graph before partition graph
-      BuildSymbolEngine(func_graph, device::RunMode::kKernelMode);
-      CompileSubGraph(func_graph, device::RunMode::kKernelMode);
+      if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
+        ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
+      }
+      CompileSubGraph(func_graph, device_context);
     }
-  } else {
-    if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
-      ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
-    }
-    // Build symbol engine for root graph before partition graph
-    BuildSymbolEngine(func_graph, device_context->GetRunMode(func_graph));
-    CompileSubGraph(func_graph);
+    PROF_END(CompileSubGraph);
   }
-  PROF_END(CompileSubGraph);
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
@@ -568,7 +579,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
                << ", produce actor: " << actor_info;
   return actor_info;
-}
+}  // namespace compile
 
 namespace {
 void DoUnifyMindIRPass(const FuncGraphPtr &graph, const std::shared_ptr<opt::GraphOptimizer> &optimizer) {
@@ -849,11 +860,15 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   }
 }
 
-void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
+void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, DeviceContext *device_context) {
+  // Build symbol engine for root graph before partition graph
+  BuildSymbolEngine(func_graph, device::RunMode::kKernelMode);
+
   auto root_graph = func_graph;
   if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     root_graph = WrapPrimitives(func_graph);
   }
+  auto run_mode = device_context->GetRunMode(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
   auto manager = root_graph->manager();
   CompileGraph(root_graph, run_mode);
@@ -1582,6 +1597,8 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
     }
     ++graph_index;
   }
+
+  graph_compiler_->CacheGraphKbk(graphs);
 
   auto parser = std::make_shared<ControlNodeParser>();
   const auto &root_output =
