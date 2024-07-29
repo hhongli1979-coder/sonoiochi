@@ -96,8 +96,8 @@ std::shared_ptr<Graph> TestPartition::MakeMatMulData(int numNode) {
 
   std::vector<int64_t> edgeHead(edgeNum);  // int edgeHead[8] = {0,2,4,6,1,3,5,7};
   std::vector<int64_t> edgeTail(edgeNum);  // int edgeTail[8] = {2,4,6,8,2,4,6,8};
-  std::vector<std::string> node_param_name_vec = {".projection.weight", ".mapping.weight",
-	  ".attention.dense2.weight", ".attention_norm.weight"};
+  std::vector<std::string> node_param_name_vec = {".projection.weight", ".mapping.weight", ".attention.dense2.weight",
+     ".attention_norm.weight"};
 
   for (int i = 0; i < edgeNum; i++) {
     edgeHead[i] = i;
