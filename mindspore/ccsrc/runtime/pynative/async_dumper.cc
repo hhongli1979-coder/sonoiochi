@@ -30,6 +30,13 @@ struct DumpAddrInfo {
   size_t size;
 };
 
+std::string GetRealDumpPath() {
+  static uint32_t rank_id = GetRankId();
+  std::string dump_path = GenerateDumpPath(0, rank_id);
+  static auto prefix = common::GetEnv("MS_PYNATIVE_ASYNC_DUMP_PATH");
+  return prefix + dump_path;
+}
+
 uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
                            const std::string &name,
                            const std::vector<tensor::BaseTensorPtr> &tensors) {
@@ -44,8 +51,7 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
   auto op_id = MakeAclnnId();
   auto callback = [dump_addr_infos, name, device_context, op_id]() {
     int idx = 0;
-    static uint32_t rank_id = GetRankId();
-    std::string dump_path = GenerateDumpPath(0, rank_id);
+    auto dump_path = GetRealDumpPath();
     for (const auto &dump_info : dump_addr_infos) {
       auto tmp_tensor = std::make_shared<tensor::BaseTensor>(dump_info.type_id, dump_info.shape);
       auto host_tensor_size = LongToSize(tmp_tensor->data().nbytes());
