@@ -22,7 +22,7 @@ struct DumpAddrInfo {
 };
 
 void AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
-                       const std::string &name,
+                       uint64_t op_id, const std::string &name,
                        const std::vector<tensor::BaseTensorPtr> &tensors) {
   std::vector<DumpAddrInfo> dump_addr_infos;
   for (const auto &tensor : tensors) {
@@ -32,7 +32,7 @@ void AsyncDumper::Dump(const device::DeviceContext *device_context, size_t strea
         {addr_info->shape_vector_, addr_info->dtype_id_, addr_info->pointer_ref_count_->ptr(), addr_info->size_};
     dump_addr_infos.emplace_back(std::move(dump_addr_info));
   }
-  auto callback = [dump_addr_infos, name, device_context]() {
+  auto callback = [dump_addr_infos, name, device_context, op_id]() {
     int idx = 0;
     for (const auto &dump_info : dump_addr_infos) {
       char host_buf[kHostBufByteSize] = {0};
@@ -46,7 +46,7 @@ void AsyncDumper::Dump(const device::DeviceContext *device_context, size_t strea
         continue;
       }
       MS_LOG(WARNING)
-      << "Dump op " << name << " dev ptr " << dump_info.dev_ptr << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
+      << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
       << " 1 " << *(reinterpret_cast<size_t *>(host_buf + kHostBufByteSizeHalf));
       idx++;
     }

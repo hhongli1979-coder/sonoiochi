@@ -1177,6 +1177,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     }
     pynative::AsyncDumper::Get().DumpKernelTensors(device_context_,
                                                    AscendStreamMng::GetInstance().GetStreamId(stream),
+                                                   kernel->fullname_with_scope() + "-in",
+                                                   inputs);
+    pynative::AsyncDumper::Get().DumpKernelTensors(device_context_,
+                                                   AscendStreamMng::GetInstance().GetStreamId(stream),
                                                    kernel->fullname_with_scope(),
                                                    outputs);
   }
