@@ -113,6 +113,9 @@ void TestActivationCost::TearDown() {
   // destroy resources
 }
 
+/// Feature: test different costs for Activation Cost 
+/// Description:
+/// Expectation: success
 TEST_F(TestActivationCost, test_CostGeneration) {
   // Currently, the implementation of GetForwardCommCost() method
   // does not check the tensor layouts information, instead, it checks the

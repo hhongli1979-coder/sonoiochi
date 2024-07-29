@@ -161,6 +161,9 @@ TEST_F(TestPartition, test_GetWeights) {
   ASSERT_GE(wop3, wop4);
 }
 
+/// Feature: test GetWeights with different OperatorType
+/// Description:
+/// Expectation: success
 TEST_F(TestPartition, test_GetWeights2) {
   std::shared_ptr<Graph> graph = MakeMatMulData(3);
 
@@ -220,6 +223,9 @@ TEST_F(TestPartition, test_PartitionNode) {
   ASSERT_EQ(str.outputTensor.str_w, 1);
 }
 
+/// Feature: test PartitionNode with nodes of type kRecBatchMatMul
+/// Description:
+/// Expectation: success
 TEST_F(TestPartition, test_PartitionNode2) {
   std::shared_ptr<Graph> graph = MakeMatMulData(9);
 
@@ -246,6 +252,9 @@ TEST_F(TestPartition, test_PartitionNode2) {
   ASSERT_EQ(str.outputTensor.str_w, 0.5);
 }
 
+/// Feature: test PartitionNode with nodes of type kRecPooling
+/// Description:
+/// Expectation: success
 TEST_F(TestPartition, test_PartitionNode3) {
   std::shared_ptr<Graph> graph = MakeMatMulData(9);
   
@@ -258,6 +267,9 @@ TEST_F(TestPartition, test_PartitionNode3) {
   ASSERT_EQ(str.outputTensor.str_w, 1);
 }
 
+/// Feature: test PartitionNode with nodes of type kRecReLU
+/// Description:
+/// Expectation: success
 TEST_F(TestPartition, test_PartitionNode4) {
   std::shared_ptr<Graph> graph = MakeMatMulData(9);
 
@@ -270,6 +282,9 @@ TEST_F(TestPartition, test_PartitionNode4) {
   ASSERT_EQ(str.outputTensor.str_w, 1);
 }
 
+/// Feature: test PartitionNode with nodes of type kRecBiasAdd
+/// Description:
+/// Expectation: success
 TEST_F(TestPartition, test_PartitionNode5) {
   std::shared_ptr<Graph> graph = MakeMatMulData(9);
 
@@ -282,10 +297,13 @@ TEST_F(TestPartition, test_PartitionNode5) {
   ASSERT_EQ(str.outputTensor.str_w, 1);
 }
 
+/// Feature: test PartitionNode with nodes of type kRecElmWiseOp
+/// Description:
+/// Expectation: success
 TEST_F(TestPartition, test_PartitionNode6) {
   std::shared_ptr<Graph> graph = MakeMatMulData(9);
 
-  graph->nodes[2].apply.op_type = OperatorType::kRecElmWiseOp;;
+  graph->nodes[2].apply.op_type = OperatorType::kRecElmWiseOp;
   Graph::NodeType node2 = graph->nodes[2];
   std::vector<std::pair<std::string, StrategyRec>> nameToStrategy;
   bool isTraining = true;
