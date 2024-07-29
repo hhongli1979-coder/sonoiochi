@@ -276,6 +276,7 @@ class GraphBuilder {
   const auto &frame() const { return frame_; }
 
  protected:
+  GraphBuilderPtr sub_graph = nullptr;
   GraphBuilder *root_;
   GraphBuilder *parent_;
   Graph *graph_;
@@ -349,6 +350,8 @@ class MindGraphBuilder : public GraphBuilder {
   std::string co_name_;
   AbstractWrapperPtr HandleMultiOp(const Instr &instr, const std::vector<ValueNode *> &p, bool is_compare);
   AbstractWrapperPtr HandleBuildOp(const Instr &instr, const std::vector<ValueNode *> &p);
+
+  FuncGraphPtr BuildForwardGraph(CallNode *call_node);
 };
 }  // namespace pijit
 }  // namespace mindspore

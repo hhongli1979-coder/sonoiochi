@@ -37,6 +37,7 @@
 #include "mindspore/core/ir/cell.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
+#include "pipeline/jit/pi/external.h"
 
 namespace mindspore {
 namespace pijit {
@@ -2874,6 +2875,7 @@ StopTraceReason GraphBuilder::HandleCall(int depth) {
   PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(callable_info.ptr()));
   PyObject *globals = PyFunction_GET_GLOBALS(callable_info.ptr());
   auto subgraph = GraphBuilder::Creator(this->root_ ? this->root_ : this, this, co, globals, trace_flag());
+  this->sub_graph = subgraph;
 
   // frame build
   FrameStates *frame = &(subgraph->frame_);
@@ -3747,6 +3749,49 @@ std::pair<bool, std::vector<py::object>> MindGraphBuilder::GetInputsObject(CallN
   return std::pair<bool, std::vector<py::object>>(true, input_objects);
 }
 
+FuncGraphPtr MindGraphBuilder::BuildForwardGraph(CallNode *call_node) {
+  auto grad_net_node = static_cast<CallNode *>(call_node->input(0));
+  if (grad_net_node == nullptr) {
+    return nullptr;
+  }
+  std::vector<ValueNode *> args_value_nodes;
+  (void)std::copy(call_node->getInputs().begin() + 1, call_node->getInputs().end(),
+                  std::back_inserter(args_value_nodes));
+  constexpr size_t grad_operation_index = 0;
+  constexpr size_t forward_node_index = 1;
+  auto grad_operation_node = grad_net_node->input(grad_operation_index);
+  auto grad_object = grad_operation_node->GetVobj()->GetPyObject();
+  auto forward_node = grad_net_node->input(forward_node_index);
+  bool has_sense = (grad_object.attr("sens_param").ptr() == Py_True);
+  push(forward_node);
+  // TODO：need to handle kwargs inputs.
+  if (!has_sense) {
+    MS_LOG(ERROR) << "Build forward graph with no sense input.";
+    for (auto arg : args_value_nodes) {
+      push(arg);
+    }
+    int arg_size = call_node->GetOpcode() == CALL_FUNCTION ? args_value_nodes.size() : args_value_nodes.size() - 1;
+    DoCall({call_node->GetOpcode(), arg_size});
+  } else {
+    if (call_node->GetOpcode() == CALL_FUNCTION) {
+      for (size_t i = 0; i < args_value_nodes.size() - 1; ++i) {
+        push(args_value_nodes[i]);
+      }
+      DoCall({CALL_FUNCTION, (int)args_value_nodes.size() - 1});
+    } else {
+      MS_LOG(ERROR) << "sense with kwargs not implemented.";
+      return nullptr;
+    }
+  }
+  pop();
+  auto tmp_builder = std::dynamic_pointer_cast<MindGraphBuilder>(this->sub_graph);
+  if (tmp_builder == nullptr) {
+    MS_LOG(ERROR) << "Failed to get sub graph builder.";
+    return nullptr;
+  }
+  return tmp_builder->FGBuilder()->graph();
+}
+
 py::object MindGraphBuilder::ResolveGradCall(CallNode *call_node, StopTraceReason *stop_reason) {
   auto grad_net_node = static_cast<CallNode *>(call_node->input(0));
   if (grad_net_node == nullptr) {
@@ -3764,6 +3809,10 @@ py::object MindGraphBuilder::ResolveGradCall(CallNode *call_node, StopTraceReaso
     MS_LOG(WARNING) << "Guard GradOperation value node failed, value node: "
                     << grad_net_node->input(grad_operation_index)->ToString();
   }
+
+  auto forward_net_object = grad_net_node->input(forward_net_index)->GetVobj()->GetPyObject();
+  (void)pi_jit_should_compile(forward_net_object, py::dict(), py::none());
+
   bool guard_forward_net = graph_->GuardValueNode(grad_net_node->input(forward_net_index), GId);
   if (!guard_forward_net) {
     MS_LOG(WARNING) << "Guard forward net value node for GradOperation failed, value node: "
@@ -3774,7 +3823,15 @@ py::object MindGraphBuilder::ResolveGradCall(CallNode *call_node, StopTraceReaso
   std::vector<ValueNode *> args_value_nodes;
   (void)std::copy(call_node->getInputs().begin() + 1, call_node->getInputs().end(),
                   std::back_inserter(args_value_nodes));
-  auto ret = FGBuilder()->BuildGradNode(grad_net_wrapper, HandleInputArgs(args_value_nodes), need_unpack);
+  auto forward_fg = BuildForwardGraph(call_node);
+  if (forward_fg == nullptr) {
+    MS_LOG(ERROR) << "Build forward fg failed.";
+    return py::object();
+  } else {
+    DumpIR("tmp_forward.ir", forward_fg);
+  }
+
+  auto ret = FGBuilder()->BuildGradNode(grad_net_wrapper, forward_fg, HandleInputArgs(args_value_nodes), need_unpack);
   if (ret != nullptr) {
     call_node->SetVobj(AObject::Convert(ret));
     call_node->set_abstract_wrapper(ret);

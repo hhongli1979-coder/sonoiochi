@@ -38,6 +38,8 @@ class AbstractWrapper {
 
   static py::object ConvertToPyObject(const AbstractWrapperPtr &wrapper);
   static py::object ConvertToPyObject(const AbstractBasePtr &abstract);
+  static py::object FetchPythonObject(const AbstractWrapperPtr &wrapper);
+  static bool MarkObjectPiJItShouldCompile(const py::object &object);
 
  private:
   AbstractBasePtr abstract_;
