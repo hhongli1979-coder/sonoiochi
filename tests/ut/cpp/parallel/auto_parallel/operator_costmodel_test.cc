@@ -113,7 +113,7 @@ void TestActivationCost::TearDown() {
   // destroy resources
 }
 
-/// Feature: test different costs for Activation Cost 
+/// Feature: test different costs for Activation 
 /// Description:
 /// Expectation: success
 TEST_F(TestActivationCost, test_CostGeneration) {
@@ -171,6 +171,9 @@ void TestPReLUCost::TearDown() {
   // destroy resources
 }
 
+/// Feature: test different costs for PReLU
+/// Description:
+/// Expectation: success
 TEST_F(TestPReLUCost, test_CostGeneration) {
   TensorLayout input_layout, param_layout, output_layout;
   Shape input_shape = {32, 32, 32, 32};
@@ -233,6 +236,9 @@ void TestBatchNormCost::TearDown() {
   // destroy resources
 }
 
+/// Feature: test different costs for BatchNorm
+/// Description:
+/// Expectation: success
 TEST_F(TestBatchNormCost, test_CostGeneration) {
   TensorLayout input_layout, param_layout, output_layout;
   Shape input_shape = {32, 32, 32, 32};
@@ -292,6 +298,9 @@ void TestSoftmaxCost::TearDown() {
   // destroy resources
 }
 
+/// Feature: test different costs for Softmax
+/// Description:
+/// Expectation: success
 TEST_F(TestSoftmaxCost, test_CostGeneration) {
   TensorLayout input_layout, param_layout, output_layout;
   Shape input_shape = {32, 32, 32, 32};
@@ -351,6 +360,9 @@ void TestBatchParallelCost::TearDown() {
   // destroy resources
 }
 
+/// Feature: test different costs in BatchParallel
+/// Descrption:
+/// Expectation: success
 TEST_F(TestBatchParallelCost, test_CostGeneration) {
   TensorLayout input_layout, param_layout, output_layout;
   Shape input_shape = {32, 32, 32, 32};
@@ -410,6 +422,9 @@ void TestVirtualDatasetCost::TearDown() {
   // destroy resources
 }
 
+/// Feature: test different costs for VirtualDataset
+/// Description:
+/// Expectation: success
 TEST_F(TestVirtualDatasetCost, test_CostGeneration) {
   TensorLayout input_layout, param_layout, output_layout;
   Shape input_shape = {32, 32, 32, 32};
@@ -469,6 +484,9 @@ void TestOneHotCost::TearDown() {
   // destroy resources
 }
 
+/// Feature: test different costs for OneHot
+/// Description:
+/// Expectation: success
 TEST_F(TestOneHotCost, test_CostGeneration) {
   TensorLayout input_layout, param_layout, output_layout;
   Shape input_shape = {32, 32, 32, 32};
@@ -528,6 +546,9 @@ void TestSoftmaxCrossEntropyWithLogitsCost::TearDown() {
   // destroy resources
 }
 
+/// Feature: test different costs for SoftmaxCrossEntropyWithLogits
+/// Description:
+/// Expectation: success
 TEST_F(TestSoftmaxCrossEntropyWithLogitsCost, test_CostGeneration) {
   TensorLayout input_layout, param_layout, output_layout;
   Shape input_shape = {32, 32, 32, 32};
