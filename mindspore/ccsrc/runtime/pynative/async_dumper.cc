@@ -42,19 +42,23 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
   auto callback = [dump_addr_infos, name, device_context, op_id]() {
     int idx = 0;
     for (const auto &dump_info : dump_addr_infos) {
-      char host_buf[kHostBufByteSize] = {0};
-      auto real_copy_size = std::min(kHostBufByteSize, dump_info.size);
+      auto tmp_tensor = std::make_shared<tensor::BaseTensor>(dump_info.type_id, dump_info.shape);
+      auto host_tensor_size = tmp_tensor->data().nbytes();
+      if (host_tensor_size != dump_info.size) {
+        MS_LOG(ERROR) << "Size not equal, host_tensor_size " << host_tensor_size << " dump_info.size " << dump_info.size;
+        idx++;
+        continue;
+      }
 
-      auto mem_cpy_ret = device_context->GetKernelExecutor(false)->CallAclrtMemcpy(host_buf, real_copy_size,
-                                                                                   dump_info.dev_ptr, real_copy_size);
+      auto mem_cpy_ret = device_context->GetKernelExecutor(false)->CallAclrtMemcpy(tmp_tensor->data_c(), host_tensor_size,
+                                                                                   dump_info.dev_ptr, host_tensor_size);
       if (!mem_cpy_ret) {
         MS_LOG(ERROR) << "Callback aclrtmemcpy for " << name << ". result is: " << mem_cpy_ret;
         idx++;
         continue;
       }
       MS_LOG(WARNING)
-      << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
-      << " 1 " << *(reinterpret_cast<size_t *>(host_buf + kHostBufByteSizeHalf));
+      << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr << " data 0 " << tmp_tensor->ToStringRepr();
       idx++;
     }
   };
