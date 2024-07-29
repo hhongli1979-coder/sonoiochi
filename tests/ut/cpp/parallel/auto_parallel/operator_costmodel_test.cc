@@ -55,6 +55,9 @@ void TestMatMulCost::TearDown() {
   // destroy resources
 }
 
+/// Feature: test different costs for MatMul
+/// Description:
+/// Expectation: success
 TEST_F(TestMatMulCost, test_CostGeneration) {
   // Currently, the implementation of GetForwardCommCost() method
   // does not check the tensor layouts information, instead, it checks the
