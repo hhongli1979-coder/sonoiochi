@@ -16,6 +16,9 @@
 from __future__ import absolute_import
 import inspect
 import types
+from typing import Any
+import functools
+import collections
 
 import mindspore as ms
 from mindspore import nn
@@ -29,7 +32,9 @@ from mindspore.train.loss_scale_manager import DynamicLossScaleManager, LossScal
 from mindspore import boost, context
 from mindspore.ops import operations as P
 from mindspore.ops import Primitive
+from mindspore.ops import auto_generate as gen
 from mindspore import log as logger
+from mindspore._c_expression.amp import pop_amp_strategy, push_amp_strategy, create_amp_strategy, AmpLevel
 
 
 AMP_WHITE_LIST = [
@@ -52,7 +57,10 @@ AMP_WHITE_LIST = [
     P.BatchMatMul,
     P.PReLU,
     P.ReLU,
-    P.Ger
+    P.Ger,
+    gen.Convolution,
+    P.Einsum,
+    P.Dense,
 ]
 
 
@@ -60,8 +68,44 @@ AMP_BLACK_LIST = [
     nn.BatchNorm1d,
     nn.BatchNorm2d,
     nn.BatchNorm3d,
-    nn.LayerNorm
+    nn.LayerNorm,
+    P.ACos,
+    P.Asin,
+    P.Cosh,
+    P.Erfinv,
+    P.Exp,
+    P.Expm1,
+    P.Log,
+    P.Log1p,
+    P.Reciprocal,
+    P.Rsqrt,
+    P.Sinh,
+    P.Tan,
+    P.Pow,
+    P.Softplus,
+    gen.SoftplusExt,
+    P.LayerNorm,
+    gen.LayerNormExt,
+    gen.GroupNorm,
+    P.KLDivLoss,
+    P.SmoothL1Loss,
+    P.MultilabelMarginLoss,
+    P.SoftMarginLoss,
+    P.TripletMarginLoss,
+    P.MultiMarginLoss,
+    P.BCEWithLogitsLoss,
+    P.Cdist,
+    P.Renorm,
+    P.BatchNorm,
+    P.ReduceProd,
+    P.Softmax,
+    P.LogSoftmax,
+    P.CumProd,
+    P.CumSum
 ]
+
+# Indicates which inputs of primitives need to be converted
+AMP_PRIM_ARG_TABLE = collections.defaultdict(list, {})
 
 # Primitives in inner amp black list will not be converted in O2/O3
 _INNER_AMP_BLACK_LIST = []
@@ -302,6 +346,41 @@ def _auto_black_list(network, black_list, dtype):
     return network
 
 
+class amp_decorator:
+    """
+    Auto mixed precision decorator.
+    Type of lists: List[Tuple[str, List[int]]]
+    """
+    def __init__(self, amp_level, amp_dtype, white_list, black_list):
+        self.amp_level = amp_level
+        self.amp_dtype = amp_dtype
+        self.white_list = white_list
+        self.black_list = black_list
+
+    def __enter__(self):
+        push_amp_strategy(self.amp_level, self.amp_dtype, self.white_list, self.black_list)
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any):
+        pop_amp_strategy()
+
+
+def _set_amp_decorator(obj, amp_level, amp_dtype, white_list, black_list):
+    """
+    Set auto mixed precision context decorator for object.
+    Type of lists: List[Tuple[str, List[int]]]
+    """
+    if inspect.isfunction(obj) or inspect.ismethod(obj):
+        @functools.wraps(obj)
+        def wrapper(*args, **kwargs):
+            with amp_decorator(amp_level, amp_dtype, white_list, black_list):
+                return obj(*args, **kwargs)
+        return wrapper
+    if isinstance(obj, nn.Cell):
+        obj.construct = _set_amp_decorator(obj.construct, amp_level, amp_dtype, white_list, black_list)
+        return obj
+    raise TypeError(f"For amp_level '{amp_level}', the network type should be Cell or function, bot got {type(obj)}.")
+
+
 def auto_mixed_precision(network, amp_level="O0", dtype=mstype.float16):
     """
     Returns a network processed with auto mixed precision.
@@ -350,12 +429,13 @@ def auto_mixed_precision(network, amp_level="O0", dtype=mstype.float16):
             - "O2": Keep full precision operations for cells and operators in blacklist, and convert the rest
               to lower precision operations.
             - "O3": Cast network to lower precision.
+            - "auto": Automatically determine the the accuracy of operators based on the blacklist and whitelist.
 
         dtype (Type): The type used in lower precision calculations, can be ``mstype.float16`` or ``mstype.bfloat16`` ,
             default: ``mstype.float16`` .
 
     Raises:
-        TypeError: If `network` is not a Cell.
+        TypeError: If `network` is not a Cell or a function.
         ValueError: If `dtype` is not one of ``mstype.float16`` , ``mstype.bfloat16`` .
         ValueError: If `amp_level` is not within the supported range.
 
@@ -368,7 +448,12 @@ def auto_mixed_precision(network, amp_level="O0", dtype=mstype.float16):
         >>> net = amp.auto_mixed_precision(network, amp_level)
     """
     if not isinstance(network, nn.Cell):
-        raise TypeError("The network type should be Cell.")
+        if amp_level == "auto":
+            if not inspect.isfunction(network) and not inspect.ismethod(network):
+                raise TypeError("For amp_level 'auto', the network type should be Cell or function.")
+            # function is supported for amp_level 'auto'
+        else:
+            raise TypeError(f"For amp_level '{amp_level}', the network type should be Cell.")
 
     if dtype not in (mstype.float16, mstype.bfloat16):
         raise ValueError(f"The dtype should be one of (mstype.float16, mstype.bfloat16), but got {dtype}.")
@@ -377,7 +462,7 @@ def auto_mixed_precision(network, amp_level="O0", dtype=mstype.float16):
         return network
 
     # Return network if the same amp level has already been configurated
-    if getattr(network, "_amp_level") in ("O1", "O2", "O3"):
+    if hasattr(network, "_amp_level") and getattr(network, "_amp_level") in ("O1", "O2", "O3"):
         logger.warning(f"The network's auto mixed-precision level is adjusted from {getattr(network, '_amp_level')} "
                        f"to {amp_level}, and repeated calls to mixed-precision interfaces can cause performance "
                        f"degradation.")
@@ -396,6 +481,16 @@ def auto_mixed_precision(network, amp_level="O0", dtype=mstype.float16):
         else:
             network.to_float(dtype)
             network = _OutputTo32(network)
+    elif amp_level == "auto":
+        white_list = [(prim.__name__, AMP_PRIM_ARG_TABLE[prim]) for prim in AMP_WHITE_LIST \
+                      if issubclass(prim, Primitive)]
+        black_list = [(prim.__name__, AMP_PRIM_ARG_TABLE[prim]) for prim in AMP_BLACK_LIST \
+                      if issubclass(prim, Primitive)]
+        # set amp_strategy attribute for the object
+        amp_strategy = create_amp_strategy(AmpLevel.AmpAuto, dtype, white_list, black_list)
+        setattr(network, "amp_strategy", amp_strategy)
+        # set amp_strategy context decorator for the object
+        network = _set_amp_decorator(network, AmpLevel.AmpAuto, dtype, white_list, black_list)
     else:
         raise ValueError("The amp level {} is not supported".format(amp_level))
 
@@ -711,9 +806,10 @@ def get_black_list():
 def custom_mixed_precision(network, *, white_list=None, black_list=None, dtype=mstype.float16):
     """
     Custom mixed precision by setting whitelist or blacklist.
-    When the `white_list` is provided, primitives and cells in `white_list` will perform the precision conversion.
-    When the `black_list` is provided, cells that are not in `black_list` will perform the pereision conversion.
-    Only one of `white_list` and `black_list` should be provided.
+    When only `white_list` is provided, primitives and cells in `white_list` will perform the precision conversion.
+    When only `black_list` is provided, cells that are not in `black_list` will perform the pereision conversion.
+    When both `white_list` and `black_list` are provided, inputs of primitives in `white_list` will be converted to
+    `dtype`, and inputs of primitives in `black_list` will be converted to float32.
 
     Note:
         - Repeatedly calling mixed-precision interfaces, such as `custom_mixed_precision` and `auto_mixed_precision`,
@@ -721,7 +817,6 @@ def custom_mixed_precision(network, *, white_list=None, black_list=None, dtype=m
         - If interfaces like `Model` and `build_train_network` is used to train the network which is converted by
           mixed-precision interfaces such as `custom_mixed_precision` and `auto_mixed_precision`, `amp_level`
           need to be configured to ``O0`` to avoid the duplicated accuracy conversion.
-        - Primitives for blacklist is not support yet.
 
     Args:
         network (Cell): Definition of the network.
@@ -739,7 +834,6 @@ def custom_mixed_precision(network, *, white_list=None, black_list=None, dtype=m
         TypeError: The network type is not Cell.
         ValueError: Neither `white_list` nor `black_list` is provided.
         ValueError: If `dtype` is not one of ``mstype.float16`` , ``mstype.bfloat16`` .
-        ValueError: Both `white_list` and `black_list` are provided.
 
     Examples:
         >>> from mindspore import amp, nn
@@ -756,23 +850,29 @@ def custom_mixed_precision(network, *, white_list=None, black_list=None, dtype=m
     if white_list is None and black_list is None:
         raise ValueError("For custom_mixed_precision, one of white_list and black_list must be provided.")
 
-    if white_list is not None and black_list is not None:
-        raise ValueError("For custom_mixed_precision, the white_list or black_list cannot be provided "
-                         "at the same time, please provide one or the other.")
-
     if dtype not in (mstype.float16, mstype.bfloat16):
         raise ValueError(f"The dtype should be one of (mstype.float16, mstype.bfloat16), but got {dtype}.")
 
-    if white_list is not None:
+    if white_list is not None and black_list is None:
         _list_check(white_list, "white_list")
         network = _auto_mixed_precision_rewrite(network, dtype, white_list=white_list)
-    else:
+    elif white_list is None and black_list is not None:
         _list_check(black_list, "black_list")
         if MS_AMP_BY_REWRITE:
             network = _auto_mixed_precision_rewrite(network, dtype, black_list=black_list)
         else:
             network = _auto_black_list(network, black_list, dtype)
             network = _OutputTo32(network)
+    else:
+        white_list = [(prim.__name__, AMP_PRIM_ARG_TABLE[prim]) for prim in white_list \
+                      if issubclass(prim, Primitive)]
+        black_list = [(prim.__name__, AMP_PRIM_ARG_TABLE[prim]) for prim in black_list \
+                      if issubclass(prim, Primitive)]
+        # set amp_strategy attribute for the object
+        amp_strategy = create_amp_strategy(AmpLevel.AmpAuto, dtype, white_list, black_list)
+        setattr(network, "amp_strategy", amp_strategy)
+        # set amp_strategy context decorator for the object
+        network = _set_amp_decorator(network, AmpLevel.AmpAuto, dtype, white_list, black_list)
     return network
 
 
