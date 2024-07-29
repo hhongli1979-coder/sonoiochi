@@ -28,8 +28,13 @@ class BACKEND_EXPORT AsyncDumper {
             const std::vector<tensor::BaseTensorPtr> &tensors);
 
   template<class T>
-  void GetTensors(vector<tensor::BaseTensorPtr> *tensors, const T &tensor) {
+  void GetTensors(vector<tensor::BaseTensorPtr> *tensors, const tensor::BaseTensorPtr &tensor) {
     tensors->push_back(tensor);
+  }
+
+  template <class T>
+  void GetTensors(vector<tensor::BaseTensorPtr> *tensors, const T &vale) {
+    // skip
   }
 
   template <typename... T>
