@@ -4,6 +4,8 @@
 
 #include "async_dumper.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "backend/common/session/session_basic.h"
+#include "include/backend/debug/data_dump/dump_utils.h"
 
 namespace mindspore {
 namespace pynative {
@@ -42,6 +44,8 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
   auto op_id = MakeAclnnId();
   auto callback = [dump_addr_infos, name, device_context, op_id]() {
     int idx = 0;
+    static uint32_t rank_id = GetRankId();
+    std::string dump_path = GenerateDumpPath(0, rank_id);
     for (const auto &dump_info : dump_addr_infos) {
       auto tmp_tensor = std::make_shared<tensor::BaseTensor>(dump_info.type_id, dump_info.shape);
       auto host_tensor_size = LongToSize(tmp_tensor->data().nbytes());
@@ -66,7 +70,7 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
       file_name += name;
       file_name += "_";
       file_name += std::to_string(idx);
-      DumpJsonParser::DumpToFile(file_name, tmp_tensor->data_c(), host_tensor_size, dump_info.shape, dump_info.type_id);
+      DumpJsonParser::DumpToFile(dump_path + file_name, tmp_tensor->data_c(), host_tensor_size, dump_info.shape, dump_info.type_id);
 
       idx++;
     }
