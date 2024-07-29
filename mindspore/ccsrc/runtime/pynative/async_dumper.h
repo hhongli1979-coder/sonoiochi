@@ -27,6 +27,21 @@ class BACKEND_EXPORT AsyncDumper {
             const std::string &name,
             const std::vector<tensor::BaseTensorPtr> &tensors);
 
+  template<class T>
+  void GetTensors(vector<tensor::BaseTensorPtr> *tensors, const T &tensor) {
+    tensors->push_back(tensor);
+  }
+
+  template <typename... T>
+  uint64_t DumpAll(const device::DeviceContext *device_context,
+                size_t stream_id,
+                const std::string &name,
+                const T &... args) {
+    std::vector<tensor::BaseTensorPtr> tensors;
+    (GetTensors(&tensors, args), ...);
+    Dump(device_context, stream_id, name, tensors);
+  }
+
   void DumpKernelTensors(const device::DeviceContext *device_context,
                         size_t stream_id,
                         const std::string &name,

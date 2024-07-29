@@ -62,7 +62,7 @@
     } else {                                                                                                         \
       runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, __VA_ARGS__);    \
     }                                                                                                                \
-    pynative::AsyncDumper::Get().Dump(device_context, stream_id, aclnn_name, op->outputs());                        \
+    pynative::AsyncDumper::Get().DumpAll(device_context, stream_id, aclnn_name, __VA_ARGS__);                        \
   } while (false)
 
 #define LAUNCH_ACLNN_COPY(aclnn_api, device_context, stream_id, ...)                                                      \
