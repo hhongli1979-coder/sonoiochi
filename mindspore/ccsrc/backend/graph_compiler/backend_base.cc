@@ -54,6 +54,10 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
+#include "include/common/utils/compile_cache_context.h"
+#include "pipeline/jit/ps/static_analysis/async_eval_result.h "
+constexpr auto kJsonSuffix = "_bella.json";
+
 namespace mindspore {
 namespace compile {
 bool Backend::GetCond(const BaseRef &c, bool *value) {
@@ -72,6 +76,7 @@ void set_pydata_converter(const pyexecute::PyDataConverter &pydata_converter) {
 }
 
 namespace {
+
 // Insert the front_node related tensor in the input_tensor.
 void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
                 std::vector<tensor::TensorPtr> *input_tensors) {
@@ -479,6 +484,47 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
 }
 }  // namespace
 
+class ControlNodeDump {
+ public:
+  void DumpControlNode(const std::string &input, const KernelGraphPtr &kg) {
+    MS_EXCEPTION_IF_NULL(kg);
+    auto &context = CompileCacheContext::GetInstance();
+    auto fg = context.FrontGraph();
+    if (!fg) {
+      MS_LOG(EXCEPTION) << "The frontend graph to be cached is null";
+    }
+    if (!kg) {
+      MS_LOG(EXCEPTION) << "The backend graph to be cached is null";
+    }
+    MS_LOG(INFO) << "Begin to cache controlnode" << kg->ToString();
+    auto cache_path = context.GetBackendGraphCachePath(fg);
+    const std::string &json_path = cache_path + kJsonSuffix;
+    return common::SaveStringToFile(json_path, input.dump());
+  }
+
+  void LoadControlNode(const KernelGraphPtr &kg) {
+    MS_EXCEPTION_IF_NULL(kg);
+    auto &context = CompileCacheContext::GetInstance();
+    // 如果不使用 return
+    // 使用
+    MS_LOG(INFO) << "Status record: start use cache to compile graph kbk.";
+    MS_LOG(WARNING) << "Use the compile cache to construct kernel graph, Be aware of correctness risks.";
+    auto frontend_graph = context.FrontGraph();
+    if (!frontend_graph) {
+      MS_LOG(EXCEPTION) << "The frontend graph is null";
+    }
+    auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
+    std::string &json_path = cache_path + kJsonSuffix;
+    nlohmann::json model_json;
+    auto load_json_success = LoadJson(json_path, &model_json);
+    if (!load_json_success) {
+      MS_LOG(EXCEPTION) << "Load json file " << json_path << " failed.";
+    } else {
+      MS_LOG(EXCEPTION) << "Load json file " << json_path << " succeed.";
+    }
+  }
+};
+
 const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -486,6 +532,14 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 0);
   PROF_START(compile_backend_graph);
+  // save load
+  std::string target = "{name:bella}";
+  ControlNodeDump testcnd;
+  auto kernel_graph_test = func_graph->cast<KernelGraphPtr>();
+  // funcsave
+  testcnd.DumpControlNode(target, const KernelGraphPtr &kernel_graph_test);
+  // funcload
+  testcnd.LoadControlNode(const KernelGraphPtr &kernel_graph_test);
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -527,17 +581,13 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
       auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
       graph_id_to_device_context_[graph_id] = device_context;
     } else {
-      // Build symbol engine for root graph before partition graph
-      BuildSymbolEngine(func_graph, device::RunMode::kKernelMode);
-      CompileSubGraph(func_graph, device::RunMode::kKernelMode);
+      CompileSubGraph(func_graph, device_context);
     }
   } else {
     if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
       ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     }
-    // Build symbol engine for root graph before partition graph
-    BuildSymbolEngine(func_graph, device_context->GetRunMode(func_graph));
-    CompileSubGraph(func_graph);
+    CompileSubGraph(func_graph, device_context);
   }
   PROF_END(CompileSubGraph);
 
@@ -568,7 +618,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
                << ", produce actor: " << actor_info;
   return actor_info;
-}
+}  // namespace compile
 
 namespace {
 void DoUnifyMindIRPass(const FuncGraphPtr &graph, const std::shared_ptr<opt::GraphOptimizer> &optimizer) {
@@ -849,11 +899,22 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   }
 }
 
-void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
+void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, DeviceContext *device_context) {
+  // try to use kbk compile cache
+  if (graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
+    return;
+  }
+  // Export cache if enable compile but not hit cache.
+  graph_compiler_->UpdateCacheFlag(func_graph, device_context);
+
+  // Build symbol engine for root graph before partition graph
+  BuildSymbolEngine(func_graph, device::RunMode::kKernelMode);
+
   auto root_graph = func_graph;
   if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     root_graph = WrapPrimitives(func_graph);
   }
+  auto run_mode = device_context->GetRunMode(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
   auto manager = root_graph->manager();
   CompileGraph(root_graph, run_mode);

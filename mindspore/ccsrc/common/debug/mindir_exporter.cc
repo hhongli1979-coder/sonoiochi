@@ -522,6 +522,13 @@ bool IrExportBuilder::SetQuantizationParamToAttrProto(const std::shared_ptr<Quan
   return true;
 }
 
+bool IrExportBuilder::SetFuncGraphToAttrProto(const FuncGraphPtr &g, mind_ir::AttributeProto *const attr_proto) {
+  auto *g_proto = attr_proto->mutable_g();
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_GRAPH);
+  g_proto->set_name(g->ToString());
+  return BuildFuncGraph(g, g_proto);
+}
+
 bool IrExportBuilder::SetFunctorToAttrProto(const FunctorPtr &func, mind_ir::AttributeProto *const attr_proto) {
   auto *functor_proto = attr_proto->mutable_functor();
   attr_proto->set_type(mind_ir::AttributeProto_AttributeType_FUNCTOR);
@@ -1453,6 +1460,8 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
     }
   } else if (value->isa<Functor>()) {
     return SetFunctorToAttrProto(value->cast<FunctorPtr>(), attr_proto);
+  } else if (value->isa<FuncGraph>()) {
+    return SetFuncGraphToAttrProto(value->cast<FuncGraphPtr>(), attr_proto);
   } else {
     MS_LOG(ERROR) << "Unsupported type: " << value->type_name();
     return false;

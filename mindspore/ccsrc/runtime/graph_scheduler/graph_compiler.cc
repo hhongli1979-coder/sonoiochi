@@ -629,6 +629,32 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
   root_graph->SetInputNodes();
   return root_graph;
 }
+bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &func_graph,
+                                                         const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(session_);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (!UseCacheToCompileGraph(func_graph, device_context->GetDeviceType())) {
+    return false;
+  }
+  MS_LOG(INFO) << "Status record: start use cache to compile graph kbk.";
+  std::vector<KernelGraphPtr> all_graphs;
+  KernelGraphPtr root_graph = session_->ConstructKernelGraph(&all_graphs);
+  GraphId graph_id = root_graph->graph_id();
+  use_cache_to_compile_graph_ = true;
+
+  if (CompileCacheEnable()) {
+    CompileCacheContext::GetInstance().Clear();
+  }
+  MS_LOG(INFO) << "Status record: end use cache to compile graph kbk. graph id: " << graph_id;
+  return true;
+}
+void GraphCompiler::UpdateCacheFlag(const FuncGraphPtr &func_graph, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+  if (ExportCompileCache(func_graph, device_context->GetDeviceType())) {
+    export_compile_cache_ = true;
+  }
+}
 
 GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph,
                                                         const DeviceContext *device_context) {

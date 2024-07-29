@@ -141,6 +141,10 @@ class GraphCompiler {
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
   GraphId CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
 
+  // Construct kernel graph from function graph and compile kernel graph in Graph mode,
+  // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
+  bool CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
+
   // Get graph by graph id, if not exist return nullptr, used in Graph mode.
   KernelGraphPtr Fetch(GraphId graph_id) const;
 
@@ -205,6 +209,8 @@ class GraphCompiler {
   GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,
                            bool run_in_pynative = true) const;
   const session::SessionPtr &session_ptr() const { return session_; }
+
+  void UpdateCacheFlag(const FuncGraphPtr &graph, const DeviceContext *device_context);
 
  private:
   DISABLE_COPY_AND_ASSIGN(GraphCompiler);

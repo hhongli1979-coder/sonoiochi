@@ -396,6 +396,7 @@ class MSANFModelParser {
   std::vector<std::shared_ptr<mindspore::QuantizationParam>> GenerateQuantizationParam(
     const mind_ir::TensorProto &attr_tensor);
   FunctorPtr GenerateFunctorValue(const mind_ir::FunctorProto &functor_proto);
+  FuncGraphPtr GenerateFuncGraphValue(const mind_ir::GraphProto &graph_proto);
   bool little_endian() const { return little_endian_; }
   mindspore::HashMap<std::string, abstract::AbstractBasePtr> GetAbstractForNode(
     const mind_ir::AttributeProto &attr_proto);
@@ -478,6 +479,14 @@ ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributePr
       }
       return functor_value;
     }
+    case mind_ir::AttributeProto_AttributeType_GRAPH: {
+      auto graph_value = GenerateFuncGraphValue(attr_proto.g());
+      if (graph_value == nullptr) {
+        MS_LOG(ERROR) << "Failed to get graph value for " << attr_name;
+        return nullptr;
+      }
+      return graph_value;
+    }
     default: {
       ValuePtr value = ObtainCNodeAttrInSingleScalarForm(attr_proto);
       if (value == nullptr) {
@@ -487,6 +496,14 @@ ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributePr
       return value;
     }
   }
+}
+
+FuncGraphPtr MSANFModelParser::GenerateFuncGraphValue(const mind_ir::GraphProto &graph_proto) {
+  auto graph = std::make_shared<FuncGraph>();
+  if (!BuildFuncGraph(graph, graph_proto)) {
+    MS_LOG(ERROR) << "Failed to build funcgraph for " << graph_proto.name();
+  }
+  return graph;
 }
 
 FunctorPtr MSANFModelParser::GenerateFunctorValue(const mind_ir::FunctorProto &functor_proto) {
