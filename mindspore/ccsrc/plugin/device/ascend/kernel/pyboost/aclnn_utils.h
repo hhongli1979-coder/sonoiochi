@@ -26,6 +26,8 @@
 #include "transform/acl_ir/op_api_exec.h"
 #include "runtime/pynative/async_dumper.h"
 
+constexpr auto kPyNativeSyncStream = "MS_PYNATIVE_SYNC_STREAM";
+
 #define DUMP_BY_ADDRESS(device_context, stream_id, name, addrs) \
      pynative::AsyncDumper::Get().Dump(device_context, stream_id, name, addrs);
 
@@ -43,6 +45,7 @@
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                      \
   do {                                                                                                               \
     static const std::string aclnn_name = #aclnn_api;                                                                \
+    MS_LOG(WARNING) << "Launch " << aclnn_name;                                                                      \
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                     \
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);        \
     auto [ws_size, executor_handle, release_function] = GEN_EXECUTOR(aclnn_name, __VA_ARGS__);                       \
@@ -54,7 +57,7 @@
       DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, workspace_device_address->GetMutablePtr(), ws_size,         \
                              executor_handle, stream_id, release_function);                                         \
     }                                                                                                                \
-    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);                \
+    static auto sync = common::GetEnv("MS_PYNATIVE_SYNC_STREAM") == "1";                \
     if (sync) {                                                                                                      \
       if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {                                        \
         MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                              \
@@ -79,7 +82,7 @@
       DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, workspace_device_address->GetMutablePtr(), ws_size,         \
                              executor_handle, stream_id, release_function);                                         \
     }                                                                                                                \
-    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);                \
+    static auto sync = common::GetEnv("MS_PYNATIVE_SYNC_STREAM") == "1";                                             \
     if (sync) {                                                                                                      \
       if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {                                        \
         MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                              \

@@ -37,6 +37,22 @@ std::string GetRealDumpPath() {
   return prefix + dump_path;
 }
 
+uint64_t GetDumpStart() {
+  auto start_str = common::GetEnv("MS_PYNATIVE_DUMP_START");
+  if (start_str.empty()) {
+    return 0;
+  }
+  return std::stoull(start_str);
+}
+
+uint64_t GetDumpEnd() {
+  auto end_str = common::GetEnv("MS_PYNATIVE_DUMP_END");
+  if (end_str.empty()) {
+    return SIZE_MAX;
+  }
+  return std::stoull(end_str);
+}
+
 uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
                            const std::string &name,
                            const std::vector<tensor::BaseTensorPtr> &tensors) {
@@ -62,7 +78,9 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
         continue;
       }
 
-      if (name != "aclnnLayerNormBackward" && name != "aclnnReduceSum") {
+      static auto start_id = GetDumpStart();
+      static auto end_id = GetDumpEnd();
+      if (op_id < start_id || op_id > end_id) {
         idx++;
         continue;
       }
