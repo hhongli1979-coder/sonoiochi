@@ -127,10 +127,13 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
                            const std::vector<tensor::BaseTensorPtr> &tensors) {
   std::vector<DumpAddrInfo> dump_addr_infos;
   for (const auto &tensor : tensors) {
-    const auto &addr_info = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->address_common();
+    auto address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    const auto &addr_info = address->address_common();
+    auto storage = address->GetTensorStorageInfo();
+
     DumpAddrInfo
         dump_addr_info =
-        {addr_info->shape_vector_, addr_info->dtype_id_, addr_info->pointer_ref_count_->ptr(), addr_info->size_};
+        {storage == nullptr ? addr_info->shape_vector_ : storage->ori_shape, addr_info->dtype_id_, addr_info->pointer_ref_count_->ptr(), addr_info->size_};
     dump_addr_infos.emplace_back(std::move(dump_addr_info));
   }
   auto op_id = MakeAclnnId();
