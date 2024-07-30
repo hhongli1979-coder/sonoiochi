@@ -218,6 +218,10 @@ void BFSPreNode(
   }
   visited->at(prev_op) = true;
   if (prev_op->IsReshape()) {
+    if (curr_op->IsVirtualOutput() || curr_op->IsConcat()) {
+      MS_LOG(INFO) << "virtualoutput or concat pre reshape, no need set strategy.";
+      return;
+    }
     auto swc_index = edge->GetReshapeSWCIndexByNextOpStrategy(curr_op->selected_strategy());
     (void)next_level->emplace(std::make_pair(prev_op, std::make_pair(nullptr, swc_index)), curr_depth + 1);
     prev_op->set_swc_index(swc_index, curr_depth + 1);
@@ -270,6 +274,11 @@ void BFSNextNode(
   }
   visited->at(next_op) = true;
   if (curr_op->IsReshape()) {
+    if (next_op->IsVirtualOutput() || next_op->IsConcat()) {
+      MS_LOG(INFO) << "virtualoutput or concat after reshape, no need set strategy.";
+      return;
+    }
+
     auto stra = edge->GetNextOpStrategyByReshapeSWCIndex(curr_op->swc_index());
     (void)next_level->emplace(std::make_pair(next_op, std::make_pair(stra, -1)), curr_depth + 1);
     next_op->SetSelectedStrategy(stra, LongToSize(curr_depth + 1));
