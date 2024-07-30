@@ -29,6 +29,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
 #endif
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace device {
@@ -90,6 +91,8 @@ size_t DynamicMemBlock::get_actual_peak() {
 
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
                                                    uint32_t stream_id) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     "lzylogAllocTensorMem");
   if (stream_id == UINT32_MAX) {
     MS_LOG(DEBUG) << "Rewrite stream id from INT32 MAX to 0.";
     stream_id = kDefaultStreamIndex;
@@ -110,6 +113,8 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
     device_addr = nullptr;
   }
   if (device_addr == nullptr) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       "lzylogAllocTensorMemNullptr");
     device_addr = AddMemBlockAndMemBuf(align_size, from_persistent_mem, need_recycle, stream_id);
 
     if (device_addr == nullptr) {
@@ -220,6 +225,8 @@ size_t DynamicMemPoolBestFit::AlignMemorySize(size_t size) const {
 }
 
 DeviceMemPtr DynamicMemPoolBestFit::FindAvailableMemBuf(size_t size, bool from_persistent_mem, uint32_t stream_id) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     "lzylogFindAvailableMemBuf");
   auto addr = FindMemBufByStatus(size, from_persistent_mem, DynamicMemBufStatus::kMemBufIdle, stream_id);
   if (addr == nullptr && is_trigger_eager_free_) {
     MS_LOG(DEBUG) << "Find idle mem buf failed and eager free is enabled, try to search in eager free bufs.";
@@ -236,6 +243,8 @@ DeviceMemPtr DynamicMemPoolBestFit::FindAvailableMemBuf(size_t size, bool from_p
 
 DeviceMemPtr DynamicMemPoolBestFit::FindMemBufByStatus(size_t size, bool from_persistent_mem,
                                                        DynamicMemBufStatus target_status, uint32_t stream_id) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     "lzylogFindMemBufByStatus");
   auto addr = FindMemBufInSpecifiedMng(size, from_persistent_mem, target_status, stream_id);
   if (addr == nullptr && !IsEnableVmm()) {
     if (from_persistent_mem && !persistent_mem_->mem_block_list_.empty()) {
@@ -248,6 +257,8 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufByStatus(size_t size, bool from_pe
 
 DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool from_persistent_mem,
                                                              DynamicMemBufStatus target_status, uint32_t stream_id) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     "lzylogFindMemBufInSpecifiedMng");
   auto &mem_mng = from_persistent_mem ? persistent_mem_ : common_mem_;
   auto &mem_buf_map = mem_mng->GetOrCreateMemBufMap(stream_id, target_status);
   auto iter = mem_buf_map.lower_bound(size);
@@ -346,6 +357,8 @@ void DynamicMemPoolBestFit::SetMemPoolBlockSize(size_t available_device_mem_size
 
 DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBuf(size_t size, bool from_persistent_mem, bool need_recycle,
                                                          uint32_t stream_id) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     "lzylogAddMemBlockAndMemBuf");
   if (from_persistent_mem && !need_recycle && !persistent_mem_->Empty()) {
     from_persistent_mem = false;
   }
@@ -387,6 +400,8 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBuf(size_t size, bool from_
 
 DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBufByEagerFree(size_t size, bool from_persistent_mem,
                                                                     uint32_t stream_id) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     "lzylogAddMemBlockAndMemBufByEagerFree");
   // Check used max memory limits.
   if (TotalUsedMemStatistics() + TotalUsedByEventMemStatistics() + size > total_mem_size()) {
     MS_LOG(ERROR) << "TotalUsedMemStatistics : " << TotalUsedMemStatistics()
@@ -421,6 +436,8 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBufByEagerFree(size_t size,
 DeviceMemPtr DynamicMemPoolBestFit::CreateMemBlockAndMemBuf(size_t size, bool from_persistent_mem,
                                                             DeviceMemPtr source_addr, size_t source_size,
                                                             DynamicMemBufStatus mem_buf_status, uint32_t stream_id) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     "lzylogCreateMemBlockAndMemBuf");
   auto mem_block = std::make_shared<DynamicMemBlock>(source_addr, source_size, stream_id);
   auto mem_mng = from_persistent_mem ? persistent_mem_ : common_mem_;
   mem_mng->AddMemBlock(mem_block, stream_id);
@@ -489,6 +506,8 @@ size_t DynamicMemPoolBestFit::CalMemBlockAllocSize(size_t size, bool from_persis
 }
 
 const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     "lzylogFreeIdleMemsByEagerFree");
   auto eager_free_mem_func = [&](MemStatusManagerPtr &mem_mng) {
     const auto &stream_ids = mem_mng->GetStreamIds();
     for (const auto &stream_id : stream_ids) {
