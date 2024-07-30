@@ -200,7 +200,13 @@ class AclnnKernelMod : public KernelMod {
   auto GetTupleFrontImpl(const std::vector<KernelTensor *> &vecs, std::index_sequence<Is...>) {
     return std::make_tuple(vecs[Is]...);
   }
+  template <typename T>
+  T GetRequiredAttr(const std::string &attr_name) {
+    auto attr_value = primitive_->GetAttr(attr_name);
+    return GetValue<T>(attr_value);
+  }
 
+  std::string GetCommName(const std::string &group);
   template <size_t N>
   auto GetTupleFront(const std::vector<KernelTensor *> &vecs) {
     return GetTupleFrontImpl<N>(vecs, std::make_index_sequence<N>());
