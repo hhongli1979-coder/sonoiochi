@@ -548,7 +548,7 @@ const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
 }
 
 void DynamicMemPoolBestFit::DefragMemory() {
-  MS_LOG(DEBUG) << "Start defrag memory.";
+  MS_LOG(INFO) << "Start defrag memory.";
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else
@@ -557,12 +557,14 @@ void DynamicMemPoolBestFit::DefragMemory() {
 
   // eager free count initialize with 0, and increase by initializing persistent pool and common pool.
   if (eager_free_count_ <= 2L) {
-    MS_LOG(DEBUG) << "Exit defrag memory since eager free count is 0.";
+    MS_LOG(INFO) << "Exit defrag memory since eager free count is 0.";
+    DumpMemory();
     return;
   }
   if (last_eager_free_count_ == eager_free_count_) {
-    MS_LOG(DEBUG) << "Exit defrag memory since last eager free count equals to eager free count : "
-                  << last_eager_free_count_ << ".";
+    MS_LOG(INFO) << "Exit defrag memory since last eager free count equals to eager free count : "
+                 << last_eager_free_count_ << ".";
+    DumpMemory();
     return;
   }
 
