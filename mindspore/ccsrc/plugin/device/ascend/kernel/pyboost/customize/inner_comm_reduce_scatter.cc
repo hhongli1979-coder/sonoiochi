@@ -46,8 +46,9 @@ void InnerCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, 
         HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), input_tensor, rank_size_imm);
       auto op_type_enum = HcomUtil::GetHcomReduceOpType(GetValue<std::string>(op_type));
 
-      auto input_data_ptr = runtime::DeviceAddressUtils::GetDevicePtrFromTensor(input_tensor);
-      auto output_data_ptr = runtime::DeviceAddressUtils::GetDevicePtrFromTensor(op->output(0));
+      const auto &op_name = op->primitive()->name();
+      auto input_data_ptr = GetDevicePtrFromTensor(op_name, input_tensor);
+      auto output_data_ptr = GetDevicePtrFromTensor(op_name, op->output(0));
       auto launch_func = [input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, op_type_enum](
                            const HcclComm &hccl_comm, void *comm_stream_ptr) {
         auto hccl_result = hccl::HcclAdapter::GetInstance().HcclReduceScatter(

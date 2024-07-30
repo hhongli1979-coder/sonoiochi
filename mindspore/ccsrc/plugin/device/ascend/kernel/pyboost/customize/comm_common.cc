@@ -61,6 +61,30 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
   }
   MS_LOG(DEBUG) << "Run device task " << op_name << " end";
 }
+
+void *GetDevicePtrFromTensor(const std::string &op_name, const tensor::BaseTensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+
+  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+
+  auto storage_info = tensor->storage_info();
+  if (storage_info == nullptr) {
+    return device_address->GetMutablePtr();
+  }
+
+  if (!storage_info->is_contiguous) {
+    MS_LOG(EXCEPTION) << op_name << " does not support not contiguous tensor.";
+  }
+
+  if (storage_info->storage_offset == 0) {
+    return device_address->GetMutablePtr();
+  }
+
+  size_t offset = mindspore::abstract::TypeIdSize(tensor->data_type()) * storage_info->storage_offset;
+  // tensor is contiguous, add offset for addr
+  return reinterpret_cast<char *>(device_address->GetMutablePtr()) + offset;
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

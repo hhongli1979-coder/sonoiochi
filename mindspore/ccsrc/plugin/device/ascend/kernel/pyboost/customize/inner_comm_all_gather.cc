@@ -38,8 +38,10 @@ void InnerCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
     PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
 
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), input_tensor);
-    auto input_data_ptr = runtime::DeviceAddressUtils::GetDevicePtrFromTensor(input_tensor);
-    auto output_data_ptr = runtime::DeviceAddressUtils::GetDevicePtrFromTensor(op->output(0));
+
+    const auto &op_name = op->primitive()->name();
+    auto input_data_ptr = GetDevicePtrFromTensor(op_name, input_tensor);
+    auto output_data_ptr = GetDevicePtrFromTensor(op_name, op->output(0));
     auto launch_func = [input_data_ptr, output_data_ptr, hccl_count, hccl_data_type](const HcclComm &hccl_comm,
                                                                                      void *comm_stream_ptr) {
       auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllGather(input_data_ptr, output_data_ptr, hccl_count,

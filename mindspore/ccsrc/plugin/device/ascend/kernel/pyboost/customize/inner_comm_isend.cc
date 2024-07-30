@@ -42,7 +42,7 @@ void InnerCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
     auto dst_imm = GetValue<int64_t>(dst);
 
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), input_tensor);
-    auto input_data_ptr = runtime::DeviceAddressUtils::GetDevicePtrFromTensor(input_tensor);
+    auto input_data_ptr = GetDevicePtrFromTensor(op->primitive()->name(), input_tensor);
     auto launch_func = [input_data_ptr, hccl_count, hccl_data_type, dst_imm](const HcclComm &hccl_comm,
                                                                              void *comm_stream_ptr) {
       auto hccl_result = hccl::HcclAdapter::GetInstance().HcclSend(input_data_ptr, hccl_count, hccl_data_type, dst_imm,

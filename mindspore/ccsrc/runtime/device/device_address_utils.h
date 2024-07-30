@@ -173,9 +173,6 @@ class BACKEND_EXPORT DeviceAddressUtils {
                                                               cross_stream_addresses);
   }
 
-  // Get device mutable ptr from tensor
-  static void* GetDevicePtrFromTensor(const tensor::BaseTensorPtr &tensor);
-
  private:
   // Whether device address of anf node is valid and device address type
   // is consistent with device type, for example, device address type

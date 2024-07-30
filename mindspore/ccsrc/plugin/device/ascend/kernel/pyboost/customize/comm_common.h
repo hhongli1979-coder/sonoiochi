@@ -31,6 +31,9 @@ namespace pyboost {
 void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                           const StringImmPtr &group, const std::function<void(const HcclComm &, void *)> &launch_func,
                           const std::function<void(size_t)> &post_func);
+
+// Get device mutable ptr from tensor
+void *GetDevicePtrFromTensor(const std::string &op_name, const tensor::BaseTensorPtr &tensor);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -1360,13 +1360,5 @@ void DeviceAddressUtils::GetCrossStreamAddressInfoFromInput(
     (void)cross_stream_addresses->emplace_back(device_address->stream_id(), device_address->GetMutablePtr());
   }
 }
-
-void *DeviceAddressUtils::GetDevicePtrFromTensor(const tensor::BaseTensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-
-  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  MS_EXCEPTION_IF_NULL(device_address);
-  return device_address->GetMutablePtr();
-}
 }  // namespace runtime
 }  // namespace mindspore
