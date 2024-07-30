@@ -20,8 +20,10 @@ from mindspore.ops.extend import array_func, math_func, nn_func
 from mindspore.mint.nn.functional import *
 from mindspore.mint.nn import functional
 from mindspore.mint import linalg
+from mindspore.mint import special
 from mindspore.ops import erf, where, triu
 from mindspore.ops.function.math_func import linspace_ext as linspace
+from mindspore.ops.function.math_func import median_ext as median
 from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
@@ -31,12 +33,16 @@ from mindspore.ops.auto_generate import abs
 # 1
 from mindspore.ops.function.math_func import divide, div
 from mindspore.ops.auto_generate import topk_ext as topk
+from mindspore.ops.function.math_func import roll
 # 2
 from mindspore.ops.function.math_func import sin
 # 3
 from mindspore.ops.function.clip_func import clamp
 # 4
-
+from mindspore.ops.auto_generate import sinc
+from mindspore.ops.auto_generate import sinh
+from mindspore.ops.auto_generate import cosh
+from mindspore.ops.function.math_func import xlogy_ext as xlogy
 # 5
 from mindspore.ops.auto_generate import cumsum_ext as cumsum
 # 6
@@ -47,7 +53,7 @@ from mindspore.ops.auto_generate import stack_ext as stack
 # 8
 
 # 9
-
+from mindspore.ops.auto_generate import masked_select
 # 10
 from mindspore.ops.function.math_func import ne
 # 11
@@ -122,11 +128,11 @@ from mindspore.ops.functional import cos
 # 45
 
 # 46
-
+from mindspore.ops.function.math_func import bitwise_and_ext as bitwise_and
 # 47
-
+from mindspore.ops.function.math_func import bitwise_or_ext as bitwise_or
 # 48
-
+from mindspore.ops.function.math_func import bitwise_xor_ext as bitwise_xor
 # 49
 
 # 50
@@ -150,7 +156,7 @@ from mindspore.ops.function.math_func import greater_equal
 # 59
 from mindspore.ops.functional import square
 # 60
-
+from mindspore.ops.function.math_func import cummax
 # 61
 from mindspore.ops.functional import rsqrt
 # 62
@@ -194,7 +200,7 @@ from mindspore.ops.function import arange_ext as arange
 # 81
 from mindspore.ops.auto_generate import index_select_ext as index_select
 # 82
-
+from mindspore.ops.auto_generate import cummin_ext as cummin
 # 83
 from mindspore.ops.function.array_func import narrow_ext as narrow
 # 84
@@ -231,7 +237,26 @@ from mindspore.ops.function.math_func import tanh
 
 # 100
 
+# 109
+from mindspore.ops.auto_generate import argmin_ext as argmin
+
 # 122
+
+# 151
+from mindspore.ops.function.math_func import acos_ext as acos
+from mindspore.ops.function.math_func import arccos_ext as arccos
+# 152
+from mindspore.ops.function.math_func import acosh_ext as acosh
+from mindspore.ops.function.math_func import arccosh_ext as arccosh
+# 172
+from mindspore.ops.function.math_func import asin_ext as asin
+from mindspore.ops.function.math_func import arcsin_ext as arcsin
+# 173
+from mindspore.ops.function.math_func import asinh_ext as asinh
+from mindspore.ops.function.math_func import arcsinh_ext as arcsinh
+# 174
+
+# 175
 
 # 176
 from mindspore.ops.function.math_func import atan2_ext as atan2
@@ -249,6 +274,7 @@ from mindspore.ops.function.math_func import inverse_ext as inverse
 
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
+# 301
 
 
 def add(input, other, *, alpha=1):
@@ -905,12 +931,16 @@ __all__ = [
     'div',
     'divide',
     'topk',
+    'roll',
     # 2
     'sin',
     # 3
     'clamp',
+    'xlogy',
     # 4
-
+    'sinc',
+    'sinh',
+    'cosh',
     # 5
     'cumsum',
     # 6
@@ -966,8 +996,8 @@ __all__ = [
     # 30
     'searchsorted',
     # 31
-
-    # 32
+    'cummax',
+    'cummin',
     'sub',
     # 33
     'split',
@@ -996,7 +1026,9 @@ __all__ = [
     # 45
 
     # 46
-
+    'bitwise_and',
+    'bitwise_or',
+    'bitwise_xor',
     # 47
     'max',
     # 48
@@ -1077,7 +1109,7 @@ __all__ = [
     'narrow',
     # 84
 
-    # 85
+    'masked_select',
 
     # 86
 
@@ -1109,12 +1141,34 @@ __all__ = [
 
     # 100
 
+    # 109
+    'argmin',
+
+    # 151
+    'acos',
+    'arccos',
+    # 152
+    'acosh',
+    'arccosh',
+    # 172
+    'asin',
+    'arcsin',
+    # 173
+    'asinh',
+    'arcsinh',
+    # 174
+
+    # 175
+
     # 176
     'atan2',
     'arctan2',
 
     # 208
     'eye',
+
+    # 256
+    'median',
     'rand',
     'rand_like',
     # 210
@@ -1123,6 +1177,8 @@ __all__ = [
     'inverse',
     # 285
     'scatter_add',
+    # 301
+
     # 304
 
     # 305
@@ -1135,3 +1191,4 @@ __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)
 __all__.extend(optim.__all__)
 __all__.extend(linalg.__all__)
+__all__.extend(special.__all__)

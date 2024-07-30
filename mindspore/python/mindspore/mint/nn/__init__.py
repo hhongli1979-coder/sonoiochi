@@ -220,10 +220,19 @@ from mindspore.nn.extend.basic import Linear
 # 98
 
 # 99
-
+from mindspore.nn.layer import AvgPool2dExt as AvgPool2d
 # 100
 from mindspore.ops.auto_generate import BCEWithLogitsLoss as BCEWithLogitsLoss_prim
 
+# 220
+from mindspore.nn.layer import HShrink as Hardshrink
+# 221
+from mindspore.nn.layer import HSigmoid as Hardsigmoid
+# 222
+from mindspore.nn.layer import HSwish as Hardswish
+
+# 238
+from mindspore.ops.operations.nn_ops import L1LossExt as L1Loss
 
 class BCEWithLogitsLoss(Cell):
     r"""
@@ -303,6 +312,7 @@ class BCEWithLogitsLoss(Cell):
     def construct(self, input, target):
         out = self.bce_with_logits(input, target, self.weight, self.pos_weight)
         return out
+
 
 __all__ = [
     'MaxPool2d',
@@ -503,8 +513,18 @@ __all__ = [
     # 98
 
     # 99
-
+    'AvgPool2d',
     # 100
+
+    # 220
+    'Hardshrink',
+
+    # 221
+    'Hardsigmoid',
+    # 222
+    'Hardswish',
+    # 238
+    'L1Loss',
 ]
 
 __all__.extend(basic.__all__)
