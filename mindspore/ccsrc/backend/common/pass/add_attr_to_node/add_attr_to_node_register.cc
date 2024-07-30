@@ -33,7 +33,6 @@ AddAttrToNodeImplRegistry::AddAttrToNodeImplRegistry() {
   Register(prim::kPrimConv3DBackpropInput->name(), Conv3DBackpropInputPadListFusionProcess);
   Register(prim::kPrimConv3DBackpropFilter->name(), Conv3DBackpropFilterPadListFusionProcess);
   Register(prim::kPrimDropout->name(), AddDropoutAttrs);
-  Register(prim::kPrimDynamicRNN->name(), DynamicRNNFusionProcess);
   Register(prim::kPrimGather->name(), GatherFusionProcess);
   Register(prim::kPrimIm2Col->name(), Im2ColFusionProcess);
   Register(prim::kPrimIOU->name(), IOUFusionProcess);
