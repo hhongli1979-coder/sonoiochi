@@ -36,6 +36,10 @@ class MC2FusionBase : public PatternProcessPass {
   virtual const VectorRef DefineFusionPattern() const = 0;
   virtual CNodePtr CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                      const EquivPtr &equiv) const = 0;
+
+ private:
+  // Used to process logic in kbk mode
+  AnfNodePtr HandleKbKMode(const AnfNodePtr &node, const FuncGraphPtr &func_graph, const EquivPtr &equiv) const;
 };
 
 class MatmulReduceScatterFusion : public MC2FusionBase {
@@ -55,6 +59,18 @@ class AllGatherMatmulFusion : public MC2FusionBase {
   explicit AllGatherMatmulFusion(const std::string &name = "allgather_matmul_fusion", bool multigraph = true)
       : MC2FusionBase(name, multigraph) {}
   ~AllGatherMatmulFusion() override = default;
+
+ private:
+  const VectorRef DefineFusionPattern() const override;
+  CNodePtr CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                             const EquivPtr &equiv) const override;
+};
+
+class MatmulAllReduceFusion : public MC2FusionBase {
+ public:
+  explicit MatmulAllReduceFusion(const std::string &name = "MatMulAllReduce", bool multigraph = true)
+      : MC2FusionBase(name, multigraph) {}
+  ~MatmulAllReduceFusion() override = default;
 
  private:
   const VectorRef DefineFusionPattern() const override;
