@@ -20,6 +20,7 @@
 #include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/profiler.h"
 
 namespace mindspore::graphkernel {
 AnfNodePtr GraphKernelExpander::CreateExpandedNode(const CNodePtr &node, const std::string &name) const {
@@ -90,6 +91,8 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
         !AnfUtils::IsRealKernel(node) || !CanExpand(node)) {
       continue;
     }
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kGraphKernel, runtime::ProfilerEvent::kGraphExpand,
+                                       node->fullname_with_scope());
     MS_LOG(DEBUG) << "Expanding node run start: " << node->fullname_with_scope();
     auto newnode = InitExpander(node)->Run(node);
     MS_LOG(DEBUG) << "Expanding node run end: " << node->fullname_with_scope();
