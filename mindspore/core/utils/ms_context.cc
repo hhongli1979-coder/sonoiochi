@@ -144,6 +144,7 @@ void MsContext::RefreshMemoryOffload() {
     return;
   }
   if (get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+    // TEST pr
     MS_LOG(WARNING) << "Memory offload is not available when memory_optimize_level is set to O1.";
     set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
     return;
