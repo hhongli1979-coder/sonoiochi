@@ -105,9 +105,9 @@ Status Edge::InitEdgeCost() {
                        "Try to set 'elementwise_op_strategy_follow' false.";
     }
     if (edge_name_.find(RESHAPE) != std::string::npos) {
-      MS_LOG(ERROR) << "Generating cost for edge: " << edge_name_
-                    << " failed, it may be caused by setting different strategies for operators following Reshape. "
-                       "Try to fix that.";
+      MS_LOG(WARNING) << "Generating cost for edge: " << edge_name_
+                      << " failed, it may be caused by setting different strategies for operators following Reshape.";
+      return Status::SUCCESS;
     }
     MS_LOG(INFO) << "Generating cost for edge: " << edge_name_ << " failed.";
     return Status::FAILED;
