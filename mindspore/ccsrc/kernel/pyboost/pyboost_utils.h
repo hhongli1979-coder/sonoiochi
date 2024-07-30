@@ -252,6 +252,15 @@ std::vector<T> ConvertValueTupleToVector(const ValueTuplePtr &tuple) {
   return result;
 }
 
+class BACKEND_EXPORT CommUtils {
+ public:
+  static void set_comm_begin_event(DeviceEventPtr comm_begin_event) { comm_begin_event_ = comm_begin_event; }
+  static DeviceEventPtr comm_begin_event() { return comm_begin_event_; }
+
+ private:
+  inline static DeviceEventPtr comm_begin_event_;
+};
+
 // Shield kernel hardware differences. Call some func of derived classes based on base classes.
 // Just like SetThreadPool
 class BACKEND_EXPORT PyboostKernelExtraFuncFactory {

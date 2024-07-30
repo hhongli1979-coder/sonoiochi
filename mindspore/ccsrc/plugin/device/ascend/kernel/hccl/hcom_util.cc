@@ -26,6 +26,7 @@
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
 #include "ir/dtype/type.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 
 namespace mindspore {
 ::HcclDataType HcomUtil::ConvertHcclType(TypeId type_id) {
@@ -37,6 +38,24 @@ namespace mindspore {
     }
     MS_LOG(EXCEPTION) << "HcomDataType can't support Current Ascend Data Type : " << TypeIdLabel(type_id);
   }
+  return iter->second;
+}
+
+void HcomUtil::AdjustShapeByDataType(TypeId type_id, ShapeVector *shape) {
+  if (type_id == TypeId::kNumberTypeComplex64) {
+    // When the input type is Complex64, the type is converted to Float32 and the shape is increased
+    (void)shape->emplace_back(kComplex64ConvertFloat32Num);
+  }
+}
+
+HcclComm HcomUtil::GetHcomByGroup(const std::string &group_name) {
+  auto iter = group_hccl_comm_map_.find(group_name);
+  if (iter == group_hccl_comm_map_.end()) {
+    auto comm = device::ascend::AscendCollectiveCommLib::GetInstance().HcclCommunicator(group_name);
+    group_hccl_comm_map_[group_name] = comm;
+    return comm;
+  }
+
   return iter->second;
 }
 
@@ -90,7 +109,7 @@ bool HcomUtil::GetHcomTypeSize(const HcclDataType &data_type, uint32_t *size) {
 
 bool HcomUtil::GetHcomCount(const PrimitivePtr &primitive, const vector<HcclDataType> &data_type_list,
                             const vector<ShapeVector> &shape_list, const size_t input_tensor_num,
-                            uint64_t *total_count) {
+                            const std::optional<int64_t> rank_size_opt, uint64_t *total_count) {
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(total_count);
 
