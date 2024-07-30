@@ -495,7 +495,7 @@ void GPUKernelExecutor::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph)
     pm->AddPass(std::make_shared<opt::PostBatchNormAddReluFusion>());
     pm->AddPass(std::make_shared<opt::BatchNormAddReluGradFusion>());
     pm->AddPass(std::make_shared<opt::InsertFormatTransformOp>());
-    pm->AddPass(std::make_shared<opt::RemoveFormatTransformPair>());
+    pm->AddPass(std::make_shared<opt::EliminateTransposePair>());
     pm->AddPass(std::make_shared<opt::RemoveRedundantFormatTransform>());
     if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
       // Remove node only used by UpdateState, in order to ensure the correct execution sequence in

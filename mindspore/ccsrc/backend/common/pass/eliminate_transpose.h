@@ -13,22 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GPU_REMOVE_FORMAT_TRANSFORM_PAIR_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GPU_REMOVE_FORMAT_TRANSFORM_PAIR_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_PASS_ELIMINATE_TRANSPOSE_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_PASS_ELIMINATE_TRANSPOSE_H_
 
 #include <memory>
 #include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
-class RemoveFormatTransformPair : public PatternProcessPass {
+class EliminateTransposePair : public PatternProcessPass {
  public:
-  explicit RemoveFormatTransformPair(bool multigraph = true)
-      : PatternProcessPass("remove_format_transform_pair", multigraph) {}
-  ~RemoveFormatTransformPair() override = default;
+  explicit EliminateTransposePair(bool multigraph = true) : PatternProcessPass("eliminate_transpose", multigraph) {}
+  ~EliminateTransposePair() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GPU_REMOVE_FORMAT_TRANSFORM_PAIR_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_PASS_ELIMINATE_TRANSPOSE_H_
