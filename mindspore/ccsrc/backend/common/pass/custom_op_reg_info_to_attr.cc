@@ -21,6 +21,7 @@
 #include <unordered_set>
 
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 #include "kernel/oplib/opinfo.h"
 #include "kernel/oplib/oplib.h"
 #include "include/common/utils/anfalgo.h"

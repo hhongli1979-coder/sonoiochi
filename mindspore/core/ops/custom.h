@@ -22,10 +22,10 @@
 #include <vector>
 
 #include "ops/base_operator.h"
+#include "ops/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameCustom = "Custom";
 /// \brief Custom defined user-defined operator prototype.
 class MIND_API Custom : public BaseOperator {
  public:

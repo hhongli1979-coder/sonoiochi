@@ -1,0 +1,35 @@
+/**
+ * Copyright 2024 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_OPAPI_CUSTOM_ACLNN_KERNEL_FACTORY_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_OPAPI_CUSTOM_ACLNN_KERNEL_FACTORY_H_
+#include <vector>
+#include <string>
+#include <utility>
+#include <memory>
+#include <map>
+#include "ops/base_operator.h"
+#include "transform/acl_ir/acl_convert.h"
+#include "plugin/device/ascend/kernel/opapi/aclnn/custom_aclnn_kernel.h"
+namespace mindspore {
+namespace kernel {
+
+std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(std::string op_type, size_t arg_num);
+std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(const AnfNodePtr &anf_node);
+
+}  // namespace kernel
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_OPAPI_CUSTOM_ACLNN_KERNEL_FACTORY_H_

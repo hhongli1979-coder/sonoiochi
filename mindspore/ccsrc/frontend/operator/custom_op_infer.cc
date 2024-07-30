@@ -19,6 +19,7 @@
 
 #include "include/common/utils/utils.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
 #include "abstract/ops/primitive_infer_map.h"

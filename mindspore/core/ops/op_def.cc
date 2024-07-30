@@ -15,9 +15,19 @@
  */
 
 #include "ops/op_def.h"
+#include "ops/other_op_name.h"
 namespace mindspore::ops {
 extern std::unordered_map<std::string, OpDefPtr> gOpDefTable;  // defined in gen_ops_def.cc
 OpDefPtr GetOpDef(const std::string &op_name) {
+  if (op_name == kCustomOpName) {
+    auto ms_context = MsContext::GetInstance();
+    // TODO(jiaorui) device_target ASCNED?
+    // The input type of the custom operator is defined as a tuple type to support PyBoost of the custom operator;
+    // Graph mode does not use this definition.
+    if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+      return nullptr;
+    }
+  }
   auto it = gOpDefTable.find(op_name);
   if (it != gOpDefTable.end()) {
     return it->second;
