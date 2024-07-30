@@ -302,6 +302,25 @@ void SchedulerHelper::AddMonadDeviceTensorStore(AbstractActor *const to_actor, c
   }
 }
 
+bool SchedulerHelper::IsLaunchInputAddressIgnored(const CNodePtr &to_kernel, size_t to_input_index) {
+  std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(to_kernel);
+  if (input_kernel_tensors[to_input_index]->type_id() == kObjectTypeTensorType) {
+    return false;
+  }
+  auto kernel_mod = AnfAlgo::GetKernelMod(to_kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto &need_address = kernel_mod->GetLaunchNeedInputAddressIdx();
+  if (need_address.empty()) {
+    return true;
+  }
+  if (std::find(need_address.begin(), need_address.end(), to_input_index) != need_address.end()) {
+    MS_LOG(INFO) << "Need the input address for kernel: " << to_kernel->fullname_with_scope()
+                 << " with input index: " << to_input_index;
+    return false;
+  }
+  return true;
+}
+
 bool SchedulerHelper::IsIgnoredInputAddress(AbstractActor *const to_actor, size_t to_input_index) {
   MS_EXCEPTION_IF_NULL(to_actor);
   if (to_actor->type() != KernelTransformType::kKernelActor) {
@@ -314,6 +333,12 @@ bool SchedulerHelper::IsIgnoredInputAddress(AbstractActor *const to_actor, size_
 
   if (IsSkipLaunchShapeRelatedOp(kernel_actor)) {
     kernel_actor->set_skip_launch_shape_related_op(true);
+    return true;
+  }
+
+  if (IsLaunchInputAddressIgnored(to_kernel, to_input_index)) {
+    MS_LOG(INFO) << "Ignore the input address for kernel: " << to_kernel->fullname_with_scope()
+                 << " with input index: " << to_input_index;
     return true;
   }
 
