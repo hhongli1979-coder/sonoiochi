@@ -106,6 +106,7 @@ constexpr auto kLayerNormV3Fusion = "LayerNormV3Fusion";
 constexpr auto kFuseAddAndLayernorm = "FuseAddAndLayernorm";
 constexpr auto kCustomOpFFNFusion = "FFNFusion";
 constexpr auto kCustomOpGNSNZFusion = "GNSNZFusion";
+constexpr auto kCustomOpFFNCustFusion = "FFNCustFusion";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
 constexpr auto kFuncType = "func_type";
@@ -645,6 +646,10 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFN") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using FFN";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNFusion}), lite::RET_ERROR, "FFN op pass failed.");
+  } else if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFNCust") != plugin_custom_ops.end()) {
+    MS_LOG(INFO) << "using FFNCust";
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNCustFusion}), lite::RET_ERROR,
+                      "FFNCust op pass failed.");
   }
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
       find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "LayerNormV3") != plugin_custom_ops.end()) {
