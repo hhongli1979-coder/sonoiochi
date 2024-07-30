@@ -2269,6 +2269,20 @@ bool OperatorInfo::IsReshape() const {
   return false;
 }
 
+bool OperatorInfo::IsVirtualOutput() const {
+  if (name_.find(VIRTUALOUTPUTINFO) != std::string::npos) {
+    return true;
+  }
+  return false;
+}
+
+bool OperatorInfo::IsConcat() const {
+  if (name_.find(CONCATINFO) != std::string::npos) {
+    return true;
+  }
+  return false;
+}
+
 bool OperatorInfo::IsTmpIdentity() const {
   if (name_.find(IDENTITY_INFO) != std::string::npos) {
     return true;
