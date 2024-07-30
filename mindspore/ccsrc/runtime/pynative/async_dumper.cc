@@ -112,6 +112,16 @@ bool DumpDatas(const device::DeviceContext *device_context, const DumpAddrInfo &
   return true;
 }
 
+void AsyncDumper::Watch(const device::DeviceContext *device_context, size_t stream_id, const std::string &name) {
+  auto callback = [device_context, name]() {
+    if (g_watch_dump_info.dev_ptr != nullptr) {
+      auto dump_path = GetRealDumpPath();
+      DumpDatas(device_context, g_watch_dump_info, dump_path, "watch_pre_" + name, 0, 0);
+    }
+  };
+  device_context->GetKernelExecutor(false)->LaunchCallback(callback, stream_id, true);
+}
+
 uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
                            const std::string &name,
                            const std::vector<tensor::BaseTensorPtr> &tensors) {

@@ -22,6 +22,8 @@ class BACKEND_EXPORT AsyncDumper {
  public:
   static AsyncDumper &Get();
 
+  void Watch(const device::DeviceContext *device_context, size_t stream_id, const std::string &name);
+
   uint64_t Dump(const device::DeviceContext *device_context,
             size_t stream_id,
             const std::string &name,

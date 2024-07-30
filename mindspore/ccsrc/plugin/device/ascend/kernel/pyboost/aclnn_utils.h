@@ -32,6 +32,7 @@ constexpr auto kPyNativeSyncStream = "MS_PYNATIVE_SYNC_STREAM";
      pynative::AsyncDumper::Get().Dump(device_context, stream_id, name, addrs);
 
 #define DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, ws_ptr, ws_size, executor, stream_id, release_func) \
+  pynative::AsyncDumper::Get().Watch(device_context, stream_id, aclnn_name);         \
   runtime::OpExecutor::DispatchLaunchTask([=]() {                                                           \
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,                                  \
                                        runtime::ProfilerEvent::kPyNativeLaunchTask, aclnn_name, false);     \
@@ -54,6 +55,7 @@ constexpr auto kPyNativeSyncStream = "MS_PYNATIVE_SYNC_STREAM";
     } else {                                                                                                         \
       auto workspace_device_address =                                                                                \
         runtime::DeviceAddressUtils::CreateWorkspaceAddressWithoutKernelTensor(device_context, stream_id, ws_size);  \
+      MS_LOG(WARNING) << "ws size " << workspace_device_address->GetSize() << " ptr " << workspace_device_address->GetMutablePtr();  \
       DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, workspace_device_address->GetMutablePtr(), ws_size,         \
                              executor_handle, stream_id, release_function);                                         \
     }                                                                                                                \
