@@ -15,6 +15,7 @@
  */
 
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include <atomic>
 #include <algorithm>
 #include <numeric>
 #include <ostream>
@@ -22,9 +23,11 @@
 #include <string>
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
+#include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
@@ -158,6 +161,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
                 << "B, used by event mem:" << TotalUsedByEventMemStatistics()
                 << "B, actual peak used mem:" << ActualPeakStatistics()
                 << "B, total idle mem:" << TotalIdleMemStatistics() << "B.";
+  operations_.push_back(std::make_shared<Operation>(size, 1L, device_addr));
   return device_addr;
 }
 
@@ -395,7 +399,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBufByEagerFree(size_t size,
     return nullptr;
   }
 
-  MS_LOG(DEBUG) << "Try to eager free memory.";
+  MS_LOG(WARNING) << "Try to eager free memory.";
   if (!SyncAllStreams()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Sync all streams failed.";
   }
@@ -535,11 +539,8 @@ const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
   const auto [common_free_size, common_real_free_size] = eager_free_mem_func(common_mem_);
   auto free_size = persistent_free_size + common_free_size;
   auto real_free_size = persistent_real_free_size + common_real_free_size;
-  static bool is_enable_memory_statistics = common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat);
-  if (is_enable_memory_statistics) {
-    std::cout << "Total eager free memory : " << free_size << ", real free : " << real_free_size
-              << ", not free size: " << (free_size - real_free_size) << "." << std::endl;
-  }
+  std::cout << "Total eager free memory : " << free_size << ", real free : " << real_free_size
+            << ", not free size: " << (free_size - real_free_size) << "." << std::endl;
   MS_LOG(INFO) << "Eager free count : " << eager_free_count_ << ", free memory : " << free_size
                << ", real free : " << real_free_size << ", not free size: " << (free_size - real_free_size) << ".";
   return real_free_size;
@@ -564,12 +565,190 @@ void DynamicMemPoolBestFit::DefragMemory() {
     return;
   }
 
-  MS_LOG(INFO) << "Try to defrag memory.";
+  MS_LOG(WARNING) << "Try to defrag memory.";
   if (!SyncAllStreams()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Sync all streams failed.";
   }
   FreeIdleMemsByEagerFree();
   last_eager_free_count_ = eager_free_count_;
+
+  DumpMemory();
+}
+
+std::string GetRankID() {
+  uint32_t rank_id = 0;
+#if !defined(BUILD_LITE)
+  if (distributed::collective::CollectiveManager::instance()->initialized()) {
+    rank_id = CommManager::GetInstance().GetRank();
+  }
+#endif
+  return std::to_string(rank_id);
+}
+
+std::string GetPath() {
+  std::string path;
+  auto ms_context = MsContext::GetInstance();
+  path = ms_context->get_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH);
+  if (path.empty()) {
+    path = "./";
+  }
+
+  auto enable_hccl = ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL);
+  if (enable_hccl) {
+    path += "/rank_" + GetRankID() + "/";
+  } else {
+    path += "/";
+  }
+  return path;
+}
+
+void DynamicMemPoolBestFit::DumpMemory() {
+  MS_LOG(INFO) << "dump operation";
+  std::ostringstream operation_buf;
+  operation_buf << "operation\tsize\taddress\n";
+  for (auto x : operations_){
+    operation_buf << x->operation_ << "\t" << x->size_<< "\t" << x->addr_ << "\n";
+  }
+  operations_.clear();
+  static std::atomic<size_t> kFileCount = 0;
+  std::ofstream operation_ofs(GetPath() + "/MemoryOperationInfo" + std::to_string(++kFileCount) + ".csv",
+                              std::ofstream::app);
+  operation_ofs << operation_buf.str();
+
+  MS_LOG(INFO) << "Dump state info, count : " << kFileCount;
+  size_t total_used_size_list[kAllocatorTypeNum] = {0};
+  auto fn = [&](const MemStatusManagerPtr &mem_mng, const std::string &mem_type) -> std::string {
+    MS_EXCEPTION_IF_NULL(mem_mng);
+    if (mem_mng->Empty()) {
+      return "";
+    }
+    std::ostringstream buf;
+    for (size_t i = 0; i < mem_mng->mem_block_list_.size(); ++i) {
+      size_t mem_block_used_size = 0;
+      MS_EXCEPTION_IF_NULL(mem_mng->mem_block_list_[i]);
+      for (auto mb = mem_mng->mem_block_list_[i]->block_all_mem_buf_map_.begin();
+           mb != mem_mng->mem_block_list_[i]->block_all_mem_buf_map_.end(); ++mb) {
+        if (mb->second->status_ == DynamicMemBufStatus::kMemBufUsed) {
+          mem_block_used_size += mb->second->size_;
+          MS_EXCEPTION_IF_CHECK_FAIL((static_cast<int>(mb->second->allocator_type_) < kAllocatorTypeNum),
+                                     "Allocator type is out of range.");
+          total_used_size_list[static_cast<int>(mb->second->allocator_type_)] += mb->second->size_;
+        }
+      }
+      buf << ", block[" << i << "] stream id:" << mem_mng->mem_block_list_[i]->stream_id_
+          << " block size:" << mem_mng->mem_block_list_[i]->mem_block_size_ / kMBToByte
+          << "M idle size:" << (mem_mng->mem_block_list_[i]->mem_block_size_ - mem_block_used_size) / kMBToByte
+          << "M actual size: " << (mem_mng->mem_block_list_[i]->get_actual_peak()) / kMBToByte << "M.";
+    }
+    std::ostringstream oss_buf;
+    // Dump all the memory buf info
+    oss_buf << mem_type << " pool info: Total allocated mem:" << mem_mng->mps_.total_mem_size_ / kMBToByte
+            << "M, peak used mem:" << mem_mng->mps_.used_mem_peak_size_ / kMBToByte
+            << "M, in used mem:" << mem_mng->mps_.total_used_mem_size_ / kMBToByte
+            << "M, total use by event mem:" << mem_mng->mps_.total_used_by_event_mem_size_ / kMBToByte
+            << "M, total idle mem:" << mem_mng->mps_.total_idle_mem_size_ / kMBToByte
+            << "M. Block unit size:" << mem_mng->unit_size_ / kMBToByte
+            << "M, block counts:" << mem_mng->mem_block_list_.size() << buf.str();
+
+    return oss_buf.str();
+  };
+  std::ostringstream memopry_state_info;
+  memopry_state_info << fn(common_mem_, std::string(kCommonMem)) << "\n";
+  memopry_state_info << fn(persistent_mem_, std::string(kPersistentParamMem)) << "\n";
+  memopry_state_info << "The dynamic memory pool total allocated mem:" << TotalMemStatistics() / kMBToByte
+                     << "M, min addr :" << GetMinUsingMemoryAddr()
+                     << ", max addr: " << (mem_bufs_.empty() ? nullptr : *(--mem_bufs_.end()))
+                     << ", peak used mem:" << UsedMemPeakStatistics() / kMBToByte
+                     << "M, actual peak used mem:" << ActualPeakStatistics() / kMBToByte
+                     << "M, in used mem:" << TotalUsedMemStatistics() / kMBToByte
+                     << "M, total used by event mem:" << TotalUsedByEventMemStatistics() / kMBToByte
+                     << "M, total idle mem:" << TotalIdleMemStatistics() / kMBToByte
+                     << "M, total eager free mem:" << TotalEagerFreeMemStatistics() / kMBToByte
+                     << "M. Weight used size:"
+                     << total_used_size_list[static_cast<int>(AllocatorType::kWeight)] / kMBToByte
+                     << "M, constant value used size:"
+                     << total_used_size_list[static_cast<int>(AllocatorType::kConstantValue)] / kMBToByte
+                     << "M, kernel output used size:"
+                     << total_used_size_list[static_cast<int>(AllocatorType::kKernelOutput)] / kMBToByte
+                     << "M, other used size:"
+                     << total_used_size_list[static_cast<int>(AllocatorType::kOther)] / kMBToByte << "M.\n";
+
+  // Dump details
+  auto func = [&](const MemStatusManagerPtr &mem_mng, const std::string &mem_type) -> std::string {
+    std::ostringstream osstream;
+    DeviceState device_state;
+    osstream << mem_type << " all mem_block info: counts[" << mem_mng->mem_block_list_.size() << "].\n";
+    for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
+      device_state.total_mem_size_ += (*iter)->size();
+      auto mem_buf_map = (*iter)->block_all_mem_buf_map_;
+      osstream << " MemBlock info: number[" << iter - mem_mng->mem_block_list_.begin() << "] mem_buf_counts["
+               << mem_buf_map.size() << "] base_address[" << (*iter)->device_addr() << "] block_size["
+               << (*iter)->size() << "] stream id[" << (*iter)->stream_id_ << "].\n";
+      for (auto iter_mem_buf = mem_buf_map.begin(); iter_mem_buf != mem_buf_map.end(); ++iter_mem_buf) {
+        auto mem_buf = iter_mem_buf->second;
+        MS_EXCEPTION_IF_NULL(mem_buf);
+        if (mem_buf->status_ == DynamicMemBufStatus::kMemBufIdle) {
+          device_state.total_idle_mem_size_ += mem_buf->size_;
+        } else if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsed) {
+          device_state.total_used_mem_size_ += mem_buf->size_;
+        } else if (mem_buf->status_ == DynamicMemBufStatus::kMemBufEagerFree) {
+          device_state.total_eager_free_mem_size_ += mem_buf->size_;
+        } else if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
+          device_state.total_used_by_event_mem_size_ += mem_buf->size_;
+        } else {
+          MS_LOG(INTERNAL_EXCEPTION) << "Unknown mem buf status : " << mem_buf->status_ << ".";
+        }
+        osstream << "  MemBuf info: address[" << mem_buf->device_addr_ << "] size[" << mem_buf->size_ << "] status["
+                 << kBufStatusString.at(mem_buf->status_) << "] name["
+                 << (mem_buf->allocator_name_.empty() ? "Unknown" : mem_buf->allocator_name_) << "] type["
+                 << kAllocatorTypeString.at(mem_buf->allocator_type_) << "] stream id[" << mem_buf->stream_id_
+                 << "].\n";
+      }
+    }
+
+    const auto &stream_ids = mem_mng->GetStreamIds();
+    // Dump all the used memory buf info.
+    size_t total_used_mem_in_mem_mng = 0;
+    osstream << mem_type << " all used_mem_bufs info: counts[" << stream_ids.size() << "].\n";
+    for (const auto &stream_id : stream_ids) {
+      auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufUsed);
+      const auto &&iter = mem_mng->mem_bufs_.find(key);
+      if (iter == mem_mng->mem_bufs_.end()) {
+        continue;
+      }
+      const auto &mem_buf_map = iter->second;
+      osstream << "  stream id : " << stream_id << ", idle mem buf info : count[]" << mem_buf_map.size() << "].\n";
+      for (auto &&idle_iter = mem_buf_map.begin(); idle_iter != mem_buf_map.end(); idle_iter++) {
+        auto &mem_buf = idle_iter->second;
+        MS_EXCEPTION_IF_NULL(mem_buf);
+        total_used_mem_in_mem_mng += mem_buf->size_;
+        osstream << " Inuse mem_buf info: size[" << mem_buf->size_ << "] address[" << mem_buf->device_addr_
+                     << "] status[" << kBufStatusString.at(mem_buf->status_) << "] stream id[" << mem_buf->stream_id_
+                     << "].\n";
+      }
+    }
+
+    // Dump the memory statistical info.
+    osstream << mem_type << " total allocated memory[" << device_state.total_mem_size_ << "], used memory["
+             << device_state.total_used_mem_size_ << "], used by event memory["
+             << device_state.total_used_by_event_mem_size_ << "], idle memory[" << device_state.total_idle_mem_size_
+             << "].\n";
+    if (device_state.total_mem_size_ != device_state.total_used_mem_size_ + device_state.total_used_by_event_mem_size_ +
+                                          device_state.total_idle_mem_size_ + device_state.total_eager_free_mem_size_) {
+      osstream << "Check error: the the total memory : " << device_state.total_mem_size_
+               << " is not equal the sum of used memory : " << device_state.total_used_mem_size_
+               << ", use by event memory : " << device_state.total_used_by_event_mem_size_
+               << ", idle memory : " << device_state.total_idle_mem_size_
+               << " and eager free memory : " << device_state.total_eager_free_mem_size_ << ".\n";
+    }
+    return osstream.str();
+  };
+
+  std::ofstream debug_info_ofs(GetPath() + "/MemoryDebugInfo" + std::to_string(kFileCount) + ".txt", std::ofstream::app);
+  debug_info_ofs << memopry_state_info.str();
+  debug_info_ofs << func(common_mem_, std::string(kCommonMem)) << func(persistent_mem_, std::string(kPersistentParamMem));
+
+  DumpDeviceMem(GetPath() + "/MemoryDeviceInfo" + std::to_string(kFileCount) + ".txt");
 }
 
 bool DynamicMemPoolBestFit::IsSplit(size_t tensor_size, size_t mem_buf_size) const {
@@ -643,6 +822,7 @@ void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) 
                   << "B, used by event mem:" << TotalUsedByEventMemStatistics()
                   << "B, actual peak used mem:" << ActualPeakStatistics()
                   << "B, total idle mem:" << TotalIdleMemStatistics() << "B.";
+    operations_.push_back(std::make_shared<Operation>(mem_buf->size_, 0L, device_addr));
   }
 }
 
