@@ -24,6 +24,12 @@ static uint64_t MakeKernelExecutorId() {
   return last_id.fetch_add(1, std::memory_order_relaxed);
 }
 
+static uint64_t MakePreLaunchId() {
+  // Use atomic to make id generator thread safe.
+  static std::atomic<uint64_t> last_id{1};
+  return last_id.fetch_add(1, std::memory_order_relaxed);
+}
+
 AsyncDumper &AsyncDumper::Get() {
   static AsyncDumper instance;
   return instance;
@@ -115,8 +121,9 @@ bool DumpDatas(const device::DeviceContext *device_context, const DumpAddrInfo &
 void AsyncDumper::Watch(const device::DeviceContext *device_context, size_t stream_id, const std::string &name) {
   auto callback = [device_context, name]() {
     if (g_watch_dump_info.dev_ptr != nullptr) {
+      auto watch_id = MakePreLaunchId();
       auto dump_path = GetRealDumpPath();
-      DumpDatas(device_context, g_watch_dump_info, dump_path, "watch_pre_" + name, 0, 0);
+      DumpDatas(device_context, g_watch_dump_info, dump_path, "watch_pre_" + name, watch_id, 0);
     }
   };
   device_context->GetKernelExecutor(false)->LaunchCallback(callback, stream_id, true);
