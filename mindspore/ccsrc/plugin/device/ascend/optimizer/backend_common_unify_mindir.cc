@@ -65,11 +65,11 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/shape_reshape_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/split_concat_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/matmul_allreduce_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/matmul_elemwise_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/inference_matmul_split_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/inference_swiglu_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/inference_qbmm_add_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/inference_qbmm_allreduce_add_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_kbk/matmul_elemwise_fusion.h"
 #include "utils/phase.h"
 
 namespace mindspore {

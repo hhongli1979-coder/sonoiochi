@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/optimizer/ir_fusion/matmul_elemwise_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_kbk/matmul_elemwise_fusion.h"
 #include <vector>
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "mindspore/core/ops/nn_ops.h"
