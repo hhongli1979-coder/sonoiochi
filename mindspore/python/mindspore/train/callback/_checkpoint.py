@@ -518,7 +518,7 @@ class ModelCheckpoint(Callback):
             import aiturbo
             self._manager = aiturbo.CheckpointShmManager()
         else:
-            self._manager = CheckpointManager()
+            self._manager = CheckpointManager(format=self._config.format)
         if not callable(directory) and not callable(prefix):
             self._prefix = _chg_ckpt_file_name_if_same_exist(self._directory, self._prefix)
         self._append_dict = self._config.append_dict or {}
@@ -642,10 +642,10 @@ class ModelCheckpoint(Callback):
 
         if save_ckpt:
             if self._prefix_func:
-                cur_ckpoint_file = self._prefix + ".ckpt"
+                cur_ckpoint_file = self._prefix + f".{self._config.format}"
             else:
                 cur_ckpoint_file = self._prefix + "-" + str(cb_params.cur_epoch_num) + "_" \
-                                   + str(step_num_in_epoch) + ".ckpt"
+                                   + str(step_num_in_epoch) + f".{self._config.format}"
             # update checkpoint file list.
             self._manager.update_ckpoint_filelist(self._directory, self._prefix)
             # keep checkpoint files number equal max number.
@@ -749,8 +749,9 @@ class ModelCheckpoint(Callback):
 class CheckpointManager:
     """Manage checkpoint files according to train_config of checkpoint."""
 
-    def __init__(self):
+    def __init__(self, format='ckpt'):
         self._ckpoint_filelist = []
+        self._format = format
 
     @property
     def ckpoint_filelist(self):
@@ -765,10 +766,12 @@ class CheckpointManager:
     def update_ckpoint_filelist(self, directory, prefix):
         """Update the checkpoint file list."""
         self._ckpoint_filelist = []
+        format = self._format
+        format_length = len(format) + 1
         files = os.listdir(directory)
         for filename in files:
-            if os.path.splitext(filename)[-1] == ".ckpt" and filename.startswith(prefix + "-"):
-                mid_name = filename[len(prefix):-5]
+            if os.path.splitext(filename)[-1] == f".{format}" and filename.startswith(prefix + "-"):
+                mid_name = filename[len(prefix):-format_length]
                 flag = not (True in [char.isalpha() for char in mid_name])
                 if flag:
                     self._ckpoint_filelist.append(os.path.join(directory, filename))
