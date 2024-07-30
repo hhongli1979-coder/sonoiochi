@@ -2915,7 +2915,8 @@ REG_BPROP_BUILDER("RmsNorm").SetUnusedInputs({i2}).SetBody((BODYFUNC(ib) {
   auto grad = ib->Emit("RmsNormGrad", {dy, x, rstd, gamma});
   auto dx = ib->TupleGetItem(grad, kIndex0);
   auto dgamma_raw = ib->TupleGetItem(grad, kIndex1);
-  auto dgamma = ib->Cast(dgamma_raw, ib->GetDtype(gamma));
+  auto dgamma_cast = ib->Cast(dgamma_raw, ib->GetDtype(gamma));
+  auto dgamma = ib->Add(dgamma_cast, ib->ZerosLike(dgamma_cast));  // keep cast
   return {dx, dgamma, ib->OutZeros(eps)};
 }));
 
