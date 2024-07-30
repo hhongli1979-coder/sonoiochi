@@ -19,24 +19,24 @@
 #include <dlfcn.h>
 #include <libgen.h>
 #endif
-#include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include <utility>
-#include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
-#include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "graph/def_types.h"
+#include "graph/types.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
+#include "include/transform/graph_ir/utils.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
+#include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_pin_mem_pool.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
-#include "include/transform/graph_ir/utils.h"
-#include "graph/types.h"
+#include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
+#include "runtime/device/move_to.h"
+#include "transform/acl_ir/op_api_util.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
-#include "transform/acl_ir/op_api_util.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
-#include "graph/def_types.h"
-#include "runtime/device/move_to.h"
 
 namespace mindspore {
 namespace device {
@@ -155,18 +155,19 @@ void *GeDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const 
   if (swap_manager_ != nullptr) {
     return swap_manager_->AllocDeviceMemory(size, stream_id);
   }
-  return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
+  auto align_size = device::MemoryManager::GetCommonAlignSize(size);
+  return AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem, need_recycle, stream_id);
 }
 
 size_t GeDeviceResManager::GetMaxUsedMemorySize() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetMaxUsedMemorySize();
+  return AscendMemoryPool::GetInstance().GetMaxUsedMemSize();
 }
 
 void GeDeviceResManager::FreeMemory(void *ptr) const {
   MS_EXCEPTION_IF_NULL(ptr);
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->FreeMemFromMemPool(ptr);
+  return AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
 }
 
 void GeDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
@@ -174,69 +175,71 @@ void GeDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs, 
   AscendMemoryPool::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
 }
 
-void GeDeviceResManager::DefragMemory() { AscendMemoryPool::GetInstance().DefragMemory(); }
+void GeDeviceResManager::DefragMemory() {
+  AscendMemoryPool::GetInstance().DefragMemory();
+}
 
 // Relevant function to manage memory statistics
 size_t GeDeviceResManager::GetTotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalMemStatistics();
+  return AscendMemoryPool::GetInstance().TotalMemStatistics();
 }
 
 size_t GeDeviceResManager::GetTotalUsedMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalUsedMemStatistics();
+  return AscendMemoryPool::GetInstance().TotalUsedMemStatistics();
 }
 
 size_t GeDeviceResManager::GetTotalIdleMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalIdleMemStatistics();
+  return AscendMemoryPool::GetInstance().TotalIdleMemStatistics();
 }
 
 size_t GeDeviceResManager::GetTotalEagerFreeMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalEagerFreeMemStatistics();
+  return AscendMemoryPool::GetInstance().TotalEagerFreeMemStatistics();
 }
 
 size_t GeDeviceResManager::GetUsedMemPeakStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetUsedMemPeakStatistics();
+  return AscendMemoryPool::GetInstance().MaxMemAllocatedStatistics();
 }
 
 size_t GeDeviceResManager::GetReservedMemPeakStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetReservedMemPeakStatistics();
+  return AscendMemoryPool::GetInstance().MaxMemReservedStatistics();
 }
 
 std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockCountsStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetBlockCountsStatistics();
+  return AscendMemoryPool::GetInstance().BlockCountsStatistics();
 }
 
 std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockUnitSizeStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetBlockUnitSizeStatistics();
+  return AscendMemoryPool::GetInstance().BlockUnitSizeStatistics();
 }
 
 std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
 GeDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetCommonMemBlocksInfoStatistics();
+  return AscendMemoryPool::GetInstance().CommonMemBlocksInfoStatistics();
 }
 
 std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
 GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetPersistentMemBlocksInfoStatistics();
+  return AscendMemoryPool::GetInstance().PersistentMemBlocksInfoStatistics();
 }
 
 void GeDeviceResManager::ResetMaxMemoryReserved() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->ResetMaxMemoryReserved();
+  AscendMemoryPool::GetInstance().ResetMaxMemReserved();
 }
 
 void GeDeviceResManager::ResetMaxMemoryAllocated() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->ResetMaxMemoryAllocated();
+  AscendMemoryPool::GetInstance().ResetMaxMemAllocated();
 }
 
 void GeDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
@@ -260,7 +263,21 @@ std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vect
   if (swap_manager_ != nullptr) {
     return swap_manager_->AllocDeviceContinuousMem(aligned_size_list, stream_id);
   }
-  return mem_manager_->MallocContinuousMemFromMemPool(aligned_size_list, stream_id);
+  auto device_ptr_list = AscendMemoryPool::GetInstance().AllocContinuousTensorMem(size_list, stream_id);
+  if (device_ptr_list.empty()) {
+    return false;
+  }
+  if (aligned_size_list.size() != device_ptr_list.size()) {
+    MS_LOG(EXCEPTION) << "The size of device list " << aligned_size_list.size()
+                      << " is not equal to the size of address list " << device_ptr_list.size();
+  }
+  for (size_t i = 0; i < aligned_size_list.size(); i++) {
+    MS_EXCEPTION_IF_NULL(device_ptr_list[i]);
+    MS_EXCEPTION_IF_NULL(aligned_size_list[i]);
+    aligned_size_list[i]->SetDevicePtr(device_ptr_list[i]);
+    aligned_size_list[i]->set_from_mem_pool(true);
+  }
+  return true;
 }
 
 DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
@@ -367,7 +384,8 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
     auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
     collective_comm_lib_ = instance_func();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
-    MS_LOG(WARNING) << "Loading LCCL because env MS_ENABLE_LCCL is set to 1. Pay attention that LCCL only supports "
+    MS_LOG(WARNING) << "Loading LCCL because env MS_ENABLE_LCCL is set to 1. "
+                       "Pay attention that LCCL only supports "
                        "single-node-multi-card mode in KernelByKernel for now.";
   } else {
     collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();
@@ -423,9 +441,13 @@ bool GeDeviceResManager::CreateStreamWithPriority(size_t *stream_id, int32_t pri
   return true;
 }
 
-size_t GeDeviceResManager::QueryStreamSize() const { return AscendStreamMng::GetInstance().QueryStreamSize(); }
+size_t GeDeviceResManager::QueryStreamSize() const {
+  return AscendStreamMng::GetInstance().QueryStreamSize();
+}
 
-std::vector<uint32_t> GeDeviceResManager::GetStreamIds() const { return AscendStreamMng::GetInstance().GetStreamIds(); }
+std::vector<uint32_t> GeDeviceResManager::GetStreamIds() const {
+  return AscendStreamMng::GetInstance().GetStreamIds();
+}
 
 bool GeDeviceResManager::single_op_multi_stream_enable() const {
   return AscendStreamMng::GetInstance().single_op_multi_stream_enable();
@@ -499,15 +521,20 @@ size_t GeDeviceResManager::DefaultStream() const {
   return AscendStreamMng::GetInstance().default_stream_id();
 }
 
-// ACL_EVENT_TIME_LINE: indicates that the number of created events is not limited, and the created events can be used
-//  to compute the elapsed time between events, which may cause lost some performance.
-// ACL_EVENT_SYNC: indicates that the number of created events is limited, and the created events can be used for
+// ACL_EVENT_TIME_LINE: indicates that the number of created events is not
+// limited, and the created events can be used
+//  to compute the elapsed time between events, which may cause lost some
+//  performance.
+// ACL_EVENT_SYNC: indicates that the number of created events is limited, and
+// the created events can be used for
 //  synchronization between multiple streams.
-// ACL_EVENT_CAPTURE_STREAM_PROGRESS: indicates that the number of created events is not limited and high performance,
+// ACL_EVENT_CAPTURE_STREAM_PROGRESS: indicates that the number of created
+// events is not limited and high performance,
 //  and the created events can not be used for timing and synchronization.
 DeviceEventPtr GeDeviceResManager::CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) {
   if (!enable_blocking && !enable_record_wait) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Bad parameters, enable_blocking is false and enable_record_wait is false.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Bad parameters, enable_blocking is false "
+                                  "and enable_record_wait is false.";
   }
 
   uint32_t flag = 0;
@@ -533,6 +560,6 @@ void GeDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tenso
                                 const std::string &to, bool blocking, bool *return_self) {
   device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
-}  // namespace ascend
-}  // namespace device
-}  // namespace mindspore
+}  //  namespace ascend
+}  //  namespace device
+}  //  namespace mindspore
