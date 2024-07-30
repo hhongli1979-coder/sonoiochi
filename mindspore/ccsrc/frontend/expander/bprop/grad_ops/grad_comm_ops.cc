@@ -84,6 +84,24 @@ REG_BPROP_BUILDER("AllGather").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("Reduce").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
+  auto dout = ib->GetInput(kIndex2);
+  auto dx =
+    ib->Emit(kBroadcastOpName, {dout}, {{"desk_rank", ib->GetAttr("desk_rank")}, {"group", ib->GetAttr("group")}});
+  auto ins_name = ib->GetInstanceName();
+  dx->set_debug_info("grad" + ins_name);
+  return {dx};
+});
+
+REG_BPROP_BUILDER("CollectiveScatter").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
+  auto dout = ib->GetInput(kIndex2);
+  auto dx =
+    ib->Emit(kCollectiveGatherOpName, {dout}, {{"src_rank", ib->GetAttr("src_rank")}, {"group", ib->GetAttr("group")}});
+  auto ins_name = ib->GetInstanceName();
+  dx->set_debug_info("grad" + ins_name);
+  return {dx};
+});
+
 REG_BPROP_BUILDER("_MirrorOperator").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto dev_num = GetValue<int64_t>(ib->GetAttr("dev_num"));
