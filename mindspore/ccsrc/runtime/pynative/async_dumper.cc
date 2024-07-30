@@ -125,7 +125,7 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
   }
   auto op_id = MakeAclnnId();
   auto callback = [dump_addr_infos, name, device_context, op_id]() {
-    int idx = 0;
+    uint64_t idx = 0;
     auto dump_path = GetRealDumpPath();
 
     if (g_watch_dump_info.dev_ptr != nullptr) {
