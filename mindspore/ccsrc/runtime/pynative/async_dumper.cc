@@ -18,6 +18,12 @@ static uint64_t MakeAclnnId() {
   return last_id.fetch_add(1, std::memory_order_relaxed);
 }
 
+static uint64_t MakeKernelExecutorId() {
+  // Use atomic to make id generator thread safe.
+  static std::atomic<uint64_t> last_id{1};
+  return last_id.fetch_add(1, std::memory_order_relaxed);
+}
+
 AsyncDumper &AsyncDumper::Get() {
   static AsyncDumper instance;
   return instance;
@@ -26,9 +32,11 @@ AsyncDumper &AsyncDumper::Get() {
 struct DumpAddrInfo {
   ShapeVector shape;
   TypeId type_id;
-  void *dev_ptr;
+  void *dev_ptr{nullptr};
   size_t size;
 };
+
+DumpAddrInfo g_watch_dump_info;
 
 std::string GetRealDumpPath() {
   static uint32_t rank_id = GetRankId();
@@ -53,6 +61,49 @@ uint64_t GetDumpEnd() {
   return std::stoull(end_str);
 }
 
+uint64_t WatchOpId() {
+  auto watch_op_str = common::GetEnv("MS_PYNATIVE_WATCH_OP");
+  if (watch_op_str.empty()) {
+    return SIZE_MAX;
+  }
+  return std::stoull(watch_op_str);
+}
+
+uint64_t WatchOpInnerId() {
+  auto op_inner_id_str = common::GetEnv("MS_PYNATIVE_WATCH_OP_INNER_ID");
+  if (op_inner_id_str.empty()) {
+    return SIZE_MAX;
+  }
+  return std::stoull(op_inner_id_str);
+}
+
+bool DumpDatas(const device::DeviceContext *device_context, const DumpAddrInfo &dump_info, const std::string &dump_path,
+               const std::string &name, uint64_t op_id, uint64_t idx) {
+  auto tmp_tensor = std::make_shared<tensor::BaseTensor>(dump_info.type_id, dump_info.shape);
+  auto host_tensor_size = LongToSize(tmp_tensor->data().nbytes());
+  if (host_tensor_size != dump_info.size) {
+    MS_LOG(ERROR) << name << " op_id " << op_id << " idx " << idx << " size not equal, host_tensor_size "
+                  << host_tensor_size << " dump_info.size " << dump_info.size;
+    return false;
+  }
+
+  auto mem_cpy_ret = device_context->GetKernelExecutor(false)->CallAclrtMemcpy(tmp_tensor->data_c(), host_tensor_size,
+                                                                               dump_info.dev_ptr, host_tensor_size);
+  if (!mem_cpy_ret) {
+    MS_LOG(ERROR) << "Callback aclrtmemcpy for " << name << ". result is: " << mem_cpy_ret;
+    return false;
+  }
+  MS_LOG(WARNING) << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr;
+
+  auto file_name = std::to_string(op_id);
+  file_name += "_";
+  file_name += name;
+  file_name += "_";
+  file_name += std::to_string(idx);
+  DumpJsonParser::DumpToFile(dump_path + file_name, tmp_tensor->data_c(), host_tensor_size, dump_info.shape, dump_info.type_id);
+  return true;
+}
+
 uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
                            const std::string &name,
                            const std::vector<tensor::BaseTensorPtr> &tensors) {
@@ -68,16 +119,20 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
   auto callback = [dump_addr_infos, name, device_context, op_id]() {
     int idx = 0;
     auto dump_path = GetRealDumpPath();
-    for (const auto &dump_info : dump_addr_infos) {
-      auto tmp_tensor = std::make_shared<tensor::BaseTensor>(dump_info.type_id, dump_info.shape);
-      auto host_tensor_size = LongToSize(tmp_tensor->data().nbytes());
-      if (host_tensor_size != dump_info.size) {
-        MS_LOG(ERROR) << name << " op_id " << op_id << " idx " << idx << " size not equal, host_tensor_size "
-                      << host_tensor_size << " dump_info.size " << dump_info.size;
-        idx++;
-        continue;
-      }
 
+    if (g_watch_dump_info.dev_ptr != nullptr) {
+      DumpDatas(device_context, g_watch_dump_info, dump_path, "watch_" + name, op_id, idx);
+    }
+
+    for (const auto &dump_info : dump_addr_infos) {
+      static auto watch_id = WatchOpId();
+      static auto watch_op_inner_id = WatchOpInnerId();
+      if (watch_id == op_id && watch_op_inner_id == idx) {
+        g_watch_dump_info.shape = dump_info.shape;
+        g_watch_dump_info.type_id = dump_info.type_id;
+        g_watch_dump_info.dev_ptr = dump_info.dev_ptr;
+        g_watch_dump_info.size = dump_info.size;
+      }
       static auto start_id = GetDumpStart();
       static auto end_id = GetDumpEnd();
       if (op_id < start_id || op_id > end_id) {
@@ -85,22 +140,7 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
         continue;
       }
 
-      auto mem_cpy_ret = device_context->GetKernelExecutor(false)->CallAclrtMemcpy(tmp_tensor->data_c(), host_tensor_size,
-                                                                                   dump_info.dev_ptr, host_tensor_size);
-      if (!mem_cpy_ret) {
-        MS_LOG(ERROR) << "Callback aclrtmemcpy for " << name << ". result is: " << mem_cpy_ret;
-        idx++;
-        continue;
-      }
-      MS_LOG(WARNING) << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr;
-
-      auto file_name = std::to_string(op_id);
-      file_name += "_";
-      file_name += name;
-      file_name += "_";
-      file_name += std::to_string(idx);
-      DumpJsonParser::DumpToFile(dump_path + file_name, tmp_tensor->data_c(), host_tensor_size, dump_info.shape, dump_info.type_id);
-
+      DumpDatas(device_context, dump_info, dump_path, name, op_id, idx);
       idx++;
     }
   };
@@ -123,6 +163,12 @@ void AsyncDumper::DumpKernelTensors(const device::DeviceContext *device_context,
   }
   auto callback = [dump_addr_infos, name, device_context]() {
     int idx = 0;
+    auto op_id = MakeKernelExecutorId();
+    if (g_watch_dump_info.dev_ptr != nullptr) {
+      auto dump_path = GetRealDumpPath();
+      DumpDatas(device_context, g_watch_dump_info, dump_path, "watch_" + std::to_string(op_id), op_id, idx);
+    }
+
     for (const auto &dump_info : dump_addr_infos) {
       char host_buf[kHostBufByteSize] = {0};
       auto real_copy_size = std::min(kHostBufByteSize, dump_info.size);
@@ -135,7 +181,7 @@ void AsyncDumper::DumpKernelTensors(const device::DeviceContext *device_context,
         continue;
       }
       MS_LOG(WARNING)
-      << "Dump op " << name << " dev ptr " << dump_info.dev_ptr << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
+      << "Dump op " << name << " kernel id " << op_id << " dev ptr " << dump_info.dev_ptr << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
       << " 1 " << *(reinterpret_cast<size_t *>(host_buf + kHostBufByteSizeHalf));
       idx++;
     }
