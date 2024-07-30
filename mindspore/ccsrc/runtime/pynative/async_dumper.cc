@@ -79,7 +79,7 @@ uint64_t WatchOpInnerId() {
 
 bool DumpDatas(const device::DeviceContext *device_context, const DumpAddrInfo &dump_info, const std::string &dump_path,
                const std::string &name, uint64_t op_id, uint64_t idx) {
-  auto tmp_tensor = std::make_shared<tensor::BaseTensor>(dump_info.type_id, dump_info.shape);
+  auto tmp_tensor = std::make_shared<tensor::Tensor>(dump_info.type_id, dump_info.shape);
   auto host_tensor_size = LongToSize(tmp_tensor->data().nbytes());
   if (host_tensor_size != dump_info.size) {
     MS_LOG(ERROR) << name << " op_id " << op_id << " idx " << idx << " size not equal, host_tensor_size "
@@ -95,12 +95,20 @@ bool DumpDatas(const device::DeviceContext *device_context, const DumpAddrInfo &
   }
   MS_LOG(WARNING) << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr;
 
+  tensor::TensorPtr dump_tensor = nullptr;
+  if (dump_info.type_id == TypeId::kNumberTypeBFloat16) {
+    dump_tensor = std::make_shared<tensor::Tensor>(*tmp_tensor, kNumberTypeFloat32);
+    host_tensor_size = LongToSize(dump_tensor->data().nbytes());
+  } else {
+    dump_tensor = tmp_tensor;
+  }
+
   auto file_name = std::to_string(op_id);
   file_name += "_";
   file_name += name;
   file_name += "_";
   file_name += std::to_string(idx);
-  DumpJsonParser::DumpToFile(dump_path + file_name, tmp_tensor->data_c(), host_tensor_size, dump_info.shape, dump_info.type_id);
+  DumpJsonParser::DumpToFile(dump_path + file_name, dump_tensor->data_c(), host_tensor_size, dump_info.shape, dump_tensor->data_type());
   return true;
 }
 
