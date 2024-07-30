@@ -36,42 +36,34 @@ constexpr float kNumEps = 0.00001;
 int64_t GetInstanceNormGroups(const AnfNodePtr &instance_norm_node) {
   auto instance_norm_cnode = instance_norm_node->cast<CNodePtr>();
   if (instance_norm_cnode == nullptr) {
-    MS_LOG(WARNING) << "instance_norm_cnode is nullptr.";
+    MS_LOG(ERROR) << "instance_norm_cnode is nullptr.";
     return -1;
   }
   if (instance_norm_cnode->inputs().size() <= kNumIndex2) {
-    MS_LOG(WARNING) << "instance_norm_cnode's input size less than " << kNumIndex2 << ".";
+    MS_LOG(INFO) << "instance_norm_cnode's input size less than " << kNumIndex2 << ".";
     return -1;
   }
   auto instance_norm_input2 = instance_norm_cnode->input(kNumIndex2);
   if (instance_norm_input2 == nullptr) {
-    MS_LOG(WARNING) << "instance_norm_input2 is nullptr.";
+    MS_LOG(ERROR) << "instance_norm_input2 is nullptr.";
     return -1;
   }
   auto scale_param = instance_norm_input2->cast<ParameterPtr>();
   if (scale_param == nullptr) {
-    MS_LOG(WARNING) << "scale_param is nullptr.";
+    MS_LOG(ERROR) << "scale_param is nullptr.";
     return -1;
   }
   auto scale_default_param = scale_param->default_param();
   auto scale_value = std::dynamic_pointer_cast<tensor::Tensor>(scale_default_param);
   if (scale_value == nullptr) {
-    MS_LOG(WARNING) << "Scale_value is nullptr.";
+    MS_LOG(ERROR) << "Scale_value is nullptr.";
     return -1;
   }
   return static_cast<int64_t>(scale_value->ElementsNum());
 }
 }  // namespace
 
-std::unordered_map<std::string, VectorRef> GNSNZPass::DefinePatterns() const {
-  MS_LOG(INFO) << "Start define gnsnz fusion patterns.";
-  std::unordered_map<std::string, VectorRef> patterns;
-  patterns[kNameGNSNZPatternForSD15] = DefineGroupNormSiluPatternForSD15();
-  patterns[kNameGNSNZPatternForSD15WithoutSilu] = DefineGroupNormSiluPatternForSD15WithoutSilu();
-  return patterns;
-}
-
-const VectorRef GNSNZPass::DefineGroupNormSiluPatternForSD15WithoutSilu() const {
+static const VectorRef DefineGroupNormSiluPatternForSD15WithoutSilu() {
   // reshape
   auto reshape_1_input_1 = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(reshape_1_input_1 != nullptr, {});
@@ -115,7 +107,7 @@ const VectorRef GNSNZPass::DefineGroupNormSiluPatternForSD15WithoutSilu() const 
   return add;
 }
 
-const VectorRef GNSNZPass::DefineGroupNormSiluPatternForSD15() const {
+static const VectorRef DefineGroupNormSiluPatternForSD15() {
   auto add = DefineGroupNormSiluPatternForSD15WithoutSilu();
 
   // sigmoid
@@ -130,7 +122,7 @@ const VectorRef GNSNZPass::DefineGroupNormSiluPatternForSD15() const {
   return mul_2;
 }
 
-CNodePtr GNSNZPass::ReshapeCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {
+static CNodePtr ReshapeCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   std::vector<int32_t> shape_1d = {0};
   auto shape_parm_node = BuildIntVecParameterNode(func_graph, shape_1d, node->fullname_with_scope() + "_shape_param");
   MS_CHECK_TRUE_MSG(shape_parm_node != nullptr, nullptr, "create shape_parm_node return nullptr");
@@ -159,12 +151,12 @@ CNodePtr GNSNZPass::ReshapeCNode(const FuncGraphPtr &func_graph, const AnfNodePt
   }
   auto manager = Manage(func_graph);
   (void)manager->Replace(node, reshape_node);
-  MS_LOG(INFO) << "Create reshape node end!";
+  MS_LOG(INFO) << "Create reshape node end.";
   return reshape_node;
 }
 
-CNodePtr GNSNZPass::CreateGroupNormSiluNodeForSD15(const std::string &pattern_name, const FuncGraphPtr &func_graph,
-                                                   const AnfNodePtr &node, const EquivPtr &equiv, bool use_silu) const {
+static CNodePtr CreateGroupNormSiluNodeForSD15(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                                               const AnfNodePtr &node, const EquivPtr &equiv, bool use_silu) {
   MS_CHECK_TRUE_RET(node != nullptr, nullptr);
   auto cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
@@ -260,6 +252,14 @@ CNodePtr GNSNZPass::CreateGroupNormSiluNodeForSD15(const std::string &pattern_na
   return groupnorm_silu_cnode;
 }
 
+std::unordered_map<std::string, VectorRef> GNSNZPass::DefinePatterns() const {
+  MS_LOG(INFO) << "Start define gnsnz fusion patterns.";
+  std::unordered_map<std::string, VectorRef> patterns;
+  patterns[kNameGNSNZPatternForSD15] = DefineGroupNormSiluPatternForSD15();
+  patterns[kNameGNSNZPatternForSD15WithoutSilu] = DefineGroupNormSiluPatternForSD15WithoutSilu();
+  return patterns;
+}
+
 AnfNodePtr GNSNZPass::Process(const std::string &patten_name, const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                               const EquivPtr &equiv) const {
   MS_LOG(INFO) << "Do groupnorm silu nz fusion, pattern name: " << patten_name << "   " << node->fullname_with_scope();
@@ -288,10 +288,10 @@ AnfNodePtr GNSNZPass::Process(const std::string &patten_name, const FuncGraphPtr
     MS_LOG(INFO) << "Start create GNSNZ node for SD15.";
     groupnormsilu_node = CreateGroupNormSiluNodeForSD15(patten_name, func_graph, node, equiv, false);
   } else {
-    MS_LOG(ERROR) << " Not pattern!";
+    MS_LOG(ERROR) << " Not pattern.";
   }
   if (groupnormsilu_node == nullptr) {
-    MS_LOG(ERROR) << "Create GroupNormSiluNodeForSD15 is nullptr!";
+    MS_LOG(ERROR) << "Create GroupNormSiluNodeForSD15 is nullptr.";
     return nullptr;
   }
   MS_LOG(INFO) << "GroupNormSilu node fusion success, fusion node name: " << groupnormsilu_node->fullname_with_scope();
