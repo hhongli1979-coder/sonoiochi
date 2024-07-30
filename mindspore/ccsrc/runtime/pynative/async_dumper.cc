@@ -56,8 +56,13 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
       auto tmp_tensor = std::make_shared<tensor::BaseTensor>(dump_info.type_id, dump_info.shape);
       auto host_tensor_size = LongToSize(tmp_tensor->data().nbytes());
       if (host_tensor_size != dump_info.size) {
-        MS_LOG(ERROR) << name << " idx " << idx << " size not equal, host_tensor_size "
+        MS_LOG(ERROR) << name << " op_id " << op_id << " idx " << idx << " size not equal, host_tensor_size "
                       << host_tensor_size << " dump_info.size " << dump_info.size;
+        idx++;
+        continue;
+      }
+
+      if (name != "aclnnLayerNormBackward" && name != "aclnnReduceSum") {
         idx++;
         continue;
       }
