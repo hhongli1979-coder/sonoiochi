@@ -16,6 +16,7 @@
 from __future__ import absolute_import
 
 import os
+import time
 import glob
 import re
 from collections import defaultdict
@@ -32,7 +33,6 @@ from mindspore.parallel._tensor import _get_tensor_strategy, _construct_from_to_
     _extract_layout_item
 from mindspore.parallel._parallel_serialization import _build_searched_strategy, _load_protobuf_strategy
 
-from tqdm import tqdm
 from safetensors.numpy import save_file, load_file
 from safetensors import safe_open
 
@@ -98,6 +98,39 @@ def _gather_tasks(file_path, save_path, file_name_regex, name_map):
     return tasks
 
 
+def _progress_bar(iterable, total=None):
+    """
+    Decorate an iterable object, returning an iterator which acts exactly
+    like the original iterable, but prints a dynamically updating
+    progressbar every time a value is requested.
+    """
+    if total is None:
+        total = len(iterable)
+
+    start_time = time.time()
+
+    def print_progress_bar(iteration):
+        percent = f"{100 * (iteration / float(total)):.1f}"
+        bar_length = 40
+        filled_length = int(bar_length * iteration // total)
+        bar = '█' * filled_length + '-' * (bar_length - filled_length)
+
+        elapsed_time = time.time() - start_time
+        estimated_total_time = elapsed_time / iteration * total
+        remaining_time = estimated_total_time - elapsed_time
+
+        elapsed_time_str = time.strftime("%H:%M:%S", time.gmtime(elapsed_time))
+        remaining_time_str = time.strftime("%H:%M:%S", time.gmtime(remaining_time))
+
+        print(f'\r{percent}%|{bar}|[{elapsed_time_str}<{remaining_time_str}]', end='')
+        if iteration == total:
+            print()
+
+    for i, item in enumerate(iterable, start=1):
+        yield item
+        print_progress_bar(i)
+
+
 def ckpt_to_safetensors(file_path, save_path=None, name_map=None, file_name_regex=None, processes_num=1):
     """
     Converts MindSpore checkpoint files into safetensors format and saves them to `save_path`.
@@ -141,7 +174,7 @@ def ckpt_to_safetensors(file_path, save_path=None, name_map=None, file_name_rege
     if is_dir:
         tasks = _gather_tasks(file_path, save_path, file_name_regex, name_map)
         with mp.Pool(processes=processes_num) as pool:
-            list(tqdm(pool.imap(_process_file, tasks), total=len(tasks)))
+            list(_progress_bar(pool.imap(_process_file, tasks), total=len(tasks)))
     elif is_file:
         if not file_path.endswith(".ckpt"):
             raise ValueError(f"For 'ckpt_to_safetensors', the input file must be a .ckpt file, but got {file_path}")
@@ -225,7 +258,7 @@ def safetensors_to_ckpt(file_path, save_path=None, name_map=None, file_name_rege
     if is_dir:
         tasks = _gather_safetensors_tasks(file_path, save_path, file_name_regex, name_map)
         with mp.Pool(processes=processes_num) as pool:
-            list(tqdm(pool.imap(_process_file_safetensors, tasks), total=len(tasks)))
+            list(_progress_bar(pool.imap(_process_file_safetensors, tasks), total=len(tasks)))
     elif is_file:
         if not file_path.endswith(".safetensors"):
             raise ValueError(
@@ -619,7 +652,7 @@ def _find_needed_ranks(src_strategy_dict, dst_strategy_dict):
     dst_stage_device_num = _get_device_num_from_strategy(dst_strategy_dict)
     dst_stage_num = _extract_pipeline_stage_num(dst_strategy_dict)
     dst_device_num = dst_stage_device_num * dst_stage_num
-    for rank in tqdm(range(dst_device_num)):
+    for rank in _progress_bar(range(dst_device_num)):
         needed_rank_list = ms.rank_list_for_transform(rank, src_strategy_dict, dst_strategy_dict)
         needed_rank_list_key = "-".join([str(r) for r in needed_rank_list])
         needed_rank_list_map[needed_rank_list_key].append(rank)
