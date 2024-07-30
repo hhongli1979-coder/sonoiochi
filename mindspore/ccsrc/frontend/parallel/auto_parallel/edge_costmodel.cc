@@ -105,11 +105,11 @@ Status Edge::InitEdgeCost() {
                        "Try to set 'elementwise_op_strategy_follow' false.";
     }
     if (edge_name_.find(RESHAPE) != std::string::npos) {
-      MS_LOG(ERROR) << "Generating cost for edge: " << edge_name_
-                    << " failed, it may be caused by setting different strategies for operators following Reshape. "
-                       "Try to fix that.";
+      MS_LOG(WARNING) << "Generating cost for edge: " << edge_name_
+                      << " failed, it may be caused by setting different strategies for operators following Reshape.";
+      return Status::SUCCESS;
     }
-    MS_LOG(INFO) << "Generating cost for edge: " << edge_name_ << " failed.";
+    MS_LOG(ERROR) << "Generating cost for edge: " << edge_name_ << " failed.";
     return Status::FAILED;
   }
   return Status::SUCCESS;
@@ -350,6 +350,24 @@ CostPtr Edge::GetCostByStrategyPair(const CostPtrKey &stra_pair) {
                  << "Multiple costs available under the stratey pair of the edge: " << edge_name_;
   }
   return cost_vec[0];
+}
+
+StrategyPtr Edge::GetNextOpStrategyByOutStrategy(const StrategyPtr &out_strategy) {
+  std::vector<std::shared_ptr<StrategyWithCost>> strategy_cost = next_op_->GetStrategyCost();
+  if (strategy_cost.empty()) {
+    MS_LOG(ERROR) << "There are no available strategy in strategy cost for edge: " << edge_name_;
+    return nullptr;
+  }
+  Dimensions out_strategy_dimensions = out_strategy->GetInputDim()[0];
+  for (const auto &swc : strategy_cost) {
+    StrategyPtr strategy_ptr = swc->strategy_ptr;
+    Strategies strategies = strategy_ptr->GetInputDim();
+    Dimensions dimensions = strategies[next_op_input_index_];
+    if (out_strategy_dimensions == dimensions) {
+      return strategy_ptr;
+    }
+  }
+  return strategy_cost[0]->strategy_ptr;
 }
 
 StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPtr &prev_op_stra) {
