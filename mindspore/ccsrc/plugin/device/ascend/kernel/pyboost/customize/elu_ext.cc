@@ -40,7 +40,6 @@ tensor::BaseTensorPtr EluExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
     PyBoostUtils::MallocOpInputs(device_context, input);
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
-
     static const ScalarPtr scale = std::make_shared<FP32Imm>(1.f);
     static const ScalarPtr input_scale = std::make_shared<FP32Imm>(1.f);
     LAUNCH_ACLNN(aclnnElu, device_context, op->stream_id(), input, alpha, scale, input_scale, outputs[0]);

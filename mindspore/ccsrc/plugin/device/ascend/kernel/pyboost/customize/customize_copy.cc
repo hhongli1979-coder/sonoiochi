@@ -48,7 +48,7 @@ void CustomizeCopyAscend(device::DeviceContext *device_context, const device::De
                 << ", output address size:" << output_addr->GetSize();
 
   // Inplace output need be front
-  LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_id, output_addr, input_addr);
+  LAUNCH_ACLNN_COPY(aclnnInplaceCopy, device_context, stream_id, output_addr, input_addr);
   MS_LOG(DEBUG) << "Launch end";
 }
 }  // namespace pyboost

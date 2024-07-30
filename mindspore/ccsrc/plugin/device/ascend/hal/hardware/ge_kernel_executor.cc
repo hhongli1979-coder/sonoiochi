@@ -64,6 +64,8 @@
 #include "utils/anf_utils.h"
 #endif
 
+#include "runtime/pynative/async_dumper.h"
+
 namespace mindspore::device::ascend {
 namespace {
 constexpr size_t kSwitchInputSize = 3;
@@ -115,7 +117,7 @@ kernel::KernelModPtr CreateKernelPacketKernelMod(const CNodePtr &kernel) {
       !kernel::KernelPacketInitializer::InitKernel(real_kernel, real_kernel_info->GetKernelMod(), kp_kernelmod.get(),
                                                    infer_func.get())) {
     MS_LOG_WITH_NODE(EXCEPTION, real_kernel)
-      << "#dmsg#Kernel build failed:#dmsg#Initialize kernel op[" << real_kernel->fullname_with_scope() << "] failed.";
+        << "#dmsg#Kernel build failed:#dmsg#Initialize kernel op[" << real_kernel->fullname_with_scope() << "] failed.";
   }
   real_kernel_info->set_kernel_mod(nullptr);
   return kp_kernelmod;
@@ -160,8 +162,8 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
       kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, kernel)
-        << "The kernel: " << kernel->fullname_with_scope()
-        << " kernel build failed, kernel type: " << kernel::KernelTypeLabel(AnfAlgo::GetKernelType(kernel));
+          << "The kernel: " << kernel->fullname_with_scope()
+          << " kernel build failed, kernel type: " << kernel::KernelTypeLabel(AnfAlgo::GetKernelType(kernel));
     }
     MS_LOG(INFO) << "kernel opname:" << opname << ", kernel type:" << GetKernelTypeStr(kernel_type);
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
@@ -272,7 +274,7 @@ void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph
   const auto &ref_map = sub_graph->GetRefMap();
   auto out = session::KernelGraphMgr::DoInline(sub_graph, main_graph, inp, kernel_cnode->input(0)->scope(),
                                                kernel_info->graph_id(), ref_map, graph, is_switch_inline);
-  (void)mng->Replace(kernel_cnode, out);
+  (void) mng->Replace(kernel_cnode, out);
   // Inline graph boundary: MakeTuple---->Depend---->Tensormove
   // Avoid long link times at runtime
   if (last_call != nullptr) {
@@ -282,7 +284,7 @@ void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph
     MS_EXCEPTION_IF_NULL(depend);
     depend->set_abstract(value_node->abstract());
     auto tensor_move =
-      graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), depend});
+        graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), depend});
     MS_EXCEPTION_IF_NULL(tensor_move);
     tensor_move->set_abstract(value_node->abstract());
     common::AnfAlgo::SetNodeAttr(kAttrKernelGraphBoundary, MakeValue(sub_graph), tensor_move);
@@ -333,7 +335,7 @@ void InlineCallGraph(const KernelGraphPtr &graph) {
 CNodePtr GetCondSwitchNode(const KernelGraphPtr &graph, const std::map<AnfNodePtr, size_t> &branch_input,
                            const AnfNodePtr &cond, std::map<AnfNodePtr, AnfNodePtr> *branch_tuple_getitem) {
   std::vector<AnfNodePtr> cond_switch_inputs = {
-    NewValueNode(std::make_shared<Primitive>(prim::kPrimConditionSwitch->name()))};
+      NewValueNode(std::make_shared<Primitive>(prim::kPrimConditionSwitch->name()))};
   cond_switch_inputs.resize(branch_input.size() + kIndex2);
   cond_switch_inputs[kIndex1] = cond;
   for (auto &kv : branch_input) {
@@ -345,7 +347,8 @@ CNodePtr GetCondSwitchNode(const KernelGraphPtr &graph, const std::map<AnfNodePt
   for (auto &kv : branch_input) {
     if (branch_tuple_getitem->find(kv.first) == branch_tuple_getitem->end()) {
       auto tuple_getitem_node =
-        graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cond_switch_node, NewValueNode(SizeToLong(kv.second))});
+          graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cond_switch_node,
+                           NewValueNode(SizeToLong(kv.second))});
       MS_EXCEPTION_IF_NULL(tuple_getitem_node);
       tuple_getitem_node->set_abstract(kv.first->abstract());
       (*branch_tuple_getitem)[kv.first] = tuple_getitem_node;
@@ -353,7 +356,7 @@ CNodePtr GetCondSwitchNode(const KernelGraphPtr &graph, const std::map<AnfNodePt
   }
   AbstractBasePtrList abstract_list;
   for (size_t i = kIndex2; i < cond_switch_inputs.size(); ++i) {
-    (void)abstract_list.emplace_back(cond_switch_inputs[i]->abstract());
+    (void) abstract_list.emplace_back(cond_switch_inputs[i]->abstract());
   }
   cond_switch_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
   SelectKernelInfo(graph, cond_switch_node);
@@ -374,8 +377,8 @@ CNodePtr GetBranchNode(const KernelGraphPtr &graph, const CNodePtr &old_branch_n
       branch_inputs.push_back(branch_tuple_getitem.at(input));
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, old_branch_node)
-        << "Invalid input of branch node: " << old_branch_node->fullname_with_scope() << ", " << i << ", "
-        << input->fullname_with_scope();
+          << "Invalid input of branch node: " << old_branch_node->fullname_with_scope() << ", " << i << ", "
+          << input->fullname_with_scope();
     }
   }
   auto branch_node = graph->NewCNode(branch_inputs);
@@ -446,8 +449,8 @@ CNodePtr ProcessSwitchNode(const KernelGraphPtr &graph, const CNodePtr &kernel_c
   auto true_branch_node = GetBranchNode(graph, true_branch_cnode, branch_tuple_getitem);
   auto false_branch_node = GetBranchNode(graph, false_branch_cnode, branch_tuple_getitem);
   auto cond_gather_node =
-    graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimConditionGather->name())), true_branch_node,
-                     false_branch_node});
+      graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimConditionGather->name())), true_branch_node,
+                       false_branch_node});
   cond_gather_node->set_abstract(kernel_cnode->abstract());
   SelectKernelInfo(graph, cond_gather_node);
   partial_inline_cnode->emplace_back(true_branch_node);
@@ -472,8 +475,8 @@ CNodePtr ProcessSwitchNode(const KernelGraphPtr &graph, const CNodePtr &kernel_c
   MS_LOG(DEBUG) << "Update backend from:" << kernel_cnode->DebugString() << " to:" << cond_switch_node->DebugString()
                 << " for front node:"
                 << (graph->GetFrontAnfByBackendAnf(cond_switch_node) == nullptr
-                      ? "null"
-                      : graph->GetFrontAnfByBackendAnf(cond_switch_node)->DebugString());
+                    ? "null"
+                    : graph->GetFrontAnfByBackendAnf(cond_switch_node)->DebugString());
   return cond_gather_node;
 }
 
@@ -665,7 +668,7 @@ CNodePtr FlattenConditionGatherNodeInput(const CNodePtr &kernel, const KernelGra
     get_item->set_abstract(new_abstract_list[i]);
   }
   auto make_tuple = ConstructMakeTupleRecursion(abstract_construct_index, &get_item_list, graph);
-  (void)mng->Replace(kernel, make_tuple);
+  (void) mng->Replace(kernel, make_tuple);
   return new_kernel;
 }
 
@@ -697,7 +700,7 @@ void FlattenConditionNodeInput(const KernelGraphPtr &graph) {
           continue;
         }
         std::vector<AnfNodePtr> tensor_move_inputs = {
-          NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), input};
+            NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), input};
         auto tensor_move = graph->NewCNode(tensor_move_inputs);
         tensor_move->set_abstract(input->abstract()->Clone());
         kernel->set_input(i, tensor_move);
@@ -771,7 +774,7 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
       graph->set_manager(manager);
       mng = manager;
     }
-    (void)mng->Replace(kernel_cnode, cond_gather_node);
+    (void) mng->Replace(kernel_cnode, cond_gather_node);
   }
 
   // inline switch graph
@@ -835,8 +838,8 @@ void FixExecutionOrderForInlineControlFlowGraph(const KernelGraphPtr &graph) {
       if (*iter == condition_node_pair.first) {
         if (!is_get_switch) {
           MS_LOG_WITH_NODE(EXCEPTION, condition_node_pair.first)
-            << "Condition gather:" << condition_node_pair.first->fullname_with_scope()
-            << " is in front of condition switch: " << condition_node_pair.second->fullname_with_scope();
+              << "Condition gather:" << condition_node_pair.first->fullname_with_scope()
+              << " is in front of condition switch: " << condition_node_pair.second->fullname_with_scope();
         }
         new_order.emplace_back(condition_node_pair.second->cast<CNodePtr>());
         new_order.insert(new_order.end(), new_order_after_switch.begin(), new_order_after_switch.end());
@@ -1018,6 +1021,21 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
   MS_LOG(DEBUG) << "Status record: end do somas.";
 }
 
+bool GeKernelExecutor::CallAclrtMemcpy(void *dst, size_t host_size, const void *src, size_t src_size) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->SetContext();
+
+  auto ret = CALL_ASCEND_API(aclrtMemcpy, dst, host_size, src, src_size, ACL_MEMCPY_DEVICE_TO_HOST);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(WARNING) << "AclrtMemcpy failed, error code: " << ret;
+  }
+  return (ret == ACL_ERROR_NONE);
+}
+
 void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
@@ -1066,7 +1084,7 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     }
     bool is_nop_op = transform::AclHelper::IsNopNode(node);
     bool is_transpose_nop = (op_name == prim::kPrimTranspose->name() || op_name == prim::kPrimTransposeD->name()) &&
-                            common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
+        common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
     if (is_transpose_nop || (is_nop_op && !is_host_reshape_op)) {
       nop_op_to_memcpy_.insert(node);
     }
@@ -1079,10 +1097,8 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
 
 bool GeKernelExecutor::PySyncRuning(void *stream) const {
   MS_EXCEPTION_IF_NULL(res_manager_);
-  auto ms_context = MsContext::GetInstance();
-  static bool sync_stream = common::IsEnableRuntimeConfig(common::kRuntimeSynchronize);
-  if ((sync_stream || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) &&
-      !AscendStreamMng::GetInstance().SyncStream(stream)) {
+  static auto sync = common::GetEnv("MS_PYNATIVE_SYNC_STREAM") == "1";
+  if (sync && !AscendStreamMng::GetInstance().SyncStream(stream)) {
     return false;
   }
   return true;
@@ -1157,6 +1173,14 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       res_manager_->ResetStreamAndCtx();
       return false;
     }
+    pynative::AsyncDumper::Get().DumpKernelTensors(device_context_,
+                                                   AscendStreamMng::GetInstance().GetStreamId(stream),
+                                                   kernel->fullname_with_scope() + "-in",
+                                                   inputs);
+    pynative::AsyncDumper::Get().DumpKernelTensors(device_context_,
+                                                   AscendStreamMng::GetInstance().GetStreamId(stream),
+                                                   kernel->fullname_with_scope(),
+                                                   outputs);
   }
   // for PyNative Sync Run mode
   auto ret = PySyncRuning(stream);
@@ -1175,16 +1199,18 @@ void AclrtLaunchCallback(void *user_data) {
   delete callback_func;
 }
 
-bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_id) const {
+bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block) const {
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   if (stream == nullptr) {
     stream_id = kDefaultStreamIndex;
     stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   }
   MS_EXCEPTION_IF_NULL(stream);
+  auto block_type =
+      is_block ? aclrtCallbackBlockType::ACL_CALLBACK_BLOCK : aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK;
   auto callback_func_ptr = new CallbackFunc(callback_func);
   aclError ret = CALL_ASCEND_API(aclrtLaunchCallback, AclrtLaunchCallback, callback_func_ptr,
-                                 aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK, stream);
+                                 block_type, stream);
   MS_LOG(DEBUG) << "Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
   if (ret) {
     delete callback_func_ptr;

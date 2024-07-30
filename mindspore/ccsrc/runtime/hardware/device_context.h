@@ -388,10 +388,13 @@ class BACKEND_EXPORT KernelExecutor {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
   // Launch callback.
-  virtual bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id) const {
+  virtual bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block = false) const {
     callback_func();
     return true;
   };
+
+  virtual bool CallAclrtMemcpy(void *dst, size_t dst_size, const void *src, size_t src_size) { return true; }
+
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
   virtual void AddMindIRPass(const KernelGraphPtr &graph) const {};

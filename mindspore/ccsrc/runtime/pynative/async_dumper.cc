@@ -1,0 +1,146 @@
+//
+// Created by jojo on 24-7-26.
+//
+
+#include "async_dumper.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "backend/common/session/session_basic.h"
+#include "include/backend/debug/data_dump/dump_utils.h"
+
+namespace mindspore {
+namespace pynative {
+constexpr size_t kHostBufByteSize = 16;
+constexpr size_t kHostBufByteSizeHalf = 8;
+
+static uint64_t MakeAclnnId() {
+  // Use atomic to make id generator thread safe.
+  static std::atomic<uint64_t> last_id{1};
+  return last_id.fetch_add(1, std::memory_order_relaxed);
+}
+
+AsyncDumper &AsyncDumper::Get() {
+  static AsyncDumper instance;
+  return instance;
+}
+
+struct DumpAddrInfo {
+  ShapeVector shape;
+  TypeId type_id;
+  void *dev_ptr;
+  size_t size;
+};
+
+std::string GetRealDumpPath() {
+  static uint32_t rank_id = GetRankId();
+  std::string dump_path = GenerateDumpPath(0, rank_id);
+  static auto prefix = common::GetEnv("MS_PYNATIVE_ASYNC_DUMP_PATH");
+  return prefix + dump_path;
+}
+
+uint64_t GetDumpStart() {
+  auto start_str = common::GetEnv("MS_PYNATIVE_DUMP_START");
+  if (start_str.empty()) {
+    return 0;
+  }
+  return std::stoull(start_str);
+}
+
+uint64_t GetDumpEnd() {
+  auto end_str = common::GetEnv("MS_PYNATIVE_DUMP_END");
+  if (end_str.empty()) {
+    return SIZE_MAX;
+  }
+  return std::stoull(end_str);
+}
+
+uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
+                           const std::string &name,
+                           const std::vector<tensor::BaseTensorPtr> &tensors) {
+  std::vector<DumpAddrInfo> dump_addr_infos;
+  for (const auto &tensor : tensors) {
+    const auto &addr_info = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->address_common();
+    DumpAddrInfo
+        dump_addr_info =
+        {addr_info->shape_vector_, addr_info->dtype_id_, addr_info->pointer_ref_count_->ptr(), addr_info->size_};
+    dump_addr_infos.emplace_back(std::move(dump_addr_info));
+  }
+  auto op_id = MakeAclnnId();
+  auto callback = [dump_addr_infos, name, device_context, op_id]() {
+    int idx = 0;
+    auto dump_path = GetRealDumpPath();
+    for (const auto &dump_info : dump_addr_infos) {
+      auto tmp_tensor = std::make_shared<tensor::BaseTensor>(dump_info.type_id, dump_info.shape);
+      auto host_tensor_size = LongToSize(tmp_tensor->data().nbytes());
+      if (host_tensor_size != dump_info.size) {
+        MS_LOG(ERROR) << name << " op_id " << op_id << " idx " << idx << " size not equal, host_tensor_size "
+                      << host_tensor_size << " dump_info.size " << dump_info.size;
+        idx++;
+        continue;
+      }
+
+      static auto start_id = GetDumpStart();
+      static auto end_id = GetDumpEnd();
+      if (op_id < start_id || op_id > end_id) {
+        idx++;
+        continue;
+      }
+
+      auto mem_cpy_ret = device_context->GetKernelExecutor(false)->CallAclrtMemcpy(tmp_tensor->data_c(), host_tensor_size,
+                                                                                   dump_info.dev_ptr, host_tensor_size);
+      if (!mem_cpy_ret) {
+        MS_LOG(ERROR) << "Callback aclrtmemcpy for " << name << ". result is: " << mem_cpy_ret;
+        idx++;
+        continue;
+      }
+      MS_LOG(WARNING) << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr;
+
+      auto file_name = std::to_string(op_id);
+      file_name += "_";
+      file_name += name;
+      file_name += "_";
+      file_name += std::to_string(idx);
+      DumpJsonParser::DumpToFile(dump_path + file_name, tmp_tensor->data_c(), host_tensor_size, dump_info.shape, dump_info.type_id);
+
+      idx++;
+    }
+  };
+  device_context->GetKernelExecutor(false)->LaunchCallback(callback, stream_id, true);
+  MS_LOG(WARNING) << "Disp " << op_id;
+  return op_id;
+}
+
+void AsyncDumper::DumpKernelTensors(const device::DeviceContext *device_context,
+                                   size_t stream_id,
+                                   const std::string &name,
+                                   const vector<device::KernelTensor *> &kts) {
+  std::vector<DumpAddrInfo> dump_addr_infos;
+  for (const auto &kt : kts) {
+    const auto &addr_info = kt->address_common();
+    DumpAddrInfo
+        dump_addr_info =
+        {addr_info->shape_vector_, addr_info->dtype_id_, addr_info->pointer_ref_count_->ptr(), addr_info->size_};
+    dump_addr_infos.emplace_back(std::move(dump_addr_info));
+  }
+  auto callback = [dump_addr_infos, name, device_context]() {
+    int idx = 0;
+    for (const auto &dump_info : dump_addr_infos) {
+      char host_buf[kHostBufByteSize] = {0};
+      auto real_copy_size = std::min(kHostBufByteSize, dump_info.size);
+
+      auto mem_cpy_ret = device_context->GetKernelExecutor(false)->CallAclrtMemcpy(host_buf, real_copy_size,
+                                                                                   dump_info.dev_ptr, real_copy_size);
+      if (!mem_cpy_ret) {
+        MS_LOG(ERROR) << "Callback aclrtmemcpy for " << name << ". result is: " << mem_cpy_ret;
+        idx++;
+        continue;
+      }
+      MS_LOG(WARNING)
+      << "Dump op " << name << " dev ptr " << dump_info.dev_ptr << " data 0 " << *(reinterpret_cast<size_t *>(host_buf))
+      << " 1 " << *(reinterpret_cast<size_t *>(host_buf + kHostBufByteSizeHalf));
+      idx++;
+    }
+  };
+  device_context->GetKernelExecutor(false)->LaunchCallback(callback, stream_id, true);
+}
+}
+}
