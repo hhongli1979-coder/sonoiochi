@@ -94,20 +94,9 @@ Status ReceiveBridgeOp::MonitorIndependentDatasetProcess() {
   TaskManager::FindMe()->Post();
 
   while (!tree_->isFinished()) {
-    if (mindspore::dataset::this_thread::is_interrupted()) {
-      // send message to independent process and independent process will exit
-      RETURN_IF_NOT_OK(msg_queue_.MsgSnd(kMasterReceiveBridgeOpFinishedMsg));
-
-      // sleep waiting for independent dataset process get the message queue
-      sleep(kMonitorInterval * kSleepDelays);
-
-      MS_LOG(INFO) << "Monitor thread get interrupt signal and will exit.";
-      break;
-    }
-
+    RETURN_IF_INTERRUPTED();
     auto st = MonitorSubprocess(subprocess_pid_);
     if (st != Status::OK() && receive_info_.eof_row_.row_step_ == 0) {
-      MS_LOG(INFO) << "Monitor thread detects that the independent dataset process is abnormal.";
       err_status_ = st;
       break;
     }
