@@ -38,7 +38,7 @@ tensor::BaseTensorPtr DropoutGradExtAscendCustomize(const std::shared_ptr<OpRunn
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
     auto p_value = static_cast<double>(p->value());
-
+    MS_LOG(ERROR) << "DropoutGradExt: " << p_value;
     LAUNCH_ACLNN(aclnnDropoutDoMask, device_context, op->stream_id(), input, mask, p_value, outputs[kIndex0]);
   }));
   return op->output(0);
