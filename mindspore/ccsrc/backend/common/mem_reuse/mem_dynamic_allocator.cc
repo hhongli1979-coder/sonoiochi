@@ -611,7 +611,7 @@ std::string GetPath() {
 }
 
 void DynamicMemPoolBestFit::DumpMemory() {
-  MS_LOG(INFO) << "dump operation";
+  MS_LOG(INFO) << "dump operation start";
   std::ostringstream operation_buf;
   operation_buf << "operation\tsize\taddress\n";
   for (auto x : operations_) {
