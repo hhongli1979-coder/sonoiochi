@@ -309,5 +309,8 @@ L1LossExt: 'aclnnL1Loss'
 
 # 256
 MedianExt: 'aclnnMedian'
+# 267
+MishExt: 'aclnnMish'
+MishGradExt: 'aclnnMishBackward'
 
 # 301
