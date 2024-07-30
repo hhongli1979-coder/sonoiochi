@@ -19,6 +19,7 @@ Predefined building blocks or computing units to construct neural networks.
 """
 from __future__ import absolute_import
 import mindspore.ops as ops
+from mindspore.mint.nn.functional import mish
 from mindspore.nn.cell import Cell
 from mindspore.nn.extend import *
 from mindspore.nn.extend import basic, embedding
@@ -314,6 +315,40 @@ class BCEWithLogitsLoss(Cell):
         return out
 
 
+class Mish(Cell):
+    r"""
+    Computes MISH (A Self Regularized Non-Monotonic Neural Activation Function)
+    of input tensors element-wise.
+
+    Refer to :func:`mindspore.ops.mish` for more details.
+
+    Mish Activation Function Graph:
+
+    .. image:: ../images/Mish.png
+        :align: center
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
+        >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> mish = nn.Mish()
+        >>> output = mish(x)
+        >>> print(output)
+        [[-3.03401530e-01 3.99741292e+00 -2.68321624e-03]
+         [ 1.94395900e+00 -3.35762873e-02 9.00000000e+00]]
+    """
+    def __init__(self):
+        """Initialize Mish."""
+        super(Mish, self).__init__()
+
+    def construct(self, input):
+        return mish(input)
+
+
 __all__ = [
     # 1
     'BCEWithLogitsLoss',
@@ -524,6 +559,8 @@ __all__ = [
     'Hardswish',
     # 238
     'L1Loss',
+    # 267
+    'Mish',
 ]
 
 __all__.extend(basic.__all__)
