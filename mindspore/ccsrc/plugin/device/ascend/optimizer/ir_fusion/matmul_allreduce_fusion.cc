@@ -36,6 +36,86 @@
 #include "utils/phase.h"
 
 namespace mindspore::opt {
+template <typename T>
+T GetInputValueFromCNode(const CNodePtr &cnode, size_t index) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto inputs = cnode->inputs();
+  if (index >= inputs.size()) {
+    MS_LOG(EXCEPTION) << "The input index (" << index << ") is exceed of inputs size (" << inputs.size() << ").";
+  }
+  auto input_node = inputs[index];
+  MS_EXCEPTION_IF_NULL(input_node);
+  if (!input_node->isa<ValueNode>()) {
+    MS_LOG(EXCEPTION) << "The " << index << "-th input is not a value node.";
+  }
+  auto value = input_node->cast<ValueNodePtr>()->value();
+  MS_EXCEPTION_IF_NULL(value);
+  return GetValue<T>(value);
+}
+
+ShapeVector GetShape(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto base_shape = node->abstract()->GetShape();
+  if (base_shape->isa<abstract::Shape>()) {
+    auto shape_ptr = base_shape->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    return shape_ptr->shape();
+  }
+  return {};
+}
+
+bool IsForwardNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  return !(cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId) || cnode->HasAttr(kAttrDuplicated));
+}
+
+bool IsRecomputeNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  return cnode->HasAttr(kAttrDuplicated);
+}
+
+bool IsBpropNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  return node->fullname_with_scope().find("Gradients") == 0;
+}
+
+bool isKbkAclnnMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+
+  bool is_k_by_k_mode = ms_context->IsKByKExecutorMode();
+  bool lccl_no_enabled = common::GetEnv("MS_ENABLE_LCCL").empty();
+
+  //  When lccl communication is not enabled in the kbk scenario
+  return is_k_by_k_mode && lccl_no_enabled;
+}
+
+bool IsNodesDTypeSameAndValid(const std::vector<AnfNodePtr> &nodes, const std::vector<TypeId> &valid_types) {
+  if (nodes.empty()) {
+    return true;
+  }
+  std::vector<TypeId> types;
+  for (const auto &node : nodes) {
+    (void)types.emplace_back(common::AnfAlgo::GetOutputInferDataType(node, kIndex0));
+  }
+  if (std::find(valid_types.begin(), valid_types.end(), types[0]) == valid_types.end()) {
+    return false;
+  }
+  auto type0 = types[0];
+  return std::all_of(types.begin() + 1, types.end(), [&type0](TypeId type) { return type == type0; });
+}
+
 const BaseRef MatMulAllReduceFusion::DefinePattern() const {
   auto matmul_input_1 = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(matmul_input_1 != nullptr, {});
@@ -85,9 +165,27 @@ AnfNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &
   auto input_y_node = matmul_cnode->input(kIndex2);
   MS_ASSERT(input_y_node != nullptr);
 
-  const std::set<TypeId> support_dtype = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeBFloat16};
-  if (!CheckSupportDataType(input_x_node, support_dtype)) {
-    return nullptr;
+  if (isKbkAclnnMode()) {
+    auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
+    // current only support b tans
+    MS_CHECK_TRUE_RET(!is_trans_a, {});
+
+    // X1 supports two or three dimensions, and X2 supports only two dimensions
+    MS_CHECK_TRUE_RET(GetShape(input_x_node).size() == kSizeTwo || GetShape(input_x_node).size() == kSizeThree, {});
+    MS_CHECK_TRUE_RET(GetShape(input_y_node).size() == kSizeTwo, {});
+
+    auto reduce_op = allreduce_prim->GetAttr(kAttrNameOp);
+    // current only support "sum"
+    MS_CHECK_TRUE_RET(reduce_op->isa<StringImm>() && reduce_op->cast<StringImmPtr>()->value() == "sum", {});
+
+    //  Currently, the aclnn scenario under kbk only supports f16 and bf16
+    std::vector<TypeId> valid_type_list = {kFloat16->type_id(), kBFloat16->type_id()};
+    MS_CHECK_TRUE_RET(IsNodesDTypeSameAndValid({input_x_node, input_y_node}, valid_type_list), {});
+  } else {
+    const std::set<TypeId> support_dtype = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeBFloat16};
+    if (!CheckSupportDataType(input_x_node, support_dtype)) {
+      return nullptr;
+    }
   }
 
   auto matmul_allreduce_prim_c = CreateMatMulAllReducePrim(allreduce_prim, matmul_cnode);
@@ -102,22 +200,55 @@ AnfNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &
 const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &func_graph,
                                                 const mindspore::AnfNodePtr &node,
                                                 const mindspore::EquivPtr &equiv) const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->IsEnableInferBoost()) {
-    return nullptr;
-  }
+  if (isKbkAclnnMode()) {
+    const std::string mc2_conf = common::GetRunTimeConfigValue(common::kMC2Conf);
+    const std::set<std::string> validFusionModes = {
+      kKbKMC2NotFusion,
+      kKbKMC2FusionForward,
+      kKbKMC2FusionBackend,
+      kKbKMC2FusionFull,
+    };
+    if (mc2_conf == kKbKMC2NotFusion || mc2_conf.empty()) {
+      MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2NotFusion << " or empty, not enable fusion.";
+      return nullptr;
+    }
 
-  auto phase = PhaseManager::GetInstance().phase();
-  if (common::GetEnv("MS_ENABLE_LCCL").empty() || phase.rfind(kPhaseNamePrefill) == std::string::npos) {
-    return nullptr;
-  }
+    if (validFusionModes.find(mc2_conf) == validFusionModes.end()) {
+      MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << mc2_conf << ", not enable fusion.";
+      return nullptr;
+    }
 
-  auto enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
-  bool enable_matmul_allreduce =
-    (std::find(enable_op_list.begin(), enable_op_list.end(), kMatMulAllReduceOpName) != enable_op_list.end());
-  if (!enable_matmul_allreduce) {
-    return nullptr;
+    if (mc2_conf == kKbKMC2FusionForward && !IsForwardNode(node)) {
+      MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2FusionForward
+                    << ", only apply to forward node. Skip node " << node->fullname_with_scope();
+      return nullptr;
+    }
+
+    if (mc2_conf == kKbKMC2FusionBackend && !(IsBpropNode(node) || IsRecomputeNode(node))) {
+      MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2FusionBackend
+                    << ", only apply to bprop and recompute node. "
+                       "Skip node "
+                    << node->fullname_with_scope();
+      return nullptr;
+    }
+  } else {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (!ms_context->IsEnableInferBoost()) {
+      return nullptr;
+    }
+
+    auto phase = PhaseManager::GetInstance().phase();
+    if (common::GetEnv("MS_ENABLE_LCCL").empty() || phase.rfind(kPhaseNamePrefill) == std::string::npos) {
+      return nullptr;
+    }
+
+    auto enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
+    bool enable_matmul_allreduce =
+      (std::find(enable_op_list.begin(), enable_op_list.end(), kMatMulAllReduceOpName) != enable_op_list.end());
+    if (!enable_matmul_allreduce) {
+      return nullptr;
+    }
   }
 
   if (func_graph == nullptr || node == nullptr) {

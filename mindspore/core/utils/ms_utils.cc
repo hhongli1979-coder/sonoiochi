@@ -93,6 +93,11 @@ std::string GetConfigValue(const std::string &config, const std::string &config_
   return Config::GetValue(config, config_key);
 }
 
+std::string GetRunTimeConfigValue(const std::string &runtime_config) {
+  const auto &value = GetConfigValue(kRuntimeConf, runtime_config);
+  return value;
+}
+
 bool IsEnableRuntimeConfig(const std::string &runtime_config) {
   const auto &value = GetConfigValue(kRuntimeConf, runtime_config);
   return ((value == "True") || (value == "true"));
