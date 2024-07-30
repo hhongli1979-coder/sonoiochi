@@ -46,15 +46,16 @@ PrimitiveCPtr OnnxUnSqueezeParser::Parse(const onnx::GraphProto &onnx_graph, con
     }
     const auto slope_raw_data = reinterpret_cast<const int64_t *>(slope_data->raw_data().data());
     MS_CHECK_TRUE_RET(slope_raw_data != nullptr, nullptr);
-    const int64_t slope_size = slope_data->raw_data().size() / sizeof(int64_t);
+
+    int64_t slope_size = slope_data->int64_data_size();
+    MS_CHECK_TRUE_RET(slope_size >= 1, nullptr);
     axis.resize(slope_size);
     if (INT_MUL_OVERFLOW_THRESHOLD(slope_size, sizeof(int64_t), SIZE_MAX)) {
       MS_LOG(ERROR) << "data_size overflow";
       return nullptr;
     }
-    if (memcpy_s(axis.data(), slope_size * sizeof(int64_t), slope_raw_data, slope_data->raw_data().size()) != EOK) {
-      MS_LOG(ERROR) << "memcpy_s failed.";
-      return nullptr;
+    for (int64_t i = 0; i < slope_size; i++) {
+      axis[i] = slope_data->int64_data(i);
     }
   }
   prim->set_axis(axis);
