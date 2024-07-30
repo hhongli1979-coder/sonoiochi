@@ -1054,7 +1054,8 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     auto operator_info = cnode->user_data<OperatorInfo>();
     bool is_prev_param = false;
     if (!FindReshapePreNodeStraCosts(pre_node, &pre_operator_info, &is_prev_param, &out_index, 0)) {
-      MS_LOG(EXCEPTION) << "FindReshapePreNodeStraCosts for reshape failed";
+      MS_LOG(WARNING) << "FindReshapePreNodeStraCosts for reshape failed";
+      continue;
     }
     // 如果是双递归的话枚举reshape和前向算子的策略
     if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {

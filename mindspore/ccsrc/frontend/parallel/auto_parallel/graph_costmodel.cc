@@ -270,6 +270,9 @@ void BFSNextNode(
   }
   visited->at(next_op) = true;
   if (curr_op->IsReshape()) {
+    if (next_op->IsVirtualOutput()) {
+      return;
+    }
     auto stra = edge->GetNextOpStrategyByReshapeSWCIndex(curr_op->swc_index());
     (void)next_level->emplace(std::make_pair(next_op, std::make_pair(stra, -1)), curr_depth + 1);
     next_op->SetSelectedStrategy(stra, LongToSize(curr_depth + 1));

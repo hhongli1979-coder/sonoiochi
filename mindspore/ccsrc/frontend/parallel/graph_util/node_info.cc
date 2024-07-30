@@ -414,11 +414,13 @@ bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_op
     return FindReshapePreNodeCrossParam(node, pre_operator_info, is_prev_param, out_index, curr_depth);
   }
   if (!node->isa<CNode>()) {
+    MS_LOG(WARNING) << "Reshape's previous node found is not a cnode";
     return false;
   }
   CNodePtr cnode = node->cast<CNodePtr>();
   FindPreNodeCrossFuncGraph(&cnode, *out_index);
   if (!IsValueNode<Primitive>(cnode->input(0))) {
+    MS_LOG(WARNING) << "Reshape's previous node doesn't have value";
     return false;
   }
   auto node_op_info = cnode->user_data<OperatorInfo>();
