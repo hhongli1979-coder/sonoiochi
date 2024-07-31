@@ -12,5 +12,8 @@ split_with_size:
   returns:
     output:
       dtype: tuple[tensor]
+  view: True
+  dispatch:
+    enable: False
   function:
     disable: True
