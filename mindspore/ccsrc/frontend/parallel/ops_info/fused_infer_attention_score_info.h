@@ -92,6 +92,7 @@ class FusedInferAttentionScoreInfo : public OperatorInfo {
                                                 {0}, {0}, {0}, {0},          {0},       {0}, {0}, {0}};
   std::vector<bool> optional_inputs_;
   size_t atten_mask_rank_ = 0;
+  Shape attn_mask_shape_;
   size_t pse_shift_rank_ = 0;
   std::vector<Shape> expect_strategies_;
   bool is_ifa_ = false;
