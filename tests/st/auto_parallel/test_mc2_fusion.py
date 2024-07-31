@@ -17,7 +17,9 @@ import os
 from tests.mark_utils import arg_mark
 
 
-@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="essential")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_single
 def test_all_gather_matmul_forward():
     '''
     Feature: MC2 fusion.
@@ -29,6 +31,9 @@ def test_all_gather_matmul_forward():
 
 
 @arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="essential")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_single
 def test_matmul_reduce_scatter_forward():
     '''
     Feature: MC2 fusion.
@@ -38,3 +43,40 @@ def test_matmul_reduce_scatter_forward():
     ret = os.system("mpirun -n 8 -x HCCL_DETERMINISTIC=true "
                     "pytest -s mc2_fusion.py::test_matmul_reduce_scatter_forward")
     assert ret == 0
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_single
+def test_all_gather_matmul_simple_enable_all_kbk_mode():
+    '''
+    Feature: MC2 fusion In kbk Mode.
+    Description: Test all_gather_matmul fusion for all node.
+    Expectation: Run success
+    '''
+    ret = os.system("mpirun -n 2 pytest -s mc2_fusion.py::test_all_gather_matmul_simple_enable_all_kbk_mode")
+    assert ret == 0, "test_all_gather_matmul_simple_enable_all_kbk_mode failed"
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_single
+def test_matmul_reduce_scatter_simple_enable_all_kbk_mode():
+    '''
+    Feature: MC2 fusion In kbk Mode.
+    Description: Test matmul_reduce_scatter fusion for all node.
+    Expectation: Run success
+    '''
+    ret = os.system("mpirun -n 2 -x HCCL_DETERMINISTIC=true "
+                    "pytest -s mc2_fusion.py::test_matmul_reduce_scatter_simple_enable_all_kbk_mode")
+    assert ret == 0, "test_matmul_reduce_scatter_simple_enable_all_kbk_mode failed"
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_single
+def test_matmul_all_reduce_simple_enable_all_kbk_mode():
+    '''
+    Feature: MC2 fusion In kbk Mode.
+    Description: Test matmul_all_reduce fusion for all node.
+    Expectation: Run success
+    '''
+    ret = os.system("mpirun -n 2 pytest -s mc2_fusion.py::test_matmul_all_reduce_simple_enable_all_kbk_mode")
+    assert ret == 0, "test_matmul_all_reduce_simple_enable_all_kbk_mode failed"
