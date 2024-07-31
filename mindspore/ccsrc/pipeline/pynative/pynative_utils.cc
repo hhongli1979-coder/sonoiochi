@@ -760,9 +760,9 @@ tensor::BaseTensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool ne
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   const auto &device_target = device_address->device_name();
-  if (device_target == kAscendDevice) {
-    return tensor;
-  }
+  //if (device_target == kAscendDevice) {
+  //  return tensor;
+  //}
 
   return GetContiguousTensor(tensor, device_target, requires_grad);
 }
