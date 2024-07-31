@@ -708,7 +708,6 @@ static bool InferListAppend(CallNode *call_node, GraphBuilder *parent) {
   return true;
 }
 
-
 template <typename ElementsAction, typename FuncReturnAction, typename SafeReplaceChecker>
 static bool InferListMethodWithSideEffect(CallNode *call_node, GraphBuilder *parent, ElementsAction action,
                                           FuncReturnAction return_action, SafeReplaceChecker is_safe_replace,
@@ -1095,7 +1094,9 @@ static FuncKey KeyFinderSkipModule(const py::object &callable) {
   if (!PyFunction_Check(func_info) && !PyCFunction_Check(func_info) && !PyType_Check(func_info)) {
     func_info = reinterpret_cast<PyObject *>(Py_TYPE(func_info));
   }
-  MS_LOG(DEBUG) << "func " << std::string(py::str(func_info)) << " is forbidden to analyze, module is " << mod;
+  if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+    MS_LOG(ERROR) << "func " << std::string(py::str(func_info)) << " is forbidden to analyze, module is " << mod;
+  }
   return FUNC_KEY_PIJIT_FORBIDDEN;
 }
 
