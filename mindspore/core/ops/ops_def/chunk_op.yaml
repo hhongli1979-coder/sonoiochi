@@ -14,5 +14,5 @@ chunk:
     function:
         disable: True
     dispatch:
-        enable: True
+        enable: False
         Ascend: ChunkAscend
