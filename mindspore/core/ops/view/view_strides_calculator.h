@@ -72,16 +72,6 @@ class MIND_API ViewStridesCalcFactory {
   }
 
   std::pair<std::optional<StridesCalcFunc>, bool> GetStridesCalcFunc(const std::string &op_name) {
-    const auto &iter = strides_calc_map_.find(op_name);
-    if (iter != strides_calc_map_.end()) {
-      return std::make_pair(iter->second, false);
-    }
-
-    const auto &tuple_iter = tuple_out_strides_calc_map_.find(op_name);
-    if (tuple_iter != tuple_out_strides_calc_map_.end()) {
-      return std::make_pair(tuple_iter->second, true);
-    }
-
     return std::make_pair(std::nullopt, false);
   }
 

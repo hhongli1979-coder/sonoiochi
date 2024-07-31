@@ -11,9 +11,6 @@ split_tensor:
   returns:
     output:
       dtype: tuple[tensor]
-  view: True
-  dispatch:
-    enable: True
   function:
     disable: True
     

@@ -19,5 +19,3 @@ slice_ext:
     view: True
     class:
         name: SliceExt
-    dispatch:
-        enable: True

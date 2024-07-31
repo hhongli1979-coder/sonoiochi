@@ -1819,16 +1819,7 @@ TypeId GetStubAbsTypeId(const AbstractBasePtr &abs) {
 }
 
 bool EnableView(bool is_setitem = false) {
-  if (pynative::PyNativeExecutor::GetInstance()->grad_executor()->is_high_order_top_cell()) {
-    // 1. pack node will slice failed with view.
-    // 2. SelectView and CopyWithSlice has no kernel, can not enable view in high order cell.
-    return false;
-  }
-
-  // For setitem, the grad of CopyWithSlice is erroneous. If we are in setitem and requires grad, disable view.
-  if (is_setitem && pynative::PyNativeExecutor::GetInstance()->grad_executor()->RequiresGrad()) return false;
-
-  return true;
+  return false;
 }
 
 py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::object &py_index,
