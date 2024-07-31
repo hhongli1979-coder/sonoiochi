@@ -143,7 +143,7 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
         allreduce_input = []
         for param in params:
             if param not in net_param_dict:
-                raise ValueError("For parameter broadcast, the param: {param} can not be found.")
+                continue
             real_param = net_param_dict[param]
             if param not in single_params[cur_rank]:
                 real_param.set_data(Tensor(np.zeros(real_param.shape), dtype=real_param.dtype), real_param.sliced)
