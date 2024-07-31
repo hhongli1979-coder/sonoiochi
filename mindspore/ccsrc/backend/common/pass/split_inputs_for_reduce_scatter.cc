@@ -51,7 +51,6 @@ std::vector<AnfNodePtr> SplitInputsForReduceScatter::InsertSplitForInput(const F
     common::AnfAlgo::SetNodeAttr("split_dim", MakeValue(0L), split);
     common::AnfAlgo::SetNodeAttr("num_split", MakeValue(rank_size), split);
     common::AnfAlgo::SetNodeAttr("size_splits", MakeValue(size_splits), split);
-    kernel_select_->SelectKernel(split);
     std::vector<AnfNodePtr> new_outputs;
     CreateMultipleOutputsOfAnfNode(func_graph, split, AnfAlgo::GetOutputTensorNum(split), &new_outputs);
     for (size_t j = 0; j < new_outputs.size(); j++) {
@@ -80,7 +79,6 @@ AnfNodePtr SplitInputsForReduceScatter::RearrangeInputsForReduceScatter(const Fu
   reduce_scatter->set_abstract(node->abstract());
   common::AnfAlgo::CopyNodeAttrs(node, reduce_scatter);
   common::AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(1L), reduce_scatter);
-  kernel_select_->SelectKernel(reduce_scatter);
   return reduce_scatter;
 }
 
