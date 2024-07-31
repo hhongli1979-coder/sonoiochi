@@ -49,6 +49,7 @@ constexpr auto kPyNativeSyncStream = "MS_PYNATIVE_SYNC_STREAM";
     MS_LOG(WARNING) << "Launch " << aclnn_name;                                                                      \
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                     \
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);        \
+    pynative::AsyncDumper::Get().Watch(device_context, stream_id, aclnn_name + "_1st_");                             \
     auto [ws_size, executor_handle, release_function] = GEN_EXECUTOR(aclnn_name, __VA_ARGS__);                       \
     if (ws_size == 0) {                                                                                              \
       DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, nullptr, 0, executor_handle, stream_id, release_function); \
