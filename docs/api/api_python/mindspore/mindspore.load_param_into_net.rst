@@ -5,6 +5,9 @@ mindspore.load_param_into_net
 
     将参数加载到网络中，返回网络中没有被加载的参数列表。
 
+    .. note::
+        - 当加载去冗余的参数字典时，网络应该是编译过的。
+
     参数：
         - **net** (Cell) - 将要加载参数的网络。
         - **parameter_dict** (dict) - 加载checkpoint文件得到的字典。
