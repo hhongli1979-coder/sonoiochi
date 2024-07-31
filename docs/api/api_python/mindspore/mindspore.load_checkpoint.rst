@@ -9,6 +9,7 @@ mindspore.load_checkpoint
         - `specify_prefix` 和 `filter_prefix` 的功能相互之间没有影响。
         - 如果发现没有参数被成功加载，将会报ValueError.
         - `specify_prefix` 和 `filter_prefix` 参数已被弃用，推荐使用 `choice_func` 代替。并且使用这两个参数中的任何一个都将覆盖 `choice_func` 。
+        - 当加载去冗余的checkpoint时，网络应该是编译过的。
 
     参数：
         - **ckpt_file_name** (str) - checkpoint的文件名称。
