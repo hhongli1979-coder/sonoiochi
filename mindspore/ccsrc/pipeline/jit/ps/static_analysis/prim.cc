@@ -3894,6 +3894,11 @@ class SetAttrEvaluator : public TransitionPrimEvaluator {
   MS_DECLARE_PARENT(SetAttrEvaluator, TransitionPrimEvaluator);
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override {
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      MS_LOG(EXCEPTION) << "Setattr is not supported when jit_syntax_level is set to STRICT.\n";
+      return nullptr;
+    }
     constexpr size_t min_args_size = 3;
     constexpr size_t max_args_size = 4;
     size_t args_size = args_abs_list.size();
