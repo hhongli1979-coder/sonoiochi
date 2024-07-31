@@ -214,7 +214,7 @@ bool GraphBuilder::DoBuildWithUnpack(const Instr &instr) {
         return false;
       }
       push(iterable);
-      if (DoUnpack({UNPACK_SEQUENCE, (int)size})) {
+      if (DoUnpack({UNPACK_SEQUENCE, static_cast<int>(size)})) {
         std::vector<ValueNode *> elements(frame_.GetStacks().end() - size, frame_.GetStacks().end());
         result_elements.insert(result_elements.end(), elements.begin(), elements.end());
         popn(size);

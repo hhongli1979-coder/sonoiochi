@@ -140,32 +140,26 @@ std::string AbstractObjectBase::ToString(PyObject *op, bool print_type, size_t l
   AObject::Type t = AObject::GetPyType(op);
   std::stringstream s;
   if (print_type) {
-    s << (Py_TYPE(op)->tp_name ? Py_TYPE(op)->tp_name : "<unnamed>") << "{ ";
+    s << (Py_TYPE(op)->tp_name ? Py_TYPE(op)->tp_name : "<unnamed>") << "{";
   }
   switch (t) {
     case AObject::kTypeTensor:
-    case AObject::kTypeStubTensor: {
+    case AObject::kTypeStubTensor:
       s << std::string(py::str(obj.attr("shape"))) << ", " << std::string(py::str(obj.attr("dtype")));
       break;
-    }
-    case AObject::kTypeBoundMethod: {
-      auto func = reinterpret_cast<PyFunctionObject *>(PyMethod_GET_FUNCTION(op));
-      s << PyUnicode_AsUTF8(func->func_qualname) << " of " << ToString(PyMethod_GET_SELF(op), print_type);
+    case AObject::kTypeBoundMethod:
+      s << PyUnicode_AsUTF8(reinterpret_cast<PyFunctionObject *>(PyMethod_GET_FUNCTION(op))->func_qualname) << " of "
+        << ToString(PyMethod_GET_SELF(op), print_type);
       break;
-    }
     case AObject::kTypeNNCellList:
     case AObject::kTypeList:
-    case AObject::kTypeTuple: {
-      size_t size = 0;
+    case AObject::kTypeTuple:
       s << (t == AObject::kTypeTuple ? "(" : "[");
       for (auto i : py::iter(obj)) {
         s << ToString(i.ptr(), print_type) << ",";
-        size++;
       }
-      s.seekp(size == 0 ? 0 : -1, s.cur);
       s << (t == AObject::kTypeTuple ? ")" : "]");
       break;
-    }
     case AObject::kTypeDict: {
       PyObject *key;
       PyObject *val;
@@ -174,19 +168,17 @@ std::string AbstractObjectBase::ToString(PyObject *op, bool print_type, size_t l
       while (PyDict_Next(op, &pos, &key, &val)) {
         s << ToString(key, print_type) << ":" << ToString(val, print_type) << ",";
       }
-      s.seekp(pos == 0 ? 0 : -1, s.cur);
       s << "}";
       break;
     }
-    case AObject::kTypeCell: {
-      s << " at " << op;
+    case AObject::kTypeCell:
+      s << "object at " << op;
       break;
-    }
     default:
       s << std::string(py::str(obj));
       break;
   }
-  s << (print_type ? " }" : "");
+  s << (print_type ? "}" : "");
   auto ret = s.str();
   return ret.size() < limit ? ret : ret.substr(0, limit) + "...";
 }
@@ -679,11 +671,28 @@ static AObject::Type BinaryAdd(AObject::Type l, AObject::Type r) {
 
 static AObject::Type BinaryInferDefault(AObject::Type, AObject::Type) { return AObject::kTypeAnyValue; }
 
-static bool IsSameType(PyObject *a, PyObject *b) {
-  if (a != nullptr && b != nullptr && PyType_Check(a) && PyType_Check(b)) {
+static int CheckConstantIs(PyObject *a, PyObject *b, bool const_a, bool const_b) {
+  // all is const object
+  if (const_a && const_b) {
     return a == b;
   }
-  return false;
+  // unknown value
+  if (a == nullptr || b == nullptr) {
+    return -1;
+  }
+  // type is type
+  if (PyType_Check(a) && PyType_Check(b)) {
+    return a == b;
+  }
+  // type not match
+  if (Py_TYPE(a) != Py_TYPE(b)) {
+    return false;
+  }
+  // a const object and a known object
+  if (const_a || const_b) {
+    return false;
+  }
+  return -1;
 }
 
 int AObject::BinaryIs(AObject *l, AObject *r) {
@@ -692,16 +701,9 @@ int AObject::BinaryIs(AObject *l, AObject *r) {
   const auto &map = const_object_type_map;
   bool const_a = map.find(a) != map.end();
   bool const_b = map.find(b) != map.end();
-  // all is const object
-  if (const_a && const_b) {
-    return a == b;
-  }
-  if (IsSameType(a, b)) {
-    return true;
-  }
-  // a const object and a known object
-  if ((const_a && b) || (const_b && a)) {
-    return false;
+  int constant = CheckConstantIs(a, b, const_a, const_b);
+  if (constant != -1) {
+    return constant;
   }
   // a const object and a unknown object, but known it's type
   if (const_a && r != nullptr && r->GetType() != AObject::kTypeAnyValue && r->GetType() != AObject::kTypeBool) {
@@ -710,12 +712,6 @@ int AObject::BinaryIs(AObject *l, AObject *r) {
   }
   if (const_b && l != nullptr && l->GetType() != AObject::kTypeAnyValue && l->GetType() != AObject::kTypeBool) {
     MS_EXCEPTION_IF_CHECK_FAIL(!const_a, "shouldn't reach here");
-    return false;
-  }
-  if (a == nullptr || b == nullptr) {
-    return -1;
-  }
-  if (Py_TYPE(a) != Py_TYPE(b)) {
     return false;
   }
   return -1;

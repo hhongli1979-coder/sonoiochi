@@ -279,8 +279,10 @@ static bool IsVariableNode(PyObject *obj) {
   return CheckContainer(obj) || IsTensorPyObject(obj) || CheckScalar(obj);
 }
 
-static std::vector<TracePtr> GetTraceClosure(ValueNode *node, bool *succ, bool strict, bool print, int depth, int max_depth);
-static std::vector<TracePtr> GetTraceClosureByInputs(ValueNode *node, bool *succ, bool strict, bool print, int depth, int max_depth) {
+static std::vector<TracePtr> GetTraceClosure(ValueNode *node, bool *succ, bool strict, bool print, int depth,
+                                             int max_depth);
+static std::vector<TracePtr> GetTraceClosureByInputs(ValueNode *node, bool *succ, bool strict, bool print, int depth,
+                                                     int max_depth) {
   const std::vector<ValueNode *> &inputs = node->getInputs();
   std::vector<TracePtr> ret;
   for (auto it : inputs) {
@@ -290,11 +292,11 @@ static std::vector<TracePtr> GetTraceClosureByInputs(ValueNode *node, bool *succ
   return ret;
 }
 
-static std::vector<TracePtr> GetTraceClosure(ValueNode *node, bool *succ, bool strict, bool print, int depth, int max_depth) {
+static std::vector<TracePtr> GetTraceClosure(ValueNode *node, bool *succ, bool strict, bool print, int depth,
+                                             int max_depth) {
   std::vector<TracePtr> ret;
   switch (node->GetType()) {
-    case AbstractNode::Type::Call:
-    {
+    case AbstractNode::Type::Call: {
       Graph *sub_graph = static_cast<CallNode *>(node)->GetSubGraph();
       if (sub_graph && sub_graph->GetRetVal() != nullptr) {
         node = sub_graph->GetRetVal();
@@ -313,36 +315,33 @@ static std::vector<TracePtr> GetTraceClosure(ValueNode *node, bool *succ, bool s
               ret.insert(ret.end(), item);
             } else {
               *succ = false;
-	      printf("===========> replace fail1\n");
-	    }
+              MS_LOG(DEBUG) << ("===========> replace fail1\n");
+            }
           } else {
             auto list = GetTraceClosureByInputs(node, succ, strict, print, depth, max_depth);
             ret.insert(ret.end(), list.begin(), list.end());
           }
         }
       }
-    }
-      break;
-    case AbstractNode::Type::Value:
-      {
-        int opcode = node->GetOpcode();
-        PyObject *obj = node->GetVobj() ? node->GetVobj()->GetPyObject().ptr() : nullptr;
-        if (IsVariableNode(obj)) {
-          if (opcode == LOAD_ATTR) {
-            auto item = GetTrace(node, strict, print, depth, max_depth);
-            if (item != nullptr) {
-              ret.insert(ret.end(), item);
-            } else {
-              *succ = false;
-	      printf("===========> replace fail\n");
-	    }
+    } break;
+    case AbstractNode::Type::Value: {
+      int opcode = node->GetOpcode();
+      PyObject *obj = node->GetVobj() ? node->GetVobj()->GetPyObject().ptr() : nullptr;
+      if (IsVariableNode(obj)) {
+        if (opcode == LOAD_ATTR) {
+          auto item = GetTrace(node, strict, print, depth, max_depth);
+          if (item != nullptr) {
+            ret.insert(ret.end(), item);
           } else {
-            auto list = GetTraceClosureByInputs(node, succ, strict, print, depth, max_depth);
-            ret.insert(ret.end(), list.begin(), list.end());
+            *succ = false;
+            MS_LOG(DEBUG) << ("===========> replace fail\n");
           }
+        } else {
+          auto list = GetTraceClosureByInputs(node, succ, strict, print, depth, max_depth);
+          ret.insert(ret.end(), list.begin(), list.end());
         }
       }
-      break;
+    } break;
     case AbstractNode::Type::Param:
     case AbstractNode::Type::CellVar:
     case AbstractNode::Type::FreeVar:
@@ -382,13 +381,13 @@ bool Graph::GuardValueNodeClosure(ValueNode *node, GuardLevel level) {
     for (auto item : vec) {
       auto id = item->Info().Id();
       if (rep.find(id) == rep.end()) {
-	rep[id] = item;
-	GetGuard()->GetGuard()->GuardOn(item, level);
+        GetGuard()->GetGuard()->GuardOn(item, level);
       }
+      rep[id] = item;
     }
     return true;
   } else {
-    printf("===========> replace too deep\n");
+    MS_LOG(DEBUG) << ("===========> replace too deep\n");
     return false;
   }
 }
@@ -412,7 +411,7 @@ std::vector<TracePtr> Graph::TraceValueNodeClosure(ValueNode *node, bool *ret, i
   }
   bool succ = true;
   auto list = GetTraceClosure(node, &succ, Config().GetBoolConfig(GraphJitConfig::kStrictTrace),
-                  Config().GetBoolConfig(GraphJitConfig::kPrintGuard), 0, max_trace_depth);
+                              Config().GetBoolConfig(GraphJitConfig::kPrintGuard), 0, max_trace_depth);
   if (ret != nullptr) {
     *ret = succ;
   }
