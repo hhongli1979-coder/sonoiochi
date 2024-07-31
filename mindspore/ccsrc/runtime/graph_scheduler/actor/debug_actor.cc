@@ -65,7 +65,7 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
       ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) ||
        (env_enable_str == dump_enable_str && !is_kbyk))) {
     bool is_init = false;
-    if ((env_enable_str == dump_enable_str) && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num)) ) {
+    if ((env_enable_str == dump_enable_str) && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num))) {
       is_init = true;
     } else {
       std::string dump_path = DumpJsonParser::GetInstance().path();
@@ -92,10 +92,6 @@ void DebugActor::DebugPreLaunch(const AnfNodePtr &node, const std::vector<Device
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
-  auto hookDebugger = HookDebugger::GetInstance();
-  if (hookDebugger != nullptr) {
-    hookDebugger->HookPreLaunch(cnode, input_device_tensors, output_device_tensors, device_context);
-  }
 }
 
 /*
