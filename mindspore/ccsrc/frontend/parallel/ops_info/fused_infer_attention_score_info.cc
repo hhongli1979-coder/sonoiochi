@@ -97,8 +97,8 @@ void FusedInferAttentionScoreInfo::SetOptionalInputs() {
         pse_shift_rank_ = pse_shift_shape[0].size();
       }
       if (index == ops::kFusedInferAttentionScoreInputAttnMaskIndex && valid_input_index < inputs_shape_new_.size()) {
-        auto atten_mask_shape = inputs_shape_new_[valid_input_index]->GetAllElements();
-        atten_mask_rank_ = atten_mask_shape[0].size();
+        attn_mask_shape_ = inputs_shape_new_[valid_input_index]->GetAllElements()[0];
+        atten_mask_rank_ = attn_mask_shape_.size();
       }
       valid_input_index++;
     } else if (optional_input_ptr->isa<None>()) {
@@ -257,8 +257,8 @@ Status FusedInferAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) 
     MS_LOG(ERROR) << "For " << name_ << " : The in_strategy among 'key' and 'value' must be same.";
     return FAILED;
   }
-  if (stra.size() > inputs_shape_new_.size()) {
-    MS_LOG(ERROR) << name_ << ": Strategy size must be less than input size.";
+  if (stra.size() != inputs_shape_new_.size()) {
+    MS_LOG(ERROR) << name_ << ": Strategy size must be equal to input size.";
     return FAILED;
   }
   // shapevalue and shapelist into one vector
@@ -327,31 +327,19 @@ void FusedInferAttentionScoreInfo::InferOptionalTensorMap() {
                                                                                 dev_matrix_s1_dim_};
     }
   } else {
-    int32_t pos_s = 0;
-    if (sparse_mode_ == 0) {
-      pos_s = 1;
-    } else {
-      pos_s = -1;
-    }
+    int32_t pos_s = sparse_mode_ == 0 ? dev_matrix_s1_dim_ : -1;
     if (atten_mask_rank_ == kRank2) {
       optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {pos_s, -1};
       optional_op_strategies_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {0, 0};
     }
     if (atten_mask_rank_ == kRank3) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {2, pos_s, -1};
-      optional_op_strategies_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {2, 0, 0};
+      int32_t pos_dp = attn_mask_shape_[0] == 1 ? -1 : kDpAxis;  // attn_mask [1, Q_S, KV_S] or [B, Q_S, KV_S]
+      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {pos_dp, pos_s, -1};
+      optional_op_strategies_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {kDpAxis, 0, 0};
     }
     if (atten_mask_rank_ == kRank4) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {2, -1, pos_s, -1};
-      optional_op_strategies_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {2, 0, 0, 0};
-    }
-    if (pse_shift_rank_ == kRank2) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {pos_s, -1};
-      optional_op_strategies_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {0, 0};
-    }
-    if (pse_shift_rank_ == kRank3) {
-      optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {2, pos_s, -1};
-      optional_op_strategies_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {2, 0, 0};
+      optional_tensor_map_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {kDpAxis, -1, pos_s, -1};
+      optional_op_strategies_[ops::kFusedInferAttentionScoreInputAttnMaskIndex] = {kDpAxis, 0, 0, 0};
     }
     if (pse_shift_rank_ == kRank4) {
       optional_tensor_map_[ops::kFusedInferAttentionScoreInputPseShiftIndex] = {

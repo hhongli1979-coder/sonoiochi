@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_FIAS_SP_H_
-#define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_FIAS_SP_H_
+#ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_PASS_FIAS_SP_H_
+#define MINDSPORE_CCSRC_FRONTEND_PARALLEL_PASS_FIAS_SP_H_
 
 #include <vector>
 #include <string>
@@ -55,4 +55,4 @@ class FiasSPInfo {
 };
 }  // namespace parallel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_FIAS_SP_H_
+#endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_PASS_FIAS_SP_H_
