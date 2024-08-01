@@ -118,7 +118,7 @@ bool GeDeviceResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInsta
 
 bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
+  MS_EXCEPTION_IF_NULL(mem_pool_);
 
   if (IsEnableRefMode() && (address->GetDeviceType() != device_context_->GetDeviceType())) {
     MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:"
