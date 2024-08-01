@@ -486,34 +486,30 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
 
 class ControlNodeDump {
  public:
-  bool DumpControlNode(const KernelGraphPtr &kg) {
+  bool DumpControlNode() {
     nlohmann::json test_json;
     test_json["tanmei"] = 36;
-    MS_EXCEPTION_IF_NULL(kg);
     auto &context = CompileCacheContext::GetInstance();
     auto fg = context.FrontGraph();
     if (!fg) {
-      MS_LOG(EXCEPTION) << "The frontend graph to be cached is null";
+      MS_LOG(WARNING) << "The frontend graph to be cached is null";
+      return true;
     }
-    if (!kg) {
-      MS_LOG(EXCEPTION) << "The backend graph to be cached is null";
-    }
-    MS_LOG(INFO) << "Begin to cache controlnode" << kg->ToString();
     auto cache_path = context.GetBackendGraphCachePath(fg);
     std::string json_path = cache_path + kJsonSuffix;
-    MS_LOG(EXCEPTION) << "Json path: " << json_path;
+    MS_LOG(WARNING) << "Json path: " << json_path;
     return Common::SaveStringToFile(json_path, test_json.dump());
   }
 
-  void LoadControlNode(const KernelGraphPtr &kg) {
-    MS_EXCEPTION_IF_NULL(kg);
+  void LoadControlNode() {
     auto &context = CompileCacheContext::GetInstance();
     // 如果不使用 return
     // 使用
     MS_LOG(WARNING) << "Use the compile cache to construct kernel graph, Be aware of correctness risks.";
     auto frontend_graph = context.FrontGraph();
     if (!frontend_graph) {
-      MS_LOG(EXCEPTION) << "The frontend graph is null";
+      MS_LOG(WARNING) << "The frontend graph is null";
+      return;
     }
     auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
     std::string json_path = cache_path + kJsonSuffix;
@@ -542,11 +538,10 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   PROF_START(compile_backend_graph);
   // save load
   ControlNodeDump testcnd;
-  auto kernel_graph_test = func_graph->cast<KernelGraphPtr>();
   // funcsave
-  testcnd.DumpControlNode(kernel_graph_test);
+  testcnd.DumpControlNode();
   // funcload
-  testcnd.LoadControlNode(kernel_graph_test);
+  testcnd.LoadControlNode();
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
