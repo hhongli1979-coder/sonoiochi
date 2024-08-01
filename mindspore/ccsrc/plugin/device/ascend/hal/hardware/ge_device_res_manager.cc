@@ -506,7 +506,7 @@ int GeDeviceResManager::StressDetect() const {
     return 0;
   }
   MS_EXCEPTION_IF_NULL(device_context_);
-  return kernel::pyboost::StressDetectKernel(device_context_, AscendStreamMng::GetInstance().default_stream_id());
+  return kernel::pyboost::StressDetectKernel(device_context_);
 }
 
 // ACL_EVENT_TIME_LINE: indicates that the number of created events is not limited, and the created events can be used

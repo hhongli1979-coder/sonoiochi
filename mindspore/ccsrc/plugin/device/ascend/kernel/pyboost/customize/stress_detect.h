@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-int StressDetectKernel(const device::DeviceContext *device_context, size_t stream_id);
+int StressDetectKernel(const device::DeviceContext *device_context);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -29,6 +29,7 @@ ORIGIN_METHOD(aclrtCreateStreamWithConfig, aclError, aclrtStream *, uint32_t, ui
 ORIGIN_METHOD(aclrtDestroyContext, aclError, aclrtContext)
 ORIGIN_METHOD(aclrtDestroyEvent, aclError, aclrtEvent)
 ORIGIN_METHOD(aclrtDestroyStream, aclError, aclrtStream)
+ORIGIN_METHOD(aclrtDestroyStreamForce, aclError, aclrtStream)
 ORIGIN_METHOD(aclrtEventElapsedTime, aclError, float *, aclrtEvent, aclrtEvent)
 ORIGIN_METHOD(aclrtFree, aclError, void *)
 ORIGIN_METHOD(aclrtFreeHost, aclError, void *)
@@ -81,6 +82,7 @@ extern aclrtCreateStreamWithConfigFunObj aclrtCreateStreamWithConfig_;
 extern aclrtDestroyContextFunObj aclrtDestroyContext_;
 extern aclrtDestroyEventFunObj aclrtDestroyEvent_;
 extern aclrtDestroyStreamFunObj aclrtDestroyStream_;
+extern aclrtDestroyStreamForceFunObj aclrtDestroyStreamForce_;
 extern aclrtEventElapsedTimeFunObj aclrtEventElapsedTime_;
 extern aclrtFreeFunObj aclrtFree_;
 extern aclrtFreeHostFunObj aclrtFreeHost_;
