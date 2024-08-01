@@ -28,6 +28,7 @@ from mindspore.common import dtype as mstype
 from mindspore import log as logger
 from mindspore import _checkparam as Validator
 from mindspore.common.api import _cell_graph_executor
+from mindspore.communication import get_group_size
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.node_strategy_pb2 import ParallelStrategyMap as ckpt_strategy
@@ -348,8 +349,18 @@ def get_parameter_redundancy(layout_obj, initial_rank=0):
         redundancy_list = []
         for _, indices in sorted(redundancy_dict.items()):
             redundancy_list.append(tuple(indices))
-
         param_redundancy_dict[key] = tuple(redundancy_list)
+    for key, value in layout_obj.items():
+        if value[5]:
+            world_groups = ("hccl_world_group", "nccl_world_group", "mccl_world_group")
+            opt_para_num = int(value[5][0]) if value[5] not in world_groups else get_group_size()
+            param_redundancy_ranks = param_redundancy_dict.get(key)
+            res = []
+            for param_ranks in param_redundancy_ranks:
+                if len(param_ranks) % opt_para_num == 0:
+                    for i in range(0, opt_para_num):
+                        res.append(param_ranks[i::opt_para_num])
+            param_redundancy_dict[key] = tuple(res)
     return param_redundancy_dict
 
 
