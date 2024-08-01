@@ -495,21 +495,6 @@ bool MindRTBackendBase::DumpControlNode() {
   std::string device_name_;                                                                       直接存
   uint32_t device_id_;                                                                            直接存
   int ms_execution_mode_{kGraphMode};                                                             直接存
-
-std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pair<AnfNodePtr, int>> &save_map) {
-   std::vector<nlohmann::json> ret_json;
-   for (const auto &i : save_map) {
-     nlohmann::json iter_json;
-     const auto &first = i.first;
-     const auto &node = i.second.first;
-     const auto &name = GetAnfUniqueCacheName(node);
-     const auto &index = i.second.second;
-     iter_json.push_back(first);
-     iter_json.push_back(name);
-     iter_json.push_back(index);
-     ret_json.push_back(iter_json);
-   }
-   return ret_json;
  }*/
 
   constexpr auto kFuncGraph = "funcgraph";
@@ -565,9 +550,9 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
 
   // dump (vector)control_nodes_;
   std::vector<nlohmann::json> kcontrolnode;
-  for (const auto &control_nodes : control_nodes_) {
+  for (const auto &control_node : control_nodes_) {
     nlohmann::json iter_json;
-    const auto &nodeid = GetUniqueNodeId(control_nodes, true);
+    const auto &nodeid = GetUniqueNodeId(control_node, true);
     iter_json.push_back(nodeid);
     kcontrolnode.push_back(iter_json);
   }
@@ -576,7 +561,9 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
   test_json[kKernelGraphId] = kernelgraphid;
   test_json[kControlNodes] = kcontrolnode;
   test_json[kRootGraphId] = root_graph_->ToString();
-  test_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
+  if (output_node_ != nullptr) {
+    test_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
+  }
   test_json[kDeviceName] = device_name_;
   test_json[kDeviceId] = std::to_string(device_id_);
   // test_json[kMsExcutionMode] = std::to_string(ms_execution_mode_{kGraphMode});
@@ -614,6 +601,7 @@ void MindRTBackendBase::LoadControlNode() {
   }
   try {
     json_fs >> controlnode_json;
+
     // std::string valuefromjson = controlnode_json["tanmei"];
     json_fs.close();
   } catch (std::exception &e) {
