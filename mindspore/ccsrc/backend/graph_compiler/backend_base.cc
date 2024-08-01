@@ -56,7 +56,7 @@
 
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/debug/common.h"
-constexpr auto kJsonSuffix = "_bella.json";
+constexpr std::string kJsonSuffix = "_bella.json";
 
 namespace mindspore {
 namespace compile {
@@ -495,8 +495,9 @@ class ControlNodeDump {
       MS_LOG(WARNING) << "The frontend graph to be cached is null";
       return true;
     }
-    auto cache_path = context.GetBackendGraphCachePath(fg);
-    std::string json_path = cache_path + kJsonSuffix;
+    // auto cache_path = context.GetBackendGraphCachePath(fg);
+    // std::string json_path = cache_path + kJsonSuffix;
+    std::string json_path = "./rank_0/graph_cache/tanmei.json";
     MS_LOG(WARNING) << "Json path: " << json_path;
     return Common::SaveStringToFile(json_path, test_json.dump());
   }
@@ -511,8 +512,9 @@ class ControlNodeDump {
       MS_LOG(WARNING) << "The frontend graph is null";
       return;
     }
-    auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
-    std::string json_path = cache_path + kJsonSuffix;
+    // auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
+    // std::string json_path = cache_path + kJsonSuffix;
+    std::string json_path = "./rank_0/graph_cache/tanmei.json";
     nlohmann::json model_json;
     std::ifstream json_fs(json_path);
     if (!json_fs.is_open()) {
