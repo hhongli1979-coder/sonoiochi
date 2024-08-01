@@ -516,14 +516,15 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
   constexpr auto kFuncGraphId = "funcgraph_id";
   constexpr auto kFuncGraph_DeviceId = "funcgraph_device_id";
   constexpr auto kFuncGraph_DeviceName = "funcgraph_device_name";
-  constexpr auto kKernelGraph = "kernelgraph_id";
+  constexpr auto kKernelGraphId = "kernelgraph_id";
   constexpr auto kControlNodes = "ControlNodes_id";
   constexpr auto kRootGraphId = "rootgraph_id";
   constexpr auto kOutputNodeId = "outputnode_id";
   constexpr auto kDeviceName = "device_name";
   constexpr auto kDeviceId = "device_id";
   constexpr auto kMsExcutionMode = "ms_execution_mode_{kGraphMode}";
-  auto GetUniqueNodeId = [](const AnfNodePtr &node, bool must_have_unique_name = true) -> std::string {
+
+  auto GetUniqueNodeId = [](const AnfNodePtr &node, bool must_have_unique_name = true) -> {
     MS_EXCEPTION_IF_NULL(node);
     const auto &name = node->user_data<std::string>(kUniqueCacheName);
     if (must_have_unique_name && name == nullptr) {
@@ -536,50 +537,44 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
   nlohmann::json test_json;
   // dump (map)graph_id_to_device_context_;
   std::vector<nlohmann::json> kfuncgraph;
-  for (const auto &i : graph_id_to_device_context_) {
+  for (const auto &graph_id_to_device_context : graph_id_to_device_context_) {
     nlohmann::json iter_json;
-    const auto &kFuncGraphId = i.first;
-    const auto &kFuncGraph_DeviceId = i.second->device_context_key().device_id_;
-    const auto &kFuncGraph_DeviceName = i.second->device_context_key().device_name_;
-    iter_json.push_back(kFuncGraphId);
-    iter_json.push_back(kFuncGraph_DeviceId);
-    iter_json.push_back(kFuncGraph_DeviceName);
+    MS_EXCEPTION_IF_NULL(graph_id_to_device_context.second);
+    const auto &funcgraph_id = graph_id_to_device_context.first;
+    const auto &funcgraph_device_id = graph_id_to_device_context.second->device_context_key().device_id_;
+    const auto &kfuncgraph_device_name = graph_id_to_device_context.second->device_context_key().device_name_;
+    iter_json[kFuncGraphId] = funcgraph_id;
+    iter_json[kFuncGraph_DeviceId] = funcgraph_device_id;
+    iter_json[kFuncGraph_DeviceName] = kfuncgraph_device_name;
+    // iter_json.push_back(funcgrapg_id);
+    // iter_json.push_back(funcgrapg_device_id);
+    // iter_json.push_back(kfuncgrapg_device_name);
     kfuncgraph.push_back(iter_json);
   }
 
   // dump (map)func_graph_to_kernel_graph_ids_;
   std::vector<nlohmann::json> kernelgraphid;
-  for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids_.second) {
-    for (const auto &graph_id : sub_kernel_graphs_ids) {
-      kernelgraphid.push_back(std::to_string(graph_id));
+  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+    for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+      for (const auto &graph_id : sub_kernel_graphs_ids) {
+        kernelgraphid.push_back(std::to_string(graph_id));
+      }
     }
   }
-  // FuncGraphToKernelGraphGroup func_graph_to_kernel_graphs;
-  // for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-  //   const auto &func_graph = func_graph_to_kernel_graph_ids.first;
-  //   for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
-  //     std::vector<KernelGraphPtr> kernel_graphs;
-  //     for (const auto &graph_id : sub_kernel_graphs_ids) {
-  //       const auto &kernel_graph = graph_compiler_->Fetch(graph_id);
-  //       MS_EXCEPTION_IF_NULL(kernel_graph);
-  //       (void)kernel_graphs.emplace_back(kernel_graph);
-  //     }
-  //     (void)func_graph_to_kernel_graphs[func_graph].emplace_back(kernel_graphs);
-  //   }
-  // }
 
   // dump (vector)control_nodes_;
   std::vector<nlohmann::json> kcontrolnode;
-  for (const auto &i : control_nodes_) {
+  for (const auto &control_nodes : control_nodes_) {
     nlohmann::json iter_json;
-    const auto &nodeid = GetUniqueNodeId(i, true);
+    const auto &nodeid = GetUniqueNodeId(control_nodes, true);
     iter_json.push_back(nodeid);
     kcontrolnode.push_back(iter_json);
   }
 
   test_json[kFuncGraph] = kfuncgraph;
-  test_json[kKernelGraph] = kernelgraphid;
+  test_json[kKernelGraphId] = kernelgraphid;
   test_json[kControlNodes] = kcontrolnode;
+  MS_EXCEPTION_IF_NULL(root_graph_->ToString());
   test_json[kRootGraphId] = root_graph_->ToString();
   test_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
   test_json[kDeviceName] = device_name_;
