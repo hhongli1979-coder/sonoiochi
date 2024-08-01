@@ -524,11 +524,11 @@ class ControlNodeDump {
       return false;
     }
     try {
-      json_fs >> *model_json;
+      json_fs >> model_json;
       json_fs.close();
     } catch (std::exception &e) {
       json_fs.close();
-      MS_LOG(EXCEPTION) << "Parse json file error: " << filename << ", sleep 500ms and retry again.";
+      MS_LOG(EXCEPTION) << "Json path: " << json_path << "load failed.";
     }
     MS_LOG(WARNING) << "Load json file " << json_path << " success.";
   }
