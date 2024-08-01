@@ -399,7 +399,7 @@ def _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, pr
         key_ele = k.split("-")
         tmp_size = 0
         for ele in key_ele:
-            tmp_size += rank_size[ele]
+            tmp_size += rank_size[int(ele)]
         tmp_part.append(index)
         tmp_part.append(tmp_size)
         part_total.append(tmp_part)
