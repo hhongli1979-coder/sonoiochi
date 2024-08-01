@@ -16,6 +16,8 @@
 
 #include "utils/llm_manager.h"
 
+#include <algorithm>
+#include <sstream>
 #include "utils/ms_utils.h"
 #include "utils/log_adapter.h"
 
@@ -51,8 +53,19 @@ void LLMManager::init() {
   auto seq_length_level_size = common::GetEnv("MS_LLM_SEQ_LENGTH_LEVEL_SIZE");
   if (!seq_length_level_size.empty()) {
     seq_length_level_size_ = stoi(seq_length_level_size);
+
   }
   MS_LOG(INFO) << "LLM Manager init: use seq_length_level_size: " << seq_length_level_size_;
+
+  auto llm_force_resize_kernels_env = common::GetEnv("MS_LLM_FORCE_RESIZE_KERNELS");
+  if (!llm_force_resize_kernels_env.empty()) {
+    std::string token;
+    std::istringstream tokenStream(llm_force_resize_kernels_env);
+    while (std::getline(tokenStream, token, ',')) {
+      this->add_force_resize_kernel(token);
+    }
+  }
+  MS_LOG(INFO) << "LLM Manager init: use force reszie kernels: " << llm_force_resize_kernels_env;
 
   inited_ = true;
 }
@@ -89,4 +102,17 @@ void LLMManager::add_graph_input(const std::string &name, tensor::TensorDataPtr 
 }
 
 void LLMManager::reset_graph_inputs() { graph_inputs_map_.clear(); }
+
+void LLMManager::add_force_resize_kernel(const std::string &kernel_name) {
+  force_resize_kernel_set_.insert(kernel_name);
+  force_resize_kernel_ = true;
+}
+
+bool LLMManager::need_force_resize(const std::string &kernel_name) {
+  if (!force_resize_kernel_) {
+    return false;
+  }
+  auto it = std::find(force_resize_kernel_set_.begin(), force_resize_kernel_set_.end(), kernel_name);
+  return it != force_resize_kernel_set_.end();
+}
 }  // namespace mindspore
