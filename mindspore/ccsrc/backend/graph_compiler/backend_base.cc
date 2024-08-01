@@ -484,34 +484,11 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
 }
 }  // namespace
 
-bool LoadJson(const std::string &filename, nlohmann::json *graph_json) {
-  std::ifstream json_fs(filename);
-  if (!json_fs.is_open()) {
-    MS_LOG(ERROR) << "Open json file: " << filename << " error, backend graph cache Missed.";
-    return false;
-  }
-  try {
-    json_fs >> *graph_json;
-    json_fs.close();
-  } catch (std::exception &e) {
-    MS_LOG(INFO) << "Parse json file error: " << filename << ", sleep 500ms and retry again.";
-    json_fs.close();
-    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryIntervalMilliSeconds));
-    std::ifstream retry_tmp(filename);
-    if (!retry_tmp.is_open()) {
-      MS_LOG(ERROR) << "Open json file: " << filename << " error, please check cached file.";
-      return false;
-    }
-    retry_tmp >> *graph_json;
-    retry_tmp.close();
-  }
-  return true;
-}
-
 class ControlNodeDump {
  public:
   bool DumpControlNode(const KernelGraphPtr &kg) {
-    std::string target = "{name:bella}";
+    nlohmann::json test_json;
+    test_json["tanmei"] = 36;
     MS_EXCEPTION_IF_NULL(kg);
     auto &context = CompileCacheContext::GetInstance();
     auto fg = context.FrontGraph();
@@ -525,7 +502,7 @@ class ControlNodeDump {
     auto cache_path = context.GetBackendGraphCachePath(fg);
     std::string json_path = cache_path + kJsonSuffix;
     MS_LOG(EXCEPTION) << "Json path: " << json_path;
-    return Common::SaveStringToFile(json_path, target);
+    return Common::SaveStringToFile(json_path, test_json.dump());
   }
 
   void LoadControlNode(const KernelGraphPtr &kg) {
@@ -533,7 +510,6 @@ class ControlNodeDump {
     auto &context = CompileCacheContext::GetInstance();
     // 如果不使用 return
     // 使用
-    MS_LOG(INFO) << "Status record: start use cache to compile graph kbk.";
     MS_LOG(WARNING) << "Use the compile cache to construct kernel graph, Be aware of correctness risks.";
     auto frontend_graph = context.FrontGraph();
     if (!frontend_graph) {
@@ -542,12 +518,19 @@ class ControlNodeDump {
     auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
     std::string json_path = cache_path + kJsonSuffix;
     nlohmann::json model_json;
-    auto load_json_success = LoadJson(json_path, &model_json);
-    if (!load_json_success) {
-      MS_LOG(EXCEPTION) << "Load json file " << json_path << " failed.";
-    } else {
-      MS_LOG(EXCEPTION) << "Load json file " << json_path << " succeed.";
+    std::ifstream json_fs(json_path);
+    if (!json_fs.is_open()) {
+      MS_LOG(ERROR) << "Open json file: " << json_path << " error, backend graph cache Missed.";
+      return false;
     }
+    try {
+      json_fs >> *model_json;
+      json_fs.close();
+    } catch (std::exception &e) {
+      json_fs.close();
+      MS_LOG(EXCEPTION) << "Parse json file error: " << filename << ", sleep 500ms and retry again.";
+    }
+    MS_LOG(WARNING) << "Load json file " << json_path << " success.";
   }
 };
 
