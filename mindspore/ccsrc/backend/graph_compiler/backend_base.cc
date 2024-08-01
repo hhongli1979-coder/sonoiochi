@@ -55,7 +55,6 @@
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
 #include "include/common/utils/compile_cache_context.h"
-#include "pipeline/jit/ps/static_analysis/async_eval_result.h "
 constexpr auto kJsonSuffix = "_bella.json";
 
 namespace mindspore {
