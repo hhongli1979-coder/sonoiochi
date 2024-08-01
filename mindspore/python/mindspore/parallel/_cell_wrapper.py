@@ -18,6 +18,7 @@ from __future__ import division
 
 import numpy as np
 
+from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore.ops import operations as P
 from mindspore.ops.operations.comm_ops import AllGather
@@ -111,12 +112,29 @@ def destroy_allgather_cell():
         _ALLGATHER_CELL = None
 
 
+def _chang_parallel_context(origin_dataset_strategy):
+    """Change the original parallel state."""
+    if context.get_context("mode") == context.GRAPH_MODE:
+        context.set_auto_parallel_context(parallel_mode="hybrid_parallel")
+        if origin_dataset_strategy != "data_parallel":
+            context.set_auto_parallel_context(dataset_strategy="data_parallel")
+
+
+def _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy):
+    """Restore the original parallel state."""
+    if context.get_context("mode") == context.GRAPH_MODE:
+        context.set_auto_parallel_context(parallel_mode=origin_parallel_mode)
+        if origin_dataset_strategy != "data_parallel":
+            context.set_auto_parallel_context(dataset_strategy=origin_dataset_strategy)
+
+
 def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
     """
     Broadcast single parameter to other rank in data parallel dimension.
     """
-    from mindspore import Tensor, context
+    from mindspore import Tensor
     origin_parallel_mode = context.get_auto_parallel_context("parallel_mode")
+    origin_dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
     if layout:
         param_redundancy = get_parameter_redundancy(layout, initial_rank)
     else:
@@ -136,8 +154,7 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
     if not param_redundancy_reversed or cur_rank not in single_params:
         return
     net_param_dict = net.parameters_dict()
-    if context.get_context("mode") == context.GRAPH_MODE:
-        context.set_auto_parallel_context(parallel_mode="hybrid_parallel")
+    _chang_parallel_context(origin_dataset_strategy)
     for group, params in param_redundancy_reversed.items():
         create_group(str(group), list(group))
         allreduce_input = []
@@ -153,5 +170,4 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
         communicator = SingleCommunicator(str(group))
         for real_param in allreduce_input:
             real_param.set_data(communicator(real_param), real_param.sliced)
-    if context.get_context("mode") == context.GRAPH_MODE:
-        context.set_auto_parallel_context(parallel_mode=origin_parallel_mode)
+    _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy)
