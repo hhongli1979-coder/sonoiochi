@@ -146,6 +146,17 @@ void GetMsTypesList(const CNodePtr &kernel, std::vector<TypeId> *ms_in_dtypes, s
   }
   return;
 }
+
+bool IsInternalKernelSupported(const CNodePtr &cnode, const std::string &opname) {
+  if (opname != "QuantBatchMatmul") {
+    return true;
+  }
+  if (!IsValueNode<None>(cnode->input(kIndex6))) {
+    MS_LOG(INFO) << "internal QuantBatchMatmul do not support pertoken.";
+    return false;
+  }
+  return true;
+}
 }  // namespace
 
 KernelModPtr InternalKernelPlugin::BuildKernel(const AnfNodePtr &anf_node) {
@@ -196,6 +207,9 @@ bool InternalKernelPlugin::IsRegisteredKernel(const AnfNodePtr &anf_node) {
     std::vector<TypeId> ms_in_dtypes;
     std::vector<TypeId> ms_out_dtypes;
     auto cnode = anf_node->cast<CNodePtr>();
+    if (!IsInternalKernelSupported(cnode, opname)) {
+      return false;
+    }
     GetMsTypesList(cnode, &ms_in_dtypes, &ms_out_dtypes);
     check_param->in_dtypes_ = InternalKernelModInOutMap::GetInstance()->MapInternelInputDtypes(opname, ms_in_dtypes);
     check_param->out_dtypes_ = InternalKernelModInOutMap::GetInstance()->MapInternelOutputDtypes(opname, ms_out_dtypes);
