@@ -575,7 +575,6 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
   test_json[kFuncGraph] = kfuncgraph;
   test_json[kKernelGraphId] = kernelgraphid;
   test_json[kControlNodes] = kcontrolnode;
-  MS_EXCEPTION_IF_NULL(root_graph_->ToString());
   test_json[kRootGraphId] = root_graph_->ToString();
   test_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
   test_json[kDeviceName] = device_name_;
