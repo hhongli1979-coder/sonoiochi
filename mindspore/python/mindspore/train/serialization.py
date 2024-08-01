@@ -1189,6 +1189,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         - `specify_prefix` and `filter_prefix` are in the process of being deprecated,
           `choice_func` is recommended instead.
           And using either of those two args will override `choice_func` at the same time.
+        - When loading a checkpoint that has removed redundancy, the network should be compiled.
 
     Args:
         ckpt_file_name (str): Checkpoint file name.
@@ -1537,6 +1538,9 @@ def _check_load_param_into_net(net, parameter_dict):
 def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundancy=False):
     """
     Load parameters into network, return parameter list that are not loaded in the network.
+
+    Note:
+        - When loading a parameter dict that has removed redundancy, the network should be compiled.
 
     Args:
         net (Cell): The network where the parameters will be loaded.
