@@ -486,7 +486,8 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
 
 class ControlNodeDump {
  public:
-  void DumpControlNode(const std::string &input, const KernelGraphPtr &kg) {
+  void DumpControlNode(const KernelGraphPtr &kg) {
+    std::string target = "{name:bella}";
     MS_EXCEPTION_IF_NULL(kg);
     auto &context = CompileCacheContext::GetInstance();
     auto fg = context.FrontGraph();
@@ -500,7 +501,7 @@ class ControlNodeDump {
     auto cache_path = context.GetBackendGraphCachePath(fg);
     const std::string &json_path = cache_path + kJsonSuffix;
     MS_LOG(EXCEPTION) << "Json path: " << json_path;
-    return common::SaveStringToFile(json_path, input.dump());
+    return common::SaveStringToFile(json_path, target);
   }
 
   void LoadControlNode(const KernelGraphPtr &kg) {
@@ -534,13 +535,12 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 0);
   PROF_START(compile_backend_graph);
   // save load
-  std::string target = "{name:bella}";
   ControlNodeDump testcnd;
   auto kernel_graph_test = func_graph->cast<KernelGraphPtr>();
   // funcsave
-  testcnd.DumpControlNode(target, const KernelGraphPtr &kernel_graph_test);
+  testcnd.DumpControlNode(kernel_graph_test);
   // funcload
-  testcnd.LoadControlNode(const KernelGraphPtr &kernel_graph_test);
+  testcnd.LoadControlNode(kernel_graph_test);
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
