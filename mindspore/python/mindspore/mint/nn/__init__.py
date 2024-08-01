@@ -53,7 +53,7 @@ from mindspore.nn.extend.layer.normalization import *
 # 14
 from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 15
-
+from mindspore.nn.layer.conv import Conv2dExt as Conv2d
 # 16
 
 # 17
@@ -344,7 +344,7 @@ __all__ = [
     # 14
 
     # 15
-
+    'Conv2d',
     # 16
 
     # 17
