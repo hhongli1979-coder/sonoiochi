@@ -311,7 +311,7 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
     return stub;
   }
 
-  bool has_dic = std::any_of(types.begin(), types.end(), [](const TypePtr &type) { return type->isa<Dictionary>(); });
+  /*bool has_dic = std::any_of(types.begin(), types.end(), [](const TypePtr &type) { return type->isa<Dictionary>(); });
   if (!need_raise_ || !has_dic) {
     FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
     AnfNodePtrList node_inputs{};
@@ -322,7 +322,7 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
       fallback::GeneratePyInterpretNodeFromMetaFuncGraph(func_graph, node_inputs, meta_obj_, types, name_);
     func_graph->set_output(ret_node);
     return func_graph;
-  }
+  }*/
 
   auto match_fail_log = PrintMatchFailLog(fn_cache_py_, types, match_max_idx, need_convert);
   MS_LOG(EXCEPTION) << match_fail_log;

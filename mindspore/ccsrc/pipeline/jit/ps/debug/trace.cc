@@ -599,6 +599,7 @@ bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename, const Tra
   ofs << head_buffer.str();
   auto tagged_func_graphs = CreateTaggedNodeMap(node_config_stack);
   mindspore::HashSet<FuncGraphPtr> printed_func_graphs;  // Check if func graph has been printed.
+  DumpIR("export_top_func.ir", top_func);
   // Output graph on the analysis stack
   for (const auto &node_config : node_config_stack) {
     MS_EXCEPTION_IF_NULL(node_config);
