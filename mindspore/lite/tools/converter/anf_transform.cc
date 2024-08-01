@@ -141,6 +141,7 @@
 #include "tools/optimizer/fusion/flash_attention_fusion_for_custom.h"
 #include "tools/optimizer/fusion/gegluv2_fusion.h"
 #include "tools/optimizer/fusion/ffn_fusion.h"
+#include "tools/optimizer/fusion/ffn_cust_fusion.h"
 #include "tools/optimizer/graph/make_list_pass.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
 #include "tools/optimizer/fusion/groupnormsilu_fusion.h"
@@ -833,6 +834,7 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"GeGluV2Fusion", std::make_shared<opt::GeGluV2Fusion>(), false},
     {"LayerNormV3Fusion", std::make_shared<opt::LayerNormV3Fusion>(), false},
     {"FFNFusion", std::make_shared<opt::FFNFusion>(), false},
+    {"FFNCustFusion", std::make_shared<opt::FFNCustFusion>(param->aclModelOptionCfgParam.op_attrs_map), false},
     {"FuseAddAndLayernorm", std::make_shared<opt::FuseAddAndLayernorm>(), false},
     {"AdjustMatmulPass", std::make_shared<opt::AdjustMatmulPass>(), false},
     {"AdjustQuantMatmulPass", std::make_shared<opt::AdjustQuantMatmulPass>(), false}};
