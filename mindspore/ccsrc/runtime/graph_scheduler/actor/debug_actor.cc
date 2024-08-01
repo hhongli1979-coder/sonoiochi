@@ -29,8 +29,6 @@
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #include "debug/debugger/debugger_utils.h"
-#endif
-#ifdef ENABLE_HOOK
 #include "debug/debugger/hook_debugger.h"
 #endif
 #include "debug/data_dump/data_dumper.h"
@@ -229,9 +227,9 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     if (common::GetEnv("MS_ACL_DUMP_CFG_PATH") == common::GetEnv("MINDSPORE_DUMP_CONFIG")) {
       ACLDump(device_id, graphs, is_kbyk);
-    } else if (common::GetEnv("MS_HOOK_ENBALE")) {
-      auto hookDebugger = HookDebugger::GetInstance();
-      hookDebugger->HookOnStepBegin(device_id, graphs, is_kbyk);
+    } else if (common::GetEnv("MS_HOOK_ENBALE") == "on") {
+      auto hookDebugger = debugger::HookDebugger::GetInstance();
+      hookDebugger.HookOnStepBegin(device_id, graphs, is_kbyk);
     }
   }
 #ifndef ENABLE_SECURITY
@@ -307,9 +305,9 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
     }
     dump_flag = false;
   }
-  if (common::GetEnv("MS_HOOK_ENBALE")) {
-    auto hookDebugger = HookDebugger::GetInstance();
-    hookDebugger->HookOnStepEnd();
+  if (common::GetEnv("MS_HOOK_ENBALE") == "on") {
+    auto hookDebugger = debugger::HookDebugger::GetInstance();
+    hookDebugger.HookOnStepEnd();
   }
 
   std::lock_guard<std::mutex> locker(debug_mutex_);

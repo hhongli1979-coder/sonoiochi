@@ -1,21 +1,13 @@
-#ifdef MINDSPORE_MINDSPORE_CCSRC_DEBUG_ADAPTER_H
-#define MINDSPORE_MINDSPORE_CCSRC_DEBUG_ADAPTER_H
 #include "debug/debugger/debugger_utils.h"
+
 
 namespace mindspore {
 namespace datadump {
 
 class BACKEND_EXPORT Adapter {
 public:
-    virtual void HookOnStepBegin(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk);
-    virtual void HookOnStepEnd();
-    virtual void HookPreLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
-                               const std::vector<DeviceTensor *> &output_device_tensors,
-                               const DeviceContext *device_context);
-    
-    virtual void HookPostLaunch(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
-                               const std::vector<DeviceTensor *> &output_device_tensors,
-                               const DeviceContext *device_context);
+    virtual void AdaptOnStepBegin(uint32_t device_id, int step_count_num, std::vector<std::string> all_kernel_names, bool is_kbyk);
+    virtual void AdaptOnStepEnd();
 };
 
 
@@ -34,4 +26,3 @@ private:
 
 }
 }
-#endif

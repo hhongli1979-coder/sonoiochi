@@ -5,13 +5,23 @@ namespace mindspore{
 namespace datadump{
 class AclDataAdapter : public Adapter {
 public:
-    void HookOnStepBegin(uint32_t device_id, int step_count_num, std::vector<std::string> all_kernel_names, bool is_kbyk) {
+    void AdaptOnStepBegin(uint32_t device_id, int step_count_num, std::vector<std::string> all_kernel_names, bool is_kbyk) {
         MS_DbgOnStepBegin(device_id, step_count_num, all_kernel_names, is_kbyk); // 判断是否需要dump，is_init，生成dump路径，init&enable dump
     }
 
-    void HookOnStepEnd() {
+    void AdaptOnStepEnd() {
         MS_DbgOnStepEnd();
     }
 };
+
+
+class AclAdapterRegistration {
+public:
+    AclAdapterRegistration() {
+        MS_LOG(INFO) << " Start Register AclDataAdapter for ascend backend\n";
+        AdapterManager::Instance().RegisterAdapter(device::DeviceType::kAscend, std::make_shared<AclDataAdapter>()); 
+    }
+    ~AclAdapterRegistration() = default;
+}g_acl_adapter_registration;
 }
 }

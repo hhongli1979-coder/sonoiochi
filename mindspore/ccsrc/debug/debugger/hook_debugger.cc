@@ -2,6 +2,12 @@
 #include "debug/data_dump/adapter.h"
 
 namespace mindspore {
+namespace debugger {
+    HookDebugger& HookDebugger::GetInstance() {
+        static HookDebugger hook_debugger;
+        return hook_debugger;
+    }
+
     void HookDebugger::HookOnStepBegin(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
         std::vector<std::string> all_kernel_names;
         for (const auto &graph : graphs) {
@@ -21,16 +27,17 @@ namespace mindspore {
         }
         auto registered_adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
         if (registered_adapter != nullptr) {
-            registered_adapter->HookOnStepBegin(device_id, step_count_num, all_kernel_names, is_kbyk);
+            registered_adapter->AdaptOnStepBegin(device_id, step_count_num, all_kernel_names, is_kbyk);
         }
     }
 
     void HookDebugger::HookOnStepEnd() {
         auto adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
         if (adapter != nullptr) {
-            adapter->HookOnStepEnd();
+            adapter->AdaptOnStepEnd();
         } else {
             MS_LOG(WARNING) << "Ascend Adapter is not found!";
         }
     }
+}
 }
