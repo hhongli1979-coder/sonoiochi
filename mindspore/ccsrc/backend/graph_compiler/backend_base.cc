@@ -499,6 +499,7 @@ class ControlNodeDump {
     MS_LOG(INFO) << "Begin to cache controlnode" << kg->ToString();
     auto cache_path = context.GetBackendGraphCachePath(fg);
     const std::string &json_path = cache_path + kJsonSuffix;
+    MS_LOG(EXCEPTION) << "Json path: " << json_path;
     return common::SaveStringToFile(json_path, input.dump());
   }
 
