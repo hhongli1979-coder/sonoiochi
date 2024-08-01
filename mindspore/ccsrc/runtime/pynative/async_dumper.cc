@@ -153,6 +153,11 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
         MS_LOG(WARNING) << "Skip dump aclnnInplaceCopy " << dump_addr_info.dev_ptr << " size " << dump_addr_info.size
                         << " shape " << dump_addr_info.shape;
       }
+
+      if (g_watch_dump_info.dev_ptr != nullptr) {
+        auto dump_path = GetRealDumpPath();
+        DumpDatas(device_context, g_watch_dump_info, dump_path, "watch_" + name, op_id, 0);
+      }
       return;
     }
 
