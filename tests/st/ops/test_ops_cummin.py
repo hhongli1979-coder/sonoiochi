@@ -40,7 +40,7 @@ def cummin_vmap_func(x, axis):
     return ops.vmap(cummin_forward_func, in_axes=(0, None), out_axes=(0, None))(x, axis)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
