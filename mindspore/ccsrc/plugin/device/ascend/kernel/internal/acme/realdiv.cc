@@ -29,7 +29,7 @@ acme::AcmeOpPtr AcmeRealDiv::CreateKernel(const acme::InputsImmutableInfoList &i
                                           const std::vector<KernelTensor *> &ms_outputs) {
   return acme::CreateRealDivOp(inputs_ii, outputs_ii, acme::kAcmeRealDivOpName);
 }
-// MS_ACME_KERNEL_FACTORY_REG(RealDiv, acme::kAcmeRealDivOpName, AcmeRealDiv);
+MS_ACME_KERNEL_FACTORY_REG(RealDiv, acme::kAcmeRealDivOpName, AcmeRealDiv);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(RealDiv, INPUT_NUM_2, INDEX_0, INDEX_1);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(RealDiv, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
