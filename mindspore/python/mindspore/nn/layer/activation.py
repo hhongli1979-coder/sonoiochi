@@ -432,10 +432,9 @@ class ReLU(Cell):
     def __init__(self):
         """Initialize ReLU."""
         super(ReLU, self).__init__()
-        self.relu = P.ReLU()
 
-    def construct(self, x):
-        return self.relu(x)
+    def construct(self, input):
+        return F.relu(input)
 
 
 class ReLU6(Cell):

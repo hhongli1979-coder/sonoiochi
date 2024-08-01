@@ -18,6 +18,8 @@ Neural Networks Cells.
 Predefined building blocks or computing units to construct neural networks.
 """
 from __future__ import absolute_import
+from mindspore import mint
+import mindspore.common.dtype as mstype
 from mindspore.nn.cell import Cell
 from mindspore.nn.extend import *
 from mindspore.nn.extend import basic, embedding
@@ -44,6 +46,7 @@ from mindspore.nn.layer.basic import UpsampleExt as Upsample
 # 10
 
 # 11
+from mindspore.nn.layer import ReLU
 
 # 12
 
@@ -102,6 +105,7 @@ from mindspore.nn.extend.basic import Linear
 # 39
 
 # 40
+from mindspore.mint.nn.layer.normalization import GroupNorm
 
 # 41
 
@@ -234,6 +238,7 @@ from mindspore.nn.layer import HSwish as Hardswish
 # 238
 from mindspore.ops.operations.nn_ops import L1LossExt as L1Loss
 
+
 class BCEWithLogitsLoss(Cell):
     r"""
     Adds sigmoid activation function to `input` as logits, and uses this logits to compute binary cross entropy
@@ -337,6 +342,7 @@ __all__ = [
     # 10
 
     # 11
+    'ReLU',
 
     # 12
 
@@ -395,6 +401,7 @@ __all__ = [
     # 39
 
     # 40
+    'GroupNorm',
 
     # 41
 
