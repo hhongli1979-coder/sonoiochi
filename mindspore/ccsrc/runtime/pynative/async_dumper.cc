@@ -99,7 +99,8 @@ bool DumpDatas(const device::DeviceContext *device_context, const DumpAddrInfo &
     MS_LOG(ERROR) << "Callback aclrtmemcpy for " << name << ". result is: " << mem_cpy_ret;
     return false;
   }
-  MS_LOG(WARNING) << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr;
+  MS_LOG(WARNING) << "Dump op " << name << " id " << op_id << " dev ptr " << dump_info.dev_ptr << " size "
+                  << dump_info.size << " shape " << dump_info.shape;
 
   tensor::TensorPtr dump_tensor = nullptr;
   if (dump_info.type_id == TypeId::kNumberTypeBFloat16) {
@@ -132,15 +133,6 @@ void AsyncDumper::Watch(const device::DeviceContext *device_context, size_t stre
 uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
                            const std::string &name,
                            const std::vector<tensor::BaseTensorPtr> &tensors) {
-  if (name == "aclnnInplaceCopy") {
-    return 0;
-  }
-
-  auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  if (device_id != 0) {
-    return 0;
-  }
-
   std::vector<DumpAddrInfo> dump_addr_infos;
   for (const auto &tensor : tensors) {
     auto address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
@@ -154,6 +146,18 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
   }
   auto op_id = MakeAclnnId();
   auto callback = [dump_addr_infos, name, device_context, op_id]() {
+    if (name == "aclnnInplaceCopy") {
+      for (auto &dump_addr_info : dump_addr_infos) {
+        MS_LOG(WARNING) << "Skip dump aclnnInplaceCopy " << dump_addr_info.dev_ptr << " size " << dump_addr_info.size
+                        << " shape " << dump_addr_info.shape;
+      }
+      return;
+    }
+    auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    if (device_id != 0) {
+      return;
+    }
+
     uint64_t idx = 0;
     auto dump_path = GetRealDumpPath();
 
