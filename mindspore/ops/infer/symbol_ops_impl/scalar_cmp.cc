@@ -13,23 +13,31 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/ops/infer/symbol_ops_impl/scalar_eq.h"
+#include "mindspore/ops/infer/symbol_ops_impl/scalar_cmp.h"
 
 namespace mindspore {
 namespace symshape {
 namespace ops {
-SymbolPtr ScalarEq::Eval() {
+SymbolPtr ScalarCmpOp::Eval() {
   // only eval on Building
   auto lhs = input_as<IntSymbol>(0);
   auto rhs = input_as<IntSymbol>(1);
   if (lhs->HasData() && rhs->HasData()) {
-    return BoolSymbol::Make(lhs->value() == rhs->value());
+    return BoolSymbol::Make(Compare(lhs, rhs));
   }
-  return (*lhs == *rhs) ? BoolSymbol::Make(true) : BoolSymbol::Make(shared_from_this());
+  return Compare(lhs, rhs) ? BoolSymbol::Make(true) : BoolSymbol::Make(shared_from_this());
 }
 
 REG_SYMBOL_OP_BUILDER("ScalarEq").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarEq>();
+REG_SYMBOL_OP_BUILDER("ScalarGe").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarGe>();
+REG_SYMBOL_OP_BUILDER("ScalarGt").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarGt>();
+REG_SYMBOL_OP_BUILDER("ScalarLe").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarLe>();
+REG_SYMBOL_OP_BUILDER("ScalarLt").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarLt>();
 REG_SYMBOL_OP_BUILDER("scalar_eq").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarEq>();
+REG_SYMBOL_OP_BUILDER("scalar_ge").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarGe>();
+REG_SYMBOL_OP_BUILDER("scalar_gt").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarGt>();
+REG_SYMBOL_OP_BUILDER("scalar_le").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarLe>();
+REG_SYMBOL_OP_BUILDER("scalar_lt").SetValueDependN<DependOn::kValue, 2>().SetValueFuncWith<ScalarLt>();
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore
