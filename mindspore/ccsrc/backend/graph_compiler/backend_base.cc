@@ -56,7 +56,7 @@
 
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/debug/common.h"
-constexpr std::string kJsonSuffix = "_bella.json";
+// constexpr std::string kJsonSuffix = "_bella.json";
 
 namespace mindspore {
 namespace compile {
