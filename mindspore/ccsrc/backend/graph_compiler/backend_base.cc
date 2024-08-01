@@ -56,7 +56,7 @@
 
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/debug/common.h"
-// constexpr std::string kJsonSuffix = "_bella.json";
+constexpr std::string kControlNodeJsonSuffix = "_bella.json";
 
 namespace mindspore {
 namespace compile {
@@ -488,40 +488,50 @@ class ControlNodeDump {
  public:
   bool DumpControlNode() {
     nlohmann::json test_json;
-    test_json["tanmei"] = 36;
+    test_json["name"] = "Bella";
+    // test_json["age"] = 18;
     auto &context = CompileCacheContext::GetInstance();
     auto fg = context.FrontGraph();
     if (!fg) {
       MS_LOG(WARNING) << "The frontend graph to be cached is null";
       return true;
     }
-    // auto cache_path = context.GetBackendGraphCachePath(fg);
-    // std::string json_path = cache_path + kJsonSuffix;
-    std::string json_path = "./rank_0/graph_cache/tanmei.json";
+    auto cache_path = context.GetBackendGraphCachePath(fg);
+    std::string json_path = cache_path + kControlNodeJsonSuffix;
+    // std::string json_path = "./rank_0/graph_cache/tanmei.json";
     MS_LOG(WARNING) << "Json path: " << json_path;
     return Common::SaveStringToFile(json_path, test_json.dump());
   }
 
   void LoadControlNode() {
     auto &context = CompileCacheContext::GetInstance();
-    // 如果不使用 return
-    // 使用
-    MS_LOG(WARNING) << "Use the compile cache to construct kernel graph, Be aware of correctness risks.";
+    // load controlnode cache
+    MS_LOG(WARNING) << "Use the compile cache to construct controlnode, Be aware of correctness risks.";
     auto frontend_graph = context.FrontGraph();
     if (!frontend_graph) {
       MS_LOG(WARNING) << "The frontend graph is null";
       return;
     }
-    // auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
-    // std::string json_path = cache_path + kJsonSuffix;
-    std::string json_path = "./rank_0/graph_cache/tanmei.json";
-    nlohmann::json model_json;
+    auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
+    std::string json_path = cache_path + kControlNodeJsonSuffix;
+    // std::string json_path = "./rank_0/graph_cache/tanmei.json";
+    nlohmann::json controlnode_json;
     std::ifstream json_fs(json_path);
     if (!json_fs.is_open()) {
       MS_LOG(ERROR) << "Open json file: " << json_path << " error, backend graph cache Missed.";
     }
     try {
-      json_fs >> model_json;
+      json_fs >> controlnode_json;
+      // std::string valuefromjson = controlnode_json["tanmei"];
+      // get json key&value data
+      if (controlnode_json.HasMember("key")) {
+        const Value &value = controlnode_json["key"];
+        if (value.IsString()) {
+          std::string key = value.GetString();
+          std::cout << "Value of key: " << key << std::endl;
+        }
+      }
+
       json_fs.close();
     } catch (std::exception &e) {
       json_fs.close();
@@ -529,6 +539,7 @@ class ControlNodeDump {
     }
     MS_LOG(WARNING) << "Load json file " << json_path << " success.";
   }
+  // std::string kJsonSuffix = ".json";
 };
 
 const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
