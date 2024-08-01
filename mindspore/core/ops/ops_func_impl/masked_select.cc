@@ -32,8 +32,6 @@ TypePtr MaskedSelectInferType(const PrimitivePtr &primitive, const std::vector<A
 
 BaseShapePtr MaskedSelectFrontendInferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) {
-  auto op_name = primitive->name();
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kMaskedSelectInputNum, op_name);
   return std::make_shared<abstract::TensorShape>(ShapeVector({abstract::Shape::kShapeDimAny}));
 }
 }  // namespace
@@ -43,14 +41,14 @@ BaseShapePtr MaskedSelectFuncImpl::InferShape(const PrimitivePtr &primitive,
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto input_shape_ptr = input_args[kInputIndex0]->GetShape();
-  auto mask_shape_ptr = input_args[kInputIndex1]->GetShape();
+  const auto &input_shape_ptr = input_args[kInputIndex0]->GetShape();
+  const auto &mask_shape_ptr = input_args[kInputIndex1]->GetShape();
   // support dynamic rank
-  auto &input_shape = input_shape_ptr->GetShapeVector();
-  auto &mask_shape = mask_shape_ptr->GetShapeVector();
+  const auto &input_shape = input_shape_ptr->GetShapeVector();
+  const auto &mask_shape = mask_shape_ptr->GetShapeVector();
   bool is_dynamic = IsDynamic(input_shape) || IsDynamic(mask_shape);
   if (!is_dynamic) {
-    auto broadcast_shape = CalBroadCastShape(input_shape, mask_shape, primitive->name(), "input", "mask");
+    const auto &broadcast_shape = CalBroadCastShape(input_shape, mask_shape, primitive->name(), "input", "mask");
     int64_t num = std::accumulate(broadcast_shape.begin(), broadcast_shape.end(), 1, std::multiplies<int64_t>());
     ShapeVector real_shape = {num};
     return std::make_shared<abstract::TensorShape>(real_shape);
@@ -72,13 +70,13 @@ TypePtrList MaskedSelectFuncImpl::InferType(const PrimitivePtr &primitive, const
 ShapeArray MaskedSelectFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &input_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
-  auto &input_shape = input_tensor->shape();
+  const auto &input_shape = input_tensor->shape();
   const auto &mask_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(mask_tensor);
-  auto mask_shape = mask_tensor->shape();
+  const auto &mask_shape = mask_tensor->shape();
   bool is_dynamic = IsDynamic(input_shape) || IsDynamic(mask_shape);
   if (!is_dynamic) {
-    auto broadcast_shape = CalBroadCastShape(input_shape, mask_shape, primitive->name(), "input", "mask");
+    const auto &broadcast_shape = CalBroadCastShape(input_shape, mask_shape, primitive->name(), "input", "mask");
     int64_t num = std::accumulate(broadcast_shape.begin(), broadcast_shape.end(), 1, std::multiplies<int64_t>());
     return {ShapeVector{num}};
   }
