@@ -525,7 +525,7 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
   constexpr auto kMsExcutionMode = "ms_execution_mode_{kGraphMode}";
 
   constexpr auto kUniqueCacheName = "UniqueCacheName";
-  auto GetUniqueNodeId = [](const AnfNodePtr &node, bool must_have_unique_name = true) -> {
+  auto GetUniqueNodeId = [](const AnfNodePtr &node, bool must_have_unique_name = true) {
     MS_EXCEPTION_IF_NULL(node);
     const auto &name = node->user_data<std::string>(kUniqueCacheName);
     if (must_have_unique_name && name == nullptr) {
