@@ -549,9 +549,24 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
 
   // dump (map)func_graph_to_kernel_graph_ids_;
   std::vector<nlohmann::json> kernelgraphid;
-  for (auto i : func_graph_to_kernel_graph_ids_) {
-    kernelgraphid.push_back(i.second [[kFuncGraph [kFuncGraphId]]]->ToString());
+  for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids_.second) {
+    for (const auto &graph_id : sub_kernel_graphs_ids) {
+      kernelgraphid.push_back(std::to_string(graph_id));
+    }
   }
+  // FuncGraphToKernelGraphGroup func_graph_to_kernel_graphs;
+  // for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+  //   const auto &func_graph = func_graph_to_kernel_graph_ids.first;
+  //   for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+  //     std::vector<KernelGraphPtr> kernel_graphs;
+  //     for (const auto &graph_id : sub_kernel_graphs_ids) {
+  //       const auto &kernel_graph = graph_compiler_->Fetch(graph_id);
+  //       MS_EXCEPTION_IF_NULL(kernel_graph);
+  //       (void)kernel_graphs.emplace_back(kernel_graph);
+  //     }
+  //     (void)func_graph_to_kernel_graphs[func_graph].emplace_back(kernel_graphs);
+  //   }
+  // }
 
   // dump (vector)control_nodes_;
   std::vector<nlohmann::json> kcontrolnode;
@@ -569,7 +584,8 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
   test_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
   test_json[kDeviceName] = device_name_;
   test_json[kDeviceId] = std::to_string(device_id_);
-  test_json[kMsExcutionMode] = std::to_string(ms_execution_mode_{kGraphMode});
+  // test_json[kMsExcutionMode] = std::to_string(ms_execution_mode_{kGraphMode});
+  test_json[kMsExcutionMode] = std::to_string(ms_execution_mode_);
 
   auto &context = CompileCacheContext::GetInstance();
   auto fg = context.FrontGraph();
