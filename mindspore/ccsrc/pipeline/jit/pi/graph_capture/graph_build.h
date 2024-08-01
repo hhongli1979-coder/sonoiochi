@@ -112,7 +112,7 @@ class GraphBuilder {
    * \param callable_node The value node of callable object
    * \param frame FrameStates to place closure node
    */
-  void ResolveClosure(const py::object &func_info, ValueNode *callable_node, FrameStates *frame);
+  void ResolveClosure(const py::object &func_info, CallNode *call_node, FrameStates *frame);
 
   std::pair<PyObject *, ValueNode *> SearchSelfPyObject(PyCodeObject *co);
   bool HandleSuper(const Instr &instr, AObject *super);
@@ -314,7 +314,6 @@ class MindGraphBuilder : public GraphBuilder {
   StopTraceReason BuildSubGraph(CallNode *call_node, int depth, const py::object &func,
                                 const GraphBuilderPtr &subgraph) override;
   py::object ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) override;
-  bool WhiteListFuncCheckAndInfer(CallNode *, const py::object &f) override;
 
   LocationPtr GetLocation(CallNode *call_node) const;
 
