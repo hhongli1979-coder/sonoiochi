@@ -122,7 +122,6 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
     (std::find(enable_op_list.begin(), enable_op_list.end(), kMatMulAllReduceOpName) != enable_op_list.end());
   if (!enable_matmul_allreduce) {
     return nullptr;
-
   }
 
   if (func_graph == nullptr || node == nullptr) {
