@@ -132,6 +132,15 @@ void AsyncDumper::Watch(const device::DeviceContext *device_context, size_t stre
 uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t stream_id,
                            const std::string &name,
                            const std::vector<tensor::BaseTensorPtr> &tensors) {
+  if (name == "aclnnInplaceCopy") {
+    return 0;
+  }
+
+  auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  if (device_id != 0) {
+    return 0;
+  }
+
   std::vector<DumpAddrInfo> dump_addr_infos;
   for (const auto &tensor : tensors) {
     auto address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
