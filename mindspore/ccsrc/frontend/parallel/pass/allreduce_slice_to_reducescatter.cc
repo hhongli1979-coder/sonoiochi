@@ -31,7 +31,9 @@ namespace mindspore {
 namespace parallel {
 const size_t kBatchMatmulInputs = 2;
 const size_t kReshapeShapeIndex = 2;
-const size_t kStridedSliceShapeIndex = 3;
+const size_t kStridedSliceBeginIndex = 2;
+const size_t kStridedSliceEndIndex = 3;
+const size_t kStridedSliceStrideIndex = 4;
 const size_t kTransposeDim = 4;
 const size_t kEpIndexFromLeft = 2;
 const size_t kMinInputDimNum = 3;
@@ -286,37 +288,56 @@ bool CheckCase2Strategy(const AllReduceSliceToReduceScatterParams &params) {
   return true;
 }
 
-std::vector<int64_t> GetShapeFromStridedSliceNode(const AllReduceSliceToReduceScatterParams &params) {
+std::vector<int64_t> GetShapeFromStridedSliceNode(const AnfNodePtr stridedslice) {
   std::vector<int64_t> target_shape{};
-  if (params.stridedslice == nullptr) {
+  if (stridedslice == nullptr) {
     return target_shape;
   }
-  auto origin_cnode = params.stridedslice->cast<CNodePtr>();
+  auto origin_cnode = stridedslice->cast<CNodePtr>();
   if (origin_cnode == nullptr) {
     return target_shape;
   }
 
-  auto origin_shape_node = origin_cnode->input(kStridedSliceShapeIndex);
-  if (origin_shape_node == nullptr) {
+  auto begin_node = origin_cnode->input(kStridedSliceBeginIndex);
+  auto end_node = origin_cnode->input(kStridedSliceEndIndex);
+  auto stride_node = origin_cnode->input(kStridedSliceStrideIndex);
+  if (begin_node == nullptr || end_node == nullptr || stride_node == nullptr) {
     return target_shape;
   }
 
-  auto origin_shape_value_node = origin_shape_node->cast<ValueNodePtr>();
-  if (origin_shape_value_node == nullptr) {
+  auto begin_value_node = begin_node->cast<ValueNodePtr>();
+  auto end_value_node = end_node->cast<ValueNodePtr>();
+  auto stride_value_node = stride_node->cast<ValueNodePtr>();
+  if (begin_value_node == nullptr || end_value_node == nullptr || stride_value_node == nullptr) {
     return target_shape;
   }
 
-  auto origin_shape_value = origin_shape_value_node->value();
-  if (origin_shape_value == nullptr) {
+  auto begin_index_value = begin_value_node->value();
+  auto end_index_value = end_value_node->value();
+  auto stride_value = stride_value_node->value();
+  if (begin_index_value == nullptr || end_index_value == nullptr || stride_value == nullptr) {
     return target_shape;
   }
 
-  return GetValue<std::vector<int64_t>>(origin_shape_value);
+  auto begin_vector = GetValue<std::vector<int64_t>>(begin_index_value);
+  auto end_vector = GetValue<std::vector<int64_t>>(end_index_value);
+  auto stride_vector = GetValue<std::vector<int64_t>>(stride_value);
+  if (begin_vector.size() != end_vector.size() || begin_vector.size() != stride_vector.size()) {
+    return target_shape;
+  }
+
+  for (size_t i = 0; i < begin_vector.size(); ++i) {
+    if (stride_vector[i] <= 0) {
+      return target_shape;
+    }
+    end_vector[i] = (end_vector[i] - begin_vector[i]) / stride_vector[i];
+  }
+  return end_vector;
 }
 
 std::vector<int64_t> GetTargetShapeFromStridedSlice(const AllReduceSliceToReduceScatterParams &params) {
   std::vector<int64_t> target_shape{};
-  auto origin_shape = GetShapeFromStridedSliceNode(params);
+  auto origin_shape = GetShapeFromStridedSliceNode(params.stridedslice);
 
   if (origin_shape.size() <= kMpIndexFromRight || origin_shape.size() > kTransposeDim) {
     return target_shape;
@@ -387,14 +408,22 @@ void AllReduceSliceToReduceScatterCase2(const AllReduceSliceToReduceScatterParam
     reshape_before_biasadd[kEpIndexFromLeft] * params.expert_parallel / params.model_parallel;
   auto reshape_before_biasadd_node = CreateReshapeNode(params.graph, transpose_in, reshape_before_biasadd);
 
-  params.manager->Replace(bias_add_cnode->input(1), reshape_before_biasadd_node);
-
   if (params.final_reshape != nullptr) {
+    params.manager->Replace(bias_add_cnode->input(1), reshape_before_biasadd_node);
     params.manager->Replace(params.anchor, params.bias_add);
   } else {
-    auto final_shape = target_shape;
-    final_shape[kEpIndexFromLeft] = final_shape[kEpIndexFromLeft] / params.model_parallel;
+    auto final_shape = GetShapeFromStridedSliceNode(params.strategy_stridedslice);
+    if (final_shape.size() < kTransposeDim) {
+      return;
+    }
+
+    auto current_idx = final_shape.size() - kMpIndexFromRight;
+    final_shape[current_idx] = final_shape[current_idx] / params.model_parallel;
+    current_idx = final_shape.size() - kTransposeDim;
+    final_shape[current_idx] = final_shape[current_idx] / params.expert_parallel;
     auto final_reshape_node = CreateReshapeNode(params.graph, params.bias_add, final_shape);
+
+    params.manager->Replace(bias_add_cnode->input(1), reshape_before_biasadd_node);
     params.manager->Replace(params.anchor, final_reshape_node);
   }
 }
