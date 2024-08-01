@@ -838,27 +838,16 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
   host_tensor_queue_->Push(host_tensors);
 }
 
-void UpdateLLMMaxSequenceLength(const std::vector<TensorPtr> &host_tensors, bool &isDyn) {
+void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tensors,
+                                         const std::vector<size_t> &host_param_indexes) {
   auto &llm_manager = LLMManager::GetInstance();
-  auto seq_length_idx = llm_manager.get_seq_length_graph_input_index();
-  // seq_length_idx >= 0 means enable multi-level seq length
-  if (seq_length_idx < 0) {
-    return;
+  for (size_t i = 0; i < host_tensors.size(); ++i) {
+    auto host_tensor = host_tensors[i];
+    auto param_index = host_param_indexes[i];
+    const auto &origin_parameter = graph_compiler_info_->origin_parameters_order_[param_index];
+    // host_tensor must not be nullptr
+    llm_manager.add_graph_input(origin_parameter->fullname_with_scope(), host_tensor->data_ptr());
   }
-  auto seq_length_tensor = host_tensors[seq_length_idx];
-  auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
-  auto seq_lenght_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
-  int32_t max_seq_length = 0;
-  for (size_t i = 0; i < seq_lenght_values_num; i++) {
-    auto v = seq_length_values[i];
-    if (v > max_seq_length) {
-      max_seq_length = v;
-    }
-  }
-  if (llm_manager.update_round_up_max_seq_length(max_seq_length)) {
-    isDyn = true;
-  }
-  MS_LOG(INFO) << "Current round_up_max_seq_length is " << llm_manager.get_current_round_up_max_seq_length();
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, OpContext<DeviceTensor> *const context) {
@@ -866,8 +855,10 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   size_t host_data_size = host_data_source_actor_->data_nodes().size();
   size_t current_data_num = 0;
   std::vector<TensorPtr> host_tensors;
+  std::vector<size_t> host_param_indexes;
   host_tensors.resize(host_data_size);
   host_tensors_.resize(host_data_size);
+  host_param_indexes.resize(host_data_size);
   bool isDyn = false;
   // Fill host tensors.
   for (size_t i = 0; i < graph_compiler_info_->origin_parameters_order_.size(); ++i) {
@@ -915,6 +906,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
       }
       host_tensors_[tensor_position] = input_tensor->shape();
       host_tensors[tensor_position] = input_tensor;
+      host_param_indexes[tensor_position] = i;
       ++current_data_num;
 
       UpdateDynamicShapeAndSize(origin_to_backend_pair.second.first, input_tensor);
@@ -931,21 +923,23 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
-  if (enable_infer_boost && has_dynamic_shape_ && EnableKbkSubGraphExecute()) {
-    UpdateLLMMaxSequenceLength(host_tensors, isDyn);
-    ActorDispatcher::set_enable_static_shape(!isDyn);
+  if (enable_infer_boost && EnableKbkSubGraphExecute()) {
+    RecordGraphInputs(host_tensors, host_param_indexes);
+    if (has_dynamic_shape_) {
+      ActorDispatcher::set_enable_static_shape(!isDyn);
 
-    const auto &phase = PhaseManager::GetInstance().phase();
-    bool is_increment_graph = (phase.find("increment") != std::string::npos);
-    if (EnableTraceMemory() && is_increment_graph) {
-      if (continuous_memory_alloc_list_list_.size() > 0) {
-        MS_LOG(EXCEPTION)
-          << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
-      }
-      if (!ActorDispatcher::enable_static_shape()) {
-        ActorDispatcher::set_enable_trace_dynamic_memory(true);
-      } else {
-        ActorDispatcher::set_enable_use_trace_memory(true);
+      const auto &phase = PhaseManager::GetInstance().phase();
+      bool is_increment_graph = (phase.find("increment") != std::string::npos);
+      if (EnableTraceMemory() && is_increment_graph) {
+        if (continuous_memory_alloc_list_list_.size() > 0) {
+          MS_LOG(EXCEPTION)
+            << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
+        }
+        if (!ActorDispatcher::enable_static_shape()) {
+          ActorDispatcher::set_enable_trace_dynamic_memory(true);
+        } else {
+          ActorDispatcher::set_enable_use_trace_memory(true);
+        }
       }
     }
   }
