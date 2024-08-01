@@ -74,7 +74,8 @@ void *GetDevicePtrFromTensor(const std::string &op_name, const tensor::BaseTenso
   }
 
   if (!storage_info->is_contiguous) {
-    MS_LOG(EXCEPTION) << op_name << " does not support not contiguous tensor.";
+    MS_EXCEPTION(ValueError) << op_name
+                             << " does not support not-contiguous tensor. Please call tensor.contiguous() firstly.";
   }
 
   if (storage_info->storage_offset == 0) {

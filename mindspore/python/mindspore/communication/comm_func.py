@@ -144,6 +144,10 @@ def _get_size(shape):
     return numel
 
 
+def _is_split_sizes_empty(split_sizes):
+    return split_sizes is None or not split_sizes
+
+
 def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, async_op=False):
     """
     Reduce tensors across all devices in such a way that all deviceswill get the same final result,
@@ -1068,14 +1072,14 @@ def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=Non
 
 def _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, input_split_sizes, group):
     """get numel list for all_to_all_single."""
-    if input_split_sizes is None or not input_split_sizes:
+    if _is_split_sizes_empty(input_split_sizes):
         _world_size = get_group_size(group)
         if tensor.shape[0] % _world_size != 0:
             raise ValueError("input shape at dim 0 must be divided by world_size, "
                              f"but got {tensor.shape[0]} and {_world_size}.")
         _split_size = tensor.shape[0] // _world_size
         input_split_sizes = (_split_size,) * _world_size
-    if output_split_sizes is None or not output_split_sizes:
+    if _is_split_sizes_empty(output_split_sizes):
         _world_size = get_group_size(group)
         shape_dim_0 = None
         if isinstance(output_shape, Tensor):
@@ -1180,9 +1184,10 @@ def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes
     if group is None:
         group = GlobalComm.WORLD_COMM_GROUP
 
+    split_sizes_empty = _is_split_sizes_empty(output_split_sizes) and _is_split_sizes_empty(input_split_sizes)
     send_numel_list, recv_numel_list, recv_shape_without_first_dim = \
         _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, input_split_sizes, group)
-    _op = _get_cache_prim(P.AlltoAllV)(send_numel_list, recv_numel_list, group)
+    _op = _get_cache_prim(P.AlltoAllV)(send_numel_list, recv_numel_list, group, split_sizes_empty)
     _input = tensor.reshape(-1)
     result = _op(_input)
     result, handle = _deal_comm_outputs(result, async_op)

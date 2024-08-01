@@ -1954,6 +1954,7 @@ class AlltoAllV(PrimitiveWithInfer):
         recv_numel_list(Union[tuple[int], list[int]]): split numel to gather from different remote rank.
         group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``, which
           means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
+        TODO:
 
     Inputs:
         - **input_x** (Tensor) - flatten tensor to scatter. The shape of tensor is :math:`(x_1)`.
@@ -2016,17 +2017,20 @@ class AlltoAllV(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, send_numel_list, recv_numel_list, group=None):
+    def __init__(self, send_numel_list, recv_numel_list, group=None, split_sizes_empty=False):
         validator.check_value_type("send_numel_list", send_numel_list, [tuple, list], self.name)
         validator.check_value_type("recv_numel_list", recv_numel_list, [tuple, list], self.name)
         self.group = GlobalComm.WORLD_COMM_GROUP if group is None else _get_group(group)
         self.send_numel_list = send_numel_list
         self.recv_numel_list = recv_numel_list
+        self.split_sizes_empty = split_sizes_empty
+        self.rank_size = get_group_size(self.group)
 
         self.add_prim_attr('group', self.group)
         self.add_prim_attr('send_numel_list', send_numel_list)
         self.add_prim_attr('recv_numel_list', recv_numel_list)
 
     def __call__(self, x):
-        out, handle = pyboost_inner_comm_all_to_all_v(self, [x, self.group, self.send_numel_list, self.recv_numel_list])
+        out, handle = pyboost_inner_comm_all_to_all_v(self, [x, self.group, self.send_numel_list, self.recv_numel_list,
+                                                             self.rank_size, self.split_sizes_empty])
         return (_convert_stub(out), handle)
