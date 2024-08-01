@@ -960,7 +960,13 @@ std::vector<py::object> PackArgs(const PyFrameObject *frame) {
     Py_ssize_t argi = frame->f_code->co_cell2arg[i];
     if (argi != CO_CELL_NOT_AN_ARG) {
       PyObject *cell = frame->f_localsplus[frame->f_code->co_nlocals + i];
-      args[argi] = py::reinterpret_borrow<py::object>(PyCell_GET(cell));
+      auto tmp = py::reinterpret_borrow<py::object>(PyCell_GET(cell));
+      if (argi < argc) {
+        args[argi] = tmp;
+        continue;
+      }
+      auto ptr = has_varg ? (argi == argc ? &vargs : &kwvargs) : &kwvargs;
+      *ptr = tmp;
     }
   }
   return {args, vargs, kwvargs};
