@@ -55,6 +55,7 @@
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
 #include "include/common/utils/compile_cache_context.h"
+#include "include/common/debug/common.h"
 constexpr auto kJsonSuffix = "_bella.json";
 
 namespace mindspore {
@@ -483,9 +484,33 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
 }
 }  // namespace
 
+bool LoadJson(const std::string &filename, nlohmann::json *graph_json) {
+  std::ifstream json_fs(filename);
+  if (!json_fs.is_open()) {
+    MS_LOG(ERROR) << "Open json file: " << filename << " error, backend graph cache Missed.";
+    return false;
+  }
+  try {
+    json_fs >> *graph_json;
+    json_fs.close();
+  } catch (std::exception &e) {
+    MS_LOG(INFO) << "Parse json file error: " << filename << ", sleep 500ms and retry again.";
+    json_fs.close();
+    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryIntervalMilliSeconds));
+    std::ifstream retry_tmp(filename);
+    if (!retry_tmp.is_open()) {
+      MS_LOG(ERROR) << "Open json file: " << filename << " error, please check cached file.";
+      return false;
+    }
+    retry_tmp >> *graph_json;
+    retry_tmp.close();
+  }
+  return true;
+}
+
 class ControlNodeDump {
  public:
-  void DumpControlNode(const KernelGraphPtr &kg) {
+  bool DumpControlNode(const KernelGraphPtr &kg) {
     std::string target = "{name:bella}";
     MS_EXCEPTION_IF_NULL(kg);
     auto &context = CompileCacheContext::GetInstance();
@@ -498,7 +523,7 @@ class ControlNodeDump {
     }
     MS_LOG(INFO) << "Begin to cache controlnode" << kg->ToString();
     auto cache_path = context.GetBackendGraphCachePath(fg);
-    const std::string &json_path = cache_path + kJsonSuffix;
+    std::string json_path = cache_path + kJsonSuffix;
     MS_LOG(EXCEPTION) << "Json path: " << json_path;
     return common::SaveStringToFile(json_path, target);
   }
@@ -515,7 +540,7 @@ class ControlNodeDump {
       MS_LOG(EXCEPTION) << "The frontend graph is null";
     }
     auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
-    std::string &json_path = cache_path + kJsonSuffix;
+    std::string json_path = cache_path + kJsonSuffix;
     nlohmann::json model_json;
     auto load_json_success = LoadJson(json_path, &model_json);
     if (!load_json_success) {
