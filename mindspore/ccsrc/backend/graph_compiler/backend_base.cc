@@ -524,6 +524,7 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
   constexpr auto kDeviceId = "device_id";
   constexpr auto kMsExcutionMode = "ms_execution_mode_{kGraphMode}";
 
+  constexpr auto kUniqueCacheName = "UniqueCacheName";
   auto GetUniqueNodeId = [](const AnfNodePtr &node, bool must_have_unique_name = true) -> {
     MS_EXCEPTION_IF_NULL(node);
     const auto &name = node->user_data<std::string>(kUniqueCacheName);
@@ -531,7 +532,7 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
       MS_LOG(EXCEPTION) << "The node " << node->DebugString()
                         << " has not unique name, indicating that it is not exported to mindir.";
     }
-    return name != nullptr ? *name : "";
+    return name != nullptr ? *name : "node is nullptr";
   };
 
   nlohmann::json test_json;
