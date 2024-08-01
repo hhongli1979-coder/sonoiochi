@@ -525,7 +525,7 @@ class ControlNodeDump {
     auto cache_path = context.GetBackendGraphCachePath(fg);
     std::string json_path = cache_path + kJsonSuffix;
     MS_LOG(EXCEPTION) << "Json path: " << json_path;
-    return common::SaveStringToFile(json_path, target);
+    return Common::SaveStringToFile(json_path, target);
   }
 
   void LoadControlNode(const KernelGraphPtr &kg) {
