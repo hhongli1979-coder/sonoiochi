@@ -521,7 +521,6 @@ class ControlNodeDump {
     std::ifstream json_fs(json_path);
     if (!json_fs.is_open()) {
       MS_LOG(ERROR) << "Open json file: " << json_path << " error, backend graph cache Missed.";
-      return false;
     }
     try {
       json_fs >> model_json;
