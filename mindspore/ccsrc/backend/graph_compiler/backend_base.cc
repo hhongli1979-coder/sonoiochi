@@ -512,55 +512,64 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
    return ret_json;
  }*/
 
+  constexpr auto kFuncGraph = "funcgraph";
   constexpr auto kFuncGraphId = "funcgraph_id";
   constexpr auto kFuncGraph_DeviceId = "funcgraph_device_id";
   constexpr auto kFuncGraph_DeviceName = "funcgraph_device_name";
-  constexpr auto kKernelGraphId = "kernelgraph_id";
+  constexpr auto kKernelGraph = "kernelgraph_id";
+  constexpr auto kControlNodes = "ControlNodes_id";
   constexpr auto kRootGraphId = "rootgraph_id";
-  constexpr auto kRootGraphName = "rootgraph_name";
   constexpr auto kOutputNodeId = "outputnode_id";
   constexpr auto kDeviceName = "device_name";
   constexpr auto kDeviceId = "device_id";
   constexpr auto kMsExcutionMode = "ms_execution_mode_{kGraphMode}";
-  nlohmann::json test_json;
+  auto GetUniqueNodeId = [](const AnfNodePtr &node, bool must_have_unique_name = true) -> std::string {
+    MS_EXCEPTION_IF_NULL(node);
+    const auto &name = node->user_data<std::string>(kUniqueCacheName);
+    if (must_have_unique_name && name == nullptr) {
+      MS_LOG(EXCEPTION) << "The node " << node->DebugString()
+                        << " has not unique name, indicating that it is not exported to mindir.";
+    }
+    return name != nullptr ? *name : "";
+  };
 
+  nlohmann::json test_json;
   // dump (map)graph_id_to_device_context_;
-  std::vector<nlohmann::json> kFuncGraph;
+  std::vector<nlohmann::json> kfuncgraph;
   for (const auto &i : graph_id_to_device_context_) {
     nlohmann::json iter_json;
     const auto &kFuncGraphId = i.first;
     const auto &kFuncGraph_DeviceId = i.second->device_context_key().device_id_;
-    const auto &kfuncgraph_devicename = i.second->device_context_key().device_name_;
+    const auto &kFuncGraph_DeviceName = i.second->device_context_key().device_name_;
     iter_json.push_back(kFuncGraphId);
     iter_json.push_back(kFuncGraph_DeviceId);
     iter_json.push_back(kFuncGraph_DeviceName);
-    kFuncGraph.push_back(iter_json);
+    kfuncgraph.push_back(iter_json);
   }
 
   // dump (map)func_graph_to_kernel_graph_ids_;
-  std::vector<nlohmann::json> kKernelGraph;
+  std::vector<nlohmann::json> kernelgraphid;
   for (auto i : func_graph_to_kernel_graph_ids_) {
-    kKernelGraph["kKernelGraphId"] = (i.second [[kFuncGraph [kFuncGraphId]]]).std::to_string();
+    kernelgraphid.push_back(i.second [[kFuncGraph [kFuncGraphId]]]->ToString());
   }
 
   // dump (vector)control_nodes_;
-  std::vector<nlohmann::json> kControlNodes;
+  std::vector<nlohmann::json> kcontrolnode;
   for (const auto &i : control_nodes_) {
     nlohmann::json iter_json;
-    const auto &nodeid = GetAnfUniqueCacheName(i);
+    const auto &nodeid = GetUniqueNodeId(i, true);
     iter_json.push_back(nodeid);
-    kControlNodes.push_back(iter_json);
+    kcontrolnode.push_back(iter_json);
   }
 
-  test_json[kFuncGraph] = nlohmann::json(kFuncGraph);
-  test_json[kKernelGraph] = nlohmann::json(kKernelGraph);
-  test_json[kControlNodes] = nlohmann::json(kControlNodes);
-  test_json[kRootGraphId] = (root_graph_->graph_id()).std::to_string();
-  test_json[kRootGraphName] = root_graph_->ToString();
-  test_json[kOutputNodeId] = GetAnfUniqueCacheName(output_node_);
+  test_json[kFuncGraph] = kfuncgraph;
+  test_json[kKernelGraph] = kernelgraphid;
+  test_json[kControlNodes] = kcontrolnode;
+  test_json[kRootGraphId] = root_graph_->ToString();
+  test_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
   test_json[kDeviceName] = device_name_;
-  test_json[kDeviceId] = (device_id_).std::to_string();
-  test_json[kMsExcutionMode] = (ms_execution_mode_{kGraphMode}).std::to_string();
+  test_json[kDeviceId] = std::to_string(device_id_);
+  test_json[kMsExcutionMode] = std::to_string(ms_execution_mode_{kGraphMode});
 
   auto &context = CompileCacheContext::GetInstance();
   auto fg = context.FrontGraph();
