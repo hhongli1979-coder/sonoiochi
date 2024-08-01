@@ -38,6 +38,8 @@ class AclDataDumper : public DataDumper {
     if (CALL_ASCEND_API(aclmdlInitDump) != ACL_ERROR_NONE) {
       MS_LOG(INFO) << "Call aclmdlInitDump failed, acl data dump function will be unusable.";
     }
+    // wait for init dump succeed.
+    (void)sleep(3);
   }
 
   void EnableDump(uint32_t device_id, uint32_t step_id, bool is_init,

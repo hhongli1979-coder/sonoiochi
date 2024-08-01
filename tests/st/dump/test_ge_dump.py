@@ -95,12 +95,13 @@ def check_ge_dump_structure_acl(dump_path, num_iteration, device_num=1, check_ov
     assert os.path.isdir(dump_path)
     iteration_path = os.path.join(dump_path, str(num_iteration))
     assert os.path.isdir(iteration_path)
+    dump_device_num = 0
     sub_paths = os.listdir(iteration_path)
     for sub_path in sub_paths:
         time_path = os.path.join(iteration_path, sub_path)
         assert os.path.isdir(time_path)
         device_paths = os.listdir(time_path)
-        assert len(device_paths) == device_num
+        dump_device_num += len(device_paths)
         for device_path in device_paths:
             assert device_path.isdigit()
             abs_device_path = os.path.join(time_path, device_path)
@@ -109,6 +110,7 @@ def check_ge_dump_structure_acl(dump_path, num_iteration, device_num=1, check_ov
                 check_acldump_wholegraph(abs_device_path, check_overflow, saved_data)
             else:
                 check_aclnn_dump(abs_device_path)
+    assert dump_device_num == device_num
 
 
 def run_ge_dump(test_name):
@@ -222,6 +224,74 @@ def test_ge_dump_acl():
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @security_off_wrap
 def test_ge_dump_acl_assign_ops_by_regex():
+    """
+    Feature: async dump on Ascend on GE backend.
+    Description: test async dump with default file_format value ("bin")
+    Expectation: dump data are generated as protobuf file format (suffix with timestamp)
+    """
+    run_ge_dump_acl("test_acl_dump_assign_ops_by_regex")
+
+
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@security_off_wrap
+def test_ge_dump_acl_1():
+    """
+    Feature: async dump on Ascend on GE backend.
+    Description: test async dump with default file_format value ("bin")
+    Expectation: dump data are generated as protobuf file format (suffix with timestamp)
+    """
+    run_ge_dump_acl("test_acl_dump")
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@security_off_wrap
+def test_ge_dump_acl_assign_ops_by_regex_1():
+    """
+    Feature: async dump on Ascend on GE backend.
+    Description: test async dump with default file_format value ("bin")
+    Expectation: dump data are generated as protobuf file format (suffix with timestamp)
+    """
+    run_ge_dump_acl("test_acl_dump_assign_ops_by_regex")
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@security_off_wrap
+def test_ge_dump_acl_2():
+    """
+    Feature: async dump on Ascend on GE backend.
+    Description: test async dump with default file_format value ("bin")
+    Expectation: dump data are generated as protobuf file format (suffix with timestamp)
+    """
+    run_ge_dump_acl("test_acl_dump")
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@security_off_wrap
+def test_ge_dump_acl_assign_ops_by_regex_2():
+    """
+    Feature: async dump on Ascend on GE backend.
+    Description: test async dump with default file_format value ("bin")
+    Expectation: dump data are generated as protobuf file format (suffix with timestamp)
+    """
+    run_ge_dump_acl("test_acl_dump_assign_ops_by_regex")
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@security_off_wrap
+def test_ge_dump_acl_3():
+    """
+    Feature: async dump on Ascend on GE backend.
+    Description: test async dump with default file_format value ("bin")
+    Expectation: dump data are generated as protobuf file format (suffix with timestamp)
+    """
+    run_ge_dump_acl("test_acl_dump")
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@security_off_wrap
+def test_ge_dump_acl_assign_ops_by_regex_3():
     """
     Feature: async dump on Ascend on GE backend.
     Description: test async dump with default file_format value ("bin")
@@ -363,7 +433,7 @@ def run_saved_data_dump_test_bf16(scenario, saved_data):
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ge_statistic_dump_bfloat16():
     """
     Feature: Ascend Statistics Dump on GE backend
@@ -376,7 +446,7 @@ def test_ge_statistic_dump_bfloat16():
     run_saved_data_dump_test_bf16('test_ge_dump', 'full')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @security_off_wrap
 def test_ge_overflow_dump():
     """
@@ -447,7 +517,7 @@ def test_ge_full_dump():
     run_saved_data_dump_test('test_ge_dump', 'full')
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @security_off_wrap
 def test_ge_dump_npy():
     """
@@ -458,7 +528,7 @@ def test_ge_dump_npy():
     run_ge_dump("test_ge_dump_npy")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @security_off_wrap
 def test_ge_dump_complex64():
     """
