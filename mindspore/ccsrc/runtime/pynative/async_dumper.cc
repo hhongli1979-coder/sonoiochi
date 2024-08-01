@@ -144,20 +144,22 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
         {storage == nullptr ? addr_info->shape_vector_ : storage->ori_shape, addr_info->dtype_id_, addr_info->pointer_ref_count_->ptr(), addr_info->size_};
     dump_addr_infos.emplace_back(std::move(dump_addr_info));
   }
+
+  if (name == "aclnnInplaceCopy") {
+    for (auto &dump_addr_info : dump_addr_infos) {
+      MS_LOG(WARNING) << "Skip dump aclnnInplaceCopy " << dump_addr_info.dev_ptr << " size " << dump_addr_info.size
+                      << " shape " << dump_addr_info.shape;
+    }
+    return 0;
+  }
+
+  auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  if (device_id != 0) {
+    return 0;
+  }
+
   auto op_id = MakeAclnnId();
   auto callback = [dump_addr_infos, name, device_context, op_id]() {
-    if (name == "aclnnInplaceCopy") {
-      for (auto &dump_addr_info : dump_addr_infos) {
-        MS_LOG(WARNING) << "Skip dump aclnnInplaceCopy " << dump_addr_info.dev_ptr << " size " << dump_addr_info.size
-                        << " shape " << dump_addr_info.shape;
-      }
-      return;
-    }
-    auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    if (device_id != 0) {
-      return;
-    }
-
     uint64_t idx = 0;
     auto dump_path = GetRealDumpPath();
 
