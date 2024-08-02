@@ -490,27 +490,23 @@ BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args, bool is_t
   for (const auto &elem : backward_hook_fn_) {
     if (is_tensor_hook) {
       MS_LOG(DEBUG) << "Run tensor hook function begin";
-      grad_output = elem.second(grad_output);
-      if (py::isinstance<py::none>(grad_output)) {
-        MS_EXCEPTION(ValueError) << "The bprop function output is None";
-      }
-      MS_LOG(DEBUG) << "Run tensor hook function end";
-    } else {
-      MS_LOG(DEBUG) << "Run hook function begin";
-      py::object code_obj = py::getattr(elem.second, "__code__");
-      py::object co_name = py::getattr(code_obj, "co_name");
-      if (std::string(py::str(co_name)) == "staging_specialize") {
-        py::object name_obj = py::getattr(elem.second, "__name__");
-        MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj) << " with '@jit' is not supported.";
-      }
-
-      py::object ret = elem.second(py::make_tuple(grad_output));
+      auto ret = elem.second(grad_output);
       if (!py::isinstance<py::none>(ret)) {
         MS_LOG(DEBUG) << "Get hook output " << ConvertPyObjToString(ret);
         grad_output = ret;
       }
+      MS_LOG(DEBUG) << "Run tensor hook function end";
+    } else {
+      MS_LOG(DEBUG) << "Run hook backward function begin";
+      auto ret = elem.second(grad_output);
+      if (!py::isinstance<py::none>(ret)) {
+        MS_LOG(DEBUG) << "Get hook output " << ConvertPyObjToString(ret);
+        grad_output = ret;
+      }
+      const auto &code_obj = py::getattr(elem.second, "__code__");
+      const auto &co_name = py::getattr(code_obj, "co_name");
       CheckHookConsistency(grad_output, py_args[grad_output_index], code_obj, co_name);
-      MS_LOG(DEBUG) << "Run hook function end";
+      MS_LOG(DEBUG) << "Run hook backward function end";
     }
   }
   grad_output = py::make_tuple(grad_output);
