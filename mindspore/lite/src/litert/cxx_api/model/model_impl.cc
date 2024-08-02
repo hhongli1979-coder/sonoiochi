@@ -161,7 +161,6 @@ bool ModelImpl::IsEnablePreInference() {
 #endif
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
                         const std::shared_ptr<Context> &ms_context) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ != nullptr) {
     MS_LOG(ERROR) << "Model has been called Build";
     return kLiteModelRebuild;
@@ -207,7 +206,6 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
 
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
                         const std::shared_ptr<Context> &ms_context) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ != nullptr) {
     MS_LOG(ERROR) << "Model has been called Build";
     return kLiteModelRebuild;
@@ -243,7 +241,6 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
 }
 
 Status ModelImpl::Build() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ != nullptr) {
     MS_LOG(ERROR) << "Model has been called Build";
     return kLiteModelRebuild;
@@ -373,7 +370,6 @@ Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBac
 bool ModelImpl::IsTrainModel() { return (graph_ && graph_->graph_data_ && graph_->graph_data_->IsTrainModel()); }
 
 Status ModelImpl::LoadConfig(const std::string &config_path) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ != nullptr) {
     MS_LOG(ERROR) << "Model has been called Build, please call LoadConfig before Build.";
     return kLiteError;
@@ -396,7 +392,6 @@ Status ModelImpl::LoadConfig(const std::string &config_path) {
 }
 
 Status ModelImpl::UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   auto iter = config_info_.find(section);
   if (iter == config_info_.end()) {
     if (config_info_.size() >= kMaxSectionNum) {
@@ -416,7 +411,6 @@ Status ModelImpl::UpdateConfig(const std::string &section, const std::pair<std::
 
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   MS_CHECK_TRUE_MSG(session_ != nullptr, kLiteNullptr, "Model has not been called Build, or Model Build has failed.");
   MS_CHECK_TRUE_MSG(outputs != nullptr, kLiteError, "outputs is nullptr.");
   auto input_tensors = session_->GetInputs();
@@ -509,7 +503,6 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
 }
 
 Status ModelImpl::Predict(const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return kLiteNullptr;
@@ -536,7 +529,6 @@ Status ModelImpl::Predict(const MSKernelCallBack &before, const MSKernelCallBack
 }
 
 std::vector<MSTensor> ModelImpl::GetInputs() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
@@ -561,7 +553,6 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
 }
 
 std::vector<MSTensor> ModelImpl::GetOutputs() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
@@ -599,7 +590,6 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
 }
 
 std::vector<MSTensor> ModelImpl::GetGradients() const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
@@ -614,7 +604,6 @@ std::vector<MSTensor> ModelImpl::GetGradients() const {
 }
 
 Status ModelImpl::ApplyGradients(const std::vector<MSTensor> &gradients) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return kLiteNullptr;
@@ -643,7 +632,6 @@ Status ModelImpl::ApplyGradients(const std::vector<MSTensor> &gradients) {
 }
 
 std::vector<MSTensor> ModelImpl::GetFeatureMaps() const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
@@ -658,7 +646,6 @@ std::vector<MSTensor> ModelImpl::GetFeatureMaps() const {
 }
 
 std::vector<MSTensor> ModelImpl::GetTrainableParams() const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
@@ -673,7 +660,6 @@ std::vector<MSTensor> ModelImpl::GetTrainableParams() const {
 }
 
 Status ModelImpl::UpdateFeatureMaps(const std::vector<MSTensor> &new_weights) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return kLiteNullptr;
@@ -702,7 +688,6 @@ Status ModelImpl::UpdateFeatureMaps(const std::vector<MSTensor> &new_weights) {
 }
 
 std::vector<MSTensor> ModelImpl::GetOptimizerParams() const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
@@ -717,7 +702,6 @@ std::vector<MSTensor> ModelImpl::GetOptimizerParams() const {
 }
 
 Status ModelImpl::SetOptimizerParams(const std::vector<MSTensor> &params) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return kLiteNullptr;
@@ -746,7 +730,6 @@ Status ModelImpl::SetOptimizerParams(const std::vector<MSTensor> &params) {
 }
 
 MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return MSTensor(nullptr);
@@ -766,7 +749,6 @@ MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
 }
 
 std::vector<std::string> ModelImpl::GetOutputTensorNames() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
@@ -775,7 +757,6 @@ std::vector<std::string> ModelImpl::GetOutputTensorNames() {
 }
 
 MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return MSTensor(nullptr);
@@ -795,7 +776,6 @@ MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
 }
 
 std::vector<MSTensor> ModelImpl::GetOutputsByNodeName(const std::string &name) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
@@ -825,7 +805,6 @@ std::vector<MSTensor> ModelImpl::GetOutputsByNodeName(const std::string &name) {
 
 Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
                                         std::map<std::string, unsigned int> *outputGLTexture) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   MS_LOG(INFO) << "Bind GLTexture2D to Input MsTensors and Output MsTensors";
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
@@ -840,7 +819,6 @@ Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, unsigned int
 }
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return kLiteNullptr;
@@ -894,7 +872,6 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
 }
 
 Status ModelImpl::UpdateWeights(const std::vector<MSTensor> &new_weights) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return kLiteNullptr;
@@ -926,7 +903,6 @@ Status ModelImpl::UpdateWeights(const std::vector<MSTensor> &new_weights) {
 }
 
 Status ModelImpl::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return kLiteNullptr;
@@ -936,7 +912,6 @@ Status ModelImpl::SetupVirtualBatch(int virtual_batch_multiplier, float lr, floa
 }
 
 Status ModelImpl::SetLearningRate(float learning_rate) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return kLiteNullptr;
@@ -946,7 +921,6 @@ Status ModelImpl::SetLearningRate(float learning_rate) {
 }
 
 float ModelImpl::GetLearningRate() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_ == nullptr) {
     MS_LOG(WARNING) << "Model has not been called Build, or Model Build has failed";
     return 0.0;
