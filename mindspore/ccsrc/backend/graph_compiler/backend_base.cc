@@ -622,14 +622,14 @@ void MindRTBackendBase::LoadControlNode() {
     const auto &kernelgraphid_json = controlnode_json[kKernelGraphId];
     for (const auto &graph_id : kernelgraphid_json) {
       for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-        const auto &func_graph = func_graph_to_kernel_graph_ids.first;
-        MS_EXCEPTION_IF_NULL(func_graph);
+        // const auto &func_graph = func_graph_to_kernel_graph_ids.first;
+        // MS_EXCEPTION_IF_NULL(func_graph);
         // if (func_graph_to_kernel_graph_ids_.find(func_graph) == func_graph_to_kernel_graph_ids_.end()) {
         //   (void)func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>{graph_id});
         // } else {
         //   (void)func_graph_to_kernel_graph_ids_[func_graph].back().emplace_back(graph_id);
         // }
-        (void)func_graph_to_kernel_graph_ids[func_graph].emplace_back(std::vector<GraphId>{graph_id});
+        (void)func_graph_to_kernel_graph_ids.second.emplace_back(std::vector<GraphId>{graph_id});
       }
     }
 
