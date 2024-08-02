@@ -51,4 +51,5 @@ bool MindStudioDynamicLoader::UnloadLibrary() {
     dlclose(handle_);
     handle_ = nullptr;
     funcMap_.clear();
+    return true;
 }
