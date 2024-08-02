@@ -608,7 +608,6 @@ void MindRTBackendBase::LoadControlNode() {
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
-  constexpr auto kGraphId = "kernel_graph_id";
 
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kOutputNodeId = "output_node_id";
@@ -631,20 +630,38 @@ void MindRTBackendBase::LoadControlNode() {
     }
 
     // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
-    const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];
-    for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_json) {
-      const auto &subfuncgraphids_json = func_graph_to_kernel_graph_ids[kSubKernelGraphId];
-      const auto &graphid_json = subfuncgraphids[kGraphId];  //?
-
+    const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
+    for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
+      const auto &subfuncgraphids_json = subfuncgraphids[kSubKernelGraphId];
+      // const auto &graphid_json = subfuncgraphids_json[kGraphId];  //?
+      std::vector<std::vector<GraphId>> kernelgraph_ids;
+      for (auto kernelgraph : subfuncgraphids) {
+        std::vector<GraphId> graphids;
+        for (auto graph : kernelgraph) {
+          graphids.push_back(graph);
+        }
+        kernelgraph_ids.push_back(graphids);
+      }
       for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
         func_graph_to_kernel_graph_ids.first = context.FindFrontNodeByFrontName(subfuncgraphids_json);  // first
-        for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
-          for (const auto &graph_id : sub_kernel_graphs_ids) {
-            graph_id = graphid_json;
-          }
-        }
+        func_graph_to_kernel_graph_ids.second = kernelgraph_ids;
       }
     }
+
+    std::vector<nlohmann::json> kernelgraphids;
+    for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+      nlohmann::json subfuncgraphid;
+      subfuncgraphid[kSubKernelGraphId] = func_graph_to_kernel_graph_ids.first->ToString();
+      for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+        nlohmann::json kernelgraphid;
+        for (const auto &graph_id : sub_kernel_graphs_ids) {
+          kernelgraphid.push_back(graph_id);
+        }
+        subfuncgraphid.push_back(kernelgraphid);
+      }
+      kernelgraphids.push_back(subfuncgraphid);
+    }
+
     // std::vector<std::vector<GraphId>> func_graph_to_kernel_graph_ids_vec;
     // for (const auto &sub_graph_to_kernel_graph_id : func_graph_to_kernel_graph_ids_json) {
     //   std::vector<GraphId> sub_graph_to_kernel_graph_id_vec;
