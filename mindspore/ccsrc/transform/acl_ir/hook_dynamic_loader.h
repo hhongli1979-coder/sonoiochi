@@ -4,30 +4,28 @@
 #include "acl/acl.h"
 
 
-class MindStudioDynamicLoader {
-    public:
-        static MindStudioDynamicLoader& GetInstance();
+constexpr std::string kHookBegin = "MS_DbgOnStepBegin";
+constexpr std::string kHookEnd = "MS_DbgOnStepEnd";
 
-        MindStudioDynamicLoader(const MindStudioDynamicLoader&) = delete;
-        MindStudioDynamicLoader& operator=(const MindStudioDynamicLoader&) = delete;
+class HookDynamicLoader {
+    public:
+        static HookDynamicLoader& GetInstance();
+
+        HookDynamicLoader(const HookDynamicLoader&) = delete;
+        HookDynamicLoader& operator=(const HookDynamicLoader&) = delete;
 
         bool LoadLibrary();
         
         bool UnloadLibrary();
 
+        void* GetHooker(std::string funcName);
+
     private:
         bool loadFunction(void* handle, const std::string& functionName);
-        MindStudioDynamicLoader();
-        ~MindStudioDynamicLoader();
+        HookDynamicLoader();
+        ~HookDynamicLoader();
         void *handle_;
-        std::vector<std::string> functionList_ = {"MS_DbgOnStepBegin", "MS_DbgOnStepEnd"};
+        std::vector<std::string> functionList_ = {kHookBegin, kHookEnd};
         std::map<std::string, void*> funcMap_;
         std::mutex mutex_;
 };
-
-
-void MS_DbgOnStepBegin(uint32_t device_id, int step_count_num, 
-                       std::vector<std::string> all_kernel_names, bool is_kbyk);
-
-
-void MS_DbgOnStepEnd();
