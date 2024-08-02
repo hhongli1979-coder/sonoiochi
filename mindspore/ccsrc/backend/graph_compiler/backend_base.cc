@@ -622,7 +622,7 @@ void MindRTBackendBase::LoadControlNode() {
     for (const auto &graph_id : kernelgraphid_json) {
       for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
         for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
-          (void)sub_kernel_graphs_ids.push_back(std::vector<GraphId>{graph_id});
+          sub_kernel_graphs_ids.push_back(std::vector<GraphId>{graph_id});
         }
       }
     }
