@@ -3,7 +3,7 @@ mindspore.mint.asinh
 
 .. py:function:: mindspore.mint.asinh(input)
 
-    计算输入元素的反双曲正弦。
+    逐元素计算输入Tensor的反双曲正弦。
 
     .. math::
 
