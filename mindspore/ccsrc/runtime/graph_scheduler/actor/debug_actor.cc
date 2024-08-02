@@ -228,7 +228,7 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     if (common::GetEnv("MS_ACL_DUMP_CFG_PATH") == common::GetEnv("MINDSPORE_DUMP_CONFIG")) {
       ACLDump(device_id, graphs, is_kbyk);
     } else if (common::GetEnv("MS_HOOK_ENBALE") == "on") {
-      auto hookDebugger = debugger::HookDebugger::GetInstance();
+      auto &hookDebugger = debugger::HookDebugger::GetInstance();
       hookDebugger.HookOnStepBegin(device_id, graphs, is_kbyk);
     }
   }
@@ -306,7 +306,7 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
     dump_flag = false;
   }
   if (common::GetEnv("MS_HOOK_ENBALE") == "on") {
-    auto hookDebugger = debugger::HookDebugger::GetInstance();
+    auto &hookDebugger = debugger::HookDebugger::GetInstance();
     hookDebugger.HookOnStepEnd();
   }
 

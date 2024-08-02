@@ -22,6 +22,7 @@ namespace datadump {
 class BACKEND_EXPORT Adapter {
 public:
     virtual void AdaptOnStepBegin(uint32_t device_id, int step_count_num, std::vector<std::string> all_kernel_names, bool is_kbyk);
+
     virtual void AdaptOnStepEnd();
 };
 
@@ -29,6 +30,10 @@ public:
 class BACKEND_EXPORT AdapterManager {
 public:
     static AdapterManager& Instance();
+
+    AdapterManager(const AdapterManager&) = delete;
+
+    AdapterManager& operator=(const AdapterManager&) = delete;
     
     void RegisterAdapter(device::DeviceType backend, const std::shared_ptr<Adapter> &adapter_ptr);
 
@@ -36,6 +41,7 @@ public:
 
 private:
     AdapterManager() = default;
+
     std::map<device::DeviceType, std::shared_ptr<Adapter>> registered_adapters_;
 };
 

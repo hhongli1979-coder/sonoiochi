@@ -26,24 +26,25 @@ constexpr auto kHookBegin = "MS_DbgOnStepBegin";
 constexpr auto kHookEnd = "MS_DbgOnStepEnd";
 
 class HookDynamicLoader {
-    public:
-        static HookDynamicLoader& GetInstance();
+public:
+    static HookDynamicLoader& GetInstance();
 
-        HookDynamicLoader(const HookDynamicLoader&) = delete;
-        HookDynamicLoader& operator=(const HookDynamicLoader&) = delete;
+    HookDynamicLoader(const HookDynamicLoader&) = delete;
 
-        bool LoadLibrary();
-        
-        bool UnloadLibrary();
+    HookDynamicLoader& operator=(const HookDynamicLoader&) = delete;
 
-        void* GetHooker(std::string funcName);
+    bool LoadLibrary();
+    
+    bool UnloadLibrary();
 
-    private:
-        bool loadFunction(void* handle, const std::string& functionName);
-        HookDynamicLoader();
-        ~HookDynamicLoader();
-        void *handle_;
-        std::vector<std::string> functionList_ = {kHookBegin, kHookEnd};
-        std::map<std::string, void*> funcMap_;
-        std::mutex mutex_;
+    void* GetHooker(std::string funcName);
+
+private:
+    bool loadFunction(void* handle, const std::string& functionName);
+    HookDynamicLoader();
+    ~HookDynamicLoader();
+    void *handle_;
+    std::vector<std::string> functionList_ = {kHookBegin, kHookEnd};
+    std::map<std::string, void*> funcMap_;
+    std::mutex mutex_;
 };

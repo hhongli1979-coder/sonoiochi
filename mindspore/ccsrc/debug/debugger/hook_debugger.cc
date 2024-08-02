@@ -41,16 +41,16 @@ namespace debugger {
             auto graph = graphs[0];
             is_dataset_sink = graph->IsDatasetGraph();
         }
-        auto registered_adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
+        auto &registered_adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
         if (registered_adapter != nullptr) {
             registered_adapter->AdaptOnStepBegin(device_id, step_count_num, all_kernel_names, is_kbyk);
         }
     }
 
     void HookDebugger::HookOnStepEnd() {
-        auto adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
-        if (adapter != nullptr) {
-            adapter->AdaptOnStepEnd();
+        auto &registered_adapter = datadump::AdapterManager::Instance().GetAdapterForBackend(device::DeviceType::kAscend);
+        if (registered_adapter != nullptr) {
+            registered_adapter->AdaptOnStepEnd();
         } else {
             MS_LOG(WARNING) << "Ascend Adapter is not found!";
         }
