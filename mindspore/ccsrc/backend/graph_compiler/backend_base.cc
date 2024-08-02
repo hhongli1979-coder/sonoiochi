@@ -620,17 +620,16 @@ void MindRTBackendBase::LoadControlNode() {
 
     // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
     const auto &kernelgraphid_json = controlnode_json[kKernelGraphId];
-    for (const auto &graph_id : kernelgraphid_json) {
+    for (const auto &graph_id_json : kernelgraphid_json) {
       for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-        // const auto &func_graph = func_graph_to_kernel_graph_ids.first;
-        // MS_EXCEPTION_IF_NULL(func_graph);
-        // if (func_graph_to_kernel_graph_ids_.find(func_graph) == func_graph_to_kernel_graph_ids_.end()) {
-        //   (void)func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>{graph_id});
-        // } else {
-        //   (void)func_graph_to_kernel_graph_ids_[func_graph].back().emplace_back(graph_id);
-        // }
-        (void)func_graph_to_kernel_graph_ids.second.emplace_back(std::vector<std::vector<GraphId>>{{graph_id}});
-        // func_graph_to_kernel_graph_ids.second = std::vector<std::vector<GraphId>>> {{graph_id}};
+        for (const auto &kernel_graph_ids : func_graph_to_kernel_graph_ids.second) {
+          (void)kernel_graph_ids.push_back(std::vector<std::vector<GraphId>>{{graph_id}});
+          // for (const auto &graph_ids : kernel_graph_ids) {
+          //   for (const auto &graph_id : graph_ids) {
+          //     kernel_graph_ids[graph_ids[graph_id]] = graph_id_json;
+          //   }
+          // }
+        }
       }
     }
 
