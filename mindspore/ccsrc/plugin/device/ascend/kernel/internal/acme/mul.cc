@@ -29,7 +29,7 @@ acme::AcmeOpPtr AcmeMul::CreateKernel(const acme::InputsImmutableInfoList &input
                                       const std::vector<KernelTensor *> &ms_outputs) {
   return acme::CreateMulOp(inputs_ii, outputs_ii, acme::kAcmeMulOpName);
 }
-// MS_ACME_KERNEL_FACTORY_REG(Mul, acme::kAcmeMulOpName, AcmeMul);
+MS_ACME_KERNEL_FACTORY_REG(Mul, acme::kAcmeMulOpName, AcmeMul);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(Mul, INPUT_NUM_2, INDEX_0, INDEX_1);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(Mul, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
