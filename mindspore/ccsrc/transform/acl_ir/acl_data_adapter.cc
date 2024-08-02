@@ -27,12 +27,20 @@ public:
     void AdaptOnStepBegin(uint32_t device_id, int step_count_num, std::vector<std::string> all_kernel_names, bool is_kbyk) {
         auto &loader = HookDynamicLoader::GetInstance();
         auto hooker = reinterpret_cast<HookBeginPtr>(loader.GetHooker(kHookBegin));
+        if (!hooker) {
+            std::cerr << "Step Begin Hooker Function is not loaded!" << std::endl;
+            return;
+        }
         hooker(device_id, step_count_num, all_kernel_names, is_kbyk); // 判断是否需要dump，is_init，生成dump路径，init&enable dump
     }
 
     void AdaptOnStepEnd() {
         auto &loader = HookDynamicLoader::GetInstance();
         auto hooker = reinterpret_cast<HookEndPtr>(loader.GetHooker(kHookEnd));
+        if (!hooker) {
+            std::cerr << "Step End Hooker Function is not loaded!" << std::endl;
+            return;
+        }
         hooker();
     }
 
@@ -46,7 +54,7 @@ public:
 class AclAdapterRegistration {
 public:
     AclAdapterRegistration() {
-        MS_LOG(INFO) << " Start Register AclDataAdapter for ascend backend\n";
+        std::cout << " Start Register AclDataAdapter for ascend backend" << std::endl;
         AdapterManager::Instance().RegisterAdapter(device::DeviceType::kAscend, std::make_shared<AclDataAdapter>()); 
     }
     ~AclAdapterRegistration() = default;
