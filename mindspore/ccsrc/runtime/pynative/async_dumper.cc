@@ -12,6 +12,12 @@ namespace pynative {
 constexpr size_t kHostBufByteSize = 16;
 constexpr size_t kHostBufByteSizeHalf = 8;
 
+uint64_t GetClockTimeNs() {
+  auto ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+
 static uint64_t MakeAclnnId() {
   // Use atomic to make id generator thread safe.
   static std::atomic<uint64_t> last_id{1};
@@ -110,7 +116,7 @@ bool DumpDatas(const device::DeviceContext *device_context, const DumpAddrInfo &
     dump_tensor = tmp_tensor;
   }
 
-  auto file_name = std::to_string(op_id);
+  auto file_name = std::to_string(GetClockTimeNs()) + "_" + std::to_string(op_id);
   file_name += "_";
   file_name += name;
   file_name += "_";
@@ -154,11 +160,9 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
                         << " shape " << dump_addr_info.shape;
       }
 
-      if (g_watch_dump_info.dev_ptr != nullptr) {
-        auto dump_path = GetRealDumpPath();
-        DumpDatas(device_context, g_watch_dump_info, dump_path, "watch_" + name, op_id, 0);
+      if (g_watch_dump_info.dev_ptr == nullptr) {
+        return;
       }
-      return;
     }
 
     auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);

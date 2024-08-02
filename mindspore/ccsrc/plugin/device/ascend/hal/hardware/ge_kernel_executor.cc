@@ -1167,11 +1167,21 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   } else {
     MS_EXCEPTION_IF_NULL(kernel_mod);
     MS_EXCEPTION_IF_NULL(stream);
+    MS_LOG(WARNING) << "Launch " << kernel->fullname_with_scope();
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       res_manager_->ResetStreamAndCtx();
       return false;
+    }
+    for (auto input : inputs) {
+      MS_LOG(WARNING) << "input " << input->address_common()->pointer_ref_count_->ptr();
+    }
+    for (auto ws : workspace) {
+      MS_LOG(WARNING) << "ws " << ws->address_common()->pointer_ref_count_->ptr();
+    }
+    for (auto output : outputs) {
+      MS_LOG(WARNING) << "output " << output->address_common()->pointer_ref_count_->ptr();
     }
     pynative::AsyncDumper::Get().DumpKernelTensors(device_context_,
                                                    AscendStreamMng::GetInstance().GetStreamId(stream),
