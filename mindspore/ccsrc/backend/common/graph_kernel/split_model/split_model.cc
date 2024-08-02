@@ -15,6 +15,7 @@
  */
 #include <unordered_map>
 #include <unordered_set>
+#include <queue>
 #include <algorithm>
 #include "backend/common/graph_kernel/split_model/split_model.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
@@ -230,21 +231,37 @@ void SplitModel::FuseAreas(const AreaPtr &dom, const std::vector<AreaPtr> &areas
   if (areas.empty()) {
     return;
   }
+  struct CompareSize {
+    bool operator(const AreaPtr &x, const AreaPtr &y) { return x.size() > y.size(); }
+  };
+  std::priority_queue<AreaPtr, std::vector<AreaPtr>, CompareSize> q;
   auto target = dom;
+  q.push(target);
   for (auto a : areas) {
-    if (direction == FuseDirection::BACKWARD) {
-      // always use back node to fuse the front node.
-      std::swap(target, a);
+    q.push(a);
+  }
+  while (q.size() > 1) {
+    auto x = q.top();
+    q.pop();
+    auto y = q.top();
+    q.pop();
+    if (x == target && direction == FuseDirection::BACKWARD) {
+      std::swap(x, y);
+      target = x;
+    } else if (y == target && direction != FuseDirection::BACKWARD) {
+      std::swap(x, y);
     }
-    for (auto &op : a->ops()) {
-      node_area_map_[op] = target;
-    }
-    target->FuseInput(a);
-    reach_table_->FuseArea(target->id(), a->id());
+    x->FuseInput(y);
+    reach_table_->FuseArea(x->id(), y->id());
+    q.push(x);
+  }
+  for (auto &op : target->ops()) {
+    node_area_map_[op] = target;
   }
   if (target->pattern() > NodePattern::RESHAPE) {
     target->SetMode(AreaMode::COMPOSITE);
   }
+  target->UpdateOutput();
 }
 
 bool SplitModel::RunOnePattern(const FusePatternPtr &pattern) {

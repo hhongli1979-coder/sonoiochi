@@ -121,6 +121,7 @@ Area::Area(size_t id, const PrimOpPtr &prim_op, bool is_output, const HashMap<No
     }
   }
   MakeUniqueAndSyncInputs();
+  UpdateOutput();
 }
 
 std::vector<AreaPtr> Area::inputs() const {
@@ -253,5 +254,21 @@ void Area::FuseInput(const AreaPtr &input_area) {
   input_area->ops_.clear();
   input_area->inputs_with_relation_.clear();
   input_area->hd_->ClearInputs();
+}
+
+void Area::UpdateOutput() {
+  nodes_users_.clear();
+  std::unordered_set<Node *> nodes;
+  for (auto &ops : ops_) {
+    nodes.insert(ops.get());
+  }
+  for (auto &ops : ops_) {
+    for (auto &[user, _] : ops->users()) {
+      if (nodes.find(user) == nodes.end()) {
+        (void)nodes_users_.emplace_back(ops);
+        break;
+      }
+    }
+  }
 }
 }  // namespace mindspore::graphkernel::inner

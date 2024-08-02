@@ -71,6 +71,7 @@ class Area : public std::enable_shared_from_this<Area> {
   std::vector<AreaPtr> inputs() const;
   EdgeRelation input_relation(size_t i) const { return inputs_with_relation_[i].second; }
   const std::vector<AreaWithRelation> &inputs_with_relation() const { return inputs_with_relation_; }
+  const std::vector<NodePtr> &nodes_users() const { return nodes_users_; }
   size_t input_num() const { return inputs_with_relation_.size(); }
   // get the number of operators in the area
   size_t size() const { return ops_.size(); }
@@ -94,6 +95,7 @@ class Area : public std::enable_shared_from_this<Area> {
   // fuse `input_area` into `this` area. after that, the `input_area` will be discarded.
   // the `input_area` node should be in the input list of `this` area.
   void FuseInput(const AreaPtr &input_area);
+  void UpdateOutput();
 
  protected:
   // Make the inputs unique, and sync the inputs to NodeHandle
@@ -110,6 +112,8 @@ class Area : public std::enable_shared_from_this<Area> {
   // The `hd_->inputs` stores the NodeHandle of `this` area, to maintain the user edges.
   // They should always be in sync.
   std::vector<AreaWithRelation> inputs_with_relation_;
+
+  NodePtrList nodes_users_;
 };
 }  // namespace mindspore::graphkernel::inner
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_MODEL_AREA_H_
