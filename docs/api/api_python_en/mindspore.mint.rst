@@ -120,6 +120,7 @@ Pointwise Operations
     mindspore.mint.square
     mindspore.mint.sub
     mindspore.mint.tanh
+    mindspore.mint.trunc
 
 Reduction Operations
 ^^^^^^^^^^^^^^^^^^^^^

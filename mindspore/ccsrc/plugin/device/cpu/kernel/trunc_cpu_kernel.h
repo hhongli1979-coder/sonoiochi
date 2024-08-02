@@ -21,7 +21,7 @@
 #include <utility>
 #include <memory>
 #include <map>
-#include "mindspore/core/ops/trunc.h"
+#include "mindspore/core/ops/ops_func_impl/trunc.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
