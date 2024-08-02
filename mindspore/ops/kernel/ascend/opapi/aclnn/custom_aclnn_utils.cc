@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "custom_aclnn_utils.h"
+#include "mindspore/ops/kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 
 namespace mindspore {
 namespace kernel {

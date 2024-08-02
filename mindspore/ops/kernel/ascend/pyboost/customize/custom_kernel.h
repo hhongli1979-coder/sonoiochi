@@ -19,6 +19,8 @@
 
 #include <vector>
 #include <memory>
+#include <utility>
+#include <string>
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"

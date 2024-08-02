@@ -1072,5 +1072,5 @@ class Custom(ops.PrimitiveWithInfer):
             return output
         if context.get_context("device_target") == "Ascend":
             return _convert_stub(pyboost_custom(self, [args]))
-        else:
-            return ops._run_op(self, self.name, args)
+        # pylint: disable=protected-access
+        return ops._run_op(self, self.name, args)
