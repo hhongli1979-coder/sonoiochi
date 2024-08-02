@@ -1,6 +1,9 @@
 #include <bits/stdc++.h>
 #include <mutex>
+#include <dlfcn.h>
 #include "acl/acl.h"
+
+
 class MindStudioDynamicLoader {
     public:
         static MindStudioDynamicLoader& GetInstance();

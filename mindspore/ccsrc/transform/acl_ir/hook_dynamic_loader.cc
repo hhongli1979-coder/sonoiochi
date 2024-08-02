@@ -26,16 +26,16 @@ bool MindStudioDynamicLoader::LoadLibrary() {
         std::cerr << "MindStudio library already loaded!" << std::endl;
         return false;
     }
-    handle_ = dlopen(libPath, RTZD_LAZY | RTZD_LOCAL);
+    handle_ = dlopen(libPath, RTLD_LAZY | RTLD_LOCAL);
     if (!handle_) {
         std::cerr << "Failed to load MindStudio library" << std::endl;
         return false;
     }
 
     for (const std::string& functionName : functionList_) {
-        if (!loadFunction(handle, functionName)) {
+        if (!loadFunction(handle_, functionName)) {
             std::cerr << "Failed to load so function" << std::endl;
-            dlclose(handle);
+            dlclose(handle_);
             return false;
         }
     }
