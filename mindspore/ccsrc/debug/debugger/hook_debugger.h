@@ -1,5 +1,5 @@
 #include "debug/debugger/debugger_utils.h"
-#include "debug/data_dump/dump_utils.h"
+#include "include/backend/debug/data_dump/dump_utils.h"
 
 
 namespace mindspore {
