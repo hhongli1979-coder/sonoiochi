@@ -3,7 +3,7 @@ mindspore.mint.remainder
 
 .. py:function:: mindspore.mint.remainder(input, other)
 
-    计算第一个输入除以第二个输入后的余数。结果与除数同号且绝对值小于除数的绝对值。
+    逐元素计算 `input` 除以 `other` 后的余数。结果与除数同号且绝对值小于除数的绝对值。
 
     支持广播和隐式数据类型提升。
 
