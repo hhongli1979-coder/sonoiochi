@@ -622,7 +622,7 @@ void MindRTBackendBase::LoadControlNode() {
 
     // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
     for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-      std::vector<std::vector<nlohmann::json>> kernelgraphids;
+      std::vector<nlohmann::json> kernelgraphids;
       for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
         nlohmann::json kernelgraphid;
         for (const auto &graph_id : sub_kernel_graphs_ids) {
