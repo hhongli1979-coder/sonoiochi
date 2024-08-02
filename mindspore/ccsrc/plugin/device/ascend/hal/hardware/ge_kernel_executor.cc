@@ -1235,6 +1235,15 @@ bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_
   return true;
 }
 
+bool GeKernelExecutor::DoMemset(void *dev_ptr, size_t size, int32_t value) const {
+  auto acl_ret = CALL_ASCEND_API(aclrtMemset, dev_ptr, size, value, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "Clear overflow memory failed, aclrtMemset size = " << size << ", ret = " << acl_ret;
+    return false;
+  }
+  return true;
+}
+
 bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
                                          const device::DeviceAddressPtrList &input_addr_list,
                                          const device::DeviceAddressPtrList &output_addr_list,

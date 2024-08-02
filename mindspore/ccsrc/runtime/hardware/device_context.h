@@ -393,6 +393,10 @@ class BACKEND_EXPORT KernelExecutor {
     return true;
   };
 
+  virtual bool DoMemset(void *dev_ptr, size_t size, int32_t value) const {
+    return true;
+  };
+
   virtual bool CallAclrtMemcpy(void *dst, size_t dst_size, const void *src, size_t src_size) { return true; }
 
   // Unify the MindIR, the default behavior uses the common unified MindIR.

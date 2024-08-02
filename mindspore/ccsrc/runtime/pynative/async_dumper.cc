@@ -73,6 +73,14 @@ uint64_t GetDumpEnd() {
   return std::stoull(end_str);
 }
 
+uint64_t GetMemsetOpId() {
+  auto memset_id = common::GetEnv("MS_PYNATIVE_MEMSET_ID");
+  if (memset_id.empty()) {
+    return SIZE_MAX;
+  }
+  return std::stoull(memset_id);
+}
+
 uint64_t WatchOpId() {
   auto watch_op_str = common::GetEnv("MS_PYNATIVE_WATCH_OP");
   if (watch_op_str.empty()) {
@@ -153,6 +161,14 @@ uint64_t AsyncDumper::Dump(const device::DeviceContext *device_context, size_t s
   auto op_id = MakeAclnnId();
 
   auto callback = [dump_addr_infos, name, device_context, op_id]() {
+    static auto memset_id = GetMemsetOpId();
+    if (memset_id == op_id) {
+      if (g_watch_dump_info.dev_ptr == nullptr) {
+        MS_LOG(ERROR) << "memset id " << memset_id << " but not watched";
+      } else {
+        device_context->GetKernelExecutor(false)->DoMemset(g_watch_dump_info.dev_ptr, g_watch_dump_info.size, 1);
+      }
+    }
 
     if (name == "aclnnInplaceCopy") {
       for (auto &dump_addr_info : dump_addr_infos) {

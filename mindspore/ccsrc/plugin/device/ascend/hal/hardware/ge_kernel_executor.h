@@ -60,6 +60,8 @@ class GeKernelExecutor : public KernelExecutor {
                     KernelMod *kernel_mod, void *stream) const override;
   bool LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block = false) const override;
 
+  bool DoMemset(void *dev_ptr, size_t size, int32_t value) const override;
+
   bool CallAclrtMemcpy(void *dst, size_t host_size, const void *src, size_t src_size) override;
 
   // Unify the MindIR, the default behavior uses the common unified MindIR.
