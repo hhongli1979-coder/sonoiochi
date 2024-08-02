@@ -4,6 +4,13 @@ hsigmoid:
 
         Refer to :func:`mindspore.ops.hardsigmoid` for more details.
 
+        .. math::
+            \text{Hardswish}(input) =
+            \begin{cases}
+            0, & \text{ if } input ≤ -3, \\
+            input, & \text{ if } input ≥ +3, \\
+            input·(input + 3)/6, & \text{ otherwise }
+
         Inputs:
             - **input_x** (Tensor) - The input Tensor.
 
