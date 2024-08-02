@@ -36,6 +36,7 @@
 #include "frontend/parallel/auto_parallel/rec_core/rec_partition.h"
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/node_info.h"
+#include "frontend/parallel/graph_util/grad_accumulation_utils.h"
 #include "frontend/parallel/ops_info/reshape_info.h"
 #include "frontend/parallel/ops_info/tmp_identity_info.h"
 #include "frontend/parallel/parameter_manager.h"
@@ -190,6 +191,9 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     MS_LOG(EXCEPTION)
       << "The recursive auto parallel strategy searching mode requires the device num be the power of 2.";
   }
+
+  // set grad accumulation step
+  SetGradAccumulationStep(all_nodes);
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
 
