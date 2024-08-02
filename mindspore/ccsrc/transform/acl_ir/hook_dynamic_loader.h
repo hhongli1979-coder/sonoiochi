@@ -4,8 +4,8 @@
 #include "acl/acl.h"
 
 
-constexpr std::string kHookBegin = "MS_DbgOnStepBegin";
-constexpr std::string kHookEnd = "MS_DbgOnStepEnd";
+constexpr auto kHookBegin = "MS_DbgOnStepBegin";
+constexpr auto kHookEnd = "MS_DbgOnStepEnd";
 
 class HookDynamicLoader {
     public:
