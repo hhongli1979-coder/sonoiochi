@@ -629,7 +629,7 @@ void MindRTBackendBase::LoadControlNode() {
         // } else {
         //   (void)func_graph_to_kernel_graph_ids_[func_graph].back().emplace_back(graph_id);
         // }
-        (void)func_graph_to_kernel_graph_ids.second.emplace_back(std::vector < std::vector < GraphId >>> {{graph_id}});
+        (void)func_graph_to_kernel_graph_ids.second.emplace_back(std::vector<std::vector<GraphId>>{{graph_id}});
         // func_graph_to_kernel_graph_ids.second = std::vector<std::vector<GraphId>>> {{graph_id}};
       }
     }
