@@ -32,7 +32,7 @@ bool HookDynamicLoader::loadFunction(void* handle, const std::string& functionNa
 }
 
 bool HookDynamicLoader::LoadLibrary() {
-    const char* libPath = std::getenv("Hook_TOOL_PATH");
+    const char* libPath = std::getenv("HOOK_TOOL_PATH");
     if (!libPath) {
         std::cerr << "Hook_TOOL_PATH is not set!" << std::endl;
         return false;
