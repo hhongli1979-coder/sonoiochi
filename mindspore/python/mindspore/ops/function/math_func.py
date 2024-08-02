@@ -49,7 +49,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax_ext, mean_ext_op,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
                                          acosh_ext, asin_ext, asinh_ext, median_ext_op, median_dim_op, xlogy_op,
-                                         xlogy_scalar_other_op, xlogy_scalar_self_op)
+                                         xlogy_scalar_other_op, xlogy_scalar_self_op, bincount_ext_op)
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
@@ -379,7 +379,6 @@ def addcmul(input, tensor1, tensor2, value=1):
     """
     return addcuml_(input, tensor1, tensor2, Tensor(value))
 
-
 def bincount(input, weights=None, minlength=0):
     """
     Counts the number of occurrences of each value in `input`.
@@ -444,6 +443,67 @@ def bincount(input, weights=None, minlength=0):
             raise ValueError('for bincount `input` and `weights` must have the same length')
         idx_mapping *= weights
     return reduce_sum_(idx_mapping.astype(mstype.float32), 1).ravel()
+
+def bincount_ext(input, weights=None, minlength=0):
+    """
+    Counts the number of occurrences of each value in `input`.
+
+    If you don't specify `minlength`, the length of output Tensor will be
+    the maximum value of the input `input` plus one.
+
+    If `minlength` is specified, the length of output Tensor is the value of maximum of `input` plus 1 and `minlength`.
+
+    Each value in the output Tensor marks the number of occurrences of that index in `input`.
+    If 'weights' is specified, the output results are weighted, i.e ``out[n] += weight[i]`` instead of ``out[n] += 1``.
+
+    Note:
+        If `input` contains negative value, the result will be undefined.
+
+    Args:
+        input (Tensor): 1-d input tensor.
+        weights (Tensor, optional): Weights, a tensor of the same shape as `input`. Default: ``None`` .
+        minlength (int, optional): A minimum number of bins for the output tensor. Default: ``0`` .
+
+    Returns:
+        Tensor, a tensor of shape [max(input)+1] if input is non-empty, otherwise, the shape is [0].
+
+    Raises:
+        TypeError: If `input` or `weights` is not a tensor.
+        ValueError: If `input` is not one-dimensional, or if `input` and `weights` do not have the same shape.
+        ValueError: If `minlength` is a negative integer.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
+        >>> x = Tensor([2, 4, 1, 0, 0], dtype=mstype.int64)
+        >>> print(ops.bincount(x, minlength=7))
+        [2. 1. 1. 0. 1. 0. 0.]
+        >>> weights = Tensor([0, 0.25, 0.5, 0.75, 1], dtype=mstype.float32)
+        >>> print(ops.bincount(x, weights=weights))
+        [1.75 0.5  0.   0.   0.25]
+    """
+    if not isinstance(input, Tensor):
+        raise TypeError("For math function 'bincount', 'input' must be Tensor.")
+    if weights is not None and not isinstance(weights, Tensor):
+        raise TypeError(f"For math function 'bincount', 'weights' must be Tensor, but got {type(weights)}.")
+    if not isinstance(minlength, int) or isinstance(minlength, bool):
+        raise TypeError(f"For math function 'bincount', 'minlength' must be int but got {type(minlength)}.")
+    if rank_(input) != 1:
+        raise ValueError(f"For math function 'bincount', 'input' should be one-dimensional tensor.")
+    if input.shape[0] == 0:
+        return Tensor_([])
+    if minlength < 0:
+        raise ValueError(f"For 'bincount', 'minlength' should be >= 0 but got {minlength}.")
+    maxValue = int(max(input.astype(mstype.int64)))
+    if maxValue > input.shape[0] + 1 and maxValue + 1 > minlength:
+        minlength = maxValue + 1
+    if weights is not None:
+        if input.shape != weights.shape:
+            raise ValueError('for bincount `input` and `weights` must have the same length')
+    return bincount_ext_op(input, weights, minlength)
 
 
 def bucketize(input, boundaries, *, right=False):

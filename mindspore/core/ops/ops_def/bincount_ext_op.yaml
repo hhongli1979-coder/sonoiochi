@@ -1,0 +1,19 @@
+#operator bincount_ext
+bincount_ext:
+  args:
+    inputs:
+      dtype: tensor
+    weights:
+      dtype: tensor
+      default: None
+    minlength:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True
+    Ascend: BincountExtAscend
