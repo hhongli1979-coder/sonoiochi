@@ -605,22 +605,34 @@ void MindRTBackendBase::LoadControlNode() {
 
   try {
     json_fs >> controlnode_json;
+    // std::map<GraphId, DeviceContext *> graph_id_to_device_context_;
     const auto &kernelgraph_json = controlnode_json[kKernelGraphToDevicecontext];
     for (const auto &kernelgraph : kernelgraph_json) {
-      for (const auto &graph_id_to_device_context : graph_id_to_device_context_) {
-        MS_EXCEPTION_IF_NULL(graph_id_to_device_context.second);
-        const auto graph_id_to_device_context.first = kernelgraph[kGraphId];
-        const auto &graph_id_to_device_context.second->device_context_key().device_id_ =
-          kernelgraph[kKernelGraphToDeviceId];
-        const auto &graph_id_to_device_context.second->device_context_key().device_name_ =
-          kernelgraph[kKernelGraphToDeviceName];
-      }
+      const auto &graph_id = kernelgraph[kGraphId];
+      const auto &graph_device_id = kernelgraph[kKernelGraphToDeviceId];
+      const auto &graph_device_name = kernelgraph[kKernelGraphToDeviceName];
+      const auto &device_context =
+        device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({graph_device_name, graph_device_id});
+      MS_EXCEPTION_IF_NULL(device_context);
+      graph_id_to_device_context_[graph_id] = device_context;
+      // device_context->Initialize();//?
+      // for (const auto &graph_id_to_device_context : graph_id_to_device_context_) {
+      //   MS_EXCEPTION_IF_NULL(graph_id_to_device_context.second);
+      //   const auto &graph_id_to_device_context.first = graph_id;
+      //   const auto &graph_id_to_device_context.second->device_context_key().device_id_ = graph_device_id;
+      //   const auto &graph_id_to_device_context.second->device_context_key().device_name_ = graph_device_name;
+      //   // const auto graph_id_to_device_context.first = kernelgraph[kGraphId];
+      //   // const auto &graph_id_to_device_context.second->device_context_key().device_id_ =
+      //   //   kernelgraph[kKernelGraphToDeviceId];
+      //   // const auto &graph_id_to_device_context.second->device_context_key().device_name_ =
+      //   //   kernelgraph[kKernelGraphToDeviceName];
+      // }
     }
 
     const auto &kernelgraphid_json = controlnode_json[kKernelGraphId];
     for (const auto &graph_id : kernelgraphid_json) {
       for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-        (void)func_graph_to_kernel_graph_ids.emplace_back(std::vector<GraphId>{graph_id});
+        (void)func_graph_to_kernel_graph_ids.push_back(std::vector<GraphId>{graph_id});
         // for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
         //   sub_kernel_graphs_ids.push_back(std::vector<GraphId>{graph_id});
         // }
