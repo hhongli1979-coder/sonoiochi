@@ -504,7 +504,7 @@ bool MindRTBackendBase::DumpControlNode() {
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
-  constexpr auto kGraphId = "kernel_graph_id";
+  // constexpr auto kGraphId = "kernel_graph_id";
 
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kRootGraphId = "root_graph_id";
@@ -611,7 +611,6 @@ void MindRTBackendBase::LoadControlNode() {
   constexpr auto kGraphId = "kernel_graph_id";
 
   constexpr auto kControlNodeId = "control_node_id";
-  constexpr auto kRootGraphId = "root_graph_id";
   constexpr auto kOutputNodeId = "output_node_id";
   constexpr auto kDeviceName = "device_name";
   constexpr auto kDeviceId = "device_id";
@@ -631,6 +630,30 @@ void MindRTBackendBase::LoadControlNode() {
       // device_context->Initialize();//?
     }
 
+    // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
+    const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];
+    for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_json) {
+      const auto &subfuncgraphids_json = func_graph_to_kernel_graph_ids[kSubKernelGraphId];
+      const auto &graphid_json = subfuncgraphids[kGraphId];  //?
+
+      for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+        func_graph_to_kernel_graph_ids.first = context.FindFrontNodeByFrontName(subfuncgraphids_json);  // first
+        for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+          for (const auto &graph_id : sub_kernel_graphs_ids) {
+            graph_id = graphid_json;
+          }
+        }
+      }
+    }
+    // std::vector<std::vector<GraphId>> func_graph_to_kernel_graph_ids_vec;
+    // for (const auto &sub_graph_to_kernel_graph_id : func_graph_to_kernel_graph_ids_json) {
+    //   std::vector<GraphId> sub_graph_to_kernel_graph_id_vec;
+    //   for (auto kernel_graph_id : sub_graph_to_kernel_graph_id) {
+    //     sub_graph_to_kernel_graph_id_vec.push_back(kernel_graph_id);
+    //   }
+    //   func_graph_to_kernel_graph_ids_vec.push_back(sub_graph_to_kernel_graph_id);
+    // }
+
     const auto &front_control_node_json = controlnode_json[kControlNodeId];
     for (const auto &front_control_node_id : front_control_node_json) {
       const auto &front_control_node = context.FindFrontNodeByFrontName(front_control_node_id[kControlNodeId]);
@@ -645,31 +668,6 @@ void MindRTBackendBase::LoadControlNode() {
     device_name_ = controlnode_json[kDeviceName];
     device_id_ = controlnode_json[kDeviceId];
     ms_execution_mode_ = controlnode_json[kMsExcutionMode];  // std::atoi(controlnode_json[kMsExcutionMode]);?
-
-    // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
-    const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kKernelGraphId];
-    for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_json) {
-      const auto &subfuncgraphids_json = func_graph_to_kernel_graph_ids[kSubKernelGraphId];
-      const auto &graphid_json = subfuncgraphids[kGraphId];  //?
-
-      for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-        func_graph_to_kernel_graph_ids.first = context.FindFrontNodeByFrontName(subfuncgraphids_json);  // first
-        for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
-          for (const auto &graph_id : sub_kernel_graphs_ids) {
-            graph_id = graphid_json;
-          }
-        }
-      }
-    }
-
-    // std::vector<std::vector<GraphId>> func_graph_to_kernel_graph_ids_vec;
-    // for (const auto &sub_graph_to_kernel_graph_id : func_graph_to_kernel_graph_ids_json) {
-    //   std::vector<GraphId> sub_graph_to_kernel_graph_id_vec;
-    //   for (auto kernel_graph_id : sub_graph_to_kernel_graph_id) {
-    //     sub_graph_to_kernel_graph_id_vec.push_back(kernel_graph_id);
-    //   }
-    //   func_graph_to_kernel_graph_ids_vec.push_back(sub_graph_to_kernel_graph_id);
-    // }
 
     json_fs.close();
   } catch (std::exception &e) {
