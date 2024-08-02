@@ -23,11 +23,10 @@
 
 namespace mindspore {
 namespace opt {
-class SplitInputsForReduceScatter : public PatternProcessPass {
+class BACKEND_EXPORT SplitInputsForReduceScatter : public PatternProcessPass {
  public:
   explicit SplitInputsForReduceScatter(bool multigraph = true)
-      : PatternProcessPass("split_inputs_for_reduce_scatter", multigraph),
-        kernel_select_(std::make_shared<KernelSelect>()) {}
+      : PatternProcessPass("split_inputs_for_reduce_scatter", multigraph) {}
   ~SplitInputsForReduceScatter() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const override;
@@ -37,7 +36,7 @@ class SplitInputsForReduceScatter : public PatternProcessPass {
                                              const std::vector<AnfNodePtr> &inputs, int64_t rank_size) const;
   std::vector<AnfNodePtr> InsertSplitForInput(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                               int64_t rank_size) const;
-  KernelSelectPtr kernel_select_;
+  KernelType reduce_scatter_kernel_type_{ACL_KERNEL};
 };
 }  // namespace opt
 }  // namespace mindspore
