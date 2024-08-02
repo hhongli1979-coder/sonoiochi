@@ -20,7 +20,7 @@ class MindStudioDynamicLoader {
         std::vector<std::string> functionList_ = {"MS_DbgOnStepBegin, MS_DbgOnStepEnd"};
         std::map<std::string, void*> funcMap_;
         std::mutex mutex_;
-}
+};
 
 void MS_DbgOnStepBegin(uint32_t device_id, int step_count_num, 
                        std::vector<std::string> all_kernel_names, bool is_kbyk) {
