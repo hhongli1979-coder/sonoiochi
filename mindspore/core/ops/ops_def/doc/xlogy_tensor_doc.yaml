@@ -22,8 +22,8 @@ xlogy:
               and the data type is the one with higher precision or higher digits among the two inputs.
 
         Raises:
-            TypeError: If `input` is not a Tensor.
-            TypeError: If `other` is not a Tensor.
+            TypeError: If `input` is not a number.Number, bool or Tensor.
+            TypeError: If `other` is not a number.Number, bool or Tensor.
             ValueError: If `input` and `other` can not broadcast.
 
         Supported Platforms:
