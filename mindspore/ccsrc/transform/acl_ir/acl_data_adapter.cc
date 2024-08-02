@@ -6,19 +6,19 @@ namespace datadump{
 class AclDataAdapter : public Adapter {
 public:
     void AdaptOnStepBegin(uint32_t device_id, int step_count_num, std::vector<std::string> all_kernel_names, bool is_kbyk) {
-        auto loader = HookDynamicLoader::GetInstance();
-        auto hooker = void (*)(uint32_t device_id, int step_count_num, std::vector<std::string> all_kernel_names, bool is_kbyk)loader.GetHooker(kHookBegin);
+        auto &loader = HookDynamicLoader::GetInstance();
+        auto hooker = void (*)(uint32_t device_id, int step_count_num, std::vector<std::string> all_kernel_names, bool is_kbyk)(loader.GetHooker(kHookBegin));
         hooker(device_id, step_count_num, all_kernel_names, is_kbyk); // 判断是否需要dump，is_init，生成dump路径，init&enable dump
     }
 
     void AdaptOnStepEnd() {
-        auto loader = HookDynamicLoader::GetInstance();
-        auto hooker = void (*)()loader.GetHooker(kHookEnd);
-        hooker()
+        auto &loader = HookDynamicLoader::GetInstance();
+        auto hooker = void (*)()(loader.GetHooker(kHookEnd));
+        hooker();
     }
 
     AclDataAdapter() {
-        auto loader = HookDynamicLoader::GetInstance();
+        auto &loader = HookDynamicLoader::GetInstance();
         loader.LoadLibrary();
     }
 };
