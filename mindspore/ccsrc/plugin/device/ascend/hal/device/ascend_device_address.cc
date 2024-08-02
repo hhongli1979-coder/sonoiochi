@@ -973,7 +973,7 @@ void AscendDeviceAddress::CopyDeviceToHostWithOffset(void *dst, uint64_t size, s
     SyncMemory(dst, loadable_mem_->offload_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
-    SyncMemory(dst, GetMutablePtrWithOffset(offset), size, ACL_MEMCPY_DEVICE_TO_HOST);
+    SyncMemory(dst, GetMutablePtr(offset), size, ACL_MEMCPY_DEVICE_TO_HOST);
   }
 }
 

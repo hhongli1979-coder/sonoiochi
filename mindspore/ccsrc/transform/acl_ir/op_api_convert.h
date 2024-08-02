@@ -261,13 +261,12 @@ inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
       strides[i] = strides[i] * strides[i + 1];
     }
     acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                 shape.size(), tensor->real_ptr());
+                                 shape.size(), tensor->device_ptr());
   } else {
     const auto &strides = storage_info->strides;
     const auto &storage_shape = storage_info->ori_shape;
-    acl_tensor =
-      aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), SizeToLong(storage_info->storage_offset),
-                      format, storage_shape.data(), storage_shape.size(), tensor->real_ptr());
+    acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format,
+                                 storage_shape.data(), storage_shape.size(), tensor->device_ptr());
   }
 
   return acl_tensor;
@@ -315,13 +314,13 @@ inline aclTensor *ConvertType(const DeviceAddressWithStorageInfoPtr &device_addr
       strides[i] = strides[i] * strides[i + 1];
     }
     acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                 shape.size(), device_address->GetRealPtr());
+                                 shape.size(), device_address->GetMutablePtr());
   } else {
     const auto &strides = tensor_storage_info->strides;
     const auto &storage_shape = tensor_storage_info->ori_shape;
     acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(),
                                  SizeToLong(tensor_storage_info->storage_offset), format, storage_shape.data(),
-                                 storage_shape.size(), device_address->GetRealPtr());
+                                 storage_shape.size(), device_address->GetMutablePtr(0));
   }
 
   return acl_tensor;
@@ -371,7 +370,7 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
     std::swap(strides[strides.size() - 1], strides[strides.size() - 2]);
   }
   auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                    shape_size, tensor->real_ptr());
+                                    shape_size, tensor->device_ptr());
   return acl_tensor;
 }
 
@@ -436,13 +435,13 @@ inline aclTensor *ConvertType(const tensor::BaseTensorPtr &tensor) {
   }
   auto acl_data_type = AclConverter::ConvertType(tensor->data_type());
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  if (device_address->GetRealPtr() == nullptr) {
+  if (device_address->GetMutablePtr() == nullptr) {
     MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
                       << tensor->ToString();
   }
   auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_address);
   auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
-                                    ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetRealPtr());
+                                    ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr(0));
   return acl_tensor;
 }
 

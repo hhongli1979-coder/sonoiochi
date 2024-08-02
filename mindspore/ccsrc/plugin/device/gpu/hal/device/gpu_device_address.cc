@@ -161,7 +161,7 @@ bool GPUDeviceAddress::SyncDeviceToHostWithOffset(const ShapeVector &, size_t si
     return GPUDeviceManager::GetInstance().CopyHostMemToHost(host_ptr, loadable_mem_->offload_ptr_, size);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
-    return GPUDeviceManager::GetInstance().CopyDeviceMemToHost(host_ptr, GetMutablePtrWithOffset(offset), size);
+    return GPUDeviceManager::GetInstance().CopyDeviceMemToHost(host_ptr, GetMutablePtr(offset), size);
   }
 }
 

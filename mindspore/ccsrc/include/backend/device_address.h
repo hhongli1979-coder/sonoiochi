@@ -253,11 +253,7 @@ class DeviceAddress : public mindspore::DeviceSync {
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
     return GetDevicePtr();
   }
-  void *GetRealPtr() const override {
-    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    return address_common_->pointer_ref_count_->ptr();
-  }
-  void *GetMutablePtrWithOffset(size_t offset) const {
+  void *GetMutablePtr(size_t offset) const override {
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
     const auto &ptr = address_common_->pointer_ref_count_->ptr();
     return offset == 0 ? ptr : (uint8_t *)ptr + offset * UnitSizeInBytes(address_common_->dtype_id_);

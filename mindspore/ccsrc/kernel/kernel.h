@@ -566,8 +566,6 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     const auto &data_ptr = (uint8_t *)address_common_->pointer_ref_count_->ptr();
     return data_ptr + offset * UnitSizeInBytes(address_common_->dtype_id_);
   }
-  void *real_ptr() const { return address_common_->pointer_ref_count_->ptr(); }
-
   // Set pointer to the device side that corresponds to KernelTensor, used in runtime.
   void set_device_ptr(void *ptr) { address_common_->pointer_ref_count_->set_ptr(ptr); }
 
