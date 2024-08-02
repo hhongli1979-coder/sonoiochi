@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "custom_aclnn_kernel_factory.h"
+#include "custom_aclnn_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,6 +37,12 @@ std::shared_ptr<AclnnKernelMod> CreateCustomAclnnKernelModInstance(const std::st
   return std::make_shared<CustomAclnnKernelMod<arg_num>>(op_type);
 }
 
+template <size_t arg_num>
+std::shared_ptr<pyboost::CustomAclnnPyboostKernelModBase> CreateCustomAclnnPyboostKernelModInstance(
+  const std::string &op_type) {
+  return std::make_shared<pyboost::CustomAclnnPyboostKernelMod<arg_num>>(op_type);
+}
+
 std::map<size_t, std::function<std::shared_ptr<AclnnKernelMod>(const std::string &)>> custom_aclnn_creators = {
   {kTensorNum1, &CreateCustomAclnnKernelModInstance<kTensorNum1>},
   {kTensorNum2, &CreateCustomAclnnKernelModInstance<kTensorNum2>},
@@ -50,6 +56,20 @@ std::map<size_t, std::function<std::shared_ptr<AclnnKernelMod>(const std::string
   {kTensorNum10, &CreateCustomAclnnKernelModInstance<kTensorNum10>},
   {kTensorNum11, &CreateCustomAclnnKernelModInstance<kTensorNum11>},
   {kTensorNum12, &CreateCustomAclnnKernelModInstance<kTensorNum12>}};
+
+std::map<size_t, std::function<std::shared_ptr<CustomPyboostKernelMod>(const std::string &)>>
+  custom_aclnn_pyboost_creators = {{kTensorNum1, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum1>},
+                                   {kTensorNum2, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum2>},
+                                   {kTensorNum3, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum3>},
+                                   {kTensorNum4, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum4>},
+                                   {kTensorNum5, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum5>},
+                                   {kTensorNum6, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum6>},
+                                   {kTensorNum7, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum7>},
+                                   {kTensorNum8, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum8>},
+                                   {kTensorNum9, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum9>},
+                                   {kTensorNum10, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum10>},
+                                   {kTensorNum11, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum11>},
+                                   {kTensorNum12, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum12>}};
 }  // namespace
 
 std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(std::string op_type, size_t arg_num) {
@@ -69,6 +89,17 @@ std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(const AnfNodePtr &anf_no
   auto op_type = GetValue<std::string>(primitive->GetAttr("reg_op_name"));
   auto arg_num = AnfUtils::GetInputTensorNum(anf_node) + AnfUtils::GetOutputTensorNum(anf_node);
   return GetCustomAclnnKernelMod(op_type, arg_num);
+}
+
+std::shared_ptr<CustomPyboostKernelMod> GetCustomAclnnPyboostKernelMod(std::string op_type, size_t arg_num) {
+  MS_LOG(INFO) << "Create custom aclnn pyboost kernel mod, op type : " << op_type << ", arg num : " << arg_num;
+  auto it = custom_aclnn_pyboost_creators.find(arg_num);
+  if (it != custom_aclnn_pyboost_creators.end()) {
+    return it->second(op_type);
+  } else {
+    MS_LOG(ERROR) << "Aclnn custom only support arg nums between 1 and 12, but get: " << arg_num;
+    return nullptr;
+  }
 }
 
 }  // namespace kernel

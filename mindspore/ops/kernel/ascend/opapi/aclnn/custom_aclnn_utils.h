@@ -23,11 +23,14 @@
 #include "ops/base_operator.h"
 #include "transform/acl_ir/acl_convert.h"
 #include "custom_aclnn_kernel.h"
+#include "mindspore/core/ir/base_tensor.h"
+#include "mindspore/ops/kernel/ascend/pyboost/customize/custom_kernel.h"
 namespace mindspore {
 namespace kernel {
-
-std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(std::string op_type, size_t arg_num);
+using CustomPyboostKernelMod = pyboost::CustomAclnnPyboostKernelModBase;
 std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(const AnfNodePtr &anf_node);
+std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(std::string op_type, size_t arg_num);
+std::shared_ptr<CustomPyboostKernelMod> GetCustomAclnnPyboostKernelMod(std::string op_type, size_t arg_num);
 
 }  // namespace kernel
 }  // namespace mindspore

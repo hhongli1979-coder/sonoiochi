@@ -19,47 +19,11 @@
 #include "kernel/ascend/pyboost/auto_generate/custom.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "mindspore/ops/kernel/ascend/opapi/aclnn/custom_aclnn_kernel_factory.h"
 #include "runtime/device/device_address_utils.h"
-#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "mindspore/ops/kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 
 namespace mindspore::kernel::pyboost {
 namespace {
-
-template <size_t N, std::size_t... Is>
-auto GetTupleFrontImpl(const std::vector<BaseTensorPtr> &vecs, std::index_sequence<Is...>) {
-  return std::make_tuple(vecs[Is]...);
-}
-
-template <size_t N>
-auto GetTupleFront(const std::vector<BaseTensorPtr> &vecs) {
-  return GetTupleFrontImpl<N>(vecs, std::make_index_sequence<N>());
-}
-
-template <typename T, typename... Vecs>
-std::vector<T> ConcatVecs(const std::vector<T> &vec, const Vecs &... vecs) {
-  std::vector<T> result = vec;
-  (result.insert(result.end(), vecs.begin(), vecs.end()), ...);
-  return result;
-}
-
-template <typename T, typename... Vecs>
-std::vector<T> ConcatVecs(const Vecs &... vecs) {
-  static_assert((std::is_same_v<T, typename Vecs::value_type> && ...), "All vectors must have the same type!");
-  std::vector<T> result;
-  (result.insert(result.end(), vecs.begin(), vecs.end()), ...);
-  return result;
-}
-
-template <size_t N, typename... Ts>
-auto GetKernelTuple(const std::vector<Ts> &... vecs) {
-  const auto &new_vec = ConcatVecs(vecs...);
-  if (new_vec.size() != N) {
-    MS_LOG(EXCEPTION) << "config op input and output's size must be same, but get " << N << " with " << new_vec.size();
-  }
-  const auto &result = GetTupleFront<N>(new_vec);
-  return result;
-}
 
 void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRunner> &op,
                        std::vector<BaseTensorPtr> input_tensors, std::vector<BaseTensorPtr> output_tensors) {
@@ -68,38 +32,21 @@ void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRu
   MS_VLOG(VL_CUSTOM_OP) << "Run device task custom " << aclnn_name << " start";
 
   auto arg_num = input_tensors.size() + output_tensors.size();
-  auto kernel_mod = GetCustomAclnnKernelMod(aclnn_name, arg_num);
+  auto kernel_mod = GetCustomAclnnPyboostKernelMod(aclnn_name, arg_num);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
   auto stream_id = op->stream_id();
   auto device_context = op->device_context();
-
-  {
-    // LAUNCH_ACLNN: LAUNCH_ACLNN(aclnnCumsum, device_context, op->stream_id(), input_tensor, dim_value, out_dtype,
-    // op->output(0)); LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)
-    runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,
-                                             runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);
-    auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);
-    // TODO(jiaorui)
-    auto res_tuple = GetKernelTuple<3>(input_tensors, output_tensors);
-    auto [ws_size, executor_handle, release_function] =
-      std::apply([&aclnn_name](const auto &... args) { return GEN_EXECUTOR(aclnn_name, args...); }, res_tuple);
-    if (ws_size == 0) {
-      DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, nullptr, 0, executor_handle, stream_ptr, release_function);
-    } else {
-      auto workspace_device_address =
-        runtime::DeviceAddressUtils::CreateWorkspaceAddressWithoutKernelTensor(device_context, stream_id, ws_size);
-      DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, workspace_device_address->GetMutablePtr(), ws_size,
-                             executor_handle, stream_ptr, release_function);
+  runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,
+                                           runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);
+  kernel_mod->Launch(input_tensors, output_tensors, op);
+  static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+  if (sync) {
+    if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;
     }
-    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
-    if (sync) {
-      if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
-        MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;
-      }
-    } else {
-      //TODO(jiaorui)
-      runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, input_tensors,
-                                                             output_tensors);
-    }
+  } else {
+    runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, input_tensors,
+                                                           output_tensors[0]);
   }
 
   MS_LOG(DEBUG) << "Run device task custom " << aclnn_name << " end";
