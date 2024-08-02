@@ -28,7 +28,7 @@ acme::AcmeOpPtr AcmeRmsNorm::CreateKernel(const acme::InputsImmutableInfoList &i
                                           const std::vector<KernelTensor *> &ms_inputs,
                                           const std::vector<KernelTensor *> &ms_outputs) {
   acme::NormParam norm_param;
-  norm_param.eps = inputs[kIndex2]->GetValueWithCheck<float>();
+  norm_param.eps = ms_inputs[kIndex2]->GetValueWithCheck<float>();
   return acme::CreateRmsNormOp(inputs_ii, outputs_ii, norm_param, acme::kAcmeRmsNormOpName);
 }
 MS_ACME_KERNEL_FACTORY_REG(RmsNorm, acme::kAcmeRmsNormOpName, AcmeRmsNorm);
