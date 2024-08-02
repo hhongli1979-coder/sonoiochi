@@ -56,7 +56,7 @@ bool MindStudioDynamicLoader::UnloadLibrary() {
 
 void MS_DbgOnStepBegin(uint32_t device_id, int step_count_num, 
                        std::vector<std::string> all_kernel_names, bool is_kbyk) {
-    
+    return;
 }
 
 void MS_DbgOnStepEnd() {
