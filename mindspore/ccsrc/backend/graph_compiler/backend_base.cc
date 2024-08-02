@@ -533,12 +533,14 @@ bool MindRTBackendBase::DumpControlNode() {
     kernelgraph.push_back(iter_json);
   }
 
-  std::vector<nlohmann::json> kernelgraphid;
   for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+    std::vector<std::vector<nlohmann::json>> kernelgraphids;
     for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+      nlohmann::json kernelgraphid;
       for (const auto &graph_id : sub_kernel_graphs_ids) {
         kernelgraphid.push_back(graph_id);
       }
+      kernelgraphids.push_back(iter_json);
     }
   }
 
@@ -551,7 +553,7 @@ bool MindRTBackendBase::DumpControlNode() {
   }
 
   test_json[kKernelGraphToDeviceContext] = kernelgraph;
-  test_json[kKernelGraphId] = kernelgraphid;
+  test_json[kKernelGraphId] = kernelgraphids;
   test_json[kControlNodeId] = kcontrolnode;
   test_json[kRootGraphId] = root_graph_->ToString();
   if (output_node_ != nullptr) {
@@ -619,16 +621,39 @@ void MindRTBackendBase::LoadControlNode() {
     }
 
     // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
-    const auto &kernelgraphid_json = controlnode_json[kKernelGraphId];
-    for (const auto &graph_id_json : kernelgraphid_json) {
-      for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-        for (const auto &kernel_graph_ids : func_graph_to_kernel_graph_ids.second) {
-          //(void)kernel_graph_ids.emplace_back(std::vector<std::vector<GraphId>>{{graph_id_json}});
-          for (const auto &graph_ids : kernel_graph_ids) {
-            for (const auto &graph_id : graph_ids) {
-              kernel_graph_ids[graph_ids[graph_id]] = graph_id_json;
-            }
-          }
+    for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+      std::vector<std::vector<nlohmann::json>> kernelgraphids;
+      for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+        nlohmann::json kernelgraphid;
+        for (const auto &graph_id : sub_kernel_graphs_ids) {
+          kernelgraphid.push_back(graph_id);
+        }
+        kernelgraphids.push_back(iter_json);
+      }
+    }
+
+    // std::vector<std::vector<GraphId>>
+    const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kKernelGraphId];
+    std::vector<std::vector<GraphId>> func_graph_to_kernel_graph_ids_vec;
+    for (const auto &sub_graph_to_kernel_graph_id : func_graph_to_kernel_graph_ids) {
+      std::vector<GraphId> sub_graph_to_kernel_graph_id_vec;
+      for (const auto &kernel_graph_id : sub_graph_to_kernel_graph_id) {
+        sub_graph_to_kernel_graph_id_vec.push_back(kernel_graph_id);
+      }
+      func_graph_to_kernel_graph_ids_vec.push_back(sub_graph_to_kernel_graph_id);
+    }
+
+    for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+      for (const auto &kernel_graph_ids : func_graph_to_kernel_graph_ids.second) {
+        kernel_graph_ids = func_graph_to_kernel_graph_ids_vec
+      }
+    }
+
+    std::vector<nlohmann::json> kernelgraphid;
+    for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+      for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+        for (const auto &graph_id : sub_kernel_graphs_ids) {
+          kernelgraphid.push_back(graph_id);
         }
       }
     }
