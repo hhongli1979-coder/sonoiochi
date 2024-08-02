@@ -537,7 +537,7 @@ bool MindRTBackendBase::DumpControlNode() {
   for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
     for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
       for (const auto &graph_id : sub_kernel_graphs_ids) {
-        kernelgraphid[kGraphId] = graph_id;
+        kernelgraphid.push_back(graph_id);
       }
     }
   }
@@ -607,8 +607,6 @@ void MindRTBackendBase::LoadControlNode() {
     json_fs >> controlnode_json;
     const auto &kernelgraph_json = controlnode_json[kKernelGraphToDevicecontext];
     for (const auto &kernelgraph : kernelgraph_json) {
-      const auto &device_id = kernelgraph[kKernelGraphToDeviceId];
-      const auto &device_name = kernelgraph[kKernelGraphToDeviceName];
       for (const auto &graph_id_to_device_context : graph_id_to_device_context_) {
         MS_EXCEPTION_IF_NULL(graph_id_to_device_context.second);
         const auto graph_id_to_device_context.first = kernelgraph[kGraphId];
@@ -620,12 +618,12 @@ void MindRTBackendBase::LoadControlNode() {
     }
 
     const auto &kernelgraphid_json = controlnode_json[kKernelGraphId];
-    for (const auto &kernelgraphid : kernelgraphid_json) {
-      const auto &graph_id = kernelgraphid[kGraphId];
+    for (const auto &graph_id : kernelgraphid_json) {
       for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-        for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
-          sub_kernel_graphs_ids.push_back(std::vector<GraphId>{graph_id});
-        }
+        (void)func_graph_to_kernel_graph_ids.emplace_back(std::vector<GraphId>{graph_id});
+        // for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+        //   sub_kernel_graphs_ids.push_back(std::vector<GraphId>{graph_id});
+        // }
       }
     }
 
@@ -642,9 +640,7 @@ void MindRTBackendBase::LoadControlNode() {
     output_node_ = context.FindFrontNodeByFrontName(controlnode_json[kOutputNodeId]);
     device_name_ = controlnode_json[kDeviceName];
     device_id_ = controlnode_json[kDeviceId];
-    ms_execution_mode_{kGraphMode} =
-      controlnode_json[kMsExcutionMode];  // std::atoi(controlnode_json[kMsExcutionMode]);?
-
+    ms_execution_mode_ = controlnode_json[kMsExcutionMode];  // std::atoi(controlnode_json[kMsExcutionMode]);?
     json_fs.close();
   } catch (std::exception &e) {
     json_fs.close();
