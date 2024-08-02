@@ -803,11 +803,6 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
       MS_LOG(INFO) << "Skip non local value used as graph output: " << node->ToString();
       continue;
     }
-    // If this node can't find in func_graph, it's not a graph output
-    auto capturedLocals = info_.captured_.operations;
-    if (std::find(capturedLocals.begin(), capturedLocals.end(), node) == capturedLocals.end()) {
-      continue;
-    }
     // add output for func_graph
     if (func_graph_builder->AddOutput(node->abstract_wrapper(), true)) {
       MS_LOG(INFO) << "Add output success for node: " << node->ToString();
