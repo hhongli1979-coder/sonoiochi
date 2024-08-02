@@ -55,7 +55,7 @@ bool HookDynamicLoader::UnloadLibrary() {
 }
 
 void* HookDynamicLoader::GetHooker(std::string funcName) {
-    auto iter = funcMap_.find(backend);
+    auto iter = funcMap_.find(funcName);
     if (iter == funcMap_.end()) {
         return nullptr;
     }
