@@ -240,6 +240,52 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
    {
      "reduction",
    }},
+  {"SearchSorted",
+   {
+     "dtype",
+     "right",
+   }},
+  {"ArgMinWithValue",
+   {
+     "axis",
+     "keep_dims",
+   }},
+  {"FlashAttentionScore",
+   {
+     "head_num",
+     "keep_prob",
+     "scale_value",
+     "pre_tokens",
+     "next_tokens",
+     "inner_precise",
+     "input_layout",
+     "sparse_mode",
+   }},
+  {"FlashAttentionScoreGrad",
+   {
+     "head_num",
+     "keep_prob",
+     "scale_value",
+     "pre_tokens",
+     "next_tokens",
+     "inner_precise",
+     "input_layout",
+     "sparse_mode",
+   }},
+  {"IsClose",
+   {
+     "rtol",
+     "atol",
+     "equal_nan",
+   }},
+  {"RmsNorm",
+   {
+     "epsilon",
+   }},
+  {"BCEWithLogitsLoss",
+   {
+     "reduction",
+   }},
 };
 
 constexpr size_t kMatMulInputSizeWithBias = 6;  // primitive, x1, x2, bias, transpose_a, transpose_b
