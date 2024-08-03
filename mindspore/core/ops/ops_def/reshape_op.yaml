@@ -13,5 +13,3 @@ reshape:
   dispatch:
     enable: False
     Ascend: ReshapeAscend
-    CPU: ReshapeCPU
-    GPU: ReshapeGPU
