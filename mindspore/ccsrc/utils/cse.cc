@@ -88,6 +88,30 @@ BasePtr AbsOf(const AnfNodePtr &node, bool ignore_fg_abs_tracking_id) {
   return node_abs;
 }
 
+std::size_t CalCommOpsPrimHash(const PrimitivePtr &prim) {
+  // Communication op's hash consists of op name and group name.
+  ValuePtr attr_group = prim->GetAttr(kAttrGroup);
+  if (attr_group == nullptr) {
+    MS_LOG(EXCEPTION) << "The communication op " << prim->name() << " must has 'group' attribute.";
+  }
+  return hash_combine(std::hash<std::string>{}(prim->name()),
+                      std::hash<std::string>{}(GetValue<std::string>(attr_group)));
+}
+
+bool CheckCommOpPrimReplace(const AnfNodePtr &a, const AnfNodePtr &b) {
+  auto prim_a = GetValueNode<PrimitivePtr>(a);
+  auto prim_b = GetValueNode<PrimitivePtr>(b);
+
+  ValuePtr attr_a_group = prim_a->GetAttr(kAttrGroup);
+  ValuePtr attr_b_group = prim_b->GetAttr(kAttrGroup);
+  if (attr_a_group == nullptr || attr_b_group == nullptr) {
+    MS_LOG(EXCEPTION) << "The communication op " << prim_a->name() << " and " << prim_b->name()
+                      << " must has 'group' attributes.";
+  }
+  return (prim_a->name() == prim_b->name()) &&
+         (GetValue<std::string>(attr_a_group) == GetValue<std::string>(attr_b_group));
+}
+
 bool CSE::BuildOrderGroupForOneGraph(const FuncGraphPtr &fg) {
   MS_EXCEPTION_IF_NULL(fg);
   std::vector<std::size_t> order_group;
@@ -114,16 +138,20 @@ bool CSE::BuildOrderGroupForOneGraph(const FuncGraphPtr &fg) {
       ValueNodePtr value_node = node->cast<ValueNodePtr>();
       auto value = value_node->value();
       MS_EXCEPTION_IF_NULL(value);
-      h = hash_combine(value->hash(), (AbsOf(value_node, true)->hash()));
+      if (IsPrimitiveEquals(prim, prim::kPrimAllReduce)) {
+        h = CalCommOpsPrimHash(prim);
+      } else {
+        h = hash_combine(value->hash(), (AbsOf(value_node, true)->hash()));
+      }
     } else if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
       auto &inputs = cnode->inputs();
       size_t init = 0;
       auto start_iter = inputs.begin();
       // For AllReduce, we create hash from the second input.
-      if (IsPrimitiveCNode(node, prim::kPrimAllReduce)) {
-        start_iter += 1;
-      }
+      // if (IsPrimitiveCNode(node, prim::kPrimAllReduce)) {
+      //   start_iter += 1;
+      // }
       h = std::accumulate(start_iter, inputs.end(), init, [&hashes](std::size_t hash, const AnfNodePtr &node_in) {
         return hash_combine(hash, hashes[node_in]);
       });
@@ -233,6 +261,9 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
   if (main->isa<ValueNode>() && node->isa<ValueNode>()) {
     auto main_value = GetValueNode(main);
     auto node_value = GetValueNode(node);
+    if (IsPrimitiveEquals(main_value->cast<PrimitivePtr>(), prim::kPrimAllReduce)) {
+      return CheckCommOpPrimReplace(main, node);
+    }
     return (AbsOf(main, true) == AbsOf(node, true)) && (*main_value == *node_value);
   } else if (main->isa<CNode>() && node->isa<CNode>()) {
     auto c_main = main->cast<CNodePtr>();
@@ -255,10 +286,10 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
     }
     // Check inputs, all inputs should equal.
     size_t i = kAnfPrimitiveIndex;
-    if (IsPrimitiveCNode(c_main, prim::kPrimAllReduce)) {
-      // For AllReduce, we require inputs except Primitive to be equal, so we compare from the second input.
-      i = kAnfPrimitiveIndex + 1;
-    }
+    // if (IsPrimitiveCNode(c_main, prim::kPrimAllReduce)) {
+    //   // For AllReduce, we require inputs except Primitive to be equal, so we compare from the second input.
+    //   i = kAnfPrimitiveIndex + 1;
+    // }
     for (; i < inputs1.size(); i++) {
       auto input1 = GetReplicatedNode(inputs1[i]);
       auto input2 = GetReplicatedNode(inputs2[i]);
