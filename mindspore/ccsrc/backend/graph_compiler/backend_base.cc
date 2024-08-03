@@ -629,24 +629,24 @@ void MindRTBackendBase::LoadControlNode() {
       // device_context->Initialize();//?
     }
 
-    // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
-    const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
-    for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
-      const auto &subfuncgraphids_json = subfuncgraphids[kSubKernelGraphId];
-      // const auto &graphid_json = subfuncgraphids_json[kGraphId];  //?
-      std::vector<std::vector<GraphId>> kernelgraph_ids;
-      for (auto kernelgraph : subfuncgraphids) {
-        std::vector<GraphId> graphids;
-        for (auto graph : kernelgraph) {
-          graphids.push_back(graph);
-        }
-        kernelgraph_ids.push_back(graphids);
-      }
-      for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-        func_graph_to_kernel_graph_ids.first = context.FindFrontNodeByFrontName(subfuncgraphids_json);  // first
-        func_graph_to_kernel_graph_ids.second = kernelgraph_ids;
-      }
-    }
+    // // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
+    // const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
+    // for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
+    //   const auto &subfuncgraphids_json = subfuncgraphids[kSubKernelGraphId];
+    //   // const auto &graphid_json = subfuncgraphids_json[kGraphId];  //?
+    //   std::vector<std::vector<GraphId>> kernelgraph_ids;
+    //   for (auto kernelgraph : subfuncgraphids) {
+    //     std::vector<GraphId> graphids;
+    //     for (auto graph : kernelgraph) {
+    //       graphids.push_back(graph);
+    //     }
+    //     kernelgraph_ids.push_back(graphids);
+    //   }
+    //   for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+    //     func_graph_to_kernel_graph_ids.first = context.FindFrontNodeByFrontName(subfuncgraphids_json);  // first
+    //     func_graph_to_kernel_graph_ids.second = kernelgraph_ids;
+    //   }
+    // }
 
     std::vector<nlohmann::json> kernelgraphids;
     for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
