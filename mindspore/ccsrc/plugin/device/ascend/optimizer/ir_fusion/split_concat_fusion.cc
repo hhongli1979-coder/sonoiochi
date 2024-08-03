@@ -48,6 +48,7 @@ const AnfNodePtr SplitConcatFusion::Process(const FuncGraphPtr &graph, const Anf
   if (env.find("SplitConcatFusion") != std::string::npos) {
     return nullptr;
   }
+  
 
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(equiv);
