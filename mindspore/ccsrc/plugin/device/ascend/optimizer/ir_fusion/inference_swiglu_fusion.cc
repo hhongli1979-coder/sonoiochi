@@ -15,6 +15,7 @@
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/inference_swiglu_fusion.h"
 #include <vector>
+#include <set>
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/math_ops.h"
@@ -28,6 +29,31 @@
 namespace mindspore {
 namespace opt {
 
+bool InferenceSwiGLUFusion::CheckInputDim(const AnfNodePtr &input_node, const AnfNodePtr &axis_node) const {
+  auto abstract = input_node->abstract();
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (!utils::isa<abstract::AbstractTensor>(abstract)) {
+    MS_LOG(DEBUG) << "The abstract is invalid, it's not a Tensor.";
+    return false;
+  }
+  auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
+  if (abstract_tensor->BuildShape() == nullptr || !utils::isa<abstract::ShapePtr>(abstract_tensor->BuildShape())) {
+    MS_LOG(DEBUG) << "The shape of abstract is invalid.";
+    return false;
+  }
+  auto x_shape = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
+  auto x_rank = SizeToLong(x_shape.size());
+  auto axis_value = axis_node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(axis_value);
+  auto dim = GetValue<int64_t>(axis_value->value());
+  if (dim < -x_rank || dim >= x_rank) {
+    MS_LOG(DEBUG) << "The value of attr [dim] must be in the range [-" << x_rank << ", " << x_rank - 1 << "], but got ["
+                  << dim << "].";
+    return false;
+  }
+  return true;
+}
+
 CNodePtr InferenceSwiGLUFusion::CreateSwiGLUNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                  const EquivPtr &equiv) const {
   MS_LOG(DEBUG) << "start create SwiGLU node";
@@ -40,6 +66,10 @@ CNodePtr InferenceSwiGLUFusion::CreateSwiGLUNode(const FuncGraphPtr &func_graph,
   MS_ASSERT(axis_node != nullptr);
   if (!axis_node->isa<ValueNode>()) {
     MS_LOG(DEBUG) << "axis node is not a value node";
+    return nullptr;
+  }
+  const std::set<TypeId> support_dtype = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeBFloat16};
+  if (!CheckSupportDataType(input_node, support_dtype) || !CheckInputDim(input_node, axis_node)) {
     return nullptr;
   }
   std::vector<AnfNodePtr> glu_inputs = {input_node, axis_node};

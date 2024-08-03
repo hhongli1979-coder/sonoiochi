@@ -33,6 +33,7 @@ class InternalActivation : public InternalKernelMod {
   virtual void SetComputeType(internal::OpParamPtr param_ptr) = 0;
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
+  int64_t dim_;
 };
 }  // namespace kernel
 }  // namespace mindspore
