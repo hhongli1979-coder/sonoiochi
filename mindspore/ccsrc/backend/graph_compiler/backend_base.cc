@@ -640,7 +640,7 @@ void MindRTBackendBase::LoadControlNode() {
 
     for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
       // get funcGraphPtr_id
-      const auto &subfuncgraphptrid = subfuncgraphids[kSubKernelGraphId];
+      const auto subfuncgraphptrid = subfuncgraphids[kSubKernelGraphId];
       // get std::vector<std::vector<GraphId>>
       std::vector<std::vector<GraphId>> kernelgraph_ids;
       for (const auto &kernelgraph : subfuncgraphids) {
