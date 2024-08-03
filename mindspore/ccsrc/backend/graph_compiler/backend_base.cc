@@ -657,21 +657,10 @@ void MindRTBackendBase::LoadControlNode() {
       if (funcgraphptr != sub_graphs_ptr.end()) {
         // func_graph_to_kernel_graph_ids_.insert(std::make_pair(funcgraphptr, kernelgraph_ids));
         func_graph_to_kernel_graph_ids_.insert(
-          std::pair<FuncGraphPtr, std::vector<std::vector<GraphId>>>(funcgraphptr, kernelgraph_ids));
+          std::pair<FuncGraphPtr, std::vector<std::vector<GraphId>>>(*funcgraphptr, kernelgraph_ids));
       } else {
         MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
       }
-      // for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-      //   // get & set funcGraphPtr
-      //   std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
-      //   const auto &funcgraphptr =
-      //     std::find_if(sub_graphs_ptr.begin(), sub_graphs_ptr.end(), sub_graphs_ptr[subfuncgraphptrid]);
-      //   if (funcgraphptr != sub_graphs_ptr.end()) {
-      //     func_graph_to_kernel_graph_ids_.insert(std::make_pair(*funcgraphptr, kernelgraph_ids));
-      //   } else {
-      //     MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
-      //   }
-      // }
     }
 
     const auto &front_control_node_json = controlnode_json[kControlNodeId];
