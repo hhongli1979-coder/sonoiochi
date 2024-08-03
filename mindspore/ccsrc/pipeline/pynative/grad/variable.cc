@@ -71,7 +71,7 @@ ValuePtrList BackwardNode::LazeUpdateZeroGradient(const ValuePtrList &dout, Func
     if (dout[i]->isa<None>()) {
       MS_LOG(DEBUG) << "Op " << name() << " has multi outputs, and exist null dout, now do emit zeros";
       auto zero_value =
-        PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(outputs[i], nullptr, func_builder, SpecialType::kZerosLikeType);
+        PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(outputs[i], nullptr, func_builder, SpecialType::kZerosType);
       MS_EXCEPTION_IF_NULL(zero_value);
       real_dout[i] = zero_value;
     } else {
@@ -111,7 +111,7 @@ AnfNodePtr IrVariable::RealDout() {
   if (static_cast<bool>(MS_UNLIKELY(PyNativeAlgo::AutoGrad::IsZerosLikeNode(ir_function_node()->accumulate_dout())))) {
     ir_function_node()->set_accumulate_dout(PyNativeAlgo::AutoGrad::BuildSpecialNode(
       ir_function_node()->tape(), out_value(), ir_function_node()->accumulate_dout()->abstract(),
-      SpecialType::kZerosLikeType));
+      SpecialType::kZerosType));
   }
   const auto &accumulate_dout = ir_function_node()->accumulate_dout();
   const auto &dout_abs = accumulate_dout->abstract();

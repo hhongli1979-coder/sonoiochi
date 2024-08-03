@@ -2193,7 +2193,7 @@ bool AutoGrad::IsZerosLikeNode(const AnfNodePtr &node) {
     return false;
   }
   auto cnode = node->cast<CNodePtr>();
-  if (IsPrimitiveCNode(cnode, prim::kPrimZerosLike)) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimZeros)) {
     return true;
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) || IsPrimitiveCNode(cnode, prim::kPrimMakeList)) {
@@ -2218,7 +2218,7 @@ ValuePtr AutoGrad::BuildSpecialValueGrad(const ValuePtr &value, const tensor::Ba
     return grad;
   }
   if (value->isa<tensor::BaseTensor>()) {
-    return (type == SpecialType::kZerosLikeType ? func_builder->Zeros(value) : func_builder->Ones(value));
+    return (type == SpecialType::kZerosType ? func_builder->Zeros(value) : func_builder->Ones(value));
   }
   if (value->isa<ValueSequence>()) {
     ValuePtr zero_value = nullptr;
@@ -2250,12 +2250,18 @@ AnfNodePtr AutoGrad::BuildSpecialNode(const KernelGraphPtr &tape, const ValuePtr
                                       const abstract::AbstractBasePtr &abs, const SpecialType &type) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::BaseTensor>()) {
-    auto prim_node =
-      (type == SpecialType::kZerosLikeType ? NewValueNode(std::make_shared<Primitive>(*prim::kPrimZerosLike))
-                                           : NewValueNode(std::make_shared<Primitive>(*prim::kPrimOnesLike)));
-    auto value_node = Common::CreateValueNodeByValue(value, abs);
-    auto special_like_value = tape->FuncGraph::NewCNode({prim_node, value_node});
-    special_like_value->set_abstract(value_node->abstract());
+    auto src_tensor = value->cast<tensor::BaseTensorPtr>();
+    auto prim_node = (type == SpecialType::kZerosType ? NewValueNode(std::make_shared<Primitive>(*prim::kPrimZeros))
+                                                      : NewValueNode(std::make_shared<Primitive>(*prim::kPrimOnes)));
+    auto value_shape = MakeValue(src_tensor->shape());
+    const auto shape_node = NewValueNode(value_shape);
+    shape_node->set_abstract(value_shape->ToAbstract());
+    auto type_value = MakeValue<int64_t>(src_tensor->data_type());
+    const auto type_node = NewValueNode(type_value);
+    type_node->set_abstract(type_value->ToAbstract());
+    auto out_abs = (abs != nullptr ? abs : Common::SetAbstractValueToAnyValue(src_tensor->ToAbstract()));
+    auto special_like_value = tape->FuncGraph::NewCNode({prim_node, shape_node, type_node});
+    special_like_value->set_abstract(out_abs);
     return special_like_value;
   }
   if (value->isa<ValueSequence>()) {

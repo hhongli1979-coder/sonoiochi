@@ -33,7 +33,7 @@ namespace mindspore {
 namespace pynative {
 class PyNativeExecutor;
 using CallBackFn = std::function<VectorRef(const VectorRef &arg_list)>;
-enum class SpecialType { kZerosLikeType = 0, kOnesLikeType = 1 };
+enum class SpecialType { kZerosType = 0, kOnesType = 1 };
 
 namespace PyNativeAlgo {
 // Common function
