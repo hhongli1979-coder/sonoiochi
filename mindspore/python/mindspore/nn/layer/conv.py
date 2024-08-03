@@ -20,6 +20,8 @@ import numpy as np
 
 from mindspore import context
 from mindspore.ops import operations as P
+from mindspore.ops.auto_generate.gen_ops_prim import Convolution
+from mindspore.ops.function.nn_func import pad_ext
 import mindspore.common.dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer, HeUniform, Uniform, _calculate_fan_in_and_fan_out
@@ -30,7 +32,7 @@ from mindspore._extends import cell_attr_register
 from mindspore.nn.cell import Cell
 from mindspore.ops.primitive import _primexpr
 
-__all__ = ['Conv2d', 'Conv2dTranspose', 'Conv1d', 'Conv1dTranspose', 'Conv3d', 'Conv3dTranspose']
+__all__ = ['Conv2d', 'Conv2dTranspose', 'Conv1d', 'Conv1dTranspose', 'Conv3d', 'Conv3dTranspose', 'Conv2dExt']
 
 
 class _Conv(Cell):
@@ -52,14 +54,10 @@ class _Conv(Cell):
                  bias_init,
                  data_format='NCHW',
                  transposed=False,
-                 dtype=mstype.float32):
+                 dtype=mstype.float32,
+                 padding_mode='zeros'):
         """Initialize _Conv."""
         super(_Conv, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, 'in_channels', self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, 'out_channels', self.cls_name)
-        self.kernel_size = kernel_size
-        self.stride = stride
-        self.pad_mode = pad_mode
         self.data_format = Validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.cls_name)
         if context.get_context("device_target") != "GPU" and self.data_format == "NHWC":
             raise ValueError(f"For '{self.cls_name}', the \"NHWC\" format only support in GPU target, "
@@ -72,10 +70,24 @@ class _Conv(Cell):
             for pad in padding:
                 Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
             self.padding = padding
+        elif self.cls_name == 'Conv2dExt' and isinstance(padding, str):
+            if padding == 'same' and any(s != 1 for s in stride):
+                raise ValueError("padding='same' is not supported for strided convolutions")
+            self.padding = padding
         else:
             raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int or tuple(int), "
                             f"but got {type(padding).__name__}.")
 
+        padding_modes_map = {'zeros', 'reflect', 'replicate', 'circular'}
+        if padding_mode not in padding_modes_map:
+            raise ValueError(f"For '{self.cls_name}', the value of 'padding_mode' must be one of '{padding_modes_map}',"
+                             f"but got {padding_mode}.")
+        self.in_channels = Validator.check_positive_int(in_channels, 'in_channels', self.cls_name)
+        self.out_channels = Validator.check_positive_int(out_channels, 'out_channels', self.cls_name)
+        self.kernel_size = kernel_size
+        self.stride = stride
+        self.pad_mode = pad_mode
+        self.padding_mode = padding_mode
         self.dilation = dilation
         self.group = Validator.check_positive_int(group)
         self.has_bias = has_bias
@@ -91,6 +103,18 @@ class _Conv(Cell):
         if out_channels % group != 0:
             raise ValueError(f"For '{self.cls_name}', the 'out_channels' must be divisible by attr 'group', "
                              f"but got 'out_channels': {out_channels} and 'group': {group}.")
+        if isinstance(self.padding, str):
+            self._reversed_padding = [0, 0] * len(kernel_size)
+            if padding == 'same':
+                for d, k, i in zip(dilation, kernel_size,
+                                   range(len(kernel_size) - 1, -1, -1)):
+                    total_padding = d * (k - 1)
+                    left_pad = total_padding // 2
+                    self._reversed_padding[2 * i] = left_pad
+                    self._reversed_padding[2 * i + 1] = (
+                        total_padding - left_pad)
+        else:
+            self._reversed_padding = tuple(x for x in reversed(self.padding) for _ in range(2))
         if transposed:
             shape = [in_channels, out_channels // group, *kernel_size]
         else:
@@ -367,6 +391,93 @@ class Conv2d(_Conv):
         if self.has_bias:
             output = self.bias_add(output, self.bias)
         return output
+
+
+class Conv2dExt(_Conv):
+    r"""
+    2D convolution layer.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> import numpy as np
+        >>> net = mint.nn.Conv2d(120, 240, 4, bias=False)
+        >>> x = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
+        >>> output = net(x).shape
+        >>> print(output)
+        (1, 240, 1024, 640)
+    """
+
+    @cell_attr_register
+    def __init__(self,
+                 in_channels,
+                 out_channels,
+                 kernel_size,
+                 stride=1,
+                 padding=0,
+                 padding_mode='zeros',
+                 dilation=1,
+                 groups=1,
+                 bias=True,
+                 weight_init=None,
+                 bias_init=None,
+                 data_format='NCHW',
+                 dtype=mstype.float32,
+                 pad_mode="pad"):
+        """Initialize Conv2d."""
+        kernel_size = twice(kernel_size)
+        stride = twice(stride)
+        self._dilation = dilation
+        dilation = twice(dilation)
+        self.padding_mode = padding_mode
+        if not dtype:
+            dtype = mstype.float32
+        Validator.check_positive_int(groups, 'groups', self.cls_name)
+        if not (in_channels % groups == 0 and out_channels % groups == 0):
+            raise ValueError(f"The argument 'groups' should be divisible by 'in_channels' " \
+                             f"and 'out_channels', but got groups:{groups}, in_channels:{in_channels}, " \
+                             f"out_channels:{out_channels}.")
+
+        if isinstance(padding, int):
+            padding = (padding,) * 2
+        if isinstance(padding, str):
+            padding_strings_map = {'same', 'valid'}
+            if padding not in padding_strings_map:
+                raise ValueError(f"The value of 'padding' string must be one of '{padding_strings_map}', "
+                                 f"but got {padding}.")
+            pad_mode = padding
+
+        super(Conv2dExt, self).__init__(
+            in_channels,
+            out_channels,
+            kernel_size,
+            stride,
+            pad_mode,
+            padding,
+            dilation,
+            groups,
+            bias,
+            weight_init,
+            bias_init,
+            data_format,
+            dtype=dtype,
+            padding_mode=padding_mode)
+        self.conv2d = Convolution()
+
+    def construct(self, input):
+        if self.padding_mode == "zeros":
+            if isinstance(self.padding, str):
+                return self.conv2d(pad_ext(input, self._reversed_padding, mode="constant", value=0), self.weight,
+                                   self.bias, self.stride, (0, 0), self.dilation, False, (0, 0), self.group)
+
+            return self.conv2d(input, self.weight, self.bias, self.stride, self.padding, self.dilation, False, (0, 0),
+                               self.group)
+
+        return self.conv2d(pad_ext(input, self._reversed_padding, mode=self.padding_mode), self.weight, self.bias,
+                           self.stride, (0, 0), self.dilation, False, (0, 0), self.group)
 
 
 class Conv1d(_Conv):
