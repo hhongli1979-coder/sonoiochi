@@ -633,9 +633,7 @@ void MindRTBackendBase::LoadControlNode() {
     const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
     // get sub_graph_ptr
     MS_EXCEPTION_IF_NULL(root_graph_);
-    auto manager = root_graph_->manager();
-    MS_EXCEPTION_IF_NULL(manager);
-    const auto &sub_graphs = manager->func_graphs_used_total(root_graph_);  // const auto &sub_graphs
+    const auto &sub_graphs = root_graph_->func_graphs_used_total();  // const auto &sub_graphs
     // std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
 
     for (const auto subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
@@ -652,10 +650,12 @@ void MindRTBackendBase::LoadControlNode() {
       }
       // get & set funcGraphPtr
       std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
-      const auto funcgraphptr =
-        std::find_if(sub_graphs_ptr.begin(), sub_graphs_ptr.end(), sub_graphs_ptr[subfuncgraphptrid]);
+      sub_graphs_ptr.push_back(root_graph_);
+      const auto funcgraphptr = std::find_if(
+        sub_graphs_ptr.begin(), sub_graphs_ptr.end(),
+        [subfuncgraphptrid](const FuncGraphPtr &func_graph) { return func_graph->ToString() == subfuncgraphptrid; });
       if (funcgraphptr != sub_graphs_ptr.end()) {
-        func_graph_to_kernel_graph_ids_.insert(std::make_pair(*funcgraphptr, kernelgraph_ids));
+        func_graph_to_kernel_graph_ids_.insert(std::make_pair(funcgraphptr, kernelgraph_ids));
       } else {
         MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
       }
