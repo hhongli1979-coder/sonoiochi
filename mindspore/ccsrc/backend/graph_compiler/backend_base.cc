@@ -636,7 +636,7 @@ void MindRTBackendBase::LoadControlNode() {
     auto manager = root_graph_->manager();
     MS_EXCEPTION_IF_NULL(manager);
     const auto &sub_graphs = manager->func_graphs_used_total(root_graph_);
-    std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
+    // std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
 
     for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
       // get funcGraphPtr_id
@@ -652,8 +652,9 @@ void MindRTBackendBase::LoadControlNode() {
       }
       for (const auto func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
         // get & set funcGraphPtr
+        std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
         for (auto ptr : sub_graphs_ptr) {
-          if (subfuncgraphptrid == ptr->ToString())
+          if (subfuncgraphptrid == *ptr->ToString())
             func_graph_to_kernel_graph_ids.first = *ptr;
           else {
             MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
