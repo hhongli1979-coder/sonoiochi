@@ -638,7 +638,7 @@ void MindRTBackendBase::LoadControlNode() {
     const auto &sub_graphs = manager->func_graphs_used_total(root_graph_);  // const auto &sub_graphs
     // std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
 
-    for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
+    for (const auto subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
       // get funcGraphPtr_id
       const auto subfuncgraphptrid = subfuncgraphids[kSubKernelGraphId];
       // get std::vector<std::vector<GraphId>>
