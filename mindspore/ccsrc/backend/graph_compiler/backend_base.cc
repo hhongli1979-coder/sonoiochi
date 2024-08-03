@@ -650,7 +650,7 @@ void MindRTBackendBase::LoadControlNode() {
         }
         kernelgraph_ids.push_back(graphids);
       }
-      for (const auto unc_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+      for (const auto func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
         // get & set funcGraphPtr
         for (const auto ptr : sub_graphs_ptr) {
           if (subfuncgraphptrid == ptr->ToString())
