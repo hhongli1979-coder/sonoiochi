@@ -1,0 +1,19 @@
+#operator softshrink_grad
+softshrink_grad:
+    args:
+        gradients:
+            dtype: tensor
+        features:
+            dtype: tensor
+        lambd:
+            dtype: float
+            default: 0.5
+            type_cast: int, bool
+            prim_init: True
+    returns:
+        output: 
+            dtype: tensor
+    class:
+        name: SoftShrinkGrad
+    dispatch:
+        enable: True

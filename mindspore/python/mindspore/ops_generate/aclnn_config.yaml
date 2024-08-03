@@ -290,7 +290,8 @@ AsinhExt: 'aclnnAsinh'
 # 174
 
 # 175
-
+SoftShrink: 'aclnnSoftshrink'
+SoftShrinkGrad: 'aclnnSoftshrinkBackward'
 # 176
 Atan2Ext: 'aclnnAtan2'
 # 220
