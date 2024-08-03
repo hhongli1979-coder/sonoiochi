@@ -230,6 +230,15 @@ Value Range:
 """
 DUMP_VALIDATE_BEFORE_RESET_ID = ''
 
+"""
+Name: STRICT_CHECK_CONTEXT
+Function: Whether to check parent context strictly.
+Value Range:
+    1: Enable
+    Default: Disable.
+"""
+STRICT_CHECK_PARENT_CONTEXT = ''
+
 __all__ = [
     "COMPILE_PROFILE",
     "COMPILE_PROFILE_FINISH_ACTION",
@@ -255,4 +264,5 @@ __all__ = [
     "DUMP_IR_DDE_DETAIL",
     "COMBINE_LIKE_GRAPHS",
     "DUMP_VALIDATE_BEFORE_RESET_ID",
+    "STRICT_CHECK_PARENT_CONTEXT"
 ]
