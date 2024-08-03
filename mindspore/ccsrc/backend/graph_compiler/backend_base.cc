@@ -632,10 +632,10 @@ void MindRTBackendBase::LoadControlNode() {
     // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
     const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
     // get sub_graph_ptr
-    MS_EXCEPTION_IF_NULL(root_graph);
-    auto manager = root_graph->manager();
+    MS_EXCEPTION_IF_NULL(root_graph_);
+    auto manager = root_graph_->manager();
     MS_EXCEPTION_IF_NULL(manager);
-    const auto &sub_graphs = manager->func_graphs_used_total(root_graph);
+    const auto &sub_graphs = manager->func_graphs_used_total(root_graph_);
     std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
 
     for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
@@ -653,13 +653,13 @@ void MindRTBackendBase::LoadControlNode() {
       // get & set funcGraphPtr
       for (const auto ptr : sub_graphs_ptr) {
         if (subfuncgraphptrid == ptr->ToString())
-          func_graph_to_kernel_graph_ids.first = ptr;
+          func_graph_to_kernel_graph_ids_.first = ptr;
         else {
           MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
         }
       }
       // set std::vector<std::vector<GraphId>>
-      func_graph_to_kernel_graph_ids[ptr] = kernelgraph_ids;
+      func_graph_to_kernel_graph_ids_[ptr] = kernelgraph_ids;
     }
 
     const auto &front_control_node_json = controlnode_json[kControlNodeId];
