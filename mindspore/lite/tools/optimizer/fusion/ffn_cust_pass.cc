@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #define USE_DEPRECATED_API
-#include "tools/optimizer/fusion/ffn_cust_fusion.h"
+#include "tools/optimizer/fusion/ffn_cust_pass.h"
 #include <memory>
 #include <utility>
 #include <string>
@@ -69,8 +69,7 @@ static std::vector<int64_t> GetTensorShapeParam(const AnfNodePtr &cnode) {
   return shape;
 }
 
-bool FFNCustFusion::CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &weight1,
-                                    const AnfNodePtr &weight2) const {
+bool FFNCustPass::CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &weight1, const AnfNodePtr &weight2) const {
   if (op_attrs_map_.find(kNameFFNNameConf) != op_attrs_map_.end()) {
     auto input_shape = GetTensorShape(input_x, kNumIndex1);
     auto weight1_shape = GetTensorShapeParam(weight1);
@@ -113,7 +112,7 @@ bool FFNCustFusion::CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &w
   return true;
 }
 
-std::unordered_map<std::string, VectorRef> FFNCustFusion::DefinePatterns() const {
+std::unordered_map<std::string, VectorRef> FFNCustPass::DefinePatterns() const {
   MS_LOG(INFO) << "Start define FFN cust fusion patterns.";
   std::unordered_map<std::string, VectorRef> patterns;
   patterns[kNameFFNPatternForSD] = DefineFFNPatterbForSD();
@@ -121,7 +120,7 @@ std::unordered_map<std::string, VectorRef> FFNCustFusion::DefinePatterns() const
   return patterns;
 }
 
-const VectorRef FFNCustFusion::DefineFFNPatterbForSD() const {
+const VectorRef FFNCustPass::DefineFFNPatterbForSD() const {
   // reshape
   MS_LOG(INFO) << "start define FFN fusion pattern for dynamic.";
   const size_t param_num = 8;
@@ -234,7 +233,7 @@ const VectorRef FFNCustFusion::DefineFFNPatterbForSD() const {
   return add4_ref;
 }
 
-const VectorRef FFNCustFusion::DefineFFNPatterbForSDConst() const {
+const VectorRef FFNCustPass::DefineFFNPatterbForSDConst() const {
   // reshape
   MS_LOG(INFO) << "start define FFN fusion pattern for const.";
   const size_t param_num = 8;
@@ -314,8 +313,8 @@ const VectorRef FFNCustFusion::DefineFFNPatterbForSDConst() const {
   return add4_ref;
 }
 
-CNodePtr FFNCustFusion::CreateFFNFusionNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                            const EquivPtr &equiv) const {
+CNodePtr FFNCustPass::CreateFFNFusionNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                          const EquivPtr &equiv) const {
   MS_LOG(INFO) << "Start FFN cust fusion success.";
   MS_CHECK_TRUE_RET(node != nullptr, nullptr);
   auto cnode = node->cast<CNodePtr>();
@@ -388,8 +387,8 @@ CNodePtr FFNCustFusion::CreateFFNFusionNode(const FuncGraphPtr &func_graph, cons
   return ffn_cnode;
 }
 
-AnfNodePtr FFNCustFusion::Process(const std::string &patten_name, const FuncGraphPtr &func_graph,
-                                  const AnfNodePtr &node, const EquivPtr &equiv) const {
+AnfNodePtr FFNCustPass::Process(const std::string &patten_name, const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                const EquivPtr &equiv) const {
   MS_LOG(INFO) << "Do FFN cust fusion, pattern name: " << patten_name << "   " << node->fullname_with_scope();
   if (func_graph == nullptr || node == nullptr || equiv == nullptr) {
     MS_LOG(ERROR) << "Function graph, node or equiv is nullptr!";

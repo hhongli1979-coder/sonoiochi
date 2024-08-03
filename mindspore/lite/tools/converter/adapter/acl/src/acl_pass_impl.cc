@@ -76,7 +76,9 @@
 #include "tools/common/custom_ascend_utils.h"
 #include "tools/optimizer/graph/attr_to_args_pass.h"
 #include "tools/optimizer/fusion/ffn_fusion.h"
-#include "tools/optimizer/fusion/gnsnz_fusion.h"
+#include "tools/optimizer/fusion/ffn_cust_pass.h"
+#include "tools/optimizer/fusion/gnsnz_pass.h"
+#include "tools/optimizer/fusion/gnbmm_pass.h"
 #include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
@@ -105,8 +107,9 @@ constexpr auto kCustomOpGeGluV2Fusion = "GeGluV2Fusion";
 constexpr auto kLayerNormV3Fusion = "LayerNormV3Fusion";
 constexpr auto kFuseAddAndLayernorm = "FuseAddAndLayernorm";
 constexpr auto kCustomOpFFNFusion = "FFNFusion";
-constexpr auto kCustomOpGNSNZFusion = "GNSNZFusion";
-constexpr auto kCustomOpFFNCustFusion = "FFNCustFusion";
+constexpr auto kCustomOpGNSNZPass = "GNSNZPass";
+constexpr auto kCustomOpFFNCustPass = "FFNCustPass";
+constexpr auto kCustomOpGNBMMPass = "GNBMMPass";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
 constexpr auto kFuncType = "func_type";
@@ -617,6 +620,14 @@ void AclPassImpl::AdjustDuplicateNodeName(const FuncGraphPtr &func_graph) {
   }
 }
 
+// this macro is used to reduce Cyclomatic complexity
+#define RUN_OPT_PASS(func_graph, config_name, pass_name)                                                   \
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), #config_name) != plugin_custom_ops.end()) { \
+    MS_LOG(INFO) << "using " << #config_name;                                                              \
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {pass_name}), lite::RET_ERROR,                    \
+                      #config_name " op pass failed.");                                                    \
+  }
+
 STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
   auto plugin_custom_ops = user_options_cfg_.plugin_custom_ops;
   MS_LOG(INFO) << "plugin_custom_ops: " << plugin_custom_ops;
@@ -648,7 +659,7 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNFusion}), lite::RET_ERROR, "FFN op pass failed.");
   } else if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFNCust") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using FFNCust";
-    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNCustFusion}), lite::RET_ERROR,
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNCustPass}), lite::RET_ERROR,
                       "FFNCust op pass failed.");
   }
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
@@ -671,7 +682,7 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GNSNZ") != plugin_custom_ops.end() &&
       find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") == plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using GNSNZ";
-    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGNSNZFusion}), lite::RET_ERROR,
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGNSNZPass}), lite::RET_ERROR,
                       "GNSNZ op pass failed.");
   } else if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
              find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
@@ -679,6 +690,7 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion}), lite::RET_ERROR,
                       "GroupNormSilu op pass failed.");
   }
+  RUN_OPT_PASS(func_graph, GNBMM, kCustomOpGNBMMPass);
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "BatchMatmulToMatmul") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using BMM2MM";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kAdjustMatmulPass}), lite::RET_ERROR,
