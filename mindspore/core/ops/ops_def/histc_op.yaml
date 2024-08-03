@@ -1,0 +1,21 @@
+#operator histc
+histc:
+  args:
+    input:
+      dtype: tensor
+    bins:
+      dtype: int
+      default: 100
+    min:
+      dtype: number
+      default: 0.0
+    max:
+      dtype: number
+      default: 0.0
+  returns:
+    output:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True

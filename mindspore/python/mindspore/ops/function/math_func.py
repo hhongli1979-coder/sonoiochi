@@ -49,7 +49,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax_ext, mean_ext_op,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
                                          acosh_ext, asin_ext, asinh_ext, median_ext_op, median_dim_op, xlogy_op,
-                                         xlogy_scalar_other_op, xlogy_scalar_self_op)
+                                         xlogy_scalar_other_op, xlogy_scalar_self_op, histc_op)
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
@@ -4255,8 +4255,7 @@ def histc(input, bins=100, min=0., max=0.):
     if not isinstance(max, (int, float)):
         raise TypeError(f"For 'histc', parameter 'max' must be an int or float, but got {type(max)}.")
 
-    histogram_op = _get_cache_prim(P.Histogram)(bins, float(min), float(max))
-    return histogram_op(input)
+    return histc_op(input, bins, float(min), float(max))
 
 
 def logspace(start, end, steps, base=10, *, dtype=mstype.float32):
