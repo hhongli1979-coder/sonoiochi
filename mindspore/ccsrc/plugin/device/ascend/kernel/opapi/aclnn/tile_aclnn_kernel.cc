@@ -46,10 +46,24 @@ transform::aclIntArray *GetAdaptedMultiples(KernelTensor *x_tensor, KernelTensor
   return transform::ConvertType(multiples_vector);
 }
 }  // namespace
+TileAscend::TileAscend() : AclnnKernelMod(std::move("aclnnRepeat")) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->IsEnableInferBoost()) {
+    release_dims_array_ = true;
+    if (common::GetEnv("MS_ACLNN_TILE_RELEASE") == "off") {
+      release_dims_array_ = false;
+    }
+  }
+}
+
 void TileAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
   auto dims = GetAdaptedMultiples(inputs[kIndex0], inputs[kIndex1]);
   GetWorkspaceForResize(inputs[kIndex0], dims, outputs[kIndex0]);
+  if (release_dims_array_ && dims != nullptr) {
+    transform::Release(dims);
+  }
 }
 
 bool TileAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
@@ -58,6 +72,9 @@ bool TileAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::ve
   auto dims = GetAdaptedMultiples(inputs[kIndex0], inputs[kIndex1]);
   ParseGenExecutor(GEN_EXECUTOR(op_type_, inputs[kIndex0], dims, outputs[kIndex0]));
   RunOp(stream_ptr, workspace);
+  if (release_dims_array_ && dims != nullptr) {
+    transform::Release(dims);
+  }
   return true;
 }
 
