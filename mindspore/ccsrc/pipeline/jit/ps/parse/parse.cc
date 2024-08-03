@@ -470,6 +470,32 @@ bool CheckMiddleGraphOutputPyInterpret(
 
   return false;
 }
+
+bool CheckNeedGetInterpretObj(const py::object &obj) {
+  if (!py::hasattr(obj, fallback::kConvertToInterpretNode)) {
+    return false;
+  }
+  return py::cast<bool>(python_adapter::GetPyObjAttr(obj, fallback::kConvertToInterpretNode));
+}
+
+void SearchGetitemOp(const AnfNodePtr &assigned_node) {
+  if (!assigned_node->isa<CNode>()) {
+    return;
+  }
+  auto cnode = assigned_node->cast<CNodePtr>();
+  if (IsPrimitiveCNode(cnode, prim::kPrimResolve)) {
+    auto symbol = GetValueNode<SymbolPtr>(cnode->input(2));
+    if (symbol->symbol() == NAMED_PRIMITIVE_GETITEM) {
+      cnode->set_user_data<bool>(fallback::kConvertToInterpretNode, std::make_shared<bool>(true));
+      return;
+    }
+  }
+  for (auto input : cnode->inputs()) {
+    if (input->isa<CNode>()) {
+      SearchGetitemOp(input);
+    }
+  }
+}
 }  // namespace
 
 // Transform tail call to parallel call.
@@ -2021,22 +2047,48 @@ AnfNodePtr Parser::GetSetAttrFromMap(const std::string &obj_name, const std::str
   return nullptr;
 }
 
+bool Parser::NeedGetAttrWithInterpret(const std::string &obj_name, const std::string &attr_name,
+                                      const FuncGraphPtr &cur_fg, bool possible_convert_to_interpret) {
+  auto iter = convert_interpret_map_.find(obj_name);
+  if (iter != convert_interpret_map_.end()) {
+    auto attr_iter = iter->second.find(attr_name);
+    if (attr_iter != iter->second.end()) {
+      auto fg = attr_iter->second;
+      return fg == cur_fg;
+    }
+  } else {
+    if (possible_convert_to_interpret) {
+      auto attr_map = std::map<std::string, FuncGraphPtr>();
+      (void)attr_map.emplace(std::make_pair(attr_name, cur_fg));
+      (void)convert_interpret_map_.emplace(std::make_pair(obj_name, attr_map));
+      return true;
+    }
+  }
+  return false;
+}
+
 AnfNodePtr Parser::MakeGetAttrWithInterpret(const std::string &obj_name, const std::string &attr_name,
-                                            const py::object &getattr_obj, const FuncGraphPtr &cur_fg) {
+                                            const py::object &getattr_obj, const FuncGraphPtr &cur_fg,
+                                            bool possible_convert_to_interpret) {
   AnfNodePtr setattr_node = GetSetAttrFromMap(obj_name, attr_name);
   AnfNodePtr op_node = NewValueNode(prim::kPrimGetAttr);
   AnfNodePtr attr_node = NewValueNode(attr_name);
   AnfNodePtr ret_node = nullptr;
-  if (setattr_node != nullptr) {
+  bool convert_interpret = NeedGetAttrWithInterpret(obj_name, attr_name, cur_fg, possible_convert_to_interpret);
+  if (setattr_node != nullptr || convert_interpret) {
     const auto &interpreted_obj = std::make_shared<InterpretedObject>(getattr_obj);
     AnfNodePtr value_node = NewValueNode(interpreted_obj);
-    auto prev_setattr_fg = setattr_node->func_graph();
-    MS_EXCEPTION_IF_NULL(prev_setattr_fg);
-    if (prev_setattr_fg != cur_fg) {
-      ret_node = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node});
+    if (setattr_node != nullptr) {
+      auto prev_setattr_fg = setattr_node->func_graph();
+      MS_EXCEPTION_IF_NULL(prev_setattr_fg);
+      if (prev_setattr_fg != cur_fg) {
+        ret_node = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node});
+      } else {
+        // Only add to new setattr node input if two nodes is in the same graph.
+        ret_node = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node, setattr_node});
+      }
     } else {
-      // Only add to new setattr node input if two nodes is in the same graph.
-      ret_node = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node, setattr_node});
+      ret_node = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node});
     }
     ret_node->set_user_data<bool>(fallback::kObjectAttrChange, std::make_shared<bool>(true));
   }
@@ -2074,9 +2126,11 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   // Process the node attr
   auto attr_str = python_adapter::GetPyObjAttr(node, "attr").cast<std::string>();
   AnfNodePtr attr_node = NewValueNode(attr_str);
+  bool need_get_interpret = CheckNeedGetInterpretObj(node);
 
   // Process the attr body
   py::object value_body = python_adapter::GetPyObjAttr(node, "value");
+  value_body.attr(fallback::kConvertToInterpretNode) = py::bool_(need_get_interpret);
   MS_LOG(DEBUG) << "node: " << node << ", attr: " << attr_str << ", value: " << value_body;
 
   // if getting class value 'self', eg: self.xx, use self object.
@@ -2096,7 +2150,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
     obj_name = "self";
     getattr_obj = ast()->obj();
     AnfNodePtr ret_node;
-    AnfNodePtr getattr_node = MakeGetAttrWithInterpret(obj_name, attr_str, getattr_obj, cur_fg);
+    AnfNodePtr getattr_node = MakeGetAttrWithInterpret(obj_name, attr_str, getattr_obj, cur_fg, need_get_interpret);
     // If setattr before, should make the getattr call into PyExecute also.
     if (getattr_node != nullptr) {
       ret_node = getattr_node;
@@ -2171,7 +2225,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   }
   const bool got_obj = !py::isinstance<py::none>(getattr_obj);
   if (got_obj) {
-    AnfNodePtr getattr_node = MakeGetAttrWithInterpret(obj_name, attr_str, getattr_obj, cur_fg);
+    AnfNodePtr getattr_node = MakeGetAttrWithInterpret(obj_name, attr_str, getattr_obj, cur_fg, need_get_interpret);
     // If setattr before, should make the getattr call into PyExecute also.
     if (getattr_node != nullptr) {
       attr_cnode = getattr_node;
@@ -2490,6 +2544,10 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
   AnfNodePtr op_getitem = block->MakeResolveOperation(NAMED_PRIMITIVE_GETITEM);
   py::object value_node = python_adapter::GetPyObjAttr(node, "value");
   py::object slice_node = python_adapter::GetPyObjAttr(node, "slice");
+  bool need_get_interpret = CheckNeedGetInterpretObj(node);
+  if (need_get_interpret) {
+    value_node.attr(fallback::kConvertToInterpretNode) = py::bool_(true);
+  }
   AnfNodePtr value = ParseExprNode(block, value_node);
   AnfNodePtr slice = ParseExprNode(block, slice_node);
   MS_EXCEPTION_IF_NULL(block->func_graph());
@@ -2517,6 +2575,9 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
     new_node = block->func_graph()->NewCNodeInOrder({getitem_node, slice});
     getitem_node->set_user_data<py::object>("__getitem__", std::make_shared<py::object>(value_obj));
   } else {
+    if (need_get_interpret) {
+      op_getitem->set_user_data<bool>(fallback::kConvertToInterpretNode, std::make_shared<bool>(true));
+    }
     new_node = block->func_graph()->NewCNodeInOrder({op_getitem, value, slice});
   }
 
@@ -4037,7 +4098,7 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
 
 CNodePtr Parser::MakeSetitemNode(const FunctionBlockPtr &block, const py::object &value_obj,
                                  const py::object &slice_obj, const AnfNodePtr &assigned_node,
-                                 const AnfNodePtr &value_node) {
+                                 const AnfNodePtr &value_node, bool need_get_interpret_obj) {
   AnfNodePtr op_setitem = block->MakeResolveOperation(NAMED_PRIMITIVE_SETITEM);
   auto value_id = python_adapter::GetPyObjAttr(value_obj, "id");
   AnfNodePtr slice_node = ParseExprNode(block, slice_obj);
@@ -4051,6 +4112,10 @@ CNodePtr Parser::MakeSetitemNode(const FunctionBlockPtr &block, const py::object
       return block->func_graph()->NewCNodeInOrder({setitem_node, slice_node, assigned_node});
     }
   }
+  if (need_get_interpret_obj) {
+    op_setitem->set_user_data<bool>(fallback::kConvertToInterpretNode, std::make_shared<bool>(true));
+    (void)SearchGetitemOp(assigned_node);
+  }
   return block->func_graph()->NewCNodeInOrder({op_setitem, value_node, slice_node, assigned_node});
 }
 
@@ -4059,12 +4124,20 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
   MS_EXCEPTION_IF_NULL(block);
   py::object value_obj = python_adapter::GetPyObjAttr(target, "value");
   py::object slice_obj = python_adapter::GetPyObjAttr(target, "slice");
+  auto ast_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, value_obj)));
+  bool enable_list_dict_inplace = fallback::EnableFallbackListDictInplace();
+  bool is_self = ast_->IsClassMemberOfSelf(value_obj);
+  bool need_get_interpret_node = false;
+  if ((ast_type == AST_SUB_TYPE_SUBSCRIPT && enable_list_dict_inplace) ||
+      (ast_type == AST_SUB_TYPE_ATTRIBUTE && !is_self)) {
+    value_obj.attr(fallback::kConvertToInterpretNode) = py::bool_(true);
+    need_get_interpret_node = true;
+  }
   AnfNodePtr value_node = ParseExprNode(block, value_obj);
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  auto setitem_app = MakeSetitemNode(block, value_obj, slice_obj, assigned_node, value_node);
   // Getitem apply should return the sequence data structure itself
   std::string var_name;
-  if (ast_->IsClassMemberOfSelf(value_obj)) {
+  if (is_self) {
     auto attr_name = value_obj.attr("attr").cast<std::string>();
     var_name = "self." + attr_name;
     if (!py::hasattr(ast()->obj(), common::SafeCStr(attr_name))) {
@@ -4088,11 +4161,12 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
                                 << trace::GetDebugInfoStr(value_node->debug_info());
       }
     }
+    auto setitem_app = MakeSetitemNode(block, value_obj, slice_obj, assigned_node, value_node, true);
     block->WriteVariable(var_name, setitem_app);
     return;
   }
-  if (AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, value_obj))) ==
-      AST_SUB_TYPE_SUBSCRIPT) {
+  auto setitem_app = MakeSetitemNode(block, value_obj, slice_obj, assigned_node, value_node, need_get_interpret_node);
+  if (!enable_list_dict_inplace && ast_type == AST_SUB_TYPE_SUBSCRIPT) {
     if (IsSubscriptReferenceType(value_obj)) {
       HandleAssignSubscript(block, value_obj, setitem_app);
       return;

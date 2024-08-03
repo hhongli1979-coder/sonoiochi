@@ -894,7 +894,8 @@ AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_gra
 
   // Generate PyInterpret node with
   auto local_dict = func_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), key_value_name_tuple, key_value_tuple});
-  auto res = CreatePyInterpretCNode(func_graph, script_str, py::dict(), local_dict, key_value_name_tuple->debug_info());
+  auto res =
+    CreatePyInterpretCNodeInOrder(func_graph, script_str, py::dict(), local_dict, key_value_name_tuple->debug_info());
   res->set_user_data(kCheckListDictInplace, std::make_shared<bool>(true));
   MS_LOG(DEBUG) << "Generate PyInterpret node: " << res->DebugString();
   return res;

@@ -49,6 +49,7 @@ class MultitypeFuncGraph : public MetaFuncGraph {
 
   void set_doc_url(const std::string &doc_url) { doc_url_ = doc_url; }
   void set_need_raise() { need_raise_ = true; }
+  void set_need_convert() { need_convert_ = true; }
   void set_meta_obj(const py::object &obj) { meta_obj_ = obj; }
   FuncGraphPtr GenerateFromTypes(const TypePtrList &types) override;
   size_t GetPyFnCacheSize() const { return fn_cache_py_.size(); }
@@ -63,6 +64,7 @@ class MultitypeFuncGraph : public MetaFuncGraph {
   std::string doc_url_;
   py::object meta_obj_ = py::none();
   bool need_raise_ = false;
+  bool need_convert_ = false;
 };
 using MultitypeFuncGraphPtr = std::shared_ptr<MultitypeFuncGraph>;
 bool CheckDictContainsAny(const std::vector<std::pair<mindspore::ValuePtr, mindspore::TypePtr>> &key_values);

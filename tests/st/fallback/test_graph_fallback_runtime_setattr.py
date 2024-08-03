@@ -988,3 +988,113 @@ def test_type_of_getattr_after_setattr():
     net = Net()
     res = net()
     assert np.all(res.asnumpy() == np.array([[1, 2, 8, 4, 8]]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_with_setitem_1():
+    """
+    Feature: Enable setattr by using setitem.
+    Description: Support setattr by using setitem.
+    Expectation: No exception.
+    """
+    class TestNet(nn.Cell):
+        def __init__(self, origin_input):
+            super(TestNet, self).__init__()
+            self.data = origin_input
+
+        def construct(self):
+            self.data[0] = 2
+            return self.data
+
+    test_net = TestNet([1, 2, 3, 4])
+    ret = test_net()
+    assert ret == [2, 2, 3, 4]
+    assert test_net.data == [2, 2, 3, 4]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_with_setitem_2():
+    """
+    Feature: Enable setattr by using setitem.
+    Description: Support setattr by using setitem.
+    Expectation: No exception.
+    """
+    class TestNet(nn.Cell):
+        def __init__(self):
+            super(TestNet, self).__init__()
+            self.obj = [OuterAssignTarget()]
+            self.obj[0].a.b.x = [{'eps': 1}]
+
+        def construct(self):
+            self.obj[0].a.b.x[0]['eps'] = 2
+            return self.obj[0].a.b.x
+
+    test_net = TestNet()
+    ret = test_net()
+    assert ret == [{'eps': 2}]
+    assert test_net.obj[0].a.b.x == [{'eps': 2}]
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_with_setitem_3():
+    """
+    Feature: Enable setattr by using setitem.
+    Description: Support setattr by using setitem.
+    Expectation: No exception.
+    """
+    @jit_class
+    class Inner:
+        def __init__(self):
+            self.x = [1, 2, 3]
+
+    @jit
+    def foo():
+        y = obj.x
+        obj.x[1] = obj.x[1] + 1
+        return y
+
+    obj = Inner()
+    assert obj.x == [1, 2, 3]
+    res = foo()
+    assert res == [1, 3, 3]
+    assert obj.x == [1, 3, 3]
+    print(obj, obj.x)
+    res = foo()
+    assert res == [1, 4, 3]
+    assert obj.x == [1, 4, 3]
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_with_setitem_4():
+    """
+    Feature: Enable setattr by using setitem.
+    Description: Support setattr by using setitem.
+    Expectation: No exception.
+    """
+    data_obj1 = OuterAssignTarget()
+    data_obj1.a.b.x = [1, 2, 3]
+
+    @ms.jit
+    def simple_assign_global_obj_attr1():
+        data_obj1.a.b.x[0] = 2
+        return data_obj1.a.b.x
+
+    res = simple_assign_global_obj_attr1()
+    assert data_obj1.a.b.x == [2, 2, 3]
+    assert res == [2, 2, 3]
