@@ -652,7 +652,7 @@ void MindRTBackendBase::LoadControlNode() {
       }
       // get & set funcGraphPtr
       std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
-      const auto &funcgraphptr =
+      const auto funcgraphptr =
         std::find_if(sub_graphs_ptr.begin(), sub_graphs_ptr.end(), sub_graphs_ptr[subfuncgraphptrid]);
       if (funcgraphptr != sub_graphs_ptr.end()) {
         func_graph_to_kernel_graph_ids_.insert(std::make_pair(*funcgraphptr, kernelgraph_ids));
