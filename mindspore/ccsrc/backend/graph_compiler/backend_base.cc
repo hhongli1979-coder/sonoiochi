@@ -650,16 +650,18 @@ void MindRTBackendBase::LoadControlNode() {
         }
         kernelgraph_ids.push_back(graphids);
       }
-      // get & set funcGraphPtr
-      for (const auto ptr : sub_graphs_ptr) {
-        if (subfuncgraphptrid == ptr->ToString())
-          func_graph_to_kernel_graph_ids_.first = ptr;
-        else {
-          MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
+      for (const auto unc_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+        // get & set funcGraphPtr
+        for (const auto ptr : sub_graphs_ptr) {
+          if (subfuncgraphptrid == ptr->ToString())
+            func_graph_to_kernel_graph_ids.first = ptr;
+          else {
+            MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
+          }
         }
+        // set std::vector<std::vector<GraphId>>
+        func_graph_to_kernel_graph_ids[ptr] = kernelgraph_ids;
       }
-      // set std::vector<std::vector<GraphId>>
-      func_graph_to_kernel_graph_ids_[ptr] = kernelgraph_ids;
     }
 
     const auto &front_control_node_json = controlnode_json[kControlNodeId];
