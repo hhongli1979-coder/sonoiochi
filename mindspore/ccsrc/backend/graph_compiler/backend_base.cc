@@ -635,22 +635,22 @@ void MindRTBackendBase::LoadControlNode() {
     MS_EXCEPTION_IF_NULL(root_graph_);
     auto manager = root_graph_->manager();
     MS_EXCEPTION_IF_NULL(manager);
-    auto sub_graphs = manager->func_graphs_used_total(root_graph_);  // const auto &sub_graphs
+    const auto &sub_graphs = manager->func_graphs_used_total(root_graph_);  // const auto &sub_graphs
     // std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
 
     for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
       // get funcGraphPtr_id
-      auto subfuncgraphptrid = subfuncgraphids[kSubKernelGraphId];
+      const auto &subfuncgraphptrid = subfuncgraphids[kSubKernelGraphId];
       // get std::vector<std::vector<GraphId>>
       std::vector<std::vector<GraphId>> kernelgraph_ids;
-      for (auto kernelgraph : subfuncgraphids) {
+      for (const auto &kernelgraph : subfuncgraphids) {
         std::vector<GraphId> graphids;
-        for (auto graph : kernelgraph) {
+        for (const auto &graph : kernelgraph) {
           graphids.push_back(graph);
         }
         kernelgraph_ids.push_back(graphids);
       }
-      for (const auto func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+      for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
         // get & set funcGraphPtr
         std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
         const auto &funcgraphptr =
