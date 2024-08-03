@@ -127,6 +127,11 @@ class ArrayValue {
   std::set<size_t> unknown_value_indexes_;
 };
 
+#define RETURN_IF_OPTIONAL_HAS_VALUE(opt) \
+  if (opt.has_value()) {                  \
+    return opt.value();                   \
+  }
+
 // This interface is only used to get value for scalar data.
 template <typename T>
 MS_CORE_API std::optional<T> GetScalarValue(const ValuePtr &value);
