@@ -51,7 +51,7 @@ from mindspore.ops.auto_generate import stack_ext as stack
 # 7
 
 # 8
-
+from mindspore.ops.auto_generate import log_softmax_ext as log_softmax
 # 9
 from mindspore.ops.auto_generate import masked_select
 from mindspore.ops.function.math_func import cross
@@ -173,7 +173,7 @@ from mindspore.ops.functional import logical_not
 # 67
 from mindspore.ops.functional import logical_or
 # 68
-
+from mindspore.ops.functional import logical_xor
 # 69
 from mindspore.ops.functional import less_equal, le
 # 70
@@ -1001,7 +1001,7 @@ __all__ = [
     # 7
     'zeros',
     # 8
-
+    'log_softmax',
     # 9
 
     # 10
@@ -1125,7 +1125,7 @@ __all__ = [
     # 67
     'logical_or',
     # 68
-
+    'logical_xor',
     # 69
     'less_equal',
     'le',

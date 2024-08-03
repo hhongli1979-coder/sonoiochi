@@ -104,6 +104,7 @@ Pointwise Operations
     mindspore.mint.logical_and
     mindspore.mint.logical_not
     mindspore.mint.logical_or
+    mindspore.mint.logical_xor
     mindspore.mint.mul
     mindspore.mint.neg
     mindspore.mint.negative
@@ -313,6 +314,7 @@ Non-linear activation functions
     mindspore.mint.nn.functional.hardswish
     mindspore.mint.nn.functional.layer_norm
     mindspore.mint.nn.functional.leaky_relu
+    mindspore.mint.nn.functional.log_softmax
     mindspore.mint.nn.functional.relu
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
