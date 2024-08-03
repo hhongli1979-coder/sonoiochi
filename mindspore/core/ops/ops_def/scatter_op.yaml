@@ -11,11 +11,12 @@ scatter:
             dtype: tensor
         reduce:
             dtype: int
+            default: "'none'"
+            arg_handler: str_to_enum
     returns:
         out:
             dtype: tensor
     dispatch:
         enable: True
-        Ascend: ScatterAscend
     function:
         disable: True

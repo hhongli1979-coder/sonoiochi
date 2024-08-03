@@ -93,6 +93,10 @@ StrToEnumMap StrToPadModeMap = {
   {"PAD", PadMode::PAD}, {"SAME", PadMode::SAME}, {"VALID", PadMode::VALID}, {"FULL", PadMode::FULL}};
 REG_STRING_TO_ENUM_COMMON(pad_mode, StrToPadModeMap)
 
+// Reduce
+StrToEnumMap StrToReduceMap = {{"NONE", Reduce::REDUCE_NONE}, {"ADD", Reduce::ADD}, {"MULTIPLE", Reduce::MULTIPLY}};
+REG_STRING_TO_ENUM_SPECIAL(reduce, StrToReduceMap)
+
 // Reduction
 StrToEnumMap StrToReductionMap = {{"SUM", Reduction::REDUCTION_SUM},
                                   {"MEAN", Reduction::MEAN},
