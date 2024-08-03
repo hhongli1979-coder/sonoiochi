@@ -37,5 +37,9 @@ acme::AcmeOpPtr AcmeAddLayerNorm::CreateKernel(const acme::InputsImmutableInfoLi
   MS_LOG(INFO) << "Create kernel: " << acme::kAcmeAddLayerNormOpName << " eps: " << param.eps;
   return acme::CreateAddLayerNormOp(inputs_ii, outputs_ii, param, acme::kAcmeAddLayerNormOpName);
 }
+
+MS_ACME_KERNEL_FACTORY_REG(AddLayerNorm, acme::kAcmeAddLayerNormOpName, AcmeAddLayerNorm);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(AddLayerNorm, INPUT_NUM_4, INDEX_0, INDEX_1, INDEX_2, INDEX_3);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(AddLayerNorm, OUTPUT_NUM_4, INDEX_0, INDEX_1, INDEX_2, INDEX_3);
 }  // namespace kernel
 }  // namespace mindspore
