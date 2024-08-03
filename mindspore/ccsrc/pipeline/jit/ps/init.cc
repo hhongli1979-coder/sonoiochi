@@ -48,6 +48,7 @@
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
 
 #include "pybind_api/gil_scoped_long_running.h"
+#include "pipeline/transformer_boost/transformer_boost.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
@@ -136,6 +137,13 @@ void RegFrameworkPythonProfileRecorder(py::module *m) {
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
 
+void RegTransformerBoost(const py::module *m) {
+  (void)py::class_<transformer_boost::TransformerBoost, std::shared_ptr<transformer_boost::TransformerBoost>>(
+    *m, "TransformerBoost")
+    .def(py::init<const std::string &>())
+    .def("init", &transformer_boost::TransformerBoost::init, "init")
+    .def("forward", &transformer_boost::TransformerBoost::forward, py::arg("input"), py::arg("input"), "forward");
+}
 }  // namespace profiler
 }  // namespace mindspore
 #endif  // ENABLE_SECURITY
@@ -181,6 +189,7 @@ void RegModule(py::module *m) {
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
+  mindspore::profiler::RegTransformerBoost(m);
   mindspore::ops::RegOpEnum(m);
 }
 

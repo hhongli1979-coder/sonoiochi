@@ -368,6 +368,7 @@ set(SUB_COMP
         pipeline/jit/ps
         pipeline/jit/pi
         pipeline/pynative
+        pipeline/transformer_boost
         pybind_api
 )
 

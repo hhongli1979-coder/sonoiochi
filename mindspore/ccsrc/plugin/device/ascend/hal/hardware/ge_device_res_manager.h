@@ -35,6 +35,8 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+std::string GetCurrentDir();
+
 class GeHostAddress : public cpu::CPUDeviceAddress {
  public:
   GeHostAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
@@ -98,6 +100,7 @@ class GeDeviceResManager : public DeviceResManager {
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
+  void DefragMemory() override;
 
   size_t GetMaxUsedMemorySize() const override;
 

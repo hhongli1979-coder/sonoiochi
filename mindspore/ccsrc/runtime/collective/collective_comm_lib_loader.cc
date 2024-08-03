@@ -16,6 +16,8 @@
 
 #include "runtime/collective/collective_comm_lib_loader.h"
 
+#include "utils/dlopen_macro.h"
+
 namespace mindspore {
 namespace device {
 bool CollectiveCommLibLoader::Initialize() {
