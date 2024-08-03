@@ -655,13 +655,13 @@ void MindRTBackendBase::LoadControlNode() {
         std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
         const auto &funcgraphptr =
           std::find_if(sub_graphs_ptr.begin(), sub_graphs_ptr.end(), sub_graphs_ptr[subfuncgraphptrid]);
-        if (funcgraphptr != sub_graphs_ptr.end())
-          func_graph_to_kernel_graph_ids.first = sub_graphs_ptr[subfuncgraphptrid];
+        if (funcgraphptr != sub_graphs_ptr.end()) func_graph_to_kernel_graph_ids.first = *funcgraphptr;
+        // func_graph_to_kernel_graph_ids.first = sub_graphs_ptr[subfuncgraphptrid];
         else {
           MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
         }
         // set std::vector<std::vector<GraphId>>
-        func_graph_to_kernel_graph_ids[sub_graphs_ptr[subfuncgraphptrid]] = kernelgraph_ids;
+        func_graph_to_kernel_graph_ids[*funcgraphptr] = kernelgraph_ids;
       }
     }
 
