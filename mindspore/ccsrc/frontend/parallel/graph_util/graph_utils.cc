@@ -1125,12 +1125,22 @@ Status UpdateReshapeShapeValue(const CNodePtr &reshape_cnode, const CNodePtr &sh
   Arrangement dev_arr = tensor_info.tensor_layout().device_arrangement();
   TensorRedistributionPtr tensor_redistribution = GetTensorRedistributionFromCNode(reshape_cnode);
 
+  MS_LOG(INFO) << "shape: " << shape << ", tensor_map: " << tensor_map.array() << ", dev_arr: " << dev_arr.array();
   std::vector<AnfNodePtr> make_tuple_inputs;
   std::string instance_name = std::string(REDISTRIBUTION_OP) + "_replace_reshape";
   for (size_t i = 0; i < shape.size(); ++i) {
     if (shape[i] > 0) {
-      // Get const value and set to make_tuple_inputs.
-      auto const_val_node = NewValueNode(MakeValue(shape[i]));
+      ValueNodePtr const_val_node = nullptr;
+      if (tensor_map.array().size() == shape.size() && tensor_map.GetDimByIdx(i) != -1) {
+        int64_t scalar = dev_arr.GetDimByReverseIdx(tensor_map.GetDimByIdx(i));
+        MS_EXCEPTION_IF_CHECK_FAIL(shape[i] % scalar == 0,
+                                   "Const shape cannot be divided for index " + std::to_string(i));
+        int64_t partial_shape = shape[i] / scalar;
+        const_val_node = NewValueNode(MakeValue(partial_shape));
+      } else {
+        // Get const value and set to make_tuple_inputs.
+        const_val_node = NewValueNode(MakeValue(shape[i]));
+      }
       make_tuple_inputs.emplace_back(const_val_node);
       MS_LOG(INFO) << "Create ValueNode " << shape[i];
       continue;
