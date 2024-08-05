@@ -666,7 +666,7 @@ void MindRTBackendBase::LoadControlNode() {
       if (funcgraphptr != sub_graphs_ptr.end()) {
         // func_graph_to_kernel_graph_ids_.insert(std::make_pair(funcgraphptr, kernelgraph_ids));
         func_graph_to_kernel_graph_ids_.insert(
-          std::pair<FuncGraphPtr, std::vector<std::vector<GraphId>>>(*funcgraphptr, kernelgraph_ids));
+          std::pair<FuncGraphPtr, std::vector<std::vector<GraphId>>>(*funcgraphptr, sub_graph_ids));
       } else {
         MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << sub_func_graph_ptr_id_json << ".";
       }
