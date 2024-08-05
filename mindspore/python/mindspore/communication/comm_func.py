@@ -201,6 +201,7 @@ def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, async
     """
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For all_reduce, the input tensor must be tensor")
+    group = _get_group(group)
     all_reduce_op = _get_cache_prim(P.AllReduce)(op=op, group=group)
     output = all_reduce_op(tensor)
     return _deal_comm_outputs(output, async_op)
@@ -265,6 +266,7 @@ def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP, async_op=F
 
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For all_gather_into_tensor, the input tensor must be tensor")
+    group = _get_group(group)
     all_gather_op = _get_cache_prim(P.AllGather)(group=group)
     output = all_gather_op(tensor)
     return _deal_comm_outputs(output, async_op)

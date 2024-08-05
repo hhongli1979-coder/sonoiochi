@@ -52,7 +52,7 @@ tensor::BaseTensorPtr InnerCommAllReduceCPUCustomize(const std::shared_ptr<OpRun
       PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
 
     // Launch kernel
-    PyBoostUtils::LaunchKernel(op->primitive(), device_context, input_address_info, output_address_info, true);
+    PyBoostUtils::LaunchKernel(op->primitive(), device_context, input_address_info, output_address_info, op->stream_id(), true);
   }));
   MS_LOG(DEBUG) << "InnerCommAllReduce call end";
   return op->output(0);
