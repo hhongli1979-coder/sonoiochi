@@ -637,34 +637,34 @@ void MindRTBackendBase::LoadControlNode() {
     const auto &sub_graphs = root_graph_->func_graphs_used_total();  // const auto &sub_graphs
     // std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
 
-    for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
-      // get funcGraphPtr_id
-      const auto subfuncgraphptrid = subfuncgraphids[kSubKernelGraphId];
-      // get std::vector<std::vector<GraphId>>
-      std::vector<std::vector<GraphId>> kernelgraph_ids;
-      for (const auto &kernelgraph : subfuncgraphids) {
-        std::vector<GraphId> graphids;
-        const auto &kernelgraphid = kernelgraph[kKernelGraphId];
-        for (const auto &graph : kernelgraphid) {
-          graphids.push_back(graph[kGraphId]);
-        }
-        kernelgraph_ids.push_back(graphids);
-      }
+    // for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
+    //   // get funcGraphPtr_id
+    //   const auto subfuncgraphptrid = subfuncgraphids[kSubKernelGraphId];
+    //   // get std::vector<std::vector<GraphId>>
+    //   std::vector<std::vector<GraphId>> kernelgraph_ids;
+    //   for (const auto &kernelgraph : subfuncgraphids) {
+    //     std::vector<GraphId> graphids;
+    //     const auto &kernelgraphid = kernelgraph[kKernelGraphId];
+    //     for (const auto &graph : kernelgraphid) {
+    //       graphids.push_back(graph[kGraphId]);
+    //     }
+    //     kernelgraph_ids.push_back(graphids);
+    //   }
 
-      // get & set funcGraphPtr
-      std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
-      sub_graphs_ptr.push_back(root_graph_);
-      const auto funcgraphptr = std::find_if(
-        sub_graphs_ptr.begin(), sub_graphs_ptr.end(),
-        [subfuncgraphptrid](const FuncGraphPtr &func_graph) { return func_graph->ToString() == subfuncgraphptrid; });
-      if (funcgraphptr != sub_graphs_ptr.end()) {
-        // func_graph_to_kernel_graph_ids_.insert(std::make_pair(funcgraphptr, kernelgraph_ids));
-        func_graph_to_kernel_graph_ids_.insert(
-          std::pair<FuncGraphPtr, std::vector<std::vector<GraphId>>>(*funcgraphptr, kernelgraph_ids));
-      } else {
-        MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
-      }
-    }
+    //   // get & set funcGraphPtr
+    //   std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
+    //   sub_graphs_ptr.push_back(root_graph_);
+    //   const auto funcgraphptr = std::find_if(
+    //     sub_graphs_ptr.begin(), sub_graphs_ptr.end(),
+    //     [subfuncgraphptrid](const FuncGraphPtr &func_graph) { return func_graph->ToString() == subfuncgraphptrid; });
+    //   if (funcgraphptr != sub_graphs_ptr.end()) {
+    //     // func_graph_to_kernel_graph_ids_.insert(std::make_pair(funcgraphptr, kernelgraph_ids));
+    //     func_graph_to_kernel_graph_ids_.insert(
+    //       std::pair<FuncGraphPtr, std::vector<std::vector<GraphId>>>(*funcgraphptr, kernelgraph_ids));
+    //   } else {
+    //     MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << subfuncgraphptrid << ".";
+    //   }
+    // }
 
     const auto &front_control_node_json = controlnode_json[kControlNodeId];
     for (const auto &front_control_node_id : front_control_node_json) {
