@@ -18,17 +18,16 @@
 #include <algorithm>
 #include <string>
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE)
 #include <dlfcn.h>
+#include "pipeline/jit/ps/static_analysis/prim.h"
 #endif
 
 #include "include/common/utils/utils.h"
 #include "pybind_api/ir/primitive_py.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
 #include "utils/check_convert_utils.h"
 #include "utils/file_utils.h"
 #include "utils/custom_aot_extra.h"
-#include "infer/custom.h"
 #include "mindspore/core/abstract/abstract_value.h"
 
 namespace mindspore::ops {
@@ -38,6 +37,7 @@ constexpr auto kFuncName = "func_name";
 constexpr auto kAOTFuncType = "aot";
 constexpr auto kRegOpName = "reg_op_name";
 
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE)
 std::vector<AbstractBasePtr> GetInputAbstract(const std::string &op_name,
                                               const std::vector<AbstractBasePtr> &input_args) {
   if (input_args.size() != 1) {
@@ -52,34 +52,28 @@ std::vector<AbstractBasePtr> GetInputAbstract(const std::string &op_name,
   MS_EXCEPTION_IF_NULL(tuple_input);
   return tuple_input->elements();
 }
-
-abstract::ShapePtr GetInferByPy(const std::string &op_name, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  if (!primitive->isa<PrimitivePy>()) {
-    MS_LOG(EXCEPTION) << "The prim is not a PrimitivePy. Prim name: " << primitive->name();
-  }
-  auto inputs = GetInputAbstract(op_name, input_args);
-  // cppcheck-suppress unreadVariable
-  py::gil_scoped_acquire acquire;
-  auto prim_py = dyn_cast<PrimitivePy>(primitive);
-  auto py_args = PreparePyInputs(inputs);
-  auto out_dict = prim_py->RunInfer(py_args);
-  auto shape_obj = out_dict[ATTR_SHAPE];
-  auto res_vec = shape_obj.cast<ShapeVector>();
-  auto res_shape = std::make_shared<abstract::Shape>(res_vec);
-  return res_shape;
-}
+#endif
 }  // namespace
 
 BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE)
   auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
   MS_LOG(DEBUG) << "Start infer shape for " << op_type;
   MS_VLOG(VL_CUSTOM_OP) << "Start infer shape for " << op_type;
   if (!primitive->HasAttr(kCppInferShapeAttr)) {
-    return GetInferByPy(op_type, primitive, input_args);
+    if (!primitive->isa<PrimitivePy>()) {
+      MS_LOG(EXCEPTION) << "The prim is not a PrimitivePy. Prim name: " << primitive->name();
+    }
+    auto inputs = GetInputAbstract(op_type, input_args);
+    // cppcheck-suppress unreadVariable
+    py::gil_scoped_acquire acquire;
+    auto prim_py = dyn_cast<PrimitivePy>(primitive);
+    auto py_args = PreparePyInputs(inputs);
+    auto out_dict = prim_py->RunInfer(py_args);
+    auto shape_obj = out_dict[ATTR_SHAPE];
+    auto res_vec = shape_obj.cast<ShapeVector>();
+    return std::make_shared<abstract::Shape>(res_vec);
   }
 
   auto func_type = GetValue<std::string>(primitive->GetAttr(kAttrFuncType));
@@ -154,6 +148,8 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr CustomFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE)
+  MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
   MS_LOG(DEBUG) << "Start infer type for " << op_type;
   MS_VLOG(VL_CUSTOM_OP) << "Start infer type for " << op_type;
@@ -173,5 +169,8 @@ TypePtr CustomFuncImpl::InferType(const PrimitivePtr &primitive, const std::vect
       << "Thus the inferred dtype should be a type object, but get inferred dtype in: " << output;
   }
   return res_dtype;
+#else
+  MS_LOG(EXCEPTION) << "Custom Operators of type AOT doesn't support Windows currently";
+#endif
 }
 }  // namespace mindspore::ops
