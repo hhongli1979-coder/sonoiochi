@@ -17,16 +17,14 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_RT_KERNEL_H
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_RT_KERNEL_H
 
-#include <functional>
-#include <map>
-#include <memory>
-#include <string>
-#include <utility>
 #include <vector>
-
+#include <utility>
+#include <memory>
+#include <map>
+#include <string>
+#include "kernel/kernel.h"
 #include "acl/acl.h"
 #include "acl/acl_rt.h"
-#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,16 +33,6 @@ class RtKernel : public KernelMod {
   RtKernel();
   ~RtKernel() override;
   virtual bool Init(const AnfNodePtr &anf_node);
-
-  void SetEventFunc(const std::function<DeviceEvent *(uint32_t)> &lease_event_func,
-                    const std::function<bool(uint32_t)> &return_event_func) {
-    lease_event_func_ = std::move(lease_event_func);
-    return_event_func_ = std::move(return_event_func);
-  }
-
- protected:
-  std::function<DeviceEvent *(uint32_t)> lease_event_func_;
-  std::function<bool(uint32_t)> return_event_func_;
 };
 
 using RTKernelPtr = std::shared_ptr<RtKernel>;

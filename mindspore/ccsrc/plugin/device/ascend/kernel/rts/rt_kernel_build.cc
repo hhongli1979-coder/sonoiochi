@@ -21,8 +21,6 @@
 #include "plugin/device/ascend/kernel/rts/rt_kernel.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "utils/ms_context.h"
-#include "runtime/device/multi_stream_controller.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,17 +35,6 @@ KernelModPtr RtOpBuild(const AnfNodePtr &anf_node) {
     MS_LOG(ERROR) << "Rt Op initialize failed!";
     return nullptr;
   }
-  const auto &ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto &controller = device::MultiStreamController::GetInstance();
-  std::function<DeviceEvent *(uint32_t)> lease_event_func = [&controller, device_id](uint32_t event_id) {
-    return controller->LeaseEvent(kAscendDevice, device_id, event_id);
-  };
-  std::function<bool(uint32_t)> return_event_func = [&controller, device_id](uint32_t event_id) {
-    return controller->ReturnEvent(kAscendDevice, device_id, event_id);
-  };
-  ker_ptr->SetEventFunc(lease_event_func, return_event_func);
   return ker_ptr;
 }
 }  // namespace kernel

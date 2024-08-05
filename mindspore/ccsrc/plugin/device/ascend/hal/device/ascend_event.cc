@@ -34,7 +34,7 @@ AscendEvent::AscendEvent(uint32_t flag) {
   auto ret = CALL_ASCEND_API(aclrtCreateEventExWithFlag, &event_, flag);
   support_reset_ = false;
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "aclrtCreateEventExWithFlag failed, ret:" << ret;
+    MS_LOG(ERROR) << "aclrtCreateEventExWithFlag failed, ret :" << ret << ".";
     event_ = nullptr;
   }
   MS_LOG(DEBUG) << "Create ascend event success, flag : " << flag << ".";

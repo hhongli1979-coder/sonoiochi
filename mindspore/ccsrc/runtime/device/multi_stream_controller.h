@@ -80,10 +80,6 @@ class BACKEND_EXPORT EventPool {
 
   // Get event from pool, event was wrapped by shared_ptr.
   DeviceEventPtr Get();
-  // Lease event from pool.
-  DeviceEvent *Lease(uint32_t event_id);
-  // Return event that rent from pool.
-  [[nodiscard]] bool Return(uint32_t event_id);
 
  private:
   DeviceEvent *SearchEvent();
@@ -126,9 +122,6 @@ class BACKEND_EXPORT MultiStreamController {
   int64_t GetTaskIdOnStream(const DeviceContext *device_context, uint32_t stream_id);
 
   std::mutex &GetStreamMutex(const DeviceContext *device_context, size_t stream_id);
-
-  DeviceEvent *LeaseEvent(std::string device_name, uint32_t device_id, uint32_t event_id);
-  bool ReturnEvent(std::string device_name, uint32_t device_id, uint32_t event_id);
 
   // memory_stream_addresses pair : memory_stream_id, address.
   bool RecordEvent(const DeviceContext *device_context, int64_t task_id_on_stream, uint32_t user_stream_id,
