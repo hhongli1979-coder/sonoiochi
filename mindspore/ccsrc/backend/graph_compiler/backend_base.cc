@@ -504,7 +504,7 @@ bool MindRTBackendBase::DumpControlNode() {
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
-  constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
+  // constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
 
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kRootGraphId = "root_graph_id";
@@ -543,7 +543,7 @@ bool MindRTBackendBase::DumpControlNode() {
     subfuncgraphid[kFuncGraphPtrId] = func_graph_to_kernel_graph_ids.first->ToString();
     MS_LOG(WARNING) << "subfuncgraphid[kSubFuncGraphId]:" << subfuncgraphid[kSubFuncGraphId];
     MS_LOG(WARNING) << "func_graph_to_kernel_graph_ids.second:" << func_graph_to_kernel_graph_ids.second;
-    subfuncgraphid[kSubFuncGraphId] = func_graph_to_kernel_graph_ids.second;
+    // subfuncgraphid[kSubFuncGraphId] = func_graph_to_kernel_graph_ids.second;
     // for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
     //   nlohmann::json kernelgraphid;
     //   for (const auto &graph_id : sub_kernel_graphs_ids) {
