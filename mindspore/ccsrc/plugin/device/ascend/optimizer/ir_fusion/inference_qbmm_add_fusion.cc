@@ -36,7 +36,7 @@ namespace opt {
 
 CNodePtr QbmmAddFusion::CreateQbmmAddNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                           const EquivPtr &equiv) const {
-  MS_LOG(WARNING) << "start create QbmmAddFusion node";
+  MS_LOG(DEBUG) << "start create QbmmAddFusion node";
   MS_ASSERT(func_graph != nullptr && node != nullptr && equiv != nullptr);
   std::string prim_name = "QuantBatchMatmul";
   auto qbmm_prim = std::make_shared<Primitive>(prim_name);
@@ -70,7 +70,7 @@ CNodePtr QbmmAddFusion::CreateQbmmAddNode(const FuncGraphPtr &func_graph, const 
   if (node->abstract() != nullptr) {
     new_qbmm_node->set_abstract(node->abstract()->Clone());
   }
-  MS_LOG(WARNING) << "create QbmmAddFusion node success.";
+  MS_LOG(DEBUG) << "create QbmmAddFusion node success.";
   return new_qbmm_node;
 }
 
@@ -106,7 +106,7 @@ bool QbmmAddFusion::Init() const {
 
 const BaseRef QbmmAddFusion::DefinePattern() const {
   if (!Init()) {
-    MS_LOG(WARNING) << "initial member failed.";
+    MS_LOG(DEBUG) << "initial member failed.";
     return {};
   }
 
@@ -165,14 +165,14 @@ const AnfNodePtr QbmmAddFusion::Process(const FuncGraphPtr &func_graph, const An
     return nullptr;
   }
 
-  MS_LOG(WARNING) << "QbmmAddFusion pass";
+  MS_LOG(DEBUG) << "QbmmAddFusion pass";
   if (!utils::isa<CNodePtr>(node)) {
     return nullptr;
   }
 
   auto cnode = CreateQbmmAddNode(func_graph, node, equiv);
   if (cnode == nullptr) {
-    MS_LOG(WARNING) << "create QbmmAddFusion node failed.";
+    MS_LOG(DEBUG) << "create QbmmAddFusion node failed.";
     return nullptr;
   }
   return cnode;
