@@ -608,8 +608,8 @@ void MindRTBackendBase::LoadControlNode() {
   constexpr auto kKernelGraphToDeviceName = "kernel_graph_to_device_name";
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
-  constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
-  constexpr auto kKernelGraphId = "kernel_graph_id";
+  // constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
+  // constexpr auto kKernelGraphId = "kernel_graph_id";
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kOutputNodeId = "output_node_id";
   constexpr auto kDeviceName = "device_name";
@@ -631,10 +631,10 @@ void MindRTBackendBase::LoadControlNode() {
     }
 
     // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
-    const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
+    // const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
     // get sub_graph_ptr
-    MS_EXCEPTION_IF_NULL(root_graph_);
-    const auto &sub_graphs = root_graph_->func_graphs_used_total();  // const auto &sub_graphs
+    // MS_EXCEPTION_IF_NULL(root_graph_);
+    // const auto &sub_graphs = root_graph_->func_graphs_used_total();  // const auto &sub_graphs
     // std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
 
     // for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
@@ -650,7 +650,6 @@ void MindRTBackendBase::LoadControlNode() {
     //     }
     //     kernelgraph_ids.push_back(graphids);
     //   }
-
     //   // get & set funcGraphPtr
     //   std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
     //   sub_graphs_ptr.push_back(root_graph_);
