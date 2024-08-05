@@ -160,6 +160,10 @@ py::object ConvertToPyObjInner(const AbstractBasePtr &abs) {
     return py::object();
   }
 
+  if (py::isinstance<py::tuple>(py_obj) && py::hasattr(py_obj, "_fields")) {
+    return py_obj;
+  }
+
   // TODO(LiangZhibo): One stage and two stage should do same process, fix later.
   if (pijit::kPIJitConfigDefault.GetBoolConfig(pijit::GraphJitConfig::kTraceFlag)) {
     return ConvertToPythonTensor(py_obj);

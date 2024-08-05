@@ -168,6 +168,16 @@ AnfNodePtr FuncGraphBuilder::ConvertObjToNode(const py::object &input_obj) {
   if (parameter_tuple_object != nullptr) {
     return parameter_tuple_object;
   }
+
+  if (py::isinstance<py::tuple>(input_obj) && py::hasattr(input_obj, "_fields")) {
+    MS_LOG(ERROR) << "##### Convert named tuple.";
+    auto val = std::make_shared<parse::InterpretedObject>(input_obj);
+    auto ret = NewValueNode(val);
+    auto abs = val->ToAbstract();
+    ret->set_abstract(abs);
+    return ret;
+  }
+
   auto val = ConvertPyObjToValue(input_obj);
   if (val == nullptr) {
     MS_LOG(INFO) << "The input object " << py::str(input_obj) << " convert to value failed.";
@@ -855,12 +865,12 @@ FuncGraphPtr FuncGraphBuilder::graph() {
     MS_LOG(DEBUG) << "The graph " << graph_->ToString() << " has not been set output.";
     return nullptr;
   }
-  bool all_value_node = std::any_of(output_nodes_.begin(), output_nodes_.end(),
-                                    [](const AnfNodePtr &node) { return node->isa<ValueNode>(); });
-  if (all_value_node) {
+  //bool all_value_node = std::any_of(output_nodes_.begin(), output_nodes_.end(),
+  //                                  [](const AnfNodePtr &node) { return node->isa<ValueNode>(); });
+  /*if (all_value_node) {
     MS_LOG(INFO) << "All graph output is value node, no need to run graph.";
     return nullptr;
-  }
+  }*/
   // Single output case.
   if (output_nodes_.size() == 1) {
     graph_->set_output(output_nodes_[0]);
