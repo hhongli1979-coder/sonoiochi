@@ -333,6 +333,11 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
       // If the format of the DeviceAddress is different, then the size is originally different.
       // Such as NCHW(1,1,1,3) and NC1HWC0(1,1,1,1,16). So we don't need to update the size.
       if (device_address->GetPtr() != nullptr) {
+        const auto &kernel_tensor = device_address->kernel_tensor();
+        MS_EXCEPTION_IF_NULL(kernel_tensor);
+        if (kernel_tensor->tensor_storage_info() != nullptr && kernel_tensor->tensor_storage_info()->is_contiguous) {
+          continue;
+        }
         MS_LOG(ERROR) << "kernel mod output " << i << " size:" << kernel_out_size_list[i]
                       << " not equal to device_address size:" << device_address->GetSize()
                       << ", but the device address is already have ptr";

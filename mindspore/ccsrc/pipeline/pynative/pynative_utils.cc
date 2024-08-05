@@ -705,7 +705,6 @@ void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
         HandleValueWithStorageInfo(op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
     }
     kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
-    ;
   }
 }
 

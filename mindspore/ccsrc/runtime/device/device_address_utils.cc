@@ -976,8 +976,6 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
     std::make_shared<TensorType>(TypeIdToType(tensor->data_type())), nullptr, tensor->shape());
   const auto &storage_info = tensor->storage_info();
   real_kernel_tensor->set_tensor_storage_info(storage_info);
-  MS_LOG(DEBUG) << "Create KernelTensor:" << real_kernel_tensor->ToString()
-                << ", storage_info:" << (storage_info == nullptr ? "" : storage_info->ToString());
   if (need_create_device_address && storage_info != nullptr && storage_info->is_contiguous) {
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_address->device_name(), device_address->device_id()});
@@ -989,6 +987,9 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
     new_device_address->set_original_ref_count(SIZE_MAX);
     new_device_address->ResetRefCount();
     tensor->set_device_address(new_device_address);
+    MS_LOG(DEBUG) << "Create KernelTensor:" << real_kernel_tensor->ToString()
+                  << ", storage_info:" << (storage_info == nullptr ? "" : storage_info->ToString())
+                  << ", with new DeviceAddress:" << new_device_address << ", ptr:" << device_address->GetMutablePtr(0);
     return;
   }
   device_address->set_kernel_tensor(real_kernel_tensor);

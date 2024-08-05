@@ -526,6 +526,7 @@ tensor::BaseTensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t o
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
   auto tensor = std::make_shared<tensor::BaseTensor>(kernel_tensor->dtype_id(), kernel_tensor->GetShapeVector());
+  tensor->set_tensor_storage_info(kernel_tensor->tensor_storage_info());
 
   // Put device tensor into host tensor.
   tensor->set_device_address(device_tensor);
@@ -562,6 +563,8 @@ tensor::BaseTensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
   auto tensor = std::make_shared<tensor::BaseTensor>(address->type_id(), address->host_shape());
+  MS_EXCEPTION_IF_NULL(address->kernel_tensor());
+  tensor->set_tensor_storage_info(address->kernel_tensor()->tensor_storage_info());
 
   // Put device tensor into host tensor.
   address->SetNodeIndex(output_node, output_index);
