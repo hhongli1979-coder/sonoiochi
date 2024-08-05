@@ -536,11 +536,9 @@ bool MindRTBackendBase::DumpControlNode() {
     kernelgraph.push_back(iter_json);
   }
 
-  std::vector<std::vector<nlohmann::json>> kernelgraphids;
-  // std::vector<nlohmann::json> kernelgraphids;
+  std::vector<nlohmann::json> kernelgraphids;
   for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-    std::vector<nlohmann::json> subfuncgraphid;
-    // nlohmann::json subfuncgraphid;
+    nlohmann::json subfuncgraphid;
     subfuncgraphid[kSubKernelGraphId] = func_graph_to_kernel_graph_ids.first->ToString();
     for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
       nlohmann::json kernelgraphid;
