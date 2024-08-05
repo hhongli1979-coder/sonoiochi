@@ -560,8 +560,8 @@ bool MindRTBackendBase::DumpControlNode() {
     kcontrolnode.push_back(iter_json);
   }
 
-  test_json[kKernelGraphToDeviceContext] = kernelgraph;
-  test_json[kFuncGraphToKernelGraphIds] = kernelgraphids;
+  test_json[kKernelGraphToDeviceContext] = kernel_graph_to_device_context_json;
+  test_json[kFuncGraphToKernelGraphIds] = func_graph_to_kernel_graph_ids_json;
   test_json[kControlNodeId] = kcontrolnode;
   test_json[kRootGraphId] = root_graph_->ToString();
   if (output_node_ != nullptr) {
@@ -631,14 +631,15 @@ void MindRTBackendBase::LoadControlNode() {
       // device_context->Initialize();//?
     }
 
-    std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_ const auto
-      &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
+    // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
+    const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
     // get sub_graph_ptr
     MS_EXCEPTION_IF_NULL(root_graph_);
     const auto &sub_graphs = root_graph_->func_graphs_used_total();
     for (const auto &sub_func_graph_ids_json : func_graph_to_kernel_graph_ids_json) {
       // get funcGraphPtr_id to funcGraphPtr
-      const auto &sub_func_graph_ptr_id_json = sub_func_graph_ids_json[kFuncGraphPtrId];
+      const auto sub_func_graph_ptr_id_json = sub_func_graph_ids_json[kFuncGraphPtrId];
+      // const auto &sub_func_graph_ptr_id_json = sub_func_graph_ids_json[kFuncGraphPtrId];
       std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
       sub_graphs_ptr.push_back(root_graph_);
       const auto funcgraphptr = std::find_if(sub_graphs_ptr.begin(), sub_graphs_ptr.end(),
