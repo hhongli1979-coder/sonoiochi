@@ -646,7 +646,7 @@ void MindRTBackendBase::LoadControlNode() {
         std::vector<GraphId> graphids;
         const auto &kernelgraphid = kernelgraph[kKernelGraphId];
         for (const auto &graph : kernelgraphid) {
-          graphids.push_back(kernelgraphid[kGraphId]);
+          graphids.push_back(graph[kGraphId]);
         }
         kernelgraph_ids.push_back(graphids);
       }
