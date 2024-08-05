@@ -449,7 +449,7 @@ void FuncGrad::BackPropagate() {
     auto &gradient_in = input_buffer[fn.get()];
     MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
     // If register hook by weight, and weight in recompute cell.So, hook will execute, which is not expect.
-    if (!is_run_recompute_) {
+    if (!is_run_recompute_ || !variable->is_leaf()) {
       gradient_in = CallBackwardHooks(fn->op_output(), &gradient_in);
     }
     auto gradient_out = fn->CallBackward(gradient_in);

@@ -369,7 +369,7 @@ void IrBprop::BackPropagate() {
         fn->tape(), variable->out_value(), fn->accumulate_dout()->abstract(), SpecialType::kZerosLikeType));
     }
     // If register hook by weight, and weight in recompute cell.So, hook will execute, which is not expect.
-    if (!is_run_recompute_) {
+    if (!is_run_recompute_ || !variable->is_leaf()) {
       fn->set_accumulate_dout(pass_forward_->PassBackwardHook(variable->out_value(), fn->accumulate_dout()));
     }
     // Replace real dout to fake dout, update replace result to eliminate tuplegetitem
