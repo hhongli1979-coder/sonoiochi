@@ -16,8 +16,6 @@
 
 #include "plugin/device/ascend/kernel/internal/acme/acme_tiling_cache.h"
 
-#include "transform/acl_ir/op_api_cache.h"
-
 namespace mindspore {
 namespace kernel {
 TilingCacheItemPtr AcmeTilingCache::Bind(uint64_t key) {
@@ -71,71 +69,6 @@ bool AcmeTilingCache::Insert(uint64_t key, const TilingCacheItemPtr &ti_ptr) {
 
   cache_[key] = ti_ptr;
   return true;
-}
-
-uint64_t AcmeTilingCache::GenerateKey(const std::string &name, const std::vector<KernelTensor *> &inputs) {
-  transform::g_hash_offset = 0;
-  transform::GatherInfo(name);
-  for (auto &input : inputs) {
-    auto type = input->type_id();
-    if (type == kObjectTypeTensorType) {
-      transform::GatherInfo(input);
-    } else if (type == kObjectTypeNumber) {
-      auto data_type = input->dtype_id();
-      switch (data_type) {
-        case kNumberTypeBool: {
-          auto value = input->GetValueWithCheck<bool>();
-          transform::GatherInfo(value);
-          break;
-        }
-        case kNumberTypeInt32: {
-          auto value = input->GetValueWithCheck<int32_t>();
-          transform::GatherInfo(value);
-          break;
-        }
-        case kNumberTypeInt64: {
-          auto value = input->GetValueWithCheck<int64_t>();
-          transform::GatherInfo(value);
-          break;
-        }
-        case kNumberTypeFloat32: {
-          auto value = input->GetValueWithCheck<float>();
-          transform::GatherInfo(value);
-          break;
-        }
-        case kNumberTypeFloat64: {
-          auto value = input->GetValueWithCheck<double>();
-          transform::GatherInfo(value);
-          break;
-        }
-        default:
-          MS_LOG(INTERNAL_EXCEPTION) << "Unsupported dtype " << data_type << ", kernel: " << name;
-      }
-    } else if (type == kObjectTypeTuple || type == kObjectTypeList) {
-      auto data_type = input->dtype_id();
-      switch (data_type) {
-        case kNumberTypeInt32: {
-          auto value = input->GetValueWithCheck<std::vector<int32_t>>();
-          transform::GatherInfo(value);
-          break;
-        }
-        case kNumberTypeInt64: {
-          auto value = input->GetValueWithCheck<std::vector<int64_t>>();
-          transform::GatherInfo(value);
-          break;
-        }
-        default:
-          MS_LOG(INTERNAL_EXCEPTION) << "Unsupported dtype " << data_type << ", kernel: " << name;
-      }
-    } else if (type == kMetaTypeNone) {
-      // skip
-    } else {
-      MS_LOG(INTERNAL_EXCEPTION) << "Unsupported input type " << type << ", kernel: " << name;
-    }
-  }
-
-  auto hash_id = transform::calc_hash_id();
-  return hash_id;
 }
 }  // namespace kernel
 }  // namespace mindspore

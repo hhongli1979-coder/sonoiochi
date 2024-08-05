@@ -146,9 +146,13 @@ bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
   return false;
 }
 
+uint64_t AcmeKernelMod::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
+  return AcmeTilingCache::GenerateKey(kernel_name_, inputs);
+}
+
 void AcmeKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  auto key = AcmeTilingCache::GenerateKey(kernel_name_, inputs);
+  auto key = GenerateTilingKey(inputs);
   auto tiling_cache_item = AcmeTilingCache::GetInstance().Bind(key);
   AcmeTilingCache::GetInstance().Unbind(last_item_);
   if (tiling_cache_item == nullptr) {

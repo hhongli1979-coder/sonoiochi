@@ -24,6 +24,7 @@
 #include "kernel/kernel.h"
 #include "acme/include/acme.h"
 #include "plugin/device/ascend/kernel/internal/acme/tiling_mem_mgr.h"
+#include "transform/acl_ir/op_api_cache.h"
 
 namespace mindspore {
 namespace kernel {
@@ -40,6 +41,80 @@ struct TilingCacheItem {
 };
 using TilingCacheItemPtr = std::shared_ptr<TilingCacheItem>;
 
+template <typename T>
+inline void GatherSingleInfo(const std::string &, T input) {
+  transform::GatherInfo(input);
+}
+
+template <>
+inline void GatherSingleInfo(const std::string &kernel_name, const std::vector<KernelTensor *> &inputs) {
+  for (auto &input : inputs) {
+    auto type = input->type_id();
+    if (type == kObjectTypeTensorType) {
+      transform::GatherInfo(input);
+    } else if (type == kObjectTypeNumber) {
+      auto data_type = input->dtype_id();
+      switch (data_type) {
+        case kNumberTypeBool: {
+          auto value = input->GetValueWithCheck<bool>();
+          transform::GatherInfo(value);
+          break;
+        }
+        case kNumberTypeInt32: {
+          auto value = input->GetValueWithCheck<int32_t>();
+          transform::GatherInfo(value);
+          break;
+        }
+        case kNumberTypeInt64: {
+          auto value = input->GetValueWithCheck<int64_t>();
+          transform::GatherInfo(value);
+          break;
+        }
+        case kNumberTypeFloat32: {
+          auto value = input->GetValueWithCheck<float>();
+          transform::GatherInfo(value);
+          break;
+        }
+        case kNumberTypeFloat64: {
+          auto value = input->GetValueWithCheck<double>();
+          transform::GatherInfo(value);
+          break;
+        }
+        default:
+          MS_LOG(INTERNAL_EXCEPTION) << "Unsupported dtype " << data_type << ", kernel: " << kernel_name;
+      }
+    } else if (type == kObjectTypeTuple || type == kObjectTypeList) {
+      auto data_type = input->dtype_id();
+      switch (data_type) {
+        case kNumberTypeInt32: {
+          auto value = input->GetValueWithCheck<std::vector<int32_t>>();
+          transform::GatherInfo(value);
+          break;
+        }
+        case kNumberTypeInt64: {
+          auto value = input->GetValueWithCheck<std::vector<int64_t>>();
+          transform::GatherInfo(value);
+          break;
+        }
+        default:
+          MS_LOG(INTERNAL_EXCEPTION) << "Unsupported dtype " << data_type << ", kernel: " << kernel_name;
+      }
+    } else if (type == kMetaTypeNone) {
+      // skip
+    } else {
+      MS_LOG(INTERNAL_EXCEPTION) << "Unsupported input type " << type << ", kernel: " << kernel_name;
+    }
+  }
+}
+
+inline void GatherInfosForKey(const std::string &) {}
+
+template <typename T, typename... Args>
+inline void GatherInfosForKey(const std::string &kernel_name, T first, Args... args) {
+  GatherSingleInfo(kernel_name, first);
+  GatherInfosForKey(kernel_name, args...);
+}
+
 class AcmeTilingCache {
  public:
   AcmeTilingCache() = default;
@@ -55,7 +130,16 @@ class AcmeTilingCache {
   bool Insert(uint64_t key, const TilingCacheItemPtr &ti_ptr);
   std::vector<TilingCacheItemPtr> CombOutSuspectedUselessItems();
 
-  static uint64_t GenerateKey(const std::string &name, const std::vector<KernelTensor *> &inputs);
+  template <typename... Args>
+  static inline uint64_t GenerateKey(const std::string &kernel_name, const std::vector<KernelTensor *> &inputs,
+                                     Args... args) {
+    transform::g_hash_offset = 0;
+    transform::GatherInfo(kernel_name);
+
+    GatherInfosForKey(kernel_name, inputs, args...);
+    auto hash_id = transform::calc_hash_id();
+    return hash_id;
+  }
 
  private:
   std::unordered_map<uint64_t, TilingCacheItemPtr> cache_;
