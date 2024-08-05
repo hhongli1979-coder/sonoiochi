@@ -541,6 +541,8 @@ bool MindRTBackendBase::DumpControlNode() {
   for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
     nlohmann::json subfuncgraphid;
     subfuncgraphid[kFuncGraphPtrId] = func_graph_to_kernel_graph_ids.first->ToString();
+    MS_LOG(WARNING) << "subfuncgraphid[kSubFuncGraphId]:" << subfuncgraphid[kSubFuncGraphId];
+    MS_LOG(WARNING) << "func_graph_to_kernel_graph_ids.second:" << func_graph_to_kernel_graph_ids.second;
     subfuncgraphid[kSubFuncGraphId] = func_graph_to_kernel_graph_ids.second;
     // for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
     //   nlohmann::json kernelgraphid;
@@ -548,7 +550,6 @@ bool MindRTBackendBase::DumpControlNode() {
     //     kernelgraphid[kGraphId] = graph_id;
     //   }
     //   subfuncgraphid[kKernelGraphId] = kernelgraphid;
-    //   // subfuncgraphid.push_back(kernelgraphid);
     // }
     func_graph_to_kernel_graph_ids_json.push_back(subfuncgraphid);
   }
@@ -662,7 +663,6 @@ void MindRTBackendBase::LoadControlNode() {
     //   //   sub_graph_ids.push_back(graph_ids);
     //   // }
     //   // MS_LOG(DEBUG) << "find func graph id success.";
-
     //   // combain funcGraphPtr&sub_graph_ids to graph_id_to_device_context_
     //   // if (funcgraphptr != sub_graphs_ptr.end()) {
     //   //   // func_graph_to_kernel_graph_ids_.insert(std::make_pair(funcgraphptr, kernelgraph_ids));
