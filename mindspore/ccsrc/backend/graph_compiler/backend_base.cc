@@ -498,13 +498,12 @@ bool MindRTBackendBase::DumpControlNode() {
  }*/
 
   constexpr auto kKernelGraphToDeviceContext = "kernel_graph_to_device_context";
-  constexpr auto kGraphId = "kernel_graph_id";
+  constexpr auto kGraphId = "graph_id";
   constexpr auto kKernelGraphToDeviceId = "kernel_graph_to_device_id";
   constexpr auto kKernelGraphToDeviceName = "kernel_graph_to_device_name";
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
-  // constexpr auto kGraphId = "kernel_graph_id";
 
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kRootGraphId = "root_graph_id";
@@ -537,14 +536,16 @@ bool MindRTBackendBase::DumpControlNode() {
     kernelgraph.push_back(iter_json);
   }
 
-  std::vector<nlohmann::json> kernelgraphids;
+  std::vector<std::vector<nlohmann::json>> kernelgraphids;
+  // std::vector<nlohmann::json> kernelgraphids;
   for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-    nlohmann::json subfuncgraphid;
+    std::vector<nlohmann::json> subfuncgraphid;
+    // nlohmann::json subfuncgraphid;
     subfuncgraphid[kSubKernelGraphId] = func_graph_to_kernel_graph_ids.first->ToString();
     for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
       nlohmann::json kernelgraphid;
       for (const auto &graph_id : sub_kernel_graphs_ids) {
-        kernelgraphid.push_back(graph_id);
+        kernelgraphid[kGraphId] = graph_id;
       }
       subfuncgraphid.push_back(kernelgraphid);
     }
@@ -578,7 +579,7 @@ bool MindRTBackendBase::DumpControlNode() {
   }
   auto cache_path = context.GetBackendGraphCachePath(fg);
   // std::string json_path = cache_path + kControlNodeJsonSuffix;
-  std::string json_path = "./rank_0/graph_cache/tanmei.json";
+  std::string json_path = "./rank_0/graph_cache/tanmei-1.json";
   MS_LOG(WARNING) << "Json path: " << json_path;
   return Common::SaveStringToFile(json_path, test_json.dump());
 }
@@ -594,7 +595,7 @@ void MindRTBackendBase::LoadControlNode() {
   }
   auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
   // std::string json_path = cache_path + kControlNodeJsonSuffix;
-  std::string json_path = "./rank_0/graph_cache/tanmei.json";
+  std::string json_path = "./rank_0/graph_cache/tanmei-1.json";
   nlohmann::json controlnode_json;
   std::ifstream json_fs(json_path);
   if (!json_fs.is_open()) {
@@ -602,7 +603,7 @@ void MindRTBackendBase::LoadControlNode() {
   }
 
   constexpr auto kKernelGraphToDevicecontext = "kernel_graph_to_device_context";
-  constexpr auto kGraphId = "kernel_graph_id";
+  constexpr auto kGraphId = "graph_id";
   constexpr auto kKernelGraphToDeviceId = "kernel_graph_to_device_id";
   constexpr auto kKernelGraphToDeviceName = "kernel_graph_to_device_name";
 
@@ -644,7 +645,7 @@ void MindRTBackendBase::LoadControlNode() {
       for (const auto &kernelgraph : subfuncgraphids) {
         std::vector<GraphId> graphids;
         for (const auto &graph : kernelgraph) {
-          graphids.push_back(graph);
+          graphids.push_back(graph[kGraphId]);
         }
         kernelgraph_ids.push_back(graphids);
       }
