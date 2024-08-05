@@ -639,12 +639,12 @@ void MindRTBackendBase::LoadControlNode() {
     std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
     for (const auto &sub_func_graph_ids_json : func_graph_to_kernel_graph_ids_json) {
       // get funcGraphPtr_id
-      const auto sub_func_graph_ptr_id = sub_func_graph_ids_json[kSubKernelGraphId];
+      const auto &sub_func_graph_ptr_id = sub_func_graph_ids_json[kSubKernelGraphId];
       // get std::vector<std::vector<GraphId>> sub_kernel_graph_id & graph_id
       std::vector<std::vector<GraphId>> kernelgraph_ids;
       std::vector<GraphId> graphids;
-      const auto sub_kernel_graph_ids = sub_func_graph_ids_json[kKernelGraphId];
-      const auto graph_id = sub_kernel_graph_ids[kGraphId];
+      const auto &sub_kernel_graph_ids = sub_func_graph_ids_json[kKernelGraphId];
+      const auto &graph_id = sub_kernel_graph_ids[kGraphId];
       graphids.push_back(graph_id);
       kernelgraph_ids.push_back(sub_kernel_graph_ids);
       // std::vector<std::vector<GraphId>> kernelgraph_ids;
