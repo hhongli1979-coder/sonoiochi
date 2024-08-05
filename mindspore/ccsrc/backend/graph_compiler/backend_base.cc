@@ -504,7 +504,7 @@ bool MindRTBackendBase::DumpControlNode() {
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
-  // constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
+  constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
 
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kRootGraphId = "root_graph_id";
