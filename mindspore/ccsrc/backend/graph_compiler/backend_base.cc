@@ -608,8 +608,8 @@ void MindRTBackendBase::LoadControlNode() {
   constexpr auto kKernelGraphToDeviceId = "kernel_graph_to_device_id";
   constexpr auto kKernelGraphToDeviceName = "kernel_graph_to_device_name";
 
-  constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
-  constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
+  // constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
+  // constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
   // constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
 
   constexpr auto kControlNodeId = "control_node_id";
@@ -632,46 +632,47 @@ void MindRTBackendBase::LoadControlNode() {
       // device_context->Initialize();//?
     }
 
-    // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
-    const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
-    // get sub_graph_ptr
-    MS_EXCEPTION_IF_NULL(root_graph_);
-    const auto &sub_graphs = root_graph_->func_graphs_used_total();
-    for (const auto &sub_func_graph_ids_json : func_graph_to_kernel_graph_ids_json) {
-      // get funcGraphPtr_id to funcGraphPtr
-      const auto sub_func_graph_ptr_id_json = sub_func_graph_ids_json[kFuncGraphPtrId];
-      std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
-      sub_graphs_ptr.push_back(root_graph_);
-      const auto funcgraphptr = std::find_if(sub_graphs_ptr.begin(), sub_graphs_ptr.end(),
-                                             [sub_func_graph_ptr_id_json](const FuncGraphPtr &func_graph) {
-                                               return func_graph->ToString() == sub_func_graph_ptr_id_json;
-                                             });
-      // get graph_id to std::vector<std::vector<GraphId>> sub_graph_ids
-      std::vector<std::vector<GraphId>> sub_graph_ids;
-      // const auto &sub_func_graph_id_json = sub_func_graph_ids_json[kSubFuncGraphId];  // vector<vector>
-      // sub_graph_ids = sub_func_graph_id_json.get<std::vector<std::vector<GraphId>>>();
-      // MS_LOG(DEBUG) << "sub_func_graph_id_json:" << sub_func_graph_id_json;
-      // for (const auto &graph_ids_json : sub_func_graph_id_json) {
-      //   std::vector<GraphId> graph_ids;
-      //   MS_LOG(DEBUG) << "graph_ids_json:" << graph_ids_json;
-      //   for (const auto &graph_id : graph_ids_json) {
-      //     graph_ids.push_back(graph_id.get<std::int32_t>());
-      //     MS_LOG(DEBUG) << "graph_id:" << graph_id;
-      //   }
-      //   MS_LOG(DEBUG) << "find graph id success.";
-      //   sub_graph_ids.push_back(graph_ids);
-      // }
-      // MS_LOG(DEBUG) << "find func graph id success.";
+    // // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
+    // const auto &func_graph_to_kernel_graph_ids_json = controlnode_json[kFuncGraphToKernelGraphIds];  // vec
+    // // get sub_graph_ptr
+    // MS_EXCEPTION_IF_NULL(root_graph_);
+    // const auto &sub_graphs = root_graph_->func_graphs_used_total();
+    // for (const auto &sub_func_graph_ids_json : func_graph_to_kernel_graph_ids_json) {
+    //   // get funcGraphPtr_id to funcGraphPtr
+    //   const auto sub_func_graph_ptr_id_json = sub_func_graph_ids_json[kFuncGraphPtrId];
+    //   std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
+    //   sub_graphs_ptr.push_back(root_graph_);
+    //   const auto funcgraphptr = std::find_if(sub_graphs_ptr.begin(), sub_graphs_ptr.end(),
+    //                                          [sub_func_graph_ptr_id_json](const FuncGraphPtr &func_graph) {
+    //                                            return func_graph->ToString() == sub_func_graph_ptr_id_json;
+    //                                          });
+    //   // get graph_id to std::vector<std::vector<GraphId>> sub_graph_ids
+    //   std::vector<std::vector<GraphId>> sub_graph_ids;
+    //   // const auto &sub_func_graph_id_json = sub_func_graph_ids_json[kSubFuncGraphId];  // vector<vector>
+    //   // sub_graph_ids = sub_func_graph_id_json.get<std::vector<std::vector<GraphId>>>();
+    //   // MS_LOG(DEBUG) << "sub_func_graph_id_json:" << sub_func_graph_id_json;
+    //   // for (const auto &graph_ids_json : sub_func_graph_id_json) {
+    //   //   std::vector<GraphId> graph_ids;
+    //   //   MS_LOG(DEBUG) << "graph_ids_json:" << graph_ids_json;
+    //   //   for (const auto &graph_id : graph_ids_json) {
+    //   //     graph_ids.push_back(graph_id.get<std::int32_t>());
+    //   //     MS_LOG(DEBUG) << "graph_id:" << graph_id;
+    //   //   }
+    //   //   MS_LOG(DEBUG) << "find graph id success.";
+    //   //   sub_graph_ids.push_back(graph_ids);
+    //   // }
+    //   // MS_LOG(DEBUG) << "find func graph id success.";
 
-      // combain funcGraphPtr&sub_graph_ids to graph_id_to_device_context_
-      if (funcgraphptr != sub_graphs_ptr.end()) {
-        // func_graph_to_kernel_graph_ids_.insert(std::make_pair(funcgraphptr, kernelgraph_ids));
-        func_graph_to_kernel_graph_ids_.insert(
-          std::pair<FuncGraphPtr, std::vector<std::vector<GraphId>>>(*funcgraphptr, sub_graph_ids));
-      } else {
-        MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << sub_func_graph_ptr_id_json << ".";
-      }
-    }
+    //   // combain funcGraphPtr&sub_graph_ids to graph_id_to_device_context_
+    //   // if (funcgraphptr != sub_graphs_ptr.end()) {
+    //   //   // func_graph_to_kernel_graph_ids_.insert(std::make_pair(funcgraphptr, kernelgraph_ids));
+    //   //   func_graph_to_kernel_graph_ids_.insert(
+    //   //     std::pair<FuncGraphPtr, std::vector<std::vector<GraphId>>>(*funcgraphptr, sub_graph_ids));
+    //   // } else {
+    //   //   MS_LOG(EXCEPTION) << "Fail to find func graph ptr by func graph ptr id: " << sub_func_graph_ptr_id_json <<
+    //   ".";
+    //   // }
+    // }
 
     const auto &front_control_node_json = controlnode_json[kControlNodeId];
     for (const auto &front_control_node_id : front_control_node_json) {
