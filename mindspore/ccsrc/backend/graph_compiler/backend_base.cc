@@ -504,7 +504,7 @@ bool MindRTBackendBase::DumpControlNode() {
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
-  constexpr auto kKernelGraphId = "ernel_graph_id";
+  constexpr auto kKernelGraphId = "kernel_graph_id";
 
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kRootGraphId = "root_graph_id";
@@ -609,7 +609,7 @@ void MindRTBackendBase::LoadControlNode() {
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
-  constexpr auto kKernelGraphId = "ernel_graph_id";
+  constexpr auto kKernelGraphId = "kernel_graph_id";
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kOutputNodeId = "output_node_id";
   constexpr auto kDeviceName = "device_name";
@@ -637,18 +637,21 @@ void MindRTBackendBase::LoadControlNode() {
     const auto &sub_graphs = root_graph_->func_graphs_used_total();  // const auto &sub_graphs
     // std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
 
-    for (const auto subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
+    for (const auto &subfuncgraphids : func_graph_to_kernel_graph_ids_json) {
       // get funcGraphPtr_id
       const auto subfuncgraphptrid = subfuncgraphids[kSubKernelGraphId];
       // get std::vector<std::vector<GraphId>>
       std::vector<std::vector<GraphId>> kernelgraph_ids;
       for (const auto &kernelgraph : subfuncgraphids) {
         std::vector<GraphId> graphids;
+        kernelgraphid = kernelgraph[kKernelGraphId];
         for (const auto &graph : kernelgraph) {
           graphids.push_back(graph[kGraphId]);
         }
+        // kernelgraph_ids.push_back();
         kernelgraph_ids.push_back(graphids);
       }
+
       // get & set funcGraphPtr
       std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
       sub_graphs_ptr.push_back(root_graph_);
