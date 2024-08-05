@@ -1,0 +1,12 @@
+#EmbeddingFeatureMappingInsert
+embedding_feature_mapping_insert:
+    args:
+        table_name:
+            dtype: str
+        feature_id:
+            dtype: tensor
+        offset_id:
+            dtype: tensor
+    returns:
+        fake_output:
+            dtype: tensor

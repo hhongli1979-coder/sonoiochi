@@ -1,0 +1,13 @@
+#EmbeddingFeatureMappingFind
+embedding_feature_mapping_find:
+    args:
+        table_name:
+            dtype: str
+        feature_size:
+            dtype: int
+            type_cast: tensor
+    returns:
+        feature_id:
+            dtype: tensor
+        offset_id:
+            dtype: tensor

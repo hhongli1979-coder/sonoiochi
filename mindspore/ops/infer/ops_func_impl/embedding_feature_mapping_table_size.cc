@@ -14,25 +14,25 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_EMBEDDING_APPLY_ADA_GRAD_H
-#define MINDSPORE_CORE_OPS_EMBEDDING_APPLY_ADA_GRAD_H
+#include "infer/ops_func_impl/embedding_feature_mapping_table_size.h"
 
-#include <memory>
+#include <cstdint>
 #include <vector>
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include <memory>
+
+#include "abstract/dshape.h"
+#include "ir/dtype/number.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameEmbeddingApplyAdaGrad = "EmbeddingApplyAdaGrad";
-class OPS_API EmbeddingApplyAdaGrad : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(EmbeddingApplyAdaGrad);
-  EmbeddingApplyAdaGrad() : BaseOperator(kNameEmbeddingApplyAdaGrad) {
-    InitIOName({"var_handle", "lr", "grad", "keys", "global_step"}, {"var_handle"});
-  }
-};
+BaseShapePtr EmbeddingFeatureMappingTableSizeFuncImpl::InferShape(
+  const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  return std::make_shared<abstract::TensorShape>(std::vector<int64_t>{});
+}
+
+TypePtr EmbeddingFeatureMappingTableSizeFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                            const std::vector<AbstractBasePtr> &input_args) const {
+  return std::make_shared<TensorType>(kInt64);
+}
 }  // namespace ops
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_EMBEDDING_APPLY_ADA_GRAD_H

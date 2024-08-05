@@ -1,0 +1,16 @@
+#EmbeddingFeatureMappingExport
+embedding_feature_mapping_export:
+    args:
+        file_path:
+            dtype: str
+        teble_name:
+            dtype: str
+        feature_id:
+            dtype: tensor
+        offset_id:
+            dtype: tensor
+        values:
+            dtype: tensor
+    returns:
+        fake_output:
+            dtype: tensor
