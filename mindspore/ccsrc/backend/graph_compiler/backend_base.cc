@@ -579,7 +579,7 @@ bool MindRTBackendBase::DumpControlNode() {
   }
   auto cache_path = context.GetBackendGraphCachePath(fg);
   // std::string json_path = cache_path + kControlNodeJsonSuffix;
-  std::string json_path = "./rank_0/graph_cache/tanmei-1.json";
+  std::string json_path = "./rank_0/graph_cache/tanmei-2.json";
   MS_LOG(WARNING) << "Json path: " << json_path;
   return Common::SaveStringToFile(json_path, test_json.dump());
 }
@@ -595,7 +595,7 @@ void MindRTBackendBase::LoadControlNode() {
   }
   auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
   // std::string json_path = cache_path + kControlNodeJsonSuffix;
-  std::string json_path = "./rank_0/graph_cache/tanmei-1.json";
+  std::string json_path = "./rank_0/graph_cache/tanmei-2.json";
   nlohmann::json controlnode_json;
   std::ifstream json_fs(json_path);
   if (!json_fs.is_open()) {
