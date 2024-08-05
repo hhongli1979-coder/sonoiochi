@@ -652,8 +652,8 @@ void MindRTBackendBase::LoadControlNode() {
       }
       // get graph_id to std::vector<std::vector<GraphId>> sub_graph_ids
       std::vector<std::vector<GraphId>> sub_graph_ids;
-      const auto &sub_func_graph_id_json = sub_func_graph_ids_json[kSubFuncGraphId];  // vector<vector>
-      sub_graph_ids = sub_func_graph_id_json.get<std::vector<std::vector<GraphId>>>();
+      // const auto &sub_func_graph_id_json = sub_func_graph_ids_json[kSubFuncGraphId];  // vector<vector>
+      // sub_graph_ids = sub_func_graph_id_json.get<std::vector<std::vector<GraphId>>>();
       // MS_LOG(DEBUG) << "sub_func_graph_id_json:" << sub_func_graph_id_json;
       // for (const auto &graph_ids_json : sub_func_graph_id_json) {
       //   std::vector<GraphId> graph_ids;
