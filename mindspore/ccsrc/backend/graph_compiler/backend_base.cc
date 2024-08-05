@@ -610,7 +610,7 @@ void MindRTBackendBase::LoadControlNode() {
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
-  constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
+  // constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
 
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kOutputNodeId = "output_node_id";
@@ -640,7 +640,6 @@ void MindRTBackendBase::LoadControlNode() {
     for (const auto &sub_func_graph_ids_json : func_graph_to_kernel_graph_ids_json) {
       // get funcGraphPtr_id to funcGraphPtr
       const auto sub_func_graph_ptr_id_json = sub_func_graph_ids_json[kFuncGraphPtrId];
-      // const auto &sub_func_graph_ptr_id_json = sub_func_graph_ids_json[kFuncGraphPtrId];
       std::vector<FuncGraphPtr> sub_graphs_ptr(sub_graphs.begin(), sub_graphs.end());
       sub_graphs_ptr.push_back(root_graph_);
       const auto funcgraphptr = std::find_if(sub_graphs_ptr.begin(), sub_graphs_ptr.end(),
