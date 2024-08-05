@@ -654,16 +654,16 @@ void MindRTBackendBase::LoadControlNode() {
       std::vector<std::vector<GraphId>> sub_graph_ids;
       const auto &sub_func_graph_id_json = sub_func_graph_ids_json[kSubFuncGraphId];  // vector<vector>
       MS_LOG(DEBUG) << "sub_func_graph_id_json:" << sub_func_graph_id_json;
-      // for (const auto &graph_ids_json : sub_func_graph_id_json) {
-      //   std::vector<GraphId> graph_ids;
-      //   MS_LOG(DEBUG) << "graph_ids_json:" << graph_ids_json;
-      //   for (const auto &graph_id : graph_ids_json) {
-      //     graph_ids.push_back(graph_id);
-      //     MS_LOG(DEBUG) << "graph_id:" << graph_id;
-      //   }
-      //   MS_LOG(DEBUG) << "find graph id success.";
-      //   sub_graph_ids.push_back(graph_ids);
-      // }
+      for (const auto &graph_ids_json : sub_func_graph_id_json) {
+        std::vector<GraphId> graph_ids;
+        MS_LOG(DEBUG) << "graph_ids_json:" << graph_ids_json;
+        // for (const auto &graph_id : graph_ids_json) {
+        //   graph_ids.push_back(graph_id);
+        //   MS_LOG(DEBUG) << "graph_id:" << graph_id;
+        // }
+        MS_LOG(DEBUG) << "find graph id success.";
+        sub_graph_ids.push_back(graph_ids);
+      }
       MS_LOG(DEBUG) << "find func graph id success.";
 
       // combain funcGraphPtr&sub_graph_ids to graph_id_to_device_context_
