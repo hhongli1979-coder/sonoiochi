@@ -15,10 +15,7 @@
  */
 
 #include "infer/ops_func_impl/embedding_apply_sgd.h"
-
 #include <set>
-#include <string>
-
 #include "utils/check_convert_utils.h"
 #include "ops/ops_utils/op_utils.h"
 

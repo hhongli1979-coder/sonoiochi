@@ -15,27 +15,36 @@
  */
 
 #include "infer/ops_func_impl/embedding_feature_mapping_file_size.h"
-
-#include <cstdint>
-#include <vector>
-#include <memory>
-
 #include "utils/check_convert_utils.h"
 #include "ops/ops_utils/op_utils.h"
-#include "ops/ops_func_impl/op_func_impl.h"
-#include "symbolic_shape/symbol.h"
 
 namespace mindspore {
 namespace ops {
 int32_t EmbeddingFeatureMappingFileSizeFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                                                  const std::vector<AbstractBasePtr> &input_args) const {
-  auto embedding_dim_opt = GetScalarValue<int64_t>(input_args[kIndex2]->GetValue());
+  const auto &table_name_shape = input_args[table_name_idx_]->GetShape()->GetShapeVector();
+  if (MS_UNLIKELY(IsDynamic(table_name_shape))) {
+    return OP_CHECK_RETRY;
+  }
+
+  auto table_num = SizeOf(table_name_shape);
+  auto embedding_dim_opt = GetArrayValue<int64_t>(input_args[table_name_idx_ + kIndex1]);
   if (MS_UNLIKELY(!embedding_dim_opt.has_value())) {
     return OP_CHECK_RETRY;
   }
+
   auto embedding_dim = embedding_dim_opt.value();
-  MS_CHECK_VALUE(embedding_dim > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("embedding_dim", embedding_dim,
-                                                                                kGreaterThan, 0, primitive));
+  MS_CHECK_VALUE(embedding_dim.size() == table_num,
+                 CheckAndConvertUtils::FormatCheckIntegerMsg("num of embedding_dim", embedding_dim.size(), kEqual,
+                                                             table_num, primitive));
+  for (size_t i = 0; i < table_num; i++) {
+    if (MS_UNLIKELY(embedding_dim.IsValueUnknown(i))) {
+      return OP_CHECK_RETRY;
+    }
+    MS_CHECK_VALUE(embedding_dim[i] > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("embedding_dim", embedding_dim[i],
+                                                                                     kGreaterThan, 0, primitive));
+  }
+
   return OP_CHECK_SUCCESS;
 }
 }  // namespace ops

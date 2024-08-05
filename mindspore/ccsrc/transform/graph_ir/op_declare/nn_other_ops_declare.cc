@@ -325,11 +325,10 @@ REG_ADPT_DESC(EmbeddingFeatureMappingFind, ops::kNameEmbeddingFeatureMappingFind
               ADPT_DESC(EmbeddingFeatureMappingFind))
 
 // EmbeddingFeatureMappingExport
-INPUT_MAP(EmbeddingFeatureMappingExport) = {{1, INPUT_DESC(file_path)},
-                                            {2, INPUT_DESC(table_name)},
-                                            {3, INPUT_DESC(feature_id)},
-                                            {4, INPUT_DESC(offset_id)},
-                                            {5, INPUT_DESC(values)}};
+INPUT_MAP(EmbeddingFeatureMappingExport) = {
+  {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(table_name)}, {5, INPUT_DESC(values)}};
+DYN_INPUT_MAP(EmbeddingFeatureMappingExport) = {{3, DYN_INPUT_DESC(feature_id)}, {4, DYN_INPUT_DESC(offset_id)}};
+INPUT_ATTR_MAP(EmbeddingFeatureMappingExport) = {{6, ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())}};
 ATTR_MAP(EmbeddingFeatureMappingExport) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(EmbeddingFeatureMappingExport) = EMPTY_OUTPUT_MAP;
 REG_ADPT_DESC(EmbeddingFeatureMappingExport, ops::kNameEmbeddingFeatureMappingExport,
@@ -337,7 +336,7 @@ REG_ADPT_DESC(EmbeddingFeatureMappingExport, ops::kNameEmbeddingFeatureMappingEx
 
 // EmbeddingFeatureMappingFileSize
 INPUT_MAP(EmbeddingFeatureMappingFileSize) = {{1, INPUT_DESC(file_path)}, {2, INPUT_DESC(table_name)}};
-INPUT_ATTR_MAP(EmbeddingFeatureMappingFileSize) = {{3, ATTR_DESC(embedding_dim, AnyTraits<int64_t>())},
+INPUT_ATTR_MAP(EmbeddingFeatureMappingFileSize) = {{3, ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())},
                                                    {4, ATTR_DESC(only_offset_flag, AnyTraits<bool>())}};
 ATTR_MAP(EmbeddingFeatureMappingFileSize) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(EmbeddingFeatureMappingFileSize) = {{0, OUTPUT_DESC(feature_size)}};
@@ -347,7 +346,7 @@ REG_ADPT_DESC(EmbeddingFeatureMappingFileSize, ops::kNameEmbeddingFeatureMapping
 // EmbeddingFeatureMappingImport
 INPUT_MAP(EmbeddingFeatureMappingImport) = {
   {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(table_name)}, {3, INPUT_DESC(feature_size)}};
-INPUT_ATTR_MAP(EmbeddingFeatureMappingImport) = {{4, ATTR_DESC(embedding_dim, AnyTraits<int64_t>())},
+INPUT_ATTR_MAP(EmbeddingFeatureMappingImport) = {{4, ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())},
                                                  {5, ATTR_DESC(only_offset_flag, AnyTraits<bool>())}};
 ATTR_MAP(EmbeddingFeatureMappingImport) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(EmbeddingFeatureMappingImport) = {
@@ -356,8 +355,8 @@ REG_ADPT_DESC(EmbeddingFeatureMappingImport, ops::kNameEmbeddingFeatureMappingIm
               ADPT_DESC(EmbeddingFeatureMappingImport))
 
 // EmbeddingFeatureMappingInsert
-INPUT_MAP(EmbeddingFeatureMappingInsert) = {
-  {1, INPUT_DESC(table_name)}, {2, INPUT_DESC(feature_id)}, {3, INPUT_DESC(offset_id)}};
+INPUT_MAP(EmbeddingFeatureMappingInsert) = {{1, INPUT_DESC(table_name)}};
+DYN_INPUT_MAP(EmbeddingFeatureMappingInsert) = {{2, DYN_INPUT_DESC(feature_id)}, {3, DYN_INPUT_DESC(offset_id)}};
 ATTR_MAP(EmbeddingFeatureMappingInsert) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(EmbeddingFeatureMappingInsert) = EMPTY_OUTPUT_MAP;
 REG_ADPT_DESC(EmbeddingFeatureMappingInsert, ops::kNameEmbeddingFeatureMappingInsert,

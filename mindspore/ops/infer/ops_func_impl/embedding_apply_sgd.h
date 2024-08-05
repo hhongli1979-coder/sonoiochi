@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace ops {
-class MIND_API EmbeddingApplySgdFuncImpl final : public EmbeddingServiceOptimizerFuncImpl {
+class OPS_API EmbeddingApplySgdFuncImpl final : public EmbeddingServiceOptimizerFuncImpl {
  public:
   EmbeddingApplySgdFuncImpl() { embedding_dim_index_ = 5; }
   ~EmbeddingApplySgdFuncImpl() = default;

@@ -15,9 +15,6 @@
  */
 
 #include "infer/ops_func_impl/embedding_service_optimizer.h"
-
-#include <memory>
-
 #include "utils/check_convert_utils.h"
 #include "ops/ops_utils/op_utils.h"
 #include "utils/shape_utils.h"

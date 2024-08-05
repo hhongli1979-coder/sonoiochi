@@ -17,16 +17,30 @@
 #ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_INSERT_H_
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_INSERT_H_
 
-#include <vector>
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API EmbeddingFeatureMappingInsertFuncImpl final : public OpFuncImpl {
+class OPS_API EmbeddingFeatureMappingInsertFuncImpl : public OpFuncImpl {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+
+  int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+
+ protected:
+  std::tuple<int32_t, size_t, std::vector<int64_t>> CommonCheck(const PrimitivePtr &primitive,
+                                                                const std::vector<AbstractBasePtr> &input_args) const;
+
+  virtual void SetDynInputSizes(const PrimitivePtr &primitive, int64_t table_num) const;
+
+  virtual int32_t SpecifiedCheck(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
+                                 size_t table_num, const std::vector<int64_t> &feature_size) const;
+
+  size_t table_name_idx_ = kIndex0;
+  size_t feature_id_idx_ = kIndex1;
+  size_t other_arg_num_ = kIndex1;
 };
 }  // namespace ops
 }  // namespace mindspore

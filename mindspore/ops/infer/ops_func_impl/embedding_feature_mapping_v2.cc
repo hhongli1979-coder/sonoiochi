@@ -15,16 +15,7 @@
  */
 
 #include "infer/ops_func_impl/embedding_feature_mapping_v2.h"
-
-#include <vector>
-#include <string>
-#include <memory>
-
-#include "abstract/dshape.h"
-#include "ir/dtype/number.h"
 #include "ops/ops_utils/op_utils.h"
-#include "utils/convert_utils_base.h"
-#include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

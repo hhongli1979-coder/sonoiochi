@@ -98,7 +98,7 @@ DECLARE_OP_USE_OUTPUT(EmbeddingFeatureMappingFind)
 
 // EmbeddingFeatureMappingExport
 DECLARE_OP_ADAPTER(EmbeddingFeatureMappingExport)
-DECLARE_OP_USE_OUTPUT(EmbeddingFeatureMappingExport)
+DECLARE_OP_USE_DYN_INPUT(EmbeddingFeatureMappingExport)
 
 // EmbeddingFeatureMappingFileSize
 DECLARE_OP_ADAPTER(EmbeddingFeatureMappingFileSize)
@@ -110,6 +110,6 @@ DECLARE_OP_USE_OUTPUT(EmbeddingFeatureMappingImport)
 
 // EmbeddingFeatureMappingInsert
 DECLARE_OP_ADAPTER(EmbeddingFeatureMappingInsert)
-DECLARE_OP_USE_OUTPUT(EmbeddingFeatureMappingInsert)
+DECLARE_OP_USE_DYN_INPUT(EmbeddingFeatureMappingInsert)
 
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_OTHER_OPS_DECLARE_H_

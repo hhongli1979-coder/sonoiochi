@@ -4,12 +4,12 @@ embedding_feature_mapping_import:
         file_path:
             dtype: str
         teble_name:
-            dtype: str
+            dtype: tensor
         feature_size:
-            dtype: int
-            type_cast: tensor
+            dtype: tensor
         embedding_dim:
-            dtype: int
+            dtype: tuple[int]
+            type_cast: list[int]
         only_offset_flag:
             dtype: bool
             default: True

@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace ops {
-class MIND_API EmbeddingApplyFtrlFuncImpl final : public EmbeddingServiceOptimizerFuncImpl {
+class OPS_API EmbeddingApplyFtrlFuncImpl final : public EmbeddingServiceOptimizerFuncImpl {
  public:
   EmbeddingApplyFtrlFuncImpl() { embedding_dim_index_ = 8; }
   ~EmbeddingApplyFtrlFuncImpl() = default;

@@ -17,17 +17,17 @@
 #ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_TABLE_SIZE_H_
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_TABLE_SIZE_H_
 
-#include <vector>
-#include <set>
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API EmbeddingFeatureMappingTableSizeFuncImpl : public OpFuncImpl {
+class OPS_API EmbeddingFeatureMappingTableSizeFuncImpl : public OpFuncImpl {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+
+ protected:
+  size_t table_name_idx_ = kIndex0;
 };
 }  // namespace ops
 }  // namespace mindspore

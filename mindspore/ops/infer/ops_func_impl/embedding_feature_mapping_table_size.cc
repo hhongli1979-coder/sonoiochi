@@ -15,19 +15,18 @@
  */
 
 #include "infer/ops_func_impl/embedding_feature_mapping_table_size.h"
-
-#include <cstdint>
-#include <vector>
-#include <memory>
-
-#include "abstract/dshape.h"
-#include "ir/dtype/number.h"
+#include "ops_utils/op_utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
 BaseShapePtr EmbeddingFeatureMappingTableSizeFuncImpl::InferShape(
   const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  return std::make_shared<abstract::TensorShape>(std::vector<int64_t>{});
+  auto table_name_shape = input_args[table_name_idx_]->GetShape()->GetShapeVector();
+  MS_CHECK_VALUE(table_name_shape.size() == kIndex1,
+                 CheckAndConvertUtils::FormatCheckIntegerMsg("table_name's rank", SizeToLong(table_name_shape.size()),
+                                                             kEqual, SizeToLong(kIndex1), primitive));
+  return std::make_shared<abstract::TensorShape>(std::move(table_name_shape));
 }
 
 TypePtr EmbeddingFeatureMappingTableSizeFuncImpl::InferType(const PrimitivePtr &primitive,

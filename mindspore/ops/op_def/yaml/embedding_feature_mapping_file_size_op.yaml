@@ -4,9 +4,10 @@ embedding_feature_mapping_file_size:
         file_path:
             dtype: str
         table_name:
-            dtype: str
+            dtype: tensor
         embedding_dim:
-            dtype: int
+            dtype: tuple[int]
+            type_cast: list[int]
         only_offset_flag:
             dtype: bool
             default: True

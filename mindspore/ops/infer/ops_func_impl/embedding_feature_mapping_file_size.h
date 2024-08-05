@@ -17,13 +17,15 @@
 #ifndef MINDSPORE_CORE_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_FILE_SIZE_H_
 #define MINDSPORE_CORE_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_FILE_SIZE_H_
 
-#include <vector>
 #include "infer/ops_func_impl/embedding_feature_mapping_table_size.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API EmbeddingFeatureMappingFileSizeFuncImpl final : public EmbeddingFeatureMappingTableSizeFuncImpl {
+class OPS_API EmbeddingFeatureMappingFileSizeFuncImpl final : public EmbeddingFeatureMappingTableSizeFuncImpl {
  public:
+  EmbeddingFeatureMappingFileSizeFuncImpl() { table_name_idx_ = kIndex1; }
+  ~EmbeddingFeatureMappingFileSizeFuncImpl() = default;
+
   int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 }  // namespace ops

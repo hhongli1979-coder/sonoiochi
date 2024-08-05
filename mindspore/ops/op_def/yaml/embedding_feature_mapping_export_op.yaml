@@ -4,13 +4,18 @@ embedding_feature_mapping_export:
         file_path:
             dtype: str
         teble_name:
-            dtype: str
+            dtype: tensor
         feature_id:
-            dtype: tensor
+            dtype: tuple[tensor]
+            type_cast: list[tensor]
         offset_id:
-            dtype: tensor
+            dtype: tuple[tensor]
+            type_cast: list[tensor]
         values:
             dtype: tensor
+        embedding_dim:
+            dtype: tuple[int]
+            type_cast: list[int]
     returns:
         fake_output:
             dtype: tensor

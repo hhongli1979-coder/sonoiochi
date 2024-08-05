@@ -15,14 +15,7 @@
  */
 
 #include "infer/ops_func_impl/embedding_table_evict.h"
-
-#include <vector>
-#include <string>
-#include <memory>
-
-#include "ir/dtype/number.h"
 #include "ops/ops_utils/op_utils.h"
-#include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

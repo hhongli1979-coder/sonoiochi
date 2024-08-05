@@ -2,10 +2,9 @@
 embedding_feature_mapping_find:
     args:
         table_name:
-            dtype: str
+            dtype: tensor
         feature_size:
-            dtype: int
-            type_cast: tensor
+            dtype: tensor
     returns:
         feature_id:
             dtype: tensor

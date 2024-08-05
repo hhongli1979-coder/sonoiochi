@@ -14,13 +14,9 @@
  * limitations under the License.
  */
 #include "infer/ops_func_impl/embedding_table_find.h"
-#include <functional>
-#include <vector>
-#include <memory>
-#include <utility>
 #include "utils/check_convert_utils.h"
 #include "op_def/op_name.h"
-#include "mindspore/ops/ops_utils/op_utils.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace ops {

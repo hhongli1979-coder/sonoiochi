@@ -17,7 +17,6 @@
 #include "infer/ops_func_impl/embedding_apply_ftrl.h"
 
 #include <set>
-#include <string>
 
 #include "utils/check_convert_utils.h"
 #include "ops/ops_utils/op_utils.h"

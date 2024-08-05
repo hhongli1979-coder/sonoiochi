@@ -17,12 +17,11 @@
 #ifndef MINDSPORE_CORE_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_IMPORT_H_
 #define MINDSPORE_CORE_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_IMPORT_H_
 
-#include <vector>
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API EmbeddingFeatureMappingImportFuncImpl final : public OpFuncImpl {
+class OPS_API EmbeddingFeatureMappingImportFuncImpl final : public OpFuncImpl {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 

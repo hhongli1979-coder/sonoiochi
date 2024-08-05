@@ -17,16 +17,25 @@
 #ifndef MINDSPORE_CORE_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_EXPORT_H_
 #define MINDSPORE_CORE_OPS_FUNC_IMPL_EMBEDDING_FEATURE_MAPPING_EXPORT_H_
 
-#include <vector>
-#include "ops/ops_func_impl/op_func_impl.h"
+#include "infer/ops_func_impl/embedding_feature_mapping_insert.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API EmbeddingFeatureMappingExportFuncImpl final : public OpFuncImpl {
+class OPS_API EmbeddingFeatureMappingExportFuncImpl final : public EmbeddingFeatureMappingInsertFuncImpl {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  EmbeddingFeatureMappingExportFuncImpl() {
+    table_name_idx_ = kIndex1;
+    feature_id_idx_ = kIndex2;
+    other_arg_num_ = kIndex4;
+  }
 
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  ~EmbeddingFeatureMappingExportFuncImpl() = default;
+
+ protected:
+  void SetDynInputSizes(const PrimitivePtr &primitive, int64_t table_num) const override;
+
+  int32_t SpecifiedCheck(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
+                         size_t table_num, const std::vector<int64_t> &feature_size) const override;
 };
 }  // namespace ops
 }  // namespace mindspore
