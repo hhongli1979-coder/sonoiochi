@@ -607,7 +607,7 @@ void MindRTBackendBase::LoadControlNode() {
   constexpr auto kKernelGraphToDeviceId = "kernel_graph_to_device_id";
   constexpr auto kKernelGraphToDeviceName = "kernel_graph_to_device_name";
 
-  constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
+  // constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   // constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
   // constexpr auto kKernelGraphId = "kernel_graph_id";
   constexpr auto kControlNodeId = "control_node_id";
