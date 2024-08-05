@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CUSTOM_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CUSTOM_H_
+#ifndef MINDSPORE_OPS_INFER_FUNC_IMPL_CUSTOM_H_
+#define MINDSPORE_OPS_INFER_FUNC_IMPL_CUSTOM_H_
 
 #include <memory>
 #include <vector>
@@ -24,7 +24,7 @@
 #include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore::ops {
-class MIND_API CustomFuncImpl : public OpFuncImpl {
+class OPS_API CustomFuncImpl : public OpFuncImpl {
  public:
   CustomFuncImpl() = default;
   ~CustomFuncImpl() = default;
@@ -35,4 +35,4 @@ class MIND_API CustomFuncImpl : public OpFuncImpl {
 
 using CustomFuncImplPtr = std::shared_ptr<CustomFuncImpl>;
 }  // namespace mindspore::ops
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CUSTOM_H_
+#endif  // MINDSPORE_OPS_INFER_FUNC_IMPL_CUSTOM_H_

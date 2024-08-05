@@ -57,6 +57,6 @@ std::map<std::string, std::vector<uint8_t>> Custom::get_attr() const {
   }
   return attrs;
 }
-REGISTER_PRIMITIVE_C(kNameCustom, Custom);
+REGISTER_PRIMITIVE_C(kCustomOpName, Custom);
 }  // namespace ops
 }  // namespace mindspore
