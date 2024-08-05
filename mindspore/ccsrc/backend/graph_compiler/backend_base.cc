@@ -504,6 +504,7 @@ bool MindRTBackendBase::DumpControlNode() {
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
+  constexpr auto kKernelGraphId = "ernel_graph_id";
 
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kRootGraphId = "root_graph_id";
@@ -545,7 +546,8 @@ bool MindRTBackendBase::DumpControlNode() {
       for (const auto &graph_id : sub_kernel_graphs_ids) {
         kernelgraphid[kGraphId] = graph_id;
       }
-      subfuncgraphid.push_back(kernelgraphid);
+      subfuncgraphid[kKernelGraphId] = kernelgraphid;
+      // subfuncgraphid.push_back(kernelgraphid);
     }
     kernelgraphids.push_back(subfuncgraphid);
   }
@@ -607,7 +609,7 @@ void MindRTBackendBase::LoadControlNode() {
 
   constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
   constexpr auto kSubKernelGraphId = "sub_kernel_graph_id";
-
+  constexpr auto kKernelGraphId = "ernel_graph_id";
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kOutputNodeId = "output_node_id";
   constexpr auto kDeviceName = "device_name";
