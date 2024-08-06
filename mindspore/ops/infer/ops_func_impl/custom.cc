@@ -21,10 +21,10 @@
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE)
 #include <dlfcn.h>
 #include "pipeline/jit/ps/static_analysis/prim.h"
+#include "pybind_api/ir/primitive_py.h"
 #endif
 
 #include "include/common/utils/utils.h"
-#include "pybind_api/ir/primitive_py.h"
 #include "utils/check_convert_utils.h"
 #include "utils/file_utils.h"
 #include "utils/custom_aot_extra.h"

@@ -50,7 +50,7 @@
 #endif
 
 #if (defined(_WIN32) || defined(__WIN32__) || defined(WIN32) || defined(__CYGWIN__))
-#define PYBOOST_API ""
+#define PYBOOST_API
 #else
 #define PYBOOST_API __attribute__((visibility("default")))
 #endif
