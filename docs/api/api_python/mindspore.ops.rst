@@ -337,9 +337,11 @@ Reduction函数
     mindspore.ops.logcumsumexp
     mindspore.ops.logsumexp
     mindspore.ops.max
+    mindspore.ops.max_ex
     mindspore.ops.mean
     mindspore.ops.median
     mindspore.ops.min
+    mindspore.ops.min_ex
     mindspore.ops.norm
     mindspore.ops.prod
     mindspore.ops.std
