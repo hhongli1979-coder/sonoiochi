@@ -474,6 +474,7 @@ static void ValidateCompiledResults(const JitCompileResults *c) {
 }
 
 static void MarkBreak(Graph *g) {
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf), true);
   int break_bci = g->GetStopTraceBci();
   if (break_bci == -1) {
     return;
@@ -551,7 +552,7 @@ static auto HandleUnsupportedSyntax(JitCompileResults *jcr, const GraphBuilderPt
 }
 
 static auto TraceRun(JitCompileResults *jcr) {
-  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf), true);
 
   GraphJitConfig &conf = *jcr->conf;
   GraphBuilderPtr g = GraphBuilder::Creator(jcr->origin_frame_, conf.GetBoolConfig(GraphJitConfig::kTraceFlag));
@@ -566,6 +567,7 @@ static auto TraceRun(JitCompileResults *jcr) {
 }
 
 static void Inline(JitCompileResults *jcr, const GraphBuilderPtr &g) {
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf), true);
   GraphJitConfig &conf = *jcr->conf;
   // One stage should skip inline process.
   if (!conf.GetBoolConfig(GraphJitConfig::kTraceFlag)) {
@@ -575,7 +577,7 @@ static void Inline(JitCompileResults *jcr, const GraphBuilderPtr &g) {
 }
 
 static auto Analyze(const GraphBuilderPtr &g) {
-  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf), true);
 
   auto analyzer = GraphAnalyzer::Creator(g);
   analyzer->Analyze();
@@ -585,6 +587,7 @@ static auto Analyze(const GraphBuilderPtr &g) {
 // preprocess before compile, split bytecode to sub-function
 // return whether the code should be modified
 static void GraphCapture(JitCompileResults *jcr) {
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf), true);
   MS_EXCEPTION_IF_NULL(jcr->code);
   AObjectSourceScope resource;
 
@@ -837,6 +840,7 @@ std::string GraphToString(FuncGraphPtr graph) {
 }
 
 static void GraphCompile(JitCompileResults *jcr, const PyFrameObject *frame) {
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf), true);
   GuardForFrame(frame, jcr->code, *jcr->conf);
   AddGuardForGlobals(frame, jcr->code->GetGuard(), jcr->conf->GetBoolConfig(GraphJitConfig::kGuardDetachObject));
 
@@ -896,6 +900,7 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameObject *frame) {
 
 extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
 static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
+  TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf), true);
   if (UnsupportedCodeTypeCheck(c->origin_frame_->f_code)) {
     return false;
   }
@@ -1264,7 +1269,7 @@ class JitSyntaxLevelScope {
 };
 
 static bool JitCompileWithTry(PyThreadState *tstate, JitCompileResults *c) {
-  TimeRecorder time_recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
+  TimeRecorder time_recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf), true);
 
   JitSyntaxLevelScope jit_syntax_level_scope(c->conf->GetBoolConfig(GraphJitConfig::kTraceFlag));
 

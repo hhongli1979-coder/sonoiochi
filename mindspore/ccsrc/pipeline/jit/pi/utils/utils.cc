@@ -481,19 +481,19 @@ RefTracker::~RefTracker() {
 
 RefTracker::RefTracker() : mdef_({"ref_untrack", &RefTracker::UnTrack, METH_O, PyDoc_STR("")}) {}
 
-TimeRecorder::TimeRecorder(const RecorderType &descr, bool record) : descr_(descr), record_(record) {
-  if (record_) {
-    start_ = std::chrono::steady_clock::now();
-  }
+TimeRecorder::TimeRecorder(const RecorderType &descr, bool record, bool display)
+    : descr_(descr), record_(record), display_(display) {
+  start_ = std::chrono::steady_clock::now();
 }
 
 TimeRecorder::~TimeRecorder() {
+  uint64_t clk = (std::chrono::steady_clock::now() - start_).count();
   if (record_) {
-    uint64_t clk = (std::chrono::steady_clock::now() - start_).count();
     auto &data = TimeRecorder::Data()->data_[descr_];
     data.count++;
     data.nano += clk;
   }
+  std::cout << "TimeRecorder [" << descr_ << "]: " << (clk / TimeRecorder::scale) << std::endl;
 }
 
 TimeRecorder::TimeData *TimeRecorder::Data() {
