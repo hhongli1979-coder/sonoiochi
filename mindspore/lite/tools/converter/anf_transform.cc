@@ -143,6 +143,7 @@
 #include "tools/optimizer/graph/make_list_pass.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
 #include "tools/optimizer/fusion/groupnormsilu_fusion.h"
+#include "tools/optimizer/fusion/change_resize_dims_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -812,6 +813,7 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"SpecialNodePostProcess", std::make_shared<opt::SpecialNodePostProcess>(), false},
     {"DecreaseTransposeAlgo", std::make_shared<opt::DecreaseTransposeAlgo>(fmk, is_train), true},
     {"RemoveUnusedAddNodePass", std::make_shared<opt::RemoveUnusedAddNodePass>(), false},
+    {"ChangeResizeDimsPass", std::make_shared<opt::ChangeResizeDimsPass>(), false},
     {"ScalarOpPass", std::make_shared<opt::ScalarOpPass>(), true},
     {"FlashAttentionFusionForCustom",
      std::make_shared<opt::FlashAttentionFusionForCustom>(param->aclModelOptionCfgParam.plugin_custom_ops,

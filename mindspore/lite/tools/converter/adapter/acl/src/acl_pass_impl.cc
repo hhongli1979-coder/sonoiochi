@@ -92,6 +92,7 @@ constexpr auto kConstFoldPass = "ConstFoldPass";
 constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
+constexpr auto kChangeResizeDimsPass = "ChangeResizeDimsPass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
 constexpr auto kCustomOpGroupNormSiluFusion = "GroupNormSiluFusion";
@@ -693,6 +694,10 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
         MS_LOG(ERROR) << "GroupNormSilu op pass failed!";
         return lite::RET_ERROR;
       }
+    }
+    if (!lite::RunOptimizerPass(func_graph, {kChangeResizeDimsPass})) {
+      MS_LOG(ERROR) << "ChangeResizeDimsPass op pass failed!";
+      return lite::RET_ERROR;
     }
   }
   AdjustDuplicateNodeName(func_graph);
