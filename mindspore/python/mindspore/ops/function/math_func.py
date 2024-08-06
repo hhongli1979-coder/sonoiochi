@@ -45,7 +45,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
                                          log, log1p, neg, not_equal, pow, round, isfinite, argmax, mean, sum_ext_op,
                                          prod_ext_op, cross_ext, all, xlogy_scalar_other_op, xlogy_scalar_self_op,
-                                         xlogy_tensor_op, sign)
+                                         xlogy_tensor_op, sign, fmin)
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
@@ -3700,49 +3700,6 @@ def fmax(input, other):
     """
     fmax_ = Fmax()
     return fmax_(input, other)
-
-
-def fmin(input, other):
-    r"""
-    Computes the minimum of input tensors element-wise.
-
-    .. math::
-        output_i = min(input_i, other_i)
-
-    Note:
-        - Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types
-          consistent.
-        - Shapes of `input` and `other` should be able to broadcast.
-        - If one of the elements to be compared is NaN, another element is returned.
-
-    Args:
-        input (Tensor): The first tensor. The supported dtypes are: float16, float32, float64, int32, int64.
-        other (Tensor): The second tensor. The supported dtypes are: float16, float32, float64, int32, int64.
-
-    Returns:
-        A Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
-
-    Raises:
-        TypeError: If `input` or `other` is not Tensor.
-        TypeError: If dtype of `input` or `other` is not one of: float16, float32, float64, int32, int64.
-        ValueError: If the shape of  `input` and `other` can not broadcast.
-
-    Supported Platforms:
-
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> from mindspore import dtype as mstype
-        >>> input = Tensor(np.array([1.0, 5.0, 3.0]), mstype.float32)
-        >>> other = Tensor(np.array([4.0, 2.0, 6.0]), mstype.float32)
-        >>> output = ops.fmin(input, other)
-        >>> print(output)
-        [1. 2. 3.]
-    """
-    fmin_ = Fmin()
-    return fmin_(input, other)
 
 
 def median(input, axis=-1, keepdims=False):

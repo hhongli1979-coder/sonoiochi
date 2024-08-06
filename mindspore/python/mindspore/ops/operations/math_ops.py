@@ -40,7 +40,7 @@ from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, Reduc
                              LinSpace, MatrixDeterminant, LogMatrixDeterminant, Erfinv, Conj,
                              Real, Complex, Angle, MatrixExp, CholeskyInverse, Trace, Cholesky,
                              FFTWithSize, NextAfter, NanToNum, Eig, Qr, Roll, Maximum, Div, DivMod, CumProd,
-                             CumSum, Less, LessEqual, AssignAdd, IsFinite, IsClose, TanhGrad)
+                             CumSum, Less, LessEqual, AssignAdd, IsFinite, IsClose, TanhGrad, Fmin)
 
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -5078,32 +5078,6 @@ class TriuIndices(Primitive):
         valid_values = (mstype.int32, mstype.int64)
         validator.check_type_name("dtype", dtype, valid_values, self.name)
 
-
-class Fmin(Primitive):
-    """
-    Computes the minimum of input tensors element-wise.
-
-    Refer to :func:`mindspore.ops.fmin` for more detail.
-
-    Supported Platforms:
-
-
-    Examples:
-        >>> x1 = Tensor(np.array([1.0, 5.0, 3.0]), mstype.float32)
-        >>> x2 = Tensor(np.array([4.0, 2.0, 6.0]), mstype.float32)
-        >>> fmin = ops.Fmin()
-        >>> output = fmin(x1, x2)
-        >>> print(output)
-        [1. 2. 3.]
-    """
-
-    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Fmin"""
-        self.add_prim_attr('ignore_nan', True)
-        self.init_prim_io_names(inputs=['x1, x2'], outputs=['y'])
 
 
 class Fmax(Primitive):
