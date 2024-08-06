@@ -340,6 +340,7 @@ Reduction Functions
     mindspore.ops.mean
     mindspore.ops.median
     mindspore.ops.min
+    mindspore.ops.min_ex
     mindspore.ops.norm
     mindspore.ops.prod
     mindspore.ops.std

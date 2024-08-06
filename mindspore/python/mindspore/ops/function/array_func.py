@@ -24,6 +24,7 @@ import numpy as np
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops import composite as C
 from mindspore.ops.primitive import _primexpr
 import mindspore.ops as ops
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
@@ -5374,6 +5375,111 @@ def min(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
     indices, values = argmin_with_value_op(input)
     return values, indices
 
+min_ex = C.MultitypeFuncGraph("min_ex")
+
+@min_ex.register("Tensor")
+def min_with_one_element(input):
+    """
+    When there is only one tensor as input, the tensor is flattened to one dimension,
+    and the minimum value is returned.
+
+    Args:
+        input (Tensor): The input tensor of any dimension.
+
+    Returns:
+        Tensor: The minimum element value of the input tensor.
+
+    Raises:
+        TypeError: If `input` is not a tensor.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.array([3, 1, 2]), mindspore.float32)
+        >>> result = min_ex(x)
+        >>> print(result)
+        1.0
+    """
+    input = reshape_(input, (-1,))
+    index = _get_cache_prim(P.Argmin)(0, mstype.int64)(input)
+    return input[index]
+
+@min_ex.register("Tensor", "Number", "Bool")
+def min_with_three_element(input, dim, keepdim):
+    """
+    Calculates the minimum value along the given axis for
+    the input tensor and returns the minimum values and indices.
+
+    Args:
+        input (Tensor): The input tensor of any dimension.
+        dim (int): The dimension to reduce. Default: ``None``.
+        keepdim (bool): Whether to keep the reduced dimension. If ``True``,
+        the output will keep the same dimensions as the input; if ``False``,
+        the output will have reduced dimensions. Default: ``False``.
+
+    Returns:
+        tuple: A tuple of 2 tensors, containing the corresponding index and the minimum value of the input tensor.
+            - values (Tensor): The minimum value of the input tensor,
+            with the same shape as `index` and the same data type as `input`.
+            - index (Tensor): The index of the minimum value of the input tensor,
+            with data type int64. If `keepdims` is ``True``, the shape of the output tensor is
+            `(input_1, input_2, ..., input_{axis-1}, 1, input_{axis+1}, ..., input_N)`.
+            Otherwise, the shape is `(input_1, input_2, ..., input_{axis-1}, input_{axis+1}, ..., input_N)`.
+
+    Raises:
+        TypeError: If `input` is not a tensor.
+        TypeError: If `dim` is not an int.
+        TypeError: If `keepdim` is not a bool.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.array([[3, 1, 2], [4, 5, 6]]), mindspore.float32)
+        >>> values, indices = min_ex(x, 1, True)
+        >>> print(values)
+        [[1.]
+         [4.]]
+        >>> print(indices)
+        [[1]
+         [0]]
+    """
+    if not input.shape:
+        return input, Tensor(0, dtype=mstype.int32)
+    if dim is not None and not isinstance(dim, int):
+        raise TypeError(f"For 'min_ex', 'dim' must be int, but got {type(dim)}")
+    argmin_with_value_op = ArgMinWithValue(dim, keepdim)
+    indices, values = argmin_with_value_op(input)
+    return values, indices
+
+@min_ex.register("Tensor", "Tensor")
+def min_with_minimum(input, other):
+    """
+    Given two tensors of the same size, returns the smaller elements at corresponding positions,
+    with the same size as the input.
+
+    Args:
+        input (Tensor): The input tensor of any dimension.
+        other (Tensor): The input tensor with the same dimensions as `input`.
+
+    Returns:
+        Tensor: The smaller elements at corresponding positions of `input` and `other`.
+
+    Raises:
+        TypeError: If `input` or `other` is not a tensor.
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.array([3, 1, 2]), mindspore.float32)
+        >>> y = Tensor(np.array([2, 4, 1]), mindspore.float32)
+        >>> result = min_ex(x, y)
+        >>> print(result)
+        [2. 1. 1.]
+    """
+    return ops.minimum(input, other)
 
 def aminmax(input, *, axis=0, keepdims=False):
     """
@@ -6865,6 +6971,7 @@ __all__ = [
     'index_select_ext',
     'max',
     'min',
+    'min_ex',
     'unsorted_segment_sum',
     'population_count',
     'topk',
