@@ -88,6 +88,7 @@ void MemorySwapActor::AllocDeviceContinuousMem(const std::vector<DeviceTensor *>
         device_tensors[i]->GetPtr() != nullptr) {
       const auto original_ptr = device_tensors[i]->GetMutablePtr();
       device_tensors[i]->set_ptr(device_ptrs[i]);
+      MS_LOG(ERROR) << "ZYX-----ENTER device_tensors[i]->SyncDeviceToDevice.";
       if (!device_tensors[i]->SyncDeviceToDevice(device_tensors[i]->host_shape(), device_tensors[i]->GetSize(),
                                                  device_tensors[i]->type_id(), original_ptr,
                                                  device_tensors[i]->format())) {

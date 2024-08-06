@@ -683,6 +683,7 @@ bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync 
 }
 
 bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) const {
+  MS_LOG(ERROR) << "ZYX-----ENTER AscendDeviceAddress::SyncDeviceToDevice.";
   MS_EXCEPTION_IF_NULL(src_device_addr);
   auto src_device_address = dynamic_cast<const AscendDeviceAddress *>(src_device_addr);
   MS_EXCEPTION_IF_NULL(src_device_address);
@@ -715,11 +716,14 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) 
 
 bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                                              const std::string &format) const {
+  MS_LOG(ERROR) << "ZYX-----ENTER AscendDeviceAddress::SyncDeviceToDevice.";
   bool ret = AsyncDeviceToDevice(shape, size, type, src_ptr, format);
   if (!ret) {
     return ret;
   }
+  MS_LOG(ERROR) << "ZYX-----MID AscendDeviceAddress::SyncDeviceToDevice.";
   SyncStream();
+  MS_LOG(ERROR) << "ZYX-----END AscendDeviceAddress::SyncDeviceToDevice.";
   return true;
 }
 

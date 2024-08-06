@@ -271,6 +271,7 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
   size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
 
   if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
+    MS_LOG(ERROR) << "ZYX-----ENTER dst_device_tensor->SyncDeviceToDevice.";
     return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
   } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // CPU device tensor copy to other device tensor.
