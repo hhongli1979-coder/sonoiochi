@@ -33,6 +33,7 @@ class GNSNZPass : public MultiplePatternProcessPass {
   ~GNSNZPass() override = default;
 
   std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
+  static int64_t GetInstanceNormGroups(const AnfNodePtr &instance_norm_node);
 
   AnfNodePtr Process(const std::string &, const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 

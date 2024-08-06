@@ -35,8 +35,10 @@ constexpr auto kNameFFNNameConf = "FFNCust";
 constexpr auto kNameFFNPatternForSD = "FFNCustPatternForSD";
 constexpr auto kNameFFNPatternForSDConst = "FFNCustPatternForSDConst";
 
+constexpr size_t kNumIndex0 = 0;
 constexpr size_t kNumIndex1 = 1;
 constexpr size_t kNumIndex2 = 2;
+constexpr size_t kNumIndex3 = 3;
 
 }  // namespace
 
@@ -76,31 +78,31 @@ bool FFNCustPass::CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &wei
     auto weight2_shape = GetTensorShapeParam(weight2);
     MS_LOG(INFO) << "input shape:" << input_shape << " weight1 shape:" << weight1_shape
                  << " weight2_shape:" << weight2_shape;
-    if (input_shape.size() != 3 || weight1_shape.size() != 2 || weight2_shape.size() != 2) {
+    if (input_shape.size() != kNumIndex3 || weight1_shape.size() != kNumIndex2 || weight2_shape.size() != kNumIndex2) {
       MS_LOG(WARNING) << "input shapes is not correct.";
       return false;
     }
     auto attr_map = op_attrs_map_.at("FFNCust");
     for (const auto &attr : attr_map) {
       auto shape_vec = mindspore::lite::SplitStringToVector(attr.second, ",");
-      if (shape_vec.size() != 2) {
+      if (shape_vec.size() != kNumIndex2) {
         continue;
       }
-      auto a = std::stoi(shape_vec[0]);
-      auto b = std::stoi(shape_vec[1]);
+      auto a = std::stoi(shape_vec[kNumIndex0]);
+      auto b = std::stoi(shape_vec[kNumIndex1]);
       auto a_1 = INT_MAX;
       auto b_1 = INT_MAX;
       if (attr.first == "x_thresh") {
-        a_1 = input_shape[1];
-        b_1 = input_shape[2];
+        a_1 = input_shape[kNumIndex1];
+        b_1 = input_shape[kNumIndex2];
       }
       if (attr.first == "w1_thresh") {
-        a_1 = weight1_shape[0];
-        b_1 = weight1_shape[1];
+        a_1 = weight1_shape[kNumIndex0];
+        b_1 = weight1_shape[kNumIndex1];
       }
       if (attr.first == "w2_thresh") {
-        a_1 = weight2_shape[0];
-        b_1 = weight2_shape[1];
+        a_1 = weight2_shape[kNumIndex0];
+        b_1 = weight2_shape[kNumIndex1];
       }
       if (a > a_1 || b > b_1) {
         MS_LOG(WARNING) << attr.first << " shapes: [" << a_1 << " " << b_1 << "] is not match threshold [" << a << " "
@@ -120,33 +122,52 @@ std::unordered_map<std::string, VectorRef> FFNCustPass::DefinePatterns() const {
   return patterns;
 }
 
-const VectorRef FFNCustPass::DefineFFNPatterbForSD() const {
-  // reshape
-  MS_LOG(INFO) << "start define FFN fusion pattern for dynamic.";
-  const size_t param_num = 8;
-  std::vector<CondVarPtr> params(param_num);
+#define MAKE_VECTOR_REF_RIGHT(var_name, cond_name, cond_type, cur_ref, last_ref) \
+  auto var_name = std::make_shared<Var>();                                       \
+  MS_CHECK_TRUE_RET(var_name != nullptr, {});                                    \
+  auto cond_name = std::make_shared<CondVar>(IsSpecifiedNode<&prim::cond_type>); \
+  MS_CHECK_TRUE_RET(cond_name != nullptr, {});                                   \
+  VectorRef cur_ref({cond_name, var_name, last_ref});
+
+#define MAKE_VECTOR_REF_LEFT(var_name, cond_name, cond_type, cur_ref, last_ref)  \
+  auto var_name = std::make_shared<Var>();                                       \
+  MS_CHECK_TRUE_RET(var_name != nullptr, {});                                    \
+  auto cond_name = std::make_shared<CondVar>(IsSpecifiedNode<&prim::cond_type>); \
+  MS_CHECK_TRUE_RET(cond_name != nullptr, {});                                   \
+  VectorRef cur_ref({cond_name, last_ref, var_name});
+
+#define MAKE_VECTOR_REF_2(cond_name, cond_type, cur_ref, last_ref)               \
+  auto cond_name = std::make_shared<CondVar>(IsSpecifiedNode<&prim::cond_type>); \
+  MS_CHECK_TRUE_RET(cond_name != nullptr, {});                                   \
+  VectorRef cur_ref({cond_name, last_ref});
+
+#define MAKE_VECTOR_REF_3(cond_name, cond_type, cur_ref, last_ref1, last_ref2)   \
+  auto cond_name = std::make_shared<CondVar>(IsSpecifiedNode<&prim::cond_type>); \
+  MS_CHECK_TRUE_RET(cond_name != nullptr, {});                                   \
+  VectorRef cur_ref({cond_name, last_ref1, last_ref2});
+
+static bool CreateConVar(std::vector<CondVarPtr> &params) {
   for (size_t i = 0; i < params.size(); ++i) {
     params[i] = std::make_shared<CondVar>(IsParamNode);
-    MS_CHECK_TRUE_RET(params[i] != nullptr, {});
+    MS_CHECK_TRUE_RET(params[i] != nullptr, false
   }
+  return true;
+}
+
+const VectorRef FFNCustPass::DefineFFNPatterbForSD() const {
+  MS_LOG(INFO) << "Start define FFN cust fusion pattern for SD.";
+  const size_t param_num = 8;
+  std::vector<CondVarPtr> params(param_num);
+  auto create_ret = CreateConVar(params);
+  MS_CHECK_TRUE_RET(create_ret != true, {});
+
   size_t index = 0;
   auto input_x = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(input_x != nullptr, {});
-  auto matmul1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(matmul1 != nullptr, {});
-  auto is_matmul1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
-  MS_CHECK_TRUE_RET(is_matmul1 != nullptr, {});
-  VectorRef matmul1_ref({is_matmul1, input_x, matmul1});
 
-  auto add1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(add1 != nullptr, {});
-  auto is_add1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add1 != nullptr, {});
-  VectorRef add1_ref({is_add1, add1, matmul1_ref});
-
-  auto is_shape = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimShape>);
-  MS_CHECK_TRUE_RET(is_shape != nullptr, {});
-  VectorRef shape_ref({is_shape, add1_ref});
+  MAKE_VECTOR_REF_LEFT(matmul1, is_matmul1, kPrimMatMulFusion, matmul1_ref, input_x);
+  MAKE_VECTOR_REF_RIGHT(add1, is_add1, kPrimAddFusion, add1_ref, matmul1_ref);
+  MAKE_VECTOR_REF_2(is_shape, kPrimShape, shape_ref, add1_ref);
 
   auto gather = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(gather != nullptr, {});
@@ -154,108 +175,48 @@ const VectorRef FFNCustPass::DefineFFNPatterbForSD() const {
   MS_CHECK_TRUE_RET(is_gather != nullptr, {});
   VectorRef gather_ref({is_gather, shape_ref, gather, params[index++]});
 
-  auto add2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(add2 != nullptr, {});
-  auto is_add2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add2 != nullptr, {});
-  VectorRef add2_ref({is_add2, gather_ref, add2});
-
-  auto div1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(div1 != nullptr, {});
-  auto is_div1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>);
-  MS_CHECK_TRUE_RET(is_div1 != nullptr, {});
-  VectorRef div1_ref({is_div1, add2_ref, div1});
-
-  auto mul1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mul1 != nullptr, {});
-  auto is_mul1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul1 != nullptr, {});
-  VectorRef mul1_ref({is_mul1, div1_ref, mul1});
+  MAKE_VECTOR_REF_LEFT(add2, is_add2, kPrimAddFusion, add2_ref, gather_ref);
+  MAKE_VECTOR_REF_LEFT(div1, is_div1, kPrimDivFusion, div1_ref, add2_ref);
+  MAKE_VECTOR_REF_LEFT(mul1, is_mul1, kPrimMulFusion, mul1_ref, div1_ref);
 
   auto is_stridedslice1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimStridedSlice>);
   MS_CHECK_TRUE_RET(is_stridedslice1 != nullptr, {});
   VectorRef stridedslice1_ref(
     {is_stridedslice1, add1_ref, params[index++], mul1_ref, params[index++], params[index++]});
 
-  auto mul2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mul2 != nullptr, {});
-  auto is_mul2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul2 != nullptr, {});
-  VectorRef mul2_ref({is_mul2, div1_ref, mul2});
+  MAKE_VECTOR_REF_LEFT(mul2, is_mul2, kPrimMulFusion, mul2_ref, div1_ref);
 
   auto is_stridedslice2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimStridedSlice>);
   MS_CHECK_TRUE_RET(is_stridedslice2 != nullptr, {});
   VectorRef stridedslice2_ref({is_stridedslice2, add1_ref, mul1_ref, mul2_ref, params[index++], params[index++]});
 
-  auto div2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(div2 != nullptr, {});
-  auto is_div2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>);
-  MS_CHECK_TRUE_RET(is_div2 != nullptr, {});
-  VectorRef div2_ref({is_div2, stridedslice2_ref, div2});
-
-  auto is_erf = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimErf>);
-  MS_CHECK_TRUE_RET(is_erf != nullptr, {});
-  VectorRef erf_ref({is_erf, div2_ref});
-
-  auto add3 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(add3 != nullptr, {});
-  auto is_add3 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add3 != nullptr, {});
-  VectorRef add3_ref({is_add3, erf_ref, add3});
-
-  auto is_mul3 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul3 != nullptr, {});
-  VectorRef mul3_ref({is_mul3, stridedslice2_ref, add3_ref});
-
-  auto mul4 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mul4 != nullptr, {});
-  auto is_mul4 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul4 != nullptr, {});
-  VectorRef mul4_ref({is_mul4, mul3_ref, mul4});
-
-  auto is_mul5 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul5 != nullptr, {});
-  VectorRef mul5_ref({is_mul5, stridedslice1_ref, mul4_ref});
-
-  auto matmul2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(matmul2 != nullptr, {});
-  auto is_matmul2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
-  MS_CHECK_TRUE_RET(is_matmul2 != nullptr, {});
-  VectorRef matmul2_ref({is_matmul2, mul5_ref, matmul2});
-
-  auto add4 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(add4 != nullptr, {});
-  auto is_add4 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add4 != nullptr, {});
-  VectorRef add4_ref({is_add4, add4, matmul2_ref});
+  MAKE_VECTOR_REF_LEFT(div2, is_div2, kPrimDivFusion, div2_ref, stridedslice2_ref);
+  MAKE_VECTOR_REF_2(is_erf, kPrimErf, erf_ref, div2_ref);
+  MAKE_VECTOR_REF_LEFT(add3, is_add3, kPrimAddFusion, add3_ref, erf_ref);
+  MAKE_VECTOR_REF_3(is_mul3, kPrimMulFusion, mul3_ref, stridedslice2_ref, add3_ref);
+  MAKE_VECTOR_REF_LEFT(mul4, is_mul4, kPrimMulFusion, mul4_ref, mul3_ref);
+  MAKE_VECTOR_REF_3(is_mul5, kPrimMulFusion, mul5_ref, stridedslice1_ref, mul4_ref);
+  MAKE_VECTOR_REF_LEFT(matmul2, is_matmul2, kPrimMatMulFusion, matmul2_ref, mul5_ref);
+  MAKE_VECTOR_REF_RIGHT(add4, is_add4, kPrimAddFusion, add4_ref, matmul2_ref);
 
   MS_LOG(INFO) << "finish define FFN fusion pattern for dynamic.";
   return add4_ref;
 }
 
 const VectorRef FFNCustPass::DefineFFNPatterbForSDConst() const {
-  // reshape
-  MS_LOG(INFO) << "start define FFN fusion pattern for const.";
+  MS_LOG(INFO) << "Start define FFN cust fusion pattern for SD const.";
   const size_t param_num = 8;
   std::vector<CondVarPtr> params(param_num);
-  for (size_t i = 0; i < params.size(); ++i) {
-    params[i] = std::make_shared<CondVar>(IsParamNode);
-    MS_CHECK_TRUE_RET(params[i] != nullptr, {});
-  }
+  auto create_ret = CreateConVar(params);
+  MS_CHECK_TRUE_RET(create_ret != true, {});
   size_t index = 0;
   auto input_x = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(input_x != nullptr, {});
-  auto matmul1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(matmul1 != nullptr, {});
-  auto is_matmul1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
-  MS_CHECK_TRUE_RET(is_matmul1 != nullptr, {});
-  VectorRef matmul1_ref({is_matmul1, input_x, matmul1});
 
-  auto add1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(add1 != nullptr, {});
-  auto is_add1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add1 != nullptr, {});
-  VectorRef add1_ref({is_add1, add1, matmul1_ref});
+  MAKE_VECTOR_REF_2(is_shape, kPrimShape, shape_ref, add1_ref);
+
+  MAKE_VECTOR_REF_LEFT(matmul1, is_matmul1, kPrimMatMulFusion, matmul1_ref, input_x);
+  MAKE_VECTOR_REF_RIGHT(add1, is_add1, kPrimAddFusion, add1_ref, matmul1_ref);
 
   auto is_stridedslice1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimStridedSlice>);
   MS_CHECK_TRUE_RET(is_stridedslice1 != nullptr, {});
@@ -267,47 +228,14 @@ const VectorRef FFNCustPass::DefineFFNPatterbForSDConst() const {
   VectorRef stridedslice2_ref(
     {is_stridedslice2, add1_ref, params[index++], params[index++], params[index++], params[index++]});
 
-  auto div2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(div2 != nullptr, {});
-  auto is_div2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>);
-  MS_CHECK_TRUE_RET(is_div2 != nullptr, {});
-  VectorRef div2_ref({is_div2, stridedslice2_ref, div2});
-
-  auto is_erf = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimErf>);
-  MS_CHECK_TRUE_RET(is_erf != nullptr, {});
-  VectorRef erf_ref({is_erf, div2_ref});
-
-  auto add3 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(add3 != nullptr, {});
-  auto is_add3 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add3 != nullptr, {});
-  VectorRef add3_ref({is_add3, erf_ref, add3});
-
-  auto is_mul3 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul3 != nullptr, {});
-  VectorRef mul3_ref({is_mul3, stridedslice2_ref, add3_ref});
-
-  auto mul4 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mul4 != nullptr, {});
-  auto is_mul4 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul4 != nullptr, {});
-  VectorRef mul4_ref({is_mul4, mul3_ref, mul4});
-
-  auto is_mul5 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul5 != nullptr, {});
-  VectorRef mul5_ref({is_mul5, stridedslice1_ref, mul4_ref});
-
-  auto matmul2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(matmul2 != nullptr, {});
-  auto is_matmul2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
-  MS_CHECK_TRUE_RET(is_matmul2 != nullptr, {});
-  VectorRef matmul2_ref({is_matmul2, mul5_ref, matmul2});
-
-  auto add4 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(add4 != nullptr, {});
-  auto is_add4 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add4 != nullptr, {});
-  VectorRef add4_ref({is_add4, add4, matmul2_ref});
+  MAKE_VECTOR_REF_LEFT(div2, is_div2, kPrimDivFusion, div2_ref, stridedslice2_ref);
+  MAKE_VECTOR_REF_2(is_erf, kPrimErf, erf_ref, div2_ref);
+  MAKE_VECTOR_REF_LEFT(add3, is_add3, kPrimAddFusion, add3_ref, erf_ref);
+  MAKE_VECTOR_REF_3(is_mul3, kPrimMulFusion, mul3_ref, stridedslice2_ref, add3_ref);
+  MAKE_VECTOR_REF_LEFT(mul4, is_mul4, kPrimMulFusion, mul4_ref, mul3_ref);
+  MAKE_VECTOR_REF_3(is_mul5, kPrimMulFusion, mul5_ref, stridedslice1_ref, mul4_ref);
+  MAKE_VECTOR_REF_LEFT(matmul2, is_matmul2, kPrimMatMulFusion, matmul2_ref, mul5_ref);
+  MAKE_VECTOR_REF_RIGHT(add4, is_add4, kPrimAddFusion, add4_ref, matmul2_ref);
 
   MS_LOG(INFO) << "finish define FFN fusion pattern for const.";
   return add4_ref;

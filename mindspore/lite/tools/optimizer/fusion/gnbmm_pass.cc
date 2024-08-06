@@ -15,6 +15,7 @@
  */
 #define USE_DEPRECATED_API
 #include "tools/optimizer/fusion/gnbmm_pass.h"
+#include "tools/optimizer/fusion/gnsnz_pass.h"
 #include <memory>
 #include <utility>
 #include "ops/op_utils.h"
@@ -32,35 +33,6 @@ namespace {
 constexpr auto kNameGNBMMPatternForSDXL = "GNBMMPatternForSDXL";
 constexpr size_t kNumIndex1 = 1;
 constexpr size_t kNumIndex2 = 2;
-
-int64_t GetInstanceNormGroups(const AnfNodePtr &instance_norm_node) {
-  auto instance_norm_cnode = instance_norm_node->cast<CNodePtr>();
-  if (instance_norm_cnode == nullptr) {
-    MS_LOG(WARNING) << "instance_norm_cnode is nullptr.";
-    return -1;
-  }
-  if (instance_norm_cnode->inputs().size() <= kNumIndex2) {
-    MS_LOG(WARNING) << "instance_norm_cnode's inputs size less than " << kNumIndex2 << ".";
-    return -1;
-  }
-  auto instance_norm_input2 = instance_norm_cnode->input(kNumIndex2);
-  if (instance_norm_input2 == nullptr) {
-    MS_LOG(WARNING) << "instance_norm_input2 is nullptr.";
-    return -1;
-  }
-  auto scale_param = instance_norm_input2->cast<ParameterPtr>();
-  if (scale_param == nullptr) {
-    MS_LOG(WARNING) << "scale_param is nullptr.";
-    return -1;
-  }
-  auto scale_default_param = scale_param->default_param();
-  auto scale_value = std::dynamic_pointer_cast<tensor::Tensor>(scale_default_param);
-  if (scale_value == nullptr) {
-    MS_LOG(WARNING) << "Scale_value is nullptr.";
-    return -1;
-  }
-  return static_cast<int64_t>(scale_value->ElementsNum());
-}
 }  // namespace
 
 std::unordered_map<std::string, VectorRef> GNBMMPass::DefinePatterns() const {
@@ -225,7 +197,7 @@ CNodePtr GNBMMPass::CreateGNBMMNodeForSDXL(const std::string &pattern_name, cons
   MS_CHECK_TRUE_RET(bias != nullptr, nullptr);
 
   auto instance_norm_prim = GetCNodePrimitive(instance_norm);
-  auto num_groups = GetInstanceNormGroups(instance_norm);
+  auto num_groups = GNSNZPass::GetInstanceNormGroups(instance_norm);
   auto gnbmm_prim = std::make_shared<ops::Custom>();
   if (gnbmm_prim == nullptr) {
     MS_LOG(ERROR) << "new GNBMM prim failed.";
