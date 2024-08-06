@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,11 +15,16 @@
  */
 
 #if defined(ENABLE_SSE) && !defined(ENABLE_AVX)
+#include <pmmintrin.h>
+#include <xmmintrin.h>
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 #include "nnacl/fp32/common_func_fp32.h"
 
 void ConvDwFp32Row(float *output_ptr, const float *input_ptr, const float *weight_ptr, size_t num_pixels,
                    size_t output_channel, size_t input_step) {
+  // enable DAZ and FTZ flags
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
   size_t out_c16 = DOWN_DIV(output_channel, C16NUM) * C16NUM;
   size_t out_c8 = DOWN_DIV(output_channel, C8NUM) * C8NUM;
   size_t out_c4 = DOWN_DIV(output_channel, C4NUM) * C4NUM;

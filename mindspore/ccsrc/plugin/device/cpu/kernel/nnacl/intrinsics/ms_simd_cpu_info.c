@@ -1,7 +1,7 @@
 
 
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pmmintrin.h>
+#include <xmmintrin.h>
 #include "nnacl/errorcode.h"
 
 typedef unsigned int DWORD;
@@ -33,6 +35,11 @@ struct X86CpuInfoContext {
 static struct X86CpuInfoContext g_x86_cpu_info_context_;
 
 inline const bool X86_Fma_Support(void) { return g_x86_cpu_info_context_.fma_flag_; }
+
+void IntelX86SetFlushZero(void) {
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
+}
 
 inline const bool X86_Sse_Support(void) {
 #ifdef ENABLE_SSE
@@ -110,6 +117,7 @@ int IntelX86CpuInfoInit(void) {
   g_x86_cpu_info_context_.avx2_flag_ = (ebx_data & (1 << 5)) == 0 ? false : true;     // avx2 flag is ecx 5 bit
   g_x86_cpu_info_context_.avx512_flag_ = (ebx_data & (1 << 16)) == 0 ? false : true;  // avx512 flag is ecx 16 bit
 
+  IntelX86SetFlushZero();
   return NNACL_OK;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,12 +15,17 @@
  */
 
 #if defined(ENABLE_SSE) && !defined(ENABLE_AVX)
+#include <pmmintrin.h>
+#include <xmmintrin.h>
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 #include "nnacl/fp32/common_func_fp32.h"
 #include "nnacl/intrinsics/sse/sse_common.h"
 
 void WinogradPostFuncBiasReluC4(float *dst, const float *src, const float *bias, size_t oc4div, size_t oc4mod,
                                 size_t plane_size, size_t plane_stride, size_t relu_type) {
+  // enable DAZ and FTZ flags
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
   size_t stride = oc4div + oc4mod;
   plane_stride /= sizeof(float);
   int loop_c4 = 0;

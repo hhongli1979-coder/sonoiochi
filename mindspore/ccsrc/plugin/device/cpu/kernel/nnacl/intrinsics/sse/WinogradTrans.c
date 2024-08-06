@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,10 +14,15 @@
  * limitations under the License.
  */
 #if defined(ENABLE_SSE) && !defined(ENABLE_AVX)
+#include <pmmintrin.h>
+#include <xmmintrin.h>
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 #include "nnacl/fp32/common_func_fp32.h"
 
 void WinogradTransLeft(const float *S, const float *B, float *M, size_t w, size_t h, size_t k, size_t length) {
+  // enable DAZ and FTZ flags
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
   size_t len_c4 = length * 4;
   size_t S_step = length * w * 4;
   for (int h1 = 0; h1 < h; ++h1) {
@@ -197,6 +202,9 @@ void WinogradTransLeft(const float *S, const float *B, float *M, size_t w, size_
 }
 
 void WinogradTransRight(const float *S, const float *B, float *M, size_t w, size_t h, size_t k, size_t length) {
+  // enable DAZ and FTZ flags
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
   size_t len_c4 = length * 4, k_step = len_c4 * k;
   for (int h1 = 0; h1 < h; ++h1, S += k_step) {
     const float *BW = B;

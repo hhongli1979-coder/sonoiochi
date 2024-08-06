@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,8 @@
  */
 
 #ifdef ENABLE_SSE
+#include <pmmintrin.h>
+#include <xmmintrin.h>
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 #include "nnacl/fp32/matmul_fp32.h"
 #include "nnacl/op_base.h"
@@ -24,6 +26,9 @@
 
 void MatrixMultiplyWinograd(const float *matix_a, const float *matrix_b, float *matrix_c, int m, int k, int n,
                             int in_channel, int c4_channel) {
+  // enable DAZ and FTZ flags
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
   const float *src1 = matix_a;
   int c16 = DOWN_DIV(in_channel, C16NUM) * C16NUM;
   int c8 = DOWN_DIV(in_channel, C8NUM) * C8NUM;
@@ -105,6 +110,9 @@ void MatrixMultiplyWinograd(const float *matix_a, const float *matrix_b, float *
 
 void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
                          int col, int stride, int write_mode) {
+  // enable DAZ and FTZ flags
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
   int C8Steps = row * C8NUM, WinoSteps1 = stride * col, WinoSteps2 = stride * C8NUM;
   for (int r = row; r > 0; r -= C4NUM) {
     const float *srcb_d = b, *bias_d = bias;
@@ -206,6 +214,9 @@ void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *
 }
 
 void DeconvMatmulFloatSse(const float *a, const float *b, float *c, int depth, int row, int col) {
+  // enable DAZ and FTZ flags
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
   for (int col_tmp = col; col_tmp > 0; col_tmp -= C8NUM) {
     const float *srca_d = a;
     float *dst = c;
