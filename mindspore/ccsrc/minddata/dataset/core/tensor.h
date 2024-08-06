@@ -842,6 +842,7 @@ class DATASET_API Tensor {
     return allocator;
   }
 
+ public:
   /// all access to shape_ should be via shape
   TensorShape shape_;
   /// data type of tensor

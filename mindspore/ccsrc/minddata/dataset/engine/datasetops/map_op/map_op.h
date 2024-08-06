@@ -22,9 +22,13 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <sys/types.h>
+#include <sys/ipc.h>
+#include <sys/shm.h>
 
 #include "minddata/dataset/api/python/python_mp.h"
 #include "minddata/dataset/callback/ds_callback.h"
+#include "minddata/dataset/core/shared_memory_queue.h"
 #include "minddata/dataset/engine/dataset_iterator.h"
 #include "minddata/dataset/engine/datasetops/map_op/map_job.h"
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
@@ -44,6 +48,28 @@ struct MapWorkerJob {
   std::vector<std::shared_ptr<MapJob>> jobs;
   TensorRow tensor_row;
 };
+
+struct MsgBuf {
+  uint32_t shm_size;                   // shared memory size
+  std::vector<uint8_t> tensor_types;  // 0: data_ptr_, 1: python_array_, 2: python_dict_
+  std::vector<TensorShape> shapes;     // the TensorRow shape
+  std::vector<DataType> types;         // the TensorRow type
+  std::vector<uint64_t> offsets;       // the tensor data offset in the shared memory
+};
+
+// shm_size: 8bytes
+// TensorRow contains maximum of 128 fields.
+// every tensor_type: 1bytes
+// every TensorShape: NHWC, size + 4bytes + 4bytes + 4bytes + 4bytes
+// every DataType: 1bytes
+// every offset: 8bytes
+/*
+char serialize_msg_buf[8 + 128 * (1 + ( 4 + 4 + 4 + 4 + 4 ) + 1 + 8)];
+
+Status SerializeMsgBuf(const MsgBuf &msg_buf, char *serialize_msg_buf);
+
+Status DeserializeMsgBuf(const char *serialize_msg_buf, MsgBuf &msg_buf);
+*/
 
 // MapOp class implements the Map operator. It will apply a list of operations to each record specified by column names.
 // The column order behavior after MapOp is as follows.
@@ -152,6 +178,8 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
   Status GetNextRowPullMode(TensorRow *const row) override;
 
  private:
+  Status InitWorkerJob(std::vector<std::shared_ptr<MapJob>> &jobs, int32_t worker_id);
+
   // A helper function to create jobs for workers.
   Status GenerateWorkerJob(const std::unique_ptr<MapWorkerJob> *worker_job, int32_t worker_id);
 
@@ -179,6 +207,8 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
   std::unique_ptr<ChildIterator> child_iterator_;  // An iterator for fetching.
 
   std::shared_ptr<PythonMultiprocessingRuntime> python_mp_;  // python multiprocessing instance
+
+  Status SubprocessWorkerLoop(int32_t worker_id, SharedMemoryQueue send_queue, SharedMemoryQueue receive_queue, int msg_queue_id);
 
   // Private function for worker/thread to loop continuously. It comprises the main
   // logic of MapOp: getting the data from previous Op, validating user specified column names,
