@@ -1602,7 +1602,6 @@ class _CellGraphExecutor:
             self._graph_executor.clear_compile_arguments_resource()
             return phase, False
 
-        obj.check_names()
         _check_full_batch()
         self._set_dataset_mode(obj)
         self._set_compile_cache_dep_files(phase)
