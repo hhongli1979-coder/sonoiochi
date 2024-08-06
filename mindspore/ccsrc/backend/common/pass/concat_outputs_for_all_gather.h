@@ -26,8 +26,7 @@ namespace mindspore {
 namespace opt {
 constexpr int64_t kConcatInputDivisor = 63;
 
-using OutputInfo =
-  std::tuple<std::vector<TypeId>, std::vector<ShapeVector>, std::vector<std::string>, std::vector<TypeId>>;
+using OutputInfo = std::tuple<std::vector<TypeId>, std::vector<ShapeVector>>;
 
 class BACKEND_EXPORT ConcatOutputsForAllGather : public PatternProcessPass {
  public:

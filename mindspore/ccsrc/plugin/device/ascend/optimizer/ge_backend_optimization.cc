@@ -69,6 +69,7 @@
 #include "plugin/device/ascend/optimizer/ge/broadcast_for_select.h"
 #include "plugin/device/ascend/optimizer/ge/fa_alltoallv_parallel.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/shape_reshape_fusion.h"
+#include "include/common/utils/parallel_context.h"
 #include "backend/common/pass/communication_op_fusion.h"
 #include "backend/common/pass/concat_outputs_for_all_gather.h"
 #include "backend/common/pass/split_inputs_for_reduce_scatter.h"
@@ -143,6 +144,23 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
   auto opt_acl_pm = std::make_shared<PassManager>("opt_acl_pm");
   opt_acl_pm->AddPass(std::make_shared<SeedAdapter>());
 
+  // Do communication op fusion before InsertTensorMoveForCommunication pass.
+  // So these passes are before kernel select process, no need to generate kernel build info in them.
+  if (parallel::ParallelContext::GetInstance()->enable_all_reduce_fusion()) {
+    MS_LOG(INFO) << "Parallel comm_fusion of AllReduce is enabled.";
+    opt_acl_pm->AddPass(std::make_shared<opt::AllReduceFusion>());
+  }
+  if (parallel::ParallelContext::GetInstance()->enable_all_gather_fusion()) {
+    MS_LOG(INFO) << "Parallel comm_fusion of AllGather is enabled.";
+    opt_acl_pm->AddPass(std::make_shared<opt::AllGatherFusion>());
+    opt_acl_pm->AddPass(std::make_shared<opt::ConcatOutputsForAllGather>());
+  }
+  if (parallel::ParallelContext::GetInstance()->enable_reduce_scatter_fusion()) {
+    MS_LOG(INFO) << "Parallel comm_fusion of ReduceScatter is enabled.";
+    opt_acl_pm->AddPass(std::make_shared<opt::ReduceScatterFusion>());
+    opt_acl_pm->AddPass(std::make_shared<opt::SplitInputsForReduceScatter>());
+  }
+
   if (common::IsEnableRuntimeConfig(common::kRuntimeInsertTensorMove)) {
     opt_acl_pm->AddPass(std::make_shared<opt::InsertTensorMoveForHcclOpGe>());
   } else {
@@ -201,12 +219,6 @@ void GEBackendOptimizeACLAfterKernelSelect(const KernelGraphPtr &kernel_graph) {
     opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::ShapeReshapeFusion2>());
     opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::ShapeReshapeDirectFusion>());
   }
-  // Do communication op fusion after kernel selecting.
-  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::AllReduceFusion>());
-  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::AllGatherFusion>());
-  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::ConcatOutputsForAllGather>());
-  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::ReduceScatterFusion>());
-  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::SplitInputsForReduceScatter>());
 
   optimizer->AddPassManager(opt_acl_after_kernel_select_pm);
   (void)optimizer->Optimize(kernel_graph);
