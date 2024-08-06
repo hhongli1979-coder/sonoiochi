@@ -26,6 +26,7 @@
 #include "frontend/operator/composite/zip_operation.h"
 #include "frontend/operator/composite/tensor_index.h"
 #include "frontend/operator/composite/starred_operation.h"
+#include "frontend/operator/composite/reduce.h"
 namespace mindspore {
 namespace prim {
 void RegCompositeOpsGroup(const py::module *m) {
@@ -198,6 +199,9 @@ void RegCompositeOpsGroup(const py::module *m) {
   // Reg PreSetitemByTuple_
   (void)py::class_<PreSetitemByTuple, MetaFuncGraph, std::shared_ptr<PreSetitemByTuple>>(*m, "PreSetitemByTuple_")
     .def(py::init<std::string &>());
+
+  // Reg Reduce_
+  (void)py::class_<Reduce, MetaFuncGraph, std::shared_ptr<Reduce>>(*m, "Reduce_").def(py::init<std::string &>());
 }
 }  // namespace prim
 }  // namespace mindspore
