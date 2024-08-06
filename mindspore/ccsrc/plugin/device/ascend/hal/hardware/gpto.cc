@@ -1981,6 +1981,7 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
 
   // Get dependencies (events) corresponding to computed schedule
   std::vector<std::pair<CNodePtr, CNodePtr>> dependencies = ScheduleToEvents(scheduling_output);
+  std::copy(dependencies.begin(), dependencies.end(), back_inserter(*events));
 
   auto can_debug = GetDebugConfig();
   if (can_debug.first) {
