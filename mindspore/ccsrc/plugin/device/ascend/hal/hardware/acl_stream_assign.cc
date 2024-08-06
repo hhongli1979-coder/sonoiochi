@@ -16,7 +16,7 @@
 #include "plugin/device/ascend/hal/hardware/acl_stream_assign.h"
 
 #include <algorithm>
-#inlcude <set>
+#include <set>
 #include <tuple>
 #include <unordered_set>
 #include <utility>
