@@ -8077,6 +8077,8 @@ def prompt_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths
     .. warning::
         - This is an experimental API that is subject to change or deletion.
         - `attn_mask` of type float16 will be deprecated in the future.
+        - When `sparse_mode` is 2, 3 or 4, `attn_mask` shape must be  :math:`(2048, 2048)` /
+          :math:`(B, 1, 2048, 2048)` / :math:`(1, 1, 2048, 2048)`.
 
     Note:
         - Maximum Support for each axis

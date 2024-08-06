@@ -9569,3 +9569,15 @@ class IncreFlashAttention(Primitive):
                                         "dequant_scale1", "quant_scale1", "dequant_scale2", "quant_scale2",
                                         "quant_offset2", "antiquant_scale", "antiquant_offset", "block_table"],
                                 outputs=["attention_out"])
+
+
+
+class AllFinite(Primitive):
+    r"""
+    Check all gradients is finite.
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize"""
+        self.init_prim_io_names(inputs=['gradients'],
+                                outputs=["is_finite"])

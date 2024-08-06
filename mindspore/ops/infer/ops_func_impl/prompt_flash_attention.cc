@@ -122,9 +122,10 @@ void CheckOptinalInputShape(const PrimitivePtr &primitive, const std::vector<Abs
                             ShapeValueDType b, ShapeValueDType q_s, ShapeValueDType kv_s) {
   auto op_name = primitive->name();
   auto sparse_mode = GetScalarValue<int64_t>(input_args[kPromptFlashAttentionInputSparseModeIndex]->GetValue()).value();
-  if (sparse_mode != SPARSE_MODE_0 && sparse_mode != SPARSE_MODE_2 && sparse_mode != SPARSE_MODE_3 &&
-      sparse_mode != SPARSE_MODE_4) {
-    MS_LOG(EXCEPTION) << "For primitive[" << op_name << "], sparse_mode must be 0, 2, 3 or 4 but got " << sparse_mode;
+  if (sparse_mode != SPARSE_MODE_0 && sparse_mode != SPARSE_MODE_1 && sparse_mode != SPARSE_MODE_2 &&
+      sparse_mode != SPARSE_MODE_3 && sparse_mode != SPARSE_MODE_4) {
+    MS_LOG(EXCEPTION) << "For primitive[" << op_name << "], sparse_mode must be 0, 1, 2, 3 or 4 but got "
+                      << sparse_mode;
   }
   std::vector<ShapeVector> expect_mask_shapes = {
     {q_s, kv_s}, {1, q_s, kv_s}, {b, q_s, kv_s}, {b, 1, q_s, kv_s}, {1, 1, q_s, kv_s}};

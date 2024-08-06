@@ -74,7 +74,7 @@ def test_ops_any_vmap(context_mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_any_forward_dynamic_shape(context_mode):
     """
     Feature: pyboost function.

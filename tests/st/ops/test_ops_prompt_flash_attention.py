@@ -7,6 +7,7 @@ from mindspore import Tensor, context
 from mindspore.ops.function.nn_func import prompt_flash_attention
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
+from tests.mark_utils import arg_mark
 
 
 @test_utils.run_with_cell
@@ -20,9 +21,7 @@ def prompt_flash_attention_forward_func(query, key, value, attn_mask, actual_seq
                                   scale_value, pre_tokens, next_tokens, input_layout,
                                   num_key_value_heads, sparse_mode, inner_precise)
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
 @pytest.mark.parametrize('dtype', [mstype.float16, mstype.bfloat16])
 @pytest.mark.parametrize('input_layout', ["BSH", "BNSD"])
@@ -32,8 +31,9 @@ def test_ops_prompt_flash_attention(mode, dtype, input_layout):
     Description: Test function flash attention score forward and backward.
     Expectation: Correct result.
     """
-    os.environ["GRAPH_OP_RUN"] = "1"
-    context.set_context(mode=mode)
+    if mode == ms.GRAPH_MODE:
+        ms.set_context(jit_level='O0')
+    ms.context.set_context(mode=mode, device_target="Ascend")
     query = np.array([[[[-0.22983274, 0.52305974, -0.24619523, -0.68436081, -0.6159003,
                          -0.29813264, -0.30243467, -0.86161009, 0.3531674, 0.29330656,
                          0.49375594, 0.18899898, 0.27588086, -0.07713666, 0.02064493,
@@ -79,7 +79,6 @@ def test_ops_prompt_flash_attention(mode, dtype, input_layout):
     if input_layout == "BSH":
         expect_output = np.squeeze(expect_output, axis=0)
     np.testing.assert_allclose(actual_output.asnumpy(), expect_output, rtol=rtol, atol=atol)
-    del os.environ["GRAPH_OP_RUN"]
 
 
 def generate_inputs(b, n, kv_n, q_s, kv_s, q_h, kv_h, d, input_layout, dtype, return_tensor=True):
@@ -113,9 +112,74 @@ def prompt_flash_attention_func(query, key, value, num_heads, num_key_value_head
                                   num_key_value_heads, sparse_mode, inner_precise)
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
+@pytest.mark.parametrize('input_layout', ["BSH"])
+def test_ops_prompt_flash_attention_dynamic_new(mode, input_layout):
+    """
+    Feature: Pyboost function.
+    Description: Test function prmopt_flash_attention dynamic.
+    Expectation: Correct result.
+    """
+    dtype = mstype.int8
+    b = 1
+    n, kv_n, d = (5, 5, 16)
+    q_s, kv_s = (1, 1)
+    q_h = n * d
+    num_key_value_heads = kv_n
+    kv_h = q_h if num_key_value_heads == 0 else num_key_value_heads * d
+    head_num1 = n
+    query1, key1, value1 = generate_inputs(b, n, kv_n, q_s, kv_s, q_h, kv_h, d, input_layout, dtype)
+    actual_seq_qlen1 = (q_s,)
+    actual_seq_kvlen1 = (kv_s,)
+
+    pse_shift1 = Tensor(np.random.randn(b, n, q_s, kv_s), ms.float16)
+    attn_mask1 = Tensor(np.random.randn(q_s, kv_s ), ms.bool_)
+    deq_scale11 = Tensor(np.array([3]), ms.uint64)
+    quant_scale11 = Tensor(np.array([1.7]), ms.float32)
+    deq_scale21 = Tensor(np.array([5]), ms.uint64)
+    quant_scale21 = Tensor(np.array([1.7]), ms.float32)
+    quant_offset21 = Tensor(np.array([1.7]), ms.float32)
+    scale_value1 = 1.0
+    pre_tokens1 = 2147483547
+    next_tokens1 = 0
+    sparse_mode1 = 0
+    inner_precise1 = 1
+
+
+    b2 = 2
+    n2, kv_n2, d2 = (40, 40, 128)
+    q_s2, kv_s2 = (4, 4)
+    q_h2 = n2 * d2
+    num_key_value_heads2 = kv_n2
+    kv_h2 = q_h2 if num_key_value_heads2 == 0 else num_key_value_heads2 * d2
+    head_num2 = n2
+    query2, key2, value2 = generate_inputs(b2, n2, kv_n2, q_s2, kv_s2, q_h2, kv_h2, d2, input_layout, dtype)
+    actual_seq_qlen2 = (q_s2, 1)
+    actual_seq_kvlen2 = (kv_s2, 1)
+
+    pse_shift2 = Tensor(np.random.randn(b2, n2, q_s2, kv_s2), ms.float16)
+    attn_mask2 = Tensor(np.random.randn(2048, 2048 ), ms.bool_)
+    deq_scale12 = Tensor(np.array([4]), ms.uint64)
+    quant_scale12 = Tensor(np.array([1.778]), ms.float32)
+    deq_scale22 = Tensor(np.array([7]), ms.uint64)
+    quant_scale22 = Tensor(np.array([1.7123]), ms.float32)
+    quant_offset22 = Tensor(np.array([1.714]), ms.float32)
+    scale_value2 = 1.012
+    pre_tokens2 = 214748354
+    next_tokens2 = 12127
+    sparse_mode2 = 2
+    inner_precise2 = 0
+
+    TEST_OP(prompt_flash_attention_func,\
+            [[query1, key1, value1, head_num1, num_key_value_heads, actual_seq_qlen1,\
+              actual_seq_kvlen1, input_layout, pse_shift1, attn_mask1, deq_scale11, quant_scale11, deq_scale21, quant_scale21, quant_offset21, scale_value1, pre_tokens1, next_tokens1, sparse_mode1, inner_precise1],\
+             [query2, key2, value2, head_num2, num_key_value_heads2, actual_seq_qlen2,\
+              actual_seq_kvlen2, input_layout, pse_shift2, attn_mask2, deq_scale12, quant_scale12, deq_scale22, quant_scale22, quant_offset22, scale_value2, pre_tokens2, next_tokens2, sparse_mode2, inner_precise1]],\
+             "prompt_flash_attention", disable_input_check=True, disable_yaml_check=True, disable_grad=True)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
 @pytest.mark.parametrize('input_layout', ["BSH", "BNSD"])
 def test_ops_prompt_flash_attention_dynamic(mode, input_layout):
