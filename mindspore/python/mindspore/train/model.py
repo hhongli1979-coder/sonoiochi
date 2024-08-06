@@ -589,6 +589,20 @@ class Model:
 
         return [callbacks]
 
+    @staticmethod
+    def _check_need_ckpt(callbacks):
+        """Check callback list contain ckpt"""
+        need_ckpt = False
+        save_checkpoint_steps = 1
+        last_triggered_step = 0
+        for cb in callbacks:
+            if isinstance(cb, ModelCheckpoint):
+                need_ckpt = True
+                save_checkpoint_steps = cb.get_save_checkpoint_steps
+                last_triggered_step = cb.get_last_trigger_step
+                break
+        return need_ckpt, save_checkpoint_steps, last_triggered_step
+
     @_save_final_ckpt
     def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1, initial_epoch=0,
                valid_dataset=None, valid_frequency=1, valid_dataset_sink_mode=True):
@@ -733,6 +747,16 @@ class Model:
                 else:
                     cb_params.cur_step_num += 1
                 self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
+                cb_params.need_ckpt, cb_params.save_checkpoint_steps, \
+                cb_params.last_triggered_step = self._check_need_ckpt(cb_params.list_callback)
+                logger.warning(f"need_ckpt:{cb_params.need_ckpt}")
+                logger.warning(f"save_checkpoint_steps:{cb_params.save_checkpoint_steps}")
+                logger.warning(f"cur_step_num:{cb_params.cur_step_num}")
+                logger.warning(f"last_triggered_step:{cb_params.last_triggered_step}")
+                context.set_context(ascend_config={"need_ckpt": cb_params.need_ckpt,
+                                                   "save_checkpoint_steps": cb_params.save_checkpoint_steps,
+                                                   "cur_step_num": cb_params.cur_step_num,
+                                                   "last_triggered_step": cb_params.last_triggered_step})
                 cb_params.train_dataset_element = inputs
                 list_callback.on_train_step_begin(run_context)
                 train_network = self._check_network_mode(train_network, True)
