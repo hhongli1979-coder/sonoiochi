@@ -41,6 +41,7 @@ struct dump_data_t {
   std::string dump_file_path;
   char *data_ptr;
   mindspore::TypeId data_type;
+  std::string ori_data_type;
   std::string format;
   ShapeVector device_shape;
   ShapeVector host_shape;

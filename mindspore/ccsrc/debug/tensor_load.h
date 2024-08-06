@@ -22,6 +22,7 @@
 #include <mutex>
 #include <tuple>
 #include <string>
+#include <cctype>
 #include <utility>
 #include <deque>
 #include <algorithm>
@@ -253,12 +254,16 @@ class TensorLoader {
     std::map<std::string, std::shared_ptr<TensorData>>::const_iterator iter = tensor_list_map_.find(tensor_loader_name);
     if (iter != tensor_list_map_.cend()) {
       std::shared_ptr<TensorData> node = iter->second;
-      std::string path = filepath + '.' + node->GetFormat();
+      auto type_string = node->GetTypeString();
+      std::string upper_type_string = type_string;
+      for (auto &ch : upper_type_string) {
+        ch = std::toupper(static_cast<unsigned char>(ch));
+      }
+      std::string path = filepath + '.' + node->GetFormat() + '.' + upper_type_string;
       if (node->GetByteSize() == 0) {
         MS_LOG(INFO) << "The byte size is 0 for tensor: " << tensor_loader_name;
         return false;
       }
-      auto type_string = node->GetTypeString();
       if (type_string == "bfloat16") {
         std::shared_ptr<tensor::Tensor> bfloat16_tensor = std::make_shared<tensor::Tensor>(
           TypeId::kNumberTypeFloat16, node->GetShape(), static_cast<void *>(const_cast<char *>(node->GetDataPtr())),
