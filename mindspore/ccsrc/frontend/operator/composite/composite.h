@@ -413,6 +413,63 @@ class ListFunc : public MetaFuncGraph {
   friend bool operator==(const ListFunc &lhs, const ListFunc &rhs) { return lhs.name_ == rhs.name_; }
 };
 using ListFuncPtr = std::shared_ptr<ListFunc>;
+
+class TypeCastFunc : public MetaFuncGraph {
+ public:
+  explicit TypeCastFunc(const std::string &name, const ValuePtr default_value, TypeId type_id,
+                        const std::string func_name, size_t limit = 1)
+      : MetaFuncGraph(name),
+        default_value_(default_value),
+        type_id_(type_id),
+        py_func_name_(func_name),
+        limit_args_size_(limit) {}
+  ~TypeCastFunc() override = default;
+  MS_DECLARE_PARENT(TypeCastFunc, MetaFuncGraph)
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list);
+  virtual bool CheckCastable(const AbstractBasePtrList &args_abs_list);
+  void SetLimitArgsSize(size_t limit_args_size) { limit_args_size_ = limit_args_size; }
+  friend bool operator==(const TypeCastFunc &lhs, const TypeCastFunc &rhs) { return lhs.name_ == rhs.name_; }
+
+ protected:
+  ValuePtr default_value_;
+  TypeId type_id_;
+  const std::string py_func_name_;
+  size_t limit_args_size_;
+};
+
+class IntFunc : public TypeCastFunc {
+ public:
+  explicit IntFunc(const std::string &name) : TypeCastFunc(name, MakeValue<int64_t>(0), kNumberTypeInt64, "int", 2) {}
+  ~IntFunc() override = default;
+  MS_DECLARE_PARENT(IntFunc, MetaFuncGraph)
+  bool CheckCastable(const AbstractBasePtrList &args_abs_list) override;
+};
+using IntFuncPtr = std::shared_ptr<IntFunc>;
+
+class BoolFunc : public TypeCastFunc {
+ public:
+  explicit BoolFunc(const std::string &name) : TypeCastFunc(name, MakeValue<bool>(false), kNumberTypeBool, "bool") {}
+  ~BoolFunc() override = default;
+  MS_DECLARE_PARENT(BoolFunc, MetaFuncGraph)
+};
+using BoolFuncPtr = std::shared_ptr<BoolFunc>;
+
+class FloatFunc : public TypeCastFunc {
+ public:
+  explicit FloatFunc(const std::string &name) : TypeCastFunc(name, MakeValue<float>(0), kNumberTypeFloat32, "float") {}
+  ~FloatFunc() override = default;
+  MS_DECLARE_PARENT(FloatFunc, MetaFuncGraph)
+};
+using FloatFuncPtr = std::shared_ptr<FloatFunc>;
+
+class StrFunc : public TypeCastFunc {
+ public:
+  explicit StrFunc(const std::string &name) : TypeCastFunc(name, MakeValue<string>(""), kObjectTypeString, "str") {}
+  ~StrFunc() override = default;
+  MS_DECLARE_PARENT(StrFunc, MetaFuncGraph)
+  bool CheckCastable(const AbstractBasePtrList &args_abs_list) override;
+};
+using StrFuncPtr = std::shared_ptr<StrFunc>;
 }  // namespace prim
 }  // namespace mindspore
 

@@ -75,6 +75,8 @@ std::string CheckAttrStringSet(const std::string &op, const ValuePtr &attr, cons
 
 void CheckRequiredArgsSize(const std::string &op, const AbstractBasePtrList &args_abs_list, size_t size_expect);
 
+MS_CORE_API void CheckLimitArgsSize(const std::string &op, const AbstractBasePtrList &args_abs_list, size_t size_limit);
+
 template <typename T>
 struct ReportNameTraits {};
 
