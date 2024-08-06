@@ -98,6 +98,7 @@ constexpr size_t MATMUL_DDS_INPUTS_SIZE = 4;
 constexpr size_t MATMUL_DDS_OUTPUTS_SIZE = 2;
 constexpr size_t MATMUL_DDS_STRATEGY_SIZE = 4;
 constexpr size_t BATCH_NORM_INPUTS_SIZE = 5;
+constexpr size_t CONV_IN_CHANNEL_INDEX = 1;
 constexpr double EPS = 1e-6;
 constexpr double INF = 1e20;
 constexpr double COST_FACTOR = 2.0;
@@ -638,6 +639,7 @@ constexpr char IRFFT[] = "IRFFT";
 constexpr char DCT[] = "DCT";
 constexpr char IDCT[] = "IDCT";
 constexpr char SOLVE_TRIANGULAR[] = "SolveTriangular";
+constexpr char CONVOLUTION[] = "Convolution";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
