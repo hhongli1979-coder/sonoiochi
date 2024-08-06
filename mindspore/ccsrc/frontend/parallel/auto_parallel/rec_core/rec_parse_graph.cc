@@ -83,6 +83,9 @@ Graph::NodeType MakeNewOperator(const std::vector<std::shared_ptr<OperatorInfo>>
   }
 
   CompleteOperatorInputs(ops, iter_ops, &NewOp);
+  MS_LOG(INFO) << "Node " << NewOp.name << "created successfully"
+               << " its input is " << ops[iter_ops]->inputs_shape() << " and its output is "
+               << ops[iter_ops]->outputs_shape() << ".";
   return NewOp;
 }
 
