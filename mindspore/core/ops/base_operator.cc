@@ -15,9 +15,12 @@
  */
 
 #include "ops/base_operator.h"
+
+#include <algorithm>
 #include "mindapi/src/helper.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "ops/op_def.h"
 
 namespace mindspore {
 namespace ops {
@@ -41,6 +44,22 @@ int64_t BaseOperator::get_batch_rank() const {
 
 void BaseOperator::InitIOName(const std::vector<std::string> &inputs_name,
                               const std::vector<std::string> &outputs_name) {
+  (void)AddAttr("input_names", api::MakeValue(inputs_name));
+  (void)AddAttr("output_names", api::MakeValue(outputs_name));
+}
+
+void BaseOperator::InitIOName(const std::string &op_name) {
+  auto op_def = GetOpDef(op_name);
+  MS_EXCEPTION_IF_NULL(op_def);
+  const auto &input_vec = op_def->args_;
+  const auto &output_vec = op_def->returns_;
+  std::vector<std::string> inputs_name;
+  std::vector<std::string> outputs_name;
+
+  (void)std::transform(input_vec.cbegin(), input_vec.cend(), std::back_inserter(inputs_name),
+                       [](const OpInputArg &input_arg) { return input_arg.arg_name_; });
+  (void)std::transform(output_vec.cbegin(), output_vec.cend(), std::back_inserter(outputs_name),
+                       [](const OpOutputArg &output_arg) { return output_arg.arg_name_; });
   (void)AddAttr("input_names", api::MakeValue(inputs_name));
   (void)AddAttr("output_names", api::MakeValue(outputs_name));
 }

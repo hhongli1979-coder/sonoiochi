@@ -53,6 +53,8 @@ class MIND_API BaseOperator : public api::Primitive {
 
  protected:
   void InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name);
+  // Used for yaml ops.
+  void InitIOName(const std::string &op_name);
 };
 
 using OperatorDefineFunc = std::function<std::shared_ptr<BaseOperator>(const std::shared_ptr<mindspore::Base> &)>;
