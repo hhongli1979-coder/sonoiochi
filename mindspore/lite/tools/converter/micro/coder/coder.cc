@@ -129,9 +129,7 @@ bool Coder::InitPath(const std::string &output_path) {
   if (suffix_pos != std::string::npos && this->model_name_.substr(suffix_pos + 1) == "ms") {
     this->model_name_ = this->model_name_.substr(0, suffix_pos);
   }
-#ifdef _WIN32
-  this->save_path_ = this->save_path_ + "\\";
-#else
+#ifndef _WIN32
   this->save_path_ = this->save_path_ + "/";
 #endif
   return true;
