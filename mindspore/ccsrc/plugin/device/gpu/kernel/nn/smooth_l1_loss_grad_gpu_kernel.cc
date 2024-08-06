@@ -37,23 +37,13 @@ bool SmoothL1LossGradGpuKernelMod::Init(const std::vector<KernelTensor *> &input
     return false;
   }
 
-  beta_ = GetValue<float>(primitive_->GetAttr("beta"));
+  beta_ = inputs[kIndex2]->GetValueWithCheck<float>();
   if (beta_ == 0.0) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << ", the 'beta' can not be 0.";
     return false;
   }
 
-  std::string reduction = GetValue<std::string>(primitive_->GetAttr("reduction"));
-  if (reduction == "none") {
-    reduction_ = SmoothL1LossReductionMode::NONE;
-  } else if (reduction == "mean") {
-    reduction_ = SmoothL1LossReductionMode::MEAN;
-  } else if (reduction == "sum") {
-    reduction_ = SmoothL1LossReductionMode::SUM;
-  } else {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', reduction: " << reduction << " not support now.";
-    return false;
-  }
+  reduction_ = inputs[kIndex3]->GetValueWithCheck<int64_t>();
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto pair = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -100,8 +90,14 @@ bool SmoothL1LossGradGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *
   return true;
 }
 
-#define SMOOTH_L1_LOSS_GRAD_GPU_REG(MS_T, T)                                                 \
-  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_T).AddInputAttr(MS_T).AddOutputAttr(MS_T), \
+#define SMOOTH_L1_LOSS_GRAD_GPU_REG(MS_T, T)             \
+  KernelAttr()                                           \
+    .AddInputAttr(MS_T)                                  \
+    .AddInputAttr(MS_T)                                  \
+    .AddInputAttr(MS_T)                                  \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32) \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)   \
+    .AddOutputAttr(MS_T),                                \
     &SmoothL1LossGradGpuKernelMod::LaunchKernel<T>
 
 std::vector<std::pair<KernelAttr, SmoothL1LossGradGpuKernelMod::SmoothL1LossGradFunc>>

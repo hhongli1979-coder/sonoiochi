@@ -1,0 +1,25 @@
+#SmoothL1LossGrad operator
+smooth_l1_loss_grad:
+    args:
+        prediction:
+            dtype: tensor
+        target:
+            dtype: tensor
+        beta:
+            dtype: float
+            default: 1.0
+            prim_init: True
+        reduction:
+            dtype: int
+            default: "'none'"
+            prim_init: True
+            arg_handler: str_to_enum
+        dout:
+            dtype: tensor
+    labels:
+        sigma: beta
+    args_signature:
+        dtype_group: (prediction, target)
+    returns:
+        output:
+            dtype: tensor
