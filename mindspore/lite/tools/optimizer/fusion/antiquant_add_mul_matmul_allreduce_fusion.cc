@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,13 +19,13 @@
 #include <set>
 #include <memory>
 #include <vector>
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/all_reduce.h"
-#include "mindspore/core/ops/lite_ops.h"
+#include "op_def/math_ops.h"
+#include "op_def/other_ops.h"
+#include "mindspore/ops/infer/all_reduce.h"
+#include "op_def/lite_ops.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 #include "mindspore/ccsrc/frontend/parallel/ops_info/ops_utils.h"
 #include "mindspore/core/ir/anf.h"
 
@@ -39,7 +39,7 @@ std::unordered_map<std::string, VectorRef> AntiquantAddMulMatMulAllReduceFusion:
 bool GetDataTypeAndCheckIsValid(const AnfNodePtr &anf_node, const std::set<TypeId> &support_dtype) {
   TypeId input_datatype;
   if (GetDataTypeFromAnfNode(anf_node, &input_datatype) != RET_OK) {
-    MS_LOG(ERROR) << "get input node data type failed." << anf_node->fullname_with_scope();
+    MS_LOG(INFO) << "get input node data type failed." << anf_node->fullname_with_scope();
     return false;
   }
   if (support_dtype.find(input_datatype) == support_dtype.end()) {

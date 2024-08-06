@@ -21,7 +21,7 @@
 #include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 #include "src/common/log_util.h"
 #include "tools/common/tensor_util.h"
 
@@ -46,6 +46,7 @@ STATUS ConstantOfShapeMapper::Mapper(const CNodePtr &cnode) {
         value_param = opt::BuildFloatVecParameterNode(func_graph, values, cnode->fullname_with_scope() + "_values");
       }
       break;
+    case kNumberTypeBool:
     case kNumberTypeInt:
     case kNumberTypeInt32: {
       if (values.size() == 1) {

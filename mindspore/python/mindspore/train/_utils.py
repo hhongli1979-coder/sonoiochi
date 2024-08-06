@@ -25,6 +25,7 @@ from mindspore.common.tensor import Tensor
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.common.dtype import dtype_to_nptype, pytype_to_dtype
 from mindspore.common import dtype as mstype
+from mindspore import context
 from mindspore import log as logger
 from mindspore import _checkparam as Validator
 from mindspore.common.api import _cell_graph_executor
@@ -71,6 +72,11 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
     queue_name = _cell_graph_executor.get_queue_name(phase)
     if queue_name is None:
         queue_name = str("")
+
+    use_pipeline_parallel = (context.get_auto_parallel_context("pipeline_stages") > 1)
+    if use_pipeline_parallel:
+        create_data_info_queue = False
+
     exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end,
                                            create_data_info_queue=create_data_info_queue, queue_name=queue_name)
     _cell_graph_executor.init_dataset(exec_dataset.queue_name,

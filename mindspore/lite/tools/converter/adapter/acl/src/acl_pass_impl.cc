@@ -20,9 +20,9 @@
 #include <deque>
 #include <set>
 #include <map>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
@@ -32,13 +32,13 @@
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/converter_context.h"
 #include "include/registry/pass_registry.h"
-#include "ops/custom.h"
-#include "ops/op_utils.h"
-#include "ops/auto_generate/gen_lite_ops.h"
-#include "ops/standard_normal.h"
-#include "ops/tuple_get_item.h"
+#include "infer/custom.h"
+#include "ops_utils/op_utils.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
+#include "infer/standard_normal.h"
+#include "infer/tuple_get_item.h"
 #include "cxx_api/model/acl/model_converter.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "nnacl/op_base.h"
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
 #include "src/common/file_utils.h"
@@ -52,6 +52,7 @@
 #include "tools/optimizer/common/pass_manager_extends.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "tools/optimizer/fusion/adjust_matmul_pass.h"
+#include "tools/optimizer/graph/adjust_quant_matmul_pass.h"
 #include "tools/optimizer/graph/remove_load_pass.h"
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
@@ -92,6 +93,7 @@ constexpr auto kInferShapePass = "InferShapePass";
 constexpr auto kConstFoldPass = "ConstFoldPass";
 constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kAdjustMatmulPass = "AdjustMatmulPass";
+constexpr auto kAdjustQuantMatmulPass = "AdjustQuantMatmulPass";
 constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
 constexpr auto kAdjustResizeDimsPass = "AdjustResizeDimsPass";
@@ -635,6 +637,9 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
       }
     }
   }
+  MS_LOG(INFO) << "Insert AscendQuant node before matmul input.";
+  MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kAdjustQuantMatmulPass}), lite::RET_ERROR,
+                    "Insert AscendQuant node before matmul input failed!");
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFN") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using FFN";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNFusion}), lite::RET_ERROR, "FFN op pass failed.");

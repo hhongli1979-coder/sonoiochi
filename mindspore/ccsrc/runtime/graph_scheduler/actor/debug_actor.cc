@@ -34,14 +34,11 @@
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
 #include "include/backend/debug/profiler/profiling.h"
-#include "ops/nn_op_name.h"
+#include "op_def/nn_op_name.h"
 
 namespace mindspore {
 namespace runtime {
 void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
-  std::string env_enable_str = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
-  std::string dump_enable_str = common::GetEnv("MINDSPORE_DUMP_CONFIG");
-
   std::vector<std::string> all_kernel_names;
   for (const auto &graph : graphs) {
     auto all_kernels = graph->execution_order();
@@ -58,11 +55,11 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
     auto graph = graphs[0];
     is_dataset_sink = graph->IsDatasetGraph();
   }
+  auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
   if (DumpJsonParser::GetInstance().async_dump_enabled() &&
-      ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) ||
-       (env_enable_str == dump_enable_str && !is_kbyk))) {
+      ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) || (enable_ge_dump != "1" && !is_kbyk))) {
     bool is_init = false;
-    if ((env_enable_str == dump_enable_str) && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num))) {
+    if ((enable_ge_dump != "1") && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num))) {
       is_init = true;
     } else {
       std::string dump_path = DumpJsonParser::GetInstance().path();
@@ -224,7 +221,7 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   if ((profiler == nullptr || !profiler->IsInitialized()) &&
       device_ctx_->GetDeviceType() == device::DeviceType::kAscend) {
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    if (common::GetEnv("MS_ACL_DUMP_CFG_PATH") == common::GetEnv("MINDSPORE_DUMP_CONFIG")) {
+    if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1") {
       ACLDump(device_id, graphs, is_kbyk);
     }
   }
@@ -363,6 +360,8 @@ bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::v
   MS_EXCEPTION_IF_NULL(check_kernel_tensors[0]);
   const auto &stream_id =
     check_kernel_tensors[0]->managed_by_somas() ? kDefaultStreamIndex : check_kernel_tensors[0]->stream_id();
+  const auto &kernel_stream_id = check_kernel_tensors[0]->stream_id();
+
   auto &stream_id_to_output_device_address = finite_output_device_addresses_[device_context];
   if (stream_id_to_output_device_address.find(stream_id) == stream_id_to_output_device_address.end()) {
     auto finite_output_addr = device_context->device_res_manager_->AllocateMemory(1, stream_id);
@@ -384,7 +383,7 @@ bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::v
   const auto &output_kernel_tensor = output_device_address->kernel_tensor();
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
 
-  void *stream_ptr = device_context->device_res_manager_->GetStream(stream_id);
+  void *stream_ptr = device_context->device_res_manager_->GetStream(kernel_stream_id);
   MS_EXCEPTION_IF_NULL(stream_ptr);
   bool ret = finite_kernel_mod->Launch(check_kernel_tensors, {}, {output_kernel_tensor.get()}, stream_ptr);
   if (!ret) {

@@ -542,7 +542,7 @@ def run_pipeline_split_function(pipeline_net, micro_batch_interleaved=1):
 class TestPipelineSplitWithNoOptimizer:
     def setup_method(self):
         self.output_path = './graphs' + self.__str__()
-        context.set_context(save_graphs=3,
+        context.set_context(save_graphs=2,
                             save_graphs_path=self.output_path)
 
     def teardown_method(self):
@@ -635,6 +635,24 @@ class TestPipelineSplitWithNoOptimizer:
         self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
                               target_count=1)
 
+    def test_pipeline_parallel_optimizer_not_full_lazy_inline(self):
+        """
+        Feature: Test Pipeline with Mirror Operator, when enabled the micro batch interleave.
+        Description: When using fp16 computation, there should be only one mirror operator for one parameter.
+        Expectation: the number of the float16 tensor is not equal to 16, 16 is obtained by manually checked graph.
+                     the number of the Mirror is not equal to 2, 2 is obtained by manually checked graph.
+        """
+        context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2,
+                                          enable_parallel_optimizer=True,
+                                          parallel_optimizer_config={"parallel_optimizer_threshold": 0,
+                                                                     "optimizer_weight_shard_size": 2})
+        context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+        strategy1 = ((16, 1), (1, 1))
+        strategy2 = ((8, 1), (1, 1))
+        pipeline_net = PipelineSplitLazyInline(strategy1, strategy2, dtype=ms.float16)
+        run_pipeline_split_function(pipeline_net, micro_batch_interleaved=1)
+        self.cat_fp16_from_ir(pattern='(<Tensor[Float32], (32, 64)>) -> (<Tensor[Float32], (32, 64)>)',
+                              target_count=2)
 
 def test_pipeline_split_stage0_device_num_48():
     """
@@ -669,6 +687,29 @@ def test_pipeline_split_stage1_device_num_48():
     data = Tensor(np.ones([32 * 6, 64]), dtype=ms.float32)
     label = Tensor(np.ones([64 * 6, 64]), dtype=ms.float32)
     strategy1 = ((3, 8), (8, 1))
+    strategy2 = ((24, 1), (1, 1))
+    net = PipelineCell(PipelineSplit(strategy1, strategy2), 4)
+    params = net.network.cell.block[1].trainable_params()
+    dataset = DatasetLenet(data, label, 3)
+    optimizer = nn.Lamb(params, learning_rate=0.01)
+    model = Model(net, optimizer=optimizer)
+    model.train(2, dataset, dataset_sink_mode=False)
+
+
+def test_pipeline_split_stage1_device_num_48_fine_graint_interleaved():
+    """
+    Feature: test PipelineSplit with 48 devices in auto parallel.
+    Description: net with pipeline parallel in auto parallel mode using 48 devices, stage1.
+    Expectation: success.
+    """
+    context.set_auto_parallel_context(device_num=48, global_rank=24, pipeline_stages=2)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    context.set_context(device_target="Ascend")
+    data = Tensor(np.ones([32 * 6, 64]), dtype=ms.float32)
+    label = Tensor(np.ones([64 * 6, 64]), dtype=ms.float32)
+    from mindspore import Layout
+    layout = Layout((3, 8, 2), ("dp", "mp", "interleaved_parallel"))
+    strategy1 = (layout(("dp", "interleaved_parallel"), "mp"), layout("mp", "None"))
     strategy2 = ((24, 1), (1, 1))
     net = PipelineCell(PipelineSplit(strategy1, strategy2), 4)
     params = net.network.cell.block[1].trainable_params()

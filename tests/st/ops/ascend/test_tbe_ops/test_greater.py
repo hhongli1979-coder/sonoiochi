@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+from tests.mark_utils import arg_mark
 import numpy as np
 import pytest
 
@@ -48,7 +49,6 @@ def me_greater(inputa, inputb):
     return out.asnumpy()
 
 
-@pytest.mark.ssd_tbe
 def test_greater_2d_scalar0():
     a = np.random.randint(-5, 5, [8, 32]).astype(np.int32)
     b = np.random.randint(-5, 5, [8, 32]).astype(np.int32)
@@ -57,9 +57,7 @@ def test_greater_2d_scalar0():
     logger.info(out_me)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_greater_bf16(mode):
     """

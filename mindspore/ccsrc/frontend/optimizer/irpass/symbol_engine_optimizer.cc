@@ -21,8 +21,8 @@
 #include <utility>
 #include "ir/pattern_matcher.h"
 #include "ir/functor.h"
-#include "ops/array_ops.h"
-#include "ops/math_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/math_ops.h"
 #include "ops/op_def.h"
 #include "include/common/utils/utils.h"
 #include "mindspore/core/symbolic_shape/symbol.h"
@@ -39,13 +39,7 @@ bool SymbolEngineBuilder::operator()(const FuncGraphPtr &func_graph, const Optim
     MS_LOG(INFO) << "There is no dynamic shape node, the SymbolEngineBuilder is disabled.";
     return false;
   }
-  try {
-    MS_LOG_TRY_CATCH_SCOPE;
-    symshape::SymbolEngineImpl::Build(func_graph);
-    MS_LOG(INFO) << "Build symbol engine successfully.";
-  } catch (std::exception &e) {
-    MS_LOG(WARNING) << "Build symbol engine failed. message: " << e.what();
-  }
+  (void)symshape::SymbolEngineImpl::Build(func_graph);
   return true;
 }
 

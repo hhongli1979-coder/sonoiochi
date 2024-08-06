@@ -12,21 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import ops
-from mindspore.mint import flatten
+import mindspore.mint as mint
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
+from tests.mark_utils import arg_mark
 
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
 
 
 def flatten_func(x, start_dim=0, end_dim=-1):
-    return flatten(x, start_dim, end_dim)
+    return mint.flatten(x, start_dim, end_dim)
 
 
 @test_utils.run_with_cell
@@ -48,7 +48,7 @@ def flatten_backward_func(x, start_dim=0, end_dim=-1):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_flatten_forward(mode):
+def test_flatten_normal(mode):
     """
     Feature: Ops.
     Description: test op flatten.
@@ -66,8 +66,16 @@ def test_flatten_forward(mode):
     expect2 = x.reshape((24, 5))
     np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=1e-4)
 
+    output = flatten_backward_func(ms.Tensor(x), 1, 3)
+    expect = np.ones(test_shape).astype(np.float32)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-4)
 
-@pytest.mark.level1
+    output2 = flatten_backward_func(ms.Tensor(x), 0, 2)
+    expect2 = np.ones(test_shape).astype(np.float32)
+    np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=1e-4)
+
+
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -88,30 +96,6 @@ def test_flatten_bfloat16(mode):
     output2 = flatten_forward_func(ms.Tensor(x), 0, 1)
     expect2 = x.reshape((6, 4))
     np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=5e-3, atol=5e-3)
-
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_flatten_backward(mode):
-    """
-    Feature: Ops.
-    Description: test op flatten.
-    Expectation: expect correct result.
-    """
-    ms.set_context(jit_level='O0')
-    ms.set_context(mode=mode)
-    test_shape = (2, 3, 4, 5)
-    x = generate_random_input(test_shape, np.float32)
-    output = flatten_backward_func(ms.Tensor(x), 1, 3)
-    expect = np.ones(test_shape).astype(np.float32)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-4)
-
-    output2 = flatten_backward_func(ms.Tensor(x), 0, 2)
-    expect2 = np.ones(test_shape).astype(np.float32)
-    np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=1e-4)
 
 
 @pytest.mark.level0

@@ -23,8 +23,8 @@
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/node_check.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 
@@ -506,8 +506,11 @@ void InterleavedScheduler::MemoryOptimizedWarmUpPhaseReorder() {
       auto last1 = sorted_fwd_begin[i + 1].first;
       ControlOrder(prior1, last1);
       auto prior2 = sorted_fwd_begin[i + 1].second;
+      if (last.border == prior2.border) {
+        continue;
+      }
       auto last2 = sorted_fwd_end[i - LongToSize(offset)].first;
-      ControlOrder(prior1, last1);
+      ControlOrder(prior2, last2);
     }
   }
 }
@@ -521,7 +524,7 @@ void InterleavedScheduler::MemoryOptimizedStablePhaseReorder() {
   auto sorted_bwd_cell = SortBetweenMicro(bwd_cell_, true);
   for (size_t i = bias_; i < LongToSize(micro_size_ * chunk_num_); ++i) {
     if (i == LongToSize(micro_size_ * chunk_num_ - 1)) {
-      if (stage_ != 0) {
+      if (stage_ == stage_num_ - 1) {
         auto prior = sorted_fwd_end[i].second;
         auto last = sorted_bwd_begin[i - bias_].first;
         ControlOrder(prior, last);
@@ -592,7 +595,8 @@ void InterleavedScheduler::MemoryOptimizedStablePhaseReorder() {
         ControlOrder(prior, last);
       }
     }
-    if (stage_ != stage_num_ - 1 || sorted_fwd_end[i].second.chunk != chunk_num_ - 1) {
+    if (stage_ != stage_num_ - 1 || (sorted_fwd_end[i].second.chunk != chunk_num_ - 1 &&
+                                     sorted_bwd_begin[i - bias_].second.chunk != chunk_num_ - 1)) {
       auto prior = sorted_fwd_cell[i].second;
       auto last = sorted_bwd_begin[i - bias_].first;
       ControlOrder(prior, last);
@@ -649,7 +653,8 @@ static bool EnableKbk() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   auto jit_level = context->get_param<std::string>(MS_CTX_JIT_LEVEL);
-  return (jit_level == "O0" || jit_level == "O1");
+  MS_LOG(WARNING) << "Enable less mem vpp status:" << common::GetEnv("ENABLE_LESS_MEM_VPP");
+  return (jit_level == "O0" || jit_level == "O1") && common::GetEnv("ENABLE_LESS_MEM_VPP") == "1";
 }
 
 void InterleavedScheduler::StablePhaseReorder() {

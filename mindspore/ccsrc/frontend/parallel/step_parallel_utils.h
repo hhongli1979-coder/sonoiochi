@@ -56,6 +56,7 @@ constexpr char KAttrDevMatrixShape[] = "dev_matrix_shape";
 constexpr char KAttrInputsTensorMap[] = "inputs_tensor_map";
 constexpr char KAttrOutputsTensorMap[] = "outputs_tensor_map";
 constexpr int64_t DYNAMIC_DIM_VAL = -1;
+constexpr int64_t kFineGrainedInterleavedBlockIndexMax = 1000;
 
 extern size_t TOTAL_OPS;
 extern std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
@@ -98,7 +99,8 @@ std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t
                                                  CNodePtr *call_node = nullptr, bool ignore_get_item = true);
 
 std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesWithFilter(const AnfNodePtr &node,
-                                                                 std::function<bool(const AnfNodePtr &)> filter);
+                                                                 std::function<bool(const AnfNodePtr &)> filter,
+                                                                 bool get_all_nodes_according_search = false);
 AnfNodePtr GetInputNodeWithFilter(const AnfNodePtr &node,
                                   std::function<std::pair<bool, size_t>(const CNodePtr &)> filter);
 void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
@@ -175,6 +177,7 @@ inline bool IsValueSequence(const AnfNodePtr &node) {
 bool IsCellReuseForwardGraph(const FuncGraphPtr &graph);
 FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph);
 bool IsCommunicationOp(const PrimitivePtr &prim);
+std::vector<std::pair<AnfNodePtr, int>> NextNodeUsers(const AnfNodePtr &node);
 void ConvertInterleaveAllGatherToConcat(const FuncGraphPtr &func_graph, const CNodePtr &virtual_converter_end,
                                         const std::vector<std::vector<std::vector<int64_t>>> &ag_group_ranks_vectors);
 void SplitNotParallelCareOpsInterleaved(const FuncGraphPtr &root);

@@ -23,9 +23,9 @@
 #include <algorithm>
 #include <unordered_map>
 
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/param_info.h"
 #include "ir/value.h"
 #include "ir/map_tensor.h"
@@ -175,6 +175,9 @@ void ClearCNodeAbstract(const FuncGraphPtr &func_graph) {
       auto is_load = primitive->GetAttr("is_load");
       if (abstract::GetPrimEvaluator(primitive, nullptr) == nullptr && is_load != nullptr && GetValue<bool>(is_load)) {
         MS_LOG(INFO) << "The primitive is not defined in front end. Primitive: " << primitive->ToString();
+        if (node->abstract() != nullptr) {
+          node->set_abstract(node->abstract()->Broaden());
+        }
         continue;
       }
     }

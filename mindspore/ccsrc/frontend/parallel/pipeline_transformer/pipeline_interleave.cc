@@ -21,12 +21,12 @@
 #include <utility>
 #include <algorithm>
 #include <memory>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/group_manager.h"
@@ -847,8 +847,11 @@ void PipelinePostProcess::ModifySendRecvAttr(const std::vector<AnfNodePtr> &all_
       auto tensor_info = op_info->outputs_tensor_info();
       if (pre_node_pair.second != -1 && tensor_info.size() > 1) {
         slice_shape = tensor_info.at(pre_node_pair.second).slice_shape();
+        node->set_user_data<TensorLayout>(
+          std::make_shared<TensorLayout>(tensor_info.at(pre_node_pair.second).tensor_layout()));
       } else {
         slice_shape = tensor_info.at(0).slice_shape();
+        node->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_info.at(0).tensor_layout()));
       }
     }
     auto abstract = node->abstract();
@@ -937,6 +940,8 @@ AnfNodePtr PipelinePostProcess::GenerateMainGraphRecv(const AnfNodePtr &fg_node,
 }
 
 void PipelinePostProcess::Init(const std::vector<AnfNodePtr> &nodes) {
+  shared_cell_ = nullptr;
+  shared_cell_users_.clear();
   for (auto &node : nodes) {
     if ((IsPrimitiveCNode(node, prim::kPrimSend) || IsPrimitiveCNode(node, prim::kPrimReceive)) &&
         shared_cell_ == nullptr) {

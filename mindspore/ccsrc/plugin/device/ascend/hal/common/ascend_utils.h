@@ -86,7 +86,7 @@ struct CallbackThread {
 };
 using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
 
-std::string EnableLcclEnv();
+bool EnableLccl();
 
 void InitializeAcl();
 

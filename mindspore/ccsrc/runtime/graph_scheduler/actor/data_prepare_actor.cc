@@ -309,7 +309,7 @@ void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs
   }
 }
 
-bool IsNeedSync(const TensorPtr &tensor) {
+bool IsNeedSync(const TensorPtr &tensor, bool *is_sub_data) {
   if (RecoveryContext::GetInstance()->enable_recovery() &&
       RecoveryContext::GetInstance()->need_sync_weight_to_device()) {
     return true;
@@ -320,7 +320,11 @@ bool IsNeedSync(const TensorPtr &tensor) {
   }
   // Sub data need sync each step
   auto data_ptr = tensor->data_ptr();
-  return data_ptr != nullptr && data_ptr->is_sub_data();
+  auto sync_flag = (data_ptr != nullptr && data_ptr->is_sub_data());
+  if (sync_flag) {
+    *is_sub_data = sync_flag;
+  }
+  return sync_flag;
 }
 
 void SyncTensorTrunk(const std::vector<std::vector<TensorPtr>> &input_tensors) {
@@ -357,6 +361,8 @@ void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorP
 }  // namespace
 
 mindspore::HashSet<const tensor::Tensor *> DataPrepareActor::tensors_need_reprepare_ = {};
+
+std::atomic<size_t> DataPrepareActor::execution_count_ = 0;
 
 void DataPrepareActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
@@ -541,7 +547,8 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
-    if (first_step_ || !tensors_need_reprepare_.empty() || (has_parameter_input_ && !enable_infer_boost)) {
+    if (first_step_ || !tensors_need_reprepare_.empty() || (has_parameter_input_ && !enable_infer_boost) ||
+        is_sub_data_) {
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
     PrepareDataForHostTensorQueue(input_tensors, args, context);
@@ -968,8 +975,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
     CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
     return;
   }
-  MS_LOG(INFO) << "Prepare device data for value node: " << node->DebugString() << ", output index: " << 0
-               << " device address:" << device_tensor;
+
   tensor->set_device_address(device_tensor);
   UpdateRefCount(device_tensor.get(), true);
 
@@ -1303,7 +1309,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   }
   auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
   // Use the device address of host tensor to set device tensor.
-  bool is_need_sync = IsNeedSync(tensor);
+  bool is_need_sync = IsNeedSync(tensor, &is_sub_data_);
   if (host_tensor_address != device_tensor) {
     if (host_tensor_address == nullptr) {
       if (device_tensor->GetDeviceType() != device_context->GetDeviceType()) {
@@ -1493,6 +1499,19 @@ void DataPrepareActor::PreprocessBeforePrepareData() const {
 #if defined(__linux__) && defined(WITH_BACKEND)
   EmbeddingCacheScheduler::GetInstance().IncreaseGraphStep(GetAID());
 #endif
+
+  // Try to defrag memory.
+  auto defrag_memory_step_freq = GetDefragMemoryStepFreq();
+  if (++execution_count_ % defrag_memory_step_freq == 0) {
+    std::set<const DeviceContext *> defrag_memory_contexts;
+    for (auto &device_context : graph_compiler_info_->device_contexts_) {
+      MS_EXCEPTION_IF_NULL(device_context);
+      if ((defrag_memory_contexts.count(device_context) == 0)) {
+        device_context->device_res_manager_->DefragMemory();
+      }
+      (void)defrag_memory_contexts.insert(device_context);
+    }
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -31,7 +31,7 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/compile_config.h"
 
 namespace mindspore {
@@ -1146,9 +1146,13 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
     return;
   }
 
+  if (stream_id == kDefaultStreamIndex) {
+    return;
+  }
+
   std::vector<KernelTensor *> cross_stream_kernel_tensors;
   for (const auto &input_kernel_tensor : input_kernel_tensors_) {
-    if (input_kernel_tensor->stream_id() == stream_id) {
+    if (input_kernel_tensor->stream_id() == stream_id && input_kernel_tensor->stream_id() == kDefaultStreamIndex) {
       continue;
     }
     if (input_kernel_tensor->task_id_on_stream() == nullptr) {
