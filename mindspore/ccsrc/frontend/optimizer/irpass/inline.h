@@ -135,7 +135,13 @@ class InlinerBase : public AnfVisitor {
     auto &inputs = cnode->inputs();
     // G
     auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
+    if (fg != nullptr) {
+      MS_LOG(ERROR) << "fg: " << fg->ToString();
+    }
     if (!CheckFlag(fg)) {
+      if (fg != nullptr) {
+        MS_LOG(ERROR) << "fg: " << fg->ToString();
+      }
       return nullptr;
     }
 
@@ -146,6 +152,7 @@ class InlinerBase : public AnfVisitor {
     // Anyone of 'criterion group' in 'criterions_' is 'true' would be matched. As [OR].
     bool is_match = ApplyCriterions(node, fg);
     if (!is_match) {
+      MS_LOG(ERROR) << "fg: " << fg->ToString();
       return nullptr;
     }
 
@@ -154,6 +161,7 @@ class InlinerBase : public AnfVisitor {
     // Compare size to avoid the case that the function has default value after grad.
     // for which after renormalize, the function default value will be an input
     if (fg->parameters().size() != args.size()) {
+      MS_LOG(ERROR) << "fg: " << fg->ToString();
       return nullptr;
     }
 
@@ -174,6 +182,7 @@ class InlinerBase : public AnfVisitor {
     } else {
       // We don't expand the middle multiple used after block, except the last one.
       if (GraphHasBranch(fg)) {
+	MS_LOG(ERROR) << "fg: " << fg->ToString();
         return nullptr;
       }
       // Check if parameters' changed for the first met branch calling.
@@ -305,6 +314,7 @@ class InlinerBase : public AnfVisitor {
   void Reset() {
     is_checked_ = false;
     is_recursive_ = false;
+    graph_branch_cache_.clear();
   }
 
   // For after block which contains branch call, delete the parameters which is not used.
@@ -349,8 +359,13 @@ class InlinerBase : public AnfVisitor {
     // When branch has dead node or poly node, do not perform inline.
     if (IsDeadNode(sw_inputs[kSwitchTrueBranchIndex]) || IsPolyNode(sw_inputs[kSwitchTrueBranchIndex]) ||
         IsDeadNode(sw_inputs[kSwitchFalseBranchIndex]) || IsPolyNode(sw_inputs[kSwitchFalseBranchIndex])) {
+      for (auto &input : sw_inputs) {
+          MS_LOG(ERROR) << "sw_inputs: " << input->DebugString();
+      }
+      MS_LOG(ERROR) << "sw_inputs: xx_ylz";
       return true;
     }
+    MS_LOG(ERROR) << "sw_inputs[1]: " << sw_inputs[1]->DebugString();
     return !sw_inputs[1]->isa<ValueNode>() || IsValueNode<tensor::Tensor>(sw_inputs[1]);
   }
 
