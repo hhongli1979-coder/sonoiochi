@@ -325,7 +325,7 @@ bool CheckModelConfigureInfo(const mind_ir::ModelProto &model_proto) {
 namespace {
 class MSANFModelParser {
  public:
-  MSANFModelParser() = default;
+  MSANFModelParser() { id_generator::reset_id_with_offset(); }
   ~MSANFModelParser() = default;
 
   static void LoadTensorMapClear();
