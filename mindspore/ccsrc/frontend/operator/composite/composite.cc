@@ -1036,6 +1036,10 @@ FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weigh
     inputs.push_back(k_child->add_parameter());
   }
   auto k_app = k_child->NewCNodeInOrder(inputs);
+  // Add sense parameter flag for bound_node_.
+  if (sens_param_) {
+    k_app->AddAttr("sens_param_", MakeValue(true));
+  }
 
   auto tuple_get_item = NewValueNode(prim::kPrimTupleGetItem);
   auto f_app = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(0))});
@@ -1095,11 +1099,6 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
     bprop_arg = k_child->NewCNodeInOrder({NewValueNode(ones_like), f_app});
   }
   AnfNodePtr b_app = k_child->NewCNodeInOrder({bprop, bprop_arg});
-  // Add sense parameter flag for bound_node_.
-  if (b_app->isa<CNode>() && sens_param_) {
-    b_app->cast<CNodePtr>()->AddAttr("sens_param_", MakeValue(true));
-  }
-
   CNodePtr fv_bprop = nullptr;
   if (get_by_list_) {
     if (is_weights_none) {

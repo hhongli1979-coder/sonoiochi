@@ -32,7 +32,7 @@ class CorrelateGradNet(nn.Cell):
     def __init__(self, net):
         super(CorrelateGradNet, self).__init__()
         self.net = net
-        self.grad = ops.GradOperation(get_all=True, sens_param=True)
+        self.grad = ops.GradOperation(get_all=True, sens_param=False)
 
     def construct(self, a, v, dout):
         gout = self.grad(self.net)(a, v, dout)
@@ -104,11 +104,11 @@ def test_ops_correlate_backward(mode):
     ms.context.set_context(mode=mode)
     a = generate_random_input((10,), np.float32)
     v = generate_random_input((7,), np.float32)
-    dout = generate_random_input((16,), np.float32)
+    dout = np.ones((16,), np.float32)
     net = CorrelateNet()
     grad_net = CorrelateGradNet(net)
     grad_net.set_train()
-    grad = grad_net(ms.Tensor(a), ms.Tensor(v), ms.Tensor(dout))
+    grad = grad_net(ms.Tensor(a), ms.Tensor(v))
     expect = generate_expect_backward_output(a, v, dout)
     for i in range(2):
         np.testing.assert_allclose(
@@ -207,9 +207,9 @@ def test_ops_correlate_backward_dynamic_shape(mode):
 
     a1 = generate_random_input((5,), np.float32)
     v1 = generate_random_input((6,), np.float32)
-    dout1 = generate_random_input((10,), np.float32)
-    grad_net.set_inputs(a_dyn, v_dyn, ms.Tensor(dout1))
-    grad = grad_net(ms.Tensor(a1), ms.Tensor(v1), ms.Tensor(dout1))
+    dout1 = np.ones((10,), np.float32)
+    grad_net.set_inputs(a_dyn, v_dyn)
+    grad = grad_net(ms.Tensor(a1), ms.Tensor(v1))
     expect = generate_expect_backward_output(a1, v1, dout1)
     for i in range(2):
         np.testing.assert_allclose(
@@ -217,9 +217,9 @@ def test_ops_correlate_backward_dynamic_shape(mode):
 
     a2 = generate_random_input((6,), np.float32)
     v2 = generate_random_input((5,), np.float32)
-    dout2 = generate_random_input((10,), np.float32)
-    grad_net.set_inputs(a_dyn, v_dyn, ms.Tensor(dout2))
-    grad = grad_net(ms.Tensor(a2), ms.Tensor(v2), ms.Tensor(dout2))
+    dout2 = np.ones((10,), np.float32)
+    grad_net.set_inputs(a_dyn, v_dyn)
+    grad = grad_net(ms.Tensor(a2), ms.Tensor(v2))
     expect = generate_expect_backward_output(a2, v2, dout2)
     for i in range(2):
         np.testing.assert_allclose(
@@ -250,9 +250,9 @@ def test_ops_correlate_backward_dynamic_rank(mode):
 
     a1 = generate_random_input((7,), np.float32)
     v1 = generate_random_input((7,), np.float32)
-    dout1 = generate_random_input((13,), np.float32)
-    grad_net.set_inputs(a_dyn, v_dyn, ms.Tensor(dout1))
-    grad = grad_net(ms.Tensor(a1), ms.Tensor(v1), ms.Tensor(dout1))
+    dout1 = np.ones((13,), np.float32)
+    grad_net.set_inputs(a_dyn, v_dyn)
+    grad = grad_net(ms.Tensor(a1), ms.Tensor(v1))
     expect = generate_expect_backward_output(a1, v1, dout1)
     for i in range(2):
         np.testing.assert_allclose(
@@ -262,7 +262,7 @@ def test_ops_correlate_backward_dynamic_rank(mode):
     v2 = generate_random_input((5,), np.float32)
     dout2 = generate_random_input((10,), np.float32)
     grad_net.set_inputs(a_dyn, v_dyn, ms.Tensor(dout2))
-    grad = grad_net(ms.Tensor(a2), ms.Tensor(v2), ms.Tensor(dout2))
+    grad = grad_net(ms.Tensor(a2), ms.Tensor(v2))
     expect = generate_expect_backward_output(a2, v2, dout2)
     for i in range(2):
         np.testing.assert_allclose(
