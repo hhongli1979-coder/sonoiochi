@@ -26,8 +26,8 @@ BaseShapePtr InnerCommAllGatherFuncImpl::InferShape(const PrimitivePtr &primitiv
   MS_CHECK_VALUE(rank_size_opt.has_value(), primitive->name() + " error: rank_size input should has valid value.");
   auto rank_size = rank_size_opt.value();
   if (rank_size <= 0) {
-    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', input rank_size must > 0, but got: " << rank_size
-                            << ".";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', input rank_size must > 0, but got: " << rank_size
+                             << ".";
   }
 
   auto input_shape = input_args[kIndex0]->GetShape()->GetShapeVector();
@@ -37,8 +37,8 @@ BaseShapePtr InnerCommAllGatherFuncImpl::InferShape(const PrimitivePtr &primitiv
   if (input_shape[kIndex0] >= 1) {
     input_shape[kIndex0] = input_shape[kIndex0] * rank_size;
   } else if (input_shape[kIndex0] != abstract::TensorShape::kShapeDimAny) {
-    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', input_shape[0] is valid: " << input_shape[kIndex0]
-                            << ".";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', input_shape[0] is valid: " << input_shape[kIndex0]
+                             << ".";
   }
   return std::make_shared<abstract::TensorShape>(input_shape);
 }

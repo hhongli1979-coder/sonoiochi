@@ -26,8 +26,8 @@ BaseShapePtr InnerCommReduceScatterFuncImpl::InferShape(const PrimitivePtr &prim
   MS_CHECK_VALUE(rank_size_opt.has_value(), primitive->name() + " error: rank_size input should has valid value.");
   auto rank_size = rank_size_opt.value();
   if (rank_size <= 0) {
-    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', input rank_size must > 0, but got: " << rank_size
-                            << ".";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', input rank_size must > 0, but got: " << rank_size
+                             << ".";
   }
 
   auto input_shape = input_args[kIndex0]->GetShape()->GetShapeVector();
