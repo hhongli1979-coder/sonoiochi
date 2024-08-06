@@ -49,6 +49,9 @@ class MsadvisorParser:
 
     @property
     def indent(self):
+        """
+        Indent of dumps json file.
+        """
         indent = 1 if self._pretty else None
         return indent
 
