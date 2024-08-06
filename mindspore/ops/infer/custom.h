@@ -25,13 +25,13 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameCustom = "Custom";
+constexpr auto kCustomOpName = "Custom";
 /// \brief Custom defined user-defined operator prototype.
 class OPS_API Custom : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Custom);
   /// \brief Constructor.
-  Custom() : BaseOperator(kNameCustom) {}
+  Custom() : BaseOperator(kCustomOpName) {}
 
   /// \brief Method to init the op's attributes.
   ///

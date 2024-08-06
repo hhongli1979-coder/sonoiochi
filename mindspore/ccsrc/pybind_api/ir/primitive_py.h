@@ -28,6 +28,7 @@
 #include "ir/signature.h"
 #include "pybind11/pybind11.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/backend/visible.h"
 
 namespace py = pybind11;
 namespace mindspore {
