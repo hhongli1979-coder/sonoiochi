@@ -18,9 +18,10 @@
 
 #include <utility>
 #include "frontend/optimizer/ad/grad.h"
-#include "mindspore/ops/op_def/structure_op_name.h"
-#include "mindspore/ops/op_def/framework_op_name.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
+#include "op_def/structure_op_name.h"
+#include "op_def/framework_op_name.h"
+#include "op_def/sequence_ops.h"
+#include "pipeline/pynative/grad/grad_utils.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/jit/jit_dfunctor.h"
 #include "ir/func_graph_cloner.h"
@@ -315,7 +316,7 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
   PyNativeAlgo::Common::SetGraphInputAndWeightsInfo(op_run_info, jit_forward_graph);
   RecordForwardGraphForJit(op_run_info, grad_executor, jit_forward_graph);
   // Connect grad graph of jit to context.
-  (void)PyNativeAlgo::Common::SetValueGradInfo(op_run_info->real_out, InputType::kOpOutput);
+  (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(op_run_info->real_out, InputType::kOpOutput);
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
   MS_EXCEPTION_IF_NULL(jit_forward_graph->output()->abstract());
   if (grad_executor->dynamic_shape()->enable_unknown_shape() &&
@@ -396,9 +397,9 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
   // Step 3: Update actual output tensors used in grad graph.
   MS_LOG(DEBUG) << "jit actual output value: " << op_run_info->real_out->ToString();
   op_run_info->op_grad_info->out_value = op_run_info->real_out;
-  auto pre_top_cell = PyNativeAlgo::AutoGrad::FindPreTopcell(
+  auto pre_top_cell = PyNativeAlgo::Common::FindPreTopcell(
     grad_executor, op_run_info->op_grad_info, op_run_info->op_grad_info->op_info, op_run_info->op_grad_info->out_value);
-  PyNativeAlgo::AutoGrad::UpdateGradOpInfo(grad_executor, op_run_info->op_grad_info, pre_top_cell, true);
+  PyNativeAlgo::Common::UpdateGradOpInfo(grad_executor, op_run_info->op_grad_info, pre_top_cell, true);
 
   // Step 4: Update output tensors of added forward nodes, which are added to return node of jit func graph.
   if (!added_v_is_empty) {
@@ -411,8 +412,8 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
       }
     } else {
       // Static shape will run by replace
-      pre_top_cell = PyNativeAlgo::AutoGrad::FindPreTopcell(
-        grad_executor, op_run_info->op_grad_info, op_run_info->op_grad_info->op_info + kAddedValue, flatten_v);
+      pre_top_cell = PyNativeAlgo::Common::FindPreTopcell(grad_executor, op_run_info->op_grad_info,
+                                                          op_run_info->op_grad_info->op_info + kAddedValue, flatten_v);
       if (op_run_info->op_grad_info->need_do_forward_output_replace && op_run_info->op_grad_info->used_in_bprop_graph) {
         MS_EXCEPTION_IF_NULL(pre_top_cell);
         grad_executor->top_cell()->UpdateTopCellForwardTensorInfoInBpropGraph(
