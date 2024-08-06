@@ -800,6 +800,15 @@ void RemoveRecomputeScope(const FuncGraphPtr &func_graph) {
     }
   }
 }
+
+void CheckAndSetMutable(const ValuePtr &value, const py::object &obj) {
+  if (value->isa<ValueTuple>() || value->isa<ValueList>() || value->isa<Tensor>() || value->isa<Scalar>()) {
+    // Set mutable flag to value if arg is not const and has attr 'ms_mutable'.
+    bool is_const_arg = py::hasattr(obj, "const_arg") && py::cast<bool>(py::getattr(obj, "const_arg"));
+    bool has_mutable_attr = py::hasattr(obj, "__ms_mutable__");
+    value->set_mutable(has_mutable_attr && !is_const_arg);
+  }
+}
 }  // namespace
 
 bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, const TypePtr &dtype, bool forbid_reuse) {
@@ -821,6 +830,7 @@ bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, cons
   if (!matched) {
     converted = ConvertOtherObj(obj, forbid_reuse);
   }
+  CheckAndSetMutable(converted, obj);
   *data = converted;
   return converted != nullptr;
 }

@@ -1304,6 +1304,17 @@ bool AbstractSequence::operator==(const AbstractBase &other) const {
 
 const AbstractBasePtrList &AbstractSequence::elements() const { return elements_; }
 
+const AbstractBasePtr AbstractSequence::CloneAndSetElements(
+  const AbstractBasePtrList &new_elements, const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes) const {
+  if (sequence_nodes != nullptr) {
+    CheckSequenceNodesValid(*sequence_nodes);
+  }
+  auto new_sequence = Clone()->cast<AbstractSequencePtr>();
+  new_sequence->sequence_nodes_ = sequence_nodes;
+  new_sequence->elements_ = new_elements;
+  return new_sequence;
+}
+
 const std::shared_ptr<AnfNodeWeakPtrList> &AbstractSequence::sequence_nodes() const { return sequence_nodes_; }
 
 void AbstractSequence::set_sequence_nodes(const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes) {
@@ -1592,6 +1603,14 @@ ValuePtr AbstractNamedTuple::RealBuildValue() const {
     key_value_list.push_back(key_value);
   }
   return std::make_shared<ValueNamedTuple>(sub_class_name_, key_value_list, element_value_list);
+}
+
+AbstractBasePtr AbstractNamedTuple::Clone() const {
+  auto ret = std::make_shared<AbstractNamedTuple>(sub_class_name_, keys_, ElementsClone());
+  ret->dyn_len_arg_ = dyn_len_arg_;
+  ret->dynamic_len_ = dynamic_len_;
+  ret->dynamic_len_element_abs_ = dynamic_len_element_abs_;
+  return ret;
 }
 
 TypePtr AbstractSlice::BuildType() const {

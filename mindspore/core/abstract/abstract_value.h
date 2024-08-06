@@ -916,6 +916,12 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \return A vector of elements.
   const AbstractBasePtrList &elements() const;
 
+  /// \brief Clone all info to create new object and set new elements.
+  ///
+  /// \return A new AbstractSequence with all info cloned except elements.
+  virtual const AbstractBasePtr CloneAndSetElements(const AbstractBasePtrList &new_elements,
+                                                    const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes) const;
+
   /// \brief Purify the elements list, and clean unused elements.
   ///
   /// \return A boolean, which indicates whether success.
@@ -1158,8 +1164,7 @@ using AbstractListPtr = std::shared_ptr<AbstractList>;
 
 /// \brief Class AbstractNamedTuple describes a namedtuple node's abstract value.
 class MS_CORE_API AbstractNamedTuple final : public AbstractTuple {
- public:
-  /// \brief Constructor of AbstractNamedTuple.
+ public:  /// \brief Constructor of AbstractNamedTuple.
   ///
   /// \param[in] name The name of a namedtuple.
   /// \param[in] values  A List of data in namedtuple.
@@ -1175,6 +1180,12 @@ class MS_CORE_API AbstractNamedTuple final : public AbstractTuple {
   ///
   /// \return A vector of label.
   const AbstractBasePtrList &key() const { return keys_; }
+
+  /// \brief Clone a new object.
+  ///
+  /// \return Cloned object.
+  AbstractBasePtr Clone() const override;
+
   /// \brief Get the name of namedtuple object.
   ///
   /// \return A string of namedtuple's type name.

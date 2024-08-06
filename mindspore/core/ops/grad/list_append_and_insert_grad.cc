@@ -60,12 +60,6 @@ AbstractBasePtr ListAppendAndInsertGradInnerInfer(const PrimitivePtr &primitive,
   auto data_abs = dyn_cast<abstract::AbstractSequence>(input_args[data_index]);
   MS_EXCEPTION_IF_NULL(data_abs);
   auto index_abs = abstract::CheckArg<abstract::AbstractScalar>(prim_name, input_args, index_index);
-  if (!data_abs->isa<abstract::AbstractSequence>()) {
-    MS_EXCEPTION(TypeError) << "The prim '" << prim_name
-                            << "', the input_data must be list, index must be scalar, but got " << data_abs->ToString()
-                            << " target is " << index_abs->ToString();
-  }
-
   if (data_abs->dynamic_len()) {
     return data_abs->Clone();
   }

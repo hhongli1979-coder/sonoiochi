@@ -845,7 +845,19 @@ class MS_CORE_API Value : public Base {
 
   virtual bool ContainsValueAny() const;
 
+  /// \brief Check whether value is mutable.
+  ///
+  /// \return True if value is mutable otherwise false.
+  bool is_mutable() { return is_mutable_; }
+
+  /// \brief Set mutable of value.
+  ///
+  /// \return True if value is mutable otherwise false.
+  bool set_mutable(bool ms_mutable) { return is_mutable_ = ms_mutable; }
+
  protected:
+  // is_mutable used for Broaden in graph mode.
+  bool is_mutable_{false};
   TypePtr type_{nullptr};
 };
 

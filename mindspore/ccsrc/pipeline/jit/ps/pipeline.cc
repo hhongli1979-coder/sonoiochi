@@ -166,18 +166,6 @@ bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
   return true;
 }
 
-bool Mutable(const py::object &obj, const ValuePtr &value) {
-  // If a tensor has been set const arg, it should not be mutable.
-  if (value->isa<MetaTensor>()) {
-    constexpr char const_arg_attr[] = "const_arg";
-    if (py::hasattr(obj, const_arg_attr) && py::cast<bool>(py::getattr(obj, const_arg_attr))) {
-      return false;
-    }
-  }
-  constexpr char mutable_attr[] = "__ms_mutable__";
-  return py::hasattr(obj, mutable_attr) && py::cast<bool>(py::getattr(obj, mutable_attr));
-}
-
 bool CheckAndConvertToVariableLenSequence(const py::object &obj, AbstractBasePtr abs) {
   constexpr char variable_len_attr[] = "__ms_dynamic_len__";
   bool dynamic_len = (py::hasattr(obj, variable_len_attr) && py::cast<bool>(py::getattr(obj, variable_len_attr)));
@@ -193,7 +181,7 @@ bool CheckAndConvertToVariableLenSequence(const py::object &obj, AbstractBasePtr
   return true;
 }
 
-bool TensorArgMutable(const py::object &obj, const ValuePtr &value) {
+bool TensorNotConst(const py::object &obj, const ValuePtr &value) {
   if (!value->isa<MetaTensor>()) {
     return false;
   }
@@ -209,12 +197,30 @@ bool GradForScalar(const ValuePtr &value) {
   return MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>();
 }
 
+AbstractBasePtr MutableAbstractBroaden(const abstract::AbstractBasePtr &abs) {
+  auto value = abs->BuildValue();
+  if (value->is_mutable()) {
+    return AbstractBroaden(abs);
+  }
+  if (abs->isa<abstract::AbstractSequence>()) {
+    abstract::AbstractBasePtrList new_elements;
+    auto abs_sequence = abs->cast<abstract::AbstractSequencePtr>();
+    const auto &elements = abs_sequence->elements();
+    (void)std::transform(elements.cbegin(), elements.cend(), std::back_inserter(new_elements), MutableAbstractBroaden);
+    return abs_sequence->CloneAndSetElements(new_elements, abs_sequence->sequence_nodes());
+  }
+  return abs;
+}
+
 AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, bool enable_tuple_broaden = false) {
-  bool broaden = TensorArgMutable(arg, value) || Mutable(arg, value) || value->isa<MetaSparseTensor>() ||
+  bool broaden = TensorNotConst(arg, value) || value->isa<MetaSparseTensor>() ||
                  EnableTupleBroaden(value, enable_tuple_broaden) || GradForScalar(value);
   auto ret = abstract::ToAbstract(value, nullptr, nullptr);
   if (broaden) {
     ret = AbstractBroaden(ret);
+  } else {
+    // If arg has mutable attr, broaden it.
+    ret = MutableAbstractBroaden(ret);
   }
   auto is_dynamic_len = CheckAndConvertToVariableLenSequence(arg, ret);
   if (fallback::EnableFallbackListDictInplace() && !broaden && !is_dynamic_len) {
