@@ -17,8 +17,11 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_RECV_H
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_RECV_H
 
+#include <list>
 #include <memory>
 #include <vector>
+
+#include "ir/device_event.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_info.h"
 
@@ -37,6 +40,7 @@ class RecvKernel : public RtKernel {
  private:
   uint32_t event_id_{0};
   aclrtEvent event_{nullptr};
+  std::list<DeviceEvent *> events_;
 };
 
 MS_REG_RTKERNEL(streamrecv, RecvKernel);

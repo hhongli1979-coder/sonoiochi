@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/send.h"
+#include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -38,6 +39,15 @@ bool SendKernel::Init(const AnfNodePtr &anf_node) {
     event_ = reinterpret_cast<aclrtEvent>(GetValue<uintptr_t>(primitive->GetAttr(kAttrRecordEvent)));
   }
   MS_LOG(INFO) << "send op event id:" << event_id_;
+
+  for (int i = 0; i < 10000; i++) {
+    if (common::GetEnv("EVENT_EX") != "1") {
+      events_.emplace(new AscendEvent(ACL_EVENT_SYNC));
+    } else {
+      events_.emplace(new AscendEvent());
+    }
+  }
+
   return true;
 }
 
@@ -45,6 +55,12 @@ bool SendKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<K
                         const std::vector<KernelTensor *> &, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(event_);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+
+  for (auto e : events_) {
+    e->RecordEvent(0);
+    e->WaitEvent(1);
+  }
+
   auto status = CALL_ASCEND_API(aclrtRecordEvent, event_, stream_ptr);
   if (status != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Send op aclrtRecordEvent failed!";
