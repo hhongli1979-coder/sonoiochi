@@ -26,6 +26,7 @@
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "runtime/pynative/op_executor.h"
 #ifdef ENABLE_DEBUGGER
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
 #endif
@@ -1145,6 +1146,8 @@ bool DynamicMemPoolBestFit::SyncAllEventsInner() {
       (void)carry_event_addresses.emplace(address);
     }
   }
+
+  runtime::OpExecutor::GetInstance().WaitAll();
   for (auto &address : carry_event_addresses) {
     if (address->SyncAllEvents() && address->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
       FreeTensorMemInner(address->device_addr_);

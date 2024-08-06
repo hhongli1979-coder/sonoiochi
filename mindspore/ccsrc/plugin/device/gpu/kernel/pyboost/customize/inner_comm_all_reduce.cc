@@ -16,41 +16,14 @@
 
 #include "plugin/device/gpu/kernel/pyboost/customize/inner_comm_all_reduce.h"
 #include "kernel/pyboost/pyboost_utils.h"
+#include "kernel/pyboost/customize/op_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
 void InnerCommAllReduceGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                     const StringImmPtr &op_type, const StringImmPtr &group) {
-  OpRunner::InferOpOutput(op, input_tensor);
-
-  MS_LOG(DEBUG) << "InnerCommAllReduce Launch start";
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
-  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-
-  // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
-    auto device_context = op->device_context();
-    const auto &outputs = op->outputs();
-
-    // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-    // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
-
-    // Get inputs kernel tensors, the not-tensor value will malloc here
-    const auto &input_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), input_tensor);
-
-    // Get outputs kernel tensors
-    const auto &output_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
-
-    // Launch kernel
-    PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info,
-                               op->stream_id(), true);
-  }));
-  MS_LOG(DEBUG) << "InnerCommAllReduce Launch end";
+  CommonCommFunc(op, input_tensor, nullptr, nullptr);
 }
 }  // namespace pyboost
 }  // namespace kernel

@@ -16,22 +16,21 @@
 
 #include "plugin/device/gpu/kernel/pyboost/customize/inner_comm_isend.h"
 #include "kernel/pyboost/pyboost_utils.h"
+#include "kernel/pyboost/customize/op_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
 void InnerCommIsendGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                 const Int64ImmPtr &dst, const StringImmPtr &group, const Int64ImmPtr &tag) {
-  OpRunner::InferOpOutput(op, input_tensor);
+  auto pre_func = [op, input_tensor]() {
+    OpRunner::InferOpOutput(op, input_tensor);
 
-  MS_LOG(DEBUG) << "InnerCommIsend Launch start";
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
+    PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
+    PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
+  };
 
-  // Create device address for output tensors
-  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-
-  // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
+  auto launch_func = [op, input_tensor]() {
     auto device_context = op->device_context();
 
     // Malloc for input tensors
@@ -44,8 +43,9 @@ void InnerCommIsendGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseT
     // Launch kernel
     PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, input_address_info,
                                op->stream_id(), true);
-  }));
-  MS_LOG(DEBUG) << "InnerCommIsend Launch end";
+  };
+
+  CommonCommFunc(op, input_tensor, pre_func, launch_func);
 }
 }  // namespace pyboost
 }  // namespace kernel

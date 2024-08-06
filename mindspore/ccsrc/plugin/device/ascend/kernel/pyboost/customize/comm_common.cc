@@ -27,7 +27,7 @@ namespace pyboost {
 
 void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                           const StringImmPtr &group, const std::function<void(const HcclComm &, void *)> &launch_func,
-                          const std::function<void(size_t)> &post_func) {
+                          const std::function<void(const DeviceEventPtr &, size_t)> &post_func) {
   const auto &op_name = op->primitive()->name();
   MS_LOG(DEBUG) << "Run device task " << op_name << " end";
 
@@ -53,11 +53,11 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
 
   comm_handle->UpdateTaskId(comm_stream_id);
   if (post_func) {
-    post_func(comm_stream_id);
+    post_func(comm_handle->event(), comm_stream_id);
   } else {
     // Default post function
-    runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op->primitive()->name(), device_context, comm_stream_id,
-                                                           input_tensor, op->output(0));
+    runtime::DeviceAddressUtils::ProcessCrossStreamAddressWithEvent(
+      op->primitive()->name(), device_context, comm_stream_id, comm_handle->event(), input_tensor, op->output(0));
   }
   MS_LOG(DEBUG) << "Run device task " << op_name << " end";
 }

@@ -50,9 +50,9 @@ void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
       }
     };
 
-    auto post_func = [output_tensor, op](size_t comm_stream_id) {
-      runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op->primitive()->name(), op->device_context(),
-                                                             comm_stream_id, output_tensor);
+    auto post_func = [output_tensor, op](const DeviceEventPtr &event, size_t comm_stream_id) {
+      runtime::DeviceAddressUtils::ProcessCrossStreamAddressWithEvent(op->primitive()->name(), op->device_context(),
+                                                                      comm_stream_id, event, output_tensor);
     };
     CommonCommAscendFunc(op, input_tensor, group, launch_func, post_func);
   }));
