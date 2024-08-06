@@ -51,8 +51,10 @@
                              release_function);                                                                      \
     }                                                                                                                \
     static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||              \
-                       MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";               \
-    if (sync) {                                                                                                      \
+                       MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";                \
+    static bool runtime_sync = common::IsEnableRuntimeConfig(common::kRuntimeSynchronize);                           \
+    if (sync || runtime_sync) {                                                                                      \
+      runtime::Pipeline::Get().launch_stage().Wait();                                                                \
       if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {                                        \
         MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                              \
       }                                                                                                              \

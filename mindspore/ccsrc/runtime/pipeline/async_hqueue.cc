@@ -114,6 +114,13 @@ void AsyncHqueue::Init() {
 }
 
 bool AsyncHqueue::Push(AsyncTask *task) {
+  static const bool single_thread = common::IsEnableRuntimeConfig(common::kRuntimeHostSingleThreadRun);
+  if (single_thread) {
+    task->Run();
+    delete task;
+    return true;
+  }
+
   // For process fork will cause thread confusion
   if (!init_) {
     Init();
