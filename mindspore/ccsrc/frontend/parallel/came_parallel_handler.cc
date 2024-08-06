@@ -230,8 +230,9 @@ std::pair<Status, RankList> CameCommHandler::GetOptShardRankList(const int64_t r
 
   int64_t optimizer_weight_shard_size = ParallelContext::GetInstance()->optimizer_weight_shard_size();
   MS_EXCEPTION_IF_ZERO("optimizer_weight_shard_size", optimizer_weight_shard_size);
-  if (optimizer_weight_shard_size == -1) {
-    MS_LOG(INFO) << "[CAME] detect optimizer_weight_shard_size = -1, use group devices size: " << group_devices.size();
+  if ((optimizer_weight_shard_size == -1) || (optimizer_weight_shard_size > SizeToLong(group_devices.size()))) {
+    MS_LOG(INFO) << "[CAME] detect optimizer_weight_shard_size = -1 or exceed max shard size, use group devices size: "
+                 << group_devices.size();
     optimizer_weight_shard_size = SizeToLong(group_devices.size());
   }
 
