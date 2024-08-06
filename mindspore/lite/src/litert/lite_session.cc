@@ -1557,7 +1557,7 @@ int LiteSession::InitExecutor() {
   int ret;
 #ifdef ENABLE_MINDRT
   if (ms_context_->GetThreadNum() == 1 && !context_->IsCpuFloat16Enabled() && !is_control_flow_) {
-    executor_ = new (std::nothrow) Executor();
+    executor_ = new (std::nothrow) Executor(outputs_);
   } else {
     ret = IsolateOutputTensor();
     if (ret != RET_OK) {
@@ -1567,7 +1567,7 @@ int LiteSession::InitExecutor() {
     executor_ = new (std::nothrow) MindrtExecutor(&isolate_graph_output_map_, &isolate_input_map_);
   }
 #else
-  executor_ = new (std::nothrow) Executor();
+  executor_ = new (std::nothrow) Executor(outputs_);
 #endif
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "New Executor failed";
