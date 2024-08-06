@@ -480,6 +480,18 @@ void UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunI
                 << op_run_info->base_op_run_info.abstract->ToString();
 }
 
+AbstractBasePtr GetOutputAbstract(const AnfNodePtr &node, size_t output_idx) {
+  auto out_spec = node->abstract();
+  if (out_spec->isa<abstract::AbstractTuple>()) {
+    const auto &elements = out_spec->cast<abstract::AbstractTuplePtr>()->elements();
+    if (output_idx >= elements.size()) {
+      MS_LOG(EXCEPTION) << "output_idx " << output_idx << " is larger than size of abstract of " << node->DebugString();
+    }
+    return out_spec->cast<abstract::AbstractTuplePtr>()->elements()[output_idx];
+  }
+  return out_spec;
+}
+
 tensor::BaseTensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(output_node);
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
@@ -506,6 +518,7 @@ tensor::BaseTensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t o
   // Put device tensor into host tensor.
   tensor->set_device_address(device_tensor);
   tensor->set_sync_status(kNeedSyncDeviceToHost);
+  tensor->set_abstract(GetOutputAbstract(output_node, output_index));
 
   // MindRT is disabled in the multi graphs scenario
   // Delete tensor->data_sync() when MindRT is enabled in all scenes.
@@ -542,6 +555,7 @@ tensor::BaseTensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_
   address->SetNodeIndex(output_node, output_index);
   address->set_padding_type(op_compiler_info->graph_outputs_padding_type_[idx_in_graph_outputs]);
   tensor->set_device_address(address);
+  tensor->set_abstract(GetOutputAbstract(output_node, output_index));
 
   // MindRT is disabled in the multi graphs scenario
   // Delete tensor->data_sync() when MindRT is enabled in all scenes.

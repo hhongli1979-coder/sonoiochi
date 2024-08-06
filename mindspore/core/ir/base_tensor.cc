@@ -85,6 +85,7 @@ BaseTensor::BaseTensor(const BaseTensor &tensor)
       device_sync_(tensor.device_sync_),
       sync_status_(tensor.sync_status_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
+      abstract_(tensor.abstract_),
       data_(tensor.data_),
       base_shape_ptr_(tensor.base_shape_ptr_),
       contiguous_callback_(tensor.contiguous_callback_) {
@@ -324,6 +325,7 @@ BaseTensor &BaseTensor::AssignValue(const BaseTensor &tensor) {
       id_ = tensor.id_;
       auto_grad_meta_data_ = tensor.auto_grad_meta_data_;
     }
+    abstract_.reset();
   }
   return *this;
 }
@@ -428,6 +430,7 @@ void BaseTensor::data_sync(bool need_wait) const {
 }
 
 TypeId BaseTensor::set_data_type(TypeId data_type) {
+  abstract_.reset();
   if (data_type != data_type_) {
     MS_EXCEPTION_IF_NULL(data_);
     data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);

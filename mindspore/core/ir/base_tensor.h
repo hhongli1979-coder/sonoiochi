@@ -928,6 +928,11 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   /// \param[in] abstract The abstract of tensor.
   void set_abstract(const std::weak_ptr<abstract::AbstractBase> &abstract) { abstract_ = abstract; }
 
+  /// \brief Check the value of abstract_.
+  ///
+  /// \param[in] abstract The abstract of tensor.
+  bool HasAbstractCache() const { return abstract_.lock() != nullptr; }
+
   /// \brief Set synchronization status.
   ///
   /// \param[in] sync_status The input synchronization status.
