@@ -66,6 +66,7 @@ class GraphJitConfig {
     kSkipException,
     /* ------------------------------ */
     kIntConf,
+    kGraphNum,
     kMaxInlineDepth,
     kMaxTraceDepth,
     kMaxPruneCase,
