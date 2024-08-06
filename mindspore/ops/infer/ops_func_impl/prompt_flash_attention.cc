@@ -394,7 +394,7 @@ TypePtr PromptFlashAttentionInferType(const PrimitivePtr &primitive, const std::
     (void)CheckAndConvertUtils::CheckTensorTypeSame(pse_shift_types, pse_shift_valid_types, op_name);
   }
   std::map<std::string, TypePtr> atten_mask_types;
-  const std::set<TypePtr> atten_mask_valid_types = {kBool, kInt8, kUInt8};
+  const std::set<TypePtr> atten_mask_valid_types = {kBool, kInt8, kUInt8, kFloat16};
   if (!CheckOptinalNone(input_args[kPromptFlashAttentionInputAttenMaskIndex])) {
     (void)atten_mask_types.emplace("atten_mask", input_args[kPromptFlashAttentionInputAttenMaskIndex]->GetType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(atten_mask_types, atten_mask_valid_types, op_name);

@@ -8075,7 +8075,8 @@ def prompt_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths
     normalization on each row, yields a matrix of :math:`n\times d` after multiplying :math:`V`.
 
     .. warning::
-        This is an experimental API that is subject to change or deletion.
+        - This is an experimental API that is subject to change or deletion.
+        - `attn_mask` of type float16 will be deprecated in the future.
 
     Note:
         - Maximum Support for each axis
@@ -8114,7 +8115,7 @@ def prompt_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths
             The shape is :math:`(B, kv_S, kv_H)` / `(B, kv_N, kv_S, kv_D)`.
         value (Tensor): The value tensor with the same dtype as `query`.
             The shape is :math:`(B, kv_S, kv_H)` / `(B, kv_N, kv_S, kv_D)`.
-        attn_mask (Tensor, optional) - The attention mask tensor with data type of bool, int8 or uint8.
+        attn_mask (Tensor, optional) - The attention mask tensor with data type of bool, int8, uint8 or float16.
             For each element, 0/False indicates retention and 1/True indicates discard.
             The shape is :math:`(q_S, kv_S)` / :math:`(B, q_S, kv_S)` / :math:`(1, q_S, kv_S)` /
             :math:`(B, 1, q_S, kv_S)` / :math:`(1, 1, q_S, kv_S)`.

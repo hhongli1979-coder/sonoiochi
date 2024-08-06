@@ -9451,6 +9451,59 @@ class MaxPoolWithArgmaxV2(Primitive):
         self.add_prim_attr("ceil_mode", self.ceil_mode)
 
 
+class WKV(Primitive):
+    r"""
+    The WKV computation is similar to AFT(Zhai et al., 2021), but W is now a channel-wise vector multiplied
+    by relative position rather than a pairwise matrix in AFT. We also introduce a vector U for separately
+    attending to the current token in order to compensate for potential degeneration of W.
+
+    Inputs:
+        - **w** (Tensor) - The time_first tensor with data type of float32.
+          Input tensor of shape :math:`(hidden\_size,)`.
+        - **u** (Tensor]) - The time_decay tensor with data type of float32.
+          Input tensor of shape :math:`(hidden\_size,)`.
+        - **k** (Tensor) - The key tensor with data type of float32.
+          Input tensor of shape :math:`(batch\_size, seq\_length, hidden\_size)`.
+        - **v** (Tensor) - The value tensor with data type of float32.
+          Input tensor of shape :math:`(batch\_size, seq\_length, hidden\_size)`.
+        - **sp** (Tensor) - The states_p tensor with data type of float32.
+          Input tensor of shape :math:`(batch\_size, seq\_length, hidden\_size)`.
+        - **sq** (Tensor) - The states_q tensor with data type of float32.
+          Input tensor of shape :math:`(batch\_size, hidden\_size)`.
+        - **sm** (Tensor) - The states_m tensor with data type of float32.
+          Input tensor of shape :math:`(batch\_size, hidden\_size)`.
+
+    Outputs:
+        Tensor of shape :math:`(batch\_size, seq\_length, hidden\_size)`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> from mindspore.ops.operations import nn_ops
+        >>> b = 32
+        >>> t = 2
+        >>> c = 128
+        >>> w = Tensor(np.random.randn(c).astype(np.float32))
+        >>> u = Tensor(np.random.randn(c).astype(np.float32))
+        >>> k = Tensor(np.random.randn(b, t, c).astype(np.float32))
+        >>> v = Tensor(np.random.randn(b, t, c).astype(np.float32))
+        >>> sp = Tensor(np.random.randn(b, c).astype(np.float32))
+        >>> sq = Tensor(np.random.randn(b, c).astype(np.float32))
+        >>> sm = Tensor(np.random.randn(b, c).astype(np.float32))
+        >>> dense = nn_ops.WKV()
+        >>> output = dense(w, u, k, v, sp, sq, sm)
+        >>> print(output[0].shape)
+        (32, 2, 128)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize WKV."""
+        self.init_prim_io_names(inputs=["time_first", "time_decay", "key", "value", "sp", "sq", "sm"],
+                                outputs=["output", "out_sp", "out_sq", "out_sm"])
+
+
 class IncreFlashAttention(Primitive):
     r"""
     The interface for fully inference.
@@ -9516,67 +9569,3 @@ class IncreFlashAttention(Primitive):
                                         "dequant_scale1", "quant_scale1", "dequant_scale2", "quant_scale2",
                                         "quant_offset2", "antiquant_scale", "antiquant_offset", "block_table"],
                                 outputs=["attention_out"])
-
-
-class WKV(Primitive):
-    r"""
-    The WKV computation is similar to AFT(Zhai et al., 2021), but W is now a channel-wise vector multiplied
-    by relative position rather than a pairwise matrix in AFT. We also introduce a vector U for separately
-    attending to the current token in order to compensate for potential degeneration of W.
-
-    Inputs:
-        - **w** (Tensor) - The time_first tensor with data type of float32.
-          Input tensor of shape :math:`(hidden\_size,)`.
-        - **u** (Tensor]) - The time_decay tensor with data type of float32.
-          Input tensor of shape :math:`(hidden\_size,)`.
-        - **k** (Tensor) - The key tensor with data type of float32.
-          Input tensor of shape :math:`(batch\_size, seq\_length, hidden\_size)`.
-        - **v** (Tensor) - The value tensor with data type of float32.
-          Input tensor of shape :math:`(batch\_size, seq\_length, hidden\_size)`.
-        - **sp** (Tensor) - The states_p tensor with data type of float32.
-          Input tensor of shape :math:`(batch\_size, seq\_length, hidden\_size)`.
-        - **sq** (Tensor) - The states_q tensor with data type of float32.
-          Input tensor of shape :math:`(batch\_size, hidden\_size)`.
-        - **sm** (Tensor) - The states_m tensor with data type of float32.
-          Input tensor of shape :math:`(batch\_size, hidden\_size)`.
-
-    Outputs:
-        Tensor of shape :math:`(batch\_size, seq\_length, hidden\_size)`.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> from mindspore.ops.operations import nn_ops
-        >>> b = 32
-        >>> t = 2
-        >>> c = 128
-        >>> w = Tensor(np.random.randn(c).astype(np.float32))
-        >>> u = Tensor(np.random.randn(c).astype(np.float32))
-        >>> k = Tensor(np.random.randn(b, t, c).astype(np.float32))
-        >>> v = Tensor(np.random.randn(b, t, c).astype(np.float32))
-        >>> sp = Tensor(np.random.randn(b, c).astype(np.float32))
-        >>> sq = Tensor(np.random.randn(b, c).astype(np.float32))
-        >>> sm = Tensor(np.random.randn(b, c).astype(np.float32))
-        >>> dense = nn_ops.WKV()
-        >>> output = dense(w, u, k, v, sp, sq, sm)
-        >>> print(output[0].shape)
-        (32, 2, 128)
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize WKV."""
-        self.init_prim_io_names(inputs=["time_first", "time_decay", "key", "value", "sp", "sq", "sm"],
-                                outputs=["output", "out_sp", "out_sq", "out_sm"])
-
-
-class AllFinite(Primitive):
-    r"""
-    Check all gradients is finite.
-    """
-    @prim_attr_register
-    def __init__(self):
-        """Initialize"""
-        self.init_prim_io_names(inputs=['gradients'],
-                                outputs=["is_finite"])
