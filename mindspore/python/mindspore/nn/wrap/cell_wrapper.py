@@ -20,6 +20,7 @@ from __future__ import division
 import os
 from types import FunctionType, MethodType
 
+import mindspore.context as context
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
     _get_parallel_mode, _get_enable_parallel_optimizer, _is_pynative_parallel
@@ -414,6 +415,7 @@ class TrainOneStepCell(Cell):
                 group = server_group_name
             self.grad_reducer = DistributedGradReducer(self.weights, self.mean, self.degree, group=group)
         self._get_attr_from_cell(network)
+        self.graceful_exit = GracefulExit()
 
     def construct(self, *inputs):
         if not self.sense_flag:
@@ -422,6 +424,7 @@ class TrainOneStepCell(Cell):
         sens = F.fill(loss.dtype, loss.shape, self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
         grads = self.grad_reducer(grads)
+        grads = self.graceful_exit(grads)
         loss = F.depend(loss, self.optimizer(grads))
         if self.return_grad:
             grad_with_param_name = {}
@@ -949,6 +952,41 @@ class ParameterUpdate(Cell):
         return x
 
 
+class GracefulExit(Cell):
+    """
+    Cell that gracefully exits the training process.
+
+    With this Cell, one can gracefully exit the training process.
+    """
+    def __init__(self):
+        super(GracefulExit, self).__init__()
+        self.all_reduce = P.AllReduce()
+        self.equal = P.Equal()
+        self.assign = P.Assign()
+        self.reduce_all = P.ReduceAll(keep_dims=False)
+        self.graceful_exit = Parameter(Tensor(False, mstype.bool_), name="graceful_exit")  # update by reduce value
+        self.init_value = Parameter(Tensor([0], mstype.int32), name="graceful_init")  # update by config file
+        self.base = Tensor([8], dtype=mstype.int32)
+        self.is_distributed = _get_parallel_mode() != ParallelMode.STAND_ALONE
+        self.is_ascend = context.get_context("device_target") == "Ascend"
+        self.enable_grace_exit = os.environ.get("MS_ENABLE_GRACEFUL_EXIT") == "1"
+
+    def construct(self, grad):
+        if not self.is_ascend:
+            return grad
+        if self.enable_grace_exit:
+            if self.is_distributed:
+                all_status = self.all_reduce(self.init_value)
+                equal = self.equal(all_status, self.base)
+                reduce_all = self.reduce_all(equal)
+                grad = F.depend(grad, self.assign(self.graceful_exit, reduce_all))
+            else:
+                if self.equal(self.init_value, Tensor([1], mstype.int32)):
+                    status = Tensor(True, mstype.bool_)
+                    grad = F.depend(grad, self.assign(self.graceful_exit, status))
+        return grad
+
+
 class _BroadCastCell(Cell):
     """
     Broadcast the parameters from device 0 to other devices.
@@ -960,7 +998,6 @@ class _BroadCastCell(Cell):
     def __init__(self, params):
         super(_BroadCastCell, self).__init__()
         from mindspore.communication.management import get_group_size, create_group
-        from mindspore import context
         self.map_ = C.Map()
         self.params = tuple(params)
         if context.get_context("device_target") == "Ascend" and context.get_context("mode") != context.PYNATIVE_MODE:
