@@ -134,7 +134,7 @@ def test_adamweightdecay_dynamic_weight_decay_group(mode):
     dynamic_weight_decay_cmp(net1, net2, optimizer1, optimizer2)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
