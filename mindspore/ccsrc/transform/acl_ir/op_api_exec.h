@@ -136,6 +136,7 @@ ShapeVector UpdateOutputShape(const aclTensor *tensor);
 void LoadOpApiLib();
 void AclnnInit();
 void AclnnFinalize();
+void GetAscendDefaultCustomPath(std::vector<std::string> *cust_paths);
 
 template <typename T>
 class ReleaseCall {

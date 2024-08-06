@@ -34,7 +34,9 @@ bool CustomOpAclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const
     MS_LOG(EXCEPTION) << "Custom op reg info is error!";
   }
   converter_->runner().SetName(kernel_name_);
-  converter_->runner().SetStaticMode();
+  // TODO(jiaorui): 详细设置
+  converter_->runner().SetDynamicMode();
+  // converter_->runner().SetStaticMode();
   return true;
 }
 
@@ -65,6 +67,10 @@ int CustomOpAclKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     if (!IsValidShape(shape)) {
       MS_LOG(EXCEPTION) << "Shape of output " << i << " is invalid, of which value is " << shape;
     }
+    size_t type_size = output_params_[i].type_size;
+    size_t tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
+    tensor_size = std::max(tensor_size, type_size);
+    output_size_list_[i] = tensor_size;
     output_params_[i].ori_shape = shape;
     output_params_[i].dev_shape = shape;
   }
