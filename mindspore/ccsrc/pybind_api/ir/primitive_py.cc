@@ -123,7 +123,7 @@ struct ProcessUnPairedCellHookRegister {
   }
 } cell_hook_callback_register;
 
-py::tuple UnfoldPyArgs(std::string op_name, const py::tuple &py_args) {
+py::tuple UnfoldPyArgs(const std::string &op_name, const py::tuple &py_args) {
   if (op_name != kCustomOpName) {
     return py_args;
   }
