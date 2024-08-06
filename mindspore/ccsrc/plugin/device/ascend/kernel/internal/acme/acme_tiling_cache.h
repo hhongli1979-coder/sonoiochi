@@ -42,7 +42,7 @@ struct TilingCacheItem {
 using TilingCacheItemPtr = std::shared_ptr<TilingCacheItem>;
 
 template <typename T>
-inline void GatherSingleInfo(const std::string &, T input) {
+inline void GatherSingleInfo(const std::string &, const T &input) {
   transform::GatherInfo(input);
 }
 
