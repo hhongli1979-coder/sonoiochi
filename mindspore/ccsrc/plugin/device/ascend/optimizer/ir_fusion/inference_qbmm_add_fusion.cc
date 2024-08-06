@@ -66,7 +66,7 @@ CNodePtr QbmmAddFusion::CreateQbmmAddNode(const FuncGraphPtr &func_graph, const 
                                     bias_int32_node, trans_a_node, trans_b_node, out_dtype_node};
   auto new_qbmm_node = func_graph->NewCNode(qbmm_prim, inputs);
   MS_CHECK_TRUE_RET(new_qbmm_node != nullptr, nullptr);
-  new_qbmm_node->set_fullname_with_scope(node->fullname_with_scope() + "-QbmmAddFusion");
+  new_qbmm_node->set_scope(node->scope());
   if (node->abstract() != nullptr) {
     new_qbmm_node->set_abstract(node->abstract()->Clone());
   }
