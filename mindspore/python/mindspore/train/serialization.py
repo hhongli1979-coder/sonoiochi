@@ -414,8 +414,8 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name):
     return ckpt_file_name
 
 
-def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
-                    async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None, **kwargs):
+def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=False, append_dict=None, enc_key=None,
+                    enc_mode="AES-GCM", choice_func=None, need_save=True, **kwargs):
     r"""
     Save checkpoint to a specified file.
 
@@ -440,6 +440,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                                  If returns ``True`` , the Parameter that matching the custom condition will be saved.
                                  If returns ``False`` , the Parameter that not matching the custom condition will not
                                  be saved. Default: ``None`` .
+        need_save (bool): Whether to save the checkpoint file on disk. Default: ``True`` .
         kwargs (dict): Configuration options dictionary.
 
     Raises:
@@ -528,12 +529,16 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                 data = param["data"]
                 data_list[key].append(data)
 
-    if async_save:
-        data_copy = copy.deepcopy(data_list)
-        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode), name="asyn_save_ckpt")
-        thr.start()
-    else:
-        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc)
+    # for recovery, no need save files on disk or Other storage devices
+    if need_save:
+        if async_save:
+            data_copy = copy.deepcopy(data_list)
+            thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode), name="asyn_save_ckpt")
+            thr.start()
+        else:
+            _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc)
+
+    return data_list
 
     logger.info("Saving checkpoint process is finished.")
 

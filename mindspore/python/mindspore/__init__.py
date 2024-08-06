@@ -38,6 +38,7 @@ from mindspore._check_jit_forbidden_api import get_obj_module_and_name_info, is_
 from mindspore import _install_custom
 from mindspore.ops_generate import arg_dtype_cast, arg_handler
 from mindspore import mint
+from mindspore.recovery_server import *
 
 __all__ = ["run_check"]
 __all__.extend(__version__)
