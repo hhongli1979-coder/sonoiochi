@@ -737,10 +737,6 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   device_context->Initialize();
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
 
-  // save&load controlnode cache
-  DumpControlNode();
-  LoadControlNode();
-
   // Current only ascend do need do checkout in PartitionGraph
   bool all_support = device_context->PartitionGraph(func_graph);
   PROF_START(CompileSubGraph);
@@ -760,9 +756,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   }
   PROF_END(CompileSubGraph);
 
-  // // save&load controlnode cache
-  // DumpControlNode();
-  // LoadControlNode();
+  // save&load controlnode cache
+  DumpControlNode();
+  LoadControlNode();
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
