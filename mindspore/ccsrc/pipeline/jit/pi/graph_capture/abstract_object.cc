@@ -220,6 +220,15 @@ std::string AbstractObject::ToString() const {
   return s.str();
 }
 
+static bool IsNamedTuple(PyTypeObject *tp) {
+  if (PyType_IsSubtype(tp, &PyTuple_Type) && PyTuple_GET_SIZE(tp->tp_bases) == 1 &&
+      py::hasattr(reinterpret_cast<PyObject *>(tp), "_fields")) {
+    MS_LOG(ERROR) << "Is namedtuple";
+    return true;
+  }
+  return false;
+}
+
 AbstractObjectBase::Type AbstractObjectBase::GetPyType(PyTypeObject *tp) {
   if (tp == nullptr) {
     return kTypeAnyValue;
@@ -231,9 +240,10 @@ AbstractObjectBase::Type AbstractObjectBase::GetPyType(PyTypeObject *tp) {
    * sub-class int, float, list, tuple, str, is mindspore unsupported
    */
   switch (tp->tp_flags & fast_type_mask) {
+    case Py_TPFLAGS_TUPLE_SUBCLASS:
+      return IsNamedTuple(tp) ? kTypeNamedTuple : kTypeAnyValue;
     case Py_TPFLAGS_LONG_SUBCLASS:
     case Py_TPFLAGS_LIST_SUBCLASS:
-    case Py_TPFLAGS_TUPLE_SUBCLASS:
     case Py_TPFLAGS_UNICODE_SUBCLASS:
     case Py_TPFLAGS_DICT_SUBCLASS:
       return kTypeAnyValue;
@@ -288,7 +298,7 @@ AObject *AbstractObjectBase::Convert(const AbstractWrapperPtr &wrapper) {
 
 AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyTypeObject *tp, PyObject *o, RecMap *m) {
   MS_EXCEPTION_IF_CHECK_FAIL(Resource::Current() != nullptr, "can't take resource");
-  MS_EXCEPTION_IF_CHECK_FAIL(tp == nullptr || o == nullptr || Py_TYPE(o) == tp, "check type match value");
+//  MS_EXCEPTION_IF_CHECK_FAIL(tp == nullptr || o == nullptr || Py_TYPE(o) == tp, "check type match value");
   py::object h = py::cast<py::object>(o);
   AObject *res;
   switch (type) {
@@ -310,6 +320,9 @@ AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyTypeObject *tp, P
       break;
     case kTypeTuple:
       res = Resource::Current()->pool()->New<AbstractTuple>(h, m);
+      break;
+    case kTypeNamedTuple:
+      res = Resource::Current()->pool()->New<AbstractNamedTuple>(h, tp);
       break;
     case kTypeDict:
       res = Resource::Current()->pool()->New<AbstractDict>(h, m);
@@ -829,6 +842,8 @@ AObject *AbstractType::BuildAbstractInstance(const std::vector<AObject *> &args,
         return res;
       }
       return res;
+    case kTypeNamedTuple:
+      return MakeAObject(type_type_, tp, nullptr);
     case kTypeBool:
       if (args.size() == 0) {
         return Convert(Py_False);

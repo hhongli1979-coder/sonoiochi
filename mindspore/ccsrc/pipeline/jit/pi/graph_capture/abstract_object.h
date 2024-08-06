@@ -114,6 +114,7 @@ class AbstractObjectBase {
   static AObject *Convert(const py::object &o) { return Convert(o.ptr()); }
   static AObject *Convert(PyObject *o) { return MakeAObject(GetPyType(o), o ? Py_TYPE(o) : nullptr, o); }
   static AObject *MakeAObject(Type real_type) { return MakeAObject(real_type, nullptr, nullptr); }
+  static AObject *MakeAObject(Type type, PyTypeObject *tp, PyObject *op, RecMap *rec = nullptr);
   static auto MakeResource() { return Resource(); }
 
   static AObject *MakeFunction(const std::vector<AObject *> &args, const py::object &globals, int oparg);
@@ -138,7 +139,7 @@ class AbstractObjectBase {
   static std::string ToString(PyObject *, bool print_type = true, size_t limit = SIZE_MAX);
 
  protected:
-  static AObject *MakeAObject(Type type, PyTypeObject *tp, PyObject *op, RecMap *rec = nullptr);
+//  static AObject *MakeAObject(Type type, PyTypeObject *tp, PyObject *op, RecMap *rec = nullptr);
   PyTypeObject *type_object_;
   const Type type_;
   unsigned ms_flag_;
@@ -237,6 +238,37 @@ class AbstractTuple : public AbstractSequence {
   Type element_type_;
   bool element_valid_;
   bool modify_;
+};
+
+class AbstractNamedTuple : public AbstractObject {
+ public:
+  AbstractNamedTuple(const py::object &o, PyTypeObject *tp) : AbstractObject(kTypeNamedTuple, o), fields_() {
+    PyObject *fields = PyObject_GetAttrString(reinterpret_cast<PyObject *>(tp), "_fields");
+    MS_EXCEPTION_IF_NULL(fields);
+    MS_EXCEPTION_IF_CHECK_FAIL(PyTuple_Check(fields), "fields is not a tuple");
+    for (int i = 0; i < PyTuple_GET_SIZE(fields); ++i) {
+      const std::string &name = py::cast<std::string>(PyTuple_GET_ITEM(fields, i));
+      fields_.push_back(name);
+      MS_LOG(WARNING) << "fields[" << i << "] is " << name;
+    }
+  }
+  virtual ~AbstractNamedTuple() {}
+
+  int GetIdx(std::string attr) {
+    MS_LOG(WARNING) << "Find index of attr: " << attr << " from fields: ";
+    for (size_t i = 0; i < fields_.size(); ++i) {
+      if (fields_[i] == attr) {
+        return SizeToInt(i);
+      }
+    }
+    MS_LOG(ERROR) << "Can not find attribute '" << attr << "' index";
+    return -1;
+  }
+
+  size_t size() const { return fields_.size(); }
+
+ private:
+  std::vector<std::string> fields_;
 };
 
 class AbstractList : public AbstractTuple {
