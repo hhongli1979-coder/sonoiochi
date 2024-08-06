@@ -524,70 +524,57 @@ bool MindRTBackendBase::DumpControlNode() {
   };
 
   nlohmann::json test_json;
-  // std::vector<nlohmann::json> kernel_graph_to_device_context_json;
-  // for (const auto &graph_id_to_device_context : graph_id_to_device_context_) {
-  //   nlohmann::json kernel_graph_json;
-  //   MS_EXCEPTION_IF_NULL(graph_id_to_device_context.second);
-  //   const auto &graph_id = graph_id_to_device_context.first;
-  //   const auto &device_id = graph_id_to_device_context.second->device_context_key().device_id_;
-  //   const auto &device_name = graph_id_to_device_context.second->device_context_key().device_name_;
-  //   kernel_graph_json[kGraphId] = graph_id;
-  //   kernel_graph_json[kKernelGraphToDeviceId] = device_id;
-  //   kernel_graph_json[kKernelGraphToDeviceName] = device_name;
-  //   kernel_graph_to_device_context_json.push_back(kernel_graph_json);
-  // }
+  std::vector<nlohmann::json> kernel_graph_to_device_context_json;
+  for (const auto &graph_id_to_device_context : graph_id_to_device_context_) {
+    nlohmann::json kernel_graph_json;
+    MS_EXCEPTION_IF_NULL(graph_id_to_device_context.second);
+    const auto &graph_id = graph_id_to_device_context.first;
+    const auto &device_id = graph_id_to_device_context.second->device_context_key().device_id_;
+    const auto &device_name = graph_id_to_device_context.second->device_context_key().device_name_;
+    kernel_graph_json[kGraphId] = graph_id;
+    kernel_graph_json[kKernelGraphToDeviceId] = device_id;
+    kernel_graph_json[kKernelGraphToDeviceName] = device_name;
+    kernel_graph_to_device_context_json.push_back(kernel_graph_json);
+  }
 
-  // std::vector<nlohmann::json> func_graph_to_kernel_graph_ids_json;
-  // for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-  //   nlohmann::json subfuncgraphid;
-  //   subfuncgraphid[kFuncGraphPtrId] = func_graph_to_kernel_graph_ids.first->ToString();
-  //   MS_LOG(WARNING) << "subfuncgraphid[kSubFuncGraphId]:" << subfuncgraphid[kSubFuncGraphId];
-  //   MS_LOG(WARNING) << "func_graph_to_kernel_graph_ids.second:" << func_graph_to_kernel_graph_ids.second;
-  //   subfuncgraphid[kSubFuncGraphId] = func_graph_to_kernel_graph_ids.second;
-  //   // for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
-  //   //   nlohmann::json kernelgraphid;
-  //   //   for (const auto &graph_id : sub_kernel_graphs_ids) {
-  //   //     kernelgraphid[kGraphId] = graph_id;
-  //   //   }
-  //   //   subfuncgraphid[kKernelGraphId] = kernelgraphid;
-  //   // }
-  //   func_graph_to_kernel_graph_ids_json.push_back(subfuncgraphid);
-  // }
+  std::vector<nlohmann::json> func_graph_to_kernel_graph_ids_json;
+  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+    nlohmann::json subfuncgraphid;
+    subfuncgraphid[kFuncGraphPtrId] = func_graph_to_kernel_graph_ids.first->ToString();
+    MS_LOG(WARNING) << "subfuncgraphid[kSubFuncGraphId]:" << subfuncgraphid[kSubFuncGraphId];
+    MS_LOG(WARNING) << "func_graph_to_kernel_graph_ids.second:" << func_graph_to_kernel_graph_ids.second;
+    // subfuncgraphid[kSubFuncGraphId] = func_graph_to_kernel_graph_ids.second;
+    std::vector<std::vector<GraphId>> graph_ids_vec;
+    for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+      // nlohmann::json kernelgraphid;
+      std::vector<GraphId> graph_id_vec;
+      for (const auto &graph_id : sub_kernel_graphs_ids) {
+        graph_id_vec.push_back(graph_id);
+      }
+      graph_ids_vec.push_back(graph_id_vec);
+      subfuncgraphid[kSubFuncGraphId] = graph_ids_vec;
+    }
+    func_graph_to_kernel_graph_ids_json.push_back(subfuncgraphid);
+  }
 
-  // std::vector<nlohmann::json> kcontrolnode;
-  // for (const auto &control_node : control_nodes_) {
-  //   nlohmann::json iter_json;
-  //   const auto &nodeid = GetUniqueNodeId(control_node, true);
-  //   iter_json[kControlNodeId] = nodeid;
-  //   kcontrolnode.push_back(iter_json);
-  // }
+  std::vector<nlohmann::json> kcontrolnode;
+  for (const auto &control_node : control_nodes_) {
+    nlohmann::json iter_json;
+    const auto &nodeid = GetUniqueNodeId(control_node, true);
+    iter_json[kControlNodeId] = nodeid;
+    kcontrolnode.push_back(iter_json);
+  }
 
-  // test_json[kKernelGraphToDeviceContext] = kernel_graph_to_device_context_json;
-  // test_json[kFuncGraphToKernelGraphIds] = func_graph_to_kernel_graph_ids_json;
-  // test_json[kControlNodeId] = kcontrolnode;
-  // test_json[kRootGraphId] = root_graph_->ToString();
-  // if (output_node_ != nullptr) {
-  //   test_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
-  // }
-  // test_json[kDeviceName] = device_name_;
-  // test_json[kDeviceId] = device_id_;                // std::to_string(device_id_);?
-  // test_json[kMsExcutionMode] = ms_execution_mode_;  // std::to_string(ms_execution_mode_);?
-
-  test_json[kKernelGraphToDeviceContext] = "[
-    {"graph_id ":0,"kernel_graph_to_device_id":0,"kernel_graph_to_device_name":"CPU"},
-    {"graph_id":1,"kernel_graph_to_device_id":0,"kernel_graph_to_device_name":"CPU"},
-    {"graph_id":2,"kernel_graph_to_device_id":0,"kernel_graph_to_device_name":"CPU"}]";
-  test_json[kFuncGraphToKernelGraphIds] =
-    "[{{{1}},"sub_kernel_graph_id":"17_1_foo_11"},{{{2}},"sub_kernel_graph_id":"18_7_√foo_17"}]";
-  test_json[kControlNodeId] = "[
-  {"control_node_id":"17_1_foo_11:CNode_18:10"},{"control_node_id":"17_1_foo_11:CNode_20:12"},
-  {"control_node_id":"17_1_foo_11:CNode_21:13"},{"control_node_id":"17_1_foo_11:CNode_22:15"},
-  {"control_node_id":"17_1_foo_11_return_node"},{"control_node_id":"18_7_√foo_17_return_node"},
-  {"control_node_id":"19_10_×foo_19_return_node"}]";
-  test_json[kRootGraphId] = "17_1_foo_11";
-  test_json[kDeviceName] = "CPU";
-  test_json[kDeviceId] = 0;
-  test_json[kMsExcutionMode] = 0;
+  test_json[kKernelGraphToDeviceContext] = kernel_graph_to_device_context_json;
+  test_json[kFuncGraphToKernelGraphIds] = func_graph_to_kernel_graph_ids_json;
+  test_json[kControlNodeId] = kcontrolnode;
+  test_json[kRootGraphId] = root_graph_->ToString();
+  if (output_node_ != nullptr) {
+    test_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
+  }
+  test_json[kDeviceName] = device_name_;
+  test_json[kDeviceId] = device_id_;                // std::to_string(device_id_);?
+  test_json[kMsExcutionMode] = ms_execution_mode_;  // std::to_string(ms_execution_mode_);?
 
   auto &context = CompileCacheContext::GetInstance();
   auto fg = context.FrontGraph();
@@ -664,21 +651,19 @@ void MindRTBackendBase::LoadControlNode() {
                                              });
       // get graph_id to std::vector<std::vector<GraphId>> sub_graph_ids
       std::vector<std::vector<GraphId>> sub_graph_ids;
-      const auto &sub_func_graph_id_json = sub_func_graph_ids_json[kSubFuncGraphId];  // vector<vector>
-      // sub_graph_ids = sub_func_graph_id_json.get<std::vector<std::vector<GraphId>>>();
+      const auto &sub_func_graph_id_json =
+        sub_func_graph_ids_json[kSubFuncGraphId];  // vector<vector>// sub_graph_ids =
+                                                   // sub_func_graph_id_json.get<std::vector<std::vector<GraphId>>>();
       MS_LOG(WARNING) << "sub_func_graph_id_json:" << sub_func_graph_id_json;
       for (const auto &graph_ids_json : sub_func_graph_id_json) {
         std::vector<GraphId> graph_ids;
         MS_LOG(WARNING) << "graph_ids_json:" << graph_ids_json;
         for (const auto &graph_id : graph_ids_json) {
-          graph_ids.push_back(graph_id);
-          // graph_ids.push_back(graph_id.get<std::int32_t>());
           MS_LOG(WARNING) << "graph_id:" << graph_id;
+          graph_ids.push_back(graph_id);
         }
-        MS_LOG(WARNING) << "find graph id success.";
         sub_graph_ids.push_back(graph_ids);
       }
-      MS_LOG(WARNING) << "find func graph id success.";
       // combain funcGraphPtr&sub_graph_ids to graph_id_to_device_context_
       if (funcgraphptr != sub_graphs_ptr.end()) {
         // func_graph_to_kernel_graph_ids_.insert(std::make_pair(funcgraphptr, kernelgraph_ids));
@@ -751,9 +736,11 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+
   // save&load controlnode cache
   DumpControlNode();
   LoadControlNode();
+
   // Current only ascend do need do checkout in PartitionGraph
   bool all_support = device_context->PartitionGraph(func_graph);
   PROF_START(CompileSubGraph);
