@@ -90,7 +90,7 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   KernelGraphPtr GetGraphById(GraphId graph_id);
 
- private:
+ protected:
   // CreateKernel, Transform and Schedule have not been finished when LazyBuild is enabled in PyNative mode.
   void CompileSingleOpGraph(const OpCompilerInfoPtr &op_compiler_info, const DeviceContext *device_context,
                             bool is_dynamic_shape = false) const;
