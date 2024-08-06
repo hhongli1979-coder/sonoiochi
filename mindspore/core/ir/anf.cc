@@ -831,7 +831,7 @@ std::string ValueNode::fullname_with_scope() {
 
   MS_EXCEPTION_IF_NULL(scope());
   fullname_with_scope_ = scope()->name() + "/" + "data-";
-  fullname_with_scope_ += id_generator::get_id(fullname_with_scope_);
+  fullname_with_scope_ += id_generator::GetId(fullname_with_scope_);
   return fullname_with_scope_;
 }
 
@@ -1063,14 +1063,15 @@ SeenNum NewSeenGeneration() {
 namespace id_generator {
 static mindspore::HashMap<std::string, int> node_ids;
 static int offset = 0;
-std::string get_id(const string &scope_front_info) {
-  if (node_ids.find(scope_front_info) == node_ids.end()) {
-    node_ids[scope_front_info] = 0;
+
+std::string GetId(const string &node_name) {
+  if (node_ids.find(node_name) == node_ids.end()) {
+    node_ids[node_name] = 0;
   } else {
-    node_ids[scope_front_info]++;
+    node_ids[node_name]++;
   }
-  std::string base_id = std::to_string(node_ids[scope_front_info]);
-  // The id with offset means the user called reset_id_with_offset() and expect the operated id generated from 0 with an
+  std::string base_id = std::to_string(node_ids[node_name]);
+  // The id with offset means the user called ResetIdWithOffset() and expect the operated id generated from 0 with an
   // identified offset.
   if (offset != 0) {
     return base_id + '_' + std::to_string(offset);
@@ -1078,13 +1079,14 @@ std::string get_id(const string &scope_front_info) {
   return base_id;
 }
 
-void reset_id() { node_ids.clear(); }
+void ResetId() { node_ids.clear(); }
 
-void reset_id_with_offset() {
+void ResetIdWithOffset() {
   node_ids.clear();
   offset++;
 }
 }  // namespace id_generator
+
 auto constexpr kPrimitiveTarget = "primitive_target";
 namespace {
 PrimitivePtr GetPrimitiveFromValueNode(const AnfNodePtr &node) {

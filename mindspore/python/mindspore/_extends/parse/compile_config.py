@@ -221,6 +221,15 @@ Value Range:
 """
 DUMP_IR_DDE_DETAIL = ''
 
+"""
+Name: RESET_NODE_ID
+Function: Reset all nodes' id for all pipeline actions.
+Value Range:
+    1: Reset nodes' id.
+    Default: Not reset.
+"""
+RESET_NODE_ID = ''
+
 
 __all__ = [
     "BOOTSTRAP",
@@ -246,4 +255,5 @@ __all__ = [
     "RECORD_MEMORY",
     "TRACE_LABEL_WITH_UNIQUE_ID",
     "DUMP_IR_DDE_DETAIL",
+    "RESET_NODE_ID",
 ]

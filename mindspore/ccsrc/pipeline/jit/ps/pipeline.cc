@@ -1450,6 +1450,7 @@ void Pipeline::Run() {
 #else
   std::string last_compile_action = kValidate;
 #endif
+  static const auto reset_node_id = common::GetCompileConfig("RESET_NODE_ID") == "1";
   bool already_print_profile = false;
   static const auto compile_profile_finish_action = common::GetCompileConfig("COMPILE_PROFILE_FINISH_ACTION");
   ProfileExecute(MsProfile::GetProfile(), [this, &user_graph, &last_compile_action, &already_print_profile]() {
@@ -1502,8 +1503,12 @@ void Pipeline::Run() {
         }
 #endif
 #endif
+        id_generator::ResetId();  // Reset all node's id for fullname_with_scope().
       }
 
+      if (reset_node_id) {
+        id_generator::ResetId();  // Reset all node's id for fullname_with_scope().
+      }
       FuncGraphPtr graph = resource_->func_graph();
 #ifdef ENABLE_DUMP_IR
       std::string filename = GetBaseNameForIR(SizeToLong(i), action.first);
@@ -1986,8 +1991,8 @@ std::string GetJitLevel() {
   return "";
 }
 
-void ResetOpId() { mindspore::id_generator::reset_id(); }
-void ResetOpIdWithOffset() { mindspore::id_generator::reset_id_with_offset(); }
+void ResetOpId() { mindspore::id_generator::ResetId(); }
+void ResetOpIdWithOffset() { mindspore::id_generator::ResetIdWithOffset(); }
 
 void InitHccl() {
   auto ms_context = MsContext::GetInstance();
