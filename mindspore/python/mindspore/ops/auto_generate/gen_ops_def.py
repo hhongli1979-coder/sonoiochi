@@ -1931,15 +1931,15 @@ def fast_gelu(x):
     return fast_gelu_op(x)
 
 
-def ffn_ext(x, weight1, weight2, expertTokens=None, bias1=None, bias2=None, scale=None, offset=None, deqScale1=None,
-            deqScale2=None, antiquant_scale1=None, antiquant_scale2=None, antiquant_offset1=None,
-            antiquant_offset2=None, activation='fastgelu', inner_precise=0):
+def ffn(x, weight1, weight2, expertTokens=None, bias1=None, bias2=None, scale=None, offset=None, deqScale1=None,
+        deqScale2=None, antiquant_scale1=None, antiquant_scale2=None, antiquant_offset1=None,
+        antiquant_offset2=None, activation='fastgelu', inner_precise=0):
     r"""
     
     """
-    return ffn_ext_impl(x, weight1, weight2, expertTokens, bias1, bias2, scale, offset, deqScale1, deqScale2,
-                        antiquant_scale1, antiquant_scale2, antiquant_offset1, antiquant_offset2, activation,
-                        inner_precise)
+    return ffn_impl(x, weight1, weight2, expertTokens, bias1, bias2, scale, offset, deqScale1, deqScale2,
+                    antiquant_scale1, antiquant_scale2, antiquant_offset1, antiquant_offset2, activation,
+                    inner_precise)
 
 
 def fft2(input, s=None, dim=(-2, -1), norm=None):

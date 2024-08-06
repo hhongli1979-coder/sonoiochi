@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/pyboost/customize/ffn_ext.h"
+#include "plugin/device/ascend/kernel/pyboost/customize/ffn.h"
 #include <string>
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -26,7 +26,7 @@ namespace mindspore {
 using mindspore::transform::FFNActivationMode;
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr FFNExtAscendCustomize(
+tensor::BaseTensorPtr FFNAscendCustomize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight1_tensor,
   const BaseTensorPtr &weight2_tensor, const std::optional<ValueTuplePtr> &expertTokens,
   const std::optional<BaseTensorPtr> &bias1_tensor, const std::optional<BaseTensorPtr> &bias2_tensor,

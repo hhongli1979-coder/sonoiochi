@@ -1,5 +1,5 @@
-#operator ffn_ext
-ffn_ext:
+#operator ffn
+ffn:
     args:
         x:
             dtype: tensor
@@ -54,7 +54,7 @@ ffn_ext:
         y:
             dtype: tensor
     class:
-        name: FFNExt
+        name: FFN
     dispatch:
-        Ascend: FFNExtAscend
+        Ascend: FFNAscend
         enable: True

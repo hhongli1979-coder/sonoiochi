@@ -16,12 +16,12 @@ import pytest
 import numpy as np
 import mindspore.nn as nn
 from mindspore import Tensor, jit, JitConfig
-from mindspore.ops.auto_generate import FFNExt
+from mindspore.ops.operations._inner_ops import FFN
 
 class Net(nn.Cell):
     def __init__(self, activation_, innerPrecise_):
         super(Net, self).__init__()
-        self.ffn = FFNExt(activation=activation_, inner_precise=innerPrecise_)
+        self.ffn = FFN(activation=activation_, inner_precise=innerPrecise_)
 
     def construct(self, x_, w1_, w2_, expert_tokens_, bias1_, bias2_):
         return self.ffn(x_, w1_, w2_, expert_tokens_, bias1_, bias2_)
@@ -30,7 +30,7 @@ def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
 
 def ffn_forward_func(x_, w1_, w2_, expert_tokens_, bias1_, bias2_):
-    ffn = FFNExt("fastgelu", 1)
+    ffn = FFN("fastgelu", 1)
     return ffn(x_, w1_, w2_, expert_tokens_, bias1_, bias2_)
 
 x = Tensor(np.array([[0.2062, 0.9795, 0.02841, 0.438],

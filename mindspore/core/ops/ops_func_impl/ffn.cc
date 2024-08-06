@@ -15,26 +15,26 @@
  */
 #include <memory>
 #include <set>
-#include "ops/ops_func_impl/ffn_ext.h"
+#include <string>
+#include <map>
+#include <vector>
+#include "ops/ops_func_impl/ffn.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-
+#include "mindapi/src/helper.h"
 namespace mindspore {
 namespace ops {
-BaseShapePtr FFNExtFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                        const std::vector<AbstractBasePtr> &input_args) const {
+
+BaseShapePtr FFNFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
-  auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
-  return std::make_shared<abstract::TensorShape>(x_shape);
+  return input_args[kInputIndex0]->GetShape()->Clone();
 }
 
-TypePtr FFNExtFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr FFNFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
-  auto x_type = input_args[kInputIndex0]->GetType();
-  const std::set<TypePtr> valid_types = {kFloat16, kInt8};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, primitive->name());
   return kFloat16;
 }
 }  // namespace ops

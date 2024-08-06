@@ -66,7 +66,7 @@ from mindspore._c_expression import pyboost_equal
 from mindspore._c_expression import pyboost_erf
 from mindspore._c_expression import pyboost_erfinv
 from mindspore._c_expression import pyboost_exp
-from mindspore._c_expression import pyboost_ffn_ext
+from mindspore._c_expression import pyboost_ffn
 from mindspore._c_expression import pyboost_fill_scalar
 from mindspore._c_expression import pyboost_fill_tensor
 from mindspore._c_expression import pyboost_flash_attention_score_grad
@@ -3824,20 +3824,20 @@ class FastGeLU(Primitive):
 fast_gelu_op = FastGeLU()
 
 
-class FFNExt(Primitive):
+class FFN(Primitive):
     r"""
     .. code-block::
         
-        prim = ops.FFNExt(activation, inner_precise)
+        prim = ops.FFN(activation, inner_precise)
         out = prim(x, weight1, weight2, expertTokens, bias1, bias2, scale, offset, deqScale1, deqScale2, antiquant_scale1, antiquant_scale2, antiquant_offset1, antiquant_offset2)
         
     is equivalent to
     
     .. code-block::
     
-        ops.ffn_ext(x, weight1, weight2, expertTokens, bias1, bias2, scale, offset, deqScale1, deqScale2, antiquant_scale1, antiquant_scale2, antiquant_offset1, antiquant_offset2, activation, inner_precise)
+        ops.ffn(x, weight1, weight2, expertTokens, bias1, bias2, scale, offset, deqScale1, deqScale2, antiquant_scale1, antiquant_scale2, antiquant_offset1, antiquant_offset2, activation, inner_precise)
         
-    Refer to :func:`mindspore.ops.ffn_ext` for more details.
+    Refer to :func:`mindspore.ops.ffn` for more details.
     """
     __mindspore_signature__ = (
         sig.make_sig('x'),
@@ -3864,10 +3864,10 @@ class FFNExt(Primitive):
     def __call__(self, x, weight1, weight2, expertTokens=None, bias1=None, bias2=None, scale=None, offset=None,
                  deqScale1=None, deqScale2=None, antiquant_scale1=None, antiquant_scale2=None, antiquant_offset1=None,
                  antiquant_offset2=None):
-        return _convert_stub(pyboost_ffn_ext(self,
-                                             [x, weight1, weight2, expertTokens, bias1, bias2, scale, offset, deqScale1,
-                                              deqScale2, antiquant_scale1, antiquant_scale2, antiquant_offset1,
-                                              antiquant_offset2, self.activation, self.inner_precise]))
+        return _convert_stub(pyboost_ffn(self,
+                                         [x, weight1, weight2, expertTokens, bias1, bias2, scale, offset, deqScale1,
+                                          deqScale2, antiquant_scale1, antiquant_scale2, antiquant_offset1,
+                                          antiquant_offset2, self.activation, self.inner_precise]))
 
 
 class FFT2(Primitive):
