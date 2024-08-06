@@ -116,6 +116,7 @@ Pointwise Operations
     mindspore.mint.pow
     mindspore.mint.reciprocal
     mindspore.mint.roll
+    mindspore.mint.round
     mindspore.mint.rsqrt
     mindspore.mint.sigmoid
     mindspore.mint.sin
@@ -415,4 +416,5 @@ Pointwise Operations
     :template: classtemplate.rst
 
     mindspore.mint.special.erfc
+    mindspore.mint.special.round
     mindspore.mint.special.sinc
