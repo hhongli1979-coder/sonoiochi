@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_NORMAL_EXT_ACLNN_KERNEL_MOD_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_NORMAL_EXT_ACLNN_KERNEL_MOD_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_NORMAL_FLOAT_FLOAT_ACLNN_KERNEL_MOD_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_NORMAL_FLOAT_FLOAT_ACLNN_KERNEL_MOD_H_
 
 #include <memory>
 #include <vector>
@@ -26,7 +26,7 @@ namespace kernel {
 
 class NormalExtAscend : public AclnnKernelMod {
  public:
-  NormalExtAscend() : AclnnKernelMod(std::move("aclnnNormalTensorTensor")) {}
+  NormalExtAscend() : AclnnKernelMod(std::move("aclnnNormalFloatFloat")) {}
 
   ~NormalExtAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
@@ -36,10 +36,12 @@ class NormalExtAscend : public AclnnKernelMod {
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
+  float mean_;
+  float std_;
   int64_t seed_;
   int64_t offset_;
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_NORMAL_EXT_ACLNN_KERNEL_MOD_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_NORMAL_FLOAT_FLOAT_ACLNN_KERNEL_MOD_H_
