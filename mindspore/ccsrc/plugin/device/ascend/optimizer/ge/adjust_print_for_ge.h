@@ -29,6 +29,9 @@ class AdjustPrintForGe : public PatternProcessPass {
 
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &node, const EquivPtr &) const override;
+
+ private:
+  void UnfoldMakeTuple(const AnfNodePtr &input, int64_t *ptr_num_inputs, std::vector<AnfNodePtr> *ptr_new_inputs) const;
 };
 }  // namespace opt
 }  // namespace mindspore

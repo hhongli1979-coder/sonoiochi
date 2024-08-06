@@ -17,7 +17,7 @@ import shutil
 import tempfile
 import csv
 import numpy as np
-from mindspore import nn
+from mindspore import nn, JitConfig
 import mindspore as ms
 import mindspore.dataset as ds
 from tests.security_utils import security_off_wrap
@@ -102,6 +102,7 @@ class TestProfiler:
         profile_call_back = StopAtStep(5, 8, self.data_path)
 
         net = Net()
+        net.set_jit_config(JitConfig(jit_level="O2"))
         optimizer = nn.Momentum(net.trainable_params(), 1, 0.9)
         loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
         data = ds.GeneratorDataset(generator, ["data", "label"])

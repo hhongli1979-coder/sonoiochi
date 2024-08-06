@@ -17,7 +17,7 @@ import os
 import re
 import pytest
 import numpy as np
-from mindspore import context, Tensor, nn
+from mindspore import context, Tensor, nn, JitConfig
 
 def clean_all_ir_files(folder_path):
     if os.path.exists(folder_path):
@@ -64,6 +64,7 @@ def test_ge_last_ir():
     context.set_context(mode=context.GRAPH_MODE, save_graphs=1, save_graphs_path=save_path)
     input_x = Tensor(np.random.randint(2, size=(1, 3, 2, 2)).astype((np.float32)))
     net = TestConvNet()
+    net.set_jit_config(JitConfig(jit_level="O2"))
     _ = net(input_x)
 
     last_ir_content = find_last_ir_file(save_path)

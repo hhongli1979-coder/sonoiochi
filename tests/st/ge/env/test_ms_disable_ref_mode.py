@@ -14,7 +14,7 @@
 # ============================================================================
 import os
 import numpy as np
-from mindspore import Tensor, ops, nn
+from mindspore import Tensor, ops, nn, JitConfig
 import mindspore.context as context
 
 
@@ -33,6 +33,7 @@ def test_ms_disable_ref_mode_0_graph_mode():
     os.environ['MS_DISABLE_REF_MODE'] = '0'
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     net = Net()
+    net.set_jit_config(JitConfig(jit_level="O2"))
     x = Tensor(np.array([1, 2, 3]).astype(np.float32))
     y = Tensor(np.array([4, 5, 6]).astype(np.float32))
     out = net(x, y)

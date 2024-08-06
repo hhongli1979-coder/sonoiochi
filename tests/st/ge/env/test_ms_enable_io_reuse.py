@@ -14,7 +14,7 @@
 # ============================================================================
 import os
 import numpy as np
-from mindspore import Tensor, ops, nn
+from mindspore import Tensor, ops, nn, JitConfig
 import mindspore.context as context
 
 
@@ -35,6 +35,7 @@ def test_ms_enable_io_reuse_1():
     """
     os.environ['MS_ENABLE_IO_REUSE'] = '1'
     net = Net()
+    net.set_jit_config(JitConfig(jit_level="O2"))
     x = Tensor(np.array([1, 2, 3]).astype(np.float32))
     y = Tensor(np.array([4, 5, 6]).astype(np.float32))
     out = net(x, y)
@@ -50,6 +51,7 @@ def test_ms_enable_io_reuse_0():
     """
     os.environ['MS_ENABLE_IO_REUSE'] = '0'
     net = Net()
+    net.set_jit_config(JitConfig(jit_level="O2"))
     x = Tensor(np.array([1, 2, 3]).astype(np.float32))
     y = Tensor(np.array([4, 5, 6]).astype(np.float32))
     out = net(x, y)

@@ -17,7 +17,7 @@ import pytest
 import mindspore.context as context
 from mindspore import Tensor, nn
 from mindspore.common import dtype as mstype
-from mindspore import Parameter
+from mindspore import Parameter, JitConfig
 
 
 class GraphNet(nn.Cell):
@@ -40,6 +40,7 @@ class GraphNet(nn.Cell):
 def aoe_online():
     context.set_context(mode=context.GRAPH_MODE, aoe_tune_mode="online", aoe_config={"job_type": "2"})
     net = GraphNet()
+    net.set_jit_config(JitConfig(jit_level="O2"))
     x = Tensor(3, mstype.int32)
     out0, out1 = net(x)
     assert out0 == Tensor(20, mstype.float32)

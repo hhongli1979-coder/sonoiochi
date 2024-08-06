@@ -17,7 +17,7 @@ import numpy as np
 from mindspore.train import LossMonitor
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore import context
+from mindspore import context, JitConfig
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter
@@ -128,6 +128,7 @@ if __name__ == "__main__":
     data1 = Tensor(np.ones([32, 64]), dtype=ms.float32)
     dataset = GenDataset(data1, 3)
     net = PipelineCell(Net(), 8)
+    net.set_jit_config(JitConfig(jit_level="O0"))
     learning_rate = 0.01
     momentum = 0.9
     optimizer = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate, momentum)
