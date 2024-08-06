@@ -2343,7 +2343,13 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
       } else {
         stra = operator_info->strategy();
       }
-      stra_map[strategy_key_name] = stra;
+      if (stra) {
+        stra_map[strategy_key_name] = stra;
+      } else {
+        Strategies new_stra_v;
+        StrategyPtr new_stra = std::make_shared<Strategy>(g_device_manager->stage_id(), new_stra_v);
+        stra_map[strategy_key_name] = new_stra;
+      }
 
       for (auto param_name_pair : param_names) {
         tensor_info_map[param_name_pair.first] = param_name_pair.second->user_data<TensorLayout>();
