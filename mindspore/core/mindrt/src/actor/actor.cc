@@ -19,13 +19,20 @@
 #include "actor/iomgr.h"
 
 namespace mindspore {
-ActorBase::ActorBase() : mailbox(nullptr), id("", ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}
+
+extern int64_t GenerateActorId();
+
+ActorBase::ActorBase()
+    : mailbox(nullptr), id("", ActorMgr::GetActorMgrRef()->GetUrl(), GenerateActorId()), actionFunctions() {}
 
 ActorBase::ActorBase(const std::string &name)
-    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}
+    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl(), GenerateActorId()), actionFunctions() {}
 
 ActorBase::ActorBase(const std::string &name, ActorThreadPool *pool)
-    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions(), pool_(pool) {}
+    : mailbox(nullptr),
+      id(name, ActorMgr::GetActorMgrRef()->GetUrl(), GenerateActorId()),
+      actionFunctions(),
+      pool_(pool) {}
 
 ActorBase::~ActorBase() {}
 

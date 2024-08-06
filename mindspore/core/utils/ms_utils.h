@@ -198,8 +198,9 @@ inline bool IsNeedProfileMemory() {
   static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || !simulation_level.empty());
   return skip_launch && IsNeedMemoryStatistic();
 }
-
 }  // namespace common
+// Generate actor id auto-incremently.
+int64_t GenerateActorId();
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_MS_UTILS_H_
