@@ -563,7 +563,7 @@ bool MindRTBackendBase::DumpControlNode() {
   }
 
   test_json[kKernelGraphToDeviceContext] = kernel_graph_to_device_context_json;
-  test_json[kFuncGraphToKernelGraphIds] = func_graph_to_kernel_graph_ids_json;
+  // test_json[kFuncGraphToKernelGraphIds] = func_graph_to_kernel_graph_ids_json;
   test_json[kControlNodeId] = kcontrolnode;
   test_json[kRootGraphId] = root_graph_->ToString();
   if (output_node_ != nullptr) {
