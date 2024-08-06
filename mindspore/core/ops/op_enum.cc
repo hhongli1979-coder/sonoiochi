@@ -85,8 +85,10 @@ StrToEnumMap StrToReduceMap = {{"none", Reduce::REDUCE_NONE}, {"add", Reduce::AD
 REG_STRING_TO_ENUM(reduce, StrToReduceMap)
 
 // Reduction
-StrToEnumMap StrToReductionMap = {
-  {"SUM", Reduction::REDUCTION_SUM}, {"MEAN", Reduction::MEAN}, {"NONE", Reduction::NONE}};
+StrToEnumMap StrToReductionMap = {{"SUM", Reduction::REDUCTION_SUM},
+                                  {"MEAN", Reduction::MEAN},
+                                  {"NONE", Reduction::NONE},
+                                  {"UPDATE", Reduction::UPDATE}};
 REG_STRING_TO_ENUM(reduction, StrToReductionMap)
 
 // Activation

@@ -1,0 +1,18 @@
+# operator: scatter_ext
+scatter_ext:
+    args:
+        var:
+            dtype: tensor
+        indices:
+            dtype: tensor
+        updates:
+            dtype: tensor
+        axis:
+            dtype: int
+        reduce:
+            dtype: int
+            default: "'none'"
+            arg_handler: str_to_enum
+    returns:
+        out:
+            dtype: tensor
