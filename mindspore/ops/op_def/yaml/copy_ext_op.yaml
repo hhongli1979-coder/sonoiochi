@@ -1,0 +1,20 @@
+#operator copy_ext
+copy_ext:
+  args:
+    variable:
+      dtype: tensor
+    value:
+      dtype: tensor
+  args_signature:
+    rw_write: variable
+  inplace: variable
+  returns:
+    variable:
+      dtype: tensor
+  labels:
+    side_effect_mem: True
+  class:
+    name: CopyExt
+  dispatch:
+    enable: True
+    Ascend: CopyExtAscend
