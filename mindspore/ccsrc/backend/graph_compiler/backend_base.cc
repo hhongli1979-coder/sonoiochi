@@ -502,9 +502,9 @@ bool MindRTBackendBase::DumpControlNode() {
   constexpr auto kKernelGraphToDeviceId = "kernel_graph_to_device_id";
   constexpr auto kKernelGraphToDeviceName = "kernel_graph_to_device_name";
 
-  constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
-  constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
-  constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
+  // constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
+  // constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
+  // constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
 
   constexpr auto kControlNodeId = "control_node_id";
   constexpr auto kRootGraphId = "root_graph_id";
@@ -537,22 +537,22 @@ bool MindRTBackendBase::DumpControlNode() {
     kernel_graph_to_device_context_json.push_back(kernel_graph_json);
   }
 
-  std::vector<nlohmann::json> func_graph_to_kernel_graph_ids_json;
-  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
-    nlohmann::json subfuncgraphid;
-    subfuncgraphid[kFuncGraphPtrId] = func_graph_to_kernel_graph_ids.first->ToString();
-    MS_LOG(WARNING) << "subfuncgraphid[kSubFuncGraphId]:" << subfuncgraphid[kSubFuncGraphId];
-    MS_LOG(WARNING) << "func_graph_to_kernel_graph_ids.second:" << func_graph_to_kernel_graph_ids.second;
-    // subfuncgraphid[kSubFuncGraphId] = func_graph_to_kernel_graph_ids.second;
-    // for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
-    //   nlohmann::json kernelgraphid;
-    //   for (const auto &graph_id : sub_kernel_graphs_ids) {
-    //     kernelgraphid[kGraphId] = graph_id;
-    //   }
-    //   subfuncgraphid[kKernelGraphId] = kernelgraphid;
-    // }
-    func_graph_to_kernel_graph_ids_json.push_back(subfuncgraphid);
-  }
+  // std::vector<nlohmann::json> func_graph_to_kernel_graph_ids_json;
+  // for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+  //   nlohmann::json subfuncgraphid;
+  //   subfuncgraphid[kFuncGraphPtrId] = func_graph_to_kernel_graph_ids.first->ToString();
+  //   MS_LOG(WARNING) << "subfuncgraphid[kSubFuncGraphId]:" << subfuncgraphid[kSubFuncGraphId];
+  //   MS_LOG(WARNING) << "func_graph_to_kernel_graph_ids.second:" << func_graph_to_kernel_graph_ids.second;
+  //   // subfuncgraphid[kSubFuncGraphId] = func_graph_to_kernel_graph_ids.second;
+  //   // for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
+  //   //   nlohmann::json kernelgraphid;
+  //   //   for (const auto &graph_id : sub_kernel_graphs_ids) {
+  //   //     kernelgraphid[kGraphId] = graph_id;
+  //   //   }
+  //   //   subfuncgraphid[kKernelGraphId] = kernelgraphid;
+  //   // }
+  //   func_graph_to_kernel_graph_ids_json.push_back(subfuncgraphid);
+  // }
 
   std::vector<nlohmann::json> kcontrolnode;
   for (const auto &control_node : control_nodes_) {
@@ -630,7 +630,6 @@ void MindRTBackendBase::LoadControlNode() {
         device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({graph_device_name, graph_device_id});
       MS_EXCEPTION_IF_NULL(device_context);
       graph_id_to_device_context_[graph_id] = device_context;
-      // device_context->Initialize();//?
     }
 
     // // std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_
