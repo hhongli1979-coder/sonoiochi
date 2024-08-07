@@ -22,12 +22,12 @@
 #include <algorithm>
 #include <memory>
 #include "base/base.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/group_manager.h"
@@ -636,14 +636,25 @@ OperatorInfoPtr PipelineTransformer::CreateOpInfo(const CNodePtr &cnode, int tup
   auto op_info = CreateOperatorInfo(temp_node);
 
   StrategyPtr in_strategy = nullptr, out_strategy = nullptr;
-  if (!StrategyFound(attrs)) {
-    in_strategy = GenerateBatchParallelStrategy(op_info, prim);
-  } else {
-    in_strategy = ExtractStrategy(attrs[IN_STRATEGY]);
-    out_strategy = ExtractStrategy(attrs[OUT_STRATEGY]);
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
+  if (ExtractUserConfigLayout(attrs, op_info->inputs_shape(), op_info->outputs_shape(), &in_tensor_layouts,
+                              &out_tensor_layouts) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " extract configured layout failed"
+                      << trace::DumpSourceLines(cnode);
   }
-  MS_EXCEPTION_IF_NULL(in_strategy);
-  if (op_info->Init(in_strategy, out_strategy) == FAILED) {
+
+  if (in_tensor_layouts.empty() && out_tensor_layouts.empty()) {
+    if (!StrategyFound(attrs)) {
+      in_strategy = GenerateBatchParallelStrategy(op_info, prim);
+    } else {
+      in_strategy = ExtractStrategy(attrs[IN_STRATEGY]);
+      out_strategy = ExtractStrategy(attrs[OUT_STRATEGY]);
+    }
+    MS_EXCEPTION_IF_NULL(in_strategy);
+  }
+
+  if (op_info->Init(in_strategy, out_strategy, in_tensor_layouts, out_tensor_layouts) == FAILED) {
     MS_LOG(EXCEPTION) << "operator: " << prim->name() << " init failed.";
   }
   return op_info;
@@ -696,7 +707,8 @@ AnfNodeIndexSet GetActualOpUsers(const AnfNodePtr &node, NodeUsersMap *node_user
                           << "'s range.";
       }
       temp_node = temp_params[IntToSize(index - 1)];
-    } else if (IsPrimitiveCNode(cuser, prim::kPrimLoad) || IsPrimitiveCNode(cuser, prim::kPrimCast)) {
+    } else if (IsPrimitiveCNode(cuser, prim::kPrimLoad) || IsPrimitiveCNode(cuser, prim::kPrimCast) ||
+               IsPrimitiveCNode(cuser, prim::kPrimMirrorSilentCheck)) {
       temp_node = cuser;
     }
     if (temp_node) {
@@ -1009,6 +1021,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   AnfNodePtr care_node;
   bool is_param = true;
   auto op_info_pair = GetOpInfoPair(parameter, parameter, &care_node, &is_param);
+  MS_EXCEPTION_IF_NULL(op_info_pair.first);
   auto tensor_info = GetTensorInfo(op_info_pair, is_param);
   auto index = op_info_pair.second;
   auto op_info = op_info_pair.first;
@@ -1041,6 +1054,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   // for FetchSends
   send->set_user_data<int64_t>(DEST_RANK, std::make_shared<int64_t>(dest_rank));
   send->set_user_data<int64_t>(USER_NODE_STAGE, std::make_shared<int64_t>(user_node_stage));
+  send->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_info.tensor_layout()));
   return send_out;
 }
 
@@ -1473,6 +1487,9 @@ AnfNodePtr PipelineTransformer::GenNewSendFromOld(const AnfNodePtr &node, const 
     abstract = care_node->abstract();
   }
   send->set_abstract(abstract);
+  if (old->has_user_data<TensorLayout>()) {
+    send->set_user_data<TensorLayout>(old->user_data<TensorLayout>());
+  }
   return send;
 }
 

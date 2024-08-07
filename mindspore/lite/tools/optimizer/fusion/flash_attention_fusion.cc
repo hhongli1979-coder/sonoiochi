@@ -18,16 +18,16 @@
 #include <memory>
 #include <utility>
 #include <string>
-#include "ops/op_utils.h"
-#include "ops/array_ops.h"
-#include "ops/nn_ops.h"
+#include "ops_utils/op_utils.h"
+#include "op_def/array_ops.h"
+#include "op_def/nn_ops.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "mindspore/core/ops/lite_ops.h"
-#include "ops/incre_flash_attention.h"
-#include "ops/prompt_flash_attention.h"
-#include "ops/fusion/pad_fusion.h"
-#include "ops/slice.h"
-#include "ops/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "infer/incre_flash_attention.h"
+#include "infer/prompt_flash_attention.h"
+#include "infer/cxx_api/pad_fusion.h"
+#include "infer/slice.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
 
 namespace mindspore::opt {
 namespace {
@@ -2649,10 +2649,6 @@ std::shared_ptr<FlashAttentionParm> FlashAttentionFusion::ParseFAParam() const {
           return nullptr;
         }
       } else if (attr.first == "inner_precise") {
-        if (FlashAttentionFusion::GetSocVersion() == kSocVersionAscend310P) {
-          MS_LOG(WARNING) << "FA inner_precise is not supported on Ascend310P.";
-          return nullptr;
-        }
         int inner_precise = std::atoi(attr_value.c_str());
         if (std::to_string(inner_precise) == attr_value && (inner_precise == 0 || inner_precise == 1)) {
           MS_LOG(INFO) << "Use user config, FA inner_precise is: " << attr_value;

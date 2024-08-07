@@ -25,8 +25,7 @@ workspace = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(workspace, "mindformers"))
 sys.path.insert(0, os.path.join(workspace, "golden-stick"))
 from mindformers.tools.register import MindFormerConfig
-from mindformers import LlamaConfig, TransformerOpParallelConfig, LlamaForCausalLM
-from mindformers.core.context import build_context
+from mindformers import LlamaConfig, TransformerOpParallelConfig, LlamaForCausalLM, build_context
 
 TOELERANCE = 5e-2
 
@@ -167,7 +166,7 @@ def run_llama_4p_bs4(args):
     profiler_path = os.path.join(os.path.dirname(
         os.path.abspath(__file__)), "predict_profiler")
     os.system(f"rm -rf {profiler_path}")
-    profiler = Profiler(start_profile=False, output_path=profiler_path)
+    profiler = Profiler(start_profile=False, output_path=profiler_path, data_simplification=False)
     profiler.start()
     inputs_ids = generate_input_ids(8, 12)
     outputs = model.generate(inputs_ids,

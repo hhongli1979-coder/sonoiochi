@@ -23,8 +23,8 @@
 #include "include/common/utils/primitive_utils.h"
 #include "include/common/utils/hook.h"
 #include "pipeline/pynative/pynative_utils.h"
-#include "ops/framework_ops.h"
-#include "ops/other_ops.h"
+#include "op_def/framework_ops.h"
+#include "op_def/other_ops.h"
 
 namespace mindspore::pynative::autograd {
 namespace {
@@ -166,11 +166,13 @@ ValuePtrList CallBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
   if (grad_in->size() != kSizeOne) {
     MS_LOG(EXCEPTION) << "Tensor hook just work on one tensor value, not support value sequence";
   }
+  runtime::OpExecutor::GetInstance().WaitAll();
   for (const auto &hook : auto_grad_meta->backward_hooks()) {
     MS_LOG(DEBUG) << "Run hook id " << hook.first;
     MS_EXCEPTION_IF_NULL(hook.second);
     (*grad_in)[kIndex0] = (*(hook.second))(grad_in->front());
   }
+  runtime::OpExecutor::GetInstance().WaitAll();
   MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
   auto_grad_meta->ClearBackwardHooks();
   return *grad_in;
@@ -347,6 +349,7 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
     variable->set_is_fake_bprop(true);
     variable->set_fake_prim_name(prim->name());
   }
+  variable->set_is_custom_op_variable(is_custom_prim);
 
   (void)variable_set_.insert(variable);
   SetFlattenTensorGradMetaData(PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value),
@@ -466,8 +469,11 @@ void FuncGrad::BackPropagate() {
       const auto &last_gradient = gradient_out[i];
       // If last_gradient is None, It represents that this tensor grad is zeros.
       if (last_gradient->isa<None>()) {
-        MS_LOG(DEBUG) << last_variable->ToString() << ", its gradient is kNone!";
-        continue;
+        if (!last_variable->is_custom_op_variable()) {
+          MS_LOG(DEBUG) << last_variable->ToString() << ", its gradient is kNone, no need propagate!";
+          continue;
+        }
+        MS_LOG(DEBUG) << "Get custom bprop variable, zeros input din may be have non zeors dout";
       }
       if (input_buffer.find(last_fn.get()) != input_buffer.end()) {
         Add(last_gradient, next_edge.input_index, func_impl_, &input_buffer[last_fn.get()]);

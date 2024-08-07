@@ -25,7 +25,7 @@
 #include "transform/acl_ir/acl_adapter_info.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 #include "mindspore/ccsrc/include/transform/graph_ir/utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 
@@ -124,7 +124,6 @@ void AclKernelMod::PackageOutput(const size_t idx, const ShapeVector &shape) {
   tensor_size = dev_shape.empty()
                   ? type_size
                   : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
-  tensor_size = std::max(tensor_size, type_size);
   params.ori_shape = shape;
   params.dev_shape = dev_shape;
   output_size_list_[idx] = tensor_size;

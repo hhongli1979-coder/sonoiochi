@@ -143,6 +143,10 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     MS_LOG(ERROR) << "op " << op_type_ << " invoke resize failed";
     return KRET_RESIZE_FAILED;
   }
+<<<<<<< HEAD
+=======
+
+>>>>>>> origin/master
   // update output_size_list_
   for (size_t i = 0; i < output_size_list_.size(); ++i) {
     if (outputs[i]->GetStringFormat() == kOpFormat_FRAC_NZ) {

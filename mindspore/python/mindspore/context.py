@@ -35,6 +35,7 @@ from mindspore.parallel._ps_context import _set_ps_context, _get_ps_context, _re
     _need_reset_device_target_for_ps
 from mindspore.parallel._offload_context import _set_offload_context, _get_offload_context
 from mindspore.hal.device import is_initialized
+from mindspore.common import api
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'STRICT', 'COMPATIBLE', 'LAX', 'set_context', 'get_context',
            'set_auto_parallel_context', 'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode',
@@ -168,7 +169,10 @@ class _Context:
         self._support_binary = False
         self.enable_compile_cache = None
         self._mode = PYNATIVE_MODE
-        self._jit_config = {}
+        self.aoe_config = {}
+        self.jit_config = {}
+        self.ascend_config = {}
+        self.gpu_config = {}
 
     def __getattribute__(self, attr):
         value = object.__getattribute__(self, attr)
@@ -188,7 +192,7 @@ class _Context:
 
     def get_jit_config(self):
         """Get current jit_config."""
-        return self._jit_config
+        return self.jit_config
 
     def set_mode(self, mode):
         """
@@ -351,6 +355,7 @@ class _Context:
                                 f"{supported_modes}, but got {type(ascend_value)}.")
             cfg_setter = ascend_cfg_setters.get(ascend_key)
             cfg_setter(ascend_value)
+        self.ascend_config = ascend_config
 
     def set_gpu_config(self, gpu_config):
         """
@@ -392,6 +397,7 @@ class _Context:
                 self.set_param(ms_ctx_param.conv_allow_tf32, gpu_config[gpu_key])
             if gpu_key == 'matmul_allow_tf32':
                 self.set_param(ms_ctx_param.matmul_allow_tf32, gpu_config[gpu_key])
+            self.gpu_config = gpu_config
 
     def set_jit_config(self, jit_config):
         """
@@ -410,10 +416,10 @@ class _Context:
                                  f"{jit_cfgs}, but got {jit_key}.")
             supported_value = jit_cfgs.get(jit_key)
             if jit_config[jit_key] not in supported_value:
-                raise ValueError(f"For 'jit_cfgs', the value of argument {jit_key} must be one of "
+                raise ValueError(f"For 'jit_config', the value of argument {jit_key} must be one of "
                                  f"{supported_value}, but got {jit_config[jit_key]}.")
-            self._jit_config = jit_config
             self.set_param(key_args_map[jit_key], jit_config[jit_key])
+        self.jit_config = jit_config
 
         jit_level = jit_config.get("jit_level", None)
         if jit_config.get("infer_boost", None) == "on" and (jit_level == "O1" or jit_level == "O2"):
@@ -489,6 +495,7 @@ class _Context:
                                  f"{supported_value}, but got {aoe_config[aoe_config_key]}.")
             if aoe_config_key == 'job_type':
                 self.set_param(ms_ctx_param.aoe_job_type, aoe_config[aoe_config_key])
+        self.aoe_config = aoe_config
 
     def set_device_id(self, device_id):
         if device_id < 0 or device_id > 4095:
@@ -791,6 +798,8 @@ class _Context:
                             "enable_begin_end_inline_opt": (ms_ctx_param.enable_begin_end_inline_opt, bool),
                             "enable_concat_eliminate_opt": (ms_ctx_param.enable_concat_eliminate_opt, bool),
                             "interleaved_layernorm_comm": (ms_ctx_param.interleaved_layernorm_comm, bool),
+                            "enable_allreduce_slice_to_reducescatter":
+                                (ms_ctx_param.enable_allreduce_slice_to_reducescatter, bool),
                             "compute_communicate_fusion_level":
                                 (ms_ctx_param.compute_communicate_fusion_level, int),
                             "enable_flash_attention_load_balance":
@@ -1110,6 +1119,7 @@ def reset_auto_parallel_context():
         >>> ms.reset_auto_parallel_context()
     """
     _reset_auto_parallel_context()
+    api.ms_compile_cache.clear()
 
 
 @args_type_check(offload_config=dict)
@@ -1119,7 +1129,8 @@ def set_offload_context(offload_config):
 
     Note:
         The offload configuration is only used if the memory offload feature is enabled
-        via mindspore.set_context(memory_offload="ON").
+        via mindspore.set_context(memory_offload="ON"), and the memory_optimize_level must be set to O0. On the Ascend
+        hardware platform, the graph compilation level must be O0.
 
     Args:
         offload_config (dict): A dict contains the keys and values for setting the offload context
@@ -1331,8 +1342,8 @@ def set_context(**kwargs):
             If the execution time exceeds this value, system will terminate the task.
             0 means endless wait. The defaults for AI Core and AICPU operators vary on different hardware.
             For more information,
-            please refer to `Ascend Community
-            <https://www.hiascend.com/>`_.
+            please refer to `Ascend Community document about aclrtSetOpExecuteTimeOut
+            <https://www.hiascend.com/document/detail/en/CANNCommunityEdition/600alphaX/infacldevg/aclcppdevg/aclcppdevg_03_0069.html>`_.
             Default: ``900`` .
         save_graphs (bool or int): Whether to save intermediate compilation graphs. Default: ``0`` .
             Available values are:
@@ -1545,8 +1556,9 @@ def set_context(**kwargs):
               For detailed information, please refer to `Ascend community <https://www.hiascend.com/>`_ .
             - exception_dump (str): Enable exception dump for Ascend operators, providing the input and output data for
               failing Ascend operators. The value can be ``"0"`` , ``"1"`` and ``"2"``. For ``"0"`` , exception dump is
-              turned off; for ``"1"``, all inputs and outputs will be dumped for AICore and AICPU exception operators;
-              for ``"2"``, inputs will be dumped for AICore exception operators. Default: ``"2"`` .
+              turned off; for ``"1"``, all inputs and outputs will be dumped for AICore exception operators;
+              for ``"2"``, inputs will be dumped for AICore exception operators, reducing the saved information
+              but improving performance. Default: ``"2"`` .
             - op_precision_mode (str): Path to config file of op precision mode. For detailed information, please refer
               to `Ascend community <https://www.hiascend.com/>`_ .
             - op_debug_option (str): Enable debugging options for Ascend operators, default not enabled.
@@ -1588,7 +1600,7 @@ def set_context(**kwargs):
                 `LazyInline <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.lazy_inline.html>`
                 Default: False.
               - compute_communicate_fusion_level (int): Enable the fusion between compute and communicate.
-                Default: ``0``.
+                Default: ``0``. Note: This function must be used with Ascend Training Solution 24.0.RC2 or later.
 
                 - 0: Disable fusion.
 
@@ -1698,7 +1710,8 @@ def set_context(**kwargs):
 
             - jit_level (str): Used to control the compilation optimization level. Default: ``""`` , The framework
               automatically selects the execution method based on product, Altas training product is O2, and all other
-              products are O0. The value range is as follows:
+              products are O0. In addition, The option of the dynamic shape must be O0 or O1, O2 is not supported.
+              The value range is as follows:
 
               - ``"O0"``: Except for optimizations that may affect functionality, all other optimizations are turned
                 off, adopt KernelByKernel execution mode.
@@ -1790,11 +1803,11 @@ def set_context(**kwargs):
             continue
         if not _check_target_specific_cfgs(device, key):
             continue
-        if hasattr(ctx, key):
-            setattr(ctx, key, value)
-            continue
         if key in ctx.setters:
             ctx.setters[key](ctx, value)
+            continue
+        if hasattr(ctx, key):
+            setattr(ctx, key, value)
             continue
         # enum variables beginning with '_' are for internal use
         if key in ms_ctx_param.__members__ and key[0] != '_':

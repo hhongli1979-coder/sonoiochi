@@ -126,9 +126,9 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<BnSplit>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::BatchNormGradUnifyMindIR>());
   (*unify_mindir_pm)->AddPass(std::make_shared<BnGradSplit>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<BatchNorm2BNInfer>());
   (*unify_mindir_pm)->AddPass(std::make_shared<BatchNormGrad2BNInferGrad>());
   (*unify_mindir_pm)->AddPass(std::make_shared<BatchNormGradInferFission>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<BatchNorm2BNInfer>());
   // just rename primitive name
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::DropoutGenMaskFusion>());
@@ -158,17 +158,15 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddLayernormExtFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::InferenceSwiGLUFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::InferenceMatmulSplitFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddLayernormFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::ShapeReshapeFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::ShapeReshapeFusion2>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddRmsNormQuantFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::RmsNormQuantFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddRmsNormFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddCastRmsNormCastFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatMulAllReduceFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::SplitConcatFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemBiasaddFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemAddFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemReluFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemGeluFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::QbmmAddFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::QbmmAllReduceAddFusion>());
 #endif  // ENABLE_INTERNAL_KERNELS

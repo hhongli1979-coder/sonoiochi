@@ -16,11 +16,11 @@
 
 #include "pipeline/pynative/grad/grad.h"
 #include <algorithm>
-#include "ops/conv_pool_op_name.h"
-#include "ops/nn_op_name.h"
-#include "ops/math_op_name.h"
-#include "ops/sequence_ops.h"
-#include "ops/framework_ops.h"
+#include "op_def/conv_pool_op_name.h"
+#include "op_def/nn_op_name.h"
+#include "op_def/math_op_name.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/framework_ops.h"
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/grad/function/func_grad.h"
 #include "pipeline/pynative/grad/ir/ir_grad.h"
@@ -1218,7 +1218,6 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
     (void)need_gc_top_cell_list_.emplace_back(top_cell_);
     ClearBpropTask();
     top_cell_->ClearMetaGradInfo();
-    AsyncClearTopCell();
 
     // If top cell is pipeline top cell, finded_top_cell_ will be itself;
     // Otherwise, it ir top cell in already_run_top_cell_;
@@ -1227,6 +1226,8 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
       top_cell_ = finded_top_cell_;
       finded_top_cell_ = nullptr;
     }
+    // Top cell clean must after pipeline forward output replace, because replace_info can not be clear
+    AsyncClearTopCell();
     top_cell_->UpdateTopCellInfo(false, false, false);
     return RunGradGraph();
   }
@@ -1486,7 +1487,8 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const autograd::GradAttr &grad_attr,
   MS_EXCEPTION_IF_NULL(auto_grad_cell);
   // Update bprop_graph_run_by_single_op for bprop graph, if it is true, pass like ConvertMakeTupleInputToDynamicInput
   // will not take effect
-  auto_grad_cell->set_bprop_graph_run_by_single_op(top_cell()->use_dynamic_shape_process());
+  auto_grad_cell->set_bprop_graph_run_by_single_op(top_cell()->use_dynamic_shape_process() ||
+                                                   top_cell()->has_bprop_cut_op());
   FuncGraphPtr bprop_graph = auto_grad_cell->Finish(w_args, p_args, grad_attr);
   MS_LOG(DEBUG) << "Top graph input params size " << top_input_args_info_->input_arg_value_vec.size();
   UpdateParamAbsByArgs(top_input_args_info_->input_arg_value_vec, bprop_graph);

@@ -34,10 +34,10 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "ir/anf.h"
-#include "ops/framework_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/sparse_tensor_ops.h"
-#include "ops/nn_ops.h"
+#include "op_def/framework_ops.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/sparse_tensor_ops.h"
+#include "op_def/nn_ops.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/device/multi_stream_controller.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
@@ -123,6 +123,7 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
 
 bool GetTensorFromForwardOutputParameter(const AnfNodePtr &input_node, std::vector<tensor::TensorPtr> *input_tensors) {
   MS_EXCEPTION_IF_NULL(input_node);
+  MS_EXCEPTION_IF_NULL(input_tensors);
   // if input_node if from ValueNode,
   // push Tensor of ValueNode to input_tensors.
   if (input_node->isa<Parameter>()) {
@@ -351,6 +352,8 @@ void CheckNodeValid(const AnfNodePtr &node) {
 }
 
 bool AddKernelGraphCompileInfo(const KernelGraphPtr &kernel_graph, const session::SessionPtr &session_ptr) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(session_ptr);
   const auto &parameters = kernel_graph->parameters();
   // Just have a return node or empty graph
   if ((kernel_graph->nodes().size() - parameters.size()) < kIndex2) {
@@ -374,8 +377,10 @@ bool AddKernelGraphCompileInfo(const KernelGraphPtr &kernel_graph, const session
   if (!run_by_single_op) {
     const auto &nodes = TopoSort(kernel_graph->get_return());
     for (const auto &node : nodes) {
+      MS_EXCEPTION_IF_NULL(node);
       if (node->isa<CNode>()) {
         const auto &cnode = node->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
         // Bprop cut use prim_py, no need change
         if (auto prim = GetValueNode<PrimitivePtr>(cnode->input(kIndex0));
             !IsPrimitiveEquals(prim, prim::kPrimBpropCut)) {
@@ -395,6 +400,7 @@ bool AddKernelGraphCompileInfo(const KernelGraphPtr &kernel_graph, const session
     }
   }
   auto output_node = kernel_graph->NewCNode({NewValueNode(prim::kPrimMakeTuple), kernel_graph->output()});
+  MS_EXCEPTION_IF_NULL(output_node);
   AbstractBasePtrList output_abs_list{kernel_graph->output()->abstract()};
   auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(output_abs_list);
   output_node->set_abstract(abstract_tuple);
@@ -407,6 +413,7 @@ bool NeedCheckMultiTarget(const FuncGraphPtr &func_graph, int ms_execution_mode)
   if (ms_execution_mode == kGraphMode) {
     return true;
   }
+  MS_EXCEPTION_IF_NULL(func_graph);
   bool run_in_dynamic = ms_execution_mode == kPynativeMode && func_graph->has_flag(kFlagEnableRunGraphBySingleOp);
   bool is_call_graph = func_graph->has_flag(kFlagJitCallGraph);
   bool is_control_flow = !func_graph->func_graphs_used_total().empty();
@@ -459,9 +466,6 @@ bool EnableSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode
   if (run_mode != device::RunMode::kKernelMode) {
     return false;
   }
-  if (common::GetEnv("MS_SYMBOL_ENGINE_OPTIMIZE") == "off") {
-    return false;
-  }
   if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     return false;
   }
@@ -472,18 +476,12 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
   if (func_graph == nullptr) {
     return;
   }
-  MS_LOG(INFO) << "Status record: start build symbol engine for function graph: " << func_graph->ToString();
   if (!EnableSymbolEngine(func_graph, run_mode)) {
     MS_LOG(INFO) << "Status record: skip build symbol engine for function graph: " << func_graph->ToString();
     return;
   }
-  try {
-    MS_LOG_TRY_CATCH_SCOPE;
-    symshape::SymbolEngineImpl::Build(func_graph);
-  } catch (std::exception &e) {
-    MS_LOG(WARNING) << "A problem occurs when build symbol engine for function graph[" << func_graph->ToString()
-                    << "]: " << e.what();
-  }
+  MS_LOG(INFO) << "Status record: start build symbol engine for function graph: " << func_graph->ToString();
+  (void)symshape::SymbolEngineImpl::Build(func_graph);
   MS_LOG(INFO) << "Status record: end build symbol engine for function graph: " << func_graph->ToString();
 }
 }  // namespace
@@ -626,7 +624,8 @@ bool IsNodeValid(const AnfNodePtr &node) {
     if (std::any_of(func_graph->parameters().begin(), func_graph->parameters().end(), [](const AnfNodePtr &para) {
           return para != nullptr && para->abstract() != nullptr &&
                  para->abstract()->isa<abstract::AbstractSequence>() &&
-                 para->abstract()->cast<abstract::AbstractSequencePtr>()->size() > 1;
+                 (para->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len() ||
+                  para->abstract()->cast<abstract::AbstractSequencePtr>()->size() > 1);
         })) {
       MS_LOG(INFO) << "Disable switch inline for tuple input in graph:" << func_graph->ToString()
                    << " for partial node:" << node->DebugString();
@@ -636,7 +635,74 @@ bool IsNodeValid(const AnfNodePtr &node) {
   return true;
 }
 
+// Check if src_node depends on dst_node.
+bool IsTopoDependNode(const std::set<AnfNodePtr> &checked_calls, const AnfNodePtr &node,
+                      std::set<AnfNodePtr> *checked_node) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(checked_node);
+  if (checked_calls.find(node) != checked_calls.end()) {
+    return true;
+  }
+  if (!node->isa<CNode>() || checked_node->find(node) != checked_node->end()) {
+    return false;
+  }
+
+  (void)checked_node->emplace(node);
+  const auto &cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &inputs = cnode->inputs();
+  for (const auto &input : inputs) {
+    MS_EXCEPTION_IF_NULL(input);
+    if (IsTopoDependNode(checked_calls, input, checked_node)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasParallelSwitchCall(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> switch_calls;
+  const auto &nodes = TopoSort(func_graph->get_return());
+  for (const auto &node : nodes) {
+    if (!common::AnfAlgo::IsCallNode(node)) {
+      continue;
+    }
+    const auto &cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr || cnode->size() == 0 || cnode->input(0) == nullptr ||
+        (!common::AnfAlgo::CheckPrimitiveType(cnode->input(0), prim::kPrimSwitch))) {
+      continue;
+    }
+    switch_calls.emplace_back(node);
+  }
+  if (switch_calls.size() <= 1) {
+    return false;
+  }
+  constexpr size_t kMaxSwitchInlineSize = 10;
+  if (switch_calls.size() >= kMaxSwitchInlineSize) {
+    MS_LOG(INFO) << "Disable switch inline for switch node:" << switch_calls.size() << " more than 10.";
+    return true;
+  }
+  std::set<AnfNodePtr> checked_calls{switch_calls.front()};
+  for (size_t i = 1; i < switch_calls.size(); ++i) {
+    std::set<AnfNodePtr> checked_nodes;
+    if (!IsTopoDependNode(checked_calls, switch_calls[i], &checked_nodes)) {
+      MS_LOG(INFO) << "Switch call node:" << switch_calls[i]->DebugString() << " has other parallel call node.";
+      return true;
+    }
+    checked_calls.emplace(switch_calls[i]);
+  }
+  return false;
+}
+
+bool IsFuncGraphSupportSwitchInline(const FuncGraphPtr &graph) {
+  return HasParallelSwitchCall(graph) ||
+         std::any_of(graph->func_graphs_used_total().cbegin(), graph->func_graphs_used_total().cend(),
+                     [](const auto &sub_graph) { return sub_graph != nullptr && HasParallelSwitchCall(sub_graph); });
+}
+
 bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (std::any_of(
@@ -676,6 +742,7 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
         MS_EXCEPTION_IF_NULL(node);
         if (common::AnfAlgo::IsCallNode(node)) {
           const auto &cnode = node->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(cnode);
           if (!common::AnfAlgo::CheckPrimitiveType(cnode->input(0), prim::kPrimSwitch)) {
             return true;
           }
@@ -696,6 +763,11 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
   const auto &mng = graph->manager();
   if (mng != nullptr && std::any_of(mng->all_nodes().begin(), mng->all_nodes().end(),
                                     [](const AnfNodePtr &node) { return !IsNodeValid(node); })) {
+    return false;
+  }
+  MS_LOG(INFO) << "Start check parallel switch call.";
+  if (IsFuncGraphSupportSwitchInline(graph)) {
+    MS_LOG(INFO) << "Disable switch inline for parallel switch call node.";
     return false;
   }
   MS_LOG(INFO) << "Enable switch inline.";
@@ -787,6 +859,7 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
 }
 
 void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   auto root_graph = func_graph;
   if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     root_graph = WrapPrimitives(func_graph);
@@ -1056,7 +1129,7 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
   }
 }
 
-void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info) {
+void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &) {
   for (const auto &arg : args) {
     if (utils::isa<tensor::BaseTensorPtr>(arg)) {
       auto value = utils::cast<tensor::BaseTensorPtr>(arg);

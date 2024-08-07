@@ -21,8 +21,8 @@
 #include <memory>
 #include <map>
 #include <vector>
+#include <set>
 #include <string>
-#include <queue>
 
 #include "acl/acl.h"
 #include "utils/dlopen_macro.h"
@@ -62,7 +62,7 @@ class AscendVmmAdapter {
 
   void ClearAllMemory();
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr);
-  size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr);
+  size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr, const size_t max_size);
   size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
 
   static const bool IsEnabled() {
@@ -76,6 +76,11 @@ class AscendVmmAdapter {
     MS_EXCEPTION_IF_NULL(ctx);
     if (ctx->GetJitLevel() == kAttrJitLevelO2) {
       MS_LOG(INFO) << "Jit level is O2, vmm is disabled.";
+      return false;
+    }
+
+    if (common::IsNeedProfileMemory()) {
+      MS_LOG(INFO) << "Dry run, vmm is disabled.";
       return false;
     }
 
@@ -105,9 +110,10 @@ class AscendVmmAdapter {
   uint64_t kVmmAlignSize;
   DeviceMemPtr FindVmmSegment(const DeviceMemPtr addr);
   size_t GetHandleSize(size_t input_size);
+  std::atomic<size_t> physical_handle_size_{0};
   std::map<DeviceMemPtr, aclrtDrvMemHandle> vmm_map_;
   std::vector<DeviceMemPtr> all_reserve_mems_;
-  std::queue<aclrtDrvMemHandle> handle_queue_;
+  std::set<aclrtDrvMemHandle> cached_handle_sets_;
   static constexpr uint64_t kMB = 1024 * 1024;
   static constexpr uint64_t kDefaultAlignSize = 2 * kMB;
   static int StringToMB(const std::string &str) {

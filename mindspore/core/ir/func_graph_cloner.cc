@@ -21,8 +21,8 @@
 #include "abstract/abstract_function.h"
 #include "ir/graph_utils.h"
 #include "ir/manager.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -264,7 +264,7 @@ void Cloner::CloneFuncGraphValueNodes(const FuncGraphPtr &func_graph, const Func
     MS_EXCEPTION_IF_NULL(return_node);
     target_func_graph->set_return(return_node);
   } else {
-    MS_LOG(ERROR) << "Has no return node, func_graph: " << func_graph << "/" << func_graph->ToString();
+    MS_LOG(INFO) << "Has no return node, func_graph: " << func_graph << "/" << func_graph->ToString();
   }
 
   auto &cnodes = func_graph->func_graph_cnodes_index();

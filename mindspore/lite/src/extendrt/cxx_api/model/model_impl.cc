@@ -25,7 +25,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/utils.h"
 #include "nnacl/op_base.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 #include "extendrt/cxx_api/model/model_impl.h"
 #include "extendrt/cxx_api/dlutils.h"
 #include "extendrt/cxx_api/file_utils.h"
@@ -39,13 +39,14 @@
 #include "mindapi/base/base.h"
 #include "src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.h"
 #include "mindspore/core/load_mindir/load_model.h"
-#include "src/common/common.h"
 #include "src/extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 #include "src/extendrt/kernel/ascend/plugin/ascend_kernel_plugin.h"
 #include "utils/ms_utils_secure.h"
-#include "ops/custom.h"
-#include "ops/return.h"
+#include "infer/custom.h"
+#include "infer/return.h"
 #include "src/extendrt/model_manager.h"
+#include "include/api/model_group.h"
+#include "src/common/common.h"
 
 namespace mindspore {
 namespace {
@@ -288,12 +289,26 @@ FuncGraphPtr ModelImpl::LoadGraphByBufferImpl(const void *model_buff, size_t mod
       SetModelInfo(lite::KModelUserInfo, user_info_string);
     }
   }
+  if (func_graph->get_attr(lite::kDynamicDimsKey) != nullptr) {
+    auto dynamic_dims = GetValue<std::string>(func_graph->get_attr(lite::kDynamicDimsKey));
+    SetModelInfo(lite::kDynamicDimsKey, dynamic_dims);
+  }
+  if (func_graph->get_attr(lite::KModelInputShape) != nullptr) {
+    auto input_shape = GetValue<std::string>(func_graph->get_attr(lite::KModelInputShape));
+    SetModelInfo(lite::KModelInputShape, input_shape);
+  }
   return func_graph;
 }
 
-bool ModelImpl::IsEnableModelSharing(const std::string &model_path) {
-  const std::set<std::string> &model_path_set = ModelManager::GetInstance().GetModelPath();
-  return model_path_set.find(model_path) != model_path_set.end();
+bool ModelImpl::IsEnableModelSharing(const std::string &model_path, ModelGroupFlag *model_group_flag) {
+  const std::map<std::string, ModelGroupFlag> &model_path_set = ModelManager::GetInstance().GetModelPath();
+  auto it = model_path_set.find(model_path);
+  if (it == model_path_set.end()) {
+    return false;
+  } else {
+    *model_group_flag = it->second;
+    return true;
+  }
 }
 
 bool ModelImpl::IsEnableModelSharing(const std::pair<const void *, size_t> &model_buff) {
@@ -304,17 +319,42 @@ bool ModelImpl::IsEnableModelSharing(const std::pair<const void *, size_t> &mode
 Status ModelImpl::UpdateSharingWorkspaceConfig(const void *model_buff, size_t model_size,
                                                const std::string &model_path) {
   bool model_sharing_flag = false;
+  ModelGroupFlag model_group_flag = ModelGroupFlag::kUnknown;
   if (!model_path.empty()) {
-    model_sharing_flag = IsEnableModelSharing(model_path);
+    model_sharing_flag = IsEnableModelSharing(model_path, &model_group_flag);
   } else {
     model_sharing_flag = IsEnableModelSharing(std::make_pair(model_buff, model_size));
   }
   if (model_sharing_flag) {
     MS_LOG(INFO) << "model_sharing_flag: " << model_sharing_flag;
-    auto ret = UpdateConfig("inner_common", std::make_pair("inner_sharing_workspace", "true"));
+    auto ret = UpdateConfig(lite::kInnerCommon, std::make_pair(lite::kInnerSharingWorkspace, "true"));
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "UpdateConfig failed.";
       return ret;
+    }
+    ret = UpdateConfig(lite::kInnerCommon, std::make_pair(lite::kInnerModelPath, model_path));
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "UpdateConfig failed.";
+      return ret;
+    }
+    if (model_group_flag == ModelGroupFlag::kShareWeight) {
+      ret = UpdateConfig(lite::kInnerCommon, std::make_pair(lite::kInnerWeightspace, "true"));
+      if (ret != kSuccess) {
+        MS_LOG(ERROR) << "UpdateConfig " << lite::kInnerCommon << " " << lite::kInnerWeightspace << " failed!";
+        return ret;
+      }
+    } else if (model_group_flag == ModelGroupFlag::kShareWorkspace) {
+      ret = UpdateConfig(lite::kInnerCommon, std::make_pair(lite::kInnerWorkspace, "true"));
+      if (ret != kSuccess) {
+        MS_LOG(ERROR) << "UpdateConfig " << lite::kInnerCommon << " " << lite::kInnerWorkspace << " failed!";
+        return ret;
+      }
+    } else if (model_group_flag == ModelGroupFlag::kShareWeightAndWorkspace) {
+      ret = UpdateConfig(lite::kInnerCommon, std::make_pair(lite::kInnerWeightspaceWorkspace, "true"));
+      if (ret != kSuccess) {
+        MS_LOG(ERROR) << "UpdateConfig " << lite::kInnerCommon << " " << lite::kInnerWeightspaceWorkspace << " failed!";
+        return ret;
+      }
     }
   }
   return kSuccess;
@@ -494,10 +534,14 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
 
 Status ModelImpl::ConvertGraphOnline(const FuncGraphPtr &func_graph, const std::shared_ptr<Context> &model_context) {
   MS_ASSERT(func_graph != nullptr);
+  bool is_device_ascend = false;
   auto device_list = model_context->MutableDeviceInfo();
   for (const auto &device_info : device_list) {
     if (device_info == nullptr) {
       continue;
+    }
+    if (device_info->GetDeviceType() == kAscend) {
+      is_device_ascend = true;
     }
   }
   auto value = func_graph->get_attr(lite::kIsOptimized);
@@ -505,6 +549,9 @@ Status ModelImpl::ConvertGraphOnline(const FuncGraphPtr &func_graph, const std::
     if (GetValue<bool>(value)) {
       // it does not need to convert, if funcgraph is optimized.
       return kSuccess;
+    } else if (config_info_.find(lite::kInnerModelParallelRunnerSection) != config_info_.end() && is_device_ascend) {
+      MS_LOG(ERROR) << "Model Parallel Runner is not supported on Ascend, due to the func_graph is unoptimized!";
+      return kLiteError;
     }
   }
 

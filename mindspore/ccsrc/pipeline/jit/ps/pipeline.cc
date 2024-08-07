@@ -25,7 +25,7 @@
 #include <iomanip>
 #include <unordered_map>
 #include <functional>
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind11/pybind11.h"
 #include "ir/param_info.h"
@@ -86,7 +86,7 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/common/utils/dynamic_obfuscation/dynamic_obfuscation.h"
 #include "include/common/utils/dynamic_obfuscation/registry_opaque_predicate.h"
-#include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
+#include "mindspore/ops/kernel/cpu/pyexecute/py_execute_cpu_kernel.h"
 #include "include/backend/distributed/init.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "kernel/graph_kernel/graph_kernel_builder_manager.h"
@@ -436,9 +436,8 @@ void ResetId(const ResourcePtr &resource) {
   }
 #endif
   mindspore::id_generator::reset_id();
-  auto manager = resource->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  for (const auto &node : manager->all_nodes()) {
+  const auto &all_nodes = TopoSort(resource->func_graph()->get_return(), SuccDeeperSimple);
+  for (const auto &node : all_nodes) {
     if (node != nullptr && node->isa<CNode>()) {
       const auto &cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
@@ -478,8 +477,9 @@ void CheckShapeConsistency(const abstract::ShapePtr &compile_shape, const abstra
   }
 }
 
-void CheckAbstractConsistency(const AbstractBasePtrList &compile_abstracts, const AbstractBasePtrList &args_abstracts,
-                              const std::string &target_str, bool dynamic_len = false) {
+inline void CheckSizeConsistency(const AbstractBasePtrList &compile_abstracts,
+                                 const AbstractBasePtrList &args_abstracts, const std::string &target_str,
+                                 bool dynamic_len = false) {
   if (!dynamic_len && compile_abstracts.size() != args_abstracts.size()) {
     MS_EXCEPTION(ValueError) << "For " << target_str << " and tuple(list) in " << target_str
                              << ", the length of input must be equal to expected one, but got expected: "
@@ -488,7 +488,11 @@ void CheckAbstractConsistency(const AbstractBasePtrList &compile_abstracts, cons
   if (dynamic_len && compile_abstracts.empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "For " << target_str << ", the dynamic_len compile arguments should not be empty!";
   }
+}
 
+void CheckAbstractConsistency(const AbstractBasePtrList &compile_abstracts, const AbstractBasePtrList &args_abstracts,
+                              const std::string &target_str, bool dynamic_len = false) {
+  CheckSizeConsistency(compile_abstracts, args_abstracts, target_str, dynamic_len);
   for (size_t i = 0; i < args_abstracts.size(); ++i) {
     auto compile_abs = dynamic_len ? compile_abstracts[0] : compile_abstracts[i];
     auto args_abs = args_abstracts[i];
@@ -529,6 +533,10 @@ void CheckAbstractConsistency(const AbstractBasePtrList &compile_abstracts, cons
                                    << "!";
         }
       }
+    } else if (compile_abs->isa<abstract::AbstractList>() && args_abs->isa<abstract::AbstractList>()) {
+      auto compile_sequence = compile_abs->cast<abstract::AbstractSequencePtr>();
+      auto args_sequence = args_abs->cast<abstract::AbstractSequencePtr>();
+      CheckAbstractConsistency(compile_sequence->elements(), args_sequence->elements(), target_str);
     } else {
       if (!common::IsEqual(compile_abs, args_abs)) {
         MS_EXCEPTION(ValueError) << "For " << target_str << " or tuple(list) in " << target_str << ", the " << i + 1

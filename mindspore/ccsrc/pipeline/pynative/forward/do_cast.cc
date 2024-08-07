@@ -18,7 +18,7 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "include/common/profiler.h"
 
@@ -173,9 +173,8 @@ ValuePtr CastOperation::DoParamMixPrecisionCastTuple(const FrontendOpRunInfoPtr 
   }
   if (value_seq->isa<ValueList>()) {
     return std::make_shared<ValueList>(result);
-  } else {
-    return std::make_shared<ValueTuple>(result);
   }
+  return std::make_shared<ValueTuple>(result);
 }
 
 void CastOperation::DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,

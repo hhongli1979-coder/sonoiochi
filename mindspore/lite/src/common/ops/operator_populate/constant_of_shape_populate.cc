@@ -15,7 +15,7 @@
  */
 #include "src/common/ops/operator_populate/operator_populate_register.h"
 #include "nnacl/constant_of_shape_parameter.h"
-#include "ops/constant_of_shape.h"
+#include "infer/constant_of_shape.h"
 using mindspore::ops::kNameConstantOfShape;
 using mindspore::schema::PrimitiveType_ConstantOfShape;
 namespace mindspore {
@@ -41,6 +41,9 @@ OpParameter *PopulateConstantOfShapeOpParameter(const BaseOperatorPtr &base_oper
       break;
     case kNumberTypeInt32:
       param->value_.int32_value_ = static_cast<int32_t>(value[0]);
+      break;
+    case kNumberTypeBool:
+      param->value_.bool_value_ = static_cast<bool>(value[0]);
       break;
     default:
       MS_LOG(ERROR) << "The value of constant of shape is invalid";

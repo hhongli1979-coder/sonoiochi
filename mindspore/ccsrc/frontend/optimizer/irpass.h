@@ -20,8 +20,8 @@
 #include <memory>
 
 #include "frontend/optimizer/optimizer.h"
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/anf_visitor.h"
 
@@ -150,9 +150,6 @@ class OptimizeIRPassLib {
 
   // tuple parameter graph transform
   SubstitutionPtr call_graph_tuple_transform_;
-
-  // Eliminate the unused input of partial
-  SubstitutionPtr partial_unused_args_eliminate_;
 
   // RowTensor Eliminate
   SubstitutionPtr row_tensor_eliminate_;

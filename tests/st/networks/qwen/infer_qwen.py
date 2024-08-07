@@ -21,9 +21,8 @@ import numpy as np
 
 workspace = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(workspace, "mindformers"))
-from mindformers import LlamaConfig, TransformerOpParallelConfig, LlamaForCausalLM
+from mindformers import LlamaConfig, TransformerOpParallelConfig, LlamaForCausalLM, build_context
 from mindformers.tools.register import MindFormerConfig
-from mindformers.core.context import build_context
 from mindspore import set_seed
 from mindspore import Profiler
 
@@ -96,9 +95,6 @@ def build_model(config_path, batch_size=1, model_parallel=1, use_bf16=False):
 
 def run_qwen_1p_bs1(args):
     model = build_model(args.yaml_file, batch_size=1, model_parallel=1)
-
-    inputs = ["I love Beijing, because"]
-    inputs = inputs * 10
 
     inputs_ids = generate_input_ids(1, 10)
     outputs = model.generate(inputs_ids, max_length=20, do_sample=False)
@@ -174,7 +170,7 @@ def run_qwen_4p_bs4(args):
     profiler_path = os.path.join(os.path.dirname(
         os.path.abspath(__file__)), "predict_profiler")
     os.system(f"rm -rf {profiler_path}")
-    profiler = Profiler(start_profile=False, output_path=profiler_path)
+    profiler = Profiler(start_profile=False, output_path=profiler_path, data_simplification=False)
     profiler.start()
     inputs_ids = generate_input_ids(8, 12)
     outputs = model.generate(inputs_ids, max_length=20, do_sample=False)

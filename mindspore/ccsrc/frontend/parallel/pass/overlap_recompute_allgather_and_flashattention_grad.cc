@@ -24,12 +24,12 @@
 #include <string>
 #include <queue>
 #include <utility>
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/pass/pass_utils.h"
@@ -198,22 +198,20 @@ void OverlapRecomputeAllGatherAndFlashAttentionGrad(const FuncGraphPtr &graph) {
     return;
   }
   auto manager = graph->manager();
-  FuncGraphPtr backward_graph = graph;
   for (const auto &each_graph : manager->func_graphs()) {
     if (IsCellReuseForwardGraph(each_graph)) {
       auto forward_graph = each_graph;
       // need to using the inlined backward_graph
-      backward_graph = GetCellReuseBackwardGraph(forward_graph);
+      auto backward_graph = GetCellReuseBackwardGraph(forward_graph);
       if (backward_graph == nullptr) {
         MS_LOG(WARNING)
           << "Failed to find backward cell reuse graph, skip pass 'overlap_gradmatmul_and_gradallreduce'.";
-        return;
+        continue;
       }
-      break;
+      OverlapRecomputeAGAndFlashAttentionGrad(backward_graph);
+      AddDependForRecomputedAllGatherAndGradientReduceScatter(backward_graph);
     }
   }
-  OverlapRecomputeAGAndFlashAttentionGrad(backward_graph);
-  AddDependForRecomputedAllGatherAndGradientReduceScatter(backward_graph);
 }
 }  // namespace parallel
 }  // namespace mindspore

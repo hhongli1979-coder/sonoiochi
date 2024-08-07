@@ -21,8 +21,8 @@
 #include <string>
 #include <algorithm>
 #include <queue>
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
@@ -30,7 +30,6 @@
 namespace mindspore {
 namespace parallel {
 namespace {
-constexpr char kAttrFineGrainedInterleavedBlockIndex[] = "fine_grained_interleaved_index";
 constexpr size_t kExpectInterleavedNum = 2;
 const size_t interleaved_size = 2;
 

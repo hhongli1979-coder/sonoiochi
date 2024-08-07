@@ -17,8 +17,8 @@
 #include <vector>
 #include <utility>
 #include <stack>
-#include "mindspore/core/ops/nn_optimizer_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/utils.h"
 #include "include/common/utils/anfalgo.h"
 
@@ -184,6 +184,9 @@ bool RemoveRedundantDepends(const FuncGraphPtr &func_graph, const FuncGraphManag
   for (auto &node : todos) {
     if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
       const auto &depend_cnode = node->cast<CNodePtr>();
+      if (depend_cnode->size() != kSizeThree) {
+        continue;
+      }
       if (users[depend_cnode].size() != 1 || !common::AnfAlgo::IsGraphKernel(users[depend_cnode].front().first)) {
         continue;
       }

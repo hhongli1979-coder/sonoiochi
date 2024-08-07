@@ -22,7 +22,7 @@
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "include/common/utils/python_adapter.h"
 #include "utils/log_adapter.h"
-#include "ops/structure_op_name.h"
+#include "op_def/structure_op_name.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/device/kernel_runtime_manager.h"
@@ -255,7 +255,7 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
 AscendTdtQueue::~AscendTdtQueue() {
   if (acl_handle_ != nullptr) {
     if (CALL_ASCEND_API(acltdtDestroyChannel, acl_handle_) != ACL_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Failed to destroy channel for tdt queue. The details refer to 'Ascend Error Message'.";
+      MS_LOG(ERROR) << "Failed to destroy channel for tdt queue. The details refer to 'Ascend Error Message'.";
     } else {
       tdt_handle::DelHandle(&acl_handle_);
       acl_handle_ = nullptr;

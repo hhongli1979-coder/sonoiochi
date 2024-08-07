@@ -187,6 +187,10 @@ constexpr auto kAttrReduction = "reduction";
 constexpr auto kAttrOutputNum = "output_num";
 constexpr auto kAttrOutputSize = "output_size";
 constexpr auto kAttrScales = "scales";
+constexpr auto kAttrScale = "scale";
+constexpr auto kAttrZeroPoint = "zero_point";
+constexpr auto kAttrScaleVec = "scale_vec";
+constexpr auto kAttrZeroPointVec = "zero_point_vec";
 constexpr auto kAttrSizeSplits = "size_splits";
 constexpr auto kAttrOutputDefault = "output_default";
 constexpr auto kAttrPrimitiveTarget = "primitive_target";
@@ -412,6 +416,7 @@ constexpr auto kAttrOriginInputShapes = "origin_input_shapes";
 constexpr char kAttrNotRemove[] = "not_remove";
 constexpr const char kAttrValueDepend[] = "value_depend";
 constexpr const char kAttrOnlyDependShape[] = "only_depend_shape";
+constexpr char kAttrFineGrainedInterleavedBlockIndex[] = "fine_grained_interleaved_index";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";

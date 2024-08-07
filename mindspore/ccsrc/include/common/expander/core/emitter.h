@@ -28,14 +28,14 @@
 #include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
 #include "ir/functor.h"
-#include "ops/array_op_name.h"
-#include "ops/comparison_op_name.h"
-#include "ops/framework_op_name.h"
-#include "ops/arithmetic_op_name.h"
-#include "ops/math_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/shape_calc.h"
-#include "ops/auto_generate/gen_ops_name.h"
+#include "op_def/array_op_name.h"
+#include "op_def/comparison_op_name.h"
+#include "op_def/framework_op_name.h"
+#include "op_def/arithmetic_op_name.h"
+#include "op_def/math_ops.h"
+#include "op_def/sequence_ops.h"
+#include "infer/shape_calc.h"
+#include "op_def/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace expander {
@@ -113,7 +113,7 @@ class COMMON_EXPORT Emitter {
   NodePtr Xlogy(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Xlogy", lhs, rhs); }
 
   NodePtr Select(const NodePtr &cond, const NodePtr &lhs, const NodePtr &rhs) {
-    auto [a, b] = UnifyDtype2(lhs, rhs);
+    auto [a, b] = UnifyDtype(lhs, rhs);
     return Emit(kSelectOpName, {cond, a, b});
   }
   NodePtr Less(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type = nullptr) {
@@ -333,27 +333,15 @@ class COMMON_EXPORT Emitter {
     auto node = UnifyDtypeAndEmit(op, lhs, rhs);
     return dst_type == nullptr ? node : Cast(node, dst_type);
   }
-  std::tuple<NodePtr, NodePtr> UnifyDtype2(const NodePtr &lhs, const NodePtr &rhs);
+  /// \brief Convert two tensors to the same dtype
+  std::tuple<NodePtr, NodePtr> UnifyDtype(const NodePtr &lhs, const NodePtr &rhs);
   NodePtr UnifyDtypeAndEmit(const std::string &op, const NodePtr &a, const NodePtr &b, const DAttr &attrs = {}) {
-    auto [lhs, rhs] = UnifyDtype2(a, b);
+    auto [lhs, rhs] = UnifyDtype(a, b);
     return Emit(op, {lhs, rhs}, attrs);
   }
 
   ExpanderInferPtr infer_{nullptr};
   ScopePtr scope_{nullptr};
-  inline static const std::vector<size_t> type_vector_ = [] {
-    std::vector<size_t> type_vector(kSparseTypeEnd + 1);
-    type_vector[kNumberTypeBool] = 1;
-    type_vector[kNumberTypeInt8] = 2;
-    type_vector[kNumberTypeUInt8] = 3;
-    type_vector[kNumberTypeInt16] = 4;
-    type_vector[kNumberTypeInt32] = 5;
-    type_vector[kNumberTypeInt64] = 6;
-    type_vector[kNumberTypeFloat16] = 7;
-    type_vector[kNumberTypeFloat32] = 8;
-    type_vector[kNumberTypeFloat64] = 9;
-    return type_vector;
-  }();
   static HashMap<std::string, ops::OpPrimCDefineFunc> &primc_func_cache() {
     static HashMap<std::string, ops::OpPrimCDefineFunc> cache{};
     return cache;

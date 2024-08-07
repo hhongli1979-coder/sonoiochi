@@ -12,12 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+from tests.mark_utils import arg_mark
 import numpy as np
 import pytest
 import math
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
+from mindspore import mutable
 from mindspore.common import dtype as mstype
 from mindspore.ops import auto_generate as P
 from mindspore.ops.function.nn_func import prompt_flash_attention, incre_flash_attention
@@ -85,9 +87,7 @@ class FusedInferAttentionScoreFunc(nn.Cell):
                         block_table, query_padding_size, kv_padding_size)
         return out
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_fused_infer_attention_score_pfa_bsh_fwd(context_mode):
     """
@@ -131,9 +131,7 @@ def test_fused_infer_attention_score_pfa_bsh_fwd(context_mode):
     np.testing.assert_allclose(fias_result_att.asnumpy(), pfa_attention_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_fused_infer_attention_score_pfa_bnsd_fwd(context_mode):
     """
@@ -175,9 +173,7 @@ def test_fused_infer_attention_score_pfa_bnsd_fwd(context_mode):
     np.testing.assert_allclose(attention_out.asnumpy(), fias_result_att.asnumpy(), rtol=5e-3, atol=5e-3)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_fused_infer_attention_score_bnsd_incre(context_mode):
     """
@@ -218,9 +214,7 @@ def test_fused_infer_attention_score_bnsd_incre(context_mode):
     assert fias_result_att.shape == ifa_out.shape
     np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_fused_infer_attention_score_bnsd_incre_antiquant(context_mode):
     """
@@ -265,9 +259,7 @@ def test_fused_infer_attention_score_bnsd_incre_antiquant(context_mode):
     assert fias_result_att.shape == ifa_out.shape
     np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_fused_infer_attention_score_bsh_incre(context_mode):
     """
@@ -305,9 +297,7 @@ def test_fused_infer_attention_score_bsh_incre(context_mode):
     assert fias_result_att.shape == ifa_out.shape
     np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_fused_infer_attention_score_bsh_incre_antiquant(context_mode):
     """
@@ -351,9 +341,7 @@ def test_fused_infer_attention_score_bsh_incre_antiquant(context_mode):
     assert fias_result_att.shape == ifa_out.shape
     np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=5e-3, atol=5e-3)
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_fused_infer_attention_score_pfa_bnsd_fwd_dynamic(context_mode):
     """
@@ -373,8 +361,8 @@ def test_fused_infer_attention_score_pfa_bnsd_fwd_dynamic(context_mode):
     key = Tensor(shape=[None, N, None, None], dtype=mstype.float16)
     value = Tensor(shape=[None, N, None, None], dtype=mstype.float16)
 
-    key_mut = [key]
-    value_mut = [value]
+    key_mut = mutable(input_data=(key,), dynamic_len=False)
+    value_mut = mutable(input_data=(value,), dynamic_len=False)
     net_fias = FusedInferAttentionScoreFunc(num_heads=Q_N, input_layout='BNSD', num_key_value_heads=N)
     net_fias.set_inputs(query, key_mut, value_mut, None, None,
                         None, None, None, None, None, None,
@@ -386,8 +374,8 @@ def test_fused_infer_attention_score_pfa_bnsd_fwd_dynamic(context_mode):
     query_v = Tensor(q, dtype=mstype.float16)
     key_v = Tensor(k, dtype=mstype.float16)
     value_v = Tensor(v, dtype=mstype.float16)
-    key_mut_v = [key_v]
-    value_mut_v = [value_v]
+    key_mut_v = mutable(input_data=(key_v,), dynamic_len=False)
+    value_mut_v = mutable(input_data=(value_v,), dynamic_len=False)
     fias_result = net_fias(query_v, key_mut_v, value_mut_v, None, None,
                            None, None, None, None, None, None,
                            None, None, None, None, None, None)

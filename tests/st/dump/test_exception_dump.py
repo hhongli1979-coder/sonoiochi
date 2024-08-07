@@ -14,7 +14,6 @@
 # ============================================================================
 import sys
 import os
-import pytest
 import tempfile
 import shutil
 import time
@@ -22,6 +21,7 @@ import numpy as np
 import mindspore as ms
 import mindspore.ops as ops
 from mindspore import Tensor
+from tests.mark_utils import arg_mark
 from dump_test_utils import generate_dump_json, check_dump_structure
 
 ms.set_context(mode=0, device_target='Ascend')
@@ -45,10 +45,7 @@ def run_exception_net():
     return out
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_exception_dump():
     """
     Feature: Test exception dump.
@@ -72,4 +69,29 @@ def test_exception_dump():
             if not os.path.exists(dump_file_path):
                 time.sleep(2)
         check_dump_structure(dump_path, dump_config_path, 1, 1, 1, execution_history=False)
+        del os.environ['MINDSPORE_DUMP_CONFIG']
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_acl_dump_exception():
+    """
+    Feature: Test exception dump.
+    Description: abnormal node should be dumped.
+    Expectation: The exception data is save.
+    """
+    if sys.platform != 'linux':
+        return
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
+        dump_path = os.path.join(tmp_dir, 'test_acl_dump_exception')
+        dump_config_path = os.path.join(tmp_dir, 'test_acl_dump_exception.json')
+        generate_dump_json(dump_path, dump_config_path, 'test_acl_dump_exception', 'exception_data')
+        os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
+        exec_network_cmd = ('cd {0}; python -c "from test_exception_dump import run_exception_net;'
+                            'run_exception_net()"').format(os.getcwd())
+        _ = os.system(exec_network_cmd)
+        exception_file_path = "./extra-info"
+        for _ in range(3):
+            if not os.path.exists(exception_file_path):
+                time.sleep(2)
+        assert os.path.exists(exception_file_path)
         del os.environ['MINDSPORE_DUMP_CONFIG']

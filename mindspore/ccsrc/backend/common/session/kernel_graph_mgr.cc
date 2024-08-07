@@ -20,8 +20,8 @@
 #include <utility>
 #include <functional>
 #include <unordered_map>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
@@ -977,7 +977,7 @@ void KernelGraphMgr::InitInternalOutputParameter(const AnfNodePtr &out_node, con
     MS_EXCEPTION_IF_NULL(shape);
     if (shape->isa<abstract::NoShape>()) {
       abstract = std::make_shared<abstract::AbstractScalar>(TypeIdToType(type));
-    } else if (shape->isa<abstract::DynamicSequenceShape>()) {
+    } else if (shape->isa<abstract::DynamicSequenceShape>() || shape->isa<abstract::TupleShape>()) {
       return;
     } else {
       abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(type), shape->cast<abstract::BaseShapePtr>());
