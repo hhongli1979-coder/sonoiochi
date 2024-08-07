@@ -334,6 +334,8 @@ from mindspore.ops.function.math_func import tan
 
 from mindspore.ops.auto_generate import trace_ext as trace
 
+# 538
+from mindspore.ops.function.math_func import histc_ext as histc
 
 # 610
 from mindspore.ops.function.math_func import nan_to_num
@@ -1438,6 +1440,9 @@ __all__ = [
     'tril',
 
     # 305
+
+    # 538
+    'histc',
 
     # 610
     'nan_to_num',
