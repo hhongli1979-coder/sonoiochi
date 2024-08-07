@@ -1909,7 +1909,7 @@ void KernelGraphMgr::SetReturnNode(const AnfNodePtr &node, KernelGraph *graph) {
             (void)make_tuple_inputs.emplace_back(getitem);
           }
         } else {
-          param_begin++;
+          ++param_begin;
           (void)make_tuple_inputs.emplace_back(input);
         }
       }
