@@ -28,6 +28,7 @@
 #include "ir/signature.h"
 #include "pybind11/pybind11.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/backend/visible.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -42,7 +43,7 @@ using PrimitivePyAdapterPtr = std::shared_ptr<PrimitivePyAdapter>;
 class PrimitiveFunctionAdapter;
 using PrimitiveFunctionAdapterPtr = std::shared_ptr<PrimitiveFunctionAdapter>;
 
-class PrimitivePy : public Primitive {
+class  PrimitivePy : public Primitive {
  public:
   explicit PrimitivePy(const std::string &name);
   PrimitivePy(const PrimitivePy &prim_py);
@@ -61,7 +62,7 @@ class PrimitivePy : public Primitive {
   void RemoveBackwardHookFn(const int &key);
   BaseRef RunHookFunction(const VectorRef &args) const;
   BaseRef RunCellCustomBpropFunction(const py::tuple &py_args) const;
-  BaseRef RunCustomOpBpropFunction(const py::tuple &py_args) const;
+  BaseRef RunCustomOpBpropFunction(const py::tuple &ori_py_args) const;
   BaseRef RunCellHookFunction(const py::tuple &py_args) const;
   BaseRef RunVariableHookFunction(const py::tuple &py_args, bool is_tensor_hook) const;
   BaseRef RunComputeFunction(const VectorRef &args) const override;
