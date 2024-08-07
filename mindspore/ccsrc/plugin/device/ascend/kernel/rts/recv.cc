@@ -15,6 +15,9 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/recv.h"
+
+#include "plugin/device/ascend/hal/device/ascend_event.h"
+#include "ir/device_event.h"
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -41,6 +44,15 @@ bool RecvKernel::Init(const AnfNodePtr &anf_node) {
     event_ = reinterpret_cast<aclrtEvent>(GetValue<uintptr_t>(primitive->GetAttr(kAttrWaitEvent)));
   }
   MS_LOG(INFO) << "recv op event_id_: " << event_id_ << ", record_stream_id_ : " << record_stream_id_ << ".";
+
+  for (int i = 0; i < 10000; i++) {
+    if (common::GetEnv("EVENT_EX") != "1") {
+      events_.emplace(new AscendEvent(ACL_EVENT_SYNC));
+    } else {
+      events_.emplace(new AscendEvent());
+    }
+  }
+
   return true;
 }
 
@@ -48,6 +60,12 @@ bool RecvKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<K
                         const std::vector<KernelTensor *> &, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(event_);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  
+  for (auto e : events_) {
+    e->RecordEvent(1);
+    e->WaitEvent(0);
+  }
+
   auto status = CALL_ASCEND_API(aclrtStreamWaitEvent, stream_ptr, event_);
   if (status != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Recv aclrtStreamWaitEvent failed!";

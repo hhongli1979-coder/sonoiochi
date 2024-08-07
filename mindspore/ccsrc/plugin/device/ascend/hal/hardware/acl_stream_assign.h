@@ -18,15 +18,17 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_ACL_STREAM_ASSIGN_H_
 
 #include <functional>
-#include <unordered_map>
+#include <list>
 #include <map>
+#include <memory>
+#include <queue>
 #include <set>
 #include <string>
-#include <queue>
-#include <vector>
-#include <memory>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <vector>
+
 #include "include/backend/kernel_graph.h"
 #include "include/common/utils/contract.h"
 

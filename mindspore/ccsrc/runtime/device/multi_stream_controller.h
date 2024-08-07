@@ -20,8 +20,10 @@
 #include <atomic>
 #include <functional>
 #include <list>
+#include <map>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -30,6 +32,7 @@
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/backend/visible.h"
 #include "runtime/hardware/device_context.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -75,16 +78,24 @@ class BACKEND_EXPORT EventPool {
   EventPool(const EventPool &) = delete;
   EventPool &operator=(const EventPool &) = delete;
 
-  // Get event from pool, event was wrapper by shared_ptr.
+  // Get event from pool, event was wrapped by shared_ptr.
   DeviceEventPtr Get();
 
  private:
+  DeviceEvent *SearchEvent();
+  inline DeviceEvent *GenerateEvent();
+  inline DeviceEvent *TryPullEvent();
+  inline DeviceEvent *SyncPullEvent();
+  inline DeviceEventPtr WrapEvent(DeviceEvent *event);
+
   std::mutex mutex_;
   bool expired_{false};
-  // Pool will just create event before reach core size, use half of size limits as core size.
-  size_t core_size_{32768};
+  // Pool will just create event before reach core size, use one quarter of size limits as core size.
+  size_t core_size_{16384};
   size_t size_{0};
   std::function<DeviceEventPtr(void)> event_creator_;
+  std::map<uint32_t, DeviceEvent *> id_events_;
+  // events_ cached all events that can be reused.
   std::list<DeviceEvent *> events_;
   // cached_events_ hold shared ptr of event, since device res manager return a smart pointer.
   std::list<DeviceEventPtr> cached_events_;

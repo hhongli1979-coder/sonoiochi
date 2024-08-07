@@ -31,9 +31,10 @@ AscendEvent::AscendEvent() {
 }
 
 AscendEvent::AscendEvent(uint32_t flag) {
-  auto ret = CALL_ASCEND_API(aclrtCreateEventWithFlag, &event_, flag);
+  auto ret = CALL_ASCEND_API(aclrtCreateEventExWithFlag, &event_, flag);
+  support_reset_ = false;
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "aclrtCreateEventWithFlag failed, ret:" << ret;
+    MS_LOG(ERROR) << "aclrtCreateEventExWithFlag failed, ret :" << ret << ".";
     event_ = nullptr;
   }
   MS_LOG(DEBUG) << "Create ascend event success, flag : " << flag << ".";
@@ -91,9 +92,11 @@ void AscendEvent::WaitEvent() {
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "aclrtStreamWaitEvent failed, ret:" << ret;
   }
-  ret = CALL_ASCEND_API(aclrtResetEvent, event_, wait_stream_);
-  if (ret != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << ret;
+  if (support_reset_) {
+    ret = CALL_ASCEND_API(aclrtResetEvent, event_, wait_stream_);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << ret;
+    }
   }
   need_wait_ = false;
 }
@@ -105,10 +108,12 @@ bool AscendEvent::WaitEvent(uint32_t stream_id) {
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "aclrtStreamWaitEvent failed, ret:" << ret;
   }
-  // Reset event after wait so that event can be reused.
-  ret = CALL_ASCEND_API(aclrtResetEvent, event_, wait_stream_);
-  if (ret != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << ret;
+  if (support_reset_) {
+    // Reset event after wait so that event can be reused.
+    ret = CALL_ASCEND_API(aclrtResetEvent, event_, wait_stream_);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << ret;
+    }
   }
   need_wait_ = false;
   return true;
