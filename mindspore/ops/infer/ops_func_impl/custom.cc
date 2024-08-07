@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <string>
 
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE) && !defined(__APPLE__)
 #include <dlfcn.h>
 #include "pipeline/jit/ps/static_analysis/prim.h"
 #include "pybind_api/ir/primitive_py.h"
@@ -37,7 +37,7 @@ constexpr auto kFuncName = "func_name";
 constexpr auto kAOTFuncType = "aot";
 constexpr auto kRegOpName = "reg_op_name";
 
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE) && !defined(__APPLE__)
 std::vector<AbstractBasePtr> GetInputAbstract(const std::string &op_name,
                                               const std::vector<AbstractBasePtr> &input_args) {
   if (input_args.size() != 1) {
@@ -57,7 +57,7 @@ std::vector<AbstractBasePtr> GetInputAbstract(const std::string &op_name,
 
 BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE) && !defined(__APPLE__)
   auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
   MS_LOG(DEBUG) << "Start infer shape for " << op_type;
   MS_VLOG(VL_CUSTOM_OP) << "Start infer shape for " << op_type;
@@ -148,7 +148,7 @@ BaseShapePtr CustomFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr CustomFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(BUILD_LITE) && !defined(__APPLE__)
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
   MS_LOG(DEBUG) << "Start infer type for " << op_type;

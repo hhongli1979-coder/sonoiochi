@@ -43,7 +43,7 @@ using PrimitivePyAdapterPtr = std::shared_ptr<PrimitivePyAdapter>;
 class PrimitiveFunctionAdapter;
 using PrimitiveFunctionAdapterPtr = std::shared_ptr<PrimitiveFunctionAdapter>;
 
-class PrimitivePy : public Primitive {
+class PYBOOST_API PrimitivePy : public Primitive {
  public:
   explicit PrimitivePy(const std::string &name);
   PrimitivePy(const PrimitivePy &prim_py);
