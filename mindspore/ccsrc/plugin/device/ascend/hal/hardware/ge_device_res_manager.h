@@ -151,6 +151,7 @@ class GeDeviceResManager : public DeviceResManager {
   KernelRuntime *runtime_instance_ = nullptr;
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODE
   bool is_use_cpu_memory_ = false;
+  DynamicMemPoolBestFit *mem_pool_;
 };
 }  // namespace ascend
 }  // namespace device
