@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
+#include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/dummy_ascend_collective_comm_lib.h"
@@ -117,8 +118,8 @@ class GeDeviceResManager : public DeviceResManager {
     const override;
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
   GetPersistentMemBlocksInfoStatistics() const override;
-  void ResetMaxMemoryReserved() const override;
-  void ResetMaxMemoryAllocated() const override;
+  void ResetMaxMemoryReserved() override;
+  void ResetMaxMemoryAllocated() override;
 
   transform::GeAllocatorPtr GetAllocator() { return std::make_shared<GeAllocator>(this); }
 
@@ -153,7 +154,7 @@ class GeDeviceResManager : public DeviceResManager {
   KernelRuntime *runtime_instance_ = nullptr;
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODE
   bool is_use_cpu_memory_ = false;
-  DynamicMemPoolBestFit *mem_pool_;
+  DynamicMemPool *mem_pool_;
 };
 }  // namespace ascend
 }  // namespace device

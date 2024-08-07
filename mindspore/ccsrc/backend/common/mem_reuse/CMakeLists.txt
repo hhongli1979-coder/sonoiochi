@@ -7,7 +7,8 @@ endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -Wno-user-defined-warnings -Wno-inconsistent-missing-override \
-        -Wno-overloaded-virtual -Wno-unused-const-variable -Wno-pessimizing-move")
+        -Wno-overloaded-virtual -Wno-unused-const-variable -Wno-pessimizing-move -finline-functions -funswitch-loops \
+        -fgcse-after-reload -finline-small-functions -fpredictive-commoning")
 endif()
 
 set_property(SOURCE ${_PREACTIVATE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS

@@ -17,53 +17,82 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_MEMORY_POOL_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_MEMORY_POOL_H_
 
+#include <atomic>
 #include <memory>
 #include <string>
+
 #include "utils/hash_map.h"
+#include "utils/ms_context.h"
+#include "utils/ms_utils.h"
+
+#include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include "plugin/device/ascend/hal/device/abstract_ascend_memory_pool.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-class AscendMemoryPool : public DynamicMemPoolBestFit {
+class DefaultAscendMemoryPool : public AbstractAscendMemoryPool, public AbstractDynamicMemPool {
  public:
-  ~AscendMemoryPool() override = default;
+  DefaultAscendMemoryPool();
+  DefaultAscendMemoryPool(const DefaultAscendMemoryPool &) = delete;
+  DefaultAscendMemoryPool &operator=(const DefaultAscendMemoryPool &) = delete;
+  ~DefaultAscendMemoryPool() override = default;
+
+  std::string GetMemoryPoolType() const override { return "DefaultAscendMemoryPool"; }
+
+  DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
+                              uint32_t stream_id = kDefaultStreamIndex) override;
+  void FreeTensorMem(const DeviceMemPtr &device_addr) override;
+};
+
+class BestFitAscendMemoryPool : public AbstractAscendMemoryPool, public DynamicMemPoolBestFit {
+ public:
+  BestFitAscendMemoryPool();
+  BestFitAscendMemoryPool(const BestFitAscendMemoryPool &) = delete;
+  BestFitAscendMemoryPool &operator=(const BestFitAscendMemoryPool &) = delete;
+  ~BestFitAscendMemoryPool() override = default;
+
+  void SetMemPoolBlockSize(size_t available_device_mem_size) override {
+    return AbstractAscendMemoryPool::SetMemPoolBlockSize(available_device_mem_size);
+  }
+
+  size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false) override {
+    return AbstractAscendMemoryPool::CalMemBlockAllocSize(size, from_persistent_mem, need_recycle);
+  }
+
+  const bool IsEnableEagerFree() const override { return AbstractAscendMemoryPool::IsEnableEagerFree(); }
+
+  std::string GetMemoryPoolType() const override { return "BestFitAscendMemoryPool"; }
+
+  DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
+                              uint32_t stream_id = kDefaultStreamIndex) override;
+  void FreeTensorMem(const DeviceMemPtr &device_addr) override;
+};
+
+class AscendMemoryPool {
+ public:
   AscendMemoryPool(const AscendMemoryPool &) = delete;
   AscendMemoryPool &operator=(const AscendMemoryPool &) = delete;
 
-  size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override;
-  bool FreeDeviceMem(const DeviceMemPtr &addr) override;
-  size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr) override;
-  size_t GetMaxUsedMemSize() const override;
-  size_t GetVmmUsedMemSize() const override;
-  size_t free_mem_size() override;
-  uint64_t total_mem_size() const override;
-  std::string GetMemoryPoolType() const override { return "Ascend"; }
-  // Set mem pool block size
-  void SetMemPoolBlockSize(size_t available_device_mem_size) override;
-
-  void ResetIdleMemBuf() const;
-
-  static AscendMemoryPool &GetInstance() {
-    static AscendMemoryPool instance;
-    return instance;
+  static AbstractAscendMemoryPool &GetInstance() {
+    static std::once_flag flag;
+    std::call_once(flag, [&]() {
+      // New memory pool not support mem tracker / mem profiler / GE currently.
+      if (common::IsDisableRuntimeConfig(common::kRuntimeGeKernel) ||
+          MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM) ||
+          common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
+          common::IsEnableAllocConfig(common::kAllocMemoryPool)) {
+        instance_ = std::make_shared<BestFitAscendMemoryPool>();
+      } else {
+        instance_ = std::make_shared<DefaultAscendMemoryPool>();
+      }
+    });
+    return *instance_;
   }
 
- protected:
-  // Calculate memory block required alloc size when adding the memory block.
-  size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle) override;
-
-  // The related interface of device memory eager free.
-  const bool IsEnableEagerFree() const override;
-  const bool SyncAllStreams() override;
-  size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) override;
-  size_t FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) override;
-
  private:
-  AscendMemoryPool();
-  std::mutex mutex_;
-  // overflow memory info, key is kernel, val is memory ptr
-  mindspore::HashMap<std::string, void *> overflow_memory_info_map_;
+  static std::shared_ptr<AbstractAscendMemoryPool> instance_;
 };
 }  // namespace ascend
 }  // namespace device
