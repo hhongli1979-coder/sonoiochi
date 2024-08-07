@@ -1742,10 +1742,9 @@ PrimitivePtr PyBoost::ConvertPrimitive(const py::object &obj) {
     // Custom operator's infer type and backpropagation are defined on the Python side.
     if (adapter->name() != kCustomOpName) {
       return std::make_shared<Primitive>(adapter->name(), adapter->attrs());
-    } else {
-      prim = std::make_shared<PrimitivePy>(obj);
-      adapter->set_attached_primitive(prim);
     }
+    prim = std::make_shared<PrimitivePy>(obj);
+    adapter->set_attached_primitive(prim);
 #else
     prim = std::make_shared<PrimitivePy>(obj);
     adapter->set_attached_primitive(prim);
