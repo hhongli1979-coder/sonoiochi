@@ -80,7 +80,8 @@ const std::map<ProtoDataType, mindspore::TypeId> kDataTypetoMSTypeMap = {
   {ProtoDataType::DT_STRING, mindspore::TypeId::kObjectTypeString},
   {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16},
   {ProtoDataType::DT_COMPLEX64, mindspore::TypeId::kNumberTypeComplex64},
-  {ProtoDataType::DT_COMPLEX128, mindspore::TypeId::kNumberTypeComplex128}};
+  {ProtoDataType::DT_COMPLEX128, mindspore::TypeId::kNumberTypeComplex128},
+  {ProtoDataType::DT_INT4, mindspore::TypeId::kNumberTypeInt4}};
 
 inline uint64_t UnpackUint64Value(const char *ptr) {
 #if defined(__APPLE__)
@@ -94,6 +95,20 @@ inline std::string IntToHexString(const uint64_t value) {
   std::stringstream ss;
   ss << "0x" << std::hex << value;
   return ss.str();
+}
+
+void SplitInt8(tensor::Tensor* int4_tensor, tensor::Tensor* int8_tensor, size_t data_len) {
+  int8* src_data = statistic_cast<int8*>(int4_tensor->data_c());
+  int8* dst_data = statistic_cast<int8*>(int8_tensor->data_c());
+  for (size_t i = 0; i < data_len; ++i){
+    int8 s = *src_data;
+    int8 t = s >> 4;
+    *dst_data = t;
+    ++dst_data;
+    *dst_data = s & 0xf;
+    ++dst_data;
+    ++src_data;
+  }
 }
 
 template <typename T>
@@ -304,6 +319,10 @@ bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info
   if (dump_tensor_info.trans_buf) {
     if (dump_tensor_info.trans_buf->data_type_c() == TypeId::kNumberTypeBFloat16) {
       trans_buf = std::make_shared<tensor::Tensor>(*dump_tensor_info.trans_buf, TypeId::kNumberTypeFloat32);
+    } else if (dump_tensor_info.trans_buf->data_type_c() == TypeId::kNumberTypeInt4) {
+      auto tensor_int8 = std::make_shared<tensor::Tensor>(TypeId::kNumberTypeInt8, dump_tensor_info.trans_buf->shape_c());
+      SplitInt8(&dump_tensor_info.trans_buf, &tensor_int8);
+      trans_buf = tensor_int8;
     } else {
       trans_buf = dump_tensor_info.trans_buf;
     }
@@ -311,6 +330,10 @@ bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info
     std::shared_ptr<tensor::Tensor> bfloat16_tensor = std::make_shared<tensor::Tensor>(
       dump_tensor_info.data_type, dump_tensor_info.host_shape, dump_tensor_info.data_ptr, dump_tensor_info.data_size);
     trans_buf = std::make_shared<tensor::Tensor>(*bfloat16_tensor, TypeId::kNumberTypeFloat32);
+  } else if (dump_tensor_info.data_type == TypeId::kNumberTypeInt8) {
+    auto tensor_int8 = std::make_shared<tensor::Tensor>(TypeId::kNumberTypeInt8, dump_tensor_info.host_shape);
+    SplitInt8(&dump_tensor_info.data_ptr, &tensor_int8);
+    trans_buf = tensor_int8;
   }
   bool dump_succ = false;
   if (trans_buf) {
