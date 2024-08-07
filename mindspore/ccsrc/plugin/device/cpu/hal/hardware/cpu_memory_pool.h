@@ -20,12 +20,12 @@
 #include <memory>
 #include <string>
 #include "utils/ms_utils.h"
-#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
-class BACKEND_EXPORT CPUMemoryPool : public DynamicMemPoolBestFit {
+class BACKEND_EXPORT CPUMemoryPool : public AbstractDynamicMemPool {
  public:
   ~CPUMemoryPool() override = default;
 

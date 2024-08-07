@@ -265,12 +265,12 @@ GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
   return mem_pool_->PersistentMemBlocksInfoStatistics();
 }
 
-void GeDeviceResManager::ResetMaxMemoryReserved() const {
+void GeDeviceResManager::ResetMaxMemoryReserved() {
   MS_EXCEPTION_IF_NULL(mem_pool_);
   mem_pool_->ResetMaxMemReserved();
 }
 
-void GeDeviceResManager::ResetMaxMemoryAllocated() const {
+void GeDeviceResManager::ResetMaxMemoryAllocated() {
   MS_EXCEPTION_IF_NULL(mem_pool_);
   mem_pool_->ResetMaxMemAllocated();
 }
