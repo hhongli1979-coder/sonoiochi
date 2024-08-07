@@ -27,10 +27,25 @@
 #include "utils/hash_set.h"
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
+#include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/split_model/split_model_factory.h"
+#include "backend/common/graph_kernel/core/graph_kernel_splitter_rebuild.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore::graphkernel {
 namespace {
+mindspore::HashMap<AnfNodePtr, size_t> GetTopoSortMap(const FuncGraphPtr &func_graph) {
+  mindspore::HashMap<inner::NodePtr, AnfNodePtr> op_node_map;
+  auto lg = GkUtils::AnfGraph2LiteGraph(func_graph, &op_node_map);
+  MS_LOG(DEBUG) << "Litegraph: " << lg->ToString();
+  // use the original node index to sort the split_plan's nodes.
+  mindspore::HashMap<AnfNodePtr, size_t> node_idx_map;
+  for (size_t i = 0; i < lg->ops().size(); ++i) {
+    node_idx_map[op_node_map[lg->ops()[i]]] = i;
+  }
+  return node_idx_map;
+}
+
 void TraverseFuncGraphFromCNode(const CNodePtr &cnode, const std::function<void(AnfNodePtr &)> &callback) {
   mindspore::HashSet<AnfNodePtr> visited;
   std::queue<AnfNodePtr> que;
@@ -156,6 +171,16 @@ class Area {
   const mindspore::HashSet<AnfNodePtr> &nodes() const { return nodes_; }
   const std::vector<AnfNodePtr> &spy_cnodes() const { return spy_cnodes_; }
 
+  void SortTraitors(const mindspore::HashMap<AnfNodePtr, size_t> &node_idx_map) {
+    std::sort(traitor_nodes_.begin(), traitor_nodes_.end(), [&node_idx_map](const AnfNodePtr &a, const AnfNodePtr &b) {
+      auto a_it = node_idx_map.find(a);
+      MS_EXCEPTION_IF_CHECK_FAIL(a_it != node_idx_map.end(), a->ToString() + " is not in toposort!");
+      auto b_it = node_idx_map.find(b);
+      MS_EXCEPTION_IF_CHECK_FAIL(b_it != node_idx_map.end(), b->ToString() + " is not in toposort!");
+      return a_it->second < b_it->second;
+    });
+  }
+
  private:
   // This is a CNode that does not belong to this area.
   bool IsExternalCNode(const AnfNodePtr &node) const { return node->isa<CNode>() && this->nodes_.count(node) == 0; }
@@ -186,6 +211,11 @@ class AreaGraph {
     return area_graph;
   }
 
+  void SortTraitors(const mindspore::HashMap<AnfNodePtr, size_t> &node_idx_map) {
+    for (auto &area : areas_) {
+      area.SortTraitors(node_idx_map);
+    }
+  }
   // Split the graph to multiple areas, and reconnect the edges between the areas.
   // The output `main_cnodes` is a topo-sorted cnode list in main graph, holding the new sub_func_graphs.
   // The output `cnode_group_id` represents the indices of main_cnodes before topo-sorting.
@@ -337,20 +367,11 @@ class Splitter {
     if (!split_schemer_->Split(ori_sub_func_graph)) {
       return false;
     }
-
-    auto area_graph = AreaGraph::BuildAreaGraph(split_schemer_->split_plan());
-    if (area_graph == nullptr) {
-      return false;
+    if (common::GetEnv("MS_DEV_USE_OLD_REBUILD") == "on") {
+      MS_LOG(WARNING) << "Use old rebuild plan";
+      return RebuildGraphWithAreaGraph();
     }
-
-    // The output new_subgraph_cnodes are topo sorted, use a list to store its order in split_plan.
-    std::vector<size_t> cnodes_group_id;
-    area_graph->SplitGraph(main_func_graph_, &new_subgraph_cnodes_, &cnodes_group_id,
-                           [this](const Area &area) { this->AreaExpand(area); });
-
-    RebuildGraph(cnodes_group_id);
-
-    return true;
+    return RebuildGraph();
   }
 
   static SplitterPtr MakeSplitter(const CNodePtr &main_cnode, const SplitSchemerPtr &split_schemer) {
@@ -365,6 +386,31 @@ class Splitter {
   ~Splitter() = default;
 
  private:
+  bool RebuildGraph() {
+    Rebuilder(old_subgraph_cnode_, split_schemer_, param_to_main_graph_node_map_).Rebuild();
+    return true;
+  }
+
+  bool RebuildGraphWithAreaGraph() {
+    auto area_graph = AreaGraph::BuildAreaGraph(split_schemer_->split_plan());
+    if (area_graph == nullptr) {
+      return false;
+    }
+    if (common::GetEnv("MS_DEV_GRAPH_KERNEL_TOPOSORT") == "on") {
+      MS_LOG(WARNING) << "Toposort old rebuild plan";
+      auto node_idx_map = GetTopoSortMap(GetCNodeFuncGraph(old_subgraph_cnode_));
+      area_graph->SortTraitors(node_idx_map);
+    }
+
+    // The output new_subgraph_cnodes are topo sorted, use a list to store its order in split_plan.
+    std::vector<size_t> cnodes_group_id;
+    area_graph->SplitGraph(main_func_graph_, &new_subgraph_cnodes_, &cnodes_group_id,
+                           [this](const Area &area) { this->AreaExpand(area); });
+
+    RebuildGraph(cnodes_group_id);
+
+    return true;
+  }
   // Maintain new subgraphs in main graph.
   void RebuildGraph(const std::vector<size_t> &cnodes_group_id) {
     BindFuncGraph();
@@ -565,7 +611,7 @@ class Splitter {
   std::vector<AnfNodePtr> maingraph_nodes_;    // The nodes in main graph finally, include "call" and inlined node
   SplitSchemerPtr split_schemer_;
   mindspore::HashMap<ParameterPtr, AnfNodePtr> param_to_main_graph_node_map_;
-};
+};  // namespace
 
 class CppCostModelSplitSchemer : public CommonSplitSchemer {
  public:
@@ -628,6 +674,24 @@ bool GraphKernelSplitter::TrySplit(const CNodePtr &sub_root_cnode) {
   return result;
 }
 
+namespace {
+void SetKernelInfo(const FuncGraphPtr &func_graph) {
+  auto nodes = TopoSort(func_graph->get_return());
+  for (auto iter = nodes.cbegin(); iter != nodes.cend(); ++iter) {
+    auto node = (*iter)->cast<CNodePtr>();
+    if (node != nullptr) {
+      if (node->HasAttr("kNeedKernelInfo")) {
+        Callback::Instance()->SetGraphKernelNodeKernelInfo(node);
+        node->EraseAttr("kNeedKernelInfo");
+      } else if (node->HasAttr("kNeedResetKernelInfo")) {
+        Callback::Instance()->ResetKernelInfo(node);
+        node->EraseAttr("kNeedResetKernelInfo");
+      }
+    }
+  }
+}
+}  // namespace
+
 bool GraphKernelSplitter::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto mng = func_graph->manager();
@@ -645,6 +709,9 @@ bool GraphKernelSplitter::Run(const FuncGraphPtr &func_graph) {
     if (node != nullptr && AnfUtils::IsGraphKernel(node)) {
       changed = TrySplit(node) || changed;
     }
+  }
+  if (changed && common::GetEnv("MS_DEV_USE_OLD_REBUILD") != "on") {
+    SetKernelInfo(func_graph);
   }
   mng->RemoveRoots();
   mng->KeepRoots({func_graph});
