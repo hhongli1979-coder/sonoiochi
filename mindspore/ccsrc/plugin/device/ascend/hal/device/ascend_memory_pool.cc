@@ -33,6 +33,28 @@ namespace ascend {
 static const size_t ASCEND_COMMON_POOL_ALLOC_UNIT_SIZE_FOR_GRAPH_RUN_MODE = 8 << 20;
 constexpr char kGlobalOverflowWorkspace[] = "GLOBAL_OVERFLOW_WORKSPACE";
 
+uint64_t Get() {
+  auto ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+
+DeviceMemPtr AscendMemoryPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
+                                              uint32_t stream_id) {
+  auto start = Get();
+  auto ret = SimpleDynamicMemPool::AllocTensorMem(size, from_persistent_mem, need_recycle, stream_id);
+  auto cost = Get() - start;
+  MS_LOG(WARNING) << "TEST - Alloc tensor mem cost : " << cost;
+  return ret;
+}
+
+void AscendMemoryPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  auto start = Get();
+  SimpleDynamicMemPool::FreeTensorMem(device_addr);
+  auto cost = Get() - start;
+  MS_LOG(WARNING) << "TEST - Free tensor mem cost : " << cost;
+}
+
 AscendMemoryPool::AscendMemoryPool() { SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled()); }
 
 void AscendMemoryPool::SetMemPoolBlockSize(size_t available_device_mem_size) {
