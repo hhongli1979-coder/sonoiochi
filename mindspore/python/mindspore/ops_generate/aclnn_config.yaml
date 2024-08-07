@@ -309,3 +309,6 @@ MatrixInverseExt: 'aclnnInverse'
 MedianExt: 'aclnnMedian'
 
 # 301
+
+# 538
+HistcExt: 'aclnnHistc'
