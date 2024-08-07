@@ -1211,6 +1211,20 @@ ValuePtrList AutoGrad::PaddingGradientInput(const ValuePtr &grad, size_t output_
   return gradients;
 }
 
+void AutoGrad::ReleaseVariableResource(autograd::FuncVariable *func_variable) {
+  MS_EXCEPTION_IF_NULL(func_variable);
+  const auto &forward = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor();
+  if (forward->enable_async()) {
+    const auto task = [func_variable]() { func_variable->Release(); };
+    const auto &bprop_queue = runtime::Pipeline::Get().bprop_stage();
+    if (!bprop_queue->Push(new (std::nothrow) BpropTask(std::move(task)))) {
+      bprop_queue->CheckException();
+    }
+  } else {
+    func_variable->Release();
+  }
+}
+
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
   if (py::isinstance<tensor::BaseTensor>(obj)) {
     return obj.cast<tensor::BaseTensorPtr>()->id();

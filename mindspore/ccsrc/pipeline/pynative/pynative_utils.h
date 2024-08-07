@@ -251,6 +251,7 @@ struct AutoGrad {
   static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
   static ValuePtrList CallBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in);
   static ValuePtrList PaddingGradientInput(const ValuePtr &grad, size_t output_size, size_t input_index);
+  static void ReleaseVariableResource(autograd::FuncVariable *func_variable);
 };
 
 // Some common functions used in both jit and PackFunc grad

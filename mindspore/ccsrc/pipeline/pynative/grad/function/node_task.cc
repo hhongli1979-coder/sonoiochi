@@ -15,27 +15,24 @@
  */
 
 #include "pipeline/pynative/grad/function/node_task.h"
-
-#include "func_grad.h"
+#include "pipeline/pynative/grad/function/func_grad.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace pynative {
-runtime::AsyncRQueue *BackWardRunner::GetRunQueue() {
-  if (queue_index_ == 0) {
-    ++queue_index_;
+runtime::AsyncRQueue *BackwardRunner::GetRunQueue(bool switch_to_another_thread) {
+  if (switch_to_another_thread) {
     return runtime::Pipeline::Get().frontend_stage().get();
   }
-  --queue_index_;
   return runtime::Pipeline::Get().bprop_assist_stage().get();
 }
 
-bool BackWardRunner::IsFinish() const { return func_grad_->task_num_ == 0; }
+bool BackwardRunner::IsFinish() const { return func_grad_->task_num_ == 0; }
 
-void BackWardRunner::CreateTask(const std::shared_ptr<autograd::Variable> &variable, InputBuffer &&input_buffer) {
+void BackwardRunner::CreateTask(const std::shared_ptr<autograd::FuncVariable> &variable, InputBuffer &&input_buffer) {
   auto task = [this, variable, buffer = std::move(input_buffer)]() {
-    Run(variable->func_node(), buffer);
+    Run(variable.get(), buffer);
     --func_grad_->task_num_;
     if (IsFinish()) {
       func_grad_->async_variable.is_finished_ = true;
@@ -50,26 +47,40 @@ void BackWardRunner::CreateTask(const std::shared_ptr<autograd::Variable> &varia
   ++func_grad_->task_num_;
 }
 
-void BackWardRunner::Run(const autograd::BackwardNodePtr &fn, const InputBuffer &input_buffer) {
-  MS_EXCEPTION_IF_NULL(fn);
-  MS_LOG(DEBUG) << "Begin calculate op: " << fn->name() << " gradients!";
+void BackwardRunner::Run(autograd::FuncVariable *func_variable, const InputBuffer &input_buffer) {
+  MS_EXCEPTION_IF_NULL(func_variable);
+  const auto &fn_node = func_variable->func_node();
+  MS_LOG(DEBUG) << "Begin calculate op: " << fn_node->name() << " gradients!";
   auto gradient_in = input_buffer.value_list_;
   MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
   // If register hook by weight, and weight in recompute cell.So, hook will execute, which is not expect.
   if (!is_run_recompute_) {
-    gradient_in = PyNativeAlgo::AutoGrad::CallBackwardHooks(fn->op_output(), &gradient_in);
+    gradient_in = PyNativeAlgo::AutoGrad::CallBackwardHooks(fn_node->op_output(), &gradient_in);
   }
-  auto gradient_out = fn->CallBackward(gradient_in);
+  auto gradient_out = fn_node->CallBackward(gradient_in);
   MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
 
+  if (func_variable->is_leaf()) {
+    MS_LOG(DEBUG) << "Get leaf node " << func_variable->ToString();
+    if (gradient_out.empty() || gradient_out[0]->isa<None>()) {
+      MS_LOG(EXCEPTION) << func_variable->ToString() << ", "
+                        << (gradient_out.empty() ? "grad is empty" : "grad is kNone");
+    }
+    auto grad_tensor = gradient_out[0]->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(grad_tensor);
+    func_variable->set_grad(grad_tensor);
+  }
+  PyNativeAlgo::AutoGrad::ReleaseVariableResource(func_variable);
+
   std::lock_guard<std::mutex> lock_guard(mutex_);
-  for (size_t i = 0; i < fn->next_edges().size(); ++i) {
-    const auto &next_edge = fn->next_edges()[i];
-    const auto &last_variable = next_edge.variable;
+  for (size_t i = 0; i < fn_node->next_edges().size(); ++i) {
+    const auto &next_edge = fn_node->next_edges()[i];
+    const auto &last_variable = std::dynamic_pointer_cast<autograd::FuncVariable>(next_edge.variable);
+    MS_EXCEPTION_IF_NULL(last_variable);
 
     // If network not calculate inputs grad, some op will be pruning, we need skip this op.
     if (!last_variable->is_need_grad()) {
-      MS_LOG(DEBUG) << "variable is not need grad, " << last_variable->ToString();
+      MS_LOG(DEBUG) << "func_variable is not need grad, " << last_variable->ToString();
       continue;
     }
     const auto &last_fn = last_variable->func_node();
@@ -83,7 +94,7 @@ void BackWardRunner::Run(const autograd::BackwardNodePtr &fn, const InputBuffer 
 
     // Check if the next edge can be execute
     bool is_ready = false;
-    auto it = func_grad_->dependencies_.find(last_fn.get());
+    auto it = func_grad_->dependencies_.find(last_variable.get());
     if (it == func_grad_->dependencies_.end()) {
       MS_LOG(EXCEPTION) << "Can not find dependency for " << last_variable->ToString();
     }
@@ -91,20 +102,21 @@ void BackWardRunner::Run(const autograd::BackwardNodePtr &fn, const InputBuffer 
       func_grad_->dependencies_.erase(it);
       is_ready = true;
     }
-    const auto not_ready_it = func_grad_->not_ready_.find(last_fn.get());
+    const auto not_ready_it = func_grad_->not_ready_.find(last_variable.get());
     if (not_ready_it == func_grad_->not_ready_.end()) {
       // First meet it
-      auto run_queue = GetRunQueue();
       InputBuffer new_input_buffer(
-        PyNativeAlgo::AutoGrad::PaddingGradientInput(last_gradient, last_fn->output_size(), next_edge.input_index),
-        run_queue);
+        PyNativeAlgo::AutoGrad::PaddingGradientInput(last_gradient, last_fn->output_size(), next_edge.input_index));
       if (is_ready) {
+        // This means that a node with a degree of 0 can be parallel with another thread
+        new_input_buffer.async_r_queue_(GetRunQueue(true));
         CreateTask(last_variable, std::move(new_input_buffer));
       } else {
-        func_grad_->not_ready_.emplace(last_fn.get(), new_input_buffer);
+        func_grad_->not_ready_.emplace(last_variable.get(), new_input_buffer);
       }
     } else {
       auto &saved_input_buffer = not_ready_it->second;
+      saved_input_buffer.async_r_queue_(GetRunQueue(false));
       func_grad_->AccumalateGradient(last_gradient, next_edge.input_index, &saved_input_buffer.value_list_);
       if (is_ready) {
         CreateTask(last_variable, std::move(saved_input_buffer));

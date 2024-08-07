@@ -30,21 +30,20 @@ class FuncGrad;
 
 struct InputBuffer {
   explicit InputBuffer(size_t size) : value_list_(size) {}
-  explicit InputBuffer(ValuePtrList &&value_ptr_list, runtime::AsyncRQueue *async_r_queue)
-      : value_list_(std::move(value_ptr_list), async_r_queue_(async_r_queue)) {}
+  explicit InputBuffer(ValuePtrList &&value_ptr_list) : value_list_(std::move(value_ptr_list)) {}
   ValuePtrList value_list_;
   runtime::AsyncRQueue *async_r_queue_;
 };
 
-class BackWardRunner {
+class BackwardRunner {
  public:
-  BackWardRunner(autograd::FuncGrad *func_grad, bool is_run_recompute)
+  BackwardRunner(autograd::FuncGrad *func_grad, bool is_run_recompute)
       : is_run_recompute_(is_run_recompute), func_grad_(func_grad) {}
-  runtime::AsyncRQueue *GetRunQueue();
-  void Run(const autograd::BackwardNodePtr &fn, const InputBuffer &input_buffer);
+  runtime::AsyncRQueue *GetRunQueue(bool switch_to_another_thread);
+  void Run(autograd::FuncVariable *func_variable, const InputBuffer &input_buffer);
 
  private:
-  void CreateTask(const std::shared_ptr<autograd::Variable> &variable, InputBuffer &&input_buffer);
+  void CreateTask(const std::shared_ptr<autograd::FuncVariable> &variable, InputBuffer &&input_buffer);
   bool IsFinish() const;
   bool is_run_recompute_{false};
   size_t queue_index_{0};

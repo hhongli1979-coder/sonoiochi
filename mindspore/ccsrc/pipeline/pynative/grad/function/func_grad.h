@@ -127,8 +127,8 @@ class FuncGrad : public AutoGrad {
   // For async thread
   AsyncVariable async_variable;
   uint64_t task_num_{0};
-  std::unordered_map<BackwardNode *, InputBuffer> not_ready_;
-  std::unordered_map<BackwardNode *, int> dependencies_;
+  std::unordered_map<Variable *, InputBuffer> not_ready_;
+  std::unordered_map<Variable *, int> dependencies_;
 
  private:
   void BackPropagate();

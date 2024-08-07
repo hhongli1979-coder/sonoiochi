@@ -137,19 +137,6 @@ NodePtrList GenerateNodeInputs(const OpGradInfoPtr &op_grad_info, const FuncBuil
     emitter->NewFuncNode(op_grad_info->out_value, op_grad_info->out_abs, InputType::kOpOutput));
   return node_inputs;
 }
-
-void ReleaseResource(const VariablePtr &variable) {
-  const auto &forward = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor();
-  if (forward->enable_async()) {
-    const auto task = [variable]() { variable->Release(); };
-    const auto &bprop_queue = runtime::Pipeline::Get().bprop_stage();
-    if (!bprop_queue->Push(new (std::nothrow) BpropTask(std::move(task)))) {
-      bprop_queue->CheckException();
-    }
-  } else {
-    variable->Release();
-  }
-}
 }  // namespace
 
 ValuePtrList FuncBackwardNode::CallBackward(const ValuePtrList &gradients_in) {
@@ -477,7 +464,7 @@ void FuncGrad::BackPropagate() {
       variable->set_grad(grad_tensor);
     }
     (void)input_buffer.erase(fn.get());
-    ReleaseResource(variable);
+    PyNativeAlgo::AutoGrad::ReleaseVariableResource(std::dynamic_pointer_cast<FuncVariable>(variable).get());
   }
   MS_LOG(DEBUG) << "End BackPropagate";
 }
@@ -486,11 +473,11 @@ void FuncGrad::MultiThreadBackPropagate() {
   MS_LOG(DEBUG) << "Begin BackPropagate";
   MS_LOG(DEBUG) << "Is running recompute grad " << is_run_recompute_;
   InputBuffer input_buffer(std::move(root_gradients_));
-  BackWardRunner back_ward_runner(this, is_run_recompute_);
+  BackwardRunner backward_runner(this, is_run_recompute_);
   {
-    const auto &run_queue = back_ward_runner.GetRunQueue();
-    auto task = [&back_ward_runner, this, input_buffer]() {
-      back_ward_runner.Run(last_variable_->func_node(), input_buffer);
+    const auto &run_queue = backward_runner.GetRunQueue(false);
+    auto task = [&backward_runner, this, input_buffer]() {
+      backward_runner.Run(last_variable_.get(), input_buffer);
       --task_num_;
     };
     run_queue->Push(std::make_shared<BackwardTask>(std::move(task), &async_variable));
