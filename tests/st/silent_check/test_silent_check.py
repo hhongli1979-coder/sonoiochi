@@ -20,6 +20,7 @@ pytest tests/st/silent_check/test_silent_check.py
 import os
 import pytest
 
+# generate py310 wheel
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
