@@ -94,6 +94,7 @@ std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_() {
 }
 
 std::string GetPythonStackStr_() {
+  return "";
   const auto &stacks = GetPythonStack_();
   const size_t func_name_index = 2;
 
