@@ -89,6 +89,7 @@ enum class ProfilerEvent {
 
   // PyNative Pipeline
   kRunOp,
+  kRunPyBoost,
   kPyNativeFrontendTask,
   kPyNativeBackendTask,
   kPyNativeDeviceTask,
@@ -185,6 +186,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kBackendGraphRunInner, "BackendGraphRunInner"},
   // PyNative events
   {ProfilerEvent::kRunOp, "RunOp"},
+  {ProfilerEvent::kRunPyBoost, "RunPyBoost"},
   {ProfilerEvent::kPyNativeFrontendTask, "FrontendTask"},
   {ProfilerEvent::kPyNativeBackendTask, "BackendTask"},
   {ProfilerEvent::kPyNativeDeviceTask, "DeviceTask"},

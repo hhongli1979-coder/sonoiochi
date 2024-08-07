@@ -904,8 +904,10 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
   }
   if (device_address->GetMutablePtr() != nullptr) {
     if (!is_view || device_address->GetDeviceType() != device::DeviceType::kCPU || device_address->from_mem_pool()) {
+      MS_LOG(DEBUG) << "Already allocated";
       return;
     }
+    MS_LOG(DEBUG) << "Allocate again for cpu view address";
     // If not from the pool, the lifetime of the device ptr is guaranteed elsewhere.
     // Before applying for a new address, clear the address. Otherwise a warnging is generated.
     device_address->set_ptr(nullptr);

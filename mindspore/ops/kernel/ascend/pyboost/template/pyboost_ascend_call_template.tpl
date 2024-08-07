@@ -1,4 +1,4 @@
-MS_LOG(DEBUG) << op_name() << " call start";
+MS_LOG(DEBUG) << "Call " << op_name() << " start";
 InferOutput(${call_args});
 // ValueTuple to std::vector
 ${value_tuple_convert}
@@ -16,7 +16,7 @@ ProfileMemoryInfo();
 PyBoostUtils::DispatchRun(
 std::make_shared<runtime::PyBoostDeviceTask>(
   [op, ${real_call_args}]() {
-    MS_LOG(DEBUG) << "Run device task " << op_name() << " end";
+    MS_LOG(DEBUG) << "Run device task " << op_name() << " start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -30,4 +30,5 @@ std::make_shared<runtime::PyBoostDeviceTask>(
 )
 );
 op->CreateOutputSimpleInfoForView();
+MS_LOG(DEBUG) << "Call " << op_name() << " end";
 return ${return_values};

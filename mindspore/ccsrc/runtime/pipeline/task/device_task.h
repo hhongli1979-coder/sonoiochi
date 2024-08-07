@@ -81,7 +81,7 @@ class BACKEND_EXPORT DeviceOpRunTask : public DeviceOpTask {
 
 class BACKEND_EXPORT PyBoostDeviceTask : public AsyncTask {
  public:
-  explicit PyBoostDeviceTask(std::function<void()> run_func) : AsyncTask(kPyBoostOpTask), run_func_(run_func) {}
+  explicit PyBoostDeviceTask(std::function<void()> run_func) : AsyncTask(kPyBoostOpTask), run_func_(std::move(run_func)) {}
   ~PyBoostDeviceTask() = default;
 
   void Run() override;
