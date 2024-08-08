@@ -17,6 +17,7 @@ Test module for testing the paralleled llama interface used for mindformers.
 How to run this:
 pytest tests/st/test_model/test_llama_model/test_parallel_train.py
 pytest tests/st/test_model/test_llama_model/test_parallel_predict.py
+pytest tests/st/test_model/test_llama_model/test_parallel_predict_123.py
 """
 
 import os
