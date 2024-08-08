@@ -146,6 +146,9 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   // Wait multi stream finish.
   void WaitMultiStream(const GraphCompilerInfo &graph_compiler_info);
 
+  // dump load controlnode cache
+  bool DumpControlNode();
+  void LoadControlNode();
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to
   // the corresponding device_context.
@@ -166,7 +169,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   std::string device_name_;
   uint32_t device_id_;
   int ms_execution_mode_{kGraphMode};
-  void CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode = device::RunMode::kUnknown);
+  void CompileSubGraph(const FuncGraphPtr &func_graph, DeviceContext *device_context);
   void ProcessNotSupportCnode(const FuncGraphPtr &func_graph, const device::DeviceType &old_target,
                               const device::DeviceType &new_target) const;
 };

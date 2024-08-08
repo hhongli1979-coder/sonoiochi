@@ -1918,6 +1918,9 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> other_graph_cnode;
   std::vector<std::weak_ptr<KernelGraph>> child_graph_order;
   auto graph = NewKernelGraph();
+  if ((!lst.empty()) && lst[0] != nullptr && lst[0]->func_graph() != nullptr) {
+    front_backend_graph_map_[lst[0]->func_graph().get()] = graph;
+  }
   MS_EXCEPTION_IF_NULL(graph);
   // Set the zero copy flag in subgraph sink mode.
   if (is_enable_zero_copy) {
