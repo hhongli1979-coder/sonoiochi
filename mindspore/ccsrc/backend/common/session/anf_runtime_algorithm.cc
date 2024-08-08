@@ -39,6 +39,7 @@
 #include "include/backend/optimizer/helper.h"
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
+#include "kernel/common_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -2467,5 +2468,25 @@ ValueNodePtr AnfRuntimeAlgorithm::CreateTypeIdValueNodeToFuncGraph(const FuncGra
   auto type_id_value = std::make_shared<Int64Imm>(static_cast<int64_t>(data_type));
   type_id_value_node->set_abstract(type_id_value->ToAbstract());
   return type_id_value_node;
+}
+
+std::vector<size_t> AnfRuntimeAlgorithm::GetLaunchIgnoredInputIdx(const AnfNodePtr &kernel) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto kernel_mod = GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  std::vector<size_t> ignored_input_addresses;
+  auto input_num = common::AnfAlgo::GetInputTensorNum(kernel);
+  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+    auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel, input_idx);
+    auto node = kernel_with_index.first;
+    MS_EXCEPTION_IF_NULL(node);
+    MS_EXCEPTION_IF_NULL(node->abstract());
+    const auto &input_type = node->abstract()->BuildType();
+    if (kernel::IsLaunchIgnoredInputIdx(input_type, kernel_mod, input_idx)) {
+      ignored_input_addresses.emplace_back(input_idx);
+    }
+  }
+
+  return ignored_input_addresses;
 }
 }  // namespace mindspore::session

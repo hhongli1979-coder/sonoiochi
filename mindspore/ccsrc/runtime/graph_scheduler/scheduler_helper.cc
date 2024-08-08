@@ -319,6 +319,15 @@ bool SchedulerHelper::IsIgnoredInputAddress(AbstractActor *const to_actor, size_
 
   auto kernel_mod = AnfAlgo::GetKernelMod(to_kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (to_actor->device_contexts_[0]->GetDeviceType() == device::DeviceType::kAscend) {
+    auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(to_kernel, to_input_index);
+    auto node = kernel_with_index.first;
+    MS_EXCEPTION_IF_NULL(node);
+    MS_EXCEPTION_IF_NULL(node->abstract());
+    const auto &input_type = node->abstract()->BuildType();
+    return kernel::IsLaunchIgnoredInputIdx(input_type, kernel_mod, to_input_index);
+  }
+
   const auto &ignored_address = kernel_mod->GetLaunchIgnoredInputAddressIdx();
   if (ignored_address.empty()) {
     return false;
@@ -333,12 +342,16 @@ bool SchedulerHelper::IsIgnoredInputAddress(AbstractActor *const to_actor, size_
   return false;
 }
 
-size_t SchedulerHelper::GetIgnoredInputAddressCount(const AnfNodePtr &node) {
+size_t SchedulerHelper::GetIgnoredInputAddressCount(const AnfNodePtr &node, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(device_context);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  const auto &ignored_input_addresses = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+  std::vector<size_t> ignored_input_addresses = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+  if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
+    ignored_input_addresses = AnfAlgo::GetLaunchIgnoredInputIdx(node);
+  }
   if (ignored_input_addresses.empty()) {
     return 0;
   }
