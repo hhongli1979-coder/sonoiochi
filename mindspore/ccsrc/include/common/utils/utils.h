@@ -701,6 +701,10 @@ constexpr auto kGeGraphKey = "ge.graph_key";
 constexpr auto kGeGraphCompilerCacheDir = "ge.graph_compiler_cache_dir";
 constexpr auto kIsRefGraph = "is_ref_graph";
 constexpr auto kFromRefGraph = "from_ref_graph";
+constexpr auto kGraphOutputToFrontNodeMap = "graph_output_to_front_node_map";
+constexpr auto kFrontNodeToGraphOutputMap = "front_node_to_graph_output_map";
+constexpr auto kInlineSubGraphKernelsMap = "inline_sub_graph_kernels";
+constexpr auto kConditionGatherToSwitchMap = "condition_gather_to_switch";
 
 // recompute and parallel
 constexpr auto kRecomputeInsert = "recompute_insert";
