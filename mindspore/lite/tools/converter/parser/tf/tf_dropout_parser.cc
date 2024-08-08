@@ -19,6 +19,7 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
 #include "infer/ops_func_impl/dropout.h"
 
 namespace mindspore {
