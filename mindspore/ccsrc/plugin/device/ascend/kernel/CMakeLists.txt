@@ -55,14 +55,17 @@ file(GLOB_RECURSE INTERNAL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
-    include_directories($ENV{MS_INTERNAL_KERNEL_HOME})
-    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/include)
-    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include)
-
-    set(SRC_IN_910B ${SRC_IN_910B} ${INTERNAL_SRC_LIST})
+    # include_directories($ENV{MS_INTERNAL_KERNEL_HOME})
+    # include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/include)
+    # include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include)
+    set(SRC_IN_910B ${SRC_IN_910B} 
+        "internal/internal_kernel_build.cc"
+        "internal/internal_ascend_adapter.cc"
+    )
 else()
     set(SRC_IN_910B ${SRC_IN_910B}
         "internal/internal_kernel_build.cc"
+        "internal/internal_ascend_adapter.cc"
     )
     list(REMOVE_ITEM SRC_IN_910B "hccl/hcom_matmul_all_reduce.cc")
 endif()
@@ -83,3 +86,4 @@ endif()
 
 add_subdirectory(aicore)
 add_subdirectory(ascendc)
+add_subdirectory(internal)

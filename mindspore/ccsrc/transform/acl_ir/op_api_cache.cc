@@ -17,8 +17,8 @@
 #include "transform/acl_ir/op_api_cache.h"
 
 namespace mindspore::transform {
-thread_local char g_hash_buf[g_hash_buf_size];
-thread_local int g_hash_offset = 0;
+BACKEND_EXPORT thread_local char g_hash_buf[g_hash_buf_size];
+BACKEND_EXPORT thread_local int g_hash_offset = 0;
 
 typedef void (*AddTensorAddrToCachedList)(void *addr);
 

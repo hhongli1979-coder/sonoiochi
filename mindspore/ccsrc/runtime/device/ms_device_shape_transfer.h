@@ -450,8 +450,8 @@ std::vector<T> PaddingShapeTo4d(const std::vector<T> &shape, const std::string &
  * Interface of padding shape
  * */
 template <typename T>
-std::vector<T> PaddingShape(const std::vector<T> &shape, const std::string &format, const std::string &pad_index = {""},
-                            const AnfNodePtr &node = nullptr) {
+BACKEND_EXPORT std::vector<T> PaddingShape(const std::vector<T> &shape, const std::string &format,
+                                           const std::string &pad_index = {""}, const AnfNodePtr &node = nullptr) {
   if (node != nullptr) {
     MS_LOG(DEBUG) << "Start padding shape for node: [" << node->fullname_with_scope() << "], format: " << format
                   << ", detail info: " << node->DebugString();
