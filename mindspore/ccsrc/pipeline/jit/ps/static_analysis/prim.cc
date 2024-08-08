@@ -1261,11 +1261,13 @@ void PrimitiveFunctionEvaluator::CheckArgsSizeAndType(const AbstractBasePtrList 
       for (const auto &op_abs : real_abs_args) {
         (void)op_type_list.emplace_back(op_abs->BuildType()->ToString());
       }
-      MS_INTERNAL_EXCEPTION(TypeError)
-        << "For Operator[" << op_def_->name_ << "], " << op_args[i].arg_name_ << "'s type '"
-        << real_abs_args[i]->BuildType()->ToString() << "' does not match expected type '"
-        << ops::EnumToString(op_args[i].arg_dtype_)
-        << "'.\nThe reason may be: lack of definition of type cast, or incorrect type when creating the node.";
+      if (common::GetEnv("TEST_IGNORE_EXCEPTION") != "1") {
+        MS_INTERNAL_EXCEPTION(TypeError)
+          << "For Operator[" << op_def_->name_ << "], " << op_args[i].arg_name_ << "'s type '"
+          << real_abs_args[i]->BuildType()->ToString() << "' does not match expected type '"
+          << ops::EnumToString(op_args[i].arg_dtype_)
+          << "'.\nThe reason may be: lack of definition of type cast, or incorrect type when creating the node.";
+      }
     }
   }
 }
