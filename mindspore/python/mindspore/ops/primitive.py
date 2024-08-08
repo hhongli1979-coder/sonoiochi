@@ -254,7 +254,7 @@ class Primitive(Primitive_):
         return self
 
     @_LogActionOnce(logger=logger, key='Primitive')
-    def shard(self, in_strategy=None, out_strategy=None):
+    def shard(self, in_strategy=None, out_strategy=None, flag=None):
         """
         Add strategies to primitive attribute.
 
@@ -318,6 +318,8 @@ class Primitive(Primitive_):
             self.add_prim_attr("in_layout", in_layout_value)
         if out_layout_value:
             self.add_prim_attr("out_layout", out_layout_value)
+        if flag is not None:
+            self.add_prim_attr("flag", "flagval")
         return self
 
     def set_prim_instance_name(self, instance_name):

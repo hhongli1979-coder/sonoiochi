@@ -26,6 +26,11 @@
 #include <utility>
 #include <vector>
 
+
+#include "frontend/parallel/ops_info/transpose_info.h"
+#include "frontend/parallel/ops_info/reshape_info.h"
+
+
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/auto_parallel/dp_algo_costmodel.h"
@@ -1417,7 +1422,7 @@ void TMpInferBatchMatMul(const std::shared_ptr<Graph> &graph, Graph::NodeType *n
     if (node->node_out.size() == 0) {
       MS_LOG(EXCEPTION) << "The current BatchMatMul (" << node->name << ") does not have an outgoing node.";
     }
-    auto &outgoing_node = graph->nodes[node->node_out[0]];
+    auto &outgoing_node = graph->nodes[node->node_out[0].idx];
     if (outgoing_node.apply.arguments[0].tensor_shape.shape_c == node->tensor_parm.tensor_shape.shape_c) {
       outgoing_node.apply.arguments[0].tensor_shape.shape_c = infer_shape;
     }
@@ -1446,6 +1451,21 @@ bool HasUserConfiguredStrategy(const std::vector<std::shared_ptr<OperatorInfo>> 
   return false;
 }
 
+
+bool HasUserCustomizedOp(const std::vector<std::shared_ptr<OperatorInfo>> &ops) {
+  constexpr char CUSTOMIZED[] = "flag";
+  for (auto op : ops) {
+    auto prim_anf_node = GetValueNode<PrimitivePtr>(op->cnode()->input(0));
+    bool is_user_customized_op = prim_anf_node->HasAttr(CUSTOMIZED);
+    if (is_user_customized_op) {
+      MS_LOG(ERROR) << "CUSTOMIZED OP: " << op->name();
+      return true;
+    }
+  }
+  return false;
+}
+
+
 Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, size_t rank_id,
                                  const size_t device_num) {
   bool dyn_shape_tmp_fix = false;
@@ -1455,6 +1475,7 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
 
   ReInitCostGraph(all_nodes, root, dyn_shape_tmp_fix);
   auto ops = entire_costgraph->GetOperators();
+
   if (dyn_shape_tmp_fix && HasUserConfiguredStrategy(ops)) {
     MS_LOG(WARNING) << "Now the split strategy will be automatically generated through SAPP, which will overwrite "
                        "the strategy that has been manually configured by the user.";

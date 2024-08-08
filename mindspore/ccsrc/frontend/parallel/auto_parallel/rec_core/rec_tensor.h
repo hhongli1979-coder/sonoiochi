@@ -36,6 +36,11 @@ struct Shape4D {
     }
     return false;
   }
+
+  friend std::ostream &operator<<(std::ostream &os, Shape4D const &shape) {
+    return os << "n: " << shape.shape_n << " c: " << shape.shape_c << " h: " << shape.shape_h
+              << " w: " << shape.shape_w;
+  }
 };
 
 struct TensorParam {

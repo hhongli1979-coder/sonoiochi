@@ -36,6 +36,19 @@ class RmsNormNet(nn.Cell):
         out, _ = self.rms_norm(out, self.gamma)
         return out
 
+class RmsNormNetshard(nn.Cell):
+    def __init__(self, weight):
+        super().__init__()
+        self.matmul = P.MatMul().shard(flag="cutomized")
+        self.rms_norm = P.RmsNorm()
+        self.normalized_shape = weight.shape[1:]
+        self.gamma = Parameter(initializer('ones', self.normalized_shape), name="gamma")
+
+    def construct(self, x, y):
+        out = self.matmul(x, y)
+        out, _ = self.rms_norm(out, self.gamma)
+        return out
+
 def test_auto_parallel_sapp_RmsNorm():
     """
     Feature: test RmsNorm in SAPP
@@ -50,7 +63,7 @@ def test_auto_parallel_sapp_RmsNorm():
     y = Tensor(np.ones([320, 409600]), dtype=ms.float32)
     w = Tensor(np.ones([64, 409600]), dtype=ms.float32)
 
-    net = RmsNormNet(w)
+    net = RmsNormNetshard(w)
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
     train_net.set_train()

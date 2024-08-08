@@ -147,7 +147,7 @@ std::vector<size_t> SortByWeight(const std::shared_ptr<Graph> &graph) {
 // Get optimal strategy to partition the target node
 StrategyRec PartitionNode(Graph::NodeType node,
                           const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
-                          const std::shared_ptr<Graph> &graph, const bool isTraining) {
+                          const std::shared_ptr<Graph> &graph, const bool isTraining, int64_t loop) {
   bool enable_conv_chw_partition = false;
   MS_EXCEPTION_IF_NULL(graph);
 
@@ -181,7 +181,7 @@ StrategyRec PartitionNode(Graph::NodeType node,
     // For MatMul
     auto cost_ptr = std::make_shared<CostMatMul>();
 
-    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph, isTraining);
+    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph, isTraining, loop);
   } else if (node.apply.op_type == OperatorType::kRecBatchMatMul) {
     if (graph->dyn_shape_tmp_fix) {
       if (node.param_name.find(".projection.weight") != std::string::npos) {
@@ -350,6 +350,10 @@ void PartitionPipelineStages(double device_memory, const std::shared_ptr<Graph> 
                  << std::endl;
     for (size_t i_node = 0; i_node < n_node; ++i_node) {
       Graph::NodeType &node_ptr = graph->nodes[i_node];
+      if (node_ptr.interfered_sapp) {
+        MS_LOG(ERROR) << "found user-defined strategy when partition pipeline stages" << node_ptr.name << std::endl;
+        continue;
+      }
       size_t n_cut = GetStratNumber(graph->nodes[i_node]) - roll_back - 1;
       graph->nodes[i_node] = ChangeStrategy(node_ptr, n_cut);
     }
@@ -385,6 +389,54 @@ Status PartitionForAllDevices(size_t num_device, double device_memory, const std
 
     // temp vector to map nodename to its strategy.
     std::vector<std::pair<std::string, StrategyRec>> node_name_to_strategy;
+    for (auto node : graph->nodes) {
+      if (node.interfered_sapp) {
+        StrategyRec str;
+        for (size_t i = 0; i < node.node_in.size(); i++) {
+          str.inputTensor[i] = node.apply.arguments[i].tensor_str;
+          // Splits the custom input strategy into strategy that SAPP understands
+          std::vector<float> strategy = {static_cast<float>(1.0f / node.apply.arguments[i].tensor_str.str_n),
+                                         static_cast<float>(1.0f / node.apply.arguments[i].tensor_str.str_c),
+                                         static_cast<float>(1.0f / node.apply.arguments[i].tensor_str.str_h),
+                                         static_cast<float>(1.0f / node.apply.arguments[i].tensor_str.str_w)};
+          for (size_t index = 0; index < strategy.size(); index++) {
+            while (strategy[index] > 1) {
+              std::vector<float> tmp_vector(4, 1);
+              tmp_vector[index] /= 2;
+              strategy[index] /= 2;
+              TensorStr4D tmp_strategy;
+              tmp_strategy.str_n = tmp_vector[0];
+              tmp_strategy.str_c = tmp_vector[1];
+              tmp_strategy.str_h = tmp_vector[2];
+              tmp_strategy.str_w = tmp_vector[3];
+              str.inputTensor[i].decomposed_custom_strategy.push_back(tmp_strategy);
+            }
+          }
+        }
+        str.outputTensor = node.tensor_parm.tensor_str;
+        // Splits the custom output strategy into strategy that SAPP understands
+        std::vector<float> strategy = {static_cast<float>(1.0f / node.tensor_parm.tensor_str.str_n),
+                                       static_cast<float>(1.0f / node.tensor_parm.tensor_str.str_c),
+                                       static_cast<float>(1.0f / node.tensor_parm.tensor_str.str_h),
+                                       static_cast<float>(1.0f / node.tensor_parm.tensor_str.str_w)};
+        for (size_t index = 0; index < strategy.size(); index++) {
+          while (strategy[index] > 1) {
+            std::vector<float> tmp_vector(4, 1);
+            tmp_vector[index] /= 2;
+            strategy[index] /= 2;
+            TensorStr4D tmp_strategy;
+            tmp_strategy.str_n = tmp_vector[0];
+            tmp_strategy.str_c = tmp_vector[1];
+            tmp_strategy.str_h = tmp_vector[2];
+            tmp_strategy.str_w = tmp_vector[3];
+            str.outputTensor.decomposed_custom_strategy.push_back(tmp_strategy);
+          }
+        }
+
+        auto node_name_to_str = std::pair<std::string, StrategyRec>(node.name, str);
+        node_name_to_strategy.push_back(node_name_to_str);
+      }
+    }
 
     // Loop for all the nodes
     for (size_t i_node = 0; i_node < iter_nodes; i_node++) {
@@ -392,6 +444,11 @@ Status PartitionForAllDevices(size_t num_device, double device_memory, const std
       size_t index = reorder_node_list[i_node];
 
       Graph::NodeType &node_ptr = graph->nodes[index];
+      if (graph->nodes[index].interfered_sapp) {
+        MS_LOG(INFO) << "Found an operator with user-defined strategy when partition for all devices: "
+                     << node_ptr.name;
+        continue;
+      }
 
       // 2-parts partitioning StrategyRec of the last loop
       StrategyRec old_str = graph->nodes[index].apply.str;
@@ -404,7 +461,7 @@ Status PartitionForAllDevices(size_t num_device, double device_memory, const std
       MS_LOG(INFO) << "------------Node_name: " << graph->nodes[index].name << " -------------";
 
       // Search optimal strategy to cut this operator. And store the result optimal strategy in graph.
-      graph->nodes[index].apply.str = PartitionNode(node_ptr, node_name_to_strategy, graph, isTraining);
+      graph->nodes[index].apply.str = PartitionNode(node_ptr, node_name_to_strategy, graph, isTraining, loop);
       graph->nodes[index].apply.strs.push_back(graph->nodes[index].apply.str);
 
       // Get Current 2-parts partitioning strategy of this loop
@@ -465,6 +522,10 @@ void DevicesMemoryControl(const size_t num_device, const double device_memory, c
   for (uint64_t i_node = 0; i_node < iter_nodes; i_node++) {
     if (graph->nodes[i_node].info == InfoType::kApplication) {
       Graph::NodeType &Node = graph->nodes[i_node];
+      if (Node.interfered_sapp) {
+        MS_LOG(INFO) << "Found an operator with user-defined strategy when device mem control: " << Node.name;
+        continue;
+      }
       for (int64_t index = 0; index < 2; index++) {
         used_memory += Node.apply.arguments[index].tensor_str.str_n * Node.apply.arguments[index].tensor_shape.shape_n *
                        Node.apply.arguments[index].tensor_str.str_c * Node.apply.arguments[index].tensor_shape.shape_c *

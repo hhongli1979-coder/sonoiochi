@@ -1162,6 +1162,12 @@ Strategies PrepareStrategy(Graph::NodeType *node, const std::vector<std::shared_
     return PrepareAxisRelatedStrategy(node, ops, iter_ops);
   } else if (type == SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS) {
     return MakeDataParallelStrategy(node, ops, iter_ops);
+  } else if (type == ONEHOT) {
+    auto prim_anf_node = GetValueNode<PrimitivePtr>(ops[iter_ops]->cnode()->input(0));
+    auto in_stra = prim_anf_node->GetAttr(IN_STRATEGY);
+    auto in_stra_var = GetValue<std::vector<Shape>>(in_stra);
+    Dimensions sub_stra = in_stra_var.at(0);
+    return PrepareOneHot(ops[iter_ops], sub_stra, dyn_shape_tmp_fix);
   } else if (type == VIRTUAL_DATA_SET) {
     if (ParallelContext::GetInstance()->full_batch()) {
       return MakeFullBatchStrategy(node, ops, iter_ops);
