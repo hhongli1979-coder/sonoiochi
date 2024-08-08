@@ -17,22 +17,23 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/matmul_allreduce_fusion.h"
 #include <set>
 #include <vector>
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
 #include "mindspore/core/utils/ms_context.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "utils/trace_base.h"
-#include "mindspore/core/ops/all_reduce.h"
+#include "mindspore/ops/infer/all_reduce.h"
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
-#include "ops/op_utils.h"
-#include "ops/other_op_name.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
+#include "mindspore/ops/op_def/other_op_name.h"
 #include "mindspore/ccsrc/frontend/parallel/ops_info/ops_utils.h"
 #include "mindspore/core/ir/anf.h"
+#include "utils/phase.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore::opt {
@@ -104,23 +105,24 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
                                                 const mindspore::EquivPtr &equiv) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  if (!ms_context->IsEnableInferBoost()) {
+    auto enable_lccl = device::ascend::EnableLccl();
+    if (!enable_lccl) {
+      return nullptr;
+    }
+  }
 
-  if (ms_context->IsEnableInferBoost()) {
-    auto enable_lccl = device::ascend::EnableLcclEnv();
-    if (enable_lccl != "on") {
-      return nullptr;
-    }
-    auto enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
-    bool enable_matmul_allreduce =
-      (std::find(enable_op_list.begin(), enable_op_list.end(), kMatMulAllReduceOpName) != enable_op_list.end());
-    if (!enable_matmul_allreduce) {
-      return nullptr;
-    }
-  } else {
-    // if not IsEnableInferBoost and not O2, no fuison
-    if (ms_context->GetJitLevel() != "O2") {
-      return nullptr;
-    }
+  auto phase = PhaseManager::GetInstance().phase();
+  bool enable_lccl = device::ascend::EnableLccl();
+  if (!enable_lccl || phase.rfind(kPhaseNamePrefill) == std::string::npos) {
+    return nullptr;
+  }
+  auto enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
+  bool enable_matmul_allreduce =
+    (std::find(enable_op_list.begin(), enable_op_list.end(), kMatMulAllReduceOpName) != enable_op_list.end());
+  if (!enable_matmul_allreduce) {
+    return nullptr;
+
   }
 
   if (func_graph == nullptr || node == nullptr) {

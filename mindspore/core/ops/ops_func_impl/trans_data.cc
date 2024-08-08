@@ -16,7 +16,7 @@
 
 #include "ops/ops_func_impl/trans_data.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace ops {

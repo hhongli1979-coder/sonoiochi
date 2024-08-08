@@ -194,16 +194,6 @@ bool GenerateAclInitJson(const string &json_file_path) {
 }
 }  // namespace
 
-<<<<<<< HEAD
-std::string EnableLcclEnv() {
-  std::string enable_lccl = "off";
-  if (MsContext::GetInstance()->IsEnableInferBoost()) {
-    enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "on");
-  } else {
-    enable_lccl = common::GetEnv("MS_ENABLE_LCCL", "off");
-  }
-  return enable_lccl;
-=======
 bool EnableLccl() {
   std::string enable_lccl_env = "off";
   if (MsContext::GetInstance()->IsEnableInferBoost()) {
@@ -212,7 +202,6 @@ bool EnableLccl() {
     enable_lccl_env = common::GetEnv("MS_ENABLE_LCCL", "off");
   }
   return enable_lccl_env == "on";
->>>>>>> origin/master
 }
 
 void InitializeAcl() {
