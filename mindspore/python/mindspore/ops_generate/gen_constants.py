@@ -1,7 +1,6 @@
 import os
 
 # op_def
-OP_DEF_AUTO_GENERATE_PATH = "op_def/auto_generate"
 MS_OP_DEF_AUTO_GENERATE_PATH = "mindspore/ops/op_def/auto_generate"
 YAML_PATH = "op_def/yaml"
 MS_YAML_PATH = "mindspore/ops/" + YAML_PATH

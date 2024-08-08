@@ -17,7 +17,7 @@
 #include "kernel/ascend/aicpu/aicpu_kernel_metadata.h"
 #include <memory>
 #include <string>
-#include "op_def/array_op_name.h"
+#include "mindspore/ops/op_def/array_op_name.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/common_utils.h"
 #include "kernel/framework_utils.h"

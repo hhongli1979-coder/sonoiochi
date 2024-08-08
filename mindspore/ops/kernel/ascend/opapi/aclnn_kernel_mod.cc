@@ -21,6 +21,7 @@
 #include <functional>
 #include "ir/tensor.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace kernel {

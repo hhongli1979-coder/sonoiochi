@@ -19,10 +19,10 @@
 #include <set>
 #include <memory>
 #include <vector>
-#include "op_def/math_ops.h"
-#include "op_def/other_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/infer/all_reduce.h"
-#include "op_def/lite_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
 #include "ops_utils/op_utils.h"

@@ -22,10 +22,10 @@
 #include <algorithm>
 #include <functional>
 
-#include "op_def/structure_op_name.h"
-#include "op_def/array_ops.h"
-#include "op_def/math_op_name.h"
-#include "op_def/lite_op_name.h"
+#include "mindspore/ops/op_def/structure_op_name.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/math_op_name.h"
+#include "mindspore/ops/op_def/lite_op_name.h"
 #include "kernel/ascend/aicpu/aicpu_util.h"
 #include "kernel/ascend/aicpu/aicpu_proto_util.h"
 #include "plugin/device/ascend/hal/device/ascend_data_queue.h"

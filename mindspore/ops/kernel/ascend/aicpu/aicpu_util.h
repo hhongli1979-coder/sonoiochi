@@ -24,9 +24,9 @@
 #include <set>
 #include <string>
 #include "kernel/kernel.h"
-#include "op_def/structure_op_name.h"
-#include "op_def/nn_op_name.h"
-#include "op_def/framework_op_name.h"
+#include "mindspore/ops/op_def/structure_op_name.h"
+#include "mindspore/ops/op_def/nn_op_name.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
 namespace mindspore {
 namespace kernel {
 constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";

@@ -21,7 +21,7 @@
 #include "proto/attr.pb.h"
 #include "proto/node_def.pb.h"
 
-#include "op_def/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "kernel/oplib/oplib.h"
 #include "transform/graph_ir/transform_util.h"
 #include "kernel/ascend/aicpu/aicpu_util.h"

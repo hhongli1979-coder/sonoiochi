@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "kernel/ascend/opapi/aclnn/arange_aclnn_kernel.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace kernel {
