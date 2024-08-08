@@ -13,7 +13,7 @@ from tests.mark_utils import arg_mark
 def prompt_flash_attention_forward_func(query, key, value, attn_mask, actual_seq_lengths,
                                         actual_seq_lengths_kv, pse_shift,
                                         deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, num_heads,
-                                        scale_value=1.0, pre_tokens=2147483547, next_tokens=0, input_layout='BSH',
+                                        scale_value=1.0, pre_tokens=2147483647, next_tokens=0, input_layout='BSH',
                                         num_key_value_heads=0, sparse_mode=0, inner_precise=1):
     return prompt_flash_attention(query, key, value, attn_mask, actual_seq_lengths, actual_seq_lengths_kv, pse_shift,
                                   deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, num_heads,
@@ -57,7 +57,7 @@ def test_ops_prompt_flash_attention_normal(mode, dtype, input_layout):
     actual_seq_lengths_kv = None
     num_heads = 1
     scale_value = 1.0
-    pre_tokens = 2147483547
+    pre_tokens = 2147483647
     next_tokens = 0
     input_layout = input_layout
     num_key_value_heads = 1
@@ -104,7 +104,7 @@ def prompt_flash_attention_func(query, key, value, num_heads, num_key_value_head
                                 actual_seq_lengths_kv=None, input_layout='BSH', pse_shift=None,
                                 attn_mask=None, deq_scale1=None, quant_scale1=None, deq_scale2=None,
                                 quant_scale2=None, quant_offset2=None, scale_value=1.0,
-                                pre_tokens=2147483547, next_tokens=0, sparse_mode=0, inner_precise=1):
+                                pre_tokens=2147483647, next_tokens=0, sparse_mode=0, inner_precise=1):
     return prompt_flash_attention(query, key, value, attn_mask, actual_seq_lengths, actual_seq_lengths_kv, pse_shift,
                                   deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, num_heads,
                                   scale_value, pre_tokens, next_tokens, input_layout,
@@ -180,7 +180,7 @@ def test_ops_prompt_flash_attention_dynamic_all_params(mode, input_layout):
     quant_scale21 = Tensor(np.array([1.7]), ms.float32)
     quant_offset21 = Tensor(np.array([1.7]), ms.float32)
     scale_value1 = 1.0
-    pre_tokens1 = 2147483547
+    pre_tokens1 = 2147483647
     next_tokens1 = 0
     sparse_mode1 = 0
     inner_precise1 = 1
