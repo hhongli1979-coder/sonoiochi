@@ -56,7 +56,7 @@ from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 15
 
 # 16
-from mindspore.ops.auto_generate import LogSoftmaxExt as LogSoftmax
+from mindspore.nn.layer import LogSoftmaxExt as LogSoftmax
 # 17
 
 # 18
