@@ -371,9 +371,13 @@ def _transform_stage_safetensors(src_strategy_dict, dst_strategy_dict, ckpt_pref
             if int(needed_rank) not in all_safetensor_files_map:
                 raise ValueError("The safetensor file of rank{} is needed for converting rank{}'s safetensor, "
                                  "but it is missing.".format(needed_rank, rank))
-    if process_num > len(needed_rank_list_map):
+    if len(needed_rank_list_map) == 1:
+        for _, dst_rank in needed_rank_list_map.items():
+            process_num = min(process_num, len(dst_rank))
+    elif process_num > len(needed_rank_list_map):
         ms.log.warning("The value of process_num cannot be greater than that of needed_rank_list_map.")
         process_num = len(needed_rank_list_map)
+
     if process_num <= 1:
         _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
                                       dst_stage_device_num, src_strategy_dict, dst_strategy_dict,
@@ -392,6 +396,15 @@ def _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, pr
     """
     Distributes files across multiple processes based on file size to balance the processing load.
     """
+    if len(needed_rank_list_map) == 1:
+        src_rank = next(iter(needed_rank_list_map.keys()))
+        dst_list = next(iter(needed_rank_list_map.values()))
+        split_rank_list = [dst_list[i::process_num] for i in range(process_num)]
+        part_list_dict = [dict() for _ in range(process_num)]
+        for index in range(process_num):
+            part_list_dict[index][src_rank] = split_rank_list[index]
+        return part_list_dict
+
     # Calculate the size of each file.
     rank_size = dict()
     for rank_id, file_name in all_safetensor_files_map.items():
@@ -464,12 +477,15 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
         param_total_dict = defaultdict(dict)
         param_attr_dict = defaultdict(dict)
         needed_rank_list = needed_rank_list_key.split("-")
+
         for needed_rank in needed_rank_list:
-            print(f"loading safetensors from rank {needed_rank}...")
-            saftensor_dict = load_file(all_safetensor_files_map.get(int(needed_rank)))
-            for param_name, param in saftensor_dict.items():
+            # print(f"loading safetensors from rank {needed_rank}...")
+            file_name = all_safetensor_files_map.get(int(needed_rank))
+            with safe_open(file_name, framework='np') as f:
+                safetensor_dict_keys = f.keys()
+            for param_name in safetensor_dict_keys:
                 src_rank = int(needed_rank) % src_stage_device_num
-                param_total_dict[param_name][src_rank] = param
+                param_total_dict[param_name][src_rank] = None
                 param_attr_dict[param_name][src_rank] = (True, False)
 
         for transform_rank in transform_rank_list:
@@ -485,7 +501,8 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
             local_rank_id = transform_rank % dst_stage_device_num
             transform_param_dict = _transform_parallel_safetensor(local_rank_id, param_total_dict,
                                                                   param_attr_dict, src_strategy_list, dst_strategy_list,
-                                                                  param_total_dict_keys)
+                                                                  param_total_dict_keys, needed_rank_list,
+                                                                  src_stage_device_num, all_safetensor_files_map)
             save_safetensor_file = f"{ckpt_prefix}{transform_rank}.{output_format}"
             save_safetensor_file_dir = os.path.join(dst_safetensors_dir, "rank_{}".format(transform_rank))
             if not os.path.exists(save_safetensor_file_dir):
@@ -677,23 +694,39 @@ def load_file_by_param_name(filename, parme_name_list):
     return result
 
 
+def _cal_needed_param(needed_rank_list, all_safetensor_files_map, param_name, src_stage_device_num):
+    cur_param = {}
+    for needed_rank in needed_rank_list:
+        filename = all_safetensor_files_map.get(int(needed_rank))
+        src_rank = int(needed_rank) % src_stage_device_num
+        with safe_open(filename, framework="np") as f:
+            if param_name in f.keys():
+                output = f.get_tensor(param_name)
+                cur_param[src_rank] = output
+    return cur_param
+
+
 def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, src_strategy_list,
-                                   dst_strategy_list, param_total_dict_keys=None):
+                                   dst_strategy_list, param_total_dict_keys=None, needed_rank_list=None,
+                                   src_stage_device_num=None, all_safetensor_files_map=None):
     """
     Transform model parallel dimension for distributed safetensor files.
     """
+
     transform_param_dict = {}
     device_num = -1
     param_total_dict_keys = list(param_total_dict.keys()) if param_total_dict_keys is None else param_total_dict_keys
     for param_name in param_total_dict_keys:
-        tensor_shape = list(param_total_dict[param_name].values())[0].shape
+        if (src_strategy_list is not None and param_name not in src_strategy_list) or (
+                dst_strategy_list is not None and param_name not in dst_strategy_list):
+            continue
+        cur_param = _cal_needed_param(needed_rank_list, all_safetensor_files_map, param_name, src_stage_device_num)
+        tensor_shape = list(cur_param.values())[0].shape
         from_dev_matrix = [1]
         from_tensor_map = [-1] * len(tensor_shape)
         from_opt_shard_step = 0
         from_opt_shard_size = 0
         if src_strategy_list is not None:
-            if param_name not in src_strategy_list:
-                continue
             from_dev_matrix, from_tensor_map, from_opt_shard_step, from_opt_shard_size = _extract_layout_item(
                 src_strategy_list.get(param_name))
         to_dev_matrix_origin = [1]
@@ -701,8 +734,6 @@ def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, s
         to_opt_shard_step = 0
         to_opt_shard_size = 0
         if dst_strategy_list is not None:
-            if param_name not in dst_strategy_list:
-                continue
             to_dev_matrix_origin, to_tensor_map_origin, to_opt_shard_step, to_opt_shard_size = _extract_layout_item(
                 dst_strategy_list.get(param_name))
         # Add optimizer sharding dim for tensor layout
@@ -739,15 +770,16 @@ def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, s
         to_info_tuple = (to_opt_shard_size, to_dev_matrix_origin, to_tensor_map_origin, origin_tensor_shape)
         _insert_opt_shard_reshape(param_rank_map, from_info_tuple, to_info_tuple)
         transform_operator_stack = _generate_transform_operator_stack(param_rank_map, rank_id)
-        param_total_dict_copy = param_total_dict[param_name].copy()
+        param_total_dict_copy = cur_param.copy()
         _apply_tensor_transform_operators(transform_operator_stack, param_total_dict_copy, device_num)
 
         transform_param_dict[param_name] = param_total_dict_copy[rank_id % device_num]
 
     # Handle those parameter like learning_rate, global_step which not in strategy_file.
     for param_name in param_total_dict_keys:
+        cur_param = _cal_needed_param(needed_rank_list, all_safetensor_files_map, param_name, src_stage_device_num)
         if param_name not in transform_param_dict:
-            transform_para = param_total_dict[param_name][rank_id % device_num]
+            transform_para = cur_param[rank_id % device_num]
             transform_param_dict[param_name] = transform_para
     return transform_param_dict
 
