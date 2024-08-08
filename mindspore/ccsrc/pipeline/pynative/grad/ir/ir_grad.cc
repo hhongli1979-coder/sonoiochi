@@ -97,6 +97,14 @@ AnfNodePtr GetTupleItemNodeInput(const KernelGraphPtr &tape, const AnfNodePtr &n
   return new_cnode;
 }
 
+bool IsRealZerosLikeNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    return true;
+  }
+  return false;
+}
+
 bool IsConstant(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::BaseTensor>()) {
@@ -132,6 +140,44 @@ bool IsConstant(const ValuePtr &value) {
 }
 }  // namespace
 
+AnfNodePtr IrFunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node, size_t output_index,
+                                    size_t *seq_index) {
+  MS_EXCEPTION_IF_NULL(left_node);
+  MS_EXCEPTION_IF_NULL(right_node);
+
+  if (IsRealZerosLikeNode(left_node)) {
+    if ((*seq_index)++ == output_index) {
+      return right_node;
+    }
+    return left_node;
+  }
+  if (IsRealZerosLikeNode(right_node)) {
+    (*seq_index)++;
+    return left_node;
+  }
+  if (!IsPrimitiveCNode(left_node, prim::kPrimMakeTuple)) {
+    AnfNodePtr add_result = left_node;
+    if ((*seq_index)++ == output_index) {
+      add_result = tape_->FuncGraph::NewCNode({NewValueNode(prim::kPrimAdd), left_node, right_node});
+      add_result->set_abstract(right_node->abstract());
+    }
+    return add_result;
+  } else {
+    auto left_cnode = left_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(left_cnode);
+    AnfNodePtrList inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    AbstractBasePtrList abs;
+    for (size_t i = 1; i < left_cnode->size(); ++i) {
+      auto add_result = HyperAdd(left_cnode->input(i), right_node, output_index, seq_index);
+      (void)abs.emplace_back(add_result->abstract());
+      (void)inputs.emplace_back(add_result);
+    }
+    auto add_tuple = tape_->FuncGraph::NewCNode(inputs);
+    add_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
+    return add_tuple;
+  }
+}
+
 AnfNodePtr IrFunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node) {
   MS_EXCEPTION_IF_NULL(left_node);
   MS_EXCEPTION_IF_NULL(right_node);
@@ -165,25 +211,102 @@ AnfNodePtr IrFunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePt
   MS_LOG(EXCEPTION) << "Unknown cnode type" << left_node->DebugString();
 }
 
-void IrFunctionNode::AddNextEdge(const VariablePtr &next_variable, const AnfNodePtr &din) {
+void IrFunctionNode::AddNextEdge(const VariablePtr &next_variable, const GradientWithIndex &gradient) {
   MS_EXCEPTION_IF_NULL(next_variable);
-  MS_EXCEPTION_IF_NULL(din);
+  MS_EXCEPTION_IF_NULL(gradient.din);
   // next_node and its corresponding din
-  (void)next_edges_.emplace_back(next_variable, din);
-  if (din == fake_dout_) {
+  (void)next_edges_.emplace_back(next_variable, gradient);
+  if (gradient.din == fake_dout_) {
     (void)need_replace_edges_.emplace_back(next_edges_.size() - 1);
   }
 }
 
-void IrFunctionNode::UpdateAccumulativeDout(const AnfNodePtr &new_dout) {
-  MS_EXCEPTION_IF_NULL(new_dout);
-  accumulate_dout_ = HyperAdd(accumulate_dout_, new_dout);
+void IrFunctionNode::UpdateAccumulativeDout(const GradientWithIndex &gradient, const ValuePtr &align_value,
+                                            bool is_align) {
+  MS_EXCEPTION_IF_NULL(gradient.din);
+  if (accumulate_dout_ == nullptr) {
+    SetAccumulateDoutAlign(gradient, align_value, is_align);
+    return;
+  }
+  if (MS_LIKELY(!is_align)) {
+    size_t seq_index = 0;
+    accumulate_dout_ = HyperAdd(accumulate_dout_, gradient.din, gradient.output_index, &seq_index);
+  } else {
+    accumulate_dout_ = HyperAdd(accumulate_dout_, gradient.din);
+  }
+}
+
+void IrFunctionNode::SetAccumulateDoutAlign(const GradientWithIndex &gradient, const ValuePtr &align_value,
+                                            bool is_align) {
+  if (is_align) {
+    accumulate_dout_ = gradient.din;
+  } else {
+    size_t seq_idx = 0;
+    accumulate_dout_ = AlignShape(align_value, gradient, &seq_idx);
+  }
+}
+
+AnfNodePtr IrFunctionNode::AlignShape(const ValuePtr &out_value, const GradientWithIndex &gradient, size_t *seq_idx) {
+  // The node corresponding output tensor is the same as the currently used tensor
+  if (out_value->isa<tensor::BaseTensor>()) {
+    // out_value is be used, may be it is one of multiple output
+    if ((*seq_idx)++ == gradient.output_index) {
+      return gradient.din;
+    }
+    return PyNativeAlgo::AutoGrad::BuildSpecialNode(tape_, out_value, out_value->ToAbstract(),
+                                                    SpecialType::kZerosLikeType);
+  } else if (out_value->isa<ValueSequence>()) {
+    // The corresponding output of node is ValueSequence, but used one of it
+    auto value_seq = out_value->cast<ValueSequencePtr>();
+    AnfNodePtrList inputs;
+    inputs.reserve(value_seq->size() + 1);
+    (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+    for (size_t i = 0; i < value_seq->size(); ++i) {
+      // Find the value's din, if value equal to sub_value, means value be used, is it will get din; Otherwise value's
+      // din is zero , which set by second branch condition above
+      auto new_din = AlignShape(value_seq->value()[i], gradient, seq_idx);
+      (void)inputs.emplace_back(new_din);
+    }
+    auto new_din = tape_->FuncGraph::NewCNode(inputs);
+    new_din->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(out_value->ToAbstract()));
+    return new_din;
+  } else if (out_value->isa<ValueDictionary>()) {
+    auto out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(out_value->ToAbstract());
+    AnfNodePtrList key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    AnfNodePtrList value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    abstract::AbstractBasePtrList local_key_abs_inputs;
+    abstract::AbstractBasePtrList local_value_abs_inputs;
+    auto value_dict = out_value->cast<ValueDictionaryPtr>();
+    auto abs_dict = out_abs->cast<abstract::AbstractDictionaryPtr>();
+    MS_EXCEPTION_IF_NULL(abs_dict);
+    for (size_t i = 0; i < value_dict->size(); ++i) {
+      // Find the value's din, if value equal to sub_value, means value be used, is it will get din; Otherwise value's
+      // din is zero, which set by second branch condition above
+      (void)key_inputs.emplace_back(
+        PyNativeAlgo::Common::CreateValueNodeByValue(value_dict->value()[i].first, abs_dict->elements()[i].first));
+      (void)local_key_abs_inputs.emplace_back(abs_dict->elements()[i].first);
+      auto new_din = AlignShape(value_dict->value()[i].second, gradient, seq_idx);
+      (void)value_inputs.emplace_back(new_din);
+      (void)local_value_abs_inputs.emplace_back(abs_dict->elements()[i].second);
+    }
+    auto local_key_node = tape_->NewCNode(key_inputs);
+    local_key_node->set_abstract(std::make_shared<abstract::AbstractTuple>(local_key_abs_inputs));
+    auto local_value_node = tape_->NewCNode(value_inputs);
+    local_value_node->set_abstract(std::make_shared<abstract::AbstractTuple>(local_value_abs_inputs));
+    auto new_din = tape_->NewCNode({NewValueNode(prim::kPrimMakeDict), local_key_node, local_value_node});
+    new_din->set_abstract(abs_dict);
+    return new_din;
+  }
+  (*seq_idx)++;
+  MS_LOG(DEBUG) << "Get non tensor input " << out_value->ToString();
+  return PyNativeAlgo::AutoGrad::BuildSpecialNode(tape_, out_value, out_value->ToAbstract(),
+                                                  SpecialType::kZerosLikeType);
 }
 
 void IrFunctionNode::ReplaceEdges() {
   MS_EXCEPTION_IF_NULL(accumulate_dout_);
   for (const auto index : need_replace_edges_) {
-    next_edges_[index].second = accumulate_dout_;
+    next_edges_[index].second = GradientWithIndex(next_edges_[index].second.output_index, accumulate_dout_);
   }
 }
 
@@ -625,14 +748,17 @@ void IrGrad::SetSensAndWeights(const tensor::BaseTensorPtrList &weights, bool ha
     sens_param->debug_info()->set_name("sens");
     sens_param->set_abstract(sens_abstract);
   }
-  // Update dout for dout
+  // Update dout for sens, out value is aligned with dout.
   MS_EXCEPTION_IF_NULL(ad_param()->last_variable_);
   if (ad_param()->last_variable_->is_need_grad()) {
     if (has_sens_arg) {
-      ad_param()->last_variable_->ir_function_node()->UpdateAccumulativeDout(sens_param);
+      ad_param()->last_variable_->ir_function_node()->UpdateAccumulativeDout(
+        GradientWithIndex(0, sens_param), ad_param()->last_variable_->out_value(), true);
     } else {
-      ad_param()->last_variable_->ir_function_node()->UpdateAccumulativeDout(PyNativeAlgo::AutoGrad::BuildSpecialNode(
-        ad_param()->tape_, ad_param()->sens_value_, sens_abstract, SpecialType::kOnesLikeType));
+      ad_param()->last_variable_->ir_function_node()->UpdateAccumulativeDout(
+        GradientWithIndex(0, PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param()->tape_, ad_param()->sens_value_,
+                                                                      sens_abstract, SpecialType::kOnesLikeType)),
+        ad_param()->last_variable_->out_value(), true);
     }
   }
   // Add weights parameter
