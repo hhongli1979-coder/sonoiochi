@@ -16,9 +16,9 @@
 
 #include "kernel/ascend/aicpu/aicpu_attr_and_input_convert_regist.h"
 #include <algorithm>
-#include "op_def/nn_ops.h"
-#include "op_def/math_ops.h"
-#include "op_def/array_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_graph.h"
 #include "include/common/utils/convert_utils.h"

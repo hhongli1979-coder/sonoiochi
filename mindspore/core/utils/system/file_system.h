@@ -29,7 +29,7 @@
 #include "utils/log_adapter.h"
 #include "utils/os.h"
 #include "utils/convert_utils_base.h"
-#include "include/common/debug/common.h"
+// #include "include/common/debug/common.h"
 
 namespace mindspore {
 namespace system {
@@ -131,6 +131,31 @@ class MS_CORE_API PosixFileSystem : public FileSystem {
   // Delete the specified directory.
   bool DeleteDir(const string &dir_name) override;
 };
+
+static const int MAX_DIRECTORY_LENGTH = 1024;
+static const int MAX_FILENAME_LENGTH = 128;
+static const int MAX_OS_FILENAME_LENGTH = 255;
+
+inline std::string ErrnoToString(const int error_number) {
+  std::ostringstream ret_info;
+  ret_info << " Errno: " << error_number;
+#if defined(__APPLE__)
+  char err_info[MAX_FILENAME_LENGTH];
+  (void)strerror_r(error_number, err_info, sizeof(err_info));
+  ret_info << ", ErrInfo: " << err_info;
+#elif defined(SYSTEM_ENV_POSIX)
+  char err_info[MAX_FILENAME_LENGTH];
+  char *ret = strerror_r(error_number, err_info, sizeof(err_info));
+  if (ret != nullptr) {
+    ret_info << ", ErrInfo: " << ret;
+  }
+#elif defined(SYSTEM_ENV_WINDOWS)
+  char err_info[MAX_FILENAME_LENGTH];
+  (void)strerror_s(err_info, sizeof(err_info), error_number);
+  ret_info << ", ErrInfo: " << err_info;
+#endif
+  return ret_info.str();
+}
 
 // A file that can be read and write for posix
 class PosixWriteFile : public WriteFile {

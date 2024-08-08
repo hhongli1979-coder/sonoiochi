@@ -24,6 +24,7 @@
 #include "context/common/status.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace {
 const uint32_t kCol2imInputNum = 2;

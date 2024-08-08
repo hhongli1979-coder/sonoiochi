@@ -23,9 +23,9 @@
 #include "nnacl/op_base.h"
 #include "infer/affine_grid.h"
 #include "infer/histogram.h"
-#include "op_def/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
 #include "infer/ops_func_impl/xlogy.h"
-#include "op_def/op_name.h"
+#include "mindspore/ops/op_def/op_name.h"
 
 namespace mindspore {
 namespace lite {

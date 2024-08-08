@@ -20,6 +20,7 @@
 #include "utils/kernel_util.h"
 #include "mindspore/core/mindapi/base/types.h"
 #include "cpu_kernel/utils/fft_helper.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace aicpu {
 const uint32_t kOutputNum = 1;

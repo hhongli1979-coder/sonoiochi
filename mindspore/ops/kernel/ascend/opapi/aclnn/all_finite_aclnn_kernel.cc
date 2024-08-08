@@ -16,6 +16,7 @@
 #include "kernel/ascend/opapi/aclnn/all_finite_aclnn_kernel.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace kernel {

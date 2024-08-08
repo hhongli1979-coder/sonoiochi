@@ -637,7 +637,7 @@ def generate_op_prim_opdef(yaml_data):
 #include <memory>
 #include "ir/anf.h"
 #include "ir/primitive.h"
-#include "{K.OP_DEF_AUTO_GENERATE_PATH}/gen_ops_name.h"
+#include "{K.MS_OP_DEF_AUTO_GENERATE_PATH}/gen_ops_name.h"
 #include "mindapi/base/macros.h"
 
 namespace mindspore::prim {{
@@ -667,7 +667,7 @@ def generate_lite_ops(yaml_data):
 
 #include <vector>
 #include "ops/base_operator.h"
-#include "{K.OP_DEF_AUTO_GENERATE_PATH}/gen_ops_name.h"
+#include "{K.MS_OP_DEF_AUTO_GENERATE_PATH}/gen_ops_name.h"
 
 namespace mindspore::ops {{
 """
@@ -677,7 +677,7 @@ namespace mindspore::ops {{
 """
 
     lite_ops_cc_head = f"""
-#include "{K.OP_DEF_AUTO_GENERATE_PATH}/gen_lite_ops.h"
+#include "{K.MS_OP_DEF_AUTO_GENERATE_PATH}/gen_lite_ops.h"
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/primitive_c.h"
 #include "ops/base_operator.h"
@@ -743,7 +743,7 @@ def generate_cc_opdef(yaml_data):
     gen_cc_code = f"""\n
 namespace mindspore::ops {{"""
     gen_include = f"""\n
-#include \"{K.OP_DEF_AUTO_GENERATE_PATH}/gen_ops_def.h\""""
+#include \"{K.MS_OP_DEF_AUTO_GENERATE_PATH}/gen_ops_def.h\""""
     gen_include += f"""
 #include \"mindspore/core/ir/signature.h\""""
 
