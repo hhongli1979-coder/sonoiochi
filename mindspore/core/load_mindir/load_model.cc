@@ -2227,6 +2227,18 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
     return true;
   };
 
+  // Build value node first
+  const mind_ir::GraphProto &proto = model_proto.graph();
+  for (int i = 0; i < proto.node_size(); ++i) {
+    const mind_ir::NodeProto &node_proto = proto.node(i);
+    if (node_proto.op_type() == kConstantValueNode) {
+      if (!BuildValueNodeForFuncGraph(node_proto)) {
+        MS_LOG(ERROR) << "Build value node failed for " << node_proto.output(0);
+        return false;
+      }
+    }
+  }
+
   // GraphKernel contains attribute with graph, so build other primitives first, than deal with the GraphKernels.
   std::vector<mind_ir::PrimitiveProto> graph_kernel_prim_proto;
   for (int i = 0; i < model_proto.primitives_size(); ++i) {

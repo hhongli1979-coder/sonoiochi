@@ -95,9 +95,9 @@ bool EnableBackendCompileCache(const FuncGraphPtr &func_graph, const device::Dev
   if (context.RestrictedScenarios()) {
     return false;
   }
-  // if (MsContext::GetInstance()->backend_policy() == "ge") {
-  //   return false;
-  // }
+  if (MsContext::GetInstance()->backend_policy() == "ge") {
+    return false;
+  }
   if (device_type != device::DeviceType::kAscend) {
     return false;
   }
@@ -114,6 +114,23 @@ bool UseCacheToCompileGraph(const FuncGraphPtr &func_graph, const device::Device
     return false;
   }
   auto &context = CompileCacheContext::GetInstance();
+  if (!context.UseCompileCache()) {
+    return false;
+  }
+  return true;
+}
+
+bool UseCacheToCompileGraphKBK(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
+  if (!CompileCacheEnable()) {
+    return false;
+  }
+  auto &context = CompileCacheContext::GetInstance();
+  if (context.FrontGraph() != func_graph) {
+    return false;
+  }
+  if (device_type != device::DeviceType::kAscend) {
+    return false;
+  }
   if (!context.UseCompileCache()) {
     return false;
   }
@@ -652,19 +669,15 @@ std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(con
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(func_graph);
   const auto &context = MsContext::GetInstance();
-  if (!UseCacheToCompileGraph(func_graph, device_context->GetDeviceType())) {
+  if (!UseCacheToCompileGraphKBK(func_graph, device_context->GetDeviceType())) {
     export_kbk_compile_cache_ = UpdateCacheFlag(func_graph, device_context);
     return {false, 0};
   }
-  MS_LOG(WARNING) << "Status record: start use cache to compile graph kbk.";
+  MS_LOG(INFO) << "Status record: start use cache to compile graph kbk.";
   std::vector<KernelGraphPtr> all_graphs;
   KernelGraphPtr graph = session_->ConstructKernelGraph(&all_graphs);
   GraphId graph_id = graph->graph_id();
   use_cache_to_compile_graph_ = true;
-  std::string ir_name = "after_load_cache_" + std::to_string(graph_id) + ".ir";
-  MS_LOG(WARNING) << "TEST: Save graphs after load: " << ir_name;
-  DumpIR(ir_name, graph);
-  MS_LOG(WARNING) << "TEST: recreate kernel and address";
   PROF_START(CreateKernel);
   device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
   PROF_END(CreateKernel);
@@ -707,7 +720,7 @@ std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(con
     CompileCacheContext::GetInstance().Clear();
   }
   graph->EnableRuntimeCache();
-  MS_LOG(WARNING) << "Status record: end use cache to compile graph kbk. graph id: " << graph_id;
+  MS_LOG(INFO) << "Status record: end use cache to compile graph kbk. graph id: " << graph_id;
   return {true, graph_id};
 }
 

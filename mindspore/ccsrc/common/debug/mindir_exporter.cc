@@ -190,7 +190,7 @@ bool IrExportBuilder::BuildPrimitivesByMap(std::map<PrimitivePtr, std::string> *
         continue;
       }
       if (attr.second == nullptr) {
-        MS_LOG(ERROR) << "attr: " << attr.first << " has no value.";
+        MS_LOG(INFO) << "attr: " << attr.first << " has no value.";
         continue;
       }
       mind_ir::AttributeProto *attr_proto = prim_proto->add_attribute();

@@ -473,7 +473,8 @@ void SaveKernelInfoRuntimeCache(KernelInfoDevice *kernel_info, nlohmann::json *c
 
 nlohmann::json SaveAnfKernelInfo(const AnfNodePtr &node) {
   nlohmann::json single_json;
-  if (AnfUtils::IsRealKernel(node)) {
+  if (AnfUtils::IsRealKernel(node) &&
+      (dynamic_cast<device::KernelInfo *>(node->kernel_info())->select_kernel_build_info() != nullptr)) {
     single_json[kOriginDataFormat] = AnfAlgo::GetOriginDataFormat(node);
     const auto &input_formats = AnfAlgo::GetAllInputFormats(node);
     if (!input_formats.empty()) {
@@ -620,10 +621,6 @@ void SaveNodesKernelInfoAndParamsName(const KernelGraphPtr &kg, const std::vecto
     }
     if (node->kernel_info() == nullptr) {
       MS_LOG(INFO) << "The node " << node->DebugString() << " has not kernel_info.";
-      continue;
-    }
-    if (dynamic_cast<device::KernelInfo *>(node->kernel_info())->select_kernel_build_info() == nullptr) {
-      MS_LOG(INFO) << "The node " << node->DebugString() << " has kernel_info but build info is null.";
       continue;
     }
     const auto &kernel_info_json = SaveAnfKernelInfo(node);
@@ -1985,6 +1982,9 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
   std::vector<std::weak_ptr<KernelGraph>> child_graph_order;
   auto graph = NewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
+  if ((!lst.empty()) && lst[0] != nullptr && lst[0]->func_graph() != nullptr) {
+    front_backend_graph_map_[lst[0]->func_graph().get()] = graph;
+  }
   // Set the zero copy flag in subgraph sink mode.
   if (is_enable_zero_copy) {
     MS_LOG(INFO) << "Set zero copy flag for graph:" << graph->ToString();
