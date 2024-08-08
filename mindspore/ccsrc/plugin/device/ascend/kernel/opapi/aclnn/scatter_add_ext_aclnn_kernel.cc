@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/ascend/opapi/aclnn/scatter_aclnn_kernel.h"
+#include "plugin/device/ascend/kernel/opapi/aclnn/scatter_add_ext_aclnn_kernel.h"
 #include <algorithm>
+#include <utility>
 #include <vector>
+#include <map>
 #include <memory>
 #include <functional>
 #include "ir/tensor.h"
@@ -28,26 +30,27 @@
 
 namespace mindspore {
 namespace kernel {
-
-void ScatterAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
-                                     const std::vector<KernelTensor *> &outputs) {
+void ScatterAddExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
+                                           const std::vector<KernelTensor *> &outputs) {
   dim_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex1]);
-  reduce_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
-  GetWorkspaceForResize(inputs[kIndex0], dim_, inputs[kIndex2], inputs[kIndex3], reduce_, outputs[kIndex0]);
+  GetWorkspaceForResize(inputs[kIndex0], dim_, inputs[kIndex2], inputs[kIndex3], outputs[kIndex0]);
 }
 
-bool ScatterAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
-                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+bool ScatterAddExtAscend::Launch(const std::vector<KernelTensor *> &inputs,
+                                 const std::vector<KernelTensor *> &workspace,
+                                 const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(), inputs[0]->device_ptr(),
                                 inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
   if (status != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "ScatterAscend Launch and call rtMemcpyAsync failed, ret = 0x" << status;
+    MS_LOG(EXCEPTION) << "ScatterAddExtAscend Launch and call rtMemcpyAsync failed, ret = 0x" << status;
   }
-  RunOp(stream_ptr, workspace, inputs[kIndex0], dim_, inputs[kIndex2], inputs[kIndex3], reduce_, outputs[kIndex0]);
+  ParseGenExecutor(
+    GEN_EXECUTOR_BOOST(op_type_, hash_id_, outputs[kIndex0], dim_, inputs[kIndex2], inputs[kIndex3], outputs[kIndex0]));
+  RunOp(stream_ptr, workspace);
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(Scatter, ScatterAscend);
+MS_ACLNN_KERNEL_FACTORY_REG(ScatterAddExt, ScatterAddExtAscend);
 }  // namespace kernel
 }  // namespace mindspore

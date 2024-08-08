@@ -17,7 +17,7 @@
 #include <string>
 #include "include/errorcode.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
+#include "op_def/auto_generate/gen_ops_primitive.h"
 #include "ops/op_name.h"
 #include "ops/array_ops.h"
 
