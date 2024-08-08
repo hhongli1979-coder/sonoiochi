@@ -19,6 +19,7 @@ paged_attention_mask:
       default: None
     alibi_mask:
       dtype: tensor
+      default: None
     head_num:
       dtype: int
       prim_init: True
