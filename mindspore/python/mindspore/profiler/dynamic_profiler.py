@@ -543,7 +543,7 @@ else:
             self._shm_dir = os.path.join(self._cfg_path, "shm")
             PathManager.make_dir_safety(self._shm_dir)
             self._shm_path = os.path.abspath(os.path.join(self._shm_dir, self._shm_name))
-
+            # test iter2
             super().__init__(cfg_path, output_path, poll_interval, **kwargs)
             logger.warning("Dynamic profiler is not work well on python 3.7x, "
                            "please update to python 3.8+ for better performance.")
