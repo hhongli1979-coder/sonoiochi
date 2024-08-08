@@ -86,6 +86,10 @@ AclModelOptionsPtr CustomAscendKernelMod::GenAclOptions() {
     auto val = GetValue<bool>(inner_sharing_workspace);
     acl_options_ptr->multi_model_sharing_mem = val;
   }
+  auto bundle_model = primitive_->GetAttr(lite::kBundleModel);
+  if (bundle_model != nullptr) {
+    acl_options_ptr->is_bundle_model = true;
+  }
   // set device id
   uint32_t device_count;
   if (CALL_ASCEND_API(aclrtGetDeviceCount, &device_count) != ACL_ERROR_NONE) {
@@ -242,6 +246,20 @@ bool CustomAscendKernelMod::Launch(const std::vector<KernelTensor *> &, const st
   }
   UpdateOutputKernelTensorInfo();
   if (!model_infer_->Inference(inputs_, outputs_)) {
+    MS_LOG(ERROR) << "Custom kernel execute failed.";
+    return false;
+  }
+  return true;
+}
+
+bool CustomAscendKernelMod::UpdateWeights(const std::vector<KernelTensor *> &kernel_weights,
+                                          const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
+                                          void *stream_ptr) {
+  if (!load_model_) {
+    MS_LOG(ERROR) << "Init custom ascend kernel has been not ready.";
+    return false;
+  }
+  if (!model_infer_->UpdateWeights(kernel_weights)) {
     MS_LOG(ERROR) << "Custom kernel execute failed.";
     return false;
   }
