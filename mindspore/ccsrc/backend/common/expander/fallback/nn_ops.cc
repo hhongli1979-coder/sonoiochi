@@ -284,6 +284,7 @@ REG_FALLBACK_BUILDER("LogSoftmaxExt").SetBody(BODYFUNC(ib) {
   }
   if (ib->GetDtype(dim)->isa<TypeNone>()) {
     dim = ib->ShapeCalc(g_log_softmax_ext_shapecalc, {input})[0];
+    dim = ib->TupleGetItem(dim, 0);
   }
   auto out = ib->Emit("LogSoftmax", {input, dim});
   return {out};

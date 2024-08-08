@@ -234,6 +234,7 @@ mindspore.mint.nn
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
+    mindspore.mint.nn.LogSoftmax
     mindspore.mint.nn.ReLU
 
 线性层
@@ -414,5 +415,6 @@ mindspore.mint.special
     :template: classtemplate.rst
 
     mindspore.mint.special.erfc
+    mindspore.mint.special.log_softmax
     mindspore.mint.special.round
     mindspore.mint.special.sinc

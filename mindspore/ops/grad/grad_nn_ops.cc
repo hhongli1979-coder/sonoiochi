@@ -1814,6 +1814,7 @@ REG_BPROP_BUILDER("LogSoftmaxExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto new_dim = dim;
   if (ib->GetDtype(dim)->isa<TypeNone>()) {
     new_dim = ib->ShapeCalc(g_log_softmax_ext_shape, {input})[0];
+    new_dim = ib->TupleGetItem(new_dim, 0);
   }
   auto dx = ib->Emit("LogSoftmaxGrad", {out, dout, new_dim});
   if (ib->GetDtype(input) != ib->GetDtype(dx)) {

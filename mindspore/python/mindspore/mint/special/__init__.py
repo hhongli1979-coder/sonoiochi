@@ -16,6 +16,7 @@
 from __future__ import absolute_import
 
 from mindspore.ops.auto_generate import erfc, sinc, round_op
+from mindspore.ops.function.nn_func import log_softmax_ext as log_softmax
 
 def round(input):
     """
@@ -55,4 +56,5 @@ __all__ = [
     'erfc',
     'round',
     'sinc',
+    'log_softmax',
 ]
