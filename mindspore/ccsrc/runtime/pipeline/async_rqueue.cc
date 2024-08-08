@@ -78,8 +78,10 @@ void AsyncRQueue::WorkerLoop() {
     }
 
     try {
+      MS_LOG(DEBUG) << "Run task " << task->task_id() << " start";
       task->Run();
       tasks_queue_.Dequeue();
+      MS_LOG(DEBUG) << "Run task " << task->task_id() << " end";
     } catch (const std::exception &e) {
       MS_LOG(INFO) << "Run task failed, error msg:" << e.what();
       {
@@ -113,7 +115,17 @@ void AsyncRQueue::Push(const AsyncTaskPtr &task) {
   if (current_level_ >= wait_level_) {
     MS_LOG(EXCEPTION) << "Cannot push task from thread " << current_level_ << " to queue " << wait_level_;
   }
+  MS_LOG(DEBUG) << "Push task " << task->task_id();
   tasks_queue_.Enqueue(task);
+}
+
+bool AsyncRQueue::CanPush() const {
+  if (current_level_ == kThreadWaitLevel::kLevelUnknown) {
+    // cppcheck-suppress unreadVariable
+    std::unique_lock<std::mutex> lock(level_mutex_);
+    current_level_ = thread_id_to_wait_level_[std::this_thread::get_id()];
+  }
+  return current_level_ < wait_level_;
 }
 
 void AsyncRQueue::Wait() {

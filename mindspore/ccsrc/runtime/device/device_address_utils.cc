@@ -39,6 +39,7 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/device_type.h"
 #endif
+#include "runtime/pipeline/pipeline.h"
 
 namespace mindspore {
 using tensor::TensorPtr;
@@ -903,8 +904,10 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
   }
   if (device_address->GetMutablePtr() != nullptr) {
     if (!is_view || device_address->GetDeviceType() != device::DeviceType::kCPU || device_address->from_mem_pool()) {
+      MS_LOG(DEBUG) << "Already allocated";
       return;
     }
+    MS_LOG(DEBUG) << "Allocate again for cpu view address";
     // If not from the pool, the lifetime of the device ptr is guaranteed elsewhere.
     // Before applying for a new address, clear the address. Otherwise a warnging is generated.
     device_address->set_ptr(nullptr);
@@ -1306,12 +1309,12 @@ device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
 
   if (is_sync) {
     // ExecuteKernelTask sync, need to wait until all tasks in queue are complete.
-    runtime::OpExecutor::GetInstance().WaitAll();
+    runtime::Pipeline::Get().WaitForward();
     if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
           runtime::KernelTaskType::kCONTIGUOUS_TASK, {old_device_address}, {new_device_address}, stream_id)) {
       MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
     }
-    runtime::OpExecutor::GetInstance().WaitAll();
+    runtime::Pipeline::Get().WaitForward();
   } else {
     auto async_task = [device_context, old_device_address, new_device_address, stream_id]() {
       if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(

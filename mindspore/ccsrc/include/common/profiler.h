@@ -89,6 +89,7 @@ enum class ProfilerEvent {
 
   // PyNative Pipeline
   kRunOp,
+  kRunPyBoost,
   kPyNativeFrontendTask,
   kPyNativeBackendTask,
   kPyNativeDeviceTask,
@@ -128,6 +129,12 @@ enum class ProfilerEvent {
   kAclnnMissCacheStage2,
   kAclnnUpdateAddress,
   kAclnnRunOp,
+  // NoGraph grad
+  kRunExpanderFunc,
+  kEmitOp,
+  kExecute,
+  kReleaseResource,
+  kNativeFunc,
 };
 
 static const std::map<ProfilerStage, std::string> kProfilerStageString = {
@@ -179,6 +186,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kBackendGraphRunInner, "BackendGraphRunInner"},
   // PyNative events
   {ProfilerEvent::kRunOp, "RunOp"},
+  {ProfilerEvent::kRunPyBoost, "RunPyBoost"},
   {ProfilerEvent::kPyNativeFrontendTask, "FrontendTask"},
   {ProfilerEvent::kPyNativeBackendTask, "BackendTask"},
   {ProfilerEvent::kPyNativeDeviceTask, "DeviceTask"},
@@ -216,7 +224,14 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kAclnnMissCacheStage1, "AclnnMissCacheStage1"},
   {ProfilerEvent::kAclnnMissCacheStage2, "AclnnMissCacheStage2"},
   {ProfilerEvent::kAclnnUpdateAddress, "AclnnUpdateAddress"},
-  {ProfilerEvent::kAclnnRunOp, "AclnnRunOp"}};
+  {ProfilerEvent::kAclnnRunOp, "AclnnRunOp"},
+  // Run Grad fun events
+  {ProfilerEvent::kRunExpanderFunc, "RunExpanderFunc"},
+  {ProfilerEvent::kEmitOp, "EmitOp"},
+  {ProfilerEvent::kReleaseResource, "ReleaseResource"},
+  {ProfilerEvent::kExecute, "Execute"},
+  {ProfilerEvent::kNativeFunc, "NativeFunc"},
+};
 
 #define PROFILER_START(start_time)                                          \
   do {                                                                      \
