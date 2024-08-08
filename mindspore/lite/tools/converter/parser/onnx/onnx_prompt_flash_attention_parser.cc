@@ -33,6 +33,8 @@ PrimitiveCPtr OnnxPromptFlashAttentionParser::Parse(const onnx::GraphProto &onnx
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
   int64_t num_heads = 0;
+  int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", "BNSD");
+  prim_c->AddAttr("input_layout", MakeValue<int64_t>(layout));
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "num_heads") {
@@ -50,9 +52,6 @@ PrimitiveCPtr OnnxPromptFlashAttentionParser::Parse(const onnx::GraphProto &onnx
     } else if (attribute_name == "inner_precise") {
       int64_t inner_precise = onnx_node_attr.i();
       prim_c->AddAttr("inner_precise", MakeValue<int64_t>(inner_precise));
-    } else if (attribute_name == "input_layout") {
-      int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", "BNSD");
-      prim_c->AddAttr("input_layout", MakeValue<int64_t>(layout));
     }
   }
   auto next_token_res_ptr = prim_c->GetAttr("next_tokens");

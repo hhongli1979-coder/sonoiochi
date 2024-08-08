@@ -137,7 +137,6 @@ class PFAInputLayoutMode {
     static const std::vector<std::string> input_layout_modes = {"BSH", "BNSD", "SBH", "BSND", "TND", "NSD", "SH"};
     if (id < 0 || id >= static_cast<int64_t>(input_layout_modes.size())) {
       MS_LOG(EXCEPTION) << "Invalid input layout mode " << id;
-      return "";
     }
     return input_layout_modes[id];
   }
@@ -330,6 +329,10 @@ Status PromptFlashAttentionInfo::CheckStrategy(const StrategyPtr &strategy) {
   } else {
     MS_LOG(ERROR) << "For" << name_ << ": The input layout" << input_layout_ << "is not supported.";
     return FAILED;
+  }
+  if (head_num_ % mp_ || mp_ % head_num_) {
+    MS_LOG(EXCEPTION) << "For PromptFlashAttention, 'head_num' must be dividible by mp_, but got 'head_num': "
+                      << head_num_ << ", mp: " << mp_;
   }
   if (optinal_inputs_.empty()) {
     SetOptinalInputs();
