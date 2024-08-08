@@ -119,6 +119,14 @@ bool PFACheckShape(float scale_value, const std::vector<int64_t> &q_shape, const
       MS_LOG(INFO) << "seq <= seq_threshold, seq_threshold is: " << seq_threshold;
       return false;
     }
+    if (q_seq_len != k_seq_len || q_seq_len != v_seq_len) {
+      MS_LOG(ERROR) << "seq_len is not equal, FA not fusion";
+      return false;
+    }
+    if (q_seq_len > 2500) {
+      MS_LOG(ERROR) << "seq_len > 2500, FA not fusion";
+      return false;
+    }
   } else {
     d_value = std::lround(1 / pow(scale_value, kNumPowerTwo));
   }
