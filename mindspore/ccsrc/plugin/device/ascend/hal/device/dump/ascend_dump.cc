@@ -97,15 +97,29 @@ inline std::string IntToHexString(const uint64_t value) {
   return ss.str();
 }
 
-void SplitInt8(tensor::Tensor* int4_tensor, tensor::Tensor* int8_tensor, size_t data_len) {
-  int8* src_data = statistic_cast<int8*>(int4_tensor->data_c());
-  int8* dst_data = statistic_cast<int8*>(int8_tensor->data_c());
+void SplitInt8(const void* int4_data, void* int8_data, size_t data_len) {
+  int8* src_data = statistic_cast<int8*>(const_cast<void*>(int4_data));
+  int8* dst_data = statistic_cast<int8*>(int8_data);
   for (size_t i = 0; i < data_len; ++i){
-    int8 s = *src_data;
-    int8 t = s >> 4;
+    int8_t s = *src_data;
+    int8_t t = s >> 4;
+    // keep the sign bit not change
+    int8_t sign_bit = t & 0x08;
+    if (sign_bit == 1) {
+      t = t | 0xf0;
+    } else if (sign_bit == 0) {
+      t = t | 0x0f;
+    }
     *dst_data = t;
     ++dst_data;
-    *dst_data = s & 0xf;
+    t = s & 0xf;
+    sign_bit = t & 0x08;
+    if (sign_bit == 1) {
+      t = t | 0xf0;
+    } else if (sign_bit == 0) {
+      t = t | 0x0f;
+    }
+    *dst_data = t;
     ++dst_data;
     ++src_data;
   }
@@ -321,7 +335,7 @@ bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info
       trans_buf = std::make_shared<tensor::Tensor>(*dump_tensor_info.trans_buf, TypeId::kNumberTypeFloat32);
     } else if (dump_tensor_info.trans_buf->data_type_c() == TypeId::kNumberTypeInt4) {
       auto tensor_int8 = std::make_shared<tensor::Tensor>(TypeId::kNumberTypeInt8, dump_tensor_info.trans_buf->shape_c());
-      SplitInt8(&dump_tensor_info.trans_buf, &tensor_int8);
+      SplitInt8(dump_tensor_info.trans_buf->data_c(), tensor_int8->data_c(), dump_tensor_info.trans_buf->Size());
       trans_buf = tensor_int8;
     } else {
       trans_buf = dump_tensor_info.trans_buf;
@@ -330,9 +344,9 @@ bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info
     std::shared_ptr<tensor::Tensor> bfloat16_tensor = std::make_shared<tensor::Tensor>(
       dump_tensor_info.data_type, dump_tensor_info.host_shape, dump_tensor_info.data_ptr, dump_tensor_info.data_size);
     trans_buf = std::make_shared<tensor::Tensor>(*bfloat16_tensor, TypeId::kNumberTypeFloat32);
-  } else if (dump_tensor_info.data_type == TypeId::kNumberTypeInt8) {
+  } else if (dump_tensor_info.data_type == TypeId::kNumberTypeInt4) {
     auto tensor_int8 = std::make_shared<tensor::Tensor>(TypeId::kNumberTypeInt8, dump_tensor_info.host_shape);
-    SplitInt8(&dump_tensor_info.data_ptr, &tensor_int8);
+    SplitInt8(dump_tensor_info.data_ptr, tensor_int8->data_c(), dump_tensor_info.data_size);
     trans_buf = tensor_int8;
   }
   bool dump_succ = false;
