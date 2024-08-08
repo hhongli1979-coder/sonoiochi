@@ -21,9 +21,10 @@
 #include "op_def/nn_ops.h"
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "infer/incre_flash_attention.h"
-#include "infer/prompt_flash_attention.h"
 #include "infer/cxx_api/pad_fusion.h"
 #include "infer/slice.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/op_enum.h"
 
 namespace mindspore::opt {
 namespace {
@@ -119,7 +120,9 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
 
   // add attr
   prompt_flash_attention_prim->AddAttr("num_heads", api::MakeValue(num_heads));
-  prompt_flash_attention_prim->AddAttr("input_layout", api::MakeValue("BNSD"));
+  prompt_flash_attention_prim->AddAttr(
+    "input_layout",
+    api::MakeValue(static_cast<mindspore::ops::FASInputLayoutMode>(mindspore::ops::FASInputLayoutMode::BNSD)));
   prompt_flash_attention_prim->AddAttr("next_tokens", api::MakeValue(next_token));
   prompt_flash_attention_prim->AddAttr("scale_value", api::MakeValue(scale_value));
   prompt_flash_attention_prim->AddAttr("num_key_value_heads", api::MakeValue(num_key_value_heads));
@@ -133,12 +136,15 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
     MS_LOG(ERROR) << "Fa_prim_c should not be null, but it is null.";
     return nullptr;
   }
-
   CNodePtr prompt_flash_attention_cnode = nullptr;
+  auto none = NewValueNode(std::make_shared<None>());
+  none->set_abstract(std::make_shared<abstract::AbstractNone>());
   if (atten_mask != nullptr) {
-    prompt_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q, k, v, atten_mask});
+    prompt_flash_attention_cnode =
+      func_graph->NewCNode(fa_prim_c, {q, k, v, atten_mask, none, none, none, none, none, none, none, none});
   } else {
-    prompt_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q, k, v});
+    prompt_flash_attention_cnode =
+      func_graph->NewCNode(fa_prim_c, {q, k, v, none, none, none, none, none, none, none, none, none});
   }
   if (prompt_flash_attention_cnode == nullptr) {
     MS_LOG(ERROR) << "New prompt_flash_attention_cnode should not be null, but it is null.";
