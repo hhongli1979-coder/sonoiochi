@@ -94,6 +94,7 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
 
 py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
+  MS_LOG(DEBUG) << "Deprecated RunOp [" << op_run_info->base_op_run_info.op_name << "] start";
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                      op_run_info->base_op_run_info.op_name, false, true);
   SetCallbackForInputTensor(op_run_info->op_grad_info->input_value);
@@ -117,13 +118,17 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   // 4. set abstract and value in asynchronous thread after infer and run
   op_run_info->stub_output = node.second;
   forward_executor()->DispatchFrontendTask(op_run_info);
+  MS_LOG(DEBUG) << "Deprecated RunOp [" << op_run_info->base_op_run_info.op_name << "] end";
   // 5. return stub node
   return node.first;
 }
 
 py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_values,
                                             const std::vector<SliceOpInfoPtr> &slice_op_infos) const {
-  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
+  static const std::string kSliceOpName = "SliceOp";
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp, kSliceOpName,
+                                     false, true);
+  MS_LOG(DEBUG) << "Deprecated RunSliceOp start";
 
   auto stream_id = forward_executor()->GetStreamId();
   SetCallbackForInputTensor(input_values);
@@ -137,6 +142,7 @@ py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_v
   auto node = stub::MakeTopNode(top_type);
   GilReleaseWithCheck release_gil;
   forward_executor()->DispatchSilceOpFrontendTask(input_values, slice_op_infos, requires_grad, node.second, stream_id);
+  MS_LOG(DEBUG) << "Deprecated RunSliceOp end";
   return node.first;
 }
 
