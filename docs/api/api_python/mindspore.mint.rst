@@ -126,6 +126,7 @@ Tensor
     mindspore.mint.sub
     mindspore.mint.tan
     mindspore.mint.tanh
+    mindspore.mint.trunc
 
 Reduction运算
 ^^^^^^^^^^^^^^^^^^^^^
