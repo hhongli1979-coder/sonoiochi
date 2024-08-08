@@ -1535,11 +1535,8 @@ class Profiler:
             name = summary['Op Name']
             key = name if name.startswith("hcom_") else (name, ts)
             launch_op = kernel_map.get(key)
-            if not launch_op:
-                if context.get_context("mode") == context.GRAPH_MODE or not name.startswith("aclnn"):
-                    logger.warning(f"Failed to get launch operator for {name}!")
-                continue
-            launch_ops[index] = launch_op.name
+            if launch_op:
+                launch_ops[index] = launch_op.name
         return launch_ops
 
     def _ascend_graph_analyse(self, offline_path=None):
