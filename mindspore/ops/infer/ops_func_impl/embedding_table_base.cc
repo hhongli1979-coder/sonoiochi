@@ -14,12 +14,6 @@
  * limitations under the License.
  */
 #include "infer/ops_func_impl/embedding_table_base.h"
-
-#include <set>
-#include <memory>
-#include <functional>
-#include <string>
-
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/convert_utils_base.h"

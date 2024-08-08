@@ -291,7 +291,8 @@ bool OpProto::IsAttrOptionalTypeByName(const std::string &name) const {
     prim::kPrimEmbeddingComputeVarImport->name(), prim::kPrimEmbeddingComputeVarExport->name(),
     prim::kPrimEmbeddingApplyAdam->name(),        prim::kPrimEmbeddingApplyAdamW->name(),
     prim::kPrimEmbeddingApplyAdaGrad->name(),     prim::kPrimEmbeddingApplyFtrl->name(),
-    prim::kPrimFakeRemoteLookupUniqued->name()};
+    prim::kPrimFakeRemoteLookupUniqued->name(),   prim::kPrimEmbeddingApplySgd->name(),
+    prim::kPrimEmbeddingApplyRmsprop->name()};
   auto iter = attr_optional_flags_.find(name);
   if (iter != attr_optional_flags_.end()) {
     return iter->second;
