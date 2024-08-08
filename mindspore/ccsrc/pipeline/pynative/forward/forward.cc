@@ -1021,14 +1021,19 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
 
-  // Create view output address
-  const auto &device_context = runtime::OpRunner::GetDeviceContext(input_device_address->device_name());
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
-    input_device_address->device_name(), input_device_address->device_id(), input_device_address->stream_id());
-  MS_EXCEPTION_IF_NULL(output_device_address);
-
+  device::DeviceAddressPtr output_device_address;
+  if (storage_info->is_contiguous) {
+    output_device_address = input_device_address;
+    output_device_address->set_kernel_tensor(nullptr);
+  } else {
+    // Create view output address
+    const auto &device_context = runtime::OpRunner::GetDeviceContext(input_device_address->device_name());
+    MS_EXCEPTION_IF_NULL(device_context);
+    output_device_address = device_context->device_res_manager_->CreateDeviceAddress(
+      nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
+      input_device_address->device_name(), input_device_address->device_id(), input_device_address->stream_id());
+    MS_EXCEPTION_IF_NULL(output_device_address);
+  }
   output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
   output_tensor->set_device_address(output_device_address);
   if (op_run_info->requires_grad) {
