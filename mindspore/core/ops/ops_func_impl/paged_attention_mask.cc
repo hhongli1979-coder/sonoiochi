@@ -79,12 +79,6 @@ TypePtr PagedAttentionMaskFuncImpl::InferType(const PrimitivePtr &primitive,
     (void)CheckAndConvertUtils::CheckTensorTypeSame(antiquant_types, antiquant_valid_types, op_name);
   }
 
-  // check attn_mask dtype fp16 when enabling infer_boost and attn_mask is NOT None
-  if (enable_infer_boost && !IsOptionalInputNone(input_args[kPagedAttentionMaskInputAttnMaskIndex])) {
-    (void)CheckAndConvertUtils::CheckTensorTypeValid(
-      "attn_mask", input_args[kPagedAttentionMaskInputAttnMaskIndex]->GetType(), {kFloat16}, op_name);
-  }
-
   auto block_tables_type = input_args[kPagedAttentionMaskInputBlockTablesIndex]->GetType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("block_tables", block_tables_type, {kInt32, kInt64, kUInt64},
                                                    op_name);
