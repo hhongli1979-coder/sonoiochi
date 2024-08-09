@@ -529,8 +529,8 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
       }
       device_context->GetKernelExecutor(false)->OptimizeGraph(kernel_graph);
 #ifdef ENABLE_DUMP_IR
-      auto context_ptr = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context_ptr);
+      // auto context_ptr = MsContext::GetInstance();
+      // MS_EXCEPTION_IF_NULL(context_ptr);
       if (context_ptr->CanDump(kIntroductory)) {
         std::string file_name =
           "anf_graph_before_convert_to_ge_node_" + std::to_string(kernel_graph->graph_id()) + ".ir";
