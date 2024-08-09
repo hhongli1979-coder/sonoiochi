@@ -256,7 +256,7 @@ class KernelActor : public DebugAwareActor {
 
   // Record mem info, because async send may free device info.
   void SetMemInfoForDebugAndRdr();
-
+  void DispatchDebugActor(OpContext<DeviceTensor> *const context);
   // The real input number of kernel launch.
   size_t real_input_num_;
 

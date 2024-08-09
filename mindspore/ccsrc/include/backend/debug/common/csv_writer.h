@@ -19,12 +19,23 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <fstream>
 #include <mutex>
 #include <shared_mutex>
 #include "utils/ms_utils.h"
 
 namespace mindspore {
+class CsvWriterManager {
+ public:
+  static CsvWriterManager &GetInstance();
+  std::mutex &GetCsvMutex(const std::string &file_name);
+
+ private:
+  CsvWriterManager() = default;
+  std::unordered_map<std::string, std::mutex> csv_mutex_map;
+};
+
 class CsvWriter {
  public:
   static CsvWriter &GetInstance();
