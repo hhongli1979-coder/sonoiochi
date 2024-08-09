@@ -30,3 +30,5 @@ paged_attention:
   returns:
     attention_out:
       dtype: tensor
+    function:
+      disable: True
