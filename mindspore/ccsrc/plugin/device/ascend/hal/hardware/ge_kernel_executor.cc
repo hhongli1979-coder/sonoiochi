@@ -892,6 +892,8 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // GE graph run mode do optimize in ProcessBeforeRun
   if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
+    std::set<KernelGraphPtr> memo;
+    GEGraphOptimization::GetInstance().OptimizeGEGraph(kernel_graph, &memo);
     return;
   }
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 0);
@@ -1048,10 +1050,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   // use GE
   if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
     if (common::GetEnv("MS_DEV_GE_AS_KERNEL") == "1") {
-      // maybe other place better, later..........
-      std::set<KernelGraphPtr> memo;
-      GEGraphOptimization::GetInstance().OptimizeGEGraph(kernel_graph, &memo);
-      // kernel_graph->set_memory_managed_by_ge(true);
       return;
     }
     if (AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
