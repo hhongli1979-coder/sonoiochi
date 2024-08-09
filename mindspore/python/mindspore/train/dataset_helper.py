@@ -687,5 +687,8 @@ class _DatasetIterNormal:
         data = self.iter.__next__()
         return data
 
+    def _reset(self, global_step, dataset_size):
+        self.dataset.set_init_step(global_step)
+
 
 __all__ = ["DatasetHelper", "connect_network_with_dataset"]

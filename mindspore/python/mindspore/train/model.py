@@ -29,7 +29,7 @@ import numpy as np
 import mindspore
 import mindspore.dataset as ds
 from mindspore import log as logger
-from mindspore.train.serialization import save_checkpoint, load_checkpoint
+from mindspore.train.serialization import save_checkpoint, load_checkpoint, load_param_into_net
 from mindspore.train.callback._checkpoint import ModelCheckpoint, _chg_ckpt_file_name_if_same_exist
 from mindspore.common.tensor import Tensor
 from mindspore.train.metrics import get_metrics, get_metric_fn
@@ -56,6 +56,7 @@ from mindspore.dataset.core.config import get_debug_mode
 from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 from mindspore.train import amp
 from mindspore._c_expression import _framework_profiler_step_start, _framework_profiler_step_end
+from mindspore.train.callback._recovery_callback import RecoveryCallback
 
 
 def _transfer_tensor_to_tuple(inputs):
@@ -573,7 +574,7 @@ class Model:
         if dataset_sink_mode:
             network = connect_network_with_dataset(network, dataset_helper)
 
-        if _get_recovery_context("enable_recovery") and is_train:
+        if (_get_recovery_context("enable_recovery") or os.environ.get("MS_ENV_ENABLE_RECOVERY") == "1") and is_train:
             _set_training_dataset(dataset_helper)
 
         network.set_train(is_train)
@@ -793,6 +794,7 @@ class Model:
                 cb_params.batch_num, full_flops=False))
         if context.get_context("mode") == context.PYNATIVE_MODE:
             cb_params.list_callback.insert(0, _StepSync())
+        cb_params.list_callback.append(RecoveryCallback())
         callbacks = cb_params.list_callback
         cb_params.train_dataset_element = None
         cb_params.network = self._network

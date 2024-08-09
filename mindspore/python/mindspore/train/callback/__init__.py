@@ -37,8 +37,9 @@ from mindspore.train.callback._on_request_exit import OnRequestExit
 from mindspore.train.callback._backup_and_restore import BackupAndRestore
 from mindspore.train.callback._flops_collector import FlopsUtilizationCollector
 from mindspore.train.callback._mindio_ttp import MindIOTTPAdapter
+from mindspore.train.callback._recovery_callback import RecoveryCallback
 
 __all__ = ["Callback", "LossMonitor", "TimeMonitor", "ModelCheckpoint", "FlopsUtilizationCollector",
            "SummaryCollector", "CheckpointConfig", "RunContext", "LearningRateScheduler", "SummaryLandscape",
            "History", "LambdaCallback", "ReduceLROnPlateau", "EarlyStopping", "OnRequestExit", "BackupAndRestore",
-           "MindIOTTPAdapter"]
+           "MindIOTTPAdapter", "RecoveryCallback"]

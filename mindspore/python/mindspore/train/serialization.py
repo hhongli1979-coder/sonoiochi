@@ -435,7 +435,7 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name):
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,
-                    crc_check=False, **kwargs):
+                    crc_check=False, need_save=True, **kwargs):
     r"""
     Save checkpoint to a specified file.
 
@@ -465,6 +465,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                                  be saved. Default: ``None`` .
         crc_check (bool) : Whether to perform crc32 calculation when saving checkpoint and save the calculation
             result to the file. Default: ``False`` .
+        need_save (bool): Whether to save the checkpoint file on disk. Default: ``True`` .
         kwargs (dict): Configuration options dictionary.
 
     Raises:
@@ -564,9 +565,12 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     data_list[key].append(dims)
                     tensor_type = str(param["data"].dtype)
                     data_list[key].append(tensor_type)
-                    data = param["data"]
+                    data = param["data"] if need_save else param["data"].asnumpy()
                     data_list[key].append(data)
 
+    # for recovery, no need save files on disk or Other storage devices
+    if not need_save:
+        return data_list
     if os.getenv("AITURBO") == "1":
         import aiturbo
         ckpt_name = os.path.basename(ckpt_file_name)
