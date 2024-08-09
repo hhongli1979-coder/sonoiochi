@@ -29,6 +29,10 @@
 
 namespace mindspore {
 namespace device {
+bool CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block) {
+  return device_addr < mem_block->device_addr();
+}
+
 void AbstractDynamicMemPoolBestFit::ReleaseDeviceRes() {
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
@@ -158,10 +162,6 @@ DynamicMemBlockPtr AbstractDynamicMemPoolBestFit::FindMemBlock(const DeviceMemPt
     return *(--iter);
   }
   return nullptr;
-}
-
-bool AbstractDynamicMemPoolBestFit::CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block) {
-  return device_addr < mem_block->device_addr();
 }
 
 DeviceMemPtr AbstractDynamicMemPoolBestFit::AddMemBlockAndMemBuf(size_t size, bool from_persistent_mem, bool need_recycle,

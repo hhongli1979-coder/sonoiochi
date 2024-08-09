@@ -43,6 +43,9 @@
 
 namespace mindspore {
 namespace device {
+// The Comparator of memory block by device address, because memory blocks are arranged in order by device address.
+bool CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block);
+
 class BACKEND_EXPORT AbstractDynamicMemPoolBestFit : public DynamicMemPool {
  public:
   AbstractDynamicMemPoolBestFit()
@@ -115,9 +118,6 @@ class BACKEND_EXPORT AbstractDynamicMemPoolBestFit : public DynamicMemPool {
 
   // Find the memory block by device address.
   DynamicMemBlockPtr FindMemBlock(const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mng) const;
-
-  // The Comparator of memory block by device address, because memory blocks are arranged in order by device address.
-  bool CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block);
 
   // Add memory block and memory.
   DeviceMemPtr AddMemBlockAndMemBuf(size_t size, bool from_persistent_mem, bool need_recycle, uint32_t stream_id);
