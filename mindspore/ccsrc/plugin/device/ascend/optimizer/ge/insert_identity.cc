@@ -118,6 +118,20 @@ CNodePtr InsertTransIdentityForInput(const FuncGraphPtr &func_graph, const CNode
       common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue<int64_t>(special_inputs[i]), identity_node);
     }
     std::string dst_dev_fmt = AnfAlgo::GetInputFormat(cnode, index);
+    auto cnode_name = AnfUtils::GetCNodeName(cnode);
+    auto first_kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, index);
+    std::string first_input_format =
+      AnfAlgo::GetOutputFormat(first_kernel_with_index.first, first_kernel_with_index.second);
+    auto input_node = first_kernel_with_index.first;
+    if (input_node->isa<CNode>()) {
+      auto input_node_name = AnfUtils::GetCNodeName(input_node);
+      if (input_node_name == "ReshapeExt") {
+        common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue<int64_t>(1), identity_node);
+        MS_LOG(ERROR) << "case1: cur node is: " << cnode_name << ", for index: " << index
+                      << ", input format is: " << dst_dev_fmt
+                      << ". prevnode is ReshapeExt, and format is: " << first_input_format;
+      }
+    }
     SetBuildInfo(kernel_with_index.first, identity_node, kernel_with_index.second, true, need_cast, dst_dev_fmt);
     common::AnfAlgo::SetNodeInput(cnode, identity_node, index);
   }
