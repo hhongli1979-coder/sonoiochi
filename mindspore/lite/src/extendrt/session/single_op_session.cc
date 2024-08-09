@@ -132,6 +132,9 @@ void SingleOpInferSession::SetCustomAscendOpAttrs(const kernel::BaseOperatorPtr 
   if (share_mem.find("inner_weightspace_workspace") != share_mem.end()) {
     dst_prim->AddAttr("inner_weightspace_workspace", MakeValue(true));
   }
+  if (share_mem.find(lite::kBundleModel) != share_mem.end()) {
+    dst_prim->AddAttr(lite::kBundleModel, MakeValue(true));
+  }
   auto ascend_context = config_infos_[lite::kAscendContextSection];
   std::string profiling_path;
   if (ascend_context.find(lite::kProfilingPathKey) != ascend_context.end()) {
@@ -292,6 +295,10 @@ Status SingleOpInferSession::InitInputOutputInfos(const FuncGraphPtr &graph) {
 Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size, uint32_t *) {
   MS_LOG(INFO) << "SingleOpInferSession::CompileGraph";
   MS_CHECK_TRUE_RET(graph != nullptr, kLiteNullptr);
+  // Get whether the current model is a bundle model for LORA.
+  if (graph->get_attr(lite::kBundleModel) != nullptr) {
+    config_infos_["inner_common"][lite::kBundleModel] = "true";
+  }
   auto nodes = graph->TopoSort(graph->get_return());
   if (nodes.empty()) {
     MS_LOG(ERROR) << "There are no nodes in the graph";
@@ -432,6 +439,47 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
   return kSuccess;
 }
 
+void DestoryKernelWeights(std::vector<kernel::KernelTensor *> *kernel_weights) {
+  for (auto &w : (*kernel_weights)) {
+    if (w != nullptr) {
+      delete w;
+      w = nullptr;
+    }
+  }
+}
+
+Status SingleOpInferSession::InitVariableWeights(const std::vector<std::shared_ptr<tensor::Tensor>> &weights,
+                                                 std::vector<kernel::KernelTensor *> *kernel_weights) {
+  auto make_kernel_tensor = [](TypeId type_id, const ShapeVector &shape) {
+    auto kernel_tensor = new (std::nothrow) kernel::KernelTensor();
+    if (kernel_tensor == nullptr) {
+      return kernel_tensor;
+    }
+    kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(type_id)));
+    kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(shape));
+    return kernel_tensor;
+  };
+  for (size_t i = 0; i < weights.size(); i++) {
+    auto &input = weights[i];
+    auto data_type = input->data_type();
+    auto shape = input->shape();
+    auto kernel_tensor = make_kernel_tensor(static_cast<TypeId>(data_type), shape);
+    kernel_tensor->SetData(std::make_shared<kernel::Address>(input->data_c(), input->Size()));
+    auto input_device_address = input->device_address();
+    if (input_device_address != nullptr && input_device_address->GetMutablePtr() != nullptr) {
+      auto device_ptr = input_device_address->GetMutablePtr();
+      kernel_tensor->SetData(std::make_shared<kernel::Address>(device_ptr, input->Size()));
+      kernel_tensor->SetHostData(nullptr);
+    } else {
+      kernel_tensor->SetHostData(std::make_shared<kernel::Address>(input->data_c(), input->Size()));
+      kernel_tensor->SetData(nullptr);
+    }
+    kernel_tensor->set_device_id(input->device_info().device_id_);
+    kernel_weights->push_back(kernel_tensor);
+  }
+  return kSuccess;
+}
+
 Status SingleOpInferSession::RunGraph(uint32_t, const std::vector<tensor::Tensor> &inputs,
                                       std::vector<tensor::Tensor> *outputs) {
   if (outputs == nullptr) {
@@ -546,6 +594,31 @@ MutableTensorImplPtr SingleOpInferSession::GetOutputByTensorName(uint32_t, const
   }
   MS_LOG(ERROR) << "Can't found tensor name " << tensor_name;
   return nullptr;
+}
+
+Status SingleOpInferSession::UpdateWeights(const std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> &weights) {
+  if (kernel_mod_ == nullptr) {
+    MS_LOG(ERROR) << "Model has not been built!";
+    return kLiteError;
+  }
+  if (weights.size() > 1) {
+    MS_LOG(ERROR) << "Only support single weight, current weight num:" << weights.size() << "!";
+  }
+  std::vector<kernel::KernelTensor *> kernel_weights;
+  auto ret = InitVariableWeights(weights[0], &kernel_weights);
+  if (ret != kSuccess) {
+    DestoryKernelWeights(&kernel_weights);
+    MS_LOG(ERROR) << "InitLoraWeights failed! ret:" << ret << "!";
+    return ret;
+  }
+  std::vector<kernel::KernelTensor *> ignore_datas;
+  if (!kernel_mod_->UpdateWeights(kernel_weights, ignore_datas, ignore_datas, nullptr)) {
+    DestoryKernelWeights(&kernel_weights);
+    MS_LOG(ERROR) << "Failed to launch kernel!";
+    return kLiteError;
+  }
+  DestoryKernelWeights(&kernel_weights);
+  return kSuccess;
 }
 
 MutableTensorImplPtr SingleOpInferSession::GetInputByTensorName(uint32_t, const std::string &tensor_name) {
