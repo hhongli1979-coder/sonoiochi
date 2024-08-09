@@ -23,7 +23,7 @@ using FunctionNode = mindspore::pijit::grad::FunctionNode;
 
 // Interface with python
 void RegPIJitInterface(py::module *m) {
-#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION >= 11)
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION >= 12)
   // pijit cannot support python>=3.11 for now, but will be adapted very soon.
   (void)m->def("jit_mode_pi_enable", []() { return py::bool_(false); });
   (void)m->def("jit_mode_pi_disable", []() { return py::bool_(false); });
