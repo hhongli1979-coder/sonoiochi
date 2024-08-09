@@ -525,7 +525,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
         if (kernel_executor != nullptr) {
           kernel_executor->AddMindIRPass(kernel_graph);
         }
-        device_context->GetKernelExecutor(false)->OptimizeGraph(kernel_graph->cast<FuncGraphPtr>());
+        device_context->GetKernelExecutor(false)->OptimizeGraph(kernel_graph);
 #ifdef ENABLE_DUMP_IR
         auto context_ptr = MsContext::GetInstance();
         MS_EXCEPTION_IF_NULL(context_ptr);
