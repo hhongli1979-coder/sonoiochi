@@ -28,9 +28,10 @@
 namespace mindspore {
 namespace kernel {
 using CustomPyboostKernelMod = pyboost::CustomAclnnPyboostKernelModBase;
+std::string AddPrefixForCustomNode(const std::string &op_type, bool unset = false);
 std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(const AnfNodePtr &anf_node);
-std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(std::string op_type, size_t arg_num);
-std::shared_ptr<CustomPyboostKernelMod> GetCustomAclnnPyboostKernelMod(std::string op_type, size_t arg_num);
+std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(const std::string& op_type, size_t arg_num);
+std::shared_ptr<CustomPyboostKernelMod> GetCustomAclnnPyboostKernelMod(const std::string& op_type, size_t arg_num);
 
 }  // namespace kernel
 }  // namespace mindspore

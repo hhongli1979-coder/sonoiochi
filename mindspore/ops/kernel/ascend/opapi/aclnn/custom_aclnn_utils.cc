@@ -31,6 +31,9 @@ constexpr size_t kTensorNum9 = 9;
 constexpr size_t kTensorNum10 = 10;
 constexpr size_t kTensorNum11 = 11;
 constexpr size_t kTensorNum12 = 12;
+constexpr auto kAclnnPrefix = "aclnn";
+constexpr auto kCustomAclop = "custom_aclop";
+constexpr auto kRegOpName = "reg_op_name";
 
 template <size_t arg_num>
 std::shared_ptr<AclnnKernelMod> CreateCustomAclnnKernelModInstance(const std::string &op_type) {
@@ -72,7 +75,18 @@ std::map<size_t, std::function<std::shared_ptr<CustomPyboostKernelMod>(const std
                                    {kTensorNum12, &CreateCustomAclnnPyboostKernelModInstance<kTensorNum12>}};
 }  // namespace
 
-std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(std::string op_type, size_t arg_num) {
+std::string AddPrefixForCustomNode(const std::string &op_type, bool unset) {
+  if (unset) {
+    return op_type;
+  }
+
+  if (op_type.length() >= 5 && op_type.substr(0, 5) == kAclnnPrefix) {
+    return op_type;
+  }
+  return kAclnnPrefix + op_type;
+}
+
+std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(const std::string &op_type, size_t arg_num) {
   MS_LOG(INFO) << "Create custom aclnn kernel mod, op type : " << op_type << ", arg num : " << arg_num;
   auto it = custom_aclnn_creators.find(arg_num);
   if (it != custom_aclnn_creators.end()) {
@@ -86,13 +100,15 @@ std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(std::string op_type, siz
 std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   auto primitive = GetCNodePrimitive(anf_node);
-  auto op_type = GetValue<std::string>(primitive->GetAttr("reg_op_name"));
+  auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
+  op_type = AddPrefixForCustomNode(op_type, primitive->GetAttr(kCustomAclop) != nullptr);
   auto arg_num = AnfUtils::GetInputTensorNum(anf_node) + AnfUtils::GetOutputTensorNum(anf_node);
   return GetCustomAclnnKernelMod(op_type, arg_num);
 }
 
 std::shared_ptr<CustomPyboostKernelMod> GetCustomAclnnPyboostKernelMod(std::string op_type, size_t arg_num) {
   MS_LOG(INFO) << "Create custom aclnn pyboost kernel mod, op type : " << op_type << ", arg num : " << arg_num;
+  op_type = AddPrefixForCustomNode(op_type);
   auto it = custom_aclnn_pyboost_creators.find(arg_num);
   if (it != custom_aclnn_pyboost_creators.end()) {
     return it->second(op_type);
