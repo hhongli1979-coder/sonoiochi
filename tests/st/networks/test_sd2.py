@@ -448,7 +448,8 @@ def main(args):
     os.environ.pop("MS_ENABLE_ACLNN")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend'], level_mark='level0', card_mark='onecard',
+          essential_mark='essential')
 def test_sd2_1p():
     """
     Feature: Stable diffusion 2.0 1p test
