@@ -904,9 +904,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   memo.clear();
   GEGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph, &memo);
   memo.clear();
-  if (common::GetEnv("MS_DEV_GE_AS_KERNEL") != "1") {
-    InlineCallGraph(kernel_graph);
-  }
+  InlineCallGraph(kernel_graph);
   memo.clear();
   InlineSwitchGraph(kernel_graph, &memo);
   OptimizeExecutionOrder(NOT_NULL(graph));
@@ -1049,9 +1047,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   }
   // use GE
   if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
-    if (common::GetEnv("MS_DEV_GE_AS_KERNEL") == "1") {
-      return;
-    }
     if (AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
       return;
     }

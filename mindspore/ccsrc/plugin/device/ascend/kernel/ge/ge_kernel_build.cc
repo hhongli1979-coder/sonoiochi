@@ -37,7 +37,7 @@ KernelModPtr GeOpBuild(const AnfNodePtr &anf_node, device::ascend::GeGraphExecut
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(graph_executor);
 
-  if (!common::AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimCallInline)) {
+  if (!common::AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimCallGE)) {
     MS_LOG(EXCEPTION) << "Current node must be callinline! but got " << anf_node->DebugString();
   }
 

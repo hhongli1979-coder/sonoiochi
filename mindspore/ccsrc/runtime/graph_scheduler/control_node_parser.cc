@@ -2310,7 +2310,7 @@ void ControlNodeParser::ParseFrontToBackendKernel(const std::vector<KernelGraphP
       MS_EXCEPTION_IF_NULL(output_pair.second.first);
       auto real_node = output_pair.second.first;
       // get realnode for callinline
-      if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimCallInline)) {
+      if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimCallGE)) {
         auto kg = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(real_node, kAttrKernelGraph);
         if (kg != nullptr) {
           std::vector<KernelWithIndex> kg_output_list;
@@ -2588,7 +2588,7 @@ void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *c
     }
 
     // check front_to_backend.second.first->isa<Parameter>() when callinline
-    if (common::AnfAlgo::CheckPrimitiveType(front_to_backend.second.first, prim::kPrimCallInline)) {
+    if (common::AnfAlgo::CheckPrimitiveType(front_to_backend.second.first, prim::kPrimCallGE)) {
       auto kg = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(front_to_backend.second.first, kAttrKernelGraph);
       MS_EXCEPTION_IF_NULL(kg);
       std::vector<KernelWithIndex> kg_output_list;

@@ -45,7 +45,7 @@ std::unordered_map<size_t, size_t> GetRefInfoMaps(const CNodePtr &cnode) {
   }
 
   if (kernel_type == KernelType::GE_KERNEL) {
-    if (!common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCallInline)) {
+    if (!common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCallGE)) {
       MS_LOG(EXCEPTION) << "Current node must be callinline! but got " << cnode->DebugString();
     }
     auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
