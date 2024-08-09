@@ -19,6 +19,7 @@ from tests.mark_utils import arg_mark
 
 from mindspore import ops, nn, context
 import mindspore as ms
+from mindspore.communication import init
 
 class ReduceNet(nn.Cell):
     def __init__(self):
@@ -33,10 +34,32 @@ class ReduceNet(nn.Cell):
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level0', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_deterministic(mode):
+def test_deterministic_reducesum(mode):
     context.set_context(mode=mode, deterministic="ON")
     x = ms.Tensor(np.random.randn(16, 1024), ms.float32)
     reduce_net = ReduceNet()
     output1 = reduce_net(x)
     output2 = reduce_net(x)
+    assert np.allclose(output1.asnumpy(), output2.asnumpy(), rtol=0, atol=0)
+
+
+class AllReduceNet(nn.Cell):
+    def __init__(self):
+        super(AllReduceNet, self).__init__()
+        self.allreduce = ops.AllReduce()
+
+    def construct(self, x):
+        output = self.allreduce(x)
+        return output
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level0', card_mark='allcards',
+          essential_mark='unessential')
+def test_deterministic_allreduce():
+    context.set_context(mode=ms.GRAPH_MODE, deterministic="ON")
+    init()
+    x = ms.Tensor(np.random.randn(16, 1024), ms.float32)
+    allreduce_net = AllReduceNet()
+    output1 = allreduce_net(x)
+    output2 = allreduce_net(x)
     assert np.allclose(output1.asnumpy(), output2.asnumpy(), rtol=0, atol=0)
