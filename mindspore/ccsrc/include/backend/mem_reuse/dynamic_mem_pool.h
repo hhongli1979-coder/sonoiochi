@@ -132,6 +132,9 @@ class BACKEND_EXPORT DynamicMemPool : public DynamicMemPoolStat {
  public:
   virtual ~DynamicMemPool() = default;
 
+  // Release the real device memory.
+  virtual void ReleaseDeviceRes() = 0;
+
   // The main program entry of memory alloc.
   virtual DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
                                       uint32_t stream_id = kDefaultStreamIndex) = 0;
@@ -173,9 +176,6 @@ class BACKEND_EXPORT DynamicMemPool : public DynamicMemPoolStat {
   // Get the minimum memory unit size using for dynamic extend.
   virtual size_t MemAllocUnitSize() const { return kDynamicMemAllocUnitSize; }
 
-  // Release the real device memory.
-  virtual void ReleaseDeviceRes() = 0;
-
   // Display the brief state information of memory block and memory buf.
   virtual void DumpDynamicMemPoolStateInfo() {}
   // Display the detailed debug information of memory block and memory buf.
@@ -191,70 +191,15 @@ class BACKEND_EXPORT DynamicMemPool : public DynamicMemPoolStat {
 
   virtual std::string GetMemoryPoolType() const { return "Other"; }
 
-  virtual void DefragMemory() {};
-
   // The related interface of device memory eager free.
+  virtual void DefragMemory() {};
   virtual const bool IsEnableEagerFree() const { return false; };
   virtual const bool IsEnableVmm() const { return false; }
-
   virtual const bool SyncAllStreams() { return false; }
   virtual size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) { return 0; }
   virtual size_t FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) { return 0; }
   virtual size_t MmapDeviceMem(size_t size, DeviceMemPtr addr) { return 0; }
   virtual const size_t FreeIdleMemsByEagerFree() { return 0; };
-};
-
-class BACKEND_EXPORT DummyDynamicMemPool : public DynamicMemPool {
- public:
-  // The main program entry of memory alloc.
-  DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
-                              uint32_t stream_id = kDefaultStreamIndex) override {
-    return nullptr;
-  }
-  // The main program entry of continuous memory alloc.
-  std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
-                                                     uint32_t stream_id = kDefaultStreamIndex) override {
-    return {};
-  }
-  // The main program entry of memory free.
-  void FreeTensorMem(const DeviceMemPtr &device_addr) override {};
-  // The main program entry of part memorys free and part memorys keep.
-  void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
-                          const std::vector<size_t> &keep_addr_sizes) override {};
-
-  // Release the real device memory.
-  void ReleaseDeviceRes() override {};
-
-  // The related interface of device memory real operation, needs override by device type.
-  size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override { return 0; }
-  bool FreeDeviceMem(const DeviceMemPtr &addr) override { return false; }
-
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> ExtractBlocksListInfo(
-    const MemStatusManagerPtr &mem_mng) const override {
-    return {};
-  }
-  // The statistics information.
-  size_t TotalMemStatistics() const override { return 0; }
-  size_t TotalUsedMemStatistics() const override { return 0; }
-  size_t TotalUsedByEventMemStatistics() const override { return 0; }
-  size_t TotalIdleMemStatistics() const override { return 0; }
-  size_t TotalEagerFreeMemStatistics() const override { return 0; }
-  size_t UsedMemPeakStatistics() const override { return 0; }
-  size_t MaxMemAllocatedStatistics() const override { return 0; }
-  size_t MaxMemReservedStatistics() const override { return 0; }
-  size_t ActualPeakStatistics() const override { return 0; }
-  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override { return {}; }
-  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override { return {}; }
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override {
-    return {};
-  }
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override {
-    return {};
-  }
-  void ResetMaxMemReserved() const override {}
-  void ResetMaxMemAllocated() const override {}
 };
 
 // Recording information for debugging the memory allocator.
