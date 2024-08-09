@@ -162,6 +162,16 @@ void *GeDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const 
   return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
 }
 
+void *GeDeviceResManager::AllocateStaticMemory(size_t size, uint32_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(runtime_instance_);
+  runtime_instance_->SetContext();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  if (swap_manager_ != nullptr) {
+    return swap_manager_->AllocDeviceMemory(size, stream_id);
+  }
+  return mem_manager_->MallocMemFromMemPool(size, true, false, stream_id);
+}
+
 size_t GeDeviceResManager::GetMaxUsedMemorySize() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetMaxUsedMemorySize();
