@@ -218,13 +218,6 @@ void PyNativeExecutor::Sync() const {
   runtime::ProfilerAnalyzer::GetInstance().StartStep();
 }
 
-void PyNativeExecutor::SetHookChanged(const py::object &cell) const {
-  if (!py::isinstance<Cell>(cell)) {
-    MS_LOG(EXCEPTION) << "The 'set_hook_changed' function is only supported on Cell object!";
-  }
-  grad_executor()->SetHookChanged(cell);
-}
-
 bool PyNativeExecutor::grad_flag() const { return grad_executor()->grad_flag(); }
 
 void PyNativeExecutor::set_grad_flag(bool flag) const { grad_executor()->set_grad_flag(flag); }
@@ -360,7 +353,6 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("grad", &PyNativeExecutor::RunGrad, "pynative executor run grad.")
     .def("grad_flag", &PyNativeExecutor::grad_flag, "pynative grad flag")
     .def("enable_grad", &PyNativeExecutor::enable_grad, "pynative enable grad, used for with no_grad")
-    .def("set_hook_changed", &PyNativeExecutor::SetHookChanged, "set pynative hook changed")
     .def("set_grad_flag", &PyNativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
          "Executor set grad flag.")
     .def("set_enable_grad", &PyNativeExecutor::set_enable_grad, py::arg("enable_grad") = py::bool_(true),
