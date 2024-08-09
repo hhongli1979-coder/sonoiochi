@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -217,7 +217,7 @@ Status Task::Join(WaitFlag blocking) {
           }
 
           // Because ReceiveBridgeOp maybe hung by MsgRcv from SendBridgeOp
-          if (wait_times > 5 && my_name_.find("ReceiveBridgeOp") != std::string::npos) {
+          if (wait_times > kWaitHungTime && my_name_.find("ReceiveBridgeOp") != std::string::npos) {
             MS_LOG(WARNING) << "Wait " << wait_times << " seconds, "
                             << "the task: " << my_name_ << ".";
 
