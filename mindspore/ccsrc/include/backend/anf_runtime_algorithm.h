@@ -155,7 +155,6 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static std::vector<size_t> GetNodeInputSizeList(const AnfNodePtr &node);
 
   static size_t GetOutputAddressNum(const AnfNodePtr &node);
-  static size_t GetInputAddressNum(const AnfNodePtr &node);
   // set output device addr of anf_node
   static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
   // set workspace device addr of anf_node

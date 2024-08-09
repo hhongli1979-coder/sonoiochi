@@ -247,10 +247,6 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsNodeInputContainMonad(const AnfNodePtr &node);
   // Check whether a cnode has a monad input.
   static bool HasMonadInput(const AnfNodePtr &node);
-  // Check whether the index's input of node is a monad input.
-  static bool IsMonadInput(const AnfNodePtr &node, size_t index);
-  // check whether the index'th output of cnode is a monad
-  static bool IsMonadOutput(const AnfNodePtr &node, size_t index);
   // Check if node is non-task op.
   static bool IsNonTaskOp(const CNodePtr &node);
   // Check if node has none input after IR fusion.

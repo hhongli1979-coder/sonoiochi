@@ -571,7 +571,6 @@ bool CacheFileExists(const std::string &name) {
 std::vector<GeTensor> CreateNewGeTensorList(const std::vector<KernelTensor *> &tensors) {
   std::vector<GeTensor> new_tensors;
   for (const auto &tensor : tensors) {
-    // MS_EXCEPTION_IF_NULL(tensor);
     // input monad is nullptr
     if (tensor == nullptr) {
       continue;
