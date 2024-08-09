@@ -19,7 +19,7 @@ import pytest
 
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore import Tensor, Parameter
+from mindspore import Tensor, Parameter, context
 from mindspore.ops import operations as P
 from mindspore.common.api import _cell_graph_executor
 from mindspore.common.initializer import initializer, One
@@ -345,3 +345,31 @@ def test_kwargs_default_value1():
     net = TestKwargsNet()
     res = net(x, y, p4=True)
     print(res)
+
+
+class CacheNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.op = P.Add()
+        self.weight = Parameter(np.ones((8), np.int32), name="weight")
+
+    def construct(self, x):
+        return self.op(x, self.weight)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_phase_compile_cache():
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    net = Net()
+    foo_input = Tensor(np.ones((8), np.int32))
+    expect_add_output = np.ones((8), np.int32) * 2
+    expect_sub_output = np.zeros((8), np.int32)
+    assert np.allclose(net(foo_input).asnumpy, expect_add_output)
+
+    net.op = P.Sub()
+    assert np.allclose(net(foo_input).asnumpy, expect_add_output)
+
+    net.update_time()
+    assert np.allclose(net(foo_input).asnumpy, expect_sub_output)
