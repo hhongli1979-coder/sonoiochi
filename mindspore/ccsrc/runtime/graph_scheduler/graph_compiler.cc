@@ -512,42 +512,45 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   if (actual_run_mode == device::RunMode::kUnknown) {
     actual_run_mode = device_context->GetRunMode(kernel_graph);
   }
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  // if (common::GetEnv("MS_DEV_GE_AS_KERNEL") == "1") {  // todo::other judgement
+  if (context_ptr->backend_policy() == "ge" && device_context->GetDeviceType() == device::DeviceType::kAscend &&
+      !run_in_pynative && (actual_run_mode == device::RunMode::kGraphMode) && IsEnableRefMode()) {
+    kernel_graph->set_run_mode(actual_run_mode);
 
-  if (common::GetEnv("MS_DEV_GE_AS_KERNEL") == "1") {  // todo::other judgement
-    if (!run_in_pynative && (actual_run_mode == device::RunMode::kGraphMode) && IsEnableRefMode()) {
-      kernel_graph->set_run_mode(actual_run_mode);
-
-      if (!AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {  // no real node graph can skip
-        // ge optimize
-        opt::OptimizationWithoutBackend(kernel_graph);
-        // Unify the MindIR, must be before of the kernel_graph optimization.
-        auto kernel_executor = device_context->GetKernelExecutor(false);
-        if (kernel_executor != nullptr) {
-          kernel_executor->AddMindIRPass(kernel_graph);
-        }
-        device_context->GetKernelExecutor(false)->OptimizeGraph(kernel_graph);
-#ifdef ENABLE_DUMP_IR
-        auto context_ptr = MsContext::GetInstance();
-        MS_EXCEPTION_IF_NULL(context_ptr);
-        if (context_ptr->CanDump(kIntroductory)) {
-          std::string file_name =
-            "anf_graph_before_convert_to_ge_node_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-          DumpIR(file_name, kernel_graph);
-        }
-#endif
-        // convert graph to ge_node
-        kernel_graph = ConvertGraphToGeNode(kernel_graph, device_target);
-#ifdef ENABLE_DUMP_IR
-        if (context_ptr->CanDump(kIntroductory)) {
-          std::string file_name =
-            "anf_graph_after_convert_to_ge_node_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-          DumpIR(file_name, kernel_graph);
-        }
-#endif
+    if (!AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {  // no real node graph can skip
+      // ge optimize
+      opt::OptimizationWithoutBackend(kernel_graph);
+      // Unify the MindIR, must be before of the kernel_graph optimization.
+      auto kernel_executor = device_context->GetKernelExecutor(false);
+      if (kernel_executor != nullptr) {
+        kernel_executor->AddMindIRPass(kernel_graph);
       }
-      actual_run_mode = device::RunMode::kKernelMode;
+      device_context->GetKernelExecutor(false)->OptimizeGraph(kernel_graph);
+#ifdef ENABLE_DUMP_IR
+      auto context_ptr = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context_ptr);
+      if (context_ptr->CanDump(kIntroductory)) {
+        std::string file_name =
+          "anf_graph_before_convert_to_ge_node_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+        DumpIR(file_name, kernel_graph);
+      }
+#endif
+      // convert graph to ge_node
+      kernel_graph = ConvertGraphToGeNode(kernel_graph, device_target);
+#ifdef ENABLE_DUMP_IR
+      if (context_ptr->CanDump(kIntroductory)) {
+        std::string file_name =
+          "anf_graph_after_convert_to_ge_node_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+        DumpIR(file_name, kernel_graph);
+      }
+#endif
     }
+    actual_run_mode = device::RunMode::kKernelMode;
+    common::SetEnv("MS_SUB_GRAPH_SINK_GE", "1");
   }
+  // }
 
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 1);
   SetGraphDependency(kernel_graph, segment);

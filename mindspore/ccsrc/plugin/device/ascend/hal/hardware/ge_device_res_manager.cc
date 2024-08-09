@@ -330,7 +330,7 @@ void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &m
   MS_LOG(INFO) << "Set GE atomic clean policy to " << atomic_clean_policy << ".";
   (*options)["ge.graphRunMode"] = "1";
 
-  if (common::GetEnv("MS_DEV_GE_AS_KERNEL") == "1") {
+  if (common::GetEnv("MS_SUB_GRAPH_SINK_GE") == "1") {
     (*options)["ge.featureBaseRefreshable"] = "1";
   }
 }
