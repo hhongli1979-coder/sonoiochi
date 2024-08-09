@@ -1096,10 +1096,32 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Kernel
     MS_LOG(DEBUG) << "Kernel " << node->fullname_with_scope() << " input output size should be 1 but"
                   << " input size is:" << inputs.size() << " output size is:" << outputs.size();
   }
+  // update new_output_size
+  auto new_output_size = outputs[0]->size();
+  if (outputs[0]->GetStringFormat() == kOpFormat_FRAC_NZ) {
+    auto &output = outputs[0];
+    MS_EXCEPTION_IF_NULL(output);
+    // if node is Reshape
+    auto shape = output->GetShapeVector();
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+    if (op_name == "Reshape") {
+      shape = inputs[0]->GetShapeVector();
+      if (shape.size() == 3) {
+        auto new_shape = {shape[0] * shape[1], shape[2]};
+        shape = new_shape;
+      }
+    }
+    auto dev_shape = trans::TransShapeToDevice(shape, output->GetStringFormat(), output->dtype_id());
+    auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
+    auto tensor_size = dev_shape.empty()
+                         ? std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>())
+                         : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
+    new_output_size = tensor_size;
+  }
 
   const auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   MS_EXCEPTION_IF_NULL(stream);
-  aclError status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(),
+  aclError status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), new_output_size,
                                     inputs[0]->device_ptr(), inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
   if (status != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "MemCpyAsync op aclrtMemcpyAsync failed, ret:" << status << " destMax:" << outputs[0]->size()

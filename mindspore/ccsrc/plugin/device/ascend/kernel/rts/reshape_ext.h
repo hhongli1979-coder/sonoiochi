@@ -28,6 +28,7 @@ class ReshapeExtKernel : public RtKernel {
   ReshapeExtKernel() = default;
   ~ReshapeExtKernel() override;
   bool Init(const AnfNodePtr &anf_node) override;
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
               const std::vector<KernelTensor *> &, void *) override;
   std::vector<KernelAttr> GetOpSupport() override { MS_LOG(EXCEPTION) << "This interface is not support in RtKernel."; }
