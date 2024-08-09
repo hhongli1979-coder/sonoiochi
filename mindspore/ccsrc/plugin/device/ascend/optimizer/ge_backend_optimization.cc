@@ -175,8 +175,8 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
 #endif
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto opt_acl_pm = std::make_shared<PassManager>("opt_acl_pm");
+  opt_acl_pm->AddPass(std::make_shared<opt::ProcessCallInline>());
   opt_acl_pm->AddPass(std::make_shared<SeedAdapter>());
-
   // Do communication op fusion before InsertTensorMoveForCommunication pass.
   // So these passes are before kernel select process, no need to generate kernel build info in them.
   if (parallel::ParallelContext::GetInstance()->enable_all_reduce_fusion()) {
@@ -193,14 +193,12 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
     opt_acl_pm->AddPass(std::make_shared<opt::ReduceScatterFusion>());
     opt_acl_pm->AddPass(std::make_shared<opt::SplitInputsForReduceScatter>());
   }
-
   if (common::IsEnableRuntimeConfig(common::kRuntimeInsertTensorMove)) {
     opt_acl_pm->AddPass(std::make_shared<opt::InsertTensorMoveForHcclOpGe>());
   } else {
     opt_acl_pm->AddPass(std::make_shared<InsertTensorMoveForCommunication>());
   }
   opt_acl_pm->AddPass(std::make_shared<opt::TransDependValueToInt32>());
-  opt_acl_pm->AddPass(std::make_shared<opt::ProcessCallInline>());
   opt_acl_pm->AddPass(std::make_shared<opt::ProcessPartialInline>());
   opt_acl_pm->AddPass(std::make_shared<opt::ExpanderFallback>());
   opt_acl_pm->AddPass(std::make_shared<opt::ConvertPadV3Paddings>());
