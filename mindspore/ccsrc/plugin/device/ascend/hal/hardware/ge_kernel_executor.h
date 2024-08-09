@@ -64,6 +64,7 @@ class GeKernelExecutor : public KernelExecutor {
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
   void AddMindIRPass(const KernelGraphPtr &graph) const override;
   void OptimizeExecutionOrder(const FuncGraphPtr &graph) const;
+  void AllocGraphFixedMemory() const override;
 
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return 0; }
