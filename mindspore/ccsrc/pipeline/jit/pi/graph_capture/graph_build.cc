@@ -37,6 +37,7 @@
 #include "mindspore/core/ir/cell.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
+#include "pipeline/jit/pi/python_adapter/pydef.h"
 
 namespace mindspore {
 namespace pijit {
@@ -775,6 +776,21 @@ PyObject *SetLocalPyObject(ValueNode *node) {
   }
 }
 
+#if IS_PYTHON_3_11_PLUS
+std::pair<PyObject *, ValueNode *> GraphBuilder::SearchSelfPyObject(PyCodeObject *co) {
+  MS_LOG(ERROR) << "not implement in python3.11";
+  return {nullptr, nullptr};
+}
+bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *call_node, FrameStates *frame) {
+  MS_LOG(ERROR) << "not implement in python3.11";
+  return false;
+}
+AObject *GraphBuilder::BuildSuperObject(PyCodeObject *co) {
+  MS_LOG(ERROR) << "not implement in python3.11";
+  return nullptr;
+}
+#else
+
 std::pair<PyObject *, ValueNode *> GraphBuilder::SearchSelfPyObject(PyCodeObject *co) {
   if (co->co_argcount < 1) {
     return {nullptr, nullptr};
@@ -798,6 +814,122 @@ std::pair<PyObject *, ValueNode *> GraphBuilder::SearchSelfPyObject(PyCodeObject
   obj_value = std::make_pair(obj, value);
   return obj_value;
 }
+
+AObject *GraphBuilder::BuildSuperObject(PyCodeObject *co) {
+  AObject *super_obj = nullptr;
+  if (co->co_argcount == 0) {
+    PyErr_SetString(PyExc_RuntimeError, "super(): no arguments");
+    return nullptr;
+  }
+
+  // search self object
+  PyObject *obj = SearchSelfPyObject(co).first;
+  if (obj == NULL) {
+    PyErr_SetString(PyExc_RuntimeError, "super(): arg[0] deleted");
+    return nullptr;
+  }
+  PyTypeObject *type = NULL;
+  Py_ssize_t i, n;
+  if (co->co_freevars == NULL) {
+    n = 0;
+  } else {
+    assert(PyTuple_Check(co->co_freevars));
+    n = PyTuple_GET_SIZE(co->co_freevars);
+  }
+
+  for (i = 0; i < n; i++) {
+    PyObject *name = PyTuple_GET_ITEM(co->co_freevars, i);
+    assert(PyUnicode_Check(name));
+    // check class id
+    if (!strcmp("__class__", PyUnicode_AsUTF8(name))) {
+      Py_ssize_t index = PyTuple_GET_SIZE(co->co_cellvars) + i;
+      PyObject *cell = SetLocalPyObject(frame_.Closure(index));
+      if (cell == NULL || !PyCell_Check(cell)) {
+        PyErr_SetString(PyExc_RuntimeError, "super(): bad __class__ cell");
+        return nullptr;
+      }
+      type = reinterpret_cast<PyTypeObject *>(PyCell_GET(cell));
+      if (type == NULL) {
+        PyErr_SetString(PyExc_RuntimeError, "super(): empty __class__ cell");
+        return nullptr;
+      }
+      if (!PyType_Check(type)) {
+        PyErr_Format(PyExc_RuntimeError, "super(): __class__ is not a tyep (%s)", Py_TYPE(type)->tp_name);
+        return nullptr;
+      }
+      break;
+    }
+  }
+  if (type == NULL) {
+    PyErr_SetString(PyExc_RuntimeError, "super(): __class__ cell not found");
+    return nullptr;
+  }
+
+  py::object py_obj = py::reinterpret_borrow<py::object>(obj);
+  py::object py_type = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(type));
+  py::tuple tuple_obj(2);
+  tuple_obj[0] = py_type;
+  tuple_obj[1] = py_obj;
+  PyObject *ret = PyObject_Call(reinterpret_cast<PyObject *>(&PySuper_Type), tuple_obj.ptr(), nullptr);
+  super_obj = AObject::Convert(ret);
+  Py_DECREF(ret);
+  return super_obj;
+}
+
+bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *call_node, FrameStates *frame) {
+  if (func_info.ptr() == nullptr) {
+    MS_LOG(EXCEPTION) << "HandleCallParameters with empty func_info input.";
+  }
+  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func_info.ptr()));
+  frame->ResizeLocal(co->co_nlocals);
+
+  std::vector<ValueNode *> params(call_node->getInputs().begin() + 1, call_node->getInputs().end());
+  int op = call_node->GetOpcode();
+  bool has_kw = (op == CALL_FUNCTION_KW);
+  if (op == CALL_FUNCTION_EX && !UnpackCallExParams(&params, co->co_nlocals, &has_kw, call_node)) {
+    return false;  // ex_dict infer failed or user-defined sequence and map arguments
+  }
+  if (has_kw && !HandleKWParams(func_info, &params, frame)) {
+    return false;
+  }
+  if (!HandlePositionParams(func_info, &params, frame)) {
+    return false;
+  }
+
+  MS_EXCEPTION_IF_CHECK_FAIL(params.size() == 0, "check parameters handle");
+
+  // python3.10 and lower only
+  // after store all params
+  // cell2arg
+  const Py_ssize_t ncells = PyCodeWrapper(co).CellVarsSize();
+  const Py_ssize_t *c2a_arr = co->co_cell2arg;
+  for (int i = 0; c2a_arr != nullptr && i < ncells; ++i) {
+    if (c2a_arr[i] != CO_CELL_NOT_AN_ARG) {
+      Py_ssize_t arg_index = c2a_arr[i];
+      CellVarNode *cell_node = frame->Closure(i);
+      ValueNode *arg_node = frame->Local(arg_index);
+      /**
+       * here not delete the local, continue with local same as closure
+       * frame->SetLocal(arg_index, &ValueNode::kUnboundLocal);
+       */
+
+      PyObject *cell = cell_node->GetVobj()->GetPyObject().ptr();
+      PyObject *cell_contents = arg_node->GetVobj() ? arg_node->GetVobj()->GetPyObject().inc_ref().ptr() : nullptr;
+      MS_EXCEPTION_IF_CHECK_FAIL(cell && PyCell_Check(cell) && PyCell_GET(cell) == nullptr, "must be a empty closure");
+
+      ValueNode *n = NewValueNode(nullptr, STORE_DEREF, i, {arg_node});
+
+      cell_node->AddCellOper(n);
+      cell_node->SetValue(arg_node);
+      Py_XSETREF(PyCell_GET(cell), cell_contents);
+      // cell variable is eliminate
+      // call_node->AddParam(n);
+    }
+  }
+  return true;
+}
+
+#endif
 
 ValueNode *GraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &instr) {
   return NewValueNode(target_node->get_attr(instr.name()), instr, {target_node});
@@ -1637,10 +1769,8 @@ GraphBuilder::GraphBuilder(const PyFrameWrapper &f)
   auto co_wrapper = f.GetCode();
   PyCodeObject *co = co_wrapper.ptr();
   int argc = co_wrapper.ArgCount();
-  int nfrees = co_wrapper.FreeVarsSize();
   int nlocals = co->co_nlocals;
   int fast_local_size = co_wrapper.FastLocalSize();
-  int free_offset = fast_local_size - nfrees;
   auto varnames_release_handle = co_wrapper.VarNames();
   PyObject *names = varnames_release_handle.ptr();
   PyObject **fast_locals = f.FastLocal();
@@ -1664,19 +1794,18 @@ GraphBuilder::GraphBuilder(const PyFrameWrapper &f)
     }
     int offset = fast_index - nlocals;
     int oparg = IS_PYTHON_3_11_PLUS ? fast_index : offset;
-    AbstractNode::Type t = fast_index < free_offset ? AbstractNode::CellVar : AbstractNode::FreeVar;
     PyObject *cell_contents = PyCell_GET(cell);
-    int oparg = i;
     CellVarNode *n = graph_->NewCellNode(AObject::Convert(cell), LOAD_CLOSURE, oparg);
     graph_->GetTracedNodes().push_back(n);
-
-    frame_.SetClosure(i, n);
-    n->SetIndex(oparg);
     frame_.SetClosure(offset, n);
+#if !IS_PYTHON_3_11_PLUS
     if (t == AbstractNode::CellVar && co->co_cell2arg != nullptr && co->co_cell2arg[offset] != CO_CELL_NOT_AN_ARG) {
       MS_EXCEPTION_IF_NULL(cell_contents);
       n->SetFromParam(co->co_cell2arg[offset]);
     }
+#else
+    MS_LOG(ERROR) << "not implement in python3.11";
+#endif
     if (cell_contents == nullptr) {
       n->SetValue(&ValueNode::kUnboundLocal);
     } else {
@@ -1905,68 +2034,6 @@ bool CheckSupportCreateInstance(CallNode *call_node) {
     // this case, zip object and enumerate object is dead variable
   }
   return limit_create_instance_type.find(tp) != limit_create_instance_type.end();
-}
-
-AObject *GraphBuilder::BuildSuperObject(PyCodeObject *co) {
-  AObject *super_obj = nullptr;
-  if (co->co_argcount == 0) {
-    PyErr_SetString(PyExc_RuntimeError, "super(): no arguments");
-    return nullptr;
-  }
-
-  Py_ssize_t i, n;
-  // search self object
-  PyObject *obj = SearchSelfPyObject(co).first;
-  if (obj == NULL) {
-    PyErr_SetString(PyExc_RuntimeError, "super(): arg[0] deleted");
-    return nullptr;
-  }
-
-  if (co->co_freevars == NULL) {
-    n = 0;
-  } else {
-    assert(PyTuple_Check(co->co_freevars));
-    n = PyTuple_GET_SIZE(co->co_freevars);
-  }
-
-  PyTypeObject *type = NULL;
-  for (i = 0; i < n; i++) {
-    PyObject *name = PyTuple_GET_ITEM(co->co_freevars, i);
-    assert(PyUnicode_Check(name));
-    // check class id
-    if (!strcmp("__class__", PyUnicode_AsUTF8(name))) {
-      Py_ssize_t index = PyTuple_GET_SIZE(co->co_cellvars) + i;
-      PyObject *cell = SetLocalPyObject(frame_.Closure(index));
-      if (cell == NULL || !PyCell_Check(cell)) {
-        PyErr_SetString(PyExc_RuntimeError, "super(): bad __class__ cell");
-        return nullptr;
-      }
-      type = reinterpret_cast<PyTypeObject *>(PyCell_GET(cell));
-      if (type == NULL) {
-        PyErr_SetString(PyExc_RuntimeError, "super(): empty __class__ cell");
-        return nullptr;
-      }
-      if (!PyType_Check(type)) {
-        PyErr_Format(PyExc_RuntimeError, "super(): __class__ is not a tyep (%s)", Py_TYPE(type)->tp_name);
-        return nullptr;
-      }
-      break;
-    }
-  }
-  if (type == NULL) {
-    PyErr_SetString(PyExc_RuntimeError, "super(): __class__ cell not found");
-    return nullptr;
-  }
-
-  py::object py_obj = py::reinterpret_borrow<py::object>(obj);
-  py::object py_type = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(type));
-  py::tuple tuple_obj(2);
-  tuple_obj[0] = py_type;
-  tuple_obj[1] = py_obj;
-  PyObject *ret = PyObject_Call(reinterpret_cast<PyObject *>(&PySuper_Type), tuple_obj.ptr(), nullptr);
-  super_obj = AObject::Convert(ret);
-  Py_DECREF(ret);
-  return super_obj;
 }
 
 bool GraphBuilder::ClassInstantiationFold(CallNode *call_node, AObject::Type type) {
@@ -2684,59 +2751,6 @@ bool GraphBuilder::HandlePositionParams(const py::object &func, std::vector<Valu
     params->pop_back();
   }
   return CheckAndSetDefaultParams(func, frame, pargc);
-}
-
-bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *call_node, FrameStates *frame) {
-  if (func_info.ptr() == nullptr) {
-    MS_LOG(EXCEPTION) << "HandleCallParameters with empty func_info input.";
-  }
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func_info.ptr()));
-  frame->ResizeLocal(co->co_nlocals);
-
-  std::vector<ValueNode *> params(call_node->getInputs().begin() + 1, call_node->getInputs().end());
-  int op = call_node->GetOpcode();
-  bool has_kw = (op == CALL_FUNCTION_KW);
-  if (op == CALL_FUNCTION_EX && !UnpackCallExParams(&params, co->co_nlocals, &has_kw, call_node)) {
-    return false;  // ex_dict infer failed or user-defined sequence and map arguments
-  }
-  if (has_kw && !HandleKWParams(func_info, &params, frame)) {
-    return false;
-  }
-  if (!HandlePositionParams(func_info, &params, frame)) {
-    return false;
-  }
-
-  MS_EXCEPTION_IF_CHECK_FAIL(params.size() == 0, "check parameters handle");
-
-  // python3.10 and lower only
-  // after store all params
-  // cell2arg
-  const Py_ssize_t ncells = PyCodeWrapper(co).CellVarsSize();
-  const Py_ssize_t *c2a_arr = co->co_cell2arg;
-  for (int i = 0; c2a_arr != nullptr && i < ncells; ++i) {
-    if (c2a_arr[i] != CO_CELL_NOT_AN_ARG) {
-      Py_ssize_t arg_index = c2a_arr[i];
-      CellVarNode *cell_node = frame->Closure(i);
-      ValueNode *arg_node = frame->Local(arg_index);
-      /**
-       * here not delete the local, continue with local same as closure
-       * frame->SetLocal(arg_index, &ValueNode::kUnboundLocal);
-       */
-
-      PyObject *cell = cell_node->GetVobj()->GetPyObject().ptr();
-      PyObject *cell_contents = arg_node->GetVobj() ? arg_node->GetVobj()->GetPyObject().inc_ref().ptr() : nullptr;
-      MS_EXCEPTION_IF_CHECK_FAIL(cell && PyCell_Check(cell) && PyCell_GET(cell) == nullptr, "must be a empty closure");
-
-      ValueNode *n = NewValueNode(nullptr, STORE_DEREF, i, {arg_node});
-
-      cell_node->AddCellOper(n);
-      cell_node->SetValue(arg_node);
-      Py_XSETREF(PyCell_GET(cell), cell_contents);
-      // cell variable is eliminate
-      // call_node->AddParam(n);
-    }
-  }
-  return true;
 }
 
 static void SetGradFuncInfo(mindspore::pijit::CallNode *call_node);
@@ -4344,3 +4358,4 @@ bool MindGraphBuilder::DoItemAccess(const Instr &instr) {
 }
 }  // namespace pijit
 }  // namespace mindspore
+

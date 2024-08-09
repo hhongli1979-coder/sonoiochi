@@ -58,6 +58,7 @@ void AddGuardForParam(const PyFrameWrapper &f, OptGuardPtr guard, bool detach);
 void AddGuardForGlobals(const PyFrameWrapper &f, OptGuardPtr guard, bool detach);
 static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach);
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode);
+std::string GraphToString(FuncGraphPtr graph);
 
 class ByteCodeRunStatistic {
  public:
@@ -576,6 +577,18 @@ void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
   int_cfg[kGuardRelaxCnt] = c.getIntConfig(GraphJitConfig::kGuardRelaxCount);
   guard->UpdateConfig(bool_cfg, int_cfg);
 }
+#if IS_PYTHON_3_11_PLUS
+void AddGuardForParam(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool detach) {
+  MS_LOG(ERROR) << "not implement in python3.11, retrieve deref index is error";
+}
+void AddGuardForGlobals(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool detach) {
+  MS_LOG(ERROR) << "not implement in python3.11, retrieve deref index is error";
+}
+static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
+  MS_LOG(ERROR) << "not implement in python3.11, retrieve deref index is error";
+}
+
+#else
 
 void AddGuardForParam(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool detach) {
   auto lh = [&guard, &detach](PyObject *value, int fast_index) {
@@ -589,12 +602,7 @@ void AddGuardForParam(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool det
     bool is_cell = PyCell_Check(cell_or_local);
     auto value = is_cell ? PyCell_GET(cell_or_local) : cell_or_local;
     auto type = is_cell ? TraceType::Deref : TraceType::Param;
-#if IS_PYTHON_3_11_PLUS
-    int guard_retrieve_index = fast_index;
-    MS_LOG(ERROR) << "not implement in python3.11, retrieve deref index is error";
-#else
     int guard_retrieve_index = fast_index - wrapper.GetCode().LocalSize();
-#endif
     RootTracePtr ptr = std::make_shared<RootTrace>(value, type, guard_retrieve_index);
     guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
     if (detach) {
@@ -649,31 +657,6 @@ void AddGuardForGlobals(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool d
   }
 }
 
-static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach) {
-  CustomizedTracePtr ptr = std::make_shared<CustomizedTrace>(
-    grad_flag ? Py_True : Py_False,
-    [](PTraceContext context) -> PyObject * {
-      static pynative::PyNativeExecutor *pynative_exec = nullptr;
-      if (pynative_exec == nullptr) {
-        pynative_exec = pynative::PyNativeExecutor::GetInstance().get();
-      }
-      PyObject *ret = pynative_exec->grad_flag() ? Py_True : Py_False;
-      Py_INCREF(ret);
-      return ret;
-    },
-    [grad_flag](bool simple) -> std::string {
-      if (simple) {
-        return std::string("g\\") + std::to_string(grad_flag ? 1 : 0);
-      }
-      return std::string("{PyNativeExecutor::GetInstance()->grad_flag == ") + std::to_string(grad_flag) +
-             std::string("}(type:") + std::to_string(TraceType::Customized) + std::string(")");
-    });
-  guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GEqual, true);
-  if (detach) {
-    ptr->Detach();
-  }
-}
-
 static std::string CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *func, const PyFrameWrapper &frame) {
   std::string phase = GetFuncGraphPhase(frame, jcr->code());
   MS_LOG(DEBUG) << "Phase is " << phase << "!";
@@ -700,21 +683,6 @@ static std::string CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *f
   jcr->code()->SetNativeFunc(phase, callable, rFunc);
   jcr->set_stat(JitCompileResults::GRAPH_CALLABLE);
   return phase;
-}
-
-std::string GraphToString(FuncGraphPtr graph) {
-  std::ostringstream graph_buffer;
-  DumpIR(graph_buffer, graph);
-  auto ret = graph_buffer.str();
-  std::regex regAddress("(0x)([0-9a-f]+)");
-  ret = std::regex_replace(ret, regAddress, "");
-  std::regex regFunc(std::string("(") + graph->ToString() + std::string(")"));
-  ret = std::regex_replace(ret, regFunc, "");
-  std::regex regVar("(\\%[0-9]+\\()([A-Za-z0-9_]+)(\\))");
-  ret = std::regex_replace(ret, regVar, "$1$3");
-  std::regex regNode("CNode_([0-9]+)");
-  ret = std::regex_replace(ret, regNode, "");
-  return ret;
 }
 
 static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
@@ -775,6 +743,47 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
       OptCodeHub::Register(key, jcr->code());
     }
   }
+}
+
+#endif
+static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach) {
+  CustomizedTracePtr ptr = std::make_shared<CustomizedTrace>(
+    grad_flag ? Py_True : Py_False,
+    [](PTraceContext context) -> PyObject * {
+      static pynative::PyNativeExecutor *pynative_exec = nullptr;
+      if (pynative_exec == nullptr) {
+        pynative_exec = pynative::PyNativeExecutor::GetInstance().get();
+      }
+      PyObject *ret = pynative_exec->grad_flag() ? Py_True : Py_False;
+      Py_INCREF(ret);
+      return ret;
+    },
+    [grad_flag](bool simple) -> std::string {
+      if (simple) {
+        return std::string("g\\") + std::to_string(grad_flag ? 1 : 0);
+      }
+      return std::string("{PyNativeExecutor::GetInstance()->grad_flag == ") + std::to_string(grad_flag) +
+             std::string("}(type:") + std::to_string(TraceType::Customized) + std::string(")");
+    });
+  guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GEqual, true);
+  if (detach) {
+    ptr->Detach();
+  }
+}
+
+std::string GraphToString(FuncGraphPtr graph) {
+  std::ostringstream graph_buffer;
+  DumpIR(graph_buffer, graph);
+  auto ret = graph_buffer.str();
+  std::regex regAddress("(0x)([0-9a-f]+)");
+  ret = std::regex_replace(ret, regAddress, "");
+  std::regex regFunc(std::string("(") + graph->ToString() + std::string(")"));
+  ret = std::regex_replace(ret, regFunc, "");
+  std::regex regVar("(\\%[0-9]+\\()([A-Za-z0-9_]+)(\\))");
+  ret = std::regex_replace(ret, regVar, "$1$3");
+  std::regex regNode("CNode_([0-9]+)");
+  ret = std::regex_replace(ret, regNode, "");
+  return ret;
 }
 
 extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
