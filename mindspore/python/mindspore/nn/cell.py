@@ -20,6 +20,7 @@ import inspect
 import os
 import time
 from collections import OrderedDict
+import weakref
 import numpy
 
 from mindspore._checkparam import args_type_check, check_hook_fn
@@ -106,6 +107,12 @@ class Cell(Cell_):
                    '_bprop_debug', '_enable_backward_hook', '_cell_backward_hook', '_is_run', '_param_prefix',
                    '_attr_synced', 'pynative', 'requires_grad', 'cell_type']
     total_instance_count = 0
+    global_cells = {}
+
+    def __new__(cls, *args, **kwargs):
+        this = Cell_.__new__(cls, *args, **kwargs)
+        Cell.global_cells[id(this)] = (weakref.ref(this), args, kwargs)
+        return this
 
     def __init__(self, auto_prefix=True, flags=None):
         Cell_.__init__(self, self._cell_tag)
@@ -404,6 +411,7 @@ class Cell(Cell_):
         if isinstance(self, GraphCell):
             _cell_graph_executor.dec_graph_cell_count()
         Cell.total_instance_count -= 1
+        Cell.global_cells.pop(id(self), None)
 
     def __delattr__(self, name):
         if name in self._params:
