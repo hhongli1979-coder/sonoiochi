@@ -127,6 +127,7 @@ class Cell(Cell_):
         self._parallel_parameter_name_list = ()
         self._parallel_parameter_merge_net_dict = {}
         self._create_time = int(time.time() * 1e9)
+        self._update_time = int(time.time() * 1e9)
         self.arguments_key = ""
         self.compile_cache = set()
         self.phase_cache = dict()
@@ -188,6 +189,14 @@ class Cell(Cell_):
     @property
     def create_time(self):
         return self._create_time
+
+    @property
+    def update_time(self):
+        return self._update_time
+
+    @update_time.setter
+    def update_time(self, time = int(time.time() * 1e9)):
+        self._update_time = time
 
     @property
     def cell_init_args(self):
