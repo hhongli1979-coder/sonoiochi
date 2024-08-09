@@ -98,26 +98,36 @@ inline std::string IntToHexString(const uint64_t value) {
 }
 
 void SplitInt8(const void* int4_data, void* int8_data, size_t data_len) {
-  int8* src_data = statistic_cast<int8*>(const_cast<void*>(int4_data));
-  int8* dst_data = statistic_cast<int8*>(int8_data);
+  int8_t* src_data = static_cast<int8_t*>(const_cast<void*>(int4_data));
+  int8_t* dst_data = static_cast<int8_t*>(int8_data);
   for (size_t i = 0; i < data_len; ++i){
     int8_t s = *src_data;
-    int8_t t = s >> 4;
+    int8_t t = s & 0xf;
     // keep the sign bit not change
-    int8_t sign_bit = t & 0x08;
+    int8_t sign_bit = (t & 0x08) >> 3;
     if (sign_bit == 1) {
       t = t | 0xf0;
     } else if (sign_bit == 0) {
-      t = t | 0x0f;
+      t = t & 0x0f;
+    } else {
+      MS_LOG(ERROR) << "Error occur.";
+    }
+    if (t < -8 || t > 7) {
+      MS_LOG(ERROR) << "Error occured when convert int4 to int8 data.";
     }
     *dst_data = t;
     ++dst_data;
-    t = s & 0xf;
-    sign_bit = t & 0x08;
+    t = s >> 4;
+    sign_bit = (t & 0x08) >> 3;
     if (sign_bit == 1) {
       t = t | 0xf0;
     } else if (sign_bit == 0) {
-      t = t | 0x0f;
+      t = t & 0x0f;
+    } else {
+      MS_LOG(ERROR) << "Error occur.";
+    }
+    if (t < -8 || t > 7) {
+      MS_LOG(ERROR) << "Error occured when convert int4 to int8 data.";
     }
     *dst_data = t;
     ++dst_data;
