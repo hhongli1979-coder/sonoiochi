@@ -91,7 +91,7 @@ DeviceMemPtr AbstractDynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size
   auto iter = mem_buf_map.lower_bound(size);
   if (iter != mem_buf_map.end()) {
     auto mem_buf = iter->second;
-    // MS_EXCEPTION_IF_NULL(mem_buf);
+    MS_EXCEPTION_IF_NULL(mem_buf);
     if (mem_buf->status_ != target_status) {
       DumpDynamicMemPoolDebugInfo();
       MS_LOG(EXCEPTION) << "Mem_buf is not " << target_status << ", alloc_size[" << size << "] mem_buf_size["
@@ -113,8 +113,8 @@ DeviceMemPtr AbstractDynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size
     if (IsSplit(size, mem_buf->size_)) {
       SplitMemBuf(size, mem_buf, mem_mng, stream_id);
     }
-    // auto mem_block = FindMemBlock(mem_buf->device_addr_, mem_mng);
-    // mem_block->update_border_addr(mem_buf->device_addr_, AddressOffset(mem_buf->device_addr_, mem_buf->size_));
+    auto mem_block = FindMemBlock(mem_buf->device_addr_, mem_mng);
+    mem_block->update_border_addr(mem_buf->device_addr_, AddressOffset(mem_buf->device_addr_, mem_buf->size_));
     mem_buf->status_ = DynamicMemBufStatus::kMemBufUsed;
     // Memory statistics
     mem_mng->mps_.total_used_mem_size_ += mem_buf->size_;
