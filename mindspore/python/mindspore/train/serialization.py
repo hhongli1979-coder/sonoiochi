@@ -68,7 +68,7 @@ from mindspore.parallel._parallel_serialization import _convert_to_list, _conver
 from mindspore.parallel._ps_context import _set_checkpoint_load_status, _store_warm_up_ptr_by_tensor, \
     _store_warm_up_ptr_by_tensor_list, _cache_enable
 from mindspore.parallel.checkpoint_transform import sync_pipeline_shared_parameters
-from mindspore.train._utils import read_proto
+from mindspore.train._utils import read_proto, get_parameter_redundancy
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
     split_mindir, split_dynamic_mindir
 from mindspore.common.generator import Generator
@@ -116,6 +116,63 @@ def init_ckpt_file_system(fs: FileSystem):
 # Initialize checkpoint file system
 init_ckpt_file_system(_ckpt_fs)
 
+def _get_cur_rank_dp(parameter_layout_dict):
+    """ Get dp and tp from layout dict. """
+    pp_num = _get_auto_parallel_context("pipeline_stages")
+    dev_num = _get_device_num()
+    global_rank = get_rank()
+    pipe_size = dev_num // pp_num
+    initial_rank = (global_rank // pipe_size) * pipe_size
+    parameter_redundancy_dict = get_parameter_redundancy(
+        parameter_layout_dict, initial_rank)
+    value_len = sys.maxsize
+    min_value = ()
+    for key, value in parameter_redundancy_dict.items():
+        if "accu_grads" in key or "inputs" in key:
+            continue
+        for item in value:
+            if len(item) < value_len and global_rank in item:
+                value_len = len(item)
+                min_value = item
+    return min_value
+
+def get_ckpt_path_with_strategy(cur_ckpt_path, cur_strategy_path):
+    """
+    Find ckpt file path of current rank id. If file path not exist, will try to find path from backup rank.
+
+    Note:
+       This API must be called after the communication is initialized because the cluster information
+       needs to be obtained internally.
+
+    Args:
+        cur_ckpt_path (str): the checkpoint file which cur rank needs.
+        cur_strategy_path (str): strategy file path for current rank.
+
+    Returns:
+        String, if found, return checkpoint file path.
+        None, if not found file path, return None.
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn
+        >>> from mindspore.train import Model, TFTRegister
+        >>> from mindspore import dataset as ds
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
+        >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL, gradients_mean=True)
+        >>> init()
+        >>> ckpt_file= "./rank_5/iteration-1_40.ckpt"
+        >>> strategy_file = "./src_pipeline_strategys/src_strategy_5.ckpt"
+        >>> ckpt_file_new = get_ckpt_path_with_strategy(5, ckpt_file, stragegy_file, net)
+        >>> print(ckpt_file_new)
+    """
+    dp = _get_cur_rank_dp(cur_strategy_path)
+    cur_rank = get_rank()
+    for i in dp:
+        new_ckpt_path = cur_ckpt_path.replace(f"rank_{cur_rank}", f"rank_{str(i)}")
+        if not os.path.isfile(new_ckpt_path):
+            continue
+        return new_ckpt_path
+    return None
 
 class ParamDictFuture:
     def __init__(self, executor, param_dict_future):
@@ -455,7 +512,6 @@ def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, a
     if format == "safetensors" and param_not_default:
         raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
 
-
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,
                     crc_check=False, format="ckpt", **kwargs):
@@ -534,7 +590,17 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     global_step_num = kwargs.get('global_step_num', None)
     _check_format_and_other_params(format, enc_key, enc_mode, crc_check, async_save, map_param_inc, global_step_num)
 
-    save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
+    tft_env = os.getenv("MS_ENABLE_TFT", "")
+    mode = context.get_context("mode")
+    device_target = context.get_context("device_target")
+    tft_enable = ("TTP:1" in tft_env) and (device_target == "Ascend") and (mode == context.GRAPH_MODE)
+    if tft_enable:
+        s1 = mindspore.hal.Stream()
+        with mindspore.hal.StreamCtx(s1):
+            save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
+        s1.synchronize()
+    else:
+        save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
 
     if append_dict:
         append_info_list = []
@@ -710,6 +776,10 @@ def _convert_cell_to_param_list(save_obj, integrated_save, append_dict, choice_f
             random_byte = _executor._graph_executor.get_random_status(phase)
             param_list.append({"name": "random_op", "data": random_byte})
             append_dict.pop("random_op")
+    tft_env = os.getenv("MS_ENABLE_TFT", "")
+    mode = context.get_context("mode")
+    device_target = context.get_context("device_target")
+    tft_enable = ("TTP:1" in tft_env) and (device_target == "Ascend") and (mode == context.GRAPH_MODE)
     for (key, value) in param_dict.items():
         each_param = {"name": key}
         if isinstance(value, MapParameter):
@@ -733,11 +803,14 @@ def _convert_cell_to_param_list(save_obj, integrated_save, append_dict, choice_f
             param_data.append(value.key)
         else:
             param_data = value.data
+            if tft_enable:
+                param_data = Tensor(Tensor_.move_to(value, "CPU", False))
 
             # in automatic model parallel scenario, some parameters were split to all the devices,
             # which should be combined before saving
             if key in parameter_layout_dict:
-                param_data = Tensor(value.data)
+                if not tft_enable:
+                    param_data = Tensor(value.data)
                 param_data = _get_merged_param_data(save_obj, parameter_layout_dict, key, param_data,
                                                     integrated_save)
 
