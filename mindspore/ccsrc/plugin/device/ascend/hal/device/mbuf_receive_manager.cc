@@ -422,8 +422,8 @@ std::string &GetRecvStateString(const RecvDataState &state) {
   MS_LOG_EXCEPTION << "Invalue receive data state " << state;
 }
 
-RecvDataState UpdateReceiveState(const std::string &channel_name, RecvDataState current_state,
-                                 const AclDatasetInfoPtr &ds_info) {
+RecvDataState NextReceiveState(const std::string &channel_name, RecvDataState current_state,
+                               const AclDatasetInfoPtr &ds_info) {
   RecvDataState next_state = current_state;
 
   if (ds_info == nullptr || ds_info->Get() == nullptr) {
@@ -458,7 +458,7 @@ RecvDataState UpdateReceiveState(const std::string &channel_name, RecvDataState 
   }
   if (next_state == current_state) {
     MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name << " dataset ends with data item of type " << type
-                           << ", receive state not changed.";
+                           << ", receive state keep unchanged " << GetRecvStateString(next_state) << ".";
   } else {
     MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name << " dataset ends with data item of type " << type
                            << ", receive state changed from " << GetRecvStateString(current_state) << " to "
@@ -493,20 +493,28 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
     return false;
   }
 
+  auto last_state = receive_state;
+  // update receive state
+  receive_state = NextReceiveState(channel_name_, receive_state, ds_info);
+  if (last_state == RecvDataState::kWaitForSync && receive_state == RecvDataState::kReadyToRecv) {
+    // drop synchronization dataset
+    return true;
+  }
+
   std::unique_lock<std::mutex> lock(queue_mutex_);
-  receive_state = UpdateReceiveState(channel_name_, receive_state, ds_info);
   dataset_queue_.emplace(ds_info);
   data_synchronized_ = false;
   queue_cond_var_.notify_one();
-  MS_VLOG(VL_PRINT_DUMP) << "current receive_state is " << GetRecvStateString(receive_state);
   if (receive_state == RecvDataState::kWaitForSync) {
     auto wait_time = GetPrintWaitTime();
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait for data_synchronized_, wait time is " << wait_time;
+    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev, wait time is "
+                           << wait_time;
     if (!queue_cond_var_.wait_for(lock, std::chrono::seconds(wait_time), [this] { return data_synchronized_; })) {
-      MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait for data_synchronized_ timeout.";
+      MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev timeout.";
       wait_sync_timeout_ = true;
+    } else {
+      MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev done ";
     }
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait for data_synchronized_ done ";
   }
   // unlock ahead
   lock.unlock();
@@ -543,11 +551,9 @@ void MbufDataHandler::ReceiveData() {
     }
   }
 
-  std::unique_lock<std::mutex> lock(queue_mutex_);
   stop_receive_data_ = true;
   // the data processing thread may be blocked on queue_cond_var_, so notify it
   queue_cond_var_.notify_one();
-  lock.unlock();
   MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " finished receiving data "
                          << (error_flag ? "with" : "without") << " error occurred.";
 }
