@@ -39,6 +39,7 @@ constexpr auto kBpropAttrName = "bprop";
 constexpr auto kCellHookAttrName = "cell_hook";
 constexpr auto kCellIDAttrName = "cell_id";
 constexpr auto kCustomOpBpropAttrName = "custom_op_bprop";
+constexpr auto kCustomOpNameAttrName = "custom_op_name";
 constexpr auto kIsRecomputeAttr = "is_recompute";
 
 static uint64_t MakeId() {
@@ -123,10 +124,7 @@ struct ProcessUnPairedCellHookRegister {
   }
 } cell_hook_callback_register;
 
-py::tuple UnfoldPyArgs(const std::string &op_name, const py::tuple &py_args) {
-  if (op_name != kCustomOpName) {
-    return py_args;
-  }
+py::tuple UnfoldPyArgs(const py::tuple &py_args) {
   auto input0 = py::cast<py::tuple>(py_args[0]);
   py::list list = py::cast<py::list>(input0);
   for (size_t i = 1; i < py_args.size(); i++) {
@@ -430,7 +428,9 @@ BaseRef PrimitivePy::RunCustomOpBpropFunction(const py::tuple &ori_py_args) cons
   }
   py::tuple grads;
   SyncData(ori_py_args);
-  auto py_args = UnfoldPyArgs(name(), ori_py_args);
+  auto is_custom_node = this->HasAttr(kCustomOpNameAttrName) &&
+                        GetValue<std::string>(this->GetAttr(kCustomOpNameAttrName)) == kCustomOpName;
+  py::tuple py_args = is_custom_node ? UnfoldPyArgs(ori_py_args) : ori_py_args;
   py::tuple converted_args(py_args.size());
   ConvertCTensorToPyTensor(py_args, &converted_args);
   MS_LOG(DEBUG) << "Get convert args size " << converted_args.size() << ", args are "
@@ -547,7 +547,6 @@ BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
     MS_LOG(DEBUG) << "Run cell hook";
     return RunCellHookFunction(py_args);
   }
-
   // For custom op, which define custrcut and bprop
   bool is_custom_op_bprop = this->HasAttr(kCustomOpBpropAttrName);
   if (is_custom_op_bprop) {
