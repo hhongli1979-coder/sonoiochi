@@ -97,6 +97,7 @@ GVAR_DEF(PrimitivePtr, kPrimHistogramSummary, std::make_shared<Primitive>("Histo
 GVAR_DEF(PrimitivePtr, kPrimHistogramFixedWidth, std::make_shared<Primitive>("HistogramFixedWidth"));
 GVAR_DEF(PrimitivePtr, kPrimTensorDump, std::make_shared<Primitive>(kTensorDump));
 #endif
+GVAR_DEF(PrimitivePtr, kPrimTensorReport, std::make_shared<Primitive>(kTensorReport));
 GVAR_DEF(PrimitivePtr, kPrimDebug, std::make_shared<Primitive>("Debug"));
 
 // Dynamic shape testing
