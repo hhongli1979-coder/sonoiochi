@@ -428,7 +428,7 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
 
   // add callinline
   std::vector<AnfNodePtr> call_inline_inputs = {
-    NewValueNode(std::make_shared<Primitive>(prim::kPrimCallInline->name()))};
+    NewValueNode(std::make_shared<Primitive>(prim::kPrimCallGE->name()))};
 
   auto graph_inputs = kernel_graph->inputs();
   auto new_graph_inputs = new_kernel_graph->MutableInputs();
