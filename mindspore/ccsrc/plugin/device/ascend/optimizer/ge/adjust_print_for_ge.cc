@@ -22,6 +22,7 @@
 #include <vector>
 #include "op_def/framework_ops.h"
 #include "op_def/sequence_ops.h"
+#include "utils/env_vars.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
@@ -63,60 +64,6 @@ ValueNodePtr CreateValueNode(const ValuePtr &value_ptr, TypeId output_type, bool
   }
   AnfAlgo::SetSelectKernelBuildInfo(builder1.Build(), new_node.get());
   return new_node;
-}
-
-int GetPrintSliceSize() {
-  // get print slice size in MB
-  static int print_slice_size = []() {
-    constexpr char kVarPrintSliceSize[] = "MS_PRINT_SLICE_SIZE";
-    constexpr int kMaxPrintSliceSize = 2048;
-    auto str = common::GetEnv(kVarPrintSliceSize);
-    if (str.empty()) {
-      return 0;
-    }
-    int slice_size = 0;
-    try {
-      slice_size = std::stoi(str);
-    } catch (...) {
-      MS_LOG(WARNING) << "Ignore invalid print slice value " << str
-                      << ", valid print size value should be in range [0, " << kMaxPrintSliceSize << "].";
-      slice_size = 0;
-    }
-    if (slice_size < 0 || slice_size > kMaxPrintSliceSize) {
-      MS_LOG(WARNING) << "Ignore invalid print slice value " << str
-                      << ", valid print size value should be in range [0, " << kMaxPrintSliceSize << "].";
-      slice_size = 0;
-    }
-    return slice_size;
-  }();
-  return print_slice_size;
-}
-
-int GetPrintWaitTime() {
-  // get print wait time in seconds
-  static int print_wait_time = []() {
-    constexpr char kVarPrintWaitTime[] = "MS_PRINT_WAIT_TIME";
-    constexpr int kMaxPrintWaitTime = 600;
-    auto str = common::GetEnv(kVarPrintWaitTime);
-    if (str.empty()) {
-      return 0;
-    }
-    int wait_time = 0;
-    try {
-      wait_time = std::stoi(str);
-    } catch (...) {
-      MS_LOG(WARNING) << "Ignore invalid print wait time " << str << ", valid print wait time should be in range [0, "
-                      << kMaxPrintWaitTime << "].";
-      wait_time = 0;
-    }
-    if (wait_time < 0 || wait_time > kMaxPrintWaitTime) {
-      MS_LOG(WARNING) << "Ignore invalid print wait time " << str << ", valid print wait time should be in range [0, "
-                      << kMaxPrintWaitTime << "].";
-      wait_time = 0;
-    }
-    return wait_time;
-  }();
-  return print_wait_time;
 }
 }  // namespace
 
@@ -187,9 +134,11 @@ const AnfNodePtr AdjustPrintForGe::Process(const FuncGraphPtr &func_graph, const
   MS_EXCEPTION_IF_NULL(primitive);
   (void)primitive->AddAttr(kAttrChannelName, MakeValue(kChannelNameNpuLog));
   (void)primitive->AddAttr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{-1, num_inputs, -1}));
-  if (GetPrintSliceSize() > 0) {
-    (void)primitive->AddAttr("slice_size", MakeValue<int>(GetPrintSliceSize()));
-    (void)primitive->AddAttr("wait_time", MakeValue<int>(GetPrintWaitTime()));
+  if (common::GetPrintSliceSize() > 0) {
+    constexpr int64_t kMegaBytes = 1LL << 20;
+    int64_t slice_size_in_bytes = common::GetPrintSliceSize() * kMegaBytes;
+    (void)primitive->AddAttr("slice_size", MakeValue<int64_t>(slice_size_in_bytes));
+    (void)primitive->AddAttr("wait_time", MakeValue<int>(common::GetPrintWaitTime()));
     (void)primitive->AddAttr("slice_sync", MakeValue<bool>(true));
   }
 

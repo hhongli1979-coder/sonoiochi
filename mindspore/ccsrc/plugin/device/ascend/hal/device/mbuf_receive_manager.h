@@ -188,7 +188,7 @@ class MbufDataHandler {
 
   // record the current receive state for data receiving thread
   RecvDataState receive_state_ = RecvDataState::kReadyToRecv;
-  // whether the data receive thread has finished receiving all datas
+  // whether the data receive thread has finished receiving all data
   bool done_receive_data_ = false;
   // thread for receiving data from device to host and put it on data queue
   std::thread thread_receive_;

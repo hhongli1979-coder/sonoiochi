@@ -17,7 +17,6 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
-#include <cstdint>
 #include <ctime>
 #include <fstream>
 #include <ios>
@@ -27,11 +26,9 @@
 #include <thread>
 #include "include/common/utils/utils.h"
 #include "ir/tensor.h"
-#include "plugin/device/ascend/hal/device/ascend_data_queue.h"
 #include "utils/file_utils.h"
-#include "utils/log_adapter.h"
 #include "utils/ms_context.h"
-#include "utils/ms_utils.h"
+#include "utils/env_vars.h"
 #include "utils/shape_utils.h"
 #include "transform/symbol/acl_tdt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
@@ -106,58 +103,12 @@ mindspore::tensor::TensorPtr ConvertDataItemToTensorPtr(acltdtDataItem *item) {
   return nullptr;
 }
 
-int GetPrintSliceSize() {
-  // get print slice size in MB
-  static int print_slice_size = []() {
-    constexpr char kVarPrintSliceSize[] = "MS_PRINT_SLICE_SIZE";
-    constexpr int kMaxPrintSliceSize = 2048;
-    auto str = common::GetEnv(kVarPrintSliceSize);
-    if (str.empty()) {
-      return 0;
-    }
-    int slice_size = 0;
-    try {
-      slice_size = std::stoi(str);
-    } catch (...) {
-      MS_LOG(WARNING) << "Ignore invalid print slice value " << str
-                      << ", valid print size value should be in range [0, " << kMaxPrintSliceSize << "].";
-      slice_size = 0;
-    }
-    if (slice_size < 0 || slice_size > kMaxPrintSliceSize) {
-      MS_LOG(WARNING) << "Ignore invalid print slice value " << str
-                      << ", valid print size value should be in range [0, " << kMaxPrintSliceSize << "].";
-      slice_size = 0;
-    }
-    return slice_size;
-  }();
-  return print_slice_size;
-}
-
-int GetPrintWaitTime() {
-  // get print wait time in seconds
-  static int print_wait_time = []() {
-    constexpr char kVarPrintWaitTime[] = "MS_PRINT_WAIT_TIME";
-    constexpr int kMaxPrintWaitTime = 600;
-    auto str = common::GetEnv(kVarPrintWaitTime);
-    if (str.empty()) {
-      return 0;
-    }
-    int wait_time = 0;
-    try {
-      wait_time = std::stoi(str);
-    } catch (...) {
-      MS_LOG(WARNING) << "Ignore invalid print wait time " << str << ", valid print wait time should be in range [0, "
-                      << kMaxPrintWaitTime << "].";
-      wait_time = 0;
-    }
-    if (wait_time < 0 || wait_time > kMaxPrintWaitTime) {
-      MS_LOG(WARNING) << "Ignore invalid print wait time " << str << ", valid print wait time should be in range [0, "
-                      << kMaxPrintWaitTime << "].";
-      wait_time = 0;
-    }
-    return wait_time;
-  }();
-  return print_wait_time;
+std::string &GetRecvStateString(const RecvDataState &state) {
+  static std::string state_strings[] = {"ReadyToReceive", "WaitForEndOfSlice", "WaitForSynchronizedSlice"};
+  if (state >= RecvDataState::kReadyToRecv && state <= RecvDataState::kWaitForSync) {
+    return state_strings[static_cast<uint8_t>(state)];
+  }
+  MS_LOG_EXCEPTION << "Invalue receive data state " << state;
 }
 }  // namespace
 
@@ -351,10 +302,10 @@ MbufDataHandler::MbufDataHandler(MbufFuncType func, uint32_t device_id, string c
                                  size_t capacity, int32_t timeout)
     : func_(func), device_id_(device_id), channel_name_(channel_name), prim_name_(prim_name), timeout_(timeout) {
   constexpr size_t kMinChannelSize = 2;
-  capacity_ = GetPrintSliceSize() > 0 ? kMinChannelSize : capacity;
+  capacity_ = common::GetPrintSliceSize() > 0 ? kMinChannelSize : capacity;
   MS_LOG(INFO) << "Channel " << channel_name_ << " begins the construction process witch capacity " << capacity_;
-  MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " begins the construction process witch capacity "
-                         << capacity_;
+  MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " begins the construction process witch capacity "
+                            << capacity_;
   acl_handle_ = CALL_ASCEND_API(acltdtCreateChannelWithCapacity, device_id_, channel_name_.c_str(), capacity_);
   if (acl_handle_ == nullptr) {
     string warning_info = "The creation of " + channel_name_ + " channel failed";
@@ -408,14 +359,6 @@ AclDatasetInfoPtr MbufDataHandler::CreateAclDatasetInfo(bool first_slice) {
   return std::make_shared<AclDatasetInfo>(acl_dataset, first_slice);
 }
 
-std::string &GetRecvStateString(const RecvDataState &state) {
-  static std::string state_strings[] = {"ReadyToReceive", "WaitForEndOfSlice", "WaitForSynchronizedSlice"};
-  if (state >= RecvDataState::kReadyToRecv && state <= RecvDataState::kWaitForSync) {
-    return state_strings[static_cast<uint8_t>(state)];
-  }
-  MS_LOG_EXCEPTION << "Invalue receive data state " << state;
-}
-
 RecvDataState MbufDataHandler::UpdateReceiveState(const AclDatasetInfoPtr &ds_info) {
   auto last_state = receive_state_;
   // RecvDataState next_state = current_state;
@@ -436,7 +379,7 @@ RecvDataState MbufDataHandler::UpdateReceiveState(const AclDatasetInfoPtr &ds_in
   switch (type) {
     case ACL_TENSOR_DATA_TENSOR:
     case ACL_TENSOR_DATA_END_TENSOR: {
-      receive_state_ = GetPrintSliceSize() > 0 ? RecvDataState::kWaitForSync : RecvDataState::kReadyToRecv;
+      receive_state_ = common::GetPrintSliceSize() > 0 ? RecvDataState::kWaitForSync : RecvDataState::kReadyToRecv;
       break;
     }
     case ACL_TENSOR_DATA_SLICE_TENSOR: {
@@ -451,12 +394,12 @@ RecvDataState MbufDataHandler::UpdateReceiveState(const AclDatasetInfoPtr &ds_in
       break;
   }
   if (receive_state_ == last_state) {
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " dataset ends with data item of type " << type
-                           << ", receive state keep unchanged " << GetRecvStateString(last_state) << ".";
+    MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " dataset ends with data item of type " << type
+                              << ", receive state keep unchanged " << GetRecvStateString(last_state) << ".";
   } else {
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " dataset ends with data item of type " << type
-                           << ", receive state changed from " << GetRecvStateString(last_state) << " to "
-                           << GetRecvStateString(receive_state_) << ".";
+    MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " dataset ends with data item of type " << type
+                              << ", receive state changed from " << GetRecvStateString(last_state) << " to "
+                              << GetRecvStateString(receive_state_) << ".";
   }
 
   return last_state;
@@ -472,12 +415,12 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
     }
   }
 
-  MS_VLOG(VL_PRINT_DUMP + 5) << "Channel " << channel_name_
-                             << " call acltdtReceiveTensor begin to receive dataset, current receive state is "
-                             << GetRecvStateString(receive_state_);
+  MS_VLOG(VL_PRINT_DUMP_V1) << "Channel " << channel_name_
+                            << " call acltdtReceiveTensor begin to receive dataset, current receive state is "
+                            << GetRecvStateString(receive_state_);
   aclError status = CALL_ASCEND_API(acltdtReceiveTensor, acl_handle_, ds_info->Get(), timeout_);
-  MS_VLOG(VL_PRINT_DUMP + 5) << "Channel " << channel_name_ << " call acltdtReceiveTensor end with return code "
-                             << status;
+  MS_VLOG(VL_PRINT_DUMP_V1) << "Channel " << channel_name_ << " call acltdtReceiveTensor end with return code "
+                            << status;
   if (status != ACL_SUCCESS) {
     if (status == ACL_ERROR_RT_QUEUE_EMPTY) {
       return true;
@@ -488,6 +431,7 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
 
   // update receive state
   auto last_state = UpdateReceiveState(ds_info);
+  // TODO(fanrui): 需要考虑旧CANN包以及同步切片可能丢失的情况，根据dataset的类型判断是否要丢弃
   if (last_state == RecvDataState::kWaitForSync && receive_state_ == RecvDataState::kReadyToRecv) {
     // drop synchronization dataset
     return true;
@@ -497,16 +441,21 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
   dataset_queue_.emplace(ds_info);
   queue_cond_var_.notify_one();
   if (receive_state_ == RecvDataState::kWaitForSync) {
-    auto wait_time = GetPrintWaitTime();
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev, wait time is "
-                           << wait_time;
+    auto wait_time = common::GetPrintWaitTime();
+    if (wait_time > 1) {
+      // the `wait_time` the second stage wait time of underlying aicpu operator, the host wait time must be less than
+      // device
+      wait_time -= 1;
+    }
+    MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " wait data sync to output dev, wait time is "
+                              << wait_time;
     bool is_timeout = (queue_cond_var_.wait_for(lock, std::chrono::seconds(wait_time)) == std::cv_status::timeout);
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev done "
-                           << (is_timeout ? "with" : "without") << " timeout.";
+    MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " wait data sync to output dev done "
+                              << (is_timeout ? "with" : "without") << " timeout.";
     if (is_timeout) {
       MS_LOG(WARNING) << "Channel " << channel_name_
                       << " wait data sync to output dev timeout, current size of dataset queue is "
-                      << dataset_queue_.size() << ", all items in dataset queue will be droped.";
+                      << dataset_queue_.size() << ", all items in dataset queue will be dropped.";
       while (!dataset_queue_.empty()) {
         dataset_queue_.pop();
       }
@@ -515,13 +464,13 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
   // unlock ahead
   lock.unlock();
   ds_info = nullptr;
-  MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " enqueue received dataset successfully.";
+  MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " enqueue received dataset successfully.";
 
   return true;
 }
 
 void MbufDataHandler::ReceiveData() {
-  MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " starts receiving data.";
+  MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " starts receiving data.";
 
   AclDatasetInfoPtr ds_info = nullptr;
   bool error_flag = false;
@@ -550,12 +499,12 @@ void MbufDataHandler::ReceiveData() {
   done_receive_data_ = true;
   // the data processing thread may be blocked on queue_cond_var_, so notify it
   queue_cond_var_.notify_one();
-  MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " finished receiving data "
-                         << (error_flag ? "with" : "without") << " error occurred.";
+  MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " finished receiving data "
+                            << (error_flag ? "with" : "without") << " error occurred.";
 }
 
 void MbufDataHandler::ProcessData() {
-  MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " starts processing data.";
+  MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " starts processing data.";
   auto scoped_ds = std::make_unique<ScopeAclTdtDataset>();
   while (true) {
     std::unique_lock<std::mutex> lock(queue_mutex_);
@@ -568,22 +517,24 @@ void MbufDataHandler::ProcessData() {
     // unlock manually ahead, let receive thread continue to receive data
     lock.unlock();
 
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " process data start";
+    MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " process data start";
     if (ds_info->IsFirstSlice()) {
       scoped_ds->Reset(true);
     }
-    auto tensor_finished = scoped_ds->ProcessDataset(ds_info->Get());
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " process data end with current tensor finished "
-                           << std::boolalpha << tensor_finished;
-    if (tensor_finished) {
-      MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " write data to disk or stdout start";
+    auto output_finished = scoped_ds->ProcessDataset(ds_info->Get());
+    MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " process data end with current output finished "
+                              << std::boolalpha << output_finished;
+    if (output_finished) {
+      MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " write data to disk or stdout start";
       func_(*scoped_ds);
-      // when writing data to output dev finished, notify the data receive thread
-      queue_cond_var_.notify_one();
-      MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " write data to disk or stdout end";
+      MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " write data to disk or stdout end";
       scoped_ds->Reset();
     }
+    if (dataset_queue_.empty() && common::GetPrintSliceSize() > 0) {
+      // after writing data to output dev finished, notify the data receive thread
+      queue_cond_var_.notify_one();
+    }
   }
-  MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " finished processing data.";
+  MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " finished processing data.";
 }
 }  // namespace mindspore::device::ascend
