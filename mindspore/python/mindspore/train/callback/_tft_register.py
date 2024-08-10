@@ -4,7 +4,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-# http://www.apache.org/licenses/LICENSE-2.0
+# htft://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -55,10 +55,10 @@ def _get_dp_from_layout(parameter_layout_dict):
     return min_value
 
 
-def _get_ckpt_dir(append_dict, ckpt_save_path, is_tmp_file):
+def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):
     """ Common func to generate ckpt dir name."""
     tmp = "_tmp" if is_tmp_file else ""
-    mid_dir = f"ttp_saved_checkpoints-{str(append_dict['cur_epoch_num'])}_{str(append_dict['cur_step_num'])}{tmp}"
+    mid_dir = f"tft_saved_checkpoints-step_{str(step)}{tmp}"
     return os.path.join(ckpt_save_path, mid_dir)
 
 
@@ -68,21 +68,6 @@ def _flush_from_cache(cb_params):
     for param in params:
         if param.cache_enable:
             Tensor(param).flush_from_cache()
-
-
-def _save_checkpoint_on_failure(save_rank, step, rank_list, save_args):
-    """ Callback used for TTP save ckpt function when errors occur."""
-    logger.info("Enter _save_checkpoint_on_failure function")
-    ckpt_save_path, save_params, append_dict = save_args
-    ckpt_file = f"iteration-{str(append_dict['cur_epoch_num'])}_{str(append_dict['cur_step_num'])}.ckpt"
-    cur_ckpt_dir = _get_ckpt_dir(
-        append_dict, ckpt_save_path, True) + "/rank_" + str(save_rank)
-    os.makedirs(cur_ckpt_dir)
-    cur_file = os.path.join(cur_ckpt_dir, ckpt_file)
-    save_checkpoint(save_params, cur_file,
-                    integrated_save=False, append_dict=append_dict)
-    logger.info("Finish _save_checkpoint_on_failure function")
-
 
 def _convert_net_to_param_list(save_obj):
     """Convert nn.Cell to param_list."""
@@ -106,37 +91,62 @@ def _convert_net_to_param_list(save_obj):
         param_list.append(each_param)
     return param_list
 
+def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
+    """ Callback used for TFT save ckpt function when errors occur."""
+    logger.info("Enter _save_checkpoint_on_failure function")
+    ckpt_save_path = cb_ctx._ckpt_save_path
+    cb_params = args
+    cur_rank = get_rank()
+    append_dict = {}
+    append_dict["cur_epoch_num"] = cb_params.cur_epoch_num
+    append_dict["cur_step_num"] = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
+    append_dict["cur_rank"] = cur_rank
+    append_dict["batch_num"] = cb_params.batch_num
+    append_dict["global_step"] = cb_params.cur_step_num
 
-def _rename_save_result(rename_args):
-    """ Callback used for TTP rename function after ckpt save callback was finished and successful."""
+    _flush_from_cache(cb_params)
+    logger.info("flush params to cache success.")
+    save_params = _convert_net_to_param_list(cb_params.train_network)
+    logger.info("Convert to params list success.")
+    save_params_copy = copy.deepcopy(save_params)
+    logger.info("Deep Copy params success.")
+
+    ckpt_file = f"iteration-{str(append_dict['cur_epoch_num'])}_{str(append_dict['cur_step_num'])}.ckpt"
+    cur_ckpt_dir = _get_ckpt_dir(step, ckpt_save_path, True) + "/rank_" + str(cur_rank)
+    os.makedirs(cur_ckpt_dir)
+    cur_file = os.path.join(cur_ckpt_dir, ckpt_file)
+    save_checkpoint(save_params_copy, cur_file,
+                    integrated_save=False, append_dict=append_dict)
+    logger.info("Finish _save_checkpoint_on_failure function")
+
+def _rename_save_result(step, cb_ctx):
+    """ Callback used for TFT rename function after ckpt save callback was finished and successful."""
     logger.info("Enter _rename_save_result function")
-    ckpt_save_path, _, append_dict = rename_args
-
-    tmp_dir = _get_ckpt_dir(append_dict, ckpt_save_path, True)
-    fin_dir = _get_ckpt_dir(append_dict, ckpt_save_path, False)
+    tmp_dir = _get_ckpt_dir(step, cb_ctx._ckpt_save_path, True)
+    fin_dir = _get_ckpt_dir(step, cb_ctx._ckpt_save_path, False)
 
     os.rename(tmp_dir, fin_dir)
     logger.info("Finish _rename_save_result function")
 
 
-class MindIOTTPAdapter(Callback):
+class TFTRegister(Callback):
     """
     This callback is used to enable the feature
-    `MindIO TTP <https://www.hiascend.com/document/detail/zh/mindx-dl/60rc1/mindio/mindiottp/mindiottp001.html>`_.
-    This callback will execute TTP operations during training process, such as TTP init, report and exception handle.
+    `MindIO TFT <htfts://www.hiascend.com/document/detail/zh/mindx-dl/60rc1/mindio/mindiotft/mindiotft001.html>`_.
+    This callback will execute TFT operations during training process, such as TFT init, report and exception handle.
 
     Note:
         Required for Ascend GE LazyInline mode only. And pipline size must be greater than 1.
 
     Args:
-        controller_ip (str): TTP controller's ip address, used for init TTP controller.
-        controller_port (int): TTP controller's ip port, used for init TTP controller and processor.
+        controller_ip (str): TFT controller's ip address, used for init TFT controller.
+        controller_port (int): TFT controller's ip port, used for init TFT controller and processor.
         ckpt_save_path (str): Checkpoint save directory when failure occurs, checkpoint file will save to directory
-           named ttp_saved_checkpoints-{cur_epoch_num}_{cur_step_num} under this directory.
+           named tft_saved_checkpoints-{cur_epoch_num}_{cur_step_num} under this directory.
 
     Raises:
-        Exception: TTP init failed.
-        ModuleNotFoundError: Mindio TTP whl package is not installed.
+        Exception: TFT init failed.
+        ModuleNotFoundError: Mindio TFT whl package is not installed.
 
     Examples:
         >>> import numpy as np
@@ -147,7 +157,7 @@ class MindIOTTPAdapter(Callback):
         >>> from mindspore import nn, ops, Parameter, train
         >>> from mindspore.communication import init
         >>> from mindspore.common.initializer import initializer, HeUniform
-        >>> from mindspore.train import Model, MindIOTTPAdapter
+        >>> from mindspore.train import Model, TFTRegister
         >>> from mindspore import dataset as ds
         >>> ms.set_context(mode=ms.GRAPH_MODE, jit_level='O2')
         >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL, pipeline_stages=2)
@@ -220,130 +230,106 @@ class MindIOTTPAdapter(Callback):
         >>> net_with_loss = nn.PipelineCell(nn.WithLossCell(net, loss_fn), 4)
         >>> net_with_loss.set_train()
         >>> model = Model(net_with_loss, optimizer=optimizer)
-        >>> ttp_cb = MindIOTTPAdapter("192.168.0.1", 2000, "./ttp_checkpoint/")
+        >>> tft_cb = TFTRegister("192.168.0.1", 2000, "./tft_checkpoint/")
         >>> loss_cb = train.LossMonitor(1)
-        >>> model.train(1, dataset, callbacks=[ttp_cb, loss_cb])
+        >>> model.train(1, dataset, callbacks=[tft_cb, loss_cb])
     """
 
-    def __init__(self, controller_ip, controller_port, ckpt_save_path):
-        super(MindIOTTPAdapter, self).__init__()
-        # let it raises errors if not install mindio_ttp package
-        from mindio_ttp import framework_ttp as ttp
-        self.ttp = ttp
-        Validator.check_non_negative_int(controller_port)
-        self.has_init = False
+    def __init__(self, ctrl_rank_id, ctrl_ip, ctrl_port, ckpt_save_path):
+        super(TFTRegister, self).__init__()
+        # let it raises errors if not install mindio_tft package
+        from mindio_ttp import framework_ttp as tft
+        self.tft = tft
+        Validator.check_non_negative_int(ctrl_port)
+        self.has_init_replica = False
         self.enable = False
         mode = context.get_context("mode")
         if context.get_context("device_target") != "Ascend" or mode != context.GRAPH_MODE:
             logger.warning(
                 "MindIO adataper only support on Ascend device with GRAPH Mode.")
             return
-        if os.getenv("MS_ENABLE_MINDIO_GRACEFUL_EXIT") != "true":
+        tft_env = os.getenv("MS_ENABLE_TFT")
+        if ("TTP:1" not in tft_env) and ("UCE:1" not in tft_env):
             logger.warning("MindIO adataper need custom switch on.")
             return
-        ttp_lib_path = os.getenv("MS_MINDIO_TTP_LIB_PATH")
-        if ttp_lib_path is None or os.path.isfile(ttp_lib_path) is False:
-            logger.warning(
-                "MindIO adataper switch on, but ttp library path is not correct.")
-            return
         self.enable = True
-        self._controller_ip = controller_ip
-        self._controller_port = controller_port
+        self._controller_ip = ctrl_ip
+        self._controller_rank_id = ctrl_rank_id
+        self._controller_port = ctrl_port
         self._ckpt_save_path = ckpt_save_path
+        self._init_tft()
 
-    def wrapper_ttp_persist(self, func):
-        """
-        This method is used to wrapper TTP exception handler for the input func.
-
-        Args:
-            func (function): train method that need to be wrapper.
-
-        Returns:
-            Function, if the TTP is enabled, return the encapsulated function,
-            otherwise the original function is returned.
-
-        """
-        if self.enable:
-            return self.ttp.ttp_to_persist(func)
-        return func
-
-    def _init_ttp(self, run_context):
-        """ Init Mindio TTP, used internal. """
-        logger.info("Begin to init ttp.")
-        dev_num = _get_device_num()
-
+    def _set_tft_optimizer_replica(self, run_context):
+        """ set Mindio TFT optimizer replica info, used internal. """
+        cur_rank = get_rank()
         cb_params = run_context.original_args()
         param_layout_dict = cb_params.train_network.parameter_layout_dict
         dp = _get_dp_from_layout(param_layout_dict)
-        logger.info("Init TTP with dp: {}.".format(dp))
+        logger.info(f"Set TFT replica with dp: {dp}.")
+        replica_info = [
+            {
+                "type": self.tft.OpType.Attention, 
+                "rank_list": dp, 
+                "replica_cnt": len(dp), 
+                "replica_shift":-1
+            }
+        ]
+        self.tft.tft_set_optimizer_replica(cur_rank, replica_info)
 
-        self.ttp.ttp_register_save_ckpt_handler(_save_checkpoint_on_failure)
-        self.ttp.ttp_register_rename_handler(_rename_save_result)
+    def _init_tft(self):
+        """ Init Mindio TFT, used internal. """
+        logger.info("Begin to init tft.")
+        self.tft.tft_register_save_ckpt_handler(_save_checkpoint_on_failure, self)
+        self.tft.tft_register_rename_handler(_rename_save_result, self)
 
-        world_size = dev_num
+        world_size = _get_device_num()
         cur_rank = get_rank()
-        is_odd = len(dp) % 2
-        replica = 2 if is_odd else len(dp) // 2
         enable_local_copy = False
-        if cur_rank == 0:
-            logger.info("Begin to start ttp controller.")
-            self.ttp.ttp_init_controller(
-                cur_rank, world_size, replica, enable_local_copy)
-            self.ttp.ttp_start_controller(
-                self._controller_ip, self._controller_port)
-            logger.info("Finish start ttp controller.")
+        enable_arf = False
+        enable_zit = False
+        enable_tls = False
+        tls_key_dir = None
 
-        logger.info("Begin to start ttp processor.")
-        self.ttp.ttp_init_processor(cur_rank, dp, len(
-            dp), world_size, replica, enable_local_copy)
-        self.ttp.ttp_start_processor(
-            self._controller_ip, self._controller_port)
-        logger.info("Finished start ttp processor.")
+        if cur_rank == self._controller_rank_id:
+            logger.info(f"Begin to start tft controller on rank_id:{cur_rank}")
+            self.tft.tft_init_controller(cur_rank, world_size, enable_local_copy, enable_arf, enable_zit)
+            self.tft.tft_start_controller(self._controller_ip, self._controller_port, enable_tls, tls_key_dir)
+            logger.info("Finish start tft controller.")
 
-        logger.info("Finish init ttp.")
+        logger.info("Begin to start tft processor.")
+        self.tft.tft_init_processor(cur_rank, world_size, enable_local_copy, enable_tls, tls_key_dir)
+        self.tft.tft_start_processor(self._controller_ip, self._controller_port)
+        logger.info("Finished start tft processor.")
 
     def on_train_step_end(self, run_context):
         """
-        Init TTP Controller only once after first step finished.
-        And report status to MindIO TTP after every step finished.
+        Init TFT Controller only once after first step finished.
+        And report status to MindIO TFT after every step finished.
 
         Args:
             run_context (RunContext): Context of the train running. Refer to
                                       :class:`mindspore.train.RunContext` for detail.
 
         """
-
         if self.enable is False:
             return
-        pp_num = _get_auto_parallel_context("pipeline_stages")
-        if pp_num < 2:
-            self.enable = False
-            return
+        if self.has_init_replica is False:
+            self.has_init_replica = True
+            self._set_tft_optimizer_replica(run_context)
+        logger.info("Set optimizer finish step status to TFT.")
         cb_params = run_context.original_args()
-        if cb_params.dataset_sink_mode is True and cb_params.sink_size > 1:
-            self.enable = False
-            return
-        if self.has_init is False:
-            self.has_init = True
-            self._init_ttp(run_context)
-        _flush_from_cache(cb_params)
+        self.tft.tft_end_updating_os(cb_params.cur_step_num)
+
+    def on_train_begin(self, run_context):
+        cb_params = run_context.original_args()
+        logger.info("Set set args to TFT.")
+        self.tft.tft_set_step_args(cb_params)
+
+    def end(self, run_context):
         cur_rank = get_rank()
-        append_dict = {}
-        append_dict["cur_epoch_num"] = cb_params.cur_epoch_num
-        append_dict["cur_step_num"] = int(
-            (cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
-        append_dict["cur_rank"] = cur_rank
-        append_dict["batch_num"] = cb_params.batch_num
-        append_dict["global_step"] = cb_params.cur_step_num
-
-        save_params = _convert_net_to_param_list(cb_params.train_network)
-        save_params_copy = copy.deepcopy(save_params)
-
-        logger.info("Set ckpt args to TTP.")
-        self.ttp.ttp_set_ckpt_args(
-            (self._ckpt_save_path, save_params_copy, append_dict))
-        logger.info("Set optimizer finish step status to TTP.")
-        self.ttp.ttp_end_updating_os(cb_params.cur_step_num)
+        if cur_rank == self._controller_rank_id:
+            self.tft.destroy_controller()
+        self.tft.destroy_processor()
 
     @staticmethod
     def load_checkpoint_with_backup(ckpt_file_path, strategy_file_path, net):
@@ -369,7 +355,7 @@ class MindIOTTPAdapter(Callback):
         Examples:
             >>> import numpy as np
             >>> from mindspore import nn
-            >>> from mindspore.train import Model, MindIOTTPAdapter
+            >>> from mindspore.train import Model, TFTRegister
             >>> from mindspore import dataset as ds
             >>> ms.set_context(mode=ms.GRAPH_MODE)
             >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL, gradients_mean=True)
@@ -407,7 +393,7 @@ class MindIOTTPAdapter(Callback):
             >>> data_set = create_dataset(32)
             >>> ckpt_file= "./rank_5/iteration-1_40.ckpt"
             >>> strategy_file = "./src_pipeline_strategys/src_strategy_5.ckpt"
-            >>> param_dict = MindIOTTPAdapter.load_checkpoint_with_backup(ckpt_file, stragegy_file, net)
+            >>> param_dict = TFTRegister.load_checkpoint_with_backup(ckpt_file, stragegy_file, net)
             >>> data_set.set_init_step(param_dict["global_step"])
         """
         logger.info("Start load checkpoint with strategy file.")
