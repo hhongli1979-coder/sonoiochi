@@ -87,7 +87,10 @@ class ScopeAclTdtDataset {
   ScopeAclTdtDataset() { Reset(); }
   ~ScopeAclTdtDataset() {}
 
-  void Reset() {
+  void Reset(bool force = false) {
+    if (force && tensor_type_ != ACL_TENSOR_DATA_UNDEFINED) {
+      MS_LOG(WARNING) << "Clear the incomplete data been processed.";
+    }
     sliced_tensor_ = nullptr;
     sliced_string_ = nullptr;
     dataset_name_ = "";
@@ -136,7 +139,7 @@ class ScopeAclTdtDataset {
 
 class AclDatasetInfo {
  public:
-  explicit AclDatasetInfo(acltdtDataset *dataset) : acl_dataset_(dataset) {}
+  AclDatasetInfo(acltdtDataset *dataset, bool first_slice) : acl_dataset_(dataset), first_slice_(first_slice) {}
   ~AclDatasetInfo() {
     if (acl_dataset_ == nullptr) {
       return;
@@ -149,9 +152,11 @@ class AclDatasetInfo {
   }
 
   acltdtDataset *Get() { return acl_dataset_; }
+  bool IsFirstSlice() { return first_slice_; }
 
  private:
   acltdtDataset *acl_dataset_ = nullptr;
+  bool first_slice_ = false;
 };
 using AclDatasetInfoPtr = std::shared_ptr<AclDatasetInfo>;
 
@@ -185,14 +190,10 @@ class MbufDataHandler {
   std::condition_variable queue_cond_var_;
   // data queue for sharing data between thread_receive and thread_process
   std::queue<AclDatasetInfoPtr> dataset_queue_;
-  // whether the received data has already been synchronized to to disk or stdout
-  bool data_synchronized_ = true;
   // whether the data receive thread has been stoped receiving data
   bool stop_receive_data_ = false;
-  // the data receive thread wait data synchronized to disk timeout
-  bool wait_sync_timeout_ = false;
 
-  AclDatasetInfoPtr CreateAclDatasetInfo();
+  AclDatasetInfoPtr CreateAclDatasetInfo(bool first_slice);
   // receive one acltdtDataset, return false when encounter error, otherwise return true
   bool ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr);
   void ReceiveData();

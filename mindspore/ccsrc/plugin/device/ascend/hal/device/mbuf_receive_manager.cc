@@ -399,13 +399,13 @@ bool MbufDataHandler::QueryChannelSize(size_t *size) {
   return true;
 }
 
-AclDatasetInfoPtr MbufDataHandler::CreateAclDatasetInfo() {
+AclDatasetInfoPtr MbufDataHandler::CreateAclDatasetInfo(bool first_slice) {
   auto acl_dataset = CALL_ASCEND_API(acltdtCreateDataset);
   if (acl_dataset == nullptr) {
     MS_LOG(ERROR) << "Channel " << channel_name_ << " failed to create acltdtDateaset.";
     return nullptr;
   }
-  return std::make_shared<AclDatasetInfo>(acl_dataset);
+  return std::make_shared<AclDatasetInfo>(acl_dataset, first_slice);
 }
 
 enum class RecvDataState : uint8_t {
@@ -474,7 +474,8 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
   // NOTE: ReceiveOneDataset is a internal method, the caller make sure ds_info_ptr is not nullptr
   AclDatasetInfoPtr &ds_info = *ds_info_ptr;
   if (ds_info == nullptr) {
-    if ((ds_info = CreateAclDatasetInfo()) == nullptr) {
+    bool is_first_slice = (receive_state == RecvDataState::kReadyToRecv);
+    if ((ds_info = CreateAclDatasetInfo(is_first_slice)) == nullptr) {
       return false;
     }
   }
@@ -503,17 +504,21 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
 
   std::unique_lock<std::mutex> lock(queue_mutex_);
   dataset_queue_.emplace(ds_info);
-  data_synchronized_ = false;
   queue_cond_var_.notify_one();
   if (receive_state == RecvDataState::kWaitForSync) {
     auto wait_time = GetPrintWaitTime();
     MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev, wait time is "
                            << wait_time;
-    if (!queue_cond_var_.wait_for(lock, std::chrono::seconds(wait_time), [this] { return data_synchronized_; })) {
-      MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev timeout.";
-      wait_sync_timeout_ = true;
-    } else {
-      MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev done ";
+    bool is_timeout = (queue_cond_var_.wait_for(lock, std::chrono::seconds(wait_time)) == std::cv_status::timeout);
+    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev done "
+                           << (is_timeout ? "with" : "without") << " timeout.";
+    if (is_timeout) {
+      MS_LOG(WARNING) << "Channel " << channel_name_
+                      << " wait data sync to output dev timeout, current size of dataset queue is "
+                      << dataset_queue_.size() << ", all items in dataset queue will be droped.";
+      while (!dataset_queue_.empty()) {
+        dataset_queue_.pop();
+      }
     }
   }
   // unlock ahead
@@ -573,16 +578,17 @@ void MbufDataHandler::ProcessData() {
     lock.unlock();
 
     MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " process data start";
+    if (ds_info->IsFirstSlice()) {
+      scoped_ds->Reset(true);
+    }
     auto tensor_finished = scoped_ds->ProcessDataset(ds_info->Get());
     MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " process data end with current tensor finished "
                            << std::boolalpha << tensor_finished;
     if (tensor_finished) {
       MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " write data to disk or stdout start";
       func_(*scoped_ds);
-      lock.lock();
-      data_synchronized_ = true;
+      // when writing data to output dev finished, notify the data receive thread
       queue_cond_var_.notify_one();
-      lock.unlock();
       MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " write data to disk or stdout end";
       scoped_ds->Reset();
     }
