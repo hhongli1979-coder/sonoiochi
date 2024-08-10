@@ -330,7 +330,7 @@ size_t AnfUtils::GetOutputTensorNum(const AnfNodePtr &node) {
       auto elements = tuple_type->elements();
       for (auto iter = elements.rbegin(); iter != elements.rend(); ++iter) {
         MS_EXCEPTION_IF_NULL(*iter);
-        if (!!HasAbstractMonad(*iter)) {
+        if (!(*iter)->isa<abstract::AbstractMonad>()) {
           break;
         }
         --res;
