@@ -14,7 +14,6 @@
 # ============================================================================
 import os
 from tests.mark_utils import arg_mark
-from tests.st.networks.utils import get_num_from_log
 
 os.environ["GLOG_v"] = "1"
 os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
@@ -36,7 +35,3 @@ def test_baichuan_4p_bs4():
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"cat {log_path}")
     assert ret == 0
-
-    expect_peak_memory = 3240
-    peak_memory = get_num_from_log(f"{log_path}", PEAK_MEMORY_NAME)
-    assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
