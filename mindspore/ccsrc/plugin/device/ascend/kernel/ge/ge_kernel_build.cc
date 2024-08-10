@@ -25,7 +25,6 @@
 #include "kernel/framework_utils.h"
 #include "op_def/framework_ops.h"
 #include "utils/trace_base.h"
-#include "mindspore/core/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace kernel {

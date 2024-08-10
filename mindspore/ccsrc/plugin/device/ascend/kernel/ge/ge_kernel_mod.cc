@@ -22,7 +22,7 @@
 #include "ir/tensor.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "mindspore/core/ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 #include "mindspore/ccsrc/include/transform/graph_ir/utils.h"
 
 namespace mindspore {
