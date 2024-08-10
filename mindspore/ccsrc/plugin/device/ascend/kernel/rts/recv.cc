@@ -37,27 +37,23 @@ bool RecvKernel::Init(const AnfNodePtr &anf_node) {
   event_id_ = GetValue<uint32_t>(primitive->GetAttr(kAttrEventId));
   record_stream_id_ = GetValue<uint32_t>(primitive->GetAttr(kAttrRecordEventStream));
 
-  if (common::AnfAlgo::HasNodeAttr(kAttrWaitEvent, anf_node->cast<CNodePtr>())) {
-    event_ = reinterpret_cast<aclrtEvent>(GetValue<uintptr_t>(primitive->GetAttr(kAttrWaitEvent)));
-  }
   MS_LOG(INFO) << "recv op event_id_: " << event_id_ << ", record_stream_id_ : " << record_stream_id_ << ".";
   return true;
 }
 
 bool RecvKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
                         const std::vector<KernelTensor *> &, void *stream_ptr) {
-  MS_EXCEPTION_IF_NULL(event_);
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto status = CALL_ASCEND_API(aclrtStreamWaitEvent, stream_ptr, event_);
-  if (status != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Recv aclrtStreamWaitEvent failed!";
-    return false;
+
+  auto event = lease_event_func_(event_id_);
+  MS_LOG(DEBUG) << "Wait event : " << event << ", on stream : " << stream_ptr << ".";
+  event->set_wait_stream(stream_ptr);
+  event->WaitEvent();
+  auto ret = return_event_func_(event_id_);
+  if (!ret) {
+    MS_LOG(ERROR) << "return event failed, event_id_ : " << event_id_ << ".";
   }
 
-  status = CALL_ASCEND_API(aclrtResetEvent, event_, stream_ptr);
-  if (status != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << status;
-  }
   return true;
 }
 }  // namespace kernel
