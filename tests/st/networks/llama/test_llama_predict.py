@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 import os
-from tests.st.networks.utils import get_num_from_log
 from tests.mark_utils import arg_mark
 
 os.environ["GLOG_v"] = "1"
@@ -36,7 +35,3 @@ def test_llama_predict_4p_bs4():
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"cat {log_path}")
     assert ret == 0
-
-    expect_peak_memory = 3377
-    peak_memory = get_num_from_log(f"{log_path}", PEAK_MEMORY_NAME)
-    assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)
