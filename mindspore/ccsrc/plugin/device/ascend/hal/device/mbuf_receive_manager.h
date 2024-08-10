@@ -160,6 +160,12 @@ class AclDatasetInfo {
 };
 using AclDatasetInfoPtr = std::shared_ptr<AclDatasetInfo>;
 
+enum class RecvDataState : uint8_t {
+  kReadyToRecv,  // ready to receive a new tensor
+  kWaitForEnd,   // wait for the end of sliced tensor
+  kWaitForSync   // wait for a synchronization dataset
+};
+
 class MbufDataHandler {
  public:
   MbufDataHandler(MbufFuncType func, uint32_t device_id, string channel_name, string op_name = "",
@@ -177,10 +183,13 @@ class MbufDataHandler {
   std::string prim_name_;
   size_t capacity_;
   int32_t timeout_;
-  std::mutex mutex_;
   std::atomic_bool stop_receive_{false};
   acltdtChannelHandle *acl_handle_;
 
+  // record the current receive state for data receiving thread
+  RecvDataState receive_state_ = RecvDataState::kReadyToRecv;
+  // whether the data receive thread has finished receiving all datas
+  bool done_receive_data_ = false;
   // thread for receiving data from device to host and put it on data queue
   std::thread thread_receive_;
   // thread for processing data on data queue and write data to file or stdout
@@ -190,13 +199,15 @@ class MbufDataHandler {
   std::condition_variable queue_cond_var_;
   // data queue for sharing data between thread_receive and thread_process
   std::queue<AclDatasetInfoPtr> dataset_queue_;
-  // whether the data receive thread has been stoped receiving data
-  bool stop_receive_data_ = false;
 
   AclDatasetInfoPtr CreateAclDatasetInfo(bool first_slice);
   // receive one acltdtDataset, return false when encounter error, otherwise return true
   bool ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr);
+  // Update receive_state_ according to the input dataset and return the value of receive_state_ before update
+  RecvDataState UpdateReceiveState(const AclDatasetInfoPtr &ds_info);
+  // thread main function for receiving data
   void ReceiveData();
+  // thread main function for processing data
   void ProcessData();
 
   bool QueryChannelSize(size_t *queue_size);

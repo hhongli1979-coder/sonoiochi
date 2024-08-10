@@ -408,12 +408,6 @@ AclDatasetInfoPtr MbufDataHandler::CreateAclDatasetInfo(bool first_slice) {
   return std::make_shared<AclDatasetInfo>(acl_dataset, first_slice);
 }
 
-enum class RecvDataState : uint8_t {
-  kReadyToRecv,  // ready to receive a new tensor
-  kWaitForEnd,   // wait for the end of sliced tensor
-  kWaitForSync   // wait for a synchronization dataset
-};
-
 std::string &GetRecvStateString(const RecvDataState &state) {
   static std::string state_strings[] = {"ReadyToReceive", "WaitForEndOfSlice", "WaitForSynchronizedSlice"};
   if (state >= RecvDataState::kReadyToRecv && state <= RecvDataState::kWaitForSync) {
@@ -422,17 +416,17 @@ std::string &GetRecvStateString(const RecvDataState &state) {
   MS_LOG_EXCEPTION << "Invalue receive data state " << state;
 }
 
-RecvDataState NextReceiveState(const std::string &channel_name, RecvDataState current_state,
-                               const AclDatasetInfoPtr &ds_info) {
-  RecvDataState next_state = current_state;
+RecvDataState MbufDataHandler::UpdateReceiveState(const AclDatasetInfoPtr &ds_info) {
+  auto last_state = receive_state_;
+  // RecvDataState next_state = current_state;
 
   if (ds_info == nullptr || ds_info->Get() == nullptr) {
-    return next_state;
+    return last_state;
   }
 
   size_t acl_dataset_size = CALL_ASCEND_API(acltdtGetDatasetSize, ds_info->Get());
   if (acl_dataset_size < 1) {
-    return next_state;
+    return last_state;
   }
 
   // get type of the last data item in dataset
@@ -442,39 +436,37 @@ RecvDataState NextReceiveState(const std::string &channel_name, RecvDataState cu
   switch (type) {
     case ACL_TENSOR_DATA_TENSOR:
     case ACL_TENSOR_DATA_END_TENSOR: {
-      next_state = GetPrintSliceSize() > 0 ? RecvDataState::kWaitForSync : RecvDataState::kReadyToRecv;
+      receive_state_ = GetPrintSliceSize() > 0 ? RecvDataState::kWaitForSync : RecvDataState::kReadyToRecv;
       break;
     }
     case ACL_TENSOR_DATA_SLICE_TENSOR: {
-      next_state = RecvDataState::kWaitForEnd;
+      receive_state_ = RecvDataState::kWaitForEnd;
       break;
     }
     case ACL_TENSOR_DATA_END_OF_SEQUENCE: {
-      next_state = RecvDataState::kReadyToRecv;
+      receive_state_ = RecvDataState::kReadyToRecv;
       break;
     }
     default:
       break;
   }
-  if (next_state == current_state) {
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name << " dataset ends with data item of type " << type
-                           << ", receive state keep unchanged " << GetRecvStateString(next_state) << ".";
+  if (receive_state_ == last_state) {
+    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " dataset ends with data item of type " << type
+                           << ", receive state keep unchanged " << GetRecvStateString(last_state) << ".";
   } else {
-    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name << " dataset ends with data item of type " << type
-                           << ", receive state changed from " << GetRecvStateString(current_state) << " to "
-                           << GetRecvStateString(next_state) << ".";
+    MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " dataset ends with data item of type " << type
+                           << ", receive state changed from " << GetRecvStateString(last_state) << " to "
+                           << GetRecvStateString(receive_state_) << ".";
   }
 
-  return next_state;
+  return last_state;
 }
 
 bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
-  static RecvDataState receive_state = RecvDataState::kReadyToRecv;
-
   // NOTE: ReceiveOneDataset is a internal method, the caller make sure ds_info_ptr is not nullptr
   AclDatasetInfoPtr &ds_info = *ds_info_ptr;
   if (ds_info == nullptr) {
-    bool is_first_slice = (receive_state == RecvDataState::kReadyToRecv);
+    bool is_first_slice = (receive_state_ == RecvDataState::kReadyToRecv);
     if ((ds_info = CreateAclDatasetInfo(is_first_slice)) == nullptr) {
       return false;
     }
@@ -482,7 +474,7 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
 
   MS_VLOG(VL_PRINT_DUMP + 5) << "Channel " << channel_name_
                              << " call acltdtReceiveTensor begin to receive dataset, current receive state is "
-                             << GetRecvStateString(receive_state);
+                             << GetRecvStateString(receive_state_);
   aclError status = CALL_ASCEND_API(acltdtReceiveTensor, acl_handle_, ds_info->Get(), timeout_);
   MS_VLOG(VL_PRINT_DUMP + 5) << "Channel " << channel_name_ << " call acltdtReceiveTensor end with return code "
                              << status;
@@ -494,10 +486,9 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
     return false;
   }
 
-  auto last_state = receive_state;
   // update receive state
-  receive_state = NextReceiveState(channel_name_, receive_state, ds_info);
-  if (last_state == RecvDataState::kWaitForSync && receive_state == RecvDataState::kReadyToRecv) {
+  auto last_state = UpdateReceiveState(ds_info);
+  if (last_state == RecvDataState::kWaitForSync && receive_state_ == RecvDataState::kReadyToRecv) {
     // drop synchronization dataset
     return true;
   }
@@ -505,7 +496,7 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
   std::unique_lock<std::mutex> lock(queue_mutex_);
   dataset_queue_.emplace(ds_info);
   queue_cond_var_.notify_one();
-  if (receive_state == RecvDataState::kWaitForSync) {
+  if (receive_state_ == RecvDataState::kWaitForSync) {
     auto wait_time = GetPrintWaitTime();
     MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " wait data sync to output dev, wait time is "
                            << wait_time;
@@ -556,7 +547,7 @@ void MbufDataHandler::ReceiveData() {
     }
   }
 
-  stop_receive_data_ = true;
+  done_receive_data_ = true;
   // the data processing thread may be blocked on queue_cond_var_, so notify it
   queue_cond_var_.notify_one();
   MS_VLOG(VL_PRINT_DUMP) << "Channel " << channel_name_ << " finished receiving data "
@@ -568,8 +559,8 @@ void MbufDataHandler::ProcessData() {
   auto scoped_ds = std::make_unique<ScopeAclTdtDataset>();
   while (true) {
     std::unique_lock<std::mutex> lock(queue_mutex_);
-    queue_cond_var_.wait(lock, [this] { return !dataset_queue_.empty() || stop_receive_data_; });
-    if (dataset_queue_.empty() && stop_receive_data_) {
+    queue_cond_var_.wait(lock, [this] { return !dataset_queue_.empty() || done_receive_data_; });
+    if (dataset_queue_.empty() && done_receive_data_) {
       break;
     }
     auto ds_info = dataset_queue_.front();
