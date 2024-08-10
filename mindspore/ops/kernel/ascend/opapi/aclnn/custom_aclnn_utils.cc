@@ -106,12 +106,12 @@ std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(const AnfNodePtr &anf_no
   return GetCustomAclnnKernelMod(op_type, arg_num);
 }
 
-std::shared_ptr<CustomPyboostKernelMod> GetCustomAclnnPyboostKernelMod(std::string op_type, size_t arg_num) {
+std::shared_ptr<CustomPyboostKernelMod> GetCustomAclnnPyboostKernelMod(const std::string &op_type, size_t arg_num) {
   MS_LOG(INFO) << "Create custom aclnn pyboost kernel mod, op type : " << op_type << ", arg num : " << arg_num;
-  op_type = AddPrefixForCustomNode(op_type);
+  auto aclnn_op_type = AddPrefixForCustomNode(op_type);
   auto it = custom_aclnn_pyboost_creators.find(arg_num);
   if (it != custom_aclnn_pyboost_creators.end()) {
-    return it->second(op_type);
+    return it->second(aclnn_op_type);
   } else {
     MS_LOG(ERROR) << "Aclnn custom only support arg nums between 1 and 12, but get: " << arg_num;
     return nullptr;

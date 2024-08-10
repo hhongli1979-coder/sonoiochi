@@ -45,7 +45,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/anf_utils.h"
-#include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.cc"
+#include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 #endif
 
 namespace mindspore {
