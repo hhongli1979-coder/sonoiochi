@@ -127,7 +127,7 @@ bool AbstractObjectBase::IsMindSporeSupportedType() {
   return kMsSupportedType.find(GetType()) != kMsSupportedType.end();
 }
 
-std::string AbstractObjectBase::ToString(PyObject *op) {
+std::string AbstractObjectBase::ToString(PyObject *op, bool print_type, size_t limit) {
   if (op == nullptr) {
     return "<NULL>";
   }
@@ -139,65 +139,73 @@ std::string AbstractObjectBase::ToString(PyObject *op) {
   py::object obj = py::cast<py::object>(op);
   AObject::Type t = AObject::GetPyType(op);
   std::stringstream s;
-  s << std::string(py::str(reinterpret_cast<PyObject *>(Py_TYPE(op)))) << "{ ";
+  if (print_type) {
+    s << (Py_TYPE(op)->tp_name ? Py_TYPE(op)->tp_name : "<unnamed>") << "{";
+  }
   switch (t) {
     case AObject::kTypeTensor:
-    case AObject::kTypeStubTensor: {
+    case AObject::kTypeStubTensor:
       s << std::string(py::str(obj.attr("shape"))) << ", " << std::string(py::str(obj.attr("dtype")));
       break;
-    }
-    case AObject::kTypeBoundMethod: {
-      s << std::string(py::str(PyMethod_GET_FUNCTION(op))) << " at " << ToString(PyMethod_GET_SELF(op));
+    case AObject::kTypeBoundMethod:
+      s << PyUnicode_AsUTF8(reinterpret_cast<PyFunctionObject *>(PyMethod_GET_FUNCTION(op))->func_qualname) << " of "
+        << ToString(PyMethod_GET_SELF(op), print_type);
       break;
-    }
     case AObject::kTypeNNCellList:
     case AObject::kTypeList:
-    case AObject::kTypeTuple: {
-      s << (t == AObject::kTypeTuple ? "( " : "[ ");
+    case AObject::kTypeTuple:
+      s << (t == AObject::kTypeTuple ? "(" : "[");
       for (auto i : py::iter(obj)) {
-        s << ToString(i.ptr()) << ", ";
+        s << ToString(i.ptr(), print_type) << ",";
       }
-      s.seekp(-2, s.cur);
-      s << (t == AObject::kTypeTuple ? " )" : " ]");
+      s << (t == AObject::kTypeTuple ? ")" : "]");
       break;
-    }
     case AObject::kTypeDict: {
       PyObject *key;
       PyObject *val;
       Py_ssize_t pos = 0;
-      s << "{ ";
+      s << "{";
       while (PyDict_Next(op, &pos, &key, &val)) {
-        s << ToString(key) << ":" << ToString(val) << ", ";
+        s << ToString(key, print_type) << ":" << ToString(val, print_type) << ",";
       }
-      s.seekp(-2, s.cur);
-      s << " }";
+      s << "}";
       break;
     }
-    case AObject::kTypeAnyValue:
-    case AObject::kTypeCell: {
-      s << " at " << op;
+    case AObject::kTypeCell:
+      s << "object at " << op;
       break;
-    }
     default:
       s << std::string(py::str(obj));
       break;
   }
-  s << " }";
-  return s.str();
+  s << (print_type ? "}" : "");
+  auto ret = s.str();
+  return ret.size() < limit ? ret : ret.substr(0, limit) + "...";
 }
 
 std::string AbstractObjectBase::ToString() const {
-  std::string s = " ";
-#define ABSTRACT_MS_FLAG_DEF(unit, bit) s += ((ms_flag_ & kMsFlag##unit) ? #unit "|" : "");
+  std::stringstream s;
+#define ABSTRACT_MS_FLAG_DEF(unit, bit) s << ((ms_flag_ & kMsFlag##unit) ? #unit "|" : "");
 #include "abstract_ms_flag.def"
 #undef ABSTRACT_MS_FLAG_DEF
-  if (s.back() == '|') {
-    s.pop_back();
+  if (ms_flag_) {
+    s.seekp(-1, s.cur);
   }
   if (type_object_ != nullptr) {
-    s += std::string(py::str(reinterpret_cast<PyObject *>(type_object_)));
+    s << (type_object_->tp_name ? type_object_->tp_name : "<unnamed>");
+  } else {
+    s << GetTypeDesc(AObject::kTypeAnyValue);
   }
-  return GetTypeDesc(GetType()) + s;
+  return s.str();
+}
+
+std::string AbstractObject::ToString() const {
+  std::stringstream s;
+  s << this->AbstractObjectBase::ToString();
+  if (value_.ptr() != nullptr) {
+    s << "{value=" << AObject::ToString(value_.ptr(), false, 40) << "}";
+  }
+  return s.str();
 }
 
 AbstractObjectBase::Type AbstractObjectBase::GetPyType(PyTypeObject *tp) {
@@ -960,6 +968,7 @@ AbstractDict::AbstractDict(Type type, py::object seq, RecMap *rec)
       dict_(),
       k_type_(kTypeAnyValue),
       v_type_(kTypeAnyValue),
+      ms_support_(kBoolUnknown),
       element_valid_(false),
       modify_(false) {
   type_object_ = &PyDict_Type;
@@ -1012,47 +1021,65 @@ bool AbstractTuple::IsMindSporeSupportedType() {
 }
 
 bool AbstractDict::IsMindSporeSupportedType() {
+  if (ms_support_ != kBoolUnknown) {
+    return ms_support_ == kBoolTrue;
+  }
+  ms_support_ = kBoolFalse;
   if (kMsSupportedType.find(k_type_) != kMsSupportedType.end() &&
       kMsSupportedType.find(v_type_) != kMsSupportedType.end()) {
+    ms_support_ = kBoolTrue;
     return true;
   }
-  if (this->IsElementValid()) {
-    for (auto i : *this) {
-      if (!i) {
-        return false;
-      }
-      Type t = i->GetType();
-      if (t == kTypeList || t == kTypeTuple || t == kTypeDict) {
-        // check self reference object
-        return false;
-      }
-      if (!i->IsMindSporeSupportedType()) {
-        return false;
-      }
+  if (!this->IsElementValid()) {
+    return false;
+  }
+  for (auto i : *this) {
+    if (!i) {
+      return false;
     }
-    return true;
+    if (!i->IsMindSporeSupportedType()) {
+      return false;
+    }
   }
-  return false;
+  ms_support_ = kBoolTrue;
+  return true;
 }
 
 std::string AbstractTuple::ToString() const {
   std::stringstream s;
-  s << this->AObject::ToString() << "<" << GetTypeDesc(element_type_) << ">";
+  s << this->AObject::ToString();
+  if (element_type_ != AObject::kTypeAnyValue) {
+    s << "<" << GetTypeDesc(element_type_) << ">";
+  }
   if (this->IsElementValid()) {
-    s << " size:" << this->size();
+    if (value_.ptr() != nullptr) {
+      s << "{value=" << AObject::ToString(value_.ptr(), false, 20) << "}";
+    } else {
+      s << "size=" << this->size();
+    }
   } else {
-    s << "<NoSize>";
+    s << "<" << GetTypeDesc(AObject::kTypeAnyValue) << ">";
   }
   return s.str();
 }
 
 std::string AbstractDict::ToString() const {
   std::stringstream s;
-  s << this->AObject::ToString() << '<' << GetTypeDesc(k_type_) << ',' << GetTypeDesc(v_type_) << '>';
+  s << this->AObject::ToString();
+  if (k_type_ != AObject::kTypeAnyValue) {
+    s << "k:<" << GetTypeDesc(k_type_) << '>';
+  }
+  if (v_type_ != AObject::kTypeAnyValue) {
+    s << "v:<" << GetTypeDesc(v_type_) << '>';
+  }
   if (this->IsElementValid()) {
-    s << " size:" << size();
+    if (value_.ptr() != nullptr) {
+      s << "{value=" << AObject::ToString(value_.ptr(), false, 20) << "}";
+    } else {
+      s << "size=" << this->size();
+    }
   } else {
-    s << "<NoSize>";
+    s << "<" << GetTypeDesc(AObject::kTypeAnyValue) << ">";
   }
   return s.str();
 }
@@ -1709,19 +1736,15 @@ AObject *AbstractTensor::GetAttr(const std::string &name) {
 
 std::string AbstractTensor::ToString() const {
   std::stringstream s;
-  py::object dtype;
-  py::object shape;
-  std::stringstream extra_info;
+  s << this->AbstractObjectBase::ToString();
   if (value_.ptr()) {
-    dtype = value_.attr("dtype");
-    shape = value_.attr("shape");
-    if (is_stub_) {
-      extra_info << "stub_tensor ";
-    }
-    extra_info << "init=" << (CheckTensorDataInitialized(value_) ? "True" : "False");
+    s << AObject::ToString(value_.ptr(), false, 40);
+  } else {
+    s << "{NULL,NULL}";
   }
-  s << this->AbstractObjectBase::ToString() << '\'' << std::string(py::str(dtype.ptr())) << ','
-    << std::string(py::str(shape.ptr())) << "' " << extra_info.str() << ' ';
+  if (value_.ptr() != nullptr) {
+    s << " data_allocated=" << (CheckTensorDataInitialized(value_) ? "True" : "False");
+  }
   return s.str();
 }
 

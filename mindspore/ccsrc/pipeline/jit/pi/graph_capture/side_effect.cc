@@ -92,7 +92,7 @@ SideEffect::CacheResult SideEffect::LoadAttr(ValueNode *src, const std::string &
     Find(src);
   } else {
     auto iter = data()->id_map().find(src_object);
-    MS_EXCEPTION_IF_CHECK_FAIL(iter != data()->id_map().end(), "can't find the node of object");
+    MS_EXCEPTION_IF_CHECK_FAIL(iter != data()->id_map().end(), "missing track for node " + src->ToString());
     (void)std::find_if(iter->second.begin(), iter->second.end(), Find);
   }
   return result;
@@ -196,16 +196,16 @@ void SideEffect::ResetRecord(const std::set<ValueNode *> &nodes_set) {
     return;
   }
   // sort
-  std::map<int, const Entry *> ordered_nodes;
+  std::map<int, Entry> ordered_nodes;
   for (const auto &i : nodes_) {
-    ordered_nodes[i.second.order_] = &i.second;
+    ordered_nodes[i.second.order_] = std::move(i.second);
   }
   // rollback
   keep_alive_.clear();
   nodes_.clear();
   data_->ClearCache();
   for (const auto &i : ordered_nodes) {
-    this->Record(i.second->node_, i.second->type_, i.second->method_name_);
+    this->Record(i.second.node_, i.second.type_, i.second.method_name_);
   }
 }
 
