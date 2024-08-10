@@ -726,6 +726,7 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
     }
     root_graph->SetInputNodes();
     MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
+    device_context->GetKernelExecutor(false)->OptimizeGraph(root_graph);
     if (!device_context->graph_executor_->CompileGraph(root_graph, {})) {
       MS_LOG(EXCEPTION) << "Compile graph failed: " << root_graph->graph_id();
     }
