@@ -28,7 +28,7 @@ import mindspore.common.dtype as mstype
 class AddCustomAclnnNet(Cell):
     def __init__(self, func, out_shape, bprop):
         super(AddCustomAclnnNet, self).__init__()
-        aclnn_ref_info = CustomRegOp("aclnnAddCustom") \
+        aclnn_ref_info = CustomRegOp(func) \
             .input(0, "x", "required") \
             .input(1, "y", "required") \
             .output(0, "z", "required") \
@@ -79,6 +79,23 @@ def test_custom_add_aclnn(context_mode):
     out = net(Tensor(x), Tensor(y), Tensor(z))
     assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level4', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_custom_add_aclnn_add_prefix(context_mode):
+    """
+    Feature: Custom op testcase
+    Description: test case for aclnnAddCustom op with func_type="aclnn"
+    Expectation: the result match with numpy result
+    """
+    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
+                        jit_config={"jit_level": "O0"})
+    x = np.ones([8, 2048]).astype(np.float16)
+    y = np.ones([8, 2048]).astype(np.float16)
+    z = np.random.rand(8, 2048).astype(np.float16)
+    net = AddCustomAclnnNet("AddCustom", lambda x, _: x, None)
+    expect_out = x + y + y - z
+    out = net(Tensor(x), Tensor(y), Tensor(z))
+    assert np.allclose(out.asnumpy(), expect_out, 0.001, 0.001)
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level4', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
