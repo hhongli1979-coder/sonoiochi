@@ -23,9 +23,9 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "plugin/factory/ms_factory.h"
 #include "kernel/framework_utils.h"
-#include "ops/framework_ops.h"
+#include "op_def/framework_ops.h"
 #include "utils/trace_base.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace kernel {
