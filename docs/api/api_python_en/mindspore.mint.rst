@@ -104,6 +104,7 @@ Pointwise Operations
     mindspore.mint.erfc
     mindspore.mint.erfinv
     mindspore.mint.exp
+    mindspore.mint.expm1
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.logical_and
@@ -420,6 +421,7 @@ Pointwise Operations
     :template: classtemplate.rst
 
     mindspore.mint.special.erfc
+    mindspore.mint.special.expm1
     mindspore.mint.special.log_softmax
     mindspore.mint.special.round
     mindspore.mint.special.sinc
