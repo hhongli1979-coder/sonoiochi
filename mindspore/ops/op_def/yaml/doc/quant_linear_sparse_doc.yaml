@@ -7,14 +7,14 @@ quant_linear_sparse:
       - Only support Ascend 310p.
 
     Inputs:
-      x (Tensor): Dtype int8 and shape (m, k). 
-      weight (Tensor): Dtype int8 and shape (c,). 
-      deqScale (Tensor): Dtype int64 and shape (n,). 
-      compressIdx (Tensor): Dtype int8 and shape (x,). 
-      bias (Tensor): Dtype int32 and shape (n,). 
+      x (Tensor): The left matrix with data type of int8. 
+      weight (Tensor): The compressed 1-D weight with data type of int8. 
+      deqScale (Tensor): The dequant scale with data type of int64. 
+      compressIdx (Tensor): The index for decompress weight with data type of int8. 
+      bias (Tensor): The bias with data type of int32. 
 
-    Returns:
-        A 2-D Tensor. Dtype float16 and shape (m, n). 
+    Outputs:
+        A 2-D Tensor with data type of float16. 
 
     Supported Platforms:
       ``Ascend``
