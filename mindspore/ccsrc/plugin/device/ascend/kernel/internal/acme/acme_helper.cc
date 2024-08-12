@@ -41,7 +41,7 @@ acme::DataType TransAcmeDataType(TypeId ms_type) {
     {kNumberTypeInt8, acme::DataType::kTypeInt8},           {kNumberTypeUInt8, acme::DataType::kTypeUint8},
     {kNumberTypeInt64, acme::DataType::kTypeInt64},         {kNumberTypeUInt64, acme::DataType::kTypeUint64},
     {kNumberTypeComplex64, acme::DataType::kTypeComplex64}, {kNumberTypeComplex128, acme::DataType::kTypeComplex128},
-    {kNumberTypeBool, acme::DataType::kTypeBool},
+    {kNumberTypeBool, acme::DataType::kTypeBool},           {kMetaTypeNone, acme::DataType::kTypeNone},
   };
 
   auto iter = kMSTypeToAcmeType.find(ms_type);

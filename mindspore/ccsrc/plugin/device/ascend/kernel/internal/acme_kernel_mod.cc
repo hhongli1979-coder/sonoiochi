@@ -128,6 +128,8 @@ bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
           MS_LOG(INTERNAL_EXCEPTION) << "Unsupported dtype " << data_type << ", kenrel_name: " << kernel_name_
                                      << ", index: " << idx;
       }
+    } else if (type == kMetaTypeNone) {
+      transform::GatherInfo(type);
     } else if (type != kObjectTypeTensorType) {
       MS_LOG(INTERNAL_EXCEPTION) << "Unsupported type: " << type << ", kenrel_name: " << kernel_name_
                                  << ", index: " << idx;
@@ -238,12 +240,18 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
   for (size_t i = 0; i < acme_to_ms_input_indices_mapper_.size(); i++) {
     auto ms_index = acme_to_ms_input_indices_mapper_[i];
     auto shape = TransAcmeShape(inputs[ms_index]->GetShapeVector());
+    if (inputs[ms_index]->dtype_id() == kMetaTypeNone) {
+      shape = {};
+    }
     acme_inputs_shape.emplace_back(shape);
   }
 
   for (size_t i = 0; i < acme_to_ms_output_indices_mapper_.size(); i++) {
     auto ms_index = acme_to_ms_output_indices_mapper_[i];
     auto shape = TransAcmeShape(outputs[ms_index]->GetShapeVector());
+    if (outputs[ms_index]->dtype_id() == kMetaTypeNone) {
+      shape = {};
+    }
     acme_outputs_shape.emplace_back(shape);
   }
 
