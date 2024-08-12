@@ -15,6 +15,14 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+#include "hal/hccl_adapter/hccl_adapter.h"
+#include "hal/hardware/ascend_collective_comm_lib.h"
+// #include "hal/hardware/ascend_communication_group.h"
+#include "runtime/device/kernel_runtime.h"
+#include "utils/ms_utils.h"
 #ifndef _WIN32
 #include <dlfcn.h>
 #include <libgen.h>
@@ -507,6 +515,112 @@ int GeDeviceResManager::StressDetect() const {
   }
   MS_EXCEPTION_IF_NULL(device_context_);
   return kernel::pyboost::StressDetectKernel(device_context_);
+}
+
+// In order to copy parameters, do the following steps:
+// 1. Calculate the free memory.
+// 2. Calculate number of total parameters and size in bytes of each parameter, whether the device address of the
+//    parameter is allocated.
+// 3. Exchange free device memory and info of parameters between send/receive size.
+// 4. Calculate send/receive buffer size and allocate device memory to send/receive parameters.
+// 5. Execute send/receive to copy parameters.
+// The format for exchanging free device memory and info of parameters between send/receive size is as bellow:
+// +-----------------------------------------------------------------------+
+// + int64_t    | int64_t     | int64_t    | int64_t    | ... | int64_t    |
+// + freeMemory | numOfParams | sizeParam1 | sizeParam1 | ... | sizeParamN |
+// +-----------------------------------------------------------------------+
+// If parameter K's device address is not allocated, the `sizeParamK` is filled with `-1`.
+
+class DataExchangeInfo {
+  DataExchangeInfo(const std::vector<tensor::TensorPtr> &params, size_t device_free_size) {
+    data_.resize(params.size() + kDataExchangeInfoHeadSize);
+    data_[0] = static_cast<int64_t>(device_free_size);
+    data_[1] = static_cast<int64_t>(params.size());
+    for (size_t i = 0; i < params.size(); ++i) {
+      auto &tensor = params[i];
+      data_[kDataExchangeInfoHeadSize + i] =
+        (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr)
+          ? -1
+          : static_cast<int64_t>(tensor->Size());
+    }
+  }
+
+  int64_t GetFreeDevMem() { return data_[0]; }
+  int64_t GetNumOfParams() { return data_[1]; }
+  int64_t GetSizeOfParam(int param_idx) { return data_[kDataExchangeInfoHeadSize + param_idx]; }
+  const int64_t *GetData() { return data_.data(); }
+  const size_t GetSize() { return data_.size(); }
+
+ private:
+  static constexpr size_t kDataExchangeInfoHeadSize = 2;  // freeDeviceMemory + numberOfParameters
+  std::vector<int64_t> data_;
+};
+
+int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
+  if (!BindDeviceToCurrentThread(false)) {
+    MS_LOG(ERROR) << "Bind context to current thread failed";
+    return 0;
+  }
+  MS_EXCEPTION_IF_NULL(device_context_);
+  std::string comm_group = "hccl_world_group";
+  // auto communicator = AscendCommunicationGroup::
+  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator(comm_group);
+  MS_EXCEPTION_IF_NULL(communicator);
+  auto stream_ptr = this->GetCopyDataStream();
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+
+  size_t device_hbm_free_size, device_hbm_total_size;
+  auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &device_hbm_free_size, &device_hbm_total_size);
+  if (ret != ACL_ERROR_NONE || device_hbm_total_size == 0) {
+    MS_LOG(EXCEPTION) << "Internal Error: Get Device HBM memory size failed, ret = " << ret
+                      << ", total HBM size :" << device_hbm_total_size;
+  }
+
+  MS_LOG(WARNING) << "device_hbm_free_size=" << device_hbm_free_size / 1024 / 1024
+                  << "MB, device_hbm_total_size=" << device_hbm_total_size / 1024 / 1024;
+
+  MS_LOG(WARNING) << "@@@@@@ huaweidebug: To Be Implement";
+  for (size_t i = 0; i < params.size(); ++i) {
+    auto tensor = params[i];
+    MS_LOG(WARNING) << i << "/" << params.size() << " name=" << tensor->name() << " type=" << tensor->data_type()
+                    << " shape=" << tensor->shape() << " dev_addr="
+                    << (tensor->device_address() == nullptr ? (void *)0x11 : tensor->device_address()->GetMutablePtr())
+                    << " nbytes=" << tensor->Size();
+    auto var_rank_id = common::GetEnv("RANK_ID");
+    if (var_rank_id.empty()) {
+      MS_LOG(WARNING) << "Environment var RANK_ID does not exist";
+      continue;
+    }
+    int rank_id = 0;
+    try {
+      rank_id = std::stoi(var_rank_id);
+    } catch (...) {
+      rank_id = -1;
+    }
+    if (rank_id < 0) {
+      MS_LOG(WARNING) << "Ignore invalid value of environment var RANK_ID: " << var_rank_id;
+      continue;
+    }
+    if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr) {
+      continue;
+    }
+
+    if (rank_id == src_rank) {
+      MS_LOG(WARNING) << "@@@@@@ before send......";
+      hccl::HcclAdapter::GetInstance().HcclSend(tensor->device_address()->GetMutablePtr(), tensor->Size(),
+                                                HCCL_DATA_TYPE_INT8, dst_rank, stream_ptr, communicator);
+      MS_LOG(WARNING) << "@@@@@@ after* send......";
+    } else if (rank_id == dst_rank) {
+      MS_LOG(WARNING) << "@@@@@@ before recv......";
+      hccl::HcclAdapter::GetInstance().HcclRecv(tensor->device_address()->GetMutablePtr(), tensor->Size(),
+                                                HCCL_DATA_TYPE_INT8, src_rank, stream_ptr, communicator);
+      MS_LOG(WARNING) << "@@@@@@ after* recv......";
+    } else {
+      MS_LOG(WARNING) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
+                      << ") matches current rank id(" << rank_id << "), ignore it.";
+    }
+  }
+  return 0;
 }
 
 // ACL_EVENT_TIME_LINE: indicates that the number of created events is not limited, and the created events can be used
