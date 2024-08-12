@@ -1899,13 +1899,20 @@ bool CheckSupportCreateInstance(CallNode *call_node) {
   static const std::set<PyTypeObject *> limit_create_instance_type = {
     &PyList_Type, &PyTuple_Type, &PySet_Type, &PyFrozenSet_Type, &PyDict_Type, &PyUnicode_Type, &PyEnum_Type,
   };
-  if (call_node->getInputs().size() != 2) {
+  /*if (call_node->getInputs().size() != 2) {
     return false;
-  }
+  }*/
   ValueNode *iterable_node = call_node->input(1);
   AObject *first_param = iterable_node->GetVobj();
   if (first_param == nullptr) {
     return false;
+  }
+
+  // Handle namedtuple
+  if (PyType_IsSubtype(tp, &PyTuple_Type) && PyTuple_GET_SIZE(tp->tp_bases) == 1 &&
+      py::hasattr(reinterpret_cast<PyObject *>(tp), "_fields")) {
+    MS_LOG(ERROR) << "#####Handle class for named tuple.";
+    return true;
   }
 
   if (first_param->GetType() == AObject::kTypeAnyValue) {
@@ -2068,6 +2075,7 @@ bool GraphBuilder::HandleCallClass(CallNode *call_node) {
   const auto &params = call_node->getInputs();
   AObject *instance = nullptr;
   bool support_create_instance = CheckSupportCreateInstance(call_node);
+  //bool support_create_instance = true;
   bool constant = type == AObject::kTypePrimitive || type == AObject::kTypeTensor || type == AObject::kTypeStubTensor ||
                   IsMsClass(t->GetPyObject().ptr());
   // create instance
@@ -4001,6 +4009,24 @@ AbstractWrapperPtr MindGraphBuilder::HandleGetShapeOfDynamicLengthTensor(const A
 }
 
 ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &instr) {
+
+  auto target_object = target_node->GetVobj()->GetPyObject();
+  if (target_object.ptr() != nullptr && py::hasattr(target_object, "_fields")) {
+    MS_LOG(ERROR) << "Getattr for namedtuple object.";
+    auto call_target_node = reinterpret_cast<CallNode *>(target_node);
+    MS_EXCEPTION_IF_NULL(call_target_node);
+    MS_LOG(ERROR) << "call_target_node: " << call_target_node->ToString();
+    auto fields_obj = target_object.attr("_fields");
+    MS_LOG(ERROR) << "fields_obj: " << py::str(fields_obj);
+    for (int i = 0; i < PyTuple_GET_SIZE(fields_obj.ptr()); ++i) {
+      auto e = py::cast<std::string>(PyTuple_GET_ITEM(fields_obj.ptr(), i));
+      if (e == instr.name()) {
+        return call_target_node->input(i + 1);
+      }
+    }
+    MS_LOG(ERROR) << "##### not found.";
+  }
+
   auto attr_node = NewValueNode(target_node->get_attr(instr.name()), instr, {target_node});
   MS_EXCEPTION_IF_NULL(attr_node);
   ValueNode *graph_attr_node = nullptr;
