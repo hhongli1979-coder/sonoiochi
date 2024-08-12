@@ -35,6 +35,7 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
           // Create op
           auto op = CREATE_PYBOOST_OP(${op_name}, op_run_info->base_op_run_info.device_target);
           op->set_comm_handle(comm_handle);
+          const auto &op_prim = op->primitive();
           if (!is_ascend) {
             op->set_primitive(op_run_info->op_grad_info->op_prim);
           }
@@ -55,6 +56,8 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 
           // Do auto grad
           if (op_run_info->requires_grad) {
+            // Refresh op prim, otherwish the size of inputs will be incorrect.
+            op_run_info->op_grad_info->op_prim = op_prim;
             PyNativeAlgo::PyBoost::DoGrad(op, op_run_info, {${grad_args}});
           }
           kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
