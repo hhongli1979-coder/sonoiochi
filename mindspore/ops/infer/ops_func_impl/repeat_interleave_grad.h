@@ -31,6 +31,7 @@ class OPS_API RepeatInterleaveGradFuncImpl : public OpFuncImpl {
   // simply infer
   ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
   TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
+  std::set<int64_t> GetValueDependArgIndices() const override { return {1}; }
 };
 }  // namespace ops
 }  // namespace mindspore
