@@ -38,6 +38,8 @@
 namespace mindspore {
 namespace pijit {
 static const size_t DictStep = 2;
+constexpr size_t kValueToStringLimit = 120;
+
 #define FIND_MAP_CACHE(map, target) \
   do {                              \
     auto iter = (map).find(target); \
@@ -129,36 +131,27 @@ bool AbstractObjectBase::IsMindSporeSupportedType() {
   return kMsSupportedType.find(GetType()) != kMsSupportedType.end();
 }
 
-std::string AbstractObjectBase::ToString(PyObject *op, bool print_type, size_t limit) {
-  if (op == nullptr) {
-    return "<NULL>";
-  }
-  ReprRecursionScope scope(op);
-  if (scope.ReEnter()) {
-    return "...";
-  }
-
-  py::object obj = py::cast<py::object>(op);
-  AObject::Type t = AObject::GetPyType(op);
-  std::stringstream s;
-  if (print_type) {
-    s << (Py_TYPE(op)->tp_name ? Py_TYPE(op)->tp_name : "<unnamed>") << "{";
-  }
+static void PrintPyObject(std::ostream *out_s, const py::handle &obj, bool print_type) {
+  auto &s = *out_s;
+  PyObject *op = obj.ptr();
+  AObject::Type t = AObject::GetPyType(obj.ptr());
   switch (t) {
     case AObject::kTypeTensor:
     case AObject::kTypeStubTensor:
-      s << std::string(py::str(obj.attr("shape"))) << ", " << std::string(py::str(obj.attr("dtype")));
+      s << "Tensor'" << std::string(py::str(obj.attr("shape"))) << ", " << std::string(py::str(obj.attr("dtype")))
+        << "'";
       break;
     case AObject::kTypeBoundMethod:
-      s << PyUnicode_AsUTF8(reinterpret_cast<PyFunctionObject *>(PyMethod_GET_FUNCTION(op))->func_qualname) << " of "
-        << ToString(PyMethod_GET_SELF(op), print_type);
+      s << "<bound method "
+        << PyUnicode_AsUTF8(reinterpret_cast<PyFunctionObject *>(PyMethod_GET_FUNCTION(op))->func_qualname) << " of "
+        << AbstractObjectBase::ToString(PyMethod_GET_SELF(op), print_type) << ">";
       break;
     case AObject::kTypeNNCellList:
     case AObject::kTypeList:
     case AObject::kTypeTuple:
       s << (t == AObject::kTypeTuple ? "(" : "[");
       for (auto i : py::iter(obj)) {
-        s << ToString(i.ptr(), print_type) << ",";
+        s << AbstractObjectBase::ToString(i.ptr(), print_type) << ",";
       }
       s << (t == AObject::kTypeTuple ? ")" : "]");
       break;
@@ -168,18 +161,35 @@ std::string AbstractObjectBase::ToString(PyObject *op, bool print_type, size_t l
       Py_ssize_t pos = 0;
       s << "{";
       while (PyDict_Next(op, &pos, &key, &val)) {
-        s << ToString(key, print_type) << ":" << ToString(val, print_type) << ",";
+        s << AbstractObjectBase::ToString(key, print_type) << ":" << AbstractObjectBase::ToString(val, print_type)
+          << ",";
       }
       s << "}";
       break;
     }
     case AObject::kTypeCell:
-      s << "object at " << op;
+      s << (Py_TYPE(op)->tp_name ? Py_TYPE(op)->tp_name : "<unnamed>") << " object at " << op;
       break;
     default:
       s << std::string(py::str(obj));
       break;
   }
+}
+
+std::string AbstractObjectBase::ToString(PyObject *op, bool print_type, size_t limit) {
+  if (op == nullptr) {
+    return "<NULL>";
+  }
+  ReprRecursionScope scope(op);
+  if (scope.ReEnter()) {
+    return "...";
+  }
+
+  std::stringstream s;
+  if (print_type) {
+    s << (Py_TYPE(op)->tp_name ? Py_TYPE(op)->tp_name : "<unnamed>") << "{";
+  }
+  PrintPyObject(&s, op, print_type);
   s << (print_type ? "}" : "");
   auto ret = s.str();
   return ret.size() < limit ? ret : ret.substr(0, limit) + "...";
@@ -205,7 +215,7 @@ std::string AbstractObject::ToString() const {
   std::stringstream s;
   s << this->AbstractObjectBase::ToString();
   if (value_.ptr() != nullptr) {
-    s << "{value=" << AObject::ToString(value_.ptr(), false, 40) << "}";
+    s << "{value=" << AObject::ToString(value_.ptr(), false, kValueToStringLimit) << "}";
   }
   return s.str();
 }
@@ -1055,7 +1065,7 @@ std::string AbstractTuple::ToString() const {
   }
   if (this->IsElementValid()) {
     if (value_.ptr() != nullptr) {
-      s << "{value=" << AObject::ToString(value_.ptr(), false, 20) << "}";
+      s << "{value=" << AObject::ToString(value_.ptr(), false, kValueToStringLimit) << "}";
     } else {
       s << "size=" << this->size();
     }
@@ -1076,7 +1086,7 @@ std::string AbstractDict::ToString() const {
   }
   if (this->IsElementValid()) {
     if (value_.ptr() != nullptr) {
-      s << "{value=" << AObject::ToString(value_.ptr(), false, 20) << "}";
+      s << "{value=" << AObject::ToString(value_.ptr(), false, kValueToStringLimit) << "}";
     } else {
       s << "size=" << this->size();
     }
@@ -1740,7 +1750,7 @@ std::string AbstractTensor::ToString() const {
   std::stringstream s;
   s << this->AbstractObjectBase::ToString();
   if (value_.ptr()) {
-    s << AObject::ToString(value_.ptr(), false, 40);
+    s << "{" << AObject::ToString(value_.ptr(), false, kValueToStringLimit) << "}";
   } else {
     s << "{NULL,NULL}";
   }
