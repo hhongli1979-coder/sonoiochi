@@ -44,6 +44,14 @@ SAVE_DIR = _cur_dir
 _info_list = ["epoch_num", "step_num"]
 
 
+def _wait_async_save_ckpt(async_save=True):
+    """Waiting for asynchronous saving of ckpt to complete."""
+    if async_save:
+        for process in active_children():
+            if process.name == "asyn_save_ckpt":
+                process.join()
+
+
 def _get_dp_tp_from_redundancy(redundancy_tuple):
     """From redundancy get dp and tp"""
     dp = []
@@ -583,9 +591,6 @@ class ModelCheckpoint(Callback):
                 os.remove(graph_file_name)
             _save_graph(cb_params.train_network, graph_file_name)
             self._graph_saved = True
-        for process in active_children():
-            if process.name == "asyn_save_ckpt":
-                process.join()
         self._save_ckpt(cb_params)
 
     def end(self, run_context):
@@ -601,9 +606,7 @@ class ModelCheckpoint(Callback):
 
         self._save_ckpt(cb_params, _to_save_last_ckpt)
 
-        for process in active_children():
-            if process.name == "asyn_save_ckpt":
-                process.join()
+        _wait_async_save_ckpt(self._config.async_save)
 
         destroy_allgather_cell()
 
@@ -641,6 +644,9 @@ class ModelCheckpoint(Callback):
         step_num_in_epoch = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
 
         if save_ckpt:
+
+            _wait_async_save_ckpt(self._config.async_save)
+
             if self._prefix_func:
                 cur_ckpoint_file = self._prefix + f".{self._config.format}"
             else:
