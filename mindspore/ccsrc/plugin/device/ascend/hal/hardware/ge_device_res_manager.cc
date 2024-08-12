@@ -504,6 +504,108 @@ size_t GeDeviceResManager::DefaultStream() const {
   return AscendStreamMng::GetInstance().default_stream_id();
 }
 
+std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryForTensorList(
+  const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  vector<size_t> before_vec_size;
+  for (auto &tensor : tensor_list) {
+    auto real_size = tensor->Size();
+    if (tensor->device_address() != nullptr) {
+      const auto &device_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
+      real_size = device_address->GetSize();
+    }
+    before_vec_size.emplace_back(real_size);
+  }
+  std::vector<size_t> after_vec_size;
+  for (auto &size : before_vec_size) {
+    auto align_size = device::MemoryManager::GetCommonAlignSize(size);
+    after_vec_size.emplace_back(align_size);
+  }
+  auto stream_id = DefaultStream();
+  auto device_ptr_list = AllocateContinuousMemory(before_vec_size, stream_id);
+  for (size_t i = 0; i < after_vec_size.size(); ++i) {
+    auto acl_ret = CALL_ASCEND_API(aclrtMemset, device_ptr_list[i], after_vec_size[i], 0, after_vec_size[i]);
+    if (acl_ret != ACL_RT_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Clear overflow memory failed, aclrtMemset size = " << after_vec_size[i]
+                        << ", ret = " << acl_ret;
+    }
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  // create device for all tensor in tensor list
+  for (size_t i = 0; i < tensor_list.size(); ++i) {
+    const auto &tensor = tensor_list[i];
+    const auto &ptr = device_ptr_list[i];
+    auto device_address = CreateDeviceAddress((void *)ptr, tensor->Size(), tensor->shape(), Format::ND,
+                                              tensor->data_type(), device_name, device_id, stream_id);
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (tensor->device_address() == nullptr) {
+      device_address->SyncHostToDevice(tensor->Size(), tensor->data_c());
+    } else {
+      device_address->SyncDeviceToDevice(tensor->device_address().get());
+    }
+    tensor->set_device_address(device_address);
+  }
+  return std::make_pair(before_vec_size, after_vec_size);
+}
+
+TensorPtr GeDeviceResManager::GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                              const std::vector<size_t> &before_padding_size,
+                                                              const std::vector<size_t> &after_padding_size,
+                                                              size_t start, size_t end) {
+  if (start >= tensor_list.size() || end > tensor_list.size()) {
+    MS_EXCEPTION(ValueError) << "start:" << start << ", end:" << end << ", but tensor_list size:" << tensor_list.size();
+  }
+  size_t size = std::accumulate(after_padding_size.begin() + start, after_padding_size.begin() + end - 1,
+                                before_padding_size[end - 1]);
+  ShapeVector shape = {int64_t(size / UnitSizeInBytes(tensor_list[start]->data_type()))};
+  auto tensor = std::make_shared<Tensor>(tensor_list[start]->data_type(), shape);
+  MS_EXCEPTION_IF_NULL(tensor_list[start]->device_address());
+  auto ptr = tensor_list[start]->device_address()->GetMutablePtr();
+
+  auto stream_id = DefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  auto device_address =
+    CreateDeviceAddress((void *)ptr, size, shape, Format::ND, tensor->data_type(), device_name, device_id, stream_id);
+  device_address->set_from_mem_pool(false);
+  tensor->set_device_address(device_address);
+  return tensor;
+}
+
+TensorPtr GeDeviceResManager::GetSliceByPaddingShapeHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                           size_t start, size_t end) {
+  auto type_id = tensor_list[0]->data_type();
+  auto type_size = UnitSizeInBytes(type_id);
+  size_t tensor_size = (end - start) * type_size;
+  ShapeVector shape = {static_cast<int64_t>(end - start)};
+  auto tensor = std::make_shared<Tensor>(type_id, shape);
+  MS_EXCEPTION_IF_NULL(tensor_list[0]->device_address());
+  auto ptr = tensor_list[0]->device_address()->GetMutablePtr();
+  auto offset_size = start * type_size;
+
+  auto stream_id = DefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  auto device_address = CreateDeviceAddress((uint8_t *)ptr + offset_size, tensor_size, shape, Format::ND, type_id,
+                                            device_name, device_id, stream_id);
+  MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
+                << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
+  device_address->set_from_mem_pool(false);
+  tensor->set_device_address(device_address);
+  return tensor;
+}
+
 // ACL_EVENT_TIME_LINE: indicates that the number of created events is not limited, and the created events can be used
 //  to compute the elapsed time between events, which may cause lost some performance.
 // ACL_EVENT_SYNC: indicates that the number of created events is limited, and the created events can be used for
