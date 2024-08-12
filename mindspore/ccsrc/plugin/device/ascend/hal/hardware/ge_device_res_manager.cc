@@ -30,6 +30,7 @@
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "plugin/device/ascend/hal/device/ascend_pin_mem_pool.h"
+#include "plugin/device/ascend/hal/special/parameter_replication.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #include "include/transform/graph_ir/utils.h"
 #include "graph/types.h"
@@ -504,6 +505,11 @@ size_t GeDeviceResManager::DefaultStream() const {
     return SIZE_MAX;
   }
   return AscendStreamMng::GetInstance().default_stream_id();
+}
+
+// return 0 when success, otherwise return 1
+int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
+  return ParamReplication(this).SendRecv(params, src_rank, dst_rank);
 }
 
 int GeDeviceResManager::CleanTdtChannel() const {
