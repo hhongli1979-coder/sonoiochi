@@ -54,7 +54,7 @@ class CustomNet(Cell):
 def test_custom_add_aclop(context_mode):
     """
     Feature: Custom op testcase
-    Description: test case for AddCustom op with func_type="aclop"
+    Description: test case for AddCustom
     Expectation: the result match with numpy result
     """
     context.set_context(jit_level='O0')
@@ -95,7 +95,7 @@ def test_custom_add_aclop_dynamic(context_mode):
 def test_custom_add_aclop_graph():
     """
     Feature: Custom op testcase
-    Description: test case for AddCustom op with func_type="aclop"  in graph mode
+    Description: test case for AddCustom op in graph mode
     Expectation: the result match with numpy result
     """
     context.set_context(jit_level='O2')
