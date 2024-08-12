@@ -100,6 +100,7 @@ set(ASCEND_COMMON_SUB
         hal/common
         hal/hccl_adapter
         hal/profiler
+        hal/special
         mindio
         )
 
