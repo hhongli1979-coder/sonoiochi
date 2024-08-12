@@ -22,30 +22,23 @@
 
 namespace mindspore {
 namespace kernel {
-template <typename DTYPE>
-auto AcmeFlashAttentionScore::GetInputOrAttrValue(const std::string &name, const size_t index) {
-  return primitive_->HasAttr(name) ? GetValue<DTYPE>(primitive_->GetAttr(name))
-                                   : ms_inputs_[index]->GetValueWithCheck<DTYPE>();
-}
-
 acme::AcmeOpPtr AcmeFlashAttentionScore::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
                                                       const acme::OutputsImmutableInfoList &outputs_ii,
                                                       const std::vector<KernelTensor *> &ms_inputs,
                                                       const std::vector<KernelTensor *> &ms_outputs) {
-  ms_inputs_ = ms_inputs;
-  if (ms_inputs_.size() <= kIndex17) {
-    MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", inputs number should be larger than " << kIndex17;
+  if (ms_inputs.size() <= kIndex17) {
+    MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", inputs number should be larger than " << kIndex17
+                      << ", but got " << ms_inputs.size();
   }
-
   acme::FlashAttentionScoreParam param;
   param.mask_dtype = TransAcmeDataType(ms_inputs[kIndex6]->dtype_id());
   param.mask_dims = ms_inputs[kIndex6]->GetShapeVector();
-  param.head_num = GetInputOrAttrValue<int64_t>("head_num", kIndex10);
-  param.tor = GetInputOrAttrValue<float>("scale_value", kIndex12);
-  param.pre_tokens = GetInputOrAttrValue<int64_t>("pre_tokens", kIndex13);
-  param.next_tokens = GetInputOrAttrValue<int64_t>("next_tokens", kIndex14);
-  param.inner_precise = GetInputOrAttrValue<int64_t>("inner_precise", kIndex15);
-  param.sparse_mode = GetInputOrAttrValue<int64_t>("sparse_mode", kIndex17);
+  param.head_num = static_cast<int32_t>(ms_inputs[kIndex10]->GetValueWithCheck<int64_t>());
+  param.tor = ms_inputs[kIndex12]->GetValueWithCheck<float>();
+  param.pre_tokens = static_cast<int32_t>(ms_inputs[kIndex13]->GetValueWithCheck<int64_t>());
+  param.next_tokens = static_cast<int32_t>(ms_inputs[kIndex14]->GetValueWithCheck<int64_t>());
+  param.inner_precise = static_cast<int32_t>(ms_inputs[kIndex15]->GetValueWithCheck<int64_t>());
+  param.sparse_mode = static_cast<int32_t>(ms_inputs[kIndex17]->GetValueWithCheck<int64_t>());
   return acme::CreateFlashAttentionScoreOp(inputs_ii, outputs_ii, param, acme::kAcmeFlashAttentionScoreOpName);
 }
 

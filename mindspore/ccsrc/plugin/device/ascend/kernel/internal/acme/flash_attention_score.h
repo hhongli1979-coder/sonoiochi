@@ -25,23 +25,7 @@
 
 namespace mindspore {
 namespace kernel {
-// DECLARE_ACME_KERNEL_MOD(FlashAttentionScore)
-class AcmeFlashAttentionScore : public AcmeKernelMod {
- public:
-  AcmeFlashAttentionScore() : AcmeKernelMod() {}
-  ~AcmeFlashAttentionScore() = default;
-
- protected:
-  acme::AcmeOpPtr CreateKernel(const acme::InputsImmutableInfoList &inputs,
-                               const acme::OutputsImmutableInfoList &outputs,
-                               const std::vector<KernelTensor *> &ms_inputs,
-                               const std::vector<KernelTensor *> &ms_outputs) override;
-
-  template <typename DTYPE>
-  auto GetInputOrAttrValue(const std::string &name, const size_t index);
-
-  std::vector<KernelTensor *> ms_inputs_;
-};
+DECLARE_ACME_KERNEL_MOD(FlashAttentionScore)
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_ACME_FLASH_ATTENTION_SCORE_H_
