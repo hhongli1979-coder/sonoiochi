@@ -485,6 +485,7 @@ from .nn_func import (
     upsample,
     kl_div,
     layer_norm,
+    add_layernorm,
     log_softmax,
     lrn,
     mish,
