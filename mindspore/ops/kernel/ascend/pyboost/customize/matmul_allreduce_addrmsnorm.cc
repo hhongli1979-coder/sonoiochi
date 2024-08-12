@@ -19,8 +19,8 @@
 #include "hccl/hccl.h"
 #include "hccl/hccl_types.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "kernel/pyboost/pyboost_utils.h"
-#include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
+#include "kernel/common/pyboost/pyboost_utils.h"
+#include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 namespace mindspore {
