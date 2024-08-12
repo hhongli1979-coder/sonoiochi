@@ -214,7 +214,7 @@ def test_ge_dump():
     run_ge_dump("test_ge_dump")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @security_off_wrap
 def test_ge_dump_acl():
     """
@@ -225,7 +225,7 @@ def test_ge_dump_acl():
     run_ge_dump_acl("test_acl_dump")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @security_off_wrap
 def test_ge_dump_acl_assign_ops_by_regex():
     """
@@ -377,7 +377,7 @@ def run_saved_data_dump_test_bf16(scenario, saved_data):
         del os.environ['ENABLE_MS_GE_DUMP']
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ge_statistic_dump_bfloat16():
     """
     Feature: Ascend Statistics Dump on GE backend
@@ -390,7 +390,7 @@ def test_ge_statistic_dump_bfloat16():
     run_saved_data_dump_test_bf16('test_ge_dump', 'full')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @security_off_wrap
 def test_ge_overflow_dump():
     """
@@ -468,7 +468,7 @@ def test_ge_full_dump():
     run_saved_data_dump_test('test_ge_dump', 'full')
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @security_off_wrap
 def test_ge_dump_npy():
     """
@@ -479,7 +479,7 @@ def test_ge_dump_npy():
     run_ge_dump("test_ge_dump_npy")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @security_off_wrap
 def test_ge_dump_complex64():
     """
@@ -541,7 +541,7 @@ def run_ge_dump_acl_dynamic_shape(test_name):
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @security_off_wrap
 def test_ge_dump_acl_dynamic_shape():
     """
@@ -573,7 +573,7 @@ def run_overflow_acl_dump():
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @security_off_wrap
 def test_overflow_acl_dump():
     """
@@ -584,7 +584,7 @@ def test_overflow_acl_dump():
     run_overflow_acl_dump()
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @security_off_wrap
 def test_acl_statistic_dump():
     """
@@ -620,7 +620,7 @@ def test_acl_full_dump():
     run_saved_data_dump_test('test_acl_dump', 'full', False)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @security_off_wrap
 def test_acl_dump_complex64():
     """
@@ -631,7 +631,7 @@ def test_acl_dump_complex64():
     run_ge_dump_complex("test_acl_dump_complex", "complex64", False)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @security_off_wrap
 def test_acl_dump_complex128():
     """
