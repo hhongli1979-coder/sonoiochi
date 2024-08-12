@@ -78,6 +78,6 @@ endif()
 
 add_subdirectory(aicore)
 
-#add_subdirectory(${MS_OPS_KERNEL_DIR}/ascend/ascendc "ascendc")
+add_subdirectory(${MS_OPS_KERNEL_DIR}/ascend/ascendc "ascendc")
 include_directories(${MS_OPS_KERNEL_DIR}/ascend/aicpu/aicpu_ops)
 add_subdirectory(${MS_OPS_KERNEL_DIR}/ascend/aicpu/aicpu_ops aicpu/aicpu_ops)
