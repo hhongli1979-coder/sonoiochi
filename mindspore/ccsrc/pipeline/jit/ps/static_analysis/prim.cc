@@ -4053,6 +4053,8 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
     // Create Primitive instance with variable arguments.
     auto prim_func = std::make_shared<Primitive>(cls_name);
     auto do_trans_prim_func = std::make_shared<prim::DoTransPrimitiveFunction>(prim_func);
+    // CreatePrimAbstractClosure
+    /*
     // Ignore the first input which is ClassType.
     AbstractBasePtrList partial_args_abs_list(args_abs_list.begin() + 1, args_abs_list.end());
     do_trans_prim_func->set_given_init_size(partial_args_abs_list.size());
@@ -4061,6 +4063,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
       std::make_shared<abstract::PartialAbstractClosure>(func_ptr, partial_args_abs_list, out_conf->node());
     ret_val->set_need_append_to_end(true);
     return std::make_shared<EvalResult>(ret_val, std::make_shared<AttrValueMap>());
+    */
   }
 };
 
@@ -4464,6 +4467,83 @@ class CondEvaluator : public TransitionPrimEvaluator {
   }
 };
 
+class MakeUnpackCallEvaluator : public TransitionPrimEvaluator {
+ public:
+  MakeUnpackCallEvaluator() : TransitionPrimEvaluator("MakeUnpackCallEvaluator") {}
+  ~MakeUnpackCallEvaluator() override = default;
+  MS_DECLARE_PARENT(MakeUnpackCallEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override {
+    auto node = out_conf->node();
+    MS_EXCEPTION_IF_NULL(node);
+    auto unpack_cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(unpack_cnode);
+    auto fg = unpack_cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    // Check primitive.
+    CNodePtr new_node = nullptr;
+    constexpr size_t callable_index = 0;
+    auto matched_prim = GetMatchedPrimitive(args_abs_list[callable_index]);
+    if (matched_prim != nullptr) {
+      new_node = UnpackCallPrimitive(matched_prim, args_abs_list, unpack_cnode, fg);
+    } else {
+      constexpr size_t input_start_index = 1;
+      AnfNodePtrList new_inputs{NewValueNode(std::make_shared<prim::UnpackCall>(NAMED_METAGRAPH_UNPACKCALL))};
+      (void)std::copy(unpack_cnode->inputs().begin() + input_start_index, unpack_cnode->inputs().end(),
+                      std::back_inserter(new_inputs));
+      new_node = fg->NewCNodeInOrder(new_inputs);
+    }
+    AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
+    return engine->ForwardConfig(out_conf, fn_conf);
+  }
+
+  PrimitivePtr GetMatchedPrimitive(const AbstractBasePtr &fn_abs) {
+    PrimitivePtr prim = nullptr;
+    if (fn_abs->isa<CreatePrimAbstractClosure>()) {
+      prim = fn_abs->cast<CreatePrimAbstractClosure>()->prim();
+    } else if (fn_abs->isa<PrimitiveAbstractClosure>()) {
+      prim = fn_abs->cast<PrimitiveAbstractClosurePtr>()->prim();
+    } else if (fn_abs->isa<PartialAbstractClosure>()) {
+      auto partial_fn_abs = fn_abs->cast<PartialAbstractClosurePtr>()->fn();
+      MS_EXCEPTION_IF_NULL(partial_fn_abs);
+      if (partial_fn_abs->isa<PrimitiveAbstractClosure>()) {
+        prim = partial_fn_abs->cast<PrimitiveAbstractClosurePtr>()->prim();
+      }
+    }
+    return (prim != nullptr && ops::GetOpDef(prim->name()) != nullptr) ? prim : nullptr;
+  }
+
+  CNodePtr UnpackCallPrimitive(const PrimitivePtr &prim, const AbstractBasePtrList &args_abs_list,
+                               const CNodePtr &unpack_node, const FuncGraphPtr &fg) {
+    // Get DoTransPrimitiveFunction.
+    AnfNodePtrList new_inputs{NewValueNode(std::make_shared<prim::DoTransPrimitiveFunction>(prim))};
+    // Get call args.
+    // TODO:
+    // ...
+    // Get init args.
+    constexpr size_t callable_index = 0;
+    auto callable_abs = args_abs_list[callable_index];
+    if (callable_abs->isa<CreatePrimAbstractClosure>()) {
+      auto callable_cnode = callable_abs->cast<CreatePrimAbstractClosurePtr>()->node();
+      MS_EXCEPTION_IF_NULL(callable_cnode);
+      // ### keyword arguments and defaults should be handled by CreatePrimitiveInstance.
+      (void)std::copy(callable_cnode->inputs().begin() + input_start_index, callable_cnode->inputs().end(),
+                      std::back_inserter(new_inputs));
+    } else {
+      // Get attrs of primitive instance.
+      auto op_def = ops::GetOpDef(prim->name());
+      MS_EXCEPTION_IF_NULL(op_def);
+      for (const auto &op_arg : op_def->args_) {
+        if (op_arg.as_init_arg_) {
+          auto arg_value = prim->GetAttr(op_arg.arg_name_);
+          (void)new_inputs.emplace_back(NewValueNode(arg_value));
+        }
+      }
+    }
+    return fg->NewCNodeInOrder(new_inputs);
+  }
+};
+
 struct PrimitiveImplInferValue {
   PrimitiveImpl impl_;        // implement function of primitive
   bool eval_value_;           // whether evaluate value
@@ -4526,6 +4606,7 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimWithEnter] = std::make_shared<WithEnterEvaluator>();
   constructor[prim::kPrimWithExit] = std::make_shared<WithExitEvaluator>();
   constructor[prim::kPrimCond] = std::make_shared<CondEvaluator>();
+  constructor[prim::kPrimMakeUnpackCall] = std::make_shared<MakeUnpackCallEvaluator>();
 }
 
 void InitBuiltinPrimEvaluatorConstructors() {

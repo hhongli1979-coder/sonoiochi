@@ -178,6 +178,7 @@ const char NAMED_PRIMITIVE_MAKELIST[] = "make_list";
 const char NAMED_PRIMITIVE_MAKESLICE[] = "make_slice";
 const char NAMED_PRIMITIVE_MAKEDICT[] = "make_dict";
 const char NAMED_METAGRAPH_UNPACKCALL[] = "unpack_call";
+const char NAMED_METAGRAPH_MAKE_UNPACKCALL[] = "make_unpack_call";
 const char NAMED_METAGRAPH_STARRED_UNPACK[] = "starred_unpack";
 const char NAMED_METAGRAPH_STARRED_GET_ITEM[] = "starred_get_item";
 const char NAMED_METAGRAPH_STARRED_UNPACK_MERGE[] = "starred_unpack_merge";
