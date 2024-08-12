@@ -253,7 +253,8 @@ Status ReceiveBridgeOp::operator()() {
   // 1. the monitor thread exit
   // 2. independent dataset process get the message queue
   // the shared memory queue and message queue will be released in independent dataset process
-  sleep(kMonitorInterval * 2);
+  const int kSleepTime = 2;
+  sleep(kMonitorInterval * kSleepTime);
 
   return Status::OK();
 }
