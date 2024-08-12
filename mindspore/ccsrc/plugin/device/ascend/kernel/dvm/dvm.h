@@ -22,7 +22,7 @@
 
 namespace dvm {
 enum DType {
-  kInt8 = 0,
+  kBool = 0,
   kFloat16,
   kBFloat16,
   kFloat32,
@@ -38,6 +38,10 @@ enum UnaryOpType {
   kReciprocal,
   kIsFinite,
   kLogicalNot,
+  kRound,
+  kFloor,
+  kCeil,
+  kTrunc,
   kUnaryOpEnd,
 };
 
@@ -98,6 +102,15 @@ struct RelocTable {
   size_t outputs_size;
 };
 
+struct RelocEntry {
+  RelocEntry() {}
+  RelocEntry(NDObject *p, void *a) : io(p), addr(a) {}
+  NDObject *io;
+  void *addr;
+};
+
+typedef void*(*WsAllocFunc)(uint64_t size, void *user_data);
+
 class Kernel {
  public:
   Kernel();
@@ -143,9 +156,14 @@ class Kernel {
   uint64_t CodeGen();
   int Launch(void *workspace, void *stream);
   int Launch(const RelocTable &reloc_table, void **inputs, void **outputs, void *workspace, void *stream);
-  int Launch(NDObject **op, int size, void *stream);
   int MsProfLaunch(const char *op_name, const char *op_fullname, const RelocTable &reloc_table, void **inputs,
                    void **outputs, void *workspace, void *stream);
+
+  void EagerReset(WsAllocFunc ws_alloc, void *user_data);
+  void EagerCodeGen(const RelocEntry *reloc_table, size_t reloc_size);
+  int EagerLaunch(void *stream);
+  int EagerMsProfLaunch(void *stream);
+  void EagerClear();
 
   ShapeRef *GetShape(NDObject *op) const;
   DType GetDType(NDObject *op) const;
@@ -161,6 +179,8 @@ class Kernel {
 };
 
 void SetDeterministic(bool enable);
+
+void SetOnlineTuning(bool enable);
 
 }  // namespace dvm
 #endif  // _DVM_H_
