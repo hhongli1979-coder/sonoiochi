@@ -21,6 +21,7 @@
 #include <string>
 #include <map>
 #include <unordered_map>
+#include "ir/tensor.h"
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
@@ -137,6 +138,7 @@ class GeDeviceResManager : public DeviceResManager {
   bool SyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
 
+  int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const override;
   int CleanTdtChannel() const override;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);

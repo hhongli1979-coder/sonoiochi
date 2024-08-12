@@ -304,6 +304,11 @@ class BACKEND_EXPORT DeviceResManager {
   // Destroy all device events.
   virtual bool DestroyAllEvents();
 
+  // Send and receive parameters.
+  virtual int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
+    MS_LOG(EXCEPTION) << "Send and receive parameters is not supported.";
+  }
+
   // Clean tdt channel
   virtual int CleanTdtChannel() const { MS_LOG(EXCEPTION) << "Clean tdt channel is not supported."; }
 

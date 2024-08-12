@@ -334,7 +334,7 @@ void MbufDataHandler::CleanChannel() {
 
   aclError status = CALL_ASCEND_API(acltdtCleanChannel, acl_handle_);
   if (status != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Clean channel " << channel_name_ << " failed with errror code: " << status;
+    MS_LOG(ERROR) << "Clean channel " << channel_name_ << " failed with error code: " << status;
   }
   MS_LOG(INFO) << "Clean channel " << channel_name_ << " successfully.";
 }
