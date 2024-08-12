@@ -332,27 +332,22 @@ class LogSoftmax(Cell):
 
 class LogSoftmaxExt(Cell):
     r"""
-    Applies the LogSoftmax function to n-dimensional input tensor element-wise.
-
-    The input is transformed by the Softmax function and then by the log function to lie in range[-inf,0).
-
-    Logsoftmax is defined as:
+    Applies the Log Softmax function to the input tensor on the specified axis.
+    Supposes a slice in the given axis, :math:`x` for each element :math:`x_i`,
+    the Log Softmax function is shown as follows:
 
     .. math::
+        \text{output}(x_i) = \log \left(\frac{\exp(x_i)} {\sum_{j = 0}^{N-1}\exp(x_j)}\right),
 
-        \text{logsoftmax}(x_i) = \log \left(\frac{\exp(x_i)}{\sum_{j=0}^{n-1} \exp(x_j)}\right)
+    where :math:`N` is the length of the Tensor.
 
     Args:
         dim (int, optional): The axis to perform the Log softmax operation. Default: ``None`` .
 
-    Inputs:
-        - **x** (Tensor) - The input of LogSoftmax.
-
-    Outputs:
-        Tensor, which has the same type and shape as `x` with output values in the range[-inf,0).
+    Returns:
+        Tensor, with the same shape as the input.
 
     Raises:
-        TypeError: If `dim` is not an int.
         ValueError: If `dim` is not in range [-len(input.shape), len(input.shape)).
 
     Supported Platforms:
