@@ -22,6 +22,7 @@ from mindspore.ops.auto_generate import MatMulExt
 from mindspore.ops.auto_generate import MatmulAllReduceAddRmsNorm
 from mindspore import nn, Tensor, context, JitConfig
 import mindspore.communication.management as D
+from tests.mark_utils import arg_mark
 
 
 def generate_random_input(shape, dtype):

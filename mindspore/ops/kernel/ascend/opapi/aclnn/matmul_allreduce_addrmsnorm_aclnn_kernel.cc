@@ -71,10 +71,8 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
   const auto &commTurn_ = std::get<3>(params);
   const auto &streamMode_ = std::get<4>(params);
 
-  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2],
-                                      inputs[kIndex3], inputs[kIndex4], eps_, group_, reduceOp_, commTurn_,
-                                      streamMode_, outputs[kIndex0], outputs[kIndex1]));
-  RunOp(stream_ptr, workspace);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
+        eps_, group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
   return true;
 }
 
