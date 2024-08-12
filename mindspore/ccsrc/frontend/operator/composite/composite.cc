@@ -41,6 +41,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "pipeline/jit/ps/parse/resolve.h"
+#include "frontend/optimizer/ad/grad.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -1075,6 +1076,10 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
     bprop_arg = k_child->NewCNodeInOrder({NewValueNode(ones_like), f_app});
   }
   AnfNodePtr b_app = k_child->NewCNodeInOrder({bprop, bprop_arg});
+  if (b_app->isa<CNode>()) {
+    b_app->cast<CNodePtr>()->AddAttr(kAttrSideEffectBpropApp, MakeValue(true));
+    b_app->cast<CNodePtr>()->AddAttr(kAttrSideEffectBpropAppPropagate, MakeValue(true));
+  }
   // Add sense parameter flag for bound_node_.
   if (b_app->isa<CNode>() && sens_param_) {
     b_app->cast<CNodePtr>()->AddAttr("sens_param_", MakeValue(true));
@@ -1274,7 +1279,8 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
     k_child->set_flag(FUNC_GRAPH_FLAG_ARGS_NO_EXPAND, true);
   }
   grad_fg->set_output(NewValueNode(k_child));
-
+  grad_fg->set_attr(kAttrBpropAutoMonadLevel, MakeValue<int>(ad::BpropAutoMonadLevel::kLevelWhole));
+  grad_fg->set_flag(kAttrSideEffectBpropAppPropagate, true);
   return grad_fg;
 }
 

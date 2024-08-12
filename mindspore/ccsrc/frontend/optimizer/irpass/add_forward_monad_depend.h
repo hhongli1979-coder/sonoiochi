@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_ADD_FORWARD_MONAD_DEPEND_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_ADD_FORWARD_MONAD_DEPEND_H_
 
+#include <map>
 #include <vector>
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
@@ -93,6 +94,90 @@ void PropagateUMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr
 }
 }  // namespace internal
 
+void ProcessTopFuncUpadeState(const FuncGraphManagerPtr &manager, const AnfNodePtr &caller) {
+  auto caller_cnode = caller->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(caller_cnode);
+  auto tuple_get_item = caller_cnode->input(0);
+  if (!IsPrimitiveCNode(tuple_get_item, prim::kPrimTupleGetItem)) {
+    return;
+  }
+  auto tuple_get_item_input1 = tuple_get_item->cast<CNodePtr>()->input(1);
+  MS_EXCEPTION_IF_NULL(tuple_get_item_input1);
+  if (!tuple_get_item_input1->isa<CNode>()) {
+    return;
+  }
+  auto tuple_get_item_input1_cnode = tuple_get_item_input1->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(tuple_get_item_input1_cnode);
+  auto monad = tuple_get_item_input1_cnode->input(tuple_get_item_input1_cnode->inputs().size() - 1);
+  if (monad != nullptr && HasAbstractMonad(monad)) {
+    AnfNodePtr monad_updatestate_user = nullptr;
+    auto &users = manager->node_users()[monad];
+    for (auto &user : users) {
+      if (IsPrimitiveCNode(user.first, prim::kPrimUpdateState)) {
+        monad_updatestate_user = user.first;
+        break;
+      }
+    }
+    if (monad_updatestate_user == nullptr) {
+      return;
+    }
+    manager->AddEdge(caller, monad_updatestate_user);
+    std::vector<AnfNodePtr> new_update_state_inputs = {NewValueNode(prim::kPrimUpdateState), monad_updatestate_user,
+                                                       caller};
+    auto update_state_to_depend = caller->func_graph()->NewCNodeInOrder(new_update_state_inputs);
+    update_state_to_depend->set_abstract(monad->abstract());
+    manager->Replace(update_state_to_depend, monad_updatestate_user);
+  }
+}
+
+bool CheckBpropFuncSideEffect(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto abs = cnode->input(0)->abstract();
+  auto bprop_getter_abs = dyn_cast<abstract::FuncGraphAbstractClosure>(abs);
+  if (bprop_getter_abs == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "The node " << cnode->input(0)->DebugString()
+                               << " should have a FuncGraphAbstractClosure abstract.";
+  }
+  auto bprop_fg = bprop_getter_abs->func_graph();
+  auto all_nodes = TopoSort(bprop_fg->get_return());
+  for (const auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto prim = GetValueNode<PrimitivePtr>(node->cast<CNodePtr>()->input(0));
+    if (prim == nullptr) {
+      continue;
+    }
+    if (prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_MEM) || prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_IO)) {
+      MS_LOG(DEBUG) << "The bprop_fg has side effect:" << bprop_fg->ToString();
+      return true;
+    }
+  }
+  return false;
+}
+
+std::map<FuncGraphPtr, AnfNodePtr> GetCallerMap(const FuncGraphPtr &root, std::vector<FuncGraphPtr> *top_k_graphs) {
+  std::map<FuncGraphPtr, AnfNodePtr> top_k_caller_map;
+  auto nodes = TopoSort(root->get_return());
+  for (auto node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode->HasAttr(kAttrSideEffectBpropAppPropagate) || cnode->HasAttr(kAttrSideEffectBpropApp)) {
+      bool has_side_effect = CheckBpropFuncSideEffect(cnode);
+      if (!has_side_effect) {
+        continue;
+      }
+      auto cur_fg = cnode->func_graph();
+      cur_fg->set_attr(kAttrBpropAutoMonadLevel, MakeValue<int>(ad::BpropAutoMonadLevel::kLevelWhole));
+      (void)top_k_graphs->emplace_back(cur_fg);
+      top_k_caller_map[cur_fg] = cnode;
+    }
+  }
+  return top_k_caller_map;
+}
+
 // The origin pattern:
 // %0 = U
 // %1 = call fprop(x, y, %0)
@@ -136,6 +221,7 @@ bool AddForwardMonadDepend(const FuncGraphPtr &root, const opt::OptimizerPtr &op
   auto manager = opt->manager();
   MS_EXCEPTION_IF_NULL(manager);
   std::vector<FuncGraphPtr> top_k_graphs;
+  std::map<FuncGraphPtr, AnfNodePtr> top_k_caller_map = GetCallerMap(root, &top_k_graphs);
   for (const auto &fg : root->func_graphs_used_total()) {
     MS_EXCEPTION_IF_NULL(fg);
     if (fg->has_attr(kAttrBpropAutoMonadLevel) && fg->has_flag(kAttrSideEffectBpropAppPropagate)) {
@@ -152,6 +238,12 @@ bool AddForwardMonadDepend(const FuncGraphPtr &root, const opt::OptimizerPtr &op
     }
     FuncGraphPtr bprop_graph = nullptr;
     AbstractBasePtr u_abs = nullptr;
+    // If caller is in top graph, the func_graph_cnodes_index of top_k_graph is empty.
+    if (top_k_graph->func_graph_cnodes_index().size() == 0) {
+      auto caller = top_k_caller_map[top_k_graph];
+      ProcessTopFuncUpadeState(manager, caller);
+      continue;
+    }
     for (const auto &entry : top_k_graph->func_graph_cnodes_index()) {
       auto k_graph_caller = entry.first->first->cast<CNodePtr>();
       auto index = entry.first->second;
