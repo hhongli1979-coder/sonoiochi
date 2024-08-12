@@ -237,6 +237,7 @@ Non-linear Activations (weighted sum, nonlinearity)
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
+    mindspore.mint.nn.LogSoftmax
     mindspore.mint.nn.ReLU
 
 Linear Layers
@@ -417,5 +418,6 @@ Pointwise Operations
     :template: classtemplate.rst
 
     mindspore.mint.special.erfc
+    mindspore.mint.special.log_softmax
     mindspore.mint.special.round
     mindspore.mint.special.sinc
