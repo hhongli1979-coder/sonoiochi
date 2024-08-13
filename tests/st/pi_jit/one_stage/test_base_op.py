@@ -53,8 +53,7 @@ def test_make_tuple():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert isinstance(ret, tuple)
@@ -78,8 +77,7 @@ def test_make_list():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert isinstance(ret, list)
@@ -104,8 +102,7 @@ def test_return_add_result_tuple():
     net = Net()
     a = (1, 2, 3)
     b = (4, 5, 6)
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a, b)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a, b)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert ret == (1, 2, 3, 4, 5, 6)
@@ -126,8 +123,7 @@ def test_return_add_result_list():
     net = Net()
     a = [1, 2, 3]
     b = [4, 5, 6]
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a, b)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a, b)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert ret == [1, 2, 3, 4, 5, 6]
@@ -146,13 +142,12 @@ def test_empty_tuple_input():
             self.a = Parameter(Tensor([1, 2, 3]))
             self.b = Parameter(Tensor([1, 1, 1]))
 
-        @jit(mode="PIJit", jit_config=cfg)
         def construct(self, x):
             return self.a + self.b
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    ret = net(())
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, ())
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert np.all(ret.asnumpy() == np.array([2, 3, 4]))
@@ -171,13 +166,12 @@ def test_empty_list_input():
             self.a = Parameter(Tensor([1, 2, 3]))
             self.b = Parameter(Tensor([1, 1, 1]))
 
-        @jit(mode="PIJit", jit_config=cfg)
         def construct(self, x):
             return self.a + self.b
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    ret = net([])
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, [])
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert np.all(ret.asnumpy() == np.array([2, 3, 4]))
@@ -196,13 +190,12 @@ def test_empty_dict_input():
             self.a = Parameter(Tensor([1, 2, 3]))
             self.b = Parameter(Tensor([1, 1, 1]))
 
-        @jit(mode="PIJit", jit_config=cfg)
         def construct(self, x):
             return self.a + self.b
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    ret = net({})
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, {})
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert np.all(ret.asnumpy() == np.array([2, 3, 4]))
@@ -223,8 +216,7 @@ def test_tuple_slice():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert isinstance(ret, tuple)
@@ -248,8 +240,7 @@ def test_list_slice():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert isinstance(ret, list)
@@ -273,8 +264,7 @@ def test_list_slice_with_default_parameter():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert isinstance(ret, list)
@@ -298,8 +288,7 @@ def test_list_slice_with_default_parameter_2():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert isinstance(ret, list)
@@ -324,8 +313,7 @@ def test_list_slice_with_default_parameter_3():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert isinstance(ret, list)
@@ -350,8 +338,7 @@ def test_make_dict():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert ret == Tensor([1])
@@ -373,8 +360,7 @@ def test_make_dict_2():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert ret == Tensor([1])
@@ -395,8 +381,7 @@ def test_make_dict_3():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert ret == Tensor([2])
@@ -417,8 +402,7 @@ def test_tuple_input():
     net = Net()
     a = (1.0, 2.0, 3.0)
     b = Tensor(np.ones([2, 3]).astype(np.float32))
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a, b)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a, b)
     expect = np.array([[1.0, 2.0, 3.0], [1.0, 2.0, 3.0]])
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
@@ -440,8 +424,7 @@ def test_list_input():
     net = Net()
     a = [1.0, 2.0, 3.0]
     b = Tensor(np.ones([2, 3]).astype(np.float32))
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(a, b)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, a, b)
     expect = np.array([[1.0, 2.0, 3.0], [1.0, 2.0, 3.0]])
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
@@ -463,8 +446,7 @@ def test_handle_constant():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     m = (1, 2)
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(m)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, m)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert ret == (1, 2)
@@ -485,8 +467,7 @@ def test_handle_constant_2():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     m = [1, 2]
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(m)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, m)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert ret == (1, 2)
@@ -505,8 +486,7 @@ def test_handle_mutable_kwargs_args():
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(1, 10, 100, s=1000)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, 1, 10, 100, s=1000)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert ret == 1012
@@ -525,8 +505,7 @@ def test_handle_mutable_kwargs_args_2():
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    jit(net.construct, mode="PIJit", jit_config=cfg)
-    ret = net(1, 10, 100, s=1000)
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, 1, 10, 100, s=1000)
     jcr = get_code_extra(Net.construct)
     assert jcr["break_count_"] == 0
     assert ret == 12
@@ -541,20 +520,20 @@ def test_use_free_variable():
     Expectation: No exception.
     """
     class Net(nn.Cell):
+        @jit(mode="PIJit", jit_config={"loop_unrolling": True, "compile_by_trace": True})
         def construct(self, x):
             mod = 2
             return any(i % mod == 0 for i in x)
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    jit(net.construct, mode="PIJit", jit_config={"loop_unrolling": True, "compile_by_trace": True})
     input1 = (1, 2, 3, 4)
     assert net(input1)
-    jcr = get_code_extra(Net.construct)
+    jcr = get_code_extra(Net.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     input2 = (1, 1, 1, 1, 1)
     assert not net(input2)
-    jcr = get_code_extra(Net.construct)
+    jcr = get_code_extra(Net.construct.__wrapped__)
     assert jcr["break_count_"] == 0
 
 
@@ -567,13 +546,13 @@ def test_use_free_variable_2():
     Expectation: No exception.
     """
     class Net(nn.Cell):
+        @jit(mode="PIJit", jit_config={"compile_by_trace": True})
         def construct(self, x):
             mod = 2
             return any(i % mod == 0 for i in x)
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    jit(net.construct, mode="PIJit", jit_config={"compile_by_trace": True})
     input1 = (1, 2, 3, 4)
     assert net(input1)
     input2 = (1, 1, 1, 1, 1)
@@ -592,18 +571,18 @@ def test_guard_for_getattr():
             super(Net, self).__init__()
             self.a = 1
 
+        @jit(mode="PIJit", jit_config=cfg)
         def construct(self, x):
             return self.a + x
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    jit(net.construct, mode="PIJit", jit_config=cfg)
     ret1 = net(1)
-    jcr = get_code_extra(Net.construct)
+    jcr = get_code_extra(Net.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     net.a = 2
     ret2 = net(2)
-    jcr = get_code_extra(Net.construct)
+    jcr = get_code_extra(Net.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert ret1 == 2
     assert ret2 == 4
@@ -621,18 +600,18 @@ def test_guard_for_getattr_2():
             super(Net, self).__init__()
             self.a = 1
 
+        @jit(mode="PIJit", jit_config=cfg)
         def construct(self, x):
             return self.a + x
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    jit(net.construct, mode="PIJit", jit_config=cfg)
     ret1 = net(1)
-    jcr = get_code_extra(Net.construct)
+    jcr = get_code_extra(Net.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     net.a = 2
     ret2 = net(1)
-    jcr = get_code_extra(Net.construct)
+    jcr = get_code_extra(Net.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert ret1 == 2
     assert ret2 == 3
@@ -646,12 +625,12 @@ def test_cycle_container_structure():
     Expectation: No exception.
     """
     class Net(nn.Cell):
+        @jit(mode="PIJit", jit_config=cfg)
         def construct(self, x):
             return x
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    jit(net.construct, mode="PIJit", jit_config=cfg)
     a = [1, 2]
     a += [a]
     ret = net(a)
@@ -666,12 +645,12 @@ def test_cycle_container_structure_2():
     Expectation: No exception.
     """
     class Net(nn.Cell):
+        @jit(mode="PIJit", jit_config=cfg)
         def construct(self, x):
             return x
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    jit(net.construct, mode="PIJit", jit_config=cfg)
     a = {"1": 1}
     a["2"] = a
     ret = net(a)
@@ -686,12 +665,12 @@ def test_cycle_container_structure_3():
     Expectation: No exception.
     """
     class Net(nn.Cell):
+        @jit(mode="PIJit", jit_config=cfg)
         def construct(self, x):
             return x
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
-    jit(net.construct, mode="PIJit", jit_config=cfg)
     a = [1, 2, 3]
     b = [4, 5, 6]
     a[0] = b
@@ -722,11 +701,11 @@ def test_guard_parameter():
     m = Tensor([[1, 1], [2, 2]], dtype.float32)
     net1 = Net()
     ret1 = net1(m)
-    jcr = get_code_extra(Net.construct)
+    jcr = get_code_extra(Net.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     net2 = Net()
     ret2 = net2(m)
-    jcr = get_code_extra(Net.construct)
+    jcr = get_code_extra(Net.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert np.allclose(ret1.asnumpy(), (net1.w * m).asnumpy())
     assert np.allclose(ret2.asnumpy(), (net2.w * m).asnumpy())
