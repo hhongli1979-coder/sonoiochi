@@ -473,12 +473,10 @@ def _sync_params(name, param, layout):
             self.param = param
             self.is_send = is_send
             self.ret = ms.Tensor([0])
-
-            from mindspore.ops import Send, Receive
             if self.is_send:
-                self.send = Send(sr_tag=sr_tag, dest_rank=peer_rank)
+                self.send = ms.ops.Send(sr_tag=sr_tag, dest_rank=peer_rank)
             else:
-                self.receive = Receive(sr_tag=sr_tag, src_rank=peer_rank, shape=param.shape, dtype=param.dtype)
+                self.receive = ms.ops.Receive(sr_tag=sr_tag, src_rank=peer_rank, shape=param.shape, dtype=param.dtype)
 
         def construct(self):
             if self.is_send:
