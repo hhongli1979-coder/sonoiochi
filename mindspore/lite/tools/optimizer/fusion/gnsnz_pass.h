@@ -36,15 +36,6 @@ class GNSNZPass : public MultiplePatternProcessPass {
   std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
 
   AnfNodePtr Process(const std::string &, const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-
- private:
-  CNodePtr ReshapeCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
-
-  CNodePtr CreateGroupNormSiluNodeForSD15(const std::string &pattern_name, const FuncGraphPtr &func_graph,
-                                          const AnfNodePtr &node, const EquivPtr &equiv, bool use_silu) const;
-
-  const VectorRef DefineGroupNormSiluPatternForSD15() const;
-  const VectorRef DefineGroupNormSiluPatternForSD15WithoutSilu() const;
 };
 }  // namespace opt
 }  // namespace mindspore
