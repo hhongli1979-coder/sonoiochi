@@ -21,7 +21,7 @@ from mindspore.mint.nn.functional import sigmoid
 from mindspore.mint.nn import functional
 from mindspore.mint import linalg
 from mindspore.mint import special
-from mindspore.ops import erf, where
+from mindspore.ops import erf, where, tril
 from mindspore.ops.function.math_func import linspace_ext as linspace
 from mindspore.ops.function.math_func import median_ext as median
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
@@ -1419,6 +1419,7 @@ __all__ = [
     'tan',
     'trace',
     # 304
+    'tril',
 
     # 305
 

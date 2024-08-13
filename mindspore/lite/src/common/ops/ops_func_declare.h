@@ -179,7 +179,7 @@
 #include "infer/encoder_layer.h"
 #include "infer/scatter_elements.h"
 #include "infer/ops_func_impl/triu.h"
-#include "infer/tril.h"
+#include "infer/ops_func_impl/tril.h"
 
 namespace mindspore::lite::ops {
 #define FUNC_MSOP2SCHEMAOP_DECLARE(OP) std::unique_ptr<schema::PrimitiveT> MSOp2SchemaOp(const mindspore::ops::OP *op);
