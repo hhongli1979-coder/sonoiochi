@@ -60,6 +60,7 @@ class ModelImpl {
   ~ModelImpl() = default;
 
   Status Build();
+  Status BuildNoLock();
   Status Build(const void *model_data, size_t data_size, ModelType model_type,
                const std::shared_ptr<Context> &model_context);
   Status Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context);
@@ -85,14 +86,16 @@ class ModelImpl {
 
   Status LoadConfig(const std::string &config_path);
   Status UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config);
+  Status UpdateConfigNoLock(const std::string &section, const std::pair<std::string, std::string> &config);
   std::vector<MSTensor> GetInputs();
   std::vector<MSTensor> GetOutputs();
-  std::vector<MSTensor> GetGradients() const;
+  std::vector<MSTensor> GetOutputsNoLock();
+  std::vector<MSTensor> GetGradients();
   Status ApplyGradients(const std::vector<MSTensor> &gradients);
-  std::vector<MSTensor> GetFeatureMaps() const;
-  std::vector<MSTensor> GetTrainableParams() const;
+  std::vector<MSTensor> GetFeatureMaps();
+  std::vector<MSTensor> GetTrainableParams();
   Status UpdateFeatureMaps(const std::vector<MSTensor> &new_weights);
-  std::vector<MSTensor> GetOptimizerParams() const;
+  std::vector<MSTensor> GetOptimizerParams();
   Status SetOptimizerParams(const std::vector<MSTensor> &params);
   MSTensor GetInputByTensorName(const std::string &name);
   std::vector<std::string> GetOutputTensorNames();
@@ -132,7 +135,7 @@ class ModelImpl {
   std::shared_ptr<Context> context_ = nullptr;
   std::shared_ptr<TrainCfg> cfg_ = nullptr;
   std::vector<Metrics *> metrics_;
-  mutable std::recursive_mutex mutex_;
+  std::atomic_flag is_running_;
   void SetGraph(const std::shared_ptr<Graph> &graph) { graph_ = graph; }
   void SetContext(const std::shared_ptr<Context> &context) { context_ = context; }
   void SetConfig(const std::shared_ptr<TrainCfg> cfg) { cfg_ = cfg; }

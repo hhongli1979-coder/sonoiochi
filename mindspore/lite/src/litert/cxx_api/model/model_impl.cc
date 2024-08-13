@@ -161,89 +161,120 @@ bool ModelImpl::IsEnablePreInference() {
 #endif
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
                         const std::shared_ptr<Context> &ms_context) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ != nullptr) {
     MS_LOG(ERROR) << "Model has been called Build";
+    is_running_.clear(std::memory_order_release);
     return kLiteModelRebuild;
   }
   if (model_data == nullptr) {
     MS_LOG(ERROR) << "The input model buffer is nullptr.";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
   if (data_size == 0) {
     MS_LOG(ERROR) << "The input model buffer size is 0.";
+    is_running_.clear(std::memory_order_release);
     return kLiteInputParamInvalid;
   }
   if (!PlatformInstructionSetSupportCheck()) {
     MS_LOG(ERROR) << "The platform exist don't support's instruction.";
+    is_running_.clear(std::memory_order_release);
     return kLiteNotSupport;
   }
 
   context_ = ms_context;
   bool model_sharing_flag = IsEnableModelSharing(std::make_pair(model_data, data_size));
   if (model_sharing_flag) {
-    auto ret = UpdateConfig(kSharingWorkspaceSection, std::make_pair(kSharingWorkspaceKey, kSharingWorkspaceValue));
+    auto ret =
+      UpdateConfigNoLock(kSharingWorkspaceSection, std::make_pair(kSharingWorkspaceKey, kSharingWorkspaceValue));
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "UpdateConfig " << kSharingWorkspaceKey << " failed.";
+      is_running_.clear(std::memory_order_release);
       return ret;
     }
   }
   auto session = std::shared_ptr<lite::LiteSession>(CreateLiteSession(ContextUtils::Convert(ms_context.get())));
   if (session == nullptr) {
     MS_LOG(ERROR) << "Allocate session failed.";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
 
   auto ret = session->LoadModelAndCompileByBuf(static_cast<const char *>(model_data), model_type, data_size);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteError;
   }
 
   session_.swap(session);
   MS_LOG(DEBUG) << "Build model success.";
+  is_running_.clear(std::memory_order_release);
   return kSuccess;
 }
 
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
                         const std::shared_ptr<Context> &ms_context) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ != nullptr) {
     MS_LOG(ERROR) << "Model has been called Build";
+    is_running_.clear(std::memory_order_release);
     return kLiteModelRebuild;
   }
   if (!PlatformInstructionSetSupportCheck()) {
     MS_LOG(ERROR) << "The platform exist don't support's instruction.";
+    is_running_.clear(std::memory_order_release);
     return kLiteNotSupport;
   }
 
   bool model_sharing_flag = IsEnableModelSharing(model_path);
   if (model_sharing_flag) {
-    auto ret = UpdateConfig(kSharingWorkspaceSection, std::make_pair(kSharingWorkspaceKey, kSharingWorkspaceValue));
+    auto ret =
+      UpdateConfigNoLock(kSharingWorkspaceSection, std::make_pair(kSharingWorkspaceKey, kSharingWorkspaceValue));
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "UpdateConfig " << kSharingWorkspaceKey << " failed.";
+      is_running_.clear(std::memory_order_release);
       return ret;
     }
   }
   auto session = std::shared_ptr<lite::LiteSession>(CreateLiteSession(ContextUtils::Convert(ms_context.get())));
   if (session == nullptr) {
     MS_LOG(ERROR) << "Allocate session failed.";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
 
   auto ret = session->LoadModelAndCompileByPath(model_path, model_type);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteError;
   }
 
   session_.swap(session);
   MS_LOG(DEBUG) << "Build model success.";
+  is_running_.clear(std::memory_order_release);
   return kSuccess;
 }
 
 Status ModelImpl::Build() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
+  auto res = BuildNoLock();
+  is_running_.clear(std::memory_order_release);
+  return res;
+}
+
+Status ModelImpl::BuildNoLock() {
   if (session_ != nullptr) {
     MS_LOG(ERROR) << "Model has been called Build";
     return kLiteModelRebuild;
@@ -373,30 +404,46 @@ Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBac
 bool ModelImpl::IsTrainModel() { return (graph_ && graph_->graph_data_ && graph_->graph_data_->IsTrainModel()); }
 
 Status ModelImpl::LoadConfig(const std::string &config_path) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ != nullptr) {
     MS_LOG(ERROR) << "Model has been called Build, please call LoadConfig before Build.";
+    is_running_.clear(std::memory_order_release);
     return kLiteError;
   }
   std::map<std::string, std::map<std::string, std::string>> all_config_info;
   int ret = lite::GetAllSectionInfoFromConfigFile(config_path, &all_config_info);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "GetAllSectionInfoFromConfigFile fail!ret: " << ret;
+    is_running_.clear(std::memory_order_release);
     return kLiteFileError;
   }
   config_info_ = all_config_info;
   std::map<std::string, std::string> config_info = all_config_info[kExecutionPlan];
   if (config_info.empty()) {
     MS_LOG(WARNING) << "No valid execution plan info in config file.";
+    is_running_.clear(std::memory_order_release);
     return kSuccess;
   }
 
   lite::ParserExecutionPlan(&config_info, &execution_plan_);
+  is_running_.clear(std::memory_order_release);
   return kSuccess;
 }
 
 Status ModelImpl::UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
+  auto ret = UpdateConfigNoLock(section, config);
+  is_running_.clear(std::memory_order_release);
+  return ret;
+}
+
+Status ModelImpl::UpdateConfigNoLock(const std::string &section, const std::pair<std::string, std::string> &config) {
   auto iter = config_info_.find(section);
   if (iter == config_info_.end()) {
     if (config_info_.size() >= kMaxSectionNum) {
@@ -416,16 +463,21 @@ Status ModelImpl::UpdateConfig(const std::string &section, const std::pair<std::
 
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   MS_CHECK_TRUE_MSG(session_ != nullptr, kLiteNullptr, "Model has not been called Build, or Model Build has failed.");
   MS_CHECK_TRUE_MSG(outputs != nullptr, kLiteError, "outputs is nullptr.");
   auto input_tensors = session_->GetInputs();
   if (input_tensors.empty()) {
     MS_LOG(ERROR) << "Failed to get input tensor.";
+    is_running_.clear(std::memory_order_release);
     return kLiteError;
   }
   if (input_tensors.size() != inputs.size()) {
     MS_LOG(ERROR) << "Wrong input size.";
+    is_running_.clear(std::memory_order_release);
     return kLiteError;
   }
   std::vector<void *> old_data;
@@ -439,11 +491,13 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       ResetTensorData(old_data, input_tensors);
       MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has a different data type from input" << input->tensor_name()
                     << ".";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     if (user_input.Data() == nullptr) {
       ResetTensorData(old_data, input_tensors);
       MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has no data.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     if (user_input.Name() != input->tensor_name() && user_input.Name() != "MindDataTensor") {
@@ -456,12 +510,14 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       if (shape.empty() && !(user_input.Shape().empty())) {
         ResetTensorData(old_data, input_tensors);
         MS_LOG(ERROR) << "Input dims of tensor " << user_input.Name() << " is invalid.";
+        is_running_.clear(std::memory_order_release);
         return kLiteParamInvalid;
       }
       input->set_shape(shape);
       input->set_data(user_input.MutableData());
 #else
       MS_LOG(ERROR) << unsupport_string_tensor_log;
+      is_running_.clear(std::memory_order_release);
       return kLiteError;
 #endif
     } else {
@@ -470,6 +526,7 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
           ResetTensorData(old_data, input_tensors);
 #ifndef ENABLE_LITE_ACL
           MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has wrong data size.";
+          is_running_.clear(std::memory_order_release);
           return kLiteInputTensorError;
 #else
           MS_LOG(WARNING) << "Please check tensor " << user_input.Name()
@@ -495,56 +552,72 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
   ResetTensorData(old_data, input_tensors);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Run graph failed.";
+    is_running_.clear(std::memory_order_release);
     return ret;
   }
   MS_LOG(DEBUG) << "Run graph success.";
-  auto res = GetOutputs();
+  auto res = GetOutputsNoLock();
   if (res.empty()) {
     MS_LOG(DEBUG) << "Empty outputs.";
+    is_running_.clear(std::memory_order_release);
     return kLiteError;
   }
   outputs->clear();
   outputs->insert(outputs->end(), res.begin(), res.end());
+  is_running_.clear(std::memory_order_release);
   return kSuccess;
 }
 
 Status ModelImpl::Predict(const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
   auto input_tensors = session_->GetInputs();
   if (input_tensors.empty()) {
     MS_LOG(ERROR) << "Failed to get input tensor.";
+    is_running_.clear(std::memory_order_release);
     return kLiteError;
   }
 
   for (auto &input : input_tensors) {
     if (input->data() == nullptr) {
       MS_LOG(ERROR) << "Tensor " << input->tensor_name() << " has no data.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
   }
   auto ret = RunGraph(before, after);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Run graph failed : " << ret;
+    is_running_.clear(std::memory_order_release);
     return ret;
   }
   MS_LOG(DEBUG) << "Run graph success.";
+  is_running_.clear(std::memory_order_release);
   return kSuccess;
 }
 
 std::vector<MSTensor> ModelImpl::GetInputs() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return {};
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   std::vector<MSTensor> res;
   auto inputs = session_->GetInputs();
   if (inputs.empty()) {
     MS_LOG(ERROR) << "The inputs of model is null.";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   res.resize(inputs.size());
@@ -552,16 +625,65 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
     auto impl = std::make_shared<LiteTensorImpl>(inputs[i]);
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
+      is_running_.clear(std::memory_order_release);
       return {};
     }
 
     res[i] = MSTensor(impl);
   }
+  is_running_.clear(std::memory_order_release);
   return res;
 }
 
 std::vector<MSTensor> ModelImpl::GetOutputs() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return {};
+  }
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
+    return {};
+  }
+  std::vector<MSTensor> res;
+  auto names = session_->GetOutputTensorNames();
+  if (names.empty()) {
+    MS_LOG(ERROR) << "The output tensor name of this model is null.";
+    is_running_.clear(std::memory_order_release);
+    return {};
+  }
+  auto outputs = session_->GetOutputs();
+  if (outputs.empty()) {
+    MS_LOG(ERROR) << "The outputs of model is null.";
+    is_running_.clear(std::memory_order_release);
+    return {};
+  }
+  if (names.size() != outputs.size()) {
+    MS_LOG(ERROR) << "The size of outputs dose not match the size of names.";
+    is_running_.clear(std::memory_order_release);
+    return {};
+  }
+  res.resize(names.size());
+  for (size_t i = 0; i < names.size(); i++) {
+    auto impl = std::make_shared<LiteTensorImpl>(outputs[names[i]]);
+    if (impl == nullptr || impl->lite_tensor() == nullptr) {
+      MS_LOG(ERROR) << "Create tensor failed.";
+      is_running_.clear(std::memory_order_release);
+      return {};
+    }
+    auto tensor = MSTensor(impl);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "Create tensor failed.";
+      is_running_.clear(std::memory_order_release);
+      return {};
+    }
+    res[i] = tensor;
+  }
+  is_running_.clear(std::memory_order_release);
+  return res;
+}
+
+std::vector<MSTensor> ModelImpl::GetOutputsNoLock() {
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
     return {};
@@ -598,29 +720,40 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
   return res;
 }
 
-std::vector<MSTensor> ModelImpl::GetGradients() const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+std::vector<MSTensor> ModelImpl::GetGradients() {
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return {};
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   auto params = session_->GetGradients();
   if (params.empty()) {
     MS_LOG(ERROR) << "No optimizer parameters avelibale.";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   std::vector<MSTensor> res = LiteTensorsToMSTensors(params, false);
+  is_running_.clear(std::memory_order_release);
   return res;
 }
 
 Status ModelImpl::ApplyGradients(const std::vector<MSTensor> &gradients) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
   if (gradients.empty()) {
     MS_LOG(ERROR) << "gradients is null.";
+    is_running_.clear(std::memory_order_release);
     return kLiteInputParamInvalid;
   }
   std::vector<lite::Tensor *> inner_gradients;
@@ -629,43 +762,57 @@ Status ModelImpl::ApplyGradients(const std::vector<MSTensor> &gradients) {
     auto gradient = gradients[i];
     if (gradient.impl_ == nullptr) {
       MS_LOG(ERROR) << "gradient tensor " << gradient.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(gradient.impl_);
     if (lite_impl == nullptr || lite_impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "gradient tensor " << gradient.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     inner_gradients[i] = lite_impl->lite_tensor();
   }
   auto ret = session_->ApplyGradients(inner_gradients);
+  is_running_.clear(std::memory_order_release);
   return static_cast<StatusCode>(ret);
 }
 
-std::vector<MSTensor> ModelImpl::GetFeatureMaps() const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+std::vector<MSTensor> ModelImpl::GetFeatureMaps() {
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return {};
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   auto params = session_->GetFeatureMaps();
   if (params.empty()) {
     MS_LOG(ERROR) << "No optimizer parameters avelibale.";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   std::vector<MSTensor> res = LiteTensorsToMSTensors(params, true);
+  is_running_.clear(std::memory_order_release);
   return res;
 }
 
-std::vector<MSTensor> ModelImpl::GetTrainableParams() const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+std::vector<MSTensor> ModelImpl::GetTrainableParams() {
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return {};
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   auto params = session_->GetTrainableParams();
   if (params.empty()) {
     MS_LOG(ERROR) << "No trainable parameters available.";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   std::vector<MSTensor> res = LiteTensorsToMSTensors(params, true);
@@ -673,13 +820,18 @@ std::vector<MSTensor> ModelImpl::GetTrainableParams() const {
 }
 
 Status ModelImpl::UpdateFeatureMaps(const std::vector<MSTensor> &new_weights) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
   if (new_weights.empty()) {
     MS_LOG(ERROR) << "gradients is null.";
+    is_running_.clear(std::memory_order_release);
     return kLiteInputParamInvalid;
   }
   std::vector<lite::Tensor *> inner_weights;
@@ -688,42 +840,56 @@ Status ModelImpl::UpdateFeatureMaps(const std::vector<MSTensor> &new_weights) {
     auto new_weight = new_weights[i];
     if (new_weight.impl_ == nullptr) {
       MS_LOG(ERROR) << "weight tensor " << new_weight.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(new_weight.impl_);
     if (lite_impl == nullptr || lite_impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "weight tensor " << new_weight.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     inner_weights[i] = lite_impl->lite_tensor();
   }
   auto ret = session_->UpdateFeatureMaps(inner_weights);
+  is_running_.clear(std::memory_order_release);
   return static_cast<StatusCode>(ret);
 }
 
-std::vector<MSTensor> ModelImpl::GetOptimizerParams() const {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+std::vector<MSTensor> ModelImpl::GetOptimizerParams() {
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return {};
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   auto params = session_->GetOptimizerParams();
   if (params.empty()) {
     MS_LOG(ERROR) << "No optimizer parameters avelibale.";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   std::vector<MSTensor> res = LiteTensorsToMSTensors(params);
+  is_running_.clear(std::memory_order_release);
   return res;
 }
 
 Status ModelImpl::SetOptimizerParams(const std::vector<MSTensor> &params) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
   if (params.empty()) {
     MS_LOG(ERROR) << "params is null.";
+    is_running_.clear(std::memory_order_release);
     return kLiteInputParamInvalid;
   }
   std::vector<lite::Tensor *> inner_params;
@@ -732,78 +898,104 @@ Status ModelImpl::SetOptimizerParams(const std::vector<MSTensor> &params) {
     auto param = params[i];
     if (param.impl_ == nullptr) {
       MS_LOG(ERROR) << "Param tensor " << param.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(param.impl_);
     if (lite_impl == nullptr || lite_impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Param tensor " << param.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     inner_params[i] = lite_impl->lite_tensor();
   }
   auto ret = session_->SetOptimizerParams(inner_params);
+  is_running_.clear(std::memory_order_release);
   return static_cast<StatusCode>(ret);
 }
 
 MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return MSTensor(nullptr);
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return MSTensor(nullptr);
   }
   auto res = session_->GetInputsByTensorName(name);
   if (res == nullptr) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
+    is_running_.clear(std::memory_order_release);
     return MSTensor(nullptr);
   }
   auto impl = std::make_shared<LiteTensorImpl>(res);
   if (impl == nullptr || impl->lite_tensor() == nullptr) {
     MS_LOG(ERROR) << "Create tensor failed.";
+    is_running_.clear(std::memory_order_release);
     return MSTensor(nullptr);
   }
-
+  is_running_.clear(std::memory_order_release);
   return MSTensor(impl);
 }
 
 std::vector<std::string> ModelImpl::GetOutputTensorNames() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
-  if (session_ == nullptr) {
-    MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
     return {};
   }
-  return session_->GetOutputTensorNames();
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
+    return {};
+  }
+  auto res = session_->GetOutputTensorNames();
+  is_running_.clear(std::memory_order_release);
+  return res;
 }
 
 MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return MSTensor(nullptr);
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return MSTensor(nullptr);
   }
   auto res = session_->GetOutputByTensorName(name);
   if (res == nullptr) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
+    is_running_.clear(std::memory_order_release);
     return MSTensor(nullptr);
   }
   auto impl = std::make_shared<LiteTensorImpl>(res);
   if (impl == nullptr || impl->lite_tensor() == nullptr) {
     MS_LOG(ERROR) << "Create tensor failed.";
+    is_running_.clear(std::memory_order_release);
     return MSTensor(nullptr);
   }
-
+  is_running_.clear(std::memory_order_release);
   return MSTensor(impl);
 }
 
 std::vector<MSTensor> ModelImpl::GetOutputsByNodeName(const std::string &name) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return {};
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   std::vector<MSTensor> res;
   auto outputs = session_->GetOutputsByNodeName(name);
   if (outputs.empty()) {
     MS_LOG(ERROR) << "The outputs of model is null.";
+    is_running_.clear(std::memory_order_release);
     return {};
   }
   res.resize(outputs.size());
@@ -811,59 +1003,77 @@ std::vector<MSTensor> ModelImpl::GetOutputsByNodeName(const std::string &name) {
     auto impl = std::make_shared<LiteTensorImpl>(outputs[i]);
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
+      is_running_.clear(std::memory_order_release);
       return {};
     }
     auto tensor = MSTensor(impl);
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
+      is_running_.clear(std::memory_order_release);
       return {};
     }
     res[i] = tensor;
   }
+  is_running_.clear(std::memory_order_release);
   return res;
 }
 
 Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
                                         std::map<std::string, unsigned int> *outputGLTexture) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   MS_LOG(INFO) << "Bind GLTexture2D to Input MsTensors and Output MsTensors";
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteError;
   }
   auto status = session_->BindGLTexture2DMemory(inputGLTexture, outputGLTexture);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Bing OpenGL Texture to OpenCl Memory failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteError;
   }
+  is_running_.clear(std::memory_order_release);
   return kSuccess;
 }
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
   if (inputs.empty()) {
     MS_LOG(ERROR) << "Inputs is null.";
+    is_running_.clear(std::memory_order_release);
     return kLiteInputParamInvalid;
   }
   if (dims.empty()) {
     MS_LOG(ERROR) << "Dims is null.";
+    is_running_.clear(std::memory_order_release);
     return kLiteInputParamInvalid;
   }
   if (inputs.size() != dims.size()) {
     MS_LOG(ERROR) << "The size of inputs does not match the size of dims.";
+    is_running_.clear(std::memory_order_release);
     return kLiteInputParamInvalid;
   }
   auto model_inputs = session_->GetInputs();
   if (model_inputs.empty()) {
     MS_LOG(ERROR) << "The inputs of model is null.";
+    is_running_.clear(std::memory_order_release);
     return kLiteParamInvalid;
   }
   if (inputs.size() != model_inputs.size()) {
     MS_LOG(ERROR) << "The size of inputs is incorrect.";
+    is_running_.clear(std::memory_order_release);
     return kLiteInputParamInvalid;
   }
   std::vector<lite::Tensor *> inner_input;
@@ -874,33 +1084,42 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
     auto input = inputs[i];
     if (input.impl_ == nullptr) {
       MS_LOG(ERROR) << "Input tensor " << input.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(input.impl_);
     if (lite_impl == nullptr || lite_impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Input tensor " << input.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     inner_input[i] = lite_impl->lite_tensor();
     std::vector<int32_t> shape = TruncateShape(dims[i], inner_input[i]->data_type(), inner_input[i]->Size(), false);
     if (shape.empty() && !(dims[i].empty())) {
       MS_LOG(ERROR) << "Input dims[" << i << "] is invalid.";
+      is_running_.clear(std::memory_order_release);
       return kLiteParamInvalid;
     }
     truncated_shape[i] = shape;
   }
   auto ret = session_->Resize(inner_input, truncated_shape);
+  is_running_.clear(std::memory_order_release);
   return static_cast<StatusCode>(ret);
 }
 
 Status ModelImpl::UpdateWeights(const std::vector<MSTensor> &new_weights) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
   if (new_weights.empty()) {
     MS_LOG(ERROR) << "New weights are empty.";
+    is_running_.clear(std::memory_order_release);
     return kLiteInputParamInvalid;
   }
   std::vector<lite::Tensor *> inner_weights;
@@ -909,11 +1128,13 @@ Status ModelImpl::UpdateWeights(const std::vector<MSTensor> &new_weights) {
     auto weight = new_weights[i];
     if (weight.impl_ == nullptr) {
       MS_LOG(ERROR) << "Weight tensor " << weight.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(weight.impl_);
     if (lite_impl == nullptr || lite_impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Weight tensor " << weight.Name() << " is null.";
+      is_running_.clear(std::memory_order_release);
       return kLiteInputTensorError;
     }
     inner_weights[i] = lite_impl->lite_tensor();
@@ -922,36 +1143,52 @@ Status ModelImpl::UpdateWeights(const std::vector<MSTensor> &new_weights) {
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "UpdateWeights failed, and the origin weights may have been changed.";
   }
+  is_running_.clear(std::memory_order_release);
   return static_cast<StatusCode>(ret);
 }
 
 Status ModelImpl::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
   auto ret = session_->SetupVirtualBatch(virtual_batch_multiplier, lr, momentum);
+  is_running_.clear(std::memory_order_release);
   return static_cast<StatusCode>(ret);
 }
 
 Status ModelImpl::SetLearningRate(float learning_rate) {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return kLiteError;
+  }
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Model has not been called Build, or Model Build has failed";
+    is_running_.clear(std::memory_order_release);
     return kLiteNullptr;
   }
   auto ret = session_->SetLearningRate(learning_rate);
+  is_running_.clear(std::memory_order_release);
   return static_cast<StatusCode>(ret);
 }
 
 float ModelImpl::GetLearningRate() {
-  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (is_running_.test_and_set(std::memory_order_acquire)) {
+    MS_LOG(ERROR) << "Model not support multi-threading.";
+    return 0.0;
+  }
   if (session_ == nullptr) {
     MS_LOG(WARNING) << "Model has not been called Build, or Model Build has failed";
     return 0.0;
   }
-  return session_->GetLearningRate();
+  auto res = session_->GetLearningRate();
+  is_running_.clear(std::memory_order_release);
+  return res;
 }
 
 lite::LiteSession *ModelImpl::CreateLiteSession(const std::shared_ptr<lite::InnerContext> &context) {
