@@ -459,12 +459,12 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     }
   }
 
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_inputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_inputs() const {
     return send_recv_pairs_for_parallel_op_inputs_;
   }
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_outputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_outputs() const {
     return send_recv_pairs_for_parallel_op_outputs_;
   }
 
@@ -513,6 +513,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
       return AnfWithOutIndex{nullptr, 0};
     }
     return iter->second;
+  }
+  void AddToTupleBackendFrontAnfIndexMap(const AnfNodePtr &back_node, const AnfWithOutIndex &front_node) {
+    tuple_backend_front_anf_index_map_[back_node] = front_node;
   }
   const HashMap<AnfNodePtr, AnfWithOutIndex> &InternalParameterToFrontNodeMap() const {
     return internal_parameter_to_front_node_map_;

@@ -7,6 +7,7 @@ file(GLOB_RECURSE D_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "ascend_kernel_mod.cc"
     "acl/*.cc"
     "tbe/*.cc"
+    "ge/*.cc"
     "host/*.cc"
     "aicpu/*.cc"
     "rts/*.cc"
@@ -28,7 +29,6 @@ file(GLOB_RECURSE INTERNAL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "internal/*.cc"
 )
 add_compile_definitions(ENABLE_D)
-
 if(ENABLE_SECURITY)
     list(REMOVE_ITEM D_SRC_LIST "rts/profiling_kernel_mod.cc")
 endif()
@@ -39,6 +39,7 @@ endif()
 
 file(GLOB_RECURSE SRC_IN_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "acl/*.cc"
+        "ge/*.cc"
         "host/*.cc"
         "hccl/*.cc"
         "rts/*.cc"

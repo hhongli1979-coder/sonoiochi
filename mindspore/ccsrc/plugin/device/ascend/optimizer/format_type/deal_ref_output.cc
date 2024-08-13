@@ -25,12 +25,14 @@
 #include "ops/op_def.h"
 #include "plugin/device/ascend/optimizer/format_type/utils.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
+#include "plugin/device/ascend/kernel/ge/ge_kernel_mod.h"
 #include "kernel/oplib/oplib.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_graph.h"
 #include "include/backend/optimizer/helper.h"
 #include "transform/acl_ir/ge_adapter_info.h"
+#include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
 
 namespace mindspore {
 namespace opt {
@@ -41,6 +43,20 @@ std::unordered_map<size_t, size_t> GetRefInfoMaps(const CNodePtr &cnode) {
   auto kernel_type = AnfAlgo::GetKernelType(cnode);
   if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE) {
     return ref_infos;
+  }
+
+  if (kernel_type == KernelType::GE_KERNEL) {
+    if (!common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCallGE)) {
+      MS_LOG(EXCEPTION) << "Current node must be callinline! but got " << cnode->DebugString();
+    }
+    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+    if (kernel_mod == nullptr) {
+      return ref_infos;
+    }
+    auto ge_ref = dynamic_cast<kernel::GeKernelMod *>(kernel_mod)->io_indexes();
+    for (auto [input_idx, output_idx] : ge_ref) {
+      ref_infos[output_idx] = input_idx;
+    }
   }
 
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
@@ -180,6 +196,11 @@ AnfNodePtr DealRefOutput::AddAdditionalToRefOutput(const FuncGraphPtr &func_grap
     builder.SetInputsKernelObjectType({kernel::KernelObjectType::TENSOR});
     builder.SetOutputsKernelObjectType({kernel::KernelObjectType::TENSOR});
     AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), identity_node.get());
+
+    // kernel_mod
+    auto kernel_mod_ptr = kernel::AclOpBuild(identity_node);
+    MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, identity_node.get());
 
     final_node = identity_node;
     MS_LOG(INFO) << "DealRefOutput add Identity node " << final_node->fullname_with_scope();

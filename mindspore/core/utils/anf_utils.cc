@@ -327,13 +327,13 @@ size_t AnfUtils::GetOutputTensorNum(const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(last_type);
     // Some nodes could have monad outputs like RpcRecv. We need to jump these outputs.
     if (NeedJumpMonadOutput(node) && last_type->isa<MonadType>()) {
-      for (size_t i = 0; i < tuple_type->elements().size(); i++) {
-        auto tuple_type_elem = tuple_type->elements()[i];
-        MS_EXCEPTION_IF_NULL(tuple_type_elem);
-        if (tuple_type_elem->isa<MonadType>()) {
-          res = i;
+      auto elements = tuple_type->elements();
+      for (auto iter = elements.rbegin(); iter != elements.rend(); ++iter) {
+        MS_EXCEPTION_IF_NULL(*iter);
+        if (!(*iter)->isa<MonadType>()) {
           break;
         }
+        --res;
       }
     }
   } else if (type->isa<List>()) {
@@ -603,7 +603,7 @@ bool AnfUtils::NeedJumpMonadOutput(const AnfNodePtr &node) {
   }
 
   std::vector<std::string> jump_monad_output_nodes = {kRpcRecvOpName, prim::kPrimConditionSwitch->name(),
-                                                      prim::kPrimConditionGather->name()};
+                                                      prim::kPrimConditionGather->name(), prim::kPrimCallGE->name()};
   if (std::find(jump_monad_output_nodes.begin(), jump_monad_output_nodes.end(), GetCNodeName(cnode)) !=
       jump_monad_output_nodes.end()) {
     return true;
