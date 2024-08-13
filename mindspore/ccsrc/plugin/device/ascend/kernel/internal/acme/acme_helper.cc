@@ -46,7 +46,8 @@ acme::DataType TransAcmeDataType(TypeId ms_type) {
 
   auto iter = kMSTypeToAcmeType.find(ms_type);
   if (iter == kMSTypeToAcmeType.end()) {
-    MS_LOG(EXCEPTION) << "Type " << ms_type << " is not supported in Acme";
+    MS_LOG(WARNING) << "Type " << ms_type << " is not supported in Acme";
+    return acme::DataType::kTypeUnknown;
   }
 
   return iter->second;
