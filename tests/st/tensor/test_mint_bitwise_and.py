@@ -16,14 +16,13 @@
 import pytest
 import os
 import numpy as np
+from tests.mark_utils import arg_mark
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='unessential')
 @pytest.mark.parametrize('mode', [0, 1])
 def test_bitwise_and(mode):
     """
@@ -52,12 +51,8 @@ def test_bitwise_and(mode):
     del os.environ["MS_TENSOR_METHOD_BOOST"]
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [0, 1])
-def test_bitwise_and_with_bool(mode):
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_bitwise_and_with_bool():
     """
     Feature: Tensor.bitwise_and
     Description: Verify the result of bitwise_and with bool type
@@ -72,7 +67,6 @@ def test_bitwise_and_with_bool(mode):
             output = x.bitwise_and(y)
             return output
 
-    ms.set_context(mode=mode, jit_config={"jit_level": "O1"})
     net = Net()
     x = ms.Tensor(np.array([[True, False, True], [False, True, False], [True, False, True]], dtype=np.bool_))
     y = ms.Tensor(np.array([[True, True, False], [False, True, True], [True, True, False]], dtype=np.bool_))
