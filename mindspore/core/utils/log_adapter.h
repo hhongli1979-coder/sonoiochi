@@ -199,6 +199,7 @@ enum SubModuleId : int {
   SM_SYMBOLIC_SHAPE,     // symbolic shape
   SM_GRAPH_KERNEL,       // graph kernel fusion
   SM_MINDIO,             // mindio tpp
+  SM_TRANSFORMER_BOOST,  // transformer boost
   NUM_SUBMODUES,         // number of submodules
 };
 
@@ -249,9 +250,10 @@ enum VLogLevel : int {
   VL_GE = COMPONENT_START + (SM_GE - 1) * COMPONENT_RANGE,  // 30. GraphEngine
   VL_ASCEND_KERNEL_SELECT = VL_GE,                          // print ascend kernel select
 
-  VL_API = COMPONENT_START + (SM_API - 1) * COMPONENT_RANGE,                        // 31. MindAPI
-  VL_SYMBOLIC_SHAPE = COMPONENT_START + (SM_SYMBOLIC_SHAPE - 1) * COMPONENT_RANGE,  // 32. symbolic shape
-  VL_GRAPH_KERNEL = COMPONENT_START + (SM_GRAPH_KERNEL - 1) * COMPONENT_RANGE,      // 33. graph kernel fusion
+  VL_API = COMPONENT_START + (SM_API - 1) * COMPONENT_RANGE,                              // 31. MindAPI
+  VL_SYMBOLIC_SHAPE = COMPONENT_START + (SM_SYMBOLIC_SHAPE - 1) * COMPONENT_RANGE,        // 32. symbolic shape
+  VL_GRAPH_KERNEL = COMPONENT_START + (SM_GRAPH_KERNEL - 1) * COMPONENT_RANGE,            // 33. graph kernel fusion
+  VL_TRANSFORMER_BOOST = COMPONENT_START + (SM_TRANSFORMER_BOOST - 1) * COMPONENT_RANGE,  // 34. transformer boost
 
   VL_USER_CUSTOM = NUM_ALIGN(COMPONENT_START + (NUM_SUBMODUES - 1) * COMPONENT_RANGE,
                              COMPONENT_START),  // start of user defined vlog level

@@ -839,6 +839,7 @@ const std::string GetSubModuleName(SubModuleId module_id) {
     "SYMBOLIC_SHAPE",     // SM_SYMBOLIC_SHAPE
     "GRAPH_KERNEL",       // SM_GRAPH_KERNEL
     "MINDIO",             // SM MINDIO
+    "TRANSFORMER_BOOST",  // SM_TRANSFORMER_BOOST
   };
   return sub_module_names[IntToSize(module_id % NUM_SUBMODUES)];
 }

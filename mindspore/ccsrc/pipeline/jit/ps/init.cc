@@ -46,7 +46,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
-
+#include "pipeline/transformer_boost/transformer_boost.h"
 #include "pybind_api/gil_scoped_long_running.h"
 
 #ifndef ENABLE_SECURITY
@@ -136,6 +136,14 @@ void RegFrameworkPythonProfileRecorder(py::module *m) {
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
 
+void RegTransformerBoost(const py::module *m) {
+  (void)py::class_<pipeline::TransformerBoost, std::shared_ptr<pipeline::TransformerBoost>>(*m, "TransformerBoost")
+    .def(py::init<const std::string &, const std::string &>())
+    .def("init", &pipeline::TransformerBoost::Init, "init")
+    .def("forward", &pipeline::TransformerBoost::Forward, "forward")
+    .def("set_kv_cache", &pipeline::TransformerBoost::SetKVCache, "set_kv_cache")
+    .def("set_weights", &pipeline::TransformerBoost::SetWeight, "set_weights");
+}
 }  // namespace profiler
 }  // namespace mindspore
 #endif  // ENABLE_SECURITY
@@ -182,6 +190,7 @@ void RegModule(py::module *m) {
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
   mindspore::ops::RegOpEnum(m);
+  mindspore::profiler::RegTransformerBoost(m);
 }
 
 void RegModuleHelper(py::module *m) {
