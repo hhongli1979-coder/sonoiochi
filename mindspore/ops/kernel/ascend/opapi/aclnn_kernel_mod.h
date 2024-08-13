@@ -35,6 +35,7 @@
 #include "transform/acl_ir/op_api_exec.h"
 #include "transform/acl_ir/op_api_util.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "mindspore/ops/kernel/ascend/opapi/aclnn_kernel_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -256,42 +257,6 @@ class AclnnKernelMod : public KernelMod {
   }
 
  protected:
-  template <size_t N, std::size_t... Is>
-  auto GetTupleFrontImpl(const std::vector<KernelTensor *> &vecs, std::index_sequence<Is...>) {
-    return std::make_tuple(vecs[Is]...);
-  }
-
-  template <size_t N>
-  auto GetTupleFront(const std::vector<KernelTensor *> &vecs) {
-    return GetTupleFrontImpl<N>(vecs, std::make_index_sequence<N>());
-  }
-
-  template <typename T, typename... Vecs>
-  std::vector<T> ConcatVecs(const std::vector<T> &vec, const Vecs &... vecs) {
-    std::vector<T> result = vec;
-    (result.insert(result.end(), vecs.begin(), vecs.end()), ...);
-    return result;
-  }
-
-  template <typename T, typename... Vecs>
-  std::vector<T> ConcatVecs(const Vecs &... vecs) {
-    static_assert((std::is_same_v<T, typename Vecs::value_type> && ...), "All vectors must have the same type!");
-    std::vector<T> result;
-    (result.insert(result.end(), vecs.begin(), vecs.end()), ...);
-    return result;
-  }
-
-  template <size_t N, typename... Ts>
-  auto GetKernelTuple(const std::vector<Ts> &... vecs) {
-    const auto &new_vec = ConcatVecs(vecs...);
-    if (new_vec.size() != N) {
-      MS_LOG(EXCEPTION) << op_type_ << "'s config op input and output's size must be same, but get " << N << " with "
-                        << new_vec.size();
-    }
-    const auto &result = GetTupleFront<N>(new_vec);
-    return result;
-  }
-
   aclOpExecutor *executor_{nullptr};
   CallBackFunc release_func_{nullptr};
   std::string op_type_;
@@ -318,7 +283,7 @@ using AclnnKernelModPtrList = std::vector<AclnnKernelModPtr>;
     ~Aclnn##TYPE##KernelMod() = default;                                                                              \
     void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,                                                  \
                           const std::vector<KernelTensor *> &outputs) override {                                      \
-      const auto &res_tuple = this->GetKernelTuple<N>(inputs, outputs);                                               \
+      const auto &res_tuple = GetKernelTuple<N>(inputs, outputs);                                               \
       std::apply([this](const auto &... args) { GetWorkspaceForResize(args...); }, res_tuple);                        \
     }                                                                                                                 \
     bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,              \
@@ -330,7 +295,7 @@ using AclnnKernelModPtrList = std::vector<AclnnKernelModPtr>;
    private:                                                                                                           \
     template <typename... Ts>                                                                                         \
     void CallRun(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const std::vector<Ts> &... vecs) {   \
-      const auto &res_tuple = this->GetKernelTuple<N>(vecs...);                                                       \
+      const auto &res_tuple = GetKernelTuple<N>(vecs...);                                                       \
       std::apply(                                                                                                     \
         [this, stream_ptr, &workspace](const auto &... args) { return this->RunOp(stream_ptr, workspace, args...); }, \
         res_tuple);                                                                                                   \
