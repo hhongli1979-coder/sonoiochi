@@ -41,6 +41,7 @@ constexpr auto kIteration = "iteration";
 constexpr auto kInputOutput = "input_output";
 constexpr auto kKernels = "kernels";
 constexpr auto kSupportDevice = "support_device";
+constexpr auto kOverflowNumber = "overflow_number";
 constexpr auto kEnable = "enable";
 constexpr auto kOpDebugMode = "op_debug_mode";
 constexpr auto kTransFlag = "trans_flag";
@@ -494,6 +495,7 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   ParseInputOutput(*input_output);
   ParseKernels(*kernels);
   ParseSupportDevice(*support_device);
+  ParseOverflowNumber(*common_dump_settings);  // The overflow number field is optional.
   if (!e2e_dump_enabled_) {
     ParseOpDebugMode(*op_debug_mode);
     ParseFileFormat(
@@ -579,6 +581,21 @@ void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
     if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
       MS_LOG(EXCEPTION) << "Cell dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
     }
+  }
+}
+
+void DumpJsonParser::ParseOverflowNumber(const nlohmann::json &content) {
+  auto json_iter = content.find(kOverflowNumber);
+  if (json_iter != content.end()) {
+    CheckJsonUnsignedType(*json_iter, kOverflowNumber);
+    overflow_number_ = *json_iter;
+    const uint32_t min_input_num = 0;
+    if (overflow_number_ < min_input_num) {
+      MS_LOG(EXCEPTION) << "Dump config parse failed, overflow_number should be less than 0, but got "
+                        << overflow_number_;
+    }
+  } else {
+    overflow_number_ = 0
   }
 }
 
@@ -951,6 +968,8 @@ void DumpJsonParser::JsonConfigToString() {
   cur_config.append(std::to_string(static_cast<int>(e2e_dump_enabled_)));
   cur_config.append(" async_dump_enable:");
   cur_config.append(std::to_string(static_cast<int>(async_dump_enabled_)));
+  cur_config.append("overflow_number:");
+  cur_config.append(std::to_string(overflow_number_));
   MS_LOG(INFO) << cur_config;
 }
 
