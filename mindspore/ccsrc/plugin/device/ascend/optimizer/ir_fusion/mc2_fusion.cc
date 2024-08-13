@@ -16,10 +16,12 @@
 #include <set>
 #include <memory>
 #include <algorithm>
+#include "base/base.h"
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/mc2_fusion.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "op_def/math_ops.h"
 #include "op_def/other_ops.h"
@@ -55,10 +57,11 @@ bool IsBpropNode(const AnfNodePtr &node) {
   return node->fullname_with_scope().find("Gradients") == 0;
 }
 
-bool IsKbkMode() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->IsKByKExecutorMode();
+bool IsKbkMode(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  return !kernel_graph->is_graph_run_mode();
 }
 
 ShapeVector GetShape(const AnfNodePtr &node) {
@@ -159,7 +162,7 @@ const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const An
     return nullptr;
   }
 
-  if (IsKbkMode()) {
+  if (IsKbkMode(func_graph)) {
     if (mc2_fusion_level != kMC2NotFusion && mc2_fusion_level != kMC2FusionForward &&
         mc2_fusion_level != kMC2FusionBackward && mc2_fusion_level != kMC2FusionFull) {
       MS_LOG(DEBUG) << "In KBK mode MC2 fusion level is " << mc2_fusion_level << ", only support 0, 1, 2, 3.";
@@ -227,7 +230,7 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   // add attr
   auto reduce_scatter_prim = GetCNodePrimitive(reduce_scatter_cnode);
   auto rank_list_attr = reduce_scatter_prim->GetAttr(kAttrRankList);
-  if (!IsKbkMode()) {
+  if (!IsKbkMode(func_graph)) {
     MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
     auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
     // Only support 8p comm group currently.
@@ -306,7 +309,7 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
   // add attr
   auto all_gather_prim = GetCNodePrimitive(all_gather_cnode);
   auto rank_list_attr = all_gather_prim->GetAttr(kAttrRankList);
-  if (!IsKbkMode()) {
+  if (!IsKbkMode(func_graph)) {
     MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
     auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
     // Only support 8p comm group currently.
