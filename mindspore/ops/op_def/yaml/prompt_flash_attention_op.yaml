@@ -46,7 +46,7 @@ prompt_flash_attention:
       prim_init: True
     pre_tokens:
       dtype: int
-      default: 2147483547
+      default: 2147483647
       prim_init: True
     next_tokens:
       dtype: int
