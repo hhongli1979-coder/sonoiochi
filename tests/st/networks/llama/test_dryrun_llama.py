@@ -31,7 +31,7 @@ from mindformers.models.llama.llama_config import LlamaConfig
 from mindformers.models.llama.llama import LlamaForCausalLM
 from mindformers import Trainer, TrainingArguments
 
-ms.set_context(jit_config={"jit_level": "O2"}, save_graphs=True, save_graphs_path="./")
+ms.set_context(jit_config={"jit_level": "O2"})
 ms.set_context(mode=ms.GRAPH_MODE)
 ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL,
                              gradients_mean=True,
@@ -145,6 +145,7 @@ def run_llama():
     parser.add_argument(
         '--test_mode', default="", type=str, help='test_mode.')
     args = parser.parse_args()
+    ms.set_context(save_graphs=True, save_graphs_path=f"./{args.test_mode}")
     if args.test_mode == "pipeline":
         run_llama_pipeline()
     elif args.test_mode == "grad_accu":
