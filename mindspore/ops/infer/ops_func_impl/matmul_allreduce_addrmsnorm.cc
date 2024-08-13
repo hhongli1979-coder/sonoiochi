@@ -38,10 +38,7 @@ namespace mindspore {
 namespace ops {
 abstract::BaseShapePtr MatmulAllReduceAddRmsNormFuncImpl::InferShape(const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) const {
-  // Get Input Tensor ShapePtr
   MS_EXCEPTION_IF_NULL(primitive);
-  auto op_name = primitive->name();
-  // MS_LOG(ERROR) << "Call infershape1 start " << "op: " << op_name;
   auto x1_shapePtr = input_args[kInputIndex0]->GetShape();
   auto x2_shapePtr = input_args[kInputIndex1]->GetShape();
   auto bias_shapePtr = input_args[kInputIndex2]->GetShape();
@@ -53,14 +50,12 @@ abstract::BaseShapePtr MatmulAllReduceAddRmsNormFuncImpl::InferShape(const Primi
   MS_EXCEPTION_IF_NULL(residual_shapePtr);
   MS_EXCEPTION_IF_NULL(gamma_shapePtr);
 
-  // Get Input Tensor ShapeVector
   auto x1_shape = x1_shapePtr->GetShapeVector();
   auto x2_shape = x2_shapePtr->GetShapeVector();
   auto bias_shape = bias_shapePtr->GetShapeVector();
   auto residual_shape = residual_shapePtr->GetShapeVector();
   auto gamma_shape = gamma_shapePtr->GetShapeVector();
 
-  // Return Dynamic Rank Shape
   if (IsDynamicRank(x1_shape) || IsDynamicRank(x2_shape) || IsDynamicRank(bias_shape) || IsDynamicRank(residual_shape)
       || IsDynamicRank(gamma_shape)) {
       auto any_shape =
@@ -69,19 +64,8 @@ abstract::BaseShapePtr MatmulAllReduceAddRmsNormFuncImpl::InferShape(const Primi
       return std::make_shared<abstract::TupleShape>(shapes_list);
   }
 
-  // Return Output Shape
   ShapeVector y_shape = residual_shape;
   ShapeVector normOut_shape = residual_shape;
-  // MS_LOG(ERROR) << "y_shape: ";
-  // for (size_t i = 0; i < y_shape.size(); i++) {
-  //   MS_LOG(ERROR) << y_shape[i] << " ";
-  // }
-
-  // MS_LOG(ERROR) << "normOut_shape: ";
-  // for (size_t i = 0; i < normOut_shape.size(); i++) {
-  //   MS_LOG(ERROR) << normOut_shape[i] << " ";
-  // }
-
   std::vector<BaseShapePtr> shapes_list;
   (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(y_shape));
   (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(normOut_shape));
@@ -91,7 +75,6 @@ abstract::BaseShapePtr MatmulAllReduceAddRmsNormFuncImpl::InferShape(const Primi
 
 TypePtr MatmulAllReduceAddRmsNormFuncImpl::InferType(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) const {
-  // MS_LOG(ERROR) << "Call infertype1 start op MatmulAllReduceAddRmsNorm";
   MS_EXCEPTION_IF_NULL(primitive);
   auto residual_typePtr = input_args[kInputIndex3]->GetType();
   auto context = MsContext::GetInstance();
@@ -103,21 +86,20 @@ TypePtr MatmulAllReduceAddRmsNormFuncImpl::InferType(const PrimitivePtr &primiti
 
 ShapeArray MatmulAllReduceAddRmsNormFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                          const ValuePtrList &input_values) const {
-  // MS_LOG(ERROR) << "Call infershape2 start op MatmulAllReduceAddRmsNorm";
   MS_EXCEPTION_IF_NULL(primitive);
   const auto &residual_tensor = input_values[kInputIndex3]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(residual_tensor);
-
   auto output_shape = residual_tensor->shape();
+
   return {output_shape, output_shape};
 }
 
 TypePtrList MatmulAllReduceAddRmsNormFuncImpl::InferType(const PrimitivePtr &primitive,
                                                          const ValuePtrList &input_values) const {
-  // MS_LOG(ERROR) << "Call infertype2 start op MatmulAllReduceAddRmsNorm";
   MS_EXCEPTION_IF_NULL(primitive);
   const auto &residual_tensor = input_values[kInputIndex3]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(residual_tensor);
+  
   return {residual_tensor->Dtype(), residual_tensor->Dtype()};
 }
 

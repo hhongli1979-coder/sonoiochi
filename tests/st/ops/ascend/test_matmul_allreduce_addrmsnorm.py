@@ -69,22 +69,18 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
 
-    # generate random inputs
-    b, s, k, n = 2, 3, 4, 3
-    # x1_shape = (b, s, k)
+    s, k, n = 3, 4, 3
     x1_shape = (s, k)
     x2_shape = (k, n)
-    bias_shape = n
-    # residual_shape = (b, s, n)
+    bias_shape = (n)
     residual_shape = (1, s, n)
-    gamma_shape = n
-
+    gamma_shape = (n)
 
     x1 = generate_random_input(x1_shape, np.float32)
     x2 = generate_random_input(x2_shape, np.float32)
-    bias = np.random.randn(bias_shape).astype(np.float32)
-    gamma = np.random.randn(gamma_shape).astype(np.float32)
+    bias = generate_random_input(bias_shape, np.float32)
     residual = generate_random_input(residual_shape, np.float32)
+    gamma = generate_random_input(gamma_shape, np.float32)
 
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
@@ -97,29 +93,13 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     # calculate
     matmulallreduceaddrmsnormnet = MatmulAllReduceAddRmsNormNet()
     matmul_allreduce_add_rmsnormnet = Matmul_AllReduce_Add_RmsNormNet(epsilon)
-
-    if mode == context.PYNATIVE_MODE:
-        print("\n-----------------------PYNATIVE_MODE-----------------------")
-    else:
-        print("-----------------------KBK_MODE-----------------------")
     
     if mode == context.GRAPH_MODE:
         matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
-        # matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
 
     expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
-    print("expect_output: ")
-    print(expect_output)
-    
     output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, group, epsilon)
-    print("output: ")
-    print(output)
 
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=4e-3, atol=4e-3)
     assert np.allclose(output[1].float().asnumpy(), expect_output[1].float().asnumpy(), rtol=4e-3, atol=4e-3)
-
-if __name__ == "__main__":
-    # test_matmul_allreduce_addrmsnorm_forward()
-    # test_matmul_allreduce_addrmsnorm_forward(context.GRAPH_MODE, mstype.bfloat16)
-    print("test_matmul_allreduce_addrmsnorm_forward success!!!")

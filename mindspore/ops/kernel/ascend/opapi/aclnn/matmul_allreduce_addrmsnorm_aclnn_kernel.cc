@@ -27,7 +27,6 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-
 std::string GetCommName(const std::string &group) {
     return device::ascend::AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
 }
@@ -40,7 +39,6 @@ MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, con
   auto commTurn = inputs[kIndex8]->GetValueWithCheck<int64_t>();
   auto streamMode = inputs[kIndex9]->GetValueWithCheck<int64_t>();
   auto inner_hccl_comm_name = GetCommName(group);
-  // MS_LOG(ERROR) << "group name: " << inner_hccl_comm_name;
   
   return std::make_tuple(inner_hccl_comm_name, eps, reduceOp, commTurn, streamMode);
 }
