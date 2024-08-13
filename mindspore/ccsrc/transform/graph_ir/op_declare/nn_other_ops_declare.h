@@ -40,6 +40,14 @@ DECLARE_OP_USE_OUTPUT(EmbeddingTableFind)
 DECLARE_OP_ADAPTER(EmbeddingTableFindAndInit)
 DECLARE_OP_USE_OUTPUT(EmbeddingTableFindAndInit)
 
+// EmbeddingApplySgd
+DECLARE_OP_ADAPTER(EmbeddingApplySgd)
+DECLARE_OP_USE_OUTPUT(EmbeddingApplySgd)
+
+// EmbeddingApplyRmsprop
+DECLARE_OP_ADAPTER(EmbeddingApplyRmsprop)
+DECLARE_OP_USE_OUTPUT(EmbeddingApplyRmsprop)
+
 // EmbeddingApplyFtrl
 DECLARE_OP_ADAPTER(EmbeddingApplyFtrl)
 DECLARE_OP_USE_OUTPUT(EmbeddingApplyFtrl)
@@ -71,4 +79,9 @@ DECLARE_OP_USE_OUTPUT(EmbeddingTableExport)
 // FakeRemoteLookupUniqued
 DECLARE_OP_ADAPTER(FakeRemoteLookupUniqued)
 DECLARE_OP_USE_OUTPUT(FakeRemoteLookupUniqued)
+
+// EmbeddingTableEvict
+DECLARE_OP_ADAPTER(EmbeddingTableEvict)
+DECLARE_OP_USE_OUTPUT(EmbeddingTableEvict)
+
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_OTHER_OPS_DECLARE_H_
