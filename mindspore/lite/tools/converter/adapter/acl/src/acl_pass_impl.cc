@@ -77,6 +77,7 @@
 #include "tools/optimizer/graph/attr_to_args_pass.h"
 #include "tools/optimizer/fusion/ffn_fusion.h"
 #include "tools/optimizer/fusion/gnsnz_pass.h"
+#include "tools/optimizer/fusion/ffn_cust_pass.h"
 #include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
@@ -106,6 +107,7 @@ constexpr auto kLayerNormV3Fusion = "LayerNormV3Fusion";
 constexpr auto kFuseAddAndLayernorm = "FuseAddAndLayernorm";
 constexpr auto kCustomOpFFNFusion = "FFNFusion";
 constexpr auto kCustomOpGNSNZPass = "GNSNZPass";
+constexpr auto kCustomOpFFNCustPass = "FFNCustPass";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
 constexpr auto kFuncType = "func_type";
@@ -645,6 +647,10 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFN") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using FFN";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNFusion}), lite::RET_ERROR, "FFN op pass failed.");
+  } else if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFNCust") != plugin_custom_ops.end()) {
+    MS_LOG(INFO) << "using FFNCust";
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNCustPass}), lite::RET_ERROR,
+                      "FFNCust op pass failed.");
   }
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
       find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "LayerNormV3") != plugin_custom_ops.end()) {
