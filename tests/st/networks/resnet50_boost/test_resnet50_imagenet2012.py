@@ -13,10 +13,10 @@
 # limitations under the License.
 # ============================================================================
 import os
-import pytest
 import numpy as np
 
 import mindspore as ms
+from tests.mark_utils import arg_mark
 from tests.st.networks import utils
 from tests.st.utils import test_utils
 
