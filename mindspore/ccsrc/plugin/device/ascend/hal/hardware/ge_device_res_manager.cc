@@ -527,21 +527,36 @@ int GeDeviceResManager::StressDetect() const {
 // The format for exchanging free device memory and info of parameters between send/receive size is as bellow:
 // +-----------------------------------------------------------------------+
 // + int64_t    | int64_t     | int64_t    | int64_t    | ... | int64_t    |
-// + freeMemory | numOfParams | sizeParam1 | sizeParam1 | ... | sizeParamN |
+// + freeMemory | numOfParams | sizeParam1 | sizeParam2 | ... | sizeParamN |
 // +-----------------------------------------------------------------------+
 // If parameter K's device address is not allocated, the `sizeParamK` is filled with `-1`.
 
+namespace {
+int64_t AlignSize(int64_t num, int64_t align_value) { return (num + align_value - 1) / align_value * align_value; }
+}  // namespace
+
 class DataExchangeInfo {
+ public:
   DataExchangeInfo(const std::vector<tensor::TensorPtr> &params, size_t device_free_size) {
     data_.resize(params.size() + kDataExchangeInfoHeadSize);
     data_[0] = static_cast<int64_t>(device_free_size);
     data_[1] = static_cast<int64_t>(params.size());
+
+    constexpr int64_t align_value = 8;
     for (size_t i = 0; i < params.size(); ++i) {
       auto &tensor = params[i];
-      data_[kDataExchangeInfoHeadSize + i] =
-        (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr)
-          ? -1
-          : static_cast<int64_t>(tensor->Size());
+      auto tensor_size = (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr)
+                           ? -1
+                           : static_cast<int64_t>(tensor->Size());
+      data_[kDataExchangeInfoHeadSize + i] = tensor_size;
+      if (tensor_size < 0) {
+        continue;
+      }
+      auto aligned_value = AlignSize(tensor_size, align_value);
+      size_sum_ += aligned_value;
+      if (aligned_value > size_max_) {
+        size_max_ = aligned_value;
+      }
     }
   }
 
@@ -550,10 +565,14 @@ class DataExchangeInfo {
   int64_t GetSizeOfParam(int param_idx) { return data_[kDataExchangeInfoHeadSize + param_idx]; }
   const int64_t *GetData() { return data_.data(); }
   const size_t GetSize() { return data_.size(); }
+  int64_t GetSizeSum() const { return size_sum_; }
+  int64_t GetSizeMax() const { return size_max_; }
 
  private:
   static constexpr size_t kDataExchangeInfoHeadSize = 2;  // freeDeviceMemory + numberOfParameters
   std::vector<int64_t> data_;
+  int64_t size_sum_ = 0;
+  int64_t size_max_ = 0;
 };
 
 int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
@@ -579,6 +598,83 @@ int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, i
   MS_LOG(WARNING) << "device_hbm_free_size=" << device_hbm_free_size / 1024 / 1024
                   << "MB, device_hbm_total_size=" << device_hbm_total_size / 1024 / 1024;
 
+  DataExchangeInfo exchange_info(params, device_hbm_free_size);
+  if (device_hbm_free_size <= static_cast<size_t>(exchange_info.GetSizeMax())) {
+    MS_LOG(ERROR) << "Free device memory size(" << device_hbm_free_size << ") is less then max size of parameter("
+                  << exchange_info.GetSizeMax() << ")";
+    return 1;
+  }
+
+  constexpr uint32_t default_stream_id = 0;
+  size_t xchg_info_size = exchange_info.GetSize() * sizeof(int64_t);
+  void *xchg_dev_ptr = AllocateMemory(xchg_info_size, default_stream_id);
+  if (xchg_dev_ptr == nullptr) {
+    MS_LOG(ERROR) << "Allocate device memory of size " << xchg_info_size << " failed.";
+    return 1;
+  }
+
+  // get rank id
+  auto var_rank_id = common::GetEnv("RANK_ID");
+  if (var_rank_id.empty()) {
+    MS_LOG(EXCEPTION) << "Environment var RANK_ID does not exist";
+  }
+  int rank_id = 0;
+  try {
+    rank_id = std::stoi(var_rank_id);
+  } catch (...) {
+    rank_id = -1;
+  }
+  if (rank_id < 0) {
+    MS_LOG(EXCEPTION) << "Ignore invalid value of environment var RANK_ID: " << var_rank_id;
+  }
+
+  // exchange info parameter info:
+  std::vector<int64_t> remote_info(exchange_info.GetSize());
+
+  if (rank_id == src_rank) {
+    // send node
+    // 1. send local device memory and param info to remote
+    if (aclrtMemcpy(xchg_dev_ptr, xchg_info_size, exchange_info.GetData(), xchg_info_size, ACL_MEMCPY_HOST_TO_DEVICE) !=
+        ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Copy exchange info from host to device fail.";
+      return 1;
+    }
+
+    hccl::HcclAdapter::GetInstance().HcclSend(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_ptr,
+                                              communicator);
+
+    // 2. receive device memory and param info from remote to local
+    hccl::HcclAdapter::GetInstance().HcclRecv(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_ptr,
+                                              communicator);
+    if (aclrtMemcpy(remote_info.data(), xchg_info_size, xchg_dev_ptr, xchg_info_size, ACL_MEMCPY_DEVICE_TO_HOST) !=
+        ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Copy exchange info from device to host fail.";
+      return 1;
+    }
+  } else {
+    // receive node
+    // 1. receive device memory and param info from remote to local
+    hccl::HcclAdapter::GetInstance().HcclRecv(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank, stream_ptr,
+                                              communicator);
+    if (aclrtMemcpy(remote_info.data(), xchg_info_size, xchg_dev_ptr, xchg_info_size, ACL_MEMCPY_DEVICE_TO_HOST) !=
+        ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Copy exchange info from device to host fail.";
+      return 1;
+    }
+    // 2. send local device memory and param info to remote
+    if (aclrtMemcpy(xchg_dev_ptr, xchg_info_size, exchange_info.GetData(), xchg_info_size, ACL_MEMCPY_HOST_TO_DEVICE) !=
+        ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Copy exchange info from host to device fail.";
+      return 1;
+    }
+    hccl::HcclAdapter::GetInstance().HcclSend(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank, stream_ptr,
+                                              communicator);
+  }
+  for (size_t i = 0; i < exchange_info.GetSize(); ++i) {
+    MS_LOG(WARNING) << "rank " << rank_id << " [" << i << "]=" << exchange_info.GetData()[i] << "(" << remote_info[i]
+                    << ")";
+  }
+
   MS_LOG(WARNING) << "@@@@@@ huaweidebug: To Be Implement";
   for (size_t i = 0; i < params.size(); ++i) {
     auto tensor = params[i];
@@ -586,21 +682,7 @@ int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, i
                     << " shape=" << tensor->shape() << " dev_addr="
                     << (tensor->device_address() == nullptr ? (void *)0x11 : tensor->device_address()->GetMutablePtr())
                     << " nbytes=" << tensor->Size();
-    auto var_rank_id = common::GetEnv("RANK_ID");
-    if (var_rank_id.empty()) {
-      MS_LOG(WARNING) << "Environment var RANK_ID does not exist";
-      continue;
-    }
-    int rank_id = 0;
-    try {
-      rank_id = std::stoi(var_rank_id);
-    } catch (...) {
-      rank_id = -1;
-    }
-    if (rank_id < 0) {
-      MS_LOG(WARNING) << "Ignore invalid value of environment var RANK_ID: " << var_rank_id;
-      continue;
-    }
+
     if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr) {
       continue;
     }
