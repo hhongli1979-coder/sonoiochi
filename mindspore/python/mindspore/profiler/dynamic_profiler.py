@@ -580,7 +580,7 @@ else:
                 self._shm = None
 
         def _create_shm(self):
-            """Create a json monitor process based on whether the SharedMemory is successfully created py37"""
+            """Create a json monitor process based on whether the SharedMemory is successfully created py37 """
 
             try_times = 10
             while try_times:
