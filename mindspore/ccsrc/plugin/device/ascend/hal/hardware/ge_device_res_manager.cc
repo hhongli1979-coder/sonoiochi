@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 #include "hal/hccl_adapter/hccl_adapter.h"
 #include "hal/hardware/ascend_collective_comm_lib.h"
@@ -532,24 +533,24 @@ int GeDeviceResManager::StressDetect() const {
 // If parameter K's device address is not allocated, the `sizeParamK` is filled with `-1`.
 
 namespace {
-int64_t AlignSize(int64_t num, int64_t align_value) { return (num + align_value - 1) / align_value * align_value; }
+uint64_t AlignSize(uint64_t num, uint64_t align_value) { return (num + align_value - 1) / align_value * align_value; }
 }  // namespace
 
 class DataExchangeInfo {
  public:
   DataExchangeInfo(const std::vector<tensor::TensorPtr> &params, size_t device_free_size) {
     data_.resize(params.size() + kDataExchangeInfoHeadSize);
-    data_[0] = static_cast<int64_t>(device_free_size);
-    data_[1] = static_cast<int64_t>(params.size());
+    data_[0] = device_free_size;
+    data_[1] = params.size();
 
     constexpr int64_t align_value = 8;
     for (size_t i = 0; i < params.size(); ++i) {
       auto &tensor = params[i];
       auto tensor_size = (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr)
-                           ? -1
-                           : static_cast<int64_t>(tensor->Size());
+                           ? kInvalidParamSize
+                           : static_cast<uint64_t>(tensor->Size());
       data_[kDataExchangeInfoHeadSize + i] = tensor_size;
-      if (tensor_size < 0) {
+      if (tensor_size == kInvalidParamSize) {
         continue;
       }
       auto aligned_value = AlignSize(tensor_size, align_value);
@@ -560,19 +561,35 @@ class DataExchangeInfo {
     }
   }
 
-  int64_t GetFreeDevMem() { return data_[0]; }
-  int64_t GetNumOfParams() { return data_[1]; }
-  int64_t GetSizeOfParam(int param_idx) { return data_[kDataExchangeInfoHeadSize + param_idx]; }
-  const int64_t *GetData() { return data_.data(); }
-  const size_t GetSize() { return data_.size(); }
-  int64_t GetSizeSum() const { return size_sum_; }
-  int64_t GetSizeMax() const { return size_max_; }
+  explicit DataExchangeInfo(const size_t num_params) { data_.resize(kDataExchangeInfoHeadSize + num_params); }
+
+  bool IsParamInfoSame(const DataExchangeInfo &other) {
+    if (data_.size() != other.data_.size()) {
+      return false;
+    }
+    // NOTE: data_[0] is free device memory size
+    for (size_t i = 1; i < data_.size(); ++i) {
+      if (data_[i] != other.data_[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  uint64_t GetFreeDevMem() const { return data_[0]; }
+  uint64_t GetNumOfParams() const { return data_[1]; }
+  uint64_t GetSizeOfParam(int param_idx) { return data_[kDataExchangeInfoHeadSize + param_idx]; }
+  const uint64_t *GetData() const { return data_.data(); }
+  const uint64_t GetSize() const { return data_.size(); }
+  uint64_t GetSizeSum() const { return size_sum_; }
+  uint64_t GetSizeMax() const { return size_max_; }
 
  private:
   static constexpr size_t kDataExchangeInfoHeadSize = 2;  // freeDeviceMemory + numberOfParameters
-  std::vector<int64_t> data_;
-  int64_t size_sum_ = 0;
-  int64_t size_max_ = 0;
+  static constexpr uint64_t kInvalidParamSize = std::numeric_limits<uint64_t>::max();
+  std::vector<uint64_t> data_;
+  uint64_t size_sum_ = 0;
+  uint64_t size_max_ = 0;
 };
 
 int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
