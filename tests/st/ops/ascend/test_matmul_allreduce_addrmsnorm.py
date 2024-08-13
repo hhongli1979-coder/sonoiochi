@@ -32,9 +32,6 @@ def generate_random_input(shape, dtype):
 class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
     def __init__(self, epsilon):
         super().__init__()
-        # [2, 2]*[2, 2] only
-        # self.matmul = P.MatMul()
-        # [m, n]*[n,m]
         self.matmul = MatMulExt()
         self.allreduce = P.AllReduce()
         self.rmsnorm = P.RmsNorm(epsilon)
@@ -42,14 +39,8 @@ class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
     def construct(self, x1, x2, bias, residual, gamma):
         mmout = self.matmul(x1, x2) + bias
         allreduceout = self.allreduce(mmout)
-        # print("Matmul_AllReduce_Add_RmsNormNet allreduceout: ")
-        # print(allreduceout)
         y = allreduceout + residual
-        # print("Matmul_AllReduce_Add_RmsNormNet y: ")
-        # print(y)
         rmsnormout = self.rmsnorm(y, gamma)
-        # print("Matmul_AllReduce_Add_RmsNormNet rmsnormout[0]: ")
-        # print(rmsnormout[0])
         return y, rmsnormout[0]        
 
 class MatmulAllReduceAddRmsNormNet(nn.Cell):
@@ -105,10 +96,8 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
 
     # calculate
     matmulallreduceaddrmsnormnet = MatmulAllReduceAddRmsNormNet()
-    # call small ops
     matmul_allreduce_add_rmsnormnet = Matmul_AllReduce_Add_RmsNormNet(epsilon)
-    # calculate using np
-    # expect_output = generate_expected_forward_output(x1, x2, bias, residual, gamma, epsilon, 1.0)
+
     if mode == context.PYNATIVE_MODE:
         print("\n-----------------------PYNATIVE_MODE-----------------------")
     else:
@@ -127,10 +116,8 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     print(output)
 
     # compare
-    assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=5e-3, atol=5e-3)
-    assert np.allclose(output[1].float().asnumpy(), expect_output[1].float().asnumpy(), rtol=5e-3, atol=5e-3)
-    # assert np.testing.assert_allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=5e-3, atol=5e-3)
-    # assert np.testing.assert_allclose(output[1].float().asnumpy(), expect_output[1].float().asnumpy(), rtol=5e-3, atol=5e-3)
+    assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=4e-3, atol=4e-3)
+    assert np.allclose(output[1].float().asnumpy(), expect_output[1].float().asnumpy(), rtol=4e-3, atol=4e-3)
 
 if __name__ == "__main__":
     # test_matmul_allreduce_addrmsnorm_forward()
