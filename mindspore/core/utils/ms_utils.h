@@ -84,6 +84,7 @@ const char kRuntimeInsertTensorMove[] = "insert_tensormove";
 const char kRuntimeAllfinite[] = "all_finite";
 const char kRuntimeParalletAssignAddOpt[] = "parallel_assignadd_opt";
 const char kRuntimeGeKernel[] = "ge_kernel";
+const char kRuntimeAclAllocator[] = "acl_allocator";
 // Runtime debug config.
 const char kRuntimeSynchronize[] = "synchronize";
 const char kRuntimeMemoryTrack[] = "memory_track";
