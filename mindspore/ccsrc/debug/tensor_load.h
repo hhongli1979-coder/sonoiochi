@@ -28,6 +28,7 @@
 #include "include/backend/debug/tensor_data.h"
 #ifndef OFFLINE_DBG_MODE
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_utils.h"
 #endif
 namespace mindspore {
 class TensorLoader {
@@ -268,6 +269,12 @@ class TensorLoader {
         return DumpJsonParser::DumpToFile(path, float32_tensor->data_c(), float32_tensor->Size(),
                                           float32_tensor->shape_c(),
                                           static_cast<TypeId>(float32_tensor->data_type_c()));
+      } else if (type_string == "int4") {
+        MS_LOG(WARNING) << "DATA TYPE IS INT4, CONVERT IT TO INT8";
+        auto tensor_int8 = std::make_shared<tensor::Tensor>(TypeId::kNumberTypeInt8, node->GetShape());
+        SplitInt8(node->GetDataPtr(), tensor_int8->data_c(), node->GetByteSize());
+        return DumpJsonParser::DumpToFile(path, int8_tensor->data_c(), int8_tensor->Size(),
+                                          int8_tensor->shape_c(),
       }
       return DumpJsonParser::DumpToFile(path, node->GetDataPtr(), node->GetByteSize(), node->GetShape(),
                                         StringToTypeId(node->GetTypeString()));
