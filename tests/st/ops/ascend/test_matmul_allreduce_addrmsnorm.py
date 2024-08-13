@@ -25,9 +25,16 @@ import mindspore.communication.management as D
 from tests.mark_utils import arg_mark
 
 
-def generate_random_input(shape, dtype):
-    np.random.seed(24)
-    return np.random.randn(*shape).astype(dtype)
+def generate_random_input(seed, s, k, n, dtype):
+    np.random.seed(seed)
+
+    x1 = np.random.randn(s, k).astype(dtype)
+    x2 = np.random.randn(k, n).astype(dtype)
+    bias = np.random.randn(n).astype(dtype)
+    residual = np.random.randn(1, s, n).astype(dtype)
+    gamma = np.random.randn(n).astype(dtype)
+
+    return x1, x2, bias, residual, gamma
 
 class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
     def __init__(self, epsilon):
@@ -70,17 +77,7 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     D.init()
 
     s, k, n = 3, 4, 3
-    x1_shape = (s, k)
-    x2_shape = (k, n)
-    bias_shape = (n)
-    residual_shape = (1, s, n)
-    gamma_shape = (n)
-
-    x1 = generate_random_input(x1_shape, np.float32)
-    x2 = generate_random_input(x2_shape, np.float32)
-    bias = generate_random_input(bias_shape, np.float32)
-    residual = generate_random_input(residual_shape, np.float32)
-    gamma = generate_random_input(gamma_shape, np.float32)
+    x1, x2, bias, residual, gamma = generate_random_input(24, s, k, n, np.float32)
 
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
