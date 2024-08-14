@@ -528,7 +528,7 @@ int GeDeviceResManager::StressDetect() const {
 // 5. Execute send/receive to copy parameters.
 // The format for exchanging free device memory and info of parameters between send/receive size is as bellow:
 // +-----------------------------------------------------------------------+
-// + int64_t    | int64_t     | int64_t    | int64_t    | ... | int64_t    |
+// + uint64_t   | uint64_t    | uint64_t   | uint64_t   | ... | uint64_t   |
 // + freeMemory | numOfParams | sizeParam1 | sizeParam2 | ... | sizeParamN |
 // +-----------------------------------------------------------------------+
 // If parameter K's device address is not allocated, the `sizeParamK` is filled with `-1`.
@@ -624,7 +624,7 @@ int DoExchangeParamInfo(DataExchangeInfo *local_info, DataExchangeInfo *remote_i
 
   auto rank_id = GetRankId();
   auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator("hccl_world_group");
-  auto stream_ptr = res_mgr->GetCopyDataStream();
+  auto stream_ptr = AscendStreamMng::GetInstance().GetStream(0);
 
   // exchange info parameter info:
   if (rank_id == src_rank) {
@@ -636,13 +636,14 @@ int DoExchangeParamInfo(DataExchangeInfo *local_info, DataExchangeInfo *remote_i
       res_mgr->FreeMemory(xchg_dev_ptr);
       return 1;
     }
-
     hccl::HcclAdapter::GetInstance().HcclSend(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_ptr,
                                               communicator);
+    (void)res_mgr->SyncStream(0);
 
     // 2. receive device memory and param info from remote to local
     hccl::HcclAdapter::GetInstance().HcclRecv(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_ptr,
                                               communicator);
+    (void)res_mgr->SyncStream(0);
     if (aclrtMemcpy(remote_info->GetData(), xchg_info_size, xchg_dev_ptr, xchg_info_size, ACL_MEMCPY_DEVICE_TO_HOST) !=
         ACL_SUCCESS) {
       MS_LOG(ERROR) << "Copy exchange info from device to host fail.";
@@ -654,6 +655,7 @@ int DoExchangeParamInfo(DataExchangeInfo *local_info, DataExchangeInfo *remote_i
     // 1. receive device memory and param info from remote to local
     hccl::HcclAdapter::GetInstance().HcclRecv(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank, stream_ptr,
                                               communicator);
+    (void)res_mgr->SyncStream(0);
     if (aclrtMemcpy(remote_info->GetData(), xchg_info_size, xchg_dev_ptr, xchg_info_size, ACL_MEMCPY_DEVICE_TO_HOST) !=
         ACL_SUCCESS) {
       MS_LOG(ERROR) << "Copy exchange info from device to host fail.";
@@ -669,12 +671,13 @@ int DoExchangeParamInfo(DataExchangeInfo *local_info, DataExchangeInfo *remote_i
     }
     hccl::HcclAdapter::GetInstance().HcclSend(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank, stream_ptr,
                                               communicator);
+    (void)res_mgr->SyncStream(0);
   }
   res_mgr->FreeMemory(xchg_dev_ptr);
 
   for (size_t i = 0; i < local_info->GetSize(); ++i) {
-    MS_LOG(WARNING) << "rank " << rank_id << " [" << i << "]=" << local_info->GetData()[i] << "("
-                    << remote_info->GetData()[i] << ")";
+    MS_VLOG(13005) << "rank " << rank_id << " [" << i << "]=" << local_info->GetData()[i] << "("
+                   << remote_info->GetData()[i] << ")";
   }
 
   if (!local_info->IsParamInfoSame(*remote_info)) {
@@ -699,6 +702,7 @@ uint64_t GetExchangeBufferSize(const DataExchangeInfo &local_info, const DataExc
 }
 
 int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
+  MS_LOG(WARNING) << "Copy parameters start.";
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
     return 0;
@@ -707,7 +711,7 @@ int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, i
   // auto communicator = AscendCommunicationGroup::
   auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator("hccl_world_group");
   MS_EXCEPTION_IF_NULL(communicator);
-  auto stream_ptr = this->GetCopyDataStream();
+  auto stream_ptr = AscendStreamMng::GetInstance().GetStream(0);
   MS_EXCEPTION_IF_NULL(stream_ptr);
 
   size_t device_hbm_free_size, device_hbm_total_size;
@@ -766,28 +770,35 @@ int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, i
     return index;
   };
 
+  if (rank_id != src_rank && rank_id != dst_rank) {
+    MS_LOG(EXCEPTION) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
+                      << ") matches current rank id(" << rank_id << "), ignore it.";
+  }
+
   size_t index = 0;
   while (index < params.size()) {
+    MS_LOG(WARNING) << "$$$$$$ loop begin index = " << index << "/" << params.size();
     if (rank_id == src_rank) {
-      auto new_index = copy_param(index, true);
+      index = copy_param(index, true);
       MS_LOG(WARNING) << "@@@@@@ before send......";
       hccl::HcclAdapter::GetInstance().HcclSend(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_ptr,
                                                 communicator);
+      (void)SyncStream(0);
       MS_LOG(WARNING) << "@@@@@@ after* send......";
-      index = new_index;
-    } else if (rank_id == dst_rank) {
+    } else {
       MS_LOG(WARNING) << "@@@@@@ before recv......";
       hccl::HcclAdapter::GetInstance().HcclRecv(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank, stream_ptr,
                                                 communicator);
+      (void)SyncStream(0);
       MS_LOG(WARNING) << "@@@@@@ after* recv......";
-      auto new_index = copy_param(index, false);
-      index = new_index;
-    } else {
-      MS_LOG(EXCEPTION) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
-                        << ") matches current rank id(" << rank_id << "), ignore it.";
+      index = copy_param(index, false);
     }
+    MS_LOG(WARNING) << "$$$$$$ loop *end* index = " << index << "/" << params.size();
   }
 
+  FreeMemory(xchg_dev_ptr);
+
+  MS_LOG(WARNING) << "Copy parameters finish.";
   return 0;
 }
 
