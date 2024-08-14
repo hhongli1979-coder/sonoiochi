@@ -293,13 +293,34 @@ void InitCostGraph() {
   ignore_candidate_.clear();
 }
 
+void SetLayoutToOperater(const OperatorInfoPtr &operator_info, mindspore::HashMap<std::string, ValuePtr> attrs) {
+  StrategyPtr strategyPtr;
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
+  ExtractUserConfigLayout(attrs, operator_info->inputs_shape(), operator_info->outputs_shape(), &in_tensor_layouts,
+                          &out_tensor_layouts);
+  Strategies in_strategy;
+  (void)std::transform(in_tensor_layouts.begin(), in_tensor_layouts.end(), std::back_inserter(in_strategy),
+                       [](const auto &layout) { return layout->get_in_layout_strategy(); });
+  MS_LOG(INFO) << "Converted strategies from in_tensor_layouts: " << in_strategy;
+  StrategyPtr in_strategy_ptr = NewStrategy(0, in_strategy);
+  operator_info->set_strategy(in_strategy_ptr);
+  operator_info->SetCostUnderStrategy(in_strategy_ptr);
+  (void)configured_stra_ops_.emplace(operator_info, in_strategy_ptr);
+  if (OutLayoutFound(attrs)) {
+    Strategies out_strategy;
+    (void)std::transform(out_tensor_layouts.begin(), out_tensor_layouts.end(), std::back_inserter(out_strategy),
+                         [](const auto &layout) { return layout->get_out_layout_strategy(); });
+    MS_LOG(INFO) << "Converted strategies from out_tensor_layouts: " << out_strategy;
+    StrategyPtr out_strategy_ptr = NewStrategy(0, out_strategy);
+    operator_info->set_out_strategy(out_strategy_ptr);
+  }
+}
+
 void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
                               mindspore::HashMap<std::string, ValuePtr> attrs) {
   // In this case, when attrs has out_strategy, the out_strategy will be set to operator
   StrategyPtr strategyPtr;
-  if (!OutStrategyFound(attrs)) {
-    return;
-  }
   strategyPtr = parallel::ExtractStrategy(attrs[OUT_STRATEGY]);
   if (strategyPtr == nullptr) {
     return;
@@ -438,6 +459,12 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
   auto attrs = prim->attrs();
   if (ParallelContext::GetInstance()->strategy_search_mode() != kRecursiveProgramming) {
+    // If the user input layout (mindspore.Layout instance), convert layout to strategy, then set to the operator_info.
+    if (LayoutFound(attrs)) {
+      SetLayoutToOperater(operator_info, attrs);
+      return operator_info;
+    }
+    // If the user input strategy (tuple-like), set the strategy to the operator_info.
     if (OutStrategyFound(attrs)) {
       SetOutStrategyToOperator(operator_info, prim, attrs);
     }

@@ -170,6 +170,7 @@ constexpr char IN_LAYOUT[] = "in_layout";
 constexpr char OUT_LAYOUT[] = "out_layout";
 constexpr char DEVICE_MATRIX[] = "device_matrix";
 constexpr char INTERLEAVED_PARALLEL[] = "interleaved_parallel";
+constexpr char ALIAS_NAME[] = "alias_name";
 
 constexpr char RELU_TYPE[] = "relu";
 constexpr char RELU6_TYPE[] = "relu6";
