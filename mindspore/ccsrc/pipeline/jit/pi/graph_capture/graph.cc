@@ -393,7 +393,8 @@ std::vector<TracePtr> Graph::TraceValueNodeClosure(ValueNode *node, bool *ret, i
   return list;
 }
 
-std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids, BitMap *map) const {
+std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids, BitMap *map,
+                                                 bool ignore_side_effect_required) const {
   std::vector<ValueNode *> result;
   if (bci == -1) {
     result = {this->GetRetVal()};
@@ -404,7 +405,7 @@ std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids,
       *map = std::move(alive);
     }
   }
-  if (GetSideEffect()->IsEmpty()) {
+  if (GetSideEffect()->IsEmpty() || ignore_side_effect_required) {
     return result;
   }
   // alive locals must be original node

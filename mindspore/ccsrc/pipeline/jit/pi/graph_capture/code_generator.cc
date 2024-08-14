@@ -710,9 +710,11 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
   CodeGenerator code_gen(&captured_);
   code_gen.SetGlobals(GetGlobals());
   code_gen.Init();
-  code_gen.AddInstrs(std::move(load_oper));
-  code_gen.Build();
-  code_gen.GenReturn();
+
+  code_gen.AddInstr(std::make_unique<Instr>(LOAD_GLOBAL, 0, "Exception"));
+  code_gen.AddInstr(std::make_unique<Instr>(LOAD_CONST, 0, py::str("shouldn't reach here")));
+  code_gen.AddInstr(std::make_unique<Instr>(CALL_FUNCTION, 1));
+  code_gen.AddInstr(std::make_unique<Instr>(RAISE_VARARGS, 1));
 
   unsigned flags = co_->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS);
   code_gen.SetArgsInfo(argc, 0);
@@ -810,9 +812,16 @@ void CodeBreakGenerator::RestoreLocals(CodeGenerator *code_gen, bool only_load) 
   code_gen->AddInstrs(std::move(st));
 }
 
-py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracked_stack_effect) const {
-  const int argc = SizeToInt(interpret_.outputs.size()) + untracked_stack_effect;
-  int stack_count = argc - SizeToInt(alive_locals_.size());
+static std::vector<std::unique_ptr<Instr>> MakeUntrackedCodeHelper(
+  const std::vector<std::unique_ptr<Instr>> &instr_pool, int start, int argc, const std::vector<int> &alive_locals) {
+  /**
+   * arguments layout
+   * stack value is sorted from bottom to top, locals is sorted by local index
+   * | -- stack of func -- | -- locals of func -- |
+   */
+
+  // restore stack and locals
+  int stack_count = argc - SizeToInt(alive_locals.size());
 
   std::vector<std::unique_ptr<Instr>> ld;
   std::vector<std::unique_ptr<Instr>> st;
@@ -820,7 +829,7 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
     ld.emplace_back(std::make_unique<Instr>(LOAD_FAST, i));
   }
   int index = stack_count;
-  for (auto iter = alive_locals_.begin(); iter != alive_locals_.end(); ++iter, ++index) {
+  for (auto iter = alive_locals.begin(); iter != alive_locals.end(); ++iter, ++index) {
     if (*iter != index) {
       ld.emplace_back(std::make_unique<Instr>(LOAD_FAST, index));
       st.emplace_back(std::make_unique<Instr>(STORE_FAST, *iter));
@@ -829,10 +838,20 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
 
   std::vector<std::unique_ptr<Instr>> list = std::move(ld);
   std::move(st.rbegin(), st.rend(), std::back_inserter(list));
-  std::vector<std::unique_ptr<Instr>> untracked = CodeGenerator::CopyInstr(GetCFG()->instr_pool(), untracked_bci);
-  int first_line = untracked[0]->bci();
-  std::move(untracked.begin(), untracked.end(), std::back_inserter(list));
 
+  // copy untracked bytes
+  std::vector<std::unique_ptr<Instr>> untracked = CodeGenerator::CopyInstr(instr_pool, start);
+  int first_line = untracked[0]->line();
+  std::move(untracked.begin(), untracked.end(), std::back_inserter(list));
+  list[0]->set_line(first_line);
+  return list;
+}
+
+py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracked_stack_effect) const {
+  const int argc = SizeToInt(interpret_.outputs.size()) + untracked_stack_effect;
+
+  auto list = MakeUntrackedCodeHelper(GetCFG()->instr_pool(), untracked_bci, argc, alive_locals_);
+  int first_line = list[0]->line();
   int nlocals = GetCFG()->GetLocalCount();
 
   CodeGenerator::Code ccode = {
@@ -947,13 +966,176 @@ void CodeBreakGenerator::BreakAtBlock(CodeGenerator *code_gen, int untracked_bci
   code_gen->NewInstr(RETURN_VALUE);
 }
 
+static bool CanMakePartialCall(CallNode *node) {
+  if (node->GetSubGraph() == nullptr || node->GetSubGraph()->GetStopTraceBci() < 0) {
+    // no graph, no break
+    return false;
+  }
+  return true;
+}
+
+struct BreakInfo {
+  PyCodeWrapper co_;
+  Instr *break_point_;
+  int stack_effect_;
+  int alive_size_;
+  int alive_local_size_;
+  int unused_top_argc_;
+};
+
+static py::object GenerateCallPartialRecursive(Graph *g, int argc, BreakInfo *info);
+
+// make call operations if graph break point should be make partial function call
+static std::vector<std::unique_ptr<Instr>> CallPartial(Graph *g, int argc, int active_argc, BreakInfo *info) {
+  if (argc < active_argc) {
+    MS_LOG(INTERNAL_EXCEPTION) << "error alive locals count argc(" << argc << ") >= active_argc(" << active_argc << ")";
+  }
+  // find node
+  const auto &nodes = g->GetTracedNodes();
+  int tar = g->GetStopTraceBci();
+  auto iter = std::find_if(nodes.begin(), nodes.end(), [&tar](ValueNode *node) { return node->bci() == tar; });
+
+  // check it's call
+  std::vector<std::unique_ptr<Instr>> oper;
+  if (iter == nodes.end() || (*iter)->GetType() != AbstractNode::Call) {
+    return oper;
+  }
+  CallNode *break_point_node = static_cast<CallNode *>(*iter);
+  if (!CanMakePartialCall(break_point_node)) {
+    return oper;
+  }
+
+  // make partial function
+  py::object code = GenerateCallPartialRecursive(break_point_node->GetSubGraph(), argc - active_argc, info);
+  py::object func = GraphBuilder::FindPyFunc(break_point_node->input(0)->GetVobj());
+  MS_EXCEPTION_IF_NULL(func.ptr());
+  auto func_ptr = reinterpret_cast<PyFunctionObject *>(func.ptr());
+  auto new_code = reinterpret_cast<PyCodeObject *>(code.ptr());
+  func_ptr = FunctionNew(func_ptr, new_code);
+  func = py::reinterpret_steal<py::object>(reinterpret_cast<PyObject *>(func_ptr));
+
+  // call partial function
+  std::string key = GenerateObjectKey(func);
+  MapAdd(g->GetGlobals(), key, func);
+  oper.push_back(std::make_unique<Instr>(LOAD_GLOBAL, 0, key));
+  for (int i = 0; i < new_code->co_argcount; ++i) {
+    oper.push_back(std::make_unique<Instr>(LOAD_FAST, i + active_argc));
+  }
+  oper.push_back(std::make_unique<Instr>(CALL_FUNCTION, new_code->co_argcount));
+  return oper;
+}
+
+static py::object GenerateCallPartialRecursive(Graph *g, int argc, BreakInfo *info) {
+  int break_bci = g->GetStopTraceBci();
+  const auto &pool = g->GetCFG()->instr_pool();
+  PyCodeWrapper co(g->GetCodeObj());
+
+  MS_EXCEPTION_IF_CHECK_FAIL(break_bci > 0, "break at sub graph, but break bci is incorrect");
+
+  // collect alive
+  std::vector<int> alive_local;
+  int alive_size = g->CollectAliveNode(break_bci, &alive_local, nullptr, true).size();
+
+  // make partial func call if break point is call
+  int activate_argc = alive_size;
+  auto call_oper = CallPartial(g, argc, activate_argc, info);
+  int sub_func_argc = argc - activate_argc;
+
+  // calculate stack effect of break point and copy other instructions
+  int stack_effect = PyCompile_OpcodeStackEffect(pool[break_bci]->op(), pool[break_bci]->arg());
+  activate_argc += stack_effect;
+  auto res = MakeUntrackedCodeHelper(pool, break_bci + 1, activate_argc, alive_local);
+  if (call_oper.empty()) {
+    // break at here, save last break info
+    info->co_ = co;
+    info->break_point_ = pool[break_bci].get();
+    info->stack_effect_ = stack_effect;
+    info->alive_size_ = alive_size;
+    info->alive_local_size_ = alive_local.size();
+    info->unused_top_argc_ = sub_func_argc;
+  } else {
+    // call partial func
+    auto iter = res.begin() + (activate_argc - static_cast<int>(alive_local.size()));
+    res.insert(iter, std::make_move_iterator(call_oper.begin()), std::make_move_iterator(call_oper.end()));
+  }
+  argc += info->unused_top_argc_;
+  argc += info->stack_effect_;
+
+  CodeGenerator::EraseUnusedInstr(&res);
+  CodeGenerator::Code ccode = {
+    argc,
+    0,
+    std::max(argc, co.LocalSize()),
+    static_cast<int>(co.ptr()->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),
+    pool[break_bci]->line(),
+    std::move(res),
+    co.VarNames().cast<std::vector<std::string>>(),
+    co.CellVars().cast<std::vector<std::string>>(),
+    co.FreeVars().cast<std::vector<std::string>>(),
+    std::string() + co.Name() + "_at_" + std::to_string(break_bci + 1),
+    py::reinterpret_borrow<py::object>(co.ptr()->co_filename),
+  };
+  return CodeGenerator::Transform(ccode);
+}
+
+bool CodeBreakGenerator::BreakAtCall(CodeGenerator *cg) const {
+  if (break_point_node_ == nullptr) {
+    return false;
+  }
+  auto call_node = static_cast<CallNode *>(break_point_node_);
+  auto graph = call_node->GetGraph();
+  int argc = interpret_.outputs.size();
+
+  BreakInfo info;
+  auto code = GenerateCallPartialRecursive(graph, argc, &info);
+
+  MS_LOG(ERROR) << "last break point is " << info.co_.Name() << " at " << info.co_.FileName() << " line "
+                << info.break_point_->line();
+
+  auto parent = GetJitCompileResults(co_);
+  auto child = CreateJitCompileResults(code);
+  child->set_stat(JitCompileResults::GRAPH_CANDIDATE);
+  child->set_conf(parent->conf());
+  child->set_tbs(parent->tbs());
+
+  // call partial function
+  argc -= info.unused_top_argc_;
+  auto end = interpret_.outputs.begin() + argc;
+  auto last_stack = end - info.alive_local_size_;
+  argc += info.stack_effect_;
+  auto iter = interpret_.outputs.begin();
+
+  PyCodeWrapper co(co_);
+  int closures = co.CellVarsSize() + co.FreeVarsSize();
+
+  auto new_name = py::str(MakeBrkName(PyUnicode_AsUTF8(co_->co_name), break_bci_ + 1));
+  PyCodeObject *new_code = reinterpret_cast<PyCodeObject *>(code.ptr());
+  REPLACE_PY_MEMBER(new_code->co_name, new_name.ptr());
+
+  cg->AddInstrs(MakeFunc(code, "<pijit.resume>", closures));
+  for (; iter != last_stack; ++iter) {
+    cg->LoadValue(*iter);
+  }
+  cg->NewInstr(info.break_point_->op(), info.break_point_->arg());
+  for (; iter != end; ++iter) {
+    cg->LoadValue(*iter);
+  }
+  if (argc != new_code->co_argcount) {
+    MS_LOG(INTERNAL_EXCEPTION) << "error arguments, call argc(" << argc << ") == new_code->co_argcount("
+                               << new_code->co_argcount << ")";
+  }
+  cg->NewInstr(CALL_FUNCTION, argc);
+  cg->NewInstr(RETURN_VALUE);
+  return true;
+}
+
 void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
   if (break_bci_ == -1) {
     return;
   }
   const auto &list = GetCFG()->instr_pool();
   int start_bci = break_bci_;
-  int start_op = list[start_bci]->op();
+  Opcode start_op(list[start_bci]->op());
 
   int untracked_bci;
   int untracked_stack_effect;
@@ -972,6 +1154,9 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
   if (start_op == JUMP_IF_FALSE_OR_POP || start_op == JUMP_IF_TRUE_OR_POP || start_op == POP_JUMP_IF_FALSE ||
       start_op == POP_JUMP_IF_TRUE) {
     BreakAtIf(code_gen);
+    return;
+  }
+  if (start_op.IsCall() && BreakAtCall(code_gen)) {
     return;
   }
   if (start_op != JUMP_ABSOLUTE && start_op != JUMP_FORWARD) {
@@ -1124,16 +1309,14 @@ void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer &analyzer)
   graph_inputs_info_.globals = info.graph_inputs_.globals;
   side_effect_handler_ = graph->GetSideEffect();
 
-  size_t alive_count;
-  if (break_bci_ != -1) {
-    size_t stack_count = graph->GetFrame(break_bci_).GetStacks().size();
-    size_t alive_locals_count = alive_locals_.size();
-    size_t side_effect_required = side_effect_handler_->GetRequiredNodes().size();
-    alive_count = stack_count + alive_locals_count + side_effect_required;
+  const auto &nodes = graph->GetTracedNodes();
+  if (nodes.size() > 0 && nodes.back()->bci() >= break_bci_) {
+    // break point has node
+    break_point_node_ = *std::find_if(nodes.begin(), nodes.end(), [this](auto i) { return i->bci() == break_bci_; });
   } else {
-    alive_count = 1 + side_effect_handler_->GetRequiredNodes().size();
+    // break at unsupported bytecode
+    break_point_node_ = nullptr;
   }
-  MS_EXCEPTION_IF_CHECK_FAIL(alive_count == interpret_.outputs.size(), "error alive count");
 
   if (analyzer.NeedInterpret()) {
     return;
