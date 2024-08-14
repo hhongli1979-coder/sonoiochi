@@ -243,6 +243,9 @@ from mindspore.ops.function.nn_func import mse_loss_ext as mse_loss
 # 324
 from mindspore.ops.auto_generate import elu_ext as elu
 
+# 679
+from mindspore.ops.function.nn_func import swiglu
+
 
 def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean', pos_weight=None):
     r"""
@@ -592,5 +595,8 @@ __all__ = [
     # 258
     'mse_loss',
     # 259
+
+    # 679
+    'swiglu',
 
 ]
