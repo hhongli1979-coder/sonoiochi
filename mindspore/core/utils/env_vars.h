@@ -21,10 +21,10 @@
 namespace mindspore {
 namespace common {
 // get slice_size for print, tensordump, tensorsummary, etc.
-MS_CORE_API int GetPrintSliceSize();
+MS_CORE_API int GetDumpSliceSize();
 
 // get wait_time for print, tensordump, tensorsummary, etc.
-MS_CORE_API int GetPrintWaitTime();
+MS_CORE_API int GetDumpWaitTime();
 }  // namespace common
 }  // namespace mindspore
 

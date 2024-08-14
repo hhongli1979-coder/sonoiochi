@@ -302,7 +302,7 @@ MbufDataHandler::MbufDataHandler(MbufFuncType func, uint32_t device_id, string c
                                  size_t capacity, int32_t timeout)
     : func_(func), device_id_(device_id), channel_name_(channel_name), prim_name_(prim_name), timeout_(timeout) {
   constexpr size_t kMinChannelSize = 2;
-  capacity_ = common::GetPrintSliceSize() > 0 ? kMinChannelSize : capacity;
+  capacity_ = common::GetDumpSliceSize() > 0 ? kMinChannelSize : capacity;
   MS_LOG(INFO) << "Channel " << channel_name_ << " begins the construction process witch capacity " << capacity_;
   MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " begins the construction process witch capacity "
                             << capacity_;
@@ -379,7 +379,7 @@ RecvDataState MbufDataHandler::UpdateReceiveState(const AclDatasetInfoPtr &ds_in
   switch (type) {
     case ACL_TENSOR_DATA_TENSOR:
     case ACL_TENSOR_DATA_END_TENSOR: {
-      receive_state_ = common::GetPrintSliceSize() > 0 ? RecvDataState::kWaitForSync : RecvDataState::kReadyToRecv;
+      receive_state_ = common::GetDumpSliceSize() > 0 ? RecvDataState::kWaitForSync : RecvDataState::kReadyToRecv;
       break;
     }
     case ACL_TENSOR_DATA_SLICE_TENSOR: {
@@ -441,7 +441,7 @@ bool MbufDataHandler::ReceiveOneDataset(AclDatasetInfoPtr *ds_info_ptr) {
   dataset_queue_.emplace(ds_info);
   queue_cond_var_.notify_one();
   if (receive_state_ == RecvDataState::kWaitForSync) {
-    auto wait_time = common::GetPrintWaitTime();
+    auto wait_time = common::GetDumpWaitTime();
     if (wait_time > 1) {
       // the `wait_time` the second stage wait time of underlying aicpu operator, the host wait time must be less than
       // device
@@ -530,7 +530,7 @@ void MbufDataHandler::ProcessData() {
       MS_VLOG(VL_PRINT_DUMP_V0) << "Channel " << channel_name_ << " write data to disk or stdout end";
       scoped_ds->Reset();
     }
-    if (dataset_queue_.empty() && common::GetPrintSliceSize() > 0) {
+    if (dataset_queue_.empty() && common::GetDumpSliceSize() > 0) {
       // after writing data to output dev finished, notify the data receive thread
       queue_cond_var_.notify_one();
     }

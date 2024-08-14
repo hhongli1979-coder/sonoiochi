@@ -59,7 +59,7 @@ class PrintVeryTimes(nn.Cell):
         return y1
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_print_tensor_many_times():
     """
     Feature: tensor print feedback to device operator.
@@ -86,3 +86,34 @@ def test_print_tensor_many_times():
     out = net(input1, input2, input3, input4, input5, input6, x1, y1)
     os.system(f'rm -f {print_file}')
     assert out.asnumpy() == 10
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_print_tensor_many_times2():
+    """
+    Feature: tensor print feedback to device operator.
+    Description: test tensor print feedback to device operator.
+    Expectation: the result match with expected result.
+    """
+    class PrintManyTimes(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = op.Print()
+
+        def construct(self, x11, y11, x1, y1):
+            while x1 > y1:
+                self.print("m_print_1", x11)
+                self.print("m_print_2:", y11)
+                y1 = y1 + 1
+            return y1
+
+    ms.set_context(mode=ms.GRAPH_MODE)
+    x = np.full((1024, 512, 127, 7), 1.22222121, np.float32)
+    y = np.full((1024, 512, 127, 7), 1.22222121, np.float16)
+    input1 = Tensor(x)
+    input2 = Tensor(y)
+    x1 = Tensor(2, ms.int32)
+    y1 = Tensor(0, ms.int32)
+    net = PrintManyTimes()
+    out = net(input1, input2, x1, y1)
+    assert out.asnumpy() == 2

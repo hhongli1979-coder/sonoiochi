@@ -54,19 +54,19 @@ int GetEnvIntValue(const std::string &env_var, const int default_value, const in
 }
 }  // namespace
 
-int GetPrintSliceSize() {
-  // get print slice size in MB
-  constexpr char kVarPrintSliceSize[] = "MS_PRINT_SLICE_SIZE";
-  constexpr int kMaxPrintSliceSize = 2048;
-  static int print_slice_size = GetEnvIntValue(kVarPrintSliceSize, 0, 0, kMaxPrintSliceSize);
+int GetDumpSliceSize() {
+  // get print, tensordump slice size in MB
+  constexpr char kVarDumpSliceSize[] = "MS_DUMP_SLICE_SIZE";
+  constexpr int kMaxDumpSliceSize = 2048;
+  static int print_slice_size = GetEnvIntValue(kVarDumpSliceSize, 0, 0, kMaxDumpSliceSize);
   return print_slice_size;
 }
 
-int GetPrintWaitTime() {
-  // get print wait time in seconds
-  constexpr char kVarPrintWaitTime[] = "MS_PRINT_WAIT_TIME";
-  constexpr int kMaxPrintWaitTime = 600;
-  static int print_wait_time = GetEnvIntValue(kVarPrintWaitTime, 0, 0, kMaxPrintWaitTime);
+int GetDumpWaitTime() {
+  // get print, tensordump wait time in seconds
+  constexpr char kVarDumpWaitTime[] = "MS_DUMP_WAIT_TIME";
+  constexpr int kMaxDumpWaitTime = 600;
+  static int print_wait_time = GetEnvIntValue(kVarDumpWaitTime, 0, 0, kMaxDumpWaitTime);
   return print_wait_time;
 }
 }  // namespace common

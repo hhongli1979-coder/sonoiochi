@@ -22,7 +22,6 @@
 #include <vector>
 #include "op_def/framework_ops.h"
 #include "op_def/sequence_ops.h"
-#include "utils/env_vars.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
@@ -134,13 +133,6 @@ const AnfNodePtr AdjustPrintForGe::Process(const FuncGraphPtr &func_graph, const
   MS_EXCEPTION_IF_NULL(primitive);
   (void)primitive->AddAttr(kAttrChannelName, MakeValue(kChannelNameNpuLog));
   (void)primitive->AddAttr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{-1, num_inputs, -1}));
-  if (common::GetPrintSliceSize() > 0) {
-    constexpr int64_t kMegaBytes = 1LL << 20;
-    int64_t slice_size_in_bytes = common::GetPrintSliceSize() * kMegaBytes;
-    (void)primitive->AddAttr("slice_size", MakeValue<int64_t>(slice_size_in_bytes));
-    (void)primitive->AddAttr("wait_time", MakeValue<int>(common::GetPrintWaitTime()));
-    (void)primitive->AddAttr("slice_sync", MakeValue<bool>(true));
-  }
 
   // add depend node for print
   auto tensor = std::make_shared<tensor::Tensor>(0.0);
