@@ -2334,6 +2334,7 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
 
   call_node->SetSubGraph(sg->GetGraph());
   auto sub_ret = sg->GetGraph()->GetRetVal();
+  bool trace_success = false;
   if (sub_ret != nullptr) {
     if (!CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject())) {
       call_node->SetVobj(sub_ret->GetVobj());
@@ -2350,8 +2351,16 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
           MS_LOG(INFO) << "add fg node suc: ";
           call_node->SetVobj(AObject::Convert(res));
           call_node->set_abstract_wrapper(res);
+          trace_success = true;
         }
       }
+    }
+  }
+  if (!trace_success) {
+    sg->GetGraph()->SetGraphBuilder(sg);
+    sg->GetGraph()->SetFuncGraphArgs(HandleInputArgs(args));
+    if (root_ == this) {
+      graph_->SetGraphBuilder(shared_from_this());
     }
   }
   bool is_make_func = call_node->input(0)->GetOpcode() == MAKE_FUNCTION;

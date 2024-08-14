@@ -35,6 +35,7 @@ namespace pijit {
 
 class OptCode;
 class GraphJitConfig;
+class MindGraphBuilder;
 
 class FrameStates {
  public:
@@ -189,6 +190,18 @@ class Graph {
   // collect alive node, clear the bit if alive local is unbound
   static std::vector<ValueNode *> CollectAliveNode(const FrameStates &, BitMap *, std::vector<int> * = nullptr);
 
+  std::shared_ptr<MindGraphBuilder> GetGraphBuilder() const { return graph_builder_; }
+  void SetGraphBuilder(const std::shared_ptr<MindGraphBuilder> &graph_builder) { graph_builder_ = graph_builder; }
+
+  const std::vector<AbstractWrapperPtr> &GetFuncGraphArgs() const { return func_graph_args_; }
+  void SetFuncGraphArgs(const std::vector<AbstractWrapperPtr> &args) { func_graph_args_ = args; }
+
+  const std::vector<ValueNode *> &GetAliveNodes() const { return alive_nodes_; }
+  void SetAliveNodes(const std::vector<ValueNode *> &alive_nodes) { alive_nodes_ = alive_nodes; }
+
+  const std::vector<int> &GetAliveLocalsIds() const { return alive_locals_; }
+  void SetAliveLocalsIds(const std::vector<int> &alive_locals_ids) { alive_locals_ = alive_locals_ids; }
+
  private:
   std::unique_ptr<CFG> cfg_;
   std::vector<LoopInfo *> loops_;
@@ -224,6 +237,11 @@ class Graph {
   int prune_branch_count_;
   Graph *parent_{nullptr};
   std::shared_ptr<SideEffect> side_effect_;
+
+  std::shared_ptr<MindGraphBuilder> graph_builder_; // fixme shared_ptr的循环引用问题
+  std::vector<AbstractWrapperPtr> func_graph_args_;
+  std::vector<ValueNode *> alive_nodes_;
+  std::vector<int> alive_locals_;
 };
 }  // namespace pijit
 }  // namespace mindspore

@@ -293,7 +293,7 @@ class GraphBuilder {
   ValueNode *DoMixedPrecisionAttrAccess(const Instr &instr, ValueNode *node, ValueNode *attr);
 };
 
-class MindGraphBuilder : public GraphBuilder {
+class MindGraphBuilder : public GraphBuilder, public std::enable_shared_from_this<MindGraphBuilder> {
  public:
   explicit MindGraphBuilder(const PyFrameWrapper &f);
   MindGraphBuilder(GraphBuilder *r, GraphBuilder *p, PyCodeObject *co, PyObject *globals)
