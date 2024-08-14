@@ -51,7 +51,10 @@ from mindspore.ops.auto_generate import stack_ext as stack
 # 7
 
 # 8
-
+from mindspore.ops.auto_generate import log_softmax_ext as log_softmax
+from mindspore.ops.auto_generate import batch_norm_elemt
+from mindspore.ops.auto_generate import batch_norm_gather_stats_with_counts
+from mindspore.ops.auto_generate import batch_norm_stats
 # 9
 from mindspore.ops.auto_generate import masked_select
 from mindspore.ops.function.math_func import cross
@@ -1011,7 +1014,10 @@ __all__ = [
     # 7
     'zeros',
     # 8
-
+    'log_softmax',
+    "batch_norm_elemt",
+    "batch_norm_gather_stats_with_counts",
+    "batch_norm_stats",
     # 9
 
     # 10
