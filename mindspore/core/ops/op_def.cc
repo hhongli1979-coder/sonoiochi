@@ -17,7 +17,8 @@
 #include "ops/op_def.h"
 #include <iostream>
 #include <memory>
-#include "op_def/other_op_name.h"
+#include "mindspore/ops/op_def/other_op_name.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::ops {
 

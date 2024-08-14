@@ -31,7 +31,6 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-
 class CustomAclnnPyboostKernelModBase {
  public:
   explicit CustomAclnnPyboostKernelModBase(std::string &&op_type) : op_type_(std::move(op_type)) {}
@@ -74,7 +73,6 @@ class CustomAclnnPyboostKernelMod : public CustomAclnnPyboostKernelModBase {
     }
   }
 };
-
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

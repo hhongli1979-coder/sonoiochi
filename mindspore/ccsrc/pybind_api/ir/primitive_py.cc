@@ -547,6 +547,7 @@ BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
     MS_LOG(DEBUG) << "Run cell hook";
     return RunCellHookFunction(py_args);
   }
+
   // For custom op, which define custrcut and bprop
   bool is_custom_op_bprop = this->HasAttr(kCustomOpBpropAttrName);
   if (is_custom_op_bprop) {
