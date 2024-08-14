@@ -23,7 +23,7 @@ namespace pyboost {
 
 tensor::BaseTensorPtr ContiguousCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call start";
-  auto output_tensor = ContiguousTensorOpProcess(op, input_tensor);
+  auto output_tensor = ProcessOpTensorWithStorageInfo(op, input_tensor);
   if (output_tensor != nullptr) {
     return output_tensor;
   }

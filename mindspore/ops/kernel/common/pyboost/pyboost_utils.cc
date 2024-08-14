@@ -170,16 +170,21 @@ kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, con
   return kernel_mod;
 }
 
-DeviceSyncPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync) {
-  auto &storage_info = device_sync->GetTensorStorageInfo();
-  if (storage_info == nullptr) {
+DeviceSyncPtr PyBoostUtils::HandleDeviceAddressWithStorageInfo(const DeviceSyncPtr &device_sync,
+                                                               const TensorStorageInfoPtr &tensor_storage_info) {
+  if (tensor_storage_info == nullptr) {
     return device_sync;
+  }
+  if (tensor_storage_info->is_contiguous) {
+    const auto &new_device_address = runtime::DeviceAddressUtils::HandleContiguousDeviceAddress(
+      nullptr, std::static_pointer_cast<device::DeviceAddress>(device_sync), tensor_storage_info);
+    MS_EXCEPTION_IF_NULL(new_device_address);
+    return new_device_address;
   }
 
   auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
 
   MS_EXCEPTION_IF_NULL(old_device_address);
-  MS_EXCEPTION_IF_NULL(storage_info);
   GilReleaseWithCheck gil_release;
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -187,16 +192,17 @@ DeviceSyncPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceSyncPtr &devic
   MS_EXCEPTION_IF_NULL(device_context);
 
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
-  auto address_size = GetTypeByte(TypeIdToType(old_device_address->type_id())) * SizeOf(storage_info->shape);
+  auto address_size = GetTypeByte(TypeIdToType(old_device_address->type_id())) * SizeOf(tensor_storage_info->shape);
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, address_size, storage_info->shape, DEFAULT_FORMAT, old_device_address->type_id(),
+    nullptr, address_size, DEFAULT_FORMAT, old_device_address->type_id(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
-  new_device_address->set_device_shape(storage_info->shape);
+  new_device_address->set_device_shape(tensor_storage_info->shape);
   new_device_address->set_original_ref_count(SIZE_MAX);
   new_device_address->ResetRefCount();
 
-  if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
-        runtime::KernelTaskType::kCONTIGUOUS_TASK, {old_device_address}, {new_device_address}, stream_id)) {
+  if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
+                                                                   {old_device_address}, {tensor_storage_info},
+                                                                   {new_device_address}, {}, stream_id)) {
     MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
   }
   runtime::OpExecutor::GetInstance().WaitAll();
@@ -224,21 +230,15 @@ void PyBoostUtils::CreateOutputTensor(const DeviceContext *device_context, const
   auto output_tensor = std::make_shared<tensor::BaseTensor>(input->data_type(), storage_info->shape);
   output_tensor->set_need_pipeline_sync(true);
   output_tensor->set_contiguous_callback(
-    [](const DeviceSyncPtr &device_address) -> DeviceSyncPtr { return ContiguousByDeviceAddress(device_address); });
+    [](const DeviceSyncPtr &device_address, const TensorStorageInfoPtr &tensor_storage_info) -> DeviceSyncPtr {
+      return HandleDeviceAddressWithStorageInfo(device_address, tensor_storage_info);
+    });
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
   input_device_address->set_is_view(true);
-
-  // Create view output address
-  auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, input_device_address->GetSize(), output_tensor->shape(), DEFAULT_FORMAT, output_tensor->data_type(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_,
-    input_device_address->stream_id());
-  MS_EXCEPTION_IF_NULL(output_device_address);
-  output_device_address->set_tensor_storage_info(storage_info);
-  output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
-  output_tensor->set_device_address(output_device_address);
+  output_tensor->set_tensor_storage_info(storage_info);
+  output_tensor->set_device_address(input_device_address);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString() << " with " << storage_info->ToString();
 }
@@ -296,8 +296,7 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(kernel_tensor_list);
   MS_EXCEPTION_IF_NULL(device_address_list);
-
-  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  const auto &device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   (void)device_address_list->emplace_back(device_address);
   const auto &kernel_tensor = device_address->kernel_tensor();

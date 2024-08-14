@@ -71,6 +71,14 @@ using _aclSetDynamicTensorAddr = int (*)(aclOpExecutor *executor, const size_t i
 extern std::vector<std::pair<void *, std::string>> opapi_lib_handle;
 extern void LoadOpApiLib();
 
+struct DeviceAddressWithStorageInfo {
+  device::DeviceAddressPtr device_address_{nullptr};
+  TensorStorageInfoPtr tensor_storage_info_{nullptr};
+  bool has_tensor_storage_info_{false};
+  std::vector<int64_t> real_shape_;
+};
+using DeviceAddressWithStorageInfoPtr = std::shared_ptr<DeviceAddressWithStorageInfo>;
+
 // Get op api func.
 inline std::string GetOpApiLibName() { return "/lib64/libopapi.so"; }
 
@@ -261,25 +269,27 @@ inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
   } else {
     const auto &strides = storage_info->strides;
     const auto &storage_shape = storage_info->ori_shape;
-    acl_tensor =
-      aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), SizeToLong(storage_info->storage_offset),
-                      format, storage_shape.data(), storage_shape.size(), tensor->device_ptr());
+    acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format,
+                                 storage_shape.data(), storage_shape.size(), tensor->device_ptr());
   }
 
   return acl_tensor;
 }
 
-inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
+inline aclTensor *ConvertType(const DeviceAddressWithStorageInfoPtr &device_address_with_storage_info) {
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
     return nullptr;
   }
+  const auto &device_address = device_address_with_storage_info->device_address_;
+  const auto &tensor_storage_info = device_address_with_storage_info->tensor_storage_info_;
+  MS_EXCEPTION_IF_NULL(tensor_storage_info);
   if (device_address == nullptr) {
     return nullptr;
   }
 
   auto acl_data_type = AclConverter::ConvertType(device_address->type_id());
-  const auto &shape = device_address->GetShapeVector();
+  const auto &shape = device_address_with_storage_info->real_shape_;
   const auto shape_size = shape.size();
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
@@ -297,8 +307,7 @@ inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
   }
 
   aclTensor *acl_tensor = nullptr;
-  const auto &storage_info = device_address->address_common()->tensor_storage_info_;
-  if (storage_info == nullptr) {
+  if (!device_address_with_storage_info->has_tensor_storage_info_) {
     // Create strides.
     auto strides = shape;
     if (!strides.empty()) {
@@ -311,11 +320,11 @@ inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
     acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
                                  shape.size(), device_address->GetMutablePtr());
   } else {
-    const auto &strides = storage_info->strides;
-    const auto &storage_shape = storage_info->ori_shape;
-    acl_tensor =
-      aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), SizeToLong(storage_info->storage_offset),
-                      format, storage_shape.data(), storage_shape.size(), device_address->GetMutablePtr());
+    const auto &strides = tensor_storage_info->strides;
+    const auto &storage_shape = tensor_storage_info->ori_shape;
+    acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(),
+                                 SizeToLong(tensor_storage_info->storage_offset), format, storage_shape.data(),
+                                 storage_shape.size(), device_address->GetMutablePtr(0));
   }
 
   return acl_tensor;
@@ -440,7 +449,7 @@ inline aclTensor *ConvertType(const tensor::BaseTensorPtr &tensor) {
   }
   auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_address);
   auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
-                                    ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr());
+                                    ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr(0));
   return acl_tensor;
 }
 

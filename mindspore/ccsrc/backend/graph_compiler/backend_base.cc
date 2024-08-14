@@ -1129,11 +1129,12 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
   }
 }
 
-void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &) {
+void MindRTBackendBase::HandleArgsWithStorageInfo(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info) {
   for (const auto &arg : args) {
     if (utils::isa<tensor::BaseTensorPtr>(arg)) {
       auto value = utils::cast<tensor::BaseTensorPtr>(arg);
-      runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
+      runtime::DeviceAddressUtils::HandleTensorWithStorageInfoSync(value);
+      runtime::DeviceAddressUtils::CreateKernelTensor(value);
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -1148,7 +1149,8 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
           continue;
         }
         auto t = v->cast<tensor::BaseTensorPtr>();
-        runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
+        runtime::DeviceAddressUtils::HandleTensorWithStorageInfoSync(t);
+        runtime::DeviceAddressUtils::CreateKernelTensor(t);
       }
     }
   }
@@ -1198,7 +1200,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
-    ContiguousArgs(args, graph_compiler_info);
+    HandleArgsWithStorageInfo(args, graph_compiler_info);
     RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
     return;
   }
@@ -1213,7 +1215,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
     // Single ops(run in pynative mode) output to net(context is graph mode) input.
     (void)std::for_each(input_tensors.begin(), input_tensors.end(), [this](const auto &tensor_vec) {
       (void)std::for_each(tensor_vec.begin(), tensor_vec.end(), [](const tensor::TensorPtr &t) {
-        runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
+        runtime::DeviceAddressUtils::HandleTensorWithStorageInfoSync(t);
         runtime::DeviceAddressUtils::CreateKernelTensor(t);
       });
     });

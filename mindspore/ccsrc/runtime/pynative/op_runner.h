@@ -48,7 +48,9 @@ class OpRunner {
   static std::vector<tensor::BaseTensorPtr> GetTensorWithoutValueMask(const session::BackendOpRunInfoPtr &op_run_info);
   static void LaunchKernelTask(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
                                const device::DeviceAddressPtrList &input_addr_list,
-                               const device::DeviceAddressPtrList &output_addr_list, size_t stream_id);
+                               const TensorStorageInfoPtrList &input_storage_info_list,
+                               const device::DeviceAddressPtrList &output_addr_list,
+                               const TensorStorageInfoPtrList &output_storage_info_list, const size_t &stream_id);
   BACKEND_EXPORT static DeviceContext *GetDeviceContext(const std::string &device_type);
   BACKEND_EXPORT static void ChildAfterFork();
 };

@@ -54,7 +54,7 @@ tensor::BaseTensorPtr CopyCustomizeCall(const std::shared_ptr<OpRunner> &op, con
 
   const auto &input_device_sync = input_tensor->device_address();
   MS_EXCEPTION_IF_NULL(input_device_sync);
-  if (input_device_sync->GetTensorStorageInfo() == nullptr) {
+  if (input_tensor->storage_info() == nullptr) {
     op->set_primitive(prim::kPrimTensorMove);
     // Get inputs kernel tensors, the not-tensor value will malloc here
     const auto &input_address_info =
@@ -75,7 +75,8 @@ tensor::BaseTensorPtr CopyCustomizeCall(const std::shared_ptr<OpRunner> &op, con
     const auto &input_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
     const auto &output_address = std::dynamic_pointer_cast<device::DeviceAddress>(op->output(0)->device_address());
     if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
-          runtime::KernelTaskType::kCONTIGUOUS_TASK, {input_address}, {output_address}, op->stream_id())) {
+          runtime::KernelTaskType::kCONTIGUOUS_TASK, {input_address}, {input_tensor->storage_info()}, {output_address},
+         {op->output(0)->storage_info()}, op->stream_id())) {
       MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
     }
   }
@@ -84,17 +85,18 @@ tensor::BaseTensorPtr CopyCustomizeCall(const std::shared_ptr<OpRunner> &op, con
   return op->output(0);
 }
 
-tensor::BaseTensorPtr ContiguousTensorOpProcess(const std::shared_ptr<OpRunner> &op,
-                                                const BaseTensorPtr &input_tensor) {
+tensor::BaseTensorPtr ProcessOpTensorWithStorageInfo(const std::shared_ptr<OpRunner> &op,
+                                                     const BaseTensorPtr &input_tensor) {
   // If the tensor is continuous, return the cloned tensor and set the op information. If the tensor is not continuous,
   // return nullptr and do nothing.
   MS_EXCEPTION_IF_NULL(input_tensor);
 
-  if (input_tensor->storage_info() == nullptr) {
+  if (input_tensor->storage_info() == nullptr || input_tensor->storage_info()->is_contiguous) {
     auto input_abs = input_tensor->ToAbstract();
     input_abs->set_value(kValueAny);
     op->set_input_abs({input_abs});
     auto output_tensor = std::make_shared<tensor::BaseTensor>(*input_tensor);
+    output_tensor->set_tensor_storage_info(input_tensor->storage_info());
     op->set_outputs({output_tensor});
     op->set_output_abs(input_abs->Clone());
     MS_LOG(DEBUG) << "Input_tensor storage_info is nullptr, just return cloned tensor, input_tensor id:"

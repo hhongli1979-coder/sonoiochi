@@ -69,6 +69,8 @@ struct Edge {
   bool ignore_h2d_;
   bool is_grad_;
   device::DeviceAddressPtr address_;
+  size_t offset;
+  size_t size;
   // For cloning device address faster.
   const device::DeviceAddressPtr origin_address_;
   const session::KernelWithIndex node_with_index_;

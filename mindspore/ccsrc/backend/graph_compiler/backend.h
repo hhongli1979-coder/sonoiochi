@@ -142,7 +142,9 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   void RunViewKernelTaskAsyncImpl(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
                                   const device::DeviceAddressPtrList &input_addr_list,
-                                  const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id);
+                                  const TensorStorageInfoPtrList &input_storage_info_list,
+                                  const device::DeviceAddressPtrList &output_addr_list,
+                                  const TensorStorageInfoPtrList &output_storage_info_list, const size_t &stream_id);
 
   // Cache output tensor ref count of kernels for back propagation graph in PyNative mode.
   std::map<GraphId, std::map<KernelWithIndex, size_t>> cnode_ref_counts_;

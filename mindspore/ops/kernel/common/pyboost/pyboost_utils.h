@@ -43,7 +43,8 @@ class BACKEND_EXPORT PyBoostUtils {
   static AbstractBasePtr InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs);
   static void DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask> &task);
 
-  static DeviceSyncPtr ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync);
+  static DeviceSyncPtr HandleDeviceAddressWithStorageInfo(const DeviceSyncPtr &device_sync,
+                                                          const TensorStorageInfoPtr &tensor_storage_info);
 
   // Create device address
   static device::DeviceAddressPtrList CreateWorkSpaceDeviceAddress(const KernelModPtr &kernel_mod,
@@ -166,7 +167,9 @@ class BACKEND_EXPORT PyBoostUtils {
     MS_EXCEPTION_IF_NULL(device_address_list);
     MS_EXCEPTION_IF_NULL(kernel_tensor_list);
     (void)device_address_list->emplace_back(device_address);
-    (void)kernel_tensor_list->emplace_back(device_address->kernel_tensor().get());
+    const auto &kernel_tensor = device_address->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
   }
 
   // Create output tensor device address without kernel tensor

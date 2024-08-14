@@ -221,12 +221,10 @@ void CPUDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tens
   device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
 
-DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
-                                                          const Format &format, TypeId type_id,
+DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const Format &format, TypeId type_id,
                                                           const std::string &device_name, uint32_t device_id,
                                                           uint32_t stream_id) const {
-  return std::make_shared<CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                            stream_id);
+  return std::make_shared<CPUDeviceAddress>(ptr, size, format, type_id, device_name, device_id, stream_id);
 }
 
 void CPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
@@ -530,10 +528,12 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
 
 bool CPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
                                           const device::DeviceAddressPtrList &input_addr_list,
+                                          const TensorStorageInfoPtrList &input_storage_info_list,
                                           const device::DeviceAddressPtrList &output_addr_list,
+                                          const TensorStorageInfoPtrList &output_storage_info_list,
                                           const size_t &stream_id) const {
-  auto task_context =
-    std::make_shared<runtime::KernelTaskContext>(device_context_, input_addr_list, output_addr_list, nullptr);
+  auto task_context = std::make_shared<runtime::KernelTaskContext>(
+    device_context_, input_addr_list, input_storage_info_list, output_addr_list, output_storage_info_list, nullptr);
   auto task = GetTaskByTaskType(task_type, task_context);
   MS_EXCEPTION_IF_NULL(task);
 

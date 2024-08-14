@@ -87,8 +87,8 @@ struct Common {
   static void ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position);
   static void ProcessDictParam(const FuncGraphPtr &bprop_graph, size_t position);
   static void FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph);
-  static tensor::BaseTensorPtr ConvertToContiguousTensor(const tensor::BaseTensorPtr &tensor, bool requires_grad);
-  static ValuePtr ConvertToContiguousValue(const ValuePtr &v, bool requires_grad);
+  static tensor::BaseTensorPtr HandleDisContiguousTensor(const tensor::BaseTensorPtr &tensor, bool requires_grad);
+  static ValuePtr HandleValueWithStorageInfo(const ValuePtr &v, bool requires_grad);
   static size_t GetValueSize(const ValuePtr &v);
   static ValuePtr CreateTensorByConstantValue(const ValuePtr &value);
 

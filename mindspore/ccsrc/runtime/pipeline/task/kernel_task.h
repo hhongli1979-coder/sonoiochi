@@ -30,10 +30,13 @@ namespace runtime {
 class BACKEND_EXPORT KernelTaskContext {
  public:
   KernelTaskContext(const device::DeviceContext *device_context, device::DeviceAddressPtrList input_addr_list,
-                    device::DeviceAddressPtrList output_addr_list, void *stream)
+                    TensorStorageInfoPtrList input_storage_info_list, device::DeviceAddressPtrList output_addr_list,
+                    TensorStorageInfoPtrList output_storage_info_list, void *stream)
       : device_context_(device_context),
         input_addr_list_(std::move(input_addr_list)),
+        input_storage_info_list_(std::move(input_storage_info_list)),
         output_addr_list_(std::move(output_addr_list)),
+        output_storage_info_list_(std::move(output_storage_info_list)),
         stream_(stream) {}
   ~KernelTaskContext() = default;
 
@@ -57,11 +60,30 @@ class BACKEND_EXPORT KernelTaskContext {
     MS_EXCEPTION_IF_NULL(addr);
     return addr;
   }
+  const TensorStorageInfoPtr GetInputStorage(size_t idx) {
+    if (idx >= input_storage_info_list_.size()) {
+      return nullptr;
+    }
+    auto storage = input_storage_info_list_[idx];
+    MS_EXCEPTION_IF_NULL(storage);
+    return storage;
+  }
+
+  const TensorStorageInfoPtr GetOutputStorage(size_t idx) {
+    if (idx >= output_storage_info_list_.size()) {
+      return nullptr;
+    }
+    auto storage = output_storage_info_list_[idx];
+    MS_EXCEPTION_IF_NULL(storage);
+    return storage;
+  }
 
  private:
   const device::DeviceContext *device_context_;
   device::DeviceAddressPtrList input_addr_list_;
+  TensorStorageInfoPtrList input_storage_info_list_;
   device::DeviceAddressPtrList output_addr_list_;
+  TensorStorageInfoPtrList output_storage_info_list_;
   void *stream_;
 };
 

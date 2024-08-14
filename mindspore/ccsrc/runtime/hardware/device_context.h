@@ -231,9 +231,9 @@ class BACKEND_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
-                                               const Format &format, TypeId type_id, const std::string &device_name,
-                                               uint32_t device_id, uint32_t stream_id) const {
+  virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const Format &format, TypeId type_id,
+                                               const std::string &device_name, uint32_t device_id,
+                                               uint32_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
@@ -403,7 +403,10 @@ class BACKEND_EXPORT KernelExecutor {
 
   virtual bool ExecuteKernelTask(const runtime::KernelTaskType &task_type,
                                  const device::DeviceAddressPtrList &input_addr_list,
-                                 const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const {
+                                 const TensorStorageInfoPtrList &input_storage_info_list,
+                                 const device::DeviceAddressPtrList &output_addr_list,
+                                 const TensorStorageInfoPtrList &output_storage_info_list,
+                                 const size_t &stream_id) const {
     return false;
   };
 
