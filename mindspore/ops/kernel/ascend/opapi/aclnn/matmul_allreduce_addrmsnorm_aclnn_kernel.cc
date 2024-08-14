@@ -33,7 +33,9 @@ std::string GetCommName(const std::string &group) {
 
 std::tuple<std::string, double, std::string, int64_t, int64_t>
 MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  auto eps = static_cast<double>(inputs[kIndex5]->GetValueWithCheck<float>());
+  auto eps_dtype_id = inputs[kIndex5]->dtype_id();
+  eps = (eps_dtype_id == kNumberTypeFloat32) ? static_cast<double>(inputs[kIndex5]->GetValueWithCheck<float>())
+                                              : inputs[kIndex5]->GetValueWithCheck<double>();
   auto group = inputs[kIndex6]->GetValueWithCheck<std::string>();
   auto reduceOp = inputs[kIndex7]->GetValueWithCheck<std::string>();
   auto commTurn = inputs[kIndex8]->GetValueWithCheck<int64_t>();
