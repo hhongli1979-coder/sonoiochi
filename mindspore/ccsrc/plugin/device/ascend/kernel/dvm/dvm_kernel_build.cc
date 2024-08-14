@@ -25,7 +25,8 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "ops/auto_generate/gen_ops_name.h"
-#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 
 namespace mindspore {
 namespace kernel {
@@ -502,13 +503,13 @@ class OpBuilder {
 
 std::unordered_map<dvm::DType, TypeId> OpBuilder::v_type_map = {{dvm::DType::kFloat32, TypeId::kNumberTypeFloat32},
                                                                 {dvm::DType::kFloat16, TypeId::kNumberTypeFloat16},
-                                                                {dvm::DType::kInt8, TypeId::kNumberTypeBool},
+                                                                {dvm::DType::kBool, TypeId::kNumberTypeBool},
                                                                 {dvm::DType::kInt32, TypeId::kNumberTypeInt32},
                                                                 {dvm::DType::kBFloat16, TypeId::kNumberTypeBFloat16}};
 
 std::unordered_map<TypeId, dvm::DType> OpBuilder::ms_type_map = {{TypeId::kNumberTypeFloat32, dvm::DType::kFloat32},
                                                                  {TypeId::kNumberTypeFloat16, dvm::DType::kFloat16},
-                                                                 {TypeId::kNumberTypeBool, dvm::DType::kInt8},
+                                                                 {TypeId::kNumberTypeBool, dvm::DType::kBool},
                                                                  {TypeId::kNumberTypeInt32, dvm::DType::kInt32},
                                                                  {TypeId::kNumberTypeBFloat16, dvm::DType::kBFloat16}};
 
@@ -780,6 +781,13 @@ KernelModPtr DvmOpBuild(const AnfNodePtr &anf_node) {
     dvm::SetDeterministic(enable_deterministic);
     init = true;
     MS_LOG(INFO) << "Set dvm deterministic " << (enable_deterministic ? "true" : "false");
+  }
+  static bool tuning_init = false;
+  if (!tuning_init) {
+    bool enable_tuning = graphkernel::GraphKernelFlags::GetInstance().online_tuning > 0 ? true : false;
+    dvm::SetOnlineTuning(enable_tuning);
+    tuning_init = true;
+    MS_LOG(INFO) << "Set dvm online tuning " << (enable_tuning ? "true" : "false");
   }
   MS_EXCEPTION_IF_NULL(anf_node);
   auto scope = anf_node->fullname_with_scope();
