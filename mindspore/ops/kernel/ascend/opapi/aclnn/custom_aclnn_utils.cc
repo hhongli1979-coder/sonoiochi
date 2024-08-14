@@ -76,10 +76,11 @@ std::map<size_t, std::function<std::shared_ptr<CustomPyboostKernelMod>(const std
 }  // namespace
 
 std::string AddPrefixForCustomNode(const std::string &op_type, bool unset) {
+  MS_LOG(DEBUG) << "Start add prefix for " << op_type << ", unset is: " << unset;
+  MS_VLOG(VL_CUSTOM_OP) << "Start add prefix for " << op_type << ", unset is: " << unset;
   if (unset) {
     return op_type;
   }
-
   if (op_type.length() >= 5 && op_type.substr(0, 5) == kAclnnPrefix) {
     return op_type;
   }
