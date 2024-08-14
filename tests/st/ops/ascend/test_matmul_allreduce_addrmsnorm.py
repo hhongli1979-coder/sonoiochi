@@ -28,10 +28,15 @@ from tests.mark_utils import arg_mark
 def generate_random_input(seed, b, s, k, n, dtype):
     np.random.seed(seed)
 
-    x1 = np.random.randn(b, s, k).astype(dtype)
+    if b == 0:
+        x1 = np.random.randn(s, k).astype(dtype)
+        residual = np.random.randn(1, s, n).astype(dtype)
+    else:
+        x1 = np.random.randn(b, s, k).astype(dtype)
+        residual = np.random.randn(b, s, n).astype(dtype)
+
     x2 = np.random.randn(k, n).astype(dtype)
     bias = np.random.randn(n).astype(dtype)
-    residual = np.random.randn(b, s, n).astype(dtype)
     gamma = np.random.randn(n).astype(dtype)
 
     return x1, x2, bias, residual, gamma
@@ -76,7 +81,7 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
 
-    b, s, k, n = 2, 3, 4, 3
+    b, s, k, n = 0, 3, 4, 3
     x1, x2, bias, residual, gamma = generate_random_input(24, b, s, k, n, np.float32)
 
     x1_tensor = Tensor(x1, dtype=tensor_type)
