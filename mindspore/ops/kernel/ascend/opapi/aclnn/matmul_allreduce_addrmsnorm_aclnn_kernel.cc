@@ -33,10 +33,10 @@ std::string GetCommName(const std::string &group) {
 
 std::tuple<std::string, double, std::string, int64_t, int64_t>
 MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  auto eps_dtype_id = inputs[kIndex5]->dtype_id();
-  auto eps = (eps_dtype_id == kNumberTypeFloat32) ? static_cast<double>(inputs[kIndex5]->GetValueWithCheck<float>())
-                                              : inputs[kIndex5]->GetValueWithCheck<double>();
-  auto group = inputs[kIndex6]->GetValueWithCheck<std::string>();
+  auto group = inputs[kIndex5]->GetValueWithCheck<std::string>();
+  auto eps_dtype_id = inputs[kIndex6]->dtype_id();
+  auto eps = (eps_dtype_id == kNumberTypeFloat32) ? static_cast<double>(inputs[kIndex6]->GetValueWithCheck<float>())
+                                              : inputs[kIndex6]->GetValueWithCheck<double>();
   auto reduceOp = inputs[kIndex7]->GetValueWithCheck<std::string>();
   auto commTurn = inputs[kIndex8]->GetValueWithCheck<int64_t>();
   auto streamMode = inputs[kIndex9]->GetValueWithCheck<int64_t>();
@@ -55,8 +55,8 @@ void MatmulAllReduceAddRmsNormAscend::GetWorkSpaceInfo(const std::vector<KernelT
   const auto &commTurn_ = std::get<3>(params);
   const auto &streamMode_ = std::get<4>(params);
 
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4], eps_,
-                        group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4], group_,
+                        eps_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
 }
 
 bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &inputs,
@@ -72,7 +72,7 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
   const auto &streamMode_ = std::get<4>(params);
 
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
-        eps_, group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
+        group_, eps_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
   return true;
 }
 
