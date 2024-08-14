@@ -96,17 +96,19 @@ Status TensorRedistribution::MakeFromToLayout(const TensorLayout &from, const Te
   return FAILED;
 }
 
-Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list) {
+Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list,
+                                  bool is_multi_dynamic_axis_reshape) {
   if (MakeFromToLayout(from, to) != SUCCESS) {
     MS_LOG(ERROR) << "Make from_layout and to_layout failed.";
     return FAILED;
   }
   this->is_dynamic_shape_ = CheckDynamicShape(from, to);
-  if (this->is_dynamic_shape_) {
+  this->is_multi_dynamic_axis_reshape_ = is_multi_dynamic_axis_reshape;
+  this->from_origin_no_assembled_ = this->from_origin_;
+  this->to_origin_no_assembled_ = this->to_origin_;
+  if (!is_multi_dynamic_axis_reshape && this->is_dynamic_shape_) {
     // Dynamic info of func_graph should be considered.
     MS_LOG(INFO) << "LayoutTransfer inited with dynamic shape.";
-    this->from_origin_no_assembled_ = this->from_origin_;
-    this->to_origin_no_assembled_ = this->to_origin_;
     Status ret = this->AssembleStaticTensorShape(this->from_origin_no_assembled_, this->to_origin_no_assembled_,
                                                  &this->from_origin_, &this->to_origin_);
     if (ret != Status::SUCCESS) {
