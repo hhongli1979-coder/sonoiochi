@@ -522,6 +522,11 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   uint64_t start_time = 0;
   PROFILER_START(start_time);
 
+  if (first_step_) {
+    auto ms_context = MsContext::GetInstance();
+    old_status_ = ms_context->get_param<bool>(MS_CTX_ENABLE_PROF_MEM);
+    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, true);
+  }
 #if defined(__linux__) && defined(WITH_BACKEND)
   // Update rpc actors' status.
   RpcActorStatusUpdater::GetInstance().UpdateRpcActorStatus(graph_compiler_info_->name_);
@@ -555,6 +560,11 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   } catch (const std::exception &e) {
     std::string error_info = e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
+  }
+
+  if (first_step_) {
+    auto ms_context = MsContext::GetInstance();
+    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, old_status_);
   }
 
   first_step_ = false;
