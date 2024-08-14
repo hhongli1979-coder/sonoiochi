@@ -779,6 +779,7 @@ class Model:
         else:
             cb_params.batch_num = train_dataset.get_dataset_size()
         cb_params.mode = "train"
+        cb_params.elegant_exit = False
         cb_params.loss_fn = self._loss_fn
         cb_params.optimizer = self._optimizer
         cb_params.parallel_mode = self._parallel_mode
@@ -873,6 +874,9 @@ class Model:
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
             list_callback.on_train_epoch_begin(run_context)
+            if cb_params.elegant_exit:
+                logger.warning("Graceful exit is triggered, stop training.")
+                break
             dataset_helper, train_network = self._exec_preprocess(is_train=True,
                                                                   dataset=train_dataset,
                                                                   dataset_sink_mode=True,
@@ -898,6 +902,9 @@ class Model:
                 self._store_training_step_info(cb_params)
                 cb_params.train_dataset_element = inputs
                 list_callback.on_train_step_begin(run_context)
+                if cb_params.elegant_exit:
+                    logger.warning("Graceful exit is triggered, stop training.")
+                    break
                 train_network = self._check_network_mode(train_network, True)
                 outputs = train_network(*inputs)
                 cb_params.net_outputs = outputs
@@ -911,6 +918,9 @@ class Model:
                 if is_embedding_cache_server:
                     break
 
+            if cb_params.elegant_exit:
+                logger.warning("Graceful exit is triggered, stop training.")
+                break
             dataset_helper.continue_send()
 
             # When it's distributed training and using MindRT,
@@ -1096,6 +1106,9 @@ class Model:
             self._current_step_num = 0
 
             list_callback.on_train_epoch_begin(run_context)
+            if cb_params.elegant_exit:
+                logger.warning("Graceful exit is triggered, stop training.")
+                break
 
             for next_element in dataset_helper:
                 len_element = len(next_element)
@@ -1109,6 +1122,9 @@ class Model:
 
                 cb_params.train_dataset_element = next_element
                 list_callback.on_train_step_begin(run_context)
+                if cb_params.elegant_exit:
+                    logger.warning("Graceful exit is triggered, stop training.")
+                    break
                 self._check_network_mode(self._train_network, True)
                 outputs = self._train_network(*next_element)
                 cb_params.net_outputs = outputs
@@ -1125,6 +1141,9 @@ class Model:
                 if should_stop:
                     break
 
+            if cb_params.elegant_exit:
+                logger.warning("Graceful exit is triggered, stop training.")
+                break
             # When it's distributed training and using MindRT,
             # the node id should be reset to start from 0.
             # This is to avoid the timeout when finding the actor route tables in 'train' and 'eval' case(or 'fit').
