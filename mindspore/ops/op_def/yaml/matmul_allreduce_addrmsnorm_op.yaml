@@ -11,11 +11,10 @@ matmul_allreduce_addrmsnorm:
       dtype: tensor
     gamma:
       dtype: tensor
-    group:
-      dtype: str
     epsilon:
       dtype: float
-      default: 1e-6
+    group:
+      dtype: str
     reduceOp:
       dtype: str
       default: "'sum'"

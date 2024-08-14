@@ -29,7 +29,7 @@ namespace pyboost {
 void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
                                               const BaseTensorPtr &x2_tensor, const BaseTensorPtr &bias_tensor,
                                               const BaseTensorPtr &residual_tensor, const BaseTensorPtr &gamma_tensor,
-                                              const StringImmPtr &group, const FP32ImmPtr &epsilon,
+                                              const FP32ImmPtr &epsilon, const StringImmPtr &group,
                                               const StringImmPtr &reduceOp, const Int64ImmPtr &commTurn, const Int64ImmPtr &streamMode);
 }  // namespace pyboost
 }  // namespace kernel
