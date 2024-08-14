@@ -13,3 +13,5 @@ swiglu:
   returns:
     output0:
       dtype: tensor
+  dispatch:
+    enable: True
