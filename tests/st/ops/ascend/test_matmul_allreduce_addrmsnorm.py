@@ -61,7 +61,7 @@ class MatmulAllReduceAddRmsNormNet(nn.Cell):
         self.matmul_allreduce_add_rms_norm = MatmulAllReduceAddRmsNorm()
 
     def construct(self, x1, x2, bias, residual, gamma, group, epsilon=1e-6,
-                  reduceOp='sum', commTurn=0, streamMode=1):
+                  reduceOp="sum", commTurn=0, streamMode=1):
         y, normOut = self.matmul_allreduce_add_rms_norm(x1, x2, bias, residual, gamma, group, epsilon,
                                                         reduceOp, commTurn, streamMode)
         return y, normOut
@@ -82,7 +82,7 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     D.init()
 
     b, s, k, n = 0, 3, 4, 3
-    x1, x2, bias, residual, gamma = generate_random_input(24, b, s, k, n, np.float32)
+    x1, x2, bias, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
 
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)

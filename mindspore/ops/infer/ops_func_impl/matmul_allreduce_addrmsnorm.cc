@@ -69,7 +69,7 @@ abstract::BaseShapePtr MatmulAllReduceAddRmsNormFuncImpl::InferShape(const Primi
   std::vector<BaseShapePtr> shapes_list;
   (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(y_shape));
   (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(normOut_shape));
-
+  MS_LOG(ERROR) << "call InferShape end";
   return std::make_shared<abstract::TupleShape>(shapes_list);
 }
 
@@ -80,7 +80,7 @@ TypePtr MatmulAllReduceAddRmsNormFuncImpl::InferType(const PrimitivePtr &primiti
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::vector<TypePtr> types_list = {residual_typePtr, residual_typePtr};
-
+  MS_LOG(ERROR) << "call InferType end";
   return std::make_shared<Tuple>(types_list);
 }
 
@@ -99,7 +99,7 @@ TypePtrList MatmulAllReduceAddRmsNormFuncImpl::InferType(const PrimitivePtr &pri
   MS_EXCEPTION_IF_NULL(primitive);
   const auto &residual_tensor = input_values[kInputIndex3]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(residual_tensor);
-  
+
   return {residual_tensor->Dtype(), residual_tensor->Dtype()};
 }
 

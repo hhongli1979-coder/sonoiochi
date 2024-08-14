@@ -72,7 +72,7 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
   const auto &streamMode_ = std::get<4>(params);
 
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
-        group_, eps_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
+        eps_, group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
   return true;
 }
 
