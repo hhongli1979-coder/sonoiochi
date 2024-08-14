@@ -16,6 +16,7 @@
 #include "runtime/pipeline/pipeline.h"
 #include <memory>
 #include "runtime/pipeline/async_rqueue.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace runtime {
@@ -29,5 +30,26 @@ Pipeline::Pipeline()
         std::make_shared<runtime::AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend)),
       backend_stage_(std::make_shared<runtime::AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend)),
       launch_stage_(std::make_shared<runtime::AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)) {}
+
+void Pipeline::WaitAll() {
+  GilReleaseWithCheck gil_release;
+  frontend_stage_->Wait();
+  bprop_stage_->Wait();
+  backend_stage_->Wait();
+  launch_stage_->Wait();
+}
+
+void Pipeline::WaitForward() {
+  GilReleaseWithCheck gil_release;
+  frontend_stage_->Wait();
+  backend_stage_->Wait();
+  launch_stage_->Wait();
+}
+
+void Pipeline::SetSpin(bool spin) {
+  frontend_stage_->SetSpin(spin);
+  backend_stage_->SetSpin(spin);
+  launch_stage_->SetSpin(spin);
+}
 }  // namespace runtime
 }  // namespace mindspore
