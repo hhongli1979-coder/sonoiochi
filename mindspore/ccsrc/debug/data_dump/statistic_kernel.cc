@@ -120,6 +120,9 @@ DeviceAddressPtr StatisticKernel::GetWorkSpaceDeviceAddress(const uint32_t strea
   }
   auto work_space = kernel_mod_->GetWorkspaceSizeList();
   if (!work_space.empty() && work_space[0] != 0) {
+    MS_LOG(WARNING) << "workspace size is " << work_space[0];
+    MS_LOG(WARNING) << "input kernel tensor shape is " << inputs[0]->GetShapeVector() << ", dtype is "
+                    << TypeIdToString(inputs[0]->dtype_id());
     return runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, stream_id, work_space[0]);
   }
   return nullptr;
@@ -326,6 +329,7 @@ TensorPtr CalStatistic(const std::string &stat_name, const DeviceContext *device
     WarningOnceCategory(stat_name);
     return nullptr;
   }
+  MS_LOG(WARNING) << "Launch " << stat_name << " kernel";
   return TimeWrapper(it->second, stat_name, device_context, input);
 }
 
