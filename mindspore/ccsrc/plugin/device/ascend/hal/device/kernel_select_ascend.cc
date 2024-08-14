@@ -720,6 +720,27 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   return ret;
 }
 
+bool InternalNotSupportOps(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::string op_name = common::AnfAlgo::GetCNodeName(cnode);
+  if (op_name == kSplitOpName) {
+    if (!common::AnfAlgo::HasNodeAttr(kAttrSizeSplits, cnode)) {
+      // no attr: interop not support
+      MS_LOG(INFO) << "Kernel of custom op " << node->fullname_with_scope() << "not support internal op.";
+      return true;
+    }
+    auto size_splits = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrSizeSplits);
+    if (size_splits.size() != 2 || size_splits.size() != 3) {
+      // interop split only support split_num 2 or 3
+      MS_LOG(INFO) << "Kernel of custom op " << node->fullname_with_scope() << "not support internal op.";
+      return true;
+    }
+  }
+  return false;
+}
+
 bool IsEnableInternalNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto enable_internal = false;
@@ -738,6 +759,10 @@ bool IsEnableInternalNode(const AnfNodePtr &node) {
   std::vector<std::string> op_name_vec = SplitString(disable_name_list, ',');
   if (std::any_of(op_name_vec.begin(), op_name_vec.end(),
                   [&op_name](const std::string &name) { return name == op_name; })) {
+    enable_internal = false;
+  }
+
+  if (InternalNotSupportOps(node)) {
     enable_internal = false;
   }
 
