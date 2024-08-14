@@ -675,6 +675,7 @@ constexpr char KV_CACHE_MGR[] = "KVCacheMgr";
 constexpr char GROUPED_MATMUL[] = "GroupedMatmul";
 constexpr char TUPLE_GETITEM_OP[] = "TupleGetItem";
 constexpr char CONVOLUTION[] = "Convolution";
+constexpr char CUSTOM[] = "Custom";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
