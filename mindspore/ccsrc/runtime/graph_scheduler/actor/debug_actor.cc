@@ -45,24 +45,20 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
     std::for_each(all_kernels.begin(), all_kernels.end(),
                   [&](const auto &k) { all_kernel_names.push_back(k->fullname_with_scope()); });
   }
-
-  auto step_count_num = 0;
-  step_count_num = step_count;
-  if (step_count == 1 && is_dataset_sink == 1) {
-    step_count_num = 0;
-  }
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  auto step_count_num = dump_json_parser.cur_dump_iter();
   if (!graphs.empty()) {
     auto graph = graphs[0];
     is_dataset_sink = graph->IsDatasetGraph();
   }
   auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
-  if (DumpJsonParser::GetInstance().async_dump_enabled() &&
-      ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) || (enable_ge_dump != "1" && !is_kbyk))) {
+  if (dump_json_parser.async_dump_enabled() &&
+      ((dump_json_parser.DumpEnabledForIter() && is_kbyk) || (enable_ge_dump != "1" && !is_kbyk))) {
     bool is_init = false;
-    if ((enable_ge_dump != "1") && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num))) {
+    if ((enable_ge_dump != "1") && !(dump_json_parser.DumpEnabledForIter())) {
       is_init = true;
     } else {
-      std::string dump_path = DumpJsonParser::GetInstance().path();
+      std::string dump_path = dump_json_parser.path();
       std::string dump_path_step = dump_path + "/" + std::to_string(step_count_num);
       auto real_path = FileUtils::CreateNotExistDirs(dump_path_step, false);
       if (!real_path.has_value()) {

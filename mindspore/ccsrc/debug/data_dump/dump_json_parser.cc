@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/data_dump.h"
 #include <algorithm>
 #include <fstream>
 #include "debug/data_dump/npy_header.h"
@@ -367,7 +368,22 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
 bool DumpJsonParser::GetIterDumpFlag() const { return e2e_dump_enabled_ && IsDumpIter(cur_dump_iter_); }
 
 bool DumpJsonParser::DumpEnabledForIter() const {
-  return ((e2e_dump_enabled_ || async_dump_enabled_) && IsDumpIter(cur_dump_iter_));
+  auto &dump_control = DumpControl::GetInstance();
+  if(dump_control.GetDynamicSwitch()) {
+    if(dump_control.GetDumpSwitch()) {
+      MS_LOG(INFO) << "Dynamic switch is on, dump for every iteration.";
+      return (e2e_dump_enabled_ || async_dump_enabled_);
+    } else if(!dump_control.GetDumpSwitch()) {
+      MS_LOG(INFO) << "Dump is end.";
+      return false;
+    } else {
+      MS_LOG(ERROR) << "ERROR DUMP_SWITCH";
+      return false;
+    }
+  }
+  else {
+    return ((e2e_dump_enabled_ || async_dump_enabled_) && IsDumpIter(cur_dump_iter_));
+  }
 }
 
 /*
