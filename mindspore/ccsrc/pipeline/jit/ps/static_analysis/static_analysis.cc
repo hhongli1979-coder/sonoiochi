@@ -1284,6 +1284,11 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbs
   }
 }
 
+EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimInstanceAbstractClosure> &func) {
+  MS_EXCEPTION_IF_NULL(func);
+  return std::make_shared<PrimInstanceEvaluator>(func->prim_name(), func->instance_node());
+}
+
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
   auto [iter, is_new] = evaluators_.emplace(func, nullptr);
@@ -1346,13 +1351,8 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PartialAbstr
   if (iter != constructors_app_.end()) {
     return iter->second;
   }
-  EvaluatorPtr partial_evaluator = nullptr;
-  if (func->need_append_to_end()) {
-    partial_evaluator = std::make_shared<PartialToEndEvaluator>(primal_func);
-  } else {
-    auto primal_evaluator = GetEvaluatorFor(primal_func);
-    partial_evaluator = std::make_shared<PartialAppEvaluator>(primal_evaluator, func->args());
-  }
+  auto primal_evaluator = GetEvaluatorFor(primal_func);
+  EvaluatorPtr partial_evaluator = std::make_shared<PartialAppEvaluator>(primal_evaluator, func->args());
   auto result = constructors_app_.emplace(std::move(part_pair), std::move(partial_evaluator));
   return result.first->second;
 }
@@ -1363,6 +1363,9 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
 
   if (func->isa<PrimitiveAbstractClosure>()) {
     return _GetEvaluatorFor(std::static_pointer_cast<PrimitiveAbstractClosure>(func));
+  }
+  if (func->isa<PrimInstanceAbstractClosure>()) {
+    return _GetEvaluatorFor(std::static_pointer_cast<PrimInstanceAbstractClosure>(func));
   }
   if (func->isa<FuncGraphAbstractClosure>()) {
     return _GetEvaluatorFor(std::static_pointer_cast<FuncGraphAbstractClosure>(func));
