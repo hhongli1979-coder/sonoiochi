@@ -491,9 +491,7 @@ int64_t Edge::GetReshapeSWCIndexByNextOpStrategy(const StrategyPtr &next_op_stra
       MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     }
   }
-  if (swc_index == -1) {
-    MS_LOG(EXCEPTION) << "No available strategy found at edge: " << edge_name_ << " for: " << prev_op_->name();
-  }
+
   return swc_index;
 }
 
@@ -516,9 +514,6 @@ int64_t Edge::GetReshapeSWCIndexByPrevOpStrategy(const StrategyPtr &prev_op_stra
       MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     }
   }
-  if (swc_index == -1) {
-    MS_LOG(EXCEPTION) << "No available strategy found at edge: " << edge_name_ << " for: " << next_op_->name();
-  }
   return swc_index;
 }
 
@@ -532,9 +527,6 @@ StrategyPtr Edge::GetPrevOpStrategyByReshapeSWCIndex(int64_t swc_index) {
   auto reshape_ptr = std::dynamic_pointer_cast<ReshapeInfo>(next_op_);
   const auto &reshape_input_lyt = reshape_ptr->GetInputLayoutBySWCIndex(swc_index);
   auto stra = prev_op_->GetStrategyFromSWCByOutputLayout(reshape_input_lyt, prev_op_output_index_);
-  if (stra == nullptr) {
-    MS_LOG(EXCEPTION) << "No available strategy found at edge: " << edge_name_ << " for: " << prev_op_->name();
-  }
   return stra;
 }
 
@@ -548,9 +540,6 @@ StrategyPtr Edge::GetNextOpStrategyByReshapeSWCIndex(int64_t swc_index) {
   auto reshape_ptr = std::dynamic_pointer_cast<ReshapeInfo>(prev_op_);
   const auto &reshape_output_lyt = reshape_ptr->GetOutputLayoutBySWCIndex(swc_index);
   auto stra = next_op_->GetStrategyFromSWCByInputLayout(reshape_output_lyt, next_op_input_index_);
-  if (stra == nullptr) {
-    MS_LOG(EXCEPTION) << "No available strategy found at edge: " << edge_name_ << " for: " << prev_op_->name();
-  }
   return stra;
 }
 
