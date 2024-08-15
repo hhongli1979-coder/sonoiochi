@@ -24,24 +24,29 @@ namespace mindspore {
 namespace ops {
 namespace {
 BaseShapePtr SwigluInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShape())[kShape];
-  constexpr size_t kSplitNum = 2;
-  int64_t dim = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue()).value();
-  if (IsDynamicRank(x_shape)) {
-    MS_LOG(EXCEPTION) << "For " << op_name << ", dynamic rank is not supported";
+  auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
+  if (IsDynamic(x_shape)) {
+    return std::make_shared<abstract::Shape>(x_shape);
   }
-  const size_t x_rank = x_shape.size();
+  auto rank = x_shape.size();
+  constexpr size_t kSplitNum = 2;
+  int64_t dim_opt = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue());
+  if (MS_UNLIKELY(!dim_opt.has_value())) {
+    ShapeVector dyn_output = ShapeVector(rank, abstract::TensorShape::kShapeDimAny);
+    return std::make_shared<abstract::Shape>(std::move(dyn_output));
+  }
+  auto dim = dim_opt.value();
+  MS_CHECK_VALUE(dim >= -rank && dim < rank,
+                 CheckAndConvertUtils::FormatCheckInRangeMsg("dim", dim, kIncludeLeft, {-rank, rank}, primitive));
   if (dim < 0) {
-    dim += x_rank;
+    dim += rank;
   }
   x_shape[dim] = x_shape[dim] / kSplitNum;
   return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr SwigluInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
   return input_args[kInputIndex0]->GetType();
 }
 }  // namespace
