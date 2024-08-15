@@ -1,4 +1,4 @@
-trace:
+trace_ext:
   description: |
     Returns a new tensor that is the sum of the `input` main trace.
 
