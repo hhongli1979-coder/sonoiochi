@@ -37,7 +37,7 @@ TEXT_FILE = "../data/dataset/testTextFileDataset/1.txt"
 
 def test_dataset_with_independent_process():
     """
-    Feature: Dataset With Independent Process
+    Feature: Dataset With Independent Process.
     Description: Test dataset in independent process
     Expectation: The dataset is processed as expected
     """
