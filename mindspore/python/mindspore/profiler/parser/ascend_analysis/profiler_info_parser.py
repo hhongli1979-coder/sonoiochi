@@ -18,6 +18,7 @@ import json
 from decimal import Decimal
 from subprocess import CalledProcessError, TimeoutExpired
 from subprocess import Popen, PIPE
+from configparser import ConfigParser
 
 from mindspore import log as logger
 from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
@@ -37,6 +38,11 @@ class ProfilerInfoParser:
     _source_prof_path = None
     _loaded_frequency = False
     _rank_id = 0
+    _clock_monotonic_raw = 0
+    _cntvct = 0
+    _collectionTimeBegin = 0
+    _clockMonotonicRaw = 0
+    _get_localtime_diff = 0
 
     @classmethod
     def init_source_path(cls, source_path: str):
@@ -84,10 +90,27 @@ class ProfilerInfoParser:
             cls._time_offset = profiler_info_data.get('system_time')
             ProfilerInfo.set_system_time(cls._time_offset)
             ProfilerInfo.set_system_cnt(cls._start_cnt)
+            cls._get_msprof_timestamp(cls._source_prof_path)
             cls._loaded_frequency = True
         start_ns = cls.__get_timestamp(syscnt)
         start_us = Decimal(start_ns * Constant.NS_TO_US)
         return start_us
+
+    @classmethod
+    def _get_msprof_timestamp(cls, source_path):
+        """get msprof timestamp info"""
+        start_log = ConfigParser()
+        start_log.read(os.path.join(source_path, "host", "host_start.log"))
+        cls._clock_monotonic_raw = int(start_log.get("Host", "clock_monotonic_raw"))
+        cls._cntvct = int(start_log.get("Host", "cntvct"))
+
+        with open(os.path.join(source_path, "host", "start_info"), "r") as f:
+            info_dict = json.load(f)
+            cls._collectionTimeBegin = int(info_dict.get("collectionTimeBegin", 0)) #us
+            cls._clockMonotonicRaw = int(info_dict.get("clockMonotonicRaw", 0))
+            us_to_ns = 1000
+            cls._get_localtime_diff = cls._clock_monotonic_raw + (cls._collectionTimeBegin * us_to_ns -
+                                                                  cls._clockMonotonicRaw)
 
     @classmethod
     def __run_cmd(cls, cmd):
@@ -112,5 +135,5 @@ class ProfilerInfoParser:
         """Convert syscnt to time stamp."""
         ratio = time_fmt / cls._freq
         # The unit of timestamp is ns
-        timestamp = round((syscnt - cls._start_cnt) * ratio) + cls._time_offset
+        timestamp = round((syscnt - cls._cntvct) * ratio) + cls._get_localtime_diff
         return timestamp
