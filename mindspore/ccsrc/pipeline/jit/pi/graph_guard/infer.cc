@@ -37,6 +37,7 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/jit/ps/action.h"
 #include "pipeline/jit/pi/graph_build/func_graph_builder.h"
+#include "pipeline/jit/ps/static_analysis/primitive_function.h"
 
 namespace mindspore {
 namespace parse {
@@ -455,7 +456,7 @@ void GeneratePrimitiveArgs(PrimitivePtr prim, std::vector<PyObject *> *list, PyO
   size_t args_size = list->size();
   if (args_size < op_call_args.size()) {
     for (size_t i = args_size; i < op_call_args.size(); i++) {
-      auto default_value = parse::GetArgDefaultValue(prim->name(), op_call_args[i].arg_name_);
+      auto default_value = prim::GetArgDefaultValue(prim->name(), op_call_args[i].arg_name_);
       if (default_value == nullptr) {
         continue;
       }

@@ -131,21 +131,6 @@ class DoSignaturePrimitive : public Primitive {
   ValuePtr function_;
 };
 using DoSignaturePrimitivePtr = std::shared_ptr<DoSignaturePrimitive>;
-
-class DoTransPrimitiveFunction : public Primitive {
- public:
-  explicit DoTransPrimitiveFunction(const PrimitivePtr &prim) : Primitive("T-PrimFunc-" + prim->name()), prim_(prim) {}
-
-  ~DoTransPrimitiveFunction() override = default;
-
-  MS_DECLARE_PARENT(DoTransPrimitiveFunction, Primitive)
-
-  const PrimitivePtr function() const { return prim_; }
-
- private:
-  PrimitivePtr prim_;
-};
-using DoTransPrimitiveFunctionPtr = std::shared_ptr<DoTransPrimitiveFunction>;
 }  // namespace prim
 }  // namespace mindspore
 

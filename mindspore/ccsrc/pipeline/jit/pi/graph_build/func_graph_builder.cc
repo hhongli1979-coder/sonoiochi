@@ -21,6 +21,7 @@
 #include <queue>
 #include "frontend/operator/composite/do_signature.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
+#include "pipeline/jit/ps/static_analysis/primitive_function.h"
 #include "pipeline/jit/ps/action.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -565,23 +566,10 @@ CNodePtr FuncGraphBuilder::AddPrimitiveCNode(const PrimitivePtr &primitive, cons
       return graph_->NewCNodeInOrder(new_node_list);
     }
   } else if (primitive->isa<PrimitivePy>()) {
-    // Follow the implementations in PrimitiveArgsToInputsEvaluator and DoTransPrimitiveFunctionEvaluator
-    auto arg_signatures = op_def->signatures_;
-    primitive->set_signatures(arg_signatures);
-    primitive->set_has_signature(!arg_signatures.empty());
-
-    const AnfNodePtrList &init_args = abstract::GetPrimitiveInitArgs(primitive->cast<PrimitivePyPtr>(), op_def);
-
-    AnfNodePtrList call_args(input_node_list.cbegin() + 1, input_node_list.cend());
-    AbstractBasePtrList call_abs_list;
-    (void)std::transform(call_args.cbegin(), call_args.cend(), std::back_inserter(call_abs_list),
-                         [](const AnfNodePtr &node) { return FuncGraphBuilder::GetAbstractOf(node); });
-    const AnfNodePtrList &new_call_args =
-      prim::GetNewInputsBySignatures(graph_, primitive->name(), primitive, call_abs_list, call_args);
-
-    return abstract::GeneratePrimitiveCNode(
-      primitive, op_def, graph_, init_args, new_call_args,
-      [](const AnfNodePtr &node) { return FuncGraphBuilder::GetAbstractOf(node); });
+    // Follow the implementations in DoTransPrimitiveFunctionEvaluator
+    auto do_trans = std::make_shared<prim::DoTransPrimitiveFunction>(primitive->cast<PrimitivePyPtr>());
+    auto eval_func = [](const AnfNodePtr &node) { return FuncGraphBuilder::GetAbstractOf(node); };
+    return do_trans->DoTransform(input_node_list, eval_func, graph_);
   }
   MS_LOG(DEBUG) << "Primitive " << primitive->name() << " no need to process signatures and OpDef";
   return graph_->NewCNodeInOrder(input_node_list);
