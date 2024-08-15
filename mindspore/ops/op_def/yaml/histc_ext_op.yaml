@@ -1,0 +1,19 @@
+#operator histc_ext
+histc_ext:
+  args:
+    input:
+      dtype: tensor
+    bins:
+      dtype: int
+      default: 100
+    min:
+      dtype: number
+      default: 0
+    max:
+      dtype: number
+      default: 0
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: True
