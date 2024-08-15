@@ -96,6 +96,7 @@
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 #include "pipeline/jit/ps/load_mindir.h"
 #include "load_mindir/infer_mindir.h"
+#include "pipeline/jit/ps/pass_config.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -1210,6 +1211,70 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   return true;
 }
 
+namespace {
+void ProcessLazyInlineConfig() {
+  if (common::GetCompileConfig("AUTO_LAZY_INLINE") != "1") {
+    return;
+  }
+  py::module mod = python_adapter::GetPyModule("mindspore._extends.optimize");
+  auto cells = python_adapter::CallPyModFn(mod, "set_lazy_inline");
+  MS_LOG(INFO) << "The following Cells will be applied lazy inline: " << py::str(cells);
+}
+
+void SavePassesConfig(const std::string &func_graph) {
+  auto running_passes = opt::PassConfigure::Instance().GetRunningPasses();
+  MS_LOG(INFO) << "Running_passes: " << py::str(running_passes);
+
+  // Clear custom config passes.
+  py::list passes;
+  opt::PassConfigure::Instance().SetConfigPasses(passes);
+
+  if (common::GetCompileConfig("AUTO_PASSES_OPTIMIZE") != "1" || py::len(running_passes) < 1) {
+    return;
+  }
+
+  auto realpath = Common::CreatePrefixPath("./" + func_graph + ".conf", true);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path of file ./" << func_graph << ".conf failed.";
+    return;
+  }
+  ChangeFileMode(realpath.value(), S_IWUSR);
+  std::ofstream fout(realpath.value());
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open the file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
+    return;
+  }
+  for (auto &pass : running_passes) {
+    fout << py::str(pass) << std::endl;
+  }
+  fout.close();
+  ChangeFileMode(realpath.value(), S_IRUSR);
+}
+
+void LoadPassesConfig(const std::string &func_graph) {
+  MS_LOG(INFO) << "AUTO_PASSES_OPTIMIZE: " << common::GetCompileConfig("AUTO_PASSES_OPTIMIZE");
+  if (common::GetCompileConfig("AUTO_PASSES_OPTIMIZE") != "1") {
+    return;
+  }
+  std::string realpath = "./" + func_graph + ".conf";
+  std::ifstream fin(realpath);
+  if (!fin.is_open()) {
+    MS_LOG(INFO) << "Open the file '" << realpath << "' failed!" << ErrnoToString(errno);
+    return;
+  }
+  char buffer[128];
+  py::list cfg_passes;
+  fin.getline(buffer, 128);
+  while (fin.good()) {
+    cfg_passes.append(py::str(buffer));
+    fin.getline(buffer, 128);
+  }
+  fin.close();
+  opt::PassConfigure::Instance().SetConfigPasses(cfg_passes);
+  MS_LOG(INFO) << "Set Config passes: " << py::str(cfg_passes);
+}
+}  // namespace
+
 bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                                    const py::object &phase, bool use_vm) {
   auto ms_context = MsContext::GetInstance();
@@ -1233,6 +1298,13 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   PhaseManager::GetInstance().set_phase(phase_);
   obj_desc_ = GetObjDesc(source);
   MS_LOG(INFO) << "Start compiling, phase: " << phase_;
+
+  auto root_func_name = obj_desc_;
+  std::replace(root_func_name.begin(), root_func_name.end(), '.', '_');
+  std::replace(root_func_name.begin(), root_func_name.end(), '\'', '_');
+  LoadPassesConfig(root_func_name);
+  ProcessLazyInlineConfig();
+
   PROF_START(compile_graph);
   MS_LOG(DEBUG) << "source: {" << source_ << "}\nargs: " << py::str(const_cast<py::tuple &>(args))
                 << "\nkwargs: " << py::str(const_cast<py::dict &>(kwargs));
@@ -1281,6 +1353,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   executor_info->resource = resource;
   info_[phase_] = executor_info;
   pip->Run();
+
+  SavePassesConfig(root_func_name);
 
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase_);
@@ -2027,6 +2101,14 @@ void GraphExecutorPy::KernelBuildServerDir(const py::object &kernel_build_server
   auto ms_context = MsContext::GetInstance();
   ms_context->set_param<std::string>(MS_CTX_KERNEL_BUILD_SERVER_DIR, kernel_build_server_dir_s);
 }
+void GraphExecutorPy::SetOptimizeConfig(const py::list &optimize_cfg) {
+  opt::PassConfigure::Instance().SetOptimizeConfig(optimize_cfg);
+}
+std::string GraphExecutorPy::GetOptimizeConfig() { return opt::PassConfigure::Instance().GetOptimizeConfig(); }
+void GraphExecutorPy::SetConfigPasses(const py::list &passes) {
+  opt::PassConfigure::Instance().SetConfigPasses(passes);
+}
+py::list GraphExecutorPy::GetRunningPasses() { return opt::PassConfigure::Instance().GetRunningPasses(); }
 
 bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
                      const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
@@ -2541,6 +2623,7 @@ void ClearResPart1() {
 #endif
   runtime::GraphScheduler::GetInstance().Clear();
   runtime::ProfilerAnalyzer::GetInstance().Clear();
+  opt::PassConfigure::Instance().Clear();
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -2677,6 +2760,7 @@ void ClearSingleton() {
 #endif
   CommManager::Clear();
   expander::ClearAllCache();
+
   MS_LOG(INFO) << "End clear singleton.";
 }
 

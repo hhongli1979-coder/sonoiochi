@@ -13,6 +13,24 @@
 # limitations under the License.
 # ============================================================================
 """
+Name: AUTO_LAZY_INLINE
+Function: Whether to do decorate the cell to lazy_inline.
+Value Range:
+    1: Enable.
+    Default: Disable.
+"""
+AUTO_LAZY_INLINE = '0'
+
+"""
+Name: AUTO_PASSES_OPTIMIZE
+Function: Whether to do optimize the passes configure.
+Value Range:
+    1: Enable.
+    Default: Disable.
+"""
+AUTO_PASSES_OPTIMIZE = '0'
+
+"""
 Name: COMPILE_PROFILE
 Function: Whether to do profile and print profile log.
 Value Range:
@@ -255,4 +273,6 @@ __all__ = [
     "DUMP_IR_DDE_DETAIL",
     "COMBINE_LIKE_GRAPHS",
     "DUMP_VALIDATE_BEFORE_RESET_ID",
+    "AUTO_LAZY_INLINE",
+    "AUTO_PASSES_OPTIMIZE",
 ]
