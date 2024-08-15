@@ -306,6 +306,7 @@ void SetLayoutToOperater(const OperatorInfoPtr &operator_info, mindspore::HashMa
   StrategyPtr in_strategy_ptr = NewStrategy(0, in_strategy);
   operator_info->set_strategy(in_strategy_ptr);
   operator_info->SetCostUnderStrategy(in_strategy_ptr);
+  operator_info->set_config_by_layout(true);
   (void)configured_stra_ops_.emplace(operator_info, in_strategy_ptr);
   if (OutLayoutFound(attrs)) {
     Strategies out_strategy;
@@ -1240,11 +1241,16 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
     MS_LOG(EXCEPTION) << "Init selected strategy failed.";
   }
 
-  // print the selected strategy
   for (auto &op : entire_costgraph->GetOperators()) {
+    // print the selected strategy
     StrategyPtr s_strategy = op->selected_strategy();
     if (s_strategy != nullptr) {
       MS_LOG(INFO) << op->name() << ": The strategy is: " << s_strategy->ToString();
+    }
+    // Clear strategy if set strategy using layout
+    if (op->is_config_by_layout()) {
+      op->clear_strategy();
+      op->clear_out_strategy();
     }
   }
   // Remove some operatorInfo from the CNODEs
