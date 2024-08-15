@@ -30,5 +30,8 @@ acme::AcmeOpPtr AcmeAddRmsNormQuant::CreateKernel(const acme::InputsImmutableInf
   MS_LOG(INFO) << "Create kernel: " << acme::kAcmeAddRmsNormQuantOpName << " eps: " << param.eps;
   return acme::CreateAddRmsNormQuantOp(inputs_ii, outputs_ii, param, acme::kAcmeAddRmsNormQuantOpName);
 }
+MS_ACME_KERNEL_FACTORY_REG(AddRmsNormQuant, acme::kAcmeAddRmsNormQuantOpName, AcmeAddRmsNormQuant);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(AddRmsNormQuant, INPUT_NUM_5, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(AddRmsNormQuant, OUTPUT_NUM_3, INDEX_0, INDEX_1, INDEX_2);
 }  // namespace kernel
 }  // namespace mindspore
