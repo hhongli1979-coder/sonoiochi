@@ -18,6 +18,7 @@
 #include <fstream>
 #include "debug/data_dump/npy_header.h"
 #include "debug/utils.h"
+#include "include/backend/debug/data_dump/data_dump.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/debug/common.h"
@@ -367,7 +368,12 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
 bool DumpJsonParser::GetIterDumpFlag() const { return e2e_dump_enabled_ && IsDumpIter(cur_dump_iter_); }
 
 bool DumpJsonParser::DumpEnabledForIter() const {
-  return ((e2e_dump_enabled_ || async_dump_enabled_) && IsDumpIter(cur_dump_iter_));
+  const auto &dump_control = DumpControl::GetInstance();
+  if (dump_control.GetDynamicSwitch()) {
+    MS_LOG(INFO) << (dump_control.GetDumpSwitch() ? "Dynamic switch is on, dump for every iteration." : "Dump is end.");
+    return dump_control.GetDumpSwitch() && (e2e_dump_enabled_ || async_dump_enabled_);
+  }
+  return (e2e_dump_enabled_ || async_dump_enabled_) && IsDumpIter(cur_dump_iter_);
 }
 
 /*
