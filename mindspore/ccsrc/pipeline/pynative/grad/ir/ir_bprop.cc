@@ -282,7 +282,7 @@ ParameterPtr IrBprop::AddParameterNode(const tensor::BaseTensorPtr &tensor, cons
   MS_EXCEPTION_IF_NULL(tensor);
   auto param = CreateTapeParameter(tensor, abs);
   auto zeros_like_dout = PyNativeAlgo::AutoGrad::BuildSpecialNode(
-    ad_param_->tape_, PyNativeAlgo::AutoGrad::GetFakeZeroTensor(), param->abstract(), SpecialType::kZerosLikeType);
+    ad_param_->tape_, PyNativeAlgo::AutoGrad::GetFakeZeroTensor(), param->abstract(), SpecialType::kZerosType);
   auto func_node = std::make_shared<IrFunctionNode>(ad_param_->tape_, zeros_like_dout);
   auto input_adjoint = std::make_shared<IrVariable>(func_node, tensor, true);
   (void)ad_param_->variable_adjoint_set_.insert(input_adjoint);
@@ -366,7 +366,7 @@ void IrBprop::BackPropagate() {
     // If zeroslike not used in funcgraph, we need replace the zeroslike placeholder with real zeroslike value.
     if (static_cast<bool>(MS_UNLIKELY(PyNativeAlgo::AutoGrad::IsZerosLikeNode(fn->accumulate_dout())))) {
       fn->set_accumulate_dout(PyNativeAlgo::AutoGrad::BuildSpecialNode(
-        fn->tape(), variable->out_value(), fn->accumulate_dout()->abstract(), SpecialType::kZerosLikeType));
+        fn->tape(), variable->out_value(), fn->accumulate_dout()->abstract(), SpecialType::kZerosType));
     }
     // If register hook by weight, and weight in recompute cell.So, hook will execute, which is not expect.
     if (!is_run_recompute_) {
@@ -413,7 +413,7 @@ OrderedSet<IrVariablePtr>::reverse_iterator IrBprop::GetLastNodeReverseIter() {
 AbstractBasePtr IrBprop::BuildForwardLastNode() {
   MS_LOG(DEBUG) << "Process last node info " << PyNativeAlgo::Common::GetIdByValue(ad_param_->sens_value_);
   auto zeros_like_node = PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, ad_param_->sens_value_, nullptr,
-                                                                  SpecialType::kZerosLikeType);
+                                                                  SpecialType::kZerosType);
   auto fn = std::make_shared<IrFunctionNode>(ad_param_->tape_, zeros_like_node);
   auto sens_variable = std::make_shared<IrVariable>(fn, ad_param_->sens_value_);
   if (ad_param_->sens_value_->isa<tensor::BaseTensor>()) {
@@ -646,7 +646,7 @@ void IrBprop::CreateParameterAdjoint(const GradParamPtr &grad_param) const {
     param->set_abstract(graph_parameters[i]->abstract());
     auto zeros_like_dout =
       PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, PyNativeAlgo::AutoGrad::GetFakeZeroTensor(),
-                                               graph_parameters[i]->abstract(), SpecialType::kZerosLikeType);
+                                               graph_parameters[i]->abstract(), SpecialType::kZerosType);
     auto func_node = std::make_shared<IrFunctionNode>(ad_param_->tape_, zeros_like_dout);
     // Copy to avoid corrupt real input grad info.
     auto op_arg = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(grad_param->op_grad_info->input_value[i]);
@@ -739,7 +739,7 @@ void IrBprop::GradCNode(const PrimitivePtr &prim, const CNodePtr &cnode, const G
   (void)cnode_inputs->emplace_back(k_node);
   // Set dout
   AnfNodePtr dout = PyNativeAlgo::AutoGrad::BuildSpecialNode(
-    ad_param_->tape_, PyNativeAlgo::AutoGrad::GetFakeZeroTensor(), cnode->abstract(), SpecialType::kZerosLikeType);
+    ad_param_->tape_, PyNativeAlgo::AutoGrad::GetFakeZeroTensor(), cnode->abstract(), SpecialType::kZerosType);
   (void)cnode_inputs->emplace_back(dout);
   auto input_node = ad_param_->tape_->FuncGraph::NewCNode(*cnode_inputs);
   input_node->set_abstract(cnode->abstract());
@@ -800,7 +800,7 @@ AnfNodePtr IrBprop::BuildKNodeForMakeTuple(const AnfNodePtr &input_node) {
   }
   auto out_value = MakeValue(input_value);
   AnfNodePtr dout = PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, out_value, input_node->abstract(),
-                                                             SpecialType::kZerosLikeType);
+                                                             SpecialType::kZerosType);
   auto fn = std::make_shared<IrFunctionNode>(ad_param_->tape_, dout);
   auto variable_adjoint = std::make_shared<IrVariable>(fn, out_value);
   auto k_node = ad_param_->tape_->FuncGraph::NewCNode(inputs);
@@ -864,7 +864,7 @@ AnfNodePtr IrBprop::BuildKNodeForTupleGetItem(const AnfNodePtr &input_node) {
   auto out_value = (*v_tuple)[index_value_int];
   MS_EXCEPTION_IF_NULL(out_value);
   AnfNodePtr dout = PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, out_value, input_node->abstract(),
-                                                             SpecialType::kZerosLikeType);
+                                                             SpecialType::kZerosType);
   auto fn = std::make_shared<IrFunctionNode>(ad_param_->tape_, dout);
   auto variable_adjoint = std::make_shared<IrVariable>(fn, out_value);
 
@@ -885,14 +885,14 @@ AnfNodePtr IrBprop::BuildKNodeForTupleGetItem(const AnfNodePtr &input_node) {
       (void)tuple_getitem_dout.emplace_back(dout);
     } else {
       (void)tuple_getitem_dout.emplace_back(PyNativeAlgo::AutoGrad::BuildSpecialNode(
-        ad_param_->tape_, v, abs_tuple->elements()[i], SpecialType::kZerosLikeType));
+        ad_param_->tape_, v, abs_tuple->elements()[i], SpecialType::kZerosType));
     }
   }
   CNodePtr tuple_getitem_dout_value = ad_param_->tape_->FuncGraph::NewCNode(tuple_getitem_dout);
   tuple_getitem_dout_value->set_abstract(tuple_item_cnode->input(kIndex1)->abstract());
   auto index_dout_value =
     PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, index_value,
-                                             tuple_item_cnode->input(kIndex1)->abstract(), SpecialType::kZerosLikeType)
+                                             tuple_item_cnode->input(kIndex1)->abstract(), SpecialType::kZerosType)
       ->cast<CNodePtr>();
   UpdateNextEdges(variable_adjoint, {tuple_getitem_dout_value, index_dout_value}, {v_tuple, index_value},
                   {tuple_item_cnode->input(kIndex1)->abstract(), tuple_item_cnode->input(kIndex2)->abstract()});
@@ -1009,7 +1009,7 @@ AnfNodePtr IrBprop::TraceInput(const IrFunctionNodePtr &fn, const ValuePtr &out_
     if (input_tensor->id() == out_tensor->id()) {
       return din;
     }
-    return PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, out_value, out_abs, SpecialType::kZerosLikeType);
+    return PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, out_value, out_abs, SpecialType::kZerosType);
   }
   if (out_value->isa<ValueSequence>()) {
     // The corresponding output of node is ValueSequence, but used one of it
@@ -1043,7 +1043,7 @@ AnfNodePtr IrBprop::TraceInput(const IrFunctionNodePtr &fn, const ValuePtr &out_
     return TraceInputForDict(fn, out_value, out_abs, input_tensor, din);
   }
   MS_LOG(DEBUG) << "Get non tensor input " << out_value->ToString();
-  return PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, out_value, out_abs, SpecialType::kZerosLikeType);
+  return PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param_->tape_, out_value, out_abs, SpecialType::kZerosType);
 }
 
 AnfNodePtr IrBprop::TraceInputForDict(const IrFunctionNodePtr &fn, const ValuePtr &out_value,

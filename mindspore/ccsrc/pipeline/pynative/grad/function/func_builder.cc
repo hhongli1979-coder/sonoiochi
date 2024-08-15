@@ -252,15 +252,15 @@ NodePtr FuncBuilder::OutZeros(const NodePtr &node) {
 ValuePtr FuncBuilder::Ones(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   auto ones_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(value->ToAbstract());
-  NodePtrList inputs{NewFuncNode(value, ones_abs, InputType::kOpOutput)};
-  return EmitOp(prim::kPrimOnesLike, inputs)->Value();
+  auto input = NewFuncNode(value, ones_abs, InputType::kOpOutput);
+  return Emitter::Ones(input)->Value();
 }
 
 ValuePtr FuncBuilder::Zeros(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   auto zeros_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(value->ToAbstract());
   auto input = NewFuncNode(value, zeros_abs, InputType::kOpOutput);
-  return ZerosLike(input)->Value();
+  return Emitter::Zeros(input)->Value();
 }
 
 ValuePtr FuncBuilder::Add(const ValuePtr &input, const ValuePtr &other) {

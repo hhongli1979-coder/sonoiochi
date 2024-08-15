@@ -616,7 +616,7 @@ ValuePtr FuncGrad::GetGrads(const tensor::BaseTensorPtrList &weights, const std:
   // Tuple, List, scalar will be ignore
   if (IsValidTensorInput(cell_inputs_[kIndex0].first)) {
     return PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(
-      cell_inputs_[kIndex0].first, cell_inputs_[kIndex0].second->grad(), func_impl_.get(), SpecialType::kZerosLikeType);
+      cell_inputs_[kIndex0].first, cell_inputs_[kIndex0].second->grad(), func_impl_.get(), SpecialType::kZerosType);
   }
   MS_LOG(DEBUG) << "Get first input node is not tensor " << cell_inputs_[0].first->ToString();
   return std::make_shared<ValueTuple>(ValuePtrList{});
@@ -645,7 +645,7 @@ ValuePtr FuncGrad::GetInputGrads(bool grad_all_inputs, bool get_by_position, con
         continue;
       }
       ValuePtr real_dout = PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(
-        cell_inputs_[index].first, cell_inputs_[index].second->grad(), func_impl_.get(), SpecialType::kZerosLikeType);
+        cell_inputs_[index].first, cell_inputs_[index].second->grad(), func_impl_.get(), SpecialType::kZerosType);
       (void)input_grads.emplace_back(real_dout);
     }
     if (get_by_position && input_grads.size() == kSizeOne) {
@@ -710,7 +710,7 @@ ValuePtrList FuncGrad::OnsLike(const ValuePtr &sens) {
   MS_EXCEPTION_IF_NULL(sens);
   auto flatten_values = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(sens);
   const auto &v = PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(std::make_shared<ValueTuple>(flatten_values), nullptr,
-                                                                func_impl_.get(), SpecialType::kOnesLikeType);
+                                                                func_impl_.get(), SpecialType::kOnesType);
   auto v_seq = v->cast<ValueTuplePtr>();
   return v_seq->value();
 }

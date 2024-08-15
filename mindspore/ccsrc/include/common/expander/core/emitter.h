@@ -266,6 +266,14 @@ class COMMON_EXPORT Emitter {
     return ZerosLike(x);
   }
 
+  NodePtr Ones(const NodePtr &x) {
+    auto x_shape = x->shape();
+    if (!x_shape.empty() && !IsDynamicRank(x_shape)) {
+      // There are currently some problems under 0d that need to be fixed later.
+      return Emit("Ones", {Shape(x), Value<int64_t>(x->dtype()->type_id())});
+    }
+    return OnesLike(x);
+  }
   /// \brief Emit a value node
   template <typename T>
   NodePtr Value(const T &value) {
