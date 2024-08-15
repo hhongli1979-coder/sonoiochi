@@ -31,7 +31,7 @@ namespace mindspore {
 namespace kernel {
 class BACKEND_EXPORT BoostModelATB : public BoostBaseModel {
  public:
-  BoostModelATB();
+  explicit BoostModelATB(const std::string modelName);
   ~BoostModelATB();
   int64_t Init(const std::string &param) override;
   std::vector<tensor::TensorPtr> Forward(const std::vector<tensor::TensorPtr> &input,
@@ -55,17 +55,16 @@ class BACKEND_EXPORT BoostModelATB : public BoostBaseModel {
   void RunTask(std::string taskName, std::function<int()> task);
 
  private:
-  std::string modelName_;
-  std::shared_ptr<atb_speed::Model> model_;
-  uint64_t executeCount_ = 0;
-  uint64_t modelId_ = 0;
-  std::shared_ptr<atb::Context> context_;
+  std::string modelName_{""};
+  std::shared_ptr<atb_speed::Model> model_{nullptr};
+  uint64_t executeCount_{0};
+  uint64_t modelId_{0};
+  std::shared_ptr<atb::Context> context_{nullptr};
   std::vector<tensor::TensorPtr> msInternalTensors_;
-  uint64_t stream_id_ = 0;
-
+  uint64_t stream_id_{0};
   device::DeviceContext *device_context_{nullptr};
-  std::string device_name_;
-  uint64_t device_id_ = 0;
+  std::string device_name_{""};
+  uint64_t device_id_{0};
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -68,6 +68,11 @@ void AtbBoostBuilder::Initialize() {
   if (lib_ptr_ == nullptr) {
     MS_LOG(EXCEPTION) << "Loading " + atb_boost_lib_name_ + " failed. Error: " + err_msg;
   }
+  model_func_ = (ModelFunc)dlsym(lib_ptr_, model_func_name_);
+  err_msg = GetDlErrorMsg();
+  if (model_func_ == nullptr) {
+    MS_LOG(EXCEPTION) << "Loading model creator failed. Error: " + err_msg;
+  }
 }
 
 void AtbBoostBuilder::Finalize() {
@@ -85,9 +90,10 @@ void AtbBoostBuilder::Finalize() {
 }
 
 std::shared_ptr<BoostBaseModel> AtbBoostBuilder::BuildModel(const std::string &model_name) {
-  return kernel::Factory<kernel::BoostBaseModel>::Instance().Create(boost_name_);
+  return model_func_(model_name);
 }
 
-static std::shared_ptr<BoostBaseBuilder> CreateAtbBoostModel() { return std::make_shared<AtbBoostBuilder>(); }
-MS_KERNEL_FACTORY_REG_BY_CREATOR(BoostBaseBuilder, DEFAULT, CreateAtbBoostModel);
+static std::shared_ptr<BoostBaseBuilder> CreateAtbBoostBuilder() { return std::make_shared<AtbBoostBuilder>(); }
+
+MS_KERNEL_FACTORY_REG_BY_CREATOR(BoostBaseBuilder, DEFAULT, CreateAtbBoostBuilder);
 }  // namespace mindspore::kernel

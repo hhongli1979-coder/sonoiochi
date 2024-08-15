@@ -35,8 +35,6 @@ class BACKEND_EXPORT BoostBaseModel {
                              const std::vector<tensor::TensorPtr> &msVCacheTensors) = 0;
   std::string modelName_;
 };
-
-#define MS_BOOST_MODEL_FACTORY_REG(NAME, DERIVE) MS_KERNEL_FACTORY_REG(BoostBaseModel, NAME, DERIVE)
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPERATE_BOOST_BASE_MODEL_H_

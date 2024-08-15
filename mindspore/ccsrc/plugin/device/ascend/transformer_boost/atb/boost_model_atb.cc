@@ -71,8 +71,7 @@ void BoostModelATB::InitContext() {
   stream_id_ = device_context_->device_res_manager_->DefaultStream();
 }
 
-BoostModelATB::BoostModelATB() {
-  modelName_ = "llama_parallel_DecoderModel";
+BoostModelATB::BoostModelATB(const std::string ModelName) : modelName_(ModelName) {
   modelId_ = GetNewModelId();
   InitContext();
   auto stream = device_context_->device_res_manager_->GetStream(stream_id_);
@@ -326,6 +325,8 @@ int64_t BoostModelATB::MSTensor2Tensor(const std::vector<tensor::TensorPtr> &msT
   return atb::NO_ERROR;
 }
 
-MS_BOOST_MODEL_FACTORY_REG(DEFAULT, BoostModelATB);
+extern "C" BACKEND_EXPORT std::shared_ptr<BoostBaseModel> CreateAtbBoostModel(const std::string modelName) {
+  return std::make_shared<BoostModelATB>(modelName);
+}
 }  // namespace kernel
 }  // namespace mindspore

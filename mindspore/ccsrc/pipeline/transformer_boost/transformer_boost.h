@@ -31,7 +31,7 @@
 
 namespace mindspore {
 namespace pipeline {
-class COMMON_EXPORT TransformerBoost {
+class ME_EXPORT TransformerBoost {
  public:
   explicit TransformerBoost(const std::string &backend, const std::string &model_name);
   ~TransformerBoost() = default;

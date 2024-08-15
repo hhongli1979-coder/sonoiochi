@@ -22,6 +22,7 @@
 #include "mindspore/ccsrc/backend/operator/boost_base_builder.h"
 namespace mindspore {
 namespace kernel {
+typedef std::shared_ptr<BoostBaseModel> (*ModelFunc)(std::string);
 class BACKEND_EXPORT AtbBoostBuilder : public BoostBaseBuilder {
  public:
   AtbBoostBuilder();
@@ -36,6 +37,8 @@ class BACKEND_EXPORT AtbBoostBuilder : public BoostBaseBuilder {
  private:
   void *lib_ptr_{nullptr};
   std::string atb_boost_lib_name_{""};
+  const char *model_func_name_ = "CreateAtbBoostModel";
+  ModelFunc model_func_{nullptr};
 };
 }  // namespace kernel
 }  // namespace mindspore
