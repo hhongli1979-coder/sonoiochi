@@ -20,7 +20,7 @@ namespace mindspore {
 namespace pipeline {
 TransformerBoost::TransformerBoost(const std::string &boost_type, const std::string &model_name) {
   model_name_ = model_name;
-  std::cout << "TransformerBoost::TransformerBoost" << std::endl;
+  MS_LOG(INFO) << "Create TransformerBoost, boost type: " << boost_type << ", model_name: " << model_name;
   builder_ = kernel::Factory<kernel::BoostBaseBuilder>::Instance().Create(boost_type);
   if (builder_ == nullptr) {
     MS_LOG(EXCEPTION) << "Get Boost Builder For " << boost_type << " failed";

@@ -25,13 +25,12 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
-#include "plugin/device/ascend/kernel/internal/acme_kernel_mod.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/factory/ms_factory.h"
 #include "kernel/framework_utils.h"
-#include "ops/math_op_name.h"
-#include "ops/nn_op_name.h"
+#include "op_def/math_op_name.h"
+#include "op_def/nn_op_name.h"
 #include "acl/acl_base.h"
 #include "transform/acl_ir/acl_helper.h"
 
@@ -156,13 +155,7 @@ KernelModPtr InternalKernelPlugin::BuildKernel(const AnfNodePtr &anf_node) {
   std::string opname = common::AnfAlgo::GetCNodeName(anf_node);
   // Easy to compare accuracy and performance, later changed to debug
   MS_LOG(INFO) << "internal op [" << opname << "]";
-  KernelModPtr kernel_ptr;
-  if (Factory<AcmeKernelMod>::Instance().IsRegistered(opname)) {
-    MS_LOG(DEBUG) << "Supported by AcmeKernel: " << opname;
-    kernel_ptr = std::static_pointer_cast<KernelMod>(Factory<AcmeKernelMod>::Instance().Create(opname));
-  } else {
-    kernel_ptr = std::static_pointer_cast<KernelMod>(Factory<InternalKernelMod>::Instance().Create(opname));
-  }
+  KernelModPtr kernel_ptr = std::static_pointer_cast<KernelMod>(Factory<InternalKernelMod>::Instance().Create(opname));
   if (kernel_ptr == nullptr) {
     MS_LOG(ERROR) << "internal can't find Kernel[" << opname << "]";
     return nullptr;
