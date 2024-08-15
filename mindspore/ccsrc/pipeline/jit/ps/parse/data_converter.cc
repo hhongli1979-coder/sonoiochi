@@ -23,6 +23,7 @@
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/ps/static_analysis/primitive_function.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "ir/func_graph_cloner.h"
@@ -425,6 +426,9 @@ ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
     prim_adapter->set_attached_primitive(primitive);
   }
 
+  if (ops::GetOpDef(primitive->name()) != nullptr) {
+    return std::make_shared<prim::DoTransPrimitiveFunction>(primitive, use_signature);
+  }
   if (use_signature) {
     return std::make_shared<prim::DoSignaturePrimitive>(primitive->name(), primitive);
   }
@@ -442,7 +446,7 @@ ValuePtr ConvertPrimitiveFunction(const py::object &obj) {
   auto cpp_primitive_func = prim_func_adapter->attached_primitive_function();
   if (cpp_primitive_func == nullptr) {
     auto prim_name = py::getattr(obj, "name").cast<std::string>();
-    return std::make_shared<prim::DoTransPrimitiveFunction>(std::make_shared<Primitive>(prim_name));
+    return std::make_shared<prim::DoTransPrimitiveFunction>(prim_name);
   }
   return cpp_primitive_func;
 }
@@ -973,31 +977,6 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
   }
 
   return func_graph;
-}
-
-ValuePtr GetArgDefaultValue(const std::string &prim_name, const std::string &arg_name) {
-  py::module mod = py::module::import(PYTHON_MOD_PRIMITIVE_OP_CREATE_INSTANCE_HELPER_MODULE);
-  if (!py::hasattr(mod, PYTHON_MOD_PRIMITIVE_OP_DEFAULT_VALUE_DICT)) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Can not found " << PYTHON_MOD_PRIMITIVE_OP_DEFAULT_VALUE_DICT << "in "
-                               << PYTHON_MOD_PRIMITIVE_OP_CREATE_INSTANCE_HELPER_MODULE << ".";
-  }
-  py::dict op_default_dict = mod.attr(PYTHON_MOD_PRIMITIVE_OP_DEFAULT_VALUE_DICT);
-  if (!op_default_dict.contains(py::str(prim_name))) {
-    return nullptr;
-  }
-  py::dict prim_default_dict = op_default_dict[py::str(prim_name)];
-  if (!prim_default_dict.contains(py::str(arg_name))) {
-    return nullptr;
-  }
-  auto default_value = prim_default_dict[py::str(arg_name)];
-  ValuePtr converted_ret = nullptr;
-  bool converted = ConvertData(default_value, &converted_ret);
-  if (!converted) {
-    const std::string &default_name = py::str(default_value);
-    MS_EXCEPTION(ValueError) << "For Operator[" << prim_name << "], '" << default_name
-                             << "' is not supported as the default value for '" << arg_name << "'.";
-  }
-  return converted_ret;
 }
 
 namespace data_converter {
@@ -1701,12 +1680,12 @@ OpDefConvertFunc GetConverterByType(int32_t dtype) {
   auto it = kConverters.find(dtype);
   if (it == kConverters.end()) {
     if ((dtype >> kTypeShiftBits) == 0) {
-      MS_LOG(EXCEPTION) << "Can not find converter for dtype[" << ops::EnumToString(static_cast<ops::OP_DTYPE>(dtype))
+      MS_LOG(EXCEPTION) << "Can not find converter for dtype[" << ops::OpDtypeToString(static_cast<ops::OP_DTYPE>(dtype))
                         << "].";
     } else {
       MS_LOG(EXCEPTION) << "Can not find converter for src_type["
-                        << ops::EnumToString(static_cast<ops::OP_DTYPE>(dtype >> kTypeShiftBits)) << "] and dst_type["
-                        << ops::EnumToString(static_cast<ops::OP_DTYPE>(dtype & kDstMask)) << "].";
+                        << ops::OpDtypeToString(static_cast<ops::OP_DTYPE>(dtype >> kTypeShiftBits)) << "] and dst_type["
+                        << ops::OpDtypeToString(static_cast<ops::OP_DTYPE>(dtype & kDstMask)) << "].";
     }
   }
 

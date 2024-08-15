@@ -26,6 +26,7 @@
 
 #include "utils/hash_map.h"
 #include "pipeline/jit/ps/static_analysis/evaluator.h"
+#include "pipeline/jit/ps/static_analysis/primitive_function.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_def.h"
 #include "ops/ops_frontend_func_impl.h"
@@ -222,7 +223,7 @@ class PrimitiveArgsToInputsEvaluator : public TransitionPrimEvaluator {
 
 class DoTransPrimitiveFunctionEvaluator : public TransitionPrimEvaluator {
  public:
-  explicit DoTransPrimitiveFunctionEvaluator(const PrimitivePtr primitive)
+  explicit DoTransPrimitiveFunctionEvaluator(const prim::DoTransPrimitiveFunctionPtr primitive)
       : TransitionPrimEvaluator("DoTransPrimitiveFunctionEvaluator"), prim_(primitive) {}
   ~DoTransPrimitiveFunctionEvaluator() override = default;
   MS_DECLARE_PARENT(DoTransPrimitiveFunctionEvaluator, TransitionPrimEvaluator)
@@ -230,7 +231,7 @@ class DoTransPrimitiveFunctionEvaluator : public TransitionPrimEvaluator {
                          const AnfNodeConfigPtr &out_conf) override;
 
  private:
-  PrimitivePtr prim_;
+  prim::DoTransPrimitiveFunctionPtr prim_;
 };
 
 class PrimInstanceEvaluator : public TransitionPrimEvaluator {
@@ -299,18 +300,6 @@ void ClearPrimEvaluatorMap();
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_convert_value = false);
 py::tuple PreparePyInputs(const AbstractBasePtrList &args);
 AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output);
-
-// Get the __init__() arguments of the PrimitivePy object.
-AnfNodePtrList GetPrimitiveInitArgs(const PrimitivePyPtr &prim_py, const ops::OpDef *op_def);
-
-bool ValidateArgSpecialType(const std::string &op_name, const AbstractBasePtr &abs, const ops::OpInputArg &op_arg);
-
-// Process the primitive's arguments (such as dtype auto-cast, add argument with default-value...),
-// then generate the primitive CNode and add it to graph.
-// (The returned CNode is without abstract, need to evaluate its abstract manually).
-CNodePtr GeneratePrimitiveCNode(const PrimitivePtr &primitive, const ops::OpDef *op_def, const FuncGraphPtr &graph,
-                                const AnfNodePtrList &init_args_nodes, const AnfNodePtrList &call_args_nodes,
-                                const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func);
 }  // namespace abstract
 }  // namespace mindspore
 

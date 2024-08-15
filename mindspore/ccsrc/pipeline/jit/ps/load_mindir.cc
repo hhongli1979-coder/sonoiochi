@@ -23,6 +23,7 @@
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
+#include "pipeline/jit/ps/static_analysis/primitive_function.h"
 #include "utils/check_convert_utils.h"
 #include "load_mindir/infer_mindir.h"
 
@@ -50,7 +51,7 @@ std::vector<AnfNodePtr> ArgsNeededToConvert(const PrimitivePtr &prim) {
           prim->HasAttr("format")) {
         attr = prim->GetAttr("format");
       } else if (!prim->HasAttr(arg_name)) {
-        attr = parse::GetArgDefaultValue(prim->name(), arg_name);
+        attr = prim::GetArgDefaultValue(prim->name(), arg_name);
         if (attr == nullptr) {
           MS_LOG(EXCEPTION) << "Cannot find attribute: " << arg_name << " from primitive :" << prim->name();
         }
