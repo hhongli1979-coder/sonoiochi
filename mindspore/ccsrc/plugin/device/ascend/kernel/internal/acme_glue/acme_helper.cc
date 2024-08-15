@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/acme_helper.h"
 
 #include <unordered_map>
 #include "ops/math_op_name.h"

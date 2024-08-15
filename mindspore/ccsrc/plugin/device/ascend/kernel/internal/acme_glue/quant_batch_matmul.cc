@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/quant_batch_matmul.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/quant_batch_matmul.h"
 
 #include <memory>
 #include "kernel/kernel.h"

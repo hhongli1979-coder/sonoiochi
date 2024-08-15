@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/matmul_elemwise.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/matmul_elemwise.h"
 
 #include <memory>
 #include "kernel/kernel.h"

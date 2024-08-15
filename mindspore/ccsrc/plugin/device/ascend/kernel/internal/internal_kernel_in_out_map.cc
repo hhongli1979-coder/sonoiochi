@@ -18,7 +18,7 @@
 #include <stdarg.h>
 #include <algorithm>
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
-#include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/acme_helper.h"
 
 namespace mindspore {
 namespace kernel {

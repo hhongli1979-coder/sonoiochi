@@ -14,22 +14,19 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/internal/acme/swish.h"
+#include "plugin/device/ascend/kernel/internal/acme_glue/cast.h"
 
 #include <memory>
 #include "kernel/kernel.h"
 
 namespace mindspore {
 namespace kernel {
-acme::AcmeOpPtr AcmeSwish::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
-                                        const acme::OutputsImmutableInfoList &outputs_ii,
-                                        const std::vector<KernelTensor *> &ms_inputs,
-                                        const std::vector<KernelTensor *> &ms_outputs) {
-  return acme::CreateSwishOp(inputs_ii, outputs_ii, acme::kAcmeSwishOpName);
+acme::AcmeOpPtr AcmeCast::CreateKernel(acme::InputsImmutableInfoList inputs_ii,
+                                      acme::OutputsImmutableInfoList outputs_ii,
+                                      const std::vector<KernelTensor *> &ms_inputs,
+                                      const std::vector<KernelTensor *> &ms_outputs) {
+  return acme::CreateCastOp(inputs_ii, outputs_ii);
 }
-
-MS_ACME_KERNEL_FACTORY_REG(SiLU, acme::kAcmeSwishOpName, AcmeSwish);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(SiLU, INPUT_NUM_1, INDEX_0);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(SiLU, OUTPUT_NUM_1, INDEX_0);
+MS_ACME_KERNEL_FACTORY_REG(Cast, AcmeCast);
 }  // namespace kernel
 }  // namespace mindspore
