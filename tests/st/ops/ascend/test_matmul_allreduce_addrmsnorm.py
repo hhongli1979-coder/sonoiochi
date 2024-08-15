@@ -58,11 +58,11 @@ class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
 class MatmulAllReduceAddRmsNormNet(nn.Cell):
     def __init__(self):
         super().__init__()
-        self.matmul_allreduce_add_rms_norm = MatmulAllReduceAddRmsNorm()
+        self.matmul_allreduce_addrmsnorm = MatmulAllReduceAddRmsNorm()
 
     def construct(self, x1, x2, bias, residual, gamma, group, epsilon=1e-6,
                   reduceOp='sum', commTurn=0, streamMode=1):
-        y, normOut = self.matmul_allreduce_add_rms_norm(x1, x2, bias, residual, gamma, epsilon, group,
+        y, normOut = self.matmul_allreduce_addrmsnorm(x1, x2, bias, residual, gamma, epsilon, group,
                                                         reduceOp, commTurn, streamMode)
         return y, normOut
 
