@@ -148,6 +148,39 @@ def _handle_tft(func):
     return wrapper
 
 
+def _handle_uce(func):
+    """
+    Decorator function, which handles uce error when an exception occurs during training.
+    """
+    @wraps(func)
+    def wrapper(self, *args, **kwargs):
+        while True:
+            try:
+                return func(self, *args, **kwargs)
+            except (UCEError, ForceStopError) as e:
+                if e is UCERROR:
+                    err_strategy = get_uce_process_strategy(get_uce_mem_info())
+                    if(err_strategy == "RS_UCE_HIGHLEVEL" or err_strategy == "RS_UCE_LOWLEVEL"):
+                        self.tft.tft_report_error(err_strategy)
+                    else:
+                        raise RuntimeError
+                else:
+                    force_stop_err = "RS_UNKNOW"
+                    self.tft.tft_report_error(force_stop_err)
+
+                self.tft.wait_next_action()
+                repair_step = self.tft.tft_get_repair_step()
+                initial_epoch = repair_step/self.cb_params.batch_num
+                initial_step = repair_step%self.cb_params_batch_num
+                kwargs["initial_epoch"] = initial_epoch
+                kwargs["initial_step"] = initial_step
+                continue
+            except BaseException as e:
+                raise e
+
+    return wrapper
+
+
 def _append_ccae(callbacks):
     """Add cluster monitoring when CCAE is enabled."""
     perf_config = os.getenv("PERF_DUMP_CONFIG")
@@ -774,10 +807,11 @@ class Model:
 
         return [callbacks]
 
+    @_handle_uce
     @_save_final_ckpt
     @_handle_tft
     def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1, initial_epoch=0,
-               valid_dataset=None, valid_frequency=1, valid_dataset_sink_mode=True):
+               valid_dataset=None, valid_frequency=1, valid_dataset_sink_mode=True, initial_step=0):
         """
         Training.
 
@@ -799,6 +833,8 @@ class Model:
         """
         if self._parameter_broadcast:
             self._train_network.set_broadcast_flag()
+        if initial_step != 0:
+            train_dataset.skip(initial_step)
 
         cb_params = _InternalCallbackParam()
         cb_params.train_network = self._train_network

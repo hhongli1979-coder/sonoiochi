@@ -32,6 +32,7 @@ from mindspore.train._utils import get_parameter_redundancy
 from mindspore import log as logger
 from mindspore.parallel._utils import _is_in_auto_parallel_mode
 from mindspore.common.api import _get_parameter_layout
+from mindspore.utils import send_recv
 
 
 def _get_dp_from_layout(parameter_layout_dict):
@@ -127,6 +128,27 @@ def _rename_save_result(step, cb_ctx):
 
     os.rename(tmp_dir, fin_dir)
     logger.info("Finish _rename_save_result function")
+
+
+def _tft_repair_callback(step, need_rebuild, error_ranks, repair_info, args, context):
+    if(repair_info["repair_type"] == tft.RepairType.RT_UCE_HIGHLEVEL or repair_info["repair_type"] == tft.RepairType.RT_UCE_LOWLEVEL):
+        cur_rank = get_rank()
+        repair_device(cur_rank)
+
+    cb_params = args[0]
+    src_rank = repair_info["src"]
+    dst_rank = repair_info["dst"]
+    send_recv(cb_params.network.trainable_params(), src_rank, dst_rank)
+
+def _tft_clean_callback(context):
+    cur_rank = get_rank()
+    clean_device(cur_rank)
+
+    
+
+def _tft_stop_callback(context):
+    cur_rank = get_rank()
+    stop_device(cur_rank)
 
 
 class TFTRegister(Callback):
@@ -281,6 +303,9 @@ class TFTRegister(Callback):
         logger.info("Begin to init tft.")
         self.tft.tft_register_save_ckpt_handler(_save_checkpoint_on_failure, self)
         self.tft.tft_register_rename_handler(_rename_save_result, self)
+        self.tft.tft_register_stop_handler(_tft_stop_callback, self)
+        self.tft.tft_register_clean_handler(_tft_clean_callback, self)
+        self.tft.tct_register_repair_handler(_tft_repair_callback, self)
 
         world_size = _get_device_num()
         cur_rank = get_rank()
