@@ -270,6 +270,8 @@ from mindspore.ops.function.math_func import round
 
 # 204
 from mindspore.ops.auto_generate import erfc
+# 207
+from mindspore.ops.auto_generate import expm1
 # 208
 from mindspore.ops.function.array_func import eye
 from mindspore.ops.function.random_func import rand_ext as rand
@@ -1229,6 +1231,8 @@ __all__ = [
     'atan2',
     'arctan2',
 
+    # 207
+    'expm1',
     # 177
     'round',
 
