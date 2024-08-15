@@ -776,6 +776,8 @@ bool CheckElementAbstractSame(const AbstractBasePtr &first_element, const Abstra
   if (first_element->isa<abstract::AbstractAny>() || cur_element->isa<abstract::AbstractAny>()) {
     return true;
   }
+  MS_EXCEPTION_IF_NULL(first_element->BuildType());
+  MS_EXCEPTION_IF_NULL(cur_element->BuildType());
   auto first_element_type_id = first_element->BuildType()->generic_type_id();
   auto cur_element_type_id = cur_element->BuildType()->generic_type_id();
   if (first_element_type_id != cur_element_type_id) {
@@ -1055,7 +1057,7 @@ bool AbstractSequence::PurifyElements() {
       MS_LOG(INFO) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
                    << sequence_nodes_->size();
     } else {
-      MS_LOG(INFO) << "Check if none elements use flags in sequence ndoes. one of node: "
+      MS_LOG(INFO) << "Check if none elements use flags in sequence nodes. one of node: "
                    << not_free_node->DebugString();
     }
     return false;

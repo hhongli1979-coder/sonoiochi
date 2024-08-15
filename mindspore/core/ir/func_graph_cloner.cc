@@ -132,7 +132,7 @@ void Cloner::CloneCNodeWithoutInputs(const AnfNodePtr &node, const FuncGraphPtr 
     // Synchronize callers' shadow debug infos.
     auto &new_shadow_debug_infos = new_node->debug_info()->shadow_debug_infos_map();
     const auto &old_shadow_debug_infos = debug_info->shadow_debug_infos_map();
-    new_shadow_debug_infos.insert(old_shadow_debug_infos.cbegin(), old_shadow_debug_infos.cend());
+    (void)new_shadow_debug_infos.insert(old_shadow_debug_infos.cbegin(), old_shadow_debug_infos.cend());
   }
   new_node->CloneCNodeInfo(old_node);
   // Copy to target graph
