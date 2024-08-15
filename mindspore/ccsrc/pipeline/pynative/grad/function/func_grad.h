@@ -115,7 +115,7 @@ class FakeBackwardNode : public BackwardNode {
   }
 };
 
-class FuncGrad : public AutoGrad {
+class ME_EXPORT FuncGrad : public AutoGrad {
  public:
   FuncGrad(const ValuePtrList &input_param_values, size_t op_num_in_bprop_graph, bool grad_by_value,
            bool is_run_recompute);

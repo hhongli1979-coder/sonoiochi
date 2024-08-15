@@ -26,7 +26,7 @@
 #include "pipeline/pynative/grad/ir/ir_bprop.h"
 
 namespace mindspore::pynative::autograd {
-class AutoGrad {
+class ME_EXPORT AutoGrad {
  public:
   AutoGrad() = default;
   virtual ~AutoGrad() = default;

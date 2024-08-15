@@ -51,7 +51,7 @@ struct AdParam {
 };
 using AdParamPtr = std::shared_ptr<AdParam>;
 
-class IrBprop {
+class ME_EXPORT IrBprop {
  public:
   IrBprop(AdParamPtr ad_param, std::string device_target, bool grad_by_value, bool is_run_recompute = false)
       : ad_param_(std::move(ad_param)), grad_by_value_(grad_by_value), is_run_recompute_(is_run_recompute) {

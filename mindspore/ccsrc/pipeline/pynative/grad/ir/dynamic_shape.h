@@ -71,7 +71,7 @@ using DynamicDetectNodeInfoPtr = std::shared_ptr<DynamicDetectNodeInfo>;
 using CellIdWithDynamicNodesMap =
   mindspore::HashMap<std::string, mindspore::HashMap<std::string, std::vector<DynamicDetectNodeInfoPtr>>>;
 
-class NodeDynamicDetect {
+class ME_EXPORT NodeDynamicDetect {
  public:
   NodeDynamicDetect() = default;
   ~NodeDynamicDetect() = default;
@@ -91,7 +91,7 @@ class NodeDynamicDetect {
 };
 using NodeDynamicDetectPtr = std::shared_ptr<NodeDynamicDetect>;
 
-class TopCellUnknownShapeDetect {
+class ME_EXPORT TopCellUnknownShapeDetect {
  public:
   TopCellUnknownShapeDetect() = default;
   ~TopCellUnknownShapeDetect() = default;
@@ -132,7 +132,7 @@ class TopCellUnknownShapeDetect {
 };
 using TopCellUnknownShapeDetectPtr = std::shared_ptr<TopCellUnknownShapeDetect>;
 
-class DynamicShape {
+class ME_EXPORT DynamicShape {
  public:
   DynamicShape()
       : top_cell_dynamic_detect_ptr_(std::make_shared<TopCellUnknownShapeDetect>()),

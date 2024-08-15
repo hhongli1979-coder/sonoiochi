@@ -34,7 +34,7 @@ struct OpRunnerInfo {
   ValueSimpleInfoPtr output_value_simple_info{nullptr};
 };
 
-class OpRunner {
+class BACKEND_EXPORT OpRunner {
  public:
   // Update Tensor or input node DeviceAddress before PyNative async running.
   static void UpdateDeviceAddress(const KernelGraphPtr &graph,
@@ -49,11 +49,11 @@ class OpRunner {
   static void LaunchKernelTask(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
                                const device::DeviceAddressPtrList &input_addr_list,
                                const device::DeviceAddressPtrList &output_addr_list, size_t stream_id);
-  BACKEND_EXPORT static DeviceContext *GetDeviceContext(const std::string &device_type);
-  BACKEND_EXPORT static void ChildAfterFork();
+  static DeviceContext *GetDeviceContext(const std::string &device_type);
+  static void ChildAfterFork();
 };
 
-class DynamicOpRunner {
+class BACKEND_EXPORT DynamicOpRunner {
  public:
   static void UpdateInputDeviceAddress(const OpCompilerInfoPtr &op_compiler_info,
                                        const std::vector<tensor::BaseTensorPtr> &input_tensors, bool is_sync);

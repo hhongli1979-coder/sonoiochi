@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace pynative {
-class CastBaseOperation {
+class ME_EXPORT CastBaseOperation {
  public:
   CastBaseOperation() {
     type_prim_cache_.reserve(kDefaultContainerSize);

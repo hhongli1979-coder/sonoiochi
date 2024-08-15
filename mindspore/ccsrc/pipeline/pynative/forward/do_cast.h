@@ -26,7 +26,7 @@
 
 namespace mindspore {
 namespace pynative {
-class CastOperation : public CastBaseOperation {
+class ME_EXPORT CastOperation : public CastBaseOperation {
  public:
   CastOperation() = default;
   ~CastOperation() = default;

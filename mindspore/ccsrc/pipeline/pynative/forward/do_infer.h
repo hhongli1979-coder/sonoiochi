@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace pynative {
-class InferOperation {
+class ME_EXPORT InferOperation {
  public:
   InferOperation() {
     node_abs_cache_.reserve(kDefaultContainerSize);
