@@ -236,10 +236,25 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
     // Only support 8p comm group currently.
     MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
   } else {
-    // X1, X2 only supports two dimensions
-    MS_CHECK_TRUE_RET(GetShape(input_x).size() == kSizeTwo, {});
+    // X1, X2 only support two dimensions
+    auto input_x_shape = GetShape(input_x);
+
+    // Check if both inputs are 2-dimensional
+    MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
     MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
 
+    // Define valid range for the second dimension [256, 65535)
+    constexpr int64_t kMaxValue = 65535;
+    constexpr int64_t kMinValue = 256;
+    int64_t input_x_dim1 = input_x_shape[kIndex1];
+    if (input_x_dim1 >= kMaxValue || input_x_dim1 < kMinValue) {
+      MS_LOG(WARNING) << "The second dimension of input_x is " << input_x_dim1
+                      << ", but aclnnMatmulReduceScatter required should be between " << kMinValue
+                      << " (inclusive) and " << kMaxValue << " (exclusive).";
+      return nullptr;
+    }
+
+    // Ensure is_trans_a is false
     MS_CHECK_TRUE_RET(!is_trans_a, {});
   }
 
@@ -315,9 +330,23 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
     // Only support 8p comm group currently.
     MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
   } else {
-    // X1, X2 only supports two dimensions
-    MS_CHECK_TRUE_RET(GetShape(input_x).size() == kSizeTwo, {});
+    // X1, X2 only support two dimensions
+    auto input_x_shape = GetShape(input_x);
+
+    // Check if both inputs are 2-dimensional
+    MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
     MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
+
+    // Define valid range for the second dimension [256, 65535)
+    constexpr int64_t kMaxValue = 65535;
+    constexpr int64_t kMinValue = 256;
+    int64_t input_x_dim1 = input_x_shape[kIndex1];
+    if (input_x_dim1 >= kMaxValue || input_x_dim1 < kMinValue) {
+      MS_LOG(WARNING) << "The second dimension of input_x is " << input_x_dim1
+                      << ", but aclnnAllGatherMatmul required should be between " << kMinValue << " (inclusive) and "
+                      << kMaxValue << " (exclusive).";
+      return nullptr;
+    }
   }
 
   auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
