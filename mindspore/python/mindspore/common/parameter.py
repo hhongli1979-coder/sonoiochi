@@ -1027,7 +1027,7 @@ class ParameterTuple(tuple):
 
         Tutorial Examples:
             - `Cell and Parameter - Parameter Tuple
-              <https://mindspore.cn/tutorials/en/master/advanced/modules/layer.html#parameter-tuple>`_
+              <https://mindspore.cn/docs/en/master/model_train/custom_program/layer.html#parameter-tuple>`_
         """
         Validator.check_str_by_regular(prefix)
         new = []
