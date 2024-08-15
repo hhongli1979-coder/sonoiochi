@@ -168,6 +168,13 @@ size_t AscendMemoryPool::GetMaxUsedMemSize() const {
   return LongToSize(max_used_hbm) - static_offset;
 }
 
+size_t AscendMemoryPool::GetVmmUsedMemSize() const {
+  if (IsEnableVmm()) {
+    return AscendVmmAdapter::GetInstance().GetAllocatedSize();
+  }
+  return 0;
+}
+
 const bool AscendMemoryPool::IsEnableEagerFree() const {
   return AscendGmemAdapter::GetInstance().is_eager_free_enabled();
 }

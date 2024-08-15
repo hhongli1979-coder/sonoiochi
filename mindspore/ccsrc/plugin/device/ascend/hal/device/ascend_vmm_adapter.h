@@ -64,6 +64,7 @@ class AscendVmmAdapter {
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr);
   size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr, const size_t max_size);
   size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
+  size_t GetAllocatedSize() { return physical_handle_size_ * kVmmAlignSize; }
 
   static const bool IsEnabled() {
     static bool is_enable_vmm = IsVmmEnabled();
