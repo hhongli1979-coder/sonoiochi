@@ -56,7 +56,7 @@ class InferOperation {
                                    size_t input_index);
   AbstractBasePtr GetInputTupleValueAbstract(const FrontendOpRunInfoPtr &op_run_info,
                                              const ValueSequencePtr &tuple_value, size_t input_index);
-  AbstractBasePtr GetAbstractByValue(const ValuePtr &value, size_t input_index, const std::string &input_id);
+  AbstractBasePtr GetAbstractByValue(const ValuePtr &value);
   // Infer output abstract.
   void InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info);
   bool GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run_info) const;
