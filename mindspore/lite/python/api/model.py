@@ -128,6 +128,7 @@ class Model(BaseModel):
         super(Model, self).__init__(_c_lite_wrapper.ModelBind())
         self.model_path_ = ""
         self.lora_name_map = {}
+        self.provider = ""
 
     def __str__(self):
         res = f"model_path: {self.model_path_}."
@@ -221,6 +222,7 @@ class Model(BaseModel):
             context = Context()
         check_isinstance("context", context, Context)
         check_isinstance("config_path", config_path, str)
+        self.provider = context.ascend.provider
         if not os.path.exists(model_path):
             raise RuntimeError(
                 f"build_from_file failed, model_path does not exist!")
@@ -306,13 +308,14 @@ class Model(BaseModel):
             - `Dynamic Weight Update
               <https://www.mindspore.cn/lite/docs/en/master/use/cloud_infer/runtime_python.html#update-weights>`_
         """
-        for weight in weights:
-            for tensor in weight:
-                if tensor.name in self.lora_name_map:
-                    name = self.lora_name_map[tensor.name]
-                else:
-                    name = _rename_variable_weight(tensor.name)
-                tensor.name = name
+        if self.provider == "ge":
+            for weight in weights:
+                for tensor in weight:
+                    if tensor.name in self.lora_name_map:
+                        name = self.lora_name_map[tensor.name]
+                    else:
+                        name = _rename_variable_weight(tensor.name)
+                    tensor.name = name
         return super(Model, self).update_weights(weights)
 
     def predict(self, inputs, outputs=None):
