@@ -707,6 +707,7 @@ if(PLATFORM_MCU)
 endif()
 
 include_directories(${TOP_DIR})
+include_directories(${TOP_DIR}/mindspore)
 include_directories(${CORE_DIR})
 include_directories(${CORE_DIR}/ir)
 include_directories(${CCSRC_DIR})
