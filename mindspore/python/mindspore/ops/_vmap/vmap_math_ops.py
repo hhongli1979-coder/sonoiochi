@@ -19,7 +19,7 @@ from __future__ import absolute_import
 import mindspore.numpy as mnp
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops.auto_generate import MatMulExt
+from mindspore.ops.auto_generate import MatMulExt, MSELossExt
 from mindspore.ops.primitive import _primexpr
 from mindspore.common import Tensor
 from mindspore.ops.operations import math_ops
@@ -326,6 +326,48 @@ def get_matmul_ext_vmap_rule(prim, axis_size):
 
         matmul_ext = MatMulExt()
         out = matmul_ext(a, b)
+        return out, 0
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(MSELossExt)
+def get_mse_loss_ext_vmap_rule(prim, axis_size):
+    """VmapRule for `*MSELossExt` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    def vmap_rule(input_bdim, target_bdim, reduction_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, input_bdim, target_bdim)
+        if is_all_none:
+            return result
+
+        input_x, input_dim = input_bdim
+        target, target_dim = target_bdim
+        reduction, _ = reduction_bdim
+
+        input_ndim = F.rank(input_x)
+        target_ndim = F.rank(target)
+        max_rank = max(input_ndim, target_ndim)
+        input_x = _bdim_at_front(input_x, input_dim, axis_size)
+        target = _bdim_at_front(target, target_dim, axis_size)
+      
+        # elementwise style when reduction='none', otherwise reduce. '0: none, sum: 2, mean: 1'
+        if reduction == 2:
+            out = prim(input_x, target)
+        elif reduction == 1:
+            out = prim(input_x, target, "mean")
+            if max_rank > 1:
+                reduce_op = P.ReduceMean()
+                out = reduce_op(out)
+        elif reduction == 0:
+            out = prim(input_x, target, "sum")
+            if max_rank > 1:
+                reduce_op = P.ReduceSum()
+                out =  reduce_op(out)
+        else:
+            raise RuntimeError("For mse_loss_ext vmap, reduction should be one of "
+                               "['none', 'mean', 'sum'], but got '{}'".format(reduction))
         return out, 0
 
     return vmap_rule
