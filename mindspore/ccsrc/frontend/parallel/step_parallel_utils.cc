@@ -2510,66 +2510,92 @@ void ConvertLayoutToStrategy(Dimensions *sub_strategy_vec, std::vector<std::stri
   }
 }
 
-Status ExtractLayoutInfo(std::string layout_name, const mindspore::HashMap<std::string, ValuePtr> &prim_attrs,
-                         const Shapes &shape, std::vector<std::shared_ptr<TensorLayout>> *tensor_layouts) {
-  if (prim_attrs.count(layout_name) == 0) {
-    return SUCCESS;
-  }
-  auto layout_value = prim_attrs.at(layout_name);
-  if (!layout_value->isa<ValueSequence>()) {
-    MS_LOG(EXCEPTION) << "The " << layout_name << " configured for node is not a tuple";
-    return FAILED;
-  }
-  auto layout_value_tuple = layout_value->cast<ValueTuplePtr>();
-  std::vector<ValuePtr> layout_value_vector = layout_value_tuple->value();
-  if (shape.size() != layout_value_vector.size()) {
-    MS_LOG(EXCEPTION) << "The " << layout_name << " configured for node is not equal to its input nums";
-    return FAILED;
-  }
-
-  Strategies strategy_vec;
-  for (size_t i = 0; i < layout_value_vector.size(); ++i) {
-    auto layout_item = layout_value_vector[i];
-    std::vector<std::string> alias_name;
-    std::vector<int64_t> device_matrix_vector;
-    std::vector<std::vector<int64_t>> tensor_map_vector;
-    bool interleaved_parallel;
-    if (GetLayoutFromAttrValue(layout_item, &alias_name, &device_matrix_vector, &tensor_map_vector,
-                               &interleaved_parallel) != SUCCESS) {
-      return FAILED;
-    }
-    // Convert tensor layout input to tuple-like strategy.
-    Dimensions sub_strategy_vec;
-    ConvertLayoutToStrategy(&sub_strategy_vec, alias_name, device_matrix_vector, tensor_map_vector);
-    strategy_vec.emplace_back(sub_strategy_vec);
-
-    auto layout = std::make_shared<TensorLayout>();
-    if (layout_name == IN_LAYOUT) {
-      layout->set_in_layout_strategy(sub_strategy_vec);
-    } else {
-      layout->set_out_layout_strategy(sub_strategy_vec);
-    }
-
-    if (layout->InitFromExtendVector(device_matrix_vector, tensor_map_vector, shape[i], interleaved_parallel) !=
-        SUCCESS) {
-      MS_LOG(ERROR) << "The " << layout_name << " configured incorrect, device_matrix:" << device_matrix_vector
-                    << ", tensor_map:" << tensor_map_vector;
-      return FAILED;
-    }
-    tensor_layouts->push_back(layout);
-  }
-  return SUCCESS;
+bool CheckShardingPropagation() {
+  bool is_auto_parallel = ParallelContext::GetInstance()->parallel_mode() == kAutoParallel;
+  bool is_sharding_propagation = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
+                                 (ParallelContext::GetInstance()->sharding_propagation());
+  return is_auto_parallel && is_sharding_propagation;
 }
 
 Status ExtractUserConfigLayout(const mindspore::HashMap<std::string, ValuePtr> &prim_attrs, const Shapes &inputs_shape,
                                const Shapes &outputs_shape,
                                std::vector<std::shared_ptr<TensorLayout>> *in_tensor_layouts,
                                std::vector<std::shared_ptr<TensorLayout>> *out_tensor_layouts) {
-  if (ExtractLayoutInfo(IN_LAYOUT, prim_attrs, inputs_shape, in_tensor_layouts) != SUCCESS) {
-    return FAILED;
+  bool use_sp = CheckShardingPropagation();
+  if (prim_attrs.count(IN_LAYOUT) > 0) {
+    auto layout_value = prim_attrs.at(IN_LAYOUT);
+    if (!layout_value->isa<ValueSequence>()) {
+      MS_LOG(ERROR) << "The in_layout configured for node is not a tuple";
+      return FAILED;
+    }
+    auto layout_value_tuple = layout_value->cast<ValueTuplePtr>();
+    std::vector<ValuePtr> layout_value_vector = layout_value_tuple->value();
+    if (inputs_shape.size() != layout_value_vector.size()) {
+      MS_LOG(ERROR) << "The in_layout configured for node is not equal to its input nums";
+      return FAILED;
+    }
+
+    for (size_t i = 0; i < layout_value_vector.size(); ++i) {
+      auto layout_item = layout_value_vector[i];
+      std::vector<std::string> alias_name;
+      std::vector<int64_t> device_matrix_vector;
+      std::vector<std::vector<int64_t>> tensor_map_vector;
+      bool interleaved_parallel;
+      if (GetLayoutFromAttrValue(layout_item, &alias_name, &device_matrix_vector, &tensor_map_vector,
+                                 &interleaved_parallel) != SUCCESS) {
+        return FAILED;
+      }
+      auto in_layout = std::make_shared<TensorLayout>();
+      if (use_sp) {
+        // Convert tensor layout input to tuple-like strategy.
+        Dimensions sub_strategy_vec;
+        ConvertLayoutToStrategy(&sub_strategy_vec, alias_name, device_matrix_vector, tensor_map_vector);
+        in_layout->set_in_layout_strategy(sub_strategy_vec);
+      }
+      if (in_layout->InitFromExtendVector(device_matrix_vector, tensor_map_vector, inputs_shape[i],
+                                          interleaved_parallel) != SUCCESS) {
+        MS_LOG(ERROR) << "The in_layout configured incorrect, device_matrix:" << device_matrix_vector
+                      << ", tensor_map:" << tensor_map_vector;
+        return FAILED;
+      }
+      in_tensor_layouts->push_back(in_layout);
+    }
   }
-  if (ExtractLayoutInfo(OUT_LAYOUT, prim_attrs, outputs_shape, out_tensor_layouts) != SUCCESS) {
-    return FAILED;
+  if (prim_attrs.count(OUT_LAYOUT) > 0) {
+    auto layout_value = prim_attrs.at(OUT_LAYOUT);
+    if (!layout_value->isa<ValueSequence>()) {
+      MS_LOG(EXCEPTION) << "The in_layout configured for node is not a tuple";
+    }
+    auto layout_value_tuple = layout_value->cast<ValueTuplePtr>();
+    std::vector<ValuePtr> layout_value_vector = layout_value_tuple->value();
+    if (outputs_shape.size() != layout_value_vector.size()) {
+      MS_LOG(EXCEPTION) << "The out_layout configured for node is not equal to its output nums";
+    }
+    for (size_t i = 0; i < layout_value_vector.size(); ++i) {
+      auto layout_item = layout_value_vector[i];
+      std::vector<std::string> alias_name;
+      std::vector<int64_t> device_matrix_vector;
+      std::vector<std::vector<int64_t>> tensor_map_vector;
+      bool interleaved_parallel;
+      if (GetLayoutFromAttrValue(layout_item, &alias_name, &device_matrix_vector, &tensor_map_vector,
+                                 &interleaved_parallel) != SUCCESS) {
+        return FAILED;
+      }
+      auto out_layout = std::make_shared<TensorLayout>();
+      if (use_sp) {
+        // Convert tensor layout input to tuple-like strategy.
+        Dimensions sub_strategy_vec;
+        ConvertLayoutToStrategy(&sub_strategy_vec, alias_name, device_matrix_vector, tensor_map_vector);
+        out_layout->set_out_layout_strategy(sub_strategy_vec);
+      }
+      if (out_layout->InitFromExtendVector(device_matrix_vector, tensor_map_vector, outputs_shape[i],
+                                           interleaved_parallel) != SUCCESS) {
+        MS_LOG(ERROR) << "The out_layout configured incorrect, device_matrix:" << device_matrix_vector
+                      << ", tensor_map:" << tensor_map_vector;
+        return FAILED;
+      }
+      out_tensor_layouts->push_back(out_layout);
+    }
   }
   return SUCCESS;
 }
