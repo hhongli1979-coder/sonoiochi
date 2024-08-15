@@ -98,6 +98,7 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     
     if mode == context.GRAPH_MODE:
         matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
+        matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
         print("\nKBK MODE-----------------------------")
     else:
         print("\nPynative MODE-----------------------------")
