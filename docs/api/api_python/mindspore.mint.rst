@@ -115,6 +115,7 @@ Tensor
     mindspore.mint.negative
     mindspore.mint.pow
     mindspore.mint.reciprocal
+    mindspore.mint.remainder
     mindspore.mint.roll
     mindspore.mint.round
     mindspore.mint.rsqrt
