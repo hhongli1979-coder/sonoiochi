@@ -18,6 +18,8 @@ class SyncBatchNormInner(Cell):
         self.mean_param = self_mean_param
         self.invstd_param = self_invstd_param
         self.count_all_param =self_count_all_param
+        self.batch_norm_reduce_grad = BatchNormReduceGrad()
+        self.batch_norm_elemt_grad = BatchNormElemtGrad()
 
     def construct(self, input, weight, bias, running_mean, running_var, eps, momentum, process_group, world_size):
         assert self.world_size == world_size
@@ -80,7 +82,7 @@ class SyncBatchNormInner(Cell):
         biasG = True
 
         # calculate local stats as well as grad_weight / grad_bias
-        sum_dy, sum_dy_xmu, grad_weight, grad_bias = BatchNormReduceGrad()(
+        sum_dy, sum_dy_xmu, grad_weight, grad_bias = self.batch_norm_reduce_grad(
             dout,
             input_x,
             mean_param,
@@ -101,7 +103,7 @@ class SyncBatchNormInner(Cell):
             sum_dy, sum_dy_xmu = mint.split(new_combined, num_channels)
 
             # backward pass for gradient calculation
-            grad_input = BatchNormElemtGrad()(
+            grad_input = self.batch_norm_elemt_grad(
                 dout,
                 input_x,
                 mean_param,
