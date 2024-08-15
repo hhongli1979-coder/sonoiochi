@@ -36,7 +36,7 @@ constexpr float kNumEps = 0.00001;
 int64_t GetInstanceNormGroups(const AnfNodePtr &instance_norm_node) {
   auto instance_norm_cnode = instance_norm_node->cast<CNodePtr>();
   if (instance_norm_cnode == nullptr) {
-    MS_LOG(ERROR) << "instance_norm_cnode is nullptr.";
+    MS_LOG(ERROR) << "instance_norm_cnode is nullptr!";
     return -1;
   }
   if (instance_norm_cnode->inputs().size() <= kNumIndex2) {
@@ -45,18 +45,18 @@ int64_t GetInstanceNormGroups(const AnfNodePtr &instance_norm_node) {
   }
   auto instance_norm_input2 = instance_norm_cnode->input(kNumIndex2);
   if (instance_norm_input2 == nullptr) {
-    MS_LOG(ERROR) << "instance_norm_input2 is nullptr.";
+    MS_LOG(ERROR) << "instance_norm_input2 is nullptr!";
     return -1;
   }
   auto scale_param = instance_norm_input2->cast<ParameterPtr>();
   if (scale_param == nullptr) {
-    MS_LOG(ERROR) << "scale_param is nullptr.";
+    MS_LOG(ERROR) << "scale_param is nullptr!";
     return -1;
   }
   auto scale_default_param = scale_param->default_param();
   auto scale_value = std::dynamic_pointer_cast<tensor::Tensor>(scale_default_param);
   if (scale_value == nullptr) {
-    MS_LOG(ERROR) << "Scale_value is nullptr.";
+    MS_LOG(ERROR) << "Scale_value is nullptr!";
     return -1;
   }
   return static_cast<int64_t>(scale_value->ElementsNum());
@@ -196,7 +196,7 @@ static CNodePtr CreateGroupNormSiluNodeForSD15(const std::string &pattern_name, 
   // get instancenorm input2 scale shape
   auto num_groups = GetInstanceNormGroups(instance_normalization);
   if (num_groups == -1) {
-    MS_LOG(ERROR) << "Get num_groups failed";
+    MS_LOG(ERROR) << "Get num_groups failed!";
     return nullptr;
   }
   // 32
@@ -288,10 +288,10 @@ AnfNodePtr GNSNZPass::Process(const std::string &patten_name, const FuncGraphPtr
     MS_LOG(INFO) << "Start create GNSNZ node for SD15.";
     groupnormsilu_node = CreateGroupNormSiluNodeForSD15(patten_name, func_graph, node, equiv, false);
   } else {
-    MS_LOG(ERROR) << " Not pattern.";
+    MS_LOG(ERROR) << " Not pattern!";
   }
   if (groupnormsilu_node == nullptr) {
-    MS_LOG(ERROR) << "Create GroupNormSiluNodeForSD15 is nullptr.";
+    MS_LOG(ERROR) << "Create GroupNormSiluNodeForSD15 is nullptr!";
     return nullptr;
   }
   MS_LOG(INFO) << "GroupNormSilu node fusion success, fusion node name: " << groupnormsilu_node->fullname_with_scope();
