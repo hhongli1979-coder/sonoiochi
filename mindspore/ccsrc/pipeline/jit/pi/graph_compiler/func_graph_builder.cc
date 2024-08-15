@@ -529,7 +529,7 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::BuildNodePtr &node) {
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CallNodePtr &node) {
   AnfNodePtrList nodes;
   if (node->GetOpCode() == CALL_FUNCTION_KW || node->GetOpCode() == CALL_FUNCTION_EX) {
-    nodes.push_back(NewValueNode(std::make_shared<prim::UnpackCall>("unpack_call")));
+    nodes.push_back(NewValueNode(prim::kPrimDoUnpackCall));
   }
   std::transform(node->GetArgs().begin(), node->GetArgs().end(), std::back_inserter(nodes),
                  [&](const ir::NodePtr &arg) { return GetAnfNode(arg); });
