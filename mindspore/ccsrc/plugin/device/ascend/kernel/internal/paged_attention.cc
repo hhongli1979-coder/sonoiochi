@@ -43,6 +43,7 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
   op_param.kvHead = static_cast<int32_t>(inputs[kIndex7]->GetValueWithCheck<int64_t>());
   // set kvSeqLen with llm_manager's round_up_max_seq_length
   auto &llm_manager = LLMManager::GetInstance();
+  llm_manager.add_force_resize_kernel(op_type_);
   max_seq_len_ = llm_manager.get_current_round_up_max_seq_length();
   // reset kvSeqLen with env value if exists
   std::string max_seq_len_env = common::GetEnv("MS_INTERNAL_MAX_SEQ_LEN");

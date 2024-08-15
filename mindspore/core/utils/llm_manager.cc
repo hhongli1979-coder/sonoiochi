@@ -16,6 +16,7 @@
 
 #include "utils/llm_manager.h"
 
+#include <algorithm>
 #include "utils/ms_utils.h"
 #include "utils/log_adapter.h"
 
@@ -89,4 +90,17 @@ void LLMManager::add_graph_input(const std::string &name, tensor::TensorDataPtr 
 }
 
 void LLMManager::reset_graph_inputs() { graph_inputs_map_.clear(); }
+
+void LLMManager::add_force_resize_kernel(const std::string &kernel_name) {
+  force_resize_kernel_set_.insert(kernel_name);
+  force_resize_kernel_ = true;
+}
+
+bool LLMManager::need_force_resize(const std::string &kernel_name) {
+  if (!force_resize_kernel_) {
+    return false;
+  }
+  auto it = std::find(force_resize_kernel_set_.begin(), force_resize_kernel_set_.end(), kernel_name);
+  return it != force_resize_kernel_set_.end();
+}
 }  // namespace mindspore
