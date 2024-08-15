@@ -75,8 +75,8 @@ def generate_expected_forward_output(x1, x2, bias, residual, gamma, epsilon, n):
     return y, norm_out
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('tensor_type', [mstype.float16])
-@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+@pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
+@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
 def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
