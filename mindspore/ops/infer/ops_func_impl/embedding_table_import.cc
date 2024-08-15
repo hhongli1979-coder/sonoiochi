@@ -15,13 +15,6 @@
  */
 #include "infer/ops_func_impl/embedding_table_import.h"
 
-#include <memory>
-#include <vector>
-
-#include "abstract/ops/primitive_infer_map.h"
-#include "abstract/ops/op_infer.h"
-#include "op_def/nn_ops.h"
-
 namespace mindspore::ops {
 int32_t EmbeddingTableImportFuncImpl::SpecifiedCheckValidation(const PrimitivePtr &primitive,
                                                                const std::vector<AbstractBasePtr> &input_args) const {
