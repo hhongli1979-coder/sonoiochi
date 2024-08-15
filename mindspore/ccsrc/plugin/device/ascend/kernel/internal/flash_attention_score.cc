@@ -105,6 +105,6 @@ int InternalFlashAttentionScore::Resize(const std::vector<KernelTensor *> &input
   return 0;
 }
 
-// MS_INTERNAL_KERNEL_FACTORY_REG(FlashAttentionScore, InternalFlashAttentionScore);
+MS_INTERNAL_KERNEL_FACTORY_REG(FlashAttentionScore, InternalFlashAttentionScore);
 }  // namespace kernel
 }  // namespace mindspore
