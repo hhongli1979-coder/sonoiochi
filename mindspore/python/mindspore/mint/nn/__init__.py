@@ -221,7 +221,7 @@ from mindspore.mint.nn.layer.normalization import GroupNorm
 # 97
 
 # 98
-
+from mindspore.nn.layer import SeLUExt as SELU
 # 99
 from mindspore.nn.layer import AvgPool2dExt as AvgPool2d
 # 100
@@ -311,6 +311,39 @@ class BCEWithLogitsLoss(Cell):
     def construct(self, input, target):
         out = self.bce_with_logits(input, target, self.weight, self.pos_weight)
         return out
+
+class SELU(Cell):
+    r"""
+    Applies activation function SELU (Scaled exponential Linear Unit) element-wise.
+
+    SELU Activation Function Graph:
+
+    .. image:: ../images/SeLU.png
+        :align: center
+
+    Refer to :func:`mindspore.mint.nn.functional.selu` for more details.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> import numpy as np
+        >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> selu = mint.nn.SELU()
+        >>> output = selu(input)
+        >>> print(output)
+        [[-1.1113307 4.202804 -1.7575096]
+        [ 2.101402 -1.7462534 9.456309 ]]
+    """
+
+    def __init__(self):
+        """Initialize SELU"""
+        super(SELU, self).__init__()
+
+    def construct(self, input):
+        return F.selu(input)
 
 
 __all__ = [
@@ -515,7 +548,7 @@ __all__ = [
     # 99
     'AvgPool2d',
     # 100
-
+    'SELU',
     # 220
     'Hardshrink',
 
