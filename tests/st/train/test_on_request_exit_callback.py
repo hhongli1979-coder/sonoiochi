@@ -22,7 +22,6 @@ import sys
 import time
 from multiprocessing import Process
 import numpy as np
-import pytest
 
 from mindspore import nn, context
 from mindspore import dataset as ds
@@ -140,6 +139,7 @@ def test_on_request_exit_callback():
     """
     if sys.platform != 'linux':
         return
+    os.environ['MS_ENABLE_GRACEFUL_EXIT'] = '1'
     context.set_context(mode=context.GRAPH_MODE)
     directory = "./data"
     if os.path.exists(directory):
@@ -191,6 +191,7 @@ def test_on_request_exit_callback():
     assert epoch_and_step_record.step == step_num
 
     shutil.rmtree(directory)
+    del os.environ['MS_ENABLE_GRACEFUL_EXIT']
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
