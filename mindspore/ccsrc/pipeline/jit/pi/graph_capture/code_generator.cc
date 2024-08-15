@@ -21,7 +21,7 @@
 #include "pipeline/jit/pi/graph_capture/cfg.h"
 #include "pipeline/jit/pi/graph_capture/side_effect.h"
 #include "pipeline/jit/pi/utils/utils.h"
-#include "pipeline/jit/pi/common.h"
+#include "pipeline/jit/pi/runtime.h"
 #include "pipeline/jit/pi/external.h"
 #include "pipeline/jit/pi/graph_compiler/compiler.h"
 
@@ -549,15 +549,6 @@ void CodeGenerator::LoadValue(ValueNode *node) {
     NewInstr(LOAD_FAST, iter->second);
     return;
   }
-  if (node->GetType() == ValueNode::CellVar || node->GetType() == ValueNode::FreeVar) {
-    int index = static_cast<CellVarNode *>(node)->GetIndex();
-    if (index < 0) {
-      LoadConst(py::reinterpret_steal<py::object>(PyCell_New(nullptr)));
-    } else {
-      NewInstr(LOAD_CLOSURE, index);
-    }
-    return;
-  }
   int opcode = node->GetOpcode();
   if (opcode == LOAD_DEREF) {
     NewInstr(opcode, node->GetOparg());
@@ -645,6 +636,11 @@ void CodeGenerator::Init() {
   for (int i = 0; i < size; ++i) {
     ValueNode *param = nodes_->inputs[i];
     locals_map_[param] = i;
+
+    if (param->GetOpcode() == LOAD_DEREF && kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kTraceFlag)) {
+      // One-stage mode allows param to be a LOAD_DEREF node, so no need to do the checks below.
+      continue;
+    }
     MS_EXCEPTION_IF_CHECK_FAIL(!IsNonLocalValue(param), "got nonlocal parameter node: " + param->ToString());
   }
 }
@@ -729,11 +725,11 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
 
   code_gen.EraseUnusedInstr();
   py::object code = CodeGenerator::Transform(code_gen.GetCode());
-  auto parent = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
-  JitCompileResults *child = getJitCompileResults(code.ptr());
-  child->stat = CodeExtra::GRAPH_CAPTURED;
-  child->conf = parent->conf;
-  child->tbs = parent->tbs;
+  auto parent = GetJitCompileResults(co_);
+  JitCompileResults *child = CreateJitCompileResults(code.ptr());
+  child->set_stat(JitCompileResults::GRAPH_CAPTURED);
+  child->set_conf(parent->conf());
+  child->set_tbs(parent->tbs());
   return code;
 }
 
@@ -843,11 +839,11 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
   };
   CodeGenerator::EraseUnusedInstr(&ccode.co_code);
   py::object code = CodeGenerator::Transform(ccode);
-  auto parent = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
-  CodeExtra *child = getJitCompileResults(code.ptr());
-  child->stat = CodeExtra::GRAPH_CANDIDATE;
-  child->conf = parent->conf;
-  child->tbs = parent->tbs;
+  auto parent = GetJitCompileResults(co_);
+  JitCompileResults *child = CreateJitCompileResults(code.ptr());
+  child->set_stat(JitCompileResults::GRAPH_CANDIDATE);
+  child->set_conf(parent->conf());
+  child->set_tbs(parent->tbs());
   return code;
 }
 
@@ -984,7 +980,7 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
 }
 
 py::object CodeBreakGenerator::MakeDispatchCode() {
-  auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
+  auto jcr = GetJitCompileResults(co_);
 
   CodeGenerator code_gen(&interpret_);
   code_gen.SetGlobals(GetGlobals());
@@ -1044,7 +1040,7 @@ void CodeBreakGenerator::MakeReturn(CodeGenerator *code_gen) const {
 }
 
 py::object CodeBreakGenerator::MakeCapturedCode() const {
-  auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
+  auto jcr = GetJitCompileResults(co_);
 
   CodeGenerator code_gen(&interpret_);
   code_gen.SetGlobals(GetGlobals());
@@ -1066,10 +1062,10 @@ py::object CodeBreakGenerator::MakeCapturedCode() const {
   code_gen.EraseUnusedInstr();
   py::object result = CodeGenerator::Transform(code_gen.GetCode());
 
-  JitCompileResults *child = getJitCompileResults(result.ptr());
-  child->stat = CodeExtra::GRAPH_CAPTURED;
-  child->conf = jcr->conf;
-  child->tbs = jcr->tbs;
+  JitCompileResults *child = CreateJitCompileResults(result.ptr());
+  child->set_stat(JitCompileResults::GRAPH_CAPTURED);
+  child->set_conf(jcr->conf());
+  child->set_tbs(jcr->tbs());
   return result;
 }
 
@@ -1167,9 +1163,16 @@ void GraphParameterBuilder::Init(const std::vector<ValueNode *> &args, const std
 
 void GraphParameterBuilder::Build(const std::unordered_map<ValueNode *, int> &locals) {
   auto Load = [&locals](ValueNode *param) {
+    // 1.Search from local variables
     auto iter = locals.find(param);
-    MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
-    return std::make_unique<Instr>(LOAD_FAST, iter->second);
+    if (iter != locals.end()) {
+      return std::make_unique<Instr>(LOAD_FAST, iter->second);
+    }
+    // 2.Maybe a closure variable
+    if (param->GetOpcode() == LOAD_DEREF) {
+      return std::make_unique<Instr>(LOAD_DEREF, param->GetOparg());
+    }
+    MS_EXCEPTION_IF_CHECK_FAIL(false, "Can't find graph parameters from interpret-locals and closures");
   };
 
   /**
@@ -1444,8 +1447,8 @@ py::object MindCodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<
                                                     unsigned code_flag) const {
   // a stub to call graph
   py::object res = this->CodeBreakGenerator::MakeCapturedCode(std::move(load), argc, code_flag);
-  auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(co_));
-  if (jcr->conf->GetBoolConfig(GraphJitConfig::kInterpretCapturedCode)) {
+  auto jcr = GetJitCompileResults(co_);
+  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kInterpretCapturedCode)) {
     return res;
   }
   auto name = PyUnicode_AsUTF8(reinterpret_cast<PyCodeObject *>(res.ptr())->co_name);
@@ -1454,8 +1457,8 @@ py::object MindCodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<
 }
 
 py::object MindCodeBreakGenerator::MakeCapturedCode() const {
-  auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(co_));
-  if (jcr->conf->GetBoolConfig(GraphJitConfig::kInterpretCapturedCode)) {
+  auto jcr = GetJitCompileResults(co_);
+  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kInterpretCapturedCode)) {
     return this->CodeBreakGenerator::MakeCapturedCode();
   }
   auto name = std::to_string(jcr->IncCodeCount()) + "R." + MakeCompiledName(PyUnicode_AsUTF8(co_->co_name));
@@ -1486,25 +1489,29 @@ void MindCodeBreakGenerator::Compile(const std::string &co_name, int co_argcount
     if (para->has_default()) {
       continue;
     }
-    phase += "_" + para->abstract()->ToString();
-    args[i] = *(para->user_data<py::object>("pi_jit_py_obj"));
+    auto para_abstract = para->abstract();
+    MS_EXCEPTION_IF_NULL(para_abstract);
+    phase += "_" + para_abstract->ToString();
+    auto input_obj = para->user_data<py::object>("pi_jit_py_obj");
+    MS_EXCEPTION_IF_NULL(input_obj);
+    args[i] = *input_obj;
   }
   phase += ".pi_jit";
   MindCompiler::CompileInfo compile_info{co_name, co_argcount, co_kwonlyargcount, co_flags};
   CallableGraph callable = mindspore::pijit::MindCompiler::Compile(func_graph, args, py::dict(), phase, compile_info);
   // Set NativeFunc.
-  auto parent = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
+  auto parent = GetJitCompileResults(co_);
   if (stub.ptr() == nullptr) {
-    parent->code->SetNativeFunc(phase, callable, nullptr);
-    parent->stat = CodeExtra::GRAPH_CALLABLE;
+    parent->code()->SetNativeFunc(phase, callable, nullptr);
+    parent->set_stat(JitCompileResults::GRAPH_CALLABLE);
   } else {
-    JitCompileResults *child = getJitCompileResults(stub.ptr());
-    MS_EXCEPTION_IF_CHECK_FAIL(child->code == nullptr, "must be a new stub code");
-    child->code = child->codehub->AddOptTarget(OptOption::CreateOptionByPoint(child));
-    child->code->SetNativeFunc(phase, callable, nullptr);
-    child->stat = CodeExtra::GRAPH_CALLABLE;
-    child->conf = parent->conf;
-    child->tbs = parent->tbs;
+    JitCompileResults *child = CreateJitCompileResults(stub.ptr());
+    MS_EXCEPTION_IF_CHECK_FAIL(child->code() == nullptr, "must be a new stub code");
+    child->set_code(child->codehub()->AddOptTarget(OptOption::CreateOptionByPoint(child)));
+    child->code()->SetNativeFunc(phase, callable, nullptr);
+    child->set_stat(JitCompileResults::GRAPH_CALLABLE);
+    child->set_conf(parent->conf());
+    child->set_tbs(parent->tbs());
   }
 }
 
