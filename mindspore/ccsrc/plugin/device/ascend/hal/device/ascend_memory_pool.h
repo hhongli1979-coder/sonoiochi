@@ -20,16 +20,21 @@
 #include <memory>
 #include <string>
 #include "utils/hash_map.h"
-#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include "include/backend/mem_reuse/simple_dynamic_mem_pool.h"
+#include "include/backend/mem_reuse/allocator.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-class AscendMemoryPool : public DynamicMemPoolBestFit {
+class AscendMemoryPool : public SimpleDynamicMemPool {
  public:
   ~AscendMemoryPool() override = default;
   AscendMemoryPool(const AscendMemoryPool &) = delete;
   AscendMemoryPool &operator=(const AscendMemoryPool &) = delete;
+
+  DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
+                              uint32_t stream_id = kDefaultStreamIndex) override;
+  void FreeTensorMem(const DeviceMemPtr &device_addr) override;
 
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override;
   bool FreeDeviceMem(const DeviceMemPtr &addr) override;
@@ -47,8 +52,8 @@ class AscendMemoryPool : public DynamicMemPoolBestFit {
   DeviceMemPtr AllocOverflowTensorMem(size_t size, bool from_persistent_mem = false);
 
   static AscendMemoryPool &GetInstance() {
-    static AscendMemoryPool instance;
-    return instance;
+    static AscendMemoryPool pool;
+    return pool;
   }
 
  protected:
