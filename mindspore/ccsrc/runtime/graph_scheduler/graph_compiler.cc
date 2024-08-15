@@ -695,6 +695,8 @@ std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(con
   KernelGraphPtr graph = session_->ConstructKernelGraph(&all_graphs);
   GraphId graph_id = graph->graph_id();
   use_cache_to_compile_graph_ = true;
+  // Create event before create kernelmod
+  device_context->GetKernelExecutor(false)->CreateEventForCache(graph);
   PROF_START(CreateKernel);
   device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
   PROF_END(CreateKernel);

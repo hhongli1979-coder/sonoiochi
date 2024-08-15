@@ -295,6 +295,10 @@ void LoadAnfKernelInfoFromJson(const nlohmann::json &kernel_infos_json) {
     }
     kernel_info->set_graph_id(kernel_info_value[kGraphId]);
     kernel_info->set_feature_map_flag(kernel_info_value[kIsFeatureMap]);
+    kernel_info->set_stream_id(kernel_info_value[kAttrStreamId]);
+    kernel_info->set_stream_distinction_label(kernel_info_value[kStreamDistinctionLabel]);
+    kernel_info->SetSomasResult(std::move(kernel_info_value[kSomasOutputResult]),
+                                std::move(kernel_info_value[kSomasWorkspaceResult]));
     node->set_kernel_info(kernel_info);
     LoadAnfSelectKernelBuildInfo(kernel_info_value, node);
 
@@ -436,6 +440,28 @@ nlohmann::json SaveGraphsId(const HashMap<uint32_t, std::weak_ptr<session::Kerne
   return ret_json;
 }
 
+std::vector<nlohmann::json> SaveVecPair(const std::vector<std::pair<size_t, size_t>> &vec) {
+  std::vector<nlohmann::json> ret_json;
+  for (auto &i : vec) {
+    nlohmann::json iter_json;
+    iter_json.push_back(i.first);
+    iter_json.push_back(i.second);
+    ret_json.push_back(iter_json);
+  }
+  return ret_json;
+}
+
+std::vector<nlohmann::json> SaveMapPair(const std::map<size_t, size_t> &m) {
+  std::vector<nlohmann::json> ret_json;
+  for (auto &i : m) {
+    nlohmann::json iter_json;
+    iter_json.push_back(i.first);
+    iter_json.push_back(i.second);
+    ret_json.push_back(iter_json);
+  }
+  return ret_json;
+}
+
 std::vector<nlohmann::json> SavePrevOutputs(const std::map<size_t, std::pair<AnfNodeWeakPtr, size_t>> &save_map) {
   std::vector<nlohmann::json> ret_json;
   for (const auto &i : save_map) {
@@ -545,6 +571,11 @@ nlohmann::json SaveAnfKernelInfo(const AnfNodePtr &node) {
   single_json[kGraphId] = graph_id;
   const auto &is_feature_map = device_kernel_info->is_feature_map();
   single_json[kIsFeatureMap] = is_feature_map;
+  uint32_t stream_id = device_kernel_info->stream_id();
+  single_json[kAttrStreamId] = stream_id;
+  single_json[kStreamDistinctionLabel] = device_kernel_info->stream_distinction_label();
+  single_json[kSomasOutputResult] = SaveVecPair(device_kernel_info->somas_output_result());
+  single_json[kSomasWorkspaceResult] = SaveVecPair(device_kernel_info->somas_workspace_result());
 
   if (node->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrIsUBFusionOp, node->cast<CNodePtr>()) &&
       common::AnfAlgo::GetNodeAttr<bool>(node->cast<CNodePtr>(), kAttrIsUBFusionOp)) {
@@ -664,6 +695,9 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
   kg_json[kIsNeedGil] = kg->is_need_gil();
   kg_json[kIsFromSingleOp] = kg->is_from_single_op();
   kg_json[kLabelNum] = kg->label_num();
+  kg_json[kEnableMultiStream] = kg->enable_multi_stream();
+  kg_json[kSomasWholeBlockSize] = kg->somas_whole_block_size();
+  kg_json[kSomasMergedBlocksMap] = SaveMapPair(kg->somas_merged_blocks_map());
 #ifndef ENABLE_SECURITY
   kg_json[kSummaryNodeExist] = kg->summary_node_exist();
 #endif
@@ -2219,6 +2253,14 @@ void HandleGraphSimpleAttr(const nlohmann::json &graph_json, KernelGraph *graph)
   graph->set_is_from_single_op(graph_json[kIsFromSingleOp]);
   graph->set_subgraph_multi_call(graph_json[kHasSubgraphMultiCall]);
   graph->set_label_num(graph_json[kLabelNum]);
+  graph->set_enable_multi_stream(graph_json[kEnableMultiStream]);
+  if (graph->MutableSomasInfo() != nullptr) {
+    auto somas_info = graph->MutableSomasInfo();
+    somas_info->whole_block_size_ = graph_json[kSomasWholeBlockSize];
+    for (auto block : graph_json[kSomasMergedBlocksMap]) {
+      somas_info->merged_blocks_map_[block.at(0)] = block.at(1);
+    }
+  }
 #ifndef ENABLE_SECURITY
   // set summary_node of graph
   graph->set_summary_node_exist(graph_json[kSummaryNodeExist]);
