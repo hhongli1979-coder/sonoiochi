@@ -32,6 +32,7 @@
 #include "mindapi/base/shared_ptr.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/core/mindapi/base/types.h"
 
 #ifndef MS_UNLIKELY
 #ifdef _MSC_VER
@@ -73,6 +74,13 @@ const std::set<TypePtr> all_types = {kBool,    kInt,     kInt8,    kInt16,     k
 std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape,
                                        const std::string &op_name, const std::string &op_x_name = "input1",
                                        const std::string &op_y_name = "input2");
+std::vector<int64_t> CalBroadCastShapeV2(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape,
+                                         const std::string &op_name, const std::string &op_x_name = "input1",
+                                         const std::string &op_y_name = "input2");
+std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape);
+int ConvertReductionForAclnn(Reduction reduction);
+size_t CalOutputSize(const std::vector<int64_t> &output_shape, const size_t &type_size);
+ValueTuplePtr ShapeVectorToValueTuple(const ShapeVector &shape_vector);
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
                                        const std::vector<abstract::AbstractBasePtr> &input_args);
 bool IsBroadcastable(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape);
@@ -98,6 +106,11 @@ TypePtr ReduceExtInferType(const PrimitivePtr &prim, const std::vector<AbstractB
 BaseShapePtr SetPadShape(const ShapeVector &x_shape, const ArrayValue<int64_t> &paddings);
 BaseShapePtr PadInferShapeBase(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
                                const size_t pad_dim);
+
+int ConvertReductionForAclnn(Reduction reduction);
+size_t CalOutputSize(const std::vector<int64_t> &output_shape, const size_t &type_size);
+std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape);
+ValueTuplePtr ShapeVectorToValueTuple(const ShapeVector &shape_vector);
 
 bool ObscureShapeEqual(const ShapeVector &lhs, const ShapeVector &rhs);
 
