@@ -33,6 +33,7 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
+#include "include/common/profiler.h"
 
 namespace mindspore::graphkernel {
 Graph::Cluster::Cluster(size_t node_id, const AnfNodePtr &node,
@@ -247,6 +248,8 @@ std::vector<size_t> GraphKernelCluster::FindCandidates(size_t basenode_id) {
 bool GraphKernelCluster::Process(const FuncGraphPtr &func_graph) {
   bool changed = false;
   for (int i = SizeToInt(nodes_.size()) - 1; i >= 0; i--) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kGraphKernel, runtime::ProfilerEvent::kGraphCluster,
+                                       std::to_string(i));
     // if the node has been clustered, it has tried to find its previous nodes, so it's unnecessary to try again.
     if (graph_->GetSize(IntToSize(i)) > 1) {
       continue;

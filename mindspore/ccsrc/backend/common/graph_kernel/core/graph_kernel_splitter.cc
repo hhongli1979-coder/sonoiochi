@@ -28,6 +28,7 @@
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/split_model/split_model_factory.h"
+#include "include/common/profiler.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -334,21 +335,30 @@ class Splitter {
   bool Split() {
     GenParamMap();
     auto ori_sub_func_graph = GetCNodeFuncGraph(old_subgraph_cnode_);
-    if (!split_schemer_->Split(ori_sub_func_graph)) {
-      return false;
+    {
+      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kGraphKernel, runtime::ProfilerEvent::kGraphSplit,
+                                         old_subgraph_cnode_->fullname_with_scope());
+      if (!split_schemer_->Split(ori_sub_func_graph)) {
+        return false;
+      }
     }
 
-    auto area_graph = AreaGraph::BuildAreaGraph(split_schemer_->split_plan());
-    if (area_graph == nullptr) {
-      return false;
+    {
+      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kGraphKernel,
+                                         runtime::ProfilerEvent::kGraphSplitRebuild,
+                                         old_subgraph_cnode_->fullname_with_scope());
+      auto area_graph = AreaGraph::BuildAreaGraph(split_schemer_->split_plan());
+      if (area_graph == nullptr) {
+        return false;
+      }
+
+      // The output new_subgraph_cnodes are topo sorted, use a list to store its order in split_plan.
+      std::vector<size_t> cnodes_group_id;
+      area_graph->SplitGraph(main_func_graph_, &new_subgraph_cnodes_, &cnodes_group_id,
+                             [this](const Area &area) { this->AreaExpand(area); });
+
+      RebuildGraph(cnodes_group_id);
     }
-
-    // The output new_subgraph_cnodes are topo sorted, use a list to store its order in split_plan.
-    std::vector<size_t> cnodes_group_id;
-    area_graph->SplitGraph(main_func_graph_, &new_subgraph_cnodes_, &cnodes_group_id,
-                           [this](const Area &area) { this->AreaExpand(area); });
-
-    RebuildGraph(cnodes_group_id);
 
     return true;
   }

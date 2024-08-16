@@ -80,6 +80,8 @@
 #include "backend/common/graph_kernel/adapter/split_model_ascend.h"
 #include "backend/common/graph_kernel/adapter/split_model_cpu.h"
 #include "backend/common/graph_kernel/adapter/split_model_gpu.h"
+#include "include/common/profiler.h"
+
 namespace mindspore::graphkernel {
 using opt::CommonSubexpressionElimination;
 using opt::GetitemTuple;
@@ -376,10 +378,19 @@ void GraphKernelOptimizer::RunKernelPacket(const KernelGraphPtr &kernel_graph) {
 }
 
 void GraphKernelOptimize(const KernelGraphPtr &kernel_graph) {
+  if (common::GetEnv(runtime::kEnableGraphKernelProfiler) == "on" &&
+      common::GetEnv(runtime::kEnableRuntimeProfiler) != "1") {
+    runtime::ProfilerAnalyzer::GetInstance().StartStep();
+  }
   PROF_START(GraphKernelOptimize);
   GraphKernelOptimizer graph_kernel_optimizer;
   graph_kernel_optimizer.Run(kernel_graph);
   PROF_END(GraphKernelOptimize);
+  if (common::GetEnv(runtime::kEnableGraphKernelProfiler) == "on" &&
+      common::GetEnv(runtime::kEnableRuntimeProfiler) != "1") {
+    runtime::ProfilerAnalyzer::GetInstance().EndStep();
+    runtime::ProfilerAnalyzer::GetInstance().Clear();
+  }
 }
 
 void KernelPacketOptimize(const KernelGraphPtr &kernel_graph) {

@@ -44,10 +44,6 @@ static const char kJsonFlowId[] = "flow_id";
 static const char kJsonPyStack[] = "py-stack";
 static const char kNameFlow[] = "flow";
 
-// The env of runtime profiler.
-static const char kEnableRuntimeProfiler[] = "MS_ENABLE_RUNTIME_PROFILER";
-static const char kRuntimeProfilerTopNum[] = "MS_ENABLE_PROFILER_TOP_NUM";
-
 // Save file name.
 static const char kJsonFileName[] = "RuntimeProfilerJson";
 static const char kSummaryInfoFileName[] = "RuntimeProfilerSummary";
@@ -143,7 +139,7 @@ void ProfilerAnalyzer::Initialize() {
   std::unique_lock<SpinLock> lock(data_mutex_);
   init_ = true;
 
-  if (common::GetEnv(kEnableRuntimeProfiler) != "1") {
+  if (common::GetEnv(kEnableRuntimeProfiler) != "1" && common::GetEnv(kEnableGraphKernelProfiler) != "on") {
     return;
   }
   profiler_enable_ = true;

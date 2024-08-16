@@ -42,6 +42,11 @@ namespace runtime {
 static const char kDefaultOpName[] = "Default";
 static const size_t kPercent = 100;
 
+// The env of runtime profiler.
+static const char kEnableRuntimeProfiler[] = "MS_ENABLE_RUNTIME_PROFILER";
+static const char kRuntimeProfilerTopNum[] = "MS_ENABLE_PROFILER_TOP_NUM";
+static const char kEnableGraphKernelProfiler[] = "MS_DEV_GRAPH_KERNEL_PROF_DETAIL";
+
 enum class ProfilerStage {
   kDefault,
   kPython,
@@ -55,7 +60,17 @@ enum class ProfilerStage {
   kSyncStream,
 };
 
-enum class ProfilerModule { kDefault, kGraphExecutorPy, kRuntime, kPynative, kKernel, kPython, kCapture, kOther };
+enum class ProfilerModule {
+  kDefault,
+  kGraphExecutorPy,
+  kRuntime,
+  kPynative,
+  kKernel,
+  kPython,
+  kCapture,
+  kGraphKernel,
+  kOther
+};
 
 enum class ProfilerEvent {
   kDefault,
@@ -128,6 +143,11 @@ enum class ProfilerEvent {
   kAclnnMissCacheStage2,
   kAclnnUpdateAddress,
   kAclnnRunOp,
+  // GraphKernel
+  kGraphExpand,
+  kGraphCluster,
+  kGraphSplit,
+  kGraphSplitRebuild
 };
 
 static const std::map<ProfilerStage, std::string> kProfilerStageString = {
@@ -146,6 +166,7 @@ static const std::map<ProfilerModule, std::string> kProfilerModuleString = {
   {ProfilerModule::kKernel, "Kernel"},
   {ProfilerModule::kPython, "Python"},
   {ProfilerModule::kCapture, "Capture"},
+  {ProfilerModule::kGraphKernel, "GraphKernel"},
   {ProfilerModule::kOther, "Other"},
 };
 
@@ -216,7 +237,13 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kAclnnMissCacheStage1, "AclnnMissCacheStage1"},
   {ProfilerEvent::kAclnnMissCacheStage2, "AclnnMissCacheStage2"},
   {ProfilerEvent::kAclnnUpdateAddress, "AclnnUpdateAddress"},
-  {ProfilerEvent::kAclnnRunOp, "AclnnRunOp"}};
+  {ProfilerEvent::kAclnnRunOp, "AclnnRunOp"},
+  // GraphKernel
+  {ProfilerEvent::kGraphExpand, "GraphExpand"},
+  {ProfilerEvent::kGraphCluster, "GraphCluster"},
+  {ProfilerEvent::kGraphSplit, "GraphSplit"},
+  {ProfilerEvent::kGraphSplitRebuild, "GraphSplitRebuild"},
+};
 
 #define PROFILER_START(start_time)                                          \
   do {                                                                      \
