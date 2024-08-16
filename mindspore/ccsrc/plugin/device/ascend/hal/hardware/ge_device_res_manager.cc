@@ -15,6 +15,8 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
+#include "hal/device/mbuf_receive_manager.h"
+#include "include/backend/data_queue/data_queue_mgr.h"
 #ifndef _WIN32
 #include <dlfcn.h>
 #include <libgen.h>
@@ -542,6 +544,17 @@ size_t GeDeviceResManager::DefaultStream() const {
     return SIZE_MAX;
   }
   return AscendStreamMng::GetInstance().default_stream_id();
+}
+
+int GeDeviceResManager::CleanTdtChannel() const {
+  if (!BindDeviceToCurrentThread(false)) {
+    MS_LOG(ERROR) << "Bind context to current thread failed";
+    return 1;
+  }
+  MS_EXCEPTION_IF_NULL(device_context_);
+  MbufDataHandlerManager::GetInstance().CleanChannels();
+  (void)device::DataQueueMgr::GetInstance().CleanTdtHandle();
+  return 0;
 }
 
 // ACL_EVENT_TIME_LINE: indicates that the number of created events is not limited, and the created events can be used
