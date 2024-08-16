@@ -35,17 +35,16 @@
 namespace mindspore {
 namespace kernel {
 
+uint64_t GetNewModelId() {
+  static uint64_t modelId = 0;
+  uint64_t newModelId = modelId++;
+  return newModelId;
+}
 void BoostModelATB::RunTask(std::string taskName, std::function<int()> task) {
   MS_LOG(INFO) << "run task: " << taskName;
   auto &executor = runtime::OpExecutor::GetInstance();
   auto ms_task = std::make_shared<runtime::PyBoostDeviceTask>(task);
   executor.PushOpRunTask(ms_task);
-}
-
-uint64_t GetNewModelId() {
-  static uint64_t modelId = 0;
-  uint64_t newModelId = modelId++;
-  return newModelId;
 }
 
 void *BoostModelATB::GetWorkSpace(uint64_t bufferSize) {
@@ -80,7 +79,7 @@ BoostModelATB::BoostModelATB(const std::string ModelName) : modelName_(ModelName
   }
   MS_EXCEPTION_IF_NULL(stream);
   context_ = atb_speed::ContextFactory::GetAtbContext(stream);
-  MS_LOG(INFO) << "ModelMindSpore new modelName:" << modelName_ << ", modelId:" << modelId_;
+  MS_LOG(INFO) << "BoostModel new modelName:" << modelName_ << ", modelId:" << modelId_;
 }
 
 BoostModelATB::~BoostModelATB() {
