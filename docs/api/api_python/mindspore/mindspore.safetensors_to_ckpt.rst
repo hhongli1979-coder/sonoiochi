@@ -4,6 +4,7 @@ mindspore.safetensors_to_ckpt
 .. py:function:: mindspore.safetensors_to_ckpt(file_path, save_path=None, name_map=None, file_name_regex=None, processes_num=1)
 
     将 safetensors 文件转换为 MindSpore 的 checkpoint 格式并保存到 `save_path`。
+    safetensors 是 Huggingface 推出的一种可靠、易移植的机器学习模型存储格式，用于安全地存储Tensor，而且存储速度较快（零拷贝）。
 
     .. note::
         多进程设置数量与主机规模有关，不推荐设置太大，否则容易导致卡死。

@@ -134,6 +134,8 @@ def _progress_bar(iterable, total=None):
 def ckpt_to_safetensors(file_path, save_path=None, name_map=None, file_name_regex=None, processes_num=1):
     """
     Converts MindSpore checkpoint files into safetensors format and saves them to `save_path`.
+    Safetensors is a reliable and portable machine learning model storage format introduced by Huggingface,
+    used for securely storing Tensors with fast speed (zero copy).
 
     Note:
         The number of multiprocess settings is related to the size of the host, and it is not recommended to set it
@@ -222,6 +224,8 @@ def _gather_safetensors_tasks(file_path, save_path, file_name_regex, name_map):
 def safetensors_to_ckpt(file_path, save_path=None, name_map=None, file_name_regex=None, processes_num=1):
     """
     Converts safetensors files into MindSpore checkpoint format and saves them to `save_path`.
+    Safetensors is a reliable and portable machine learning model storage format introduced by Huggingface,
+    used for securely storing Tensors with fast speed (zero copy).
 
     Note:
         The number of multiprocess settings is related to the size of the host, and it is not recommended to set it
