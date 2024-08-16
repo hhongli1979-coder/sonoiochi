@@ -239,7 +239,11 @@ void SplitModel::FuseAreas(const AreaPtr &dom, const std::vector<AreaPtr> &areas
     for (auto &op : a->ops()) {
       node_area_map_[op] = target;
     }
-    target->FuseInput(a);
+    if (direction == FuseDirection::HORIZONTAL) {
+      target->FuseHoriziontal(a);
+    } else {
+      target->FuseInput(a);
+    }
     reach_table_->FuseArea(target->id(), a->id());
   }
   if (target->pattern() > NodePattern::RESHAPE) {

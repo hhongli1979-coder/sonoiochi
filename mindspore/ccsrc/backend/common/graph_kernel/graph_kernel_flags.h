@@ -101,9 +101,9 @@ class BACKEND_EXPORT GraphKernelFlags {
   bool enable_parallel_op_combine{false};
 
   /**
-   * Enable horizontal fusion in graph kernel fusion strategy, default is false.
+   * Enable horizontal fusion in graph kernel fusion strategy, default is true.
    */
-  bool enable_horizontal_fusion{false};
+  bool enable_horizontal_fusion{true};
 
   /**
    * Enable auto tensor inplace in graph kernel, default is false.

@@ -32,8 +32,9 @@ class CircleChecker {
 using CircleCheckerPtr = std::shared_ptr<CircleChecker>;
 
 enum class FuseDirection {
-  FORWARD,  // fuse with inputs
-  BACKWARD  // fuse with outputs
+  FORWARD,    // fuse with inputs
+  BACKWARD,   // fuse with outputs
+  HORIZONTAL  // fuse horizontal area
 };
 
 // the base class of fusion patterns

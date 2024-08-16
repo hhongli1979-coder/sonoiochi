@@ -94,6 +94,7 @@ class Area : public std::enable_shared_from_this<Area> {
   // fuse `input_area` into `this` area. after that, the `input_area` will be discarded.
   // the `input_area` node should be in the input list of `this` area.
   void FuseInput(const AreaPtr &input_area);
+  void FuseHoriziontal(const AreaPtr &input_area);
 
  protected:
   // Make the inputs unique, and sync the inputs to NodeHandle
