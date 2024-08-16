@@ -13,12 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/optimizer/ir_fusion/mc2_fusion.h"
+#include <set>
 #include <memory>
 #include <algorithm>
+#include "plugin/device/ascend/optimizer/ir_fusion/mc2_fusion.h"
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
+#include "ops/lite_ops.h"
 #include "ops/math_ops.h"
 #include "ops/other_ops.h"
 
@@ -30,6 +32,7 @@ enum MC2FusionLevel {
   kMC2FusionBackward = 2,
   kMC2FusionFull,
 };
+
 bool IsForwardNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -54,6 +57,23 @@ bool IsBpropNode(const AnfNodePtr &node) {
     return false;
   }
   return node->fullname_with_scope().find("Gradients") == 0;
+}
+
+bool isKbkMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->IsKByKExecutorMode();
+}
+
+ShapeVector GetShape(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto base_shape = node->abstract()->GetShape();
+  if (base_shape->isa<abstract::Shape>()) {
+    auto shape_ptr = base_shape->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    return shape_ptr->shape();
+  }
+  return {};
 }
 
 // Return true if rank_ids is a continuous 8p group.
@@ -114,14 +134,6 @@ const BaseRef MC2FusionBase::DefinePattern() const {
 
 const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                         const EquivPtr &equiv) const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto mc2_fusion_level = ms_context->get_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL);
-  if (mc2_fusion_level == kMC2NotFusion) {
-    MS_LOG(DEBUG) << "MC2 fusion level is 0, not enable fusion.";
-    return nullptr;
-  }
-
   MS_LOG(DEBUG) << "Do " << name() << " fusion.";
   if (func_graph == nullptr || node == nullptr || equiv == nullptr) {
     MS_LOG(DEBUG) << "Func graph, node and equiv should be not nullptr, but some of them are nullptr";
@@ -131,6 +143,15 @@ const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const An
     MS_LOG(DEBUG) << "Node should be cnode, but it is not cnode.";
     return nullptr;
   }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto mc2_fusion_level = ms_context->get_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL);
+  if (mc2_fusion_level == kMC2NotFusion) {
+    MS_LOG(DEBUG) << "MC2 fusion level is 0, not enable fusion.";
+    return nullptr;
+  }
+
   if (mc2_fusion_level == kMC2FusionForward && !IsForwardNode(node)) {
     MS_LOG(DEBUG) << "MC2 fusion level is " << kMC2FusionForward << ", only apply to forward node. Skip node "
                   << node->fullname_with_scope();
@@ -200,13 +221,21 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   // add attr
   auto reduce_scatter_prim = GetCNodePrimitive(reduce_scatter_cnode);
   auto rank_list_attr = reduce_scatter_prim->GetAttr(kAttrRankList);
-  MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
-  auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
-  // Only support 8p comm group currently.
-  MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
+  if (!isKbkMode()) {
+    MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
+    auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
+    // Only support 8p comm group currently.
+    MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
+  } else {
+    // X1, X2 only supports two dimensions
+    MS_CHECK_TRUE_RET(GetShape(input_x).size() == kSizeTwo, {});
+    MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
+  }
 
   auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+  MS_CHECK_TRUE_RET(!is_trans_a, {});
+
   matmul_reduce_scatter_prim->AddAttr(kAttrGroup, reduce_scatter_prim->GetAttr(kAttrGroup));
   matmul_reduce_scatter_prim->AddAttr(kAttrRankSize, reduce_scatter_prim->GetAttr(kAttrRankSize));
   matmul_reduce_scatter_prim->AddAttr(kAttrReduceOp, reduce_scatter_prim->GetAttr(kAttrOp));
@@ -273,10 +302,16 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
   // add attr
   auto all_gather_prim = GetCNodePrimitive(all_gather_cnode);
   auto rank_list_attr = all_gather_prim->GetAttr(kAttrRankList);
-  MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
-  auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
-
-  MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});  // Only support 8p comm group currently.
+  if (!isKbkMode()) {
+    MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
+    auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
+    // Only support 8p comm group currently.
+    MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
+  } else {
+    // X1, X2 only supports two dimensions
+    MS_CHECK_TRUE_RET(GetShape(input_x).size() == kSizeTwo, {});
+    MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
+  }
 
   auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);

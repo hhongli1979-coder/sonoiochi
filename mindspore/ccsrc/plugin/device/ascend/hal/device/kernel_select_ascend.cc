@@ -369,7 +369,11 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
     }
   }
 
-  static std::set<std::string> kAscendcKernelList = {"AllFinite"};
+  static std::set<std::string> kAscendcKernelList = {"AllFinite", "AllGatherMatmul", "MatmulReduceScatter"};
+  // in the kbk, matmulAllReduce can also use lccl
+  if (common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    kAscendcKernelList = {"AllFinite", "AllGatherMatmul", "MatmulReduceScatter", "MatMulAllReduce"};
+  }
   if (kAscendcKernelList.count(op_name) != 0) {
     return true;
   }

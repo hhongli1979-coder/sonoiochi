@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import numpy as np
 
 import mindspore.common.dtype as mstype
@@ -122,7 +123,6 @@ def test_all_gather_matmul_forward():
 
     assert np.allclose(expect_out, mc2_out, 1e-2, 1e-2)
 
-
 def test_matmul_reduce_scatter_forward():
     '''
     Feature: MC2 fusion.
@@ -145,7 +145,6 @@ def test_matmul_reduce_scatter_forward():
     mc2_out = mc2_net(x).asnumpy()
 
     assert np.allclose(expect_out, mc2_out, 1e-2, 1e-2)
-
 
 def test_mc2_fusion_forward_backward():
     '''
