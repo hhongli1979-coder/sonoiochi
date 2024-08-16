@@ -116,7 +116,7 @@ void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   input_reshape_types->assign(input_num, "");
   output_reshape_types->assign(output_num, "");
 
-  if (kernel_type == INTERNAL_KERNEL || IsOneOfPrimitiveCNode(node, {prim::kPrimReshapeExt, prim::kPrimReshape})) {
+  if (kernel_type == INTERNAL_KERNEL || IsOneOfPrimitiveCNode(node, {prim::kPrimSplitWithSize, prim::kPrimReshapeExt, prim::kPrimReshape})) {
     kernel::GetValidKernelBuildInfoWithInternalFormat(node, input_formats, output_formats);
     return;
   }

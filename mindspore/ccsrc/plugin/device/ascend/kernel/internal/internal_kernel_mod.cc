@@ -150,6 +150,13 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
       auto &output = outputs[i];
       MS_EXCEPTION_IF_NULL(output);
       auto shape = output->GetShapeVector();
+      if (op_type_ == "Reshape" || op_type_ == "ReshapeExt") {
+        shape = inputs[0]->GetShapeVector();
+        if (shape.size() == 3) {
+          auto new_shape = {shape[0] * shape[1], shape[2]};
+          shape = new_shape;
+        }
+      }
       auto dev_shape = trans::TransShapeToDevice(shape, output->GetStringFormat(), output->dtype_id());
       auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
       auto tensor_size = dev_shape.empty()
