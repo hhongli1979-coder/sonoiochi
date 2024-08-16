@@ -66,14 +66,6 @@ class MatmulAllReduceAddRmsNormNet(nn.Cell):
                                                         reduceOp, commTurn, streamMode)
         return y, normOut
 
-def generate_expected_forward_output(x1, x2, bias, residual, gamma, epsilon, n):
-    mmOut = np.matmul(x1, x2) + bias
-    allreduceOut = mmOut * n
-    y = allreduceOut + residual
-    rms_y = np.sqrt(np.mean(np.square(y)) + epsilon)
-    norm_out = (y / rms_y) * gamma
-    return y, norm_out
-
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])

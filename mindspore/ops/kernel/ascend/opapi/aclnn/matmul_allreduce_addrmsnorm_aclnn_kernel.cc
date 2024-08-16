@@ -71,44 +71,6 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
   const auto &commTurn_ = std::get<3>(params);
   const auto &streamMode_ = std::get<4>(params);
 
-  auto x1_shape_vec = inputs[0]->GetShapeVector();
-  auto x2_shape_vec = inputs[1]->GetShapeVector();
-  auto bias_shape_vec = inputs[2]->GetShapeVector();
-  auto residual_shape_vec = inputs[3]->GetShapeVector();
-  auto gamma_shape_vec = inputs[4]->GetShapeVector();
-
-  MS_EXCEPTION_IF_NULL(inputs[0]->device_ptr());
-  MS_EXCEPTION_IF_NULL(inputs[1]->device_ptr());
-  MS_EXCEPTION_IF_NULL(inputs[2]->device_ptr());
-  MS_EXCEPTION_IF_NULL(inputs[3]->device_ptr());
-  MS_EXCEPTION_IF_NULL(inputs[4]->device_ptr());
-  MS_EXCEPTION_IF_NULL(outputs[0]->device_ptr());
-  MS_LOG(ERROR) << "output[0] device_ptr: " << outputs[0]->device_ptr();
-  MS_EXCEPTION_IF_NULL(outputs[1]->device_ptr());
-  MS_LOG(ERROR) << "output[1] device_ptr: " << outputs[1]->device_ptr();
-
-  if (CHECK_NULL_INPUT(x1_shape_vec)) {
-    MS_LOG(ERROR) << "null input tensor x1";
-  }
-  if (CHECK_NULL_INPUT(x2_shape_vec)) {
-    MS_LOG(ERROR) << "null input tensor x2";
-  }
-  if (CHECK_NULL_INPUT(bias_shape_vec)) {
-    MS_LOG(ERROR) << "null input tensor bias";
-  }  
-  if (CHECK_NULL_INPUT(residual_shape_vec)) {
-    MS_LOG(ERROR) << "null input tensor residual";
-  }
-  if (CHECK_NULL_INPUT(gamma_shape_vec)) {
-    MS_LOG(ERROR) << "null input tensor gamma";
-  }
-
-  MS_LOG(ERROR) << "group_: " << group_;
-  MS_LOG(ERROR) << "eps: " << eps_;
-  MS_LOG(ERROR) << "reduceOp_: " << reduceOp_;
-  MS_LOG(ERROR) << "commTurn_: " << commTurn_;
-  MS_LOG(ERROR) << "streamMode_: " << streamMode_;
-
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
         eps_, group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
   return true;
