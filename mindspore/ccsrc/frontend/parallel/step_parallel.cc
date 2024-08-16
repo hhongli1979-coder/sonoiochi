@@ -3137,6 +3137,7 @@ static void HandleForwardMakeTupleAndMakeList(const std::vector<AnfNodePtr> &all
     }
 
     OperatorInfoPtr op_info = set_make_list_for_ifa(cnode, make_tuple_list_next_cnode);
+    MS_LOG(ERROR) << "WHRRRRR: " << make_tuple_list_next_cnode->DebugString();
     if (op_info == nullptr) {
       op_info = GetDistributeOperator(make_tuple_list_next_cnode);
     }
@@ -3670,8 +3671,10 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   SetCastForParamNotRecompute(all_nodes);
 
   HandleRootReshapeAndSaveStrategy(all_nodes);
+  DumpGraph(root, "MakeTupleConcatSharding");
 
   HandleForwardMakeTupleAndMakeList(all_nodes);
+  DumpGraph(root, "MakeTupleConcatSharding2");
 
   // if the input or parameter has multiple users, check whether its split strategies are consistent.
   CheckParameterSplit(all_nodes);
@@ -3799,23 +3802,35 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   std::reverse(all_nodes.begin(), all_nodes.end());
+  DumpGraph(root, "MergeConcatSliceB");
+
   bool merged = MergeConcatSlice(all_nodes, manager);
+  DumpGraph(root, "MergeConcatSliceA");
+
   if (merged) {
     all_nodes = TopoSort(ret, SuccDeeperSimple);
   }
   if (pipeline_stages <= 1 && parallel_mode != kAutoParallel && ParallelInit() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Parallel init failed";
   }
+  DumpGraph(root, "PreProcessActualSeq");
 
   // Insert TupleToTensor for FA if actual_seq_len input is tuple type.
   PreProcessActualSeqLenInputForFlashAttentionScore(root, all_nodes);
+  DumpGraph(root, "MicroBatchPreProcess");
 
   MicroBatchPreProcess(root, manager, all_nodes);
   // mark the forward cnodes, parallel only care these nodes
+  DumpGraph(root, "MarkForwardCNode");
+
   MarkForwardCNode(root);
+  DumpGraph(root, "HandleSilentCheck");
+
   HandleSilentCheck(root, manager);
   // tag dynamic shape graph
   TagDynamicShapeFuncGraph(root);
+  DumpGraph(root, "UpdateMicroBatchInterleavedStatus");
+
   UpdateMicroBatchInterleavedStatus(all_nodes);
   if (parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
@@ -3831,6 +3846,8 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     // extract shape and strategy, set operator_info
     ExtractInformation(all_nodes);
   }
+  // extract shape and strategy, set operator_info
+  ExtractInformation(all_nodes);
 
   ParallelPartProcess(all_nodes, root, manager);
   BroadcastLastResult(root, manager);
