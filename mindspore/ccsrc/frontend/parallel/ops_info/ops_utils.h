@@ -163,6 +163,8 @@ constexpr char STEP_SHARD_END[] = "step_shard_end";
 constexpr char REQUIRES_GRAD[] = "requires_grad";
 constexpr char PARAM_NAME[] = "name";
 constexpr char RESHAPEINFO[] = "ReshapeInfo";
+constexpr char VIRTUALOUTPUTINFO[] = "VirtualOutputInfo";
+constexpr char CONCATINFO[] = "ConcatInfo";
 constexpr char GETNEXTINFO[] = "GetNextInfo";
 constexpr char VIRTUALDATASETINFO[] = "VirtualDatasetInfo";
 constexpr char FUNC_PARAM[] = "func_param";
@@ -170,6 +172,7 @@ constexpr char IN_LAYOUT[] = "in_layout";
 constexpr char OUT_LAYOUT[] = "out_layout";
 constexpr char DEVICE_MATRIX[] = "device_matrix";
 constexpr char INTERLEAVED_PARALLEL[] = "interleaved_parallel";
+constexpr char ALIAS_NAME[] = "alias_name";
 
 constexpr char RELU_TYPE[] = "relu";
 constexpr char RELU6_TYPE[] = "relu6";
