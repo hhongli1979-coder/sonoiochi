@@ -77,3 +77,20 @@ LRScheduler类
     mindspore.experimental.optim.lr_scheduler.ReduceLROnPlateau
     mindspore.experimental.optim.lr_scheduler.SequentialLR
     mindspore.experimental.optim.lr_scheduler.StepLR
+
+实验性EmbeddingService
+------------------------------
+
+ES：EmbeddingService可支持大小表Embedding的模型训练和推理，为训练和推理提供统一的Embedding管理，存储和计算的能力。
+
+.. note::
+    此特性功能当前仍在演进优化中，只支持910B。
+
+.. msautosummary::
+    :toctree: experimental/es
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.experimental.es.EmbeddingService
+    mindspore.experimental.es.EsEmbeddingLookup
+    mindspore.experimental.es.ESEmbeddingSmallTableLookup
