@@ -1814,6 +1814,7 @@ REG_BPROP_BUILDER("LogSoftmaxExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto new_dim = dim;
   if (ib->GetDtype(dim)->isa<TypeNone>()) {
     new_dim = ib->ShapeCalc(g_log_softmax_ext_shape, {input})[0];
+    new_dim = ib->TupleGetItem(new_dim, 0);
   }
   auto dx = ib->Emit("LogSoftmaxGrad", {out, dout, new_dim});
   if (ib->GetDtype(input) != ib->GetDtype(dx)) {
@@ -2359,11 +2360,12 @@ REG_BPROP_BUILDER("HShrink").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(lambd)};
 });
 
-REG_BPROP_BUILDER("SoftShrink").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("SoftShrink").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
-  auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("SoftShrinkGrad", {dout, input_x}, {{"lambd", ib->GetAttr("lambd")}});
-  return {dx};
+  auto lambd = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("SoftShrinkGrad", {dout, input_x, lambd});
+  return {dx, ib->OutZeros(lambd)};
 });
 
 REG_BPROP_BUILDER("SoftMarginLoss").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {

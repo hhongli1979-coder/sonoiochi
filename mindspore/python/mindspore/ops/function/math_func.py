@@ -32,7 +32,8 @@ from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_util
 from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.ops.operations._inner_ops import TileSize
 from mindspore.ops.auto_generate import Cummin, BatchMatMul, lin_space_ext_op, Norm, BitwiseAndScalar, BitwiseAndTensor,\
-    BitwiseOrScalar, BitwiseOrTensor, BitwiseXorScalar, BitwiseXorTensor
+    BitwiseOrScalar, BitwiseOrTensor, BitwiseXorScalar, BitwiseXorTensor, RemainderTensorTensor, RemainderTensorScalar,\
+    RemainderScalarTensor
 from mindspore.ops import auto_generate
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import LuUnpack
@@ -45,7 +46,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
-                                         log, log1p, neg, not_equal, pow, round, isfinite, argmax_ext, mean_ext_op,
+                                         log, log1p, neg, not_equal, pow, round_op, isfinite, argmax_ext, mean_ext_op,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op)
@@ -245,7 +246,9 @@ bitwise_xor_tensor_ = BitwiseXorTensor()
 #####################################
 # Element-wise Operation Functions.
 #####################################
-
+remainder_tensor_tensor_ = RemainderTensorTensor()
+remainder_tensor_scalar_ = RemainderTensorScalar()
+remainder_scalar_tensor_ = RemainderScalarTensor()
 
 def addn(x):
     """
@@ -9152,6 +9155,53 @@ def remainder(input, other):
     return out
 
 
+def remainder_ext(input, other):
+    r"""
+    Computes the remainder of `input` divided by `other` element-wise. The result has the same sign as the divisor and
+    its absolute value is less than that of `other`.
+
+    Supports broadcasting to a common shape and implicit type promotion.
+
+    .. math::
+
+        remainder(input, other) = input - input.div(other, rounding\_mode="floor") * other
+
+    Note:
+        Complex inputs are not supported. At least one input need to be tensor, but not both are bool tensors.
+
+    Args:
+        input (Union[Tensor, numbers.Number]): The dividend.
+        other (Union[Tensor, numbers.Number]): The divisor.
+
+    Returns:
+        Tensor, with dtype promoted and shape broadcasted.
+
+    Raises:
+        TypeError: If `input` and `other` are not of types: (tensor, tensor), (tensor, number) or (number, tensor).
+        ValueError: If `input` and `other` are not broadcastable.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([-4.0, 5.0, 6.0]).astype(np.float32))
+        >>> y = Tensor(np.array([3.0, 2.0, 3.0]).astype(np.float64))
+        >>> output = ops.remainder_ext(x, y)
+        >>> print(output)
+        [2.  1.  0.]
+    """
+
+    if isinstance(input, Tensor) and isinstance(other, Tensor):
+        return remainder_tensor_tensor_(input, other)
+    if isinstance(input, Tensor) and isinstance(other, numbers.Number):
+        return remainder_tensor_scalar_(input, other)
+    if isinstance(input, numbers.Number) and isinstance(other, Tensor):
+        return remainder_scalar_tensor_(input, other)
+    raise TypeError(f"For 'remainder', inputs should either be two tensors, or a tensor and a scalar.")
+
+
 def accumulate_n(x):
     r"""
     Computes accumulation of all input tensors element-wise.
@@ -11879,6 +11929,49 @@ def batch_dot(x1, x2, axes=None):
         final_result = squeeze_minus_one_op(final_result)
 
     return final_result
+
+def round(input, *, decimals=None):
+    """
+    Returns half to even of a tensor element-wise.
+
+    .. math::
+        out_i \approx input_i
+
+    .. note::
+        The input data types supported by the Ascend platform include
+        bfloat16 (not supported by 910A), float16, float32, float64, int32, and int64.
+
+    Args:
+        input (Tensor): The input tensor.
+
+    Keyword Args:
+        decimals (int, optional): Number of decimal places to round to (default: None). If decimals is negative,
+            it specifies the number of positions to the left of the decimal point. It supports converting the
+            single-element tensor to an int.
+
+    Returns:
+        Tensor, has the same shape and type as the `input`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
+        >>> output = ops.round(input)
+        >>> print(output)
+        [ 1.  2.  2.  2. -4.]
+        >>> input = Tensor(np.array([0.81, 1.52, 2.35, 2.53, -4.57]), mindspore.float32)
+        >>> output = ops.round(input, 1)
+        >>> print(output)
+        [ 0.8  1.5  2.4  2.5 -4.6]
+    """
+    return round_op(input, decimals)
 
 
 __all__ = [

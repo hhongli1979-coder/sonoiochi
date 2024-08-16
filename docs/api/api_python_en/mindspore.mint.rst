@@ -115,7 +115,9 @@ Pointwise Operations
     mindspore.mint.negative
     mindspore.mint.pow
     mindspore.mint.reciprocal
+    mindspore.mint.remainder
     mindspore.mint.roll
+    mindspore.mint.round
     mindspore.mint.rsqrt
     mindspore.mint.sigmoid
     mindspore.mint.sin
@@ -182,6 +184,7 @@ BLAS and LAPACK Operations
     mindspore.mint.bmm
     mindspore.mint.inverse
     mindspore.mint.matmul
+    mindspore.mint.trace
 
 Other Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -235,7 +238,9 @@ Non-linear Activations (weighted sum, nonlinearity)
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
+    mindspore.mint.nn.LogSoftmax
     mindspore.mint.nn.ReLU
+    mindspore.mint.nn.Softshrink
 
 Linear Layers
 ^^^^^^^^^^^^^^^^^^
@@ -325,6 +330,7 @@ Non-linear activation functions
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
     mindspore.mint.nn.functional.softplus
+    mindspore.mint.nn.functional.softshrink
     mindspore.mint.nn.functional.tanh
 
 Linear functions
@@ -415,4 +421,6 @@ Pointwise Operations
     :template: classtemplate.rst
 
     mindspore.mint.special.erfc
+    mindspore.mint.special.log_softmax
+    mindspore.mint.special.round
     mindspore.mint.special.sinc

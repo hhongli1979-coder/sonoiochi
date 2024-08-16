@@ -51,7 +51,7 @@ from mindspore.ops.function.nn_func import dropout_ext as dropout
 # 15
 
 # 16
-from mindspore.ops.auto_generate import log_softmax_ext as log_softmax
+from mindspore.ops.function.nn_func import log_softmax_ext as log_softmax
 # 17
 from mindspore.ops.function.nn_func import binary_cross_entropy
 # 18
@@ -220,7 +220,7 @@ from mindspore.ops.function.math_func import tanh
 # 99
 
 # 100
-
+from mindspore.ops.auto_generate import softshrink  # pylint: disable=W0611
 # 220
 from mindspore.ops.function.nn_func import hardshrink  # pylint: disable=W0611
 # 221

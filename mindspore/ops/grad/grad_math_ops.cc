@@ -22,6 +22,7 @@
 #include "op_def/math_ops.h"
 #include "utils/ms_context.h"
 #include "ops_utils/op_utils.h"
+#include "op_def/op_enum.h"
 
 namespace mindspore::expander::bprop {
 NodePtrList AddnGradFunc(BpropBuilder *ib) {
@@ -1698,6 +1699,24 @@ REG_BPROP_BUILDER("FloorMod").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
 });
 
+REG_BPROP_BUILDER("RemainderTensorScalar").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto other = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  return {dout, ib->OutZeros(other)};
+});
+
+REG_BPROP_BUILDER("RemainderTensorTensor").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr d_input = dout;
+  NodePtr d_other = nullptr;
+  if (other->need_compute_grad_out()) {
+    d_other = (-dout) * (ib->DivMod(input, other, ops::RoundingMode::FLOOR));
+  }
+  return {BinopGradCommon(ib, input, other, d_input, d_other)};
+});
+
 REG_BPROP_BUILDER("TruncateDiv").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("TruncateMod").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -1973,6 +1992,46 @@ REG_BPROP_BUILDER("Trace").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto shape = ib->Shape(x, true);
   auto dx = ib->Emit("TraceGrad", {dout, shape});
+  return {dx};
+});
+
+DEF_PURE_SHAPE_CALC(g_trace_ext_shapecalc)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto input_shape = inputs.at(kIndex0);
+    return {input_shape};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
+    if (IsDynamicRank(inputs.at(kIndex0))) {
+      return {-1};
+    }
+    return {SizeToLong(inputs.at(kIndex0).size())};
+  });
+
+REG_BPROP_BUILDER("TraceExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto shape = ib->GetShape(x);
+  auto dtype_id = ib->GetDtypeId(out);
+  NodePtr eye = nullptr;
+  TypeId eye_dtype_id = kTypeUnknown;
+  if (dtype_id == kNumberTypeBFloat16) {
+    eye_dtype_id = kNumberTypeFloat32;
+  } else {
+    eye_dtype_id = dtype_id;
+  }
+  if (IsDynamicShape(shape) || IsDynamicRank(shape)) {
+    auto shapes = ib->ShapeCalc(g_trace_ext_shapecalc, {x});
+    eye = ib->Emit(
+      "Eye", {ib->TupleGetItem(shapes[0], 0), ib->TupleGetItem(shapes[0], 1), ib->Value<int64_t>(eye_dtype_id)});
+  } else {
+    eye = ib->Emit("Eye", {ib->Value(shape[0]), ib->Value(shape[1]), ib->Value<int64_t>(eye_dtype_id)});
+  }
+  auto dx = ib->Mul(eye, dout);
+  if (dtype_id == kNumberTypeBFloat16) {
+    dx = ib->Cast(dx, kBFloat16);
+    return {dx};
+  }
   return {dx};
 });
 

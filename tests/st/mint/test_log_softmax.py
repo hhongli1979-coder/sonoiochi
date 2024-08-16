@@ -24,11 +24,12 @@ def generate_random_input(shape, dtype):
 
 
 def generate_expect_forward_output(x, axis):
+    axis = 1 if axis is None else axis
     return x - np.log(np.sum(np.exp(x), axis=axis, keepdims=True))
 
 
 def log_softmax_forward_func(x, dim):
-    return mint.log_softmax(x, dim)
+    return mint.nn.functional.log_softmax(x, dim)
 
 
 def log_softmax_backward_func(x, dim):
@@ -45,7 +46,7 @@ def test_log_softmax_forward_backward(mode):
     Expectation: success
     """
     x = np.array([[1, 2, 3], [2, 4, 5]]).astype(np.float32)
-    dim = 1
+    dim = None
     expect_forward = generate_expect_forward_output(x, dim)
     expect_grad = np.array([[0.7299082, 0.2658146, -0.9957228],
                             [0.89464295, 0.22151065, -1.1161535]])

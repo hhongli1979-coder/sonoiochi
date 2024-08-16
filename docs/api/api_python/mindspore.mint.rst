@@ -115,7 +115,9 @@ Tensor
     mindspore.mint.negative
     mindspore.mint.pow
     mindspore.mint.reciprocal
+    mindspore.mint.remainder
     mindspore.mint.roll
+    mindspore.mint.round
     mindspore.mint.rsqrt
     mindspore.mint.sigmoid
     mindspore.mint.sin
@@ -182,6 +184,7 @@ BLAS和LAPACK运算
     mindspore.mint.bmm
     mindspore.mint.inverse
     mindspore.mint.matmul
+    mindspore.mint.trace
 
 其他运算
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -233,7 +236,9 @@ mindspore.mint.nn
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
+    mindspore.mint.nn.LogSoftmax
     mindspore.mint.nn.ReLU
+    mindspore.mint.nn.Softshrink
 
 线性层
 ^^^^^^^^^^^^^^^^^^
@@ -323,6 +328,7 @@ mindspore.mint.nn.functional
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
     mindspore.mint.nn.functional.softplus
+    mindspore.mint.nn.functional.softshrink
     mindspore.mint.nn.functional.tanh
 
 线性函数
@@ -413,4 +419,6 @@ mindspore.mint.special
     :template: classtemplate.rst
 
     mindspore.mint.special.erfc
+    mindspore.mint.special.log_softmax
+    mindspore.mint.special.round
     mindspore.mint.special.sinc

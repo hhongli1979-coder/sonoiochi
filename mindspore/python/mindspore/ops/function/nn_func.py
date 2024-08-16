@@ -51,6 +51,7 @@ from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution, 
     PromptFlashAttention, MaxPoolWithMask
 from mindspore.common.generator import default_generator
 from mindspore.ops.auto_generate import hardshrink, hardsigmoid, hardswish
+from mindspore.ops.auto_generate import softshrink
 
 abs_ = P.Abs()
 add_ = P.Add()
@@ -3000,6 +3001,49 @@ def softmax_ext(input, dim=None, dtype=None):
     return softmax_(input)
 
 
+def log_softmax_ext(input, dim=None, *, dtype=None):
+    r"""
+    Applies the Log Softmax function to the input tensor on the specified axis.
+    Supposes a slice in the given axis, :math:`x` for each element :math:`x_i`,
+    the Log Softmax function is shown as follows:
+
+    .. math::
+        \text{output}(x_i) = \log \left(\frac{\exp(x_i)} {\sum_{j = 0}^{N-1}\exp(x_j)}\right),
+
+    where :math:`N` is the length of the Tensor.
+
+    Args:
+        input (Tensor): The input Tensor.
+        dim (int, optional): The axis to perform the Log softmax operation. Default: ``None`` .
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): The desired dtype of returned Tensor. If not set to None, the input
+            Tensor will be cast to `dtype` before the operation is performed. This is useful for preventing overflows.
+            If set to None, stay the same as original Tensor. Default: ``None`` .
+
+    Returns:
+        Tensor, with the same shape as the input.
+
+    Raises:
+        TypeError: If `dim` is not an int.
+        ValueError: If `dim` is not in range [-len(input.shape), len(input.shape)).
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> logits = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+        >>> output = ops.function.nn_func.log_softmax_ext(logits, dim=-1)
+        >>> print(output)
+        [-4.4519143 -3.4519143 -2.4519143 -1.4519144 -0.4519144]
+    """
+    log_softmax_op = _get_cache_prim(P.LogSoftmaxExt)()
+    return log_softmax_op(input, dim, dtype)
+
+
 def softmin(x, axis=-1, *, dtype=None):
     r"""
     Applies the Softmin operation to the input tensor on the specified axis.
@@ -3046,54 +3090,6 @@ def softmin(x, axis=-1, *, dtype=None):
         x = ops.cast(x, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(axis)
     return softmax_(-1 * x)
-
-
-def softshrink(x, lambd=0.5):
-    r"""
-    Applies the Softshrink function element-wise.
-
-    .. math::
-        \text{SoftShrink}(x) =
-        \begin{cases}
-        x - \lambda, & \text{ if } x > \lambda \\
-        x + \lambda, & \text{ if } x < -\lambda \\
-        0, & \text{ otherwise }
-        \end{cases}
-
-    SoftShrink Activation Function Graph:
-
-    .. image:: ../images/Softshrink.png
-        :align: center
-
-    Args:
-        x (Tensor): The input of soft shrink with data type of float16 or float32.
-        lambd (float): The :math:`\lambda` must be no less than zero. Default: ``0.5`` .
-
-    Returns:
-        Tensor, has the same shape and data type as `x`.
-
-    Raises:
-        TypeError: If `lambd` is not a float.
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is neither float16 nor float32.
-        ValueError: If `lambd` is less than 0.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> import numpy as np
-        >>> x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mindspore.float32)
-        >>> output = ops.softshrink(x)
-        >>> print(output)
-        [[ 0.02979  0.287    0.676  ]
-         [ 0.2837   0.1216  -0.6543 ]]
-    """
-    soft_shrink_op = _get_cache_prim(P.SoftShrink)(lambd)
-    return soft_shrink_op(x)
 
 
 def soft_shrink(input, lambd=0.5):
@@ -8047,7 +8043,7 @@ def max_pool2d_ext(input, kernel_size, stride=None, padding=0, dilation=1, *, ce
 
 def prompt_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths=None, actual_seq_lengths_kv=None,
                            pse_shift=None, deq_scale1=None, quant_scale1=None, deq_scale2=None, quant_scale2=None,
-                           quant_offset2=None, num_heads=1, scale_value=1.0, pre_tokens=2147483547, next_tokens=0,
+                           quant_offset2=None, num_heads=1, scale_value=1.0, pre_tokens=2147483647, next_tokens=0,
                            input_layout='BSH', num_key_value_heads=0, sparse_mode=0, inner_precise=1):
     r"""
     The interface for fully inference.
@@ -8077,7 +8073,7 @@ def prompt_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths
 
     .. warning::
         - This is an experimental API that is subject to change or deletion.
-        - `attn_mask` of type float16 will be deprecated in the future.
+        - Support dtype of float16 for `attn_mask` will be deprecated in the future.
         - When `sparse_mode` is 2, 3 or 4, `attn_mask` shape must be  :math:`(2048, 2048)` /
           :math:`(B, 1, 2048, 2048)` / :math:`(1, 1, 2048, 2048)`.
 
@@ -8103,13 +8099,17 @@ def prompt_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths
           - int8 Output: `quant_scale2` and `quant_offset2` in per-channel format do not support scenarios with
             left padding, Ring Attention, or non-32-byte aligned D-axis.
             Does not support sparse as band and `pre_tokens`/`next_tokens` being negative.
+          - `quant_scale2` and `quant_offset2` can be bfloat16 only when `query` is bfloat16.
 
         - Other Usage Caveats:
 
           - :math:`N` of parameter `query` must be equal to `num_heads`. :math:`N` of parameter `key` and parameter
             `value` must be equal to `num_key_value_heads`.
-          - `num_heads` must be divisible by `num_key_value_heads`.
+          - `num_heads` must be divisible by `num_key_value_heads` and `num_heads` divided by `num_key_value_heads
+            can not be greater than 64.
           - When `query` dtype is bfloat16, D axis should align with 16.
+          - Each element of `actual_seq_lengths` must not exceed q_S and element
+            of `actual_seq_lengths_kv` must not exceed kv_S.
 
     Args:
         query (Tensor): The query tensor with data type of int8, float16 or bfloat16.
@@ -8120,14 +8120,18 @@ def prompt_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths
             The shape is :math:`(B, kv_S, kv_H)` / `(B, kv_N, kv_S, kv_D)`.
         attn_mask (Tensor, optional) - The attention mask tensor with data type of bool, int8, uint8 or float16.
             For each element, 0/False indicates retention and 1/True indicates discard.
-            The shape is :math:`(q_S, kv_S)` / :math:`(B, q_S, kv_S)` / :math:`(1, q_S, kv_S)` /
-            :math:`(B, 1, q_S, kv_S)` / :math:`(1, 1, q_S, kv_S)`.
+            If `sparse_mode` is 0 or 1: the shape is :math:`(q_S, kv_S)` / :math:`(B, q_S, kv_S)` /
+            :math:`(1, q_S, kv_S)` / :math:`(B, 1, q_S, kv_S)` / :math:`(1, 1, q_S, kv_S)`.
+            If `sparse_mode` is 2, 3 or 4, the shape is :math:`(2048, 2048)` / :math:`(1, 2048, 2048)` /
+            :math:`(1, 1, 2048, 2048)`.
             Default: ``None``.
         actual_seq_lengths (Union[Tensor, tuple[int], list[int]], optional): Describe actual sequence length of each
-            batch of `query` with data type of int64. The shape is :math:`(B, )`.
+            batch of `query` with data type of int64. The shape is :math:`(B, )` and every element should be
+            positive integer.
             Default: ``None``.
         actual_seq_lengths_kv (Union[Tensor, tuple[int], list[int]], optional): Describe actual sequence length of each
-            batch of `key` or `value` with data type of int64. The shape is :math:`(B, )`.
+            batch of `key` or `value` with data type of int64. The shape is :math:`(B, )` and every element should be
+            positive integer.
             Default: ``None``.
         pse_shift (Tensor, optional): The position encoding tensor with data type of float16 or bfloat16.
             Input tensor of shape :math:`(B, N, q_S, kv_S)` / :math:`(1, N, q_S, kv_S)`.
@@ -8148,21 +8152,21 @@ def prompt_flash_attention(query, key, value, attn_mask=None, actual_seq_lengths
         deq_scale2 (Tensor, optional): Quantitative parametor, the tensor with data type of uint64 or float32.
             Input Tensor of shape :math:`(1,)`.
             Default: ``None``.
-        quant_scale2 (Tensor, optional): Quantitative parametor, the tensor with data type of float32.
-            The suggested shape is :math:`(1,)` / :math:`(1, 1, H)` / :math:`(H, )` when output layout is BSH,
-            :math:`(1,)` / :math:`(1, N, 1, D)` / :math:`(N, D) when layout is BNSD.
+        quant_scale2 (Tensor, optional): Quantitative parametor, the tensor with data type of float32 or bfloat16.
+            The suggested shape is :math:`(1,)` / :math:`(1, 1, q_H)` / :math:`(q_H, )` when output layout is BSH,
+            :math:`(1,)` / :math:`(1, q_N, 1, D)` / :math:`(q_N, D) when layout is BNSD.
             Default: ``None``.
-        quant_offset2 (Tensor, optional): Quantitative parametor, the tensor with data type of float32.
+        quant_offset2 (Tensor, optional): Quantitative parametor, the tensor with data type of float32 or bfloat16.
             It has the same dtype and shape as `quant_scale2`.
             Default: ``None``.
-        num_heads (int, optional): The number of heads.
+        num_heads (int, optional): The number of heads. It is an integer in range [0, 256].
             Default: ``1``.
         scale_value (double, optional): The scale value indicating the scale coefficient, which is used as the scalar of
             Muls in the calculation.
             Default: ``1.0``.
         pre_tokens (int, optional): For sparse cumputing, indicating the number of previous tokens Attention needs to
             associated with.
-            Default: 2147483547.
+            Default: 2147483647.
         next_tokens (int, optional): For sparse cumputing, indicating the number of next tokens Attention needs to
             associated with.
             Default: 0.

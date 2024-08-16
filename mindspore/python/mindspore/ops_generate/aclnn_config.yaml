@@ -74,6 +74,7 @@ StackExt: 'aclnnStack'
 TopkExt: 'aclnnTopk'
 WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 PromptFlashAttention: 'aclnnPromptFlashAttentionV3'
+TraceExt: 'aclnnTrace'
 # 1
 Xlogy: 'aclnnXLogYTensor'
 # 2
@@ -291,7 +292,8 @@ AsinhExt: 'aclnnAsinh'
 # 174
 AtanExt: 'aclnnAtan'
 # 175
-
+SoftShrink: 'aclnnSoftshrink'
+SoftShrinkGrad: 'aclnnSoftshrinkBackward'
 # 176
 Atan2Ext: 'aclnnAtan2'
 # 220
