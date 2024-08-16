@@ -21,7 +21,6 @@ from tests.mark_utils import arg_mark
 
 ms.set_context(mode=ms.PYNATIVE_MODE, device_target="Ascend")
 
-
 # get dynamic shape tensor for input tensor
 def dyn_shape(arg):
     return Tensor(shape=[None for _ in arg.shape], dtype=arg.dtype) \
