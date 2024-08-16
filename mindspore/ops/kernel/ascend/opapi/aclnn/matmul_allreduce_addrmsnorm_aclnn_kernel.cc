@@ -83,7 +83,9 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
   MS_EXCEPTION_IF_NULL(inputs[3]->device_ptr());
   MS_EXCEPTION_IF_NULL(inputs[4]->device_ptr());
   MS_EXCEPTION_IF_NULL(outputs[0]->device_ptr());
+  MS_LOG(ERROR) << "output[0] device_ptr: " << outputs[0]->device_ptr();
   MS_EXCEPTION_IF_NULL(outputs[1]->device_ptr());
+  MS_LOG(ERROR) << "output[1] device_ptr: " << outputs[1]->device_ptr();
 
   if (CHECK_NULL_INPUT(x1_shape_vec)) {
     MS_LOG(ERROR) << "null input tensor x1";
