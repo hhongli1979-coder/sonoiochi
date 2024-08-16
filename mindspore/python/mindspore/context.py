@@ -1323,6 +1323,8 @@ def set_context(**kwargs):
     |                         |  gpu_config                  |  GPU                       |
     |                         +------------------------------+----------------------------+
     |                         |  jit_config                  |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  exec_order                  |  Ascend                    |
     +-------------------------+------------------------------+----------------------------+
 
     Args:
@@ -1727,6 +1729,16 @@ def set_context(**kwargs):
     Raises:
         ValueError: If input key is not an attribute in context.
 
+        exec_order (str): Set the sorting method for operator execution in KBK. Currently, only two sorting methods are
+            supported: bfs and gpto, and the default method is bfs.
+            - ``"bfs"``: The default sorting method, bfs sorting is used by default if the execution thread is not set,
+              and the overall performance is relatively good.
+            - ``"gpto"``: an optional sorting, this method may have some performance benefits when
+              micro_batch_interleave_num is greater than 1.
+
+    Raises:
+        ValueError: If input key is not an attribute in context.
+
     Examples:
         >>> import mindspore as ms
         >>> ms.set_context(mode=ms.PYNATIVE_MODE)
@@ -1766,6 +1778,7 @@ def set_context(**kwargs):
         >>> ms.set_context(gpu_config={"conv_fprop_algo": "performance", "conv_allow_tf32": True,
         ...                "matmul_allow_tf32": True})
         >>> ms.set_context(jit_config={"jit_level": "O0"})
+        >>> ms.set_context(exec_order="gpto")
     """
     ctx = _context()
     # set device target first
