@@ -21,8 +21,8 @@ import mindspore.dataset as ds
 from mindspore import nn, ops, Tensor
 from mindspore import context
 from mindspore.train import Callback
-from mindspore.nn.layer.embedding_service import EmbeddingService
-from mindspore.nn.layer.embedding_service_layer import EsEmbeddingLookup
+from mindspore.experimental.es.embedding_service import EmbeddingService
+from mindspore.experimental.es.embedding_service_layer import EsEmbeddingLookup
 from mindspore.communication import init, release, get_rank
 
 
