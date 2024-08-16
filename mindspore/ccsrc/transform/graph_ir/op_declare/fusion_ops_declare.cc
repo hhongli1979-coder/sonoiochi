@@ -201,6 +201,14 @@ ATTR_MAP(MoeFinalizeRouting) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(MoeFinalizeRouting) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MoeFinalizeRouting, kNameMoeFinalizeRouting, ADPT_DESC(MoeFinalizeRouting))
 
+// MoeGatingTopKSoftmax
+INPUT_MAP(MoeGatingTopKSoftmax) = {{kIndex1, INPUT_DESC(x)}, {kIndex2, INPUT_DESC(finished)}};
+ATTR_MAP(MoeGatingTopKSoftmax) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(MoeGatingTopKSoftmax) = {{kIndex3, ATTR_DESC(k, AnyTraits<int64_t>())}};
+OUTPUT_MAP(MoeGatingTopKSoftmax) = {
+  {kIndex0, OUTPUT_DESC(y)}, {kIndex1, OUTPUT_DESC(expert_idx)}, {kIndex2, OUTPUT_DESC(row_idx)}};
+REG_ADPT_DESC(MoeGatingTopKSoftmax, kNameMoeGatingTopKSoftmax, ADPT_DESC(MoeGatingTopKSoftmax))
+
 // GeGluV2
 INPUT_MAP(GeGluV2) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(GeGluV2) = {{"dim", ATTR_DESC(dim, AnyTraits<int64_t>())},
