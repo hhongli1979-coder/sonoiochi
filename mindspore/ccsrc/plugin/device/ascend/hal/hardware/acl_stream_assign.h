@@ -58,6 +58,7 @@ class AclStreamAssign {
   AclStreamAssign &operator=(const AclStreamAssign &) = delete;
 
   void AssignStream(const NotNull<KernelGraphPtr> &kernel_graph);
+  void CreateEvent(const NotNull<KernelGraphPtr> &kernel_graph);
 
  private:
   AclStreamAssign() = default;
