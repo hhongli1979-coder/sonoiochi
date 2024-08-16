@@ -1253,6 +1253,10 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
       op->clear_strategy();
       op->clear_out_strategy();
     }
+    // Label the cnodes of the op if they were already created
+    for (const auto cnode : op->cnodes()) {
+      cnode->AddAttr(OP_INFO_CREATED, MakeValue(true));
+    }
   }
   // Remove some operatorInfo from the CNODEs
   (void)IgnoreOperatorsInCostGraph();
