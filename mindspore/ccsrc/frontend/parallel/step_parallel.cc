@@ -2059,6 +2059,17 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
       continue;
     }
 
+    auto op_created_flag = true;
+    for (const auto cnodeptr : op->cnodes()) {
+      auto find_iter = cnodeptr->attrs().find(OP_INFO_CREATED);
+      if (!find_iter == cnodeptr->attrs().end()) {
+        op_created_flag = false;
+        break;
+      }
+    }
+    if(op_created_flag) {
+      continue;
+    }
     SetVirtualDatasetStrategy(cnode);
     ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
