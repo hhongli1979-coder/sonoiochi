@@ -245,8 +245,11 @@ std::string AscendMemAdapter::DevMemStatistics() const {
     size_t max_actual = std::max(actual_peak_memory_, (ms_used_hbm_size_ - static_mem_offset_));
     oss << "\nActual peak memory usage: " << max_actual / kMBToByte << "M";
   } else if (!disable_ge_kernel) {
+    auto print_actual_peak_memory = AscendVmmAdapter::GetInstance().IsEnabled()
+                                      ? AscendVmmAdapter::GetInstance().GetAllocatedSize()
+                                      : actual_peak_memory_;
     oss << "\nUsed peak memory usage (without fragments): " << used_peak_memory_ / kMBToByte << "M";
-    oss << "\nActual peak memory usage (with fragments): " << actual_peak_memory_ / kMBToByte << "M";
+    oss << "\nActual peak memory usage (with fragments): " << print_actual_peak_memory / kMBToByte << "M";
   }
   if (disable_ge_kernel) {
     oss << "\nDynamic memory size of this graph: " << cur_dynamic_mem_offset_ / kMBToByte << "M";
