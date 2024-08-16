@@ -116,11 +116,11 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
     bias_dyn_shape = [None]
     residual_dyn_shape = [None, None, None]
     gamma_dyn_shape = [None]
-    x1_dyn = Tensor(x1_dyn_shape, dtype=tensor_type)
-    x2_dyn = Tensor(x2_dyn_shape, dtype=tensor_type)
-    bias_dyn = Tensor(bias_dyn_shape, dtype=tensor_type)
-    residual_dyn = Tensor(residual_dyn_shape, dtype=tensor_type)
-    gamma_dyn = Tensor(gamma_dyn_shape, dtype=tensor_type)
+    x1_dyn = Tensor(shape=x1_dyn_shape, dtype=tensor_type)
+    x2_dyn = Tensor(shape=x2_dyn_shape, dtype=tensor_type)
+    bias_dyn = Tensor(shape=bias_dyn_shape, dtype=tensor_type)
+    residual_dyn = Tensor(shape=residual_dyn_shape, dtype=tensor_type)
+    gamma_dyn = Tensor(shape=gamma_dyn_shape, dtype=tensor_type)
     
     # calculate
     matmulallreduceaddrmsnormnet = MatmulAllReduceAddRmsNormNet()
