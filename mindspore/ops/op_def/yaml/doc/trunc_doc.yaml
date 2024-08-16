@@ -1,0 +1,22 @@
+trunc:
+    description: |
+        Return a new Tensor with truncated integer values of input elements.
+
+        Parameters:
+            -* * input * * (Tensor) - Input a Tensor of any dimension.
+
+        Returns:
+            Tensor, shape, and data type are the same as input.
+
+        Exception:
+            -TypeError - The input is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore.numpy as np
+            >>> from mindspore import mint
+            >>> output = mint.trunc(np.array([-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0]))
+            >>> print(output)
+            [-1. -1. -0.  0.  1.  1.  2.]
