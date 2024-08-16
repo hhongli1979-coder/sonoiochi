@@ -1253,6 +1253,10 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
     if (s_strategy != nullptr) {
       MS_LOG(INFO) << op->name() << ": The strategy is: " << s_strategy->ToString();
     }
+    // Label the cnodes of the op if they were already created
+    for (const auto cnode : op->cnodes()) {
+      cnode->AddAttr(OP_INFO_CREATED, MakeValue(true));
+    }
     // Clear strategy if set strategy using layout
     if (op->is_config_by_layout()) {
       op->clear_strategy();
