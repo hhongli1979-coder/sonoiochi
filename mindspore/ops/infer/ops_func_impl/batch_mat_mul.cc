@@ -93,7 +93,6 @@ void CheckBatchMatmulInputWhetherCanBeBroadcast(const std::string &name, const S
   }
 
   // todo: delete after broadcast shape is supported on cpu/gpu
-  #if !(defined(ENABLE_TEST) || defined(ENABLE_TESTCASES))
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -110,7 +109,6 @@ void CheckBatchMatmulInputWhetherCanBeBroadcast(const std::string &name, const S
       }
     }
   }
-  #endif
 
   size_t min_size = std::min(x_batch.size(), y_batch.size());
   for (int64_t i = 0; i < SizeToLong(min_size); ++i) {

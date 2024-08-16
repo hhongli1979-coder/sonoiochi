@@ -17,8 +17,9 @@ from tests.mark_utils import arg_mark
 import numpy as np
 import pytest
 import mindspore.context as context
-from mindspore import Tensor
+from mindspore import Tensor, nn
 from mindspore.ops import functional as F
+from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 
 # all cases tested against dchip
@@ -91,3 +92,33 @@ def test_bmm_forward_functional_api_bf16(mode):
     output = F.bmm(x, y)
     expected = 3 * np.ones(shape=[2, 4, 1, 4]).astype(np.float32)
     np.testing.assert_array_almost_equal(output.float().asnumpy(), expected)
+
+
+class NetBatchMatMul(nn.Cell):
+    """net for test BatchMatMul"""
+
+    def __init__(self):
+        super(NetBatchMatMul, self).__init__()
+        self.op = P.BatchMatMul()
+
+    def construct(self, x, y):
+        return self.op(x, y)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_batch_matmul_broadcast():
+    """
+    Feature: test BatchMatMul support broadcast in ascend
+    Description: test BatchMatMul support broadcast.
+    Expectation: no raise.
+    """
+    net = NetBatchMatMul()
+    context.set_context(device_target="Ascend")
+    for shape1, shape2 in [[[3, 1, 5], [1, 5, 4]],
+                           [[2, 1, 1, 5], [1, 2, 5, 4]],
+                           [[3, 1, 5], [5, 4]],
+                           [[2, 2, 1, 1, 5], [1, 2, 5, 4]],
+                           [[3, 1, 5], [1, 3, 5, 4]]]:
+        x = Tensor(np.ones(shape=shape1), dtype=mstype.float32)
+        y = Tensor(np.ones(shape=shape2), dtype=mstype.float32)
+        net(x, y)
