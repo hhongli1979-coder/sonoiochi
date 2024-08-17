@@ -136,3 +136,4 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=5e-3, atol=5e-3)
     assert np.allclose(output[1].float().asnumpy(), expect_output[1].float().asnumpy(), rtol=5e-3, atol=5e-3)
+    
