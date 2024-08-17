@@ -1893,7 +1893,17 @@ bool ReAutoMonad(const FuncGraphPtr &func_graph) {
         auto_monaded_fg.push_back(used_fg);
       }
       need_auto_monad = true;
-      MS_LOG(DEBUG) << "AutoMonad Grad for func graph: " << fg->ToString();
+
+      auto nodes = TopoSort(fg->get_return());
+      // Update the order list by Toposort nodes.
+      fg->ClearOrderList();
+      for (auto node : nodes) {
+        if (!node->isa<CNode>()) {
+          continue;
+        }
+        MS_LOG(DEBUG) << "Append node to order_list:" << node->DebugString();
+        fg->AppendOrderList(node->cast<CNodePtr>());
+      }
     }
     fg->EraseUnusedNodeInOrder();
   }

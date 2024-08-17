@@ -41,6 +41,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "pipeline/jit/ps/parse/resolve.h"
+#include "frontend/optimizer/ad/grad.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -831,8 +832,9 @@ FuncGraphPtr Tail::GenerateGradFuncGraph(const AbstractTuplePtr &tuple_arg, cons
   if (tail_type_ == kGradFirst) {
     AnfNodePtr tuple_parameter = fg->add_parameter();
     if (CanGradArgument(tuple_arg, 1) || EnableGradFirstForTuple(tuple_arg, enable_tuple_grad_first_)) {
-      fg->set_output(
-        fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), tuple_parameter, NewValueNode(SizeToLong(1))}));
+      auto prim = NewValueNode(prim::kPrimTupleGetItem);
+      auto out = fg->NewCNodeInOrder({prim, tuple_parameter, NewValueNode(SizeToLong(1))});
+      fg->set_output(out);
     } else {
       fg->set_output(NewValueNode(std::make_shared<ValueTuple>(ValuePtrList())));
     }
@@ -1075,6 +1077,10 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
     bprop_arg = k_child->NewCNodeInOrder({NewValueNode(ones_like), f_app});
   }
   AnfNodePtr b_app = k_child->NewCNodeInOrder({bprop, bprop_arg});
+  if (b_app->isa<CNode>()) {
+    b_app->cast<CNodePtr>()->AddAttr(kAttrSideEffectBpropApp, MakeValue(true));
+    b_app->cast<CNodePtr>()->AddAttr(kAttrSideEffectBpropAppPropagate, MakeValue(true));
+  }
   // Add sense parameter flag for bound_node_.
   if (b_app->isa<CNode>() && sens_param_) {
     b_app->cast<CNodePtr>()->AddAttr("sens_param_", MakeValue(true));
@@ -1274,7 +1280,6 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
     k_child->set_flag(FUNC_GRAPH_FLAG_ARGS_NO_EXPAND, true);
   }
   grad_fg->set_output(NewValueNode(k_child));
-
   return grad_fg;
 }
 

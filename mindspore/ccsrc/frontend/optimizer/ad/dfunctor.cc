@@ -306,7 +306,7 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
     return;
   }
   for (size_t i = 0; i < cnode_morph->size(); i++) {
-    auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
+    auto din = tape_->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
     auto input = SkipHookNodeInBackProp(cnode_morph->input(i));
     ComplexPreprocess(input, din);
     // Backprop sens wrt fvs.
@@ -581,8 +581,6 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
       bprop_graph = g_k_prims.GetCustomVjpBprop(bprop_graph);
       bprop->second = FuncGraphTransform(bprop_graph);
     }
-
-    bprop_graph->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
     bprop_graph->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
 
     auto fg = g_k_prims.KUserDefinedCellBprop(bprop_graph, primal);
@@ -717,7 +715,7 @@ void DFunctor::MapFvObject() {
   const auto &free_variables_nodes = primal_graph_->free_variables_nodes();
   for (auto &node : free_variables_nodes) {
     ScopeGuard scope_guard(node->scope());
-    MS_LOG(DEBUG) << "The free variable " << node->ToString() << ".";
+    MS_LOG(DEBUG) << "The free variable " << node->DebugString() << ".";
     // Find fv's K from parent.
     AdjointPtr adjoint = nullptr;
     auto parent_adjoint = FindAdjoint(node);
@@ -729,12 +727,12 @@ void DFunctor::MapFvObject() {
         adjoint = std::make_shared<Adjoint>(node, node, tape_);
         UpdateAdjoint(adjoint);
       } else {
-        MS_LOG(DEBUG) << "Fail to find parent adjoint for nontop fv " << node->ToString() << ".";
+        MS_LOG(DEBUG) << "Fail to find parent adjoint for nontop fv " << node->DebugString() << ".";
         adjoint = std::make_shared<Adjoint>(node, nullptr, tape_);
       }
     }
     if (adjoint == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Failed for free variable " << node->ToString() << ".";
+      MS_LOG(INTERNAL_EXCEPTION) << "Failed for free variable " << node->DebugString() << ".";
     }
     anfnode_to_adjoin_[node] = adjoint;
   }
@@ -744,7 +742,7 @@ void DFunctor::MapParamObject() {
   // Map parameter.
   for (auto &p : primal_graph_->parameters()) {
     ScopeGuard scope_guard(p->scope());
-    MS_LOG(DEBUG) << "The parameter " << p->ToString() << ".";
+    MS_LOG(DEBUG) << "The parameter " << p->DebugString() << ".";
     auto adjoint = std::make_shared<Adjoint>(p, MapParameterToK(p), tape_);
     UpdateAdjoint(adjoint);
     anfnode_to_adjoin_[p] = adjoint;
@@ -830,10 +828,10 @@ void DFunctor::UpdateAdjoint(const AdjointPtr &adjoint_definition) {
 AdjointPtr DFunctor::FindAdjoint(const AnfNodePtr &primal) const {
   auto adjoint = anfnode_to_adjoin_definition_.find(primal);
   if (adjoint != anfnode_to_adjoin_definition_.end()) {
-    MS_LOG(DEBUG) << "Found adjoint definition for free variable " << primal->ToString() << ".";
+    MS_LOG(DEBUG) << "Found adjoint definition for free variable " << primal->DebugString() << ".";
     return adjoint->second;
   }
-  MS_LOG(DEBUG) << "The adjoint definition for free variable not defined yet " << primal->ToString() << ".";
+  MS_LOG(DEBUG) << "The adjoint definition for free variable not defined yet " << primal->DebugString() << ".";
   return nullptr;
 }
 
