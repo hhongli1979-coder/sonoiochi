@@ -115,13 +115,9 @@ void CostGraph::StrategyPropagate(const std::map<OperatorInfoPtr, StrategyPtr, O
   }
 }
 
-bool CheckStrategyIsNull(StrategyPtr sp) {
-  return sp == nullptr;
-}
+bool CheckStrategyIsNull(StrategyPtr sp) { return sp == nullptr; }
 
-bool CheckSwcIndexInvalid(int64_t swc_index) {
-  return swc_index == -1;
-}
+bool CheckSwcIndexInvalid(int64_t swc_index) { return swc_index == -1; }
 
 bool CheckVisitedEdgeConsistency(const EdgePtr &edge) {
   MS_EXCEPTION_IF_NULL(edge);
