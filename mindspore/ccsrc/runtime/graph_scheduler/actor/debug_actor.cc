@@ -18,6 +18,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <algorithm>
 #include "runtime/graph_scheduler/actor/debug_aware_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
@@ -40,30 +41,28 @@
 namespace mindspore {
 namespace runtime {
 void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
   std::vector<std::string> all_kernel_names;
   for (const auto &graph : graphs) {
-    auto all_kernels = graph->execution_order();
-    std::for_each(all_kernels.begin(), all_kernels.end(),
-                  [&](const auto &k) { all_kernel_names.push_back(k->fullname_with_scope()); });
+    const auto &all_kernels = graph->execution_order();
+    all_kernel_names.reserve(all_kernel_names.size() + all_kernels.size());
+    std::transform(all_kernels.begin(), all_kernels.end(), std::back_inserter(all_kernel_names),
+                   [](const auto &k) { return k->fullname_with_scope(); });
   }
-
-  auto step_count_num = 0;
-  step_count_num = step_count;
-  if (step_count == 1 && is_dataset_sink == 1) {
-    step_count_num = 0;
-  }
+  uint32_t step_count_num = (step_count_ == 1 && is_dataset_sink_ == 1) ? 0 : step_count_;
   if (!graphs.empty()) {
-    auto graph = graphs[0];
-    is_dataset_sink = graph->IsDatasetGraph();
+    is_dataset_sink_ = graphs[0]->IsDatasetGraph();
   }
-  auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
-  if (DumpJsonParser::GetInstance().async_dump_enabled() &&
-      ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) || (enable_ge_dump != "1" && !is_kbyk))) {
+  bool enable_ge_dump = (common::GetEnv("ENABLE_MS_GE_DUMP") == "1");
+  if (!dump_json_parser.async_dump_enabled() || enable_ge_dump) {
+    return;
+  }
+  if (((dump_json_parser.DumpEnabledForIter() && is_kbyk) || (!is_kbyk))) {
     bool is_init = false;
-    if ((enable_ge_dump != "1") && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num))) {
+    if (!(dump_json_parser.DumpEnabledForIter())) {
       is_init = true;
     } else {
-      std::string dump_path = DumpJsonParser::GetInstance().path();
+      std::string dump_path = dump_json_parser.path();
       std::string dump_path_step = dump_path + "/" + std::to_string(step_count_num);
       auto real_path = FileUtils::CreateNotExistDirs(dump_path_step, false);
       if (!real_path.has_value()) {
@@ -71,9 +70,9 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
         return;
       }
     }
-    dump_flag = true;
+    dump_flag_ = true;
     auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
-    if (registered_dumper != nullptr) {
+    if (registered_dumper) {
       registered_dumper->Initialize();
       registered_dumper->EnableDump(device_id, step_count_num, is_init, all_kernel_names);
     }
@@ -241,14 +240,14 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   if (DumpJsonParser::GetInstance().e2e_dump_enabled() && !graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
     auto graph = graphs[0];
-    bool is_dataset_sink = graph->IsDatasetGraph();
+    bool is_dataset_sink_ = graph->IsDatasetGraph();
     uint32_t cur_step = DumpJsonParser::GetInstance().cur_dump_iter();
     if (cur_step == 1 && DumpJsonParser::GetInstance().GetDatasetSink()) {
       uint32_t init_step = 0;
       DumpJsonParser::GetInstance().UpdateDumpIter(init_step);
       MS_LOG(INFO) << "In dataset sink mode, reset step to init_step: " << init_step;
     }
-    DumpJsonParser::GetInstance().SetDatasetSink(is_dataset_sink);
+    DumpJsonParser::GetInstance().SetDatasetSink(is_dataset_sink_);
   }
 #endif
   if (backend == "ge") {
@@ -301,14 +300,14 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
-  step_count = total_running_count_;
-  if (dump_flag == true) {
+  step_count_ = total_running_count_;
+  if (dump_flag_ == true) {
     auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
     if (registered_dumper != nullptr) {
       device_ctx_->device_res_manager_->SyncAllStreams();
       registered_dumper->Finalize();
     }
-    dump_flag = false;
+    dump_flag_ = false;
   }
   device_ctx_->device_res_manager_->SyncAllStreams();
   std::lock_guard<std::mutex> locker(debug_mutex_);
@@ -332,8 +331,8 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
     debugger->Debugger::PostExecuteGraphDebugger();
   }
 #ifndef ENABLE_SECURITY
-  DumpJsonParser::GetInstance().UpdateDumpIter(step_count);
-  MS_LOG(INFO) << "UpdateDumpIter: " << step_count;
+  DumpJsonParser::GetInstance().UpdateDumpIter(step_count_);
+  MS_LOG(INFO) << "UpdateDumpIter: " << step_count_;
 #endif
 #endif
 }
