@@ -79,6 +79,7 @@ bool IsParallelCareNode(const CNodePtr &cnode);
 bool IsAutoParallelCareNode(const CNodePtr &cnode);
 Shapes GetNodeShape(const AnfNodePtr &node);
 bool HasSupportedValueSequence(const CNodePtr &node);
+bool CheckShardingPropagation();
 // Extract shape from anfnode
 std::vector<Shapes> ExtractShape(const CNodePtr &node);
 std::vector<NewShapes> ExtractNewShape(const CNodePtr &node);
