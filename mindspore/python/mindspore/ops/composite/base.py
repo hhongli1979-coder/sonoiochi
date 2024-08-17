@@ -325,7 +325,7 @@ class GradOperation(GradOperation_):
          [ 1.29020004e+01]),))
     """
 
-    def __init__(self, get_all=False, get_by_list=False, sens_param=False):
+    def __init__(self, get_all=False, get_by_list=False, sens_param=False, debug_func=None):
         """Initialize GradOperation."""
         if not isinstance(get_all, bool):
             raise TypeError(f"For 'GradOperation', the 'get_all' should be bool, but got {type(get_all).__name__}")
@@ -344,6 +344,8 @@ class GradOperation(GradOperation_):
         self.weights_id = None
         self.pynative_ = False
         self.grad_position = (0,)
+        self.debug_func = debug_func
+        self.param_name = None
 
     def __call__(self, fn, weights=None):
         weights_id = _get_grad_weights_id(weights)
@@ -394,6 +396,17 @@ class GradOperation(GradOperation_):
         self.grad_fn = after_grad
         self.fn = fn
         self.weights_id = weights_id
+
+        @_wrap_func
+        def debug_wrapper(*args, **kwargs):
+            grad = after_grad(*args, **kwargs)
+            self.debug_func(grad, self.param_name)
+            return grad
+
+        if self.debug_func:
+            self.param_name = [param.name for param in weights]
+            self.grad_fn = debug_wrapper
+
         return self.grad_fn
 
     def _pynative_forward_run(self, fn, grad, weights, args, kwargs):
