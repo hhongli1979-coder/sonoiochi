@@ -31,6 +31,7 @@
 #include "utils/check_convert_utils.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "include/common/profiler.h"
+#include "mindspore/ops/op_def/other_op_name.h"
 
 namespace mindspore {
 namespace {
@@ -38,6 +39,7 @@ constexpr auto kBpropAttrName = "bprop";
 constexpr auto kCellHookAttrName = "cell_hook";
 constexpr auto kCellIDAttrName = "cell_id";
 constexpr auto kCustomOpBpropAttrName = "custom_op_bprop";
+constexpr auto kCustomOpNameAttrName = "custom_op_name";
 constexpr auto kIsRecomputeAttr = "is_recompute";
 
 static uint64_t MakeId() {
@@ -121,6 +123,15 @@ struct ProcessUnPairedCellHookRegister {
       [](bool execute_hook_fn) -> void { PrimitivePy::ProcessUnPairedCellHook(execute_hook_fn); });
   }
 } cell_hook_callback_register;
+
+py::tuple UnfoldPyArgs(const py::tuple &py_args) {
+  auto input0 = py::cast<py::tuple>(py_args[0]);
+  py::list list = py::cast<py::list>(input0);
+  for (size_t i = 1; i < py_args.size(); i++) {
+    list.append(py_args[i]);
+  }
+  return py::cast<py::tuple>(list);
+}
 }  // namespace
 std::map<std::string, std::pair<std::map<int, py::function>, py::object>> PrimitivePy::hook_grad_;
 
@@ -411,12 +422,15 @@ BaseRef PrimitivePy::RunCellCustomBpropFunction(const py::tuple &py_args) const 
   }
 }
 
-BaseRef PrimitivePy::RunCustomOpBpropFunction(const py::tuple &py_args) const {
+BaseRef PrimitivePy::RunCustomOpBpropFunction(const py::tuple &ori_py_args) const {
   if (backward_hook_fn_.size() > 1) {
     MS_LOG(EXCEPTION) << "Multiple registration of bprop function is not supported.";
   }
   py::tuple grads;
-  SyncData(py_args);
+  SyncData(ori_py_args);
+  auto is_custom_node = this->HasAttr(kCustomOpNameAttrName) &&
+                        GetValue<std::string>(this->GetAttr(kCustomOpNameAttrName)) == kCustomOpName;
+  py::tuple py_args = is_custom_node ? UnfoldPyArgs(ori_py_args) : ori_py_args;
   py::tuple converted_args(py_args.size());
   ConvertCTensorToPyTensor(py_args, &converted_args);
   MS_LOG(DEBUG) << "Get convert args size " << converted_args.size() << ", args are "
