@@ -56,6 +56,12 @@ install(
     COMPONENT mindspore
 )
 
+install(
+    TARGETS _data_dump
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+)
+
 if(ENABLE_D OR ENABLE_GPU)
     install(
             TARGETS api_lib
