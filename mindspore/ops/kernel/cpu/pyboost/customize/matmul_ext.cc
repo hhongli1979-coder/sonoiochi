@@ -19,7 +19,7 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
-#include "op_def/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/cpu/pyboost/auto_generate/matmul.h"
 #include "kernel/cpu/pyboost/auto_generate/batch_mat_mul.h"
@@ -94,8 +94,6 @@ void MatMulExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensor
 
   if (input_rank == kDim2 && other_rank == kDim2) {
     matmul->Call(input, other, std::make_shared<BoolImm>(false), std::make_shared<BoolImm>(false));
-    op->set_input_abs({input_tensor->ToAbstract(), mat2_tensor->ToAbstract()});
-    op->set_output_abs(matmul->output_abs());
     op->set_outputs(matmul->outputs());
     MS_LOG(DEBUG) << "Launch end"
                   << "2D";
@@ -152,8 +150,6 @@ void MatMulExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensor
     res = batch_matmul->Call(input, other, std::make_shared<BoolImm>(false), std::make_shared<BoolImm>(transpose_b));
   }
   contiguous_2->Call(reshape_2->Call(res, ShapeVectorToValueTuple(shape_out)));
-  op->set_input_abs({input_tensor->ToAbstract(), mat2_tensor->ToAbstract()});
-  op->set_output_abs(contiguous_2->output_abs());
   op->set_outputs(contiguous_2->outputs());
   MS_LOG(DEBUG) << "Launch end"
                 << "nD";

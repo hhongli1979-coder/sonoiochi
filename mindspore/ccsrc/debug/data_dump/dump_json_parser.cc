@@ -25,7 +25,7 @@
 #include "include/common/utils/comm_manager.h"
 #include "mindspore/core/utils/file_utils.h"
 #include "mindspore/core/utils/ms_utils.h"
-#include "op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -889,7 +889,7 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
       auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
       if (device_target == "CPU" || device_target == "GPU") {
         MS_LOG(WARNING) << "Abnormal dump is not supported on " << device_target
-                        << " backend, and none operator data would be saved when abnormal dump is enabled. ";
+                        << " backend, and none operator data would be saved when abnormal dump is enabled.";
       }
       if (e2e_dump_enabled_ && iteration_ != "all") {
         MS_LOG(WARNING) << "For e2e exception dump, it is not support to specify iteration, set iteration to all.";

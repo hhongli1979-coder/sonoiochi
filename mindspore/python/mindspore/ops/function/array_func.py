@@ -348,9 +348,9 @@ def concat(tensors, axis=0):
     Tutorial Examples:
         - `Tensor - Tensor Operation <https://mindspore.cn/tutorials/en/master/beginner/tensor.html#tensor-operation>`_
         - `Vision Transformer Image Classification - Building ViT as a whole
-          <https://mindspore.cn/tutorials/application/en/master/cv/vit.html#building-vit-as-a-whole>`_
+          <https://mindspore.cn/tutorials/en/master/cv/vit.html#building-vit-as-a-whole>`_
         - `Sentiment Classification Implemented by RNN - Dense
-          <https://mindspore.cn/tutorials/application/en/master/nlp/sentiment_analysis.html#dense>`_
+          <https://mindspore.cn/tutorials/en/master/nlp/sentiment_analysis.html#dense>`_
     """
     return cat(tensors, axis)
 
@@ -1402,7 +1402,7 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False, side=
             set to ``"left"`` while `right` is ``True``. Default: ``None`` .
         sorter(Tensor, optional): if provided, a tensor matching the shape of the unsorted sorted_sequence
             containing a sequence of indices that sort it in the ascending order on the innermost
-            dimension and type must be int64. Default: ``None`` .
+            dimension and type must be int64. Default: ``None`` . CPU and GPU can only use default values
 
     Returns:
         Tensor containing the indices from the innermost dimension of `sorted_sequence` such that,

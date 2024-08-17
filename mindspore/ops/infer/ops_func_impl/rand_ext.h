@@ -23,8 +23,9 @@
 #include "infer/ops_func_impl/ones.h"
 #include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
 #include "ops/base_operator.h"
-#include "op_def/op_name.h"
+#include "mindspore/ops/op_def/op_name.h"
 #include "utils/check_convert_utils.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -49,6 +50,9 @@ class OPS_API RandExtFuncImpl : public OnesFuncImpl {
                                          primitive->name());
     return std::make_shared<TensorType>(infer_type);
   }
+
+  // For aclnn GetWorkspace
+  std::set<int64_t> GetValueDependArgIndices() const override { return {kInputIndex1, kInputIndex2}; };
 };
 }  // namespace ops
 }  // namespace mindspore

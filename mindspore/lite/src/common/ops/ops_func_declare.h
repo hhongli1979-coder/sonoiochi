@@ -19,7 +19,7 @@
 #ifdef PRIMITIVE_WRITEABLE
 #include <memory>
 #include "schema/inner/model_generated.h"
-#include "op_def/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
 #include "infer/adam.h"
 #include "infer/adder.h"
 #include "infer/all.h"
@@ -94,7 +94,7 @@
 #include "infer/squared_difference.h"
 #include "infer/stack.h"
 #include "infer/switch.h"
-#include "infer/tan.h"
+#include "infer/ops_func_impl/tan.h"
 #include "infer/tensor_list_from_tensor.h"
 #include "infer/tensor_list_get_item.h"
 #include "infer/tensor_list_reserve.h"

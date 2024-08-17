@@ -30,7 +30,7 @@
 #include "mindspore/core/symbolic_shape/symbol_info.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
-#include "op_def/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -66,6 +66,9 @@ bool IsDynamicShapes(const Shapes &shapes);
 bool IsDynamicShape(const Shape &shape);
 bool IsSemiOrAutoParallelMode();
 void UpdateParamSymbolicShape(const FuncGraphPtr &root);
+Status CheckLayoutForDynamicShape(const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                                  const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts,
+                                  const OperatorInfoPtr &op_info);
 }  // namespace parallel
 }  // namespace mindspore
 

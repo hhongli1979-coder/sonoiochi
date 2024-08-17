@@ -21,8 +21,8 @@
 #include <utility>
 #include "ir/pattern_matcher.h"
 #include "ir/functor.h"
-#include "op_def/array_ops.h"
-#include "op_def/math_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
 #include "ops/op_def.h"
 #include "include/common/utils/utils.h"
 #include "mindspore/core/symbolic_shape/symbol.h"
@@ -150,7 +150,8 @@ bool ElimShapeCalcOnBroadcastArgsGrad::CheckSymbolEqual(const ListSymbolPtr &inp
   }
   for (size_t i = input_shape->size(); i > shift; i--) {
     auto inp = input_shape->symbols()[input_shape->size() - i];
-    if (i <= output_shape->size() && !inp->EqualsTo(output_shape->symbols()[output_shape->size() - i])) {
+    SymbolPtr out = (i <= output_shape->size()) ? output_shape->symbols()[output_shape->size() - i] : kSym1;
+    if (!inp->EqualsTo(out)) {
       return false;
     }
   }
@@ -296,7 +297,7 @@ bool ShapeOpCse::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &
         }
       }
       if (!matched) {
-        shape_values.emplace_back(std::make_pair(node, v));
+        (void)shape_values.emplace_back(std::make_pair(node, v));
       }
     }
   }

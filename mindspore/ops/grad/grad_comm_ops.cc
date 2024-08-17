@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 #include "frontend/expander/bprop/bprop_irbuilder.h"
-#include "op_def/other_op_name.h"
+#include "mindspore/ops/op_def/other_op_name.h"
 #include "frontend/expander/bprop/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDERS_BEGIN(GradCommOps)
@@ -98,7 +99,6 @@ REG_BPROP_BUILDER("_MirrorOperator").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(
   if (ib->GetAttr("parameter") != nullptr) {
     (void)attrs.emplace_back("parameter", ib->GetAttr("parameter"));
   }
-
   auto dx = ib->Emit(kAllReduceOpName, {dout}, attrs);
   auto ins_name = ib->GetInstanceName();
   dx->set_debug_info("grad_mirror" + ins_name);

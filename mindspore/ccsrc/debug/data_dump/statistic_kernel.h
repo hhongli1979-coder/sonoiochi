@@ -25,7 +25,7 @@
 #include "include/common/debug/common.h"
 #include "ir/dtype/tensor_type.h"
 #include "mindrt/include/async/async.h"
-#include "op_def/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
@@ -33,7 +33,6 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore {
-
 namespace datadump {
 using device::DeviceAddressPtr;
 using kernel::KernelTensor;
@@ -98,7 +97,6 @@ TensorPtr CalMean(const DeviceContext *device_context, KernelTensor *input);
 TensorPtr CalStatistic(const std::string &stat_name, const DeviceContext *device_context, KernelTensor *input);
 
 }  // namespace datadump
-
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_DEBUG_STATISTIC_KERNEL_H_

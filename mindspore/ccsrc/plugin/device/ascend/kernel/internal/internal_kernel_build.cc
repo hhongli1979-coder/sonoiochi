@@ -16,7 +16,7 @@
 
 #ifndef ENABLE_INTERNAL_KERNELS
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
-#include "op_def/array_op_name.h"
+#include "mindspore/ops/op_def/array_op_name.h"
 
 namespace mindspore {
 namespace kernel {
@@ -47,8 +47,8 @@ void GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node, std::vect
 #include "include/common/utils/anfalgo.h"
 #include "plugin/factory/ms_factory.h"
 #include "kernel/framework_utils.h"
-#include "op_def/math_op_name.h"
-#include "op_def/nn_op_name.h"
+#include "mindspore/ops/op_def/math_op_name.h"
+#include "mindspore/ops/op_def/nn_op_name.h"
 #include "acl/acl_base.h"
 #include "transform/acl_ir/acl_helper.h"
 
@@ -61,6 +61,7 @@ static const char k310PKey[] = "Ascend310P";
 // the first vector is input_idx, the second is output_idx
 static const std::unordered_map<std::string, std::vector<std::vector<size_t> > > kNzFormatOpsList = {
   {kMatMulOpName, {{0, 1}, {0}}},
+  {"QuantLinearSparse", {{0}, {0}}},
   {"QuantBatchMatmul", {{0, 1}, {0}}},
   {kPagedAttentionOpName, {{0, 1, 2}, {0}}},
   {kFlashAttentionScoreOpName, {{0, 1, 2, 6}, {3}}},

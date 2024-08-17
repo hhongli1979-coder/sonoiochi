@@ -16,9 +16,10 @@
 #include "infer/ops_func_impl/leaky_relu_ext.h"
 #include <set>
 #include "utils/check_convert_utils.h"
-#include "op_def/op_name.h"
+#include "mindspore/ops/op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -31,7 +32,6 @@ TypePtr LeakyReLUExtFuncImpl::InferType(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
   static const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kBFloat16};
   auto input_type = input_args[kIndex0]->GetType();
-  MS_EXCEPTION_IF_NULL(input_type);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_type, valid_types, primitive->name());
   return input_type;
 }

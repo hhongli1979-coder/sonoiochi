@@ -19,7 +19,7 @@
 #include <memory>
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
-#include "op_def/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
 #include "infer/cxx_api/activation.h"
 #include "infer/cxx_api/add_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
@@ -84,8 +84,8 @@ const AnfNodePtr AddConcatActivationFusion::Process(const FuncGraphPtr &func_gra
   auto left_add_prim = ops::GetOperator<ops::AddFusion>(left_add_cnode->input(0));
   MS_CHECK_TRUE_RET(left_add_prim != nullptr, nullptr);
   if (left_add_prim->GetAttr(ops::kActivationType) == nullptr) {
-    left_add_prim->AddAttr(ops::kActivationType,
-                           api::MakeValue<int64_t>(static_cast<int64_t>(ActivationType::NO_ACTIVATION)));
+    (void)left_add_prim->AddAttr(ops::kActivationType,
+                                 api::MakeValue<int64_t>(static_cast<int64_t>(ActivationType::NO_ACTIVATION)));
   }
   if (left_add_prim->get_activation_type() != ActivationType::NO_ACTIVATION) {
     MS_LOG(INFO) << "left add node has activation";

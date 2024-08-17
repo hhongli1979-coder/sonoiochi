@@ -34,10 +34,10 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "ir/anf.h"
-#include "op_def/framework_ops.h"
-#include "op_def/sequence_ops.h"
-#include "op_def/sparse_tensor_ops.h"
-#include "op_def/nn_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/sparse_tensor_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/device/multi_stream_controller.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
@@ -610,8 +610,13 @@ bool HasSwitchNode(const FuncGraphPtr &func_graph) {
 }
 
 bool IsNodeValid(const AnfNodePtr &node) {
-  if (node != nullptr && common::AnfAlgo::IsNodeOutputDynamicShape(node)) {
+  if (node == nullptr) {
+    return false;
+  } else if (common::AnfAlgo::IsNodeOutputDynamicShape(node)) {
     MS_LOG(INFO) << "Disable switch inline for dynamic shape node:" << node->DebugString();
+    return false;
+  } else if (node->isa<CNode>() && common::AnfAlgo::IsTypeTransformOp(common::AnfAlgo::GetCNodeName(node))) {
+    MS_LOG(INFO) << "Disable switch inline for backoff node:" << node->DebugString();
     return false;
   } else if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
     const auto &cnode = node->cast<CNodePtr>();
@@ -1134,6 +1139,7 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
     if (utils::isa<tensor::BaseTensorPtr>(arg)) {
       auto value = utils::cast<tensor::BaseTensorPtr>(arg);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
+      runtime::DeviceAddressUtils::CreateKernelTensor(value);
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -1149,6 +1155,7 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
         }
         auto t = v->cast<tensor::BaseTensorPtr>();
         runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
+        runtime::DeviceAddressUtils::CreateKernelTensor(t);
       }
     }
   }
