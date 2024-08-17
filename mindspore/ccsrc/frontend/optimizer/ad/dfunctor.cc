@@ -581,8 +581,6 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
       bprop_graph = g_k_prims.GetCustomVjpBprop(bprop_graph);
       bprop->second = FuncGraphTransform(bprop_graph);
     }
-
-    bprop_graph->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
     bprop_graph->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
 
     auto fg = g_k_prims.KUserDefinedCellBprop(bprop_graph, primal);
