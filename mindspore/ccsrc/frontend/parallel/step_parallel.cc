@@ -65,6 +65,7 @@
 #include "mindspore/core/ops/conv_pool_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/ops_func_impl/flash_attention_score.h"
+#include "mindspore/ccsrc/frontend/parallel/step_parallel_utils.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
