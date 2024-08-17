@@ -687,20 +687,127 @@ int DoExchangeParamInfo(DataExchangeInfo *local_info, DataExchangeInfo *remote_i
   return 0;
 }
 
+// enum class ParamCopyMode : uint32_t {
+//   kGather,   // copy parameters in batch mode, this requires the device has enough free memory
+//   kScatter,  // copy parameters one by one inplace
+// };
+
 uint64_t GetExchangeBufferSize(const DataExchangeInfo &local_info, const DataExchangeInfo &remote_info) {
-  // NOTE: in order not to send one paramer through 2 times communication, the free device memory size in both sides
-  // can not be less than the largest aligned size of parameter
   uint64_t min_free_mem_size = std::min({local_info.GetFreeDevMem(), remote_info.GetFreeDevMem()});
   if (local_info.GetSizeMax() > min_free_mem_size) {
-    MS_LOG(ERROR) << "The free device memory size local(" << local_info.GetFreeDevMem() << ") and remote("
-                  << remote_info.GetFreeDevMem() << ") can not be less than the largest aligned size of parameter "
-                  << local_info.GetSizeMax();
+    MS_LOG(INFO) << "The free device memory size local(" << local_info.GetFreeDevMem() << ") and remote("
+                 << remote_info.GetFreeDevMem() << ") are less than the largest aligned size of parameter "
+                 << local_info.GetSizeMax();
     return DataExchangeInfo::kInvalidParamSize;
   }
 
   return std::min({min_free_mem_size, local_info.GetSizeSum()});
 }
 
+int CopyParamsInBatches(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank, size_t xchg_info_size,
+                        const GeDeviceResManager *res_mgr) {
+  constexpr uint32_t default_stream_id = 0;
+  void *xchg_dev_ptr = res_mgr->AllocateMemory(xchg_info_size, default_stream_id);
+  if (xchg_dev_ptr == nullptr) {
+    MS_LOG(ERROR) << "Allocate device memory of size " << xchg_info_size << " failed.";
+    return 1;
+  }
+  auto stream_ptr = AscendStreamMng::GetInstance().GetStream(0);
+  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator("hccl_world_group");
+
+  auto rank_id = GetRankId();
+  MS_LOG(WARNING) << "@@@@@@ huaweidebug: To Be Implement";
+  auto copy_param = [&params, &xchg_dev_ptr, &xchg_info_size, res_mgr](size_t beg_idx, bool is_send) -> size_t {
+    size_t index = beg_idx;
+    uint64_t sum_size = 0;
+    while (index < params.size()) {
+      auto &tensor = params[index];
+      if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr) {
+        index += 1;
+        continue;
+      }
+      auto aligned_size = AlignSize(tensor->Size(), 8);
+      if (sum_size + aligned_size > xchg_info_size) {
+        break;
+      }
+
+      void *dst_addr = is_send ? (char *)xchg_dev_ptr + sum_size : tensor->device_address()->GetMutablePtr();
+      void *src_addr = is_send ? tensor->device_address()->GetMutablePtr() : (char *)xchg_dev_ptr + sum_size;
+
+      if (aclrtMemcpy(dst_addr, tensor->Size(), src_addr, tensor->Size(), ACL_MEMCPY_DEVICE_TO_DEVICE) != ACL_SUCCESS) {
+        res_mgr->FreeMemory(xchg_dev_ptr);
+        MS_LOG(EXCEPTION) << "Copy data from device to device fail.";
+      }
+      sum_size += aligned_size;
+      index += 1;
+    }
+    return index;
+  };
+
+  if (rank_id != src_rank && rank_id != dst_rank) {
+    MS_LOG(EXCEPTION) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
+                      << ") matches current rank id(" << rank_id << "), ignore it.";
+  }
+
+  size_t index = 0;
+  while (index < params.size()) {
+    MS_LOG(WARNING) << "$$$$$$ loop begin index = " << index << "/" << params.size();
+    if (rank_id == src_rank) {
+      index = copy_param(index, true);
+      MS_LOG(WARNING) << "@@@@@@ before send......";
+      hccl::HcclAdapter::GetInstance().HcclSend(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_ptr,
+                                                communicator);
+      (void)res_mgr->SyncStream(0);
+      MS_LOG(WARNING) << "@@@@@@ after* send......";
+    } else {
+      MS_LOG(WARNING) << "@@@@@@ before recv......";
+      hccl::HcclAdapter::GetInstance().HcclRecv(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank, stream_ptr,
+                                                communicator);
+      (void)res_mgr->SyncStream(0);
+      MS_LOG(WARNING) << "@@@@@@ after* recv......";
+      index = copy_param(index, false);
+    }
+    MS_LOG(WARNING) << "$$$$$$ loop *end* index = " << index << "/" << params.size();
+  }
+
+  res_mgr->FreeMemory(xchg_dev_ptr);
+
+  return 0;
+}
+
+int CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank,
+                       const GeDeviceResManager *res_mgr) {
+  constexpr uint32_t default_stream_id = 0;
+  auto stream_ptr = AscendStreamMng::GetInstance().GetStream(default_stream_id);
+  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator("hccl_world_group");
+
+  auto rank_id = GetRankId();
+  if (rank_id != src_rank && rank_id != dst_rank) {
+    MS_LOG(EXCEPTION) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
+                      << ") matches current rank id(" << rank_id << "), ignore it.";
+  }
+
+  std::string action = (rank_id == src_rank ? "send" : "recv");
+
+  for (size_t index = 0; index < params.size(); ++index) {
+    auto &tensor = params[index];
+    MS_LOG(WARNING) << "$$$$$$ loop begin index = " << index << "/" << params.size() << " " << action;
+    if (rank_id == src_rank) {
+      hccl::HcclAdapter::GetInstance().HcclSend(tensor->device_address()->GetMutablePtr(), tensor->Size(),
+                                                HCCL_DATA_TYPE_INT8, dst_rank, stream_ptr, communicator);
+
+    } else {
+      hccl::HcclAdapter::GetInstance().HcclRecv(tensor->device_address()->GetMutablePtr(), tensor->Size(),
+                                                HCCL_DATA_TYPE_INT8, src_rank, stream_ptr, communicator);
+    }
+    (void)res_mgr->SyncStream(default_stream_id);
+    MS_LOG(WARNING) << "$$$$$$ loop *end* index = " << index << "/" << params.size() << " " << action;
+  }
+
+  return 0;
+}
+
+// return 0 when success, otherwise return 1
 int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
   MS_LOG(WARNING) << "Copy parameters start.";
   if (!BindDeviceToCurrentThread(false)) {
@@ -730,76 +837,15 @@ int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, i
   }
 
   size_t xchg_info_size = GetExchangeBufferSize(local_info, remote_info);
+  int ret_value = 0;
   if (xchg_info_size == DataExchangeInfo::kInvalidParamSize) {
-    return 1;
+    ret_value = CopyParamsOneByOne(params, src_rank, dst_rank, this);
+  } else {
+    ret_value = CopyParamsInBatches(params, src_rank, dst_rank, xchg_info_size, this);
   }
-
-  constexpr uint32_t default_stream_id = 0;
-  void *xchg_dev_ptr = AllocateMemory(xchg_info_size, default_stream_id);
-  if (xchg_dev_ptr == nullptr) {
-    MS_LOG(ERROR) << "Allocate device memory of size " << xchg_info_size << " failed.";
-    return 1;
-  }
-
-  auto rank_id = GetRankId();
-  MS_LOG(WARNING) << "@@@@@@ huaweidebug: To Be Implement";
-  auto copy_param = [&params, &xchg_dev_ptr, &xchg_info_size, this](size_t beg_idx, bool is_send) -> size_t {
-    size_t index = beg_idx;
-    uint64_t sum_size = 0;
-    while (index < params.size()) {
-      auto &tensor = params[index];
-      if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr) {
-        index += 1;
-        continue;
-      }
-      auto aligned_size = AlignSize(tensor->Size(), 8);
-      if (sum_size + aligned_size > xchg_info_size) {
-        break;
-      }
-
-      void *dst_addr = is_send ? (char *)xchg_dev_ptr + sum_size : tensor->device_address()->GetMutablePtr();
-      void *src_addr = is_send ? tensor->device_address()->GetMutablePtr() : (char *)xchg_dev_ptr + sum_size;
-
-      if (aclrtMemcpy(dst_addr, tensor->Size(), src_addr, tensor->Size(), ACL_MEMCPY_DEVICE_TO_DEVICE) != ACL_SUCCESS) {
-        FreeMemory(xchg_dev_ptr);
-        MS_LOG(EXCEPTION) << "Copy data from device to device fail.";
-      }
-      sum_size += aligned_size;
-      index += 1;
-    }
-    return index;
-  };
-
-  if (rank_id != src_rank && rank_id != dst_rank) {
-    MS_LOG(EXCEPTION) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
-                      << ") matches current rank id(" << rank_id << "), ignore it.";
-  }
-
-  size_t index = 0;
-  while (index < params.size()) {
-    MS_LOG(WARNING) << "$$$$$$ loop begin index = " << index << "/" << params.size();
-    if (rank_id == src_rank) {
-      index = copy_param(index, true);
-      MS_LOG(WARNING) << "@@@@@@ before send......";
-      hccl::HcclAdapter::GetInstance().HcclSend(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_ptr,
-                                                communicator);
-      (void)SyncStream(0);
-      MS_LOG(WARNING) << "@@@@@@ after* send......";
-    } else {
-      MS_LOG(WARNING) << "@@@@@@ before recv......";
-      hccl::HcclAdapter::GetInstance().HcclRecv(xchg_dev_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank, stream_ptr,
-                                                communicator);
-      (void)SyncStream(0);
-      MS_LOG(WARNING) << "@@@@@@ after* recv......";
-      index = copy_param(index, false);
-    }
-    MS_LOG(WARNING) << "$$$$$$ loop *end* index = " << index << "/" << params.size();
-  }
-
-  FreeMemory(xchg_dev_ptr);
 
   MS_LOG(WARNING) << "Copy parameters finish.";
-  return 0;
+  return ret_value;
 }
 
 // ACL_EVENT_TIME_LINE: indicates that the number of created events is not limited, and the created events can be used
