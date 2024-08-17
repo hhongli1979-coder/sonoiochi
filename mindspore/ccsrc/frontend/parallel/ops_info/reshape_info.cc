@@ -31,6 +31,7 @@
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ccsrc/frontend/parallel/step_parallel_utils.h"
 
 namespace mindspore {
 namespace parallel {
