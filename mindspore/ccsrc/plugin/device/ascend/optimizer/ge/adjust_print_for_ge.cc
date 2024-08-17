@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/optimizer/ge/adjust_print_for_ge.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <vector>
 #include "op_def/framework_ops.h"
