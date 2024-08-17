@@ -2047,7 +2047,7 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
       continue;
     }
 
-    if (ParallelContext::GetInstance()->parallel_mode() == kAutoParallel) {
+    if (CheckShardingPropagation()) {
       auto find_iter = cnode->attrs().find(OP_INFO_CREATED);
       if (find_iter != cnode->attrs().end()) {
         continue;
@@ -3822,9 +3822,15 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
       MS_EXCEPTION_IF_NULL(ret_after);
       all_nodes = TopoSort(ret_after, SuccDeeperSimple);
     }
+    // extract shape and strategy, set operator_info
+    ExtractInformation(all_nodes);
   }
-  // extract shape and strategy, set operator_info
-  ExtractInformation(all_nodes);
+
+  if (CheckShardingPropagation()) {
+    // To create opInfo for step parallel generated op
+    ExtractInformation(all_nodes);
+  }
+
   ParallelPartProcess(all_nodes, root, manager);
   BroadcastLastResult(root, manager);
   MicroBatchPostProcess(root, all_nodes);
