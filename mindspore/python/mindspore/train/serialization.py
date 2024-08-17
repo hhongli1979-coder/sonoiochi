@@ -309,9 +309,13 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                     f.write('crc_num'.encode() + crc_num.to_bytes(10, byteorder='big'))
         elif format == "safetensors":
             save_dict = {}
-            for name, value in data_list.items():
+            crc_num = 0
+            for name in sorted(data_list.keys()):
+                value = data_list[name]
                 save_dict[name] = value[2].asnumpy()
-            save_file(save_dict, tmp_name)
+                crc_num = binascii.crc32(pickle.dumps(name), crc_num)
+                crc_num = binascii.crc32(pickle.dumps(save_dict[name]), crc_num)
+            save_file(save_dict, tmp_name, metadata={"crc_num": str(crc_num)})
         os.rename(tmp_name, ckpt_file_name)
         os.chmod(ckpt_file_name, stat.S_IRUSR)
 
@@ -452,8 +456,8 @@ def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, a
                                    global_step_num=None):
     param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or crc_check or async_save
                          or map_param_inc or global_step_num is not None)
-    if format == "safetensors" and param_not_default:
-        raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
+    # if format == "safetensors" and param_not_default:
+    #     raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
 
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
@@ -1120,8 +1124,15 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
     ckpt_file_name = _check_ckpt_file_name(ckpt_file_name, format)
     if format == "safetensors":
         with safe_open(ckpt_file_name, framework='np') as f:
-            for k in f.keys():
+            cal_crc_num = 0
+            for k in sorted(f.keys()):
+                cal_crc_num = binascii.crc32(pickle.dumps(k), cal_crc_num)
+                cal_crc_num = binascii.crc32(pickle.dumps(f.get_tensor(k)), cal_crc_num)
                 parameter_dict[k] = Parameter(f.get_tensor(k))
+            crc_num = int(f.metadata()["crc_num"])
+            if cal_crc_num != crc_num:
+                raise ValueError("For 'load_checkpoint', the crc check is failed,"
+                                "please check whether the ckpt file is damaged.")
         return
     checkpoint_list = _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode, crc_check)
     try:
