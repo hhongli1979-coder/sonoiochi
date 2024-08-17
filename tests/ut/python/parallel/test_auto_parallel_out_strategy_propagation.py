@@ -17,7 +17,7 @@ import numpy as np
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
 from mindspore.common.api import _cell_graph_executor
-from mindspore.nn import Cell, TrainOneStepCell, Momentum
+from mindspore.nn import Cell
 from mindspore.ops import operations as P
 
 
@@ -129,7 +129,6 @@ def test_out_strategy_propagate3():
     mp = 2
     _x = Tensor(np.ones([32, 64]), dtype=ms.float32)
     _w = Tensor(np.ones([8, 32]), dtype=ms.float32)
-    _b = Tensor(np.ones([64, 8]), dtype=ms.float32)
     in_strategy = ((dp, mp), (1, mp))
     out_strategy = ((dp * mp, 1),)
     net = NetForOutStrategy(_w, in_strategy, out_strategy)
@@ -170,7 +169,6 @@ def test_out_strategy_propagate4():
     mp = 2
     _x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     _w = Tensor(np.ones([8, 32]), dtype=ms.float32)
-    _b = Tensor(np.ones([64, 8]), dtype=ms.float32)
     in_strategy = ((dp, mp), (1, mp))
     out_strategy = ((dp * mp, 1),)
     net = NetForOutStrategy(_w, in_strategy, out_strategy)
@@ -211,7 +209,6 @@ def test_out_strategy_propagate5():
     mp = 2
     _x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     _w = Tensor(np.ones([8, 32]), dtype=ms.float32)
-    _b = Tensor(np.ones([64, 8]), dtype=ms.float32)
     in_strategy = ((dp, mp), (1, mp))
     out_strategy = ((dp * mp, 1),)
     net = NetForOutStrategy(_w, in_strategy, out_strategy)
