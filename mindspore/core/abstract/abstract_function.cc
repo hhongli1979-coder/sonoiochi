@@ -356,6 +356,78 @@ std::string PartialAbstractClosure::ToString(bool verbose) const {
   return buffer.str();
 }
 
+bool PrimInstanceAbstractClosure::operator==(const AbstractFunction &other) const {
+  if (!other.isa<PrimInstanceAbstractClosure>()) {
+    return false;
+  }
+  // Avoid to recursively compare.
+  VisitedHistory history(this);
+  if (history.IsVisited()) {
+    return true;
+  }
+  const auto &other_partial = static_cast<const PrimInstanceAbstractClosure &>(other);
+  if (!common::IsEqual(fn_, other_partial.fn_)) {
+    return false;
+  }
+  if (args_abs_list_.size() != other_partial.args_abs_list_.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < args_abs_list_.size(); ++i) {
+    const auto &a = args_abs_list_[i];
+    const auto &b = other_partial.args_abs_list_[i];
+    if (a != nullptr && a->isa<AbstractFunction>()) {
+      if (!common::IsEqual(a, b)) {
+        return false;
+      }
+    } else if (a != b) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::size_t PrimInstanceAbstractClosure::hash() const {
+  // Avoid to recursively hashing.
+  VisitedHistory history(this);
+  if (history.IsVisited()) {
+    return 0;
+  }
+  MS_EXCEPTION_IF_NULL(fn_);
+  auto hash_value = hash_combine(tid(), fn_->hash());
+  for (const auto &arg : args_abs_list_) {
+    if (arg != nullptr && arg->isa<AbstractFunction>()) {
+      hash_value = hash_combine(hash_value, arg->hash());
+    } else {
+      hash_value = hash_combine(hash_value, PointerHash<AbstractBasePtr>{}(arg));
+    }
+  }
+  return hash_value;
+}
+
+std::string PrimInstanceAbstractClosure::ToString() const {
+  // Avoid to recursively ToString.
+  VisitedHistory history(this);
+  if (history.IsVisited()) {
+    return "<recurred>";
+  }
+  std::ostringstream buffer;
+  buffer << "PrimInstanceAbstractClosure{" << fn_->ToString() << "(";
+  for (const auto &arg : args_abs_list_) {
+    buffer << (arg == nullptr ? "<null>" : arg->ToString()) << ", ";
+  }
+  buffer << ")}";
+  return buffer.str();
+}
+
+std::string PrimInstanceAbstractClosure::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::ostringstream buffer;
+  buffer << type_name() << "(" << fn_->ToString(false) << " (argc=" << args_abs_list_.size() << "))";
+  return buffer.str();
+}
+
 bool JTransformedAbstractClosure::operator==(const AbstractFunction &other) const {
   if (!other.isa<JTransformedAbstractClosure>()) {
     return false;

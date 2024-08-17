@@ -1338,6 +1338,11 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<VirtualAbstr
   return std::make_shared<VirtualEvaluator>(func->args_abs_list(), func->output());
 }
 
+EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimInstanceAbstractClosure> &func) {
+  MS_EXCEPTION_IF_NULL(func);
+  return std::make_shared<PrimInstanceEvaluator>(func->fn(), func->node());
+}
+
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PartialAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
   auto primal_func = func->fn();
@@ -1387,6 +1392,9 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   }
   if (func->isa<PartialAbstractClosure>()) {
     return _GetEvaluatorFor(std::static_pointer_cast<PartialAbstractClosure>(func));
+  }
+  if (func->isa<PrimInstanceAbstractClosure>()) {
+    return _GetEvaluatorFor(std::static_pointer_cast<PrimInstanceAbstractClosure>(func));
   }
 
   MS_LOG(INTERNAL_EXCEPTION) << "Cannot GetEvaluator from " << func->type_name();

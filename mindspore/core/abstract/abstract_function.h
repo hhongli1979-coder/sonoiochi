@@ -356,6 +356,70 @@ class MS_CORE_API PartialAbstractClosure final : public AbstractFuncAtom {
 };
 using PartialAbstractClosurePtr = std::shared_ptr<PartialAbstractClosure>;
 
+class MS_CORE_API PrimInstanceAbstractClosure final : public AbstractFuncAtom {
+ public:
+  /// \brief Constructor of PrimInstanceAbstractClosure.
+  ///
+  /// \param[in] fn The AbstractFuncAtom this PrimInstanceAbstractClosure corresponding to.
+  /// \param[in] args_abs_list The first few parameters provided for fn in advance.
+  /// \param[in] node The CNode which this PrimInstanceAbstractClosure evaluated from.
+  PrimInstanceAbstractClosure(const AbstractFuncAtomPtr &fn, const AbstractBasePtrList &args_abs_list,
+                              const AnfNodePtr &node = nullptr)
+      : fn_(fn), args_abs_list_(args_abs_list), node_(AnfNodePtr(node)) {}
+
+  /// \brief Destructor of PrimInstanceAbstractClosure.
+  ~PrimInstanceAbstractClosure() override = default;
+  MS_DECLARE_PARENT(PrimInstanceAbstractClosure, AbstractFuncAtom)
+
+  /// \brief Get the AbstractFuncAtom that this PrimInstanceAbstractClosure corresponding to.
+  ///
+  /// \return The AbstractFuncAtom that this PrimInstanceAbstractClosure corresponding to.
+  AbstractFuncAtomPtr fn() { return fn_; }
+
+  /// \brief Set the AbstractFuncAtom that this PrimInstanceAbstractClosure corresponding to.
+  ///
+  /// \param[in] fn The AbstractFuncAtom that this PrimInstanceAbstractClosure corresponding to.
+  void set_fn(const AbstractFuncAtomPtr &fn) { fn_ = fn; }
+
+  /// \brief Get the pre-provided arguments.
+  ///
+  /// \return The pre-provided arguments.
+  const AbstractBasePtrList &args() const { return args_abs_list_; }
+
+  /// \brief Get the CNode this PrimInstanceAbstractClosure evaluated from.
+  ///
+  /// \return The CNode this PrimInstanceAbstractClosure evaluated from.
+  AnfNodePtr node() const { return node_.lock(); }
+
+  /// \brief Set the CNode this PrimInstanceAbstractClosure evaluated from.
+  ///
+  /// \param[in] node The CNode this PrimInstanceAbstractClosure evaluated from.
+  void set_node(const AnfNodePtr &node) { node_ = AnfNodeWeakPtr(node); }
+
+  AbstractFunctionPtr Copy() const override {
+    return std::make_shared<PrimInstanceAbstractClosure>(fn_, args_abs_list_, node_.lock());
+  }
+
+  bool operator==(const AbstractFunction &other) const override;
+
+  std::size_t hash() const override;
+
+  std::string ToString() const override;
+
+  std::string ToString(bool verbose) const override;
+
+ protected:
+  ValuePtr RealBuildValue() const override { return fn_->BuildValue(); }
+
+ private:
+  AbstractFuncAtomPtr fn_;
+  AbstractBasePtrList args_abs_list_;
+  // The AnfNode which this PrimInstanceAbstractClosure evaluated from.
+  AnfNodeWeakPtr node_;
+};
+using PrimInstanceAbstractClosurePtr = std::shared_ptr<PrimInstanceAbstractClosure>;
+
+
 /// \brief JTransformedAbstractClosure defines interface for abstract of Function
 /// transformed through the application of J.
 class MS_CORE_API JTransformedAbstractClosure final : public AbstractFuncAtom {

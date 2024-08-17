@@ -233,6 +233,22 @@ class DoTransPrimitiveFunctionEvaluator : public TransitionPrimEvaluator {
   PrimitivePtr prim_;
 };
 
+
+class PrimInstanceEvaluator : public TransitionPrimEvaluator {
+ public:
+  explicit PrimInstanceEvaluator(const AbstractFunctionPtr &primal_func, const AnfNodePtr &node)
+      : TransitionPrimEvaluator("PrimInstanceEvaluator"), primal_func_(primal_func), node_(node) {}
+  ~PrimInstanceEvaluator() override = default;
+  MS_DECLARE_PARENT(PrimInstanceEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override;
+
+ private:
+  AbstractFunctionPtr primal_func_;
+  AnfNodePtr node_;
+};
+
+
 class PartialToEndEvaluator : public TransitionPrimEvaluator {
  public:
   explicit PartialToEndEvaluator(const AbstractFunctionPtr &primal_func)
