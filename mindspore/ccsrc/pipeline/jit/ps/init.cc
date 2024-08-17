@@ -165,6 +165,7 @@ void RegModule(py::module *m) {
   RegForkUtils(m);
   RegNumpyTypes(m);
   RegStress(m);
+  RegSendRecv(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
   mindspore::hal::RegMemory(m);

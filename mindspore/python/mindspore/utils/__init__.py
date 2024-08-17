@@ -14,6 +14,7 @@
 # ============================================================================
 """Utils module."""
 from mindspore._c_expression import stress_detect
+from mindspore._c_expression import send_recv
 
 # Symbols from utils module.
-__all__ = ["stress_detect"]
+__all__ = ["stress_detect", "send_recv"]
