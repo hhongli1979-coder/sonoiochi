@@ -744,9 +744,6 @@ std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(con
       post_compile(graph);
     }
   }
-  if (CompileCacheEnable()) {
-    CompileCacheContext::GetInstance().Clear();
-  }
   MS_LOG(INFO) << "Status record: end use cache to compile graph kbk. graph id: " << graph->graph_id();
   return {true, graph->graph_id()};
 }
@@ -777,9 +774,6 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   }
   if (!func_graph->has_flag(kFlagPyNativeRunInGraph)) {
     graph_id = CompileGraphImpl(root_graph, device_context);
-  }
-  if (CompileCacheEnable()) {
-    CompileCacheContext::GetInstance().Clear();
   }
 
   // dump all graphs.

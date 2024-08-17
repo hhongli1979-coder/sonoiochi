@@ -54,6 +54,9 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
+#include "include/common/utils/compile_cache_context.h"
+#include "include/common/debug/common.h"
+
 namespace mindspore {
 namespace compile {
 bool Backend::GetCond(const BaseRef &c, bool *value) {
@@ -483,11 +486,221 @@ bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, 
   // try to use kbk compile cache
   std::pair<bool, GraphId> res = graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context);
   if (res.first) {
-    MS_LOG(WARNING) << "Use backend compile cache.";
-    graph_id_to_device_context_[res.second] = device_context;
+    MS_LOG(WARNING) << "Status record: use backend compile cache.";
+    LoadControlNode();
+    // graph_id_to_device_context_[res.second] = device_context;
+    MS_LOG(WARNING) << "Status record: Load control node backend cache success, End to use backend compile cache.";
     return true;
   }
   return false;
+}
+
+constexpr auto kKernelGraphToDeviceContext = "kernel_graph_to_device_context";
+constexpr auto kGrahpId = "graph_id";
+constexpr auto kKernelGraphToDeviceId = "kernel_graph_to_device_id";
+constexpr auto kKernelGraphToDeviceName = "kernel_graph_to_device_name";
+constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
+constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
+constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
+constexpr auto kControlNodeId = "control_node_id";
+constexpr auto kOutputNodeId = "output_node_id";
+constexpr auto kDeviceName = "device_name";
+constexpr auto kDeviceId = "device_id";
+constexpr auto kIsRootGraph = "CompileCacheFuncGraph";
+constexpr auto kMsExcutionMode = "ms_excution_mode_{KGraphMode}";
+constexpr auto kUniqueCacheName = "UniqueCacheName";
+constexpr auto kControlNodeJsonSuffix = ".json";
+constexpr auto kControlNodeCache = "ControlNodeCache";
+auto GetUniqueNodeId = [](const AnfNodePtr &node, bool must_have_unique_name = true) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &name = node->user_data<std::string>(kUniqueCacheName);
+  if (must_have_unique_name && name == nullptr) {
+    MS_LOG(EXCEPTION) << "The node " << node->DebugString()
+                      << " has not unique name, indicating that it is not exported to mindir.";
+  }
+  return name != nullptr ? *name : "node is nullptr";
+};
+
+bool MindRTBackendBase::DumpControlNode() {
+  MS_LOG(WARNING) << "Start dump control node";
+  auto &context = CompileCacheContext::GetInstance();
+  auto fg = context.FrontGraph();
+  if (!fg) {
+    MS_LOG(EXCEPTION) << "The frontend graph to be cached is null";
+    return false;
+  }
+  auto cache_path = context.GetBackendGraphCachePath(fg);
+  auto existing_json_cache_path = cache_path + kControlNodeJsonSuffix;
+  MS_LOG(WARNING) << "cache_path: " << cache_path << " existing_json_cache_path" << existing_json_cache_path;
+
+  nlohmann::json existing_data_json;
+  std::ifstream existing_json_file(existing_json_cache_path);
+  if (!existing_json_file.is_open()) {
+    MS_LOG(ERROR) << "Load json file: " << existing_json_cache_path << " error, backend graph cache Missed.";
+    return false;
+  }
+
+  existing_json_file >> existing_data_json;
+  existing_json_file.close();
+
+  nlohmann::json new_data_json;
+
+  std::vector<nlohmann::json> kernel_graph_to_device_context_json;
+  for (const auto &graph_id_to_device_context : graph_id_to_device_context_) {
+    nlohmann::json kernel_graph_json;
+    MS_EXCEPTION_IF_NULL(graph_id_to_device_context.second);
+    const auto &graph_id = graph_id_to_device_context.first;
+    const auto &device_id = graph_id_to_device_context.second->device_context_key().device_id_;
+    const auto &device_name = graph_id_to_device_context.second->device_context_key().device_name_;
+    kernel_graph_json[kGraphId] = graph_id;
+    kernel_graph_json[kKernelGraphToDeviceId] = device_id;
+    kernel_graph_json[kKernelGraphToDeviceName] = device_name;
+    kernel_graph_to_device_context_json.push_back(kernel_graph_json);
+  }
+
+  std::vector<nlohmann::json> func_graph_to_kernel_graph_ids_json;
+  std::map<FuncGraphPtr, AnfNodePtr> sub_func_graph_ptr_to_value_node;
+  const auto &all_value_nodes = TopoSort(root_graph_->get_return(), SuccDeeperSimple);
+  for (const auto &node : all_value_nodes) {
+    if (node->isa<ValueNode>() && AnfAlgo::NodeValueIsFuncGraph(node)) {
+      const auto &sub_func_graph_ptr_of_node = GetValueNode<FuncGraphPtr>(node);
+      MS_EXCEPTION_IF_NULL(sub_func_graph_ptr_of_node);
+      sub_func_graph_ptr_to_value_node[sub_func_graph_ptr_of_node] = node;
+    }
+  }
+
+  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+    nlohmann::json sub_func_graph_id;
+    if (func_graph_to_kernel_graph_ids.first == root_graph_) {
+      sub_func_graph_id[kFuncGraphPtrId] = kIsRootGraph;
+    } else {
+      for (const auto &sug_graph : sub_func_graph_ptr_to_value_node) {
+        if (sug_graph.first == func_graph_to_kernel_graph_ids.first) {
+          sub_func_graph_id[kFuncGraphPtrId] = GetUniqueNodeId(sug_graph.second, true);
+        }
+      }
+    }
+    sub_func_graph_id[kSubFuncGraphId] = func_graph_to_kernel_graph_ids.second;
+    func_graph_to_kernel_graph_ids_json.push_back(sub_func_graph_id);
+  }
+
+  std::vector<nlohmann::json> control_node_json;
+  for (const auto &control_node : control_nodes_) {
+    MS_EXCEPTION_IF_NULL(control_node);
+    const auto &control_node_id = GetUniqueNodeId(control_node, true);
+    MS_LOG(WARNING) << " control_node: " << control_node->ToString() << " control_node_id: " << control_node_id;
+    control_node_json.push_back(control_node_id);
+  }
+
+  new_data_json[kKernelGraphToDeviceContext] = kernel_graph_to_device_context_json;
+  new_data_json[kFuncGraphToKernelGraphIds] = func_graph_to_kernel_graph_ids_json;
+  new_data_json[kControlNodeId] = control_node_json;
+  if (output_node_ != nullptr) {
+    new_data_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
+  }
+  new_data_json[kDeviceName] = device_name_;
+  new_data_json[kDeviceId] = device_id_;
+  new_data_json[kMsExcutionMode] = ms_execution_mode_;
+  // existing_data_json[kControlNodeCache] = new_data_json;
+  (void)(existing_data_json.emplace_back({kMsExcutionMode, new_data_json}));
+  context.Clear();
+  return Common::SaveStringToFile(existing_json_cache_path, existing_data_json.dump());
+}
+
+void MindRTBackendBase::LoadControlNode() {
+  MS_LOG(WARNING) << "Use compile cache to load Control Node cache, Be ware of correctness risks";
+  auto &context = CompileCacheContext::GetInstance();
+  auto fg = context.FrontGraph();
+  if (!fg) {
+    MS_LOG(EXCEPTION) << "The frontend graph to be cached is null";
+    return;
+  }
+  auto cache_path = context.GetBackendGraphCachePath(fg);
+  auto existing_json_cache_path = cache_path + kControlNodeJsonSuffix;
+  MS_LOG(WARNING) << "Json path: " << existing_json_cache_path;
+
+  nlohmann::json existing_data_json;
+  std::ifstream existing_json_file(existing_json_cache_path);
+  if (!existing_json_file.is_open()) {
+    MS_LOG(ERROR) << "Load json file: " << existing_json_cache_path << " error, backend graph cache Missed.";
+  }
+
+  existing_json_file >> existing_data_json;
+  auto control_node_json = existing_data_json[kControlNodeCache];
+  try {
+    const auto &kernel_graph_json = control_node_json[kControlNodeCache];
+    for (const auto &kernelgraph : kernel_graph_json) {
+      const auto &graph_id = kernelgraph[kGraphId].get<GraphId>();
+      const auto &graph_device_id = kernelgraph[kKernelGraphToDeviceId].get<GraphId>();
+      const auto &graph_device_name = kernelgraph[kKernelGraphToDeviceName].get<std::string>();
+      const auto &device_context =
+        device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({graph_device_name, graph_device_id});
+      MS_EXCEPTION_IF_NULL(device_context);
+      graph_id_to_device_context_[graph_id] = device_context;
+    }
+
+    const auto &func_graph_to_kernel_graph_ids_json = control_node_json[kFuncGraphToKernelGraphIds];
+    std::map<FuncGraphPtr, AnfNodePtr> sub_func_graph_ptr_to_value_node;
+    MS_EXCEPTION_IF_NULL(root_graph_);
+    const auto &all_value_nodes = TopoSort(root_graph_->get_return(), SuccDeeperSimple);
+    for (const auto &node : all_value_nodes) {
+      if (node->isa<ValueNode>() && AnfAlgo::NodeValueIsFuncGraph(node)) {
+        const auto &sub_func_graph_ptr_of_node = GetValueNode<FuncGraphPtr>(node);
+        MS_EXCEPTION_IF_NULL(sub_func_graph_ptr_of_node);
+        sub_func_graph_ptr_to_value_node[sub_func_graph_ptr_of_node] = node;
+      }
+    }
+
+    for (const auto &sub_func_graph_ids_json : func_graph_to_kernel_graph_ids_json) {
+      std::vector<std::vector<GraphId>> sub_graph_ids;
+      const auto &sub_func_graph_id_json = sub_func_graph_ids_json[kSubFuncGraphId];
+      for (const auto &graph_ids_json : sub_func_graph_id_json) {
+        std::vector<GraphId> graph_ids;
+        for (const auto &graph_id : graph_ids_json) {
+          graph_ids.push_back(graph_id.get<GraphId>());
+        }
+        sub_graph_ids.push_back(graph_ids);
+      }
+
+      const auto &sub_func_graph_ptr_id_json = sub_func_graph_ids_json[kFuncGraphPtrId].get<std::string>();
+      FuncGraphPtr target_graph_ptr;
+      if (sub_func_graph_ptr_id_json == kIsRootGraph) {
+        target_graph_ptr = root_graph_;
+      }
+      for (const auto &ptr_to_value_node : sub_func_graph_ptr_to_value_node) {
+        const auto &value_node_id = GetUniqueNodeId(ptr_to_value_node.second, true);
+        if (value_node_id == sub_func_graph_ptr_id_json) {
+          target_graph_ptr = ptr_to_value_node.first;
+        }
+      }
+      // MS_LOG(WARNING) << "target_graph_ptr: " << target_graph_ptr->ToString() << " sub_graph_ids: " << sub_graph_ids;
+      func_graph_to_kernel_graph_ids_.insert(std::make_pair(target_graph_ptr, sub_graph_ids));
+    }
+
+    const auto &control_nodes_ids_json = control_node_json[kControlNodeId];
+    for (const auto &control_node_id : control_nodes_ids_json) {
+      const auto &control_node = context.FindFrontNodeByFrontName(control_node_id.get<std::string>());
+      // MS_LOG(WARNING) << "control_node_id: " << control_node_id << " control_node: " << control_node->ToString();
+      if (control_node == nullptr) {
+        MS_LOG(WARNING) << "Fail to find front control node by control_node_id: " << control_node_id << ".";
+      }
+      control_nodes_.push_back(control_node);
+    }
+    if (!control_node_json[kOutputNodeId].is_null()) {
+      output_node_ = context.FindFrontNodeByFrontName(control_node_json[kOutputNodeId]);
+    }
+    device_name_ = control_node_json[kDeviceName];
+    device_id_ = control_node_json[kDeviceId].get<int32_t>();
+    ms_execution_mode_ = control_node_json[kMsExcutionMode].get<int>();
+    existing_json_file.close();
+    if (CompileCacheEnable()) {
+      CompileCacheContext::GetInstance().Clear();
+    }
+    MS_LOG(WARNING) << "Load control node cache success. Json path: " << existing_json_cache_path;
+  } catch (std::exception &e) {
+    existing_json_file.close();
+    MS_LOG(EXCEPTION) << "Fail to load control node cache. Json path: " << existing_json_cache_path;
+  }
 }
 
 const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
@@ -554,6 +767,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
+  MS_LOG(WARNING) << "Status record: construct the graph compiler info.";
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   if ((ms_execution_mode_ == kGraphMode ||
        (ms_execution_mode_ == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
@@ -1588,6 +1802,9 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   std::string name = "kernel_graph";
   size_t graph_index = 0;
   for (const auto &graph_id_to_context : graph_id_to_device_context_) {
+    MS_LOG(WARNING) << "graph_id_to_context.first: " << graph_id_to_context.first;
+  }
+  for (const auto &graph_id_to_context : graph_id_to_device_context_) {
     (void)graphs.emplace_back(graph_compiler_->Fetch(graph_id_to_context.first));
     (void)device_contexts.emplace_back(graph_id_to_context.second);
     if (graph_index == 0) {
@@ -1597,9 +1814,14 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
     }
     ++graph_index;
   }
-
+  MS_LOG(WARNING) << "load graph_id_to_context done:";
   graph_compiler_->CacheGraphKbk(graphs);
-
+  bool is_dump_control_node_cache = DumpControlNode();
+  if (is_dump_control_node_cache) {
+    MS_LOG(WARNING) << "Dump Control Node cache success.";
+  } else {
+    MS_LOG(WARNING) << "Dump Control Node cache failed.";
+  }
   auto parser = std::make_shared<ControlNodeParser>();
   const auto &root_output =
     common::AnfAlgo::VisitKernelWithReturnType(root_graph->output(), 0, false, {prim::kPrimTupleGetItem}).first;

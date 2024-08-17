@@ -1498,7 +1498,6 @@ void KernelGraphMgr::CacheKernelGraph(const std::vector<KernelGraphPtr> &kgs) {
   for (size_t i = 1; i < kgs.size(); ++i) {
     CacheSingleKernelGraph(kgs[i]);
   }
-  context.Clear();
   MS_LOG(INFO) << "Cache kernel graph " << kg->ToString() << " success.";
 }
 
@@ -2670,7 +2669,11 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(std::vector<Ke
     }
   });
   MS_LOG(DEBUG) << "Construct kernel graph and its params that exist correspond frontend param.";
-  for (size_t i = 0; i < model_json.size(); i++) {
+  // constexpr auto kControlNodeCache = "ControlNodeCache";
+  for (auto iter = model_json.begin(); iter != model_json.end(); ++iter) {
+    if (iter.key() == "ControlNodeCache") {
+      continue;
+    }
     auto kernel_graph = NewKernelGraph();
     all_out_graph->push_back(kernel_graph);
     const auto &graph_name = kernel_graph->ToString();
