@@ -41,24 +41,5 @@ OP_FUNC_IMPL_TEST_CASES(MatmulAllReduceAddRmsNorm, testing::Values(
                        {{-2}, {-2}}, {kFloat16, kFloat16}, {}},
     MultiInputOpParams{{{3, 4}, {4, 3}, {3}, {1, -1, 3}, {3}}, {kBFloat16, kBFloat16, kBFloat16, kBFloat16, kBFloat16},
                        {{1, -1, 3}, {1, -1, 3}}, {kBFloat16, kBFloat16}, {}}));
-
-OP_FUNC_IMPL_INFER_TEST_DECLARE(MatmulAllReduceAddRmsNorm, MultiInputOpParams);
-OP_FUNC_IMPL_INFER_TEST_CASES(MatmulAllReduceAddRmsNorm, testing::Values(
-    MultiInputOpParams{{{3, 4}, {4, 3}, {3}, {1, 3, 3}, {3}}, {kFloat16, kFloat16, kFloat16, kFloat16, kFloat16},
-                       {{1, 3, 3}, {1, 3, 3}}, {kFloat16, kFloat16}, {}},
-    MultiInputOpParams{{{3, 4}, {4, 3}, {3}, {1, 3, 3}, {3}}, {kBFloat16, kBFloat16, kBFloat16, kBFloat16, kBFloat16},
-                       {{1, 3, 3}, {1, 3, 3}}, {kBFloat16, kBFloat16}, {}},
-    MultiInputOpParams{{{2, 3, 4}, {4, 3}, {3}, {2, 3, 3}, {3}}, {kFloat16, kFloat16, kFloat16, kFloat16, kFloat16},
-                       {{2, 3, 3}, {2, 3, 3}}, {kFloat16, kFloat16}, {}},
-    MultiInputOpParams{{{2, 3, 4}, {4, 3}, {3}, {2, 3, 3}, {3}}, {kBFloat16, kBFloat16, kBFloat16, kBFloat16, kBFloat16},
-                       {{2, 3, 3}, {2, 3, 3}}, {kBFloat16, kBFloat16}, {}},
-    MultiInputOpParams{{{-1, 4}, {4, -1}, {-1}, {1, -1, 3}, {3}}, {kFloat16, kFloat16, kFloat16, kFloat16, kFloat16},
-                       {{1, -1, 3}, {1, -1, 3}}, {kFloat16, kFloat16}, {}},
-    MultiInputOpParams{{{-1, -1}, {-1, -1}, {-1}, {1, -1, -1}, {-1}}, {kFloat16, kFloat16, kFloat16, kFloat16, kFloat16},
-                       {{1, -1, -1}, {1, -1, -1}}, {kFloat16, kFloat16}, {}},
-    MultiInputOpParams{{{-1, 4}, {4, -1}, {-2}, {1, -1, 3}, {3}}, {kFloat16, kFloat16, kFloat16, kFloat16, kFloat16},
-                       {{-2}, {-2}}, {kFloat16, kFloat16}, {}},
-    MultiInputOpParams{{{3, 4}, {4, 3}, {3}, {1, -1, 3}, {3}}, {kBFloat16, kBFloat16, kBFloat16, kBFloat16, kBFloat16},
-                       {{1, -1, 3}, {1, -1, 3}}, {kBFloat16, kBFloat16}, {}}));
 }  // namespace ops
 }  // namespace mindspore
