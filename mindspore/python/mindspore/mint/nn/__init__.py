@@ -231,6 +231,19 @@ from mindspore.nn.layer import HSigmoid as Hardsigmoid
 # 222
 from mindspore.nn.layer import HSwish as Hardswish
 
+# 238
+from mindspore.ops.operations.nn_ops import L1LossExt as L1Loss
+
+# 674
+from mindspore.mint.nn.layer.normalization import BatchNorm1d
+
+# 675
+from mindspore.mint.nn.layer.normalization import BatchNorm2d
+
+# 676
+from mindspore.mint.nn.layer.normalization import BatchNorm3d
+
+
 class BCEWithLogitsLoss(Cell):
     r"""
     Adds sigmoid activation function to `input` as logits, and uses this logits to compute binary cross entropy
@@ -519,6 +532,14 @@ __all__ = [
     'Hardsigmoid',
     # 222
     'Hardswish',
+    # 238
+    'L1Loss',
+    # 674
+    'BatchNorm1d',
+    # 675
+    'BatchNorm2d',
+    # 676
+    'BatchNorm3d',
 ]
 
 __all__.extend(basic.__all__)
