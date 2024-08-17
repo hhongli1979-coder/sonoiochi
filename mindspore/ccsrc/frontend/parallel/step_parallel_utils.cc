@@ -2470,12 +2470,14 @@ Status GetLayoutFromAttrValue(const ValuePtr &layout_item, std::vector<std::stri
       interleaved_parallel_value = value_pair.second;
     }
   }
-  if (!alias_name_value || !device_matrix_value || !tensor_map_value || !interleaved_parallel_value) {
+  if (!device_matrix_value || !tensor_map_value || !interleaved_parallel_value) {
     MS_LOG(ERROR) << "The layout item configured for node is unreasonable";
     return FAILED;
   }
 
-  *alias_name = GetValue<std::vector<std::string>>(alias_name_value);
+  if (alias_name_value != nullptr) {
+    *alias_name = GetValue<std::vector<std::string>>(alias_name_value);
+  }
   *device_matrix_vector = GetValue<std::vector<int64_t>>(device_matrix_value);
   auto tensor_map_value_tuple = tensor_map_value->cast<ValueTuplePtr>();
   *interleaved_parallel = GetValue<bool>(interleaved_parallel_value);
@@ -2546,7 +2548,7 @@ Status ExtractUserConfigLayout(const mindspore::HashMap<std::string, ValuePtr> &
         return FAILED;
       }
       auto in_layout = std::make_shared<TensorLayout>();
-      if (use_sp) {
+      if (use_sp && !alias_name.empty()) {
         // Convert tensor layout input to tuple-like strategy.
         Dimensions sub_strategy_vec;
         ConvertLayoutToStrategy(&sub_strategy_vec, alias_name, device_matrix_vector, tensor_map_vector);
@@ -2582,7 +2584,7 @@ Status ExtractUserConfigLayout(const mindspore::HashMap<std::string, ValuePtr> &
         return FAILED;
       }
       auto out_layout = std::make_shared<TensorLayout>();
-      if (use_sp) {
+      if (use_sp && !alias_name.empty()) {
         // Convert tensor layout input to tuple-like strategy.
         Dimensions sub_strategy_vec;
         ConvertLayoutToStrategy(&sub_strategy_vec, alias_name, device_matrix_vector, tensor_map_vector);

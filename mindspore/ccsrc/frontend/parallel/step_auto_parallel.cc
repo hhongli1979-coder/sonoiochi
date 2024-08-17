@@ -297,8 +297,10 @@ void SetLayoutToOperater(const OperatorInfoPtr &operator_info, mindspore::HashMa
   StrategyPtr strategyPtr;
   std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
   std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
-  ExtractUserConfigLayout(attrs, operator_info->inputs_shape(), operator_info->outputs_shape(), &in_tensor_layouts,
-                          &out_tensor_layouts);
+  if (ExtractUserConfigLayout(attrs, operator_info->inputs_shape(), operator_info->outputs_shape(), &in_tensor_layouts,
+                              &out_tensor_layouts) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failure:operator " << operator_info->name() << " extract configured layout failed";
+  }
   Strategies in_strategy;
   (void)std::transform(in_tensor_layouts.begin(), in_tensor_layouts.end(), std::back_inserter(in_strategy),
                        [](const auto &layout) { return layout->get_in_layout_strategy(); });
@@ -322,6 +324,9 @@ void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, const Primit
                               mindspore::HashMap<std::string, ValuePtr> attrs) {
   // In this case, when attrs has out_strategy, the out_strategy will be set to operator
   StrategyPtr strategyPtr;
+  if (!OutStrategyFound(attrs)) {
+    return;
+  }
   strategyPtr = parallel::ExtractStrategy(attrs[OUT_STRATEGY]);
   if (strategyPtr == nullptr) {
     return;
