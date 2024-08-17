@@ -415,7 +415,12 @@ Status ReshapeInfo::ComputeReplaceOp() {
     TensorRedistributionPtr tensor_redistribution =
       this->CreateReshapeTensorRedistribution(!is_generating_costs_, true);
     tensor_redistribution->SetPreAndNextCNode(reshape_input, this->cnode_);
-    if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list) == FAILED) {
+    Shape output_tensor_shape = this->output_layout_.tensor_shape().array();
+
+    bool is_multi_dynamic_reshape =
+      this->input_layout_.tensor_shape().array().size() != this->output_layout_.tensor_shape().array().size() &&
+      std::count(output_tensor_shape.begin(), output_tensor_shape.end(), -1) > 1;
+    if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list, is_multi_dynamic_reshape) == FAILED) {
       if (is_generating_costs_) {
         MS_LOG(DEBUG) << name_ << ": tensor_redistribution init failed.";
       } else {
@@ -427,9 +432,7 @@ Status ReshapeInfo::ComputeReplaceOp() {
     MS_LOG(DEBUG) << name_ << ": output " << output_layout_.ToString();
     MS_LOG(DEBUG) << name_ << ": dev_list " << dev_list.size();
     RedistributionOpListPtr redistribution_oplist_ptr;
-    Shape output_tensor_shape = this->output_layout_.tensor_shape().array();
-    if (this->input_layout_.tensor_shape().array().size() != this->output_layout_.tensor_shape().array().size() &&
-        std::count(output_tensor_shape.begin(), output_tensor_shape.end(), -1) > 1) {
+    if (is_multi_dynamic_reshape) {
       // If only one axis is sharded, and it's const axis, use past solution.
       if (SpecialPatternInTransformer(this->input_layout_, this->output_layout_)) {
         MS_LOG(INFO) << "Match special pattern in transformer.";
@@ -453,7 +456,7 @@ Status ReshapeInfo::ComputeReplaceOp() {
       tensor_redistribution->set_original_reshape_shape(nullptr);
       redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorList();
     }
-    if (!is_generating_costs_ && !tensor_redistribution->IsAssembledStaticShape()) {
+    if (!is_generating_costs_ && !is_multi_dynamic_reshape && !tensor_redistribution->IsAssembledStaticShape()) {
       redistribution_oplist_ptr = TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(
         redistribution_oplist_ptr, tensor_redistribution->input_shape());
     }
