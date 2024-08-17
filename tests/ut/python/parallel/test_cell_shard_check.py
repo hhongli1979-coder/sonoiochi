@@ -18,7 +18,7 @@ import pytest
 import mindspore as ms
 import mindspore.ops as ops
 from mindspore import nn, context, Tensor, Parameter, shard
-
+from mindspore.parallel.shard import Layout
 
 def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
@@ -67,6 +67,22 @@ def add_one_func(x):
 def add_one_func2(x):
     return shard(add_one_func)((None,))(x) + 1
 
+def test_in_strategy_support_layout():
+    """
+    Feature: shard function for cell
+    Description: set in_strategy as layout and pass to the cell shard
+    Expectation: run successfully
+    """
+    set_context(mode=context.PYNATIVE_MODE)
+    layout = Layout((2, 4, 1), ("dp", "mp", "pp"))
+    in_layout = (layout(("dp", "pp"), "mp"), layout("mp", "None"))
+    out_layout = (layout(("dp", "pp"), "mp"))
+    net = NetMul()
+    net.shard(in_strategy=in_layout, out_strategy=out_layout)
+    x = Tensor(np.ones([128, 128]), dtype=ms.float32)
+    y = Tensor(np.ones([128, 128]), dtype=ms.float32)
+    _ = net(x, y)
+    assert True
 
 def test_in_strategy_numbers_check():
     """
