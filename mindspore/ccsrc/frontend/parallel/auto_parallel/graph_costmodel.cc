@@ -287,6 +287,7 @@ void BFSNextNode(
     return;
   }
   if (curr_op->IsReshape()) {
+    MS_EXCEPTION_IF_NULL(next_op);
     if (next_op->IsVirtualOutput() || next_op->IsConcat()) {
       MS_LOG(INFO) << "virtualoutput or concat after reshape, no need set strategy.";
       visited->at(next_op) = true;
