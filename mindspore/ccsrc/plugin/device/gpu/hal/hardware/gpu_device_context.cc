@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License"){}
  * you may not use this file except in compliance with the License.
@@ -810,10 +810,7 @@ void GPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
     opt::CommonFinalOptimization(kernel_graph);
 
     // Graph kernel fusion optimization
-    if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-      graphkernel::GraphKernelOptimize(kernel_graph);
-      kernel_graph->SetExecOrderByDefault();
-    }
+    graphkernel::GraphKernelOptimize(kernel_graph);
 
     // Assign the stream and insert the send/recv node for all reduce kernel, so must be the last in the optimizer.
     device::gpu::AssignGpuStream(kernel_graph);

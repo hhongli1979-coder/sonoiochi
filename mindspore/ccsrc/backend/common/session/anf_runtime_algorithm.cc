@@ -373,6 +373,9 @@ std::vector<std::string> AnfRuntimeAlgorithm::GetAllOutputFormats(const AnfNodeP
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
+  if (build_info == nullptr) {
+    MS_LOG(WARNING) << "GetAllOutputFormats for " << node->fullname_with_scope();
+  }
   MS_EXCEPTION_IF_NULL(build_info);
   auto format = build_info->GetAllOutputFormats();
   return format;

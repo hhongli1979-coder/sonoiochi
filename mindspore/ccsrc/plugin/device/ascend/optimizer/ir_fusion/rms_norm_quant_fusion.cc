@@ -95,9 +95,6 @@ const AnfNodePtr RmsNormQuantFusion::Process(const FuncGraphPtr &graph, const An
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, rms_norm_quant.get());
   rms_norm_quant->set_scope(node->scope());
 
-  auto build_info = GenerateKernelBuildInfo(rms_norm_quant);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, rms_norm_quant.get());
-
   return rms_norm_quant;
 }
 

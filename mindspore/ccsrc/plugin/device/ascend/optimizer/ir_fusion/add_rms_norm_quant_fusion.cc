@@ -128,9 +128,6 @@ const AnfNodePtr AddRmsNormQuantFusion::Process(const FuncGraphPtr &graph, const
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, add_rms_norm_quant.get());
   add_rms_norm_quant->set_scope(node->scope());
 
-  auto build_info = GenerateKernelBuildInfo(add_rms_norm_quant);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_rms_norm_quant.get());
-
   FuncGraphManagerPtr manager = graph->manager();
   auto prim_getitem_2 = std::make_shared<Primitive>("TupleGetItem");
   std::vector<AnfNodePtr> add_result_inputs = {NewValueNode(prim_getitem_2), add_rms_norm_quant,
@@ -138,8 +135,6 @@ const AnfNodePtr AddRmsNormQuantFusion::Process(const FuncGraphPtr &graph, const
   auto add_result = graph->NewCNode(add_result_inputs);
   common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
   add_result->set_scope(tensor_add->scope());
-  build_info = GenerateKernelBuildInfo(add_result);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
   (void)manager->Replace(tensor_add, add_result);
 
   auto prim_getitem_0 = std::make_shared<Primitive>("TupleGetItem");
@@ -148,8 +143,6 @@ const AnfNodePtr AddRmsNormQuantFusion::Process(const FuncGraphPtr &graph, const
   auto quant_result = graph->NewCNode(quant_result_inputs);
   common::AnfAlgo::SetOutputTypeAndDetailShape(quant_result_types, quant_result_shapes, quant_result.get());
   quant_result->set_scope(node->scope());
-  build_info = GenerateKernelBuildInfo(quant_result);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, quant_result.get());
 
   return quant_result;
 }

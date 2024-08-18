@@ -90,9 +90,6 @@ const AnfNodePtr AddRmsNormFusion::Process(const FuncGraphPtr &graph, const AnfN
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, add_rms_norm.get());
   add_rms_norm->set_scope(node->scope());
 
-  auto build_info = GenerateKernelBuildInfo(add_rms_norm);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_rms_norm.get());
-
   FuncGraphManagerPtr manager = graph->manager();
 
   auto prim_getitem = std::make_shared<Primitive>("TupleGetItem");
@@ -102,9 +99,6 @@ const AnfNodePtr AddRmsNormFusion::Process(const FuncGraphPtr &graph, const AnfN
 
   common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
   add_result->set_scope(tensor_add->scope());
-
-  build_info = GenerateKernelBuildInfo(add_result);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
 
   (void)manager->Replace(tensor_add, add_result);
 

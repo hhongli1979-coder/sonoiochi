@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,14 +16,18 @@
 #include "backend/common/graph_kernel/adapter/graph_kernel_optimization.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <limits>
+#include <sstream>
 #include <vector>
 #include <string>
 #include <memory>
 
+#include "ir/anf.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "ir/func_graph.h"
+#include "utils/log_adapter.h"
 #include "utils/ms_context.h"
-#include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/graph_kernel/add_atomic_clean.h"
 #include "backend/common/graph_kernel/add_stitch_atomic_clean_gpu.h"
 #include "backend/common/graph_kernel/core/arithmetic_simplify.h"
@@ -80,6 +84,9 @@
 #include "backend/common/graph_kernel/adapter/split_model_ascend.h"
 #include "backend/common/graph_kernel/adapter/split_model_cpu.h"
 #include "backend/common/graph_kernel/adapter/split_model_gpu.h"
+
+#include "backend/common/graph_kernel/core/graph_kernel_pass_holder.h"
+
 namespace mindspore::graphkernel {
 using opt::CommonSubexpressionElimination;
 using opt::GetitemTuple;
@@ -88,14 +95,90 @@ using opt::GraphOptimizer;
 namespace {
 auto constexpr PARALLEL_OPS_LIMIT = 7;
 inline unsigned int GetPassLevelByFlag(bool flag) { return flag ? OptLevel_1 : OptLevel_MAX; }
+
+class FixKernelInfo : public opt::Pass {
+ public:
+  FixKernelInfo() : Pass("fix_kernel_info") {}
+  ~FixKernelInfo() override = default;
+  bool Run(const FuncGraphPtr &func_graph) override {
+    auto mng = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(mng);
+    bool changed = false;
+    auto todos = TopoSort(func_graph->get_return());
+    for (const auto &node : todos) {
+      if (!node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
+        continue;
+      }
+
+      auto kernel_info = node->kernel_info_ptr();
+      if (kernel_info != nullptr && kernel_info->has_build_info()) {
+        continue;
+      }
+      MS_LOG(WARNING) << "Fix kernel info for " << node->fullname_with_scope();
+      Callback::Instance()->ResetKernelInfo(node);
+      changed = true;
+    }
+
+    return changed;
+  }
+};
 }  // namespace
 
-void GraphKernelOptimizer::Init() const {
+void GraphKernelOptimizer::Phase2Init() const {
   // register split model here to ensure that the correct split model will be invoked
   // when import mindspore and lite in the same process
   SPLIT_MODEL_REGISTER(kAscendDevice, inner::SplitModelAscend);
   SPLIT_MODEL_REGISTER(kCPUDevice, inner::SplitModelCpu);
   SPLIT_MODEL_REGISTER(kGPUDevice, inner::SplitModelGpu);
+}
+
+PassManagerPtr GraphKernelOptimizer::FusionProcess() const {
+  auto pm = std::make_shared<GraphKernelPassManager>(std::numeric_limits<size_t>::max(), "fusion");
+
+  auto common_passes_holder = GraphKenrelPassRepo::GetInstance().Get(Backend::Common);
+  if (common_passes_holder != nullptr) {
+    auto passes = common_passes_holder->GetFusionPasses();
+    for (const auto &pass : passes) {
+      pm->Add(pass, OptLevel_0);
+    }
+  }
+
+  auto cpu_passes_holder = GraphKenrelPassRepo::GetInstance().Get(Backend::Cpu);
+  if (cpu_passes_holder != nullptr) {
+    auto passes = cpu_passes_holder->GetFusionPasses();
+    for (const auto &pass : passes) {
+      pm->Add(pass, OptLevel_0, is_cpu);
+    }
+  }
+
+  auto gpu_passes_holder = GraphKenrelPassRepo::GetInstance().Get(Backend::Gpu);
+  if (gpu_passes_holder != nullptr) {
+    auto passes = gpu_passes_holder->GetFusionPasses();
+    for (const auto &pass : passes) {
+      pm->Add(pass, OptLevel_0, is_gpu);
+    }
+  }
+
+  auto ascend_passes_holder = GraphKenrelPassRepo::GetInstance().Get(Backend::Ascend);
+  if (ascend_passes_holder != nullptr) {
+    auto passes = ascend_passes_holder->GetFusionPasses();
+    for (const auto &pass : passes) {
+      pm->Add(pass, OptLevel_0, is_ascend);
+    }
+  }
+
+  if (auto passes = pm->Passes(); !passes.empty()) {
+    std::ostringstream ss;
+    for (size_t i = 0; i < passes.size() - 1; ++i) {
+      ss << passes[i]->name() << ",";
+    }
+    ss << passes.back()->name();
+    MS_LOG(INFO) << "graph kernel passes: " << ss.str() << ".";
+
+    pm->Add(std::make_shared<FixKernelInfo>(), OptLevel_0);
+  }
+
+  return pm;
 }
 
 PassManagerPtr GraphKernelOptimizer::PreProcess() const {
@@ -324,28 +407,53 @@ PassManagerPtr GraphKernelOptimizer::KernelPacket() const {
   return pm;
 }
 
-void GraphKernelOptimizer::Run(const KernelGraphPtr &kernel_graph) {
+void GraphKernelOptimizer::Init(const KernelGraphPtr &kernel_graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  is_gpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
   is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  is_cpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   is_ge = (is_ascend && (context_ptr->backend_policy() == "ge") && kernel_graph->is_graph_run_mode());
+  is_gpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
+  is_cpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
   is_dvm = (GraphKernelFlags::GetInstance().kernel_generator == "DVM");
-  auto cb = Callback::Instance();
-  if (is_ge) {
-    Callback::RegImpl(std::make_shared<CallbackImplWithInferShape>());
-  }
+}
 
+void GraphKernelOptimizer::RunPhase1(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   auto parent_graph = kernel_graph->parent_graph().lock();
   FuncGraphManagerPtr parent_manager = nullptr;
   if (parent_graph != nullptr && parent_graph->manager() != nullptr) {
     parent_manager = parent_graph->manager();
   }
 
-  Init();
+  auto optimizer = std::make_shared<GraphOptimizer>("graph_kernel_optimizer_phase1");
+  optimizer->AddPassManager(FusionProcess());
 
-  auto optimizer = std::make_shared<GraphOptimizer>("graph_kernel_optimizer");
+  auto mng = GkUtils::GetFuncGraphManager(kernel_graph);
+  GkUtils::UpdateFuncGraphManager(mng, kernel_graph);
+  (void)optimizer->Optimize(kernel_graph);
+
+  if (parent_graph != nullptr) {
+    parent_graph->set_manager(parent_manager);
+  }
+}
+
+void GraphKernelOptimizer::RunPhase2(const KernelGraphPtr &kernel_graph) {
+  auto cb = Callback::Instance();
+  if (is_ge) {
+    Callback::RegImpl(std::make_shared<CallbackImplWithInferShape>());
+  }
+
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto parent_graph = kernel_graph->parent_graph().lock();
+  FuncGraphManagerPtr parent_manager = nullptr;
+  if (parent_graph != nullptr && parent_graph->manager() != nullptr) {
+    parent_manager = parent_graph->manager();
+  }
+
+  Phase2Init();
+
+  auto optimizer = std::make_shared<GraphOptimizer>("graph_kernel_optimizer_phase2");
   optimizer->AddPassManager(PreProcess());
   optimizer->AddPassManager(Cluster());
   optimizer->AddPassManager(HighLevelOpt1());
@@ -375,9 +483,24 @@ void GraphKernelOptimizer::RunKernelPacket(const KernelGraphPtr &kernel_graph) {
   (void)optimizer->Optimize(kernel_graph);
 }
 
-void GraphKernelOptimize(const KernelGraphPtr &kernel_graph) {
+void GraphKernelOptimize(const KernelGraphPtr &kernel_graph,
+                         const std::function<bool(const GraphKernelFlags &)> &check_func,
+                         const std::function<void()> &other_func) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+
   GraphKernelOptimizer graph_kernel_optimizer;
-  graph_kernel_optimizer.Run(kernel_graph);
+  graph_kernel_optimizer.Init(kernel_graph);
+  graph_kernel_optimizer.RunPhase1(kernel_graph);
+
+  if (const auto &gk = graphkernel::GraphKernelFlags::GetInstance(); gk.IsEnableGraphKernel()) {
+    if (check_func == nullptr || check_func(gk)) {
+      graph_kernel_optimizer.RunPhase2(kernel_graph);
+    } else if (other_func != NULL) {
+      other_func();
+    }
+  }
+
+  kernel_graph->SetExecOrderByDefault();
 }
 
 void KernelPacketOptimize(const KernelGraphPtr &kernel_graph) {

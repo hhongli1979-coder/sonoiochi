@@ -83,8 +83,6 @@ const AnfNodePtr SplitConcatFusion::Process(const FuncGraphPtr &graph, const Anf
   first_reshape_shapes.push_back(std::make_shared<abstract::TensorShape>(target_shape1));
   common::AnfAlgo::SetOutputTypeAndDetailShape(first_reshape_types, first_reshape_shapes, first_reshape.get());
   first_reshape->set_scope(node->scope());
-  auto build_info = GenerateKernelBuildInfo(first_reshape);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, first_reshape.get());
 
   ShapeVector target_axis = {1, 0, 2};
   auto transpose_prim = std::make_shared<Primitive>(prim::kPrimTranspose->name());
@@ -97,8 +95,6 @@ const AnfNodePtr SplitConcatFusion::Process(const FuncGraphPtr &graph, const Anf
   tranpose_shapes.push_back(std::make_shared<abstract::TensorShape>(target_axis));
   common::AnfAlgo::SetOutputTypeAndDetailShape(tranpose_types, tranpose_shapes, tranpose_node.get());
   tranpose_node->set_scope(node->scope());
-  build_info = GenerateKernelBuildInfo(tranpose_node);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, tranpose_node.get());
 
   auto reshape2_prim = std::make_shared<Primitive>("Reshape");
   inputs = {NewValueNode(reshape2_prim), tranpose_node, CreateShapeValueNode(graph, target_shape2, false)};
@@ -111,8 +107,6 @@ const AnfNodePtr SplitConcatFusion::Process(const FuncGraphPtr &graph, const Anf
   common::AnfAlgo::SetOutputTypeAndDetailShape(second_reshape_types, second_reshape_shapes, second_reshape.get());
   second_reshape->set_scope(node->scope());
 
-  build_info = GenerateKernelBuildInfo(second_reshape);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, second_reshape.get());
   return second_reshape;
 }
 }  // namespace opt

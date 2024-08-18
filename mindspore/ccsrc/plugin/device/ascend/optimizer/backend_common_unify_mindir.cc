@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 #include "plugin/device/ascend/optimizer/backend_common_unify_mindir.h"
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
@@ -73,6 +74,8 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_elemwise_fusion.h"
 #include "utils/phase.h"
+
+#include "backend/common/graph_kernel/core/graph_kernel_pass_holder.h"
 
 namespace mindspore {
 namespace opt {
@@ -143,8 +146,6 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::SyncBnGradSplit>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AdaptiveMaxPool2DGeFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::FlashAttentionFusionV1>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::FlashAttentionFusionV2>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulReduceScatterFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AllGatherMatmulFusion>());
   // kbk aclnn
@@ -153,28 +154,6 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
     (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatMulAllReduceFusion>());
   }
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::CentralizationMindIR>());
-#ifdef ENABLE_INTERNAL_KERNELS
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddLayernormFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddLayernormV3Fusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddLayernormExtFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::InferenceSwiGLUFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::InferenceMatmulSplitFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddLayernormFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::ShapeReshapeFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::ShapeReshapeFusion2>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddRmsNormQuantFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::RmsNormQuantFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddRmsNormFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddCastRmsNormCastFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatMulAllReduceFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::SplitConcatFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemBiasaddFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemAddFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemReluFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemGeluFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::QbmmAddFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::QbmmAllReduceAddFusion>());
-#endif  // ENABLE_INTERNAL_KERNELS
 }
 
 void AscendUnfoldInputsForSpecialNodes(const KernelGraphPtr &kernel_graph) {
@@ -207,5 +186,47 @@ void AscendUnfoldInputsForSpecialNodes(const KernelGraphPtr &kernel_graph) {
 #endif
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UnfoldInputsForSpecialNodes", 0, 0, 1);
 }
+
+class AscendTransformPassHolder : public graphkernel::TransformPassHolder {
+ public:
+  AscendTransformPassHolder() = default;
+  ~AscendTransformPassHolder() override = default;
+
+  std::vector<opt::PassPtr> GetFusionPasses() override {
+    static std::vector<opt::PassPtr> passes;
+
+    if (passes.empty()) {
+      passes.push_back(std::make_shared<opt::FlashAttentionFusionV1>());
+      passes.push_back(std::make_shared<opt::FlashAttentionFusionV2>());
+
+#ifdef ENABLE_INTERNAL_KERNELS
+      passes.push_back(std::make_shared<opt::AddLayernormFusion>());
+      passes.push_back(std::make_shared<opt::AddLayernormV3Fusion>());
+      passes.push_back(std::make_shared<opt::AddLayernormExtFusion>());
+      passes.push_back(std::make_shared<opt::InferenceSwiGLUFusion>());
+      passes.push_back(std::make_shared<opt::InferenceMatmulSplitFusion>());
+      passes.push_back(std::make_shared<opt::AddLayernormFusion>());
+      passes.push_back(std::make_shared<opt::ShapeReshapeFusion>());
+      passes.push_back(std::make_shared<opt::ShapeReshapeFusion2>());
+      passes.push_back(std::make_shared<opt::AddRmsNormQuantFusion>());
+      passes.push_back(std::make_shared<opt::RmsNormQuantFusion>());
+      passes.push_back(std::make_shared<opt::AddRmsNormFusion>());
+      passes.push_back(std::make_shared<opt::AddCastRmsNormCastFusion>());
+      passes.push_back(std::make_shared<opt::MatMulAllReduceFusion>());
+      passes.push_back(std::make_shared<opt::SplitConcatFusion>());
+      passes.push_back(std::make_shared<opt::MatmulElemBiasaddFusion>());
+      passes.push_back(std::make_shared<opt::MatmulElemAddFusion>());
+      passes.push_back(std::make_shared<opt::MatmulElemReluFusion>());
+      passes.push_back(std::make_shared<opt::MatmulElemGeluFusion>());
+      passes.push_back(std::make_shared<opt::QbmmAddFusion>());
+      passes.push_back(std::make_shared<opt::QbmmAllReduceAddFusion>());
+#endif  // ENABLE_INTERNAL_KERNELS
+    }
+
+    return passes;
+  }
+};
+
+GRAPH_KERNEL_PASS_HOLDER_REGISTER(graphkernel::Backend::Ascend, AscendTransformPassHolder);
 }  // namespace opt
 }  // namespace mindspore
