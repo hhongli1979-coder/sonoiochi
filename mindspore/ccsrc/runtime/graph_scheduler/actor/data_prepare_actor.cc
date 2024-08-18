@@ -871,7 +871,7 @@ void UpdateLLMMaxSequenceLength(const std::vector<TensorPtr> &host_tensors, bool
 
   auto query_seq_length_idx = llm_manager.get_query_seq_length_graph_input_index();
   // query_seq_length_idx >= 0 means enable multi-level seq length
-  if (query_seq_length_idx >= 0) {
+  if (query_seq_length_idx >= 0 && IntToSize(query_seq_length_idx) < host_tensors.size()) {
     auto seq_length_tensor = host_tensors[query_seq_length_idx];
     auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
     auto seq_length_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
