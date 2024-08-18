@@ -13,6 +13,10 @@ paged_attention:
               :math:`(num\_tokens, max_num_blocks_per_batch)`.
             context_lens (Tensor): The context length of each sequence with data type of int32.
               :math:`(num\_tokens,)`.
+            attn_mask (Tensor): The lookahead mask with data type of float16. Default is None.
+              :math:`(num\_tokens, max_context_lens)`.
+            q_seq_lens (Tensor): The query length of each sequence with data type of int32. Default is None.
+              :math:`(batch,)`.
                         
         Outputs:
             attention output.
