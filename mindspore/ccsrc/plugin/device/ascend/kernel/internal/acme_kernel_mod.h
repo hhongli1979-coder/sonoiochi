@@ -93,6 +93,10 @@ using AcmeKernelModPtrList = std::vector<AcmeKernelModPtr>;
   MS_KERNEL_FACTORY_REG(AcmeKernelMod, PRIM_NAME_STR, DERIVE);           \
   const static NameMappingRegistrar g_##PRIM_NAME_STR##_ms_to_acme_mapper(#PRIM_NAME_STR, ACME_NAME_VAR);
 
+#define MS_ACME_KERNEL_FACTORY_REG_V2(PRIM_NAME_STR, ACME_NAME_VAR, ACME_NAME_NZ_VAR, DERIVE) \
+  MS_KERNEL_FACTORY_REG(AcmeKernelMod, PRIM_NAME_STR, DERIVE);           \
+  const static NameMappingRegistrar g_##PRIM_NAME_STR##_ms_to_acme_mapper(#PRIM_NAME_STR, ACME_NAME_VAR, ACME_NAME_NZ_VAR);
+
 #define DECLARE_ACME_KERNEL_MOD(NAME)                                                     \
   class Acme##NAME : public AcmeKernelMod {                                               \
    public:                                                                                \

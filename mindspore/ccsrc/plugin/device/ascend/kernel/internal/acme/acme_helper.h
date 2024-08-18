@@ -23,6 +23,7 @@
 #include "include/api/format.h"
 #include "ir/dtype/type_id.h"
 #include "mindapi/base/shape_vector.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -56,11 +57,26 @@ class NameMapper {
   }
 
   inline std::string GetAcmeName(const std::string &ms_name) const {
-    auto iter = ms_to_acme_mapper_.find(ms_name);
-    if (iter == ms_to_acme_mapper_.end()) {
-      return "";
+    std::string acme_name = "";
+    if (mindspore::MsContext::GetInstance()->ascend_soc_version() == "ascend310p") {
+      acme_name = GetAcmeNzName(ms_name);
+      if (!acme_name.empty()) {
+        return acme_name;
+      }
     }
 
+    auto iter = ms_to_acme_mapper_.find(ms_name);
+    if (iter != ms_to_acme_mapper_.end()) {
+      acme_name = iter->second;
+    }
+    return acme_name;
+  }
+
+  inline std::string GetAcmeNzName(const std::string &ms_name) const {
+    auto iter = ms_to_acme_nz_mapper_.find(ms_name);
+    if (iter == ms_to_acme_nz_mapper_.end()) {
+      return "";
+    }
     return iter->second;
   }
 
@@ -68,14 +84,23 @@ class NameMapper {
     ms_to_acme_mapper_[ms_name] = acme_name;
   }
 
+  inline void Insert(const std::string &ms_name, const std::string &acme_name, const std::string &acme_nz_name) {
+    ms_to_acme_mapper_[ms_name] = acme_name;
+    ms_to_acme_nz_mapper_[ms_name] = acme_nz_name;
+  }
+
  private:
   std::unordered_map<std::string, std::string> ms_to_acme_mapper_;
+  std::unordered_map<std::string, std::string> ms_to_acme_nz_mapper_;
 };
 
 class NameMappingRegistrar {
  public:
   NameMappingRegistrar(const std::string &ms_name, const std::string &acme_name) {
     NameMapper::GetInstance().Insert(ms_name, acme_name);
+  }
+  NameMappingRegistrar(const std::string &ms_name, const std::string &acme_name, const std::string &acme_nz_name) {
+    NameMapper::GetInstance().Insert(ms_name, acme_name, acme_nz_name);
   }
   ~NameMappingRegistrar() = default;
 };
