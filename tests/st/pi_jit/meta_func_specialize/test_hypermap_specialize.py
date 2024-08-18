@@ -33,7 +33,7 @@ def skip_if_python_version_too_high():
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_hypermap_specialize_param():
     """
-    Feature: Hypermap specialize
+    Feature: HyperMap specialize
     Description: Test hypermap with control flow.
     Expectation: No exception.
     """
