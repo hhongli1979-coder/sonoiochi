@@ -21,7 +21,7 @@ from dump_test_utils import generate_dump_json
 from test_ge_dump import check_ge_dump_structure_acl
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='allcards', essential_mark='essential')
 def test_dump_hccl():
     """
     Feature: Test acl dump for hccl operator.

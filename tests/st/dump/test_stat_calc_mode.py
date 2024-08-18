@@ -142,7 +142,7 @@ def test_kbk_stat_calc_mode_dump():
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_kbk_stat_calc_mode_l2_dump():
     """
     Feature: kbyk statistic dump support host l2 value dump.
@@ -178,7 +178,7 @@ def test_kbk_stat_calc_mode_l2_dump():
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_kbk_stat_calc_mode_l2_dump_device():
     """
     Feature: kbyk statistic dump support device l2 value dump.
@@ -214,7 +214,7 @@ def test_kbk_stat_calc_mode_l2_dump_device():
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_kbk_stat_calc_with_inf():
     """
     Feature: kbyk statistic dump support device l2 value dump.
@@ -262,7 +262,7 @@ def test_kbk_stat_calc_with_inf():
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_kbk_stat_calc_with_nan():
     """
     Feature: kbyk statistic dump support device l2 value dump.
