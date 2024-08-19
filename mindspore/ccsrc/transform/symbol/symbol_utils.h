@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_SYMBOL_SYMBOL_UTILS_H_
 #define MINDSPORE_CCSRC_TRANSFORM_SYMBOL_SYMBOL_UTILS_H_
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include "utils/log_adapter.h"
 
 template <typename Function, typename... Args>
@@ -38,9 +40,7 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
 }
 
 template <typename Function>
-bool HasAscendApi(Function f) {
-  return f != nullptr;
-}
+bool HasAscendApi(Function f, const char *func_name);
 
 namespace mindspore {
 namespace transform {
@@ -48,11 +48,13 @@ namespace transform {
 #define CALL_ASCEND_API(func_name, ...) \
   RunAscendApi(mindspore::transform::func_name##_, FILE_NAME, __LINE__, __FUNCTION__, #func_name, ##__VA_ARGS__)
 
-#define HAS_ASCEND_API(func_name) HasAscendApi(mindspore::transform::func_name##_)
+#define HAS_ASCEND_API(func_name) HasAscendApi(mindspore::transform::func_name##_, #func_name)
 
 std::string GetAscendPath();
 void *GetLibHandler(const std::string &lib_path);
 void LoadAscendApiSymbols();
+void SetSocVersionName(std::string soc_version);
+void RegisterApiDisablePlatform(std::string api_name, std::unordered_set<std::string> disbale_platform);
 }  // namespace transform
 }  // namespace mindspore
 

@@ -587,6 +587,7 @@ void SetContextSocVersion(MsContext *ctx) {
   } else {
     ctx->set_ascend_soc_version(iter->second);
   }
+  mindspore::transform::SetSocVersionName(ctx->ascend_soc_version());
 }
 }  // namespace
 
