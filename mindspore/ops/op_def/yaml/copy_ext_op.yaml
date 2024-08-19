@@ -7,10 +7,10 @@ copy_ext:
       dtype: tensor
   args_signature:
     rw_write: variable
-  inplace: variable
   returns:
-    variable:
+    output:
       dtype: tensor
+      inplace: variable
   labels:
     side_effect_mem: True
   class:
