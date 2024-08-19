@@ -1,0 +1,81 @@
+op_name: Pow
+genonnx:
+  - model_name: pow_fp32_dyn.onnx
+    node_param:
+      inputs: ["X", "Y"]
+      outputs: ["Z"]
+      attributes: None
+    graph_param:
+      inputs:
+        - name: X
+          data_type: 1 #支持FP32,FP16
+          dims: [None, None]
+        - name: Y
+          data_type: 1 #支持FP32,FP16
+          dims: [None, None]
+      outputs:
+        - name: Z
+          data_type: 1
+          dims: [None, None]
+      initializer: None
+  - model_name: pow_fp32_fix.onnx
+    node_param:
+      inputs: ["X", "Y"]
+      outputs: ["Z"]
+      attributes: None
+    graph_param:
+      inputs:
+        - name: X
+          data_type: 1 #支持FP32,FP16
+          dims: [256, 256]
+        - name: Y
+          data_type: 1 #支持FP32,FP16
+          dims: [256, 256]
+      outputs:
+        - name: Z
+          data_type: 1
+          dims: [256, 256]
+      initializer: None
+#可不可以生成测试数据统一为FP32，执行时转FP16
+#测试用例，
+# 不同的静态动态模型是否可以共用同一组数据？
+gengold:
+  - gold_name: pow_fp32_dyn_gold_1
+    in_model: pow_fp32_dyn.onnx #测试用例属于conv1_fp32.onnx 测试套
+    input_dtypes: [1, 1]
+    input_shapes: [[128, 128], [128, 128]] # 模型如果有多个输入的tensor 例如:add，输入shape在一个list中
+  - gold_name: pow_fp32_fix_gold_1
+    in_model: pow_fp32_fix.onnx
+    input_dtypes: [1, 1]
+    input_shapes: [[256, 256], [256, 256]]
+
+# 转换有三种转换类型：
+# 1. 动态shape的onnx模型转动态ms模型
+# 2. 动态shape的onnx模型转静态ms模型
+# 3. 静态shape的onnx模型转静态ms模型
+convert:
+  - out_model: pow_fp32_dyn_2_dyn.ms
+    in_model: pow_fp32_dyn.onnx
+    input_shapes: None
+
+  - out_model: pow_fp32_dyn_2_fix.ms
+    in_model: pow_fp32_dyn.onnx
+    input_shapes: X:128,128;Y:128,128
+
+  - out_model: pow_fp32_fix_2_fix.ms
+    in_model: pow_fp32_fix.onnx
+    input_shapes: None
+
+run:
+  - in_model: pow_fp32_dyn_2_dyn.ms
+    gold_in: pow_fp32_dyn_gold_1
+    dtypes: 1
+    input_shapes: X:128,128;Y:128,128
+  - in_model: pow_fp32_dyn_2_fix.ms
+    gold_in: pow_fp32_dyn_gold_1
+    dtypes: 1
+    input_shapes: None
+  - in_model: pow_fp32_fix_2_fix.ms
+    gold_in: pow_fp32_fix_gold_1
+    dtypes: 1
+    input_shapes: None

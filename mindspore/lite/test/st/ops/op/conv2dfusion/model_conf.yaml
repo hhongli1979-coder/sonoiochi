@@ -1,0 +1,95 @@
+op_name: Conv
+genonnx:
+  #方案一：一个模型配置对应一个测试套，一个模型配置包含不同的测试用例
+  #不同的模型配置，使用 - 并列（优点：清晰，python解析方便。 缺点：配置信息冗余，如inputs）。
+  #方案二：不同的模型配置在模型中使用[]列表并列（优点：配置冗余信息少。缺点：不易理解，不够清晰，解析麻烦）
+  - model_name: conv1_fp32_dyn.onnx
+    node_param:
+      inputs: ["X", "W", "B"]
+      outputs: ["Y"]
+      attributes:
+        auto_pad: SAME_LOWER
+        group: 1
+        strides: [16, 16]
+    graph_param:
+      inputs:
+        - name: X
+          data_type: 1
+          dims: [None, None, None, None]
+      outputs:
+        - name: Y
+          data_type: 1
+          dims: [None, None, None, None]
+      initializer:
+        - name: W
+          data_type: 1
+          dims: [1, 3, 3, 3]
+        - name: B
+          data_type: 1
+          dims: [1]
+  - model_name: conv1_fp32_fix.onnx
+    node_param:
+      inputs: ["X", "W", "B"]
+      outputs: ["Y"]
+      attributes:
+        auto_pad: SAME_LOWER
+        group: 1
+        strides: [1, 1]
+    graph_param:
+      inputs:
+        - name: X
+          data_type: 1
+          dims: [128, 3, 256, 256]
+      outputs:
+        - name: Y
+          data_type: 1
+          dims: [128, 1, 256, 256]
+      initializer:
+        - name: W
+          data_type: 1
+          dims: [1, 3, 3, 3]
+        - name: B
+          data_type: 1
+          dims: [1]
+
+#测试用例
+gengold:
+  - gold_name: conv1_fp32_dyn_gold_1
+    in_model: conv1_fp32_dyn.onnx
+    input_dtypes: [1]
+    input_shapes: [[128, 3, 256, 256]] # 模型如果有多个输入的tensor 例如:add，输入shape在一个list中
+  - gold_name: conv1_fp32_fix_gold_1
+    in_model: conv1_fp32_fix.onnx
+    input_dtypes: [1]
+    input_shapes: [[128, 3, 256, 256]]
+
+# 转换有三种转换类型：
+# 1. 动态shape的onnx模型转动态ms模型
+# 2. 动态shape的onnx模型转静态ms模型
+# 3. 静态shape的onnx模型转静态ms模型
+convert:
+  - out_model: conv1_fp32_dyn_2_dyn.ms
+    in_model: conv1_fp32_dyn.onnx
+    input_shapes: None
+
+  - out_model: conv1_fp32_dyn_2_fix.ms
+    in_model: conv1_fp32_dyn.onnx
+    input_shapes: X:128,3,256,256
+
+  - out_model: conv1_fp32_fix_2_fix.ms
+    in_model: conv1_fp32_fix.onnx
+    input_shapes: None
+
+run:
+  - in_model: conv1_fp32_dyn_2_dyn.ms
+    gold_in: conv1_fp32_dyn_gold_1
+    dtypes: 1
+    disabled: on
+  - in_model: conv1_fp32_dyn_2_fix.ms
+    gold_in: conv1_fp32_dyn_gold_1
+    dtypes: 1
+    disabled: on
+  - in_model: conv1_fp32_fix_2_fix.ms
+    gold_in: conv1_fp32_fix_gold_1
+    dtypes: 1
+    disabled: on
