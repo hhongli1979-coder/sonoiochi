@@ -29,5 +29,11 @@ Pipeline::Pipeline()
         std::make_shared<runtime::AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend)),
       backend_stage_(std::make_shared<runtime::AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend)),
       launch_stage_(std::make_shared<runtime::AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)) {}
+
+void Pipeline::SetSpin(bool spin) {
+  frontend_stage_->SetSpin(spin);
+  backend_stage_->SetSpin(spin);
+  launch_stage_->SetSpin(spin);
+}
 }  // namespace runtime
 }  // namespace mindspore
