@@ -552,8 +552,19 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     PROF_END(CompileSubGraph);
   }
 
+  if(!use_kbk_compile_cache){
+    std::vector<KernelGraphPtr> graphs;
+    for (const auto &pair : graph_id_to_device_context_) {
+      (void)graphs.emplace_back(graph_compiler_->Fetch(pair.first));
+    }
+    MS_LOG(WARNING)<<"Start cache backend kernel graph.";
+    graph_compiler_->CacheGraphKbk(graphs);
+    MS_LOG(WARNING)<<"End cache backend kernel graph.";
+  }
+
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
+  MS_LOG(WARNING) << "Status record: construct the graph compiler info.";
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   if ((ms_execution_mode_ == kGraphMode ||
        (ms_execution_mode_ == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
@@ -1597,9 +1608,6 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
     }
     ++graph_index;
   }
-
-  graph_compiler_->CacheGraphKbk(graphs);
-
   auto parser = std::make_shared<ControlNodeParser>();
   const auto &root_output =
     common::AnfAlgo::VisitKernelWithReturnType(root_graph->output(), 0, false, {prim::kPrimTupleGetItem}).first;

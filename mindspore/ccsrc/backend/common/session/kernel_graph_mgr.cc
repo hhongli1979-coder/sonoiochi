@@ -1408,8 +1408,11 @@ CNodePtr KernelGraphMgr::CreateSwitchInput(const CNodePtr &cnode, const AnfNodeP
   return partial_node;
 }
 
-void KernelGraphMgr::CacheKernelGraph(const KernelGraphPtr &kg) {
-  MS_EXCEPTION_IF_NULL(kg);
+void KernelGraphMgr::CacheKernelGraph(const std::vector<KernelGraphPtr> &kgs) {
+  if (kgs.empty() || kgs[0] == nullptr) {
+    MS_LOG(EXCEPTION) << "Invalid kernel graphs for cache.";
+  }
+  const auto &kg = kgs[0];
   auto &context = CompileCacheContext::GetInstance();
   auto fg = context.FrontGraph();
   if (!fg) {
@@ -2230,11 +2233,13 @@ void HandleGraphInputsOutputs(const nlohmann::json &graph_json, KernelGraph *gra
                           [](const auto &val) { return val; }));
     *mutable_valid_inputs = valid_inputs;
   }
-  const auto &front_graph_name = graph_json[kCorrespondFrontendGraph];
-  const auto &front_graph_node = context.FindFrontNodeByFrontName(front_graph_name);
-  FuncGraphPtr front_graph = GetValueNode<FuncGraphPtr>(front_graph_node);
-  MS_EXCEPTION_IF_NULL(front_graph);
-  graph->FrontBackendMapAdd(front_graph->get_return(), graph->get_return());
+  if (graph_json.contains(kCorrespondFrontendGraph)) {
+    const auto &front_graph_name = graph_json[kCorrespondFrontendGraph];
+    const auto &front_graph_node = context.FindFrontNodeByFrontName(front_graph_name);
+    FuncGraphPtr front_graph = GetValueNode<FuncGraphPtr>(front_graph_node);
+    MS_EXCEPTION_IF_NULL(front_graph);
+    graph->FrontBackendMapAdd(front_graph->get_return(), graph->get_return());
+  }
 }
 
 void HandleGraphSimpleAttr(const nlohmann::json &graph_json, KernelGraph *graph) {
@@ -2393,13 +2398,15 @@ void HandleGraphComplexAttr(const mindspore::HashMap<GraphId, std::shared_ptr<Ke
   MS_LOG(INFO) << "Handle graph " << graph->ToString() << " complex attr.";
   auto &context = CompileCacheContext::GetInstance();
   std::vector<CNodePtr> execution_order;
-  const auto &execution_order_json = graph_json[kExecutionOrder];
-  for (const auto &order : execution_order_json) {
-    auto node = context.FindBackNodeByBackName(order);
-    MS_EXCEPTION_IF_NULL(node);
-    execution_order.push_back(node->cast<CNodePtr>());
+  if (graph_json.contains(kExecutionOrder)) {
+    const auto &execution_order_json = graph_json[kExecutionOrder];
+    for (const auto &order : execution_order_json) {
+      auto node = context.FindBackNodeByBackName(order);
+      MS_EXCEPTION_IF_NULL(node);
+      execution_order.push_back(node->cast<CNodePtr>());
+    }
+    graph->set_execution_order(execution_order);
   }
-  graph->set_execution_order(execution_order);
   if (graph_json.contains(kCommSubGraphIds)) {
     const auto &comm_sub_grpah_ids_json = graph_json[kCommSubGraphIds];
     for (const auto &iter : comm_sub_grpah_ids_json) {
@@ -2471,44 +2478,49 @@ void HandleGraphComplexAttr(const mindspore::HashMap<GraphId, std::shared_ptr<Ke
 }
 
 bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_json) {
-  auto &context = CompileCacheContext::GetInstance();
   for (auto &[graph_name, graph_json] : model_json.items()) {
     MS_LOG(DEBUG) << "Parse graph " << graph_name << " nodes and attrs.";
-    KernelGraphPtr graph = graphs_.at(graph_json[kGraphId]);
-    MS_EXCEPTION_IF_NULL(graph);
-    HandleGraphInputsOutputs(graph_json, graph.get());
-    const auto &back_to_front = graph_json[kBackendFrontAnf];
-    for (const auto &[back_node_name, front_node_name] : back_to_front.items()) {
-      auto back_node = context.FindBackNodeByBackName(back_node_name);
-      if (!back_node) {
-        MS_LOG(EXCEPTION) << "The backend node is nullptr, its unique name is " << back_node_name;
-      }
-      auto front_node = context.FindFrontNodeByFrontName(front_node_name);
-      if (!front_node) {
-        MS_LOG(EXCEPTION) << "The frontend node is nullptr, its unique name is " << front_node_name;
-      }
-      if (graph->FrontendNodeExistInFrontBackendMap(front_node)) {
-        if (graph->BackendNodeExistInFrontBackendMap(back_node)) {
-          continue;
-        }
-        auto old_back_node = graph->GetBackendAnfByFrontAnf(front_node);
-        graph->FrontBackendMapAdd(old_back_node, back_node);
-      } else {
-        graph->FrontBackendMapAdd(front_node, back_node);
-      }
-    }
-    HandleGraphSimpleAttr(graph_json, graph.get());
-    HandleGraphComplexAttr(graphs_, graph_json, graph.get());
-
-    FuncGraphManagerPtr manager = MakeManager({graph});
-    if (manager) {
-      manager->AddFuncGraph(graph);
-      graph->set_manager(manager);
-    }
-    graph->SetInputNodes();
-    SetInputNodeUsage(graph, manager);
-    graph->SetOptimizerFlag();
+    ParseSingleKernelGraphNodesAndAttrs(graph_json);
   }
+  return true;
+}
+
+bool KernelGraphMgr::ParseSingleKernelGraphNodesAndAttrs(const nlohmann::json &graph_json) {
+  auto &context = CompileCacheContext::GetInstance();
+  KernelGraphPtr graph = graphs_.at(graph_json[kGraphId]);
+  MS_EXCEPTION_IF_NULL(graph);
+  HandleGraphInputsOutputs(graph_json, graph.get());
+  const auto &back_to_front = graph_json[kBackendFrontAnf];
+  for (const auto &[back_node_name, front_node_name] : back_to_front.items()) {
+    auto back_node = context.FindBackNodeByBackName(back_node_name);
+    if (!back_node) {
+      MS_LOG(EXCEPTION) << "The backend node is nullptr, its unique name is " << back_node_name;
+    }
+    auto front_node = context.FindFrontNodeByFrontName(front_node_name);
+    if (!front_node) {
+      MS_LOG(EXCEPTION) << "The frontend node is nullptr, its unique name is " << front_node_name;
+    }
+    if (graph->FrontendNodeExistInFrontBackendMap(front_node)) {
+      if (graph->BackendNodeExistInFrontBackendMap(back_node)) {
+        continue;
+      }
+      auto old_back_node = graph->GetBackendAnfByFrontAnf(front_node);
+      graph->FrontBackendMapAdd(old_back_node, back_node);
+    } else {
+      graph->FrontBackendMapAdd(front_node, back_node);
+    }
+  }
+  HandleGraphSimpleAttr(graph_json, graph.get());
+  HandleGraphComplexAttr(graphs_, graph_json, graph.get());
+
+  FuncGraphManagerPtr manager = MakeManager({graph});
+  if (manager) {
+    manager->AddFuncGraph(graph);
+    graph->set_manager(manager);
+  }
+  graph->SetInputNodes();
+  SetInputNodeUsage(graph, manager);
+  graph->SetOptimizerFlag();
   return true;
 }
 
