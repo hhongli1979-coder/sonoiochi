@@ -99,14 +99,6 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
     MS_LOG(EXCEPTION) << "Failed to call aclprofInit function. error_code : " << static_cast<int>(aclRet);
   }
 
-  if (options["hbm_ddr"] == "on" || options["profile_memory"] == "on") {
-    const char *hbmFreq = "100";
-    aclError hbmRet = aclprofSetConfig(ACL_PROF_SYS_HARDWARE_MEM_FREQ, hbmFreq, strlen(hbmFreq));
-    if (hbmRet != ACL_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Failed to set hbm profiling config. error_code : " << static_cast<int>(hbmRet);
-    }
-  }
-
   if (options["profile_memory"] == "on") {
     MS_LOG(INFO) << "profile_memory is on, profile_data_path:" << profile_data_path_;
     enable_prof_mem_ = true;
@@ -179,9 +171,6 @@ uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const 
 
   if (options_json["l2_cache"] == "on") {
     mask |= ACL_PROF_L2CACHE;
-  }
-  if (options_json["profile_memory"] == "on") {
-    mask |= ACL_PROF_TASK_MEMORY;
   }
   return mask;
 }
