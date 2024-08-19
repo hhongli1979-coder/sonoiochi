@@ -33,10 +33,13 @@ acme::AcmeOpPtr AcmeApplyRotaryPosEmb::CreateKernel(const acme::InputsImmutableI
   } else {
     MS_LOG(EXCEPTION) << "ApplyRotaryPosEmb input[5] dtype is not kNumberTypeInt64";
   }
+  if (mindspore::MsContext::GetInstance()->ascend_soc_version() == "ascend310p") {
+    return acme::CreateApplyRotaryPosEmbNzOp(inputs_ii, outputs_ii, param, acme::kAcmeApplyRotaryPosEmbOpName);
+  }
   return acme::CreateApplyRotaryPosEmbOp(inputs_ii, outputs_ii, param, acme::kAcmeApplyRotaryPosEmbOpName);
 }
-
-MS_ACME_KERNEL_FACTORY_REG(ApplyRotaryPosEmb, acme::kAcmeApplyRotaryPosEmbOpName, AcmeApplyRotaryPosEmb);
+MS_ACME_KERNEL_FACTORY_REG_V2(ApplyRotaryPosEmb, acme::kAcmeApplyRotaryPosEmbOpName,
+                              acme::kAcmeApplyRotaryPosEmbNzOpName, AcmeApplyRotaryPosEmb);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(ApplyRotaryPosEmb, INPUT_NUM_5, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(ApplyRotaryPosEmb, OUTPUT_NUM_2, INDEX_0, INDEX_1);
 }  // namespace kernel
