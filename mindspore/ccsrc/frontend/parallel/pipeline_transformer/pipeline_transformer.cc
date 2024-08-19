@@ -79,6 +79,19 @@ bool IsInWhiteList(const CNodePtr &cnode) {
   return false;
 }
 
+void PipelineTransformer::BroadCastGraphStage(const FuncGraphPtr &fg) {
+  auto stage = fg->stage();
+  auto value_nodes = fg->value_nodes();
+  for (const auto &value_pair : value_nodes) {
+    auto node = value_pair.first;
+    if (IsValueNode<FuncGraph>(node)) {
+      auto sub_graph = GetValueNode<FuncGraphPtr>(node);
+      sub_graph->set_stage(stage);
+      BroadCastGraphStage(sub_graph);
+    }
+  }
+}
+
 static AbstractBasePtr GetRealAbstract(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
     auto &input = node->cast<CNodePtr>()->input(1);
