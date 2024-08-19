@@ -1617,7 +1617,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
             ckpt_not_load.remove(param.name)
         else:
             param_not_load.append(param.name)
-
+            
+    net.run_load_param_into_net_post_hook(param_not_load,ckpt_not_load) 
     if param_not_load and not strict_load:
         _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load)
 

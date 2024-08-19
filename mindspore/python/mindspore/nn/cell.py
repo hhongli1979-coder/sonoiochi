@@ -19,7 +19,7 @@ import gc
 import inspect
 import os
 import time
-from collections import OrderedDict
+from collections import OrderedDict,namedtuple
 import numpy
 
 from mindspore._checkparam import args_type_check, check_hook_fn
@@ -44,6 +44,17 @@ from mindspore.parallel.shard import Shard
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
+
+
+class _IncompatibleKeys( 
+    namedtuple("IncompatibleKeys", ["missing_keys", "unexpected_keys"]),
+):
+    def __repr__(self):
+        if not self.missing_keys and not self.unexpected_keys:
+            return "<All keys matched successfully>"
+        return super().__repr__()
+
+    __str__ = __repr__
 
 
 class Cell(Cell_):
@@ -155,6 +166,8 @@ class Cell(Cell_):
         self._cell_backward_pre_hook = None
         self._backward_hook = OrderedDict()
         self._cell_backward_hook = None
+        self._load_param_into_net_post_hook = OrderedDict()
+        self._parameters_pre_hook = OrderedDict()
         self._is_recursion_hook = False
         self._is_call_new_graph_before = False
 
@@ -1592,6 +1605,8 @@ class Cell(Cell_):
             - `Building a Network - Model Parameters
               <https://mindspore.cn/tutorials/en/master/beginner/model.html#model-parameters>`_
         """
+        self._run_register_parameters_pre_hook(name_prefix, expand)
+        
         cells = []
         if expand:
             cells = self.cells_and_names(name_prefix=name_prefix)
@@ -2448,6 +2463,184 @@ class Cell(Cell_):
 
         outputs = self._cell_backward_hook(outputs)
         return outputs
+    
+    def register_load_param_into_net_post_hook(self, hook_fn):
+        """
+        Register load_param_into_net post hook function for Cell object.
+
+        Note:
+            - The `register_load_param_into_net_post_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
+            - 'hook_fn' must be defined as the following code.
+              `cell` is the object of registered Cell. `incompatible_keys` is a NamedTuple consisting of attributes missing_keys and unexpected_keys. 
+              missing_keys is a list of str containing the missing keys and unexpected_keys is a list of str containing the unexpected keys.
+            - It should have the following signature:
+              hook_fn(cell, incompatible_keys) -> none.
+            - The given incompatible_keys can be modified inplace if needed.
+            - Note that the checks performed when calling `load_param_into_net()` with `strict_load=True` are affected by modifications the hook makes to missing_keys or unexpected_keys, as expected. 
+              Additions to either set of keys will result in an error being thrown when `strict_load=True`, and clearing out both missing and unexpected keys will avoid an error.
+
+        Args:
+            hook_fn (function): Python function. load_param_into_net post hook function.
+
+        Returns:
+            A handle corresponding to the `hook_fn` . The handle can be used to remove the added `hook_fn` by calling
+            `handle.remove()` .
+
+        Raises:
+            TypeError: If the `hook_fn` is not a function of python.
+
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore.nn as nn
+            >>> import mindspore as ms
+            >>> from mindspore import load_param_into_net
+            >>> class Net(nn.Cell):
+            >>>     def __init__(self):
+            ...         super(Net, self).__init__()
+            ...         self.conv = nn.Conv2d(1, 20, 5)
+            ...         self.conv2 = nn.Conv2d(20, 32, 3)
+            ...     def construct(self, x):
+            ...         x = self.conv(x)
+            ...         x = self.conv2(x)
+            ...         return x
+            >>> net = Net()
+            >>> def post_load_hook(cell, incompatible_keys):
+            ...     print("load_param_into_net post load hook triggered.")
+            ...     print(incompatible_keys.missing_keys)
+            ...     print(incompatible_keys.unexpected_keys)
+            ...     incompatible_keys.missing_keys.clear()
+            ...     incompatible_keys.unexpected_keys.clear()
+            >>> handle = net.register_load_param_into_net_post_hook(post_load_hook)
+            >>> param_dict = {
+            ...     'conv.weight': ms.Tensor(ms.numpy.randn(20, 1, 5, 5)),
+            ...     'conv2.weight': ms.Tensor(ms.numpy.randn(32, 20, 3, 3))
+            ... }
+            >>> param_list = [(k, ms.Parameter(v)) for k, v in param_dict.items()]
+            >>> param_dict = {k: v for k, v in param_list}
+            >>> load_param_into_net(net, param_dict, strict_load = False)  
+            >>> handle.remove()
+        """
+        if context._get_mode() == context.GRAPH_MODE:
+            return HookHandle()
+        if not check_hook_fn("register_load_param_into_net_post_hook", hook_fn):
+            return HookHandle()
+        handle = HookHandle(self, self._load_param_into_net_post_hook)
+        self._load_param_into_net_post_hook[handle.handle_id] = hook_fn
+        return handle
+
+    def run_load_param_into_net_post_hook(self, missing_keys, unexpected_keys):
+        """
+        Running load_param_into_net post hook function registered on Cell object.
+
+        Args:
+            missing_keys: The missing keys of state dict.
+            unexpected_keys: The unexpected keys of state dict.
+
+        Returns:
+            - outputs - none.
+
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+        """
+        # Note that the hook can modify missing_keys and unexpected_keys.
+        incompatible_keys = _IncompatibleKeys(missing_keys, unexpected_keys)
+        for hook in self._load_param_into_net_post_hook.values():
+            out = hook(self, incompatible_keys)
+            assert out is None, (
+                "Hooks registered with ``register_load_param_into_net_post_hook`` are not"
+                "expected to return new values, if incompatible_keys need to be modified,"
+                "it should be done inplace."
+            )
+
+    def register_parameters_pre_hook(self, hook_fn):
+        """
+        Register parameters_and_names pre hook function for Cell object.
+
+        Note:
+            - The `register_load_param_into_net_post_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
+            - It should have the following signature:
+                hook_fn(cell, name_prefix, expand) -> none.  
+            - 'hook_fn' must be defined as the following code.
+                `cell` is the object of registered Cell. 
+                name_prefix (str): Namespace. Default: ``''`` .
+                expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
+                that are direct members of this cell. Default: ``True`` .
+        Args:
+            hook_fn (function): Python function. parameters_and_names pre hook function.
+
+        Returns:
+            A handle corresponding to the `hook_fn` . The handle can be used to remove the added `hook_fn` by calling
+            `handle.remove()` .
+
+        Raises:
+            TypeError: If the `hook_fn` is not a function of python.
+
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import nn, ops, Tensor
+            >>> import numpy as np
+            ...
+            >>> class TestNet(nn.Cell):
+            ...     def __init__(self):
+            ...         super().__init__()
+            ...         self.my_w1 = ms.Parameter(Tensor(np.ones([4, 4]), ms.float32))
+            ...         self.my_w2 = ms.Parameter(Tensor(np.ones([16]), ms.float32))
+            ...     def construct(self, x):
+            ...         x += self.my_w1
+            ...         x = ops.reshape(x, (16,)) - self.my_w2
+            ...         return x
+            >>> class TestNet2(nn.Cell):
+            ...     def __init__(self):
+            ...         super().__init__()
+            ...         self.my_t1 = ms.Parameter(Tensor(np.ones([4, 4]), ms.float32))
+            ...         # self.subcell is a subcell of TestNet2, when using expand=True, the parameters of TestNet will
+            ...         # also be gathered.
+            ...         self.subcell = TestNet()
+            ...     def construct(self, x):
+            ...         x += self.my_w1
+            ...         x = ops.reshape(x, (16,)) - self.my_w2
+            ...         return x
+            ...
+            >>> def hook_func(cell, name_prefix, expand):
+            >>>     print("Parameters_and_names pre hook triggered.")
+            >>>     print("name_prefix:", name_prefix)
+            >>>     print("expand:", expand)
+            ...
+            >>> net = TestNet2()
+            >>> handle = net.register_parameters_pre_hook(hook_func)
+            >>> print([p for p in net.get_parameters(expand = True)])
+            >>> handle.remove()
+        """
+        if context._get_mode() == context.GRAPH_MODE:
+            return HookHandle()
+        if not check_hook_fn("register_parameters_pre_hook", hook_fn):
+            return HookHandle()    
+        handle = HookHandle(self, self._parameters_pre_hook)
+        self._parameters_pre_hook[handle.handle_id] = hook_fn
+        return handle
+
+    def _run_register_parameters_pre_hook(self, name_prefix, expand):
+        """
+        Running parameters_and_names pre hook function registered on Cell object.
+
+        Args:
+            name_prefix (str): Namespace. Default: ``''`` .
+            expand (bool): If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
+                that are direct members of this cell. Default: ``True`` .
+
+        Returns:
+            - outputs - none.
+
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+        """
+        for hook in self._parameters_pre_hook.values():
+            hook(self, name_prefix, expand)
 
     def set_param_ps(self, recurse=True, init_in_server=False):
         """
