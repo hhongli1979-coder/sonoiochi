@@ -17,7 +17,7 @@
 #include "infer/ops_func_impl/common_infer_fns.h"
 #include <vector>
 #include <memory>
-#include "op_def/op_name.h"
+#include "mindspore/ops/op_def/op_name.h"
 #include "utils/shape_utils.h"
 #include "abstract/dshape.h"
 #include "abstract/abstract_value.h"
@@ -56,6 +56,11 @@ BaseShapePtr BinaryOpShapesEqualInfer(const PrimitivePtr &primitive, const std::
     }
   }
   return std::make_shared<abstract::TensorShape>(output_shape);
+}
+
+bool IsOptionalInputNone(const AbstractBasePtr &input) {
+  MS_EXCEPTION_IF_NULL(input);
+  return input->GetType()->type_id() == kMetaTypeNone;
 }
 }  // namespace ops
 }  // namespace mindspore

@@ -23,7 +23,7 @@
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
-#include "op_def/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
 #include "infer/resize.h"
 #include "infer/random_normal.h"
 #include "infer/roi_align.h"
@@ -262,6 +262,7 @@ STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNod
 
 STATUS FullFillParam(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool keep_origin_dtype, int32_t size) {
   auto manager = func_graph->manager();
+  MS_CHECK_TRUE_MSG(manager != nullptr, RET_ERROR, "funcgraph has no manager");
   switch (cnode->size()) {
     case opt::kInputSizeFour: {
       ParameterPtr new_param_node = nullptr;

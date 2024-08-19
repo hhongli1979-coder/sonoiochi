@@ -23,8 +23,8 @@
 #include "include/common/expander/core/node.h"
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
-#include "op_def/array_ops.h"
-#include "op_def/sequence_op_name.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/sequence_op_name.h"
 #include "infer/tensor_to_scalar.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -87,14 +87,6 @@ ValuePtr BpropBuilder::GetAttr(const std::string &attr) const {
   }
   MS_LOG(WARNING) << "The attr " << attr << " does not exist in op " << name();
   return nullptr;
-}
-
-NodePtr BpropBuilder::GetInput(size_t i) const {
-  if (i >= inputs_ptr_->size()) {
-    MS_LOG(EXCEPTION) << "For " << name_ << ", the index " << i << " is out of range of inputs size "
-                      << inputs_ptr_->size();
-  }
-  return (*inputs_ptr_)[i];
 }
 
 ValuePtr BpropBuilder::GetAttr(const NodePtr &node, const std::string &attr) const {

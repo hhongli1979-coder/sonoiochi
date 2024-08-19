@@ -251,6 +251,9 @@
 "mindspore/tests/st/pynative/pyboost/test_pyboost_ops_abs.py"                                           "redefined-builtin"
 "mindspore/tests/st/mint/test_chunk.py"                                                                 "pointless-string-statement"
 "mindspore/tests/st/compiler/fallback/control_flow/test_fallback_100_if_after_if.py"                    "unused-variable"
+"mindspore/tests/st/compiler/graph_syntax/operators/test_ops_signatures.py"                             "consider-iterating-dictionary"
+"mindspore/tests/st/ops/test_ops_erfc.py"                                                               "not-callable"
+"mindspore/tests/st/ops/test_ops_sinh.py"
 
 #MindSpore Lite
 "mindspore/mindspore/ops/kernel/cpu/nnacl/experimental/HPC-generator/generator.py"                                         "redefined-builtin"
@@ -278,3 +281,8 @@
 
 #PIJit
 "mindspore/tests/st/pi_jit"
+
+#Profiler
+"mindspore/mindspore/python/mindspore/profiler/dynamic_profiler.py"                                 "protected-access"
+"mindspore/mindspore/python/mindspore/profiler/dynamic_profiler.py"                                 "useless-super-delegation"
+"mindspore/mindspore/python/mindspore/profiler/dynamic_profiler.py"                                 "ungrouped-imports"
