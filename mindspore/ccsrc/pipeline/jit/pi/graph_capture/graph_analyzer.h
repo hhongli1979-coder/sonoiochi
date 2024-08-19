@@ -144,18 +144,29 @@ class GraphAnalyzer {
 
 class MindGraphAnalyzer : public GraphAnalyzer {
  public:
-  explicit MindGraphAnalyzer(const GraphBuilderPtr &g) : GraphAnalyzer(g->GetGraph()), graph_builder_(g) {}
+  explicit MindGraphAnalyzer(const GraphBuilderPtr &g)
+      : GraphAnalyzer(g->GetGraph()), graph_builder_(g), has_sub_graph_(false), graphs_list_() {}
   void Analyze() override;
 
  protected:
   // UD analyze
   void UseDefAnalyze() override;
+  std::vector<ValueNode *> AnalyzeRecursive(Graph *graph, bool is_top_graph);
   void CollectCapturedInputs() override;
   void CollectGraphInputs() override;
   void UpdateCapturedOrder();
   void CollectCapturedAndInterpret() override;
   bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) override;
+  bool AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
+                                  std::vector<ValueNode *> *sub_graph_outputs);
+  void UpdateAnalyzeResult(Graph *graph, Graph *sub_graph, const std::vector<ValueNode *> &sub_graph_outputs,
+                           bool is_top_graph);
   GraphBuilderPtr graph_builder_ = nullptr;
+  // 子图裂图场景，子图是否构建成功
+  bool has_sub_graph_{false};
+  // 子图裂图场景，从顶图到子图的调用链（index 0是顶图，index -1是最底层的子图）
+  // If has_sub_graph_ is true, then graphs_list_.size() >= 2
+  std::list<Graph *> graphs_list_;
 };
 }  // namespace pijit
 }  // namespace mindspore
