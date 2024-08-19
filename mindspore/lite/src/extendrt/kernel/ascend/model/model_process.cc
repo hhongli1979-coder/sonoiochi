@@ -711,6 +711,7 @@ bool ModelProcess::UnLoad() {
   }
   DestroyInputsBuffer();
   DestroyOutputsBuffer();
+  DestoryUpdateWeightBuffer();
   if (weight_ptr_ != nullptr) {
     CALL_ASCEND_API(aclrtFree, weight_ptr_);
     weight_ptr_ = nullptr;
@@ -1317,14 +1318,126 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensor *> &inputs,
   return true;
 }
 
-bool ModelProcess::CreateWeightsInput(const std::vector<KernelTensor *> &kernel_inputs, aclmdlDataset *acl_inputs) {
-  auto update_model_desc = CALL_ASCEND_API(aclmdlCreateDesc);
-  aclError acl_ret = CALL_ASCEND_API(aclmdlGetDesc, update_model_desc, update_id_);
+bool ModelProcess::CreateWeightsInput(const std::vector<KernelTensor *> &kernel_inputs) {
+  MS_CHECK_TRUE_MSG(weight_inputs_ != nullptr, false, "Weight inputs is nullptr!");
+  MS_CHECK_TRUE_MSG(model_weight_desc_ != nullptr, false, "Weight desc is nullptr!");
+  size_t input_size = CALL_ASCEND_API(aclmdlGetNumInputs, model_weight_desc_);
+  if (input_size != kernel_inputs.size()) {
+    MS_LOG(ERROR) << "variable weight num " << kernel_inputs.size() << "!="
+                  << "variable node num " << input_size << "!";
+    return false;
+  }
+  for (size_t i = 0; i < kernel_inputs.size(); ++i) {
+    auto kernel_input = kernel_inputs[i];
+    auto &info = weight_input_infos_[i];
+    void *input_buffer = nullptr;
+    auto device_data = kernel_input->GetData();
+    auto host_data = kernel_input->GetHostData();
+    if (device_data && device_data->addr) {
+      auto input_device_id = kernel_input->device_id();
+      if (input_device_id == IntToUint(device_id_)) {
+        input_buffer = device_data->addr;
+      } else {
+        // memcpy device data from src device to current device.
+        auto data_copy_size = kernel_input->size();
+        if (AscendAllocatorPlugin::GetInstance().CopyDeviceDataToDevice(device_data->addr, info.device_data,
+                                                                        data_copy_size, info.buffer_size,
+                                                                        input_device_id, device_id_) != kSuccess) {
+          MS_LOG(ERROR) << "Copy input data from device to current device failed!";
+          return false;
+        }
+        input_buffer = info.device_data;
+      }
+    } else {
+      auto data = host_data->addr;
+      auto size = host_data->size;
+      if (size != info.buffer_size) {
+        MS_LOG(ERROR) << "Buffer size: " << info.buffer_size << "!="
+                      << "input size :" << size << ", current only support data type fp32!";
+        return false;
+      }
+      if (data == nullptr) {
+        MS_LOG(ERROR) << "Input data is null!";
+        return false;
+      }
+      if (!is_run_on_device_) {
+        auto acl_ret = AclrtMemcpy(info.device_data, info.buffer_size, data, size, ACL_MEMCPY_HOST_TO_DEVICE);
+        if (acl_ret != ACL_ERROR_NONE) {
+          MS_LOG(ERROR) << "Acl memcpy input " << i << " data to device failed, src input size: " << size
+                        << ", dst device buffer size: " << info.buffer_size << "!";
+          return false;
+        }
+        input_buffer = info.device_data;
+      } else {
+        input_buffer = data;
+      }
+    }
+    auto data_buffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, weight_inputs_, i);
+    if (data_buffer == nullptr) {
+      MS_LOG(ERROR) << "Failed to get dataset buffer of input " << i;
+      return false;
+    }
+    auto acl_ret = CALL_ASCEND_API(aclUpdateDataBuffer, data_buffer, input_buffer, info.buffer_size);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Failed to update Data Buffer of input " << i << ", buffer size: " << info.buffer_size
+                    << ", input shape: " << kernel_input->GetShapeVector() << "!";
+      return false;
+    }
+  }
+  return true;
+}
+
+void ModelProcess::DestoryUpdateWeightBuffer() {
+  if (is_run_on_device_) {
+    for (const auto &item : weight_input_infos_) {
+      if (item.device_data != nullptr) {
+        CALL_ASCEND_API(aclrtFreeHost, item.device_data);
+      }
+    }
+  } else {
+    for (const auto &item : weight_input_infos_) {
+      if (item.device_data != nullptr) {
+        CALL_ASCEND_API(aclrtFree, item.device_data);
+      }
+    }
+  }
+  weight_input_infos_.clear();
+  if (weight_inputs_ != nullptr) {
+    for (size_t i = 0; i < CALL_ASCEND_API(aclmdlGetDatasetNumBuffers, weight_inputs_); ++i) {
+      aclDataBuffer *dataBuffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, weight_inputs_, i);
+      (void)CALL_ASCEND_API(aclDestroyDataBuffer, dataBuffer);
+    }
+    (void)CALL_ASCEND_API(aclmdlDestroyDataset, weight_inputs_);
+    weight_inputs_ = nullptr;
+  }
+  if (weight_outputs_ != nullptr) {
+    MS_CHECK_TRUE_RET_VOID(weight_outputs_ != nullptr);
+    (void)CALL_ASCEND_API(aclmdlDestroyDataset, weight_outputs_);
+    weight_outputs_ = nullptr;
+  }
+  inited_weights_ = false;
+  MS_LOG(INFO) << "Destroy weight input success.";
+}
+
+// for update weights
+bool ModelProcess::InitUpdateWeightBuffer(const std::vector<KernelTensor *> &kernel_inputs) {
+  weight_inputs_ = CALL_ASCEND_API(aclmdlCreateDataset);
+  if (weight_inputs_ == nullptr) {
+    MS_LOG(ERROR) << "Create input dataset failed";
+    return false;
+  }
+  weight_outputs_ = CALL_ASCEND_API(aclmdlCreateDataset);
+  if (weight_outputs_ == nullptr) {
+    MS_LOG(ERROR) << "Create input dataset failed!";
+    return false;
+  }
+  model_weight_desc_ = CALL_ASCEND_API(aclmdlCreateDesc);
+  aclError acl_ret = CALL_ASCEND_API(aclmdlGetDesc, model_weight_desc_, update_id_);
   if (acl_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Read model desc failed, ret = " << acl_ret;
     return false;
   }
-  size_t input_size = CALL_ASCEND_API(aclmdlGetNumInputs, update_model_desc);
+  size_t input_size = CALL_ASCEND_API(aclmdlGetNumInputs, model_weight_desc_);
   if (input_size != kernel_inputs.size()) {
     MS_LOG(ERROR) << "variable weight num " << kernel_inputs.size() << "!="
                   << "variable node num " << input_size << "!";
@@ -1333,7 +1446,7 @@ bool ModelProcess::CreateWeightsInput(const std::vector<KernelTensor *> &kernel_
   for (size_t i = 0; i < input_size; ++i) {
     auto kernel_input = kernel_inputs[i];
     auto shape = kernel_input->GetShapeVector();
-    aclDataType data_type = CALL_ASCEND_API(aclmdlGetInputDataType, update_model_desc, i);
+    aclDataType data_type = CALL_ASCEND_API(aclmdlGetInputDataType, model_weight_desc_, i);
     size_t type_size = 0;
     if (!GetSizeByDtype(data_type, &type_size)) {
       MS_LOG(ERROR) << "Get size of data type :" << data_type << " failed!";
@@ -1342,78 +1455,28 @@ bool ModelProcess::CreateWeightsInput(const std::vector<KernelTensor *> &kernel_
     size_t tensor_size = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
     size_t buffer_size = type_size * tensor_size;
     void *data_mem_buffer = nullptr;
-    if (!CreateDataBuffer(&data_mem_buffer, buffer_size, acl_inputs)) {
-      (void)CALL_ASCEND_API(aclrtFree, data_mem_buffer);
+    if (!CreateDataBuffer(&data_mem_buffer, buffer_size, weight_inputs_)) {
       MS_LOG(ERROR) << "Add input data buffer failed, buffer size " << buffer_size << "!";
       return false;
     }
-    std::string input_name = CALL_ASCEND_API(aclmdlGetInputNameByIndex, update_model_desc, i);
-    aclFormat input_format = CALL_ASCEND_API(aclmdlGetInputFormat, update_model_desc, i);
+    std::string input_name = CALL_ASCEND_API(aclmdlGetInputNameByIndex, model_weight_desc_, i);
+    aclFormat input_format = CALL_ASCEND_API(aclmdlGetInputFormat, model_weight_desc_, i);
     aclTensorDesc *desc = CALL_ASCEND_API(aclCreateTensorDesc, data_type, shape.size(), shape.data(), input_format);
-    acl_ret = CALL_ASCEND_API(aclmdlSetDatasetTensorDesc, acl_inputs, desc, i);
+    acl_ret = CALL_ASCEND_API(aclmdlSetDatasetTensorDesc, weight_inputs_, desc, i);
     if (acl_ret != ACL_ERROR_NONE) {
-      (void)CALL_ASCEND_API(aclrtFree, data_mem_buffer);
       MS_LOG(ERROR) << "aclmdlSetDatasetTensorDesc failed, ret = " << acl_ret << "!";
       return false;
     }
     if (input_name.empty()) {
       MS_LOG(WARNING) << "Get name of input " << i << " failed!";
     }
-    auto host_data = kernel_input->GetHostData();
-    if (host_data == nullptr) {
-      (void)CALL_ASCEND_API(aclrtFree, data_mem_buffer);
-      MS_LOG(ERROR) << "host data is nullptr! input index:" << i << ", input name:" << input_name << "!";
-      return false;
-    }
-    auto data = host_data->addr;
-    if (data == nullptr) {
-      (void)CALL_ASCEND_API(aclrtFree, data_mem_buffer);
-      MS_LOG(ERROR) << "data is nullptr! input index:" << i << ", input name:" << input_name << "!";
-      return false;
-    }
-    auto size = host_data->size;
-    if (buffer_size != size) {
-      (void)CALL_ASCEND_API(aclrtFree, data_mem_buffer);
-      MS_LOG(ERROR) << "node value size:" << size << "!= input tensor size: " << buffer_size
-                    << ", node name:" << input_name << ", please check your datatype, currently only support float32!";
-      return false;
-    }
-    acl_ret = AclrtMemcpy(data_mem_buffer, buffer_size, data, size, ACL_MEMCPY_HOST_TO_DEVICE);
-    if (acl_ret != ACL_ERROR_NONE) {
-      (void)CALL_ASCEND_API(aclrtFree, data_mem_buffer);
-      MS_LOG(ERROR) << "Acl memcpy input " << i << " data to device failed, src input size: " << size
-                    << ", dst device buffer size: " << buffer_size << "!";
-      return false;
-    }
-    auto data_buffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, acl_inputs, i);
-    if (data_buffer == nullptr) {
-      (void)CALL_ASCEND_API(aclrtFree, data_mem_buffer);
-      MS_LOG(ERROR) << "Failed to get dataset buffer of input " << i << "!";
-      return false;
-    }
-    acl_ret = CALL_ASCEND_API(aclUpdateDataBuffer, data_buffer, data_mem_buffer, buffer_size);
-    if (acl_ret != ACL_ERROR_NONE) {
-      (void)CALL_ASCEND_API(aclrtFree, data_mem_buffer);
-      MS_LOG(ERROR) << "Failed to update Data Buffer of input " << i << ", buffer size: " << buffer_size
-                    << ", input shape: " << kernel_input->GetShapeVector() << "!";
-      return false;
-    }
-    (void)CALL_ASCEND_API(aclrtFree, data_mem_buffer);
     MS_LOG(INFO) << "Name of input " << i << " is " << input_name;
+    weight_input_infos_.emplace_back(
+      AclTensorInfo{data_mem_buffer, data_mem_buffer, buffer_size, buffer_size, data_type, shape, input_name});
   }
+  inited_weights_ = true;
+  MS_LOG(INFO) << "Create model inputs success";
   return true;
-}
-
-void ModelProcess::DestoryWeights(aclmdlDataset *inputs, aclmdlDataset *outputs) {
-  CHECK_NULL_RETURN_VOID(inputs);
-  CHECK_NULL_RETURN_VOID(outputs);
-  for (size_t i = 0; i < CALL_ASCEND_API(aclmdlGetDatasetNumBuffers, inputs); ++i) {
-    auto dataBuffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, inputs, i);
-    CALL_ASCEND_API(aclDestroyDataBuffer, dataBuffer);
-  }
-  (void)CALL_ASCEND_API(aclmdlDestroyDataset, inputs);
-  (void)CALL_ASCEND_API(aclmdlDestroyDataset, outputs);
-  inputs = nullptr;
 }
 
 bool ModelProcess::UpdateWeights(const std::vector<KernelTensor *> &kernel_weights) {
@@ -1421,22 +1484,24 @@ bool ModelProcess::UpdateWeights(const std::vector<KernelTensor *> &kernel_weigh
     MS_LOG(ERROR) << "Model has not been loaded!";
     return false;
   }
+  if (!inited_weights_) {
+    if (!InitUpdateWeightBuffer(kernel_weights)) {
+      DestoryUpdateWeightBuffer();
+      MS_LOG(ERROR) << "Init weight input buffer failed!";
+      return false;
+    }
+  }
   aclError acl_ret;
-  auto output = CALL_ASCEND_API(aclmdlCreateDataset);
-  auto input = CALL_ASCEND_API(aclmdlCreateDataset);
-  bool ret = CreateWeightsInput(kernel_weights, input);
+  bool ret = CreateWeightsInput(kernel_weights);
   if (!ret) {
-    DestoryWeights(input, output);
     MS_LOG(ERROR) << "create Weights input failed!";
     return false;
   }
-  acl_ret = CALL_ASCEND_API(aclmdlExecute, update_id_, input, output);
+  acl_ret = CALL_ASCEND_API(aclmdlExecute, update_id_, weight_inputs_, weight_outputs_);
   if (acl_ret != ACL_ERROR_NONE) {
-    DestoryWeights(input, output);
     MS_LOG(ERROR) << "Run update weights failed! ret:" << acl_ret << "!";
     return false;
   }
-  DestoryWeights(input, output);
   return true;
 }
 
