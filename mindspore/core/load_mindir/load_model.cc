@@ -45,15 +45,44 @@
 #include "utils/ms_utils_secure.h"
 #include "abstract/abstract_function.h"
 #include "load_mindir/infer_mindir.h"
-#include "include/common/debug/common.h"
 #include "proto/mind_ir.pb.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
+#include "utils/ms_context.h"
 
 using std::string;
 using std::vector;
 
 namespace mindspore {
 namespace {
+constexpr auto kReturnPrimNode = "_return_prim_node";
+constexpr auto kReturnNode = "_return_node";
+constexpr auto kKernelGraphTypeName = "KernelGraph";
+
+static const int MAX_DIRECTORY_LENGTH = 1024;
+static const int MAX_FILENAME_LENGTH = 128;
+static const int MAX_OS_FILENAME_LENGTH = 255;
+
+inline std::string ErrnoToString(const int error_number) {
+  std::ostringstream ret_info;
+  ret_info << " Errno: " << error_number;
+#if defined(__APPLE__)
+  char err_info[MAX_FILENAME_LENGTH];
+  (void)strerror_r(error_number, err_info, sizeof(err_info));
+  ret_info << ", ErrInfo: " << err_info;
+#elif defined(SYSTEM_ENV_POSIX)
+  char err_info[MAX_FILENAME_LENGTH];
+  char *ret = strerror_r(error_number, err_info, sizeof(err_info));
+  if (ret != nullptr) {
+    ret_info << ", ErrInfo: " << ret;
+  }
+#elif defined(SYSTEM_ENV_WINDOWS)
+  char err_info[MAX_FILENAME_LENGTH];
+  (void)strerror_s(err_info, sizeof(err_info), error_number);
+  ret_info << ", ErrInfo: " << err_info;
+#endif
+  return ret_info.str();
+}
+
 static constexpr char kConstantValueNode[] = "Constant";
 static constexpr char kQuantParam[] = "quant_param";
 static constexpr char kGraphInputQuantParam[] = "graph_input_quant_param";
@@ -833,7 +862,7 @@ abstract::AbstractSequencePtr MSANFModelParser::BuildAbstractSequence(const mind
   for (int i = 0; i < attr_proto.values_size(); ++i) {
     auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto.values(i));
     if (abs == nullptr) {
-      MS_LOG(WARNING) << "Failed to get the tuple's abstract from AttrProto. " << attr_proto.DebugString();
+      MS_LOG(INFO) << "Failed to get the tuple's abstract from AttrProto. " << attr_proto.DebugString();
       return nullptr;
     }
     (void)vec.emplace_back(abs);
@@ -2453,7 +2482,7 @@ abstract::AbstractBasePtr MSANFModelParser::BuildAbstractFunction(const mind_ir:
         auto &item_proto = attr_proto.values(index);
         auto item_abstract = BuildAbstractFunction(item_proto);
         if (item_abstract == nullptr) {
-          MS_LOG(WARNING) << "Can't get the abstract of function union closure: " << item_proto.DebugString();
+          MS_LOG(INFO) << "Can't get the abstract of function union closure: " << item_proto.DebugString();
           return nullptr;
         }
         (void)func_list.emplace_back(item_abstract->cast<abstract::AbstractFuncAtomPtr>());

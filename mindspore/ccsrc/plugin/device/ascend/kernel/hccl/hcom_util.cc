@@ -20,9 +20,9 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "op_def/ascend_op_name.h"
-#include "op_def/framework_op_name.h"
-#include "op_def/other_op_name.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
+#include "mindspore/ops/op_def/other_op_name.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
 #include "ir/dtype/type.h"
@@ -46,8 +46,10 @@ bool HcomUtil::GetHcomDataType(const std::string &kernel_name, const std::vector
 
   data_type_list->clear();
   const std::vector<KernelTensor *> &tensors = HcomUtil::IsReceiveOp(kernel_name) ? outputs : inputs;
-  std::transform(tensors.begin(), tensors.end(), std::back_inserter(*data_type_list),
-                 [](KernelTensor *tensor_ptr) { return ConvertHcclType(tensor_ptr->dtype_id()); });
+  std::transform(tensors.begin(), tensors.end(), std::back_inserter(*data_type_list), [](KernelTensor *tensor_ptr) {
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    return ConvertHcclType(tensor_ptr->dtype_id());
+  });
 
   if (!data_type_list->empty()) {
     if (std::any_of(data_type_list->begin(), data_type_list->end(),

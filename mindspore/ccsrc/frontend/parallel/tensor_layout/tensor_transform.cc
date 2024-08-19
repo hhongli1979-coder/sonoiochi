@@ -157,6 +157,7 @@ RedisOpPair TensorTransform::ExtractStridedSliceOp(const Operator &slice_op_pair
 // AllGather(rank_list..., 0) => AllConcat(rank_list..., 0)
 Status TensorTransform::TransAllGatherToAllConcat(
   std::vector<std::pair<std::string, std::vector<int64_t>>> *transform_op_list) {
+  MS_EXCEPTION_IF_NULL(transform_op_list);
   std::vector<size_t> allconcat_index;
   for (size_t i = 0; i < transform_op_list->size(); ++i) {
     if ((*transform_op_list)[i].first != ALL_GATHER) {
@@ -217,6 +218,7 @@ Status TensorTransform::TransAllGatherToAllConcat(
 // AllConcat(rank_list..., 0) => AllGather(rank_list..., 0)
 Status TensorTransform::TransAllConcatToAllGather(
   std::vector<std::pair<std::string, std::vector<int64_t>>> *transform_op_list) {
+  MS_EXCEPTION_IF_NULL(transform_op_list);
   int64_t index = transform_op_list->size() - 1;
   while (index >= 0) {
     if ((*transform_op_list)[LongToSize(index)].first != ALL_CONCAT) {
@@ -246,6 +248,7 @@ Status TensorTransform::TransAllConcatToAllGather(
 
 Status TensorTransform::TransStridedSliceToSlice(const Shape &input_shape,
                                                  std::vector<RedisOpPair> *transform_op_list) {
+  MS_EXCEPTION_IF_NULL(transform_op_list);
   auto shape_list = GetRedistributionOpShape(input_shape, *transform_op_list);
   for (size_t i = 0; i < transform_op_list->size(); ++i) {
     auto op_pair = transform_op_list->at(i);
@@ -534,6 +537,7 @@ void TensorTransform::ShowRedisOpList(const Shape &input_shape, const std::vecto
 // Eliminate reshape if in_shape == out_shape
 void TensorTransform::EliminateRedundancyReshape(const Shape &input_shape,
                                                  std::vector<RedisOpPair> *transform_op_list) {
+  MS_EXCEPTION_IF_NULL(transform_op_list);
   size_t left_reshape_index = 0;
   while (left_reshape_index < transform_op_list->size()) {
     if (transform_op_list->at(left_reshape_index).first != RESHAPE) {
@@ -567,18 +571,33 @@ void TensorTransform::MergeAllConcat(std::vector<RedisOpPair> *transform_op_list
     }
     auto concat_axis_a = a.second.back();
     auto concat_axis_b = b.second.back();
-    auto concat_interval_a = a.second[1] - a.second[0];
+    if (concat_axis_a != concat_axis_b) {
+      return false;
+    }
+    auto concat_interval_a = a.second.at(1) - a.second.at(0);
     auto concat_size_a = SizeToLong(a.second.size()) - 1;
-    auto concat_interval_b = b.second[1] - b.second[0];
-    return concat_axis_a == concat_axis_b && concat_interval_a * concat_size_a == concat_interval_b;
+    auto concat_interval_b = b.second.at(1) - b.second.at(0);
+    return (concat_interval_a * concat_size_a) == concat_interval_b;
   };
   auto merge_concat_group = [](const RedisOpPair &a, const RedisOpPair &b) {
-    auto input_a = a.second;
-    auto input_b = b.second;
-    auto concat_interval_a = input_a[1] - input_a[0];
-    auto concat_interval_b = input_b[1] - input_b[0];
-    auto concat_size_b = SizeToLong((input_b.size() - 1));
-    auto start = input_a[0];
+    RankList rank_list_a(a.second.begin(), a.second.end() - 1);
+    RankList rank_list_b(b.second.begin(), b.second.end() - 1);
+    std::set<int64_t> common_rank_set;
+    std::set<int64_t> rank_set_a(rank_list_a.begin(), rank_list_a.end());
+    for (auto rank : rank_list_b) {
+      if (rank_set_a.find(rank) != rank_set_a.end()) {
+        common_rank_set.insert(rank);
+      }
+    }
+    if (common_rank_set.size() != 1) {
+      MS_LOG(EXCEPTION) << "Failed to merge group, because they don't only have a common rank. The first group is "
+                        << rank_list_a << ", and the seconde group is " << rank_list_b;
+    }
+    auto common_rank = *common_rank_set.begin();
+    auto concat_interval_a = rank_list_a.at(1) - rank_list_a.at(0);
+    auto concat_interval_b = rank_list_b.at(1) - rank_list_b.at(0);
+    auto concat_size_b = SizeToLong((rank_list_b.size()));
+    auto start = rank_list_b.at(0) - (common_rank - rank_list_a.at(0));
     auto end = start + concat_interval_b * concat_size_b;
     auto step = concat_interval_a;
     std::vector<int64_t> new_input;
@@ -586,7 +605,7 @@ void TensorTransform::MergeAllConcat(std::vector<RedisOpPair> *transform_op_list
     for (int64_t i = start; i < end; i += step) {
       new_input.push_back(i);
     }
-    new_input.push_back(input_a.back());
+    new_input.push_back(a.second.back());
     return new_input;
   };
   auto is_all_concat_with_virtual_rank_group = [&](const RedisOpPair &redis_op_pair) {
@@ -631,6 +650,7 @@ void TensorTransform::MergeAllConcat(std::vector<RedisOpPair> *transform_op_list
 // Slice(axis, slice_num1 * slice_num2, index1 * slice_num2 + index2)
 // e.g. Slice(0, 4, 2)->Slice(0, 2, 1) => Slice(0, 8, 3)
 void TensorTransform::MergeSlice(std::vector<RedisOpPair> *transform_op_list) {
+  MS_EXCEPTION_IF_NULL(transform_op_list);
   size_t pre_slice_index = 0;
   while (pre_slice_index < transform_op_list->size()) {
     if (transform_op_list->at(pre_slice_index).first != SLICE) {
@@ -667,6 +687,7 @@ void TensorTransform::MergeSlice(std::vector<RedisOpPair> *transform_op_list) {
 // Optimize transform_op_list. If axis > 1 and in_shape[0:axis] == 1, then
 // AllConcat(rank_list..., axis > 1) => Reshape->AllConcat(rank_list, axis=0)->Reshape(out_shape)
 void TensorTransform::OptimizeAllConcat(const Shape &input_shape, std::vector<RedisOpPair> *transform_op_list) {
+  MS_EXCEPTION_IF_NULL(transform_op_list);
   for (size_t i = 0; i < transform_op_list->size(); ++i) {
     auto op_pair = transform_op_list->at(i);
     auto op_name = op_pair.first;
@@ -702,6 +723,7 @@ void TensorTransform::OptimizeAllConcat(const Shape &input_shape, std::vector<Re
 // If axis > 0 and input_shape[0:axis] == 1, then
 // Slice(axis>0)->Reshape => Slice(axis=0)->Reshape
 void TensorTransform::OptimizeSlice(const Shape &input_shape, std::vector<RedisOpPair> *transform_op_list) {
+  MS_EXCEPTION_IF_NULL(transform_op_list);
   for (int64_t i = transform_op_list->size() - 2; i >= 0; --i) {
     auto slice_op_pair = transform_op_list->at(i);
     auto reshape_op_pair = transform_op_list->at(i + 1);
@@ -725,6 +747,7 @@ void TensorTransform::OptimizeSlice(const Shape &input_shape, std::vector<RedisO
 
 Status TensorTransform::ReorderAndMergeRedistributionOp(const Shape &input_shape,
                                                         std::vector<RedisOpPair> *transform_op_list) {
+  MS_EXCEPTION_IF_NULL(transform_op_list);
   // 1. Preprocess for transform_op_list
   // 1.1 Validate, only solve AllConcat, SLICE and Reshape
   std::vector<std::string> valid_op = {ALL_CONCAT, SLICE, RESHAPE};

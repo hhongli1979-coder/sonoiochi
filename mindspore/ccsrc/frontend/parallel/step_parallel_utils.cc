@@ -45,11 +45,11 @@
 #include "include/common/utils/parallel_context.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#include "op_def/array_ops.h"
-#include "op_def/framework_ops.h"
-#include "op_def/nn_ops.h"
-#include "op_def/other_ops.h"
-#include "op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/parallel_node_check.h"
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
@@ -124,6 +124,7 @@ bool IsIgnoreSplitTensor(const CNodePtr &node, int64_t index) {
 }
 
 std::string GetPrimName(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   auto prim = GetCNodePrimitive(node);
   if (!prim) {
     return node->DebugString();
@@ -197,11 +198,13 @@ std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t
   if (get_item_index != -1 &&
       (IsPrimitiveCNode(node, prim::kPrimMakeTuple) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf))) {
     auto make_tuple_cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(make_tuple_cnode);
     auto make_tuple_input = make_tuple_cnode->input(LongToSize(get_item_index + 1));
     return GetRealKernelNode(make_tuple_input, -1, call_node, ignore_get_item);
   }
   if (IsControlFlowNode(node)) {
     auto switch_cnode = node->cast<CNodePtr>()->input(0)->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(switch_cnode);
     auto fg = GetValueNode<FuncGraphPtr>(switch_cnode->input(3));
     return GetRealKernelNode(fg->output(), get_item_index, call_node, ignore_get_item);
   }
@@ -257,6 +260,7 @@ AnfNodePtr CheckMakeTupleSplit(const AnfNodePtr &node, const FuncGraphManagerPtr
   AnfNodePtr first_node;
   for (auto &node_user : node_users) {
     auto user_node = node_user.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(user_node);
     if (!user_node->has_user_data<OperatorInfo>()) {
       continue;
     }
@@ -588,6 +592,7 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
   }
   if (node->isa<CNode>() && !IsControlFlowNode(node)) {
     auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->input(0)->isa<CNode>()) {
       if (cnode->size() < 2) {
         MS_LOG(EXCEPTION) << "GetNodeShape: " << node->ToString() << " size is smaller than 2";
@@ -767,6 +772,7 @@ RankList FindCommonMirrorGroup(const FuncGraphPtr &root) {
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   bool is_first_group = true;
   for (auto &node : all_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
     if (!IsPrimitiveCNode(node, prim::kPrimMirror) && !IsPrimitiveCNode(node, prim::kPrimMirrorMicroStep) &&
         !IsPrimitiveCNode(node, prim::kPrimMirrorMiniStep)) {
       continue;
@@ -901,6 +907,7 @@ std::pair<std::shared_ptr<AnfNode>, int> BFSParallelCareNode(const AnfNodePtr &n
     auto queue_node = visited.front();
     visited.pop();
     cnode = queue_node.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     if (IsParallelCareNode(cnode) || IsAutoParallelCareNode(cnode)) {
       return queue_node;
     } else if (IsValueNode<FuncGraph>(cnode->input(0))) {
@@ -3224,10 +3231,11 @@ std::vector<CNodePtr> DoSplitForNotParallelCareOpsInterleaved(const FuncGraphMan
   std::vector<AnfNodePtr> new_inputs;
   std::vector<CNodePtr> new_virtual_converter_begin_vector;
   for (size_t i = 1; i < virtual_converter_begin_input_cnode->size(); ++i) {
-    if ((!IsPrimitiveCNode(virtual_converter_begin_input_cnode->input(i)) &&
-         !IsCallFuncInputParam(virtual_converter_begin_input_cnode->input(i))) ||
-        IsPrimitiveCNode(virtual_converter_begin_input_cnode->input(i), prim::kPrimUpdateState)) {
-      new_inputs.push_back(virtual_converter_begin_input_cnode->input(i));
+    auto v_input_node = virtual_converter_begin_input_cnode->input(i);
+    if ((!IsPrimitiveCNode(v_input_node) && !IsCallFuncInputParam(v_input_node) &&
+         !(v_input_node->isa<CNode>() && IsValueNode<FuncGraph>(v_input_node->cast<CNodePtr>()->input(kIndex0)))) ||
+        IsPrimitiveCNode(v_input_node, prim::kPrimUpdateState)) {
+      new_inputs.push_back(v_input_node);
       continue;
     }
     auto new_virtual_converter_begin = CreateVirtualConverterBeginNode(virtual_converter_begin_input_cnode->input(i),
@@ -3304,6 +3312,9 @@ int64_t SendRecvInterleavedAxis(const CNodePtr &send_recv) {
 }
 
 int64_t UserIsSend(const CNodePtr &cnode) {
+  if (cnode->size() <= kSizeOne) {
+    return -1;
+  }
   auto end_users = GetOutputNodesWithFilter(cnode, [&](const AnfNodePtr &anode) {
     return IsPrimitiveCNode(anode, prim::kPrimMakeTuple) || IsPrimitiveCNode(anode, prim::kPrimDepend);
   });
@@ -3400,6 +3411,122 @@ void MoveVirtualConverterEndInsideCallFunc(const FuncGraphPtr &root) {
   }
 }
 
+int64_t RemoveVirtualConverterEndInCall(const FuncGraphManagerPtr &manager, const CNodePtr &virtual_end) {
+  auto cur_cnode = virtual_end;
+  auto func_graph = virtual_end->func_graph();
+  int64_t tuple_index = -1;
+  while (true) {
+    auto node_users = manager->node_users();
+    auto next_node_pair = node_users[cur_cnode].front();
+    auto next_node = next_node_pair.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(next_node);
+    if (IsPrimitiveCNode(next_node, prim::kPrimMakeTuple) || IsPrimitiveCNode(next_node, prim::kPrimReturn)) {
+      auto is_tuple_output = IsPrimitiveCNode(next_node, prim::kPrimMakeTuple);
+      std::vector<AnfNodePtr> new_return_inputs = next_node->inputs();
+      new_return_inputs[kIndex0] = NewValueNode(prim::kPrimMakeTuple);
+      new_return_inputs.erase(new_return_inputs.begin() + next_node_pair.second);
+      for (size_t i = 1; i < cur_cnode->size(); ++i) {
+        new_return_inputs.insert(new_return_inputs.begin() + next_node_pair.second + i - 1, cur_cnode->input(i));
+      }
+      auto new_return_cnode = func_graph->NewCNode(new_return_inputs);
+      if (is_tuple_output) {
+        tuple_index = int64_t(next_node_pair.second) - 1;
+        (void)manager->Replace(next_node, new_return_cnode);
+      } else {
+        (void)manager->SetEdge(next_node, next_node_pair.second, new_return_cnode);
+      }
+      break;
+    }
+    std::vector<AnfNodePtr> virtual_end_inputs{NewValueNode(prim::kPrimVirtualConverterEnd)};
+    for (size_t i = 1; i < cur_cnode->size(); ++i) {
+      auto new_next_node_inputs = next_node->inputs();
+      new_next_node_inputs[next_node_pair.second] = cur_cnode->input(i);
+      auto new_next_node = func_graph->NewCNode(new_next_node_inputs);
+      virtual_end_inputs.push_back(new_next_node);
+    }
+    cur_cnode = func_graph->NewCNode(virtual_end_inputs);
+    (void)manager->Replace(next_node, cur_cnode);
+  }
+  return tuple_index;
+}
+
+void MoveVirtualConverterEndOutsideCallFunc(const FuncGraphPtr &root) {
+  auto all_nodes = TopoSort(root->get_return(), SuccDeeperSimple);
+  auto manager = root->manager();
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimVirtualConverterEnd)) {
+      continue;
+    }
+    auto virtual_end = node->cast<CNodePtr>();
+    if (UserIsSend(virtual_end) >= 0) {
+      continue;
+    }
+    auto end_users = GetOutputNodesWithFilter(virtual_end, [&](const AnfNodePtr &anode) {
+      return IsPrimitiveCNode(anode, prim::kPrimMakeTuple) || IsPrimitiveCNode(anode, prim::kPrimDepend);
+    });
+    if (end_users.size() == 1 && IsPrimitiveCNode(end_users.front().first, prim::kPrimReturn)) {
+      // Move down virtual_converter_end
+      auto tuple_index = RemoveVirtualConverterEndInCall(manager, virtual_end);
+      auto is_tuple_output = tuple_index >= 0;
+      auto func_graph = virtual_end->func_graph();
+      auto fg_map = func_graph->func_graph_cnodes_index();
+      auto interleave_size = virtual_end->size() - 1;
+      for (auto &fg_use : fg_map) {
+        auto fg_node = fg_use.first->first->cast<CNodePtr>();
+        auto parent_graph = fg_node->func_graph();
+        auto node_users = manager->node_users();
+        auto fg_node_users = node_users.at(fg_node);
+        // insert virtual_converter_end at call
+        if (is_tuple_output) {
+          for (const auto &fg_user_pair : fg_node_users) {
+            if (!IsPrimitiveCNode(fg_user_pair.first, prim::kPrimTupleGetItem)) {
+              continue;
+            }
+            auto get_item_node = fg_user_pair.first->cast<CNodePtr>();
+            auto index_value = get_item_node->input(kIndex2)->cast<ValueNodePtr>()->value();
+            auto index = GetValue<int64_t>(index_value);
+            if (index == tuple_index) {
+              std::vector<AnfNodePtr> virtual_end_inputs{NewValueNode(prim::kPrimVirtualConverterEnd)};
+              for (size_t i = 0; i < interleave_size; ++i) {
+                auto new_get_item_node_inputs = get_item_node->inputs();
+                auto new_index = index + int64_t(i);
+                new_get_item_node_inputs[kIndex2] = NewValueNode(MakeValue<int64_t>(new_index));
+                auto new_get_item_node = func_graph->NewCNode(new_get_item_node_inputs);
+                virtual_end_inputs.push_back(new_get_item_node);
+              }
+              auto new_virtual_end = func_graph->NewCNode(virtual_end_inputs);
+              (void)manager->Replace(get_item_node, new_virtual_end);
+            } else if (index > tuple_index) {
+              auto new_index = index + int64_t(interleave_size);
+              auto new_tuple_getitem_inputs = get_item_node->inputs();
+              new_tuple_getitem_inputs[kIndex2] = NewValueNode(MakeValue<int64_t>(new_index));
+              auto new_tuple_getitem = parent_graph->NewCNode(new_tuple_getitem_inputs);
+              (void)manager->Replace(get_item_node, new_tuple_getitem);
+            }
+          }
+          continue;
+        }
+
+        std::vector<AnfNodePtr> virtual_end_inputs{NewValueNode(prim::kPrimVirtualConverterEnd)};
+        for (size_t i = 0; i < interleave_size; ++i) {
+          std::vector<AnfNodePtr> get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), fg_node,
+                                                  NewValueNode(MakeValue<int64_t>(i))};
+          auto get_item_node = parent_graph->NewCNode(get_item_inputs);
+          virtual_end_inputs.push_back(get_item_node);
+        }
+        auto virtual_end_new = parent_graph->NewCNode(virtual_end_inputs);
+        for (const auto &fg_user_pair : fg_node_users) {
+          if (IsPrimitiveCNode(fg_user_pair.first, prim::kPrimUpdateState)) {
+            manager->SetEdge(fg_user_pair.first, fg_user_pair.second, virtual_end_new->input(kIndex1));
+            continue;
+          }
+          manager->SetEdge(fg_user_pair.first, fg_user_pair.second, virtual_end_new);
+        }
+      }
+    }
+  }
+}
+
 void EraseResVirtualConverterEnd(const FuncGraphPtr &root, bool is_fine_grained) {
   AnfNodePtr new_ret_after = root->get_return();
   auto manager = root->manager();
@@ -3441,6 +3568,7 @@ void EraseResVirtualConverterEnd(const FuncGraphPtr &root, bool is_fine_grained)
 }
 
 void EraseVirtualConverter(const FuncGraphPtr &root) {
+  MoveVirtualConverterEndOutsideCallFunc(root);
   MoveVirtualConverterEndInsideCallFunc(root);
   AnfNodePtr ret_after = root->get_return();
   auto all_nodes = TopoSort(ret_after, SuccDeeperSimple);
@@ -3463,7 +3591,12 @@ void EraseVirtualConverter(const FuncGraphPtr &root) {
       auto virtual_converter_begin_input_node = virtual_converter_begin->input(kIndex1);
       auto real_node = RefParameterToActualNode(virtual_converter_begin_input_node,
                                                 [&](const CNodePtr &cnode) { return std::make_pair(false, 1); });
-      if (real_node && IsPrimitiveCNode(real_node, prim::kPrimReceive)) {
+      if (real_node && real_node->isa<Parameter>()) {
+        real_node =
+          RefParameterToActualNode(real_node, [&](const CNodePtr &cnode) { return std::make_pair(false, 1); });
+      }
+      if (real_node && IsPrimitiveCNode(real_node, prim::kPrimReceive) &&
+          node_users.at(virtual_converter_begin).size() > kSizeOne) {
         // Create Split op
         auto split_axis = SendRecvInterleavedAxis(real_node->cast<CNodePtr>());
         AnfNodePtr axis = NewValueNode(MakeValue<int64_t>(split_axis));

@@ -20,11 +20,11 @@
 #include <algorithm>
 #include <utility>
 #include <vector>
-#include "op_def/conv_pool_op_name.h"
-#include "op_def/other_op_name.h"
-#include "op_def/array_op_name.h"
-#include "op_def/sequence_ops.h"
-#include "op_def/framework_ops.h"
+#include "mindspore/ops/op_def/conv_pool_op_name.h"
+#include "mindspore/ops/op_def/other_op_name.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
@@ -151,6 +151,7 @@ std::vector<KernelWithIndex> GetCNodeNeighborFraczNodes(const FuncGraphManagerPt
         auto item_index = common::AnfAlgo::GetTupleGetItemOutIndex(cnode);
         while (input->isa<CNode>() && common::AnfAlgo::GetCNodeName(input) == kDependName) {
           common::AnfAlgo::SetNodeAttr(kAttrFracZGroup, MakeValue(groups), input);
+          MS_EXCEPTION_IF_NULL(input->cast<CNodePtr>());
           input = input->cast<CNodePtr>()->input(1);
           MS_EXCEPTION_IF_NULL(input);
         }

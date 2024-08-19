@@ -722,6 +722,11 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
       }
     }
   }
+  auto prim = GetValueNode<PrimitivePtr>(next_node->input(0));
+  if (prim == nullptr) {
+    return;
+  }
+  (void)prim->AddAttr(KEEP_ALIVE, MakeValue(true));
 }
 
 static void SplitTensorList(const AnfNodePtr &node, const CNodePtr &next_node, int index) {
@@ -804,6 +809,11 @@ static void SplitTensorList(const AnfNodePtr &node, const CNodePtr &next_node, i
   }
   CNodePtr make_tuple = func_graph->NewCNode(make_tuple_inputs);
   (void)manager->Replace(node, make_tuple);
+  auto prim = GetValueNode<PrimitivePtr>(next_node->input(0));
+  if (prim == nullptr) {
+    return;
+  }
+  (void)prim->AddAttr(KEEP_ALIVE, MakeValue(true));
 }
 
 static void StepSplitTensor(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
@@ -1517,7 +1527,8 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
   if (param_ptr->user_data<TensorLayout>()) {
     auto opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
     is_with_mirror = !opt_shard_mirror_group.empty();
-    if (!param_ptr->param_info()->parallel_optimizer()) {
+    if (!param_ptr->param_info()->parallel_optimizer() ||
+        param_ptr->user_data<TensorLayout>()->opt_shard_slice_shape().empty()) {
       auto mirror_group = mirror_group_list(param_ptr->user_data<TensorLayout>());
       is_with_mirror = mirror_group.size() > 1;
     }
@@ -2033,6 +2044,8 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
       in_strategy = GenerateStandAloneStra(op_info);
     }
     CheckStrategyAndShape(in_strategy, op_info);
+  } else if (CheckLayoutForDynamicShape(in_tensor_layouts, out_tensor_layouts, op_info) != SUCCESS) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "check layout for dynamic shape failed";
   }
   if (op_info->Init(in_strategy, out_strategy, in_tensor_layouts, out_tensor_layouts) == FAILED) {
     MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " init failed" << trace::DumpSourceLines(cnode);
@@ -3734,7 +3747,7 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   }
   MergeMicroMirrorForSharedParameter(root);
   // Insert TensorToTuple for FlashAttentionScore if input actual_seq_len is tensor
-  PostProcessActualSeqLenInputForFlashAttentionScore(root, all_nodes);
+  PostProcessActualSeqLenInputForFlashAttentionScore(root, all_nodes_after_pp);
   return;
 }
 

@@ -32,7 +32,7 @@ namespace mindspore {
 namespace kernel {
 constexpr int64_t DYNAMIC_SHAPE = -1;
 HcomSendKernel::~HcomSendKernel() {
-  if (client_) {
+  if (client_ != nullptr) {
     try {
       (void)client_->Disconnect(server_url_);
       client_->Finalize();
@@ -62,7 +62,9 @@ int HcomSendKernel::SendShapeForDynamic() {
     } else {
       MS_LOG(EXCEPTION) << "Cannot find " << kAttrSrTag << " in attrs";
     }
-    std::string server_url_key = std::to_string(src_rank) + "_" + std::to_string(dest_rank_) + "_tag_" +
+    auto dst_global_rank =
+      primitive_->HasAttr(kAttrDstGlobalRank) ? GetValue<int64_t>(primitive_->GetAttr(kAttrDstGlobalRank)) : dest_rank_;
+    std::string server_url_key = std::to_string(src_rank) + "_" + std::to_string(dst_global_rank) + "_tag_" +
                                  std::to_string(sr_tag) + "_rpc_addr";  // rpc addr
 
     auto node = distributed::cluster::ClusterContext::instance()->node();

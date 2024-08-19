@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -130,7 +130,7 @@ Task::Task(const std::string &myName, const std::function<Status()> &f, int32_t 
     : my_name_(myName),
       operator_id_(operator_id),
       thread_id_(-1),
-      rc_(),
+      rc_(Status::OK()),
       fnc_obj_(f),
       task_group_(nullptr),
       is_master_(false),
@@ -215,6 +215,19 @@ Status Task::Join(WaitFlag blocking) {
               }
             }
           }
+
+          // Because ReceiveBridgeOp maybe hung by MsgRcv from SendBridgeOp
+          if (wait_times > 5 && my_name_.find("ReceiveBridgeOp") != std::string::npos) {
+            MS_LOG(WARNING) << "Wait " << wait_times << " seconds, "
+                            << "the task: " << my_name_ << ".";
+
+            // just wait 30 seconds
+            if (wait_times > kWaitInterruptTaskTime) {
+              MS_LOG(WARNING) << "Task: " << my_name_ << " Thread ID " << ss.str()
+                              << " is not responding. Break the interrupt.";
+              break;
+            }
+          }
 #endif
         }
       } else {
@@ -237,7 +250,7 @@ TaskGroup *Task::MyTaskGroup() { return task_group_; }
 
 void Task::set_task_group(TaskGroup *vg) { task_group_ = vg; }
 
-Task::~Task() { task_group_ = nullptr; }
+Task::~Task() { ReleaseTaskGroup(); }
 
 Status Task::OverrideInterruptRc(const Status &rc) {
   if (rc == StatusCode::kMDInterrupted && this_thread::is_master_thread()) {

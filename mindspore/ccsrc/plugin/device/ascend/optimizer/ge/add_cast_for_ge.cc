@@ -45,14 +45,17 @@ const std::unordered_map<std::string, std::pair<std::vector<CastInfo>, std::vect
   {ops::kNameReciprocal, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameExp, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameTanh, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
+  {ops::kNameAtanh, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameSqrt, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameRsqrt, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameErfinv, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
-  {ops::kNameErf, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
+  {ops::kNameErf, {{{0, {kNumberTypeInt64, kNumberTypeBool}, kNumberTypeFloat32}}, {}}},
+  {ops::kNameErfc, {{{0, {kNumberTypeInt64, kNumberTypeBool}, kNumberTypeFloat32}}, {}}},
   {ops::kNameReduceAny, {{{0, {}, kNumberTypeBool}}, {}}},
   {ops::kNameReduceAll, {{{0, {}, kNumberTypeBool}}, {}}},
   {ops::kNameLogicalAnd, {{{0, {}, kNumberTypeBool}, {1, {}, kNumberTypeBool}}, {}}},
   {ops::kNameLogicalOr, {{{0, {}, kNumberTypeBool}, {1, {}, kNumberTypeBool}}, {}}},
+  {ops::kNameLogicalXor, {{{0, {}, kNumberTypeBool}, {1, {}, kNumberTypeBool}}, {}}},
   {ops::kNameLogicalNot, {{{0, {}, kNumberTypeBool}}, {}}},
   {ops::kNameDiv, {{{0, int_type_with_bool, kNumberTypeFloat32}, {1, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameArgMaxWithValue, {{}, {{0, {}, kNumberTypeInt32}}}},
@@ -81,6 +84,7 @@ bool NodeNeedCast(const TypeId node_dtype, const std::unordered_set<TypeId> &src
 
 const CNodePtr AddCastForGeInput(const FuncGraphPtr &graph, const CNodePtr &node,
                                  const std::vector<CastInfo> &cast_info_vector) {
+  MS_EXCEPTION_IF_NULL(node);
   std::vector<AnfNodePtr> new_inputs(node->inputs());
   bool tag = False;
   for (size_t i = 0; i < cast_info_vector.size(); ++i) {
@@ -102,6 +106,7 @@ const CNodePtr AddCastForGeInput(const FuncGraphPtr &graph, const CNodePtr &node
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto new_node = kernel_graph->NewCNodeWithInfos(new_inputs, node);
+  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(node->scope());
   new_node->set_fullname_with_scope(node->fullname_with_scope());
   new_node->set_abstract(node->abstract());
@@ -147,6 +152,7 @@ const CNodePtr AddCastForGeOutput(const FuncGraphPtr &graph, const CNodePtr &nod
     (void)new_outputs.emplace_back(std::move(tuple_getitem));
   }
   auto make_tuple = CreateMakeTupleNode(graph, new_outputs);
+  MS_EXCEPTION_IF_NULL(make_tuple);
   make_tuple->set_scope(node->scope());
   return make_tuple;
 }

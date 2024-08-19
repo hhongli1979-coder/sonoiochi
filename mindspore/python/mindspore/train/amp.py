@@ -31,7 +31,6 @@ from mindspore.ops import operations as P
 from mindspore.ops import Primitive
 from mindspore import log as logger
 
-
 AMP_WHITE_LIST = [
     nn.Conv1d,
     nn.Conv2d,
@@ -54,7 +53,6 @@ AMP_WHITE_LIST = [
     P.ReLU,
     P.Ger
 ]
-
 
 AMP_BLACK_LIST = [
     nn.BatchNorm1d,
@@ -331,7 +329,7 @@ def auto_mixed_precision(network, amp_level="O0", dtype=mstype.float16):
     :class:`mindspore.nn.LayerNorm`]
 
     For details on automatic mixed precision, refer to
-    `Automatic Mix Precision <https://www.mindspore.cn/tutorials/en/master/advanced/mixed_precision.html>`_ .
+    `Automatic Mix Precision <https://www.mindspore.cn/tutorials/en/master/beginner/mixed_precision.html>`_ .
 
     Note:
         - Repeatedly calling mixed-precision interfaces, such as `custom_mixed_precision` and `auto_mixed_precision`,

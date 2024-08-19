@@ -34,17 +34,17 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 namespace {
-void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, const AbstractBasePtr &abstract_tensor,
+void CreateTensor(const TypeId &type_id, const ShapeVector &shape_vector, const AbstractBasePtr &abstract_tensor,
                   std::vector<tensor::BaseTensorPtr> *outputs) {
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(type->type_id(), shape_vector);
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(type_id, shape_vector);
   output_tensor->set_abstract(abstract_tensor);
   output_tensor->set_need_pipeline_sync(true);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
 }
 
-void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(type->type_id(), shape_vector);
+void CreateTensor(const TypeId &type_id, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(type_id, shape_vector);
   output_tensor->set_need_pipeline_sync(true);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
@@ -55,6 +55,14 @@ AbstractBasePtr ToAbstractNoValue(const tensor::BaseTensorPtr &tensor) {
   auto abs = tensor->GetAbstractCache();
   abs->set_value(kValueAny);
   return abs;
+}
+
+void PyBoostUtils::CreateOutputTensor(const TypeId &type_id, const ShapeVector &shape_vector,
+                                      std::vector<tensor::BaseTensorPtr> *outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyBoostCreateOutputTensor,
+                                     runtime::ProfilerRecorder::kNoName, false);
+  CreateTensor(type_id, shape_vector, outputs);
 }
 
 void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::BaseTensorPtr> *outputs) {
@@ -77,12 +85,12 @@ void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vect
       MS_LOG(EXCEPTION) << "AbstractTensor shape is valid " << shape->ToString();
     }
     const auto &shape_vector = shape->cast<abstract::ShapePtr>()->shape();
-    CreateTensor(type, shape_vector, abstract_tensor, outputs);
+    CreateTensor(type->type_id(), shape_vector, abstract_tensor, outputs);
   } else if (abstract->isa<abstract::AbstractScalar>()) {
     const auto &scalar = abstract->cast<abstract::AbstractScalarPtr>();
     const auto &type = scalar->GetTypeTrack();
     MS_LOG(DEBUG) << "Create scalar tensor type " << type->ToString();
-    CreateTensor(type, {}, nullptr, outputs);
+    CreateTensor(type->type_id(), {}, nullptr, outputs);
   } else {
     MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
   }
@@ -133,7 +141,8 @@ void PyBoostUtils::CreateOutputTensor(const ValueSimpleInfoPtr &output_value_sim
   for (size_t i = 0; i < elem_size; ++i) {
     MS_LOG(DEBUG) << "Get tensor shape " << output_value_simple_info->shape_vector_[i] << ", type "
                   << TypeIdToType(output_value_simple_info->dtype_vector_[i]->type_id())->ToString();
-    CreateTensor(output_value_simple_info->dtype_vector_[i], output_value_simple_info->shape_vector_[i], outputs);
+    CreateTensor(output_value_simple_info->dtype_vector_[i]->type_id(), output_value_simple_info->shape_vector_[i],
+                 outputs);
   }
 }
 
@@ -199,7 +208,7 @@ DeviceSyncPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceSyncPtr &devic
         runtime::KernelTaskType::kCONTIGUOUS_TASK, {old_device_address}, {new_device_address}, stream_id)) {
     MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
   }
-  runtime::OpExecutor::GetInstance().WaitAll();
+  runtime::Pipeline::Get().WaitForward();
   return new_device_address;
 }
 
@@ -273,7 +282,7 @@ void PyBoostUtils::DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask>
   static auto need_sync = runtime::OpExecutor::NeedSync();
   if (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph()) {
     MS_LOG(INFO) << "PyBoost sync run device task";
-    runtime::OpExecutor::GetInstance().WaitAll();
+    runtime::Pipeline::Get().WaitAll();
     task->Run();
   } else {
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
@@ -409,30 +418,6 @@ TypeId GetTypeIdFromAbstractTensor(const AbstractBasePtr &abs_base) {
   return abs_base->BuildType()->type_id();
 }
 
-TypeId GetAbstractObjectType(const AbstractBasePtr &abstract) {
-  if (abstract == nullptr) {
-    return kTypeUnknown;
-  }
-  if (abstract->isa<abstract::AbstractTensor>()) {
-    return kObjectTypeTensorType;
-  }
-  if (abstract->isa<abstract::AbstractTuple>()) {
-    return kObjectTypeTuple;
-  }
-  if (abstract->isa<abstract::AbstractList>()) {
-    return kObjectTypeList;
-  }
-  if (abstract->isa<abstract::AbstractScalar>()) {
-    // scalar input may not converted to tensor
-    return kObjectTypeNumber;
-  }
-  if (abstract->isa<abstract::AbstractNone>()) {
-    return kMetaTypeNone;
-  }
-
-  return kTypeUnknown;
-}
-
 std::pair<std::vector<TypeId>, std::vector<TypeId>> GetOutputTypeFromAbstractBase(const AbstractBasePtr &abs_base) {
   std::vector<TypeId> output_dtype;
   std::vector<TypeId> output_type;
@@ -440,10 +425,10 @@ std::pair<std::vector<TypeId>, std::vector<TypeId>> GetOutputTypeFromAbstractBas
     auto abs_tuple = std::dynamic_pointer_cast<abstract::AbstractTuple>(abs_base);
     for (auto &abs : abs_tuple->elements()) {
       (void)output_dtype.emplace_back(GetTypeIdFromAbstractTensor(abs));
-      (void)output_type.emplace_back(GetAbstractObjectType(abs));
+      (void)output_type.emplace_back(session::AnfRuntimeAlgorithm::GetAbstractObjectType(abs));
     }
   } else {
-    (void)output_type.emplace_back(GetAbstractObjectType(abs_base));
+    (void)output_type.emplace_back(session::AnfRuntimeAlgorithm::GetAbstractObjectType(abs_base));
     (void)output_dtype.emplace_back(GetTypeIdFromAbstractTensor(abs_base));
   }
   return std::make_pair(output_type, output_dtype);
@@ -465,7 +450,7 @@ std::pair<std::vector<TypeId>, std::vector<TypeId>> GetInputTypeFromAbstractBase
     } else {
       input_dtype.emplace_back(GetTypeIdFromAbstractTensor(abs));
     }
-    input_type.emplace_back(GetAbstractObjectType(abs));
+    input_type.emplace_back(session::AnfRuntimeAlgorithm::GetAbstractObjectType(abs));
   }
   return std::make_pair(input_type, input_dtype);
 }
