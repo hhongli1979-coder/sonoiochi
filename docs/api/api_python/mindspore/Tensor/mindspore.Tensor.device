@@ -1,0 +1,6 @@
+mindspore.Tensor.device
+========================
+
+.. py:method:: mindspore.Tensor.device()
+
+    获取当前张量存储位置
