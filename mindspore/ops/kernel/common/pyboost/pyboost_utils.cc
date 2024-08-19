@@ -362,6 +362,20 @@ PyboostKernelExtraFuncFactory &PyboostKernelExtraFuncFactory::GetInstance() {
   return instance;
 }
 
+void UpdateOutputShape(const std::vector<BaseTensorPtr> &outputs) {
+  for (const auto &tensor : outputs) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    const auto &device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    MS_EXCEPTION_IF_NULL(device_address);
+    const auto &kernel_tensor = device_address->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    const auto &real_shape = kernel_tensor->host_info_exist() ? kernel_tensor->GetShapeVector()
+                                                              : kernel_tensor->host_shape();
+    device_address->set_host_shape(real_shape);
+    tensor->set_shape(real_shape);
+  }
+}
+
 void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, const DeviceContext *device_context,
                                 const AddressInfoPair &input_address_info, const AddressInfoPair &output_address_info,
                                 size_t stream_id) {
@@ -407,6 +421,14 @@ void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, const DeviceConte
   runtime::DeviceAddressUtils::ProcessCrossStreamAddress(real_name, device_context, stream_id, input_address_info.first,
                                                          output_address_info.first);
   MS_LOG(DEBUG) << real_name << " Launch end";
+}
+
+void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, const DeviceContext *device_context,
+                                const AddressInfoPair &input_address_info, const AddressInfoPair &output_address_info,
+                                const std::vector<BaseTensorPtr> &outputs,
+                                size_t stream_id) {
+  LaunchKernel(primitive, device_context, input_address_info, output_address_info, stream_id);
+  UpdateOutputShape(outputs);
 }
 
 namespace {
