@@ -137,16 +137,19 @@ std::vector<ShapeVector> GetAlltoAllVOutputShapes(const CNodePtr &all_to_all_v) 
   return output_shapes;
 }
 
-AnfNodePtrList CreateFlattenReshapeNodes(const FuncGraphPtr &graph, const AnfNodePtrList &input_nodes) {
+AnfNodePtrList CreateFlattenReshapeNodes(const FuncGraphPtr &graph, const AnfNodePtr &all_to_all_v) {
   MS_EXCEPTION_IF_NULL(graph);
+  auto all_to_all_v_inputs = all_to_all_v->inputs();
   AnfNodePtrList flatten_reshape_nodes;
-  (void)std::transform(input_nodes.begin(), input_nodes.end(), std::back_inserter(flatten_reshape_nodes),
-                       [&graph](const auto &input_node) {
+  (void)std::transform(all_to_all_v_inputs.begin() + 1, all_to_all_v_inputs.end(),
+                       std::back_inserter(flatten_reshape_nodes), [&graph](const auto &input_node) {
                          MS_EXCEPTION_IF_NULL(input_node);
                          auto input_shape = common::AnfAlgo::GetOutputInferShape(input_node, kIndex0);
                          auto input_shape_size = SizeToLong(SizeOf(input_shape));
                          ShapeVector shape = {input_shape_size};
-                         return mindspore::common::CreateReshapeNode(graph, input_node, shape);
+                         auto reshape = CreateReshapeNode(graph, input_node, shape);
+                         reshape->set_scope(all_to_all_v->scope());
+                         return reshape;
                        });
   return flatten_reshape_nodes;
 }
@@ -266,8 +269,7 @@ AnfNodePtrList CreateReshapeNodes(const FuncGraphPtr &graph, const AnfNodePtrLis
 
   AnfNodePtrList reshape_nodes;
   for (size_t i = 0; i < input_nodes.size(); ++i) {
-    (void)reshape_nodes.emplace_back(
-      mindspore::common::CreateReshapeNode(graph, input_nodes[i], origin_output_shapes[i]));
+    (void)reshape_nodes.emplace_back(CreateReshapeNode(graph, input_nodes[i], origin_output_shapes[i]));
   }
   return reshape_nodes;
 }
@@ -295,14 +297,18 @@ const AnfNodePtr AlltoAllVUnifyMindIR::Process(const FuncGraphPtr &graph, const 
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
 
-  auto all_to_all_v_inputs = all_to_all_v->inputs();
-  auto flatten_reshape_nodes =
-    CreateFlattenReshapeNodes(graph, {all_to_all_v_inputs.begin() + 1, all_to_all_v_inputs.end()});
-  auto concat_node = CreateConcatNode(kernel_graph, flatten_reshape_nodes);
-  concat_node->set_scope(node->scope());
+  auto flatten_reshape_nodes = CreateFlattenReshapeNodes(graph, all_to_all_v);
+  AnfNodePtr atav_input;
+  if (flatten_reshape_nodes.size() == 1) {
+    atav_input = flatten_reshape_nodes[0];
+  } else {
+    auto concat_node = CreateConcatNode(kernel_graph, flatten_reshape_nodes);
+    concat_node->set_scope(node->scope());
+    atav_input = concat_node;
+  }
   // get the outputs shapes of origin node to restore outputs of new node
   auto origin_output_shapes = GetAlltoAllVOutputShapes(all_to_all_v);
-  auto new_atav_node = CreateAlltoAllVUnifyMindIRNode(graph, concat_node, all_to_all_v, origin_output_shapes);
+  auto new_atav_node = CreateAlltoAllVUnifyMindIRNode(graph, atav_input, all_to_all_v, origin_output_shapes);
   // skip post processes if AlltoAllV has no output
   if (origin_output_shapes.empty()) {
     return new_atav_node;

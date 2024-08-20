@@ -68,10 +68,10 @@ CNodePtr AlltoAllVForGE::CreateAlltoAllVForGENode(const FuncGraphPtr &graph, con
 
   AnfNodePtrList atav_inputs = {NewValueNode(std::make_shared<Primitive>(kAlltoAllVGEOpName)),
                                 common::AnfAlgo::GetInputNode(origin_node, 0),
-                                mindspore::common::CreateShapeVectorNode(send_numel_list),
-                                mindspore::common::CreateShapeVectorNode(send_offset_list),
-                                mindspore::common::CreateShapeVectorNode(recv_numel_list),
-                                mindspore::common::CreateShapeVectorNode(recv_offset_list)};
+                                CreateShapeValueNode(graph, send_numel_list),
+                                CreateShapeValueNode(graph, send_offset_list),
+                                CreateShapeValueNode(graph, recv_numel_list),
+                                CreateShapeValueNode(graph, recv_offset_list)};
   auto atav_node = NewCNode(atav_inputs, graph);
   MS_EXCEPTION_IF_NULL(atav_node);
   atav_node->set_scope(origin_node->scope());
