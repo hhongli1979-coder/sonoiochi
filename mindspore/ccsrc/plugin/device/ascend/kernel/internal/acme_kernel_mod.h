@@ -35,7 +35,7 @@ namespace mindspore {
 namespace kernel {
 class AcmeKernelMod : public KernelMod {
  public:
-  explicit AcmeKernelMod() {
+  AcmeKernelMod() {
     ascend_profiler_ = profiler::Profiler::GetInstance(kAscendDevice);
     MS_EXCEPTION_IF_NULL(ascend_profiler_);
   }
@@ -91,7 +91,7 @@ using AcmeKernelModPtrList = std::vector<AcmeKernelModPtr>;
 
 #define MS_ACME_KERNEL_FACTORY_REG(PRIM_NAME_STR, ACME_NAME_VAR, DERIVE) \
   MS_KERNEL_FACTORY_REG(AcmeKernelMod, PRIM_NAME_STR, DERIVE);           \
-  const static NameMappingRegistrar g_##PRIM_NAME_STR##_ms_to_acme_mapper(#PRIM_NAME_STR, ACME_NAME_VAR);
+  static const NameMappingRegistrar g_##PRIM_NAME_STR##_ms_to_acme_mapper(#PRIM_NAME_STR, ACME_NAME_VAR);
 
 #define DECLARE_ACME_KERNEL_MOD(NAME)                                                     \
   class Acme##NAME : public AcmeKernelMod {                                               \

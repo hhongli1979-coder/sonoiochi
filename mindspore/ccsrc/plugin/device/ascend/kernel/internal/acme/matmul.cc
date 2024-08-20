@@ -15,9 +15,9 @@
  */
 
 #include "plugin/device/ascend/kernel/internal/acme/matmul.h"
-#include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 
 #include <memory>
+#include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "kernel/kernel.h"
 
 namespace mindspore {
