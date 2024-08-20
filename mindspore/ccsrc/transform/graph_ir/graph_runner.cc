@@ -16,9 +16,11 @@
 
 #include "transform/graph_ir/graph_runner.h"
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <memory>
 #include <set>
+#include <utility>
 
 #ifndef ENABLE_LITE_ACL
 #include "pybind11/pybind11.h"
@@ -410,6 +412,20 @@ Status GraphRunner::UnregisterExternalAllocator(const void *const stream) {
   return Status::SUCCESS;
 }
 
+int GraphRunner::PaRemapped(void *va, size_t len) {
+  if (memory_map_.count(va) == 0) {
+    MS_LOG(INFO) << "Address " << va << " does not exist in allocated memory map.";
+    return 0;
+  }
+  if (sess_ == nullptr) {
+    MS_LOG(INFO) << "GE session is nullptr";
+    return 0;
+  }
+  auto ret_val = sess_->PaRemapped(reinterpret_cast<uint64_t>(va), 0, len);
+  MS_LOG(INFO) << "Call session PaRemapped for address " << va << " return " << ret_val << ".";
+  return ret_val;
+}
+
 Status GraphRunner::CompileGraph(const RunOptions &options) {
   DfGraphWrapperPtr wrap_ptr = nullptr;
   auto name = options.name;
@@ -464,6 +480,7 @@ Status GraphRunner::SetConstMemory(const RunOptions &options, const void *const 
     MS_LOG(ERROR) << "Call GE SetGraphConstMemoryBase Failed, ret is: " << ge_ret;
     return Status::FAILED;
   }
+  memory_map_.emplace(const_cast<void *>(memory), GeMemInfo{.size = size, .type = GeMemType::kConstant});
   return Status::SUCCESS;
 }
 
@@ -479,6 +496,7 @@ Status GraphRunner::UpdateFeatureMemory(const RunOptions &options, const void *c
     MS_LOG(ERROR) << "Call GE SetGraphConstMemoryBase Failed, ret is: " << ge_ret;
     return Status::FAILED;
   }
+  memory_map_.emplace(const_cast<void *>(memory), GeMemInfo{.size = size, .type = GeMemType::kFeature});
   return Status::SUCCESS;
 }
 

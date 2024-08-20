@@ -538,6 +538,11 @@ void GeDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tenso
                                 const std::string &to, bool blocking, bool *return_self) {
   device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
+
+int PaRemapped(void *va, size_t len) {
+  auto graph_runner = transform::GetGraphRunner();
+  return graph_runner->PaRemapped(va, len);
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
