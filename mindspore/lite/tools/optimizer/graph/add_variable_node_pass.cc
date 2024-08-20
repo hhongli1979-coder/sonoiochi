@@ -57,7 +57,8 @@ ParameterPtr InsertVariableNodePass::BuildFloatZeroVecNDParameterNode(const Func
                                                                       const std::string &node_name, float value) {
   if (std::find_if(weight_shape.begin(), weight_shape.end(), [](int64_t num) { return num <= 0; }) !=
       weight_shape.end()) {
-    MS_LOG(ERROR) << "Weight shape has zero or negative value!";
+    MS_LOG(ERROR) << "Weight shape has zero or negative value!"
+                  << "node name:" << node_name << ", weight shape:" << weight_shape << "!";
     return nullptr;
   }
   MS_CHECK_TRUE_RET(anf_graph != nullptr, nullptr);
@@ -85,7 +86,7 @@ ParameterPtr InsertVariableNodePass::BuildFloatZeroVecNDParameterNode(const Func
   return param_node;
 }
 
-lite::STATUS FetchWeightShape(AnfNodePtr weight, ShapeVector *weight_shape, const AnfNodePtr &node, bool is_matmul) {
+lite::STATUS FetchWeightShape(AnfNodePtr weight, ShapeVector *weight_shape, const CNodePtr &cnode, bool is_matmul) {
   if (!utils::isa<ParameterPtr>(weight)) {
     MS_LOG(ERROR) << "matmul weight is not constant, can not update weight!";
     return RET_ERROR;
@@ -100,7 +101,7 @@ lite::STATUS FetchWeightShape(AnfNodePtr weight, ShapeVector *weight_shape, cons
   if ((is_matmul && weight_shape->size() != kConstantMatmulWeightShapeSize) ||
       (!is_matmul && weight_shape->size() != kConstantConvWeightShapeSize)) {
     MS_LOG(ERROR) << "now only support 2 dims matmul constant weight, or 4 dims conv constant weight!"
-                  << "weight shape size:" << weight_shape->size() << ", node name:" << node->fullname_with_scope()
+                  << "weight shape size:" << weight_shape->size() << ", node name:" << cnode->fullname_with_scope()
                   << "!";
     return RET_ERROR;
   }
@@ -208,11 +209,15 @@ lite::STATUS CreateAddNode(AnfNodePtrList &&add_inputs, const FuncGraphPtr &func
 }
 
 lite::STATUS FetchNodeNameMap(const CNodePtr &cnode, std::unordered_map<std::string, std::string> *node_name_map,
-                              const bool &has_alpha) {
+                              const bool &has_alpha, const bool &is_add) {
   auto node_name = cnode->fullname_with_scope();
   size_t last_slash_pos = node_name.find_last_of('/');
   MS_CHECK_TRUE_RET(last_slash_pos != std::string::npos, RET_ERROR);
   auto search_key = node_name.substr(0, last_slash_pos);
+  if (is_add) {
+    (*node_name_map)[search_key + "variable_up"] = cnode->fullname_with_scope() + "_lora_up_const";
+    return RET_OK;
+  }
   (*node_name_map)[search_key + "variable_up"] = cnode->fullname_with_scope() + "_lora_up_const";
   (*node_name_map)[search_key + "variable_down"] = cnode->fullname_with_scope() + "_lora_down_const";
   if (has_alpha) {
@@ -229,7 +234,7 @@ lite::STATUS InsertVariableNodePass::InsertVariableNodeForMatmul(
   auto weight = cnode->input(kInputIndex2);
   MS_CHECK_TRUE_RET(weight != nullptr, RET_ERROR);
   ShapeVector weight_shape;
-  auto ret = FetchWeightShape(weight, &weight_shape, node, true);
+  auto ret = FetchWeightShape(weight, &weight_shape, cnode, true);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "fetch wieght shape failed! ret:" << ret << "!";
     return ret;
@@ -269,7 +274,7 @@ lite::STATUS InsertVariableNodePass::InsertVariableNodeForMatmul(
   MS_CHECK_TRUE_RET(lora_up_param_node != nullptr && lora_down_param_node != nullptr &&
                       add_weights_param_node != nullptr && alpha_param_node != nullptr && axes_param_node != nullptr,
                     RET_ERROR);
-  if (FetchNodeNameMap(cnode, node_name_map, has_alpha) != RET_OK) {
+  if (FetchNodeNameMap(cnode, node_name_map, has_alpha, false) != RET_OK) {
     MS_LOG(ERROR) << "FetchNodeNameMap failed! ret:" << ret << "!";
     return RET_ERROR;
   }
@@ -321,6 +326,46 @@ lite::STATUS InsertVariableNodePass::InsertVariableNodeForMatmul(
   return RET_OK;
 }
 
+lite::STATUS InsertVariableNodePass::InsertVariableAddNode(
+  const CNodePtr &cnode, const FuncGraphPtr &func_graph, const bool &is_matmul,
+  std::unordered_map<std::string, std::string> *node_name_map) {
+  MS_CHECK_TRUE_RET(cnode != nullptr, RET_ERROR);
+  MS_CHECK_TRUE_RET(func_graph != nullptr, RET_ERROR);
+  MS_CHECK_TRUE_RET(node_name_map != nullptr, RET_ERROR);
+  auto weight = cnode->input(kInputIndex2);
+  MS_CHECK_TRUE_RET(weight != nullptr, RET_ERROR);
+  ShapeVector weight_shape;
+  auto ret = FetchWeightShape(weight, &weight_shape, cnode, is_matmul);
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "fetch wieght shape failed! ret:" << ret << "!";
+    return ret;
+  }
+  AnfNodePtr add_weights_param_node =
+    BuildFloatZeroVecNDParameterNode(func_graph, weight_shape, cnode->fullname_with_scope() + "_lora_up");
+  MS_CHECK_TRUE_RET(add_weights_param_node != nullptr, RET_ERROR);
+  auto add_input = {weight, add_weights_param_node};
+  auto add = std::make_shared<ops::Add>();
+  auto add_prim_c = add->GetPrim();
+  auto add_cnode = func_graph->NewCNode(add_prim_c, add_input);
+  if (add_cnode == nullptr) {
+    MS_LOG(ERROR) << "new add node failed!";
+    return RET_ERROR;
+  }
+  if (cnode->abstract() != nullptr) {
+    add_cnode->set_abstract(cnode->abstract()->Clone());
+  }
+  add_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_add");
+  auto manager = Manage(func_graph);
+  MS_CHECK_TRUE_RET(manager != nullptr, RET_ERROR);
+  (void)manager->Replace(weight, add_cnode);
+  ret = FetchNodeNameMap(cnode, node_name_map, false, true);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch node name map failed!";
+    return ret;
+  }
+  return RET_OK;
+}
+
 lite::STATUS InsertVariableNodePass::InsertVariableNodeForConv(
   const AnfNodePtr &node, const CNodePtr &cnode, const FuncGraphPtr &func_graph, const std::vector<int> &up_shape,
   std::unordered_map<std::string, std::string> *node_name_map, bool has_alpha, int max_weight_batch) {
@@ -329,7 +374,7 @@ lite::STATUS InsertVariableNodePass::InsertVariableNodeForConv(
   auto weight = cnode->input(kInputIndex2);
   MS_CHECK_TRUE_RET(weight != nullptr, RET_ERROR);
   ShapeVector weight_shape;
-  auto ret = FetchWeightShape(weight, &weight_shape, node, false);
+  auto ret = FetchWeightShape(weight, &weight_shape, cnode, false);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "fetch wieght shape failed! ret:" << ret << "!";
     return ret;
@@ -349,7 +394,7 @@ lite::STATUS InsertVariableNodePass::InsertVariableNodeForConv(
     func_graph, add_weights_shape, cnode->fullname_with_scope() + "_lora_add_weights", kInitOne);
   AnfNodePtr alpha_param_node = BuildFloatZeroVecNDParameterNode(
     func_graph, alpha_weights_shape, cnode->fullname_with_scope() + "_lora_alpha", kInitOne);
-  ret = FetchNodeNameMap(cnode, node_name_map, has_alpha);
+  ret = FetchNodeNameMap(cnode, node_name_map, has_alpha, false);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "FetchNodeNameMap failed! ret:" << ret << "!";
     return ret;
@@ -449,6 +494,10 @@ lite::STATUS InsertVariableNodePass::ParseInsertNode(std::string file_path,
                                                      std::map<std::string, std::vector<int>> *variable_nodes,
                                                      std::unordered_map<std::string, std::string> *node_name_map,
                                                      std::vector<std::string> *node_name_list, bool *has_alpha) {
+  MS_CHECK_TRUE_RET(variable_nodes != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE_RET(node_name_map != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE_RET(node_name_list != nullptr, lite::RET_NULL_PTR);
+  MS_CHECK_TRUE_RET(has_alpha != nullptr, lite::RET_NULL_PTR);
   std::ifstream file;
   auto ret = lite::ReadFileToIfstream(file_path, &file);
   if (ret != RET_OK) {
@@ -516,6 +565,26 @@ lite::STATUS InsertVariableNodePass::ParseInsertNode(std::string file_path,
   return RET_OK;
 }
 
+lite::STATUS InsertVariableNodePass::CheckOnlyInsertAdd(CNodePtr cnode, const std::vector<int> &para_shape,
+                                                        const bool &is_matmul, bool *compare_res) {
+  MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr!");
+  MS_CHECK_TRUE_MSG(compare_res != nullptr, RET_ERROR, "compare_res is nullptr!");
+  auto weight = cnode->input(kInputIndex2);
+  MS_CHECK_TRUE_RET(weight != nullptr, RET_ERROR);
+  ShapeVector weight_shape;
+  auto ret = FetchWeightShape(weight, &weight_shape, cnode, is_matmul);
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "fetch wieght shape failed! ret:" << ret << "!";
+    return ret;
+  }
+  if (weight_shape.size() != para_shape.size()) {
+    *compare_res = false;
+    return RET_OK;
+  }
+  *compare_res = std::equal(weight_shape.begin(), weight_shape.end(), para_shape.begin());
+  return RET_OK;
+}
+
 lite::STATUS InsertVariableNodePass::BuildVariableNode(const std::shared_ptr<ConverterPara> &param,
                                                        FuncGraphPtr func_graph, std::vector<std::string> *const_names) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, RET_ERROR);
@@ -536,10 +605,7 @@ lite::STATUS InsertVariableNodePass::BuildVariableNode(const std::shared_ptr<Con
   std::unordered_map<std::string, std::string> node_name_map;
   std::vector<std::string> node_name_list;
   auto ret = ParseInsertNode(variable_weights_file, &variable_nodes, &node_name_map, &node_name_list, &has_alpha);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ParseInsertNode failed! ret:" << ret << "!";
-    return ret;
-  }
+  MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "ParseInsertNode failed!")
   uint32_t matched_num = 0;
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
@@ -561,20 +627,28 @@ lite::STATUS InsertVariableNodePass::BuildVariableNode(const std::shared_ptr<Con
     if (mindspore::opt::CheckPrimitiveType(node, mindspore::prim::kPrimMatMulV2) ||
         mindspore::opt::CheckPrimitiveType(node, mindspore::prim::kPrimMatMulFusion) ||
         mindspore::opt::CheckPrimitiveType(node, mindspore::prim::kPrimBatchMatMul)) {
-      ret = InsertVariableNodeForMatmul(node, cnode, func_graph, variable_nodes.at(search_key), &node_name_map,
-                                        has_alpha, max_weight_batch);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "InsertVariableNodeForMatmul failed! ret:" << ret << "!";
-        return ret;
+      bool insert_add = false;
+      ret = CheckOnlyInsertAdd(cnode, variable_nodes.at(search_key), true, &insert_add);
+      MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "CheckOnlyInsertAdd failed!");
+      if (insert_add) {
+        ret = InsertVariableAddNode(cnode, func_graph, true, &node_name_map);
+      } else {
+        ret = InsertVariableNodeForMatmul(node, cnode, func_graph, variable_nodes.at(search_key), &node_name_map,
+                                          has_alpha, max_weight_batch);
       }
+      MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "InsertVariable node for matmul failed!");
     } else if (mindspore::opt::CheckPrimitiveType(node, mindspore::prim::kPrimConv2D) ||
                mindspore::opt::CheckPrimitiveType(node, mindspore::prim::kPrimConv2DFusion)) {
-      ret = InsertVariableNodeForConv(node, cnode, func_graph, variable_nodes.at(search_key), &node_name_map, has_alpha,
-                                      max_weight_batch);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "InsertVariableNodeForConv failed! ret:" << ret << "!";
-        return ret;
+      bool insert_add = false;
+      ret = CheckOnlyInsertAdd(cnode, variable_nodes.at(search_key), false, &insert_add);
+      MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "CheckOnlyInsertAdd failed!");
+      if (insert_add) {
+        ret = InsertVariableAddNode(cnode, func_graph, false, &node_name_map);
+      } else {
+        ret = InsertVariableNodeForConv(node, cnode, func_graph, variable_nodes.at(search_key), &node_name_map,
+                                        has_alpha, max_weight_batch);
       }
+      MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Insert variable node for conv failed!");
     } else {
       continue;
     }
@@ -586,8 +660,7 @@ lite::STATUS InsertVariableNodePass::BuildVariableNode(const std::shared_ptr<Con
   }
   for (auto s : node_name_list) {
     if (node_name_map.find(s) == node_name_map.end()) {
-      MS_LOG(ERROR) << "Can not find node name [" << s << "]!";
-      return RET_ERROR;
+      continue;
     }
     const_names->push_back(node_name_map[s]);
   }

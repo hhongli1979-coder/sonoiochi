@@ -52,6 +52,11 @@ class InsertVariableNodePass : public Pass {
                                std::unordered_map<std::string, std::string> *node_name_map,
                                std::vector<std::string> *node_name_list, bool *has_alpha);
   lite::STATUS ParseShapeStr(std::string shape_str, std::vector<int> *shape);
+  lite::STATUS InsertVariableAddNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph, const bool &is_matmul,
+                                     std::unordered_map<std::string, std::string> *node_name_map);
+  lite::STATUS CheckOnlyInsertAdd(CNodePtr cnode, const std::vector<int> &para_shape, const bool &is_matmul,
+                                  bool *compare_res);
+
   std::shared_ptr<ConverterPara> param_;
 };
 }  // namespace opt
