@@ -1004,15 +1004,13 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
       oper.push_back(std::make_unique<Instr>(CALL_FUNCTION, new_code->co_argcount));
     }
 
-    auto &call_oper = oper;
-
     // calculate stack effect of break point and copy other instructions
     int stack_effect = PyCompile_OpcodeStackEffect(break_point->op(), break_point->arg());
     activate_argc += stack_effect;
     auto res = MakeUntrackedCodeHelper(pool, break_bci + 1, activate_argc, alive_local);
     if (code.ptr() != nullptr) {
-      auto iter = res.begin() + (activate_argc - static_cast<int>(alive_local.size()));
-      res.insert(iter, std::make_move_iterator(call_oper.begin()), std::make_move_iterator(call_oper.end()));
+      auto i_iter = res.begin() + (activate_argc - static_cast<int>(alive_local.size()));
+      res.insert(i_iter, std::make_move_iterator(oper.begin()), std::make_move_iterator(oper.end()));
     } else {
       argc += stack_effect;
     }
