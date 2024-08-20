@@ -396,6 +396,27 @@ bool GraphBuilder::UnpackElements(ValueNode *node) {
   return true;
 }
 
+bool GraphBuilder::UnpackDict(ValueNode *map) {
+  PyObject *map_object = map->GetVobj()->GetPyObject().ptr();
+  if (map->GetOpcode() == BUILD_MAP) {
+    std::for_each(map->getInputs().begin(), map->getInputs().end(), [this](ValueNode *n) { this->push(n); });
+  } else if (map_object != nullptr) {
+    auto keys = py::reinterpret_steal<py::object>(PyDict_Keys(map_object));
+    // guard dict keys, transform to const key map......
+    Py_ssize_t size = PyList_GET_SIZE(keys.ptr());
+    for (Py_ssize_t i = 0; i < size; ++i) {
+      Instr instr(LOAD_CONST, 0, py::reinterpret_borrow<py::object>(PyList_GET_ITEM(keys.ptr(), i)));
+      this->DoLoadConst(instr);
+      this->push(map);
+      this->DoLoadConst(instr);
+      this->DoGetItem({BINARY_SUBSCR, 0});
+    }
+  } else {
+    return false;
+  }
+  return true;
+}
+
 static void GenUnpackValue(const std::function<void(int, int)> &gen_item, int cnt, int cnt_after, Py_ssize_t size) {
   if (cnt_after != -1) {
     const int end_pos = size - cnt_after;
@@ -467,6 +488,91 @@ bool GraphBuilder::DoUnpack(const Instr &instr) {
     DoBuildOp({BUILD_LIST, j - i});
   };
   GenUnpackValue(gen_item, cnt, cnt_after, size);
+  return true;
+}
+
+bool GraphBuilder::TestMatchParameter(const py::object &func_info, CallNode *call_node,
+                                      std::vector<ValueNode *> *locals) {
+  if (func_info.ptr() == nullptr) {
+    MS_LOG(EXCEPTION) << "HandleCallParameters with empty func_info input.";
+  }
+  bool pack_success = true;
+  auto cast_keys = [](ValueNode *node) {
+    MS_EXCEPTION_IF_CHECK_FAIL(node->IsConstantValue(), "'CALL_FUNCTION_KW' has error stack");
+    return node->GetVobj()->GetPyObject().cast<std::vector<std::string>>();
+  };
+  auto cast_seq = [this, &pack_success](ValueNode *node) {
+    size_t size = this->frame_.GetStacks().size();
+    if (!pack_success || !this->UnpackElements(node)) {
+      MS_LOG(ERROR) << "unpack failed for argument [" << node->ToString() << "]";
+      pack_success = false;
+      return std::vector<ValueNode *>();
+    }
+    size = this->frame_.GetStacks().size() - size;
+    std::vector<ValueNode *> res = {frame_.GetStacks().end() - size, frame_.GetStacks().end()};
+    popn(size);
+    pack_success = true;
+    return res;
+  };
+  auto cast_map = [this, &pack_success](ValueNode *node) {
+    size_t size = this->frame_.GetStacks().size();
+    if (!pack_success || !this->UnpackDict(node)) {
+      MS_LOG(ERROR) << "unpack failed for argument [" << node->ToString() << "]";
+      pack_success = false;
+      return std::map<std::string, ValueNode *>();
+    }
+    size = this->frame_.GetStacks().size() - size;
+    std::map<std::string, ValueNode *> res;
+    for (; size > 0; size -= kTwo) {
+      ValueNode *v_node = pop();
+      ValueNode *k_node = pop();
+      PyObject *k = k_node->GetVobj() ? k_node->GetVobj()->GetPyObject().ptr() : nullptr;
+      if (k == nullptr || !PyUnicode_Check(k)) {
+        MS_LOG(ERROR) << "keyword must be string";
+        pack_success = false;
+        return std::map<std::string, ValueNode *>();
+      }
+      res[PyUnicode_AsUTF8(k)] = v_node;
+    }
+    pack_success = true;
+    return res;
+  };
+  PackCallStackHelper<ValueNode *> pack_helper(call_node->GetOpcode());
+  const auto &inputs = call_node->getInputs();
+  if (!pack_helper.Pack({inputs.begin() + 1, inputs.end()}, cast_keys, cast_seq, cast_map) || !pack_success) {
+    return false;
+  }
+
+  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func_info.ptr()));
+  BindArgumentsHelper<ValueNode *> bind_helper(co);
+  if (!bind_helper.Bind(pack_helper.result().args_, pack_helper.result().kw_)) {
+    return false;
+  }
+  PyObject *defaults = PyFunction_GET_DEFAULTS(func_info.ptr());
+  PyObject *kw_defaults = PyFunction_GET_KW_DEFAULTS(func_info.ptr());
+  auto convert = [this](PyObject *, PyObject *, PyObject *value) {
+    return this->NewValueNode(AObject::Convert(value), LOAD_CONST, 0);
+  };
+  if (!bind_helper.ApplyDefault(defaults, kw_defaults, convert)) {
+    return false;
+  }
+
+  *locals = bind_helper.results().args_;
+  if (co->co_flags & CO_VARARGS) {
+    const auto &va = bind_helper.results().va_;
+    std::for_each(va.begin(), va.end(), [this](ValueNode *i) { this->push(i); });
+    DoBuildOp({BUILD_TUPLE, static_cast<int>(va.size())});
+    locals->push_back(pop());
+  }
+  if (co->co_flags & CO_VARKEYWORDS) {
+    const auto &kw = bind_helper.results().kw_va_;
+    std::for_each(kw.begin(), kw.end(), [this](const std::pair<std::string, ValueNode *> &pair) {
+      this->push(NewValueNode(AObject::Convert(py::str(pair.first)), LOAD_CONST, 0));
+      this->push(pair.second);
+    });
+    DoBuildOp({BUILD_MAP, static_cast<int>(kw.size())});
+    locals->push_back(pop());
+  }
   return true;
 }
 
@@ -2712,31 +2818,22 @@ bool GraphBuilder::HandlePositionParams(const py::object &func, std::vector<Valu
 }
 
 bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *call_node, FrameStates *frame) {
+  if (func_info.ptr() == nullptr) {
+    MS_LOG(EXCEPTION) << "HandleCallParameters with empty func_info input.";
+  }
+  if (!TestMatchParameter(func_info, call_node, &frame->GetLocals())) {
+    return false;
+  }
+  PyCodeWrapper co(PyFunction_GET_CODE(func_info.ptr()));
+  frame->ResizeLocal(co.LocalSize());
+  if (co.CellVarsSize() == 0) {
+    return true;
+  }
+
 #if IS_PYTHON_3_11_PLUS
   MS_LOG(ERROR) << "not implement in python3.11";
   return false;
 #else
-  if (func_info.ptr() == nullptr) {
-    MS_LOG(EXCEPTION) << "HandleCallParameters with empty func_info input.";
-  }
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func_info.ptr()));
-  frame->ResizeLocal(co->co_nlocals);
-
-  std::vector<ValueNode *> params(call_node->getInputs().begin() + 1, call_node->getInputs().end());
-  int op = call_node->GetOpcode();
-  bool has_kw = (op == CALL_FUNCTION_KW);
-  if (op == CALL_FUNCTION_EX && !UnpackCallExParams(&params, co->co_nlocals, &has_kw, call_node)) {
-    return false;  // ex_dict infer failed or user-defined sequence and map arguments
-  }
-  if (has_kw && !HandleKWParams(func_info, &params, frame)) {
-    return false;
-  }
-  if (!HandlePositionParams(func_info, &params, frame)) {
-    return false;
-  }
-
-  MS_EXCEPTION_IF_CHECK_FAIL(params.size() == 0, "check parameters handle");
-
   // python3.10 and lower only
   // after store all params
   // cell2arg

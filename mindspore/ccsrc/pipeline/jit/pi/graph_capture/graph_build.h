@@ -194,6 +194,11 @@ class GraphBuilder {
   // unpack elements
   bool UnpackSequenceElements(ValueNode *);
 
+  // unpack dict items to build map inputs
+  bool UnpackDict(ValueNode *map);
+
+  bool TestMatchParameter(const py::object &func, CallNode *call_node, std::vector<ValueNode *> *locals);
+
   // unpack object elements as LOAD_CONST
   std::vector<ValueNode *> UnpackConstObject(const py::object &);
 
