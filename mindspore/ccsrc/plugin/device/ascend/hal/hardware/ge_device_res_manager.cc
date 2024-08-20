@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
+#include <cstdint>
 #ifndef _WIN32
 #include <dlfcn.h>
 #include <libgen.h>
@@ -542,6 +543,11 @@ void GeDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tenso
 int PaRemapped(void *va, size_t len) {
   auto graph_runner = transform::GetGraphRunner();
   return graph_runner->PaRemapped(va, len);
+}
+
+// ge memory repair interface
+int GeDeviceResManager::PaRemapped(uint64_t va, uint64_t len) const {
+  return ::mindspore::device::ascend::PaRemapped(reinterpret_cast<void *>(va), len);
 }
 }  // namespace ascend
 }  // namespace device
