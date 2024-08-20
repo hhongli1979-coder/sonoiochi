@@ -536,6 +536,27 @@ std::pair<int64_t, AnfNodePtr> GetDimMapping(const AssembledDynamicDimsMapping &
   MS_LOG(EXCEPTION) << "Cannot find index " << index << " in AssembledDynamicDimsMapping.";
 }
 
+bool HasMultiOutputs(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto node_users_map = manager->node_users();
+  auto successors = node_users_map[cnode];
+  for (const auto &next_node : successors) {
+    auto node_user = next_node.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(node_user);
+    auto prim_anf_node = node_user->input(0)->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(prim_anf_node);
+    auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+    MS_EXCEPTION_IF_NULL(prim);
+    if (prim->name() == TUPLE_GETITEM_OP) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cnode, const AnfNodePtr &pre_cnode,
                                                          const FuncGraphPtr &func_graph, int64_t redistribution_index) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -556,8 +577,21 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
       shape_root = shape_input;
     }
   }
-  const std::set<std::string> multi_output_op = {ARGMAXWITHVALUE, LAYER_NORM, FLASH_ATTENTION_SCORE};
+  const std::set<std::string> multi_output_op = {ARGMAXWITHVALUE, LAYER_NORM, RMS_NORM, FLASH_ATTENTION_SCORE};
   if (pre_cnode->isa<CNode>() && IsSomePrimitiveList(pre_cnode->cast<CNodePtr>(), multi_output_op)) {
+    shape_root = cur_cnode->input(redistribution_index);
+    MS_LOG(INFO) << "Change shape_root to " << shape_root->fullname_with_scope();
+  } else if (pre_cnode->isa<CNode>() && pre_cnode->has_user_data<OperatorInfo>()) {
+    OperatorInfoPtr op_info = pre_cnode->user_data<OperatorInfo>();
+    Shapes output_shapes = op_info->outputs_shape();
+    MS_LOG(DEBUG) << "Find pre_cnode node is  " << pre_cnode->fullname_with_scope() << ", cur_cnode is "
+                  << cur_cnode->fullname_with_scope() << ", redistribution_index is " << redistribution_index
+                  << ", output shapes size: " << output_shapes.size();
+    if (output_shapes.size() > 1) {
+      shape_root = cur_cnode->input(redistribution_index);
+      MS_LOG(INFO) << "Change shape_root to " << shape_root->fullname_with_scope();
+    }
+  } else if (pre_cnode->isa<CNode>() && HasMultiOutputs(pre_cnode->cast<CNodePtr>(), func_graph)) {
     shape_root = cur_cnode->input(redistribution_index);
     MS_LOG(INFO) << "Change shape_root to " << shape_root->fullname_with_scope();
   }
