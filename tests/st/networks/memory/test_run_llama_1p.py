@@ -30,6 +30,9 @@ def run_command(cmd, log_path, tracker_path, somas_check, enable_somas):
         os.remove(log_path)
     os.system(cmd)
 
+    for line in open(log_path):
+        print(line, end='', flush=True)
+
     eager_free_para = "Eager free"
     eager_free_output = subprocess.check_output(
         ["grep -r '%s' %s | wc -l" % (eager_free_para, log_path)],
