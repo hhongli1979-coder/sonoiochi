@@ -66,7 +66,8 @@ class GeKernelExecutor : public KernelExecutor {
   void AddMindIRPass(const KernelGraphPtr &graph) const override;
   void OptimizeExecutionOrder(const FuncGraphPtr &graph) const;
   void AllocGraphFixedMemory() const override;
-
+  // Create event for graph from cache.
+  void CreateEventForCache(const KernelGraphPtr &kernel_graph) const override;
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return 0; }
 
