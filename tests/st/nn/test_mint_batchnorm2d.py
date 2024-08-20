@@ -18,10 +18,11 @@ import pytest
 
 import mindspore as ms
 import mindspore.mint.nn as nn
-from mindspore import Tensor, jit, JitConfig
+from mindspore import Tensor
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.ops_binary_cases import ops_binary_cases, OpsBinaryCase
 
 
 @test_utils.run_with_cell
@@ -46,6 +47,16 @@ def grad_batch_norm_2d_net(input_x, num_features, eps=1e-5, momentum=0.1, affine
     return ms.grad(net)(input_x)
 
 
+@ops_binary_cases(OpsBinaryCase(input_info=[((16, 4, 16, 16), np.float16)],
+                                output_info=[((16, 4, 16, 16), np.float16), ((16, 4, 16, 16), np.float16)],
+                                extra_info='BatchNorm2D'))
+def nn_batchnorm2d_case1(input_binary_data=None, output_binary_data=None):
+    output = forward_batch_norm_2d_net(Tensor(input_binary_data[0]), 4)
+    assert np.allclose(output.asnumpy(), output_binary_data[0], 1e-03, 1e-03)
+    output = grad_batch_norm_2d_net(Tensor(input_binary_data[0]), 4)
+    assert np.allclose(output.asnumpy(), output_binary_data[1], 1e-03, 1e-03)
+
+
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level0',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
@@ -56,78 +67,11 @@ def test_batchnorm2d(mode):
     Expectation: success
     """
 
-    input_x = np.array(([[[[-1.5354121, -0.52005873, 1.40983502],
-                           [-0.68693462, 0.60301964, -0.85031643]],
-                          [[0.08652166, -1.07067522, -0.59284334],
-                           [0.43919486, 0.49142256, -1.22026105]],
-                          [[1.03299872, -1.80427224, 0.05192256],
-                           [0.47263551, 1.22857151, 0.25965814]],
-                          [[0.00461238, -0.76432777, -0.56504992],
-                           [-1.09163674, -0.83346904, -0.79697436]]],
-                         [[[0.37364849, 0.01940611, -1.21649304],
-                           [-0.06761631, -0.00876229, 1.98813614]],
-                          [[0.56870596, 0.86725446, 1.13441053],
-                           [-0.36040843, 0.76225533, 0.4763739]],
-                          [[0.59319351, -0.44897178, -0.29207948],
-                           [-1.34805322, 0.30789763, -0.04003651]],
-                          [[-0.10881951, 0.27876277, 0.5238968],
-                           [1.52887945, 2.18033473, -1.3915098]]]])).astype(np.float32)
-    expect_output = np.array([[[[-1.51146770, -0.48455212, 1.46731818],
-                                [-0.65332824, 0.65131533, -0.81857055]],
-                               [[-0.06146359, -1.63129938, -0.98307985],
-                                [0.41696748, 0.48781881, -1.83422518]],
-                               [[1.21342003, -2.12302661, 0.05973814],
-                                [0.55446929, 1.44340098, 0.30402169]],
-                               [[0.08825184, -0.65838999, -0.46489099],
-                                [-0.97620749, -0.72552627, -0.69008988]]],
-                              [[[0.41933221, 0.06105589, -1.18891704],
-                                [-0.02695750, 0.03256672, 2.05220485]],
-                               [[0.59266031, 0.99766660, 1.36008644],
-                                [-0.66776216, 0.85522640, 0.46740404]],
-                               [[0.69623768, -0.52928114, -0.34478596],
-                                [-1.58654261, 0.36074820, -0.04839977]],
-                               [[-0.02189066, 0.35445222, 0.59247768],
-                                [1.56831706, 2.20088100, -1.26738453]]]]).astype(np.float32)
-    expect_output_grad = np.array([[[[0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                                     [0.00000000e+00, 0.00000000e+00, 0.00000000e+00]],
-                                    [[0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                                     [0.00000000e+00, 0.00000000e+00, 0.00000000e+00]],
-                                    [[-1.66688938e-08, 2.91642657e-08, -8.20629786e-10],
-                                     [-7.61680941e-09, -1.98281693e-08, -4.17638146e-09]],
-                                    [[0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                                     [0.00000000e+00, 0.00000000e+00, 0.00000000e+00]]],
-                                   [[[0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                                     [0.00000000e+00, 0.00000000e+00, 0.00000000e+00]],
-                                    [[0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                                     [0.00000000e+00, 0.00000000e+00, 0.00000000e+00]],
-                                    [[-9.56429957e-09, 7.27079685e-09, 4.73636508e-09],
-                                     [2.17945217e-08, -4.95564079e-09, 6.64873268e-10]],
-                                    [[0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
-                                     [0.00000000e+00, 0.00000000e+00, 0.00000000e+00]]]]).astype(np.float32)
-    expect_output_shape = (2, 4, 2, 3)
-    num_features = 4
-    x = Tensor(input_x, dtype=ms.float32)
-
     if mode == 'pynative':
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
-        output = forward_batch_norm_2d_net(x, num_features)
-        out_grad = grad_batch_norm_2d_net(x, num_features)
     elif mode == 'KBK':
-        output = (jit(forward_batch_norm_2d_net, jit_config=JitConfig(
-            jit_level="O0")))(x, num_features)
-        out_grad = (jit(grad_batch_norm_2d_net, jit_config=JitConfig(jit_level="O0")))(
-            x, num_features)
-    else:
-        output = (jit(forward_batch_norm_2d_net, jit_config=JitConfig(
-            jit_level="O2")))(x, num_features)
-        out_grad = (jit(grad_batch_norm_2d_net, jit_config=JitConfig(jit_level="O2")))(
-            x, num_features)
-
-    assert np.allclose(expect_output_shape, output.shape)
-    np.testing.assert_allclose(
-        output.asnumpy(), expect_output, rtol=1e-4, atol=1e-4)
-    np.testing.assert_allclose(
-        out_grad.asnumpy(), expect_output_grad, rtol=1e-4, atol=1e-4)
+        ms.context.set_context(jit_config={"jit_level": "O0"}, mode=ms.GRAPH_MODE)
+    nn_batchnorm2d_case1()
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
