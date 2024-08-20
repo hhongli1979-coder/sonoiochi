@@ -96,28 +96,32 @@ int HcomAlltoAllVKernel::Resize(const std::vector<KernelTensor *> &inputs, const
   if (!HcomUtil::GetHcclOpSize(GetHcclDataType(), shape, &size)) {
     MS_LOG(INTERNAL_EXCEPTION) << "GetHcclOpOutputSize failed";
   }
-  output_size_list_.push_back(size);
+  if (output_numel != 0) {  // may be empty output when AlltoAllV is from NeighborExchangeV2
+    output_size_list_.push_back(size);
+  }
   return KRET_OK;
 }
 
 bool HcomAlltoAllVKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                                  const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  if (inputs.empty() || outputs.empty()) {
-    MS_LOG(ERROR) << "Invalid hccl AlltoAllV input or output size (" << inputs.size() << ", " << outputs.size() << ").";
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "Invalid hccl AlltoAllV input size (" << inputs.size() << ").";
     return false;
   }
 
   MS_EXCEPTION_IF_NULL(stream_ptr);
 
   auto send_tensor = inputs[0];
-  auto recv_tensor = outputs[0];
   MS_EXCEPTION_IF_NULL(send_tensor);
-  MS_EXCEPTION_IF_NULL(recv_tensor);
-
   auto send_buf = send_tensor->device_ptr();
-  auto recv_buf = recv_tensor->device_ptr();
   MS_EXCEPTION_IF_NULL(send_buf);
-  MS_EXCEPTION_IF_NULL(recv_buf);
+  void *recv_buf = nullptr;
+  if (!outputs.empty()) {  // may be empty output when AlltoAllV is from NeighborExchangeV2
+    auto recv_tensor = outputs[0];
+    MS_EXCEPTION_IF_NULL(recv_tensor);
+    recv_buf = recv_tensor->device_ptr();
+    MS_EXCEPTION_IF_NULL(recv_buf);
+  }
   auto hccl_result =
     hccl::HcclAdapter::GetInstance().HcclAlltoAllV(send_buf, recv_buf, params_, data_type_, stream_ptr, comm_);
   if (hccl_result != HCCL_SUCCESS) {

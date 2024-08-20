@@ -137,12 +137,12 @@ std::vector<ShapeVector> GetAlltoAllVOutputShapes(const CNodePtr &all_to_all_v) 
   return output_shapes;
 }
 
-AnfNodePtrList CreateFlattenReshapeNodes(const FuncGraphPtr &graph, const AnfNodePtr &all_to_all_v) {
+AnfNodePtrList CreateFlattenReshapeNodes(const FuncGraphPtr &graph, const CNodePtr &all_to_all_v) {
   MS_EXCEPTION_IF_NULL(graph);
   auto all_to_all_v_inputs = all_to_all_v->inputs();
   AnfNodePtrList flatten_reshape_nodes;
   (void)std::transform(all_to_all_v_inputs.begin() + 1, all_to_all_v_inputs.end(),
-                       std::back_inserter(flatten_reshape_nodes), [&graph](const auto &input_node) {
+                       std::back_inserter(flatten_reshape_nodes), [&graph, &all_to_all_v](const auto &input_node) {
                          MS_EXCEPTION_IF_NULL(input_node);
                          auto input_shape = common::AnfAlgo::GetOutputInferShape(input_node, kIndex0);
                          auto input_shape_size = SizeToLong(SizeOf(input_shape));
