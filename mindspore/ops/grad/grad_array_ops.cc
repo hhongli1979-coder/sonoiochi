@@ -1102,7 +1102,7 @@ REG_BPROP_BUILDER("StridedSlice").SetUnusedInputs({i0, i9}).SetBody(BODYFUNC(ib)
   } else {
     x_shape_node = ib->EmitValue(MakeValue(x_shape_vec));
   }
-  auto dx = ib->Emit("StridedSliceGrad", {dout, x_shape_node, begin, end, strides},
+  auto dx = ib->Emit("StridedSliceV2Grad", {x_shape_node, begin, end, strides, dout},
                      {{"begin_mask", begin_mask->BuildValue()},
                       {"end_mask", end_mask->BuildValue()},
                       {"ellipsis_mask", ellipsis_mask->BuildValue()},
