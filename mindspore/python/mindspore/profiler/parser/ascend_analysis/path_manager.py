@@ -18,6 +18,8 @@ import re
 import shutil
 import warnings
 
+from mindspore import log as logger
+
 
 __all__ = ['PathManager']
 
@@ -179,6 +181,30 @@ class PathManager:
             return
         try:
             os.makedirs(path, mode=cls.DATA_DIR_AUTHORITY, exist_ok=True)
+        except Exception as err:
+            raise RuntimeError(msg) from err
+
+    @classmethod
+    def copy_file(cls, src_path: str, dst_path: str):
+        """
+        Function Description:
+            copy file safety
+        Parameter:
+            src_path: file source path
+            dst_path: file destination path
+        Exception Description:
+            when src_path is link throw exception
+        """
+        if not os.path.exists(src_path):
+            logger.warning("The source file does not exist: %s", src_path)
+            return
+
+        msg = f"Failed to copy path: {src_path}"
+        if os.path.islink(src_path):
+            raise RuntimeError(msg)
+
+        try:
+            shutil.copy2(src_path, dst_path)
         except Exception as err:
             raise RuntimeError(msg) from err
 

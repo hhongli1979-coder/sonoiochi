@@ -67,6 +67,7 @@ from mindspore.profiler.parser.ascend_communicate_generator import AscendCommuni
 from mindspore.profiler.parser.ascend_memory_generator import AscendMemoryGenerator
 from mindspore.profiler.parser.ascend_integrate_generator import AscendIntegrateGenerator
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
+from mindspore.profiler.parser.ascend_analysis.file_manager import PathManager
 
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
@@ -1494,33 +1495,33 @@ class Profiler:
 
         dev_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
         ascend_profiler_output_path = os.path.join(ascend_ms_path, 'ASCEND_PROFILER_OUTPUT')
-        os.makedirs(ascend_profiler_output_path, exist_ok=True)
+        PathManager.make_dir_safety(ascend_profiler_output_path)
 
         source_profiler_info_path = os.path.join(self._output_path, f"profiler_info_{dev_id}.json")
         target_profiler_info_path = os.path.join(ascend_ms_path, f"profiler_info_{dev_id}.json")
-        shutil.copy(source_profiler_info_path, target_profiler_info_path)
+        PathManager.copy_file(source_profiler_info_path, target_profiler_info_path)
 
         source_profiler_metadata_path = os.path.join(self._output_path, f"profiler_metadata.json")
-        if os.path.exists(source_profiler_metadata_path):
-            target_profiler_metadata_path = os.path.join(ascend_ms_path, f"profiler_metadata.json")
-            shutil.copy(source_profiler_metadata_path, target_profiler_metadata_path)
+        target_profiler_metadata_path = os.path.join(ascend_ms_path, f"profiler_metadata.json")
+        PathManager.copy_file(source_profiler_metadata_path, target_profiler_metadata_path)
 
         source_timeline_path = os.path.join(self._output_path, f"ascend_timeline_display_{dev_id}.json")
         target_timeline_path = os.path.join(ascend_profiler_output_path, f"trace_view.json")
-        shutil.copy(source_timeline_path, target_timeline_path)
+        PathManager.copy_file(source_timeline_path, target_timeline_path)
 
         src_op_mem_file = os.path.join(self._output_path, f"operator_memory_{dev_id}.csv")
-        if os.path.exists(src_op_mem_file):
-            dst_op_mem_file = os.path.join(ascend_profiler_output_path, f"operator_memory.csv")
-            shutil.copy(src_op_mem_file, dst_op_mem_file)
+        dst_op_mem_file = os.path.join(ascend_profiler_output_path, f"operator_memory.csv")
+        PathManager.copy_file(src_op_mem_file, dst_op_mem_file)
 
+        src_op_statistics_path = os.path.join(self._output_path, "operator_statistics_*.csv")
+        
         ms_output_path = os.path.abspath(
             os.path.join(source_path, os.path.pardir, 'mindstudio_profiler_output'))
         static_op_mem_path = os.path.join(ms_output_path, f"static_op_mem_*.csv")
         src_static_op_mem_path = glob.glob(static_op_mem_path)
         if src_static_op_mem_path:
             dst_static_op_mem_file = os.path.join(ascend_profiler_output_path, f"static_op_mem.csv")
-            shutil.copy(src_static_op_mem_path[0], dst_static_op_mem_file)
+            PathManager.copy_file(src_static_op_mem_path[0], dst_static_op_mem_file)
 
         self._ascend_graph_cluster_analyse(source_path, ascend_profiler_output_path)
         self._ascend_graph_communicate_analyse(source_path, ascend_profiler_output_path)
@@ -1638,11 +1639,13 @@ class Profiler:
             ProfilerInfo.set_export_flag(flag)
             op_summary, op_statistic, steptrace, steptrace_model \
                 = _ascend_graph_msprof_analyse(mindstudio_profiler_output)
-            if isinstance(op_statistic, np.ndarray) and op_statistic.shape[0] == 0 or \
-                    not isinstance(op_statistic, np.ndarray) and not op_statistic:
-                return
             kernels = self._ascend_timeline_analyse(op_summary, steptrace, source_path, mindstudio_profiler_output)
             launch_ops = self._get_kernel_op_map(op_summary, kernels)
+
+            if isinstance(op_statistic, np.ndarray) and op_statistic.shape[0] == 0 or \
+                    not isinstance(op_statistic, np.ndarray) and not op_statistic:
+                logger.warning("No operator statistics data found")
+                return
             self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status, launch_ops)
             graph_ids = np.unique(op_summary['Model ID']).tolist()
             points = self._ascend_fpbp_analyse(op_summary, steptrace)
@@ -2060,11 +2063,6 @@ class Profiler:
             logger.warning(f"For '{self.__class__.__name__}', the parameter profile_framework must be one of ['memory',"
                            f" 'time', 'all', None], but got {self._profile_framework}, it will be set to 'all'.")
             self._profile_framework = "all"
-        if not isinstance(self._data_simplification, bool):
-            logger.warning(f"For '{self.__class__.__name__}', the parameter data_simplification must be bool, "
-                           f"but got type {type(self._data_simplification)}, it will be set to True.")
-            self._data_simplification = True
-
         if not isinstance(self._data_simplification, bool):
             logger.warning(f"For '{self.__class__.__name__}', the parameter data_simplification must be bool, "
                            f"but got type {type(self._data_simplification)}, it will be set to True.")
