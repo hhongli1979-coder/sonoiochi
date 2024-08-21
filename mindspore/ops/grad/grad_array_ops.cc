@@ -1116,9 +1116,14 @@ REG_BPROP_BUILDER("StridedSlice").SetUnusedInputs({i0, i9}).SetBody(BODYFUNC(ib)
   auto end_val = end_arr.value();
 
   std::vector<ShapeVector> pad_list;
+  auto dout_shape_vec = ib->GetShape(dout);
   for (size_t idx = 0; idx < begin_val.size(); ++idx) {
-    (void)pad_list.emplace_back(ShapeVector{begin_val[idx], x_shape_vec[idx] - end_val[idx]});
-    MS_LOG(ERROR) << "begin and end: " << begin_val[idx] << ", " << end_val[idx] << ", x_shape_vec: " << x_shape_vec[idx];
+    int64_t bef_val = begin_val[idx] > 0 ? begin_val[idx] : 0;
+    bef_val = begin_val[idx] < x_shape_vec[idx] ? begin_val[idx] : x_shape_vec[idx];
+    int64_t back_val = (x_shape_vec[idx] - end_val[idx]) > 0 (x_shape_vec[idx] - end_val[idx]) : 0;
+    (void)pad_list.emplace_back(ShapeVector{bef_val, back_val});
+    MS_LOG(ERROR) << "bef_val: " << bef_val << ", back_val: " << back_val << ", dout_shape_val: " << dout_shape_vec[idx] << ", plus: "
+    << bef_val + back_val + dout_shape_vec[idx] << ", x_shape_val: " << x_shape_vec[idx] << ".";
   }
   auto dx = ib->Emit("Pad", {dout}, {{"paddings", MakeValue(pad_list)}});
   auto dbegin = ib->OutZeros(begin);
