@@ -74,8 +74,8 @@ class ParamReplication {
 
  private:
   int DoParamInfoExchange(DataExchangeInfo *local_info, DataExchangeInfo *remote_info, int src_rank, int dst_rank);
-  int CopyParamsInBatches(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank,
-                          size_t xchg_info_size);
+  int CopyParamsInBatches(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank, void *xchg_buf_addr,
+                          size_t xchg_buf_size);
   int CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank);
 
  private:

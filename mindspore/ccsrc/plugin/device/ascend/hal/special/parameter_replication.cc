@@ -167,15 +167,8 @@ int ParamReplication::DoParamInfoExchange(DataExchangeInfo *local_info, DataExch
 }
 
 int ParamReplication::CopyParamsInBatches(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank,
-                                          size_t xchg_buf_size) {
-  constexpr uint32_t default_stream_id = 0;
-  void *xchg_dev_ptr = res_mgr_->AllocateMemory(xchg_buf_size, default_stream_id);
-  if (xchg_dev_ptr == nullptr) {
-    MS_LOG(ERROR) << "Allocate device memory of size " << xchg_buf_size << " failed.";
-    return 1;
-  }
-
-  auto copy_param = [&params, &xchg_dev_ptr, &xchg_buf_size, this](size_t beg_idx, bool is_send) -> size_t {
+                                          void *xchg_buf_addr, size_t xchg_buf_size) {
+  auto copy_param = [&params, &xchg_buf_addr, &xchg_buf_size, this](size_t beg_idx, bool is_send) -> size_t {
     size_t index = beg_idx;
     uint64_t sum_size = 0;
     while (index < params.size()) {
@@ -189,11 +182,11 @@ int ParamReplication::CopyParamsInBatches(const std::vector<tensor::TensorPtr> &
         break;
       }
 
-      void *dst_addr = is_send ? (char *)xchg_dev_ptr + sum_size : tensor->device_address()->GetMutablePtr();
-      void *src_addr = is_send ? tensor->device_address()->GetMutablePtr() : (char *)xchg_dev_ptr + sum_size;
+      void *dst_addr = is_send ? (char *)xchg_buf_addr + sum_size : tensor->device_address()->GetMutablePtr();
+      void *src_addr = is_send ? tensor->device_address()->GetMutablePtr() : (char *)xchg_buf_addr + sum_size;
 
-      if (aclrtMemcpy(dst_addr, tensor->Size(), src_addr, tensor->Size(), ACL_MEMCPY_DEVICE_TO_DEVICE) != ACL_SUCCESS) {
-        res_mgr_->FreeMemory(xchg_dev_ptr);
+      if (aclrtMemcpyAsync(dst_addr, tensor->Size(), src_addr, tensor->Size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_) !=
+          ACL_SUCCESS) {
         MS_LOG(EXCEPTION) << "Copy data from device to device fail.";
       }
       sum_size += aligned_size;
@@ -202,33 +195,24 @@ int ParamReplication::CopyParamsInBatches(const std::vector<tensor::TensorPtr> &
     return index;
   };
 
-  if (rank_id_ != src_rank && rank_id_ != dst_rank) {
-    MS_LOG(EXCEPTION) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
-                      << ") matches current rank id(" << rank_id_ << "), ignore it.";
-  }
-
   size_t index = 0;
   while (index < params.size()) {
-    MS_LOG(INFO) << "$$$$$$ loop begin index = " << index << "/" << params.size();
+    MS_LOG(INFO) << "$$$$$$ loop begin index = " << index << "/" << params.size()
+                 << (rank_id_ == src_rank ? " send" : " recv");
     if (rank_id_ == src_rank) {
       index = copy_param(index, true);
-      MS_LOG(INFO) << "@@@@@@ before send......";
-      hccl::HcclAdapter::GetInstance().HcclSend(xchg_dev_ptr, xchg_buf_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_,
+      hccl::HcclAdapter::GetInstance().HcclSend(xchg_buf_addr, xchg_buf_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_,
                                                 comm_);
-      (void)res_mgr_->SyncStream(stream_id_);
-      MS_LOG(INFO) << "@@@@@@ after* send......";
     } else {
-      MS_LOG(INFO) << "@@@@@@ before recv......";
-      hccl::HcclAdapter::GetInstance().HcclRecv(xchg_dev_ptr, xchg_buf_size, HCCL_DATA_TYPE_INT8, src_rank, stream_,
+      hccl::HcclAdapter::GetInstance().HcclRecv(xchg_buf_addr, xchg_buf_size, HCCL_DATA_TYPE_INT8, src_rank, stream_,
                                                 comm_);
-      (void)res_mgr_->SyncStream(stream_id_);
-      MS_LOG(INFO) << "@@@@@@ after* recv......";
+
       index = copy_param(index, false);
     }
-    MS_LOG(INFO) << "$$$$$$ loop *end* index = " << index << "/" << params.size();
+    (void)res_mgr_->SyncStream(stream_id_);
+    MS_LOG(INFO) << "$$$$$$ loop *end* index = " << index << "/" << params.size()
+                 << (rank_id_ == src_rank ? " send" : " recv");
   }
-
-  res_mgr_->FreeMemory(xchg_dev_ptr);
 
   return 0;
 }
@@ -239,11 +223,10 @@ int ParamReplication::CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &p
                       << ") matches current rank id(" << rank_id_ << "), ignore it.";
   }
 
-  std::string action = (rank_id_ == src_rank ? "send" : "recv");
-
   for (size_t index = 0; index < params.size(); ++index) {
     auto &tensor = params[index];
-    MS_LOG(INFO) << "$$$$$$ loop begin index = " << index << "/" << params.size() << " " << action;
+    MS_LOG(INFO) << "$$$$$$ loop begin index = " << index << "/" << params.size() << " "
+                 << (rank_id_ == src_rank ? " send" : " recv");
     if (rank_id_ == src_rank) {
       hccl::HcclAdapter::GetInstance().HcclSend(tensor->device_address()->GetMutablePtr(), tensor->Size(),
                                                 HCCL_DATA_TYPE_INT8, dst_rank, stream_, comm_);
@@ -252,9 +235,10 @@ int ParamReplication::CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &p
       hccl::HcclAdapter::GetInstance().HcclRecv(tensor->device_address()->GetMutablePtr(), tensor->Size(),
                                                 HCCL_DATA_TYPE_INT8, src_rank, stream_, comm_);
     }
-    (void)res_mgr_->SyncStream(kDefaultStreamId);
-    MS_LOG(INFO) << "$$$$$$ loop *end* index = " << index << "/" << params.size() << " " << action;
+    MS_LOG(INFO) << "$$$$$$ loop *end* index = " << index << "/" << params.size() << " "
+                 << (rank_id_ == src_rank ? " send" : " recv");
   }
+  (void)res_mgr_->SyncStream(stream_id_);
 
   return 0;
 }
@@ -262,6 +246,12 @@ int ParamReplication::CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &p
 // return 0 when success, otherwise return 1
 int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) {
   MS_LOG(INFO) << "Copy parameters start.";
+
+  if (rank_id_ != src_rank && rank_id_ != dst_rank) {
+    MS_LOG(EXCEPTION) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
+                      << ") matches current rank id(" << rank_id_ << "), ignore it.";
+  }
+
   if (!res_mgr_->BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
     return 1;
@@ -283,11 +273,17 @@ int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int
   }
 
   size_t xchg_buf_size = GetExchangeBufferSize(local_info, remote_info);
+  void *xchg_buf_addr = nullptr;
+  if (xchg_buf_size != DataExchangeInfo::kInvalidParamSize) {
+    xchg_buf_addr = res_mgr_->AllocateMemory(xchg_buf_size, stream_id_);
+  }
+
   int ret_value = 0;
-  if (xchg_buf_size == DataExchangeInfo::kInvalidParamSize) {
+  if (xchg_buf_addr == nullptr) {
     ret_value = CopyParamsOneByOne(params, src_rank, dst_rank);
   } else {
-    ret_value = CopyParamsInBatches(params, src_rank, dst_rank, xchg_buf_size);
+    ret_value = CopyParamsInBatches(params, src_rank, dst_rank, xchg_buf_addr, xchg_buf_size);
+    res_mgr_->FreeMemory(xchg_buf_addr);
   }
 
   MS_LOG(INFO) << "Copy parameters finish.";
