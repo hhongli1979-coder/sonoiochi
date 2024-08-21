@@ -658,6 +658,7 @@ void SaveNodesKernelInfoAndParamsName(const KernelGraphPtr &kg, const std::vecto
     }
     const auto &kernel_info_json = SaveAnfKernelInfo(node);
     if (!kernel_info_json.empty()) {
+      MS_LOG(WARNING)<<"name:"<<name<<" for node:"<<node->DebugString();
       kernels_info_json[name] = kernel_info_json;
     }
   }
