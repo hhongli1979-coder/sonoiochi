@@ -283,7 +283,9 @@ void LoadAnfKernelInfoFromJson(const nlohmann::json &kernel_infos_json) {
   auto &context = CompileCacheContext::GetInstance();
   for (const auto &[name, kernel_info_value] : kernel_infos_json.items()) {
     auto node = context.FindBackNodeByBackName(name);
-    MS_EXCEPTION_IF_NULL(node);
+    if(node == nullptr){
+      MS_LOG(EXCEPTION)<<"Failed to get backend node by name:"<<name;
+    }
     MS_LOG(DEBUG) << "Load node " << node->DebugString() << " kernel info from json.";
     auto kernel_info = std::make_shared<device::KernelInfo>();
     MS_EXCEPTION_IF_NULL(kernel_info);
