@@ -125,8 +125,12 @@ CNodePtr InsertConcat(const std::vector<CNodePtr> &matmul_dw_nodes, const FuncGr
   auto axis2_value = NewValueNode(MakeValue<int64_t>(axis2));
   UpdateValueNodeAbs(&axis1_value);
   UpdateValueNodeAbs(&axis2_value);
-  matmul_dw_node_front_input_node1_input_shape[axis1] *= SizeToLong(matmul_dw_nodes.size());
-  matmul_dw_node_front_input_node2_input_shape[axis2] *= SizeToLong(matmul_dw_nodes.size());
+  if (matmul_dw_node_front_input_node1_input_shape[axis1] != abstract::Shape::kShapeDimAny) {
+    matmul_dw_node_front_input_node1_input_shape[axis1] *= SizeToLong(matmul_dw_nodes.size());
+  }
+  if (matmul_dw_node_front_input_node2_input_shape[axis2] != abstract::Shape::kShapeDimAny) {
+    matmul_dw_node_front_input_node2_input_shape[axis2] *= SizeToLong(matmul_dw_nodes.size());
+  }
   auto concat1_shape_value = std::make_shared<abstract::Shape>(matmul_dw_node_front_input_node1_input_shape);
   auto concat2_shape_value = std::make_shared<abstract::Shape>(matmul_dw_node_front_input_node2_input_shape);
   CNodePtr concat;
