@@ -674,10 +674,8 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
 }
 
 void GraphCompiler::CacheGraphKbk(const std::vector<KernelGraphPtr> &graphs) {
-  // TODO: Need cache all the kernelgraphs
-  auto graph = graphs[0];
   if (export_kbk_compile_cache_) {
-    session_->CacheKernelGraph(graph);
+    session_->CacheKernelGraph(graphs);
   }
 }
 
@@ -693,54 +691,64 @@ std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(con
   MS_LOG(INFO) << "Status record: start use cache to compile graph kbk.";
   std::vector<KernelGraphPtr> all_graphs;
   KernelGraphPtr graph = session_->ConstructKernelGraph(&all_graphs);
-  GraphId graph_id = graph->graph_id();
-  use_cache_to_compile_graph_ = true;
-  // Create event before create kernelmod
-  device_context->GetKernelExecutor(false)->CreateEventForCache(graph);
-  PROF_START(CreateKernel);
-  device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
-  PROF_END(CreateKernel);
+  auto post_compile = [this, device_context, context](const KernelGraphPtr &graph) {
+    use_cache_to_compile_graph_ = true;
+    // Create event before create kernelmod
+    device_context->GetKernelExecutor(false)->CreateEventForCache(graph);
+    PROF_START(CreateKernel);
+    device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
+    PROF_END(CreateKernel);
 #ifdef WITH_BACKEND
-  if (!graph->is_from_single_op()) {
-    auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kCPUDevice, device_context->device_context_key().device_id_});
-    MS_EXCEPTION_IF_NULL(cpu_device_context);
-    auto cpu_executor =
-      dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->GetKernelExecutor(false).get());
-    MS_EXCEPTION_IF_NULL(cpu_executor);
-    cpu_executor->RebuildKernelSelectBackoffOp(graph->execution_order());
-  }
+    if (!graph->is_from_single_op()) {
+      auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {kCPUDevice, device_context->device_context_key().device_id_});
+      MS_EXCEPTION_IF_NULL(cpu_device_context);
+      auto cpu_executor =
+        dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->GetKernelExecutor(false).get());
+      MS_EXCEPTION_IF_NULL(cpu_executor);
+      cpu_executor->RebuildKernelSelectBackoffOp(graph->execution_order());
+    }
 #endif
-  // dynamic shape pass of graphmode
-  if (graph->is_dynamic_shape()) {
-    auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
-    MS_EXCEPTION_IF_NULL(profiler_manage_inst);
-    profiler_manage_inst->SetNetDynamicShapeStatus();
-  }
-  // need save somas info
-  // PROF_START(PreprocessBeforeRun);
-  // device_context->GetKernelExecutor(false)->PreprocessBeforeRun(graph);
-  // PROF_END(PreprocessBeforeRun);
-  graph->UpdateInternalParameter();
-  // Set device target for parameter affinity.
-  AnfAlgo::SetParameterDeviceTarget(graph);
-
-  // Create device address for all anf nodes of graph.
-  CreateDeviceAddress(graph, device_context);
-
+    // dynamic shape pass of graphmode
+    if (graph->is_dynamic_shape()) {
+      auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
+      MS_EXCEPTION_IF_NULL(profiler_manage_inst);
+      profiler_manage_inst->SetNetDynamicShapeStatus();
+    }
+    // need save somas info
+    // PROF_START(PreprocessBeforeRun);
+    // device_context->GetKernelExecutor(false)->PreprocessBeforeRun(graph);
+    // PROF_END(PreprocessBeforeRun);
+    graph->UpdateInternalParameter();
+    // Set device target for parameter affinity.
+    AnfAlgo::SetParameterDeviceTarget(graph);
+  
+    // Create device address for all anf nodes of graph.
+    CreateDeviceAddress(graph, device_context);
+  
 #ifdef ENABLE_DUMP_IR
-  // Dump .pb graph after graph optimization.
-  if (context->CanDump(kIntroductory)) {
-    DumpIRProto(graph, "after_opt_" + std::to_string(graph->graph_id()));
-  }
+    // Dump .pb graph after graph optimization.
+    if (context->CanDump(kIntroductory)) {
+      DumpIRProto(graph, "after_opt_" + std::to_string(graph->graph_id()));
+    }
 #endif
-
+    graph->EnableRuntimeCache();
+  };
+  if(func_graph->func_graphs_used_total().empty()){
+    MS_LOG(WARNING)<<"Compie Single backend graph for:"<<func_graph->ToString();
+    post_compile(graph);
+  } else {
+    MS_LOG(WARNING)<<"Compie multi backend graph for:"<<func_graph->ToString();
+    for(const auto &graph : all_graphs){
+      MS_EXCEPTION_IF_NULL(graph);
+      post_compile(graph);
+    }
+  }
   if (CompileCacheEnable()) {
     CompileCacheContext::GetInstance().Clear();
   }
-  graph->EnableRuntimeCache();
-  MS_LOG(INFO) << "Status record: end use cache to compile graph kbk. graph id: " << graph_id;
-  return {true, graph_id};
+  MS_LOG(INFO) << "Status record: end use cache to compile graph kbk. graph id: " << graph->graph_id();
+  return {true, graph->graph_id()};
 }
 
 GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph,
@@ -876,7 +884,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   }
 
   if (export_compile_cache_) {
-    session_->CacheKernelGraph(graph);
+    session_->CacheKernelGraph({graph});
   }
   // Adjust kernel graph before run graph.
   PROF_START(PreprocessBeforeRun);
