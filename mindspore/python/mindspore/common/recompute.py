@@ -61,7 +61,7 @@ class _RecomputeCell(Cell):
         self.internal_params = []
         self.save_rng_state = False
         self.cpu_rng_state = None
-        self._add_attr("is_cell_recompute", "True")
+        self.is_recompute = True
         self.grad = GradOperation(get_all=True, get_by_list=True, sens_param=True)
         self.init_mixed_precision_type(block)
 

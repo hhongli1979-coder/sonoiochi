@@ -315,7 +315,7 @@ std::string Common::GetCellId(const std::string &obj_id, const std::vector<std::
     cell_id += type->ToString();
   };
 
-  const auto &forward = GetPyNativeExecutor()->forward_executor();
+  const auto &forward = PyNativeExecutor::forward_executor();
   for (size_t i = 0; i < input_arg_id_vec.size(); ++i) {
     const auto &arg_id = input_arg_id_vec[i];
     // Find in step process
@@ -453,12 +453,6 @@ tensor::BaseTensorPtr Common::GetTensorFromParam(const AnfNodePtr &param_node) {
   auto tensor_value = default_value->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor_value);
   return tensor_value;
-}
-
-const std::shared_ptr<PyNativeExecutor> &Common::GetPyNativeExecutor() {
-  const auto &executor = PyNativeExecutor::GetInstance();
-  MS_EXCEPTION_IF_NULL(executor);
-  return executor;
 }
 
 void Common::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph) {
@@ -1067,13 +1061,6 @@ ValuePtr Common::CreateTensorByConstantValue(const ValuePtr &value) {
   return tensor_ptr;
 }
 
-bool Common::IsHookNeedSaveInputs(const PrimitivePyPtr &prim) {
-  if (prim->hook_type() == HookType::kCustomOpBprop || prim->hook_type() == HookType::kCellCustomBprop) {
-    return true;
-  }
-  return false;
-}
-
 void Common::ClearRes() { kGradAbstractConverter.clear(); }
 
 void AutoGrad::CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs) {
@@ -1571,7 +1558,7 @@ void DataConvert::TransformValueNodeBaseTensorToTensor(const ValueNodePtr &value
 }
 
 FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim, const py::list &args) {
-  const auto &pynative_executor = Common::GetPyNativeExecutor();
+  const auto &pynative_executor = PyNativeExecutor::GetInstance();
   const auto &forward_executor = pynative_executor->forward_executor();
   const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
   prim->EnableSharedMutex();
@@ -1597,7 +1584,7 @@ void PyBoost::MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const ker
       // Set auto grad meta data for op output
       if (op_run_info->requires_grad) {
         op->outputs()[0]->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
-          Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
+          PyNativeExecutor::grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
       }
       op_run_info->real_out = op->outputs()[0];
       return;
@@ -1610,7 +1597,7 @@ void PyBoost::MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const ker
     // Set auto grad meta data for op outputs
     if (op_run_info->requires_grad) {
       output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
-        Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
+        PyNativeExecutor::grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
     }
     output_values[i] = output_tensor;
   }
@@ -1707,8 +1694,7 @@ py::object PyBoost::RunPyFunction(const PrimitivePtr &prim, const py::list &args
   }
   wrap_args[kIndex1] = prim->name();
   wrap_args[kIndex2] = args;
-  const auto &pynative_executor = Common::GetPyNativeExecutor();
-  return pynative_executor->RunOpStub(wrap_args);
+  return PyNativeExecutor::GetInstance()->RunOpStub(wrap_args);
 }
 
 void PyBoost::SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op) {
@@ -1729,8 +1715,7 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPt
   op_run_info->op_grad_info->input_value = std::move(op_inputs);
   op_run_info->op_grad_info->out_value = op_run_info->real_out;
 
-  const auto &pynative_executor = Common::GetPyNativeExecutor();
-  const auto &forward = pynative_executor->forward_executor();
+  const auto &forward = PyNativeExecutor::forward_executor();
   if (op->output_value_simple_info() == nullptr) {
     op_run_info->op_grad_info->input_abs = op->input_abs();
     op_run_info->base_op_run_info.abstract = op->output_abs();
@@ -1962,7 +1947,7 @@ void DataConvert::MarkInputs(const FrontendOpRunInfoPtr &op_run_info, const Valu
   } else if (v->isa<parse::InterpretedObject>()) {
     MS_EXCEPTION(TypeError) << "Not support for " << v->ToString();
   } else {
-    MS_LOG(EXCEPTION) << "Run op inputs type is invalid!";
+    MS_LOG(EXCEPTION) << "Run op inputs " << v->ToString() << " is invalid type!";
   }
   MS_EXCEPTION_IF_NULL(tensor_ptr);
   (void)op_run_info->base_op_run_info.expanded_input_values.emplace_back(tensor_ptr);
@@ -2431,11 +2416,8 @@ PrimitivePyPtr AutoGrad::BuildBpropCutPrim(const PrimitivePtr &prim, bool is_nee
   auto bprop_cut = std::make_shared<PrimitivePy>("bprop_cut");
   bprop_cut->CopyHookFunction(prim_py);
   prim_py->AddBpropCutPrim(bprop_cut);
-  if (prim->HasAttr("cell_id")) {
-    auto cell_id = GetValue<std::string>(prim->GetAttr("cell_id"));
-    if (!cell_id.empty()) {
-      (void)bprop_cut->AddAttr("cell_id", MakeValue(cell_id));
-    }
+  if (auto attr = prim->GetAttr("cell_id"); attr != nullptr) {
+    (void)bprop_cut->AddAttr("cell_id", MakeValue(GetValue<std::string>(attr)));
   }
   (void)bprop_cut->AddAttr("custom_op_name", MakeValue(prim->name()));
   (void)bprop_cut->AddAttr("hook_type", MakeValue(prim_py->HookTypeToString()));
@@ -2496,7 +2478,7 @@ void AutoGrad::UpdateGradOpInfo(const GradExecutor *grad_executor, const OpGradI
   MS_EXCEPTION_IF_NULL(op_grad_info);
   MS_EXCEPTION_IF_NULL(grad_executor);
   const auto &top_cell = grad_executor->top_cell();
-  if (!is_jit_graph) {
+  if (!is_jit_graph && !op_grad_info->is_vm_grad) {
     grad_executor->dynamic_shape()->CheckNodeDynamic(top_cell, op_grad_info);
   }
   if (op_grad_info->need_do_forward_output_replace && op_grad_info->used_in_bprop_graph) {

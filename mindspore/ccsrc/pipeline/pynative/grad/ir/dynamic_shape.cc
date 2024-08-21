@@ -305,7 +305,7 @@ void UpdateAbsCache(const std::string &arg_id, const ValuePtr &v, const abstract
     update_abs = std::make_shared<abstract::AbstractTensor>(input_tensor->Dtype(), base_shape);
   }
   MS_LOG(DEBUG) << "Set arg " << index << ", id " << arg_id << ", to dynamic abs: " << update_abs->ToString();
-  const auto &infer = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->infer_operation();
+  const auto &infer = PyNativeExecutor::forward_executor()->infer_operation();
   infer->UpdateNodeAbsCacheById(arg_id, update_abs);
 }
 
@@ -372,7 +372,7 @@ py::object DynamicShape::GetDynamicInput(const py::object &actual_input) {
     return dyn_shape_args;
   }
   if (py::isinstance<tensor::BaseTensor>(actual_input)) {
-    const auto &infer = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->infer_operation();
+    const auto &infer = PyNativeExecutor::forward_executor()->infer_operation();
     auto tensor_ptr = py::cast<tensor::BaseTensorPtr>(actual_input);
     MS_EXCEPTION_IF_NULL(tensor_ptr);
     auto dyn_compile_tensor = std::make_shared<tensor::BaseTensor>(tensor_ptr->data_type(), tensor_ptr->shape_c());
@@ -560,7 +560,7 @@ void TopCellUnknownShapeDetect::SetDynamicInput(const py::object &obj, const py:
 void TopCellUnknownShapeDetect::TryChangeTopCellToUnknownShape(const std::string &obj_id,
                                                                const abstract::BaseShapePtrList &arg_base_shape_vec,
                                                                bool is_auto_detect) {
-  const auto &grad_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
+  const auto &grad_executor = PyNativeExecutor::grad_executor();
   if (is_auto_detect) {
     // From auto detect
     auto &top_cell_list = grad_executor->already_run_top_cell();
@@ -647,7 +647,7 @@ void TopCellUnknownShapeDetect::UpdateArgsAbsToUnknownShapeAbs(const py::object 
     return;
   }
 
-  const auto &grad_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
+  const auto &grad_executor = PyNativeExecutor::grad_executor();
   bool top_cell_has_not_been_create = grad_executor->TopCellHasNotBeenCreate();
   // Top cell is already unknown shape
   if (!top_cell_has_not_been_create && grad_executor->top_cell()->is_unknown_shape()) {

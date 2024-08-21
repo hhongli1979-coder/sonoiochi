@@ -466,7 +466,7 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource) {
   graph_phase_ = graph_executor->phase();
   MS_LOG(DEBUG) << "The phase of current pipeline graph is: " << graph_phase_;
   // Exporting graph in PyNative mode or only running forward process no need to do this action.
-  const auto &pynative_grad_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
+  const auto &pynative_grad_executor = PyNativeExecutor::grad_executor();
   if (graph_phase_.find("export") == 0 || !pynative_grad_executor->RequiresGrad()) {
     MS_LOG(DEBUG) << "When exporting graph or only running forward process";
     return true;
@@ -566,7 +566,7 @@ py::object Jit::GradJit(const py::object &out, const py::args &args) {
   if (graph_phase_.empty()) {
     MS_LOG(EXCEPTION) << "The graph phase is empty, can not obtain jit func graph.";
   }
-  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->WaitForwardTask();
+  PyNativeExecutor::forward_executor()->WaitForwardTask();
   // Get forward graph
   MS_LOG(DEBUG) << "jit func graph phase: " << graph_phase_;
   auto executor = pipeline::GraphExecutorPy::GetInstance();
@@ -580,7 +580,7 @@ py::object Jit::GradJit(const py::object &out, const py::args &args) {
     ret = tuple_out[0];
   }
   // Save dynamic shape info if output tensors of forward graph have dynamic shapes
-  const auto &grad_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
+  const auto &grad_executor = PyNativeExecutor::grad_executor();
   // Make Adjoint for grad graph of jit.
   if (!grad_executor->RequiresGrad()) {
     MS_LOG(DEBUG) << "Only run forward infer computation, no need to construct grad graph.";

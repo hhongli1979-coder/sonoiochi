@@ -50,7 +50,7 @@ tensor::BaseTensorPtr PyBoostCastOperation::DoAutoCast(const FrontendOpRunInfoPt
   auto cast_prim = GetPrimByTypeId(dst_type.first);
   // Use pyboost op call
   cast_run_info->base_op_run_info.device_target =
-    PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->GetCurrentDeviceTarget(cast_prim);
+    mindspore::pynative::PyNativeExecutor::forward_executor()->GetCurrentDeviceTarget(cast_prim);
   auto cast_op = CREATE_PYBOOST_OP(Cast, cast_run_info->base_op_run_info.device_target);
   (void)cast_op->Call(t, type_id64);
   cast_run_info->requires_grad = op_run_info->requires_grad;

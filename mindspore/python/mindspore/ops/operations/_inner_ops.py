@@ -1564,6 +1564,7 @@ class CellBackwardHook(PrimitiveWithInfer):
         self.cell = cell
         self.hook_dict = weakref.ref(hook_dict)
         self.add_prim_attr("cell_id", cell_id)
+        self.set_instance_name(cell_id)
         self.grad_output = None
 
     def __call__(self, *args):

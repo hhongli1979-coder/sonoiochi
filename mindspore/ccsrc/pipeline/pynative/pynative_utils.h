@@ -56,7 +56,6 @@ struct Common {
   static ShapeVector GetShapeFromValue(const ValuePtr &v);
   static ValuePtr CreatOutputTensorValueByAbstract(const abstract::AbstractBasePtr &abs);
   static void ReplaceCNodeWithValueNode(const FuncGraphPtr &bprop_graph);
-  static const std::shared_ptr<PyNativeExecutor> &GetPyNativeExecutor();
   static void StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info);
   static tensor::BaseTensorPtr StubNodeToTensor(const ValuePtr &value);
   static tensor::BaseTensorPtr ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad);
@@ -115,7 +114,6 @@ struct Common {
     }
     return buf.str().erase(buf.str().size() - end_char_size);
   }
-  static bool IsHookNeedSaveInputs(const PrimitivePyPtr &prim);
   static void ClearRes();
 };
 
@@ -209,7 +207,7 @@ struct PyBoost {
     if (op_run_info->op_grad_info->op_prim->name() == kCast) {
       return std::make_tuple(t...);
     }
-    const auto &pyboost_cast_operation = Common::GetPyNativeExecutor()->forward_executor()->pyboost_cast_operation();
+    const auto &pyboost_cast_operation = PyNativeExecutor::forward_executor()->pyboost_cast_operation();
     const auto &ret = pyboost_cast_operation->DoMixPrecisionCast(op_run_info, t...);
     if constexpr (N != 0) {
       return pyboost_cast_operation->DoImplicitCast<N>(op_run_info, same_type_table, ret);

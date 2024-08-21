@@ -62,11 +62,11 @@ class IrBprop {
   std::pair<bool, FuncGraphPtr> GetBpropGraph(const GradParamPtr &grad_param);
 
   // Build custom
-  void BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs);
+  void BuildCustomOpBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs);
 
   // Create bprop_cut cnode in bprop graph
   void BuildBPropCutCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs,
-                          size_t weight_size = 0, bool is_need_recompute = false);
+                          size_t weight_size, bool is_need_recompute);
   // Get parameter from a value
   AnfNodePtr MapParameter(const ValuePtr &value, const abstract::AbstractBasePtr &abs,
                           OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr> *param_meta_grad_info);

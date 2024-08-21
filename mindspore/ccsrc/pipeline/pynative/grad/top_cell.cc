@@ -289,7 +289,7 @@ void TopCellInfo::UpdateTopCellForwardTensorInfoInBpropGraph(const std::string &
     if (pre_top_cell->is_finish_backward()) {
       // Not first run top cell, do update; Save op_info -> tensor
       if (!pre_top_cell->is_ir_grad()) {
-        MS_LOG(EXCEPTION) << "Forward repalce top cell must be ir grad";
+        MS_LOG(EXCEPTION) << "Forward replace top cell must be ir grad";
       }
       if (StoreForwardOutputWithOpInfo(pre_top_cell->replace_info().op_info_with_tensor_object, op_info, v,
                                        &replace_info_)) {
@@ -344,7 +344,7 @@ void TopCellInfo::ChangeTopCellInfo(const std::vector<BaseShapePtr> &args_new_sh
   MS_LOG(DEBUG) << "Change top cell " << this->cell_id() << " to be unknown shape " << new_cell_id;
   cell_id_ = new_cell_id;
   input_args_info_->cell_id = new_cell_id;
-  already_run_cell_id_ = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->GetAlreadyRunCellId(new_cell_id);
+  already_run_cell_id_ = PyNativeExecutor::grad_executor()->GetAlreadyRunCellId(new_cell_id);
   MS_LOG(DEBUG) << "Get new already run top cell id " << already_run_cell_id_;
   input_args_info_->already_run_cell_id = already_run_cell_id_;
   is_unknown_shape_ = true;

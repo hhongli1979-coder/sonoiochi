@@ -45,7 +45,7 @@ std::mutex PyNativeExecutor::instance_lock_;
 
 namespace {
 template <typename T, typename... Args>
-T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &... args) {
+T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &...args) {
   const auto &inst = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
@@ -154,6 +154,18 @@ py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
 
 py::object PyNativeExecutor::CallConstantFolding(const py::args &args) const {
   return forward_executor()->infer_operation()->CallConstantFolding(args);
+}
+
+void PyNativeExecutor::ProcessBprop(bool type, bool is_recompute, const py::object &op_prim, const py::object &output,
+                                    const py::tuple &internal_params, const py::tuple &used_bprop_inputs,
+                                    const py::args &args) const {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyNativeCellCustomBprop,
+                                     runtime::ProfilerRecorder::kNoName, false);
+  if (!enable_grad()) {
+    return;
+  }
+  grad_executor()->ProcessBprop(type, is_recompute, op_prim, output, internal_params, used_bprop_inputs, args);
 }
 
 void PyNativeExecutor::set_py_exe_path(const py::object &py_exe_path) const {
@@ -368,6 +380,7 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("run_op_async", &PyNativeExecutor::RunOpStub, "run op asynchronously")
     .def("set_async_for_graph", &PyNativeExecutor::SetAsyncForGraph, py::arg("flag") = py::bool_(false),
          "Executor set async flag.")
-    .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive");
+    .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive")
+    .def("process_bprop", &PyNativeExecutor::ProcessBprop, "Process bprop");
 }
 }  // namespace mindspore::pynative

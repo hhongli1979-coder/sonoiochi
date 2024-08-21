@@ -77,6 +77,8 @@ struct OpGradInfo {
   bool need_do_forward_output_replace{true};
   // If recompute, we record weight_size.
   size_t weight_size{0};
+  // Run in vm op and custrom bprop
+  bool is_vm_grad{false};
   // op index
   size_t op_index;
   std::string op_info;

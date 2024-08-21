@@ -59,15 +59,20 @@ class FuncBackwardNode : public BackwardNode {
 
 class HookBackwardNode : public BackwardNode {
  public:
-  HookBackwardNode(const string &name, PrimitivePyPtr prim, VectorRef &&args, size_t output_size,
-                   abstract::AbstractBasePtr out_abstract)
-      : BackwardNode(name, output_size), prim_(std::move(prim)), args_(args), out_abstract_(std::move(out_abstract)) {}
+  HookBackwardNode(const string &name, PrimitivePyPtr prim, VectorRef &&input_args, FuncBuilderPtr func_builder,
+                   size_t output_size, abstract::AbstractBasePtr out_abstract)
+      : BackwardNode(name, output_size),
+        prim_(std::move(prim)),
+        input_args_(std::move(input_args)),
+        func_builder_(std::move(func_builder)),
+        out_abstract_(std::move(out_abstract)) {}
   ValuePtrList CallBackward(const ValuePtrList &grads) override;
   void Release() override;
 
  private:
   PrimitivePyPtr prim_;
-  VectorRef args_;
+  VectorRef input_args_;
+  FuncBuilderPtr func_builder_;
   abstract::AbstractBasePtr out_abstract_;
 };
 
@@ -134,8 +139,8 @@ class FuncGrad : public AutoGrad {
   BackwardNodePtr BuildFuncBackwardNode(const PrimitivePtr &prim, const expander::bprop::BpropBuilderFunc &func,
                                         const ValuePtrList &flatten_inputs, const OpGradInfoPtr &op_grad_info,
                                         size_t flatten_output_size);
-  BackwardNodePtr BuildCustomBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
-                                          const OpGradInfoPtr &op_grad_info, size_t flatten_output_size);
+  BackwardNodePtr BuildCustomOpBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
+                                            const OpGradInfoPtr &op_grad_info, size_t flatten_output_size);
   BackwardNodePtr BuildHookBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
                                         const OpGradInfoPtr &op_grad_info, size_t flatten_output_size);
   BackwardNodePtr BuildFakeBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
