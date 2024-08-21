@@ -41,6 +41,7 @@
 #include "ops_utils/op_utils.h"
 #include "src/common/common.h"
 #include "tools/converter/parser/conv2d_transpose_input_adjust.h"
+#include "tools/converter/parser/einsum_adjust.h"
 
 namespace mindspore::lite {
 namespace {
@@ -143,6 +144,13 @@ int CommonAnfAdjust(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "adjust conv1d failed.";
       return RET_ERROR;
     }
+    // adjust for einsum
+    // auto einsum_adjust = std::make_shared<EinsumAdjust>();
+    // MS_CHECK_TRUE_MSG(einsum_adjust != nullptr, RET_NULL_PTR, "einsum_adjust is nullptr.");
+    // if (!einsum_adjust->Adjust(sub_graph)) {
+    //   MS_LOG(ERROR) << "Adjust einsum failed!";
+    //   return RET_ERROR;
+    // }
   }
   return RET_OK;
 }
