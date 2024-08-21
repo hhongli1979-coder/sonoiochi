@@ -240,6 +240,7 @@ mindspore.mint.nn
     mindspore.mint.nn.Hardswish
     mindspore.mint.nn.Mish
     mindspore.mint.nn.ReLU
+    mindspore.mint.nn.SELU
     mindspore.mint.nn.Softshrink
 
 线性层
@@ -326,6 +327,7 @@ mindspore.mint.nn.functional
     mindspore.mint.nn.functional.leaky_relu
     mindspore.mint.nn.functional.mish
     mindspore.mint.nn.functional.relu
+    mindspore.mint.nn.functional.selu
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
