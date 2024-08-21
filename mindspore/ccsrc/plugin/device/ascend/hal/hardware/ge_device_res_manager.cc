@@ -509,7 +509,9 @@ size_t GeDeviceResManager::DefaultStream() const {
 
 // return 0 when success, otherwise return 1
 int GeDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
-  return ParamReplication(this).SendRecv(params, src_rank, dst_rank);
+  ParamReplication replicator(this);
+  replicator.Init();
+  return replicator.SendRecv(params, src_rank, dst_rank);
 }
 
 int GeDeviceResManager::CleanTdtChannel() const {

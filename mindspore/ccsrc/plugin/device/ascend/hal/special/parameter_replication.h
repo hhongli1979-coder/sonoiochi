@@ -22,20 +22,68 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+
+// data structure for exchanging free device memory and paramter info between two nodes
+class DataExchangeInfo {
+ public:
+  explicit DataExchangeInfo(const size_t num_params) { data_.resize(kDataExchangeInfoHeadSize + num_params); }
+  DataExchangeInfo(const std::vector<tensor::TensorPtr> &params, size_t device_free_size);
+
+  bool IsParamInfoSame(const DataExchangeInfo &other) {
+    if (data_.size() != other.data_.size()) {
+      return false;
+    }
+    // NOTE: data_[0] is free device memory size
+    for (size_t i = 1; i < data_.size(); ++i) {
+      if (data_[i] != other.data_[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  uint64_t GetFreeDevMem() const { return data_[0]; }
+  uint64_t GetNumOfParams() const { return data_[1]; }
+  uint64_t GetSizeOfParam(int param_idx) { return data_[kDataExchangeInfoHeadSize + param_idx]; }
+  uint64_t *GetData() { return data_.data(); }
+  uint64_t GetSize() const { return data_.size(); }
+  uint64_t GetSizeSum() const { return size_sum_; }
+  uint64_t GetSizeMax() const { return size_max_; }
+
+  static constexpr uint64_t kInvalidParamSize = std::numeric_limits<uint64_t>::max();
+
+ private:
+  // freeDeviceMemory and numberOfParameters
+  static constexpr size_t kDataExchangeInfoHeadSize = 2;
+  // free device memory and parameter info
+  std::vector<uint64_t> data_;
+  // sum of aligned parater size
+  uint64_t size_sum_ = 0;
+  // max of aligned parater size
+  uint64_t size_max_ = 0;
+};
+
 class ParamReplication {
  public:
   explicit ParamReplication(const GeDeviceResManager *res_mgr) : res_mgr_(res_mgr) {}
   ~ParamReplication() = default;
 
+  void Init();
+
   int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank);
 
  private:
+  int DoParamInfoExchange(DataExchangeInfo *local_info, DataExchangeInfo *remote_info, int src_rank, int dst_rank);
   int CopyParamsInBatches(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank,
                           size_t xchg_info_size);
   int CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank);
 
  private:
   const GeDeviceResManager *res_mgr_;
+  uint32_t stream_id_ = 0;
+  aclrtStream stream_ = nullptr;
+  HcclComm comm_ = nullptr;
+  int rank_id_ = -1;
 };
 }  // namespace ascend
 }  // namespace device
